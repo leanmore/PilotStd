@@ -61,3 +61,12 @@ curl -s 'http://192.168.1.18:9028/api/query/aggregate?query=GB%2FT%201.1-2020'
 - 熔断接入（复用 adapter circuit breaker）+ 聚合指标写 `query_metrics`；
 - 缓存命中（`cache.py`，TTL 300s）；
 - 3 站扩展到全站矩阵（24 站）作为 P2 UI 的置信度依据。
+
+## 6. 线上冒烟（授权窗口，0.210.0 部署后执行）
+
+```bash
+python scripts/ops/smoke_aggregate_online.py --base-url http://192.168.1.18:9028
+```
+
+脚本保证：版本 < 0.210.0 直接退出（零写操作）；开启 `query.aggregate.enabled` 后跑 3 条用例，
+**finally 必关回 false 并复验 409**；结果写入 `C:/Temp/aggregate_smoke.json`。
