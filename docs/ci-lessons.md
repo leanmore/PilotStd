@@ -612,3 +612,26 @@ push 路径由 version job 的 `bump_version.py --check` 校验「VERSION == 按
 
 **判定口径不变**：重试只给间歇性 flake 一次机会；**真失败第二次仍红**。
 回归：`tests/test_ci_backend_flake_guard.py`（3 例，锁 continue-on-error / 只跑失败用例 / summary always + step summary）。
+
+## 2026-11-29 NEW-47 加固：nodeid 含空格时「只重跑失败用例」会失效
+
+**现象**：自动重试上线后逻辑看似闭环，但重跑命令 `python -m pytest $(cat /tmp/failed_nodes.txt)`
+把 nodeid 文件当参数展开。本仓参数化用例 id 形如 `test_x[API 610-2004]`（实测 **250 个**含空格），
+shell 词分割后 pytest 收到多个不完整参数 → 重跑步骤报错/退出非 0 → **真 flake 仍被判红**；
+另外 summary 只列首跑失败，无法区分「重试已消化」与「真失败」。
+
+**修复**：
+
+| 改动 | 作用 |
+|---|---|
+| 解析抽到 `scripts/ci_failed_nodes.py` | junit→nodeid 可单测（`tests/test_ci_failed_nodes.py` 12 例：模块级/测试类/参数化/含空格/退出码） |
+| `mapfile -t FAILED_NODES < /tmp/failed_nodes.txt` + `"${FAILED_NODES[@]}"` | 按行传递，空格原样保留 |
+| summary 增加 `RETRY_OUTCOME`（`steps.backend-retry.outcome`） | 区分「flake 已消化（job 绿）」与「真失败（job 红）」 |
+| `tests/test_ci_backend_flake_guard.py` 增 3 例 | 锁「走可测解析器 / 空格安全 / 重试结果口径」 |
+
+**教训**：
+1. 把「文件名列表」通过命令替换传给 pytest 一律不可靠——参数化 id 可能含空格、方括号与特殊字符，
+   必须用 bash 数组或 NUL 分隔；本问题是「重试兜底本身失效」，比原始假红更隐蔽。
+2. 重试类缓解必须同时输出**重试结论**；否则「首跑失败但重试通过」的 run 在 summary 上仍像失败。
+3. golden 类跨平台断言同理：比较前先归一（日期/破折号/空白/标准号空格），
+   本轮由 `tests/golden/test_golden.py::TestGoldenNormalization` 锁定。

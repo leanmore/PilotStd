@@ -53,7 +53,7 @@
 
 | # | 项 | 处置 | 证据 |
 |---|---|---|---|
-| 1 | **NEW-47** CI 假红诊断 | **闭合 + 修缺口**：① 现实现已在 main（首跑失败→只重跑失败 nodeid 一次→summary always）；② 本轮发现并修复「重跑路径失效」：本仓 **250 个**参数化用例的 nodeid 含空格（`test_x[API 610-2004]`），旧写法 `pytest $(cat /tmp/failed_nodes.txt)` 会被 shell 词分割 → 重跑命令直接报错，真 flake 仍判红；③ 解析抽为可单测脚本 `scripts/ci_failed_nodes.py`，workflow 改 `mapfile` + bash 数组；④ summary 增加 `RETRY_OUTCOME`，区分「flake 已消化」与「真失败」；⑤ golden 跨平台归一口径补单测锁定 | `.github/workflows/ci.yml`（`Retry failed backend tests once` / `Backend failures summary` 段）；`scripts/ci_failed_nodes.py`；`tests/test_ci_failed_nodes.py`（15 例）；`tests/test_ci_backend_flake_guard.py`（7 例）；`tests/golden/test_golden.py`（`TestGoldenNormalization` 7 例）；`docs/governance/gates.md` G-031 段 2026-11-29 补记 |
+| 1 | **NEW-47** CI 假红诊断 | **闭合 + 修缺口**：① 现实现已在 main（首跑失败→只重跑失败 nodeid 一次→summary always）；② 本轮发现并修复「重跑路径失效」：本仓 **250 个**参数化用例的 nodeid 含空格（`test_x[API 610-2004]`），旧写法 `pytest $(cat /tmp/failed_nodes.txt)` 会被 shell 词分割 → 重跑命令直接报错，真 flake 仍判红；③ 解析抽为可单测脚本 `scripts/ci_failed_nodes.py`，workflow 改 `mapfile` + bash 数组；④ summary 增加 `RETRY_OUTCOME`，区分「flake 已消化」与「真失败」；⑤ golden 跨平台归一口径补单测锁定 | `.github/workflows/ci.yml`（`Retry failed backend tests once` / `Backend failures summary` 段）；`scripts/ci_failed_nodes.py`；`tests/test_ci_failed_nodes.py`（12 例）；`tests/test_ci_backend_flake_guard.py`（6 例）；`tests/golden/test_golden.py`（`TestGoldenNormalization` 7 例）；`docs/governance/gates.md` G-031 段 2026-11-29 补记 |
 | 2 | **NEW-45 余项** G-010 警告档棘轮 | 实测 `[STALE]` 2 条，按实测收紧基线：`web/src/views/TaskView.vue` 475→472、`pilotstd/manager/facade/_organize.py` 436→417；复跑 `[STALE]` 归零 | `scripts/g010_warn_baseline.json`；`python scripts/check_g_010_code_size.py` → PASS（无 STALE）；`docs/governance/gates.md` G-010 段 |
 | 3 | **NEW-35 余项** 设计令牌计数四处不一致 | 以 `scripts/design_token_baseline.json` 为唯一事实源回写 `03-open.md` A-52：A=0 / B=136 / C=567（实测 703 条）；其余两处（`docs/design-token-audit.md`、`docs/technical-debt.md`）不在本 lane 写域，登记为后续 lane | `python scripts/audit_design_tokens.py --check` → `A=0 B=136 C=567 D=0`；`docs/debt/03-open.md` A-52 行 |
 
@@ -167,7 +167,7 @@
 python -m pytest tests/test_ci_failed_nodes.py tests/test_ci_backend_flake_guard.py \
   tests/test_ci_pr_gate_config.py tests/test_ci_version_tag_step.py \
   tests/golden/test_golden.py tests/test_g010_warn_ratchet.py -q -p no:pytest-qt
-# → 70 passed（含 golden 6 fixture 回归与 golden 归一 7 例）
+# → 54 passed（含 golden 目录回归与 golden 归一 7 例、CI 契约 6+12 例）
 
 python scripts/check_g_010_code_size.py        # PASS（[STALE] 0）
 python scripts/check_g_012_comment_density.py  # PASS（[LANG] 34 条 0 阻断，保留项见 §4.4）
