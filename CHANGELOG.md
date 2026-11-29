@@ -1,4 +1,5 @@
 # CHANGELOG
+<<<<<<< HEAD
 ## v0.222.0 (2026-11-29)
 
 ### Fixed
@@ -17,6 +18,34 @@
 ### Added
 - `web/src/views/DownloadImport.test.ts` 新增 8 例：隐藏原生控件（display:none）、按钮触发 input click、
   文件名展示、再次选择更新、zh-TW/en 按钮与空态、英文已选文件名、清空复位
+=======
+## v0.223.0 (2026-11-29)
+
+### Added
+- **feat(query) 适配器解析契约快照（站点改版信号第二道防线）**：为 6 个代表站点建立离线可回放的
+  解析契约：`std_gov`（HTML 新版 Bootstrap）、`csres`（HTML/GBK 表格）、`cssn`（JSON GET）、
+  `dbba`（JSON POST form）、`ttbz`（JSON POST form）、`api_webstore`（Coveo JSON POST）。
+  每站一份真实响应 fixture（`tests/fixtures/adapters/<site>/`，合计 74KB，单文件 <300KB）+ 结构断言与
+  字段快照（CSS selector / JSON 字段名 / 解析出的标准号/名称/状态/日期/详情 ID），失败信息统一
+  `[契约漂移]` 并指名站点与 selector/字段；新增 71 例测试（站点 59 + 框架 12，全离线）
+- 新增 `scripts/ops/capture_adapter_fixtures.py`：真实抓取生成 fixture（**默认离线 dry-run，
+  联网需显式 `--live`**；1 QPS 限速、UA 轮换、单文件 <300KB 护栏、逐站 `capture_meta.json`
+  记录 URL/时间/sha256），附离线受控测试
+- 新增 6 份 `capture_meta.json`（抓取时间/来源/状态码/sha256）与方案文档
+  `docs/plans/2026-11-29-adapter-contract-snapshots.md`（站点清单/生成方式/失败信号/维护流程/遗留风险）
+
+### Fixed
+- `std_gov` 新布局下标准名称被截断：旧实现按 `len(std_number)` 切 `get_text(" ")` 结果，而新版页面在
+  标签边界插空导致长度不等，实网名称丢成 `"018 …"`；改为按 `span.en-code` 文本前缀剥离，契约测试锁定回归
+
+### Changed
+- 最小解耦（生产行为不变）：`std_gov._parse_search_html` / `ttbz._parse_page_payload` /
+  `api_webstore._parse_candidates_payload` 由网络函数拆为纯函数，默认仍走网络；`cssn`/`dbba`/`csres`
+  解析函数本就纯，用替身回放未改代码
+- 文档联动：`docs/architecture/modules/query.md` 新增「解析契约快照」节（G-031）；
+  `docs/reference/fixture-schema.md` 补第二种 fixture 约定；`docs/reference/adapter-development.md` 补
+  维护流程；`docs/governance/gates.md` 登记非门禁抓取脚本；`README.md` 补一行命令
+>>>>>>> 74030fed (chore(release): 0.223.0)
 
 ## v0.220.0 (2026-11-29)
 
@@ -3782,3 +3811,4 @@
 
 ### 新增
 - 公告失败汇报(本地文件+弹窗) + 公告后台异步低优先级
+
