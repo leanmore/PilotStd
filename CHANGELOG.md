@@ -1,4 +1,18 @@
 # CHANGELOG
+## v0.219.0 (2026-11-29)
+
+### Added
+- 备份可恢复性演练（feat(maintenance)）：`pilotstd/manager/backup_drill.py` 从最近 `pilotstd_*.bak` 在**临时目录**恢复到隔离 SQLite 文件并校验（`PRAGMA integrity_check`、关键表存在、恢复库与备份元数据的表数/版本号/行数一致、关键表抽样字段非空）；只读生产库与备份，不删除备份，失败原因以机器码 + 三语文案输出
+- 备份目录/命名/保留策略收敛到 `pilotstd/manager/backup_paths.py`（原 `docker/scheduler.py::_prune_old_backups` 迁出，定时备份与演练共用同一约定）
+- 调度接入 `backup_drill` cron（`monitor.backup_drill.enabled` / `monitor.backup_drill.cron`，默认每月 1 日 05:00；默认开启、可关）
+- API：`GET /api/maintenance/backup-drill/report`（admin 只读最近一次报告）与 `POST /api/maintenance/backup-drill/run`（admin 手动触发，写审计 `BACKUP_DRILL_RUN` / `BACKUP_DRILL_RUN_FAILED`）
+- 离线入口 `scripts/ops/backup_drill.py --dry-run`（临时假备份验证逻辑，零网络、零生产库）
+- 演练结果通知复用 `auto_backup` 事件（载荷 `mode=drill`），新增 `pilotstd/core/notification/_builders_backup_drill.py` 与三语 `notification.system.backup_drill.*` 文案
+- 回归：`tests/test_backup_drill.py`（正常恢复/损坏/缺表/元数据不符/integrity 失败/抽样空值/恢复失败/报告/隔离性/调度/三语）、`tests/test_api_backup_drill.py`（admin/CSRF/审计/失败 500）、`tests/ops/test_backup_drill_script.py`（`--dry-run`）
+
+### Changed
+- `scripts/check_docs_drift.py` 的配置键事实源补入 `pilotstd/monitor/config.py::DEFAULTS`（DB 侧 `monitor.*` 真实配置），避免登记 `monitor` 命名空间后历史文档被误报为未知配置键
+
 ## v0.217.0 (2026-11-29)
 
 ### Added

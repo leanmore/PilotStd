@@ -40,9 +40,9 @@ import time
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pilotstd.manager.backup_paths import BACKUP_KEEP, MIGRATION_PREFIX, prune_old_backups
 
-from docker.scheduler import _BACKUP_KEEP, _BACKUP_MIGRATION_PREFIX, _prune_old_backups  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 def _touch(d: Path, name: str, mtime: float) -> Path:
@@ -75,22 +75,22 @@ class TestBackupRetention(unittest.TestCase):
         旧实现删除了 `pilotstd_<最新时间戳>.bak`；新实现必须保留它。
         """
         for i, v in enumerate(("v55_to_v57", "v57_to_v58", "v58_to_v59", "v59_to_v60", "v60_to_v61")):
-            _touch(self.dir, f"{_BACKUP_MIGRATION_PREFIX}{v}.bak", self.base + i)
+            _touch(self.dir, f"{MIGRATION_PREFIX}{v}.bak", self.base + i)
         newest = _touch(self.dir, "pilotstd_20260928_030000.bak", self.base + 100)
 
-        _prune_old_backups(str(self.dir))
+        prune_old_backups(str(self.dir))
 
         self.assertIn(newest.name, self._names(), "刚创建的定时备份被删除了——这正是被修复的缺陷")
 
     def test_migration_snapshots_never_deleted(self):
         """★ 迁移快照必须**一个都不少**（它们不是定时备份，不该被定时任务清）。"""
-        snaps = [f"{_BACKUP_MIGRATION_PREFIX}{v}.bak"
+        snaps = [f"{MIGRATION_PREFIX}{v}.bak"
                  for v in ("v55_to_v57", "v57_to_v58", "v58_to_v59", "v59_to_v60", "v60_to_v61")]
         for i, nm in enumerate(snaps):
             _touch(self.dir, nm, self.base + i)
         _touch(self.dir, "pilotstd_20260101_030000.bak", self.base + 100)
 
-        _prune_old_backups(str(self.dir))
+        prune_old_backups(str(self.dir))
 
         for nm in snaps:
             self.assertIn(nm, self._names(), f"迁移快照 {nm} 被删除")
@@ -101,7 +101,7 @@ class TestBackupRetention(unittest.TestCase):
         for i, nm in enumerate(names):
             _touch(self.dir, nm, self.base + i)
 
-        _prune_old_backups(str(self.dir), keep=4)
+        prune_old_backups(str(self.dir), keep=4)
 
         left = sorted(n for n in self._names() if n.startswith("pilotstd_"))
         self.assertEqual(len(left), 4, f"应保留 4 个，实际 {left}")
@@ -119,7 +119,7 @@ class TestBackupRetention(unittest.TestCase):
         for i in range(3):
             _touch(self.dir, f"pilotstd_2025060{i}_000000.bak", self.base + 10 + i)
 
-        _prune_old_backups(str(self.dir), keep=4)
+        prune_old_backups(str(self.dir), keep=4)
 
         self.assertIn(old_name_new_time.name, self._names(), "mtime 最新的应保留（与文件名无关）")
         self.assertNotIn(new_name_old_time.name, self._names(), "mtime 最旧的应被删（与文件名无关）")
@@ -131,7 +131,7 @@ class TestBackupRetention(unittest.TestCase):
             _touch(self.dir, nm, self.base + i)
         newest = _touch(self.dir, "pilotstd_20260928_030000.bak", self.base + 100)
 
-        _prune_old_backups(str(self.dir), keep=4)
+        prune_old_backups(str(self.dir), keep=4)
 
         left = self._names()
         self.assertIn(newest.name, left)
@@ -143,20 +143,20 @@ class TestBackupRetention(unittest.TestCase):
     def test_fewer_than_keep_deletes_nothing(self):
         _touch(self.dir, "pilotstd_20260101_030000.bak", self.base)
         _touch(self.dir, "pilotstd_20260102_030000.bak", self.base + 1)
-        self.assertEqual(_prune_old_backups(str(self.dir), keep=4), [])
+        self.assertEqual(prune_old_backups(str(self.dir), keep=4), [])
         self.assertEqual(len(self._names()), 2)
 
     def test_empty_dir_is_safe(self):
-        self.assertEqual(_prune_old_backups(str(self.dir)), [])
+        self.assertEqual(prune_old_backups(str(self.dir)), [])
 
     def test_missing_dir_is_safe(self):
         """目录不存在 → 不抛异常。"""
-        self.assertEqual(_prune_old_backups(str(self.dir / "nope")), [])
+        self.assertEqual(prune_old_backups(str(self.dir / "nope")), [])
 
     def test_returns_removed_names(self):
         for i in range(6):
             _touch(self.dir, f"pilotstd_2026010{i}_030000.bak", self.base + i)
-        removed = _prune_old_backups(str(self.dir), keep=4)
+        removed = prune_old_backups(str(self.dir), keep=4)
         self.assertEqual(len(removed), 2)
         for nm in removed:
             self.assertNotIn(nm, self._names())
@@ -165,15 +165,15 @@ class TestBackupRetention(unittest.TestCase):
         (self.dir / "readme.txt").write_text("keep me", encoding="utf-8")
         for i in range(6):
             _touch(self.dir, f"pilotstd_2026010{i}_030000.bak", self.base + i)
-        _prune_old_backups(str(self.dir), keep=4)
+        prune_old_backups(str(self.dir), keep=4)
         self.assertTrue((self.dir / "readme.txt").exists(), "非 .bak 文件不应被删")
 
     def test_keep_constant_is_four(self):
         """保留数量契约：4（与 docstring 一致）。"""
-        self.assertEqual(_BACKUP_KEEP, 4)
+        self.assertEqual(BACKUP_KEEP, 4)
 
     def test_migration_prefix_constant(self):
-        self.assertEqual(_BACKUP_MIGRATION_PREFIX, "pre_migration_")
+        self.assertEqual(MIGRATION_PREFIX, "pre_migration_")
 
 
 class TestBackupNotificationOrder(unittest.TestCase):
@@ -210,7 +210,7 @@ class TestBackupNotificationOrder(unittest.TestCase):
             _touch(backup_dir, f"pilotstd_2026010{i + 1}_030000.bak", self.base + i)
         # 再放迁移快照（旧缺陷会把它们当"最新"保留，从而删掉定时备份）
         for i, v in enumerate(("v55_to_v57", "v57_to_v58", "v58_to_v59", "v59_to_v60")):
-            _touch(backup_dir, f"{_BACKUP_MIGRATION_PREFIX}{v}.bak", self.base + 10 + i)
+            _touch(backup_dir, f"{MIGRATION_PREFIX}{v}.bak", self.base + 10 + i)
 
         db = MagicMock()
         db.path = str(backup_dir / "pilotstd.db")

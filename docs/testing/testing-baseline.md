@@ -186,3 +186,12 @@
 > CI 过滤口径（`--ignore tests/gui/ --ignore tests/test_regression_architecture.py`）
 > 实测 `--collect-only`：**7151 tests collected**。
 > 测试文件数变化幅度较大，按 CI 严格模式要求在此登记。
+
+> **2026-11-29 增量（备份可恢复性演练，feat(maintenance)）**：新增 3 个测试文件共 35 例——
+> `tests/test_backup_drill.py`（正常恢复/损坏备份/缺表/元数据不符/`integrity_check` 失败/抽样空值/
+> 恢复失败/报告落盘/生产库与备份零修改/调度注册/三语 i18n，23 例）、
+> `tests/test_api_backup_drill.py`（GET 报告 + POST 手动触发 + admin/CSRF/审计/失败 500，6 例）、
+> `tests/ops/test_backup_drill_script.py`（`--dry-run` 假备份自检，3 例）。同批更新
+> `tests/test_backup_retention.py` / `test_scheduler_extra.py` / `test_p2_10_silent_error_triage.py`
+> （保留策略迁移到 `pilotstd/manager/backup_paths.py` 后的导入位置）与 `test_notification_e2e.py`
+> （`auto_backup.payload_keys` 增加 `mode`）。测试文件数变化幅度较大，按 CI 严格模式要求在此登记。

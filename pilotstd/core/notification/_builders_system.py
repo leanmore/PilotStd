@@ -122,7 +122,15 @@ def _build_archive_complete_message(data: dict) -> NotificationMessage:
 
 
 def _build_auto_backup_message(data: dict) -> NotificationMessage:
-    """自动备份结果（4 段式：标题 + 元数据行（路径/大小）或错误行）。"""
+    """自动备份结果（4 段式：标题 + 元数据行（路径/大小）或错误行）。
+
+    `mode="drill"` 时是"备份可恢复性演练"结果，渲染交给
+    `_builders_backup_drill._build_backup_drill_message`（文案/级别不同）。
+    """
+    if data.get("mode") == "drill":
+        from ._builders_backup_drill import _build_backup_drill_message
+
+        return _build_backup_drill_message(data)
     success = data.get("success", False)
     path = data.get("backup_path", "")
     size = data.get("size_mb", "")

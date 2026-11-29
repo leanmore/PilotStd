@@ -3,7 +3,8 @@
 对应决策（见 docs/debt/p2-10-silent-errors-triage.md 批 1）：
 1. `ConfigManager._load()`：主配置损坏且 `.bak` 不可用 → 即将以默认值覆盖用户配置；
 2. `docker/_static_token.py::_ensure_static_token_in_db()`：静态 API Key 落库失败；
-3. `docker/scheduler.py::_prune_old_backups()`：备份目录不可读 → 保留策略静默失效。
+3. `pilotstd/manager/backup_paths.py::prune_old_backups()`（原 `docker/scheduler.py`）：
+   备份目录不可读 → 保留策略静默失效。
 
 三者都是"失败只在 debug 级可见"，生产日志看不到 → 用 caplog 锁定 WARNING。
 """
@@ -16,8 +17,8 @@ import logging
 import pytest
 
 import docker._static_token as static_token
-from docker.scheduler import _prune_old_backups
 from pilotstd.core.config.manager import ConfigManager
+from pilotstd.manager.backup_paths import prune_old_backups as _prune_old_backups
 
 
 @pytest.fixture(autouse=True)

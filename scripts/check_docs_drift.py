@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import sys
@@ -137,6 +138,27 @@ def _i18n_keys() -> set[str]:
     return keys
 
 
+def _monitor_default_keys() -> set[str]:
+    """从 `pilotstd/monitor/config.py::DEFAULTS` 静态提取 DB 侧配置键（`monitor.*`）。
+
+    文件监控配置存在数据库 `cache_config` 表，不在 `ConfigManager` 的 JSON 配置里；
+    若只把 `FACTORY_DEFAULTS` 当事实源，一旦 `monitor` 命名空间被登记，
+    历史文档里的 `monitor.*` 会被误报为"未知配置键"（2026-11-29 实测 7 处）。
+    用 AST 读取而非 import：该包入口会拉起 watchdog 调度链路，门禁不应依赖运行时组件。
+    """
+    config_py = ROOT / "pilotstd" / "monitor" / "config.py"
+    try:
+        tree = ast.parse(config_py.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError) as e:
+        print(f"[WARN] monitor 配置默认值读取失败，跳过该来源: {e}", file=sys.stderr)
+        return set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "DEFAULTS" for t in node.targets):
+            value = ast.literal_eval(node.value)
+            return {f"monitor.{key}" for key in value}
+    return set()
+
+
 def load_facts() -> dict:
     """从代码抽取路由、表名、配置键、事件与状态枚举（唯一事实源）。"""
     routes = parse_backend(_public_prefixes())
@@ -159,6 +181,8 @@ def load_facts() -> dict:
     except (ImportError, AttributeError) as e:
         # 可选依赖不可用时少收一批配置键 → 留痕，否则漂移会静默少报
         print(f"[WARN] 配置键来源不可用，跳过该检查项: {e}", file=sys.stderr)
+    # 文件监控配置（DB 侧）也属"真实存在的配置键"，与 JSON 配置同口径参与漂移比对
+    config_keys |= _monitor_default_keys()
     config_namespaces = {k.split(".", 1)[0] for k in config_keys if "." in k}
 
     from pilotstd.core.notification.events import ALL_EVENTS
