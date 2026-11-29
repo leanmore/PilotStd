@@ -22,6 +22,14 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from pilotstd.core.std_utils import parse_std_number
+from pilotstd.query.aggregation_ranking import (
+    CONFIG_SITE_WEIGHTS,
+    DEFAULT_SITE_WEIGHTS,
+    normalize_site_weights,
+    rank_reason,
+    rank_sort_key,
+    score_item,
+)
 
 # 实现分层：候选站点选择（路由/注册顺序）→ 并发执行（线程池 + 超时）→ 合并（归一/去重/排序）。
 # 每一层都可注入替身：`routing`（站点顺序）、`adapters`/`adapter_getter`（检索实现）、`config`（开关与参数）。
@@ -49,6 +57,7 @@ _DEFAULTS: dict[str, Any] = {
     CONFIG_TOTAL_BUDGET: 12.0,
     CONFIG_PER_SITE_LIMIT: 10,
     CONFIG_KEYWORD_SITES: ["std_gov", "csres", "cssn", "dbba", "gongbiaoku", "ahbz"],
+    CONFIG_SITE_WEIGHTS: dict(DEFAULT_SITE_WEIGHTS),
 }
 
 
@@ -99,6 +108,9 @@ class AggregateItem:
     status_key: str = ""
     confidence: str = "keyword"
     sources: list[str] = field(default_factory=list)
+    # 排序可解释性（R7）：rank_score 为加权总分，rank_reason 为机器键（前端三语本地化）
+    rank_score: float = 0.0
+    rank_reason: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """转可 JSON 序列化字典。"""
@@ -109,6 +121,8 @@ class AggregateItem:
             "status_key": self.status_key,
             "confidence": self.confidence,
             "sources": list(self.sources),
+            "rank_score": self.rank_score,
+            "rank_reason": self.rank_reason,
         }
 
 
@@ -165,6 +179,7 @@ class AggregationService:
         config: Any = None,
         adapter_getter: Callable[[str], Any] | None = None,
         site_order: list[str] | None = None,
+        capability_resolver: Callable[[str, str], bool] | None = None,
     ) -> None:
         self._adapter_getter = adapter_getter
         self._adapters: dict[str, Any] = {}
@@ -175,6 +190,9 @@ class AggregationService:
         self._routing = routing
         self._config = config
         self._site_order = list(site_order or [])
+        # 可下载性判定器（标准号, 来源站）→ bool：API 层注入带 DB 的 capability_service；
+        # 未注入时由 `_resolver()` 懒加载，避免 `pilotstd.query` 在模块级反向依赖下载层。
+        self._capability_resolver = capability_resolver
         self._interval_lock = threading.Lock()
         self._last_call: dict[str, float] = {}
 
@@ -336,6 +354,48 @@ class AggregationService:
         items.sort(key=lambda i: (0 if i.confidence == "exact" else 1, -len(i.sources), i.standard_number))
         return items
 
+    # ── 排序（R7：可解释、稳定、纯函数在 aggregation_ranking）──
+
+    def _resolver(self) -> Callable[[str, str], bool] | None:
+        """取可下载性判定器：优先注入；否则懒加载 capability_service（失败降级为不判定）。"""
+        if self._capability_resolver is not None:
+            return self._capability_resolver
+        try:
+            from pilotstd.download.capability_service import resolve as resolve_capability
+        except Exception as exc:  # noqa: BLE001 - 能力服务不可用不得影响聚合查询
+            logger.warning("aggregate capability service unavailable: %s", exc)
+            return None
+
+        def resolver(number: str, source_site: str) -> bool:
+            return bool(resolve_capability(number, source_site).downloadable)
+
+        return resolver
+
+    def _rank(self, items: list[AggregateItem]) -> list[AggregateItem]:
+        """给每条结果打分并稳定排序；能力判定异常只降级为「不加分」，不丢结果、不抛错。"""
+        weights = normalize_site_weights(self._cfg(CONFIG_SITE_WEIGHTS))
+        resolver = self._resolver()
+        for item in items:
+            downloadable = False
+            if resolver is not None:
+                source_site = item.sources[0] if item.sources else ""
+                try:
+                    downloadable = bool(resolver(item.standard_number, source_site))
+                except Exception as exc:  # noqa: BLE001 - 单条判定失败不得中断聚合
+                    logger.warning("aggregate capability check failed for %s: %s", item.standard_number, exc)
+            item.rank_score = score_item(
+                status_key=item.status_key,
+                confidence=item.confidence,
+                sources=item.sources,
+                downloadable=downloadable,
+                weights=weights,
+            )
+            item.rank_reason = rank_reason(
+                status_key=item.status_key, sources=item.sources, downloadable=downloadable
+            )
+        items.sort(key=lambda i: rank_sort_key(i.rank_score, i.standard_number))
+        return items
+
     # ── 入口 ──
 
     def search(self, query: str, max_sites: int | None = None) -> AggregateResult:
@@ -386,12 +446,19 @@ class AggregationService:
         # 合并顺序固定（按站点名）⇒ 同一查询多次调用时 sources[] 顺序稳定（API 契约可断言）
         batches.sort(key=lambda batch: batch[0])
         items = self._merge(query, batches, {name: idx for idx, name in enumerate(sites)})
+        # 排序前后对比：旧顺序（合并后置信度/来源数/标准号）→ 新顺序（rank_score/标准号）
+        before_order = [item.standard_number for item in items]
+        items = self._rank(items)
+        after_order = [item.standard_number for item in items]
         elapsed = int((time.monotonic() - started) * 1000)
         stats = {
             "sites_total": len(outcomes),
             "sites_ok": sum(1 for o in outcomes if o.ok),
             "sites_failed": sum(1 for o in outcomes if not o.ok),
             "items": len(items),
+            # 排序前后对比（新增可选字段，向后兼容）：位置变化的条目数 + 头部是否易主
+            "rank_moved": sum(1 for old, new in zip(before_order, after_order) if old != new),
+            "rank_top_changed": int(bool(before_order) and before_order[0] != after_order[0]),
         }
         return AggregateResult(
             query=query,

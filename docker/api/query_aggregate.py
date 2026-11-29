@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import Depends, Query
@@ -32,7 +33,7 @@ _CAPABILITIES = Path(__file__).resolve().parents[2] / "config" / "site_capabilit
 
 
 class AggregateItemView(BaseModel):
-    """聚合结果条目。"""
+    """聚合结果条目（`rank_score`/`rank_reason` 为 R7 新增字段，向后兼容）。"""
 
     standard_number: str
     standard_name: str = ""
@@ -40,6 +41,9 @@ class AggregateItemView(BaseModel):
     status_key: str = ""
     confidence: str
     sources: list[str]
+    # 排序可解释性：rank_score 为加权总分；rank_reason 为机器键（前端三语本地化，不翻译 reason）
+    rank_score: float = 0.0
+    rank_reason: str = ""
 
 
 class AggregateSiteView(BaseModel):
@@ -61,6 +65,30 @@ class AggregateResponse(BaseModel):
     items: list[AggregateItemView]
     sites: list[AggregateSiteView]
     stats: dict[str, int] = {}
+
+
+def _capability_resolver(mgr) -> Callable[[str, str], bool] | None:
+    """构造 DB 感知的可下载性判定器（R7 排序加成用）。
+
+    懒导入 `pilotstd.download.capability_service`：`pilotstd.query` 不得在模块级依赖下载层
+    （避免循环依赖）；导入失败或判定异常一律降级为「不可下载」（不加分、不阻断查询）。
+    """
+    try:
+        from pilotstd.download.capability_service import resolve as resolve_capability
+    except Exception as exc:  # noqa: BLE001 - 能力服务不可用时聚合仍可用
+        logger.warning("aggregate capability service unavailable: %s", exc)
+        return None
+    db = getattr(mgr, "db", None)
+
+    def resolver(number: str, source_site: str) -> bool:
+        """单条判定：异常降级为不可下载（只影响该条 +0.15，不影响查询主链）。"""
+        try:
+            return bool(resolve_capability(number, source_site, db=db).downloadable)
+        except Exception as exc:  # noqa: BLE001 - 单条判定失败只影响该条加分
+            logger.warning("aggregate capability resolve failed for %s: %s", number, exc)
+            return False
+
+    return resolver
 
 
 def _build_service(mgr) -> AggregationService:
@@ -91,6 +119,7 @@ def _build_service(mgr) -> AggregationService:
         config=getattr(mgr, "cfg", None),
         adapter_getter=adapter_getter,
         site_order=site_order,
+        capability_resolver=_capability_resolver(mgr),
     )
 
 

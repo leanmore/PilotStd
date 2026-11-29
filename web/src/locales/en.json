@@ -506,6 +506,11 @@
       "requires_login": "Login required",
       "unsupported": "No adapter"
     },
+    "rank_reason": {
+      "sites": "{n} sites",
+      "downloadable": "Downloadable",
+      "score": "Rank score {score}"
+    },
     "status": {
       "active": "Active",
       "upcoming": "Upcoming",

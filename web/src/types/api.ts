@@ -51,6 +51,10 @@ export interface AggregateItem {
   status_key: string
   confidence: AggregateConfidence | string
   sources: string[]
+  /** R7 排序可解释性：加权总分（后端聚合排序用） */
+  rank_score: number
+  /** R7 排序理由机器键：`<status>[/<N>sites][/downloadable]`，由前端三语本地化 */
+  rank_reason: string
 }
 
 /** 单站检索摘要（ok=false 时 error 非空，供「N 个站点暂不可用」展开） */
@@ -68,6 +72,10 @@ export interface AggregateStats {
   sites_ok: number
   sites_failed: number
   items: number
+  /** R7 排序前后对比（新增可选字段）：位置变化的条目数 */
+  rank_moved?: number
+  /** R7 排序前后对比（新增可选字段）：头部是否易主（0/1） */
+  rank_top_changed?: number
 }
 
 /** 聚合搜索成功响应（关闭时后端返回 409 + {"error": "..."}，不走本结构） */

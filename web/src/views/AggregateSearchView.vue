@@ -25,6 +25,7 @@ import AppLoading from '@/components/ui/AppLoading.vue'
 import AppSelectButton from '@/components/ui/AppSelectButton.vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import DownloadCapabilityTag from '@/components/DownloadCapabilityTag.vue'
+import AggregateRankReason from '@/components/AggregateRankReason.vue'
 
 /** 候选站点上限：与后端 query.aggregate.max_sites 默认一致 */
 const MAX_SITES = 6
@@ -250,6 +251,7 @@ async function runSearch(): Promise<void> {
               <Tag class="agg-status" :severity="statusSeverity(item)" :value="statusText(item)" />
               <Tag class="agg-confidence" :severity="confidenceSeverity(item)" :value="confidenceText(item)" />
               <DownloadCapabilityTag :capability="capabilities[item.standard_number]" />
+              <AggregateRankReason :reason="item.rank_reason" :score="item.rank_score" />
             </div>
             <p v-if="item.standard_name" class="agg-name">{{ item.standard_name }}</p>
             <div class="agg-sources">
@@ -282,6 +284,7 @@ async function runSearch(): Promise<void> {
                 <span class="agg-name">{{ item.standard_name }}</span>
                 <Tag class="agg-status" :severity="statusSeverity(item)" :value="statusText(item)" />
                 <DownloadCapabilityTag :capability="capabilities[item.standard_number]" />
+                <AggregateRankReason :reason="item.rank_reason" :score="item.rank_score" />
               </div>
               <div v-if="!group.items.length" class="agg-group-empty">{{ t('aggregate_search.group_empty') }}</div>
             </template>

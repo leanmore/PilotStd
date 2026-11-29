@@ -506,6 +506,11 @@
       "requires_login": "需登录",
       "unsupported": "无适配器"
     },
+    "rank_reason": {
+      "sites": "{n} 站",
+      "downloadable": "可下载",
+      "score": "排序分 {score}"
+    },
     "status": {
       "active": "现行",
       "upcoming": "即将实施",

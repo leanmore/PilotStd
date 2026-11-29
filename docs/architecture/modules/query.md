@@ -510,6 +510,41 @@ DB11/T 1000-2020（北京）→ dbba（cqis 被排除）；GB/T 1.1-2020 与关�
 | 24 站矩阵 | `scripts/query_aggregate_matrix.py --sites all --live`：72 次探测 0 异常，p50 453ms / p90 1942ms，见矩阵报告 §7 |
 
 
+### 排序模型与可解释性（R7，2026-11-29）
+
+`pilotstd/query/aggregation_ranking.py`（纯函数，可单测；`AggregationService._rank()` 调用）实现
+「先给能直接用的」排序。合并后的条目按加权总分降序排列，同分按标准号升序：
+
+| 因子 | 规则 | 分值 |
+|---|---|---|
+| 置信度（既有契约） | `exact` 恒在 `keyword` 前，保证「查具体标准号时精确命中排第一」不回退 | exact +2.0 |
+| 状态优先 | 现行 > 即将实施 > 未知（中性）> 废止/作废 | active +0.4 / upcoming +0.2 / pending +0.1 / unknown 0 / withdrawn·superseded·voided·expired -0.2 |
+| 多站交叉验证 | 同一标准号多站命中说明可信度更高；3 站及以上封顶 | 2 站 +0.1 / ≥3 站 +0.2 |
+| 可下载性 | 能力表 `downloadable=true`；不可下载**不加负分**，能力服务异常降级为不加分 | +0.15 |
+| 站点权重 | `sources` 中最高权重 × 0.2 | max(weight) × 0.2 |
+
+- **站点权重配置**：`query.aggregate.site_weights`（字典）可覆盖内置默认——gov/官方权威源 1.1~1.3、
+  样例/商业聚合源 0.7~0.9、未登记站点回退 1.0；配置项在内置默认上逐键覆盖，非法值忽略。
+  默认值与 `pilotstd/query/aggregation_ranking.DEFAULT_SITE_WEIGHTS`、
+  `pilotstd/core/config/defaults.FACTORY_DEFAULTS` 一致（测试锁定两处相等）。
+- **可下载性来源**：API 层注入带 DB 的 `pilotstd/download/capability_service.resolve(...)`；
+  未注入时服务内懒加载同一服务（避免 `pilotstd.query` 在模块级反向依赖下载层）。
+- **稳定排序**：`(-rank_score, standard_number)`，同一查询多次调用结果确定。
+- **可解释字段**：`items[]` 新增 `rank_score`（float，保留 4 位小数，向后兼容）与
+  `rank_reason`（字符串机器键，如 `active/3sites/downloadable`）；`status`/`confidence`/`sources`
+  等既有字段不变。
+- **`rank_reason` 语法**：`<status_key>[/<N>sites][/downloadable]`。**Python 侧不写死中文**（G-047），
+  前端 `AggregateRankReason.vue` 按 `/` 分段本地化：zh-CN「现行 / 3 站 / 可下载」、
+  zh-TW「現行 / 3 站 / 可下載」、en「Active / 3 sites / Downloadable」；未知因子原样回显。
+- **排序前后对比**：`stats` 新增（新增键，向后兼容）`rank_moved`（位置变化条目数）与
+  `rank_top_changed`（头部是否易主，0/1）。
+- **不得回退的契约**：聚合默认开启、硬总预算（`total_budget`）、`sites[]` 失败隔离、合并去重与
+  `sources[]` 顺序不变；排序是合并后的纯后处理，不丢结果（默认配置 20 条结果的用例锁定）。
+- **回归锚点**：`tests/test_query_aggregation_ranking.py`（状态/权重/封顶/稳定排序/可下载加成/
+  未知站点/默认配置 20 条）、`tests/test_query_aggregate_api.py`（R7 字段契约）、
+  `web/src/components/AggregateRankReason.test.ts`、`web/src/views/AggregateSearchView.test.ts`。
+
+
 ## 抗造防线：站点巡检与告警（2026-11-29）
 
 pilotstd/query/defense_probe.py（巡检）+ defense_probe_classify.py（内容分类）+ defense_probe_report.py（基线/报告/通知载荷）：
