@@ -31,6 +31,18 @@
 > `tests/unit/query/test_adapter_http_discipline.py`（HTTP 超时/Session 关闭/默认参数）。
 > 详见 `docs/plans/2026-11-25-final-debt-inventory.md` 与 `docs/plans/2026-11-25-deep-scan*.md`。
 
+> **2026-11-29 增量（下载能力表，feat/download-capability）**：后端新增 **4 个测试文件 / 58 例**——
+> `tests/test_download_capability_migration.py`（三表结构 + seed + 幂等 + 映射快照一致）、
+> `tests/test_download_capability_service.py`（resolve 矩阵 / 表缺失兜底 / 缓存 / 批量）、
+> `tests/test_download_capability_api.py`（`GET /api/download/capabilities` 契约与参数边界）、
+> `tests/test_download_engine_capability.py`（engine 接入后与旧代码分支逐例等价、表异常安全网）；
+> 前端新增 2 个测试文件 + 聚合页用例扩充（`web/src/api/downloadCapabilities.test.ts`、
+> `web/src/components/DownloadCapabilityTag.test.ts`、`web/src/views/AggregateSearchView.test.ts`，
+> 合计 27 例）。同批把 `tests/ops/test_probe_scripts.py::health_routes` 的 schema 默认值改为
+> `CURRENT_SCHEMA_VERSION` 动态取值（原先写死 76，每加一版迁移即假失败）。设计见
+> `docs/plans/2026-11-29-download-capability-table-design.md`，行为/表结构见
+> `docs/reference/download-pipeline.md` §9。
+
 > **2026-11-29 增量（适配器解析契约快照，feat/adapter-contract-snapshots）**：新增 **8 个测试文件**
 > / **80 例**——`tests/test_adapter_contract_*.py`（6 站点契约 59 例 + 框架自测 12 例，全离线回放
 > 6 站真实响应）与 `tests/ops/test_capture_adapter_fixtures.py`（9 例，抓取脚本离线逻辑）；

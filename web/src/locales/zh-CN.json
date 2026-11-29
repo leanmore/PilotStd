@@ -499,6 +499,12 @@
       "exact": "精确",
       "keyword": "关键词"
     },
+    "capability": {
+      "downloadable": "可下载",
+      "metadata_only": "仅元数据",
+      "requires_login": "需登录",
+      "unsupported": "无适配器"
+    },
     "status": {
       "active": "现行",
       "upcoming": "即将实施",

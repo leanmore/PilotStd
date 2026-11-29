@@ -19,6 +19,7 @@ import en from '@/locales/en.json'
 import AggregateSearchView from './AggregateSearchView.vue'
 import AppLoading from '@/components/ui/AppLoading.vue'
 import { getAggregateSearch } from '@/api/queryAggregate'
+import { getDownloadCapabilities } from '@/api/downloadCapabilities'
 import type { AggregateResponse } from '@/types/api'
 
 const toast = vi.hoisted(() => ({
@@ -30,8 +31,10 @@ const toast = vi.hoisted(() => ({
 }))
 vi.mock('@/composables/useAppToast', () => ({ useAppToast: () => toast }))
 vi.mock('@/api/queryAggregate', () => ({ getAggregateSearch: vi.fn() }))
+vi.mock('@/api/downloadCapabilities', () => ({ getDownloadCapabilities: vi.fn() }))
 
 const mockedSearch = vi.mocked(getAggregateSearch)
+const mockedCapabilities = vi.mocked(getDownloadCapabilities)
 
 const RESPONSE: AggregateResponse = {
   enabled: true,
@@ -94,6 +97,8 @@ async function doSearch(wrapper: ReturnType<typeof mountView>, keyword = 'GB/T 1
 describe('AggregateSearchView 聚合搜索页', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // 默认能力标注为空（各用例需要徽标时再覆盖）
+    mockedCapabilities.mockResolvedValue({ capabilities: {} })
   })
 
   it('成功后默认渲染合并列表：标准号/名称/状态/置信度/来源站 + 统计摘要', async () => {
@@ -254,6 +259,85 @@ describe('AggregateSearchView 聚合搜索页', () => {
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error.mock.calls[0][0]).toMatchObject({ key: 'aggregate_search.search_failed' })
     expect(wrapper.find('.agg-disabled').exists()).toBe(false)
+  })
+
+  it('结果行展示下载能力徽标：可下载 / 仅元数据 / 无适配器（批量标注一次请求）', async () => {
+    mockedSearch.mockResolvedValueOnce(RESPONSE)
+    mockedCapabilities.mockResolvedValueOnce({
+      capabilities: {
+        'GB/T 1.1-2020': {
+          downloadable: true,
+          type: 'full_text',
+          adapter: 'openstd_download',
+          reason: 'full_text_available',
+          requires_hcno: true,
+        },
+        'GB/T 1.2-2020': {
+          downloadable: false,
+          type: 'unsupported',
+          adapter: '',
+          reason: 'no_adapter_for_std_type',
+        },
+      },
+    })
+    const wrapper = mountView()
+
+    await doSearch(wrapper)
+    await nextTick()
+
+    // 一次批量请求，标准号与来源站按下标对齐（每条的 sources[0]）
+    expect(mockedCapabilities).toHaveBeenCalledTimes(1)
+    expect(mockedCapabilities).toHaveBeenCalledWith(
+      ['GB/T 1.1-2020', 'GB/T 1.2-2020'],
+      '/aggregate',
+      ['std_gov', 'dbba'],
+    )
+    const items = wrapper.findAll('.agg-item')
+    expect(items[0].find('.agg-capability').text()).toBe('可下载')
+    expect(items[1].find('.agg-capability').text()).toBe('无适配器')
+  })
+
+  it('能力标注失败时降级为无徽标：搜索结果照常渲染、不弹错误 toast', async () => {
+    mockedSearch.mockResolvedValueOnce(RESPONSE)
+    mockedCapabilities.mockRejectedValueOnce(new Error('capabilities down'))
+    const wrapper = mountView()
+
+    await doSearch(wrapper)
+
+    expect(wrapper.findAll('.agg-item')).toHaveLength(2)
+    expect(wrapper.findAll('.agg-capability')).toHaveLength(0)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('「按站点分组」视图同样展示下载能力徽标', async () => {
+    mockedSearch.mockResolvedValueOnce(RESPONSE)
+    mockedCapabilities.mockResolvedValueOnce({
+      capabilities: {
+        'GB/T 1.1-2020': {
+          downloadable: true,
+          type: 'full_text',
+          adapter: 'openstd_download',
+          reason: 'full_text_available',
+          requires_hcno: true,
+        },
+        'GB/T 1.2-2020': {
+          downloadable: false,
+          type: 'unsupported',
+          adapter: '',
+          reason: 'no_adapter_for_std_type',
+        },
+      },
+    })
+    const wrapper = mountView()
+    await doSearch(wrapper)
+    await nextTick()
+
+    const toGrouped = wrapper.findAll('.stub-selectbutton button').find(b => b.text() === '按站点分组')
+    await toGrouped!.trigger('click')
+
+    const groups = wrapper.findAll('.agg-group')
+    expect(groups[0].find('.agg-capability').text()).toBe('可下载')
+    expect(groups[1].findAll('.agg-capability').map(tag => tag.text())).toEqual(['可下载', '无适配器'])
   })
 
   it('三语文案来自 locales：en 下标题/按钮为英文且无裸 key', async () => {

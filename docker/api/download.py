@@ -1,7 +1,7 @@
 # 容器//下载脚本—标准文件下载接口
 from typing import Optional
 
-from fastapi import Body, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import Body, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.routing import APIRouter
 from pydantic import BaseModel
 
@@ -83,6 +83,54 @@ class DownloadImportResponse(BaseModel):
     results: list[DownloadResultItem]
 
 
+class DownloadCapabilityItem(BaseModel):
+    """单条标准的下载能力：能否下载、下载类型、适配器与判定原因。
+
+    `requires_hcno` 是 GB 全文下载的已知边界（openstd 必须先从搜索页取 hcno）；
+    `reason` 是稳定机器键（前端按 `type` 走 i18n，不翻译 reason）。
+    """
+
+    downloadable: bool
+    type: str
+    adapter: str = ""
+    reason: str = ""
+    requires_hcno: bool = False
+
+
+class DownloadCapabilitiesResponse(BaseModel):
+    """批量能力标注响应：标准号 → 能力（键即请求里的标准号，原样回显）。"""
+
+    capabilities: dict[str, DownloadCapabilityItem]
+
+
+# 批量标注上限：聚合/收藏页一次最多几百条；超限显式 400 而不是静默截断
+_CAPABILITIES_MAX_NUMBERS = 200
+
+
+@router.get("/api/download/capabilities", response_model=DownloadCapabilitiesResponse)
+def get_download_capabilities(
+    numbers: str = Query(..., min_length=1, max_length=8000, description="comma separated standard numbers (max 200)"),
+    source_sites: str = Query(
+        "", max_length=8000, description="comma separated source sites, aligned with numbers by index"
+    ),
+    mgr=Depends(get_manager_dep),
+):
+    """批量标注标准号的可下载性（**纯读**：不写库、不下载、不发起任何网络请求）。"""
+    from pilotstd.download.capability_service import batch_resolve
+
+    parsed_numbers = [n.strip() for n in numbers.split(",") if n.strip()]
+    if not parsed_numbers:
+        # i18n-allow: API error 字段的中文契约文案（与既有下载端点同口径）
+        raise HTTPException(422, "numbers 不能为空")
+    if len(parsed_numbers) > _CAPABILITIES_MAX_NUMBERS:
+        # i18n-allow: API error 字段的中文契约文案
+        raise HTTPException(400, f"numbers 最多 {_CAPABILITIES_MAX_NUMBERS} 个")
+    parsed_sites = [s.strip() for s in source_sites.split(",")] if source_sites else []
+    # 能力表缺失/未命中由 capability_service 内部回退到代码规则，不改变下载链行为
+    capabilities = batch_resolve(parsed_numbers, parsed_sites, db=getattr(mgr, "db", None))
+    return {"capabilities": {number: cap.to_api() for number, cap in capabilities.items()}}
+
+
 @router.post("/api/download", response_model=DownloadBatchResponse)
 @require_role("admin")
 def download_standards(
@@ -93,9 +141,7 @@ def download_standards(
 ):
     """批量下载标准文件。"""
     # 更新管道：进入下载阶段（失败只记日志，不阻断）
-    safe_update_step(
-        mgr.pipeline_store, run_id, "download", "running", 40, step_results={"count": len(numbers)}
-    )
+    safe_update_step(mgr.pipeline_store, run_id, "download", "running", 40, step_results={"count": len(numbers)})
 
     try:
         tasks, stats = mgr.download_by_numbers(numbers)

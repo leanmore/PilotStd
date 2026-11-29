@@ -211,3 +211,9 @@ from ._migrate_v75_validity_queue import (  # noqa: E402, F401
 from ._migrate_v76_validity_check_log import (  # noqa: E402, F401
     _migrate_v76_validity_check_log,
 )
+
+# 第七十七版：可下载站点 / 下载类型 / 站点能力矩阵三表 + seed（供聚合页标注可下载性；
+# 设计见 docs/plans/2026-11-29-download-capability-table-design.md）
+from ._migrate_v77_download_capability import (  # noqa: E402, F401
+    _migrate_v77_download_capability,
+)

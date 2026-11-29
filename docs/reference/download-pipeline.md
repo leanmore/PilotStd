@@ -356,15 +356,17 @@ A + B + C 叠加 = **下载链长时间全量失败**：现场 2026-09-24~26 连
 
 > 本节承载 2026-10-16 的下载可达性缺陷（外部使用方通过 `POST /api/download/import` 报入）。
 
-### 7.1 `_find_adapter` 的四步顺序（`engine.py`）
+### 7.1 `_find_adapter` 的三步顺序（`engine.py`，v0.227.0 起走能力服务）
 
 | 顺序 | 判据 | 命中结果 |
 |---|---|---|
 | 1 | `task.source_site` **精确等于**某适配器 `site_name` | 该适配器（供手工/GUI 显式指定） |
-| 2 | `_QUERY_TO_DOWNLOAD_SITE` 映射表（当前**唯一一条**：`std_gov → openstd_download`） | `openstd_download` |
-| 3 | **标准性质**：`is_gb_code(raw_code)` 为真（GB 类） | `openstd_download` |
-| 4 | `adapter.can_handle(task)` 兜底 | 实现为 `source_site == "openstd_download"`，故当前恒不命中 |
-| — | 四步全落空 | `None` + `_no_adapter_message(task)` |
+| 2 | `capability_service.resolve(number, source_site)`：能力表（v77）优先，未命中回退代码规则；GB 家族按**标准性质**判定 | 能力里的适配器名（未注册则继续下一步） |
+| 3 | `adapter.can_handle(task)` 兜底 | 实现为 `source_site == "openstd_download"` |
+| — | 三步全落空 | `None` + `_no_adapter_message(task)` |
+
+第 2 步的详细矩阵见**第九节**（能力表）；无 DB（如单测直接构造引擎）或表缺失时，
+`capability_service` 内部的代码兜底与旧行为等价：GB/GB/T/GB/Z → `openstd_download`，其余无适配器。
 
 **为什么必须有第 3 步**：`source_site` 是**查询路由的产物**（哪个查询站点先答出来），
 而查询侧共有 24 个适配器（`pilotstd/query/adapters/`，`pilotstd/query/` 全目录不存在
@@ -515,3 +517,72 @@ ASME（`ASME B16.5-2020`）、BPVC 等编号 **38/40 解析不出** → 解析�
   新增编号拼接必须复用，禁止另手拼（否则会回归双前缀/双后缀/BPVC 丢卷册）。
 - 联合标准 `API 579-1/ASME FFS-1`、`ASME A112.18.1/CSA B125.1`：解析两侧可正确识别，但查询 target
   字段模型不承载联合段（`/CSA B125.1`），当前 15/16；若需 16/16 要新增联合标准字段（schema 评估，另批）。
+
+---
+
+## 九、下载能力表：可下载性数据化（v0.227.0，迁移 v77）
+
+> 设计依据：`docs/plans/2026-11-29-download-capability-table-design.md`（DB 表 vs 配置文件的结论）。
+> 目的：聚合搜索结果行直接回答「能不能下载 / 用什么适配器 / 下载类型」，把原先散落在
+> `engine.py` 的 `_QUERY_TO_DOWNLOAD_SITE` 与「GB→openstd」分支变成可运营的数据。
+
+### 9.1 三表（迁移 `_migrate_v77_download_capability.py`）
+
+| 表 | 关键列 | 说明 |
+|---|---|---|
+| `download_site` | `site_key` UNIQUE / `adapter_module` / `enabled` / `base_url` / `rate_limit_per_min` | 一个下载出口一行；当前 seed 仅 `openstd_download` |
+| `download_type` | `type_key` UNIQUE（`full_text` / `metadata_only` / `requires_login` / `unsupported`） | 下载类型字典 |
+| `site_download_capability` | `(site_id, std_type)` UNIQUE / `download_type_id` / `requires_hcno` / `enabled` / `failure_count` | 站点 × 标准类型能力矩阵 |
+
+`schema_version` 76 → **77**（`pilotstd/core/db/_constants.py`）。迁移**幂等且可安全重入**：
+建表全部 `CREATE TABLE/INDEX IF NOT EXISTS`、seed 全部 `INSERT OR IGNORE`——表已存在则跳过，
+重复执行不重复插行；不 DROP/不 ALTER 既有表，回滚风险为零（最坏情况是保留未被读取的三表）。
+
+### 9.2 seed 规则（能力矩阵）
+
+| 标准类型（`std_type`） | 判定 | 下载类型 | requires_hcno | 适配器 |
+|---|---|---|---|---|
+| `GB`（GB / GB/T / GB/Z） | 可下载 | `full_text` | 1 | `openstd_download` |
+| `industry`（HJ/SH/NB/JJG/AQ…）、`db`、`group`、`iso_iec`、`foreign`（ASME/API/ISO…）、`sample`（GSB）、`enterprise`、`unknown` | 不可下载 | `unsupported` | 0 | — |
+
+查询站→下载站映射仍只有一条 `std_gov → openstd_download`（唯一真相源
+`capability_service.QUERY_TO_DOWNLOAD_SITE`）；迁移文件保存该映射的**快照**，由
+`tests/test_download_capability_migration.py` 断言与 engine 现值一致（防 seed 与代码漂移）。
+
+### 9.3 `capability_service.resolve(number, source_site, db)` 行为矩阵
+
+| 输入 | 表命中 | 结果 |
+|---|---|---|
+| GB 家族（任意 `source_site`） | `(openstd_download, GB)` | `downloadable=True, type=full_text, adapter=openstd_download, requires_hcno=True` |
+| 非国标 | `(openstd_download, <分类>)`，或站点未映射 | `downloadable=False, type=unsupported, adapter=""` |
+| 解析不出的标准号 | — | `unsupported`（不猜、不路由） |
+| 表缺失 / 查询异常 / 未命中 | — | **代码兜底**：GB→openstd 全文；其余无适配器（与旧 `engine` 分支等价） |
+
+- 进程内缓存整张矩阵（TTL 60s、按 DB 路径分键、加锁）；未来 admin 写能力后调用
+  `invalidate_cache()` 立即失效（本批无写端点）。
+- `batch_resolve(numbers, source_sites, db)` 返回「标准号 → Capability」；空号/重复号只保留首次。
+
+### 9.4 只读端点
+
+`GET /api/download/capabilities?numbers=<逗号分隔>&source_sites=<逗号分隔，可选>`
+
+- 鉴权：沿用全局 `AuthMiddleware`（登录即可；**只注册 GET，无写方法、不需要 admin**）；
+- `numbers` 必填、最多 200 个（超过 400；空串 422）；`source_sites` 按下标对齐；
+- 响应：`{"capabilities": {"<标准号>": {"downloadable": bool, "type": "...", "adapter": "...", "reason": "...", "requires_hcno": bool}}}`；
+- 纯读：不写库、不下载、零外部网络请求。
+
+### 9.5 engine 接入与「行为不变」
+
+`_find_adapter` 改为：显式 `source_site` 精确匹配 → `capability_service.resolve(...)`（决定适配器名）→
+`can_handle` 兜底。GB 与非国标的路由结果与旧代码分支一致（回归：`tests/test_download_engine_capability.py`，
+含「有 DB（表命中）」与「无 DB（代码兜底）」的逐例等价断言）。**一处有意的边界收口**：
+`std_gov` + 非国标在旧实现里会先命中映射返回 openstd（随后以缺 hcno 失败），现按 `unsupported`
+返回无适配器，与 §7.1「不要把国外标准路由到 openstd」的既定意图一致。
+
+### 9.6 前端徽标
+
+聚合页结果行（合并视图与按站点分组视图）调用上述端点批量标注，展示
+「可下载 / 仅元数据 / 需登录 / 无适配器」徽标（组件 `web/src/components/DownloadCapabilityTag.vue`，
+三语键 `aggregate_search.capability.*`）；标注请求失败**静默降级为不显示徽标**，不打断搜索/收藏/下载动作链。
+回归：`web/src/components/DownloadCapabilityTag.test.ts`、`web/src/views/AggregateSearchView.test.ts`、
+`web/src/api/downloadCapabilities.test.ts`。

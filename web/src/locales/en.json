@@ -499,6 +499,12 @@
       "exact": "Exact",
       "keyword": "Keyword"
     },
+    "capability": {
+      "downloadable": "Downloadable",
+      "metadata_only": "Metadata only",
+      "requires_login": "Login required",
+      "unsupported": "No adapter"
+    },
     "status": {
       "active": "Active",
       "upcoming": "Upcoming",

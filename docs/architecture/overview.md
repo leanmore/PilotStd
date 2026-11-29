@@ -1,6 +1,6 @@
 # PilotStd 项目架构总览
 
-> 最后更新：2026-11-07 | 基于 main 分支最新代码（schema v76 / 21 查询适配器）
+> 最后更新：2026-11-29 | 基于 main 分支最新代码（schema v77 / 21 查询适配器）
 
 ## 技术栈
 
@@ -66,7 +66,7 @@ graph TD
 
     subgraph "持久化"
         SQLiteDB[(pilotstd.db)]
-        Migrations[db/migrations.py v1~v76]
+        Migrations[db/migrations.py v1~v77]
     end
 
     Docker --> Scheduler

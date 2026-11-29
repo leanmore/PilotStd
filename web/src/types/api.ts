@@ -80,8 +80,29 @@ export interface AggregateResponse {
   stats: AggregateStats
 }
 
-// ── 扫描 ──────────────────────────────────────────────
+// ── 下载能力标注（GET /api/download/capabilities，v0.227.0 起）──
+// 契约来源：docker/api/download.py 的 DownloadCapabilitiesResponse。
+// `type` 是稳定机器键（full_text/metadata_only/requires_login/unsupported），
+// 前端按它走 i18n 徽标；`reason` 只用于排查，不翻译。
 
+/** 下载类型：全文可下 / 仅元数据 / 需登录 / 无适配器 */
+export type DownloadCapabilityType = 'full_text' | 'metadata_only' | 'requires_login' | 'unsupported'
+
+/** 单条标准的下载能力（`requires_hcno` 是 GB 全文的已知边界） */
+export interface DownloadCapability {
+  downloadable: boolean
+  type: DownloadCapabilityType | string
+  adapter: string
+  reason: string
+  requires_hcno?: boolean
+}
+
+/** 批量能力标注响应：标准号 → 能力（键即请求里的标准号，原样回显） */
+export interface DownloadCapabilitiesResponse {
+  capabilities: Record<string, DownloadCapability>
+}
+
+// ── 扫描 ──────────────────────────────────────────────
 /** 扫描文件条目 */
 export interface FileItem {
   name: string

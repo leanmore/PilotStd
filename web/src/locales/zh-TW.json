@@ -499,6 +499,12 @@
       "exact": "精確",
       "keyword": "關鍵詞"
     },
+    "capability": {
+      "downloadable": "可下載",
+      "metadata_only": "僅中繼資料",
+      "requires_login": "需登入",
+      "unsupported": "無適配器"
+    },
     "status": {
       "active": "現行",
       "upcoming": "即將實施",
