@@ -3,7 +3,7 @@
 **为什么单独成模块**：42 条 `EventSpec(...)` 声明是纯数据，体量大且与"数据类/工厂/查询"无关；
 混在一起会让 `event_spec.py` 逼近 G-010 的 500 有效行阻断线（实测曾达 486 行）。
 
-**导入方向**：本模块 `from .event_spec import EventSpec` 取数据类；`event_spec.py` 在**声明原位置**
+**导入方向**：本模块从 `event_spec` 取数据类（防御规格在 `event_spec_defense` 单独声明）；
 再导入本模块的 `EVENT_SPECS`（延迟导入）⇒ 无循环问题，且对外 API 不变
 （`from .event_spec import EVENT_SPECS` 继续可用）。
 
@@ -49,8 +49,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         payload_keys=frozenset({"detail_url", "elapsed_ms", "name", "standard_number", "standards"}), security=False,
         branch_by=None, subscribable=True, aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
     EventSpec(key="validity_batch_report", notify_event="batch_summary", content_type="list",
         task_kind="validity_check",
@@ -60,8 +59,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         payload_keys=frozenset({"adapter_status", "changed", "count", "failed"}), security=False, branch_by=None,
         subscribable=True, aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
     EventSpec(key="validity_round_summary", notify_event="batch_summary", content_type="list",
         task_kind="validity_check",
@@ -71,8 +69,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         payload_keys=frozenset({"change_list", "round", "total_changes", "total_checks", "total_failures"}),
         security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
     EventSpec(key="validity_standard_failed", notify_event="anomaly_alert", content_type="text",
         task_kind="validity_check",
@@ -83,8 +80,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         security=False, branch_by=None, subscribable=True,
         aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
     EventSpec(key="validity_system_failed", notify_event="anomaly_alert", content_type="text",
         task_kind="validity_check",
@@ -105,8 +101,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         payload_keys=frozenset({"days_before", "remind_type", "standard_number", "std_name"}), security=False,
         branch_by=None, subscribable=True, aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="time_based",
+        verify="manual", verify_reason="time_based",
     ),
 
     # ── 扫描/导入（3）──
@@ -172,8 +167,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         payload_keys=frozenset({"standards", "total"}), security=False, branch_by=None, subscribable=True,
         aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
 
     # ── 下载（2）──
@@ -226,8 +220,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         payload_keys=frozenset({"error", "failed_items", "total"}), security=False, branch_by=None,
         subscribable=True, aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
 
     # ── 归档（3）──
@@ -301,8 +294,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         payload_keys=frozenset({"count", "source"}), security=False, branch_by=None, subscribable=True,
         aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
     EventSpec(key="announcement_check_complete", notify_event="user_activity", content_type="list",
         task_kind="announce_fetch",
@@ -314,8 +306,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         ),
          security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
     EventSpec(key="announcement_fetch_failed", notify_event="user_activity", content_type="text",
         task_kind="announce_fetch",
@@ -325,8 +316,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         payload_keys=frozenset({"error", "source"}), security=False, branch_by=None, subscribable=True,
         aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
     EventSpec(key="announce_fetch_summary", notify_event="user_activity", content_type="list",
         task_kind="announce_fetch",
@@ -336,8 +326,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         payload_keys=frozenset({"adapters", "has_error", "total_count"}), security=False, branch_by=None,
         subscribable=True, aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
 
     # ── 系统运维（7）──
@@ -348,8 +337,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         payload_keys=frozenset({"backup_path", "error", "size_mb", "success"}), security=False, branch_by=None,
         subscribable=True, aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="time_based",
+        verify="manual", verify_reason="time_based",
     ),
     EventSpec(key="image_update_available", notify_event="anomaly_alert", content_type="text",
         task_kind="image_update",
@@ -453,8 +441,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         ), security=False, branch_by=None,
         subscribable=True, aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
     ),
     EventSpec(key="download_started", notify_event="task_progress", content_type="field_list",
         task_kind="favorite_download",
@@ -548,7 +535,18 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         security=False, branch_by=None,
         subscribable=True, aggregation="aggregate",
 
-        verify="manual",
-        verify_reason="real_chain_only",
+        verify="manual", verify_reason="real_chain_only",
+    ),
+    # 2026-11-29 抗造防线：站点反爬封禁（403/429/验证码）/ 响应超时 / 解析条数骤降的每日巡检告警。
+    # 触发点见站点巡检模块的每日定时入口；异常要立刻知道，不等数秒聚合窗口
+    # （与通知投递失败告警同口径）。默认订阅企微（应用通道优先）。
+    # 抗造防线（2026-11-29）：站点反爬 / 超时 / 解析条数骤降的每日巡检告警（异常立即发，不等聚合窗口）。
+    EventSpec(key="defense_probe_alert", notify_event="anomaly_alert", content_type="text", task_kind="",
+        builder_ref="pilotstd.core.notification._builders_defense:_build_defense_probe_alert_message",
+        i18n_category="notification.system", default_channels=("wechat",), levels=("info", "warning", "error"),
+        module_key="notification.module.system", trigger_file="pilotstd/query/defense_probe.py",
+        payload_keys=frozenset({"alert_count", "checked_at", "sites", "summary", "total"}),
+        security=False, branch_by=None, subscribable=True, aggregation="bypass", verify="manual",
+        verify_reason="time_based",
     ),
 )

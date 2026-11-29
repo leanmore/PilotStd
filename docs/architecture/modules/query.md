@@ -508,3 +508,18 @@ DB11/T 1000-2020（北京）→ dbba（cqis 被排除）；GB/T 1.1-2020 与关�
 | 每站上限 | `query.aggregate.per_site_limit`（默认 10）在合并前截断，避免关键词结果爆炸 |
 | 聚合指标 | 响应新增 `stats`（sites_total / sites_ok / sites_failed / items），供 UI 与观测使用 |
 | 24 站矩阵 | `scripts/query_aggregate_matrix.py --sites all --live`：72 次探测 0 异常，p50 453ms / p90 1942ms，见矩阵报告 §7 |
+
+
+## 抗造防线：站点巡检与告警（2026-11-29）
+
+pilotstd/query/defense_probe.py（巡检）+ defense_probe_classify.py（内容分类）+ defense_probe_report.py（基线/报告/通知载荷）：
+
+| 项 | 实现 |
+|---|---|
+| 调度 | docker/scheduler.py 注册 defense_probe 每日 cron（默认 08:00；配置可关/可改），执行函数惰性导入 |
+| 探测 | 抽样站点（默认 std_gov/cssn/csres/hbba/jjg/ttbz）做「可达性 + 标准号查询」双段探测；单站超时 15s |
+| 异常分类 | locked_403 / locked_429 / captcha / 	imeout / count_drop（较基线骤降）/ parse_error / unreachable |
+| 告警 | 事件 defense_probe_alert（ggregation=bypass 立即发，默认订阅企微）；正常静默（
+otify_on_ok 可开） |
+| 报告 | 基线/报告写 data/（JSON），含逐站耗时/分类/告警；离线脚本 scripts/ops/defense_probe.py --dry-run |
+| 测试 | 	ests/test_defense_probe.py（分类/告警规则/传输错误/巡检/cron/消息构造） |

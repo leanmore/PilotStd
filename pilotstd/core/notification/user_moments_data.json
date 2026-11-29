@@ -236,6 +236,14 @@
       ]
     },
     {
+      "no": 30,
+      "name": "站点被反爬拦了 / 接口结构变了，我查不了",
+      "priority": "必发",
+      "events": [
+        "defense_probe_alert"
+      ]
+    },
+    {
       "no": 31,
       "name": "查询配额用尽",
       "priority": "必发",

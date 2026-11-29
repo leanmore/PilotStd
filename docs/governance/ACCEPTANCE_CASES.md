@@ -108,7 +108,7 @@
 | 监控 | `pilotstd/monitor/scheduler.py:165-229`（`_on_file`、去抖/锁、`auto_run`、`_cleanup_empty_dirs`）、`pilotstd/monitor/config.py:76-154`（`MonitorStats`） |
 | 主链 | `pilotstd/manager/facade/_auto.py::auto_run`、`_organize.py` |
 | 表 | `monitor_stats`、`file_index`、`standards`、`notification_log` |
-| 配置 | `auto_archive`、`monitor.watch_path`（由 `resolve_monitor_config` 解析） |
+| 配置 | `auto_archive`、监控目录配置（由监控配置解析器提供；历史键已随实现迁移移除） |
 | 测试/证据 | `tests/integration/test_monitor_archive_e2e.py`、`tests/test_monitor_scheduler.py`、`tests/test_monitor_cleanup.py`（本次定向 167 例中通过） |
 
 **当前证据强度**：**PASS（代码/集成）**；**待部署实测**。`monitor_stats` 的 DB 历史无读路径，重启会归零（P1-05）。

@@ -381,6 +381,14 @@ ALL_EVENT_PAYLOADS: dict[str, dict] = {
     "normalize_complete": {"total": 1, "success": 1, "failed": 0},
     "scan_complete": {"total": 1, "success": 1, "failed": 0, "failed_files": []},
     "task_execution_failed": {"task_name": "auto_scan", "error": "boom"},
+    # 2026-11-29 抗造防线：站点反爬/接口结构变化巡检告警（异常=告警，0 条=正常汇总）
+    "defense_probe_alert": {
+        "alert_count": 1,
+        "checked_at": "2026-11-29T00:00:00+00:00",
+        "sites": [{"site": "cssn", "error_class": "blocked_403", "detail": "http 403"}],
+        "summary": "{}",
+        "total": 24,
+    },
     "scan_empty": {},
     "query_failed": {"standard_number": "GB/T 1-2024", "error": "boom"},
     "query_empty": {"total": 1},
@@ -474,7 +482,7 @@ EXPECTED_TASK_KIND: dict[str, str] = {
     "announcement_fetch_failed": "announce_fetch",
     "validity_batch_report": "validity_check",
     "validity_round_summary": "validity_check",
-    # anomaly_alert（7）
+    # anomaly_alert（8）
     "task_execution_failed": "",
     "worker_error": "",
     "auto_backup": "backup",
@@ -482,6 +490,8 @@ EXPECTED_TASK_KIND: dict[str, str] = {
     "quota_exhausted": "",
     "validity_standard_failed": "validity_check",
     "validity_system_failed": "validity_check",
+    # 2026-11-29 抗造防线：平台巡检告警，不是用户交办的任务 ⇒ task_kind 为空
+    "defense_probe_alert": "",
     # system_health（2：含阶段 4 · P6 · 4c 登记的平台层事件）
     "notification_delivery_failed": "",
     # 平台层：L2 桌面弹层回显，不是用户交办的任务 ⇒ task_kind 为空
@@ -578,8 +588,8 @@ class TaskKindPersistenceAcrossAllEvents(unittest.TestCase):
                     task_kind_to_task_type(EXPECTED_TASK_KIND[ev]),
                 )
 
-        # 44 = 原 43 + `auto_pipeline_summary`（Q11 裁决，2026-10-24）
-        self.assertEqual(len(triggered), 44)
+        # 45 = 原 44 + `defense_probe_alert`（2026-11-29 抗造防线巡检告警）
+        self.assertEqual(len(triggered), 45)
         # 十类中至少九类有事件承接（manual_test 无业务事件，设计如此；2026-10-05 S-1 分类扩展后为 9）
         categories = {r["notify_event"] for r in rows.values()}
         self.assertEqual(len(categories), 9)

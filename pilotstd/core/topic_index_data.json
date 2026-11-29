@@ -20,6 +20,7 @@
     "archive_abandoned": "error",
     "task_execution_failed": "error",
     "notification_delivery_failed": "error",
+    "defense_probe_alert": "error",
     "query_failed": "error",
     "archive_failed": "error",
     "announcement_fetch_failed": "error",

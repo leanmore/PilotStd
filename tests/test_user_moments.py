@@ -26,9 +26,9 @@ def _docker_event_keys() -> set[str]:
 
 
 class TestMomentList:
-    def test_moment_count_is_37(self):
-        """Docker 侧用户时刻 = 37（原 36 + 2026-10-24 新增「一键处理」时刻 #38）。"""
-        assert len(USER_MOMENTS) == 37
+    def test_moment_count_is_38(self):
+        """Docker 侧用户时刻 = 38（原 37 + 2026-11-29 抗造防线新增 #30「站点被封/接口变化」）。"""
+        assert len(USER_MOMENTS) == 38
 
     def test_moment_numbers_unique_and_positive(self):
         numbers = [m.no for m in USER_MOMENTS]

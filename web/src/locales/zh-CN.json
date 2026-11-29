@@ -1143,6 +1143,7 @@
       "anomaly_alert": "异常告警",
       "notification_delivery_failed": "通知投递失败",
       "desktop_toast": "桌面提醒",
+      "defense_probe_alert": "抗造防线告警",
       "favorite_abandoned_summary": "收藏放弃汇总",
       "notification_credential_changed": "通知凭证变更",
       "security_login_failed": "登录失败",
