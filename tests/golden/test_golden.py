@@ -88,3 +88,56 @@ def _parse(case: dict) -> tuple:
             attachment_bytes=case["raw_bytes"],
             attachment_filename=case["fixture_path"].name,
         )
+
+
+class TestGoldenNormalization:
+    """锁住 golden 的跨平台归一口径（NEW-47 假红诊断的配套契约）。
+
+    背景：同一份 PDF 在不同平台/不同 `pdfminer` 版本下抽取出的换行、空格、破折号、
+    日期分隔符形态不同；这些差异不改变语义，但会让 golden 在 CI 与本地之间抖动。
+    `_normalize`/`_norm_date` 是唯一的归一口径，本测试保证它不会在重构中静默失效。
+    """
+
+    def test_date_separators_and_padding_are_normalized(self) -> None:
+        # 中文年月日、全角/半角破折号、无前导零都应归一到 ISO 形态
+        assert _norm_date("2026年1月3日") == "2026-01-03"
+        assert _norm_date("2026—01—03") == "2026-01-03"
+        assert _norm_date("2026－1－3") == "2026-01-03"
+        assert _norm_date("2026–01–03") == "2026-01-03"
+
+    def test_non_date_value_falls_back_to_whitespace_collapse(self) -> None:
+        # 非日期文本（如「未标注」）不得被误改，只折叠空白
+        assert _norm_date("  未标注  ") == "未标注"
+
+    def test_std_code_ignores_spaces_and_full_width_slash(self) -> None:
+        # CI 的 PDF 抽取会把 "GSB 02" 抽成 "GSB02"；空格不是标准号语义
+        left = _normalize([{"std_code": "GSB 02-2020"}])
+        right = _normalize([{"std_code": "GSB02—2020"}])
+        assert left[0]["std_code"] == right[0]["std_code"] == "GSB02-2020"
+        assert _normalize([{"std_code": "GB／T 1-2020"}])[0]["std_code"] == "GB/T1-2020"
+
+    def test_std_name_ignores_whitespace(self) -> None:
+        left = _normalize([{"std_name": "WO 3 30"}])
+        right = _normalize([{"std_name": "WO330"}])
+        assert left[0]["std_name"] == right[0]["std_name"]
+
+    def test_free_text_collapses_crlf_and_spaces(self) -> None:
+        # Windows 换行 vs Linux 换行只折叠为单空格，不做其它语义改写
+        got = _normalize([{"remark": "a\r\n   b\tc"}])[0]["remark"]
+        assert got == "a b c"
+
+    def test_items_are_sorted_by_std_code(self) -> None:
+        got = _normalize(
+            [
+                {"std_code": "GB 50016-2014", "std_name": "b"},
+                {"std_code": "ASME B16.5-2020", "std_name": "a"},
+            ]
+        )
+        assert [it["std_code"] for it in got] == ["ASMEB16.5-2020", "GB50016-2014"]
+
+    def test_expected_and_actual_are_compared_on_same_caliber(self) -> None:
+        # 同一语义、不同平台形态的两组数据归一后必须判等（golden 比较的实际用法）
+        actual = [{"std_code": "GSB 02-2020", "std_name": "X Y", "publish_date": "2026年1月3日"}]
+        expected = [{"std_code": "GSB02—2020", "std_name": "XY", "publish_date": "2026-01-03"}]
+        assert _normalize(actual) == _normalize(expected)
+

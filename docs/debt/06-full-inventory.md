@@ -389,6 +389,11 @@ python scripts/audit_design_tokens.py --check    # A=0 B=148 C=588 D=0
 | 8 资源泄漏 + 测试 | 11 | 9 | 🔶 部分 | 5 类泄漏已修；NEW-45 棘轮、NEW-46 [LANG] 清零完成；NEW-43/44 已补 pi/http.ts（8 例）+ _log_scope（7 例）核心路径，其余 28+82 文件属持续补测 |
 | **合计** | **106** | **67** | | 4 批完成 / 4 批部分 / 1 批待部署 |
 
+> **2026-11-29 复核**：本表是 2026-11-24 快照。批次 1（部署验证，自动化部分）与批次 2/4/8 已在
+> 2026-11-25~26 收口；批次 9~13 于 2026-11-26 全部完成（见 `2026-11-25-final-debt-inventory.md` §九）；
+> **NEW-47 于 2026-11-29 闭合**（见本节末「CI 假红诊断能力」）。仍未闭合的仅剩部署人工项（渲染/目录/真实外发
+> 14 项 unverified）与外部阻塞批次 15。证据与逐项处置见 `docs/plans/2026-11-29-p2-cleanup-report.md`。
+
 ### 本轮（2026-11-24）新增完成项
 
 - **批次 5 补齐 4 项**：NEW-19（daily_quota 批量补行）、NEW-20（date_reminder 批量去重）、
@@ -665,7 +670,13 @@ push 到 main 失败时本地 bump 提交仍在，于是 tag 指向孤儿提交�
 2. `test-backend` 增加 `pytest --last-failed` 二次尝试（仅重跑已失败用例，失败仍红）；
 3. 若仍无法定位，再排查缓存/资源差异。
 
-**状态**：已登记（P2），触发条件＝下次再遇无法定位的 test-backend 红；处置口径见 `docs/ci-lessons.md`。
+**状态：已闭合（2026-11-29）**。落地：`.github/workflows/ci.yml` `test-backend` 首跑失败 → 只重跑失败
+nodeid 一次（真失败仍红）→ `Backend failures summary` 始终写 step summary；golden 跨平台归一口径由
+`tests/golden/test_golden.py::_normalize`/`TestGoldenNormalization` 锁定（提交 `8bccbc6d`/`cadbf103` 起）。
+**2026-11-29 加固**：nodeid 解析抽为 `scripts/ci_failed_nodes.py`（`tests/test_ci_failed_nodes.py` 覆盖
+模块级/测试类/参数化/含空格），重跑改用 bash 数组按行传递——修掉「本仓约 250 个含空格参数化 nodeid 被
+shell 词分割 → 重跑命令报错、真 flake 仍红」的缺口；summary 增加 `RETRY_OUTCOME` 区分 flake 已消化/真失败
+（`tests/test_ci_backend_flake_guard.py` 增 3 例静态契约）。处置口径见 `docs/ci-lessons.md`、`gates.md` G-031 段。
 
 ### 批次 12 执行后的阻断项状态更新（2026-11-26）
 

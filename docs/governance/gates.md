@@ -72,6 +72,7 @@
   2. **原文件 ≤500 行**：原文件的有效代码行 ≤500
 - **拆分证据不校验质量**：空模块/占位文件也视为证据，拆分质量由 PR Review 把关
 - **执行方式**：`python scripts/check_g_010_code_size.py`
+- **2026-11-29 基线收紧（NEW-45 余项）**：`scripts/g010_warn_baseline.json` 按实测收紧 2 条——`web/src/views/TaskView.vue` 475→472、`pilotstd/manager/facade/_organize.py` 436→417；复跑 `[STALE]` 0 条、`PASS`。
 
 ### G-015：相对导入检查
 
@@ -111,6 +112,8 @@
 **2026-11-26 批次 14 验收补记**：`scripts/ops/probe_pending_paths.py` 的 `mass_delete_guard` 判据改为「缺失行已全部标 `file_missing` → 幂等 no-op → PASS」，批次 12 后不再误报阻断；实测 `probe_v0207 11/11`、`probe_all 45 通过/0 失败`、`probe_batch1 10 通过/0 失败`。
 
 **2026-11-26 NEW-47 补记**：`.github/workflows/ci.yml` 的 `test-backend` 改为「首跑失败→只重跑失败用例一次→summary always 写 step summary」；真失败仍红（`tests/test_ci_backend_flake_guard.py` 锁定）。
+
+**2026-11-29 NEW-47 加固补记**：nodeid 解析抽到 `scripts/ci_failed_nodes.py`（可单测，`tests/test_ci_failed_nodes.py` 锁定模块级/测试类/参数化三类还原），workflow 改用 `mapfile` + bash 数组按行传递——本仓含空格的参数化 nodeid 约 250 个，旧写法 `pytest $(cat ...)` 会被词分割导致重跑直接报错；summary 增加重试结果（`RETRY_OUTCOME`）以区分「flake 已消化」与「真失败」。配套 `tests/test_ci_backend_flake_guard.py` 增 3 例静态契约。
 
 **2026-11-26 v0.207.0 验收脚本**：新增 `scripts/ops/probe_v0207.py`（只读，自动核对版本/状态口径/数据治理/统计四组共 11 项），配套 `tests/ops/test_probe_v0207.py`（3 例：全绿/旧版本/口径回退）。该脚本不参与任何门禁模式，属部署验收入口。ersion.py 对齐补记**：scripts/version.py 计算版本时同样跳过 infra scope（ci/docs/test/build/ops），与 check_version_bump.py 同口径，避免「版本想 bump / 门禁豁免」互相矛盾。
 

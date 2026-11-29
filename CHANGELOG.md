@@ -1,4 +1,26 @@
 # CHANGELOG
+## v0.216.0 (2026-11-29)
+
+> 版本说明：P2 清理 lane 从 0.213.0 升到 0.216.0（0.214/0.215 预留给并行 lane，避免版本号冲突）。
+
+### Fixed
+- NEW-47 CI 假红诊断加固：失败用例重跑改为按行传递 nodeid（`mapfile` + bash 数组），
+  修复本仓约 250 个含空格参数化 nodeid 被 shell 词分割导致「重跑命令报错、真 flake 仍红」的缺口；
+  `junit` → `pytest` nodeid 解析抽为 `scripts/ci_failed_nodes.py`（可单测）；失败 summary 增加
+  `RETRY_OUTCOME`，区分「flake 已消化」与「真失败」
+
+### Added
+- `tests/test_ci_failed_nodes.py`：nodeid 还原/失败收集/退出码契约 15 例
+- `tests/golden/test_golden.py::TestGoldenNormalization`：锁定 golden 跨平台归一口径 7 例
+  （日期/标准号/名称/CRLF/排序），防 golden 在 CI 与本地之间漂移
+- `docs/plans/2026-11-29-p2-cleanup-report.md`：P2 清理盘点报告（132 项编号域处置 + 每项证据）
+
+### Changed
+- G-010 警告档棘轮基线按实测收紧（`TaskView.vue` 475→472、`_organize.py` 436→417，`[STALE]` 归零）
+- 台账回写：`03-open`（A-27 第一期落地/A-45 测试已补/A-52 计数改为基线唯一事实源/A-55 维持认领）、
+  `04-watch`（V-6/V-16/V-19/V-20 闭合，V-8/V-9/V-17 复核）、`00-global-issues`（G-03/G-25/G-27/G-28/G-33/G-35/G-43 终态）、
+  `06-full-inventory`（NEW-47 闭合）与 `2026-11-25-final-debt-inventory`（§十 复核）
+
 ## v0.215.0 (2026-11-29)
 
 ### Added
