@@ -38,14 +38,7 @@ EXPECTED_JOBS = {
 }
 
 # 有意不进设置页的调度任务（固定周期、无 UI 开关）；差异由下面的解析测试锁定
-<<<<<<< HEAD
-# backup_drill：备份可恢复性演练，由 `monitor.backup_drill.*` 配置文件控制（无前端设置项）
-INTENTIONALLY_NOT_USER_MANAGEABLE = {"auto_backup", "backup_drill"}
-=======
-# `data_reconcile`（0.218.0 数据完整性周巡检）：默认每周日 03:00、默认开启，
-# 无对应前端开关，故不进设置页（只在 `monitor.data_reconcile.*` 配置里可关）。
-INTENTIONALLY_NOT_USER_MANAGEABLE = {"auto_backup", "data_reconcile"}
->>>>>>> 1d924c83 (feat(monitor): 数据完整性周巡检 + SQLite 增长治理)
+INTENTIONALLY_NOT_USER_MANAGEABLE = {"auto_backup", "backup_drill", "data_reconcile"}
 
 
 def _scheduler_cron_jobs() -> set[str]:
