@@ -30,3 +30,20 @@ def test_main_returns_nonzero_on_drift(tmp_path, monkeypatch):
     (docs / "bad.md").write_text("`GET /api/nope-nope`\n", encoding="utf-8")
     monkeypatch.setattr(gate, "DOCS", docs)
     assert gate.main([]) == 1
+
+def test_fix_count_claims_rewrites_numbers_only(tmp_path):
+    """--fix 只改数字与句式无关：capture 组按 expected 重写，其余文本原样。"""
+    from scripts.check_docs_drift import fix_count_claims
+
+    doc = tmp_path / "doc.md"
+    doc.write_text("共 **41 个 router 模块、124 个唯一路径** 与正文。", encoding="utf-8")
+    claim = {
+        "doc": "doc.md",
+        "pattern": r"\*\*(\d+) 个 router 模块、(\d+) 个唯一路径\*\*",
+        "label": "test",
+        "expected": lambda f: (f["m"], f["n"]),
+        "reason": "test",
+    }
+    fixed = fix_count_claims({"m": 46, "n": 137}, claims=(claim,), root=tmp_path)
+    assert fixed == ["doc.md"]
+    assert "46 个 router 模块、137 个唯一路径" in doc.read_text(encoding="utf-8")
