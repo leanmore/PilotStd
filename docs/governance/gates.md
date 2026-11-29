@@ -203,6 +203,11 @@
   - CI：`test-backend` 的 pytest 带 `--cov-report=xml`，随后 `python scripts/generate_coverage_report.py` → `python scripts/check_g_034_coverage_threshold.py`
   - 本地：`bash scripts/check_all.sh --docs`（报告生成后立即执行）
   - 阈值解析实现：`scripts/_coverage_threshold.py`（与生成器共用，避免再次出现四套口径）
+  - **2026-11-29（CI 提速分层）**：`test-backend` 拆 fast/full 两层后，本步骤只在 **full 层**执行
+    （`if: steps.tier.outputs.tier == 'full'`），同时 full 层保留 `--cov-fail-under=45`；
+    fast 层是子集、覆盖率必然低于全量阈值，故不设阈值（否则是结构性假红）。
+    **阈值口径与阻断强度不变**：main push / 每日定时 / PR `ci:full` 标签下仍双重阻断。
+    fast/full 的分层清单与依据见 `scripts/ci_test_tiers.py`（唯一事实来源）与 `docs/ci-lessons.md`。
 
 ### G-050：静默吞错棘轮
 
@@ -655,6 +660,26 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 | `--deep` | Ruff 全量、Mypy、G-020 Vulture、G-038、`--guards` | 否 | 入库产物（CI） |
 | `--all` | `--fast` → `--docs` → `--deep` | 是 | 通用 |
 
+### CI 测试分层：fast / full（2026-11-29 起）
+
+> 分层是**执行方式**变化，不是门禁删除。CI 的 `test-backend` 仍然存在且名称不变（分支保护的
+> 必需 check 依赖 job 名）；变的只是"这次 run 跑哪些测试文件"。
+
+| 层 | 触发 | 内容 | 覆盖率门禁 |
+|----|------|------|-----------|
+| **fast** | PR（未打 `ci:full` 标签） | `scripts/ci_test_tiers.py --tier fast` 列出的门禁自测 + 高风险模块回归（目标 ≤6min） | 不设阈值（子集覆盖必然低于全量）；`test-backend` 内其余静态门禁全跑 |
+| **full** | `main` push、每日 `schedule`、PR 打 `ci:full` 标签、`workflow_dispatch` | 与改造前逐字一致的完整后端集合（`tests/` + 原 `--ignore` 集） | `--cov-fail-under=45` + G-034（与改造前一致） |
+
+- **清单唯一事实来源**：`scripts/ci_test_tiers.py` 的 `GROUPS`（每组写明入选依据）与
+  `REQUIRED_FAST_FILES`（关键回归锚点，`--check` 强制不得移出 fast）；CI 在装依赖前先跑
+  `python scripts/ci_test_tiers.py --check` fail-fast。CI 的 `--ignore` 集与该脚本常量由
+  `tests/test_ci_workflow_contract.py` 逐项比对（漂移即红）。
+- **为什么 PR 可以只跑子集**：fast 层覆盖门禁自身回归与历史事故模块（下载链 / 公告解析 /
+  查询路由 / DB 迁移 / 权限），全量回归由 main push（合并即跑）、夜间定时与合并前 `ci:full`
+  标签补齐 —— 覆盖没有消失，只是不再在每次 PR 上重复付出 18 分钟。
+- **回滚**：把 `test-backend` 的 `Resolve test tier` 步骤固定输出 `full`（或删掉该步骤与
+  fast 分支）即回到改造前行为；`scripts/ci_test_tiers.py` 与契约测试可一并删除。
+
 ### 检查的放置原则：**看它的输入在哪里可靠**
 
 > 一个检查只能放在"它的输入确实存在且有意义"的那一侧。放错会得到**假绿**——
@@ -728,6 +753,7 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 | 版本 | 日期 | 变更说明 |
 |------|------|---------|
+| v2.65 | 2026-11-29 | **CI `test-backend` 分层执行（fast/full）+ 缓存 + 可观测性（门禁执行方式变更，非删除门禁）**：`test-backend` 拆两层而**job id/名称不变**（分支保护必需 check 仍是 `test-backend`）——PR 默认跑 `fast`（门禁自测 + 高风险模块回归，目标 ≤6min），`main` push / 每日 `schedule` / PR 打 `ci:full` 标签跑 `full`（与改造前逐字一致的完整后端集合，含 `--cov-fail-under=45`）。分层清单与依据的**唯一事实来源**是 `scripts/ci_test_tiers.py`（`GROUPS` 逐组写明入选理由，`--check` 锁定 fast⊆full、组间无重叠、关键回归锚点 `REQUIRED_FAST_FILES` 不得移出、文件数预算）；`tests/test_ci_workflow_contract.py` 把 job 名集合、full 层门禁参数、ci.yml 忽略集与脚本常量的一致性、schedule/并发组、缓存键、可观测性接线全部钉成静态契约。**门禁强度**：G-034 覆盖率阈值改为只在 full 层断言（fast 子集覆盖率必然低于全量阈值，判定会结构性假红），阈值口径与阻断时机（main push/定时/`ci:full`）不变；其余 `test-backend` 内静态门禁（G-008/009/010/011/025/028/039/051/052、vulture、G-038 ruff）两层全跑。**缓存**：setup-python 的 `cache-dependency-path` 显式列全安装入口（原先默认键不覆盖 `docker/requirements-docker.txt`）、补 `test-gui-coverage`/`frontend-e2e` 的 pip 缓存、`frontend-e2e`/`docker` 补 pnpm store 缓存并把 pnpm 安装前移到 setup-node 之前。**并行/触发**：并发组并入 `github.event_name`（避免新增的夜间 schedule 取消正在跑的 main 发布 run）；schedule 下与事件范围相关的作业显式跳过。**可观测性**：`test-backend` 加 `--durations=20` 与 `scripts/ci_timing_summary.py`（阶段耗时 / 慢测试 top20 / fast 预算判定写 `$GITHUB_STEP_SUMMARY`）。分片：保留 `-n auto`，**不引入 pytest-split**（理由见 `docs/ci-lessons.md`：单 runner 内 xdist 已并行，跨 job 分片要付重复安装 + 覆盖率合并成本，收益不抵复杂度）。教训见 `docs/ci-lessons.md` 同日节。 |
 | v2.64 | 2026-11-29 | **登记数据完整性周巡检运维脚本（非门禁）**：新增 `scripts/ops/data_reconcile.py`（`--dry-run` 零写入 / `--fix-safe` 可逆低风险修复 / `--vacuum` 手动 VACUUM 守卫），实现在 `pilotstd/monitor/data_reconcile.py`、`reconcile_checks.py`、`db_health.py`；周巡检接入 `docker/scheduler.py`（`data_reconcile`，默认每周日 03:00，`monitor.data_reconcile.*` 可关）与 admin 只读/手动端点（`GET /api/monitor/data-reconcile/report`、`POST /api/monitor/data-reconcile/run`、`GET /api/monitor/db-health`、`POST /api/monitor/db-health/vacuum`）。VACUUM **不进 cron**，前置守卫＝备份存在 + 写锁探测（`BEGIN IMMEDIATE`）通过。新增通知事件 `data_reconcile_alert`（i18n 三语 + EventSpec + 构建器 + 用户时刻显式例外）。验证：`tests/test_monitor_data_reconcile.py` + `tests/test_monitor_db_health.py`（21 例，含四组正反例/通知载荷/cron/API 权限/VACUUM 成功与三条失败路径/dry-run 零写）。 |
 | v2.63 | 2026-11-29 | **版本号前跳语义修复（CI `version` job，真实红）**：并行车道集成使 main 的 `VERSION` 从 `v0.215.0` 前跳到 `0.224.0`，旧 `bump_version.py --check` 只接受「按提交计算出的期望值 0.216.0」→ 合法前跳被判失败、无法打 tag/发镜像。改为**仓库 VERSION 为权威**：`scripts/version.py` 新增 `resolve_release_version()`（前跳合法/回退非法/同版本无变更不算 bump）+ `--release` 模式；`scripts/bump_version.py` 的 `--check` 改为发布三要素校验（VERSION>tag、CHANGELOG 顶部条目、`__init__.__version__` 一致）且 `--apply` 不再把前跳版本写回旧值；`ci.yml` 的 Bump/Verify/tag 三步同批改口径。回归 `tests/test_version_forward_jump.py`（纯函数 + 文件层 + CLI + workflow 静态契约）与 `tests/test_ci_version_tag_step.py` 更新；教训见 `docs/ci-lessons.md`。 |
 | v2.61 | 2026-11-21 | **新增 G-055 设计令牌门禁（棘轮）**：`scripts/check_design_tokens.py` + 基线 `scripts/design_token_baseline.json`（611 条目 / 18 组；A 0 / B 115 / C 628）。规则：A 类必须为 0；B/C 类不得超过基线次数；数量减少只提示不阻断；禁止脚本自动更新基线（只能 `--suggest-baseline` 打印候选、人工提交）。接入 `check_all.sh --fast` 与 CI `test-frontend`。分类复用 `audit_design_tokens.classify()` 避免判定漂移。验证：受控测试 9 例 + 真实仓库三次反证（新增 hex / 新增固定像素 / 新增内联 height 均 exit 1，还原后 exit 0）。 |

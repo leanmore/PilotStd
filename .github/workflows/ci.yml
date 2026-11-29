@@ -6,6 +6,11 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # 2026-11-29（CI 提速 lane）：每日全量（02:00 Asia/Shanghai = 18:00 UTC）。
+  # PR 只跑 fast 子集（见 scripts/ci_test_tiers.py），full 层由此定时任务 + main push +
+  # PR 的 `ci:full` 标签补齐 —— 分层不得让"只有 PR 才跑的子集"成为唯一覆盖。
+  schedule:
+    - cron: '0 18 * * *'
   workflow_dispatch:
     inputs:
       override_version:
@@ -20,8 +25,10 @@ on:
 #     ① 分支/PR 推送不再与 main 抢同一个槽位（原先共享全局组，会互相阻塞）；
 #     ② 同一 ref 内取消被取代的旧 run → 新推送立即开跑（排队≈0），代价是该旧 run 无完整结论
 #        （其提交会被下一次 run 的检出覆盖验证；本仓库 bump 提交不触发 workflow，无额外冲突）。
+# 2026-11-29（CI 提速 lane）：group 再并入 `github.event_name` —— 新增的 schedule 与 main push
+#   同 ref（refs/heads/main），若共组则夜间全量会 cancel 正在跑的发布 run（version/docker 被腰斩）。
 concurrency:
-  group: ci-cd-${{ github.ref }}
+  group: ci-cd-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -52,6 +59,11 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+          # ruff/mypy 按需 pip 安装；缓存键绑 requirements-dev.txt + pyproject.toml（真实变更入口），
+          # 避免默认键（仅仓库根 requirements.txt/pyproject.toml）在依赖变更时不刷新。
+          cache-dependency-path: |
+            requirements-dev.txt
+            pyproject.toml
 
       - name: G-038 — 历史遗留错误清零（Ruff+Mypy+裸noqa）
         run: |
@@ -60,24 +72,69 @@ jobs:
 
   # ════════════════════════════════════════════════════════════════
   # Job 1: 后端测试
+  #   2026-11-29（CI 提速 lane）把本作业拆成两层，**检查名称不变**（job id 与 name 都未改，
+  #   分支保护的必需 check 仍是 `test-backend`）：
+  #     fast —— PR 默认层：门禁自测 + 高风险模块回归，目标 ≤6min（清单与依据见
+  #             scripts/ci_test_tiers.py 的 GROUPS，单一事实来源）；
+  #     full —— main push / 每日定时 / PR 打 `ci:full` 标签 / workflow_dispatch：跑改造前
+  #             逐字一致的完整后端集合（含 --cov-fail-under=45 与 G-034 覆盖率阈值）。
+  #   分层只裁剪"一次运行跑哪些文件"：不删任何断言、不放宽忽略集、不降阈值口径。
   # ════════════════════════════════════════════════════════════════
   test-backend:
     needs: [lint-fast]
     runs-on: ubuntu-latest
+    # 全量层 ~18min；此前无 timeout（挂死会占满 6h 默认上限），加 35min 兜底。
+    timeout-minutes: 35
+    # 供 test-gui-coverage 判断是否有后端 coverage-data 可合并（fast 层不产覆盖率）。
+    outputs:
+      tier: ${{ steps.tier.outputs.tier }}
     steps:
       - uses: actions/checkout@v5
+
+      # 分层决议：PR（未打 ci:full）跑 fast；其余事件（push main / schedule / dispatch /
+      # 带标签的 PR）跑 full。分支保护依赖 job 名，故 check 名不变、判定逻辑放在步骤内。
+      - name: Resolve test tier
+        id: tier
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && \
+             [ "${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}" != "true" ]; then
+            echo "tier=fast" >> "$GITHUB_OUTPUT"
+            echo "测试层: fast（PR 子集，目标 ≤6min；打 ci:full 标签跑全量）"
+          else
+            echo "tier=full" >> "$GITHUB_OUTPUT"
+            echo "测试层: full（main push / 每日定时 / ci:full 标签 / 手动触发）"
+          fi
 
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+          # 缺省缓存键只覆盖仓库根的 requirements.txt/pyproject.toml，而本作业安装的是
+          # docker/requirements-docker.txt + requirements-dev.txt → 依赖变更时缓存键不动、
+          # 命中陈旧缓存。显式列出全部安装入口，键随真实依赖变化。
+          cache-dependency-path: |
+            docker/requirements-docker.txt
+            requirements-dev.txt
+            requirements.txt
+            pyproject.toml
+
+      - name: Timing start
+        run: python scripts/ci_timing_summary.py mark "job start"
+
+      # 分层契约（纯静态，~0.1s）：fast ⊆ full、无组间重叠、关键回归锚点仍在 fast、
+      # 文件数不超预算。配置漂移在这里 fail-fast，而不是等到某次 PR 反馈变慢才发现。
+      - name: Tier contract check
+        run: python scripts/ci_test_tiers.py --check
 
       - name: Install dependencies
         run: |
           pip install -r docker/requirements-docker.txt
           pip install -r requirements-dev.txt
           pip install -e .
+
+      - name: Timing — deps done
+        run: python scripts/ci_timing_summary.py mark "deps"
 
       - name: Forbid production imports from test modules
         run: |
@@ -154,7 +211,10 @@ jobs:
 
       # U37: 先 collect 一次，1 分钟内暴露 import/collection 错误；参数与
       # 下面 Run backend tests 的 --ignore 集保持一致。
+      # 2026-11-29（CI 提速）：本步骤只在 full 层跑 —— fast 层的 pytest 本身在启动阶段就会
+      # 以同样的速度暴露 collection 错误，为 PR 预算省掉 ~20~30s（不是放弃检查，失败面相同）。
       - name: Backend test collection (fail fast)
+        if: steps.tier.outputs.tier == 'full'
         env:
           STANDARD_ROOT: /tmp/standards
           SUPERUSER: superadmin
@@ -172,11 +232,14 @@ jobs:
             --ignore=tests/test_platform_notify.py \
             --ignore=tests/test_monitor.py \
             --ignore=tests/test_query.py \
+            --ignore=tests/test_ci_scan_fix.py \
             --deselect "tests/test_core.py::TestFileUtils::test_safe_move_and_copy" \
-            --deselect "tests/test_cli.py::TestCLIMove::test_cmd_move" \
-            --ignore=tests/test_ci_scan_fix.py
+            --deselect "tests/test_cli.py::TestCLIMove::test_cmd_move"
 
-      - name: Run backend tests
+      - name: Timing — guards done
+        run: python scripts/ci_timing_summary.py mark "guards"
+
+      - name: Run backend tests (${{ steps.tier.outputs.tier }} tier)
         id: backend-tests
         # NEW-47：单测失败不再直接判 job 红，交给「Retry failed backend tests once」再跑一次失败用例；
         # 真失败会第二次仍红（不掩盖），只有间歇性 flake 被这一次重试消化。
@@ -185,25 +248,47 @@ jobs:
           STANDARD_ROOT: /tmp/standards
           SUPERUSER: superadmin
           ADMIN_USERNAME: superadmin
+          TIER: ${{ steps.tier.outputs.tier }}
         run: |
           mkdir -p /tmp/standards
-          python -m pytest tests/ -q -rs --tb=short -n auto -p no:pytest-qt \
-            --junitxml=/tmp/backend-report.xml \
-            --cov=pilotstd --cov-report=xml --cov-fail-under=45 \
-            --timeout=60 --timeout_method=signal \
-            --ignore=tests/gui/ \
-            --ignore=tests/test_regression_architecture.py \
-            --ignore-glob="*test_ui*.py" \
-            --ignore=tests/test_scan_misc.py \
-            --ignore=tests/test_groups23_remaining.py \
-            --ignore=tests/test_last_push.py \
-            --ignore=tests/test_unified_progress.py \
-            --ignore=tests/test_platform_notify.py \
-            --ignore=tests/test_monitor.py \
-            --ignore=tests/test_query.py \
-            --deselect "tests/test_core.py::TestFileUtils::test_safe_move_and_copy" \
-            --deselect "tests/test_cli.py::TestCLIMove::test_cmd_move" \
-            --ignore=tests/test_ci_scan_fix.py
+          # 两层共用参数（逐字保留改造前口径）：-rs 跳过明细、-n auto xdist、junit（重试与
+          # 失败报告依赖它）、单测 60s 超时；新增 --durations=20 供观测（慢测试 top20 进日志）。
+          ARGS=(-q -rs --tb=short -n auto -p no:pytest-qt
+                --junitxml=/tmp/backend-report.xml
+                --timeout=60 --timeout_method=signal
+                --durations=20)
+          if [ "$TIER" = "fast" ]; then
+            # fast：分层唯一事实来源 scripts/ci_test_tiers.py（分组依据见其 GROUPS）。
+            # 不收集覆盖率：fast 子集覆盖率必然低于全量阈值，且 cov 插桩会让 PR 预算多付
+            # ~15%；覆盖率门禁（--cov-fail-under=45 + G-034）完整保留在 full 层。
+            mapfile -t TIER_PATHS < <(python scripts/ci_test_tiers.py --tier fast)
+            if [ "${#TIER_PATHS[@]}" -lt 50 ]; then
+              echo "::error::fast 分层清单异常（${#TIER_PATHS[@]} 个文件），拒绝降级为全量/无参数运行"
+              exit 1
+            fi
+            echo "fast 层：${#TIER_PATHS[@]} 个测试文件（full 层为全量 + 覆盖率阈值）"
+            ARGS+=("${TIER_PATHS[@]}")
+          else
+            ARGS+=(--cov=pilotstd --cov-report=xml --cov-fail-under=45 tests/
+                   --ignore=tests/gui/
+                   --ignore=tests/test_regression_architecture.py
+                   --ignore-glob="*test_ui*.py"
+                   --ignore=tests/test_scan_misc.py
+                   --ignore=tests/test_groups23_remaining.py
+                   --ignore=tests/test_last_push.py
+                   --ignore=tests/test_unified_progress.py
+                   --ignore=tests/test_platform_notify.py
+                   --ignore=tests/test_monitor.py
+                   --ignore=tests/test_query.py
+                   --ignore=tests/test_ci_scan_fix.py)
+          fi
+          ARGS+=(--deselect "tests/test_core.py::TestFileUtils::test_safe_move_and_copy"
+                 --deselect "tests/test_cli.py::TestCLIMove::test_cmd_move")
+          python -m pytest "${ARGS[@]}"
+
+      - name: Timing — pytest done
+        if: always()
+        run: python scripts/ci_timing_summary.py mark "pytest"
 
       # NEW-47（2026-11-26）：失败用例转 **step summary + 注解**，并只重跑失败用例一次。
       # 背景：test-backend 在 PR 上间歇性假红，而 Actions 日志需 actions:read 权限（本仓库 token 拿不到，
@@ -280,7 +365,11 @@ jobs:
       # G-034（2026-10-17 接线，体检 A-3/B-1）：报告此前是 2026-08-21 的陈旧快照
       # （62.5%），门禁读旧数等于没接；故在本次 coverage.xml 生成后立即重生成并断言。
       # 阈值唯一来源是 pyproject.toml 的 fail_under；CI 各作业的 --cov-fail-under 是作业级下限。
+      # 2026-11-29（CI 提速分层）：只在 full 层断言 —— fast 是子集，其覆盖率必然低于全量，
+      # 拿全量阈值判 fast 会得到"结构性假红"。覆盖率门禁强度不变：main push / 每日定时 /
+      # ci:full 标签下仍由本步骤 + --cov-fail-under=45 双重阻断。
       - name: G-034 — 覆盖率阈值（重生成报告后断言）
+        if: steps.tier.outputs.tier == 'full'
         run: |
           python scripts/generate_coverage_report.py
           python scripts/check_g_034_coverage_threshold.py
@@ -343,13 +432,31 @@ jobs:
       - name: G-052 — 文档漂移（路由/配置/表名与 docs 对齐）
         run: python scripts/check_docs_drift.py
 
+      # 2026-11-29（CI 提速）：fast 层不收集覆盖率（见 Run backend tests 注释）→ 无 .coverage 可传；
+      # 覆盖率产物只在 full 层产出，GUI 覆盖率合并步骤据此判断是否下载。
       - name: Upload coverage data
+        if: steps.tier.outputs.tier == 'full'
         uses: actions/upload-artifact@v6
         with:
           name: coverage-data
           path: .coverage
           retention-days: 1
           include-hidden-files: true
+
+      # 2026-11-29（CI 提速 lane）可观测性收口：阶段耗时 + 慢测试 top20 落 step summary
+      # （check-run 页面直接可见，不依赖 actions:read 日志权限；慢测试同时由 pytest
+      # --durations=20 打进日志）。报告生成失败只 WARN，不阻断（可观测性不是门禁）。
+      - name: Test timing report (always)
+        if: always()
+        env:
+          TIER: ${{ steps.tier.outputs.tier }}
+          PHASES: /tmp/ci-phases.tsv
+        run: |
+          python scripts/ci_timing_summary.py mark "post-checks"
+          python scripts/ci_timing_summary.py summary \
+            --junit /tmp/backend-report.xml \
+            --phase-file "$PHASES" \
+            --tier "${TIER:-full}" --budget-seconds 360
 
   # ════════════════════════════════════════════════════════════════
   # Job 1b: Linux GUI 覆盖率补充（xvfb + artifact 传递）
@@ -358,6 +465,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [lint-fast, test-backend]
+    # 定时任务只跑「lint + 后端 full」（补齐 PR fast 层的全量覆盖）；GUI/E2E 仍由 PR/push 覆盖，
+    # 不在夜间重复烧 runner。
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v5
 
@@ -365,6 +475,13 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          # 本作业安装 docker/requirements-docker.txt + 若干插件，显式给缓存键
+          # （否则键只跟仓库根文件变化，依赖改动时不刷新）。
+          cache-dependency-path: |
+            docker/requirements-docker.txt
+            requirements.txt
+            pyproject.toml
 
       - name: Install system dependencies for PyQt6
         run: |
@@ -382,7 +499,10 @@ jobs:
             libxcb-xfixes0 \
             xvfb
 
+      # 2026-11-29（CI 提速分层）：后端 coverage-data 只在 test-backend 的 full 层产出；
+      # PR fast 层没有该产物 → 跳过下载（GUI 套件本身照常跑，其覆盖率由 .coverage 重新累积）。
       - name: Download backend coverage
+        if: needs.test-backend.outputs.tier == 'full'
         uses: actions/download-artifact@v7
         with:
           name: coverage-data
@@ -408,15 +528,22 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
+          # 2026-11-29 分层修复：PR fast 层没有后端 coverage-data，GUI 单跑覆盖率必然低于
+          # 全量阈值（51%）→ 该场景只跑测试、不按阈值判红；full 层合并且照旧强制阈值。
+          COV_FAIL_UNDER=0
+          if [ "${{ needs.test-backend.outputs.tier }}" = "full" ]; then COV_FAIL_UNDER=51; fi
           xvfb-run -a -s "-screen 0 1920x1080x24" \
             python -m pytest tests/gui/ -rs \
-              --cov=pilotstd --cov-append \
+              --cov=pilotstd --cov-append --cov-fail-under=$COV_FAIL_UNDER \
               --timeout=60 --timeout_method=signal \
               -v --tb=long -p no:warnings
 
       - name: Report coverage delta
         run: |
-          python -m coverage report --show-missing
+          # 同上：fast 层只看覆盖率报告，不按全量阈值判红。
+          COV_REPORT_FAIL=0
+          if [ "${{ needs.test-backend.outputs.tier }}" = "full" ]; then COV_REPORT_FAIL=51; fi
+          python -m coverage report --show-missing --fail-under=$COV_REPORT_FAIL
 
       - name: Upload merged coverage data
         uses: actions/upload-artifact@v6
@@ -433,6 +560,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [lint-fast]
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v5
 
@@ -441,6 +569,10 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+          cache-dependency-path: |
+            docker/requirements-docker.txt
+            requirements.txt
+            pyproject.toml
 
       - name: Install dependencies
         run: |
@@ -477,6 +609,7 @@ jobs:
   security-scan:
     needs: [lint-fast]
     runs-on: ubuntu-latest
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v5
 
@@ -485,6 +618,10 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
+          cache-dependency-path: |
+            docker/requirements-docker.txt
+            requirements.txt
+            pyproject.toml
 
       - name: Install dependencies
         run: |
@@ -511,6 +648,7 @@ jobs:
   test-frontend:
     needs: [lint-fast]
     runs-on: ubuntu-latest
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v5
 
@@ -600,6 +738,7 @@ jobs:
     needs: [lint-fast]
     runs-on: windows-latest
     timeout-minutes: 10
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v5
 
@@ -629,6 +768,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [lint-fast, test-frontend]
     timeout-minutes: 30
+    if: github.event_name != 'schedule'
     env:
       REGISTRY: ghcr.io
       IMAGE_NAME: leanmore/pilotstd
@@ -648,19 +788,30 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          # 2026-11-29（CI 提速）：本作业原先没有 pip 缓存 → 每次冷装 docker 依赖。
+          cache: pip
+          cache-dependency-path: |
+            docker/requirements-docker.txt
+            requirements.txt
+            pyproject.toml
 
       - name: Install Python dependencies
         run: pip install -r docker/requirements-docker.txt
+
+      # pnpm 必须在 setup-node 之前安装：setup-node 的 `cache: pnpm` 需要执行
+      # `pnpm store path` 推断缓存目录，pnpm 缺失会直接报 "Unable to locate executable file: pnpm"。
+      - name: Install pnpm
+        uses: pnpm/action-setup@v5
+        with:
+          version: 9
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v5
-        with:
-          version: 9
+          # 2026-11-29（CI 提速）：pnpm store 缓存，省掉每次 ~30~60s 全量解包。
+          cache: 'pnpm'
+          cache-dependency-path: 'web/pnpm-lock.yaml'
 
       - name: Install frontend dependencies
         working-directory: web
@@ -867,6 +1018,7 @@ jobs:
     runs-on: windows-latest
     # G-CI-003: 985 tests ≈ 18min on windows-2025-vs2026, 25min with safety margin
     timeout-minutes: 25
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v5
 
@@ -875,7 +1027,11 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
-          cache-dependency-path: desktop/requirements-win.txt
+          # 本作业装 desktop/requirements-win.txt + requirements-dev.txt，两个入口都要进缓存键。
+          cache-dependency-path: |
+            desktop/requirements-win.txt
+            requirements-dev.txt
+            pyproject.toml
 
       - name: Install dependencies
         run: |
@@ -926,6 +1082,9 @@ jobs:
   repo-compliance:
     needs: [lint-fast]
     runs-on: ubuntu-latest
+    # 定时任务不跑：本作业各步骤的范围表达式取自 push/PR 事件字段（before / base.sha），
+    # schedule 下为空 → G-029 等会按"范围取值异常"判红（假红）。合规校验仍由 push/PR 覆盖。
+    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v5
         with:
@@ -1235,15 +1394,20 @@ jobs:
         id: rev
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-
+      # 2026-11-29（CI 提速）：pnpm 先装再 setup-node，才能启用 `cache: pnpm`
+      # （setup-node 的 pnpm 缓存需要先能执行 `pnpm store path`）。镜像构建只依赖 `pnpm run build`
+      # 产物，缓存 store 不改变产物内容。
       - name: Install pnpm
         uses: pnpm/action-setup@v5
         with:
           version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+          cache-dependency-path: 'web/pnpm-lock.yaml'
 
       - name: Build frontend
         env:
