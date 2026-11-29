@@ -1,4 +1,4 @@
-# 21 · 通知事件 builder / payload 明细（46 事件）
+# 21 · 通知事件 builder / payload 明细（47 事件）
 
 > 来源：`EventSpec.builder_ref` / `payload_keys` / `trigger_file`，2026-11-07。
 > 渠道矩阵见 `16-notification-matrix.md`；本表补“谁构建、吃什么 payload、从哪触发”。
@@ -38,19 +38,20 @@
 | 31 | `task_execution_failed` | `_build_task_execution_failed_message` | error, task_name | `docker/scheduler.py` |
 | 32 | `quota_exhausted` | `_build_quota_exhausted_message` | quota_limit, reset_time, site_name | `pilotstd/query/daily_quota.py` |
 | 33 | `notification_delivery_failed` | `_build_notification_delivery_failed_message` | channel, consecutive, failures, reason, samples | `pilotstd/core/notification/manager.py` |
-| 34 | `desktop_toast` | `_build_desktop_toast_message` | — | `pilotstd/core/notification_aggregator.py` |
-| 35 | `favorite_created` | `_build_favorite_created_message` | record_id, standard_name, standard_no, user_id | `docker/api/favorites.py` |
-| 36 | `task_progress` | `_build_task_progress_message` | completed, elapsed_minutes, percent, step, task_id, task_name, total | `pilotstd/core/notification/progress_reporter.py` |
-| 37 | `download_started` | `_build_download_started_message` | favorite_id, standard_name, standard_number, user_id | `pilotstd/tasks/favorite_download.py` |
-| 38 | `download_complete` | `_build_download_complete_message` | favorite_id, local_path, standard_name, standard_number, status, user_id | `pilotstd/tasks/favorite_download.py` |
-| 39 | `favorite_abandoned_summary` | `_build_favorite_abandoned_summary_message` | details, reasons, retryable, total | `pilotstd/services/favorite_chain_processor.py` |
-| 40 | `notification_credential_changed` | `_build_notification_credential_changed_message` | changed_keys, from_ip, rules_changed, services | `docker/api/notification_config.py` |
-| 41 | `security_password_changed` | `_build_security_password_changed_message` | from_ip, sessions_revoked, user_id | `docker/api/users.py` |
-| 42 | `security_token_refreshed` | `_build_security_token_refreshed_message` | db_synced, from_ip, rotated_at | `docker/api/settings.py` |
-| 43 | `security_login_failed` | `_build_security_login_failed_message` | failures, from_ip, username, window_seconds | `docker/auth.py` |
-| 44 | `auto_pipeline_summary` | `_build_auto_pipeline_summary_message` | download_success, organize_moved, query_found, scan | `pilotstd/manager/facade/_auto.py` |
-| 45 | `defense_probe_alert` | `_build_defense_probe_alert_message` | alert_count, checked_at, sites, summary, total | `pilotstd/query/defense_probe.py` |
-| 46 | `data_reconcile_alert` | `_build_data_reconcile_alert_message` | db_size_mb, drift_total, groups | `pilotstd/monitor/data_reconcile.py` |
+| 34 | `notification_delivery_recovered` | `_build_notification_delivery_recovered_message` | channel, downtime_seconds, failures | `pilotstd/core/notification/_dispatcher.py` |
+| 35 | `desktop_toast` | `_build_desktop_toast_message` | — | `pilotstd/core/notification_aggregator.py` |
+| 36 | `favorite_created` | `_build_favorite_created_message` | record_id, standard_name, standard_no, user_id | `docker/api/favorites.py` |
+| 37 | `task_progress` | `_build_task_progress_message` | completed, elapsed_minutes, percent, step, task_id, task_name, total | `pilotstd/core/notification/progress_reporter.py` |
+| 38 | `download_started` | `_build_download_started_message` | favorite_id, standard_name, standard_number, user_id | `pilotstd/tasks/favorite_download.py` |
+| 39 | `download_complete` | `_build_download_complete_message` | favorite_id, local_path, standard_name, standard_number, status, user_id | `pilotstd/tasks/favorite_download.py` |
+| 40 | `favorite_abandoned_summary` | `_build_favorite_abandoned_summary_message` | details, reasons, retryable, total | `pilotstd/services/favorite_chain_processor.py` |
+| 41 | `notification_credential_changed` | `_build_notification_credential_changed_message` | changed_keys, from_ip, rules_changed, services | `docker/api/notification_config.py` |
+| 42 | `security_password_changed` | `_build_security_password_changed_message` | from_ip, sessions_revoked, user_id | `docker/api/users.py` |
+| 43 | `security_token_refreshed` | `_build_security_token_refreshed_message` | db_synced, from_ip, rotated_at | `docker/api/settings.py` |
+| 44 | `security_login_failed` | `_build_security_login_failed_message` | failures, from_ip, username, window_seconds | `docker/auth.py` |
+| 45 | `auto_pipeline_summary` | `_build_auto_pipeline_summary_message` | download_success, organize_moved, query_found, scan | `pilotstd/manager/facade/_auto.py` |
+| 46 | `defense_probe_alert` | `_build_defense_probe_alert_message` | alert_count, checked_at, sites, summary, total | `pilotstd/query/defense_probe.py` |
+| 47 | `data_reconcile_alert` | `_build_data_reconcile_alert_message` | db_size_mb, drift_total, groups | `pilotstd/monitor/data_reconcile.py` |
 
 ## 说明
 

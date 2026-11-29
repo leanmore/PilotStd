@@ -315,7 +315,7 @@ class GreySamplingReport(unittest.TestCase):
         self.assertEqual(n2, len(SAMPLES), "stage=2：每条样本应恰好投递 1 次（次数不因投影而变）")
 
 
-# ── 46 事件的最小可用载荷（键取自 01-现状盘点.md §1.2 的"载荷键"实测列）──────
+# ── 47 事件的最小可用载荷（键取自 01-现状盘点.md §1.2 的"载荷键"实测列）──────
 # 用途：表驱动触发全部已注册事件，验证 task_kind / notify_event / content_type 的落库值。
 ALL_EVENT_PAYLOADS: dict[str, dict] = {
     "archive_complete": {"count": 1, "directories": [], "category_stats": {}},
@@ -454,7 +454,7 @@ ALL_EVENT_PAYLOADS: dict[str, dict] = {
 }
 
 
-# ── 46 事件 × **期望 task_kind**（独立期望表，不进 mapping.py，防"同源比较恒真"）────
+# ── 47 事件 × **期望 task_kind**（独立期望表，不进 mapping.py，防"同源比较恒真"）────
 # 设计要点：期望值**逐条手写**，不从 `EVENT_MAPPINGS` 读取——否则 `rows[x] == mapping[x]`
 # 是同源比较，映射表被改错时两边一起变、断言恒真（本批判别力自检时实测踩到并修正）。
 # 映射表侧另有"键集 == ALL_EVENTS + 值域合法"的用例；本表负责"**值正确**"。
@@ -519,7 +519,7 @@ EXPECTED_TASK_KIND: dict[str, str] = {
 
 
 class TaskKindPersistenceAcrossAllEvents(unittest.TestCase):
-    """★ 阶段 2.5a：**46 个已注册事件**的 `task_kind` 落库值正确性（表驱动）。
+    """★ 阶段 2.5a：**47 个已注册事件**的 `task_kind` 落库值正确性（表驱动）。
 
     判据不是"列存在"，而是"**值正确**"：对每个事件触发真实 `send_event`（真库 + 真 builder），
     断言落库的 `task_kind` 等于 `mapping.EVENT_MAPPINGS` 的期望值——两份数据交叉验证

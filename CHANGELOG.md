@@ -1,4 +1,11 @@
 # CHANGELOG
+## v0.226.0 (2026-11-29)
+
+### Added
+- 数据完整性周巡检 + SQLite 增长治理（四组八项对账/周 cron/告警/DB 健康与 VACUUM；见 v0.218.0 明细）
+- 合并 main 后通知事件总数 46 → **47**：main 的 `notification_delivery_recovered` + 本线 `data_reconcile_alert`；事件矩阵 / builder 明细 / 规格测试 / 三语标签 / topic 索引同批对齐
+- 数据完整性周巡检的 `monitor.data_reconcile.*` 与库体积阈值 `monitor.db_size.*` 登记进 `FACTORY_DEFAULTS`（与 `monitor.defense_probe.*` 同口径，G-052 文档漂移门禁可识别这些配置键）
+
 ## v0.225.0 (2026-11-29)
 
 ### Added
@@ -8,11 +15,6 @@
 
 ### Added
 - 适配器解析契约快照（6 站 fixture + 离线结构断言 + 抓取脚本；80 例离线测试）
-
-## v0.223.0 (2026-11-29)
-
-### Added
-- 数据完整性周巡检 + SQLite 增长治理（四组八项对账/周 cron/告警/DB 健康与 VACUUM）
 
 ## v0.218.0 (2026-11-29)
 

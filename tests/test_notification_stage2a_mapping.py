@@ -5,8 +5,8 @@
 
 2a **不接入 `send_event`**，故这里没有"行为变更"判据，只有**表完整性**与**语义**判据：
 
-1. **41 个已注册事件全部有归属**（表驱动，事件清单取自 `events.py::ALL_EVENTS` 本身，
-   而不是手抄的 41 个字符串——手抄会在增删事件时静默失效）；
+1. **47 个已注册事件全部有归属**（表驱动，事件清单取自 `events.py::ALL_EVENTS` 本身，
+   而不是手抄的 47 个字符串——手抄会在增删事件时静默失效）；
 2. **11 个终局事件逐条断言**落在 `task_result` / `task_failure` / `batch_summary`（2026-10-05 S-1 拆分后）；
 3. **未知事件回退**：`notify_event=""`（接入方据此走原有行为，**不得抛错**）；
 4. **字段值域合法**：`notify_event ∈ NOTIFY_EVENTS`、`content_type ∈ CONTENT_TYPES`、
@@ -54,7 +54,7 @@ class TestTableCompleteness(unittest.TestCase):
     """表驱动：事件清单取自 `ALL_EVENT_KEYS`（非手抄），故增删事件时自动生效。"""
 
     def test_all_registered_events_are_mapped(self):
-        """★ 41 个已注册事件**全部**有归属，不得落到 notify_event=""。"""
+        """★ 47 个已注册事件**全部**有归属，不得落到 notify_event=""。"""
         unmapped = [key for key in ALL_EVENT_KEYS if project(key, {}).notify_event == ""]
         self.assertEqual(unmapped, [], f"以下已注册事件未在 EVENT_MAPPINGS 登记: {unmapped}")
 

@@ -4,7 +4,7 @@
 >
 > **2026-11-29 更新（v0.222.0，通知内容颗粒度）**：本文件成文较早（32 事件时代），
 > 事件总数与部分条目已过时；**当前权威清单是 `pilotstd/core/notification/event_spec_data.py`
-> 的 46 个 EventSpec**（逐事件契约以代码 + `scripts/audit_notification_coverage.py` 为准）。
+> 的 47 个 EventSpec**（逐事件契约以代码 + `scripts/audit_notification_coverage.py` 为准）。
 > 本批改动已在下方相关条目就地更新，并在文末追加「2026-11-29 变更记录」。
 
 本文档是 Q20 事件通知系统全量重构的最终产物，记录全部通知事件的标准化规格。

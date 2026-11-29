@@ -336,6 +336,14 @@ def test_cron_registration_defaults_sunday_0300(tmp_path) -> None:
     assert jobs["data_reconcile"] == ("monitor.data_reconcile.cron", "monitor.data_reconcile.enabled")
     assert CONFIG_DEFAULTS["monitor.data_reconcile.enabled"] is True, "默认开启"
     assert CONFIG_DEFAULTS["monitor.data_reconcile.cron"] == "0 3 * * 0", "默认每周日 03:00"
+
+    # 与 JSON 配置默认值（FACTORY_DEFAULTS）保持一致：调用点读 ConfigManager，两处漂移会让
+    # “文档写的默认值”与“实际生效默认值”分叉（2026-11-29 合并 main 时登记进 FACTORY_DEFAULTS）。
+    from pilotstd.core.config.defaults import FACTORY_DEFAULTS
+    from pilotstd.monitor.db_health import CONFIG_DEFAULTS as DB_HEALTH_DEFAULTS
+
+    for key, value in {**CONFIG_DEFAULTS, **DB_HEALTH_DEFAULTS}.items():
+        assert FACTORY_DEFAULTS[key] == value, f"{key} 默认值在 FACTORY_DEFAULTS 与模块间漂移"
     # app.py 必须把 job 函数注册进调度器（否则 cron 有 id 无实现）
     app_src = (ROOT / "docker" / "app.py").read_text(encoding="utf-8")
     tree = ast.parse(app_src)

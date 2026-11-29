@@ -8,7 +8,7 @@
 - 未命中者落到「标题前 8 字符 + `_`」兜底 → **同一事件在不同语言下归入不同分组**，
   跨语言完全不合并；实测 39 事件 × 3 语言中 **65 条**落兜底。
 
-修复后：以 i18n 的**真实标题**为契约（60 个 `.title*` 键实测 46/46 可映射到事件），
+修复后：以 i18n 的**真实标题**为契约（62 个 `.title*` 键实测 47/47 可映射到事件），
 建立「三语标题 → 主题」索引做精确匹配；未命中才退回原简体关键词表。
 """
 
@@ -97,7 +97,7 @@ class TestTrilingualTopicConsistency:
     """核心契约：同一事件的标题在**三种语言**下必须归入同一主题。"""
 
     def test_every_event_maps_to_exactly_one_topic_across_languages(self):
-        """46 事件 × 全部标题变体 × 3 语言 → 每个事件只产生一个主题。"""
+        """47 事件 × 全部标题变体 × 3 语言 → 每个事件只产生一个主题。"""
         pack = _pack(DEFAULT_LANG)
         inconsistent: list[str] = []
         for event in EVENTS:
@@ -199,7 +199,7 @@ class TestTitleIndexContract:
     """索引本身的契约：覆盖面、语言中立性、动态标题处理。"""
 
     def test_index_covers_all_events(self):
-        """索引必须覆盖全部 46 个已注册事件（三语都登记）。"""
+        """索引必须覆盖全部 47 个已注册事件（三语都登记）。"""
         index = NotificationAggregator._title_index_data()[0]
         assert index, "索引为空"
         pack = _pack(DEFAULT_LANG)
