@@ -1,0 +1,16 @@
+{
+ "cases": {
+  "search_tbsca": {
+   "file": "search_tbsca.json",
+   "url": "https://www.ttbz.org.cn/cms-proxy/ms/portal/standardInfo/getPortalStandardList",
+   "http_status": 200,
+   "bytes": 5163,
+   "sha256": "54f5b81ea3e615deae05d87b28c0f19f35930ec5e677ac49406a55a56707e1be",
+   "keyword": "T/BSCA",
+   "kind": "json",
+   "note": "搜索 API（JSON data.rows[] / data.total）",
+   "captured_at": "2026-11-29T07:24:52+00:00"
+  }
+ },
+ "site": "ttbz"
+}

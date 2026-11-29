@@ -78,7 +78,15 @@ class StdGovAdapter(BaseAdapter):
         if resp.status_code != 200:
             return []
 
-        soup = BeautifulSoup(resp.text, "lxml")
+        return self._parse_search_html(search_term, resp.text)
+
+    def _parse_search_html(self, search_term: str, html: str) -> List[QueryResult]:
+        """解析搜索结果页 HTML（**纯函数，不联网**，供契约快照测试离线回放）。
+
+        2026-11-29 从 `_search_multi` 拆出：生产路径默认仍走网络，行为不变；
+        契约测试用固定 fixture 直接调本函数，站点结构变化时能定位到具体 selector。
+        """
+        soup = BeautifulSoup(html, "lxml")
 
         # 结果计数为 0 则无匹配
         nums_div = soup.select_one("div.nums")
@@ -114,9 +122,13 @@ class StdGovAdapter(BaseAdapter):
             # 有"4053.1-2025"和"30000.30-2025"两格式，
             # 统一插入代号与序号间的空格
             std_number = re.sub(r"([A-Z]+(?:/[A-Z]+)?)(\d)", r"\1 \2", raw)
-            # 从_去掉编号前缀得到名称
-            if full_text.upper().replace(" ", "").startswith(std_number.upper().replace(" ", "")):
-                std_name = full_text[len(std_number) :].strip().lstrip("-/ ")
+            # 名称 = 链接全文去掉 en-code 片段。**不能按 len(std_number) 切片**：
+            # 新版页面在标签边界插入分隔空格（"GB / T 35081 -2018"），长度与
+            # std_number（"GB/T 35081-2018"）不等，切片会把年份尾部一起截掉
+            # （2026-11-29 建契约快照时首次暴露，实网该记录的名称曾丢成 "018 …"）。
+            code_text = en_code.get_text(" ", strip=True)
+            if code_text and full_text.upper().startswith(code_text.upper()):
+                std_name = full_text[len(code_text) :].strip().lstrip("-/ ")
             else:
                 std_name = full_text.replace(raw, "", 1).strip().lstrip("-/ ")
         else:

@@ -1,0 +1,16 @@
+{
+ "cases": {
+  "search_gbt_35081": {
+   "file": "search_gbt_35081.html",
+   "url": "http://www.csres.com/s.jsp?keyword=GB/T%2035081",
+   "http_status": 200,
+   "bytes": 9561,
+   "sha256": "0f118c11259ffb77d82365299b3b9d4a6fca90dc2952b66362d793ce1a085b00",
+   "keyword": "GB/T 35081",
+   "kind": "html",
+   "note": "搜索页（GBK 表格 / 详情链接 /detail/）",
+   "captured_at": "2026-11-29T07:24:47+00:00"
+  }
+ },
+ "site": "csres"
+}

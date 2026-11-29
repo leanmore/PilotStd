@@ -155,6 +155,14 @@ class TTBZAdapter(BaseAdapter):
             # i18n-allow: 内部运维日志
             logger.warning("ttbz 响应 JSON 解析失败（站点可能改版），本次返回空结果", exc_info=True)
             return [], 0
+        return self._parse_page_payload(payload)
+
+    def _parse_page_payload(self, payload: Any) -> tuple[list[dict[str, Any]], int]:
+        """解析接口响应壳 `data.rows` / `data.total`（**纯函数，不联网**）。
+
+        2026-11-29 从 `_fetch_page` 拆出，供契约快照测试离线回放：站点把
+        `data.rows` 改名或把 `rows` 从 data 下移走时，契约测试能在具体字段名上失败。
+        """
         body = payload.get("data") if isinstance(payload, dict) else None
         if not isinstance(body, dict):
             return [], 0

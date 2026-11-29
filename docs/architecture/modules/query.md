@@ -523,3 +523,32 @@ pilotstd/query/defense_probe.py（巡检）+ defense_probe_classify.py（内容�
 otify_on_ok 可开） |
 | 报告 | 基线/报告写 data/（JSON），含逐站耗时/分类/告警；离线脚本 scripts/ops/defense_probe.py --dry-run |
 | 测试 | 	ests/test_defense_probe.py（分类/告警规则/传输错误/巡检/cron/消息构造） |
+
+## 解析契约快照（2026-11-29）
+
+为 6 个代表站点建立**离线可回放**的解析契约快照，作为站点改版的**第二道防线**
+（第一道是上一节 `defense_probe` 的在线 `schema_drop`：条数骤降；本快照守「条数不变但结构/字段变了」）：
+
+| 站点 | fixture（`tests/fixtures/adapters/`） | 契约测试 | 输入形态 |
+|------|------|------|------|
+| std_gov | `std_gov/search_gbt_35081.html` | `test_adapter_contract_std_gov.py` | HTML 搜索页（`div.panel.post` / `span.en-code` / `a[tid]` / `time.post-date`） |
+| csres | `csres/search_gbt_35081.html` | `test_adapter_contract_csres.py` | HTML/GBK 表格（「标准编号」表头 / `/detail/` 链接 / `共找到N条`） |
+| cssn | `cssn/search_gbt_35081.json` | `test_adapter_contract_cssn.py` | JSON API（`results[]` / `count` / `next`） |
+| dbba | `dbba/search_db11_1000.json` | `test_adapter_contract_dbba.py` | JSON API（`records[]` / `total`） |
+| ttbz | `ttbz/search_tbsca.json` | `test_adapter_contract_ttbz.py` | JSON API（`data.rows[]` / `data.total`） |
+| api_webstore | `api_webstore/search_api_610.json` | `test_adapter_contract_api_webstore.py` | Coveo JSON（`results[].raw`） |
+
+- **最小解耦**（生产行为不变）：`std_gov._parse_search_html` / `ttbz._parse_page_payload` /
+  `api_webstore._parse_candidates_payload` 由网络函数拆成纯函数；`cssn`/`dbba`/`csres` 的解析函数
+  本就是纯函数，用替身 client 或 patch `pilotstd.query.network.safe_post` 回放，未改代码。
+- **失败信号**：统一 `[契约漂移] <站点>: 选择器 '<sel>' 未命中 / 缺少字段 [...] / 字段「X」期望…实际…`，
+  直接指出改版位置；不做 fixture 全文 diff（避免噪声假红）。
+- **fixture 生成**：`python scripts/ops/capture_adapter_fixtures.py --live`（默认离线 dry-run；
+  1 QPS、UA 轮换、单文件 <300KB 护栏、逐站 `capture_meta.json` 记录 URL/时间/sha256）。
+- **同批修复**：`std_gov` 新布局下名称按 `len(std_number)` 切片导致年份被截（`"018 …"`），
+  改为按 `span.en-code` 文本前缀剥离，契约测试锁定回归。
+- **已知缺口**：详情页解析（`std_gov._parse_meta` / `csres._fetch_detail_replaces`）与 2026-11 现网
+  不符、本次未改；其余 18 个适配器未建契约。详见
+  `docs/plans/2026-11-29-adapter-contract-snapshots.md` §7。
+
+回归：`python -m pytest tests/test_adapter_contract_*.py -q`（71 例，含框架自测；全离线）。

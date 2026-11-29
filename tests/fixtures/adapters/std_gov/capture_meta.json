@@ -1,0 +1,16 @@
+{
+ "cases": {
+  "search_gbt_35081": {
+   "file": "search_gbt_35081.html",
+   "url": "https://std.samr.gov.cn/search/stdPage?q=GB%2FT+35081",
+   "http_status": 200,
+   "bytes": 9217,
+   "sha256": "116d26aa7e9a20c019a6f90fa8e9c2e8269186d7b4d37dd72d2825e994cd9e80",
+   "keyword": "GB/T 35081",
+   "kind": "html",
+   "note": "搜索页（新版 Bootstrap panel / span.en-code / time.post-date）",
+   "captured_at": "2026-11-29T07:25:01+00:00"
+  }
+ },
+ "site": "std_gov"
+}

@@ -1,0 +1,16 @@
+{
+ "cases": {
+  "search_gbt_35081": {
+   "file": "search_gbt_35081.json",
+   "url": "https://www.cssn.net.cn/api/standards/?keyword=GB%2FT+35081",
+   "http_status": 200,
+   "bytes": 45390,
+   "sha256": "c9292872c966170b27ebcc1b5f841b4d3f46549c89f7547fac3a4c239734250e",
+   "keyword": "GB/T 35081",
+   "kind": "json",
+   "note": "搜索 API（JSON results[] / count / next）",
+   "captured_at": "2026-11-29T07:24:49+00:00"
+  }
+ },
+ "site": "cssn"
+}

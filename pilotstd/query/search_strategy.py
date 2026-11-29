@@ -282,14 +282,15 @@ def map_status(text: str) -> str:
 
 
 def ts_to_date(ts: Any) -> str:
-    """毫秒时间戳 → 日期字符串。"""
-    from datetime import datetime
+    """毫秒时间戳 → 日期字符串（固定按中国标准时间 UTC+8，避免 CI/服务器时区漂移）。"""
+    from datetime import datetime, timedelta, timezone
 
     if not ts:
         return ""
     try:
-        return datetime.fromtimestamp(int(ts) / 1000).strftime("%Y-%m-%d")
-    except (ValueError, OSError):
+        china_tz = timezone(timedelta(hours=8))
+        return datetime.fromtimestamp(int(ts) / 1000, tz=china_tz).strftime("%Y-%m-%d")
+    except (ValueError, OSError, OverflowError):
         return ""
 
 

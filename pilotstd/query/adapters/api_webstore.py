@@ -213,6 +213,17 @@ class ApiWebstoreAdapter(BaseAdapter):
     def _search_candidates(self, search_term: str) -> list[QueryResult]:
         """检索并解析候选列表（`aq` 精确过滤优先，提不出代号则回退全文查询）。"""
         payload = self._post(self._build_body(search_term, 0, 10))
+        return self._parse_candidates_payload(payload, search_term)
+
+    def _parse_candidates_payload(
+        self, payload: dict[str, Any] | None, search_term: str = ""
+    ) -> list[QueryResult]:
+        """解析 Coveo 响应壳 `results[].raw`（**纯函数，不联网**）。
+
+        2026-11-29 从 `_search_candidates` 拆出，供契约快照测试离线回放：站点把
+        `results` 改名、或把 `productcode` 等字段从 `raw` 挪到顶层时，契约测试
+        会在具体字段上失败，而不是静默返回空列表。
+        """
         if not payload:
             return []
         results = payload.get("results") or []

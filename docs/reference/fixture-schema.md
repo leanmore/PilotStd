@@ -48,3 +48,22 @@
 - **新增适配器时**：按本 Schema 创建 fixture，确保 `test_parse_result_*` 有数据源
 - **Fixture 文件位置**：统一放在 `tests/fixtures/`，命名为 `<adapter>_<type>_sample.json`
 - **禁止行为**：不应在 fixture 中嵌入 QueryResult 字段名（如 `standard_number`）——那是解析后的格式，fixture 保留原始格式以验证映射逻辑
+
+## 五、解析契约快照 fixture（2026-11-29 新增，第二种约定）
+
+上面 §一~§四 是「单条记录」约定（`tests/fixtures/<adapter>_<type>_sample.json`）。
+2026-11-29 起另加**解析契约快照**约定，用于「整页 / 整响应壳」离线回放，二者并存、互不替代：
+
+| 项 | 约定 |
+|---|---|
+| 位置 | `tests/fixtures/adapters/<site>/search_<case>.html` 或 `.json` |
+| 内容 | **整份真实响应**（HTML 全文 / JSON 完整响应壳，含 `results`/`records`/`data.rows` 等外层字段） |
+| 编码 | 抓取时按站点编码（GBK 等）解码后统一存 UTF-8；JSON 保留原始字段名 |
+| 来源 | 只由 `scripts/ops/capture_adapter_fixtures.py --live` 真实抓取生成；**禁止手写/手改** |
+| 元数据 | 同目录 `capture_meta.json`：url / http_status / bytes / sha256 / captured_at / keyword |
+| 体积 | 单文件 <300KB（脚本硬护栏） |
+| 消费方 | `tests/test_adapter_contract_<site>.py`：结构断言（CSS selector / JSON 字段名 / 解析出的关键字段） |
+| 维护 | 站点改版 → 契约测试报 `[契约漂移]` → 修解析函数 → 重抓并复核 diff → 同批提交 |
+
+方案与站点清单见 `docs/plans/2026-11-29-adapter-contract-snapshots.md`；
+适配器侧事实见 `docs/architecture/modules/query.md` 的「解析契约快照」节。
