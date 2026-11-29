@@ -187,11 +187,24 @@ def test_end_to_end_with_real_pytest_junit(tmp_path: Path) -> None:
         errors="replace",
         check=False,
     )
+    if proc.returncode == 0 or not junit.exists():
+        # 转检查注解：CI 日志不可读时也能定位内层 pytest 的真实失败原因
+        detail = (
+            f"rc={proc.returncode} junit_exists={junit.exists()} "
+            f"stdout={proc.stdout[-300:]} stderr={proc.stderr[-300:]}"
+        ).replace(chr(10), " | ")
+        print(f"::error title=ci-failed-nodes-e2e::{detail}")
     assert proc.returncode != 0, (
         f"样例用例应失败，用于生成失败报告；rc={proc.returncode}"
         f"\nstdout={proc.stdout[-500:]}\nstderr={proc.stderr[-500:]}"
     )
     nodes = mod.failed_node_ids(junit)
+    if (
+        len(nodes) != 1
+        or "::TestRoute::test_route[" not in (nodes[0] if nodes else "")
+        or "API 610-2004]" not in (nodes[0] if nodes else "")
+    ):
+        print(f"::error title=ci-failed-nodes-e2e-nodes::nodes={nodes}")
     assert len(nodes) == 1
     assert "::TestRoute::test_route[" in nodes[0]
     assert "API 610-2004]" in nodes[0]
