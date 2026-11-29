@@ -1154,6 +1154,7 @@
       "notification_delivery_recovered": "通知投递已恢复",
       "desktop_toast": "桌面提醒",
       "defense_probe_alert": "抗造防线告警",
+      "data_reconcile_alert": "数据完整性巡检",
       "favorite_abandoned_summary": "收藏放弃汇总",
       "notification_credential_changed": "通知凭证变更",
       "security_login_failed": "登录失败",

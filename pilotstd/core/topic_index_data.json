@@ -22,6 +22,7 @@
     "notification_delivery_failed": "error",
     "notification_delivery_recovered": "done",
     "defense_probe_alert": "error",
+    "data_reconcile_alert": "error",
     "query_failed": "error",
     "archive_failed": "error",
     "announcement_fetch_failed": "error",

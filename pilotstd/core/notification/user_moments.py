@@ -61,6 +61,9 @@ DECLARED_EVENTS_WITHOUT_MOMENT: tuple[str, ...] = (
     # 2026-11-29 通知颗粒度 P1：投递恢复是**通知系统自身状态**（system_health），
     # 不是"用户交办的一件事"；与 `desktop_toast` 同口径按显式例外登记。
     "notification_delivery_recovered",
+    # 0.218.0 数据完整性周巡检：它是**系统自检**（数据不一致/库体积），不是"用户交办的一件事"，
+    # 故按显式例外登记（与 `desktop_toast` 同口径：不强行塞进某个用户时刻）。
+    "data_reconcile_alert",
 )  # 裁决 1(b) + Q10
 
 # 【次要事件】与某时刻同刻的其它事件：设计 §1.3 的重复 5 + 粒度错配 7，

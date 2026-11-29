@@ -315,7 +315,7 @@ class GreySamplingReport(unittest.TestCase):
         self.assertEqual(n2, len(SAMPLES), "stage=2：每条样本应恰好投递 1 次（次数不因投影而变）")
 
 
-# ── 41 事件的最小可用载荷（键取自 01-现状盘点.md §1.2 的"载荷键"实测列）──────
+# ── 47 事件的最小可用载荷（键取自 01-现状盘点.md §1.2 的"载荷键"实测列）──────
 # 用途：表驱动触发全部已注册事件，验证 task_kind / notify_event / content_type 的落库值。
 ALL_EVENT_PAYLOADS: dict[str, dict] = {
     "archive_complete": {"count": 1, "directories": [], "category_stats": {}},
@@ -389,6 +389,12 @@ ALL_EVENT_PAYLOADS: dict[str, dict] = {
         "summary": "{}",
         "total": 24,
     },
+    # 0.218.0 数据完整性周巡检：漂移总数 + 有漂移的组 + 库体积（单条汇总）
+    "data_reconcile_alert": {
+        "drift_total": 1,
+        "groups": [{"key": "file_index_missing_on_disk", "drift": 1}],
+        "db_size_mb": 12.5,
+    },
     "scan_empty": {},
     "query_failed": {"standard_number": "GB/T 1-2024", "error": "boom"},
     "query_empty": {"total": 1},
@@ -448,7 +454,7 @@ ALL_EVENT_PAYLOADS: dict[str, dict] = {
 }
 
 
-# ── 41 事件 × **期望 task_kind**（独立期望表，不进 mapping.py，防"同源比较恒真"）────
+# ── 47 事件 × **期望 task_kind**（独立期望表，不进 mapping.py，防"同源比较恒真"）────
 # 设计要点：期望值**逐条手写**，不从 `EVENT_MAPPINGS` 读取——否则 `rows[x] == mapping[x]`
 # 是同源比较，映射表被改错时两边一起变、断言恒真（本批判别力自检时实测踩到并修正）。
 # 映射表侧另有"键集 == ALL_EVENTS + 值域合法"的用例；本表负责"**值正确**"。
@@ -493,11 +499,13 @@ EXPECTED_TASK_KIND: dict[str, str] = {
     "validity_system_failed": "validity_check",
     # 2026-11-29 抗造防线：平台巡检告警，不是用户交办的任务 ⇒ task_kind 为空
     "defense_probe_alert": "",
-    # system_health（3：含阶段 4 · P6 · 4c 登记的平台层事件 + 2026-11-29 投递恢复）
+    # system_health（4：含阶段 4 · P6 · 4c 登记的平台层事件 + 2026-11-29 投递恢复 + 数据完整性周巡检）
     "notification_delivery_failed": "",
     "notification_delivery_recovered": "",
     # 平台层：L2 桌面弹层回显，不是用户交办的任务 ⇒ task_kind 为空
     "desktop_toast": "",
+    # 0.218.0 数据完整性周巡检：系统自检告警，不是用户交办的任务 ⇒ task_kind 为空
+    "data_reconcile_alert": "",
     # schedule_reminder（2）
     "date_reminder": "",
     "standard_status_changed": "validity_check",
@@ -511,7 +519,7 @@ EXPECTED_TASK_KIND: dict[str, str] = {
 
 
 class TaskKindPersistenceAcrossAllEvents(unittest.TestCase):
-    """★ 阶段 2.5a：**41 个已注册事件**的 `task_kind` 落库值正确性（表驱动）。
+    """★ 阶段 2.5a：**47 个已注册事件**的 `task_kind` 落库值正确性（表驱动）。
 
     判据不是"列存在"，而是"**值正确**"：对每个事件触发真实 `send_event`（真库 + 真 builder），
     断言落库的 `task_kind` 等于 `mapping.EVENT_MAPPINGS` 的期望值——两份数据交叉验证
@@ -590,8 +598,9 @@ class TaskKindPersistenceAcrossAllEvents(unittest.TestCase):
                     task_kind_to_task_type(EXPECTED_TASK_KIND[ev]),
                 )
 
-        # 46 = 原 45 + `notification_delivery_recovered`（2026-11-29 通知颗粒度 P1：投递恢复闭环）
-        self.assertEqual(len(triggered), 46)
+        # 47 = 原 45 + `notification_delivery_recovered`（通知颗粒度 P1：投递恢复闭环）
+        #      + `data_reconcile_alert`（数据完整性周巡检）
+        self.assertEqual(len(triggered), 47)
         # 十类中至少九类有事件承接（manual_test 无业务事件，设计如此；2026-10-05 S-1 分类扩展后为 9）
         categories = {r["notify_event"] for r in rows.values()}
         self.assertEqual(len(categories), 9)

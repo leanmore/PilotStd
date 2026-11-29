@@ -433,8 +433,9 @@ def test_spec_endpoint_returns_subscribable_events():
     payload = get_notification_spec()
     expected = [s.key for s in EVENT_SPECS if s.subscribable]
     assert payload["events"] == expected
-    # 38 = 原 37 + `defense_probe_alert`（2026-11-29 抗造防线：默认订阅企微、可订阅）
-    assert len(payload["events"]) == 38
+    # 39 = 原 37 + `defense_probe_alert`（2026-11-29 抗造防线：默认订阅企微、可订阅）
+    #      + `data_reconcile_alert`（0.218.0 数据完整性周巡检：默认订阅企微、可订阅）
+    assert len(payload["events"]) == 39
 
 
 class TestWebBaseUrlConfig(unittest.TestCase):

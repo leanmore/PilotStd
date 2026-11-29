@@ -1154,6 +1154,7 @@
       "notification_delivery_recovered": "Notification Delivery Recovered",
       "desktop_toast": "Desktop Notification",
       "defense_probe_alert": "Defense Probe Alert",
+      "data_reconcile_alert": "Data Integrity Check",
       "favorite_abandoned_summary": "Favorite Abandoned Summary",
       "notification_credential_changed": "Notification Credential Changed",
       "security_login_failed": "Login Failed",

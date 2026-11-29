@@ -552,4 +552,12 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         security=False, branch_by=None, subscribable=True, aggregation="bypass", verify="manual",
         verify_reason="time_based",
     ),
+    # 运维巡检（数据完整性周巡检，0.218.0）：四组对账 + SQLite 体积体检的**唯一汇总出口**。
+    # 只在发现漂移/超阈值时发 1 条（不逐组刷屏）；`wechat` 为出厂默认渠道。
+    EventSpec(key="data_reconcile_alert", notify_event="system_health", content_type="text", task_kind="",
+        builder_ref="pilotstd.core.notification._builders_monitor:_build_data_reconcile_alert_message",
+        i18n_category="notification.system", default_channels=("wechat",), levels=("warning", "error"),
+        module_key="notification.module.system", trigger_file="pilotstd/monitor/data_reconcile.py",
+        payload_keys=frozenset({"db_size_mb", "drift_total", "groups"}), security=False, branch_by=None,
+        subscribable=True, aggregation="aggregate", verify="e2e", verify_reason=""),
 )

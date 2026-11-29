@@ -1154,6 +1154,7 @@
       "notification_delivery_recovered": "通知投遞已恢復",
       "desktop_toast": "桌面提醒",
       "defense_probe_alert": "抗造防線告警",
+      "data_reconcile_alert": "資料完整性巡檢",
       "favorite_abandoned_summary": "收藏放棄彙總",
       "notification_credential_changed": "通知憑證變更",
       "security_login_failed": "登入失敗",
