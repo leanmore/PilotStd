@@ -85,6 +85,32 @@ class TestAggregateEndpoint:
         client = _client(enabled=True)
         assert client.get("/api/query/aggregate").status_code == 422
 
+    def test_items_include_rank_fields_and_stats_before_after(self) -> None:
+        """R7 契约：items 新增 `rank_score`/`rank_reason`，stats 新增排序前后对比。
+
+        关键词查询会回退到已装配站点（fake_site）；旧字段必须保持（向后兼容，新增而非替换）。
+        """
+        client = _client(enabled=True)
+        resp = client.get("/api/query/aggregate", params={"query": "压力容器", "max_sites": 2})
+        assert resp.status_code == 200
+        payload = resp.json()
+        assert payload["items"], "关键词查询应命中 fake_site（否则本用例失去意义）"
+        item = payload["items"][0]
+        old_fields = {"standard_number", "standard_name", "status", "status_key", "confidence", "sources"}
+        assert old_fields <= set(item)
+        assert isinstance(item["rank_score"], float)
+        assert item["rank_reason"].startswith("active")
+        assert set(payload["stats"]) >= {
+            "sites_total",
+            "sites_ok",
+            "sites_failed",
+            "items",
+            "rank_moved",
+            "rank_top_changed",
+        }
+        assert payload["stats"]["rank_moved"] >= 0
+        assert payload["stats"]["rank_top_changed"] in (0, 1)
+
 
 
     def test_default_config_enables_aggregate(self) -> None:

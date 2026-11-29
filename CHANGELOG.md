@@ -1,4 +1,31 @@
 # CHANGELOG
+## v0.230.0 (2026-11-29)
+
+### Added
+- **feat(query) 聚合搜索排序模型（R7）**：新增 `pilotstd/query/aggregation_ranking.py`（纯函数、可单测），
+  `AggregationService` 合并后按「置信度 → 状态 → 多站交叉验证 → 站点权重 → 可下载性」加权排序，
+  同分按标准号稳定排序：状态优先（现行 +0.4 / 即将实施 +0.2 / 未知 0 / 废止作废 -0.2）、
+  多站命中 2 站 +0.1、3 站及以上 +0.2（封顶）、`downloadable=true` +0.15（不可下载不加负分）、
+  站点权重取最高来源 ×0.2。
+- 新增配置 `query.aggregate.site_weights`（默认 gov/官方源 1.1~1.3、样例/商业聚合源 0.7~0.9、
+  未登记站点 1.0；配置项在内置默认上逐键覆盖，非法值忽略）。
+- `GET /api/query/aggregate` 响应条目新增 `rank_score`（float）/ `rank_reason`（机器键
+  `active/3sites/downloadable`，前端三语本地化）；`stats` 新增排序前后对比 `rank_moved` /
+  `rank_top_changed`（均为新增字段，旧字段不变）。
+- 聚合页结果行新增排序理由文本组件 `web/src/components/AggregateRankReason.vue`（三语、键盘可聚焦、
+  `role=note`），不改变既有下载能力徽标与下载/收藏动作。
+
+### Tests
+- `tests/test_query_aggregation_ranking.py`：状态/多站封顶/站点权重（默认+自定义+未知+非法回退）/
+  可下载加成/稳定排序/排序理由机器键/默认配置 20 条结果/统计前后对比。
+- `tests/test_query_aggregate_api.py`：R7 字段契约（旧字段向后兼容）。
+- `web/src/components/AggregateRankReason.test.ts`、`web/src/views/AggregateSearchView.test.ts`：三语渲染、
+  分组视图、键盘可达、能力徽标回归。
+
+### Docs
+- `docs/architecture/modules/query.md` 补排序模型、`rank_reason` 语法与 `query.aggregate.site_weights`；
+  `docs/architecture/modules/core.md` 同步登记新配置键；`docs/governance/capabilities_registry.md` 重生成。
+
 ## v0.229.0 (2026-11-29)
 
 ### Added

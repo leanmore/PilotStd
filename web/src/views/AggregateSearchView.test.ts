@@ -48,6 +48,8 @@ const RESPONSE: AggregateResponse = {
       status_key: 'active',
       confidence: 'exact',
       sources: ['std_gov', 'dbba'],
+      rank_score: 2.61,
+      rank_reason: 'active/2sites/downloadable',
     },
     {
       standard_number: 'GB/T 1.2-2020',
@@ -56,6 +58,8 @@ const RESPONSE: AggregateResponse = {
       status_key: 'withdrawn',
       confidence: 'keyword',
       sources: ['dbba'],
+      rank_score: 0.86,
+      rank_reason: 'withdrawn',
     },
   ],
   sites: [
@@ -338,6 +342,46 @@ describe('AggregateSearchView 聚合搜索页', () => {
     const groups = wrapper.findAll('.agg-group')
     expect(groups[0].find('.agg-capability').text()).toBe('可下载')
     expect(groups[1].findAll('.agg-capability').map(tag => tag.text())).toEqual(['可下载', '无适配器'])
+  })
+
+  it('结果行展示排序理由（机器键本地化）且键盘可聚焦', async () => {
+    mockedSearch.mockResolvedValueOnce(RESPONSE)
+    const wrapper = mountView()
+    await doSearch(wrapper)
+
+    const reasons = wrapper.findAll('.agg-rank-reason')
+    expect(reasons).toHaveLength(2)
+    expect(reasons[0].text()).toBe('现行 / 2 站 / 可下载')
+    expect(reasons[1].text()).toBe('已废止')
+    // 键盘可达：静态说明文本可聚焦，且语义为 note
+    expect(reasons[0].attributes('tabindex')).toBe('0')
+    expect(reasons[0].attributes('role')).toBe('note')
+    // 不出现裸 i18n key / 机器键
+    expect(wrapper.html()).not.toContain('aggregate_search.rank_reason')
+    expect(reasons[0].text()).not.toContain('2sites')
+  })
+
+  it('排序理由三语：en 下为英文文案', async () => {
+    mockedSearch.mockResolvedValueOnce(RESPONSE)
+    const wrapper = mountView('en')
+    await doSearch(wrapper)
+
+    const reasons = wrapper.findAll('.agg-rank-reason')
+    expect(reasons[0].text()).toBe('Active / 2 sites / Downloadable')
+    expect(reasons[1].text()).toBe('Withdrawn')
+  })
+
+  it('「按站点分组」视图同样展示排序理由', async () => {
+    mockedSearch.mockResolvedValueOnce(RESPONSE)
+    const wrapper = mountView()
+    await doSearch(wrapper)
+
+    const toGrouped = wrapper.findAll('.stub-selectbutton button').find(b => b.text() === '按站点分组')
+    await toGrouped!.trigger('click')
+
+    const groups = wrapper.findAll('.agg-group')
+    expect(groups[0].findAll('.agg-rank-reason').map(node => node.text())).toEqual(['现行 / 2 站 / 可下载'])
+    expect(groups[1].findAll('.agg-rank-reason').map(node => node.text())).toEqual(['现行 / 2 站 / 可下载', '已废止'])
   })
 
   it('三语文案来自 locales：en 下标题/按钮为英文且无裸 key', async () => {

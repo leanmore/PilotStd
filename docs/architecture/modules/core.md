@@ -1137,6 +1137,10 @@ iew_detail/open_logs 的 rgs.url（多数事件只有 actions）——修复首
 **2026-11-29 P1 补记**：`pilotstd/core/config/defaults.py` 追加聚合键
 `query.aggregate.per_site_limit`（默认 10）与 `query.aggregate.keyword_sites`（关键词候选站列表），
 均默认关闭/有默认值；`query.aggregate.enabled` 仍默认 false。
+**2026-11-29 R7 补记（0.230.0）**：追加排序键 `query.aggregate.site_weights`（站点权重字典，
+默认 gov/官方源 1.1~1.3、样例/商业聚合源 0.7~0.9，未登记站点回退 1.0）；
+与 `pilotstd/query/aggregation_ranking.DEFAULT_SITE_WEIGHTS` 一致（测试锁定），
+排序模型与 `rank_score`/`rank_reason` 契约见 `docs/architecture/modules/query.md` 的「排序模型与可解释性」。
 
 ### A-27 第一期收口：企微 3+5 + Telegram 命令列表（2026-11-29，v0.213.0）
 
