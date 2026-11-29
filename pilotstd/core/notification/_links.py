@@ -156,18 +156,17 @@ MENU_LINK_SOURCE = "wecom"
 
 
 def menu_view_link(base: str, link: str, menu_id: str) -> str:
-    """企微菜单 `view` 的落点地址：站内相对路由 → `<base>/#/<route>?from=wecom&menu=<id>`。
+    """企微菜单 iew 的落点地址：站内相对路由 → <base>/<route>?from=wecom&menu=<id>。
 
-    **真机缺陷（A-27 第二期）**：旧实现直接 `absolute_link(base, "/pending")` 得到
-    `http://host:9028/pending`，前端 hash 路由拿到的是 `#` 之前的部分，参数/路由都读不到
-    （真机实际落地 `.../pending?from=wecom&menu=pending#/pending`）。这里把路由与参数
-    一起收进 hash 内：`<base>/#/pending?from=wecom&menu=<id>`。
+    **真机实测（2026-11-29，v0.214.0）**：前端是 **history 路由**（createWebHistory），
+    生产实测 .../#/pending 会被当成首页（hash 不参与路由）；且历史 URL
+    .../pending?from=wecom&menu=pending 能正常渲染待确认页、query 参数可被 router 读取。
+    真机地址栏里偶发的 #/pending 属 WebView 附加的惰性片段，不参与路由判定。
+    因此这里**输出 history 形态**（不注入 #），并附带来源参数便于审计/埋点。
 
-    · 已配置**绝对 URL** 或地址**已含 `#`** → 不重复处理，原样走 `absolute_link`
-      （保持既有绝对链接行为，避免二次注入参数）；
-    · 站内相对路由里已有的 query 参数保留，并按 `?`/`&` 正确拼接（`/x?a=1` →
-      `<base>/#/x?a=1&from=wecom&menu=<id>`）；
-    · 无基址或空地址 → 空串（调用方据此显式失败，不下发点不开的地址）。
+    · 已配置**绝对 URL** 或地址**已含 #** → 不重复处理，原样走 bsolute_link；
+    · 站内相对路由里已有 query 参数保留，并按 ?/& 正确拼接；
+    · 无基址或空地址 → 空串（调用方显式失败，不下发点不开的地址）。
     """
     value = (link or "").strip()
     if not value:
@@ -179,7 +178,7 @@ def menu_view_link(base: str, link: str, menu_id: str) -> str:
     route = value if value.startswith("/") else f"/{value}"
     separator = "&" if "?" in route else "?"
     base_url = base.rstrip("/")
-    return f"{base_url}/#{route}{separator}from={MENU_LINK_SOURCE}&menu={menu_id}"
+    return f"{base_url}{route}{separator}from={MENU_LINK_SOURCE}&menu={menu_id}"
 
 
 def absolutize_message_link(message: T, config: Any) -> T:

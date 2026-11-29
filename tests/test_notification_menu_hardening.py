@@ -7,7 +7,7 @@
    保证不会把 `menu.notifications`（17 字节）这类原始 key 原样下发；
 3. **agentid 空格**：配置读取/凭证保存/渠道使用三处统一 `strip()`（数字字符串保留）；
 4. **hash 路由 URL 形态**：`view` 相对路由规范为
-   `<web_base_url>/#/<route>?from=wecom&menu=<id>`（参数在 `#` 之后，前端能读取），
+   `<web_base_url>/<route>?from=wecom&menu=<id>`（参数在 `#` 之后，前端能读取），
    既有绝对 URL / 已含 `#` 的地址与 `absolute_link` 的非 hash 行为保持不变。
 """
 
@@ -213,10 +213,10 @@ def test_wecom_labels_hit_i18n_in_all_three_locales() -> None:
 
 
 def test_menu_view_link_uses_hash_shape() -> None:
-    """站内相对路由 → `<base>/#/<route>?from=wecom&menu=<id>`（参数在 hash 内）。"""
+    """站内相对路由 → `<base>/<route>?from=wecom&menu=<id>`（参数在 hash 内）。"""
     assert (
         menu_view_link(WEB_BASE, "/pending", "pending")
-        == f"{WEB_BASE}/#/pending?from=wecom&menu=pending"
+        == f"{WEB_BASE}/pending?from=wecom&menu=pending"
     )
 
 
@@ -224,7 +224,7 @@ def test_menu_view_link_keeps_existing_query_params() -> None:
     """路由自带 query 时保留并按 `&` 追加（不产生两个 `?`）。"""
     assert (
         menu_view_link(WEB_BASE, "/pending?tab=todo", "pending")
-        == f"{WEB_BASE}/#/pending?tab=todo&from=wecom&menu=pending"
+        == f"{WEB_BASE}/pending?tab=todo&from=wecom&menu=pending"
     )
 
 
@@ -253,7 +253,7 @@ def test_wecom_payload_uses_hash_url() -> None:
 
     assert result.ok is True
     button = calls[-1][2]["button"][0]
-    assert button["url"] == f"{WEB_BASE}/#/pending?from=wecom&menu=pending"
+    assert button["url"] == f"{WEB_BASE}/pending?from=wecom&menu=pending"
     assert button["name"] == t("notification.menu.pending")
 
 

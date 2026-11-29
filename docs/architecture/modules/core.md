@@ -441,7 +441,7 @@ pilotstd/core/
 | 1 | `40058 button.name exceed max length 16`：存量/自定义 `label_key` 文案可能超 16 字节 | `model.wecom_label()` 按 **UTF-8 字节**校验：命中翻译且 >16 → 抛可读 `MenuValidationError`（同步返回 400 + 可读原因，**发请求前**拦截）；`_WECOM_ERRORS` 增 40058 可读映射兜底 | `tests/test_notification_menu_hardening.py` |
 | 2 | `agentid=' 1000002'`（前导空格）拼进 URL/请求参数 → 菜单同步 500 | 三处统一 `strip()`：**读取**（`_credentials.get_channel/get_all`、`menu.service._config_channel`）、**保存**（`_credentials.set_channel`，落库即干净）、**使用**（`WecomMenuClient` / `WechatChannel` 构造） | 同上（含既有 `test_wecom_config_whitespace_is_trimmed`） |
 | 3 | i18n 三语缺 `label_key` 时回退原始 key（如 `menu.notifications` 17 字节）→ 下发失败 | `wecom_label()` 缺键回退 `id`（其次 key 末段），按 16 字节截断并 `logger.warning`（可追踪，不静默） | 同上（缺键/截断两例） |
-| 4 | 落地 URL 为 `http://host:9028/pending?from=wecom&menu=pending#/pending`（参数在 `#` 前，前端 router 读不到） | `menu_view_link()` 生成 `<base>/#/<route>?from=wecom&menu=<id>`；保留既有 query（`?`/`&` 正确拼接）；绝对 URL/含 `#` 不重复处理 | 同上（hash 形态/query/绝对 URL 不变 3 例） |
+| 4 | 落地 URL 为 `http://host:9028/pending?from=wecom&menu=pending#/pending`（参数在 `#` 前，前端 router 读不到） | `menu_view_link()` 生成 `<base>/<route>?from=wecom&menu=<id>（history 路由；真机实测 hash 形态会被当首页）`；保留既有 query（`?`/`&` 正确拼接）；绝对 URL/含 `#` 不重复处理 | 同上（history 形态/query/绝对 URL 不变 3 例） |
 
 **默认模板自验证**：出厂企微菜单在 zh_CN / zh_TW / en 三语下名称全部 ≤16 字节（en 的 `menu.group_info` 由 “Standards & Notifications” 压成 “Standards Info”、`menu.notification_logs` 由 “Notification Logs” 压成 “Notify Logs”），否则默认菜单永远同步失败；测试按三语逐项断言。
 
