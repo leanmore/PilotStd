@@ -406,3 +406,29 @@ G-013（新增 4 个测试文件 + 前端测试）、G-031（core/scan/parser/qu
 
 **回归**：`tests/test_notification_wechat_card.py`（25 例）、`tests/test_notification_api.py`（4 例）、
 `useNotificationConfig.test.ts`（web_base_url 读写）。
+
+## D-10 通知正文（body）为空：细节只在 blocks（2026-11-29，v0.232.0）
+
+**现象**：生产 v0.227 只读实测，近 7 天 `notification_log` 按事件统计 `body=''`：
+`announce_fetch_summary` 16/16、`announcement_fetch_complete` 16/16、`scan_empty` 14/14、
+`notification_delivery_failed` 3/3、`auto_backup` 2/2、`scan_complete` 2/2、`batch_download_complete` 2/4；
+同批 `archive_complete` 0/20（已显式设置 body）。通知日志/导出与 body-fallback 渠道只剩标题。
+
+**根因**：52 个构建器中只有 3 个设置 `NotificationMessage.body`，其余把细节放在 `blocks`；
+而日志落库、导出、仅正文渠道读的是 `body`。这是**内容载体约定不一致**，不是某个 builder 的笔误。
+
+**修法（类内一次覆盖，不逐改 30+ 构建器）**：
+1. `renderer_base.py` 新增 `text_body()`（用私有 `_BodyRenderer` 从 blocks 渲染纯文本，列表块只取前 4 条）、
+   `truncate_body()`（≤6 行 / ≤2000 字符，超行给「另有 N 行」提示，空行不计入预算）、
+   `ensure_body()`（保留构建器显式 body，只做长度收敛）。
+2. 构建出口 `manager._build_message()` 统一调用 `ensure_body()`；落库出口 `NotificationOps.log()`
+   在 body 空时用 `text_body()` 回退——两条出口都是单点，未来新增构建器自动获得正文。
+3. `aggregate_buffer._build_summary()` 多条路径改用条目 body 首行，避免聚合后 body 只剩标题、counts 被吞。
+
+**判据（可复用）**：任何"只填 blocks"的新构建器，都应经 `_build_message` 断言 body 非空且含关键数字；
+若直接在别处构造 `NotificationMessage` 并落库，`log()` 的兜底是第二道防线。
+
+**概念约束（用户裁定）**：颗粒度（正文信息量）与防打扰（同质重复条数）分开配置、分开验证；
+静默只影响"是否发"，聚合后的那一条仍须细节完整。见 `docs/reference/notification-user-guide.md` §五。
+
+**回归**：`tests/test_notification_body_granularity.py`（22 例：14 事件表驱动 / 静默与聚合不损颗粒度 / 落库回退与上限）。

@@ -22,6 +22,7 @@ from .channel_spec import CHANNEL_SPECS, channel_class
 from .context import NotificationContext
 from .delivery_health import NotificationDeliveryHealth
 from .event_spec import EVENT_SPECS
+from .renderer_base import ensure_body
 
 logger = logging.getLogger(__name__)
 
@@ -415,14 +416,21 @@ class NotificationManager:
         self._EVENT_BUILDERS = {s.key: s.builder for s in EVENT_SPECS}
 
     def _build_message(self, event_type: str, data: dict) -> NotificationMessage:
-        """根据事件类型查找构建器生成通知消息，找不到则用兜底构建器。"""
+        """根据事件类型查找构建器生成通知消息，找不到则用兜底构建器。
+
+        **正文兜底**（2026-11-29 通知颗粒度）：构建器普遍只填结构块（blocks），
+        `body` 为空导致通知日志/导出与 body-fallback 渠道只剩标题。这里在**构建出口**
+        统一用 `renderer_base.ensure_body` 从 blocks 生成 ≤6 行摘要正文，避免 30+ 个
+        构建器各写一遍；构建器已显式设置 body 的保留其口径（只做长度收敛）。
+        """
         builder = self._EVENT_BUILDERS.get(event_type)
         if builder is not None:
             # 注册表由规格派生，取值的静态类型较宽（未定型）；用具名类型局部变量
             # 收口，避免把未定型值直接返回（不使用忽略指令或强制转换）。
-            message: NotificationMessage = with_failed_items(builder(data), data)
+            message: NotificationMessage = ensure_body(with_failed_items(builder(data), data))
             return absolutize_message_link(message, self._cfg)
-        return absolutize_message_link(_build_fallback_message(event_type, data), self._cfg)
+        fallback = ensure_body(_build_fallback_message(event_type, data))
+        return absolutize_message_link(fallback, self._cfg)
 
     # ── 日志：实现见 _manager_ops.NotificationOps，此处保留同名方法作为内部 API ──
     # 保留委托而不是让调用方直接用 self.ops：① _send_now 是内部路径，签名即契约；

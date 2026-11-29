@@ -305,3 +305,93 @@ class BlockRenderer:
     def _escape(self, text: str) -> str:
         """转义渠道特殊字符。基类默认不做转义，子类按需覆盖。"""
         return text
+
+
+# ── 纯文本正文（body）统一生成 ───────────────────────────────────────────────
+# 背景（2026-11-29 生产审计）：`notification_log` 近 7 天实测 10 类高价值事件 `body=''`
+# （announce_fetch_summary 16/16、announcement_fetch_complete 16/16、scan_empty 14/14、
+# scan_complete 2/2、auto_backup 2/2 …），原因是构建器把细节放在 blocks，而
+# 「通知日志 / 导出 / 仅正文的渠道」读的是 `NotificationMessage.body` ⇒ 用户只看到标题。
+#
+# 用户裁定（2026-11-29，见 docs/reference/notification-user-guide.md「颗粒度 vs 防打扰」）：
+# **颗粒度＝正文信息量**，每条高价值通知的 body 必须带「对象 + 计数 + 结果/失败原因 +
+# 时间窗口」等可操作信息；长列表由 blocks/渠道分段兜底，body 只给「摘要 + 前几条明细」，
+# 上限 6 行 / 2000 字符（避免日志列与 body-fallback 渠道被超长文本撑爆）。
+#
+# 实现口径：在**构建出口**（`manager._build_message`）与**落库出口**（`NotificationOps.log`）
+# 统一兜底，而不是让 30+ 个构建器各写一遍——类内潜在同类一次覆盖（G-013 的"同类复核"）。
+MAX_BODY_LINES = 6
+MAX_BODY_CHARS = 2000
+# body 里列表块最多展示的条目数：完整明细仍由 blocks 承载（渠道分段不丢信息）。
+_BODY_LIST_ITEMS = 4
+
+
+class _BodyRenderer(BlockRenderer):
+    """只把结构块渲染成纯文本：不含标题/级别/链接，列表块只取前 N 条。"""
+
+    def _render_title(self, title: str) -> str:
+        return ""
+
+    def _render_level_line(self, level: str) -> str:
+        return ""
+
+    def _render_detail_line(self, link: str) -> str:
+        return ""
+
+    def _render_list(self, block: ListBlock) -> str:
+        """列表块只渲染前 N 条（body 是摘要，完整明细仍由 blocks/渠道承载）。"""
+        total = block.total if block.total is not None else len(block.items)
+        lines: list[str] = [
+            f"{block.title}{t('notification.renderer.list_count').format(total=total)}"
+        ]
+        for item in block.items[:_BODY_LIST_ITEMS]:
+            parts = [f"{_field_label(key)}: {value}" for key, value in item.items()]
+            lines.append("  - " + " | ".join(parts))
+        return "\n".join(lines)
+
+
+def truncate_body(
+    text: str, max_lines: int = MAX_BODY_LINES, max_chars: int = MAX_BODY_CHARS
+) -> str:
+    """把正文收敛到「≤ max_lines 行 / ≤ max_chars 字符」。
+
+    行数超限时保留前 N-1 行并追加「另有 N 行明细」提示行（i18n
+    `notification.body.truncated`），**不静默丢信息**：完整内容仍在 blocks/渠道消息里，
+    日志侧也能从原始事件数据追溯。**空白行一律剔除**：body 是日志/摘要用的紧凑正文，
+    blocks 渲染时块间用空行分段，若把空行计入 6 行预算，真正的明细行会被挤掉
+    （实测 announcement_fetch_complete 会丢掉新增公告标题）。
+    """
+    raw = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
+    lines = [line.rstrip() for line in raw.split("\n") if line.strip()]
+    if len(lines) > max_lines:
+        omitted = len(lines) - (max_lines - 1)
+        lines = lines[: max_lines - 1] + [
+            t("notification.body.truncated").format(n=omitted)
+        ]
+    body = "\n".join(lines)
+    if len(body) > max_chars:
+        body = body[: max_chars - 1].rstrip() + "…"
+    return body
+
+
+def text_body(message: NotificationMessage) -> str:
+    """从结构块生成纯文本正文（≤6 行）；无块时回退标题，**永不返回空串**。"""
+    blocks = getattr(message, "blocks", None) or []
+    text = ""
+    if blocks:
+        text = _BodyRenderer().render(message).strip()
+    if not text:
+        text = str(getattr(message, "title", "") or "").strip() or _fallback_text()
+    return truncate_body(text)
+
+
+def ensure_body(message: NotificationMessage) -> NotificationMessage:
+    """保证 `message.body` 非空且满足正文上限（构建出口/落库出口统一调用）。
+
+    构建器已显式设置 body 时**保留其业务口径**，只做长度收敛；未设置时由 blocks 生成。
+    """
+    body = str(getattr(message, "body", "") or "").strip()
+    if not body:
+        body = text_body(message)
+    message.body = truncate_body(body)
+    return message

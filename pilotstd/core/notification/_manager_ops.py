@@ -26,6 +26,7 @@ from ..db import Database
 from . import _json_codec, _log_scope
 from .channel import NotificationMessage
 from .mapping import EVENT_MAPPINGS, NOTIFY_EVENTS, project
+from .renderer_base import text_body
 from .specs import specs_to_jsonable
 from .stage import is_config_layers_enabled, is_mapping_enabled
 
@@ -69,8 +70,13 @@ class NotificationOps:
         **返回新行的 `id`**（失败返回 `None`）：阶段 3 · P5b 的按钮 token 需要"先落库拿到
         `log_id`、再铸 token、再发送"（用户裁定方案甲）⇒ 必须把 id 交回调用方。
         既有调用方忽略返回值，故本改动后向兼容。
+
+        **正文兜底**（2026-11-29 通知颗粒度）：`msg.body` 为空时用渲染后的纯文本正文回退
+        （`renderer_base.text_body`，≤6 行 / ≤2000 字符），保证通知日志 UI/导出永远有内容——
+        生产实测构建器普遍把细节放 blocks，直接写空 body 会让日志列长期为空。
         """
         try:
+            body = str(msg.body or "").strip() or text_body(msg)
             cur = self._db.execute(
                 "INSERT INTO notification_log (event_type, channel, title, body, "
                 "standard_number, status, error_msg, sent_at, aggregated_count, link, icon, "
@@ -83,7 +89,7 @@ class NotificationOps:
                     event_type,
                     channel,
                     msg.title,
-                    msg.body,
+                    body,
                     msg.standard_number,
                     status,
                     error_msg,

@@ -705,6 +705,7 @@
   "notification.aggregated.daily.counts": "Succeeded {ok} · warning {warn} · failed {err}",
   "notification.aggregated.daily.item": "• {line}",
   "notification.aggregated.daily.more": "… and {n} more",
+  "notification.body.truncated": "… {n} more lines (see notification details)",
   "notification.desktop.level.success": "[OK]",
   "notification.desktop.level.failure": "[FAIL]",
   "notification.desktop.level.elapsed": "[ELAPSED]",
