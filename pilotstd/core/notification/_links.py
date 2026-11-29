@@ -150,6 +150,38 @@ def absolute_link(base: str, link: str) -> str:
         return ""
     return f"{base.rstrip('/')}/{value.lstrip('/')}"
 
+
+# 企微菜单点击来源：菜单 URL 里带 `from=wecom&menu=<id>`，供落地页区分入口（真机 A-27）
+MENU_LINK_SOURCE = "wecom"
+
+
+def menu_view_link(base: str, link: str, menu_id: str) -> str:
+    """企微菜单 `view` 的落点地址：站内相对路由 → `<base>/#/<route>?from=wecom&menu=<id>`。
+
+    **真机缺陷（A-27 第二期）**：旧实现直接 `absolute_link(base, "/pending")` 得到
+    `http://host:9028/pending`，前端 hash 路由拿到的是 `#` 之前的部分，参数/路由都读不到
+    （真机实际落地 `.../pending?from=wecom&menu=pending#/pending`）。这里把路由与参数
+    一起收进 hash 内：`<base>/#/pending?from=wecom&menu=<id>`。
+
+    · 已配置**绝对 URL** 或地址**已含 `#`** → 不重复处理，原样走 `absolute_link`
+      （保持既有绝对链接行为，避免二次注入参数）；
+    · 站内相对路由里已有的 query 参数保留，并按 `?`/`&` 正确拼接（`/x?a=1` →
+      `<base>/#/x?a=1&from=wecom&menu=<id>`）；
+    · 无基址或空地址 → 空串（调用方据此显式失败，不下发点不开的地址）。
+    """
+    value = (link or "").strip()
+    if not value:
+        return ""
+    if value.lower().startswith(("http://", "https://")) or "#" in value:
+        return absolute_link(base, value)
+    if not base:
+        return ""
+    route = value if value.startswith("/") else f"/{value}"
+    separator = "&" if "?" in route else "?"
+    base_url = base.rstrip("/")
+    return f"{base_url}/#{route}{separator}from={MENU_LINK_SOURCE}&menu={menu_id}"
+
+
 def absolutize_message_link(message: T, config: Any) -> T:
     """构建期把 `message.link` 补成绝对地址；不可用则清空（宁可不给，也不给坏链）。"""
     link = str(getattr(message, "link", "") or "").strip()

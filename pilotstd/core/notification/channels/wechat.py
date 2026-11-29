@@ -55,12 +55,14 @@ class WechatChannel(NotificationChannel):
         touser: str = "@all",
     ):
         # 参数顺序与 `channel_spec.ctor` **严格一致**（`manager._init_channels` 按序位置传参）
-        self._url = webhook_url
-        self._corpid = corpid
-        self._agentid = agentid
-        self._corpsecret = corpsecret
-        self._proxy_url = proxy_url
-        self._touser = touser or "@all"
+        # A-27：配置值统一去首尾空白（生产实测 `agentid=" 1000002"` 会被拼进 URL/请求参数；
+        # 凭据读取/保存处也已归一，这里是**使用处**兜底，防止其它构造路径绕过归一）
+        self._url = str(webhook_url or "").strip()
+        self._corpid = str(corpid or "").strip()
+        self._agentid = str(agentid or "").strip()
+        self._corpsecret = str(corpsecret or "").strip()
+        self._proxy_url = str(proxy_url or "").strip()
+        self._touser = str(touser or "@all").strip() or "@all"
         self._renderer = MarkdownRenderer()
         self._card_renderer = WeChatCardRenderer()
         # 2026-11-26 借鉴 MoviePilot（app/modules/wechat/wechat.py）：企微自建应用默认只发**纯文本**，

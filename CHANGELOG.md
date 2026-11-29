@@ -1,4 +1,15 @@
 # CHANGELOG
+## v0.220.0 (2026-11-29)
+
+### Fixed
+- 企微自定义菜单**真机 4 缺陷**（A-27 第二期，随下个版本修复）：
+  - **菜单名超长**：`button.name` 按 UTF-8 字节 ≤16 校验；存量/自定义文案超长时在**发请求前**返回可读 `config` 错误（不再把平台 `40058` 透传给调用方），并把 40058 映射为可读提示；
+  - **i18n 降级**：`label_key` 三语缺键时回退 `id`（其次 key 末段）并按 16 字节截断 + `logger.warning`（可追踪），不再把 `menu.notifications`（17 字节）这类原始 key 原样下发；
+  - **`agentid` 前导空格**：渠道配置值在**读取 / 保存 / 使用**三处统一 `strip()`（`_credentials` 读写 + `WecomMenuClient` / `WechatChannel` 构造；数字字符串保持数字）；
+  - **hash 路由 URL 形态**：`view` 站内相对路由规范为 `<web_base_url>/#/<route>?from=wecom&menu=<id>`（参数收进 `#` 之后，前端 router 能读取；保留既有 query，绝对 URL/已含 `#` 不重复处理）；`_links.absolute_link` 对普通站内链接行为不变。
+- 出厂企微菜单模板三语名称全部压到 ≤16 字节（en `menu.group_info` / `menu.notification_logs`），确保**默认模板自身校验通过**。
+- 测试 ✓：新增 `tests/test_notification_menu_hardening.py`（18 例：名称超长/缺键兜底/截断/三语默认模板/agentid 读写用三处/hash URL 形态/同步可读错误/40058 映射），既有菜单用例同步适配；`pytest tests/test_notification_menu*.py` 全绿。
+
 ## v0.219.0 (2026-11-29)
 
 ### Added

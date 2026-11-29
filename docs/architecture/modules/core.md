@@ -421,7 +421,7 @@ pilotstd/core/
 
 `pilotstd/core/notification/menu/` 是渠道无关的菜单层，不改变通知发送主链：
 
-- `model.py`：`MenuItem`/`Menu` + 校验（3+5 上限、id 唯一、order 连续、url 拒绝 `javascript:/data:`、`group` 仅用于二级分组；`command` 可带站内路由 `url`，供 Telegram “命令 → 页面”映射）。
+- `model.py`：`MenuItem`/`Menu` + 校验（3+5 上限、id 唯一、order 连续、url 拒绝 `javascript:/data:`、`group` 仅用于二级分组；`command` 可带站内路由 `url`，供 Telegram “命令 → 页面”映射）；企微按钮名辅助（`wecom_label()`：i18n 文案 → id/可读名兜底 → **UTF-8 ≤16 字节**校验，详见下节）。
 - `config.py`：`notification.menus.<channel>` → `Menu`；不改 DB。
 - `clients.py`：`WecomMenuClient`（`menu/get|create|delete`，agentid 必填）、`FeishuMenuClient`（群菜单 `menu_tree`，需 `chat_id`）、`TelegramCommandClient`（命令列表，不是持久菜单）、`DingtalkMenuClient`（显式 unsupported）。
 - `service.py`：客户端工厂 + 幂等同步（`last_synced` 快照） + 状态汇总 + `command_routes()` 同源映射 + Telegram 命令回复（`reply_telegram_command`）。
@@ -429,7 +429,21 @@ pilotstd/core/
 
 **第一期范围（用户裁定，v0.213.0）**：只验收**企微 3 个一级 + 5 个二级**与 **Telegram 命令列表**；飞书/钉钉/Windows 托盘**冻结、不验收**（代码保留、默认关闭、不扩展，`status` 响应以 `frozen=true`/`phase1=false` 明示）。默认模板随 `pilotstd/core/config/defaults.py` 出厂（`WECHAT_MENU_ITEMS` / `TELEGRAM_MENU_ITEMS`），`enabled=false` ⇒ 默认零渠道请求、不影响现有通知。
 
-**点击即现有路由（不新起导航）**：企微 `view` 菜单的相对路由在 `create_menu()` 阶段**复用通知链接口径**（`pilotstd/core/notification/_links.py::absolute_link` + `resolve_web_base`）拼成 `notification.web_base_url` 下的绝对地址，用户点菜单后走的就是现有 Web 页面；未配基址时**在发请求前显式失败**（`MenuResult.code="config"`，同步 400 可读原因），不下发点不开的相对地址。Telegram 命令回复同样复用 `_links` 拼链接、复用既有渠道实例 `send()`（转义/分段/重试不重写），基址不可用时回退既有“请前往 Web 端”提示。
+**点击即现有路由（不新起导航）**：企微 `view` 菜单的相对路由在 `create_menu()` 阶段经 `pilotstd/core/notification/_links.py::menu_view_link` 规范成
+`<notification.web_base_url>/#/<route>?from=wecom&menu=<id>`（**参数收进 `#` 之后**，真机 hash 路由才能读到；站内路由自带 query 时用 `&` 续接）；已配置绝对 URL 或已含 `#` 的地址原样下发（不重复注入参数）。未配基址时**在发请求前显式失败**（`MenuResult.code="config"`，同步 400 可读原因），不下发点不开的相对地址。`_links.absolute_link` 对普通站内链接（通知动作/日志页等）的既有行为**不变**。Telegram 命令回复同样复用 `_links` 拼链接、复用既有渠道实例 `send()`（转义/分段/重试不重写），基址不可用时回退既有“请前往 Web 端”提示。
+
+### 真机缺陷修复（A-27 第二期，v0.220.0）
+
+真机点企业微信菜单后暴露 4 个缺陷，全部在菜单层收口（不把平台错误码直接抛给调用方）：
+
+| # | 真机现象 | 修法 | 守护 |
+|---|---------|------|------|
+| 1 | `40058 button.name exceed max length 16`：存量/自定义 `label_key` 文案可能超 16 字节 | `model.wecom_label()` 按 **UTF-8 字节**校验：命中翻译且 >16 → 抛可读 `MenuValidationError`（同步返回 400 + 可读原因，**发请求前**拦截）；`_WECOM_ERRORS` 增 40058 可读映射兜底 | `tests/test_notification_menu_hardening.py` |
+| 2 | `agentid=' 1000002'`（前导空格）拼进 URL/请求参数 → 菜单同步 500 | 三处统一 `strip()`：**读取**（`_credentials.get_channel/get_all`、`menu.service._config_channel`）、**保存**（`_credentials.set_channel`，落库即干净）、**使用**（`WecomMenuClient` / `WechatChannel` 构造） | 同上（含既有 `test_wecom_config_whitespace_is_trimmed`） |
+| 3 | i18n 三语缺 `label_key` 时回退原始 key（如 `menu.notifications` 17 字节）→ 下发失败 | `wecom_label()` 缺键回退 `id`（其次 key 末段），按 16 字节截断并 `logger.warning`（可追踪，不静默） | 同上（缺键/截断两例） |
+| 4 | 落地 URL 为 `http://host:9028/pending?from=wecom&menu=pending#/pending`（参数在 `#` 前，前端 router 读不到） | `menu_view_link()` 生成 `<base>/#/<route>?from=wecom&menu=<id>`；保留既有 query（`?`/`&` 正确拼接）；绝对 URL/含 `#` 不重复处理 | 同上（hash 形态/query/绝对 URL 不变 3 例） |
+
+**默认模板自验证**：出厂企微菜单在 zh_CN / zh_TW / en 三语下名称全部 ≤16 字节（en 的 `menu.group_info` 由 “Standards & Notifications” 压成 “Standards Info”、`menu.notification_logs` 由 “Notification Logs” 压成 “Notify Logs”），否则默认菜单永远同步失败；测试按三语逐项断言。
 
 官方字段/错误码与“钉钉无持久菜单、Telegram 只有命令列表”的结论见 `docs/reference/notification-menu-apis.md`；真实渠道 API 验证待部署凭据。
 
@@ -756,12 +770,17 @@ pilotstd/core/
 - 配置键 `pending.mark_missing_enabled`（默认 true）与 `pending.mark_missing_cron`（默认 `30 3 * * *`）
   控制 A-46 的 pending 缺失标记定时任务；挂载保护判据复用 `file_index._is_mass_delete_anomaly`。
 
-### 通知菜单客户端：配置值去空白（2026-11-22）
+### 通知菜单客户端：配置值去空白（2026-11-22；2026-11-29 扩到读取/保存/使用三处）
 
 `pilotstd/core/notification/menu/clients.py` 的 `WecomMenuClient` / `FeishuMenuClient` 在构造时对配置值统一
 `str(...).strip()`（企业微信 `corpid/corpsecret/agentid`；飞书 `app_id/app_secret/chat_id`）。
 原因：生产实测 `agentid=" 1000002"`（前导空格）会被拼进 OAuth/菜单 URL，触发“URL 含非法字符”并让菜单同步 500。
-**读取兜底不改库**：运维仍需清理配置里的空格（见 `08-known-boundaries.md` §29）。
+
+**2026-11-29 统一口径（A-27 第二期）**：只靠客户端构造兜底不够（其它构造路径/通知发送链路同样会中招），
+改为**三处归一**：读取（`_credentials.get_channel/get_all`、`menu.service._config_channel`）、
+保存（`_credentials.set_channel`，落库即干净）、使用（`WecomMenuClient` / `WechatChannel` 构造）。
+归一函数 `_credentials.normalize_credential_values()` 对字符串 `.strip()`、非字符串转 `str`（**数字字符串保持数字**，不转 int）。
+**DB 存量脏值读取时即被归一**，无需立刻改库；运维仍建议清理配置本身（见 `08-known-boundaries.md` §29）。
 
 ## 迁移锁获取：不得在清理失败时 continue（2026-11-23，NEW-02）
 

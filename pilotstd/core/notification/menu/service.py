@@ -33,8 +33,11 @@ FROZEN_CHANNELS = ("feishu", "dingtalk")
 
 # 渠道基础配置（config.json）；DB 凭证随后覆盖同名字段
 def _config_channel(cfg: Any, channel: str) -> dict[str, Any]:
+    """读渠道基础配置并归一字符串值（A-27：`agentid=" 1000002"` 这类手滑空格不进 URL）。"""
     raw = cfg.get(f"notification.channels.{channel}") or {}
-    return dict(raw) if isinstance(raw, dict) else {}
+    if not isinstance(raw, dict):
+        return {}
+    return {str(k): (v.strip() if isinstance(v, str) else v) for k, v in raw.items()}
 
 
 def _config_text(cfg: Any, key: str) -> str:
