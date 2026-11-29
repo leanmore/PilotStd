@@ -53,13 +53,14 @@ class AggregateSiteView(BaseModel):
 
 
 class AggregateResponse(BaseModel):
-    """聚合查询成功响应。"""
+    """聚合查询成功响应（`stats` 为聚合级指标，便于 UI 展示与线上观测）。"""
 
     enabled: bool
     query: str
     elapsed_ms: int
     items: list[AggregateItemView]
     sites: list[AggregateSiteView]
+    stats: dict[str, int] = {}
 
 
 def _build_service(mgr) -> AggregationService:

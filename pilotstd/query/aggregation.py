@@ -34,6 +34,10 @@ CONFIG_PER_SITE_TIMEOUT = "query.aggregate.per_site_timeout"
 CONFIG_MAX_SITES = "query.aggregate.max_sites"
 CONFIG_MIN_INTERVAL = "query.aggregate.per_site_min_interval"
 CONFIG_TOTAL_BUDGET = "query.aggregate.total_budget"
+# 每站结果上限：关键词检索单站可能返回 10-20 条，不截断会让合并结果爆炸（P1）
+CONFIG_PER_SITE_LIMIT = "query.aggregate.per_site_limit"
+# 关键词查询的候选站点：标准号查询仍走路由链；纯关键词查询路由链不适用（可能只给 1 个特殊站）
+CONFIG_KEYWORD_SITES = "query.aggregate.keyword_sites"
 
 _DEFAULTS: dict[str, Any] = {
     CONFIG_ENABLED: False,
@@ -42,6 +46,8 @@ _DEFAULTS: dict[str, Any] = {
     CONFIG_MAX_SITES: 6,
     CONFIG_MIN_INTERVAL: 0.5,
     CONFIG_TOTAL_BUDGET: 12.0,
+    CONFIG_PER_SITE_LIMIT: 10,
+    CONFIG_KEYWORD_SITES: ["std_gov", "csres", "cssn", "dbba", "gongbiaoku", "ahbz"],
 }
 
 
@@ -114,6 +120,7 @@ class AggregateResult:
     items: list[AggregateItem] = field(default_factory=list)
     sites: list[SiteOutcome] = field(default_factory=list)
     elapsed_ms: int = 0
+    stats: dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         """转可 JSON 序列化字典（API 响应直接复用）。"""
@@ -123,6 +130,7 @@ class AggregateResult:
             "elapsed_ms": self.elapsed_ms,
             "items": [item.to_dict() for item in self.items],
             "sites": [site.to_dict() for site in self.sites],
+            "stats": dict(self.stats),
         }
 
 
@@ -188,8 +196,16 @@ class AggregationService:
     # ── 站点选择 ──
 
     def _candidate_sites(self, query: str, max_sites: int | None = None) -> list[str]:
-        """候选站点：优先路由链顺序；无路由则按注册顺序；最后按 `max_sites` 截断。"""
+        """候选站点：**标准号查询**走路由链；**关键词查询**用 keyword_sites（路由链对关键词不适用）。
+
+        P1 修复（线上冒烟实测）：关键词「压力容器」被路由链选成单个 `njbz365` 且返回 0 条；
+        关键词查询应按「站点支持度」选站（矩阵已验证 std_gov/csres/cssn/dbba 等支持关键词模糊）。
+        最后按 `max_sites` 截断；路由/配置不可用时退回注册顺序，保证端点不因选站失败而 500。
+        """
         limit = max(1, int(max_sites) if max_sites else _to_int(self._cfg(CONFIG_MAX_SITES), 6))
+        parsed = parse_std_number(query or "")
+        if not (parsed and parsed.get("code")):
+            return self._keyword_sites(limit)
         sites: list[str] = []
         if self._routing is not None:
             try:
@@ -221,6 +237,19 @@ class AggregationService:
                 return None
         return None
 
+    def _keyword_sites(self, limit: int) -> list[str]:
+        """关键词候选站：优先配置的 keyword_sites（只保留已装配适配器），不足时按注册顺序补齐。"""
+        configured = self._cfg(CONFIG_KEYWORD_SITES)
+        names = [str(n) for n in configured] if isinstance(configured, (list, tuple)) else []
+        available = [n for n in names if self._adapter_for(n) is not None]
+        if not available:
+            available = [s for s in self._site_order if s] or list(self._adapters)
+        unique: list[str] = []
+        for name in available:
+            if name not in unique:
+                unique.append(name)
+        return unique[:limit]
+
     def _throttle(self, site: str) -> None:
         """按站最小调用间隔限速（同一进程内重复调用场景；单次查询通常不触发）。"""
         interval = max(0.0, _to_float(self._cfg(CONFIG_MIN_INTERVAL), 0.5))
@@ -244,8 +273,11 @@ class AggregationService:
         try:
             self._throttle(site)
             rows = adapter._search_candidates(query) or []
+            # 每站上限：关键词检索单站可能返回 10-20 条；截断在合并前，避免跨站结果爆炸
+            limit = max(1, _to_int(self._cfg(CONFIG_PER_SITE_LIMIT), 10))
+            rows = list(rows)[:limit]
             elapsed = int((time.monotonic() - started) * 1000)
-            return list(rows), SiteOutcome(site=site, ok=True, elapsed_ms=elapsed, count=len(rows))
+            return rows, SiteOutcome(site=site, ok=True, elapsed_ms=elapsed, count=len(rows))
         except Exception as exc:  # noqa: BLE001 - 单站失败隔离，不影响整体
             elapsed = int((time.monotonic() - started) * 1000)
             logger.warning("aggregate site %s failed: %s", site, exc)
@@ -344,4 +376,17 @@ class AggregationService:
         batches.sort(key=lambda batch: batch[0])
         items = self._merge(query, batches, {name: idx for idx, name in enumerate(sites)})
         elapsed = int((time.monotonic() - started) * 1000)
-        return AggregateResult(query=query, enabled=True, items=items, sites=outcomes, elapsed_ms=elapsed)
+        stats = {
+            "sites_total": len(outcomes),
+            "sites_ok": sum(1 for o in outcomes if o.ok),
+            "sites_failed": sum(1 for o in outcomes if not o.ok),
+            "items": len(items),
+        }
+        return AggregateResult(
+            query=query,
+            enabled=True,
+            items=items,
+            sites=outcomes,
+            elapsed_ms=elapsed,
+            stats=stats,
+        )

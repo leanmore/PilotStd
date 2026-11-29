@@ -47,6 +47,14 @@ CASES: dict[str, list[tuple[str, str]]] = {
 }
 
 
+# 通用用例：矩阵未单列的站点用同一组编号/关键词探测（结果如实记录，不假设支持）
+GENERIC_CASES: list[tuple[str, str]] = [
+    ("exact", "GB/T 1.1-2020"),
+    ("semi", "GB/T 1.1"),
+    ("keyword", "压力容器"),
+]
+
+
 def _build_adapters(names: tuple[str, ...]) -> dict[str, Any]:
     """只实例化矩阵需要的站点（避免全网实例化）。"""
     from pilotstd.query.adapters.registry import ALL_ADAPTERS
@@ -68,8 +76,9 @@ def run_live(sites: tuple[str, ...], output_json: Path) -> int:
     """真实联网跑矩阵；结果写 JSON 并打印表格。"""
     adapters = _build_adapters(sites)
     results: dict[str, dict[str, dict[str, object]]] = {}
-    for site, cases in CASES.items():
-        if site not in sites or site not in adapters:
+    for site in sites:
+        cases = CASES.get(site, GENERIC_CASES)
+        if site not in adapters:
             continue
         adapter = adapters[site]
         results[site] = {}
@@ -116,11 +125,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sites", default=",".join(DEFAULT_SITES), help="逗号分隔站点名")
     ap.add_argument("--json", default="C:/Temp/aggregate_matrix.json", help="JSON 输出路径")
     args = ap.parse_args(argv)
-    sites = tuple(s.strip() for s in args.sites.split(",") if s.strip())
+    if args.sites.strip().lower() == "all":
+        from pilotstd.query.adapters.registry import ALL_ADAPTERS
+
+        sites = tuple(ALL_ADAPTERS)
+    else:
+        sites = tuple(s.strip() for s in args.sites.split(",") if s.strip())
 
     print("聚合搜索矩阵计划：")
     for site in sites:
-        for kind, term in CASES.get(site, []):
+        for kind, term in CASES.get(site, GENERIC_CASES):
             print(f"  {site:14s} {kind:8s} {term}")
     if not args.live:
         print("\n（离线模式：加 --live 执行真实联网验证）")

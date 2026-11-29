@@ -497,4 +497,14 @@ DB11/T 1000-2020（北京）→ dbba（cqis 被排除）；GB/T 1.1-2020 与关�
 | 合并去重 | `parse_std_number` 归一后同号合并，`sources[]` 记录来源站；置信度 `exact` / `keyword` |
 | 失败隔离 | 单站异常/超时不影响整体；`sites[]` 逐站给出 `ok/elapsed_ms/count/error` |
 | API | `GET /api/query/aggregate?query=…`（纯读、不落库；关闭时 409） |
-| 验证 | `tests/test_query_aggregation.py`（9 例）+ `scripts/query_aggregate_matrix.py --live`（3 站矩阵 9/9，见 `docs/plans/2026-11-27-aggregate-matrix-3sites.md`） |
+| 验证 | `tests/test_query_aggregation.py`（13 例，含 P1 关键词选站/每站上限/指标）+ `scripts/query_aggregate_matrix.py --live`（3 站矩阵 9/9，见 `docs/plans/2026-11-27-aggregate-matrix-3sites.md`） |
+
+
+### P1 加固（2026-11-29）
+
+| 项 | 实现 |
+|---|---|
+| 关键词选站 | **标准号查询走路由链；关键词查询走 `query.aggregate.keyword_sites`**（默认 std_gov/csres/cssn/dbba/gongbiaoku/ahbz）；修复线上冒烟「关键词只路由到单站且 0 条」 |
+| 每站上限 | `query.aggregate.per_site_limit`（默认 10）在合并前截断，避免关键词结果爆炸 |
+| 聚合指标 | 响应新增 `stats`（sites_total / sites_ok / sites_failed / items），供 UI 与观测使用 |
+| 24 站矩阵 | `scripts/query_aggregate_matrix.py --sites all --live`：72 次探测 0 异常，p50 453ms / p90 1942ms，见矩阵报告 §7 |

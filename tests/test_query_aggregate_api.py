@@ -76,6 +76,7 @@ class TestAggregateEndpoint:
         assert resp.status_code == 200
         payload = resp.json()
         assert payload["enabled"] is True
+        assert payload["stats"]["sites_total"] >= 1
         assert payload["items"] == [] or isinstance(payload["items"], list)
         assert len(payload["sites"]) >= 1
         assert all("site" in site for site in payload["sites"])

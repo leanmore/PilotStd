@@ -61,3 +61,69 @@ curl -s 'http://192.168.1.18:9028/api/query/aggregate?query=GB%2FT%201.1-2020'
 - 熔断接入（复用 adapter circuit breaker）+ 聚合指标写 `query_metrics`；
 - 缓存命中（`cache.py`，TTL 300s）；
 - 3 站扩展到全站矩阵（24 站）作为 P2 UI 的置信度依据。
+
+
+```bash
+python scripts/ops/smoke_aggregate_online.py --base-url http://192.168.1.18:9028
+```
+
+脚本保证：版本 < 0.210.0 直接退出（零写操作）；开启 `query.aggregate.enabled` 后跑 3 条用例，
+**finally 必关回 false 并复验 409**；结果写入 `C:/Temp/aggregate_smoke.json`。
+
+
+## 6. 线上冒烟实测（v0.210.0，授权窗口，已自动关回）
+
+默认关闭校验 **409** ✅；开关临时开启 `query.aggregate.enabled=true` 后：
+
+| 类型 | 用例 | 条目 | 总耗时 ms | 首条号 | 首条来源 |
+|---|---|---:|---:|---|---|
+| exact | `GB/T 1.1-2020` | 35 | 2729 | GB/T 1.1-2020 | std_gov, csres, cssn |
+| semi | `GB/T 1.1` | 41 | 700 | GB/T 1.1-2000 | std_gov, csres, cssn |
+| keyword | `压力容器` | 0 | 414 | — | — |
+
+关闭恢复：`PUT /api/settings` 关回 false（HTTP 200）→ 再次请求 **409** ✅；原始 JSON：`C:/Temp/aggregate_smoke.json`。
+
+**冒烟暴露的真实缺陷（P1 已修）**：关键词「压力容器」查询只有 `njbz365` 一个站点参与且 0 条——
+原因是 `RoutingService.get_route_chain()` 对**非标准号**查询返回的是单站特殊路由，不适用于关键词聚合。
+P1 改为：**标准号查询走路由链，关键词查询走 `query.aggregate.keyword_sites`**（矩阵验证过的关键词可用站点）。
+单元回归：`tests/test_query_aggregation.py::TestP1Hardening::test_keyword_query_uses_keyword_sites_not_routing`。
+
+## 7. 24 站全量矩阵（P1，2026-11-29 实测）
+
+`python scripts/query_aggregate_matrix.py --sites all --live`（24 站 × 3 类型 = 72 次探测；**0 站点异常**）：
+
+- 有结果站点：**13/24**（`api_webstore`, `ahbz`, `csres`, `cssn`, `dbba`, `energy`, `gongbiaoku`, `hbba`, `mee`, `njbz365`, `sppt_local`, `std_gov`, `ttbz`）；
+- 命中分布：exact **11** / semi **10** / keyword **8**；
+- 空结果：exact 13 / semi 14 / keyword 16（行业站只收录本行业标准，属预期）；
+- 延迟（有结果请求）：p50 **453ms**、p90 **1942ms**、max **2901ms**。
+
+| 站点 | exact | semi | keyword |
+|---|---|---|---|
+| `api_webstore` | ✅ 1 | ✅ 1 | ✅ 10 |
+| `asme` | 空 | 空 | 空 |
+| `ahbz` | ✅ 1 | 空 | 空 |
+| `ccsn` | 空 | 空 | 空 |
+| `cqis` | 空 | 空 | 空 |
+| `csres` | ✅ 16 | ✅ 72 | 空 |
+| `cssn` | ✅ 20 | ✅ 20 | ✅ 20 |
+| `dbba` | ✅ 1 | ✅ 2 | ✅ 15 |
+| `energy` | 空 | 空 | ✅ 75 |
+| `gongbiaoku` | ✅ 1 | ✅ 1 | ✅ 1 |
+| `hbba` | 空 | 空 | ✅ 15 |
+| `iso_gov` | 空 | 空 | 空 |
+| `jjg` | 空 | 空 | 空 |
+| `jtst` | 空 | 空 | 空 |
+| `mee` | ✅ 1 | ✅ 1 | 空 |
+| `miit` | 空 | 空 | 空 |
+| `ncha` | 空 | 空 | 空 |
+| `njbz365` | ✅ 10 | ✅ 10 | 空 |
+| `nrsis` | 空 | 空 | 空 |
+| `sppt` | 空 | 空 | 空 |
+| `sppt_local` | ✅ 1 | ✅ 1 | ✅ 1 |
+| `std_gov` | ✅ 3 | ✅ 3 | ✅ 10 |
+| `tdpress` | 空 | 空 | 空 |
+| `ttbz` | ✅ 1 | ✅ 1 | 空 |
+
+> 结论：**候选站点应按「查询类型」分层**——标准号：路由链（约 3-6 站足够）；关键词：
+> `keyword_sites`（std_gov/csres/cssn/dbba/gongbiaoku/ahbz 已验证 8 站有结果）。
+> `per_site_limit=10` 已在 P1 生效，避免单站 10-20 条把合并结果撑爆。

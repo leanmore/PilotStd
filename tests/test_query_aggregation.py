@@ -7,7 +7,9 @@ from types import SimpleNamespace
 
 from pilotstd.query.aggregation import (
     CONFIG_ENABLED,
+    CONFIG_KEYWORD_SITES,
     CONFIG_MAX_SITES,
+    CONFIG_PER_SITE_LIMIT,
     CONFIG_PER_SITE_TIMEOUT,
     CONFIG_TOTAL_BUDGET,
     AggregationService,
@@ -159,3 +161,58 @@ class TestLimits:
         service = AggregationService(adapters=[a], routing=FakeRouting(["std_gov"]), config=enabled_cfg())
         payload = service.search("GB/T 1.1-2020").to_dict()
         assert json.loads(json.dumps(payload))["items"][0]["standard_number"] == "GB/T 1.1-2020"
+
+
+class TestP1Hardening:
+    """P1：关键词选站不依赖路由链、每站上限、聚合级指标。"""
+
+    def test_keyword_query_uses_keyword_sites_not_routing(self) -> None:
+        """线上冒烟缺陷回归：关键词查询不能被路由链选成单个特殊站。"""
+        routed = FakeAdapter("njbz365", [])
+        good_a = FakeAdapter("std_gov", [row("GB/T 48564-2026", "压力容器规范")])
+        good_b = FakeAdapter("csres", [row("GB/T 48564-2026", "压力容器规范")])
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["std_gov", "csres"]})
+        service = AggregationService(
+            adapters=[routed, good_a, good_b],
+            routing=FakeRouting(["njbz365"]),
+            config=cfg,
+        )
+        result = service.search("压力容器")
+        assert routed.calls == []
+        assert good_a.calls == ["压力容器"] and good_b.calls == ["压力容器"]
+        assert result.items[0].standard_number == "GB/T 48564-2026"
+        assert set(result.items[0].sources) == {"std_gov", "csres"}
+
+    def test_number_query_still_uses_routing(self) -> None:
+        """标准号查询保持路由链选站（关键词选站只作用于非编号查询）。"""
+        adapter = FakeAdapter("std_gov", [row("GB/T 1.1-2020")])
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["csres"]})
+        service = AggregationService(
+            adapters=[adapter], routing=FakeRouting(["std_gov"]), config=cfg
+        )
+        result = service.search("GB/T 1.1-2020")
+        assert adapter.calls == ["GB/T 1.1-2020"]
+        assert result.items
+
+    def test_per_site_limit_truncates_rows(self) -> None:
+        """每站上限：单站返回 5 条、上限 2 ⇒ 只保留 2 条。"""
+        rows = [row(f"GB/T {i}.1-2020") for i in range(5)]
+        adapter = FakeAdapter("std_gov", rows)
+        cfg = enabled_cfg(**{CONFIG_PER_SITE_LIMIT: 2})
+        service = AggregationService(adapters=[adapter], routing=FakeRouting(["std_gov"]), config=cfg)
+        result = service.search("GB/T 1.1-2020")
+        assert result.sites[0].count == 2
+        assert len(result.items) == 2
+
+    def test_stats_reported(self) -> None:
+        """聚合级指标：站点总数/成功/失败/条目数。"""
+        ok = FakeAdapter("std_gov", [row("GB/T 1.1-2020")])
+        bad = FakeAdapter("csres", [], boom=True)
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["std_gov", "csres"]})
+        service = AggregationService(adapters=[ok, bad], routing=FakeRouting(["std_gov"]), config=cfg)
+        result = service.search("GB/T 1.1-2020")
+        # 标准号查询走路由链，只有 std_gov 单站 → 指标里 failed=0（csres 不在候选）
+        assert result.stats["sites_total"] == 1
+        assert result.stats["sites_ok"] == 1
+        assert result.stats["sites_failed"] == 0
+        assert result.stats["items"] == 1

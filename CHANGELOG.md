@@ -1,4 +1,11 @@
 # CHANGELOG
+## v0.211.0 (2026-11-29)
+
+### Added
+- 聚合搜索 P1：关键词选站（`query.aggregate.keyword_sites`，修线上冒烟暴露的路由链缺陷）、每站上限 `per_site_limit=10`、聚合级 `stats`
+- 24 站全量矩阵验证（72 探测 0 异常，p50 453ms/p90 1942ms）
+- 线上冒烟脚本 `scripts/ops/smoke_aggregate_online.py`（授权窗口，必恢复开关）
+
 ## v0.210.0 (2026-11-27)
 
 ### Added
