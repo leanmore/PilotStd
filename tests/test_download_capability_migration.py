@@ -37,7 +37,7 @@ def _counts(database: Database) -> tuple[int, int, int]:
 def test_migration_registered_and_schema_version() -> None:
     """v77 已注册，且 CURRENT_SCHEMA_VERSION 已推进到 77。"""
     assert MIGRATIONS[77] is _migrate_v77_download_capability
-    assert CURRENT_SCHEMA_VERSION == 77
+    assert CURRENT_SCHEMA_VERSION >= 77  # 不写死精确版本，避免每次加迁移假红
 
 
 def test_tables_created(db: Database) -> None:
