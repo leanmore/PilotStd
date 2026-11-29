@@ -47,3 +47,13 @@
 | 文件 | 内容 | 触发条件 |
 |------|------|----------|
 | `ROADMAP.md` | 路线图：已排期事项、里程碑、未排期清单 | 不确定下一步做什么 / 查排期 |
+
+## 适配器解析契约快照（2026-11-29）
+
+站点改版信号第二道防线（第一道是 `defense_probe` 的在线 `schema_drop`）：
+
+| 入口 | 内容 | 触发条件 |
+|------|------|----------|
+| [plans/2026-11-29-adapter-contract-snapshots.md](plans/2026-11-29-adapter-contract-snapshots.md) | 6 站解析契约方案、fixture 生成方式、失败信号、维护流程、遗留风险 | 站点改版排查 / 扩容契约覆盖 |
+| [reference/fixture-schema.md](reference/fixture-schema.md) | 适配器 fixture 约定（单条样本 + 整页/整响应壳两种） | 开发或修改适配器、改 fixture |
+
