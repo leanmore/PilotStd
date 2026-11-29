@@ -270,3 +270,5 @@ A: `--required-only` 参数仅检查 `required` 级别能力。CI 也仅对 `req
 > `GET /api/monitor/data-reconcile/report` 等。详见 `gates.md` 版本历史与 `docs/architecture/modules/core.md`。
 
 **2026-11-29 门禁实现修复**：G-052 check_docs_drift.py --fix 修正「回调返回全文导致文档成倍膨胀」，新增幂等/防膨胀测试；详见 gates.md G-031 段与 ci-lessons。
+
+**2026-11-29 G-018 兼容 mask_secret**：密钥治理后 OCR 敏感字段统一走 mask_secret()，G-018 静态检查接受字面量与助手调用；vulture 白名单登记 clean_secret_env fixture。

@@ -994,3 +994,5 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 > 文件可从 401 涨到 500 无人拦。现登记 scripts/g010_warn_baseline.json：
 > 新进入警告档 → FAIL、存量增长 → FAIL、存量减少 → WARN（可收紧）、
 > >500 阻断档不受影响。基线用门禁自身计数函数生成，路径键统一 posix。
+
+**2026-11-29 G-018 兼容 mask_secret**：密钥治理后 OCR 敏感字段统一走 `mask_secret()` 助手，G-018 静态检查同时接受字面量 `"***"` 与 `mask_secret(` 调用。

@@ -24,3 +24,6 @@ tz  # unused variable (tests/test_notification_stage2b_enable_grey.py:542)
 # qapp：tests/gui/conftest.py:231/259 与 tests/stress_winui.py:55 均在函数体内实际使用，
 #   vulture 已不报告。
 # mock_start：tests/test_docker_scheduler.py:90/99 已在函数体内实际使用，vulture 已不报告。
+
+# ── pytest fixture 参数（用于 autouse 环境清理，函数体不引用） ──
+clean_secret_env  # unused variable (tests/test_secrets_governance.py 各用例)

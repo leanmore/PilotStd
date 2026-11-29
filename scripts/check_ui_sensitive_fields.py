@@ -118,7 +118,8 @@ def check_backend_ocr() -> int:
             for key, value in zip(node.keys, node.values):
                 if isinstance(key, ast.Constant) and key.value in _OCR_SENSITIVE:
                     val_src = ast.get_source_segment(src, value) or ""
-                    if '"***"' not in val_src:
+                    if '"***"' not in val_src and "mask_secret(" not in val_src:
+                        # 2026-11-29 密钥治理后统一走 mask_secret() 助手（不再写字面量 ***）
                         failed.append(key.value)
     if failed:
         print(f"  [后端OCR] FAIL: 未掩码字段: {failed}")
