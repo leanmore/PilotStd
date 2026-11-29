@@ -36,6 +36,10 @@ const textInput = ref('')
 const submitting = ref(false)
 const result = ref<ImportResult | null>(null)
 const showInvalid = ref(false)
+/** 已选文件名（原生 file input 被隐藏，文件名必须由受控文案展示） */
+const selectedFileName = ref('')
+/** 隐藏的原生上传域；由 AppButton 以用户手势触发 click()，键盘用户走按钮 */
+const fileInput = ref<InstanceType<typeof AppInput> | null>(null)
 
 function statusSeverity(status: string) {
   const map: Record<string, 'success' | 'danger' | 'warn' | 'info'> = {
@@ -66,6 +70,7 @@ function handleFileUpload(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (!file) return
+  selectedFileName.value = file.name
   const reader = new FileReader()
   reader.onload = (e) => {
     const content = e.target?.result as string
@@ -74,7 +79,30 @@ function handleFileUpload(event: Event) {
     textInput.value += lines.join('\n')
   }
   reader.readAsText(file)
+  // 清空 DOM value，允许再次选择同一个文件（否则 change 不触发）
   input.value = ''
+}
+
+/**
+ * 打开文件选择框。
+ *
+ * 原生 <input type="file"> 的按钮文案（"Browse…"）与空态提示（"No file selected."）
+ * 由浏览器语言决定，无法 i18n；故把它视觉隐藏，改由走 i18n 的 AppButton 触发 click()。
+ * 按钮本身是原生 <button>（AppButton），可 Tab 聚焦、Enter/Space 触发，键盘路径不丢。
+ */
+function openFilePicker() {
+  if (submitting.value) return
+  const el = fileInput.value?.$el as HTMLInputElement | undefined
+  el?.click()
+}
+
+/** 清空输入与结果，同时重置已选文件展示（清空后回到 i18n 占位文案） */
+function handleClear() {
+  textInput.value = ''
+  result.value = null
+  selectedFileName.value = ''
+  const el = fileInput.value?.$el as HTMLInputElement | undefined
+  if (el) el.value = ''
 }
 </script>
 
@@ -94,13 +122,33 @@ function handleFileUpload(event: Event) {
             :disabled="submitting"
           />
           <div class="file-upload mt-2">
+            <!-- 原生 file input 的可见文案由浏览器语言决定，无法 i18n；
+                 故用 hidden 属性视觉隐藏（UA 样式 display:none），由下方 i18n 的 AppButton
+                 以用户手势 click() 唤起，已选文件名/空态提示全部走 t()，
+                 不再出现 "Browse…/No file selected."。 -->
             <AppInput
+              ref="fileInput"
               type="file"
               bare
               accept=".csv,.txt"
+              tabindex="-1"
+              hidden
               @change="handleFileUpload"
               :disabled="submitting"
             />
+            <AppButton
+              :label="t('download.manual_import.choose_file')"
+              icon="pi pi-upload"
+              size="s"
+              type="secondary"
+              :disabled="submitting"
+              @click="openFilePicker"
+            />
+            <span class="file-name text-sm text-color-secondary" aria-live="polite">
+              {{ selectedFileName
+                ? t('download.manual_import.selected_file', { name: selectedFileName })
+                : t('download.manual_import.no_file_selected') }}
+            </span>
             <span class="hint text-sm text-color-secondary">
               {{ t('download.manual_import.upload_hint') }}
             </span>
@@ -122,7 +170,7 @@ function handleFileUpload(event: Event) {
       <AppButton
         :label="t('download.manual_import.clear')"
         icon="pi pi-times"
-        @click="textInput = ''; result = null"
+        @click="handleClear"
         class="ml-2"
         size="m"
         type="ghost"
@@ -226,6 +274,7 @@ function handleFileUpload(event: Event) {
 }
 .file-upload {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
 }

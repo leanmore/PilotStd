@@ -1,4 +1,23 @@
 # CHANGELOG
+## v0.222.0 (2026-11-29)
+
+### Fixed
+- 导入下载页文件选择控件 i18n 化（隐藏原生 file input，三语文案 + 8 例测试）
+
+## v0.221.0 (2026-11-29)
+
+> 版本说明：i18n 上传控件 lane 从 0.216.0 升到 0.221.0（0.217~0.220 预留给并行 lane，避免版本号冲突）。
+
+### Fixed
+- 导入下载页（`web/src/views/DownloadImport.vue`）原生 `<input type="file">` 的按钮/空态文案由浏览器语言决定，
+  中文界面会漏出英文 "Browse…" / "No file selected."，无法 i18n。改为视觉隐藏原生控件 + 走 i18n 的
+  `AppButton` 触发文件选择，已选文件名/空态由受控文案渲染；三语补齐 `download.manual_import.choose_file` /
+  `no_file_selected` / `selected_file`，清空按钮同步复位文件展示
+
+### Added
+- `web/src/views/DownloadImport.test.ts` 新增 8 例：隐藏原生控件（display:none）、按钮触发 input click、
+  文件名展示、再次选择更新、zh-TW/en 按钮与空态、英文已选文件名、清空复位
+
 ## v0.220.0 (2026-11-29)
 
 ### Fixed
