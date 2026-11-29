@@ -47,3 +47,50 @@ def test_fix_count_claims_rewrites_numbers_only(tmp_path):
     fixed = fix_count_claims({"m": 46, "n": 137}, claims=(claim,), root=tmp_path)
     assert fixed == ["doc.md"]
     assert "46 个 router 模块、137 个唯一路径" in doc.read_text(encoding="utf-8")
+
+def test_fix_count_claims_does_not_duplicate_document(tmp_path):
+    """--fix 绝不能膨胀文档：修复前把全文返回给 re.sub 会把整篇再插一遍。
+
+    2026-11-29 实测事故：03-architecture.md 从 380 行膨胀到 6065 行（main 的 03/19/20
+    都被污染）。本测试锁「只替换匹配片段、输出长度不变、二次 --fix 幂等」。
+    """
+    from scripts.check_docs_drift import fix_count_claims
+
+    prefix = "前言\n" * 200
+    suffix = "\n后记\n" * 200
+    doc = tmp_path / "doc.md"
+    original = prefix + "共 **41 个 router 模块、124 个唯一路径** 与正文。" + suffix
+    doc.write_text(original, encoding="utf-8")
+    claim = {
+        "doc": "doc.md",
+        "pattern": r"\*\*(\d+) 个 router 模块、(\d+) 个唯一路径\*\*",
+        "label": "test",
+        "expected": lambda f: (f["m"], f["n"]),
+        "reason": "test",
+    }
+    facts = {"m": 46, "n": 144}
+    fixed = fix_count_claims(facts, claims=(claim,), root=tmp_path)
+    assert fixed == ["doc.md"]
+    got = doc.read_text(encoding="utf-8")
+    expected = original.replace("41 个 router 模块、124 个唯一路径", "46 个 router 模块、144 个唯一路径")
+    assert got == expected, "文档内容被改写/复制（--fix 必须只替换数字）"
+    assert len(got.splitlines()) == len(original.splitlines()), "文档行数不得变化"
+
+    # 幂等：第二次 --fix 不应再改文件
+    fixed2 = fix_count_claims(facts, claims=(claim,), root=tmp_path)
+    assert fixed2 == []
+    assert doc.read_text(encoding="utf-8") == expected
+
+
+def test_docs_tree_has_no_duplicated_title_bloat():
+    """守卫：docs/ 下任何 md 的首行（标题）重复 >2 次即视为膨胀污染。"""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent / "docs"
+    bad: list[str] = []
+    for path in root.rglob("*.md"):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        first = text.split("\n")[0]
+        if first and text.count(first) > 2:
+            bad.append(f"{path.relative_to(root.parent)}（{text.count(first)} 次）")
+    assert not bad, f"发现文档重复膨胀: {bad[:5]}"
