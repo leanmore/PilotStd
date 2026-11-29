@@ -406,6 +406,26 @@ class TestBodyInformation:
         # 有耗时行时明细压到 4 条 → 统计 1 + 耗时 1 + 明细 4 = 6 行
         assert len(text.splitlines()) <= 6, text
 
+    def test_first_registered_batch_body_is_bounded(self):
+        """首次登记批级消息：正文带总数 + 前 4 条标准号 + 耗时，且 ≤6 行。"""
+        from pilotstd.core.notification._builders_validity import (
+            _build_standard_first_registered_message,
+        )
+
+        msg = _build_standard_first_registered_message(
+            {
+                "standards": [{"number": f"GB/T {i}-2020", "name": ""} for i in range(1, 9)],
+                "count": 8,
+                "elapsed_ms": 2500,
+            }
+        )
+        lines = msg.body.splitlines()
+        assert len(lines) <= 6, msg.body
+        assert "共 8 条标准完成首次登记" in lines[0]
+        assert "GB/T 1-2020" in msg.body and "GB/T 4-2020" in msg.body
+        assert "GB/T 5-2020" not in msg.body  # 只列前 4 条，其余由列表块 total 表达
+        assert "2500" in msg.body
+
     def test_daily_aggregate_has_level_counts_and_failed_details(self):
         from pilotstd.core.notification._format_utils import format_daily_aggregated
         from pilotstd.core.notification.channel import NotificationMessage

@@ -13,6 +13,9 @@ from .blocks import (
 )
 from .channel import NotificationMessage
 
+# 首次登记正文/列表最多展示的标准数（正文 ≤6 行：统计 1 + 明细 N + 耗时 ≤1）
+_FIRST_REGISTERED_BODY_ITEMS = 4
+
 
 def _make_link(standard_number: str | None) -> str | None:
     """根据标准号生成跳转链接。"""
@@ -66,7 +69,12 @@ def _build_standard_status_changed_message(data: dict) -> NotificationMessage:
 
 
 def _build_standard_first_registered_message(data: dict) -> NotificationMessage:
-    """原 Mixin 方法，现为模块级纯函数。"""
+    """首次登记消息（单条/批量两模式；2026-11-29 P1：正文带 counts + 前 4 条明细 + 耗时，≤6 行）。
+
+    批量登记由 `_organize_notify.register_moved_standards` 汇总为 **1 条**（本批新登记列表）。
+    正文行数：统计行 + 明细 ≤4 行 + 耗时行 ≤1 → 上限 6 行；列表块同样只展示前 4 条
+    （`total=n` 让"共 N 条"仍可见，超长由渠道分段兜底）。
+    """
     standards = data.get("standards", [])
     # 兼容旧版单条调用：无列表时用_/构造
     if not standards:
@@ -75,6 +83,7 @@ def _build_standard_first_registered_message(data: dict) -> NotificationMessage:
         if std_no:
             standards = [{"number": std_no, "name": name}]
     n = len(standards)
+    display = standards[:_FIRST_REGISTERED_BODY_ITEMS]
     blocks: list[NotificationBlock] = [
         TextBlock(text=t("notification.validity.standard_first_registered.body.count").format(n=n))
     ]
@@ -82,7 +91,7 @@ def _build_standard_first_registered_message(data: dict) -> NotificationMessage:
         blocks.append(
             ListBlock(
                 title=t("notification.validity.standard_first_registered.body.list_header"),
-                items=[{"number": s["number"], "name": s.get("name", "")} for s in standards],
+                items=[{"number": s["number"], "name": s.get("name", "")} for s in display],
                 total=n,
                 detail_url=data.get("detail_url"),
             )
@@ -93,9 +102,18 @@ def _build_standard_first_registered_message(data: dict) -> NotificationMessage:
                 text=t("notification.validity.standard_first_registered.body.elapsed").format(ms=data["elapsed_ms"])
             )
         )
+    body_lines = [t("notification.validity.standard_first_registered.body.count").format(n=n)]
+    body_lines.extend(
+        t("notification.aggregated.body.item").format(line=s["number"]) for s in display
+    )
+    if data.get("elapsed_ms"):
+        body_lines.append(
+            t("notification.validity.standard_first_registered.body.elapsed").format(ms=data["elapsed_ms"])
+        )
     return NotificationMessage(
         title=t("notification.validity.standard_first_registered.title"),
         blocks=blocks,
+        body="\n".join(body_lines),
         level="info",
         standard_number=data.get("standard_number"),
         event_type="standard_first_registered",
