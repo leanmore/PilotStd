@@ -1,4 +1,15 @@
 # CHANGELOG
+## v0.215.0 (2026-11-29)
+
+### Added
+- **抗造防线（feat(monitor)）**：新增只读巡检 `pilotstd/query/defense_probe.py` + 命令行 `scripts/ops/defense_probe.py`——24 个查询站点全站可达性巡检 + 3~6 个代表站点（含实测连续检索返回 403 的 cssn）「标准号/关键词」深度探测；判定可达性、403/429、验证码/反爬页、响应超时、解析条数骤降（schema 变化信号），输出 JSON/Markdown 结构化报告（每站 ok/latency/count/error_class）
+- 新增通知事件 `defense_probe_alert`（异常告警 / 正常汇总；i18n 三语、默认订阅企微 app），告警判定策略：抽样站点强信号每次都报、全站可达性仅在健康→不健康状态跃迁时报、首次仅记基线、正常静默（`notify_on_ok` 可开）
+- 每日 cron 接入现有 APScheduler（默认开启，`monitor.defense_probe.cron` 默认 `0 8 * * *`；`monitor.defense_probe.*` 可关/可改时间/可改抽样站点与超时阈值），任务失败不拖垮调度器
+- 新增单测覆盖：结果分类（403/429/验证码/空结果/正常/超时）、告警触发与正常不告警、cron 注册、`--dry-run` 零网络、mock httpx 不打真实网络
+
+### Changed
+- `docker/app.py` 注册 `defense_probe` 定时任务执行函数；`docker/scheduler.py` 读取 `monitor.defense_probe.*` 注册每日 cron（默认开启）
+
 ## v0.214.0 (2026-11-29)
 
 ### Added

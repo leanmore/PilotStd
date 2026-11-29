@@ -1,6 +1,6 @@
-# 16 · 通知事件 × 渠道矩阵（44 事件）
+# 16 · 通知事件 × 渠道矩阵（45 事件）
 
-> 来源：`event_spec_data.py` 的 44 个 `EventSpec`；渠道默认值取自 `default_channels`。
+> 来源：`event_spec_data.py` 的 45 个 `EventSpec`；渠道默认值取自 `default_channels`。
 > **实际发送还受 `notification_policy` / 用户订阅 / 静音 / 聚合影响**；本表不是“线上一定发到这些渠道”。
 
 | # | 事件 | 分类 | 微信 | Telegram | 钉钉 | 飞书 | 级别 |
@@ -49,10 +49,11 @@
 | 42 | `security_token_refreshed` | security_alert |  |  |  |  | warning |
 | 43 | `security_login_failed` | security_alert | ✓ |  |  |  | warning |
 | 44 | `auto_pipeline_summary` | batch_summary |  |  |  |  | info |
+| 45 | `defense_probe_alert` | anomaly_alert | ✓ |  |  |  | info,warning,error |
 
 ## 关键事实
 
-- **44 个事件**；`task_progress` 默认四渠道全开，其余大多默认空/仅微信。
+- **45 个事件**；`task_progress` 默认四渠道全开，其余大多默认空/仅微信。
 - “默认空”不等于“不能发”：用户策略/`notification_policy` 可以显式订阅；线上规则以 `/api/notification/config` 为准。
 - 线上规则当前以 Telegram 为主（`archive_complete`/`standard_status_changed` 等），这是用户策略覆盖，不是 EventSpec 默认值。
 - 聚合：`aggregate` 走聚合器；`task_progress` 默认四渠道但受分档节流/静音影响。

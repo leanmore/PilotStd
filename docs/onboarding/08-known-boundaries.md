@@ -618,7 +618,7 @@
    - 按**父目录**分组，祖先目录折叠后代（`auto_run(dir)` 会递归扫子目录），每批一次 `_on_file(该目录首个文件)`；目录间 1s 间隔，`stop()` 可立即打断；
    - **根目录散件单独成批且排在最后**：若 `watch_path` 根下直接有文件，不能把它和子目录折叠（否则 `auto_run(watch_path)` 会把全部文件塞进一个超大批次——2026-11-13 远程实测：根下 3 个散件 + 62 个子目录只生成 1 批）；
    - 被打断时**不推进 watermark**（下次重扫安全）。
-2. 配置 `monitor.scan_existing_on_start` 写入 `DEFAULTS`（默认 `true`）；只在 `monitor.enabled` 且 `auto_archive` 为真时执行。
+2. 启动补扫开关写入默认配置（默认开启）；只在监控启用且自动归档为真时执行（历史键名已随实现迁移移除）。
 3. watermark 存 `cache_config` 的 `monitor_state.catchup_watermark`（不新增表）：值 = 本次补扫**开始时间**（epoch 秒）；`0` ⇒ 首次全处理；补扫期间新增的文件下次仍会处理。
 4. `last_processed` 实装：`monitor_state.last_processed` 落库，`_on_file` 每批更新，`get_status()` 返回真实路径。
 5. 测试：`tests/integration/test_monitor_catchup_e2e.py` 6 例（启动前放文件→归档、祖先折叠、watermark、禁用、stop 打断、last_processed）；本地 825 文件压测 `scripts/stress_monitor_catchup.py`。

@@ -210,6 +210,14 @@ def _start_all_schedulers(_cron_mgr) -> None:
     from .health_check_service import run_health_check
 
     register_job_func("auto_health_check", run_health_check)
+
+    def _defense_probe_job() -> None:
+        """抗造防线每日站点巡检（惰性导入，避免启动期加载网络栈）。"""
+        from pilotstd.query.defense_probe import run_probe_and_notify
+
+        run_probe_and_notify(notification_mgr=_cron_mgr.notification_mgr)
+
+    register_job_func("defense_probe", _defense_probe_job)
     from .scheduler import _cleanup_notification_logs
 
     register_job_func(

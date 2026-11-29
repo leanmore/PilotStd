@@ -263,6 +263,20 @@ FACTORY_DEFAULTS = {
     "validity.frequency": "weekly",  # @deprecated 已废弃，用 frequency_weeks 替代
     # validity.update_interval 已删除（P2-02，2026-11-11）：先读 total_weeks；
     # 旧配置键即使残留在 config.json 也不会被读取。
+    # ── 抗造防线（2026-11-29）：查询站点反爬 / 接口结构变化每日巡检 ──
+    # 默认开启、每天 08:00 一次；关闭后不注册调度任务（改 cron 需重启调度器生效）。
+    "monitor.defense_probe.enabled": True,
+    "monitor.defense_probe.cron": "0 8 * * *",
+    # 单站探测超时（秒）：实测 std_gov 超长关键词曾 21s 无响应，超时即判 timeout 告警。
+    "monitor.defense_probe.timeout_seconds": 15,
+    # 抽样深度探测站点（3~6 个代表站；cssn 为 2026-11-29 实测连续检索返回 403 的站点）。
+    "monitor.defense_probe.sample_sites": ["std_gov", "cssn", "csres", "hbba", "jjg", "ttbz"],
+    # 解析条数骤降阈值：本次条数 < 上次基线 × 该比例即判 count_drop（schema 变化信号）。
+    "monitor.defense_probe.count_drop_ratio": 0.5,
+    # 深度探测用的标准号（取各站真实收录过的号，作为"理论上应能查到"的探针）。
+    "monitor.defense_probe.query": "GB/T 1.1-2020",
+    # 正常时是否也发 1 条汇总（默认静默，只在异常时告警）。
+    "monitor.defense_probe.notify_on_ok": False,
     # ──阶段4:日期提醒──
     "tasks.date_reminder_enabled": False,
     "tasks.date_reminder_cron": "0 2 * * *",

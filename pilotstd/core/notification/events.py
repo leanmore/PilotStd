@@ -89,6 +89,10 @@ EVENT_SECURITY_LOGIN_FAILED = "security_login_failed"
 # `subscribable=False`（不进用户配置入口，与 `notification_delivery_failed` 同口径）。
 EVENT_DESKTOP_TOAST = "desktop_toast"
 
+# 2026-11-29 抗造防线：站点反爬封禁（403/429/验证码）/ 响应超时 / 解析条数骤降的巡检告警。
+# 由站点巡检模块的每日定时任务触发（监控配置可关）。
+EVENT_DEFENSE_PROBE_ALERT = "defense_probe_alert"
+
 # ── 唯一数据源：所有事件定义（全部经第二层聚合器，无绕过） ──
 
 ALL_EVENTS: list[EventDef] = [
@@ -139,6 +143,8 @@ ALL_EVENTS: list[EventDef] = [
     EventDef(EVENT_DESKTOP_TOAST),
     # Q11（2026-10-24）：一键处理管道级终局汇总
     EventDef(EVENT_AUTO_PIPELINE_SUMMARY),
+    # 2026-11-29 抗造防线：站点反爬 / 接口结构变化告警
+    EventDef(EVENT_DEFENSE_PROBE_ALERT),
 ]
 
 # ── 派生变量（供各模块引用，避免硬编码重复） ──

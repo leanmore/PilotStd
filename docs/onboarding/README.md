@@ -148,7 +148,7 @@ flowchart LR
 | [`18-schema-migrations.md`](18-schema-migrations.md) | 43 张表 + 32 个迁移模块清单 |
 | [`19-web-win-inventory.md`](19-web-win-inventory.md) | Web/Win/CLI 功能与分支清单 |
 | [`20-api-route-inventory.md`](20-api-route-inventory.md) | 132 个 API 路由全量清单 |
-| [`21-notification-builders.md`](21-notification-builders.md) | 44 个通知事件的 builder/payload 明细 |
+| [`21-notification-builders.md`](21-notification-builders.md) | 45 个通知事件的 builder/payload 明细 |
 | [`22-announcement-deep-dive.md`](22-announcement-deep-dive.md) | 公告抓取/解析/匹配/OCR 细分 |
 | [`23-peripheral-features.md`](23-peripheral-features.md) | 收藏/待确认/任务/上传/导出/备份/用户/设置 |
 | [`24-ui-action-matrix.md`](24-ui-action-matrix.md) | Web 22 视图 / Win 12 FlowEngine 动作矩阵 |

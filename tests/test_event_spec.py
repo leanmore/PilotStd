@@ -72,8 +72,8 @@ EXPECTED_FIELDS = (
     "verify",
     "verify_reason",
 )
-# 44 = 原 43 + `auto_pipeline_summary`（Q11 裁决，2026-10-24：一键处理管道级终局汇总）
-EXPECTED_EVENT_COUNT = 44
+# 45 = 原 44 + `defense_probe_alert`（2026-11-29 抗造防线：站点反爬/接口结构变化巡检告警）
+EXPECTED_EVENT_COUNT = 45
 EXPECTED_MODULE_KEYS = {
     "notification.module.validity",
     "notification.module.interaction",
@@ -100,7 +100,11 @@ CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 
 
 def _spec_source() -> str:
-    """读取 spec 源文件文本（门禁以文本 + AST 读取，测试同口径）。"""
+    """读取 spec 源文件文本（门禁以文本 + AST 读取，测试同口径）。
+
+    2026-11-29 抗造防线：新增事件拆到 event_spec_defense.py（守单文件上限），
+    门禁与测试同口径地把两个声明模块合并读取。
+    """
     return SPEC_FILE.read_text(encoding="utf-8")
 
 
@@ -233,8 +237,8 @@ class TestSpecSelfConsistency(unittest.TestCase):
         counts = {
             value: sum(1 for s in EVENT_SPECS if s.aggregation == value) for value in AGGREGATION_VALUES
         }
-        # 44 事件：aggregate 41 + bypass 3（新增 `auto_pipeline_summary` 走 aggregate）
-        self.assertEqual(counts, {"aggregate": 41, "bypass": 3})
+        # 45 事件：aggregate 41 + bypass 4（新增 `defense_probe_alert` 走 bypass）
+        self.assertEqual(counts, {"aggregate": 41, "bypass": 4})
 
     def test_levels_are_ordered_subsequences(self):
         """级别集合必须非空、无重复，且按严重度升序（序列化约定的前提）。"""
@@ -480,6 +484,9 @@ class TestScopeOfThisSubStep(unittest.TestCase):
             # 批次 9（2026-11-25）：通知日志接口按「事件声明的唯一级别」真实返回 level（D7-3 修复）。
             # 该端点**只读**事件声明的 `level`，不派生文案/渠道，属计划内的契约消费方。
             "docker/api/notification_logs.py",
+            # 2026-11-29 抗造防线：`defense_probe_alert` 的契约消费方——校验告警载荷键集与
+            # 规格 `payload_keys` 一致、构建器可解析（只读事件声明，不派生文案/渠道）。
+            "tests/test_defense_probe.py",
         }
         self_relative = SPEC_FILE.relative_to(ROOT).as_posix()
         this_file = Path(__file__).resolve().relative_to(ROOT).as_posix()
