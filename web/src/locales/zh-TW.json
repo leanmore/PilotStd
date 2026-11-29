@@ -10,6 +10,7 @@
     "task": "任務",
     "scan": "掃描",
     "query": "查詢",
+    "aggregate_search": "聚合搜尋",
     "download": "下載",
     "normalize": "規範化",
     "archive": "歸檔",
@@ -480,6 +481,41 @@
     "title": "查詢歷史",
     "total": "共 {n} 條記錄",
     "empty": "暫無查詢記錄"
+  },
+  "aggregate_search": {
+    "title": "聚合搜尋",
+    "subtitle": "一次檢索多個已接入站點，合併去重後按置信度排序",
+    "placeholder": "輸入標準號或關鍵詞，如 GB/T 1.1-2020",
+    "search": "搜尋",
+    "searching": "正在跨站檢索...",
+    "view_merged": "合併列表",
+    "view_grouped": "按站點分組",
+    "summary": "共 {items} 條結果，來自 {ok} / {total} 個站點，用時 {ms} ms",
+    "sources": "來源站點",
+    "confidence": {
+      "exact": "精確",
+      "keyword": "關鍵詞"
+    },
+    "status": {
+      "active": "現行",
+      "upcoming": "即將實施",
+      "withdrawn": "已廢止",
+      "superseded": "被代替",
+      "voided": "作廢",
+      "expired": "已過期",
+      "pending": "待確認",
+      "unknown": "未知"
+    },
+    "sites_failed": "{n} 個站點暫不可用",
+    "site_unavailable": "暫不可用",
+    "site_items": "{n} 條",
+    "site_elapsed": "用時 {ms} ms",
+    "disabled_title": "聚合搜尋未啟用",
+    "disabled_hint": "伺服器目前關閉了聚合搜尋（query.aggregate.enabled=false）。請讓管理員在設定中開啟後重試。",
+    "empty": "未找到符合的標準",
+    "empty_hint": "換個標準號或關鍵詞再試，例如 GB/T 1.1-2020。",
+    "group_empty": "該站點未回傳結果",
+    "search_failed": "聚合搜尋失敗"
   },
   "standard_table": {
     "col_standard_number": "標準號",

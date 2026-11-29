@@ -10,6 +10,7 @@
     "task": "Task",
     "scan": "Scan",
     "query": "Query",
+    "aggregate_search": "Aggregate Search",
     "download": "Download",
     "normalize": "Normalize",
     "archive": "Archive",
@@ -480,6 +481,41 @@
     "title": "Query History",
     "total": "{n} records in total",
     "empty": "No query records"
+  },
+  "aggregate_search": {
+    "title": "Aggregate Search",
+    "subtitle": "Search multiple connected sites at once, merge duplicates and sort by confidence",
+    "placeholder": "Standard number or keyword, e.g. GB/T 1.1-2020",
+    "search": "Search",
+    "searching": "Searching across sites...",
+    "view_merged": "Merged list",
+    "view_grouped": "Group by site",
+    "summary": "{items} results from {ok} / {total} sites in {ms} ms",
+    "sources": "Sources",
+    "confidence": {
+      "exact": "Exact",
+      "keyword": "Keyword"
+    },
+    "status": {
+      "active": "Active",
+      "upcoming": "Upcoming",
+      "withdrawn": "Withdrawn",
+      "superseded": "Superseded",
+      "voided": "Voided",
+      "expired": "Expired",
+      "pending": "Pending",
+      "unknown": "Unknown"
+    },
+    "sites_failed": "{n} sites temporarily unavailable",
+    "site_unavailable": "Unavailable",
+    "site_items": "{n} results",
+    "site_elapsed": "{ms} ms",
+    "disabled_title": "Aggregate search is not enabled",
+    "disabled_hint": "The server has aggregate search disabled (query.aggregate.enabled=false). Ask an administrator to enable it in settings and retry.",
+    "empty": "No matching standards",
+    "empty_hint": "Try another standard number or keyword, e.g. GB/T 1.1-2020.",
+    "group_empty": "No results from this site",
+    "search_failed": "Aggregate search failed"
   },
   "standard_table": {
     "col_standard_number": "Standard No.",

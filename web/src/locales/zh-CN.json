@@ -10,6 +10,7 @@
     "task": "任务",
     "scan": "扫描",
     "query": "查询",
+    "aggregate_search": "聚合搜索",
     "download": "下载",
     "normalize": "规范化",
     "archive": "归档",
@@ -480,6 +481,41 @@
     "title": "查询历史",
     "total": "共 {n} 条记录",
     "empty": "暂无查询记录"
+  },
+  "aggregate_search": {
+    "title": "聚合搜索",
+    "subtitle": "一次检索多个已接入站点，合并去重后按置信度排序",
+    "placeholder": "输入标准号或关键词，如 GB/T 1.1-2020",
+    "search": "搜索",
+    "searching": "正在跨站检索...",
+    "view_merged": "合并列表",
+    "view_grouped": "按站点分组",
+    "summary": "共 {items} 条结果，来自 {ok} / {total} 个站点，用时 {ms} ms",
+    "sources": "来源站点",
+    "confidence": {
+      "exact": "精确",
+      "keyword": "关键词"
+    },
+    "status": {
+      "active": "现行",
+      "upcoming": "即将实施",
+      "withdrawn": "已废止",
+      "superseded": "被代替",
+      "voided": "作废",
+      "expired": "已过期",
+      "pending": "待确认",
+      "unknown": "未知"
+    },
+    "sites_failed": "{n} 个站点暂不可用",
+    "site_unavailable": "暂不可用",
+    "site_items": "{n} 条",
+    "site_elapsed": "用时 {ms} ms",
+    "disabled_title": "聚合搜索未启用",
+    "disabled_hint": "服务器当前关闭了聚合搜索（query.aggregate.enabled=false）。请让管理员在设置中开启后重试。",
+    "empty": "未找到匹配的标准",
+    "empty_hint": "换个标准号或关键词再试，例如 GB/T 1.1-2020。",
+    "group_empty": "该站点未返回结果",
+    "search_failed": "聚合搜索失败"
   },
   "standard_table": {
     "col_standard_number": "标准号",

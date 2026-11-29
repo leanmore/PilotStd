@@ -1,4 +1,11 @@
 # CHANGELOG
+## v0.212.0 (2026-11-29)
+
+### Added
+- 全局聚合搜索 P2 前端聚合页：新增 `/aggregate` 页面（搜索框/回车检索、默认「合并列表」展示标准号/名称/状态标签/置信度徽标/来源站、可切换「按站点分组」、失败站点计数与逐站 error 展开、409 未启用内联提示、`AppLoading` 骨架屏），三语文案 zh-CN/zh-TW/en 全量补齐
+- 新增 `web/src/api/queryAggregate.ts` 与 `AggregateResponse` 类型（`GET /api/query/aggregate?query=&max_sites=6`）
+- 前端 vitest：API 组装 5 例 + 聚合页 9 例（成功合并/分组切换/409 提示/站点失败可见/空结果/加载态/回车触发/三语）
+
 ## v0.211.0 (2026-11-29)
 
 ### Added

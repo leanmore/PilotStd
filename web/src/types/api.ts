@@ -35,6 +35,51 @@ export interface QueryResponse {
   results: QueryResult[]
 }
 
+// ── 全局聚合搜索（P2，GET /api/query/aggregate，v0.211.0 起）──
+// 契约来源：docker/api/query_aggregate.py 的 AggregateResponse。
+
+/** 聚合条目的置信度：精确命中标准号 / 关键词模糊命中 */
+export type AggregateConfidence = 'exact' | 'keyword'
+
+/** 合并去重后的单条标准（同号多站合并为一条，sources 记录命中站点） */
+export interface AggregateItem {
+  standard_number: string
+  standard_name: string
+  /** 数据值（中文，向后兼容）；展示优先用 status_key 走 i18n */
+  status: string
+  /** 稳定英文状态键（active/upcoming/withdrawn/…），前端只比较它 */
+  status_key: string
+  confidence: AggregateConfidence | string
+  sources: string[]
+}
+
+/** 单站检索摘要（ok=false 时 error 非空，供「N 个站点暂不可用」展开） */
+export interface AggregateSite {
+  site: string
+  ok: boolean
+  elapsed_ms: number
+  count: number
+  error: string
+}
+
+/** 聚合级指标：候选站点总数/成功数/失败数与合并后条目数 */
+export interface AggregateStats {
+  sites_total: number
+  sites_ok: number
+  sites_failed: number
+  items: number
+}
+
+/** 聚合搜索成功响应（关闭时后端返回 409 + {"error": "..."}，不走本结构） */
+export interface AggregateResponse {
+  enabled: boolean
+  query: string
+  elapsed_ms: number
+  items: AggregateItem[]
+  sites: AggregateSite[]
+  stats: AggregateStats
+}
+
 // ── 扫描 ──────────────────────────────────────────────
 
 /** 扫描文件条目 */

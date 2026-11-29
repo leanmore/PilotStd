@@ -5,7 +5,7 @@
 
 ---
 
-## 一、Web 21 个视图
+## 一、Web 22 个视图
 
 | 视图 | 主要动作 | API 模块 |
 |---|---|---|
@@ -24,6 +24,7 @@
 | `BackupView.vue` | `createBackup` | `backup` |
 | `SystemResources.vue` | 系统资源 | `system` |
 | `QueryHistory.vue` | 查询历史 | — |
+| `AggregateSearchView.vue` | `runSearch`（跨站聚合检索、合并/按站点分组视图） | `queryAggregate` |
 | `DownloadQueue.vue` | 下载队列 | `tasks` |
 | `DownloadImport.vue` | `handleSubmit`（导入下载） | `download` |
 | `LoginView.vue` | `submit` | `http` |
@@ -75,7 +76,7 @@
 
 ## 三、结论
 
-- Web 21 个视图的“主要动作 + API 模块”已列；
+- Web 22 个视图的“主要动作 + API 模块”已列；
 - Win 12 个 FlowEngine 的职责已列；
 - 但各视图的表格列/弹窗/权限/错误提示、各 FlowEngine 的异常分支仍未逐行读；
 - 这是“动作地图”，不是“逐控件规格”。
