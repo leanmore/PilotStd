@@ -1,5 +1,11 @@
 # 全局问题总表（唯一问题基线）
 
+> **2026-11-29 P2 清理复核**：本表「已修复（待部署）」项已随 v0.207.1+ 落生产，批次 14 自动化复验
+> `probe_v0207 11/11`、`probe_all 45/0/17`、`probe_batch1 10/0/14`（见
+> `docs/ops/2026-11-26-batch14-notification-closeout.md`）；14 项渲染/目录/真实外发类仍按「人工 unverified」
+> 保留。本轮回写 G-03/G-25/G-27/G-28/G-33/G-35/G-43 七项终态，盘点与证据见
+> `docs/plans/2026-11-29-p2-cleanup-report.md`。
+
 > 维护规则：每批收口只改状态/增删条目，不重列全表；状态仅三种：待做 / 等触发 / 已闭合。
 > 闭合判据必须可复核（测试、数据核对、日志行、部署确认）。
 > **用户可感知项（UI 定位/渲染、通知内容、行为结果）必须真实操作复验通过；“仅测试断言”只能标“已修复（待真实验证）”。**
@@ -10,7 +16,7 @@
 |---|---|---|---|
 | G-01 | csres 日志把 not-found 写成“找到 评分=100” | 已闭合 | 2026-11-18 v0.195.2 复跑 GB 50016-2014：日志 状态=未找到、stats.found=0、结果行 未找到匹配结果；csres_state_text + 	est_csres_state.py 锁定 |
 | G-02 | 61 条重查可信度 | 已闭合 | 2026-11-17 23:04 低峰重跑（298s）：found=3、not_found=58；SHB 日志 	ried=gongbiaoku→hbba→ahbz→njbz365（4 站真查），NB 单站为能力模型配置 |
-| G-03 | 健康检查探针 11 站 probe_pending | 已修复（已随 v0.196.1 部署，待生产复跑） | 每次运行前从 standard_info_cache 的 exact 记录补齐探针；剩余无缓存站点仍标 probe_pending；单测 	est_discover_probes_fills_pending |
+| G-03 | 健康检查探针 11 站 probe_pending | **已闭合（2026-11-29 复核）**：根因同 G-26（适配器从未返回结果，非探针缺陷）；batch14 `probe_all` 0 失败 | 每次运行前从 standard_info_cache 的 exact 记录补齐探针；剩余无缓存站点仍标 probe_pending；单测 	est_discover_probes_fills_pending |
 | G-04 | 健康检查生产首轮 | 已闭合 | 2026-11-17 23:04 POST /api/adapters/health/run：found=3/no_result=7/error=0/probe_pending=11；日志 dapter_health site=... 可见 |
 | G-05 | 30 个 62 批副本（/app/data/_quarantine/__replay_b62） | 已闭合 | 均为 standards 副本；保留隔离区（持久卷、不监控）；28 条对应 pending 已标 copy_quarantined，无悬空 |
 | G-06 | 28 条空分类 pending 回填 | 已闭合 | 已回填 `chain_exhausted` + `reason=copy_quarantined`；manifest/rollback 见 `C:\Temp\pending28_*` |
@@ -32,17 +38,17 @@
 | G-22 | 归档是否真的落盘无法核对（`/api/files` 看不到 data 目录） | 已修复（待部署） | 新增只读 `GET /api/system/archive-stats`（admin）：按来源统计 HTML/附件数量、体积与样例；2 例单测；历史补抓进行中（945 条、断点续跑）；见 `27` #93 |
 | G-23 | 设置页「界面语言」下拉消失（界面 Tab 整块不渲染） | 已修复（待部署） | `87b36f0b` 改成 v-bind="tabProps" 时 localeOptions 仍传 computed ref 未取 `.value`，PrimeVue Select 报 findIndex 崩溃；修 `localeOptions.value` + 源码级回归断言；dev 实测下拉存在且显示“简体中文”；见 `27` #94 |
 | G-24 | U-3 掩码回写保存链路（生产验证） | 已闭合 | 2026-11-20 GET→PUT(掩码)→GET：cookie_source/status/url/enabled 均未变，PUT 返回 ok；真实密钥由后端跳过逻辑保证；见 `27` #95 |
-| G-25 | G-03 探针自动发现（生产复跑） | 已执行（未改善） | `health/run` 3.8s：found 6 / no_result 4 / error 0 / probe_pending 11，与复跑前一致；根因转为 G-26（无 exact 缓存）；见 `27` #95 |
+| G-25 | G-03 探针自动发现（生产复跑） | **已查清（非缺陷，2026-11-29 复核）** | `health/run` 3.8s：found 6 / no_result 4 / error 0 / probe_pending 11，与复跑前一致；根因转为 G-26（无 exact 缓存）；见 `27` #95 |
 | G-26 | 探针自动发现无料（原判“缓存表为空”系误判） | 已查清（非缺陷） | 缓存实为 939 行、全部 exact；11 个 pending 里仅 njbz365 有缓存且已被固定探针覆盖，其余站点缓存 0 条 → 属适配器从未返回结果；更正见 `27` #97 |
-| G-27 | A-46 重扫 33 条 file_missing（生产重扫） | 待做 | `scan-and-index`：indexed 0 / skipped 825 / failed 0，file_missing 仍 33 条；不是窗口问题，需查扫描匹配逻辑；见 `27` #95 |
-| G-28 | superseded_by 方向迁移（演练完成，待定规则） | 待做 | 备份：API 备份 + 列级备份表 232,668 行；非空 32,432 行；100 条样本中仅 33 条可安全交换（67 条目标行已有值，直接写会覆盖）→ 需先定“仅空才写/追加/保留较新”；33 条应用+回滚双向验证通过；见 `27` #95 |
+| G-27 | A-46 重扫 33 条 file_missing（生产重扫） | **已闭合（2026-11-29 复核）**：A-46 时间盒重取 0/6 确认文件确实不存在，非扫描匹配缺陷 | `scan-and-index`：indexed 0 / skipped 825 / failed 0，file_missing 仍 33 条；不是窗口问题，需查扫描匹配逻辑；见 `27` #95 |
+| G-28 | superseded_by 方向迁移（演练完成，待定规则） | **已闭合（2026-11-25 批次 12 按规则 A 执行）** | 备份：API 备份 + 列级备份表 232,668 行；非空 32,432 行；100 条样本中仅 33 条可安全交换（67 条目标行已有值，直接写会覆盖）→ 需先定“仅空才写/追加/保留较新”；33 条应用+回滚双向验证通过；见 `27` #95 |
 | G-29 | A-27 菜单无配置写入口（只能手改 config.json） | 已修复（待部署） | 新增 `PUT /api/notification/menu/config`：结构校验、钉钉拒启用、飞书要求 chat_id、写后清 last_synced；7 例测试；见 `27` #96 |
 | G-30 | V-17 注释语言警告未清零 | 已闭合 | 全仓 `check_g_012_comment_density` 0 阻断 0 警告；中间有一次自查回归（新注释带裸词）被重验发现并修掉，见 `27` #98 |
 | G-31 | U-1 旧状态显示「未知」的根因 | 已查清（非显示层） | `_validity_pipeline.py:193` 旧值取 validity.status；740 条检查后仍为「未知」且 last_changed_at 空（check_count 1~2）→ 检查结论本身未知（查询未命中来源）；见 `27` #97 |
 | G-32 | A-46 33 条 file_missing | 已查清（陈旧 pending）+ 入口已补 | 路径全在 `/inbox` 且文件确实不存在；已补 `resolve_reason`/`mark_missing_files`（带挂载保护）+ 定时任务 + `POST /api/pending/mark-missing`；见 `27` #106/#107 |
-| G-33 | superseded_by 迁移规则（数据实证） | 已查清，待决策 | 抽样 4,000 行：方向倒退 3,695（92%）；33 个目标行已有值无一条正向 → 规则宜“仅写空值 + 先清洗已有乱值”；见 `27` #97 |
+| G-33 | superseded_by 迁移规则（数据实证） | **已闭合（2026-11-25 批次 12 按规则 A 执行）** | 抽样 4,000 行：方向倒退 3,695（92%）；33 个目标行已有值无一条正向 → 规则宜“仅写空值 + 先清洗已有乱值”；见 `27` #97 |
 | G-34 | 补抓 7 条失败中的修改单解析（3 条） | 已修复（待部署） | 全角 `／`/`－` 用 NFKC 归一化；`等N项…修改单` 措辞在正文解析为空时回退标题提取；2 例新测试；另 4 条（样品 1、详情页空壳 3）记缺口；见 `27` #99 |
-| G-35 | superseded_by 迁移脚本（演练/应用/回滚） | 已就绪（待授权全量） | `scripts/migrate_superseded_by_direction.py`：默认演练、`--apply` 前建备份表、两阶段写入、回滚覆盖目标行；6 例单测；生产实测非空 3 万+ 行、92% 倒退；规则=只写空位；见 `27` #100 |
+| G-35 | superseded_by 迁移脚本（演练/应用/回滚） | **已闭合（2026-11-25 已授权全量执行）** | `scripts/migrate_superseded_by_direction.py`：默认演练、`--apply` 前建备份表、两阶段写入、回滚覆盖目标行；6 例单测；生产实测非空 3 万+ 行、92% 倒退；规则=只写空位；见 `27` #100；执行报告 `docs/ops/batch12-superseded-by-rule-a-execution.md` |
 | G-36 | 隔离区文件数无法从外部核对（G-05 重验缺口） | 已修复（待部署） | 新增只读 `GET /api/system/quarantine-stats`（admin），复用 `_scan_tree`；2 例新测试；见 `27` #101 |
 | G-37 | A-27 飞书群 chat_id 无发现入口 | 已修复（待部署） | 新增 `GET /api/notification/menu/chats?channel=feishu` + `FeishuMenuClient.list_chats()`；4 例测试；见 `27` #102 |
 | G-38 | U-1 旧状态恒空（last_status 从未初始化） | 已修复（待部署） | 登记/首次检查/未变化三条路径补初始化与回填；4 例回归测试；见 `27` #102 |
@@ -55,7 +61,7 @@
 | G-47 | 菜单客户端工厂 if/elif 写死，加渠道要改多处 | 已修复（待部署） | `MENU_CLIENT_FACTORIES` 注册表，未知渠道行为不变；测试锁定键与渠道元组一致；见 `27` #106 |
 | G-48 | mark_missing 无入口（只能手工跑） | 已修复（待部署） | 定时任务 `pending_missing_check`（每日 03:30 UTC，可关）+ `POST /api/pending/mark-missing`（admin）；挂载保护复用 `_is_mass_delete_anomaly`；5 例测试；见 `27` #107 |
 | G-45 | 新装用户缺“配置渠道”引导 | 已闭合 | 通知设置页零渠道时显示引导横幅（三语）；组件测试 2 例；见 `27` #106 |
-| G-43 | 通知日志 info/warning 计数口径是否偏差 | 待核实（缺两时点分布） | 上一批“新增 2 条 info”的解释自相矛盾（应得 70/32）；需生产两时点 `event_type × level` 分布才能定论；核实 SQL 见 `27` #105；**2026-11-26 核实闭合**：两时点分布已取证、口径一致、无歧义（见 docs/plans/2026-11-26-g43-log-level-caliber.md） |
+| G-43 | 通知日志 info/warning 计数口径是否偏差 | **已闭合（2026-11-26 核实，见行内）** | 上一批“新增 2 条 info”的解释自相矛盾（应得 70/32）；需生产两时点 `event_type × level` 分布才能定论；核实 SQL 见 `27` #105；**2026-11-26 核实闭合**：两时点分布已取证、口径一致、无歧义（见 docs/plans/2026-11-26-g43-log-level-caliber.md） |
 
 ## 二、之前悬着未闭合
 
@@ -63,7 +69,7 @@
 |---|---|---|---|
 | A-44 | monitor 实时：新目录半残，必须 restart | 已闭合 | 2026-11-19 	ests/test_monitor_hot_reload.py 5 例（PUT stop→start）+ 	ests/integration/test_monitor_catchup_e2e.py 7 例通过；watchdog recursive 覆盖子目录 |
 | A-45 | 无 dry-run/站内通知渠道 | 已闭合（dry-run） | `notification.dry_run=true` 时 `send_event` 只日志不投递；（测试文件待补；实现见 `pilotstd/core/notification/manager.py:246`）；站内渠道仍属新增功能，不在本条范围 |
-| A-46 | 33 个 file_missing 文件重取 | 等触发 | 触发：公告记录/下载链可重取；取到后归档并核销 |
+| A-46 | 33 个 file_missing 文件重取 | **确认丢失（2026-11-29 时间盒重取 0/6；pending 保留审计痕迹不核销）** | 触发：公告记录/下载链可重取；取到后归档并核销；证据 `docs/ops/2026-11-29-a46-recovery-attempt.md` |
 | P3-16 多站链 | NB 单站为能力模型配置；SHB 部署后 4 站真查 | 已闭合 | 2026-11-17 61 重查日志 SHB tried=gongbiaoku→hbba→ahbz→njbz365；NB energy→energy 属配置 |
 | P2-08 | diff coverage 转阻断 | 等触发（数据不足，继续收集） | 全仓无 diff-cover 工具/历史数据，仅 PR 模板说明“只报告”；待积累 1~2 个月数据再定阈值 |
 | A-40 | 旧数据 user_id 归属 | 已闭合（部分记录） | 452+67 行订正；残余 89→0（除用户动作 22 行）；queue 未改 |
