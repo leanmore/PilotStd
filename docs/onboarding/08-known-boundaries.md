@@ -36,6 +36,7 @@
 | 25 | 归档登记 `standard_validity` 时若 `logical_code` 为空，会拼出 `" 11-2020"` 这类畸形键 | 已修复（2026-11-15）：`build_standard_number` 空代号返回空串 → 归档从文件名补解析 → 仍无则跳过；`register_new_standard` 增加规范键守卫 | 根因与验证见 [归因记录](../records/2026-11-15-p3-16-p2-11-attribution.md) 五；回归 `tests/test_p211_root_cause.py` |
 | 26 | **monitor 实时路径：旧目录正常、新目录不触发** | 已知限制（2026-11-15） | 572 文件写入既有目录 → 572 事件触发；12:29 后新建 TSG 目录（33 文件）→ 零触发（推断新目录未建 watch）。新目录投放必须 `docker compose restart` 走补扫（mtime>watermark）；旧目录可实时。修复见 A-44 |
 | 27 | **通知内容颗粒度**（单标准逐条发 / 公告同义双发 / 每日空扫描 / 投递失败链式告警） | 已修复（2026-11-29，v0.222.0） | 批级汇总 1 条；公告 summary/complete 分工（complete 只发新增/异常）；`scan_empty` 默认抑制且留痕；投递失败按「渠道+错误类型」1 小时聚合 + 恢复通知。见 #9 详述 |
+| 28 | **高价值通知 `body` 为空**（正文细节只在 blocks） | 已修复（2026-11-29，v0.232.0） | 10 类事件生产实测 body 100% 为空（日志/导出一片空白）；构建出口统一 `ensure_body` 从 blocks 生成 ≤6 行正文，落库出口兜底；颗粒度与防打扰概念在用户指南 §五 分开定义。见 #9 详述 |
 
 ---
 
@@ -343,6 +344,25 @@
   （告警期失败数 + 中断时长；一次告警配一条）。投递失败告警自身仍不计入健康度（不回环）。
 - 契约：`tests/test_notification_granularity.py`、`tests/announce/test_notifier.py`、
   `tests/test_delivery_health.py`；决策记录 D-60。
+
+**已改（2026-11-29，v0.232.0 · 通知正文颗粒度补全，边界 #28）**
+
+上一批（v0.222.0）把"条数"压下来了，但生产 v0.227 只读复核发现**正文仍是空的**：
+近 7 天 `notification_log` 按事件统计 `body=''`：`announce_fetch_summary` 16/16、
+`announcement_fetch_complete` 16/16、`scan_empty` 14/14、`notification_delivery_failed` 3/3、
+`auto_backup` 2/2、`scan_complete` 2/2、`batch_download_complete` 2/4（`archive_complete` 0/20 是已显式
+设置 body 的好例子）。根因：52 个构建器中只有 3 个填 `body`，其余细节只在 `blocks`，而通知日志/导出与
+body-fallback 渠道读 `msg.body` ⇒ 用户只看到标题。
+
+- **统一 helper 而非逐改构建器**：`renderer_base.text_body/truncate_body/ensure_body`；
+  构建出口 `manager._build_message()` 统一补正文（含兜底构建器），落库出口
+  `NotificationOps.log()` 在 body 空时渲染回退（≤2000 字符）。
+- **概念分开落文档**：颗粒度＝正文信息量（对象/计数/结果/失败明细/时间窗口），
+  防打扰＝同质重复条数（`notification.suppress_nochange`/批级汇总/投递失败窗口聚合）；
+  静默只影响"是否发"，聚合后的那一条仍须细节完整。用户口径见 `docs/reference/notification-user-guide.md` §五。
+- **聚合不吞摘要**：`aggregate_buffer._build_summary()` 多条路径改用条目 body 首行（原先渲染首行是标题，
+  合并后 counts 全丢）；完整 blocks 仍全量合并，失败明细不丢。
+- 契约：`tests/test_notification_body_granularity.py`（14 事件表驱动 + 静默/聚合不损颗粒度 + 落库回退）。
 
 ---
 

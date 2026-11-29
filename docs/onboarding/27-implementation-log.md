@@ -1728,3 +1728,22 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - **回滚**：代码回退即恢复旧行为；数据侧迁移备份 `config.json.pre-secrets.<ts>.bak`（同一 Fernet 加密，
   复制回 `config.json` 可被正常读取）；`.fernet_key` 丢失不可恢复，必须独立备份。风险/边界写
   `08-known-boundaries.md`「密钥治理边界」、`docs/configuration/README.md`；`core.md` 同批更新。
+
+## 2026-11-29 通知正文颗粒度补全（feat(notification)，v0.232.0）
+
+- **取证**：生产 v0.227 只读，近 7 天 `notification_log` 按事件统计 `body=''`：`announce_fetch_summary` 16/16、
+  `announcement_fetch_complete` 16/16、`scan_empty` 14/14、`notification_delivery_failed` 3/3、`auto_backup` 2/2、
+  `scan_complete` 2/2、`batch_download_complete` 2/4（`archive_complete` 0/20 为已显式 body 的好例子）。
+  根因：52 个构建器仅 3 个设置 body，其余细节在 blocks，而日志/导出/仅正文渠道读 body。
+- **改动**：`renderer_base.py` 新增 `text_body/truncate_body/ensure_body`（≤6 行 / ≤2000 字符，列表块正文取前 4 条）；
+  构建出口 `manager._build_message()` 统一补正文（含 fallback 分支）；落库出口 `NotificationOps.log()`
+  body 空时渲染回退；`aggregate_buffer._build_summary()` 多条摘要改用条目 body 首行（聚合不吞 counts）。
+  构建器文件零改动（3 个已显式 body 的保留原口径）。新增三语 i18n `notification.body.truncated`。
+- **概念落地**：用户指南新增 §五「颗粒度 vs 防打扰」——定义、正/反例、两类配置键（防打扰：
+  `notification.suppress_nochange` / `notification.aggregate_*` / 批级汇总 / `notification.delivery_health_*`；
+  颗粒度：正文契约，无"关细节"开关）、验证判据；`08-known-boundaries.md` #28、`core.md` 同批。
+- **测试**：新增 `tests/test_notification_body_granularity.py`（22 例）；`tests/test_notification_granularity.py` /
+  `test_aggregate_buffer` / `test_notification_core` / `test_notification_e2e` / `tests/announce/test_notifier.py`
+  共 386 例回归绿。
+- **遗留**：`auto_health_check` 不是 EventSpec 事件（定时任务失败走 `task_execution_failed`），按生产事件形态覆盖；
+  多条目聚合的 body 摘要只保留每条首行，失败样本仍在合并后 blocks（渠道可见、日志 failed_items 可见）。

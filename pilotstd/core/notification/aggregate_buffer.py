@@ -524,8 +524,11 @@ class NotificationAggregator:
 
         lines: list[str] = [t("notification.aggregated.body.header").format(n=len(entries))]
         for msg, _ch, _ts in entries[:_PREVIEW_ITEMS]:
+            # 2026-11-29 通知颗粒度：优先用条目 body（已是"摘要 + 前几条明细"）做首行，
+            # 否则多条目聚合后 body 只剩一排标题，counts/失败样本被聚合吞掉。
+            content = msg.body or self._renderer.render(msg)
             first_line = _first_content_line(
-                self._renderer.render(msg), getattr(msg, "level", ""), msg.title or ""
+                content, getattr(msg, "level", ""), msg.title or ""
             )
             lines.append(
                 t("notification.aggregated.body.item").format(line=first_line[:_PREVIEW_CHARS])

@@ -1,4 +1,41 @@
 # CHANGELOG
+## v0.232.0 (2026-11-29)
+
+### Added
+- **feat(notification) 通知正文颗粒度补全**：高价值事件的 `NotificationMessage.body` 不再为空。
+  生产 v0.227 只读实测（近 7 天 `notification_log` 按事件统计 `body=''`）：`announce_fetch_summary` 16/16、
+  `announcement_fetch_complete` 16/16、`scan_empty` 14/14、`notification_delivery_failed` 3/3、
+  `auto_backup` 2/2、`scan_complete` 2/2、`batch_download_complete` 2/4（`archive_complete` 0/20 是已显式
+  设置 body 的好例子）。根因：52 个构建器仅 3 个设置 body，其余把细节放在 blocks，而通知日志/导出与
+  body-fallback 渠道读 body ⇒ 只剩标题。
+- 统一 helper（**不逐改 30+ 个构建器**）：`renderer_base.py` 新增 `text_body()`（从 blocks 渲染纯文本，
+  列表块正文只取前 4 条）、`truncate_body()`（**≤6 行 / ≤2000 字符**，超行追加
+  `notification.body.truncated` 提示，空行不计入预算）、`ensure_body()`（保留构建器显式 body，只做长度收敛）。
+- 构建出口 `manager._build_message()` 统一补正文（含兜底构建器）；落库出口
+  `_manager_ops.NotificationOps.log()` 在 body 空时渲染回退——两条单点出口覆盖全部发送/落库路径。
+- 三语 i18n 新增 `notification.body.truncated`（简/繁/英，键数一致）。
+
+### Changed
+- **feat(notification) 聚合不吞摘要**：`aggregate_buffer._build_summary()` 多条聚合路径改用条目 `body` 首行
+  （原先是渲染首行＝标题，合并后 body 只剩一排标题、counts 被吞）；完整 blocks 仍全量合并，失败明细不丢。
+- **概念口径落文档**：`docs/reference/notification-user-guide.md` 新增 §五「颗粒度 vs 防打扰」——
+  **颗粒度＝每条正文信息量**（对象/计数/结果/失败明细/时间窗口），**防打扰＝同质重复条数**
+  （`notification.suppress_nochange` / `notification.aggregate_*` / 批级汇总 / `notification.delivery_health_*`），
+  两者分开配置、分开验证；静默只影响"是否发"，聚合后的那一条仍须细节完整。
+
+### Tests
+- 新增 `tests/test_notification_body_granularity.py`（22 例）：14 个高价值事件表驱动断言 body 非空、
+  ≥20 字符、≤6 行、含关键数字/失败样本；开启 `suppress_nochange` 后"是否发"与"发了什么"分离验证
+  （`scan_empty` 不发、批量 `archive_complete` 照发且仍含 counts/失败样本；聚合消息 body 仍含 counts）;
+  `NotificationOps.log` 落库回退与 2000 字符上限；helper 的空 blocks/显式 body/空行折叠边界。
+- 回归：`tests/test_notification_granularity.py`、`test_aggregate_buffer.py`、`test_notification_core.py`、
+  `test_notification_e2e.py`、`tests/announce/test_notifier.py` 共 386 例绿。
+
+### Docs
+- `docs/reference/notification-user-guide.md`（§五 颗粒度 vs 防打扰 + 速查行）、
+  `docs/architecture/modules/core.md`（正文契约实现）、`docs/onboarding/08-known-boundaries.md`（#28 + #9 详述）、
+  `docs/onboarding/26-fix-dossiers.md`（D-10）、`docs/onboarding/27-implementation-log.md`。
+
 ## v0.231.0 (2026-11-29)
 
 ### Added

@@ -709,6 +709,7 @@
   "notification.aggregated.daily.counts": "成功 {ok} · 警告 {warn} · 失败 {err}",
   "notification.aggregated.daily.item": "• {line}",
   "notification.aggregated.daily.more": "… 等 {n} 条",
+  "notification.body.truncated": "… 另有 {n} 行明细（完整内容见通知详情）",
   "notification.desktop.level.success": "[成功]",
   "notification.desktop.level.failure": "[失败]",
   "notification.desktop.level.elapsed": "[耗时]",

@@ -791,6 +791,35 @@ ile_utils.py 内三处注释里的裸英文词改为中文表述，check_g_012_c
   未配置/回环则清空（宁可不给链接，也不给坏链）。
 - 级别：`renderer_base.level_prefix()` 只在 warning/error 加前缀，基类 `render()` 与飞书/钉钉卡片统一使用。
 
+## 通知正文（body）颗粒度契约（2026-11-29，v0.232.0）
+
+**问题取证**：生产 v0.227 只读实测，近 7 天 `notification_log` 按事件统计 `body=''`：
+`announce_fetch_summary` 16/16、`announcement_fetch_complete` 16/16、`scan_empty` 14/14、
+`notification_delivery_failed` 3/3、`auto_backup` 2/2、`scan_complete` 2/2、`batch_download_complete` 2/4；
+而 `archive_complete` 0/20（已显式设置 body）。根因：52 个构建器里只有 3 个填 `body`，
+其余把细节放在 `blocks`，而「通知日志/导出/仅正文渠道」读的是 `NotificationMessage.body` ⇒ 只剩标题。
+
+**概念口径（用户裁定，详见 `docs/reference/notification-user-guide.md` §五）**：
+- **颗粒度＝正文信息量**（对象/计数/结果/失败明细/时间窗口），靠每条的 `body` 承载；
+- **防打扰＝同质重复条数**（批级汇总、`notification.suppress_nochange`、投递失败窗口聚合），只决定"是否发/发几条"；
+- 两者**分开配置、分开验证**；聚合后的那一条仍必须细节完整，不得用"共 N 条"吞掉明细。
+
+**实现（统一 helper，而非改 30+ 个构建器）**：
+- `renderer_base.py` 新增 `text_body(message)`（用私有 `_BodyRenderer` 从 blocks 渲染纯文本，
+  不含标题/级别/链接；列表块正文只取前 4 条）、`truncate_body()`（**≤6 行 / ≤2000 字符**，
+  超行追加 `notification.body.truncated` 提示行，空白行不计入预算）、`ensure_body()`（保留构建器显式 body，
+  只做长度收敛；空则从 blocks 生成）。
+- 构建出口 `manager._build_message()` 统一调用 `ensure_body()`（含兜底构建器分支）——**所有事件、所有
+  发送/落库/本地信号路径**都经过这里，新增构建器自动获得正文兜底，不需要各自实现。
+- 落库出口 `_manager_ops.NotificationOps.log()`：`msg.body` 为空（直接构造消息的旁路）时用
+  `text_body()` 渲染回退，保证 `notification_log.body` 永不为空。
+- 聚合摘要 `aggregate_buffer._build_summary()` 多条路径改用条目 `body` 首行（原先渲染首行是标题，
+  聚合后 body 只剩一排标题、counts 被吞）；完整 blocks 仍全量合并，失败明细不丢。
+
+**契约/回归**：`tests/test_notification_body_granularity.py`（表驱动 14 个高价值事件：body 非空、
+≥20 字符、≤6 行、含关键数字/失败样本；开启 `suppress_nochange` 后聚合消息 body 仍含 counts；
+落库回退与 2000 字符上限）。**未改**渠道渲染、聚合窗口、策略表与任何阈值。
+
 ## 零渠道事件可见性（D-2 缺口①补强，2026-11-21）
 
 - `_dispatcher.send_event` 在目标渠道为空时不再只打日志：写一行 `channel='none'`、`status='skipped'`
