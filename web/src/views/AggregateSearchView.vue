@@ -133,12 +133,14 @@ async function runSearch(): Promise<void> {
   <PageContainer :max-width="1000" :title="t('aggregate_search.title')" :subtitle="t('aggregate_search.subtitle')">
     <AppCard class="search-card">
       <template #content>
-        <div class="search-row">
+        <div class="search-row agg-search-row">
           <AppInput
             v-model="query"
             class="search-input"
             :placeholder="t('aggregate_search.placeholder')"
             :disabled="loading"
+            enterkeyhint="search"
+            autocomplete="off"
             @keyup.enter="runSearch"
           />
           <AppButton

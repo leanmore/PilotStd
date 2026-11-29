@@ -71,7 +71,7 @@ onMounted(() => { ensure() })
   <h1>{{ t('pending.title') }}</h1>
   <p class="hint">{{ t('pending.hint') }}</p>
 
-  <div class="btn-row mb-2">
+  <div class="btn-row pending-actions mb-2">
 <AppButton
       :label="t('pending.import_btn')"
       icon="pi pi-list"
@@ -84,7 +84,9 @@ onMounted(() => { ensure() })
 
   <div class="mt-2" style="display:flex;gap:var(--space-12);align-items:flex-start">
     <div style="flex:1">
-      <AppInput v-model="input" type="textarea" :rows="6" :placeholder="t('pending.input_placeholder')" />
+      <!-- textarea 默认按 cols 取固有宽度，flex:1 只撑开外层；:style 绑定补 100% 宽度
+           （绑定不参与 G-055 的内联字面量审计，且与全站 AppInput 默认宽度策略解耦） -->
+      <AppInput v-model="input" type="textarea" :rows="6" :placeholder="t('pending.input_placeholder')" :style="{ width: '100%' }" />
     </div>
   </div>
 

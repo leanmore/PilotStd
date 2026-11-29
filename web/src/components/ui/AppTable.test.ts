@@ -156,6 +156,17 @@ describe('AppTable', () => {
     expect(root.getAttribute('datakey')).toBeNull()
     expect(root.getAttribute('value')).toBeNull()
   })
+
+  // 移动端：列宽（各页 <Column style="min-width:…">）超过容器时，滚动必须发生在
+  // PrimeVue 自己的 .p-datatable-table-container 内，而不是把整页撑出水平溢出。
+  // jsdom 不计算布局，故这里锁定「滚动容器存在且包住表格本体」这一结构约定。
+  it('窄屏横向滚动容器：表格本体包在 .p-datatable-table-container 内', () => {
+    const w = mountTable({ value: ROWS })
+    const container = w.find('.p-datatable-table-container')
+    expect(container.exists()).toBe(true)
+    expect(container.find('.p-datatable-table').exists()).toBe(true)
+    expect(container.find('tbody tr').exists()).toBe(true)
+  })
 })
 
 describe('AppTable · 组件身份', () => {

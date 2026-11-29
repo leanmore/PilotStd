@@ -1,4 +1,13 @@
 # CHANGELOG
+## v0.217.0 (2026-11-29)
+
+### Added
+- **feat(web) 移动端可用性改造（企微内置浏览器优先）**：≤768px 时桌面侧边栏改为「顶栏汉堡 → 全量导航抽屉」（Esc / 点遮罩 / 路由切换关闭，打开时锁背景滚动，关闭后焦点归还汉堡），底部导航收敛为 4 个高频入口（首页/待处理/收藏/聚合搜索）+「更多」；仪表盘 12 列栅格在移动端改为单列卡片堆叠（卡片高度按桌面栅格比例换算），不再把每张卡压到 100px 宽
+- **feat(web) 表格统一横向滚动**：`AppTable` 在 PrimeVue `.p-datatable-table-container` 上收口横向滚动，并新增 `--table-min-width-mobile: 960px` 令牌保证窄屏列宽（实测收藏页行高 194px → 54px，页面级无水平溢出）
+- **feat(web) 触控可用**：触屏（coarse pointer）下 `AppButton` / `AppInput` / `AppSelect` / `AppDatePicker` 统一 `min-height: var(--space-44)`；`/aggregate` 搜索框回车检索 + `enterkeyhint="search"`
+- **feat(web) 关键页响应式**：`/pending`（textarea 全宽、按钮行可换行）、`/favorites`（表头纵向排列、TabList 可滚动）、`/standards-status`（统计卡 2 列、筛选/表头换行）、`/settings`（Tab 栏横向滚动、底部操作栏纵向排列）、`/notification-logs`（筛选/分页换行、弹窗宽度 `min(px, 92vw)`、补齐缺失的 `AppCalendar` 导入）；三语文案新增 `dashboard.mobile.*`
+- **feat(web) 测试与工具**：新增 `useViewport`（`MOBILE_BREAKPOINT=768`，与 `max-width: 767px` 媒体查询同口径）及 vitest（抽屉开关/路由与 resize 自动关闭/Esc/body 锁滚、底部导航入口筛选、AppTable 滚动容器结构、HomeView 移动端堆叠、AppHeader 移动端常显）；新增 `web/scripts/mobile-screenshots.mjs`（390×844 逐页截图 + 页面级水平溢出检测，手动跑，不进 CI）
+
 ## v0.216.0 (2026-11-29)
 
 > 版本说明：P2 清理 lane 从 0.213.0 升到 0.216.0（0.214/0.215 预留给并行 lane，避免版本号冲突）。

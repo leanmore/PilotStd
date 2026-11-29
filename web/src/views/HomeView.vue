@@ -3,11 +3,24 @@ defineOptions({ name: 'HomeView' })
 import { onMounted, watch } from 'vue'
 import { GridLayout, GridItem } from 'grid-layout-plus'
 import { useDashboard } from '@/composables/useDashboard'
+import { useIsMobile } from '@/composables/useViewport'
 import { useAppStore } from '@/stores/app'
 import AppButton from '@/components/ui/AppButton.vue'
 
 const appStore = useAppStore()
+const isMobile = useIsMobile()
 const { layout, fetchLayout, handleLayoutUpdated, removeCard, saveLayoutToServer } = useDashboard()
+
+// 桌面栅格几何：行高 + 纵向间距。移动端卡片堆叠按同一比例换算高度，
+// 避免同一张卡片在桌面/手机上的长宽比差太多（图表类卡片依赖确定高度）。
+const GRID_ROW_HEIGHT = 30
+const GRID_MARGIN_X = 12
+const GRID_MARGIN_Y = 12
+
+/** 移动端卡片高度：vgl 实际高度 = h*rowHeight + (h-1)*marginY，与桌面同比例 */
+function mobileCardHeight(h: number): number {
+  return Math.max(160, h * (GRID_ROW_HEIGHT + GRID_MARGIN_Y) - GRID_MARGIN_Y)
+}
 
 onMounted(fetchLayout)
 
@@ -35,15 +48,34 @@ watch(
   <div class="dashboard-container">
     <div class="dashboard-body">
       <div class="main-area">
+        <!-- 移动端（≤768px）：12 列栅格缩到 390px 宽会把每张卡挤成一条，改为单列卡片堆叠 -->
+        <div v-if="isMobile" class="mobile-dashboard" data-testid="mobile-dashboard">
+          <div
+            v-for="item in layout"
+            :key="item.i"
+            class="mobile-card"
+            :style="{ height: mobileCardHeight(item.h) + 'px' }"
+          >
+            <div class="card-wrapper">
+              <AppButton v-if="!appStore.dashboardLocked" class="remove-btn" @click.stop="removeCard(item.i)"
+  size="s"
+  type="ghost"
+  bare
+>&times;</AppButton>
+              <component :is="item.component" class="card-inner" :title-key="item.titleKey" />
+            </div>
+          </div>
+        </div>
         <GridLayout
+          v-else
           v-model:layout="layout"
           :col-num="12"
-          :row-height="30"
+          :row-height="GRID_ROW_HEIGHT"
           :is-draggable="!appStore.dashboardLocked"
           :is-resizable="!appStore.dashboardLocked"
           :vertical-compact="true"
           :use-css-transforms="true"
-          :margin="[12, 12]"
+          :margin="[GRID_MARGIN_X, GRID_MARGIN_Y]"
           class="dashboard-grid"
           @update:layout="handleLayoutUpdated"
         >
@@ -83,6 +115,16 @@ watch(
 /* 卡片 */
 .card-wrapper { position: relative; width: 100%; height: 100%; }
 .card-inner { width: 100%; height: 100%; }
+
+/* 移动端卡片堆叠：单列、整宽、按桌面栅格同比例换算的固定高度 */
+.mobile-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.mobile-card { position: relative; }
+/* 触屏没有 hover：删除按钮改为常显，否则解锁布局后无法移除卡片 */
+.mobile-card .remove-btn { opacity: 1; }
 /* semantic color — consistent across all themes */
 /* TODO: [Design Debt] A-52 — #fff 无精确令牌，暂不替换，待定令牌后统一处理 */
 /* TODO: [Design Debt] A-52 — rgba(239,68,68,0.85) 无精确令牌，暂不替换，待定令牌后统一处理 */

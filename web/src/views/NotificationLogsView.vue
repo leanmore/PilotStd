@@ -5,6 +5,7 @@ defineOptions({ name: 'NotificationLogsView' })
 import { useI18n } from 'vue-i18n'
 import { useNotificationLogs } from '@/composables/useNotificationLogs'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppCalendar from '@/components/AppCalendar.vue'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
@@ -58,7 +59,7 @@ const {
 </script>
 
 <template>
-  <PageContainer :max-width="1100" :title="t('notification.logs.title')">
+  <PageContainer class="notification-logs-view" :max-width="1100" :title="t('notification.logs.title')">
 
     <!-- 筛选区 -->
     <div class="card section">
@@ -186,7 +187,7 @@ const {
       </div>
     </div>
 
-    <AppDialog v-model:visible="detailVisible" :header="t('notification.logs.detail_title')" :style="{ width: '500px' }" modal>
+    <AppDialog v-model:visible="detailVisible" :header="t('notification.logs.detail_title')" :style="{ width: 'min(500px, 92vw)' }" modal>
       <div v-if="detailItem" class="detail">
         <div class="detail-row"><span>{{ t('notification.logs.field.time') }}</span><span>{{ detailItem.sent_at }}</span></div>
         <div class="detail-row"><span>{{ t('notification.logs.field.channel') }}</span><span>{{ channelLabel(detailItem.channel) }}</span></div>
@@ -245,7 +246,7 @@ const {
     </AppDialog>
 
     <!-- 清理日志确认弹窗 -->
-    <AppDialog v-model:visible="cleanupVisible" :header="t('notification.logs.cleanup_title')" :style="{ width: '420px' }" modal>
+    <AppDialog v-model:visible="cleanupVisible" :header="t('notification.logs.cleanup_title')" :style="{ width: 'min(420px, 92vw)' }" modal>
       <div>
         <p style="margin:0 0 var(--space-12);color:var(--text-dim)">{{ t('notification.logs.cleanup_hint') }}</p>
         <div style="display:flex;align-items:center;gap:var(--space-8)">

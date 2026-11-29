@@ -151,8 +151,9 @@ onMounted(loadFavorites)
       </div>
     </div>
 
-    <!-- lazy：非活动分类不渲染表格。否则 5 个面板都会把 DataTable 建出来（104 条收藏 → 520 行 DOM） -->
-    <Tabs v-model:value="activeType" lazy>
+    <!-- lazy：非活动分类不渲染表格。否则 5 个面板都会把 DataTable 建出来（104 条收藏 → 520 行 DOM）
+         scrollable/showNavigators：5 个分类 Tab 在 390px 宽下放不下，TabList 自带左右滚动按钮 -->
+    <Tabs v-model:value="activeType" lazy scrollable show-navigators>
       <TabList>
         <Tab v-for="tab in typeTabs" :key="tab.key" :value="tab.key">
           {{ `${t(tab.labelKey)} (${countOf(tab.key)})` }}

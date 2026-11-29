@@ -134,4 +134,7 @@ withDefaults(
    2. 分页按钮的 32px 高度在 design-tokens.css 里没有独立语义令牌（唯一同值是
       --icon-tile-sm「仪表盘图标方块」），写进组件会被 G-055 判成 A 类可映射硬编码，
       而挪用 --icon-tile-sm 属语义错配。style.css 的 .p-* 段属 C 类 RETAINED 豁免，留在那里零风险。 */
+
+/* 窄屏横向滚动（overflow-x / 表格最小宽度）统一收口在 style.css 的 768px 媒体查询里：
+   那里已有断点段，避免每个组件各写一份 @media；规则选择器为 `.app-table .p-datatable-*`。 */
 </style>
