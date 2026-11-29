@@ -1,4 +1,4 @@
-# 21 · 通知事件 builder / payload 明细（45 事件）
+# 21 · 通知事件 builder / payload 明细（46 事件）
 
 > 来源：`EventSpec.builder_ref` / `payload_keys` / `trigger_file`，2026-11-07。
 > 渠道矩阵见 `16-notification-matrix.md`；本表补“谁构建、吃什么 payload、从哪触发”。
@@ -50,6 +50,7 @@
 | 43 | `security_login_failed` | `_build_security_login_failed_message` | failures, from_ip, username, window_seconds | `docker/auth.py` |
 | 44 | `auto_pipeline_summary` | `_build_auto_pipeline_summary_message` | download_success, organize_moved, query_found, scan | `pilotstd/manager/facade/_auto.py` |
 | 45 | `defense_probe_alert` | `_build_defense_probe_alert_message` | alert_count, checked_at, sites, summary, total | `pilotstd/query/defense_probe.py` |
+| 46 | `data_reconcile_alert` | `_build_data_reconcile_alert_message` | db_size_mb, drift_total, groups | `pilotstd/monitor/data_reconcile.py` |
 
 ## 说明
 
