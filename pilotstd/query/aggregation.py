@@ -40,7 +40,8 @@ CONFIG_PER_SITE_LIMIT = "query.aggregate.per_site_limit"
 CONFIG_KEYWORD_SITES = "query.aggregate.keyword_sites"
 
 _DEFAULTS: dict[str, Any] = {
-    CONFIG_ENABLED: False,
+    # 2026-11-29 投产：与 pilotstd/core/config/defaults.py 的默认值保持一致（默认开启）
+    CONFIG_ENABLED: True,
     CONFIG_MAX_CONCURRENCY: 4,
     CONFIG_PER_SITE_TIMEOUT: 8.0,
     CONFIG_MAX_SITES: 6,

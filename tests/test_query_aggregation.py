@@ -76,9 +76,16 @@ def row(number: str, name: str = "某标准", status: str = "现行") -> QueryRe
 
 
 class TestDisabled:
-    def test_disabled_by_default(self) -> None:
+    def test_default_enabled(self) -> None:
+        """2026-11-29 投产：缺省配置默认开启（与 FACTORY_DEFAULTS 一致）。"""
         adapter = FakeAdapter("site_a", [row("GB/T 1.1-2020")])
         service = AggregationService(adapters=[adapter], config=FakeConfig())
+        assert service.enabled is True
+
+    def test_explicit_disable(self) -> None:
+        """显式关闭：零网络请求、返回 enabled=False。"""
+        adapter = FakeAdapter("site_a", [row("GB/T 1.1-2020")])
+        service = AggregationService(adapters=[adapter], config=FakeConfig(**{CONFIG_ENABLED: False}))
         result = service.search("GB/T 1.1-2020")
         assert result.enabled is False
         assert result.items == []
