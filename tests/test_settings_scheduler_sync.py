@@ -38,7 +38,8 @@ EXPECTED_JOBS = {
 }
 
 # 有意不进设置页的调度任务（固定周期、无 UI 开关）；差异由下面的解析测试锁定
-INTENTIONALLY_NOT_USER_MANAGEABLE = {"auto_backup"}
+# backup_drill：备份可恢复性演练，由 `monitor.backup_drill.*` 配置文件控制（无前端设置项）
+INTENTIONALLY_NOT_USER_MANAGEABLE = {"auto_backup", "backup_drill"}
 
 
 def _scheduler_cron_jobs() -> set[str]:

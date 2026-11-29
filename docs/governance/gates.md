@@ -625,6 +625,14 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 > ⇒ 同批改了 `docs/guides/Docker使用指南.md` 仍被判"未更新"，CI `--strict-block` 直接阻断
 > （run 1250 即因此失败、docker/version 作业被跳过）。修复后同一 range 判定通过。
 
+> **备份演练脚本（非门禁，2026-11-29）**：`scripts/ops/backup_drill.py` —— 备份可恢复性演练离线入口：
+> `--dry-run` 在临时目录自造假备份（含 `file_index`/`standards`/`notification_log` 三张关键表）走与生产相同的
+> 恢复/完整性/元数据/抽样校验，零网络、零生产库；不带参数则对本机 `data/` 做只读真实演练。**不参与任何门禁模式**。
+> 同批把 `scripts/check_docs_drift.py` 的事实用 `pilotstd/monitor/config.py::DEFAULTS`（DB 侧 `monitor.*` 配置）补入配置键来源：
+> 此前 `monitor` 命名空间未登记，历史文档里的 `monitor.*` 不会被校验；新增 `monitor.backup_drill.*` 后原会被误报，
+> 补源后既覆盖真实配置又避免误报（实测 7 处历史引用归零）。
+
+
 | 模式 | 内容 | 是否写文件 | 归属 |
 |------|------|-----------|------|
 | `--fast` | G-010 代码规模、**G-005 日志规范**、G-011 动态属性、G-015 相对导入、G-012 SQL Schema/注释密度、**G-048 架构文档模块计数**、**G-049 manager.py 防膨胀**、**G-039 冲突标记**、**G-040 i18n 硬编码**、**G-047 Python 侧 i18n 硬编码**、**G-043 敏感端点审计**、**G-044 术语与禁用词**、**G-045 通知覆盖度**、**G-046 通知链路审计**、vue-tsc、G-027 组件 `defineOptions`、`_wait_worker` 防回潮 | 否 | 通用 |

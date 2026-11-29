@@ -54,6 +54,7 @@ c800523f (chore(gate): 收紧 G-010 警告档基线至实测（NEW-45 余项）)
 | `python tests/test_observability.py --check-all` | 验证所有必需能力是否存活 | PR 提交前 / CI 自动运行 |
 | `bash scripts/check_no_migrating.sh` | 检查登记簿是否有未解决的迁移项 | CI 自动运行（阻断合并） |
 | `python scripts/find_docs.py "<关键词>"` | 按关键词检索文档，返回相关文档与命中标题 | 任务开始/排查前 |
+| `python scripts/ops/backup_drill.py --dry-run` | 备份可恢复性演练离线校验（临时假备份，零网络、零生产库） | 部署后人工复核 / 变更演练逻辑后 |
 
 ## 核心工作流
 

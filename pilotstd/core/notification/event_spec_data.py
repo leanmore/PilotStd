@@ -333,8 +333,8 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
     EventSpec(key="auto_backup", notify_event="anomaly_alert", content_type="field_list", task_kind="backup",
         builder_ref="pilotstd.core.notification._builders_system:_build_auto_backup_message",
         i18n_category="notification.system", default_channels=("wechat",), levels=("info", "error"),
-        module_key="notification.module.system", trigger_file="docker/scheduler.py",
-        payload_keys=frozenset({"backup_path", "error", "size_mb", "success"}), security=False, branch_by=None,
+        module_key="notification.module.system", trigger_file="docker/scheduler.py", security=False,
+        payload_keys=frozenset({"mode", "backup_path", "error", "size_mb", "success"}), branch_by=None,
         subscribable=True, aggregation="aggregate",
 
         verify="manual", verify_reason="time_based",

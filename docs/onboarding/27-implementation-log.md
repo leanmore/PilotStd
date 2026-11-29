@@ -1638,3 +1638,21 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - 新增 `--ds-overlay-a*`（14 档，精确 α）与 `--ds-shadow-*`（13 个，值逐字保留）于 `style.css :root`；
 - 组件内 `rgba(0,0,0,α)` 61 处、裸 `box-shadow` 11 处全部替换为 `var()`（含 `!important` 与 keyframes）；
 - **验证**：四页 Playwright 截图逐像素比对差异 **0**；四件套全绿（150 文件/1291 例）；G-055 基线收紧后再 PASS（过期 0）。
+
+## 2026-11-29 备份可恢复性演练（feat(maintenance)，v0.219.0）
+
+- **背景**：定时备份只保证"备份文件被创建"，从未验证"备份真的能恢复"；演练把每周备份升级为可恢复性证明。
+- **改动**：新增 `pilotstd/manager/backup_drill.py`（只读最近备份 → 临时目录 SQLite 在线恢复 → `integrity_check` /
+  关键表存在 / 恢复库与备份元数据（表数、`user_version`、关键表行数、页数）一致 / 抽样字段非空 → JSON 报告 +
+  机器可读原因码）与 `pilotstd/manager/backup_paths.py`（备份目录/命名/保留策略单一来源，原
+  `docker/scheduler.py::_prune_old_backups` 迁出，定时备份与演练共用）；`docker/scheduler.py` 接入
+  `backup_drill` cron（`monitor.backup_drill.enabled`/`monitor.backup_drill.cron`，默认每月 1 日 05:00、默认开）；
+  新增 `docker/api/maintenance.py`（GET 报告 / POST 手动触发，admin + 审计）、`scripts/ops/backup_drill.py --dry-run`
+  （临时假备份，零网络/零生产库）；通知复用 `auto_backup` 事件（`mode=drill`）+ 新构建器与三语 i18n。
+- **安全边界**：演练不打开生产数据库、不删除备份；临时目录在校验后删除；测试全部用 `tmp_path`。
+- **测试**：`tests/test_backup_drill.py`、`tests/test_api_backup_drill.py`、`tests/ops/test_backup_drill_script.py`；
+  同步更新 `test_backup_retention` / `test_scheduler_extra` / `test_p2_10_silent_error_triage`（保留策略迁移后的
+  导入位置）、`test_settings_scheduler_sync`（`backup_drill` 属有意不进设置页）、`test_notification_e2e`
+  （`auto_backup.payload_keys` 增加 `mode`）。
+- **文档/门禁**：`manager.md`、`core.md`、`gates.md`（运维脚本登记 + `check_docs_drift` 补 `monitor.*` 事实源）、
+  `docs/governance/README.md`、onboarding 路由计数（46 router / 137 路径 / 154 route×method）。

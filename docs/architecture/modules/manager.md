@@ -5,8 +5,8 @@
 | 模块路径 | `pilotstd/manager/` |
 | G-031 映射 | `pilotstd/manager/` |
 | 核心类 | `StandardManager(BaseFacade)` |
-| 子模块数 | 32 个文件；facade 7 个处理类/子系统（另为包入口、基类、容器）|
-| 总行数 | 4,991（2026-10-17 实测，32 个 .py 换行符计数）|
+| 子模块数 | 36 个文件；facade 7 个处理类/子系统（另为包入口、基类、容器）|
+| 总行数 | 6,339（2026-11-29 实测，36 个 .py 换行符计数）|
 | 状态 | 活跃 |
 
 ## 模块职责
@@ -449,3 +449,24 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
 
 回归：`tests/test_standard_service.py::TestGetStatsUpcoming`、前端
 `StandardsStatusView.test.ts`（4 张统计卡）。
+
+## 备份可恢复性演练（2026-11-29）
+
+把「每周有备份」升级为「备份可恢复」：`pilotstd/manager/backup_paths.py` 收敛备份目录/命名/保留策略
+（原先散在 `docker/scheduler.py` 的 `_prune_old_backups`，现由定时备份与演练共用同一约定），
+`pilotstd/manager/backup_drill.py` 做可恢复性演练——**只读**最近一个 `pilotstd_*.bak`，在
+`tempfile.mkdtemp()` 的临时目录用 SQLite 在线备份 API 恢复，再校验：`PRAGMA integrity_check` 为 `ok`、
+`file_index`/`standards`/`notification_log` 三张关键表存在、恢复库的表数/版本号/关键表行数/页数与
+备份文件元数据一致、关键表抽样字段非空。失败原因以机器可读码（`no_backup`/`corrupted`/
+`restore_failed`/`integrity_check_failed`/`missing_tables`/`metadata_mismatch`/`sample_invalid`/`unexpected_error`）
+写入 JSON 报告（默认与数据库同级 `backup_drill_report.json`）。
+
+接入面：调度器 `docker/scheduler.py` 的 `backup_drill` cron（配置 `monitor.backup_drill.enabled` /
+`monitor.backup_drill.cron`，默认每月 1 日 05:00，默认开启可关）；结果通知复用 `auto_backup`
+事件（载荷 `mode="drill"`，构建器见 `pilotstd/core/notification/_builders_backup_drill.py`）；
+管理接口为 `GET /api/maintenance/backup-drill/report`（只读）与 `POST /api/maintenance/backup-drill/run`
+（admin + 审计 `BACKUP_DRILL_RUN`）；离线入口 `scripts/ops/backup_drill.py --dry-run`（临时假备份，零网络、零生产库）。
+
+安全边界：演练不打开生产数据库（`db_path` 只用于推算目录），临时目录在校验后删除，任何代码路径都**不修改
+`data/` 生产库、不删除备份**。回归：`tests/test_backup_drill.py`、`tests/test_api_backup_drill.py`、
+`tests/ops/test_backup_drill_script.py`。

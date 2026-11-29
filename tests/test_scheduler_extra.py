@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import docker.scheduler as s
+from pilotstd.manager.backup_paths import prune_old_backups
 
 
 def test_prune_old_backups_keeps_newest(tmp_path):
@@ -12,7 +13,7 @@ def test_prune_old_backups_keeps_newest(tmp_path):
         p = tmp_path / f"pilotstd_{i}.bak"
         p.write_bytes(b"x")
         os.utime(p, (1000 + i, 1000 + i))
-    removed = s._prune_old_backups(str(tmp_path), keep=2)
+    removed = prune_old_backups(str(tmp_path), keep=2)
     assert len(removed) == 3
     remain = sorted(os.listdir(tmp_path))
     assert len(remain) == 2

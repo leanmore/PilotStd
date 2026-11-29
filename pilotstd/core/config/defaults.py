@@ -289,4 +289,8 @@ FACTORY_DEFAULTS = {
     "download.max_retries": 2,  # 网络失败重试轮数（引擎层）
     "download.min_delay": 1.0,  # 请求间随机延迟下限（秒）
     "download.max_delay": 3.0,  # 请求间随机延迟上限（秒）
+    # ── 备份可恢复性演练（默认每月 1 日 05:00 执行；默认开启、可关）──
+    # 演练只读备份文件并在临时目录恢复校验，不打开生产库、不改生产库
+    "monitor.backup_drill.enabled": True,
+    "monitor.backup_drill.cron": "0 5 1 * *",
 }
