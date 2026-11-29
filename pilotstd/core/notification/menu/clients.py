@@ -19,7 +19,8 @@ from urllib.request import Request, urlopen
 
 from pilotstd.i18n import t
 
-from .model import Menu, MenuItem
+from .._links import absolute_link
+from .model import Menu, MenuItem, MenuValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -120,6 +121,7 @@ class WecomMenuClient(MenuClient):
         *,
         transport: Transport = _http_json,
         proxy_url: str = "",
+        web_base_url: str = "",
     ) -> None:
         # 配置可能被人手滑带前导/尾随空格（2026-11-22 生产实证：应用标识写成「 1000002」后拼进地址
         # 触发地址含非法字符错误 → 菜单同步 500）。这里统一去掉首尾空白兜底。
@@ -128,6 +130,8 @@ class WecomMenuClient(MenuClient):
         self._agentid = str(agentid).strip()
         self._transport = transport
         self._proxy_url = proxy_url
+        # 站内页面基址：`view` 菜单的相对路由靠它拼绝对地址（与通知链接同一口径）
+        self._web_base_url = str(web_base_url).strip()
         self._token = ""
         self._token_expire_at = 0.0
 
@@ -167,22 +171,40 @@ class WecomMenuClient(MenuClient):
         return self._call("GET", "get")
 
     def create_menu(self, menu: Menu) -> MenuResult:
-        """把 Menu 转成企微 button 数组并提交。"""
-        return self._call("POST", "create", {"button": [_wecom_item(i) for i in menu.items]})
+        """把 Menu 转成企微 button 数组并提交（`view` 相对路由先拼成绝对地址）。"""
+        try:
+            buttons = [_wecom_item(item, self._web_base_url) for item in menu.items]
+        except MenuValidationError as e:
+            # 配置问题在**发请求前**返回，避免把相对地址原样下发成点不开的菜单
+            return MenuResult(False, "config", str(e))
+        return self._call("POST", "create", {"button": buttons})
 
     def delete_menu(self) -> MenuResult:
         return self._call("GET", "delete")
 
 
 # 企微按钮结构：有 `children` 时为分组，叶子按 `type` 区分 `view`/`click`
-def _wecom_item(item: MenuItem) -> dict[str, Any]:
-    """企微按钮：分组用 name+sub_button，叶子用 type/name/url|key。"""
+def _wecom_item(item: MenuItem, web_base_url: str) -> dict[str, Any]:
+    """企微按钮：分组用 name+sub_button，叶子用 type/name/url|key。
+
+    `view` 的相对路由**复用通知链接口径**（`.._links.absolute_link`）拼成绝对地址——
+    用户点菜单后走的就是现有 Web 页面路由跳转，不另起一套导航。
+    没配 `notification.web_base_url` 时显式报错，不允许下发相对地址。
+    """
     label = t(item.label_key)
     if item.children:
-        return {"name": label, "sub_button": [_wecom_item(c) for c in item.children]}
+        return {
+            "name": label,
+            "sub_button": [_wecom_item(c, web_base_url) for c in item.children],
+        }
     if item.type == "click":
         return {"type": "click", "name": label, "key": item.key}
-    return {"type": "view", "name": label, "url": item.url}
+    url = absolute_link(web_base_url, item.url)
+    if not url:
+        raise MenuValidationError(
+            f"{item.id}: relative url {item.url!r} requires notification.web_base_url"
+        )
+    return {"type": "view", "name": label, "url": url}
 
 
 # 飞书群菜单错误码（官方文档 `232xxx` 段）

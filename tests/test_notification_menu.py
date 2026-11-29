@@ -43,7 +43,9 @@ def test_wecom_menu_payload_and_limits() -> None:
             return {"errcode": 0, "access_token": "tok"}
         return {"errcode": 0}
 
-    client = WecomMenuClient("corp", "secret", "1000001", transport=transport)
+    client = WecomMenuClient(
+        "corp", "secret", "1000001", transport=transport, web_base_url="https://std.example.com"
+    )
     result = client.create_menu(menu)
 
     assert result.ok is True
@@ -51,6 +53,8 @@ def test_wecom_menu_payload_and_limits() -> None:
     assert "/menu/create" in calls[-1][1]
     assert "agentid=1000001" in calls[-1][1]
     assert calls[-1][2]["button"][0]["type"] == "view"
+    # A-27 第一期：`view` 的相对路由先复用 `_links` 拼成绝对地址再下发
+    assert calls[-1][2]["button"][0]["url"] == "https://std.example.com/task"
     assert calls[-1][2]["button"][2]["type"] == "click"
     assert calls[-1][2]["button"][2]["key"] == "menu:more"
 

@@ -371,21 +371,9 @@ class NotificationManager:
 
     def _dispatch_telegram_update(self, update: dict) -> None:
         """把一条 TG 更新交给回调服务处理（与 webhook 模式同一条授权/幂等路径）。"""
-        from .callback_service import handle_callback
-        from .callback_store import LogBackedReplayGuard
+        from .callback_service import dispatch_telegram_update
 
-        raw = json.dumps(update, ensure_ascii=False).encode("utf-8")
-        outcome = handle_callback(
-            self._db,
-            "telegram",
-            {},
-            raw,
-            lambda user_id, channel: self._channel_credentials("telegram"),
-            guard=LogBackedReplayGuard(self._db),
-        )
-        logger.info(
-            t("notification.callback.handled").format(detail=f"long_poll status={outcome.status}")
-        )
+        dispatch_telegram_update(self, update)
 
     def _channel_credentials(self, channel: str) -> dict[str, str]:
         """读当前用户该渠道的**解密**凭证（失败返回空字典）。

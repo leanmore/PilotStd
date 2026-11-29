@@ -890,5 +890,17 @@
   "notification.manager.skipped_no_channel": "未配置任何通知渠道，事件未投递（站内可见）",
   "notification.channel.none": "未配置渠道",
   "notification.channel.wechat.token_failed": "获取访问令牌失败",
-  "no_extension": "无扩展名"
+  "no_extension": "无扩展名",
+  "notification.menu.group_work": "标准处理",
+  "notification.menu.group_info": "标准与通知",
+  "notification.menu.pending": "待处理",
+  "notification.menu.favorites": "收藏",
+  "notification.menu.organize": "整理",
+  "notification.menu.standards_status": "标准状态",
+  "notification.menu.notification_logs": "通知日志",
+  "notification.menu.settings": "设置",
+  "notification.menu.cmd_pending": "查看待处理标准",
+  "notification.menu.cmd_logs": "查看通知日志",
+  "notification.menu.cmd_settings": "打开设置",
+  "notification.menu.command_reply": "打开页面：{url}"
 }

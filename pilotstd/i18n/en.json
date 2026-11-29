@@ -890,5 +890,17 @@
   "announcement_failures": "\n\n{count} site(s) failed to fetch; details saved to {path}",
   "title_name_conflict": "Name Conflict",
   "btn_use_source_name": "Use Source File Name",
-  "btn_use_query_name": "Use Queried Web Name"
+  "btn_use_query_name": "Use Queried Web Name",
+  "notification.menu.group_work": "Standards Work",
+  "notification.menu.group_info": "Standards & Notifications",
+  "notification.menu.pending": "Pending",
+  "notification.menu.favorites": "Favorites",
+  "notification.menu.organize": "Organize",
+  "notification.menu.standards_status": "Standards Status",
+  "notification.menu.notification_logs": "Notification Logs",
+  "notification.menu.settings": "Settings",
+  "notification.menu.cmd_pending": "View pending standards",
+  "notification.menu.cmd_logs": "View notification logs",
+  "notification.menu.cmd_settings": "Open settings",
+  "notification.menu.command_reply": "Open page: {url}"
 }

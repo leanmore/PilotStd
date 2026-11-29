@@ -3,7 +3,7 @@
 所有渠道共用同一套 MenuItem/Menu；渠道差异只放在 `channel_limits()`：
 - wechat：3 个顶级，每个最多 5 个二级；支持 view/click/group
 - feishu：3 个顶级，每个最多 5 个二级；支持 view/group（群菜单 redirect）
-- telegram：3 个命令（命令列表，不是持久菜单）；支持 command
+- telegram：3 个命令（命令列表，不是持久菜单）；支持 command，命令可带站内路由 `url`
 - dingtalk：官方机器人无持久菜单；保留 0 上限用于“明确不支持”
 """
 
@@ -98,6 +98,10 @@ def _check_item(item: MenuItem, allowed: frozenset[str], children_limit: int) ->
         cmd = item.command.strip()
         if not re.match(r"^/[a-zA-Z0-9_]{1,32}$", cmd):
             raise MenuValidationError(f"{item.id}: command must look like /cmd (1-32 chars)")
+        # 命令可带一条站内路由（`url`）：与企微菜单同源配置做“命令 → 页面”映射，
+        # 校验口径复用 `view` 的 URL 安全规则（拒绝 javascript:/data:）。
+        if item.url.strip():
+            _check_url(item.url, f"{item.id}.url")
     if len(item.children) > children_limit:
         raise MenuValidationError(f"{item.id}: too many children (>{children_limit})")
     for child in item.children:

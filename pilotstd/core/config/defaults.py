@@ -1,9 +1,97 @@
 # 模块：项目/核心/配置/脚本
 # 出厂默认值常量—从配置脚本拆分
 
+import copy
 import os
 
 from pilotstd.core.notification.event_spec import EVENT_SPECS
+
+# A-27 第一期：企微默认菜单模板（3 个一级 + 5 个二级；子项全部是站内路由 `view`）。
+# 默认**关闭**（见下面的 `enabled=False`）；启用后同步前必须配好 `notification.web_base_url`，
+# 否则相对路由无法拼成企微要求的绝对地址，同步会**显式失败**而不是下发坏菜单。
+WECHAT_MENU_ITEMS = [
+    {
+        "id": "work",
+        "label_key": "notification.menu.group_work",
+        "type": "group",
+        "order": 1,
+        "children": [
+            {
+                "id": "pending",
+                "label_key": "notification.menu.pending",
+                "type": "view",
+                "order": 1,
+                "url": "/pending",
+            },
+            {
+                "id": "favorites",
+                "label_key": "notification.menu.favorites",
+                "type": "view",
+                "order": 2,
+                "url": "/favorites",
+            },
+            {
+                "id": "organize",
+                "label_key": "notification.menu.organize",
+                "type": "view",
+                "order": 3,
+                "url": "/organize",
+            },
+        ],
+    },
+    {
+        "id": "info",
+        "label_key": "notification.menu.group_info",
+        "type": "group",
+        "order": 2,
+        "children": [
+            {
+                "id": "standards_status",
+                "label_key": "notification.menu.standards_status",
+                "type": "view",
+                "order": 1,
+                "url": "/standards-status",
+            },
+            {
+                "id": "notification_logs",
+                "label_key": "notification.menu.notification_logs",
+                "type": "view",
+                "order": 2,
+                "url": "/notification-logs",
+            },
+        ],
+    },
+    {"id": "settings", "label_key": "notification.menu.settings", "type": "view", "order": 3, "url": "/settings"},
+]
+
+# A-27 第一期：Telegram 命令列表（`setMyCommands`）；`command` → `url` 是“命令 → 站内路由”映射，
+# 与企微菜单共用同一份 `notification.menus.*` 配置源（不另写一套导航表）。
+TELEGRAM_MENU_ITEMS = [
+    {
+        "id": "pending",
+        "label_key": "notification.menu.cmd_pending",
+        "type": "command",
+        "order": 1,
+        "command": "/pending",
+        "url": "/pending",
+    },
+    {
+        "id": "logs",
+        "label_key": "notification.menu.cmd_logs",
+        "type": "command",
+        "order": 2,
+        "command": "/logs",
+        "url": "/notification-logs",
+    },
+    {
+        "id": "settings",
+        "label_key": "notification.menu.cmd_settings",
+        "type": "command",
+        "order": 3,
+        "command": "/settings",
+        "url": "/settings",
+    },
+]
 
 FACTORY_DEFAULTS = {
     "appearance.theme": "经典白",
@@ -92,14 +180,15 @@ FACTORY_DEFAULTS = {
     "notification.channels.telegram.receive_mode": "long_poll",
     "notification.channels.telegram.bot_token": "",
     "notification.channels.telegram.chat_id": "",
-    # A-27：渠道菜单（默认关闭；`items` 为空，启用前必须显式配置）
+    # A-27 第一期渠道菜单：企微（3 一级 + 5 二级）与 Telegram 命令列表带默认模板，但**默认关闭**；
+    # 飞书/钉钉/Windows 托盘按用户裁定**冻结**（不验收；代码保留、默认关闭、不扩展）。
     "notification.menus.wechat.enabled": False,
-    "notification.menus.wechat.items": [],
+    "notification.menus.wechat.items": copy.deepcopy(WECHAT_MENU_ITEMS),
     "notification.menus.feishu.enabled": False,
     "notification.menus.feishu.chat_id": "",
     "notification.menus.feishu.items": [],
     "notification.menus.telegram.enabled": False,
-    "notification.menus.telegram.items": [],
+    "notification.menus.telegram.items": copy.deepcopy(TELEGRAM_MENU_ITEMS),
     "notification.menus.dingtalk.enabled": False,
     "notification.menus.dingtalk.items": [],
     "notification.channels.feishu.enabled": False,
