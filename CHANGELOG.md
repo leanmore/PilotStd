@@ -1,4 +1,25 @@
 # CHANGELOG
+## v0.231.0 (2026-11-29)
+
+### Added
+- **feat(core) 密钥治理（推荐 #8）**：新增 `pilotstd/core/config/secrets.py` 作为密钥来源/敏感判定/
+  掩码的单一数据源。来源优先级统一为 **环境变量 > config.json（Fernet 密文）> 旧明文 config.json**；
+  环境变量命名 `PILOTSTD_<CHANNEL>_<FIELD>`（通知渠道）+ `PILOTSTD_QUERY_ANNOUNCEMENT_API_KEY` /
+  `PILOTSTD_OCR_*` / `PILOTSTD_WECHAT_IP_*`（旧名 `OCR_*` / `WECHAT_IP_ENCRYPT_SECRET` 兼容），
+  只作为读取覆盖层、不写回用户配置。
+- **旧明文密钥首启自动加密迁移**（`migrate_plaintext_secrets`）：幂等、迁移前备份
+  `config.json.pre-secrets.<ts>.bak`（备份本身也加密）、失败回滚；敏感键判定补齐
+  `corpsecret` / `token` / `encoding_aes_key` / `secret` / `app_key` / `password` 等历史盲区。
+- **掩码回显**：`GET /api/settings` 的 OCR/查询密钥统一 `***`（新增 schema 项
+  `query.announcement_api_key`）；`GET /api/notification/config` 的渠道 `webhook_url` 也改为掩码
+  （保留 `scheme://host`），读接口不再回明文。`PUT /api/settings` 密钥字段支持
+  「掩码/留空 = 不修改、`null` = 清除、明文 = 加密落盘」，保持 admin-only 并新增审计
+  `SETTINGS_SECRET_WRITE`（只记键名）。
+- **测试/文档**：`tests/test_secrets_governance.py`（env 优先级、env 不落库、迁移幂等/回滚、
+  掩码、admin+审计、日志脱敏）；`test_log_redaction.py` 扫描范围扩到 `core/config`、
+  `core/notification`、`manager`；`08-known-boundaries.md` 新增「密钥治理边界」，
+  `docs/configuration/README.md` 环境变量/优先级说明，`core.md` 同批更新。
+
 ## v0.230.0 (2026-11-29)
 
 ### Added

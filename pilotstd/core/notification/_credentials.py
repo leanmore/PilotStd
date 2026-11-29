@@ -74,11 +74,13 @@ class CredentialHelper:
 
     # ── 读取 ─────────────────────────────────────────────────
 
-    def get_all(self, user_id: int) -> dict[str, dict[str, str]]:
+    def get_all(self, user_id: int, *, include_env: bool = True) -> dict[str, dict[str, str]]:
         """获取某用户所有渠道凭证，返回 {channel: {key: value}}。
 
         纯只读（CQS）：仅查询 DB 并解密，无任何写入副作用。
         DB 为空时返回空 dict，不回退 config.json（回退由显式迁移方法承担）。
+        `include_env=False` 只读 DB（供迁移判断"库里是否已有数据"，避免环境变量让迁移误判）。
+        环境变量优先级最高：DB/配置里的同名字段被 `PILOTSTD_<CHANNEL>_<FIELD>` 覆盖（不落库）。
         """
         rows = self._db.fetchall(
             'SELECT "channel", "credentials" FROM "user_credentials" WHERE "user_id"=?',
@@ -91,24 +93,60 @@ class CredentialHelper:
                 cred_raw = row["credentials"] if isinstance(row, dict) else row[1]
                 decrypted = self._decrypt_credentials(cred_raw, user_id, ch_name)
                 # 读取即归一：DB 存量值（如 `agentid=" 1000002"`）无需改库也能正确使用
-                result[ch_name] = normalize_credential_values(decrypted)
+                merged = normalize_credential_values(decrypted)
+                if include_env:
+                    merged.update(self._env_overrides(ch_name))
+                result[ch_name] = merged
             except Exception:
                 logger.warning("解密渠道 %s 凭证失败，跳过", ch_name)
+        if include_env:
+            self._merge_env_only_channels(result)
         return result
 
-    def get_channel(self, user_id: int, channel: str) -> dict[str, str] | None:
-        """读取某渠道凭证，校验 Key 指纹；旧格式自动惰性迁移为新格式。"""
+    def get_channel(self, user_id: int, channel: str, *, include_env: bool = True) -> dict[str, str] | None:
+        """读取某渠道凭证，校验 Key 指纹；旧格式自动惰性迁移为新格式。
+
+        `include_env=False` 返回纯 DB 值（写入合并用，防止把环境变量值落库）。
+        """
+        raw = self._get_channel_raw(user_id, channel)
+        if raw is None:
+            if include_env:
+                env = self._env_overrides(channel)
+                return env or None
+            return None
+        if include_env:
+            raw.update(self._env_overrides(channel))
+        return raw
+
+    @staticmethod
+    def _env_overrides(channel: str) -> dict[str, str]:
+        """渠道级环境变量覆盖（延迟 import，避免 config 包与通知包的导入环）。"""
+        from pilotstd.core.config.secrets import channel_env_overrides
+
+        return channel_env_overrides(channel)
+
+    def _merge_env_only_channels(self, result: dict[str, dict[str, str]]) -> None:
+        """把"仅环境变量配置"的渠道补进读取结果（DB 无行也能在接口显示已配置）。"""
+        from pilotstd.core.config.secrets import CHANNEL_ENV_FIELDS
+
+        for channel in CHANNEL_ENV_FIELDS:
+            if channel in result:
+                continue
+            env = self._env_overrides(channel)
+            if env:
+                result[channel] = env
+
+    def _get_channel_raw(self, user_id: int, channel: str) -> dict[str, str] | None:
+        """纯 DB 读取：解密该渠道凭证（写入合并/迁移判断专用，不含环境变量）。"""
         row = self._db.fetchone(
             'SELECT "credentials" FROM "user_credentials" WHERE "user_id"=? AND "channel"=?',
             (user_id, channel),
         )
         if not row:
             return None
-        # 兼容行对象与元组两种取值方式
         cred_raw = row["credentials"] if isinstance(row, dict) else row[0]
         try:
             decrypted = self._decrypt_credentials(cred_raw, user_id, channel)
-            # 读取即归一（与 set_channel 写入口径一致）：空格不进 URL/请求参数
             return normalize_credential_values(decrypted)
         except Exception:
             logger.warning("解密渠道 %s 凭证失败", channel)
@@ -174,7 +212,9 @@ class CredentialHelper:
                     t("notification.api.credential_masked_field").format(field=k)
                 )
 
-        existing = self.get_channel(user_id, channel) or {}
+        # 合并基准必须用"纯 DB 值"：若用含环境变量的读取结果，用户改别的字段时
+        # 会把环境变量里的密钥一并落库（env 只应作为读取侧覆盖，见 config/secrets.py）。
+        existing = self._get_channel_raw(user_id, channel) or {}
         # 存量值读取时已归一；这里保证既有替身/异常实现返回的脏值也不会被回写放大
         merged: dict[str, str] = normalize_credential_values(existing)
         for k, v in credentials.items():
@@ -215,8 +255,9 @@ class CredentialHelper:
         - config.json 无有效凭证 → 跳过
         - 写入冲突（多进程并发）→ 捕获并返回 False，不崩溃
         """
-        # 1. 检查是否已存在（快速路径）
-        if self.get_all(user_id):
+        # 1. 检查是否已存在（快速路径）——只读 DB：环境变量覆盖不应让迁移被跳过，
+        #    否则一旦以后撤掉 env，旧 config.json 里的凭据就没有迁移来源了。
+        if self.get_all(user_id, include_env=False):
             logger.debug("用户 %s 凭证已存在于数据库，跳过迁移", user_id)
             return False
 

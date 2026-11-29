@@ -27,27 +27,27 @@ class ConfigManager:
         self._filepath = default_config_path() if filepath is None else os.path.abspath(filepath)
         self._lock = threading.Lock()
         self._data: dict[str, Any] = {}
+        # 密钥环境变量覆盖层（env > 加密配置 > 旧明文）：只在 get() 读取时生效，
+        # 不写入 _data，确保 save() 永远不会把部署密钥固化进 config.json。
+        from .secrets import env_config_overrides
+
+        self._env_overrides: dict[str, str] = env_config_overrides()
         self._load()
 
         # 环境变量覆盖：优先级高于文件配置，用于/持续集成场景
         if os.environ.get("STANDARD_ROOT"):
             self.set("storage.root_dir", os.environ["STANDARD_ROOT"])
-        # 文字识别密钥映射：标准化的环境变量名→配置键名，统一走接口
-        for key, env_var in [
-            ("ocr.baidu_api_key", "OCR_BAIDU_API_KEY"),
-            ("ocr.baidu_secret_key", "OCR_BAIDU_SECRET_KEY"),
-            ("ocr.tencent_secret_id", "OCR_TENCENT_SECRET_ID"),
-            ("ocr.tencent_secret_key", "OCR_TENCENT_SECRET_KEY"),
-            ("ocr.aliyun_access_key_id", "OCR_ALIYUN_ACCESS_KEY_ID"),
-            ("ocr.aliyun_access_key_secret", "OCR_ALIYUN_ACCESS_KEY_SECRET"),
-        ]:
-            if os.environ.get(env_var):
-                self.set(key, os.environ[env_var])
 
     # ──公共接口────────────────────────
 
     def get(self, key: str, default: Any = None) -> Any:
-        """按点分隔路径读取配置值，不存在时返回 default。"""
+        """按点分隔路径读取配置值，不存在时返回 default。
+
+        密钥类键先查环境变量覆盖层（`PILOTSTD_*` / `OCR_*` 兼容名）；见
+        `config/secrets.py` 的优先级说明。
+        """
+        if key in self._env_overrides:
+            return self._env_overrides[key]
         with self._lock:
             node = self._data
             # 逐级深入嵌套字典，支持"._"形式
@@ -139,6 +139,9 @@ class ConfigManager:
         with self._lock:
             self._data = {}
         self._load()
+        from .secrets import env_config_overrides
+
+        self._env_overrides = env_config_overrides()
 
     def update(self, key: str, value: Any) -> None:
         """只更新指定键：写盘前先重读磁盘，避免用陈旧快照整文件覆盖他方写入。
@@ -222,7 +225,18 @@ class ConfigManager:
                 before = copy.deepcopy(self._data)
                 self.populate_defaults(FACTORY_DEFAULTS)
                 _migrate_ui_keys(self)
-                if self._data != before or has_plaintext:
+                if has_plaintext:
+                    # 密钥治理（2026-11-29）：旧明文密钥 → 首次启动迁移为 Fernet 密文，
+                    # 迁移前留备份（备份本身也加密），失败回滚到原文件。幂等：无明文即 no-op。
+                    from .migrate import migrate_plaintext_secrets
+
+                    report = migrate_plaintext_secrets(self, self._filepath)
+                    if not report.get("migrated") and not report.get("noop"):
+                        logger.warning(
+                            "config secret migration failed; plaintext retained: %s",
+                            report.get("error"),
+                        )
+                elif self._data != before:
                     self.save()
                 return
         except (json.JSONDecodeError, OSError):

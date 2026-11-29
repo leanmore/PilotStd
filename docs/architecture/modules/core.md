@@ -7,6 +7,18 @@
 | 核心类 | `Database` / `ConfigManager` / `CacheManager` / `NotificationManager` |
 | 子模块数 | 151 个 `.py`（2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-29**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
 | Schema 版本 | `CURRENT_SCHEMA_VERSION = 78`（`db/_constants.py`；v78＝`task_execution_history` 补 `started_at`/`trigger` 并放宽 `status` 允许 `skipped`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
+
+| 子模块数 | 151 个 `.py`（2026-11-29 密钥治理新增 `config/secrets.py`（密钥来源/敏感判定/掩码 SSOT）；2026-11-29 数据完整性周巡检新增 `notification/_builders_monitor.py`（数据对账告警构建器）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+
+| 子模块数 | 145 个 `.py`（2026-11-29 新增 `notification/_builders_backup_drill.py`（备份可恢复性演练通知，复用 `auto_backup` 事件的 `mode=drill` 分支）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+
+| 子模块数 | 147 个 `.py`（2026-11-29 通知颗粒度批次新增 `notification/_builders_archive.py`（归档族构建器）与 `notification/_builders_system_health.py`（投递健康族构建器），均从既有构建器拆出以守 G-049；更早：2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-29**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+| Schema 版本 | `CURRENT_SCHEMA_VERSION = 76`（`db/_constants.py`；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
+
+| 子模块数 | 147 个 `.py`（2026-11-29 新增 `db/_migrate_v77_download_capability.py`（下载能力三表，见 `docs/reference/download-pipeline.md` §9）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+
+| 子模块数 | 147 个 `.py`（2026-11-29 新增 `notification/_builders_backup_drill.py`（备份可恢复性演练通知，复用 `auto_backup` 事件的 `mode=drill` 分支）与 `db/_migrate_v77_download_capability.py`（下载能力三表 v77）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+| Schema 版本 | `CURRENT_SCHEMA_VERSION = 77`（`db/_constants.py`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
 | 状态 | 活跃 |
 
 ## 模块职责
@@ -28,8 +40,10 @@ pilotstd/core/
 │                              # _v37_plus / _v44 / _v50 ~ _v60（最新 v60 删 user_favorites 死列）
 │
 ├── config/                    # 配置管理
-│   ├── manager.py             # ConfigManager：点分隔 JSON 持久化 + 原子替换
+│   ├── manager.py             # ConfigManager：点分隔 JSON 持久化 + 原子替换 + 环境变量覆盖层
 │   ├── paths.py               # get_data_dir / get_db_path / get_library_root
+│   ├── secrets.py             # 密钥治理 SSOT（2026-11-29）：敏感键/环境变量映射/掩码/来源解析；
+│   │                          #   crypto（落盘加密）、API（回显掩码）、通知凭据都从这里派生
 │   ├── crypto.py              # Fernet Key 管理与加密解密
 │   │                          #   ⚠️ **密钥不落日志**（2026-10-17，体检 D-21）：首次生成密钥时
 │   │                          #   原实现 `logger.info("【重要】请立即备份此 Key: %s", key.decode())`
@@ -724,6 +738,27 @@ alidity_replacement.is_backward_replacement() 判定年份倒退的 superseded_b
 - 事故来源：`wechat_ip.last_fail_key` 被时效任务收尾时的整文件覆盖冲掉，导致同一 IP 的 Cookie 失败
   每个周期重复通知（2026-11-20 生产实证，每 5~6 小时一条且无“已更新”通知）。
 - 约束：批量改多个键仍应构造新实例后 `save()`；不要把 `update()` 用在需要原子改多键的场景。
+
+## 密钥治理：来源优先级 / 加密落盘 / 掩码回显（2026-11-29，v0.231.0）
+
+- **来源优先级**：`环境变量 > config.json（Fernet 密文） > 旧明文 config.json`。
+  `config/secrets.py` 是唯一数据源：`ENV_NAMES` / `CHANNEL_ENV_FIELDS`（`PILOTSTD_<CHANNEL>_<FIELD>`，
+  兼容旧名 `OCR_*` / `WECHAT_IP_ENCRYPT_SECRET`）、`is_secret_key`、`mask_secret`、`resolve_secret`、
+  `secret_source`；`ConfigManager.get()` 先查环境变量覆盖层（只读，不写回）。
+- **加密落盘**：`crypto.py` 的敏感判定改为委托 `secrets.is_secret_key`，补齐渠道
+  `corpsecret/token/encoding_aes_key/secret/app_key` 与 `*_password` 等历史盲区；`save()` 仍只加密
+  内存→磁盘边界，内存中始终明文。
+- **迁移**：`ConfigManager._load()` 检测到明文 → `migrate.migrate_plaintext_secrets()`：
+  原文件改名备份 → 加密写回 → 校验 → 备份也加密；失败回滚、无明文 no-op（幂等）。
+- **掩码回显**：`GET /api/settings` 的 OCR/查询密钥统一 `***`；`GET /api/notification/config`
+  按 `channel_spec.mask` 掩码（2026-11-29 起 webhook_url 也掩码，URL 保留 `scheme://host`）；
+  通知渠道凭据读取支持环境变量覆盖（`CredentialHelper.get_*`，写入合并用纯 DB 值，防止 env 落库）。
+- **写入与审计**：`docker/api/settings.py` 的 `PUT /api/settings` 密钥字段
+  掩码/留空=不修改、`null`=清除、明文=加密落盘；admin-only，审计 action=`SETTINGS_SECRET_WRITE`
+  只记键名（不记值）。通知渠道凭据仍走用户级接口 + 变更告警 + 审计。
+- **回滚/备份**：迁移备份为 `config.json.pre-secrets.<ts>.bak`（加密）；`.fernet_key` 必须独立备份，
+  丢失即无法解密。边界见 `08-known-boundaries.md`「密钥治理边界」；测试
+  `tests/test_secrets_governance.py`（优先级/迁移幂等回滚/掩码/审计/日志脱敏）。
 
 ## 公告原文/附件归档配置（2026-11-20）
 

@@ -1,6 +1,6 @@
 # 系统配置说明
 
-> 最后更新：2026-07-27
+> 最后更新：2026-11-29（密钥治理：来源优先级 / 加密落盘 / 掩码回显）
 
 ## config.json 完整 Schema [src: `pilotstd/core/config/defaults.py:6-108`]
 
@@ -114,6 +114,20 @@ interval_days = (total_weeks * 7) / execution_count
 |--------|------|------|--------|-----------|
 | `DATA_DIR` | 数据目录 | 否 | `/app/data` | > config.json 路径前缀 |
 | `ARCHIVE_COOLDOWN_DAYS` | 归档冷却期 | 否 | 28 | 直接使用，不经过 config.json |
+| `PILOTSTD_OCR_BAIDU_API_KEY` 等 6 项 | OCR 云端密钥 | 否 | 空 | **> 加密 config.json > 旧明文** |
+| `PILOTSTD_QUERY_ANNOUNCEMENT_API_KEY` | 对端公告缓存 API 密钥 | 否 | 空 | 同上 |
+| `PILOTSTD_WECHAT_IP_ENCRYPT_SECRET` / `PILOTSTD_WECHAT_IP_COOKIECLOUD_KEY` / `PILOTSTD_WECHAT_IP_COOKIECLOUD_PASSWORD` | 可信 IP 相关密钥 | 否 | 空 | 同上 |
+| `PILOTSTD_<CHANNEL>_<FIELD>` | 通知渠道凭据（如 `PILOTSTD_TELEGRAM_BOT_TOKEN`、`PILOTSTD_WECHAT_WEBHOOK_URL`） | 否 | 空 | 同上 |
+
+> **密钥治理（2026-11-29）**：密钥类配置的**唯一优先级**是
+> `环境变量 > config.json（Fernet 密文） > 旧明文 config.json（兼容读取）`。
+> 单一数据源见 `pilotstd/core/config/secrets.py`（`ENV_NAMES` / `CHANNEL_ENV_FIELDS` /
+> `is_secret_key` / `mask_secret`）。环境变量只作为**读取侧覆盖层**，不会被 `save()` 固化进
+> `config.json`；`GET /api/settings` 与 `GET /api/notification/config` 只回 `***`（URL 类保留
+> `scheme://host`），写接口对密钥字段采用「掩码/留空 = 不修改、`null` = 清除、明文 = 加密落盘」。
+> 旧明文密钥在首启时自动迁移为密文并留 `config.json.pre-secrets.<ts>.bak` 备份
+> （备份本身也加密）；详见 `docs/onboarding/08-known-boundaries.md` 的「密钥治理边界」。
+> 历史环境变量名（`OCR_*`、`WECHAT_IP_ENCRYPT_SECRET`）仍被兼容，新部署建议用 `PILOTSTD_*`。
 
 > **注意**：归档重试上限已改为模块常量 `MAX_RETRIES = 7`（[src: `pilotstd/services/favorite_chain_processor.py:28`]），**不支持环境变量**。旧变量 `ARCHIVE_MAX_RETRIES` 随死代码 `pilotstd/manager/archive_retry_service.py`（2026-09-13 删除）一并失效，设置后不生效。
 
