@@ -25,18 +25,9 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         i18n_category="notification.validity", default_channels=("wechat",), levels=("info", "warning", "error"),
         module_key="notification.module.validity", trigger_file="pilotstd/core/validity_checker.py",
         payload_keys=frozenset(
-            {
-                "changed_at",
-                "is_expired",
-                "new_status",
-                "old_status",
-                "standard_number",
-                "standard_name",
-                "new_standard",
-                "new_standard_name",
-            }
-        ),
-        security=False, branch_by=None, subscribable=True, aggregation="aggregate",
+            {"changed_at", "is_expired", "new_status", "old_status", "standard_number", "standard_name",
+             "new_standard", "new_standard_name"}
+        ), security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="e2e",
         verify_reason="",
@@ -176,9 +167,9 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         builder_ref="pilotstd.core.notification._builders_batch_download:_build_batch_download_complete_message",
         i18n_category="notification.download", default_channels=("wechat",), levels=("info", "warning"),
         module_key="notification.module.download", trigger_file="pilotstd/download/engine.py",
-        payload_keys=frozenset({"failed", "failed_items", "skipped", "success"}), security=False, branch_by=None,
-        subscribable=True,
-        aggregation="aggregate",
+        payload_keys=frozenset(
+            {"details", "elapsed_ms", "failed", "failed_items", "skipped", "success", "total"}
+        ), security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="e2e",
         verify_reason="",
@@ -193,8 +184,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         # 否则 tests/test_notification_e2e.py 的正向断言（`builder` ⊆ `trigger`）会失败。
         payload_keys=frozenset(
             {"error", "standard_name", "standard_number"}
-        ), security=False, branch_by=None, subscribable=True,
-        aggregation="aggregate",
+        ), security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="e2e",
         verify_reason="",
@@ -232,8 +222,9 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         # `count` / `directories` / category_stats
         # （原声明的 elapsed_ms / standard_number / status / target_id 从未传入）；
         # 并追加 failed_items（批量导入失败明细，需求①）。
-        payload_keys=frozenset({"category_stats", "count", "directories", "failed_items"}),
-        security=False, branch_by=None, subscribable=True, aggregation="aggregate",
+        payload_keys=frozenset(
+            {"category_stats", "count", "directories", "elapsed_ms", "failed_items", "success", "total"}
+        ), security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="e2e",
         verify_reason="",
@@ -291,8 +282,11 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         builder_ref="pilotstd.core.notification._builders_batch:_build_announcement_fetch_complete_message",
         i18n_category="notification.announce", default_channels=("wechat",), levels=("info",),
         module_key="notification.module.announce", trigger_file="docker/api/announce.py",
-        payload_keys=frozenset({"count", "source"}), security=False, branch_by=None, subscribable=True,
-        aggregation="aggregate",
+        # 2026-11-29 通知颗粒度 P0-2：与 `announce_fetch_summary` 分工——
+        # summary 只带逐站计数；本事件只带**新增/异常**（新增公告标题 + 失败站点）。
+        payload_keys=frozenset(
+            {"announcements", "count", "db_count", "failed_count", "failed_sites", "gb_count", "hb_count", "source"}
+        ), security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="manual", verify_reason="real_chain_only",
     ),
@@ -303,8 +297,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         module_key="notification.module.announce", trigger_file="pilotstd/announce/notifier.py",
         payload_keys=frozenset(
             {"db_count", "failures", "gb_count", "hb_count", "source", "total_announcements", "total_standards"}
-        ),
-         security=False, branch_by=None, subscribable=True, aggregation="aggregate",
+        ), security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="manual", verify_reason="real_chain_only",
     ),
@@ -391,7 +384,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         verify_reason="external_state",
     ),
     EventSpec(key="notification_delivery_failed", notify_event="system_health", content_type="text", task_kind="",
-        builder_ref="pilotstd.core.notification._builders_batch:_build_notification_delivery_failed_message",
+        builder_ref="pilotstd.core.notification._builders_system_health:_build_notification_delivery_failed_message",
         i18n_category="notification.system", default_channels=("wechat",), levels=("error",),
         module_key="notification.module.system", trigger_file="pilotstd/core/notification/manager.py",
         payload_keys=frozenset({"channel", "consecutive", "failures", "reason", "samples"}), security=False,
@@ -399,6 +392,19 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
 
         verify="manual",
         verify_reason="chaos_condition",
+    ),
+
+    # 2026-11-29 通知颗粒度 P1：投递**恢复**通知（渠道从告警态连续成功达阈值后发一条）。
+    # 与 `notification_delivery_failed` 配对闭环：同归 `system_health`、`subscribable=False`、
+    # `task_kind=""`；载荷 = 告警期失败数 + 中断秒数（让用户知道"坏了多久、丢了多少"）。
+    EventSpec(key="notification_delivery_recovered", notify_event="system_health", content_type="text",
+        task_kind="",
+        builder_ref="pilotstd.core.notification._builders_system_health:_build_notification_delivery_recovered_message",
+        i18n_category="notification.system", default_channels=("wechat",), levels=("info",),
+        module_key="notification.module.system", trigger_file="pilotstd/core/notification/_dispatcher.py",
+        payload_keys=frozenset({"channel", "downtime_seconds", "failures"}), security=False,
+        branch_by=None, subscribable=False, aggregation="aggregate",
+        verify="manual", verify_reason="data_condition",
     ),
 
     # ── 平台层（1）──（阶段 4 · P6 · `4c`：登记 `desktop_toast`，消除 G-045 盲区）
@@ -438,8 +444,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         trigger_file="pilotstd/core/notification/progress_reporter.py",
         payload_keys=frozenset(
             {"task_id", "task_name", "completed", "total", "percent", "elapsed_minutes", "step"}
-        ), security=False, branch_by=None,
-        subscribable=True, aggregation="aggregate",
+        ), security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="manual", verify_reason="real_chain_only",
     ),
@@ -451,8 +456,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         # 名称：同 download_failed——载荷带「最高可得阶段名」，与生产方 _fetch_std_meta 同批对齐。
         payload_keys=frozenset(
             {"favorite_id", "standard_name", "standard_number", "user_id"}
-        ), security=False, branch_by=None,
-        subscribable=True, aggregation="aggregate",
+        ), security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="e2e",
         verify_reason="",
@@ -464,8 +468,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         module_key="notification.module.favorite", trigger_file="pilotstd/tasks/favorite_download.py",
         payload_keys=frozenset(
             {"favorite_id", "local_path", "standard_name", "standard_number", "status", "user_id"}
-        ), security=False,
-        branch_by=None, subscribable=True, aggregation="aggregate",
+        ), security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="e2e",
         verify_reason="",

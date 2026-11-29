@@ -93,7 +93,7 @@
 
 | ID | 事项 | 决策 | 理由 / 被否决方案 | 来源 |
 |---|---|---|---|---|
-| D-38 | 定时任务"跑完无变化"的通知是否算噪音 | **非缺陷**：默认仍通知（"跑完没变化"本身是执行成功的状态确认）；需要清静的用户可开 `suppress_nochange` | 否决"默认静默"——会把"任务是否真的跑了"这一信号吞掉 | `2026-10-22-open-issues-project.md` §二 P-05（2026-10-24 裁定） |
+| D-38 | 定时任务"跑完无变化"的通知是否算噪音 | **非缺陷**：默认仍通知（"跑完没变化"本身是执行成功的状态确认）；需要清静的用户可开 `suppress_nochange`（**2026-11-29 部分改判：默认值翻为 True，见 D-60**） | 否决"默认静默"——会把"任务是否真的跑了"这一信号吞掉 | `2026-10-22-open-issues-project.md` §二 P-05（2026-10-24 裁定） |
 | D-39 | 文档整理时对"疑似无用文件"的处置 | **不删除**：一律移入本地归档（`docs/.local/archive/`），删除数保持 0 | 否决"直接删除"——个人项目里旧版本常在数月后有用；归档成本低 | `2026-10-24-doc-audit.md`（执行结果表"删除 2 → 0"） |
 | D-40 | `docs/index.md` 是否放"全量目录表" | **不放**：受 G-037 约束，改为正文链接 + `DOCUMENTATION_MAP.md` 承担全量目录 | 否决"index 里列全量"——与 G-037 的 8.1/index 对齐口径冲突 | `2026-10-24-doc-audit.md` §B3 / 未做项 |
 | D-41 | 多套归档协议并存 | **统一为一条**：摘要提炼 → 入本地归档 → 从 MAP 移除（写入 `documentation-policy.md` §五） | 否决"保留多套协议"——操作者不知道按哪套走 | `2026-10-24-doc-audit.md` §B3 |
@@ -146,6 +146,8 @@
 > `06-spec-and-phasing.md` 的"步 A ∥ B1 → B2 → C、D6 在 D4 后"属**执行顺序细节**，并入 D-53 的实现约束，不单列条目。
 
 | D-59 | 通知卡片内是否做可回调按钮（A-24） | **不做**：回调只做已读确认是伪需求（送达即已读），带动作回调无真实需求；**保留回调基础设施**（端点/验签/解密/EventKey 解析），复用于菜单点击事件 | 未来出现“通知内直接操作”需求再重评 | 对话决策 2026-10-29 |
+
+| D-60 | 通知"内容颗粒度"治理（2026-11-29）：批级汇总 / 公告双发 / 空扫描 / 链式告警 | **在发送源头按批收敛，不新造聚合器**：①`archive_complete`/`standard_first_registered` 一次归档/一批只发 1 条（批量下载链 `notify=False` 抑制逐条、由运行汇总 `batch_download_complete` 承载；单事件场景照发）；②`announce_fetch_summary`=逐站计数、`announcement_fetch_complete`=只发新增/异常（无新增无失败不发）；③`notification.suppress_nochange` **默认翻为 True**（`scan_empty`/0 新增检查默认抑制，抑制时写 info 日志留痕；**部分取代 D-38**）；④`notification_delivery_failed` 按「渠道+错误类型」1 小时窗口聚合并带失败计数，新增 `notification_delivery_recovered` 恢复通知（一次告警配一条） | **否决"只靠 aggregate_buffer 窗口兜底"**——聚合窗口默认 5 秒，跨多分钟的批量运行仍会拆成 N 条，治不了"一标准一条"；**否决"新造一套批汇总事件"**——既有 `batch_download_complete`/`archive_complete` 语义已对，只需在源头按批调用；**否决"删事件合并"**（D-02：会破坏 e2e `trigger_file` 契约），只做分工与抑制 | `docs/ops/2026-11-29-notification-granularity-audit.md`（PR #76）+ 本批测试 `tests/test_notification_granularity.py`；对话决策 2026-11-29 |
 
 ## 附录 A：已失效决策（保留编号，不占"有效决策"名额）
 

@@ -12,7 +12,7 @@ from pilotstd.i18n import t
 from ..db import Database
 from . import _channel_registry, _dispatcher, _suppression_queue
 from ._credentials import CredentialHelper
-from ._format_utils import do_test_send, format_standard_status_changed_aggregated
+from ._format_utils import do_test_send, format_daily_aggregated, format_standard_status_changed_aggregated
 from ._links import absolutize_message_link, with_failed_items
 from ._manager_ops import NotificationOps
 from ._message_builders import _build_fallback_message
@@ -141,6 +141,9 @@ class NotificationManager:
                 "standard_status_changed",
                 format_standard_status_changed_aggregated,
             )
+            # 2026-11-29 通知粒度 P1：日常桶（公告/收藏/收藏转下载）聚合摘要补"分项计数 + 失败明细"
+            # （原先只有"聚合 N 条 + 每条首行"，看不出几成几败）。实现在 `_format_utils`。
+            self.aggregator.register_formatter("daily", format_daily_aggregated)
         # 投递健康度（P0）：按渠道统计成败，越过阈值时发"通知投递失败"告警。
         # 这是"通知系统自己坏了"的唯一出口——生产实测曾有连续 7 天每天失败
         # 25~151 条而全程无人知晓（见 delivery_health 模块 docstring）。
@@ -164,6 +167,10 @@ class NotificationManager:
                 ),
                 alert_cooldown_seconds=float(
                     config.get("notification.delivery_health_alert_cooldown_seconds", 3600)
+                ),
+                # 2026-11-29 P1：告警后连续成功 N 次算恢复（默认 3，避免一次侥幸成功就报恢复）
+                recovery_success_threshold=int(
+                    config.get("notification.delivery_health_recovery_successes", 3)
                 ),
             )
 
@@ -291,13 +298,17 @@ class NotificationManager:
 
     # ── 投递健康度告警（P0）────────────────────────────────────
 
-    def _record_delivery(self, channel: str, ok: bool) -> None:
+    def _record_delivery(self, channel: str, ok: bool, error_type: str = "") -> None:
         """记录一次投递结果并在越阈时告警（实现在 `_dispatcher.record_delivery`）。"""
-        _dispatcher.record_delivery(self, channel, ok)
+        _dispatcher.record_delivery(self, channel, ok, error_type)
 
     def _send_delivery_alert(self, channel: str, reason: str, samples: int, failures: int) -> None:
         """投递"通知投递失败"告警（实现在 `_dispatcher.send_delivery_alert`）。"""
         _dispatcher.send_delivery_alert(self, channel, reason, samples, failures)
+
+    def _send_delivery_recovered(self, channel: str, failures: int, downtime_seconds: float) -> None:
+        """投递"通知渠道已恢复"（实现在 `_dispatcher.send_delivery_recovered`）。"""
+        _dispatcher.send_delivery_recovered(self, channel, failures, downtime_seconds)
 
     # ── 静音时段（实现在 _suppression_queue；此处保留同名方法作为内部 API）──────
 

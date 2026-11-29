@@ -143,7 +143,7 @@ class _RealArchiveMgr:
         """与 facade 同口径：委托 StandardParser。"""
         return self._parser.parse(name)
 
-    def archive_standards(self, parsed_list, word_source_root=None):
+    def archive_standards(self, parsed_list, word_source_root=None, **kwargs):
         """模拟 organizer：搬文件进库目录 + 写 file_index。"""
         for item in parsed_list:
             Path(self._dst).parent.mkdir(parents=True, exist_ok=True)

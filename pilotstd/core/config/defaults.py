@@ -209,8 +209,11 @@ FACTORY_DEFAULTS = {
     "pending.mark_missing_cron": "30 3 * * *",
     "notification.record_unconfigured_events": True,
     "notification.aggregate_enabled": True,
-    # 无变化任务默认仍通知；仅当用户显式开启 suppress_nochange 时才静默。
-    "notification.suppress_nochange": False,
+    # 无变化任务（`scan_empty` / 0 新增公告的检查）默认**抑制**——每日空扫描是纯噪声
+    # （2026-11-29 通知颗粒度 P1，用户裁定；覆盖 D-38 早期"默认仍通知"口径）。
+    # "任务真的跑了"仍有留痕：抑制时写 info 日志（`_dispatcher._suppress_nochange`），
+    # 有结果时的完成通知不受影响。关闭本开关即恢复"跑完没变化也通知"。
+    "notification.suppress_nochange": True,
     # 注：窗口按"交互型通知要快"取小值；批量链路（收藏下载链）的刷屏改在源头
     # 解决——链路按批汇总为 1 条，不再逐条发"开始/失败/完成"通知
     # （2026-09-21 实测：逐条发导致 1119 条通知中 622 条被电报接口以 429 拒绝）

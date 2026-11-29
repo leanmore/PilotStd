@@ -137,7 +137,7 @@ def test_dispatcher_mints_token_for_delivery_user():
         def _log(self, event_type, channel, msg, status, error, sent_at):
             return 42
 
-        def _record_delivery(self, channel, ok):
+        def _record_delivery(self, channel, ok, error_type=""):
             return None
 
         def channels_for(self, uid):

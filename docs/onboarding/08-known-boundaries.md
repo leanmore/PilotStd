@@ -35,6 +35,7 @@
 | 24 | `file_index` 启动校验按"容器内路径是否存在"删除记录，挂载未就绪时可能整表清空 | 已加保护（2026-11-15）：缺失 ≥90% 且总行数 ≥50 时跳过删除并 WARNING | 事故：2026-11-11 21:41 远程启动时 `/standards` 未就绪，820 条全部被删（日志 `清理 820 条失效记录`），P2-11 的 TSG 证据随之丢失；见 [归因记录](../records/2026-11-15-p3-16-p2-11-attribution.md) 与 `tests/test_file_index_validation_guard.py` |
 | 25 | 归档登记 `standard_validity` 时若 `logical_code` 为空，会拼出 `" 11-2020"` 这类畸形键 | 已修复（2026-11-15）：`build_standard_number` 空代号返回空串 → 归档从文件名补解析 → 仍无则跳过；`register_new_standard` 增加规范键守卫 | 根因与验证见 [归因记录](../records/2026-11-15-p3-16-p2-11-attribution.md) 五；回归 `tests/test_p211_root_cause.py` |
 | 26 | **monitor 实时路径：旧目录正常、新目录不触发** | 已知限制（2026-11-15） | 572 文件写入既有目录 → 572 事件触发；12:29 后新建 TSG 目录（33 文件）→ 零触发（推断新目录未建 watch）。新目录投放必须 `docker compose restart` 走补扫（mtime>watermark）；旧目录可实时。修复见 A-44 |
+| 27 | **通知内容颗粒度**（单标准逐条发 / 公告同义双发 / 每日空扫描 / 投递失败链式告警） | 已修复（2026-11-29，v0.222.0） | 批级汇总 1 条；公告 summary/complete 分工（complete 只发新增/异常）；`scan_empty` 默认抑制且留痕；投递失败按「渠道+错误类型」1 小时聚合 + 恢复通知。见 #9 详述 |
 
 ---
 
@@ -321,6 +322,27 @@
 - 监控/批处理共用一个批次键；
 - 渠道层做全局限流/重试；
 - 企微无卡片动作时直接文本。
+
+**已改（2026-11-29，v0.222.0 · 通知内容颗粒度 P0/P1）**
+
+近 7 日生产审计（`docs/ops/2026-11-29-notification-granularity-audit.md`，PR #76）实测：
+`archive_complete`/`standard_first_registered` 10 分钟内各 10 条、公告 complete/summary 成对双发、
+`scan_empty` 每日 1 条、投递失败链式告警 3 条。已按"**发送源头按批收敛**"修复（复用既有聚合/汇总，
+不新造机制）：
+
+- **批级汇总**：批量下载链的逐条归档传 `notify=False`，一次运行只在收尾发 1 条
+  `batch_download_complete`；`standard_first_registered` 由每标准一条改为每批一条（`standards` 列表）；
+  `archive_complete` 一批一条，正文补本批总数/成功/失败/失败号 top3/耗时（≤6 行）。
+  **单条归档/手动路径仍逐条发**（真正的单事件不牺牲）。
+- **公告分工**：`announce_fetch_summary` 带逐站计数；`announcement_fetch_complete` 只在
+  **有新增公告或有失败站点** 时发，正文列新增标题（≤10）与异常站点；无新增无失败**不发**。
+- **空扫描降噪**：`notification.suppress_nochange` 默认 `True`（部分取代 D-38），`scan_empty` 与
+  "0 新增且 0 失败"的公告检查默认不再逐条推；抑制时写 info 日志留痕，用户可在配置里关掉恢复。
+- **告警闭环**：`notification_delivery_failed` 按「渠道 + 错误类型（network/auth/rate_limit/other）」
+  1 小时窗口聚合、正文带失败计数；恢复后发 **1 条** `notification_delivery_recovered`
+  （告警期失败数 + 中断时长；一次告警配一条）。投递失败告警自身仍不计入健康度（不回环）。
+- 契约：`tests/test_notification_granularity.py`、`tests/announce/test_notifier.py`、
+  `tests/test_delivery_health.py`；决策记录 D-60。
 
 ---
 

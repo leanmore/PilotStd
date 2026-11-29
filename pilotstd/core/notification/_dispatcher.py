@@ -26,6 +26,7 @@ from pilotstd.i18n import t
 from ._links import attach_web_actions
 from .channel import NotificationMessage
 from .context import NotificationContext
+from .delivery_health import classify_error
 
 logger = logging.getLogger(__name__)
 
@@ -127,7 +128,9 @@ def send_event(
         logger.info(t("notification.manager.skip_no_channels").format(event=event_type))
         return
     if _suppress_nochange(host, event_type, event_data):
-        logger.debug(t("notification.manager.skip_nochange").format(event=event_type))
+        # 2026-11-29 通知颗粒度 P1：抑制必须**留痕**——否则"今天没收到扫描通知"无法区分
+        # "任务没跑"与"无变化被抑制"。用户关掉 `notification.suppress_nochange` 即恢复逐条发送。
+        logger.info("通知已按无变化策略抑制: event=%s", event_type)  # i18n-allow: 内部日志
         return
 
     msg = host._build_message(event_type, event_data)
@@ -152,7 +155,11 @@ def send_event(
 
 
 def _suppress_nochange(host: Any, event_type: str, data: dict[str, Any]) -> bool:
-    """无变化任务默认仍通知；仅显式开启 suppress_nochange 才静默。"""
+    """无变化事件默认抑制（`notification.suppress_nochange` 默认 True，2026-11-29 P1）。
+
+    只对**明确的无变化事件**生效（`scan_empty` / 0 新增且 0 失败的公告检查 /
+    0 新增公告的拉取完成）；有结果或有失败的事件一律照发。显式设 False 恢复旧口径。
+    """
     cfg = getattr(host, "_cfg", None)
     raw = cfg.get("notification.suppress_nochange", False) if cfg is not None else False
     # 测试替身/旧配置可能给 MagicMock 或其他非布尔值；只有显式 True/1 才抑制
@@ -315,25 +322,29 @@ def send_now(host: Any, msg: NotificationMessage, target_channels: list[str]) ->
                 host.ops.update_log_fields(log_id, status="success" if ok else "failed", error_msg=err_msg)
             else:
                 host._log(event_type, ch_name, msg, "success" if ok else "failed", err_msg, sent_at)
-            host._record_delivery(ch_name, ok)
+            host._record_delivery(ch_name, ok, classify_error(err_msg) if not ok else "")
         except Exception as e:
             if log_id:
                 host.ops.update_log_fields(log_id, status="failed", error_msg=str(e))
             else:
                 host._log(event_type, ch_name, msg, "failed", str(e), sent_at)
-            host._record_delivery(ch_name, False)
+            host._record_delivery(ch_name, False, classify_error(str(e)))
 
 
-def record_delivery(host: Any, channel: str, ok: bool) -> None:
-    """记录一次投递结果，并在越过阈值时发出"通知投递失败"告警。
+def record_delivery(host: Any, channel: str, ok: bool, error_type: str = "") -> None:
+    """记录一次投递结果；越阈时发"通知投递失败"告警，恢复时发"已恢复"（P1 闭环）。
 
-    **不回环**：告警投递期间置 `_sending_delivery_alert`，期间的结果**不再计入健康度**
-    （否则告警失败又触发新告警，无限递归）。见 `send_delivery_alert`。
+    **不回环**：告警/恢复通知投递期间置 `_sending_delivery_alert`，期间的结果**不再计入
+    健康度**（否则告警失败又触发新告警，无限递归）。
     """
     if host.delivery_health is None or host._sending_delivery_alert:
         return
-    host.delivery_health.record(channel, ok)
+    host.delivery_health.record(channel, ok, error_type)
     if ok:
+        # 2026-11-29 通知颗粒度 P1：渠道从告警态恢复 ⇒ 发一条恢复通知（一次告警配一条）
+        recovery = host.delivery_health.take_recovery(channel)
+        if recovery is not None:
+            host._send_delivery_recovered(channel, *recovery)
         return
     verdict = host.delivery_health.evaluate(channel)
     if verdict is None:
@@ -357,6 +368,7 @@ def send_delivery_alert(
     host._sending_delivery_alert = True
     try:
         targets = [c for c in host._channels if c != channel] or [channel]
+        error_type = host.delivery_health.last_error_type(channel) if host.delivery_health else ""
         host.send_event(
             "notification_delivery_failed",
             {
@@ -367,11 +379,39 @@ def send_delivery_alert(
                 "consecutive": host.delivery_health.consecutive(channel)
                 if host.delivery_health
                 else 0,
+                # 2026-11-29 P1：「渠道 + 错误类型」聚合维度进告警正文（网络/鉴权/限流/其他）
+                "error_type": error_type,
             },
             bypass_aggregation=True,
             target_channels=targets,
         )
     except Exception as e:  # noqa: BLE001 — 告警失败不得影响正常发送链路
+        logger.warning(t("notification.manager.delivery_alert_failed").format(error=e))
+    finally:
+        host._sending_delivery_alert = False
+
+
+def send_delivery_recovered(host: Any, channel: str, failures: int, downtime_seconds: float) -> None:
+    """投递"通知渠道已恢复"（2026-11-29 通知颗粒度 P1：告警闭环）。
+
+    只在"告警后连续成功达阈值"时由 `record_delivery` 调用；载荷带**告警期失败数**与
+    中断时长，让用户知道"坏了多久、丢了多少"，而不是只收到"好了"两个字。
+    实时发送（`bypass_aggregation=True`）：恢复是状态变更，不宜被聚合窗口吞掉。
+    """
+    host._sending_delivery_alert = True
+    try:
+        targets = list(host._channels) or [channel]
+        host.send_event(
+            "notification_delivery_recovered",
+            {
+                "channel": channel,
+                "failures": failures,
+                "downtime_seconds": int(downtime_seconds),
+            },
+            bypass_aggregation=True,
+            target_channels=targets,
+        )
+    except Exception as e:  # noqa: BLE001 — 恢复通知失败不得影响正常发送链路
         logger.warning(t("notification.manager.delivery_alert_failed").format(error=e))
     finally:
         host._sending_delivery_alert = False

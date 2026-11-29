@@ -230,7 +230,7 @@ def test_send_now_calls_attach_web_actions(monkeypatch) -> None:
             self.logged += 1
             return self.logged
 
-        def _record_delivery(self, channel: str, ok: bool) -> None:
+        def _record_delivery(self, channel: str, ok: bool, error_type: str = "") -> None:
             return None
 
     host = _Host()

@@ -498,11 +498,12 @@ class TestBatchBuildersSnapshot:
         )
 
     def test_announcement_fetch_complete_no_source(self):
+        """0 新增且无异常时不再输出"新增公告：0"行（2026-11-29 P0-2：只带新增/异常）。"""
         msg = _build_announcement_fetch_complete_message({
             "count": 0,
         })
         assert isinstance(msg, NotificationMessage)
-        assert len(msg.blocks) == 1
+        assert msg.blocks == []
 
     # ── _build_batch_download_complete_message ──
 

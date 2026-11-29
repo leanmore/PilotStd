@@ -312,7 +312,9 @@ def _reuse_existing_file(
     return True
 
 
-def _archive_inbox_file(mgr: Any, inbox_path: Path, standard_number: str) -> str | None:
+def _archive_inbox_file(
+    mgr: Any, inbox_path: Path, standard_number: str, notify: bool = True
+) -> str | None:
     """把 `inbox` 里的下载件交给归档器（搬入标准库 + 写 file_index）；返回错误说明，正常返回 None。
 
     技术债 #29：原先这里只「等」别的机制去登记索引，但事实上**没有任何调度会归档 `inbox`**——
@@ -320,6 +322,10 @@ def _archive_inbox_file(mgr: Any, inbox_path: Path, standard_number: str) -> str
     `scan_directory`（仅解析文件名、不搬文件、不写 `file_index`，却照计 `success` 计数）。
     因此下载 100% 成功也必然在窗口末尾判「归档超时」。这里由链路自己补齐归档这一环：
     解析文件名 → 交给 `archive_standards`（`organizer` 负责移动文件并 `upsert` `file_index`）。
+
+    `notify=False`（批量链路）：归档入口不再逐条发 `archive_complete` /
+    `standard_first_registered`，由运行汇总 `batch_download_complete` 承载
+    （2026-11-29 通知颗粒度 P0：一次批量下载 = 1 条通知，而不是每标准一条）。
     """
     # 必须用**规范标准号**解析，不能用 `inbox` 文件名：`_safe_filename` 会把 `GB/T` 转义成
     # `GB_T`（非法文件名字符替换），据文件名解析会得到 logical_code="GB" 而规范口径是
@@ -331,7 +337,7 @@ def _archive_inbox_file(mgr: Any, inbox_path: Path, standard_number: str) -> str
     parsed.source_path = str(inbox_path)
     parsed.raw_filename = inbox_path.name  # 归档日志/命名用（与归档 API 口径一致）
     try:
-        mgr.archive_standards([parsed], word_source_root=str(inbox_path.parent))
+        mgr.archive_standards([parsed], word_source_root=str(inbox_path.parent), notify=notify)
     except Exception as e:  # 归档失败不阻断后续索引复核（复核可能仍命中）
         logger.warning("归档调用失败: %s — %s", inbox_path, e)
         return f"归档调用异常: {e}"
@@ -419,7 +425,7 @@ def download_to_inbox(favorite_id: int, user_id: int, record_id: int, notify: bo
         )
 
         # 归档：链路自己把 `inbox` 文件交归档器登记（不再依赖周期机制，见技术债 #29）
-        archive_error = _archive_inbox_file(mgr, inbox_path, standard_number)
+        archive_error = _archive_inbox_file(mgr, inbox_path, standard_number, notify)
 
         if _wait_for_archive_registration(db, favorite_id, standard_number, user_id, notify):
             return
