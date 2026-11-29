@@ -268,3 +268,5 @@ A: `--required-only` 参数仅检查 `required` 级别能力。CI 也仅对 `req
 > 离线运维脚本（`--dry-run` 零写入 / `--fix-safe` / `--vacuum` 手动维护）与 `data_reconcile_alert`
 > 汇总事件；周巡检接入 `docker/scheduler.py`（默认每周日 03:00），admin 端点见
 > `GET /api/monitor/data-reconcile/report` 等。详见 `gates.md` 版本历史与 `docs/architecture/modules/core.md`。
+
+**2026-11-29 门禁实现修复**：G-052 check_docs_drift.py --fix 修正「回调返回全文导致文档成倍膨胀」，新增幂等/防膨胀测试；详见 gates.md G-031 段与 ci-lessons。

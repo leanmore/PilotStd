@@ -103,6 +103,8 @@
 
 **2026-11-29 版本号前跳语义修复补记**：`.github/workflows/ci.yml` 的 `version` job 语义修正——并行车道集成会让 main 的 `VERSION` **前跳**（实测最后 tag `v0.215.0`、`VERSION=0.224.0`），而旧校验只接受「按提交类型逐级 +1 算出的期望值」（0.216.0），把合法前跳判红 → main 无法打 tag/发镜像。现规则：**前跳合法、回退非法、同版本无变更不算 bump**；Bump 步骤以仓库 `VERSION` 为权威（`scripts/version.py --release --base`），Verify 步骤校验三要素（VERSION > 最后 tag、CHANGELOG 顶部有 `## v<VERSION>`、`__init__.__version__` 一致），tag/镜像/Release 都用该权威版本。判定抽成 `scripts/version.py::resolve_release_version` 与 `scripts/bump_version.py::verify_release`（可单测，回归 `tests/test_version_forward_jump.py` + `tests/test_ci_version_tag_step.py`），教训见 `docs/ci-lessons.md`「版本号前跳」节。本行同时是 `scripts/`、`.github/workflows/` 与 `docs/` 三类变更的 G-031 同步登记。
 
+**2026-11-29 G-052 \--fix\ 事故与修复**：\check_docs_drift.py --fix\ 曾因回调返回全文导致文档成倍膨胀（03/19/20 被污染，已回滚到干净版本并修正计数）；现只替换匹配片段，新增「输出不变+幂等」单测与 \docs/\ 防膨胀守卫。
+
 **2026-11-29 G-052 计数声明自愈**：`check_docs_drift.py --fix` 可按 `COUNT_CLAIMS.expected()` 自动重写文档里的路由/事件/迁移计数（只改数字不改句式；声明缺失仍阻断）。
 
 **2026-11-28 聚合搜索 P1 补记**：新增 `scripts/ops/smoke_aggregate_online.py`（线上短窗口冒烟：版本闸门 → 临时开 `query.aggregate.enabled` → 3 条查询 → finally 关回 + 409 复验）；本脚本只读业务数据，唯一写操作是配置开关且必然恢复。

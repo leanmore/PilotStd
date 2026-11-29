@@ -391,15 +391,15 @@ def fix_count_claims(facts: dict, claims: tuple[dict, ...] | None = None, root: 
             continue
 
         def _sub(m: re.Match, expected: list[str] = expected) -> str:
-            """按捕获组顺序把旧数字替换为新值，其余文本原样保留。"""
+            """按捕获组替换数字；只返回匹配片段（旧实现返回全文致文档成倍膨胀）。"""
             parts: list[str] = []
-            cursor = 0
+            cursor = m.start()
             for idx, group in enumerate(expected, start=1):
                 span = m.span(idx)
                 parts.append(m.string[cursor:span[0]])
                 parts.append(group)
                 cursor = span[1]
-            parts.append(m.string[cursor:])
+            parts.append(m.string[cursor:m.end()])
             return "".join(parts)
 
         new_text = re.sub(claim["pattern"], _sub, text, count=1)
