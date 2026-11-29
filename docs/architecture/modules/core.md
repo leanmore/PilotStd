@@ -415,15 +415,19 @@ pilotstd/core/
 │   └── notification_aggregator.py
 ```
 
-## 通知渠道菜单（A-27，2026-11-08）
+## 通知渠道菜单（A-27，2026-11-08；第一期收口 2026-11-29）
 
 `pilotstd/core/notification/menu/` 是渠道无关的菜单层，不改变通知发送主链：
 
-- `model.py`：`MenuItem`/`Menu` + 校验（3+5 上限、id 唯一、order 连续、url 拒绝 `javascript:/data:`、`group` 仅用于二级分组）。
-- `config.py`：`notification.menus.<channel>` → `Menu`，缺省为空；不改 DB。
+- `model.py`：`MenuItem`/`Menu` + 校验（3+5 上限、id 唯一、order 连续、url 拒绝 `javascript:/data:`、`group` 仅用于二级分组；`command` 可带站内路由 `url`，供 Telegram “命令 → 页面”映射）。
+- `config.py`：`notification.menus.<channel>` → `Menu`；不改 DB。
 - `clients.py`：`WecomMenuClient`（`menu/get|create|delete`，agentid 必填）、`FeishuMenuClient`（群菜单 `menu_tree`，需 `chat_id`）、`TelegramCommandClient`（命令列表，不是持久菜单）、`DingtalkMenuClient`（显式 unsupported）。
-- `service.py`：客户端工厂 + 幂等同步（`last_synced` 快照） + 状态汇总。
-- `docker/api/notification_menu.py`：`GET /api/notification/menu/status`、`POST /api/notification/menu/sync?channel=...`（admin + 审计）。
+- `service.py`：客户端工厂 + 幂等同步（`last_synced` 快照） + 状态汇总 + `command_routes()` 同源映射 + Telegram 命令回复（`reply_telegram_command`）。
+- `docker/api/notification_menu.py`：`GET /api/notification/menu/status`、`GET /api/notification/menu/config`、`PUT /api/notification/menu/config`、`POST /api/notification/menu/sync?channel=...`、`GET /api/notification/menu/chats`（均 admin；写操作写审计）。
+
+**第一期范围（用户裁定，v0.213.0）**：只验收**企微 3 个一级 + 5 个二级**与 **Telegram 命令列表**；飞书/钉钉/Windows 托盘**冻结、不验收**（代码保留、默认关闭、不扩展，`status` 响应以 `frozen=true`/`phase1=false` 明示）。默认模板随 `pilotstd/core/config/defaults.py` 出厂（`WECHAT_MENU_ITEMS` / `TELEGRAM_MENU_ITEMS`），`enabled=false` ⇒ 默认零渠道请求、不影响现有通知。
+
+**点击即现有路由（不新起导航）**：企微 `view` 菜单的相对路由在 `create_menu()` 阶段**复用通知链接口径**（`pilotstd/core/notification/_links.py::absolute_link` + `resolve_web_base`）拼成 `notification.web_base_url` 下的绝对地址，用户点菜单后走的就是现有 Web 页面；未配基址时**在发请求前显式失败**（`MenuResult.code="config"`，同步 400 可读原因），不下发点不开的相对地址。Telegram 命令回复同样复用 `_links` 拼链接、复用既有渠道实例 `send()`（转义/分段/重试不重写），基址不可用时回退既有“请前往 Web 端”提示。
 
 官方字段/错误码与“钉钉无持久菜单、Telegram 只有命令列表”的结论见 `docs/reference/notification-menu-apis.md`；真实渠道 API 验证待部署凭据。
 
@@ -1104,3 +1108,23 @@ P1-5 复核（`docs/plans/2026-11-25-p1-unknown-refresh.md` §5.1/§5.3）暴露
 **2026-11-29 P1 补记**：`pilotstd/core/config/defaults.py` 追加聚合键
 `query.aggregate.per_site_limit`（默认 10）与 `query.aggregate.keyword_sites`（关键词候选站列表），
 均默认关闭/有默认值；`query.aggregate.enabled` 仍默认 false。
+
+### A-27 第一期收口：企微 3+5 + Telegram 命令列表（2026-11-29，v0.213.0）
+
+用户裁定第一期只做**企微（3 个一级 + 5 个二级）**与 **Telegram 命令列表**；飞书/钉钉/Windows 托盘**冻结**
+（代码保留、默认关闭、不扩展，状态接口以 `phase1=false`/`frozen=true` 明示，不当作第一期交付能力）。
+
+- **默认模板**：`pilotstd/core/config/defaults.py` 的 `WECHAT_MENU_ITEMS`（2 个分组共 5 个二级 + 1 个一级 `view`）
+  与 `TELEGRAM_MENU_ITEMS`（3 条命令，命令带站内路由 `url`）；均随出厂默认值下发且 `enabled=false`
+  ⇒ 默认零渠道请求、不影响现有通知。菜单文案走 `notification.menu.*` 三语 i18n 键，不在代码里硬编码中文。
+- **点击复用现有路由（不新起导航）**：企微 `view` 的相对路由在 `WecomMenuClient.create_menu()` 里经
+  `_links.absolute_link()` + `resolve_web_base()` 拼成 `notification.web_base_url` 下的绝对地址；
+  未配置基址时**发请求前显式失败**（`MenuResult.code="config"`，同步端点返回 400 可读原因）。
+  Telegram 命令回复（`service.reply_telegram_command`）同样用 `_links` 拼链接、复用既有渠道实例 `send()`
+  （转义/分段/重试不重写），命令 → 路由映射与企微同源于 `notification.menus.telegram`（`service.command_routes()`）。
+- **API**：`GET /api/notification/menu/config`（读配置，admin，结构非法 400）；`GET /api/notification/menu/status`
+  响应增加 `phase1`/`frozen` 两个口径字段。
+- **边界**：Telegram 命令回复目前接在**长轮询**分发路径（默认 `receive_mode=long_poll`）；`webhook` 模式仍只处理
+  按钮回调，命令回复尚未接线（A-27 后续项）。飞书群菜单/钉钉 unsupported 客户端的既有实现不在第一期验收范围。
+- **契约**：`tests/test_notification_menu_phase1.py`（20 例：默认模板/i18n/默认关闭零请求/URL 绝对化/缺基址失败/
+  setMyCommands/命令回复/GET 配置/冻结口径）。

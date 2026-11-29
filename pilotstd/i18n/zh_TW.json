@@ -890,5 +890,17 @@
   "announcement_failures": "\n\n{count} 個站點抓取失敗，詳情已保存至 {path}",
   "announcement_checking": "正在檢查公告更新...",
   "start_date": "起始日期",
-  "no_extension": "無副檔名"
+  "no_extension": "無副檔名",
+  "notification.menu.group_work": "標準處理",
+  "notification.menu.group_info": "標準與通知",
+  "notification.menu.pending": "待處理",
+  "notification.menu.favorites": "收藏",
+  "notification.menu.organize": "整理",
+  "notification.menu.standards_status": "標準狀態",
+  "notification.menu.notification_logs": "通知日誌",
+  "notification.menu.settings": "設定",
+  "notification.menu.cmd_pending": "查看待處理標準",
+  "notification.menu.cmd_logs": "查看通知日誌",
+  "notification.menu.cmd_settings": "開啟設定",
+  "notification.menu.command_reply": "開啟頁面：{url}"
 }

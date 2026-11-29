@@ -1,11 +1,24 @@
 # CHANGELOG
+## v0.213.0 (2026-11-29)
+
+### Added
+- A-27 自定义菜单**第一期**（按用户裁定）：企微 3 个一级 + 5 个二级（默认模板随出厂值、**默认关闭**）+ Telegram 命令列表（`setMyCommands`，命令 → 站内路由同源映射）；点击**复用现有 Web 路由/回调链路**（相对路由经 `_links` 拼 `web_base_url`，未配置时同步显式失败），不另起一套导航
+- `GET /api/notification/menu/config`（admin 读取当前菜单配置）；`GET /api/notification/menu/status` 增加 `phase1`/`frozen` 口径字段
+- 菜单三语文案（`notification.menu.*`）与 Telegram 命令回复（复用既有渠道发送链路；长轮询模式）
+
+### Changed
+- 飞书 / 钉钉 / Windows 托盘菜单按用户裁定**第一期冻结**（代码保留、默认关闭、不验收；状态接口明示 `frozen`）
+
+### Fixed
+- 企微菜单 `view` 相对路由原样下发导致“点不开”：改为复用通知链接口径拼绝对地址，缺 `notification.web_base_url` 时显式失败
+- 菜单 `label_key` 在 i18n 三语缺失、会向用户显示原始 key 的问题
+
 ## v0.212.0 (2026-11-29)
 
 ### Added
 - 全局聚合搜索 P2 前端聚合页：新增 `/aggregate` 页面（搜索框/回车检索、默认「合并列表」展示标准号/名称/状态标签/置信度徽标/来源站、可切换「按站点分组」、失败站点计数与逐站 error 展开、409 未启用内联提示、`AppLoading` 骨架屏），三语文案 zh-CN/zh-TW/en 全量补齐
 - 新增 `web/src/api/queryAggregate.ts` 与 `AggregateResponse` 类型（`GET /api/query/aggregate?query=&max_sites=6`）
 - 前端 vitest：API 组装 5 例 + 聚合页 9 例（成功合并/分组切换/409 提示/站点失败可见/空结果/加载态/回车触发/三语）
-
 ## v0.211.0 (2026-11-29)
 
 ### Added

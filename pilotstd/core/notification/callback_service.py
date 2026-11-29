@@ -395,3 +395,26 @@ def verify_wechat_url(
         # 失败原因不细分、不回显（与 POST 路径同口径）
         logger.warning("notification callback: wechat url verification rejected")
         return ""
+
+
+def dispatch_telegram_update(manager: Any, update: dict[str, Any]) -> None:
+    """Telegram 长轮询更新入口：菜单命令 → 站内链接回复，其余交回既有回调链路。
+
+    A-27 第一期：命令回复复用既有渠道实例发送（不写 `notification_log`）；
+    非命令/菜单未启用/命令未配置时原样走 `handle_callback`，行为与之前一致。
+    这里只做分支与串联，验签/幂等/角色授权仍全部复用 `handle_callback`，不复制安检逻辑。
+    """
+    from .menu.service import reply_telegram_command
+
+    if reply_telegram_command(update, manager._cfg, manager._channels.get("telegram")):
+        return
+    raw = json.dumps(update, ensure_ascii=False).encode("utf-8")
+    outcome = handle_callback(
+        manager._db,
+        "telegram",
+        {},
+        raw,
+        lambda user_id, channel: manager._channel_credentials("telegram"),
+        guard=LogBackedReplayGuard(manager._db),
+    )
+    logger.info(t("notification.callback.handled").format(detail=f"long_poll status={outcome.status}"))

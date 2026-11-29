@@ -1,6 +1,7 @@
 """通知渠道菜单管理 API（管理员）。
 
 - `GET /api/notification/menu/status`：只读状态（不访问渠道网络）
+- `GET /api/notification/menu/config`：读取某渠道菜单配置（2026-11-29 补，A-27 第一期）
 - `PUT /api/notification/menu/config`：写渠道菜单配置（2026-11-21 补，见 A-27）
 - `POST /api/notification/menu/sync?channel=...`：读配置 → 幂等同步 → 审计
 
@@ -17,7 +18,16 @@ from pydantic import BaseModel
 from pilotstd.core.audit import write_audit
 from pilotstd.core.config import ConfigManager
 from pilotstd.core.notification.menu.config import menu_from_config
-from pilotstd.core.notification.menu.service import MENU_CHANNELS, build_client, menu_status, sync_channel
+from pilotstd.core.notification.menu.model import menu_to_dict
+from pilotstd.core.notification.menu.service import (
+    FROZEN_CHANNELS,
+    MENU_CHANNELS,
+    PHASE1_CHANNELS,
+    build_client,
+    command_routes,
+    menu_status,
+    sync_channel,
+)
 
 from ..auth import require_role
 
@@ -34,12 +44,26 @@ class MenuStatusItem(BaseModel):
     types: list[str]
     enabled: bool
     last_synced: dict | None = None
+    # A-27 第一期口径：`phase1`=本次交付能力；`frozen`=按用户裁定冻结、不验收的渠道
+    phase1: bool = True
+    frozen: bool = False
 
 
 class MenuStatusResponse(BaseModel):
     """四渠道状态响应。"""
 
     channels: list[MenuStatusItem]
+
+
+class MenuConfigReadResponse(BaseModel):
+    """菜单配置读取结果：渠道 + 启用 + 菜单项 + 命令路由映射。"""
+
+    channel: str
+    enabled: bool
+    items: list[dict] = []
+    commands: dict[str, str] = {}
+    phase1: bool = True
+    frozen: bool = False
 
 
 class MenuChatItem(BaseModel):
@@ -90,6 +114,30 @@ class MenuSyncResponse(BaseModel):
 def get_menu_status(request: Request) -> MenuStatusResponse:
     """返回四渠道菜单能力/启用状态/最后同步时间。"""
     return MenuStatusResponse(channels=[MenuStatusItem(**item) for item in menu_status(ConfigManager())])
+
+
+# 配置读取：让管理页/排障看到“当前那份配置”，回写与读取同源（不另起一套菜单视图）
+@router.get("/api/notification/menu/config", response_model=MenuConfigReadResponse)
+@require_role("admin")
+def get_menu_config(request: Request, channel: str = Query(..., min_length=1)) -> MenuConfigReadResponse:
+    """读取某渠道当前菜单配置（只读，不访问渠道网络；结构非法时 400 可读原因）。"""
+    channel = (channel or "").strip()
+    if channel not in MENU_CHANNELS:
+        raise HTTPException(status_code=400, detail=f"unknown channel: {channel}")
+    cfg = ConfigManager()
+    try:
+        menu = menu_from_config(channel, cfg.get(f"notification.menus.{channel}") or {})
+    except ValueError as exc:
+        # 存量配置可能被手改成非法结构：读取时显式报错，不静默返回空菜单
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return MenuConfigReadResponse(
+        channel=channel,
+        enabled=menu.enabled,
+        items=menu_to_dict(menu)["items"],
+        commands=command_routes(channel, cfg),
+        phase1=channel in PHASE1_CHANNELS,
+        frozen=channel in FROZEN_CHANNELS,
+    )
 
 
 # 同步端点：管理员触发；审计失败不影响同步结果，但必须可观测
