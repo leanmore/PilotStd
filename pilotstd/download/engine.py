@@ -20,6 +20,8 @@ from ..core.notification.context import NotificationContext
 from ..core.path_guard import validate_path_in_root
 from ..core.std_utils import is_gb_code
 from .adapters.base import BaseDownloadAdapter
+from .capability_service import QUERY_TO_DOWNLOAD_SITE
+from .capability_service import resolve as resolve_capability
 from .filename_parts import build_filename_fields
 from .models import ADOPTED_SKIP_MESSAGE, BatchDownloadStats, DownloadStatus, DownloadTask
 from .part_cleanup import cleanup_stale_parts
@@ -31,9 +33,6 @@ logger = logging.getLogger(__name__)
 # 字节抓取的瞬时故障重试（与原收藏链下载重试的 3 次尝试口径一致）
 _FETCH_MAX_ATTEMPTS = 3
 _FETCH_BACKOFF_SECONDS = (2, 4)
-# 唯一下载适配器的站点名：查询站点名与下载站点名是两套命名，映射表与按性质
-# 路由都要用它，故提为常量，避免第三个字面量各自漂移。
-_OPENSTD_SITE_NAME = "openstd_download"
 
 
 class DownloadEngine:
@@ -67,6 +66,7 @@ class DownloadEngine:
         self._max_workers = max_workers  # 并发下载线程数，2 线程平衡速度与反爬
         self._max_retries = max_retries  # 网络失败最大重试次数
         self._task_store = DownloadTaskStore(db) if db is not None else None
+        self._db = db  # 下载能力表查询用；None 时 capability_service 走代码兜底
 
         ensure_dir(self._save_root)
         # 启动清理：删除超过 1 小时的 `.part`（下载中断残留；1 小时内可能仍在下载）
@@ -117,9 +117,7 @@ class DownloadEngine:
                 content = adapter.download(task)
             except requests.RequestException as e:
                 last_error = str(e)
-                logger.warning(
-                    "下载请求异常 (%d/%d): %s - %s", attempt, _FETCH_MAX_ATTEMPTS, task.standard_number, e
-                )
+                logger.warning("下载请求异常 (%d/%d): %s - %s", attempt, _FETCH_MAX_ATTEMPTS, task.standard_number, e)
             else:
                 if content:
                     return content, ""
@@ -418,10 +416,9 @@ class DownloadEngine:
         target_path = self._resolve_target_path(task)
         return target_path if os.path.exists(target_path) else None
 
-    # 查询站点名→下载适配器名映射（查询和下载的_命名体系不同）
-    _QUERY_TO_DOWNLOAD_SITE = {
-        "std_gov": _OPENSTD_SITE_NAME,
-    }
+    # 查询站点名→下载适配器名映射（查询和下载的_命名体系不同；唯一真相源在
+    # capability_service.QUERY_TO_DOWNLOAD_SITE，这里再导出以兼容既有引用/文档）
+    _QUERY_TO_DOWNLOAD_SITE = QUERY_TO_DOWNLOAD_SITE
 
     @staticmethod
     def _logical_code(task: DownloadTask) -> str:
@@ -458,35 +455,26 @@ class DownloadEngine:
         return f"非国标标准（代号={code}, source_site={site}），无下载适配器"
 
     def _find_adapter(self, task: DownloadTask) -> Optional[BaseDownloadAdapter]:
-        """按任务路由到下载适配器：显式指定 → 映射表 → 标准性质 → can_handle 兜底。
+        """按任务路由到下载适配器：显式指定 → 能力判定 → can_handle 兜底。
 
         ⚠️ `source_site` 是**查询路由的产物**（哪个查询站点先答出来），与"该标准能否
         下载"无关：21 个查询适配器都可能答出一条国标，而 `openstd_download` 只出现在
         下载侧命名里 —— 只看 `source_site` 会让**同一部国标**因路由落点不同而时能下、
-        时不能下，且失败被统一成"没有匹配的下载适配器"（2026-10-16 现场实测：
-        `GB 2894-2025` 与 `GB 2894-2008` 都落在 `cssn`，`is_downloadable=True` 却无法下载）。
+        时不能下（2026-10-16 实测：`GB 2894-2025` 落在 `cssn` 却无法下载）。
 
-        因此显式指定与映射表都落空后，仍按**标准性质**把 GB 类标准兜到唯一适配器上
-        （`favorite_chain_processor.py` 的"类别闸"注释即此语义）；
-        非国标不受影响，仍走 can_handle 并返回清晰的"非国标"错误。
+        因此显式指定落空后，交给 `capability_service` 按「能力表（v77）→ 代码兜底」判定
+        标准性质与适配器；非国标仍返回 None，由调用方给出清晰的"非国标"错误。
         """
         if task.source_site:
-            # 精确匹配
             for a in self._adapters:
                 if a.site_name == task.source_site:
                     return a
-            # 通过映射表查找
-            mapped = self._QUERY_TO_DOWNLOAD_SITE.get(task.source_site)
-            if mapped:
-                for a in self._adapters:
-                    if a.site_name == mapped:
-                        return a
-        # 按标准性质路由（GB 类标准的全文只在 `openstd`，与哪个查询站点答的无关）
-        if is_gb_code(self._logical_code(task)):
+        capability = resolve_capability(task.standard_number, task.source_site, db=self._db)
+        if capability.downloadable and capability.adapter:
             for a in self._adapters:
-                if a.site_name == _OPENSTD_SITE_NAME:
+                if a.site_name == capability.adapter:
                     return a
-        # 回退到_
+        # 能力判定的适配器未注册（或不可下载）→ 回退 can_handle 兜底
         for a in self._adapters:
             if a.can_handle(task):
                 return a
@@ -510,9 +498,7 @@ class DownloadEngine:
 
             ext = os.path.splitext(final_path)[1].lower()
             if ext == ".pdf" and content[:5] != b"%PDF-":
-                logger.warning(
-                    "拒绝入库(非PDF): %s | 前32字节=%r", final_path, content[:32]
-                )
+                logger.warning("拒绝入库(非PDF): %s | 前32字节=%r", final_path, content[:32])
                 task.error_message = "下载内容非 PDF（疑似错误页）"
                 return False
             if ext in (".doc", ".docx") and len(content) < 512:

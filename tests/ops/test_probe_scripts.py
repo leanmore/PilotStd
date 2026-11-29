@@ -187,12 +187,17 @@ def test_report_exit_code_semantics() -> None:
 # ── probe_health ────────────────────────────────────────────
 
 
-def health_routes(schema_version: int = 76, status: str = "ok", version: str | None = None) -> dict:
+def health_routes(schema_version: int | None = None, status: str = "ok", version: str | None = None) -> dict:
     """构造健康检查相关路由表（默认全绿）。
 
     默认 `version` 取仓库 `VERSION` 文件动态值：写死字面量会在每次发版 bump 后让
     `version.consistency` 假失败（2026-11-25 实测：VERSION 0.206.0→0.207.0 触发 2 例红）。
+    默认 `schema_version` 取 `CURRENT_SCHEMA_VERSION`，同理避免每加一版迁移就红。
     """
+    if schema_version is None:
+        from pilotstd.core.db import CURRENT_SCHEMA_VERSION
+
+        schema_version = CURRENT_SCHEMA_VERSION
     if version is None:
         version = (Path(__file__).resolve().parents[2] / "VERSION").read_text(encoding="utf-8").strip()
     return {

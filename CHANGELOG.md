@@ -1,4 +1,17 @@
 # CHANGELOG
+## v0.227.0 (2026-11-29)
+
+### Added
+- **feat(download) 下载能力表（迁移 v77）**：新增 `download_site` / `download_type` /
+  `site_download_capability` 三表并幂等 seed（GB 家族 → `openstd_download` 全文、`requires_hcno=1`；
+  非国标各分类 → `unsupported`），把原先散落在 `engine._QUERY_TO_DOWNLOAD_SITE` 与「GB→openstd」
+  分支里的规则数据化，供聚合页标注可下载性；建表/seed 全部幂等，不改动既有表。
+- 新增 `pilotstd/download/capability_service.py`：`resolve()` / `batch_resolve()`（能力表优先、
+  进程内矩阵缓存 TTL 60s、表缺失/未命中回退旧代码分支）；`engine._find_adapter` 改为优先走能力服务，
+  下载/路由行为与既有契约一致（`std_gov` + 非国标按 unsupported 收口，不再误路由 openstd）。
+- 新增只读端点 `GET /api/download/capabilities`（登录鉴权、批量最多 200 个标准号、零外部请求）。
+- 聚合搜索页结果行新增「可下载 / 仅元数据 / 需登录 / 无适配器」徽标（三语 i18n + 组件/视图/API 测试）。
+
 ## v0.226.0 (2026-11-29)
 
 ### Added
