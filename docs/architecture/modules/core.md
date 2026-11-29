@@ -1101,3 +1101,6 @@ P1-5 复核（`docs/plans/2026-11-25-p1-unknown-refresh.md` §5.1/§5.3）暴露
 `query.aggregate.enabled / max_concurrency / per_site_timeout / max_sites / per_site_min_interval / total_budget`
 （**默认 enabled=false**，关闭时聚合端点返回 409 且零网络请求）。实现与验证见 `docs/architecture/modules/query.md`
 与 `docs/plans/2026-11-27-aggregate-matrix-3sites.md`。
+**2026-11-29 P1 补记**：`pilotstd/core/config/defaults.py` 追加聚合键
+`query.aggregate.per_site_limit`（默认 10）与 `query.aggregate.keyword_sites`（关键词候选站列表），
+均默认关闭/有默认值；`query.aggregate.enabled` 仍默认 false。

@@ -34,6 +34,8 @@ FACTORY_DEFAULTS = {
     "query.aggregate.max_sites": 6,
     "query.aggregate.per_site_min_interval": 0.5,
     "query.aggregate.total_budget": 12.0,
+    "query.aggregate.per_site_limit": 10,
+    "query.aggregate.keyword_sites": ["std_gov", "csres", "cssn", "dbba", "gongbiaoku", "ahbz"],
     "scan.skip_folders": [
         "过期作废",
         "征求意见稿",
