@@ -5,7 +5,7 @@
 | 模块路径 | `pilotstd/core/` |
 | G-031 映射 | `pilotstd/core/`（2026-09-25 落地：`DOC_SYNC_MAP` 已含该条，改任何 core 文件都会要求同步本文件） |
 | 核心类 | `Database` / `ConfigManager` / `CacheManager` / `NotificationManager` |
-| 子模块数 | 148 个 `.py`（2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+| 子模块数 | 149 个 `.py`（2026-11-29 数据完整性周巡检新增 `notification/_builders_monitor.py`（数据对账告警构建器）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
 
 | 子模块数 | 145 个 `.py`（2026-11-29 新增 `notification/_builders_backup_drill.py`（备份可恢复性演练通知，复用 `auto_backup` 事件的 `mode=drill` 分支）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
 
@@ -1168,3 +1168,36 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 三语文案键 `notification.system.backup_drill.*`（标题/正文/原因码）与 `reason.*` 三语齐备；
 原因码（`no_backup`/`corrupted`/...）由演练报告产出、构建器翻译，未登记码回退 `reason.unknown`。
 回归：`tests/test_backup_drill.py::TestI18nAndBuilder`。
+
+### 数据完整性周巡检与 SQLite 增长治理（2026-11-29，v0.218.0）
+
+新增只读优先的运维巡检（`pilotstd/monitor/`，与文件监控模块同包但**互不依赖**）：
+
+- **对账四组关系**（`pilotstd/monitor/reconcile_checks.py`）：`file_index` ↔ 磁盘文件；
+  `pending_lookup` ↔ `file_index`（未闭环 / 丢失未标）；`favorite_downloads` ↔ 终态
+  （`done` 路径无效 / 孤儿公告引用 / 非终态停滞）；`announcement_record` ↔ `file_index`
+  （近期公告窗口内 `matched=1` 却无索引 / 标准号不可解析）。只报告漂移，**不删/不改业务数据**；
+  挂载异常沿用 `pilotstd/core/file_index.py` 的既有保护跳过，不误报全表缺失。
+- **周巡检编排**（`pilotstd/monitor/data_reconcile.py`）：汇总四组结果 + 数据库体检为结构化报告，
+  最近报告落 `cache_config` 状态键 `monitor_state.data_reconcile_report`（非业务表）；
+  `fix_safe=True`（默认关闭）只复用 `pending_service.mark_missing_files` 标 `reason='file_missing'`
+  （不删行、不改 status）。发现漂移/超阈值时经既有通知体系发**一条** `data_reconcile_alert` 汇总
+  （`wechat` 为出厂默认渠道；`data_reconcile_alert` 的 EventSpec/i18n 三语/构建器按既有契约登记）。
+- **SQLite 增长治理**（`pilotstd/monitor/db_health.py`）：只读统计库文件体积（主文件 + WAL + SHM）、
+  各表行数 Top、`notification_log`/`audit_logs`/`pipeline_runs`/`query_metrics` 留存概览；
+  阈值 `monitor.db_size.warn_mb`（默认 500）/ `critical_mb`（默认 1024）决定 `ok/warning/error`。
+  `VACUUM` **只**经 admin 端点或运维脚本手动触发（不在 cron 自动跑），前置守卫：备份存在 +
+  能拿到写锁（`BEGIN IMMEDIATE` 探测无长事务），否则拒绝且不执行。
+- **调度**：`docker/scheduler.py` 的 cron 注册表新增 `data_reconcile`，默认 `0 3 * * 0`（每周日 03:00）、
+  `monitor.data_reconcile.enabled` 默认开启；job 函数在 `docker/app.py` 注册（`run_scheduled`）。
+  不进设置页（无前端开关，按“有意排除”登记在 `tests/test_settings_scheduler_sync.py`）。
+- **API**（admin 鉴权；写端点显式 `@require_role("admin")`）：
+  `GET /api/monitor/data-reconcile/report`（最近报告，只读）、
+  `POST /api/monitor/data-reconcile/run`（手动触发 + 落报告 + 写审计）、
+  `GET /api/monitor/db-health`（库体检）、
+  `POST /api/monitor/db-health/vacuum`（`confirm=true` + 守卫，手动 VACUUM + 写审计）。
+- **离线脚本**：`scripts/ops/data_reconcile.py --dry-run`（零写入：不落报告/不修复）/
+  `--fix-safe`（显式打开可逆修复）/ `--vacuum`（手动 VACUUM）。
+- **契约**：`tests/test_monitor_data_reconcile.py`（四组正反例/通知载荷/cron/API 权限）、
+  `tests/test_monitor_db_health.py`（体积与留存/阈值/VACUUM 成功与三条失败路径/dry-run 零写）。
+

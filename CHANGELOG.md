@@ -9,6 +9,19 @@
 ### Added
 - 适配器解析契约快照（6 站 fixture + 离线结构断言 + 抓取脚本；80 例离线测试）
 
+## v0.218.0 (2026-11-29)
+
+### Added
+- 数据完整性周巡检（feat(monitor)）：`pilotstd/monitor/data_reconcile.py` + `reconcile_checks.py` 对账四组关系（`file_index` ↔ 磁盘 / `pending_lookup` ↔ `file_index` / `favorite_downloads` ↔ 终态 / `announcement_record` ↔ `file_index`），只报告漂移、默认零业务写入；最近报告落 `cache_config` 状态键供只读查询
+- SQLite 增长治理（feat(monitor)）：`pilotstd/monitor/db_health.py` 只读统计库体积（含 WAL/SHM）、各表行数 Top 与 `notification_log`/`audit_logs`/`pipeline_runs`/`query_metrics` 留存概览；`monitor.db_size.warn_mb/critical_mb` 阈值告警
+- 调度：`docker/scheduler.py` 新增 `data_reconcile` cron（默认每周日 03:00，`monitor.data_reconcile.*` 可关；job 函数在 `docker/app.py` 注册）
+- 通知：新增 `data_reconcile_alert` 事件（EventSpec + 三语 i18n + 构建器 + 用户时刻显式例外），有漂移/超阈值时只发 **1 条**汇总（企微为出厂默认渠道）
+- API（admin）：`GET /api/monitor/data-reconcile/report`、`POST /api/monitor/data-reconcile/run`、`GET /api/monitor/db-health`、`POST /api/monitor/db-health/vacuum`（写端点显式 admin + 审计）
+- 离线脚本 `scripts/ops/data_reconcile.py`：`--dry-run`（零写入）/ `--fix-safe`（可逆低风险修复：仅标 pending `reason='file_missing'`）/ `--vacuum`（手动 VACUUM，前置备份 + 写锁守卫，**不进 cron**）
+
+### Tests
+- `tests/test_monitor_data_reconcile.py` + `tests/test_monitor_db_health.py`：四组正反例、通知载荷、cron 注册、API 权限与响应、dry-run 零写、VACUUM 成功与三条失败路径
+
 ## v0.222.0 (2026-11-29)
 
 ### Added

@@ -72,8 +72,9 @@ EXPECTED_FIELDS = (
     "verify",
     "verify_reason",
 )
-# 46 = 原 45 + `notification_delivery_recovered`（2026-11-29 通知颗粒度 P1：投递恢复闭环）
-EXPECTED_EVENT_COUNT = 46
+# 47 = 原 45 + `notification_delivery_recovered`（通知颗粒度 P1：投递恢复闭环）
+#      + `data_reconcile_alert`（数据完整性周巡检，0.218.0）
+EXPECTED_EVENT_COUNT = 47
 EXPECTED_MODULE_KEYS = {
     "notification.module.validity",
     "notification.module.interaction",
@@ -237,8 +238,8 @@ class TestSpecSelfConsistency(unittest.TestCase):
         counts = {
             value: sum(1 for s in EVENT_SPECS if s.aggregation == value) for value in AGGREGATION_VALUES
         }
-        # 46 事件：aggregate 42 + bypass 4（新增 `notification_delivery_recovered` 走 aggregate）
-        self.assertEqual(counts, {"aggregate": 42, "bypass": 4})
+        # 47 事件：aggregate 43 + bypass 4（`notification_delivery_recovered` 与 `data_reconcile_alert` 均走 aggregate）
+        self.assertEqual(counts, {"aggregate": 43, "bypass": 4})
 
     def test_levels_are_ordered_subsequences(self):
         """级别集合必须非空、无重复，且按严重度升序（序列化约定的前提）。"""

@@ -264,3 +264,7 @@ A: `--required-only` 参数仅检查 `required` 级别能力。CI 也仅对 `req
 > 非门禁、默认离线、`--live` 才联网）；`gates.md` 执行入口补一条非门禁说明，方案见
 > `docs/plans/2026-11-29-adapter-contract-snapshots.md`。
 
+> v2.80（2026-11-29）：数据完整性周巡检 + SQLite 增长治理 —— 新增 `scripts/ops/data_reconcile.py`
+> 离线运维脚本（`--dry-run` 零写入 / `--fix-safe` / `--vacuum` 手动维护）与 `data_reconcile_alert`
+> 汇总事件；周巡检接入 `docker/scheduler.py`（默认每周日 03:00），admin 端点见
+> `GET /api/monitor/data-reconcile/report` 等。详见 `gates.md` 版本历史与 `docs/architecture/modules/core.md`。

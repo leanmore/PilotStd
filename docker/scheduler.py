@@ -340,10 +340,13 @@ def start_scheduler():
         ("date_reminder", "tasks.date_reminder_cron", "tasks.date_reminder_enabled"),
         ("auto_archive_retry", "tasks.auto_archive_retry_cron", "tasks.auto_archive_retry_enabled"),
         ("auto_health_check", "tasks.auto_health_check_cron", "tasks.auto_health_check_enabled"),
+        # 数据完整性周巡检（对账 + DB 体检；默认开启、周日 03:00；`monitor.data_reconcile.*` 可关）
+        ("data_reconcile", "monitor.data_reconcile.cron", "monitor.data_reconcile.enabled"),
     ]:
-        default_enabled = (job_id in ("auto_backup", "auto_health_check")) or cfg.get(enabled_key, False)
+        default_on = ("auto_backup", "auto_health_check", "data_reconcile")
+        default_enabled = (job_id in default_on) or cfg.get(enabled_key, False)
         if cfg.get(enabled_key, default_enabled):
-            if job_id == "auto_backup":
+            if job_id in ("auto_backup", "data_reconcile"):
                 default_cron = "0 3 * * 0"
             elif job_id == "auto_archive_retry":
                 default_cron = "0 4 * * *"
@@ -386,9 +389,7 @@ def start_scheduler():
     )
     logger.info(
         "已注册 validity_check: CronTrigger(day_of_week=%d, hour=%d, minute=%d UTC)",
-        v_kwargs["day_of_week"],
-        v_kwargs["hour"],
-        v_kwargs["minute"],
+        v_kwargs["day_of_week"], v_kwargs["hour"], v_kwargs["minute"],
     )
 
     # 适配器健康检查：每小时对 21 个适配器发固定探针（结果写日志 + /app/data）

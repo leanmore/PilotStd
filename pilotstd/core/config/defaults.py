@@ -258,6 +258,12 @@ FACTORY_DEFAULTS = {
     # 审计日志 / 管道运行记录保留天数（定时任务 retention_cleanup 使用）
     "audit.retention_days": 180,
     "pipeline.retention_days": 90,
+    # 注：数据完整性周巡检的 `monitor.data_reconcile.*` / `monitor.db_size.*` **不**在此登记。
+    # 原因：`monitor.*` 命名空间在 `pilotstd/monitor/config.py` 里属于 `cache_config` 存储
+    # （监控运行配置），与 `config.json` 是两套存储；若在此登记会让同名根命名空间出现两种
+    # 含义，G-052 的文档漂移检查也会把历史文档里的 `monitor.*` 全部误判为配置键。
+    # 这两个键族的默认值由 `pilotstd/monitor/data_reconcile.py::CONFIG_DEFAULTS` 与
+    # `pilotstd/monitor/db_health.py::CONFIG_DEFAULTS` 提供（调用点显式传默认值）。
     # 有副作用的动作（搬「过期作废」/替代标准入下载队列）默认开启：
     # 只有 L2（适配器实时查询）结论 + 本开关为真才执行，L1/L3 一律只记录；
     # 被代替标准在新标准实施日前处于并行期，先标记/通知，不搬文件。

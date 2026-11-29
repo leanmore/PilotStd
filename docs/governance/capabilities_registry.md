@@ -14,8 +14,8 @@
 | 调度器实例 | `docker/scheduler.py` | `scheduler\s*=\s*BackgroundScheduler` | L20 | active |  |
 | 调度器心跳循环 | `docker/scheduler.py` | `_heartbeat_loop` | L261 | active |  |
 | 调度器互斥锁 | `docker/scheduler.py` | `_acquire_scheduler_lock` | L220 | active |  |
-| 调度器优雅关闭 | `docker/scheduler.py` | `stop_scheduler` | L554 | active |  |
-| FastAPI 生命周期 | `docker/app.py` | `lifespan` | L287 | active |  |
+| 调度器优雅关闭 | `docker/scheduler.py` | `stop_scheduler` | L555 | active |  |
+| FastAPI 生命周期 | `docker/app.py` | `lifespan` | L294 | active |  |
 | 引擎进度心跳 | `pilotstd/query/engine.py` | `_progress_heartbeat` | — | missing |  |
 | 引擎线程池 | `pilotstd/query/engine.py` | `ThreadPoolExecutor` | — | missing |  |
 | 轮转器冷却 | `pilotstd/query/rotator.py` | `cooldown|_enter_cooldown` | L34 | active | active |

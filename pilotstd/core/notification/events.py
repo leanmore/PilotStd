@@ -97,6 +97,13 @@ EVENT_DESKTOP_TOAST = "desktop_toast"
 # 由站点巡检模块的每日定时任务触发（监控配置可关）。
 EVENT_DEFENSE_PROBE_ALERT = "defense_probe_alert"
 
+# ── 运维巡检事件（数据完整性周巡检）──
+# 每周日 03:00 对账四组关系（file_index / pending_lookup / favorite_downloads /
+# announcement_record）并做 SQLite 体积体检；**只在发现漂移/超阈值时发 1 条汇总**，
+# 不逐组刷屏。由 `pilotstd/monitor/data_reconcile.py` 的 `run_scheduled` 触发。
+EVENT_DATA_RECONCILE_ALERT = "data_reconcile_alert"
+
+
 # ── 唯一数据源：所有事件定义（全部经第二层聚合器，无绕过） ──
 
 ALL_EVENTS: list[EventDef] = [
@@ -150,6 +157,10 @@ ALL_EVENTS: list[EventDef] = [
     EventDef(EVENT_AUTO_PIPELINE_SUMMARY),
     # 2026-11-29 抗造防线：站点反爬 / 接口结构变化告警
     EventDef(EVENT_DEFENSE_PROBE_ALERT),
+
+    # 运维巡检（数据完整性周巡检）：漂移/库体积超阈值的唯一汇总出口
+    EventDef(EVENT_DATA_RECONCILE_ALERT),
+
 ]
 
 # ── 派生变量（供各模块引用，避免硬编码重复） ──
