@@ -1,5 +1,9 @@
 # CHANGELOG
-<<<<<<< HEAD
+## v0.224.0 (2026-11-29)
+
+### Added
+- 适配器解析契约快照（6 站 fixture + 离线结构断言 + 抓取脚本；80 例离线测试）
+
 ## v0.222.0 (2026-11-29)
 
 ### Fixed
@@ -18,7 +22,7 @@
 ### Added
 - `web/src/views/DownloadImport.test.ts` 新增 8 例：隐藏原生控件（display:none）、按钮触发 input click、
   文件名展示、再次选择更新、zh-TW/en 按钮与空态、英文已选文件名、清空复位
-=======
+
 ## v0.223.0 (2026-11-29)
 
 ### Added
@@ -45,7 +49,6 @@
 - 文档联动：`docs/architecture/modules/query.md` 新增「解析契约快照」节（G-031）；
   `docs/reference/fixture-schema.md` 补第二种 fixture 约定；`docs/reference/adapter-development.md` 补
   维护流程；`docs/governance/gates.md` 登记非门禁抓取脚本；`README.md` 补一行命令
->>>>>>> 74030fed (chore(release): 0.223.0)
 
 ## v0.220.0 (2026-11-29)
 

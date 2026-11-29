@@ -7,11 +7,7 @@ from typing import Any
 from .models import FileInfo, ParsedStdInfo, ScanResult, ScanStats
 from .scan import FileScanner, StandardParser
 
-<<<<<<< HEAD
-__version__ = "0.222.0"
-=======
 __version__ = "0.224.0"
->>>>>>> 74030fed (chore(release): 0.223.0)
 FRONTEND_VERSION = __version__  # 与后端保持一致，更新脚本据此下载前端 dist.zip
 SUPERUSER_USERNAME = os.getenv("SUPERUSER")  # 超级管理员用户名（权限判断唯一依据，须通过环境变量显式设置）
 ADMIN_ROLE = "admin"  # 内部角色标识符（与 SUPERUSER_USERNAME 无关，前者是用户名，后者是角色名）
