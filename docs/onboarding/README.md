@@ -151,7 +151,7 @@ flowchart LR
 | [`21-notification-builders.md`](21-notification-builders.md) | 44 个通知事件的 builder/payload 明细 |
 | [`22-announcement-deep-dive.md`](22-announcement-deep-dive.md) | 公告抓取/解析/匹配/OCR 细分 |
 | [`23-peripheral-features.md`](23-peripheral-features.md) | 收藏/待确认/任务/上传/导出/备份/用户/设置 |
-| [`24-ui-action-matrix.md`](24-ui-action-matrix.md) | Web 21 视图 / Win 12 FlowEngine 动作矩阵 |
+| [`24-ui-action-matrix.md`](24-ui-action-matrix.md) | Web 22 视图 / Win 12 FlowEngine 动作矩阵 |
 | [`25-fix-readiness.md`](25-fix-readiness.md) | 修复就绪度：L0–L4 颗粒度与逐问题判断 |
 | [`26-fix-dossiers.md`](26-fix-dossiers.md) | 6 个重点问题的 L3/L4 修复 dossier |
 | [`27-implementation-log.md`](27-implementation-log.md) | 本轮本地代码改动、测试与回滚 |

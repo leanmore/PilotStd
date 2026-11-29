@@ -18,6 +18,14 @@ const routes = [
     },
   },
   {
+    path: '/aggregate',
+    component: () => import('./views/AggregateSearchView.vue'),
+    meta: {
+      titleKey: 'nav.aggregate_search', icon: 'pi pi-search', color: 'var(--info)',
+      showInSidebar: true, sidebarOrder: 1.5, permission: 'user',
+    },
+  },
+  {
     path: '/task',
     component: () => import('./views/TaskView.vue'),
     meta: {

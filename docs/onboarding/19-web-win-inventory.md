@@ -11,8 +11,8 @@
 ### 1. 规模
 
 - `docker/api/`：**45 个 router 模块、135 个唯一 `/api` 路径**；
-- `web/src/views/`：**21 个视图**；
-- `web/src/api/`：15 个 API 模块。
+- `web/src/views/`：**22 个视图**；
+- `web/src/api/`：16 个 API 模块。
 
 ### 2. 视图清单
 
@@ -32,6 +32,7 @@
 | `BackupView.vue` | ◐ | 备份 |
 | `SystemResources.vue` | ◐ | 系统资源 |
 | `QueryHistory.vue` | ◐ | 查询历史 |
+| `AggregateSearchView.vue` | ◐ | 全局聚合搜索（`/aggregate`：合并列表/按站点分组、失败站点可见） |
 | `DownloadQueue.vue` | ◐ | 下载队列 |
 | `DownloadImport.vue` | ◐ | 导入下载 |
 | `LoginView.vue` / `RegisterView.vue` / `ForbiddenView.vue` | ◐ | 登录/注册/403 |
@@ -125,7 +126,7 @@ normalize / announce / task / move / expire / validity
 
 ## 五、结论
 
-- **Web**：主链和 TaskView 已读；21 个视图里大部分只到入口级。
+- **Web**：主链和 TaskView 已读；22 个视图里大部分只到入口级。
 - **Win**：8 个 Worker + 核心 FlowEngine 已读；公告/项目/设置/清理等分支只到入口级。
 - **CLI**：12 个命令已列，主链命令已读。
 - **外围**：收藏、待确认、上传/导出、用户/权限、设置/缓存/审计/质量/微信 IP 仍未逐条读。

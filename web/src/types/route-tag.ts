@@ -3,6 +3,7 @@
 export type RouteTag =
   | '/'
   | '/task'
+  | '/aggregate'
   | '/organize'
   | '/pending'
   | '/announce'
