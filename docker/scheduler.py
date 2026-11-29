@@ -367,6 +367,10 @@ def start_scheduler():
     _add_cron_job("pending_missing_check", cfg.get("pending.mark_missing_cron", "30 3 * * *"))
     # 选中文件检查队列：每分钟消费一次；启动后立即补跑
     _add_interval_job("validity_queue_drain", 60)
+    # 备份可恢复性演练（默认每月 1 日 05:00；配置可关，见 monitor.backup_drill）
+    if bool(cfg.get("monitor.backup_drill.enabled", True)):
+        _add_cron_job("backup_drill", cfg.get("monitor.backup_drill.cron", "0 5 1 * *"))
+
     # 抗造防线（2026-11-29）：每日巡检；实现拆到 defense_scheduler.py（守单文件上限）
     from .defense_scheduler import schedule_defense_probe as _schedule
 

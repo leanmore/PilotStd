@@ -302,3 +302,11 @@ class TestI18nAndBuilder:
         message = _build_auto_backup_message({"mode": "drill", "success": True})
         assert message.event_type == "auto_backup"
         assert "备份" in message.title or "Backup" in message.title or "備份" in message.title
+
+def test_scheduler_registers_backup_drill_default_cron():
+    """合并后回归：start_scheduler 必须注册 backup_drill 且默认 cron 为每月 1 日 05:00。"""
+    source = (
+        Path(__file__).resolve().parent.parent / "docker" / "scheduler.py"
+    ).read_text(encoding="utf-8")
+    assert '_add_cron_job("backup_drill"' in source
+    assert "0 5 1 * *" in source
