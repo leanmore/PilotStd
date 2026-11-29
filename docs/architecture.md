@@ -1,4 +1,4 @@
-﻿# 架构决策记录
+# 架构决策记录
 
 ## Handler 组合模式（2026-07-11）
 
@@ -238,6 +238,15 @@ Handler 通过构造函数显式注入依赖，所有方法通过 `self._handler
 | `/api/favorites/{record_id}` | DELETE | 取消收藏 |
 
 **归档流程**：定时任务 `auto_archive_retry`（每天 04:00）扫描全部到期 pending/failed 记录（仅国标、已过冷却期），交由下载引擎按节奏（`download.batch_size` 分批 + `max_workers` 并发 + 批间 `long_rest` 冷却）执行 `download_to_inbox`；失败每条最多重试 **7 次**（跨天，7 天兜底窗口），超过则标记 `abandoned`。**采标/非国标等业务终态**（`FavoriteSkip`）不消耗重试窗口，一次即终态。通知按批汇总：每次运行只发 1 条 `batch_download_complete`（成功/失败/跳过计数 + 前 5 条失败明细），不逐条发 started/failed/complete。
+
+**下载失败分类 + 重试队列（v0.229.0）**：`pilotstd/download/failures.py` 把失败原因归一为稳定机器键
+`reason_code`（`no_adapter` / `requires_hcno` / `adopted` / `network` / `auth` / `not_found` / `other`），
+只有 `network` / `auth` / `other` 可进重试队列；`pilotstd/download/failure_queue.py` 复用
+`task_queue`（`task_type='download'`）的 `result_json` 存 `next_retry_at`/`queue_attempts`，
+按 **30s → 2min → 10min（最多 3 次）** 退避，由调度器每分钟 interval job `download_retry_drain` 消费；
+`failure_groups`（reason 计数 + 样本标准号）进入 `batch_download_complete` 通知正文，不再逐条刷屏。
+只读统计 `GET /api/download/failures`、手动重试 `POST /api/download/failures/retry`（admin + 审计）。
+详见 [download-pipeline.md 第十节](reference/download-pipeline.md)。
 
 ### 参考
 

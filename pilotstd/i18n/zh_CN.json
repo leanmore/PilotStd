@@ -955,5 +955,14 @@
   "notification.menu.cmd_pending": "查看待处理标准",
   "notification.menu.cmd_logs": "查看通知日志",
   "notification.menu.cmd_settings": "打开设置",
-  "notification.menu.command_reply": "打开页面：{url}"
+  "notification.menu.command_reply": "打开页面：{url}",
+  "notification.failure_reason.no_adapter": "无下载出口（该标准类型暂不支持下载）",
+  "notification.failure_reason.requires_hcno": "缺少 hcno（openstd 搜索页未匹配到）",
+  "notification.failure_reason.adopted": "采标受限（版权保护，自动跳过）",
+  "notification.failure_reason.network": "网络异常（连接/超时）",
+  "notification.failure_reason.auth": "鉴权失败（登录/验证码/会话）",
+  "notification.failure_reason.not_found": "标准或全文不存在",
+  "notification.failure_reason.other": "其他失败",
+  "notification.download.batch_download_complete.body.failure_groups": "失败分类：{groups}",
+  "notification.download.batch_download_complete.body.failure_samples": "样本：{samples}"
 }

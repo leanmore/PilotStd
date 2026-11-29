@@ -955,5 +955,14 @@
   "notification.menu.cmd_pending": "查看待處理標準",
   "notification.menu.cmd_logs": "查看通知日誌",
   "notification.menu.cmd_settings": "開啟設定",
-  "notification.menu.command_reply": "開啟頁面：{url}"
+  "notification.menu.command_reply": "開啟頁面：{url}",
+  "notification.failure_reason.no_adapter": "無下載出口（該標準類型暫不支援下載）",
+  "notification.failure_reason.requires_hcno": "缺少 hcno（openstd 搜尋頁未匹配到）",
+  "notification.failure_reason.adopted": "採標受限（版權保護，自動跳過）",
+  "notification.failure_reason.network": "網路異常（連線/逾時）",
+  "notification.failure_reason.auth": "鑑權失敗（登入/驗證碼/工作階段）",
+  "notification.failure_reason.not_found": "標準或全文不存在",
+  "notification.failure_reason.other": "其他失敗",
+  "notification.download.batch_download_complete.body.failure_groups": "失敗分類：{groups}",
+  "notification.download.batch_download_complete.body.failure_samples": "樣本：{samples}"
 }

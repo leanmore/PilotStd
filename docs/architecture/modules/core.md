@@ -379,6 +379,12 @@ pilotstd/core/
 │   │   （移除从未传入的 `elapsed_ms`/`standard_number`/`status`/`target_id`）。契约方向：
 │   │   `payload_keys`（声明）必须被触发方实际提供，验证见 `tests/test_notification_e2e.py` 的
 │   │   `TRIGGER_KEYS` 表（已同批更新 4 条）
+│   ├── （2026-11-29 下载失败分类，推荐#6）：`batch_download_complete` 的 `payload_keys` 追加
+│   │   **`failure_groups`**（`[{"reason","count","samples"}]`，由 `pilotstd/download/failures.py` 的
+│   │   `build_failure_groups` 生成）；`_builders_batch_download._build_batch_download_complete_message`
+│   │   有该键时渲染「分类计数 + 样本标准号」两行、**不再逐条渲染 `details`**（失败不重复刷屏，
+│   │   正文仍 ≤6 行）；reason 文案走 i18n 命名约定 `notification.failure_reason.<reason>`（三语齐备）。
+│   │   事件规格与 `TRIGGER_KEYS` 同批更新；行为/API 见 `docs/reference/download-pipeline.md` 第十节。
 │   ├── （2026-10-05 通知聚合 B1 · 数据结构层）：`channel.py` 的 `NotificationMessage` 新增
 │   │   **`failed_items: list[dict[str, str]]`**（默认空列表 ⇒ 零行为变更）——一次批量导入/汇总的**逐条失败清单**，
 │   │   固定 4 列 `standard_number` / `standard_name`（空 ⇒ `-`）/ `error_type`（枚举键

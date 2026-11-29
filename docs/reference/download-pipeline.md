@@ -586,3 +586,127 @@ ASME（`ASME B16.5-2020`）、BPVC 等编号 **38/40 解析不出** → 解析�
 三语键 `aggregate_search.capability.*`）；标注请求失败**静默降级为不显示徽标**，不打断搜索/收藏/下载动作链。
 回归：`web/src/components/DownloadCapabilityTag.test.ts`、`web/src/views/AggregateSearchView.test.ts`、
 `web/src/api/downloadCapabilities.test.ts`。
+
+---
+
+## 十、失败分类 + 重试队列（v0.229.0，推荐#6）
+
+> 起因：下载失败原先只有一句自然语言 `error_message`，链路/前端/统计各自按关键词猜原因
+> （`_collect_batch_stats` 的 `error_type` 映射是一套口径，收藏链又一套），无法回答
+> 「这条失败该不该重试」「最近失败主要卡在哪个原因」。本节把失败原因归一为**稳定机器键**，
+> 并把可重试项放进带指数退避的队列。
+
+### 10.1 失败分类枚举与可重试判定（`pilotstd/download/failures.py`）
+
+| `reason_code` | 含义 | 可重试 | 典型来源 |
+|---|---|---:|---|
+| `no_adapter` | 该标准类型没有下载适配器（能力边界） | ❌ | `engine._no_adapter_message`：非国标 / openstd 适配器未注册 |
+| `requires_hcno` | openstd 搜索页取不到 hcno | ❌ | 适配器「无法获取下载标识(hcno)」；std_gov 的 pid 不能当 hcno |
+| `adopted` | 采标标准，版权受限自动跳过 | ❌ | `ADOPTED_SKIP_MESSAGE`（查询阶段或下载阶段判定） |
+| `network` | 连接/超时/DNS/TLS/代理等瞬时故障 | ✅ | `requests.Timeout` / `ConnectionError` / `Max retries exceeded` |
+| `auth` | 鉴权/登录/验证码/会话授权失败 | ✅ | verifyCode 失败、`viewGb` 空内容（会话未通过验证码） |
+| `not_found` | 标准或全文不存在 | ❌ | HTTP 404、「未收录」「未匹配」 |
+| `other` | 其余未知失败（含落盘校验失败） | ✅ | 未知异常（引擎用 `logger.exception` 保留堆栈，不吞栈） |
+
+- **判定口径只有一个**：`classify_task(task)` 优先用已打标的 `reason_code`；未打标时按
+  `error_message` 关键词归一（表见 `failures._MESSAGE_RULES`），未知文案一律 `other`。
+- **可重试是白名单**：`RETRYABLE_REASONS = {network, auth, other}`；
+  `no_adapter` / `requires_hcno` / `adopted` / `not_found` **不占重试预算**。
+- **引擎出口统一打标**：`download_single` 的所有返回点都经 `finalize_task(task)` 写
+  `reason_code` + `retryable`（成功/普通跳过得到空串/False；采标跳过记 `adopted`）。
+- **可读文案**：`failure_reason_text(reason)` 走 i18n 键
+  `notification.failure_reason.<reason>`（三语齐备）；API 同时返回机器键与当前语言文案。
+- **向后兼容**：`DownloadTask.reason_code` / `retryable` / `next_retry_at` / `queue_attempts`
+  均有默认值；旧 `task_queue` 行无 `reason_code` 时，读取方按 `error_message` 兜底分类。
+
+### 10.2 重试队列（`pilotstd/download/failure_queue.py`）
+
+**两层重试口径不同，不要混用**：
+
+| 层 | 触发 | 退避 | 预算 | 存活范围 |
+|---|---|---|---|---|
+| 引擎内 | `_execute_retry_batch` 同一次调用内 | 2s/4s（`2**n`） | `download.max_retries`（默认 2） | 单次请求 |
+| **队列级（本节）** | 每次批量结束落库后 | **30s → 2min → 10min** | **3 次**（`MAX_QUEUE_ATTEMPTS`） | 跨请求/重启 |
+
+- **不新增表/依赖**：队列状态写在既有 `task_queue`（`task_type='download'`）的 `result_json`：
+  `reason_code` / `retryable` / `next_retry_at`（带时区 ISO）/ `queue_attempts`。
+- **入队规则**（`prepare_task_for_persist`，由 `engine._persist_task` 在落库前调用）：
+  仅 `FAILED` 且 `reason` 可重试、`queue_attempts < 3` 时写 `next_retry_at = now + 退避`；
+  终态 / 不可重试原因写空串（不排队）。
+- **消费规则**（`drain_due_retries`）：调度器每分钟跑一次 interval job
+  `download_retry_drain`（`docker/scheduler.py`）；只消费 `next_retry_at <= now`、
+  `queue_attempts < 3`、reason 可重试的行，重建任务后 `engine.download_batch` 执行；
+  消费时 `queue_attempts += 1`，再次失败按下一档退避续排，预算用尽保持终态。
+  drain 进程内加非阻塞锁，抢不到直接跳过（调度器与手动重试并发安全）。
+- **启动补跑**：`DownloadEngine.retry_pending()`（既有）仍会重建未完成任务；
+  `load_retryable` 同时恢复 `reason_code` / `queue_attempts`，不会重置历史预算。
+- 调度粒度与退避值以 `failures.RETRY_BACKOFF_SECONDS` / `RETRY_QUEUE_INTERVAL_SECONDS` 为准；
+  **不引入新依赖**（仅用既有 APScheduler interval job + SQLite task_queue）。
+
+### 10.3 API 契约
+
+**`GET /api/download/failures?limit=&reason=`（只读，admin）**
+
+- 鉴权：`@require_role("admin")`（纯读：不写库、不重试、零网络请求）；
+- `limit`：1~200（默认 20）；`reason`：可选，必须是 10.1 的枚举键之一（否则 422）；
+- 响应：
+
+```json
+{
+  "total": 7,
+  "counts": {"no_adapter": 0, "requires_hcno": 1, "adopted": 1, "network": 3,
+             "auth": 1, "not_found": 1, "other": 0},
+  "recent": [{
+    "task_id": "download:<sha1-16>", "standard_number": "GB/T 1-2020",
+    "standard_name": "…", "reason": "network", "reason_text": "网络异常（连接/超时）",
+    "retryable": true, "attempts": 1,
+    "next_retry_at": "2026-11-29T20:31:00+08:00",
+    "error": "connection reset by peer", "updated_at": "2026-11-29T20:30:00+08:00"
+  }]
+}
+```
+
+- `counts` **固定含全部 7 个枚举键**（无失败为 0，便于面板稳定取字段）；
+  `reason` 只过滤 `recent`，`counts` 始终是全局口径。
+- 数据源：`task_queue` 中 `status='failed'` 的最近 200 行；旧行无 `reason_code` 时按
+  `error_message` 兜底分类。**不新增失败表**。
+
+**`POST /api/download/failures/retry`（写端点，admin + 审计）**
+
+- 请求：`{"task_ids": ["download:…"]}`（1~50 条；空 422、超量 400）；
+- 语义：按 `task_id` 读取 failed 行 → 重置 `retry_count`/`queue_attempts`/`reason_code` →
+  同步 `engine.download_batch` 执行 → 返回逐条结果（字段同 `/api/download` 的 `results`）；
+- 审计：成功路径写 `write_audit(action="DOWNLOAD_RETRY_FAILURES",
+  resource="/api/download/failures/retry", detail={requested,retried,task_ids[:20]})`；
+  拒绝路径由 `require_role` 写 `ACCESS_DENIED`（既有机制）。
+- 未知/非 failed 的 `task_id` 静默跳过（`retried` 只计实际执行数）。
+
+**下载端点结果字段扩展**：`POST /api/download` 与 `POST /api/download/import` 的
+`results[]` 新增 `reason_code`（默认 `""`）与 `retryable`（默认 `false`）——旧客户端忽略即可，
+非失败任务保持默认值。
+
+### 10.4 通知/日报：失败分组汇总（不逐条刷屏）
+
+`BatchDownloadStats.failure_groups`（默认空列表）由
+`failures.build_failure_groups(completed)` 生成：按 reason 计数 + 每类最多 3 个**样本标准号**，
+按 count 降序。`batch_download_complete` payload 新增 `failure_groups` 键（事件规格
+`payload_keys` 同批登记；e2e 的 `TRIGGER_KEYS` 同批更新）：
+
+- 构建器（`_builders_batch_download`）有 `failure_groups` 时渲染**一行分类计数**
+  （如「失败分类：网络异常×2；无下载适配器×1」）+ **一行样本**，并**不再**逐条渲染
+  `details`（同一失败不重复刷屏；正文仍 ≤6 行）；
+- 无 `failure_groups` 的旧载荷（收藏链等）保持原 `details` 渲染（零行为变化）；
+- 日报聚合只是承载该消息正文，因此失败分组自动进入现有通知/日报，不需要第二套 builder。
+
+### 10.5 回归与边界
+
+- 测试：`tests/test_download_failure_classification.py`（分类矩阵 / 可重试 / 退避参数 /
+  引擎出口打标 / 未知异常不吞栈 / 分组汇总 / 三语文案 / builder 渲染）、
+  `tests/test_download_retry_queue.py`（mock 时间退避 / 到期 drain / 持久化 / 手动重试重置 /
+  统计口径）、`tests/test_download_failures_api.py`（API 契约 / 参数边界 / admin 鉴权 / 写端点审计）；
+  现有 `tests/test_download*.py`（172 例）零回归。
+- **边界**：`auth` 与 `not_found` 在「`viewGb` 空内容（会话未通过验证码，或暂无全文）」这类
+  歧义文案上归 `auth`（可重试）——宁可多试一次，也不因误判 `not_found` 提前放弃；
+  该文案的最终真因仍以现场 `viewGb` 请求记录为准。
+- 队列只消费**带 `next_retry_at`** 的行；历史 failed 行（本功能上线前写入）不会被自动重试，
+  需人工点击手动重试入口（或等下次同标准下载时覆盖）。

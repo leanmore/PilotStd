@@ -46,6 +46,11 @@ class DownloadTaskStore:
                     "max_retries": int(getattr(task, "max_retries", 3)),
                     "saved_path": getattr(task, "saved_path", "") or "",
                     "error_message": getattr(task, "error_message", "") or "",
+                    # 失败分类与重试队列（推荐#6；旧读取方忽略未知键，向后兼容）
+                    "reason_code": getattr(task, "reason_code", "") or "",
+                    "retryable": bool(getattr(task, "retryable", False)),
+                    "next_retry_at": getattr(task, "next_retry_at", "") or "",
+                    "queue_attempts": int(getattr(task, "queue_attempts", 0) or 0),
                 },
                 ensure_ascii=False,
             )
@@ -95,6 +100,64 @@ class DownloadTaskStore:
                     retry_count=retry_count + 1,
                     max_retries=max_retries,
                     error_message=str(data.get("error_message", "") or ""),
+                    # 延续分类与队列预算（启动补跑也走同一套退避，不重置历史）
+                    reason_code=str(data.get("reason_code", "") or ""),
+                    retryable=bool(data.get("retryable", False)),
+                    queue_attempts=int(data.get("queue_attempts", 0) or 0),
                 )
             )
         return recovered
+
+    @staticmethod
+    def _payload_of(row: Any) -> dict[str, Any]:
+        """解析一行 task_queue 的 result_json；损坏行返回空 dict（调用方跳过）。"""
+        try:
+            data = json.loads(row.get("result_json") or "{}")
+        except (TypeError, ValueError):
+            logger.warning("下载任务 payload 解析失败，跳过该行")  # i18n-allow: 内部运维日志
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def load_failed_rows(self, limit: int = 200) -> List[dict[str, Any]]:
+        """读取最近 `limit` 条失败下载行（含 result_json 展开），供失败列表/重试队列消费。"""
+        if self._db is None:
+            return []
+        try:
+            rows = self._db.fetchall(
+                "SELECT task_id, status, result_json, error_log, updated_at FROM task_queue "
+                "WHERE task_type='download' AND status='failed' "
+                "ORDER BY updated_at DESC LIMIT ?",
+                (limit,),
+            )
+        except Exception as exc:
+            logger.warning("读取下载失败任务失败: %s", exc)  # i18n-allow: 内部运维日志
+            return []
+        return [self._row_to_dict(row) for row in rows if self._payload_of(row)]
+
+    def load_rows_by_ids(self, task_ids: list[str]) -> List[dict[str, Any]]:
+        """按 task_id 精确读取下载行（手动重试入口用；不存在的 id 静默跳过）。"""
+        ids = [str(i) for i in task_ids if i]
+        if self._db is None or not ids:
+            return []
+        try:
+            placeholders = ",".join("?" for _ in ids)
+            rows = self._db.fetchall(
+                "SELECT task_id, status, result_json, error_log, updated_at FROM task_queue "
+                f"WHERE task_type='download' AND task_id IN ({placeholders})",
+                tuple(ids),
+            )
+        except Exception as exc:
+            logger.warning("按 id 读取下载失败任务失败: %s", exc)  # i18n-allow: 内部运维日志
+            return []
+        return [self._row_to_dict(row) for row in rows if self._payload_of(row)]
+
+    def _row_to_dict(self, row: Any) -> dict[str, Any]:
+        """把 task_queue 行展开成「元数据 + payload 字段」的扁平 dict。"""
+        data = self._payload_of(row)
+        return {
+            "task_id": str(row.get("task_id", "") or ""),
+            "status": str(row.get("status", "") or ""),
+            "updated_at": str(row.get("updated_at", "") or ""),
+            "error_log": str(row.get("error_log", "") or ""),
+            **data,
+        }

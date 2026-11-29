@@ -49,6 +49,14 @@
 > 同批新增 `tests/_adapter_contract.py` 断言工具与 12 份 fixture（6 响应 + 6 元数据），不改既有测试口径。
 > 方案与失败信号见 `docs/plans/2026-11-29-adapter-contract-snapshots.md`。
 
+> **2026-11-29 增量（下载失败分类 + 重试队列，feat/download-retry-classification）**：后端新增
+> **3 个测试文件 / 53 例**——`tests/test_download_failure_classification.py`（28 例：文案→reason 全矩阵、
+> 可重试白名单、退避参数、引擎失败出口打标、未知异常不吞栈、失败分组汇总、三语文案、builder 渲染）、
+> `tests/test_download_retry_queue.py`（13 例：mock 时间 30s/2min/10min 退避、到期 drain、终态不超预算、
+> 持久化字段、手动重试重置、统计口径）、`tests/test_download_failures_api.py`（12 例：只读统计契约、
+> 参数边界、admin 鉴权、写端点审计、结果字段向后兼容）。同批 `tests/test_notification_e2e.py` 的
+> `TRIGGER_KEYS` 增加 `failure_groups`。行为/API 见 `docs/reference/download-pipeline.md` 第十节。
+
 > **2026-11-25 批次 9 增量（通知 P0 收口）**：新增 3 个测试文件共 **28 例**——
 > `tests/test_notification_tg_markdownv2_link.py`（TG MarkdownV2 链接行转义，内含与实现无关的
 > 极简校验器）、`tests/test_notification_wecom_card_contract.py`（企微 `template_card` 官方必填项 /

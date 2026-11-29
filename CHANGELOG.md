@@ -1,4 +1,30 @@
 # CHANGELOG
+## v0.229.0 (2026-11-29)
+
+### Added
+- **feat(download) 下载链失败分类 + 重试队列（推荐#6）**：新增 `pilotstd/download/failures.py`，
+  把失败原因归一为稳定机器键 `reason_code`（`no_adapter` / `requires_hcno` / `adopted` /
+  `network` / `auth` / `not_found` / `other`）+ 可读 i18n 文案；`engine.download_single` 的全部
+  失败出口经 `finalize_task()` 统一打标 `reason_code`/`retryable`，未知异常归 `other` 且
+  `logger.exception` 保留堆栈（不吞栈）。可重试白名单只含 `network`/`auth`/`other`，
+  其余原因不占用重试预算。
+- 新增 `pilotstd/download/failure_queue.py`：复用 `task_queue`（`task_type='download'`）的
+  `result_json` 存 `next_retry_at`/`queue_attempts`，按 **30s → 2min → 10min（最多 3 次）**
+  指数退避排队；`docker/scheduler.py` 新增每分钟 interval job `download_retry_drain` 消费到期任务
+  （既有 APScheduler，未引新依赖）；失败终态记录分类，重启补跑延续队列预算。
+- 新增 API：`GET /api/download/failures?limit=&reason=`（只读、admin；按 reason 分组计数 +
+  最近明细，counts 固定含 7 个枚举键）与 `POST /api/download/failures/retry`
+  （写端点：admin + `DOWNLOAD_RETRY_FAILURES` 审计；1~50 条 task_id 同步重试）。
+  `POST /api/download` 与 `/api/download/import` 的 `results[]` 新增 `reason_code`/`retryable`
+  （默认值保证向后兼容）。
+- 通知/日报：`BatchDownloadStats.failure_groups` 携带「reason 计数 + 每类 ≤3 个样本标准号」，
+  `batch_download_complete` payload 新增 `failure_groups`（事件规格 + e2e `TRIGGER_KEYS` 同批），
+  构建器渲染两行汇总并**不再逐条刷屏**；无该键的旧载荷保持原 `details` 渲染（零回归）。
+- 测试：`tests/test_download_failure_classification.py`（28）、`tests/test_download_retry_queue.py`（13）、
+  `tests/test_download_failures_api.py`（12）；现有 `tests/test_download*.py` 零回归。
+- 文档：`docs/reference/download-pipeline.md` 新增第十节（分类/重试/API/兼容边界），
+  `docs/architecture.md`、`docs/architecture/modules/core.md`、`docs/testing/testing-baseline.md` 同步。
+
 ## v0.228.0 (2026-11-29)
 
 ### Added

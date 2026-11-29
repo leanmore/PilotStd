@@ -5,6 +5,7 @@ from fastapi import Body, Depends, File, Form, HTTPException, Query, Request, Up
 from fastapi.routing import APIRouter
 from pydantic import BaseModel
 
+from pilotstd.core.audit import write_audit
 from pilotstd.core.notification.batch import batch_scope
 
 from ..auth import require_role
@@ -25,6 +26,9 @@ class DownloadResultItem(BaseModel):
     编号 38/40 全盲 → 解析失败即**静默跳过归档**，文件滞留 `/standards` 根目录。
     现由后端用唯一口径 `parse_std_number` 给出字段，前端优先消费、只在缺失时回落自身解析，
     避免前端成为「第二套口径」。解析不出时这四个字段保持默认空值。
+
+    `reason_code` / `retryable`（推荐#6，2026-11-29）：失败原因稳定机器键（取值见
+    `pilotstd/download/failures.py`）与是否可重试；非失败任务保持默认空/False，向后兼容。
     """
 
     standard_number: str
@@ -36,6 +40,8 @@ class DownloadResultItem(BaseModel):
     number: int = 0
     year: int = 0
     num_prefix: str = ""
+    reason_code: str = ""
+    retryable: bool = False
 
 
 def _parsed_fields(standard_number: str) -> dict[str, object]:
@@ -50,6 +56,25 @@ def _parsed_fields(standard_number: str) -> dict[str, object]:
         "number": int(parsed.get("number") or 0),
         "year": int(parsed.get("year") or 0),
         "num_prefix": str(parsed.get("num_prefix") or ""),
+    }
+
+
+def _result_item(task) -> dict[str, object]:
+    """下载任务 → 响应条目（两个下载端点共用，保证契约字段一处维护）。
+
+    `reason_code`/`retryable` 做类型收窄：测试替身（MagicMock）没有这两个属性，
+    `getattr` 会返回任意对象，直接透传会触发 FastAPI 响应校验 500（实测回归）。
+    """
+    reason_code = getattr(task, "reason_code", "")
+    return {
+        "standard_number": task.standard_number,
+        "standard_name": getattr(task.query_result, "standard_name", "") if task.query_result else "",
+        "status": task.status.value,
+        "saved_path": task.saved_path,
+        "error": task.error_message,
+        "reason_code": reason_code if isinstance(reason_code, str) else "",
+        "retryable": getattr(task, "retryable", False) is True,
+        **_parsed_fields(task.standard_number),
     }
 
 
@@ -145,17 +170,7 @@ def download_standards(
 
     try:
         tasks, stats = mgr.download_by_numbers(numbers)
-        results = [
-            {
-                "standard_number": t.standard_number,
-                "standard_name": getattr(t.query_result, "standard_name", "") if t.query_result else "",
-                "status": t.status.value,
-                "saved_path": t.saved_path,
-                "error": t.error_message,
-                **_parsed_fields(t.standard_number),
-            }
-            for t in tasks
-        ]
+        results = [_result_item(t) for t in tasks]
         mgr.pipeline_store.update_step(
             run_id,
             "download",
@@ -239,15 +254,103 @@ async def import_downloads(
         "success": stats.success,
         "failed": stats.failed,
         "skipped": getattr(stats, "skipped_adopted", 0) + getattr(stats, "skipped_exists", 0),
-        "results": [
-            {
-                "standard_number": t.standard_number,
-                "standard_name": getattr(t.query_result, "standard_name", "") if t.query_result else "",
-                "status": t.status.value,
-                "saved_path": t.saved_path,
-                "error": t.error_message,
-                **_parsed_fields(t.standard_number),
-            }
-            for t in tasks
-        ],
+        "results": [_result_item(t) for t in tasks],
     }
+
+
+# ── 失败分类 / 重试队列（推荐#6，2026-11-29）──
+
+# 只读失败列表的分页上限（超过显式 422，不静默截断）
+_FAILURES_MAX_LIMIT = 200
+
+
+class DownloadFailureItem(BaseModel):
+    """单条失败明细：机器键 reason + 可读文案 + 可重试判定 + 队列状态。
+
+    `reason` 取值见 `pilotstd/download/failures.py`（no_adapter / requires_hcno / adopted /
+    network / auth / not_found / other）；`reason_text` 是当前语言的展示文案。
+    `attempts` 是**队列级**重试次数（与引擎内 retry_count 独立），`next_retry_at` 为空表示已终态。
+    """
+
+    task_id: str
+    standard_number: str
+    standard_name: str
+    reason: str
+    reason_text: str
+    retryable: bool
+    attempts: int
+    next_retry_at: str
+    error: str
+    updated_at: str
+
+
+class DownloadFailuresResponse(BaseModel):
+    """失败汇总：`counts` 固定含全部枚举键（无失败的 reason 为 0），`recent` 为最近明细。"""
+
+    total: int
+    counts: dict[str, int]
+    recent: list[DownloadFailureItem]
+
+
+class DownloadRetryRequest(BaseModel):
+    """手动重试请求：`task_ids` 取自失败列表的 `task_id`（1~50 条）。"""
+
+    task_ids: list[str]
+
+
+class DownloadRetryResponse(BaseModel):
+    """手动重试结果：实际重试条数与逐条任务结果（字段同下载端点 `results`）。"""
+
+    retried: int
+    results: list[DownloadResultItem]
+
+
+@router.get("/api/download/failures", response_model=DownloadFailuresResponse)
+@require_role("admin")
+def get_download_failures(
+    request: Request,
+    # i18n-allow: OpenAPI 参数说明（中文契约文案）
+    limit: int = Query(20, ge=1, le=_FAILURES_MAX_LIMIT, description="recent 明细条数"),
+    # i18n-allow: OpenAPI 参数说明（中文契约文案）
+    reason: str = Query("", max_length=40, description="按 reason_code 过滤 recent；counts 始终全局"),
+    mgr=Depends(get_manager_dep),
+):
+    """下载失败分类统计（**纯读**：不写库、不重试、不发起网络请求）。"""
+    from pilotstd.download.failure_queue import list_failures
+    from pilotstd.download.failures import ALL_REASONS
+
+    if reason and reason not in ALL_REASONS:
+        # i18n-allow: API error 字段的中文契约文案（与既有下载端点同口径）
+        raise HTTPException(422, f"reason 必须是 {', '.join(ALL_REASONS)} 之一")
+    return list_failures(getattr(mgr, "db", None), limit=limit, reason=reason)
+
+
+@router.post("/api/download/failures/retry", response_model=DownloadRetryResponse)
+@require_role("admin")
+def retry_download_failures(
+    request: Request,
+    payload: DownloadRetryRequest,
+    mgr=Depends(get_manager_dep),
+):
+    """手动重试失败任务（写端点：admin + 审计；同步执行并返回逐条结果）。"""
+    from pilotstd.download.failure_queue import MANUAL_RETRY_MAX, retry_failures_now
+
+    task_ids = [str(i).strip() for i in payload.task_ids if str(i).strip()]
+    if not task_ids:
+        # i18n-allow: API error 字段的中文契约文案
+        raise HTTPException(422, "task_ids 不能为空")
+    if len(task_ids) > MANUAL_RETRY_MAX:
+        # i18n-allow: API error 字段的中文契约文案
+        raise HTTPException(400, f"task_ids 最多 {MANUAL_RETRY_MAX} 个")
+    engine = getattr(mgr, "download_engine", None)
+    if engine is None:
+        # i18n-allow: API error 字段的中文契约文案
+        raise HTTPException(503, "下载引擎不可用")
+    completed = retry_failures_now(engine, getattr(mgr, "db", None), task_ids)
+    # 写端点审计：记录请求/实际重试条数；detail 只留前 20 个 id，避免审计表膨胀
+    write_audit(
+        action="DOWNLOAD_RETRY_FAILURES",
+        resource="/api/download/failures/retry",
+        detail={"requested": len(task_ids), "retried": len(completed), "task_ids": task_ids[:20]},
+    )
+    return {"retried": len(completed), "results": [_result_item(t) for t in completed]}

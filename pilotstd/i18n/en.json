@@ -955,5 +955,14 @@
   "notification.menu.cmd_pending": "View pending standards",
   "notification.menu.cmd_logs": "View notification logs",
   "notification.menu.cmd_settings": "Open settings",
-  "notification.menu.command_reply": "Open page: {url}"
+  "notification.menu.command_reply": "Open page: {url}",
+  "notification.failure_reason.no_adapter": "No download source (standard type unsupported)",
+  "notification.failure_reason.requires_hcno": "Missing hcno (no match on openstd search page)",
+  "notification.failure_reason.adopted": "Adopted standard restricted by copyright",
+  "notification.failure_reason.network": "Network error (connection/timeout)",
+  "notification.failure_reason.auth": "Authentication failure (login/captcha/session)",
+  "notification.failure_reason.not_found": "Standard or full text not found",
+  "notification.failure_reason.other": "Other failure",
+  "notification.download.batch_download_complete.body.failure_groups": "Failure groups: {groups}",
+  "notification.download.batch_download_complete.body.failure_samples": "Samples: {samples}"
 }
