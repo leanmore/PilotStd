@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -168,17 +169,28 @@ def test_end_to_end_with_real_pytest_junit(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     junit = tmp_path / "real.xml"
+    # 隔离父进程 pytest 环境：CI 以 -n auto 运行父套件，子进程继承 PYTEST_* 变量会让内层
+    # pytest 行为不可控（xdist/randomly/cache/插件插桩）；这里清掉 PYTEST_* 并用最小插件集。
+    child_env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST")}
+    child_env.pop("PYTEST_ADDOPTS", None)
     proc = subprocess.run(
-        [sys.executable, "-m", "pytest", str(sample), "-q", "-p", "no:cacheprovider",
-         f"--junitxml={junit}"],
+        [
+            sys.executable, "-m", "pytest", str(sample), "-q",
+            "-p", "no:cacheprovider", "-p", "no:randomly", "-p", "no:xdist",
+            f"--junitxml={junit}",
+        ],
         cwd=str(tmp_path),
+        env=child_env,
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
         check=False,
     )
-    assert proc.returncode != 0, "样例用例应失败，用于生成失败报告"
+    assert proc.returncode != 0, (
+        f"样例用例应失败，用于生成失败报告；rc={proc.returncode}"
+        f"\nstdout={proc.stdout[-500:]}\nstderr={proc.stderr[-500:]}"
+    )
     nodes = mod.failed_node_ids(junit)
     assert len(nodes) == 1
     assert "::TestRoute::test_route[" in nodes[0]
