@@ -1639,7 +1639,6 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - 组件内 `rgba(0,0,0,α)` 61 处、裸 `box-shadow` 11 处全部替换为 `var()`（含 `!important` 与 keyframes）；
 - **验证**：四页 Playwright 截图逐像素比对差异 **0**；四件套全绿（150 文件/1291 例）；G-055 基线收紧后再 PASS（过期 0）。
 
-<<<<<<< HEAD
 ## 2026-11-29 备份可恢复性演练（feat(maintenance)，v0.219.0）
 
 - **背景**：定时备份只保证"备份文件被创建"，从未验证"备份真的能恢复"；演练把每周备份升级为可恢复性证明。
@@ -1657,7 +1656,7 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   （`auto_backup.payload_keys` 增加 `mode`）。
 - **文档/门禁**：`manager.md`、`core.md`、`gates.md`（运维脚本登记 + `check_docs_drift` 补 `monitor.*` 事实源）、
   `docs/governance/README.md`、onboarding 路由计数（46 router / 137 路径 / 154 route×method）。
-=======
+
 ## 2026-11-29 通知内容颗粒度治理（v0.222.0，P0/P1）
 
 - **取证**：`docs/ops/2026-11-29-notification-granularity-audit.md`（PR #76）：近 7 日 136 条通知中
@@ -1685,4 +1684,4 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   `docs/governance/README.md`、`docs/onboarding/16-notification-matrix.md`（45→46）、`DECISIONS.md`（D-60）。
 - **风险/遗留**：恢复通知依赖"告警后仍有投递流量"才能观察到（渠道完全无新消息时不会自动探测恢复）；
   日常桶聚合摘要用 `msg.body`/标题代替渲染首行（渠道渲染差异由聚合器 blocks 保留兜底）。
->>>>>>> 4e4f85c9 (feat(notification): 通知内容颗粒度治理（批级汇总/公告分工/降噪/正文信息量）)
+
