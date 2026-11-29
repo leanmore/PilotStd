@@ -216,3 +216,68 @@ class TestP1Hardening:
         assert result.stats["sites_ok"] == 1
         assert result.stats["sites_failed"] == 0
         assert result.stats["items"] == 1
+
+
+class TestBoundaryRobustness:
+    """投产边界：断网/超时/0 结果/全站失败 —— 不抛异常、结果可解释、耗时有界。"""
+
+    def test_network_error_isolated(self) -> None:
+        bad = FakeAdapter("offline", [], boom=True)
+        good = FakeAdapter("good", [row("GB/T 1.1-2020")])
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["offline", "good"]})
+        service = AggregationService(adapters=[bad, good], routing=FakeRouting(["good"]), config=cfg)
+        result = service.search("GB/T 1.1-2020")
+        sites = {o.site: o for o in result.sites}
+        assert sites["good"].ok is True
+        assert result.items
+
+    def test_all_sites_fail_still_returns(self) -> None:
+        bad1 = FakeAdapter("a", [], boom=True)
+        bad2 = FakeAdapter("b", [], boom=True)
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["a", "b"]})
+        service = AggregationService(adapters=[bad1, bad2], routing=FakeRouting(["a"]), config=cfg)
+        result = service.search("压力容器")
+        assert result.enabled is True
+        assert result.items == []
+        assert result.stats["sites_failed"] >= 1
+
+    def test_empty_results_graceful(self) -> None:
+        a = FakeAdapter("std_gov", [])
+        b = FakeAdapter("csres", [])
+        service = AggregationService(adapters=[a, b], routing=FakeRouting(["std_gov"]), config=enabled_cfg())
+        result = service.search("不存在的标准xyz")
+        assert result.items == []
+        assert result.stats["items"] == 0
+        assert result.sites
+
+    def test_stress_never_raises_and_bounded(self) -> None:
+        """30 轮随机（空/命中/异常混合）：不抛异常，单轮墙钟不超过总预算 2 倍。"""
+        import random
+
+        random.seed(7)
+        for _ in range(30):
+            adapters = []
+            for i in range(4):
+                rows = [row(f"GB/T {i}.{j}-2020") for j in range(random.randint(0, 3))]
+                adapters.append(FakeAdapter(f"s{i}", rows, boom=random.random() < 0.2))
+            service = AggregationService(
+                adapters=adapters, routing=FakeRouting([a.site_name for a in adapters]), config=enabled_cfg()
+            )
+            started = time.monotonic()
+            result = service.search("GB/T 1.1-2020")
+            elapsed = time.monotonic() - started
+            assert result.enabled is True
+            assert elapsed < 4.0  # total_budget=4.0 → 允许 2 倍余量（含线程池启动）
+
+    def test_hard_budget_does_not_wait_slow_threads(self) -> None:
+        """硬总预算：慢站 5s、总预算 0.3s ⇒ search 必须在 ~1s 内返回（不得 join 慢线程）。"""
+        slow = FakeAdapter("slow", [row("GB/T 9.9-2020")], delay=5.0)
+        fast = FakeAdapter("fast", [row("GB/T 1.1-2020")])
+        cfg = enabled_cfg(**{CONFIG_PER_SITE_TIMEOUT: 0.2, CONFIG_TOTAL_BUDGET: 0.3})
+        service = AggregationService(adapters=[fast, slow], routing=FakeRouting(["fast", "slow"]), config=cfg)
+        started = time.monotonic()
+        result = service.search("GB/T 1.1-2020")
+        elapsed = time.monotonic() - started
+        assert elapsed < 1.5, f"hard budget violated: {elapsed:.2f}s"
+        assert result.enabled is True
+        assert any(o.error == "timeout" for o in result.sites)

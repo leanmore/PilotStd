@@ -116,7 +116,7 @@ FACTORY_DEFAULTS = {
     "query.announcement_url": "http://localhost:9028",
     "query.announcement_api_key": "",
     # 全局聚合搜索（P0）：默认关闭，不影响现有单站查询链路
-    "query.aggregate.enabled": False,
+    "query.aggregate.enabled": True,
     "query.aggregate.max_concurrency": 4,
     "query.aggregate.per_site_timeout": 8.0,
     "query.aggregate.max_sites": 6,

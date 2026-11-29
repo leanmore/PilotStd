@@ -490,7 +490,7 @@ DB11/T 1000-2020（北京）→ dbba（cqis 被排除）；GB/T 1.1-2020 与关�
 
 | 项 | 实现 |
 |---|---|
-| 开关 | `query.aggregate.enabled`（**默认 false**，关闭时零网络请求） |
+| 开关 | `query.aggregate.enabled`（**默认 true**；显式关闭时零网络请求 + 409） |
 | 并发闸门 | 线程池 `max_concurrency`（默认 4）+ 单站超时 `per_site_timeout`（8s）+ `total_budget`（12s） |
 | 按站限速 | `per_site_min_interval`（默认 0.5s，进程内） |
 | 站点选择 | 复用 `RoutingService.get_route_chain()`；路由不可用时退回注册顺序；`max_sites` 截断（默认 6） |
