@@ -40,7 +40,8 @@ CONFIG_PER_SITE_LIMIT = "query.aggregate.per_site_limit"
 CONFIG_KEYWORD_SITES = "query.aggregate.keyword_sites"
 
 _DEFAULTS: dict[str, Any] = {
-    CONFIG_ENABLED: False,
+    # 2026-11-29 投产：与 pilotstd/core/config/defaults.py 的默认值保持一致（默认开启）
+    CONFIG_ENABLED: True,
     CONFIG_MAX_CONCURRENCY: 4,
     CONFIG_PER_SITE_TIMEOUT: 8.0,
     CONFIG_MAX_SITES: 6,
@@ -339,7 +340,9 @@ class AggregationService:
 
     def search(self, query: str, max_sites: int | None = None) -> AggregateResult:
         """执行一次聚合检索（默认关闭时直接返回 `enabled=False`，不发任何网络请求）。"""
-        query = str(query or "").strip()
+        # 输入上限：超长关键词会让部分站点进入极慢检索（压测实测 2000 字符 → 单站 21s）；
+        # 截断到 200 字符（正常标准号/关键词远小于此），并在 API 层同样限制（400/422 可读）。
+        query = str(query or "").strip()[:200]
         started = time.monotonic()
         if not self.enabled:
             return AggregateResult(query=query, enabled=False)
@@ -350,10 +353,14 @@ class AggregationService:
 
         outcomes: list[SiteOutcome] = []
         batches: list[tuple[str, list[Any]]] = []
-        with ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="agg") as pool:
-            futures: dict[Future[tuple[list[Any], SiteOutcome]], str] = {
-                pool.submit(self._search_site, site, query): site for site in sites
-            }
+        # 硬总预算：**不用** `with ThreadPoolExecutor`（退出会 join 慢线程，实测超长查询 21s 超预算）。
+        # wait 超时后取消未开始的 future，再 shutdown(wait=False) 立即返回；仍在跑的单站线程
+        # 在后台自然结束（结果丢弃、异常被 worker 吞并记日志），保证 API 墙钟 ≈ 总预算。
+        pool = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="agg")
+        futures: dict[Future[tuple[list[Any], SiteOutcome]], str] = {}
+        try:
+            for site in sites:
+                futures[pool.submit(self._search_site, site, query)] = site
             done, pending = wait(futures, timeout=min(total_budget, per_site_timeout * 2))
             for future in done:
                 rows, outcome = future.result()
@@ -370,6 +377,10 @@ class AggregationService:
                         error="timeout",
                     )
                 )
+        finally:
+            for future in futures:
+                future.cancel()
+            pool.shutdown(wait=False, cancel_futures=True)
 
         outcomes.sort(key=lambda o: o.site)
         # 合并顺序固定（按站点名）⇒ 同一查询多次调用时 sources[] 顺序稳定（API 契约可断言）

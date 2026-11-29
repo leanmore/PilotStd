@@ -96,7 +96,12 @@ def _build_service(mgr) -> AggregationService:
 
 @router.get("/api/query/aggregate", response_model=AggregateResponse)
 def aggregate_query(
-    query: str = Query(..., description="standard number or keyword"),
+    query: str = Query(
+        ...,
+        min_length=1,
+        max_length=200,
+        description="standard number or keyword (max 200 chars)",
+    ),
     max_sites: int | None = Query(None, description="override max candidate sites"),
     mgr=Depends(get_manager_dep),
 ):

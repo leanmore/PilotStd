@@ -86,5 +86,13 @@ class TestAggregateEndpoint:
         assert client.get("/api/query/aggregate").status_code == 422
 
 
+
+    def test_default_config_enables_aggregate(self) -> None:
+        """投产：缺省配置（无显式 enabled）时聚合默认开启。"""
+        from pilotstd.query.aggregation import AggregationService
+
+        service = AggregationService(adapters=[], config=None)
+        assert service.enabled is True
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))

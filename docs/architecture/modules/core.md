@@ -1128,3 +1128,7 @@ P1-5 复核（`docs/plans/2026-11-25-p1-unknown-refresh.md` §5.1/§5.3）暴露
   按钮回调，命令回复尚未接线（A-27 后续项）。飞书群菜单/钉钉 unsupported 客户端的既有实现不在第一期验收范围。
 - **契约**：`tests/test_notification_menu_phase1.py`（20 例：默认模板/i18n/默认关闭零请求/URL 绝对化/缺基址失败/
   setMyCommands/命令回复/GET 配置/冻结口径）。
+
+**2026-11-29 投产补记**：`query.aggregate.enabled` 默认值由 `false` 改为 **`true`**（用户拍板投产）。
+关闭时行为不变（零网络请求 + 409）；边界已压测：断网/超时/0 结果/全站失败均返回可解释结果，
+UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
