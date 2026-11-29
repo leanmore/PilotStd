@@ -627,15 +627,13 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 > ⇒ 同批改了 `docs/guides/Docker使用指南.md` 仍被判"未更新"，CI `--strict-block` 直接阻断
 > （run 1250 即因此失败、docker/version 作业被跳过）。修复后同一 range 判定通过。
 
-<<<<<<< HEAD
 > **备份演练脚本（非门禁，2026-11-29）**：`scripts/ops/backup_drill.py` —— 备份可恢复性演练离线入口：
 > `--dry-run` 在临时目录自造假备份（含 `file_index`/`standards`/`notification_log` 三张关键表）走与生产相同的
 > 恢复/完整性/元数据/抽样校验，零网络、零生产库；不带参数则对本机 `data/` 做只读真实演练。**不参与任何门禁模式**。
 > 同批把 `scripts/check_docs_drift.py` 的事实用 `pilotstd/monitor/config.py::DEFAULTS`（DB 侧 `monitor.*` 配置）补入配置键来源：
 > 此前 `monitor` 命名空间未登记，历史文档里的 `monitor.*` 不会被校验；新增 `monitor.backup_drill.*` 后原会被误报，
 > 补源后既覆盖真实配置又避免误报（实测 7 处历史引用归零）。
-
-=======
+>
 > **契约快照抓取脚本（非门禁，2026-11-29）**：`scripts/ops/capture_adapter_fixtures.py` —— 为
 > `tests/test_adapter_contract_*.py` 生成/重抓 6 个代表站点的真实响应 fixture
 > （`tests/fixtures/adapters/<site>/`）。**默认离线 dry-run，联网必须显式 `--live`**；
@@ -643,7 +641,6 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 > 本脚本**不参与任何门禁模式**，仅在站点改版时手动执行；契约测试本身随常规 pytest 在 CI 离线运行。
 > 方案见 `docs/plans/2026-11-29-adapter-contract-snapshots.md`，适配器侧事实见
 > `docs/architecture/modules/query.md` 的「解析契约快照」节。
->>>>>>> 51b6b9b0 (feat(query): 适配器解析契约快照（6 站 fixture + 离线结构断言）)
 
 | 模式 | 内容 | 是否写文件 | 归属 |
 |------|------|-----------|------|
