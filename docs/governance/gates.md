@@ -72,6 +72,7 @@
   2. **原文件 ≤500 行**：原文件的有效代码行 ≤500
 - **拆分证据不校验质量**：空模块/占位文件也视为证据，拆分质量由 PR Review 把关
 - **执行方式**：`python scripts/check_g_010_code_size.py`
+- **2026-11-29 基线收紧（NEW-45 余项）**：`scripts/g010_warn_baseline.json` 按实测收紧 2 条——`web/src/views/TaskView.vue` 475→472、`pilotstd/manager/facade/_organize.py` 436→417；复跑 `[STALE]` 0 条、`PASS`。
 
 ### G-015：相对导入检查
 
