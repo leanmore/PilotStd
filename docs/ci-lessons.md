@@ -1,7 +1,7 @@
 # CI 修复经验总结
 
-> 最后更新：2026-11-21
-> 基于 2026-07-16 CI 综合修复（12 轮迭代）提炼；2026-09-21 追加第七节（mock 掩盖真实调用链）；2026-09-26 追加第八节（QThread 运行中被析构 → Qt qFatal）
+> 最后更新：2026-11-29
+> 基于 2026-07-16 CI 综合修复（12 轮迭代）提炼；2026-09-21 追加第七节（mock 掩盖真实调用链）；2026-09-26 追加第八节（QThread 运行中被析构 → Qt qFatal）；2026-11-29 追加「版本号前跳」一节（version job 语义修复）
 
 ---
 
@@ -635,3 +635,43 @@ shell 词分割后 pytest 收到多个不完整参数 → 重跑步骤报错/退
 2. 重试类缓解必须同时输出**重试结论**；否则「首跑失败但重试通过」的 run 在 summary 上仍像失败。
 3. golden 类跨平台断言同理：比较前先归一（日期/破折号/空白/标准号空格），
    本轮由 `tests/golden/test_golden.py::TestGoldenNormalization` 锁定。
+
+## 2026-11-29 版本号前跳导致 main 无法发版（`version` job 语义修复）
+
+**现象**：main push 的 CI/CD `version` job 在步骤「Verify VERSION bumped in PR」失败：
+
+    [FAIL] VERSION=0.224.0，但自 v0.215.0 起的提交应 bump 到 0.216.0
+
+`version` 失败 ⇒ `docker`/`exe` 被跳过 ⇒ main 无法打 tag、不发镜像、不出 Release。
+
+**根因**：并行车道集成时版本号出现**前跳**——最后 tag 是 `v0.215.0`，而 main 的 `VERSION`
+已被多个并行 lane 推到 `0.221.0/0.222.0/0.224.0`；`scripts/bump_version.py --check` 的旧口径
+只接受「按提交类型逐级 +1 计算出的期望值」（`0.216.0`），把**合法的前跳**判成失败。
+本质是把「仓库 VERSION」当成「按提交计算值的函数」，忽略了并行集成会让版本号跨级前进。
+
+**修复**（语义：**前跳合法、回退非法、同版本无变更不算 bump**）：
+
+| 位置 | 改动 |
+|---|---|
+| `.github/workflows/ci.yml` Bump 步骤 | 调 `python scripts/version.py --release --base <tag>`：仓库 VERSION 语义化**大于** tag 时以仓库值为权威（前跳合法），否则沿用按提交计算结果；`workflow_dispatch` 的人工指定版本仍最高优先 |
+| `.github/workflows/ci.yml` Verify 步骤 | 改为**发布三要素**校验（不再要求与按提交计算值严格相等）：① VERSION 语义化 > 最后 tag；② `CHANGELOG.md` 顶部有 `## v<VERSION>`；③ `pilotstd/__init__.py` 的 `__version__` 与 VERSION 一致。任一不满足才失败，并逐条打印原因 |
+| `scripts/version.py` | 新增纯函数 `parse_version` / `is_version_greater` / `resolve_release_version` 与 `--release` 模式，判定可单测 |
+| `scripts/bump_version.py` | `--check` 改为三要素校验（`verify_release` / `verify_release_files`）+ `--base` 参数；预览/`--apply` 在 VERSION 已前跳时只提示、不再按基线逐级 +1 写回（否则会把 0.224.0 回退成 0.216.0） |
+| tag 步骤 | 仍用 `steps.bump.outputs.version`，现在该值即仓库权威 VERSION（`v0.224.0`） |
+
+**受控验证**：真实仓库 `VERSION=0.224.0`、最后 tag `v0.215.0` 下，
+`python scripts/bump_version.py --check --base 0.215.0` 由「报 0.216.0 不一致」变为通过；
+回退（`0.214.0 < v0.215.0`）、同版本、CHANGELOG 顶部不一致、`__init__.__version__` 不一致
+四类反例均判失败。回归：`tests/test_version_forward_jump.py`（纯函数 + 文件系统层 + `--release`
+CLI + workflow 静态契约），`tests/test_ci_version_tag_step.py` 同步改口径。
+
+**教训**：
+1. 「期望值」类门禁要区分**权威来源**：版本号的权威是仓库 `VERSION`（release 的事实），
+   按提交计算只是**无 PR bump 时的兜底建议**，不能反客为主。
+2. 并行集成本身合法——车道各自 bump 会造成前跳，门禁必须用**单调性**（大于基线）判定，
+   而不是用**等值**判定；等值判定会把正常协作判成违规。
+3. 前跳合法 ≠ 任意值合法：**回退**必须拦（版本号反向会让已发布镜像/Release 与 main 不一致），
+   所以「大于基线」是单调、可验证、无歧义的判据。
+4. 修此类流程缺陷时要同时堵住「修复本身造成回退」：`--apply` 若按基线 +1 计算，会把手动前跳的
+   版本号写回旧值——门禁语义改了，写入路径必须同批对齐。
+

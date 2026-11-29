@@ -40,10 +40,15 @@ def test_tag_step_fetches_origin_main_before_ancestry_check() -> None:
 
 
 def test_version_job_verifies_bumped_version() -> None:
-    """version job 必须校验 VERSION 与提交计算值一致（bump 由 PR 内完成）。"""
+    """version job 必须校验「发布版本有效」（前跳合法；bump 由 PR 内完成）。
+
+    2026-11-29 起不再要求「VERSION == 按提交计算的期望值」——并行车道集成会让版本号前跳
+    （实测 v0.215.0 → 0.224.0），旧严格相等把合法前跳判红、main 无法打 tag/发镜像。
+    新语义的单测见 `tests/test_version_forward_jump.py`。
+    """
     text = _text()
-    assert "Verify VERSION bumped in PR" in text
-    assert "scripts/bump_version.py --check" in text
+    assert "Verify VERSION is a valid release (forward bump)" in text
+    assert "python scripts/bump_version.py --check --base" in text
 
 
 def test_docker_build_depends_on_version_success() -> None:
@@ -58,7 +63,7 @@ def test_version_bump_gate_runs_only_on_pull_request() -> None:
 
     push 到 main 时 `before..sha` 范围包含「已合并 PR 的 feat/fix 提交」，若在该事件强制
     「本范围必须改 VERSION」，每次正常 merge 都会被判失败（实测 main ea7b4db6 因此红、
-    docker 被跳过）。push 路径由 version job 的 `bump_version.py --check` 校验一致性。
+    docker 被跳过）。push 路径由 version job 的发布校验（`bump_version.py --check --base`）兜底。
     """
     text = _text()
     idx = text.index("版本号 bump 校验")
