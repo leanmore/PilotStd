@@ -101,6 +101,8 @@
 
 ### G-031：文档同步检查
 
+**2026-11-29 版本号前跳语义修复补记**：`.github/workflows/ci.yml` 的 `version` job 语义修正——并行车道集成会让 main 的 `VERSION` **前跳**（实测最后 tag `v0.215.0`、`VERSION=0.224.0`），而旧校验只接受「按提交类型逐级 +1 算出的期望值」（0.216.0），把合法前跳判红 → main 无法打 tag/发镜像。现规则：**前跳合法、回退非法、同版本无变更不算 bump**；Bump 步骤以仓库 `VERSION` 为权威（`scripts/version.py --release --base`），Verify 步骤校验三要素（VERSION > 最后 tag、CHANGELOG 顶部有 `## v<VERSION>`、`__init__.__version__` 一致），tag/镜像/Release 都用该权威版本。判定抽成 `scripts/version.py::resolve_release_version` 与 `scripts/bump_version.py::verify_release`（可单测，回归 `tests/test_version_forward_jump.py` + `tests/test_ci_version_tag_step.py`），教训见 `docs/ci-lessons.md`「版本号前跳」节。本行同时是 `scripts/`、`.github/workflows/` 与 `docs/` 三类变更的 G-031 同步登记。
+
 **2026-11-29 G-052 计数声明自愈**：`check_docs_drift.py --fix` 可按 `COUNT_CLAIMS.expected()` 自动重写文档里的路由/事件/迁移计数（只改数字不改句式；声明缺失仍阻断）。
 
 **2026-11-28 聚合搜索 P1 补记**：新增 `scripts/ops/smoke_aggregate_online.py`（线上短窗口冒烟：版本闸门 → 临时开 `query.aggregate.enabled` → 3 条查询 → finally 关回 + 409 复验）；本脚本只读业务数据，唯一写操作是配置开关且必然恢复。
@@ -121,7 +123,7 @@
 
 **2026-11-26 tag 身份补记**：`.github/workflows/ci.yml` 的 tag 步骤显式配置 committer 身份（`git tag -a` 必需；原 commit 步骤删除后身份配置一并丢失，导致 CI 发布 tag 失败）。
 
-**2026-11-26 版本门禁修正**：`.github/workflows/ci.yml` 的「版本号 bump 校验」改为仅 `pull_request` 事件强制（push 事件交给 version job 的 `bump_version.py --check`），避免把已合并 PR 的 feat/fix 提交重复判违规。
+**2026-11-26 版本门禁修正**：`.github/workflows/ci.yml` 的「版本号 bump 校验」改为仅 `pull_request` 事件强制（push 事件交给 version job 的发布三要素校验 `bump_version.py --check --base`，见 2026-11-29 版本号前跳语义修复），避免把已合并 PR 的 feat/fix 提交重复判违规。
 
 **2026-11-25 适配器节点 A2 补记**：新增 `scripts/smoke_adapters.py`（4 站冒烟，默认离线、`--live` 联网），离线一致性由 `tests/test_adapter_site_conformance.py` 锁定；福建站仍 BLOCKED（全端口 TCP 超时）。该脚本**不参与任何门禁模式**，与 `scripts/encrypt_config_secrets.py` 同为运维/诊断脚本。发布 tag 步骤补记**：.github/workflows/ci.yml 的 tag 步骤先 git fetch origin main 再判祖先（浅克隆下 origin/main 引用可能不存在）；教训见 docs/ci-lessons.md。A-52 方案 a 补记**：清理 **32 处死 fallback**（`var(--已定义令牌, 字面量)` → `var(--令牌)`，令牌在四主题均有定义 → 视觉零变化）；同步 `scripts/design_token_baseline.json` 收紧基线（G-055 过期提示 62 → **0**）。
 
@@ -724,6 +726,7 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 | 版本 | 日期 | 变更说明 |
 |------|------|---------|
+| v2.63 | 2026-11-29 | **版本号前跳语义修复（CI `version` job，真实红）**：并行车道集成使 main 的 `VERSION` 从 `v0.215.0` 前跳到 `0.224.0`，旧 `bump_version.py --check` 只接受「按提交计算出的期望值 0.216.0」→ 合法前跳被判失败、无法打 tag/发镜像。改为**仓库 VERSION 为权威**：`scripts/version.py` 新增 `resolve_release_version()`（前跳合法/回退非法/同版本无变更不算 bump）+ `--release` 模式；`scripts/bump_version.py` 的 `--check` 改为发布三要素校验（VERSION>tag、CHANGELOG 顶部条目、`__init__.__version__` 一致）且 `--apply` 不再把前跳版本写回旧值；`ci.yml` 的 Bump/Verify/tag 三步同批改口径。回归 `tests/test_version_forward_jump.py`（纯函数 + 文件层 + CLI + workflow 静态契约）与 `tests/test_ci_version_tag_step.py` 更新；教训见 `docs/ci-lessons.md`。 |
 | v2.61 | 2026-11-21 | **新增 G-055 设计令牌门禁（棘轮）**：`scripts/check_design_tokens.py` + 基线 `scripts/design_token_baseline.json`（611 条目 / 18 组；A 0 / B 115 / C 628）。规则：A 类必须为 0；B/C 类不得超过基线次数；数量减少只提示不阻断；禁止脚本自动更新基线（只能 `--suggest-baseline` 打印候选、人工提交）。接入 `check_all.sh --fast` 与 CI `test-frontend`。分类复用 `audit_design_tokens.classify()` 避免判定漂移。验证：受控测试 9 例 + 真实仓库三次反证（新增 hex / 新增固定像素 / 新增内联 height 均 exit 1，还原后 exit 0）。 |
 | v2.60 | 2026-11-21 | **登记设计令牌审计工具（非门禁）**：新增 `scripts/audit_design_tokens.py`（只读，扫描 `web/src` 下 .vue/.css 的硬编码视觉字面量，A/B/C/D 分类，刷新 `docs/design-token-audit.md` 的生成区块）。按 G-031 的 `scripts/` → 本文件映射同步登记；其阻断形态为**待建的 G-055**（棘轮门禁，只拦新增，与审计工具共用分类函数）。同批交付 `docs/design-token-audit.md`（A 979 / B 115 / C 628 / D 0）。 |
 | v2.56 | 2026-11-19 | **G-029 识别「仅注释变更」，不再误判缺测试**：G-029 要求 `pilotstd/ui/` 变更必须同步 `tests/gui/`｜`tests/test_ui*`，但注释/docstring 变更不改变语义，强制补测试只能产物化无意义用例。新增 `is_comment_only(path, range)`：取范围左端基线内容与工作区内容各建 AST，docstring 文本归一化为占位符后比较，两侧相同即剔除；基线取不到（新增文件/git 不可用/读失败）或语法错误一律按真变更处理。同批补 `sys.stdout.reconfigure(encoding="utf-8")`（Windows GBK 控制台打印 ❌ 明细会 UnicodeEncodeError）。起因：V-17 注释规范化批的 15 个 `pilotstd/ui/` 纯注释文件被判红。测试 `tests/test_check_g_029_comment_only.py`（5 例） |

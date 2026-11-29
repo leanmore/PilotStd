@@ -1147,32 +1147,37 @@ jobs:
         env:
           BASE_VERSION: ${{ steps.base.outputs.base_version }}
           COMMIT_MSGS: ${{ steps.commits.outputs.messages }}
+          OVERRIDE_VERSION: ${{ github.event.inputs.override_version }}
         run: |
-          OVERRIDE="${{ github.event.inputs.override_version }}"
-
-          if [ -n "$OVERRIDE" ]; then
-            NEW_VER="$OVERRIDE"
-          else
-            NEW_VER=$(python scripts/version.py)
-          fi
-
-          if [ -n "$NEW_VER" ] && [ "$NEW_VER" != "${{ steps.base.outputs.base_version }}" ]; then
-            echo "version=$NEW_VER" >> $GITHUB_OUTPUT
-            echo "bumped=true" >> $GITHUB_OUTPUT
-          else
-            echo "version=${{ steps.base.outputs.base_version }}" >> $GITHUB_OUTPUT
-            echo "bumped=false" >> $GITHUB_OUTPUT
-          fi
+          set -e
+          # 2026-11-29 语义修复（版本号前跳）：并行车道集成会让 main 的 VERSION 前跳
+          # （实测最后 tag v0.215.0、VERSION=0.224.0），而按提交类型逐级 +1 只能算出 0.216.0。
+          # 规则改为：**仓库 VERSION 为权威**——语义化大于基线 tag 即采用仓库值（前跳合法）；
+          # 否则沿用 scripts/version.py 的按提交计算结果。判定收口在可单测的
+          # `scripts/version.py::resolve_release_version()`（tests/test_version_forward_jump.py）。
+          # 输出两行 `version=` / `bumped=`，直接追加到 $GITHUB_OUTPUT。
+          RELEASE=$(python scripts/version.py --release --base "$BASE_VERSION")
+          echo "$RELEASE"
+          printf '%s\n' "$RELEASE" >> "$GITHUB_OUTPUT"
 
       # 2026-11-25 修复（版本号不升级 + 孤儿 tag）：
       #   main 受 ruleset 保护（必须走 PR），GITHUB_TOKEN 直推 bump 提交会被拒；
       #   旧实现吞掉 push 失败后仍打 tag → tag 指向未推送提交（孤儿 tag）。
       #   新流程：bump 由 PR 内的 `scripts/bump_version.py` 完成，这里**只校验不写库**。
-      - name: Verify VERSION bumped in PR
+      #
+      # 2026-11-29 语义修复（版本号前跳）：旧校验要求「VERSION == 按提交计算的期望值」，
+      #   把并行集成导致的合法前跳判失败 → main 无法打 tag/发镜像（真实 CI 红）。
+      #   现校验三要素（任一不满足才失败，并打印具体原因）：
+      #     ① VERSION 语义化 > 最后 tag（前跳合法；回退/同版本非法）；
+      #     ② CHANGELOG.md 顶部存在 `## v<VERSION>` 条目；
+      #     ③ pilotstd/__init__.py 的 `__version__` 与 VERSION 一致。
+      - name: Verify VERSION is a valid release (forward bump)
         if: steps.bump.outputs.bumped == 'true'
+        env:
+          BASE_VERSION: ${{ steps.base.outputs.base_version }}
         run: |
           set -e
-          python scripts/bump_version.py --check
+          python scripts/bump_version.py --check --base "$BASE_VERSION"
 
       - name: Create and push tag
         if: steps.bump.outputs.bumped == 'true'
