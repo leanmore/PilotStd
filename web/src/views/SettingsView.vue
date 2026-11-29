@@ -425,7 +425,10 @@ onMounted(() => {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  /* 13 个 Tab 在窄屏一定放不下：容器自身横向滚动（fit-content 会被可用宽度夹住），
+     不再 overflow:hidden 把后面的 Tab 裁掉。 */
+  overflow-x: var(--scroll-container-overflow);
+  overflow-y: hidden;
   width: fit-content;
   box-shadow: var(--shadow-xs);
   padding: var(--space-4);

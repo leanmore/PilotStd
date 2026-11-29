@@ -163,7 +163,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <PageContainer :max-width="1000" :title="t('standards.title')">
+  <PageContainer class="standards-status-view" :max-width="1000" :title="t('standards.title')">
 
     <div class="stats-row">
       <AppCard class="stat-card active">

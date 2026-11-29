@@ -10,6 +10,7 @@
 defineOptions({ name: 'AppLayout' })
 import { useAppLayout } from '@/composables/useAppLayout'
 import AppHeader from '@/components/AppHeader.vue'
+import AppMobileDrawer from '@/components/AppMobileDrawer.vue'
 import AppSidebar from '@/components/AppSidebar.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 
@@ -41,6 +42,11 @@ const {
   closeMenu,
   onFloatingButtonClick,
   onMenuKeydown,
+  mobileNavOpen,
+  mobileNavTriggerId,
+  mobilePrimaryNavItems,
+  toggleMobileNav,
+  closeMobileNav,
 } = useAppLayout()
 </script>
 
@@ -50,10 +56,13 @@ const {
     <AppHeader
       :is-mobile="isMobile"
       :sidebar-collapsed="sidebarCollapsed"
+      :mobile-nav-open="mobileNavOpen"
+      :mobile-nav-trigger-id="mobileNavTriggerId"
       :page-title="pageTitle"
       :is-dark="isDark"
       :username="store.username"
       @toggle-sidebar="toggleSidebar"
+      @toggle-mobile-nav="toggleMobileNav"
       @toggle-theme="toggleTheme"
       @logout="logout"
     />
@@ -76,10 +85,19 @@ const {
       </main>
     </div>
 
-    <!-- ═══ 移动端底部导航（毛玻璃效果） ═══ -->
-    <nav v-if="isMobile" class="bottom-nav">
+    <!-- ═══ 移动端全量导航抽屉（顶栏汉堡打开；桌面端不渲染） ═══ -->
+    <AppMobileDrawer
+      v-if="isMobile"
+      :open="mobileNavOpen"
+      :nav-items="navItems"
+      :route-path="route.path"
+      @close="closeMobileNav"
+    />
+
+    <!-- ═══ 移动端底部导航（毛玻璃效果；固定 4 个高频入口 + 「更多」打开抽屉） ═══ -->
+    <nav v-if="isMobile" class="bottom-nav" :aria-label="t('dashboard.mobile.nav')">
       <router-link
-        v-for="item in navItems"
+        v-for="item in mobilePrimaryNavItems"
         :key="item.to"
         :to="item.to"
         class="tab"
@@ -88,6 +106,17 @@ const {
         <i :class="item.icon" />
         <span>{{ item.label }}</span>
       </router-link>
+      <AppButton
+        class="tab more-tab"
+        type="ghost"
+        size="s"
+        :aria-label="t('dashboard.mobile.open_nav')"
+        :aria-expanded="mobileNavOpen"
+        @click="toggleMobileNav"
+      >
+        <i class="pi pi-bars" />
+        <span>{{ t('dashboard.mobile.more') }}</span>
+      </AppButton>
     </nav>
 
     <!-- ═══ 全局悬浮按钮（桌面端右下角，路由动态切换，可拖拽） ═══ -->
@@ -322,6 +351,9 @@ const {
 }
 .tab.active::before { transform: translateX(-50%) scaleX(1); }
 .tab.active i { transform: scale(1.2); filter: drop-shadow(0 2px 4px rgba(99, 102, 241, 0.3)); }
+
+/* 「更多」是 AppButton（不是 router-link）：与 tab 同形，高度取 40px 触控档 */
+.more-tab { height: var(--space-40); }
 
 /* ═══════════════════════════════════════════
    响应式

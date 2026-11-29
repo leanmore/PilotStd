@@ -46,15 +46,22 @@ function mountHome() {
   return mount(HomeView, { global: { plugins: [pinia, i18n] } })
 }
 
+/** 设置视口宽度：jsdom 默认 1024；移动端用例切到 390（企微内置浏览器常见宽度） */
+function setViewport(width: number) {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+}
+
 describe('HomeView 布局与持久化', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
     localStorage.clear()
+    setViewport(1024)
   })
 
   afterEach(() => {
     vi.useRealTimers()
+    setViewport(1024)
   })
 
   it('初始化：解析后端布局数组并渲染卡片', async () => {
@@ -191,5 +198,57 @@ describe('HomeView 布局与持久化', () => {
     // 使用的是新 key 的数据（sysInfo），旧 key 数据未被使用
     expect(wrapper.vm.layout.length).toBe(1)
     expect(wrapper.vm.layout[0].i).toBe('sysInfo')
+  })
+})
+
+describe('HomeView 移动端布局（移动端可用性）', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    setViewport(1024)
+  })
+
+  it('390px：12 列栅格改为单列卡片堆叠，每张卡片按桌面栅格比例给固定高度', async () => {
+    setViewport(390)
+    vi.mocked(http.get).mockResolvedValueOnce({ data: { value: [] } })
+    mockStore.dashboardLocked = true
+
+    const wrapper = mountHome()
+    await vi.runAllTimersAsync()
+
+    expect(wrapper.find('[data-testid="mobile-dashboard"]').exists()).toBe(true)
+    // 默认布局 5 张卡片全部平铺渲染
+    expect(wrapper.findAll('.mobile-card')).toHaveLength(wrapper.vm.layout.length)
+    expect(wrapper.find('.mobile-card').attributes('style') || '').toContain('height')
+    // 不再渲染 12 列绝对定位栅格（否则每张卡只剩 100 多像素宽）
+    expect(wrapper.find('.mock-grid').exists()).toBe(false)
+  })
+
+  it('1280px：仍渲染 12 列栅格，不出现移动端堆叠容器', async () => {
+    setViewport(1280)
+    vi.mocked(http.get).mockResolvedValueOnce({ data: { value: [] } })
+    mockStore.dashboardLocked = true
+
+    const wrapper = mountHome()
+    await vi.runAllTimersAsync()
+
+    expect(wrapper.find('.mock-grid').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="mobile-dashboard"]').exists()).toBe(false)
+  })
+
+  it('解锁布局时移动端卡片仍渲染删除按钮（触屏无 hover，不能靠悬停显现）', async () => {
+    setViewport(390)
+    vi.mocked(http.get).mockResolvedValueOnce({ data: { value: [{ i: 'stats', x: 0, y: 0, w: 4, h: 6 }] } })
+    mockStore.dashboardLocked = false
+
+    const wrapper = mountHome()
+    await vi.runAllTimersAsync()
+
+    expect(wrapper.find('.mobile-card').find('.remove-btn').exists()).toBe(true)
   })
 })

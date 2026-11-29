@@ -29,6 +29,7 @@ import { useAppStore } from '@/stores/app'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useDashboard } from '@/composables/useDashboard'
 import { useFloatingDrag } from '@/composables/useFloatingDrag'
+import { MOBILE_BREAKPOINT } from '@/composables/useViewport'
 import http, { notifyAuthChanged } from '@/api/http'
 
 // ── 导航项配置 ──
@@ -48,13 +49,26 @@ interface SidebarRoute {
   path: string
 }
 
+/** 模板消费的导航项形态（navItems / mobilePrimaryNavItems 同构） */
+export interface NavItem {
+  label: string
+  icon: string
+  to: string
+}
+
+/**
+ * 底部导航固定入口（≤4 项 + 「更多」打开抽屉）。
+ * 只放高频页；完整导航仍由抽屉里的 AppSidebar 提供，避免 11 项挤进 390px 宽度。
+ */
+export const MOBILE_PRIMARY_PATHS = ['/', '/pending', '/favorites', '/aggregate'] as const
+
 export function useAppLayout() {
   const { t } = useI18n()
   const route = useRoute()
   const router = useRouter()
   const store = useAppStore()
 
-  const navItems = computed(() => {
+  const navItems = computed<NavItem[]>(() => {
     const items = (router.getRoutes() as SidebarRoute[])
       .filter((r) => r.meta.showInSidebar && !r.path.startsWith('/__action/'))
       .filter((r) => !r.meta.permission || r.meta.permission === store.role || store.role === 'admin')
@@ -67,13 +81,45 @@ export function useAppLayout() {
     return items
   })
 
+  /** 底部导航只保留高频入口（抽屉负责全量导航，避免窄屏溢出） */
+  const mobilePrimaryNavItems = computed<NavItem[]>(() =>
+    MOBILE_PRIMARY_PATHS
+      .map((path) => navItems.value.find((item) => item.to === path))
+      .filter((item): item is NavItem => Boolean(item)),
+  )
+
   // ── 响应式断点（组件级状态：随 Layout 重建而重新初始化，属预期）──
   const isDesktop = ref(window.innerWidth >= 1024)
-  const isTablet = ref(window.innerWidth >= 768 && window.innerWidth < 1024)
-  const isMobile = ref(window.innerWidth < 768)
+  const isTablet = ref(window.innerWidth >= MOBILE_BREAKPOINT && window.innerWidth < 1024)
+  const isMobile = ref(window.innerWidth < MOBILE_BREAKPOINT)
 
   // 侧边栏折叠 - 从偏好恢复，平板/移动端默认折叠
   const sidebarCollapsed = ref(!isDesktop.value)
+
+  // ── 移动端导航抽屉（≤768px 时替代侧边栏；桌面端永不渲染）──
+  const mobileNavOpen = ref(false)
+  const mobileNavTriggerId = 'mobile-nav-trigger'
+  /** 抽屉打开时锁住背景滚动，避免企微内置浏览器里"抽屉在滚、页面跟着滚" */
+  function applyBodyScrollLock(locked: boolean) {
+    if (typeof document === 'undefined') return
+    document.body.classList.toggle('mobile-nav-open', locked)
+  }
+  function toggleMobileNav() {
+    mobileNavOpen.value = !mobileNavOpen.value
+    if (mobileNavOpen.value) {
+      // 展开后把焦点移到抽屉首个导航项（键盘/读屏用户不用再 Tab 穿过整页）
+      requestAnimationFrame(() => {
+        const first = document.getElementById('mobile-nav-drawer')?.querySelector<HTMLElement>('.nav-item')
+        first?.focus()
+      })
+    }
+  }
+  function closeMobileNav() {
+    if (!mobileNavOpen.value) return
+    mobileNavOpen.value = false
+    // 焦点归还汉堡按钮（与悬浮菜单 closeMenu 的口径一致）
+    requestAnimationFrame(() => document.getElementById(mobileNavTriggerId)?.focus())
+  }
 
   async function loadSidebarState() {
     try {
@@ -88,17 +134,34 @@ export function useAppLayout() {
 
   function onResize() {
     isDesktop.value = window.innerWidth >= 1024
-    isTablet.value = window.innerWidth >= 768 && window.innerWidth < 1024
-    isMobile.value = window.innerWidth < 768
+    isTablet.value = window.innerWidth >= MOBILE_BREAKPOINT && window.innerWidth < 1024
+    isMobile.value = window.innerWidth < MOBILE_BREAKPOINT
     // 移动端始终折叠（避免覆盖内容），桌面/平板保持用户选择
     if (isMobile.value) sidebarCollapsed.value = true
+    // 视口放大到桌面档时抽屉失去意义（残留会盖住内容），直接关掉
+    if (!isMobile.value) closeMobileNav()
   }
+
+  // 抽屉打开期间按 Esc 关闭（与悬浮工作台菜单的键盘口径一致）
+  function onDocumentKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && mobileNavOpen.value) {
+      e.preventDefault()
+      closeMobileNav()
+    }
+  }
+  // 抽屉开合时同步 body 滚动锁（成对：关闭 / 卸载都会摘掉 class）
+  watch(mobileNavOpen, (open) => applyBodyScrollLock(open))
 
   onMounted(() => {
     loadSidebarState()
     window.addEventListener('resize', onResize)
+    document.addEventListener('keydown', onDocumentKeydown)
   })
-  onUnmounted(() => window.removeEventListener('resize', onResize))
+  onUnmounted(() => {
+    window.removeEventListener('resize', onResize)
+    document.removeEventListener('keydown', onDocumentKeydown)
+    applyBodyScrollLock(false)
+  })
 
   // ── 计算属性 ──
   const pageTitle = computed(() => {
@@ -191,8 +254,11 @@ export function useAppLayout() {
     }
   }
 
-  // 增强 #1：路由切换自动关闭菜单
-  watch(() => route.path, () => closeMenu())
+  // 增强 #1：路由切换自动关闭菜单 + 移动端抽屉（点导航项跳转后不能残留覆盖层）
+  watch(() => route.path, () => {
+    closeMenu()
+    closeMobileNav()
+  })
 
   // 点外关闭菜单（与 resize 监听**成对**注册/注销）
   onMounted(() => document.addEventListener('click', onClickOutside))
@@ -231,5 +297,11 @@ export function useAppLayout() {
     closeMenu,
     onFloatingButtonClick,
     onMenuKeydown,
+    // 移动端抽屉：状态 + 开关 + 底部导航固定入口
+    mobileNavOpen,
+    mobileNavTriggerId,
+    mobilePrimaryNavItems,
+    toggleMobileNav,
+    closeMobileNav,
   }
 }

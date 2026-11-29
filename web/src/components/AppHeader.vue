@@ -2,6 +2,11 @@
 /**
  * AppHeader — 顶部导航栏
  * 默认折叠(40px)，悬停展开(60px)，向下滚动超过80px隐藏，向上滚动恢复。
+ *
+ * 移动端（≤768px，企微内置浏览器入口）例外：
+ * - 不做「悬停展开 / 滚动隐藏」（触屏没有 hover，滚一下就把顶栏藏掉会连铃铛/退出都点不到）；
+ * - 左侧汉堡按钮打开全量导航抽屉（emit `toggle-mobile-nav`），替代桌面侧边栏；
+ * - 右侧通知/主题/退出常显，标题截断显示，操作区始终可点。
  */
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -12,16 +17,23 @@ defineOptions({ name: 'AppHeader' })
 
 const { t } = useI18n()
 
-defineProps<{
-  isMobile: boolean
-  sidebarCollapsed: boolean
-  pageTitle: string
-  isDark: boolean
-  username: string
-}>()
+withDefaults(
+  defineProps<{
+    isMobile: boolean
+    sidebarCollapsed: boolean
+    mobileNavOpen?: boolean
+    /** 汉堡按钮 id（useAppLayout 关闭抽屉后按 id 归还焦点） */
+    mobileNavTriggerId?: string
+    pageTitle: string
+    isDark: boolean
+    username: string
+  }>(),
+  { mobileNavOpen: false, mobileNavTriggerId: 'mobile-nav-trigger' },
+)
 
 const emit = defineEmits<{
   (e: 'toggle-sidebar'): void
+  (e: 'toggle-mobile-nav'): void
   (e: 'toggle-theme'): void
   (e: 'logout'): void
 }>()
@@ -55,26 +67,42 @@ onUnmounted(() => {
 <template>
   <header
     class="topbar"
-    :class="{ collapsed: !isHovered && !notificationOpen, hidden: isScrollHidden }"
+    :class="{ collapsed: !isMobile && !isHovered && !notificationOpen, hidden: !isMobile && isScrollHidden, mobile: isMobile }"
     @mouseenter="isHovered = true"
     @mouseleave="isHovered = false"
   >
     <div class="topbar-left">
+      <!-- 桌面：折叠侧边栏；移动端：打开全量导航抽屉（替代侧边栏） -->
       <AppButton
-        v-if="!isMobile"
+        v-if="isMobile"
+        :id="mobileNavTriggerId"
+        class="topbar-btn mobile-nav-trigger"
+        :aria-label="t('dashboard.mobile.open_nav')"
+        aria-haspopup="dialog"
+        :aria-expanded="mobileNavOpen"
+        aria-controls="mobile-nav-drawer"
+        @click="emit('toggle-mobile-nav')"
+        size="s"
+        type="ghost"
+        bare
+      >
+        <i class="pi pi-bars" />
+      </AppButton>
+      <AppButton
+        v-else
         class="topbar-btn sidebar-toggle"
         @click="emit('toggle-sidebar')"
         :title="sidebarCollapsed ? t('dashboard.header.expand_sidebar') : t('dashboard.header.collapse_sidebar')"
-  size="s"
-  type="ghost"
-  bare
->
+        size="s"
+        type="ghost"
+        bare
+      >
         <i class="pi pi-bars" />
       </AppButton>
       <span class="topbar-brand">PilotStd</span>
-      <span class="topbar-title" v-show="isHovered">{{ pageTitle }}</span>
+      <span class="topbar-title" v-show="isMobile || isHovered">{{ pageTitle }}</span>
     </div>
-    <div class="topbar-right" v-show="isHovered || notificationOpen">
+    <div class="topbar-right" v-show="isMobile || isHovered || notificationOpen">
       <!-- 通知铃铛 -->
       <NotificationBell @popover-show="notificationOpen = true" @popover-hide="notificationOpen = false" />
       <!-- 主题切换 -->
@@ -88,8 +116,8 @@ onUnmounted(() => {
 >
         <i :class="isDark ? 'pi pi-sun' : 'pi pi-moon'" />
       </AppButton>
-      <!-- 用户信息 -->
-      <span class="user-tag" v-if="username">
+      <!-- 用户信息（移动端隐藏，触屏窄屏下退出/主题/通知已在右侧按钮里） -->
+      <span class="user-tag" v-if="username && !isMobile">
         <i class="pi pi-user" />
         <span class="hide-mobile">{{ username }}</span>
       </span>
@@ -246,6 +274,10 @@ onUnmounted(() => {
   .topbar-title { font-size: var(--font-size-13); padding-left: var(--space-12); }
   .topbar-btn { padding: var(--space-6) var(--space-10); }
   .topbar-btn i { font-size: var(--font-size-15); }
+
+  /* 移动端顶栏：标题可截断、右侧操作区常显；用户标签已在模板层 !isMobile 隐藏。 */
+  .topbar-left { flex: 1; overflow: hidden; gap: var(--space-8); }
+  .topbar-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* 触摸设备优化 */

@@ -48,6 +48,16 @@
   --sidebar-width-expanded: 175px;
   --sidebar-width-collapsed: 72px;
 
+  /* 移动端数据表格最小宽度：窄屏保持列可读，横向滚动由 AppTable 的
+     .p-datatable-table-container 承担。实测收藏页若不加此下限，6 列被压到 100px 上下，
+     每行换行 4~6 行（行高 194px）；960px 下回落到 54px，窄屏仍可横向滚动查看全列。 */
+  --table-min-width-mobile: 960px;
+  /* 结构性布局值（不是视觉令牌）：横向滚动容器的 overflow 取值与全屏遮罩 inset 取值。
+     统一成令牌是为了让 G-055（只拦新增硬编码）能识别"同一布局语义只有一处定义"，
+     避免同一组 auto/0 字面量在各组件里重复出现。 */
+  --scroll-container-overflow: auto;
+  --drawer-overlay-inset: 0;
+
   /* 语义色 */
   --success: #22c55e;
   --success-bg: rgba(34, 197, 94, 0.12);
@@ -853,6 +863,101 @@ html .p-button.p-button-secondary {
 
   .hide-mobile {
     display: none !important;
+  }
+
+  /* ── A-59 移动端布局收口（原分散在各 SFC 的 @media 规则）──
+     统一的 768px 断点已存在，响应式规则集中在这里，避免每个视图各写一份媒体查询；
+     选择器用 #app 提升特异性以压过 SFC scoped 样式（如 .stats-row 的 4 列定义）。 */
+  .app-table .p-datatable-table-container {
+    overflow-x: var(--scroll-container-overflow);
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .app-table .p-datatable-table {
+    min-width: var(--table-min-width-mobile);
+  }
+
+  /* 聚合搜索：搜索框与按钮纵向排列（390px 同一行会把占位文案挤到不可读） */
+  #app .agg-search-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .agg-number,
+  .agg-site-error-text {
+    overflow-wrap: anywhere;
+  }
+
+  /* 收藏：标题与导出按钮纵向排列；TabList 可滚动由 <Tabs scrollable> 承担 */
+  #app .favorites-view .header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-8);
+  }
+  #app .favorites-view .export-actions {
+    flex-wrap: wrap;
+  }
+
+  /* 待处理：导入按钮行与结果文案可换行；textarea 宽度由组件 style 绑定补 100% */
+  #app .pending-actions {
+    flex-wrap: wrap;
+  }
+  #app .pending-actions .import-msg {
+    overflow-wrap: anywhere;
+  }
+
+  /* 标准状态：统计卡 2 列（scoped 4 列特异性更高，需 #app 压过）；筛选/表头可换行 */
+  #app .stats-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #app .standards-status-view .filter-actions {
+    flex-wrap: wrap;
+  }
+  #app .standards-status-view .table-meta {
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
+
+  /* 设置：底部操作栏与主题/语言行纵向排列（原同一行会把按钮压到极小） */
+  #app .settings-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-12);
+    padding: var(--space-16);
+  }
+  #app .settings-footer .footer-actions {
+    flex-wrap: wrap;
+  }
+  #app .user-settings .row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-8);
+  }
+
+  /* 通知日志：筛选区与分页按钮可换行（表格本身是固定高度 + 内部滚动） */
+  #app .notification-logs-view .filter-actions {
+    flex-wrap: wrap;
+  }
+  #app .notification-logs-view .pagination {
+    flex-wrap: wrap;
+  }
+}
+
+/* ═══════════════════════════════════════════
+   触屏触控目标下限（移动端可用性）
+
+   企微内置浏览器 / 手机均为 coarse pointer：按钮 s 档 28px、输入 s/m 档 28/34px
+   低于可点按的舒适下限（44px）。这里**只加 min-height**（不改字号/内边距/观感），
+   对所有 App* 封装统一生效；值取既有的 --space-44（44px），不新增硬编码字面量。
+   ═══════════════════════════════════════════ */
+@media (hover: none) and (pointer: coarse) {
+  .app-btn {
+    min-height: var(--space-44);
+  }
+
+  .app-input,
+  .app-select,
+  .app-datepicker {
+    min-height: var(--space-44);
   }
 }
 

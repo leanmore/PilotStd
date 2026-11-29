@@ -96,6 +96,7 @@ describe('useAppLayout', () => {
     wrapper?.unmount()
     wrapper = undefined
     document.body.innerHTML = ''
+    document.body.classList.remove('mobile-nav-open')
     vi.restoreAllMocks()
   })
 
@@ -338,5 +339,108 @@ describe('useAppLayout', () => {
     await nextTick()
 
     expect(api.menuOpen.value).toBe(false)
+  })
+
+  // ── 移动端导航抽屉 ──────────────────────────────────────────
+  it('移动端抽屉：默认关闭；toggle/close 切换并同步 body 滚动锁', async () => {
+    setViewport(390)
+    mountLayout()
+    await flushPromises()
+
+    expect(api.isMobile.value).toBe(true)
+    expect(api.mobileNavOpen.value).toBe(false)
+
+    api.toggleMobileNav()
+    await flushPromises()
+    expect(api.mobileNavOpen.value).toBe(true)
+    // 抽屉打开时锁背景滚动（企微内置浏览器里避免"抽屉在滚、页面跟着滚"）
+    expect(document.body.classList.contains('mobile-nav-open')).toBe(true)
+
+    api.closeMobileNav()
+    await flushPromises()
+    expect(api.mobileNavOpen.value).toBe(false)
+    expect(document.body.classList.contains('mobile-nav-open')).toBe(false)
+  })
+
+  it('移动端抽屉：Esc 关闭；视口放大到桌面档自动关闭', async () => {
+    setViewport(390)
+    mountLayout()
+    await flushPromises()
+
+    api.toggleMobileNav()
+    await flushPromises()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(api.mobileNavOpen.value).toBe(false)
+
+    api.toggleMobileNav()
+    await flushPromises()
+    expect(api.mobileNavOpen.value).toBe(true)
+    setViewport(1280)
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(api.mobileNavOpen.value).toBe(false)
+  })
+
+  it('移动端抽屉：路由切换自动关闭；卸载时摘掉 body 滚动锁', async () => {
+    setViewport(390)
+    mountLayout()
+    await flushPromises()
+
+    api.toggleMobileNav()
+    await flushPromises()
+    mocks.route.path = '/pending'
+    await nextTick()
+    expect(api.mobileNavOpen.value).toBe(false)
+
+    api.toggleMobileNav()
+    await flushPromises()
+    expect(document.body.classList.contains('mobile-nav-open')).toBe(true)
+    wrapper!.unmount()
+    wrapper = undefined
+    expect(document.body.classList.contains('mobile-nav-open')).toBe(false)
+  })
+
+  it('抽屉关闭后把焦点归还汉堡按钮（id 由 mobileNavTriggerId 提供）', async () => {
+    setViewport(390)
+    mountLayout()
+    await flushPromises()
+    const trigger = document.createElement('button')
+    trigger.id = api.mobileNavTriggerId
+    document.body.appendChild(trigger)
+
+    api.toggleMobileNav()
+    await flushPromises()
+    api.closeMobileNav()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it('底部导航固定入口：按 MOBILE_PRIMARY_PATHS 顺序取高频页，缺失路由自动跳过', async () => {
+    setViewport(390)
+    mocks.getRoutes.mockReturnValue([
+      { path: '/', meta: { showInSidebar: true, sidebarOrder: 1, titleKey: 'nav.home' } },
+      { path: '/aggregate', meta: { showInSidebar: true, sidebarOrder: 1.5, title: '聚合搜索' } },
+      { path: '/pending', meta: { showInSidebar: true, sidebarOrder: 4, title: '待处理' } },
+      { path: '/favorites', meta: { showInSidebar: true, sidebarOrder: 4.5, title: '收藏' } },
+      { path: '/settings', meta: { showInSidebar: true, sidebarOrder: 9, title: '设置' } },
+    ])
+    mountLayout()
+    await flushPromises()
+
+    expect(api.mobilePrimaryNavItems.value.map((item) => item.to))
+      .toEqual(['/', '/pending', '/favorites', '/aggregate'])
+    expect(api.mobilePrimaryNavItems.value.map((item) => item.label))
+      .toEqual(['首页', '待处理', '收藏', '聚合搜索'])
+
+    // 权限/路由表里缺某页时，底部导航不补空位（只渲染真实存在的入口）
+    wrapper!.unmount()
+    wrapper = undefined
+    mocks.getRoutes.mockReturnValue([
+      { path: '/', meta: { showInSidebar: true, sidebarOrder: 1, titleKey: 'nav.home' } },
+    ])
+    mountLayout()
+    await flushPromises()
+    expect(api.mobilePrimaryNavItems.value.map((item) => item.to)).toEqual(['/'])
   })
 })

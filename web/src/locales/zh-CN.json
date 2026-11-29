@@ -579,6 +579,12 @@
       "logout": "退出",
       "logout_title": "退出登录"
     },
+    "mobile": {
+      "nav": "导航菜单",
+      "open_nav": "打开导航菜单",
+      "close_nav": "关闭导航菜单",
+      "more": "更多"
+    },
     "sidebar": {
       "expand": "展开",
       "collapse": "收起"
