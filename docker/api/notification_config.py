@@ -15,8 +15,9 @@ from fastapi.routing import APIRouter
 from pydantic import BaseModel
 
 from pilotstd.core.audit import write_audit
+from pilotstd.core.config.secrets import mask_secret
 from pilotstd.core.notification import NotificationManager
-from pilotstd.core.notification._credentials import MASKED_VALUE, CredentialHelper
+from pilotstd.core.notification._credentials import CredentialHelper
 from pilotstd.core.notification.channel_spec import (
     CHANNEL_SPECS,
     masked_field_names,
@@ -174,10 +175,6 @@ def get_config(request: Request, mgr=Depends(get_manager_dep), user_id: int = De
     if nmgr._cred_helper:
         creds = nmgr._cred_helper.get_all(user_id)
 
-    def mask(v: str) -> str:
-        """掩码函数：非空值统一返回掩码占位符（引用常量，不硬编码）。"""
-        return MASKED_VALUE if v else ""
-
     # 构建每个渠道的配置视图，需掩码字段（由 channel_spec 声明）做掩码处理
     def build_channel(ch_name: str, defaults: dict) -> dict:
         """构建单个渠道的配置视图：合并用户凭证与默认参数，需掩码字段做掩码处理。"""
@@ -186,7 +183,9 @@ def get_config(request: Request, mgr=Depends(get_manager_dep), user_id: int = De
         for k in defaults:
             val = ch.get(k, "")
             if k in _MASKED_FIELDS:
-                result[k] = mask(str(val))
+                # URL 类凭据（webhook_url/proxy_url）保留 scheme://host，其余折叠为 ***；
+                # 环境变量提供的值同样只出掩码（读接口不区分来源）。
+                result[k] = mask_secret(str(val), url=(k.endswith("_url") or k == "proxy_url"))
             elif k == "enabled":
                 if isinstance(val, bool):
                     result[k] = val

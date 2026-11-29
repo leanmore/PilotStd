@@ -1709,3 +1709,22 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - **遗留风险**：多进程部署时非调度器 worker 健康页标 `registered=false`（不误报但不显示
   预期周期）；每分钟任务历史约保留 33 小时（30 天窗口内统计足够）；"data_reconcile" 不在
   本仓调度注册表，未纳入（清单以 `docker/scheduler.py` 实测为准）。
+
+## 2026-11-29 密钥治理：环境变量优先 / 加密落盘 / 掩码回显（feat(core)，v0.231.0）
+
+- **背景**：通知渠道与查询站点密钥此前依赖 `config.json` 的 Fernet 加密，但敏感键判定是后缀
+  白名单，漏掉 `corpsecret` / `token` / `encoding_aes_key` / `secret` 等渠道实测字段（旧明文会
+  一直留在盘上）；且读取接口/环境变量来源不统一（OCR 有一组 env，通知渠道没有）。
+- **改动**：新增 `pilotstd/core/config/secrets.py` 作为密钥治理 SSOT（敏感键/`PILOTSTD_<CHANNEL>_<FIELD>`
+  环境变量映射/掩码/来源解析）；`crypto.py` 判定改为委托它；`ConfigManager.get()` 增加 env 覆盖层
+  （只读、不写回）；`migrate.migrate_plaintext_secrets()` 首启自动迁移（备份/校验/失败回滚/幂等）；
+  `CredentialHelper` 支持 env 覆盖且写合并只读纯 DB 值（env 不落库）；`GET /api/settings` 对查询密钥
+  掩码、新增 schema 项；`PUT /api/settings` 密钥字段「掩码/留空=不修改、null=清除」+ admin + 审计
+  `SETTINGS_SECRET_WRITE`（只记键名）；通知渠道 `webhook_url` 改为掩码回显。
+- **测试**：新增 `tests/test_secrets_governance.py`（14 例：env 优先级/env 不落库/迁移幂等/失败回滚/
+  备份加密/掩码/设置读写/admin+审计/日志脱敏）；`tests/test_log_redaction.py` 扫描范围扩到
+  `core/config`、`core/notification`、`manager`；更新 `test_channel_spec` / `test_notification_config_clear`
+  的掩码基线；目标套件 1132 passed（settings + notification + 治理/脱敏）。
+- **回滚**：代码回退即恢复旧行为；数据侧迁移备份 `config.json.pre-secrets.<ts>.bak`（同一 Fernet 加密，
+  复制回 `config.json` 可被正常读取）；`.fernet_key` 丢失不可恢复，必须独立备份。风险/边界写
+  `08-known-boundaries.md`「密钥治理边界」、`docs/configuration/README.md`；`core.md` 同批更新。

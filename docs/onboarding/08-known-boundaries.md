@@ -758,3 +758,44 @@
 - 需要富文本/卡片时显式设 `PILOTSTD_WECHAT_APP_FORMAT=markdown|card`（微信插件端不支持，慎用）；
 - 「站内访问地址」在 **设置 → 通知** 里配置（`notification.web_base_url`），留空则通知不带链接；
 - 判断渠道是否真正可用必须**真机观察**（平台 `errcode=0` ≠ 用户可见）。
+
+### 密钥治理边界（2026-11-29，v0.231.0）
+
+> 代码单一数据源：`pilotstd/core/config/secrets.py`；加密与迁移：`config/crypto.py` +
+> `config/migrate.py::migrate_plaintext_secrets`；契约测试：`tests/test_secrets_governance.py`。
+
+**来源优先级（全局唯一口径）**：
+
+| 优先级 | 来源 | 说明 |
+|---|---|---|
+| 1 | 环境变量 | `PILOTSTD_<CHANNEL>_<FIELD>`（通知渠道）、`PILOTSTD_QUERY_ANNOUNCEMENT_API_KEY`、`PILOTSTD_OCR_*`、`PILOTSTD_WECHAT_IP_*`；旧名 `OCR_*` / `WECHAT_IP_ENCRYPT_SECRET` 仍兼容。**只做读取覆盖，不写回 config.json** |
+| 2 | `config.json`（Fernet 密文） | 主密钥 `{DATA_DIR}/.fernet_key`（POSIX 0600，不入库、不入仓） |
+| 3 | 旧明文 `config.json` | 仅兼容读取；首启自动迁移加密（见下） |
+
+- **哪些算密钥**：渠道 `webhook_url` / `corpsecret` / `token` / `encoding_aes_key` / `secret` /
+  `app_secret` / `app_key` / `bot_token`，OCR 6 项，`query.announcement_api_key`，
+  `wechat_ip.encrypt_secret` / `cookiecloud_*`；`corpid` / `agentid` / `app_id` / `chat_id` 等**标识类**
+  不算密钥（不掩码、不因"看起来像凭据"而误伤）。
+- **webhook_url 已改为掩码回显**（读接口返回 `scheme://host***`）：前端"含 `*` 即不回提交"的既有
+  逻辑可直接工作。**代价**：网页端无法再用"清空输入框"删除 webhook（清空/掩码 = 不修改）；
+  要停用请关闭渠道开关，或用新 URL 覆盖。这是密钥治理的明确取舍，不要改回明文回显。
+- **设置写语义**：`PUT /api/settings` 密钥字段——`***`/`***abcd`/留空 = 不修改，`null` = 清除，
+  其余明文 = 加密落盘；端点 admin-only 且审计只记**键名**（action=`SETTINGS_SECRET_WRITE`），
+  绝不记值。通知渠道凭据走 `PUT /api/notification/config`（用户级 + 变更告警 + 审计，键名/渠道名）。
+- **迁移与回滚**：启动检测到明文 → 原文件改名为 `config.json.pre-secrets.<ts>.bak` → 加密写回 →
+  校验 → **备份本身也用同一把 Fernet 加密**。任一环节失败即把备份还原为目标文件（应用继续以
+  旧明文运行，日志留 warning）；无明文时 no-op（不产生新备份），可重复启动。人工回滚：
+  用同一份 `.fernet_key` 把备份复制回 `config.json` 即可被 `ConfigManager` 正常读取。
+- **备份/轮换注意**：`.fernet_key` 必须**独立于 `data/` 目录备份**；**丢失即无法解密**已存密钥
+  （重新生成会让旧密文全部失效，`_get_fernet` 检测到 DB 有密文时会显式报错而不是静默换钥）。
+  轮换某个凭据 = 重新填一次；**没有"换主密钥"流程**——要换必须离线解密→重新加密全部配置，
+  属维护窗口操作。仓库根目录误生成的 `.fernet_key` 已在 `.gitignore` 中拦截。
+- **例外（有意为之）**：`GET /api/settings/token` 仍向 admin 返回静态 API 令牌明文（管理页复制
+  令牌的功能依赖它，且该令牌只以哈希入库）；它不属"密钥配置回显"，不要顺手掩码成 `***`。
+- **查询站点密钥范围**：查询链路里**唯一的用户级密钥**是 `query.announcement_api_key`（对端公告
+  缓存，已纳入本治理）。适配器内置的公开 `search token`（如 `api_webstore` 的 Coveo token）来自
+  目标站公开前端 bundle、非用户凭据且会随站点轮换自动重取，**不落 config.json、不属本范围**；
+  不要把它"收进密钥治理"而改成需要用户配置。
+- **日志/审计红线**：`tests/test_log_redaction.py` 静态扫描 `docker/api` + `core/config` +
+  `core/notification` + `manager` 层；新增日志若带 `password/token/secret/api_key/webhook`
+  变量即红（`t("静态键")` 文案豁免）。审计 detail 只允许键名/渠道名/来源 IP。

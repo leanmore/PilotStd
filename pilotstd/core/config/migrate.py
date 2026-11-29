@@ -4,9 +4,98 @@
 import json
 import logging
 import os
+from datetime import datetime
 from typing import Any
 
 _log = logging.getLogger("pilotstd.config")
+
+
+def _write_atomic_json(path: str, data: dict[str, Any]) -> None:
+    """原子写 JSON（同目录 .tmp → replace），供迁移备份使用。"""
+    tmp = f"{path}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def _chmod_600(path: str) -> None:
+    """POSIX 下把文件权限收紧为仅所有者可读写（Windows 无对应语义，跳过）。"""
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o600)
+        except OSError as e:
+            _log.warning("chmod 600 failed for %s: %s", path, e)
+
+
+def migrate_plaintext_secrets(config: Any, filepath: str) -> dict[str, Any]:
+    """把 config.json 中的明文密钥迁移为 Fernet 密文（幂等、失败可回滚）。
+
+    触发点：`ConfigManager._load()` 检测到明文敏感字段时自动调用（首次启动钩子）。
+    流程：读盘检测 → **原文件改名备份** → `config.save()` 加密写回 → 校验 → 备份也加密；
+    任一步失败即还原备份（功能等价，不阻塞启动）。幂等：无明文直接 no-op，不产生新备份。
+
+    :return: ``{"migrated": bool, "noop": bool, "backup": str | None, "error": str | None}``
+    """
+    from .crypto import _get_fernet, _walk_sensitive, has_plaintext_sensitive
+
+    report: dict[str, Any] = {"migrated": False, "noop": False, "backup": None, "error": None}
+    if not os.path.exists(filepath):
+        report["noop"] = True
+        return report
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, json.JSONDecodeError) as e:
+        report["error"] = f"read failed: {e}"
+        return report
+    if not isinstance(raw, dict) or not has_plaintext_sensitive(raw):
+        report["noop"] = True
+        return report
+
+    backup = f"{filepath}.pre-secrets.{datetime.now().strftime('%Y%m%d%H%M%S%f')}.bak"
+    try:
+        fernet = _get_fernet(os.path.dirname(filepath))
+        # 先把明文原文件移出目标路径：避免 config.save() 的写前 `.bak` 复制出第二份明文副本
+        os.replace(filepath, backup)
+        config.save()
+    except Exception as e:
+        # 未产生新文件时还原备份；已产生损坏目标时同样以备份覆盖（保证功能等价）
+        if os.path.exists(backup):
+            try:
+                os.replace(backup, filepath)
+            except OSError as restore_error:
+                _log.error("secret migration rollback failed: %s", restore_error)
+        report["error"] = str(e)
+        return report
+
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            after = json.load(f)
+        if has_plaintext_sensitive(after):
+            raise RuntimeError("encrypted rewrite still contains plaintext")
+    except Exception as e:
+        try:
+            os.replace(backup, filepath)
+        except OSError as restore_error:
+            _log.error("secret migration rollback failed: %s", restore_error)
+        report["error"] = str(e)
+        return report
+
+    # 迁移前备份**同样加密**：备份文件不得成为新的明文泄露面；回滚时用同一把 Fernet 可读。
+    try:
+        _write_atomic_json(backup, _walk_sensitive(raw, encrypt=True, fernet=fernet))
+        _chmod_600(backup)
+        report["backup"] = backup
+    except OSError as e:
+        # 目标已是密文（迁移成功）；备份加密失败则删除明文备份，避免"为了回滚反而泄露"
+        try:
+            os.remove(backup)
+        except OSError as remove_error:
+            _log.warning("plaintext backup removal failed: %s", remove_error)
+        report["error"] = f"backup encryption failed; plaintext backup removed: {e}"
+    report["migrated"] = True
+    return report
+
 
 
 # ──键名映射表：旧版.*→新版.*──

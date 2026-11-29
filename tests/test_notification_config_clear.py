@@ -18,10 +18,12 @@ def _by_name():
     return {s.name: {f.name: f for f in s.fields} for s in CHANNEL_SPECS}
 
 
-def test_webhook_urls_are_not_masked_and_token_is_masked():
+def test_webhook_urls_are_masked_and_token_is_masked():
+    """webhook URL 含 access_token（2026-11-29 密钥治理）⇒ 读接口只回掩码。"""
     fields = _by_name()
     for name in ("wechat", "dingtalk", "feishu"):
-        assert fields[name]["webhook_url"].mask is False
+        assert fields[name]["webhook_url"].mask is True
+        assert fields[name]["webhook_url"].password is False
     assert fields["wechat"]["token"].mask is True
     assert fields["wechat"]["token"].type == "text_password"
 

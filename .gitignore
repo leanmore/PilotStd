@@ -85,6 +85,8 @@ logs/
 # ===== 测试缓存与敏感残留 =====
 tests/.cache/
 tests/.fernet_key
+# 密钥文件一律不入库（Fernet 主密钥可在任意 config 目录生成；根目录误生成时也不得提交）
+/.fernet_key
 tests/verify_downloads/
 
 # ===== 本地 E2E 测试报告（run_local_e2e.sh 生成，留本地备查）=====

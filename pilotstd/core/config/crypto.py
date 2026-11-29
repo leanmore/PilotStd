@@ -5,25 +5,10 @@ import hashlib
 import os
 from typing import Any
 
-_SENSITIVE_SUFFIXES = (
-    ".api_key",
-    ".secret_key",
-    ".secret_id",
-    ".access_key_id",
-    ".access_key_secret",
-    # 下划线写法：本项目实际键名是 baidu_api_key / tencent_secret_id / aliyun_access_key_id，
-    # 只匹配点号后缀会把它们全部漏掉（2026-11-03 实测）。
-    "_api_key",
-    "_secret_key",
-    "_secret_id",
-    "_access_key_id",
-    "_access_key_secret",
-    # 其余按实测清单补全（渠道凭据 / 抓取密钥）
-    ".bot_token",
-    ".app_secret",
-    ".webhook_url",
-    ".encrypt_secret",
-)
+# 敏感键判定统一由 `secrets.py`（密钥治理 SSOT）提供：2026-11-29 起补齐
+# corpsecret / token / encoding_aes_key / secret / app_key / password 等渠道凭据，
+# 避免"DB 已加密、config.json 仍明文"的双口径（见 docs/onboarding/08-known-boundaries.md）。
+from .secrets import is_secret_key as _is_sensitive
 
 
 def _get_fernet(config_dir: str) -> Any:
@@ -138,10 +123,6 @@ def _walk_sensitive(data: dict[str, Any], *, encrypt: bool, fernet: Any, prefix:
         else:
             result[k] = v
     return result
-
-
-def _is_sensitive(full_key: str) -> bool:
-    return any(full_key.endswith(s) for s in _SENSITIVE_SUFFIXES)
 
 
 def has_plaintext_sensitive(data: dict[str, Any], prefix: str = "") -> bool:

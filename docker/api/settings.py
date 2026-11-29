@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from docker.scheduler import update_job
 from pilotstd.core.audit import write_audit
+from pilotstd.core.config.secrets import apply_settings_payload, mask_secret, resolve_secret
 from pilotstd.core.notification.security_notifier import client_ip, notify_security_event
 from pilotstd.i18n import t
 from pilotstd.query.adapters.registry import ALL_ADAPTERS
@@ -231,6 +232,8 @@ def get_settings(request: Request, mgr=Depends(get_manager_dep)):
             "interval": (cfg.get("query.query_interval") or [0.5])[0],
             "query_interval": cfg.get("query.query_interval", [0.5, 1.5]),
             "use_cache": cfg.get("query.use_cache", True),
+            # 读接口只回掩码：查询站点密钥（对端公告缓存 API Key）绝不回明文
+            "announcement_api_key": mask_secret(resolve_secret(cfg, "query.announcement_api_key")),
         },
         "tasks": {
             "auto_scan_enabled": cfg.get("tasks.auto_scan_enabled", False),
@@ -257,12 +260,12 @@ def get_settings(request: Request, mgr=Depends(get_manager_dep)):
         },
         "ocr": {
             "provider": cfg.get("ocr.provider", ""),
-            "baidu_api_key": "***" if cfg.get("ocr.baidu_api_key") else "",
-            "baidu_secret_key": "***" if cfg.get("ocr.baidu_secret_key") else "",
-            "tencent_secret_id": "***" if cfg.get("ocr.tencent_secret_id") else "",
-            "tencent_secret_key": "***" if cfg.get("ocr.tencent_secret_key") else "",
-            "aliyun_access_key_id": "***" if cfg.get("ocr.aliyun_access_key_id") else "",
-            "aliyun_access_key_secret": "***" if cfg.get("ocr.aliyun_access_key_secret") else "",
+            "baidu_api_key": mask_secret(resolve_secret(cfg, "ocr.baidu_api_key")),
+            "baidu_secret_key": mask_secret(resolve_secret(cfg, "ocr.baidu_secret_key")),
+            "tencent_secret_id": mask_secret(resolve_secret(cfg, "ocr.tencent_secret_id")),
+            "tencent_secret_key": mask_secret(resolve_secret(cfg, "ocr.tencent_secret_key")),
+            "aliyun_access_key_id": mask_secret(resolve_secret(cfg, "ocr.aliyun_access_key_id")),
+            "aliyun_access_key_secret": mask_secret(resolve_secret(cfg, "ocr.aliyun_access_key_secret")),
         },
     }
 
@@ -304,8 +307,6 @@ def _sync_task_schedules(cfg: Any, tasks: dict) -> None:
 def put_settings(request: Request, data: dict, mgr=Depends(get_manager_dep)):
     """保存系统配置并更新定时任务调度。"""
     cfg = mgr.cfg
-    # 只读字段：返回供前端展示，但不允许通过回写配置
-    _READONLY_KEYS = {"storage.scan_paths"}
     mappings = {
         "storage": "storage",
         "organize": "organize",
@@ -318,26 +319,24 @@ def put_settings(request: Request, data: dict, mgr=Depends(get_manager_dep)):
         "ocr": "ocr",
         "announcement": "announcement",
     }
-    for cat, cfg_prefix in mappings.items():
-        if cat in data:
-            for k, v in data[cat].items():
-                # 跳过掩码后的密钥值（"***" = 保持不变）
-                if v == "***":
-                    continue
-                if f"{cfg_prefix}.{k}" in _READONLY_KEYS:
-                    continue
-                cfg.set(f"{cfg_prefix}.{k}", v)
+    # 密钥字段：掩码/留空 = 不修改，null = 清除；明文只进内存、由 save() 加密落盘。
+    # `storage.scan_paths` 只读：返回供前端展示，不允许通过回写配置。
+    secret_report = apply_settings_payload(cfg, data, mappings, {"storage.scan_paths"})
     # 同步定时任务配置到调度器（任务表见 _SCHEDULED_JOBS）
     _sync_task_schedules(cfg, data.get("tasks", {}))
     cfg.save()
-    # 版本三0:审计日志
+    # 版本三0:审计日志（密钥只记键名，绝不记值）
     try:
         from pilotstd.core.audit import write_audit
 
         write_audit(
-            action="SETTINGS_WRITE",
+            action="SETTINGS_SECRET_WRITE" if secret_report["secret_keys"] else "SETTINGS_WRITE",
             resource="PUT /api/settings",
-            detail={"changed_categories": list(data.keys()) if isinstance(data, dict) else []},
+            detail={
+                "changed_categories": list(data.keys()) if isinstance(data, dict) else [],
+                "changed_secret_keys": secret_report["secret_keys"],
+                "from_ip": client_ip(request),
+            },
         )
     except Exception as e:
         # 设置已落库；审计失败不改变响应，但必须可观测（安全审计缺失是告警信号）

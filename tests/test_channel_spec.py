@@ -72,6 +72,8 @@ EXPECTED_MASKED = {
     "app_secret",
     # T-43：回调加解密密钥与"签名校验密钥"同级敏感（能解出回调内容）
     "encoding_aes_key",
+    # 2026-11-29 密钥治理：webhook URL 含 access_token/签名查询串，读接口不得回明文
+    "webhook_url",
 }
 
 
@@ -140,10 +142,10 @@ class TestSpecLiteralBaseline(unittest.TestCase):
         self.assertEqual(set(masked_field_names()), EXPECTED_MASKED)
 
     def test_mask_and_password_are_independent(self):
-        """`mask` 与 `password` 不是同一集合——`webhook_url` 可清空但用明文控件。"""
+        """`mask` 与 `password` 不是同一集合——`webhook_url` 掩码回显但用明文控件。"""
         webhook = spec_for("wechat").fields[0]
         self.assertEqual(webhook.name, "webhook_url")
-        self.assertFalse(webhook.mask, "webhook_url 需可清空，不能在 API 响应中掩码")
+        self.assertTrue(webhook.mask, "webhook_url 含 access_token，读接口必须掩码")
         self.assertFalse(webhook.password, "webhook_url 的输入控件是明文 InputText")
         corpsecret = spec_for("wechat").fields[3]
         self.assertEqual(corpsecret.name, "corpsecret")

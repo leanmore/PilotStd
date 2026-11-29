@@ -122,6 +122,14 @@ SCHEMA: list[SettingDef] = [
         default=True,
         help_text="启用查询结果缓存，减少重复请求",
     ),
+    SettingDef(
+        key="query.announcement_api_key",
+        tab="query",
+        field_type=FIELD_PASSWORD,
+        default="",
+        placeholder="API Key",
+        help_text="对端公告缓存 API 密钥；留空表示未启用该通道，留空保存不会清除已存值",  # i18n-allow: 设置项帮助文案
+    ),
     # ──扫描──
     SettingDef(
         key="scan.skip_folders",
