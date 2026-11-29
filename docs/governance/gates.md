@@ -101,6 +101,8 @@
 
 ### G-031：文档同步检查
 
+**2026-11-29 G-052 计数声明自愈**：`check_docs_drift.py --fix` 可按 `COUNT_CLAIMS.expected()` 自动重写文档里的路由/事件/迁移计数（只改数字不改句式；声明缺失仍阻断）。
+
 **2026-11-28 聚合搜索 P1 补记**：新增 `scripts/ops/smoke_aggregate_online.py`（线上短窗口冒烟：版本闸门 → 临时开 `query.aggregate.enabled` → 3 条查询 → finally 关回 + 409 复验）；本脚本只读业务数据，唯一写操作是配置开关且必然恢复。
 
 **2026-11-27 聚合搜索 P0 补记**：新增 `scripts/query_aggregate_matrix.py`（3 站矩阵验证，默认离线、`--live` 联网）；`pilotstd/query/aggregation.py` 的 `AggregationService` + `GET /api/query/aggregate`，配置 `query.aggregate.enabled` 默认关闭。

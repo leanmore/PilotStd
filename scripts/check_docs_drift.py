@@ -366,6 +366,48 @@ def check_count_claims(
     return violations
 
 
+
+def fix_count_claims(facts: dict, claims: tuple[dict, ...] | None = None, root: Path | None = None) -> list[str]:
+    """把 COUNT_CLAIMS 命中的数字声明自动改写成事实值，返回被修复的文件列表。
+
+    设计动机（2026-11-29）：每次路由/事件增减都会让 3-6 处硬编码数字漂移，逐次手工改既慢
+    又容易漏（CI 反复红）。`expected()` 已经是权威口径，这里按捕获组顺序替换即可——**只改数字，
+    不改句式**；声明缺失（匹配不到）不自动补，仍按违规处理（防"删数字绕过门禁"）。
+    """
+    root = root or ROOT
+    selected = COUNT_CLAIMS if claims is None else claims
+    fixed: list[str] = []
+    for claim in selected:
+        path = root / claim["doc"]
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        match = re.search(claim["pattern"], text)
+        if not match:
+            continue
+        expected = [str(int(v)) for v in claim["expected"](facts)]
+        claimed = [g for g in match.groups()]
+        if claimed == expected:
+            continue
+
+        def _sub(m: re.Match, expected: list[str] = expected) -> str:
+            """按捕获组顺序把旧数字替换为新值，其余文本原样保留。"""
+            parts: list[str] = []
+            cursor = 0
+            for idx, group in enumerate(expected, start=1):
+                span = m.span(idx)
+                parts.append(m.string[cursor:span[0]])
+                parts.append(group)
+                cursor = span[1]
+            parts.append(m.string[cursor:])
+            return "".join(parts)
+
+        new_text = re.sub(claim["pattern"], _sub, text, count=1)
+        if new_text != text:
+            path.write_text(new_text, encoding="utf-8", newline="\n")
+            fixed.append(claim["doc"])
+    return fixed
+
 def _compose_port() -> str:
     """读取 compose 的宿主端口（用于端口一致性的扩展检查）。"""
     compose = ROOT / "docker-compose.yml"
@@ -398,9 +440,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="文档漂移门禁")
     parser.add_argument("--json", dest="json_path")
     parser.add_argument("--strict", action="store_true", help="保留参数，默认即阻断")
+    parser.add_argument("--fix", action="store_true", help="自动重写 COUNT_CLAIMS 数字漂移")
     args = parser.parse_args(argv)
 
     facts = load_facts()
+    if getattr(args, "fix", False):
+        fixed = fix_count_claims(facts)
+        if fixed:
+            print(f"[FIX] 已自动修正数字声明: {', '.join(sorted(set(fixed)))}")
     report = scan_docs(facts)
     report["violations"].extend(check_count_claims_meta())
     report["violations"].extend(check_count_claims(facts))
