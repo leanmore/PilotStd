@@ -2,11 +2,13 @@
 //
 // 契约：文本域一行一个标准号；空输入时提交按钮禁用；提交后按 valid/invalid/duplicates
 // 统计并渲染下载结果；无效条目可展开/收起；清空按钮同时清输入与结果；上传文件把内容追加到文本域。
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import PrimeVue from 'primevue/config'
 import zhCN from '@/locales/zh-CN.json'
+import zhTW from '@/locales/zh-TW.json'
+import en from '@/locales/en.json'
 import { postDownloadImport } from '@/api/download'
 import DownloadImport from './DownloadImport.vue'
 
@@ -27,10 +29,17 @@ function makeResult(over: Partial<ImportResult> = {}): ImportResult {
   }
 }
 
-function mountView() {
+function mountView(locale = 'zh-CN') {
   return mount(DownloadImport, {
     global: {
-      plugins: [PrimeVue, createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': zhCN } })],
+      plugins: [
+        PrimeVue,
+        createI18n({
+          legacy: false,
+          locale,
+          messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en },
+        }),
+      ],
       stubs: { AppTable: true, Column: true },
     },
   })
@@ -38,6 +47,10 @@ function mountView() {
 
 function button(wrapper: ReturnType<typeof mount>, label: string) {
   return wrapper.findAll('button').find((b) => b.text().includes(label))
+}
+
+function fileInput(wrapper: ReturnType<typeof mount>) {
+  return wrapper.find('input[type="file"]')
 }
 
 describe('DownloadImport 手动导入', () => {
@@ -143,5 +156,110 @@ describe('DownloadImport 手动导入', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('文件格式不支持')
+  })
+})
+
+// 缺陷回归：原生 <input type="file"> 的按钮/空态文案由浏览器语言决定（"Browse…" /
+// "No file selected."），无法 i18n。修复=隐藏原生控件 + i18n 的 AppButton 触发 click()，
+// 文件名/空态由 t() 受控渲染。
+describe('DownloadImport 自定义文件选择控件（i18n）', () => {
+  // FileReader 是异步回调；测试用同步假实现，避免依赖 jsdom 的读取时序
+  class FakeFileReader {
+    onload: FileReader['onload'] = null
+    readAsText() {
+      this.onload?.({ target: { result: 'GB/T 2\n\n  ISO 9001  \n' } } as ProgressEvent<FileReader>)
+    }
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('FileReader', FakeFileReader)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function selectFile(wrapper: ReturnType<typeof mount>, file: File) {
+    const input = fileInput(wrapper)
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    return input.trigger('change')
+  }
+
+  it('隐藏原生 file input，不再暴露浏览器默认文案；按钮与空态走 i18n', () => {
+    const wrapper = mountView()
+    const input = fileInput(wrapper)
+
+    expect(input.exists()).toBe(true)
+    // hidden 属性（UA 样式 display:none）——不写内联 style，避免触发 G-055 视觉字面量
+    expect(input.attributes('hidden')).toBeDefined()
+    const text = wrapper.text()
+    expect(button(wrapper, '选择文件')).toBeTruthy()
+    expect(wrapper.find('.file-name').text()).toBe('未选择文件')
+    expect(text).not.toContain('Browse…')
+    expect(text).not.toContain('No file selected.')
+  })
+
+  it('点击「选择文件」触发隐藏 input 的 click；按钮是原生 <button>（键盘可达）', async () => {
+    const wrapper = mountView()
+    const input = fileInput(wrapper)
+    const clickSpy = vi.spyOn(input.element as HTMLInputElement, 'click')
+    const chooseBtn = button(wrapper, '选择文件')!
+
+    expect(chooseBtn.element.tagName).toBe('BUTTON')
+    await chooseBtn.trigger('click')
+
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('选择文件后展示「已选文件：{name}」，并把内容追加到文本域', async () => {
+    const wrapper = mountView()
+    await wrapper.find('textarea').setValue('GB/T 1')
+
+    await selectFile(wrapper, new File(['x'], 'list.txt', { type: 'text/plain' }))
+    await flushPromises()
+
+    expect(wrapper.find('.file-name').text()).toBe('已选文件：list.txt')
+    expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe(
+      'GB/T 1\nGB/T 2\nISO 9001',
+    )
+  })
+
+  it('再次选择另一个文件时文件名展示同步更新', async () => {
+    const wrapper = mountView()
+    await selectFile(wrapper, new File(['x'], 'first.txt'))
+    await flushPromises()
+    await selectFile(wrapper, new File(['x'], 'second.csv'))
+    await flushPromises()
+
+    expect(wrapper.find('.file-name').text()).toBe('已选文件：second.csv')
+  })
+
+  it.each([
+    ['zh-TW', '選擇檔案', '未選擇檔案'],
+    ['en', 'Choose File', 'No file selected'],
+  ])('locale=%s：按钮与空态文案跟随语言', (locale, chooseText, emptyText) => {
+    const wrapper = mountView(locale)
+
+    expect(button(wrapper, chooseText)).toBeTruthy()
+    expect(wrapper.find('.file-name').text()).toBe(emptyText)
+  })
+
+  it('英文环境下选择文件后展示 Selected file: {name}', async () => {
+    const wrapper = mountView('en')
+    await selectFile(wrapper, new File(['x'], 'list.txt'))
+    await flushPromises()
+
+    expect(wrapper.find('.file-name').text()).toBe('Selected file: list.txt')
+  })
+
+  it('清空按钮把文件展示复位为 i18n 空态', async () => {
+    const wrapper = mountView()
+    await selectFile(wrapper, new File(['x'], 'list.txt'))
+    await flushPromises()
+    expect(wrapper.find('.file-name').text()).toBe('已选文件：list.txt')
+
+    await button(wrapper, '清空')!.trigger('click')
+
+    expect(wrapper.find('.file-name').text()).toBe('未选择文件')
   })
 })
