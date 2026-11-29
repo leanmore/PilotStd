@@ -1151,6 +1151,7 @@
       "task_result": "任務結果",
       "anomaly_alert": "異常告警",
       "notification_delivery_failed": "通知投遞失敗",
+      "notification_delivery_recovered": "通知投遞已恢復",
       "desktop_toast": "桌面提醒",
       "defense_probe_alert": "抗造防線告警",
       "favorite_abandoned_summary": "收藏放棄彙總",

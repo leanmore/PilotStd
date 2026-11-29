@@ -69,47 +69,21 @@ def _make_link(standard_number: str | None) -> str | None:
 
 
 def _build_archive_complete_message(data: dict) -> NotificationMessage:
-    """原 Mixin 方法，现为模块级纯函数。
+    """归档完成消息（2026-11-29 通知颗粒度 P1：正文补本批 counts / 失败号 top3 / 耗时）。
 
-    模板：已归档：N 个文件 → 分类统计（国标：N 条，行业细分：N 条…）
-    → 归档目录逐行（• {dir}）。
+    结构块与日志正文统一由 `_builders_archive` 生成（同源口径，正文 ≤6 行）：
+    统计行（本批/成功/失败/跳过）→ 失败标准号 top3 → 耗时 → 分类统计 → 归档目录
+    → 失败明细表（4 列完整信息，不再只列标准号）。
     """
-    count = data.get("count", 0)
-    blocks: list[NotificationBlock] = [
-        TextBlock(text=t("notification.archive.archive_complete.body.count").format(n=count))
-    ]
-    # 分类统计（发送点已用标准代号分类聚合，标签即中文分类名）
-    category_stats = data.get("category_stats") or {}
-    if category_stats:
-        summary = "，".join(
-            t("notification.archive.archive_complete.body.category_item").format(label=k, n=v)
-            for k, v in category_stats.items()
-        )
-        blocks.append(TextBlock(text=summary))
-    # 归档目录逐行（发送点从归档整理明细提取的目标目录）
-    directories = data.get("directories") or []
-    if directories:
-        blocks.append(TextBlock(text=t("notification.archive.archive_complete.body.dir_header")))
-        blocks.append(
-            TextBlock(
-                text="\n".join(
-                    t("notification.archive.archive_complete.body.dir_item").format(d=d) for d in directories
-                )
-            )
-        )
-    # 2026-10-05 通知聚合 B1：失败明细渲染为列表块（与 normalize_complete 共用同一实现，
-    # 保证两处口径一致：4 列、空值填 '-'、枚举取值先翻译、**不做行数截断**）。
-    from ._builders_batch import build_archive_complete_body, build_failed_items_block
+    from ._builders_archive import build_archive_blocks, build_archive_complete_body
 
-    failed_block = build_failed_items_block(data)
-    if failed_block is not None:
-        blocks.append(failed_block)
-    # 日志正文移到 _builders_batch，避免 _builders_system 超过 G-049 行数上限
-    body = build_archive_complete_body(data, count, category_stats, directories)
+    category_stats = data.get("category_stats") or {}
+    directories = data.get("directories") or []
+    blocks: list[NotificationBlock] = build_archive_blocks(data)
     return NotificationMessage(
         title=t("notification.archive.archive_complete.title"),
         blocks=blocks,
-        body=body,
+        body=build_archive_complete_body(data, category_stats, directories),
         level="info",
         standard_number=data.get("standard_number"),
         event_type="archive_complete",

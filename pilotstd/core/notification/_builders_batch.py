@@ -29,6 +29,7 @@ from .channel import NotificationMessage
 # `__all__` 必须收录**再导出名**：否则 `ruff --fix` 会按「未使用」删除它们（T-41/3、T-41/5 两次实测）。
 __all__ = [
     "_ABANDON_REASON_KEYS",
+    "_ERROR_TYPE_KEYS",
     "_STD_TYPE_LABEL_KEYS",
     "_build_announcement_fetch_complete_message",
     "_build_archive_abandoned_message",
@@ -37,7 +38,7 @@ __all__ = [
     "_build_favorite_abandoned_summary_message",
     "_build_favorite_created_message",
     "_build_normalize_complete_message",
-    "_build_notification_delivery_failed_message",
+    "build_archive_complete_body",
     "build_failed_items_block",
     "_build_batch_download_complete_message",
     "_build_download_complete_message",
@@ -80,10 +81,15 @@ _ABANDON_REASON_KEYS = {
 
 
 def _build_announcement_fetch_complete_message(data: dict) -> NotificationMessage:
-    """原 Mixin 方法，现为模块级纯函数。
+    """公告抓取完成（原 Mixin 方法，现为模块级纯函数）。
 
-    模板：来源单独成行 → "新增公告：N；其中国标：G，行标：H，地标：D"
-    → 新增公告标题明细（有则逐行 "• {title}"）。
+    **2026-11-29 通知颗粒度 P0-2（与 `announce_fetch_summary` 分工）**：本事件只承担
+    **新增/异常**——新增公告计数与标题明细、抓取失败站点；逐站抓取计数由
+    `announce_fetch_summary` 承载。因此 count=0 且无失败时该事件**不会被发送**
+    （发送侧已拦截，"新增 0 条"不再刷屏）。
+
+    模板：来源行 →（有新增时）"新增公告：N；其中国标：G…" →（有失败时）异常站点行
+    → 新增公告标题明细（≤N 行）。
     """
     blocks: list[NotificationBlock] = []
     if data.get("source"):
@@ -92,13 +98,33 @@ def _build_announcement_fetch_complete_message(data: dict) -> NotificationMessag
                 text=t("notification.announce.announcement_fetch_complete.body.source").format(s=data["source"])
             )
         )
-    summary = t("notification.announce.announcement_fetch_complete.body.summary").format(
-        n=data.get("count", 0),
-        g=data.get("gb_count", 0),
-        h=data.get("hb_count", 0),
-        d=data.get("db_count", 0),
-    )
-    blocks.append(TextBlock(text=summary))
+    count = int(data.get("count", 0) or 0)
+    if count > 0:
+        summary = t("notification.announce.announcement_fetch_complete.body.summary").format(
+            n=count,
+            g=data.get("gb_count", 0),
+            h=data.get("hb_count", 0),
+            d=data.get("db_count", 0),
+        )
+        blocks.append(TextBlock(text=summary))
+    failed_sites = [str(s) for s in (data.get("failed_sites") or []) if s]
+    failed_count = int(data.get("failed_count", 0) or 0)
+    if failed_sites:
+        blocks.append(
+            TextBlock(
+                text=t("notification.announce.announcement_fetch_complete.body.failed_sites").format(
+                    sites="、".join(failed_sites)
+                )
+            )
+        )
+    elif failed_count > 0:
+        blocks.append(
+            TextBlock(
+                text=t("notification.announce.announcement_fetch_complete.body.failed_count").format(
+                    n=failed_count
+                )
+            )
+        )
     announcements = data.get("announcements") or []
     titles = [a.get("title", "") for a in announcements if a.get("title")]
     if titles:
@@ -191,47 +217,6 @@ def _build_favorite_abandoned_summary_message(data: dict) -> NotificationMessage
         level="warning",
         event_type="favorite_abandoned_summary",
         icon="pi pi-exclamation-triangle",
-    )
-
-
-def _build_notification_delivery_failed_message(data: dict) -> NotificationMessage:
-    """通知投递失败告警（P0）：**通知系统自身故障**时发出。
-
-    这是"通知坏了没人知道"的唯一出口。载荷区分两种判据，因为处置方式不同：
-    - `consecutive`：渠道**彻底不通**（连败）——通常 token 失效/网络断，需立即处理；
-    - `rate`：渠道**在丢消息**（窗口失败率超阈）——通常是限流，可考虑降速或换渠道。
-
-    `samples`/`failures` 给出统计依据，便于判断严重程度。
-    """
-    channel = str(data.get("channel", "") or "")
-    channel_label = t(f"notification.channel.{channel}") if channel else channel
-    if channel_label == f"notification.channel.{channel}":
-        channel_label = channel
-    reason = str(data.get("reason", "") or "")
-    samples = int(data.get("samples", 0) or 0)
-    failures = int(data.get("failures", 0) or 0)
-    consecutive = int(data.get("consecutive", 0) or 0)
-
-    if reason == "consecutive":
-        body = t("notification.system.notification_delivery_failed.body.consecutive").format(
-            channel=channel_label, consecutive=consecutive
-        )
-    else:
-        percent = round(failures / samples * 100) if samples else 0
-        body = t("notification.system.notification_delivery_failed.body.rate").format(
-            channel=channel_label, failures=failures, samples=samples, percent=percent
-        )
-
-    blocks: list[NotificationBlock] = [
-        TextBlock(text=body),
-        TextBlock(text=t("notification.system.notification_delivery_failed.body.advice")),
-    ]
-    return NotificationMessage(
-        title=t("notification.system.notification_delivery_failed.title").format(channel=channel_label),
-        blocks=blocks,
-        level="error",
-        event_type="notification_delivery_failed",
-        icon="pi pi-bell-slash",
     )
 
 
@@ -357,92 +342,13 @@ def _build_archive_abandoned_message(data: dict) -> NotificationMessage:
     )
 
 
-# 失败明细的错误类型枚举 → i18n 键（**构建器侧先翻译再入块**）。
-# 为什么在构建器侧翻译而不是渲染层：`error_type` 是**取值**（not_found/parse/…），
-# 渲染层只负责把"字段名"翻译成列名（`renderer._LIST_FIELD_KEYS`）；取值不翻译就会把
-# 内部枚举直接暴露给用户（渠道降级/G-040 场景同样要求中文可见文案）。
-# 枚举口径（B1 裁定）：`not_found` / `parse` / `network` / `timeout` / `unknown`。
-_ERROR_TYPE_KEYS: dict[str, str] = {
-    "not_found": "notification.error_type.not_found",
-    "parse": "notification.error_type.parse",
-    "network": "notification.error_type.network",
-    "timeout": "notification.error_type.timeout",
-    "unknown": "notification.error_type.unknown",
-}
-
-
-def build_failed_items_block(data: dict) -> "ListBlock | None":
-    """把 payload 的 `failed_items` 渲染为 `ListBlock`；无明细时返回 None（调用方不追加块）。
-
-    **按需求①原文口径分组计数**：「失败部分：按『失败类型 × 标准号 × 标准名 × **总数**』列明细」——
-    因此这里先按 `(error_type, standard_number, standard_name)` **归并**，每组的条数作为"总数"列，
-    而不是"一条失败一行"（后者在批量导入里会出现成百上千行，且同一组合重复出现）。
-    `error_message` 不占列（需求只要 4 列）；它仍保留在 payload / 落库列里供排查，
-    组内多条时取**首条**消息作为代表（同一组合的失败原因通常同类）。
-
-    其他口径：
-    · **不做行数截断**（`MAX_FAILED_ROWS` 作废）：条数由 payload 决定，超长交给渠道侧分段；
-    · `total=len(items)` ＝ **失败条数总和**（不是组数），供"共 M 条失败"的口径使用。
-    """
-    items = data.get("failed_items") or []
-    if not items:
-        return None
-    # 分组键 = (错误类型枚举, 标准号, 标准名)；值为 [条数, 首条消息]
-    groups: dict[tuple[str, str, str], list] = {}
-    for it in items:
-        etype = str(it.get("error_type") or "unknown")
-        key = (
-            etype,
-            str(it.get("standard_number") or "-"),
-            str(it.get("standard_name") or "-"),
-        )
-        if key in groups:
-            groups[key][0] += 1
-        else:
-            groups[key] = [1, str(it.get("error_message") or "-")[:120]]
-    rows: list[dict[str, str]] = []
-    # 稳定排序：失败条数多的组合在前（用户先看主要问题），同数量按类型/标准号字典序
-    for (etype, std_no, std_name), (count, _msg) in sorted(
-        groups.items(), key=lambda kv: (-kv[1][0], kv[0][0], kv[0][1])
-    ):
-        rows.append(
-            {
-                "standard_number": std_no,
-                "standard_name": std_name,
-                "error_type": t(_ERROR_TYPE_KEYS.get(etype, "notification.error_type.unknown")),
-                "count": str(count),
-            }
-        )
-    # `total` = **失败条数总和**（不是组数）：供"共 M 条失败"的口径；行数为组数（见 docstring）
-    return ListBlock(title=t("notification.failed_items.title"), items=rows, total=len(items))
-
-
-def build_archive_complete_body(
-    data: dict,
-    count: int,
-    category_stats: dict,
-    directories: list[str],
-) -> str:
-    """归档完成通知的日志正文（零搬移也必须有内容，不能只剩标题）。"""
-    lines = [t("notification.archive.archive_complete.body.count").format(n=count)]
-    skipped = int(data.get("skipped_exists") or 0)
-    failed = int(data.get("failed") or 0)
-    if skipped > 0:
-        lines.append(t("notification.archive.archive_complete.body.skipped").format(n=skipped))
-    if failed > 0:
-        lines.append(t("notification.archive.archive_complete.body.failed").format(n=failed))
-    if category_stats:
-        lines.append(
-            "，".join(
-                t("notification.archive.archive_complete.body.category_item").format(label=k, n=v)
-                for k, v in category_stats.items()
-            )
-        )
-    if directories:
-        lines.append(
-            t("notification.archive.archive_complete.body.dir_header") + " " + "，".join(directories)
-        )
-    return "\n".join(lines)
+# 失败明细渲染与归档正文（实现在 `_builders_archive.py`；2026-11-29 拆出守 G-049）。
+# 此处**再导出**，保持既有导入方（`_builders_task_results` / `_builders_system` / 测试）兼容。
+from ._builders_archive import (  # noqa: E402
+    _ERROR_TYPE_KEYS,  # noqa: E402  (再导出)
+    build_archive_complete_body,  # noqa: E402  (再导出)
+    build_failed_items_block,  # noqa: E402  (再导出)
+)
 
 
 def _build_normalize_complete_message(data: dict) -> NotificationMessage:

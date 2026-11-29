@@ -27,24 +27,41 @@ def favorite_title(std_no: str, std_name: str) -> str:
 
 
 def _build_batch_download_complete_message(data: dict) -> NotificationMessage:
-    """批量下载完成（标题 + 统计行 + 可选明细预览）。
+    """批量下载完成（统计行 + 可选耗时行 + 非成功明细预览，正文 ≤6 行）。
 
-    details：非成功项明细（收藏链运行汇总传入），最多展示 5 条 —— 汇总只有计数时
-    用户无法知道"哪条失败了"，明细是这批通知里唯一可执行的信息。
+    details：非成功项明细（收藏链运行汇总传入）。有耗时行时明细限 4 条、无耗时行时 5 条，
+    保证"统计 1 行 + 耗时 1 行 + 明细 ≤4 行"不超 6 行（2026-11-29 通知颗粒度 P1）。
+    total/elapsed_ms 缺省时回退旧版单统计行口径（兼容历史载荷）。
     """
     success = data.get("success", 0)
     failed = data.get("failed", 0)
     skipped = data.get("skipped", 0)
-    stats = t("notification.download.batch_download_complete.body.stats").format(
-        success=success, failed=failed, skipped=skipped
-    )
+    total = int(data.get("total") or 0)
+    elapsed_ms = int(data.get("elapsed_ms") or 0)
+    if total > 0:
+        stats = t("notification.download.batch_download_complete.body.total").format(
+            total=total, success=success, failed=failed, skipped=skipped
+        )
+    else:
+        stats = t("notification.download.batch_download_complete.body.stats").format(
+            success=success, failed=failed, skipped=skipped
+        )
     title_key = (
         "notification.download.batch_download_complete.title.success"
         if failed == 0
         else "notification.download.batch_download_complete.title.with_failure"
     )
     blocks: list[NotificationBlock] = [TextBlock(text=stats)]
-    details = [str(d) for d in (data.get("details") or []) if d][:5]
+    if elapsed_ms > 0:
+        blocks.append(
+            TextBlock(
+                text=t("notification.download.batch_download_complete.body.elapsed").format(
+                    seconds=round(elapsed_ms / 1000, 1)
+                )
+            )
+        )
+    limit = 4 if elapsed_ms > 0 else 5
+    details = [str(d) for d in (data.get("details") or []) if d][:limit]
     if details:
         blocks.append(TextBlock(text="\n".join(details)))
     return NotificationMessage(

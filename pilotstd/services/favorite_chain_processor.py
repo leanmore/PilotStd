@@ -14,6 +14,7 @@ v3.0 改进点（已落实）：
 
 import logging
 import os
+import time
 from collections import Counter
 from datetime import date, timedelta
 from typing import Any, Optional
@@ -130,6 +131,8 @@ def process_pending_downloads(download_engine: Any = None, notify_per_record: bo
     records = get_records_by_status()
     if not records:
         return 0
+    # 2026-11-29 通知颗粒度 P1：运行耗时进批级汇总正文（`batch_download_complete`）
+    run_started = time.monotonic()
 
     today = date.today().isoformat()
     if download_engine is None:
@@ -141,7 +144,8 @@ def process_pending_downloads(download_engine: Any = None, notify_per_record: bo
     outcomes = [o for o in outcomes if o]
 
     if not notify_per_record:
-        _notify_run_summary(outcomes)
+        elapsed_ms = int((time.monotonic() - run_started) * 1000)
+        _notify_run_summary(outcomes, elapsed_ms)
         # 告终汇总：把本轮的 `abandoned` 单独成一条（含原因分类 + 操作建议）。
         # 必须与 `_notify_run_summary` 分开：后者的失败计数把 abandoned 并了进去，
         # 用户无从得知"哪些已彻底放弃、不会再自动重试"。
@@ -219,7 +223,7 @@ def _notify_abandoned_summary(abandoned: list[str]) -> None:
         logger.warning("告终汇总通知发送失败: %s", e)
 
 
-def _notify_run_summary(outcomes: list[Any]) -> None:
+def _notify_run_summary(outcomes: list[Any], elapsed_ms: int = 0) -> None:
     """按批汇总：一次运行只发 1 条，替代逐条 started/failed/complete/abandoned。
 
     复用既有 `batch_download_complete` 事件（成功/失败/跳过三计数），
@@ -227,6 +231,8 @@ def _notify_run_summary(outcomes: list[Any]) -> None:
 
     outcomes 元素为 (结局, 明细行)；明细只取前 5 条非成功项，避免汇总本身又变成长消息，
     同时保住"哪条失败了"这一可执行信息（否则汇总会丢细节）。
+    2026-11-29（通知颗粒度 P1）：补 `total`（本轮处理总数）与 `elapsed_ms`（运行耗时），
+    让"这批活干完了、一共几条/多久"一眼可见——构建器正文 ≤6 行。
     """
     if not outcomes:
         return
@@ -240,10 +246,12 @@ def _notify_run_summary(outcomes: list[Any]) -> None:
         StandardManager().notification_mgr.send_event(
             "batch_download_complete",
             {
+                "total": len(outcomes),
                 "success": counts.get("done", 0),
                 "failed": counts.get("failed", 0) + counts.get("abandoned", 0),
                 "skipped": counts.get("skipped", 0),
                 "details": details,
+                "elapsed_ms": int(elapsed_ms),
             },
         )
     except Exception as e:  # noqa: BLE001 — 汇总通知失败不得影响链路结果

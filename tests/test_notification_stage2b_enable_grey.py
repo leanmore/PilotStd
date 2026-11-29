@@ -435,6 +435,7 @@ ALL_EVENT_PAYLOADS: dict[str, dict] = {
         "failures": 10,
         "consecutive": 5,
     },
+    "notification_delivery_recovered": {"channel": "wechat", "failures": 10, "downtime_seconds": 600},
     "notification_credential_changed": {
         "services": ["wechat"],
         "changed_keys": ["webhook_url"],
@@ -492,8 +493,9 @@ EXPECTED_TASK_KIND: dict[str, str] = {
     "validity_system_failed": "validity_check",
     # 2026-11-29 抗造防线：平台巡检告警，不是用户交办的任务 ⇒ task_kind 为空
     "defense_probe_alert": "",
-    # system_health（2：含阶段 4 · P6 · 4c 登记的平台层事件）
+    # system_health（3：含阶段 4 · P6 · 4c 登记的平台层事件 + 2026-11-29 投递恢复）
     "notification_delivery_failed": "",
+    "notification_delivery_recovered": "",
     # 平台层：L2 桌面弹层回显，不是用户交办的任务 ⇒ task_kind 为空
     "desktop_toast": "",
     # schedule_reminder（2）
@@ -588,8 +590,8 @@ class TaskKindPersistenceAcrossAllEvents(unittest.TestCase):
                     task_kind_to_task_type(EXPECTED_TASK_KIND[ev]),
                 )
 
-        # 45 = 原 44 + `defense_probe_alert`（2026-11-29 抗造防线巡检告警）
-        self.assertEqual(len(triggered), 45)
+        # 46 = 原 45 + `notification_delivery_recovered`（2026-11-29 通知颗粒度 P1：投递恢复闭环）
+        self.assertEqual(len(triggered), 46)
         # 十类中至少九类有事件承接（manual_test 无业务事件，设计如此；2026-10-05 S-1 分类扩展后为 9）
         categories = {r["notify_event"] for r in rows.values()}
         self.assertEqual(len(categories), 9)

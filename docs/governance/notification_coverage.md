@@ -28,7 +28,7 @@
 
 ---
 
-## 二、覆盖度矩阵（41 事件 × 4 维度）
+## 二、覆盖度矩阵（46 事件 × 4 维度）
 
 图例：✅ 通过 ｜ ⚠️ 跟踪项未达标（不阻断）｜ ❌ 阻断缺口 ｜ N/A 业务事件无安全语义
 
@@ -36,7 +36,7 @@
 
 | 事件 | i18n | 术语 | e2e | 审计 | 构建器 |
 |------|------|------|-----|------|--------|
-| `archive_complete` | ✅ | ⚠️ | ✅ | N/A | `_build_archive_complete_message` |
+| `archive_complete` | ✅ | ✅ | ✅ | N/A | `_build_archive_complete_message` |
 | `standard_status_changed` | ✅ | ⚠️ | ✅ | N/A | `_build_standard_status_changed_message` |
 | `standard_first_registered` | ✅ | ⚠️ | ✅ | N/A | `_build_standard_first_registered_message` |
 | `announcement_fetch_complete` | ✅ | ⚠️ | ✅ | N/A | `_build_announcement_fetch_complete_message` |
@@ -73,10 +73,15 @@
 | `download_complete` | ✅ | ⚠️ | ✅ | N/A | `_build_download_complete_message` |
 | `favorite_abandoned_summary` | ✅ | ⚠️ | ✅ | N/A | `_build_favorite_abandoned_summary_message` |
 | `notification_delivery_failed` | ✅ | ⚠️ | ✅ | N/A | `_build_notification_delivery_failed_message` |
+| `notification_delivery_recovered` | ✅ | ⚠️ | ✅ | N/A | `_build_notification_delivery_recovered_message` |
 | `notification_credential_changed` | ✅ | ⚠️ | ✅ | ✅ | `_build_notification_credential_changed_message` |
 | `security_password_changed` | ✅ | ⚠️ | ✅ | ✅ | `_build_security_password_changed_message` |
 | `security_token_refreshed` | ✅ | ⚠️ | ✅ | ✅ | `_build_security_token_refreshed_message` |
 | `security_login_failed` | ✅ | ✅ | ✅ | ✅ | `_build_security_login_failed_message` |
+| `task_progress` | ✅ | ⚠️ | ✅ | N/A | `_build_task_progress_message` |
+| `desktop_toast` | ✅ | ⚠️ | ✅ | N/A | `_build_desktop_toast_message` |
+| `auto_pipeline_summary` | ✅ | ⚠️ | ✅ | N/A | `_build_auto_pipeline_summary_message` |
+| `defense_probe_alert` | ✅ | ⚠️ | ✅ | N/A | `_build_defense_probe_alert_message` |
 
 <!-- END GENERATED MATRIX -->
 

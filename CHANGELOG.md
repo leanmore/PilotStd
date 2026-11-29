@@ -6,6 +6,20 @@
 
 ## v0.222.0 (2026-11-29)
 
+### Added
+- **feat(notification) 投递恢复通知**：新增事件 `notification_delivery_recovered`（system_health、不订阅、实时发送）——渠道从告警态连续成功达阈值后发 1 条，正文含告警期失败数与中断时长；一次告警只配一条恢复通知，形成"坏了→好了"闭环。事件总数 45 → 46（event_spec/三语 i18n/前端事件标签/主题索引/user_moments/DECISIONS D-60 同批）
+- **feat(notification) 批级汇总（P0，内容颗粒度）**：`archive_complete` / `standard_first_registered` 一次归档/一批只发 **1 条**；批量下载链的逐条归档改传 `archive_standards(notify=False)`，由运行汇总 `batch_download_complete`（1 条）承载。单条/手动归档保持逐条语义
+- **feat(notification) 正文信息量（P1）**：`archive_complete` 补本批总数/成功/失败/失败标准号 top3/耗时；`batch_download_complete` 补本批总数/耗时/非成功明细；日常桶聚合摘要补"成功/警告/失败"分项计数与失败明细（均 ≤6 行）。归档构建器拆出 `_builders_archive.py`、投递健康构建器拆出 `_builders_system_health.py`（守 G-049 380 行上限）
+- 测试：新增 `tests/test_notification_granularity.py`（23 例，锁"条数下降 + 信息不丢"）
+
+### Changed
+- **feat(notification) 公告事件分工（P0）**：`announce_fetch_summary` = 逐站抓取计数；`announcement_fetch_complete` = 只带**新增公告标题/异常站点**——无新增且无失败时**不再发送**（消除同义双发与"新增 0 条"噪声）；定时与手动路径同一分工，手动路径收敛到 `pilotstd/announce/notifier.py::notify_manual_fetch`
+- **feat(notification) 降噪（P1）**：`notification.suppress_nochange` 默认值翻为 **True**（`scan_empty` / "0 新增且 0 失败"的公告检查默认抑制；抑制时写 info 日志留痕，可在配置中关闭恢复）——D-60 部分取代 D-38
+- **feat(notification) 投递失败告警聚合（P1）**：`notification_delivery_failed` 由"每条失败一条告警"改为按「渠道 + 错误类型（network/auth/rate_limit/other）」**1 小时窗口聚合**，正文带窗口失败计数与错误类型；告警自身投递不计入健康度（不回环）
+
+### Docs
+- `docs/architecture/modules/{core,manager}.md`、`docs/notification_event_dictionary.md`、`docs/reference/notification-user-guide.md`、`docs/onboarding/{08-known-boundaries,16-notification-matrix,27-implementation-log}.md`、`docs/governance/{notification_coverage,README}.md`、`docs/DECISIONS.md`（D-60；D-38 标注部分改判）同批更新
+
 ### Fixed
 - 导入下载页文件选择控件 i18n 化（隐藏原生 file input，三语文案 + 8 例测试）
 

@@ -1151,6 +1151,7 @@
       "task_result": "Task Result",
       "anomaly_alert": "Anomaly Alert",
       "notification_delivery_failed": "Notification Delivery Failed",
+      "notification_delivery_recovered": "Notification Delivery Recovered",
       "desktop_toast": "Desktop Notification",
       "defense_probe_alert": "Defense Probe Alert",
       "favorite_abandoned_summary": "Favorite Abandoned Summary",

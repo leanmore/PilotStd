@@ -1639,6 +1639,7 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - 组件内 `rgba(0,0,0,α)` 61 处、裸 `box-shadow` 11 处全部替换为 `var()`（含 `!important` 与 keyframes）；
 - **验证**：四页 Playwright 截图逐像素比对差异 **0**；四件套全绿（150 文件/1291 例）；G-055 基线收紧后再 PASS（过期 0）。
 
+<<<<<<< HEAD
 ## 2026-11-29 备份可恢复性演练（feat(maintenance)，v0.219.0）
 
 - **背景**：定时备份只保证"备份文件被创建"，从未验证"备份真的能恢复"；演练把每周备份升级为可恢复性证明。
@@ -1656,3 +1657,32 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   （`auto_backup.payload_keys` 增加 `mode`）。
 - **文档/门禁**：`manager.md`、`core.md`、`gates.md`（运维脚本登记 + `check_docs_drift` 补 `monitor.*` 事实源）、
   `docs/governance/README.md`、onboarding 路由计数（46 router / 137 路径 / 154 route×method）。
+=======
+## 2026-11-29 通知内容颗粒度治理（v0.222.0，P0/P1）
+
+- **取证**：`docs/ops/2026-11-29-notification-granularity-audit.md`（PR #76）：近 7 日 136 条通知中
+  `archive_complete`/`standard_first_registered` 各 10 条（单标准逐条发）、公告 complete/summary 成对 8 组、
+  `scan_empty` 7 条、投递失败链式告警 3 条、正文缺 counts/失败明细。**结论：颗粒度问题，不是渠道网络问题**。
+- **P0-1 批级汇总（源头收敛）**：`manager/facade/_organize.py::archive_standards(notify=)` 新增开关，
+  通知/登记逻辑抽到 `manager/facade/_organize_notify.py`（`_organize.py` 417→347 有效行守 G-010）；
+  `services/favorite_chain_processor` 的运行汇总补 total/elapsed；`tasks/favorite_download.py::_archive_inbox_file`
+  透传 `notify`。批量链路一次运行从"N 条 archive_complete + N 条 first_registered"降到 2 条（含收尾汇总），
+  单条/手动路径不变。`validity_checker.register_new_standard` 改为返回"是否真的新增"（bool），供批级汇总过滤。
+- **P0-2 公告分工**：`announce/notifier.py` 定时路径 `announcement_fetch_complete` 仅在"有新增或失败站点"时发；
+  手动路径（`docker/api/announce.py`）抽出 `notify_manual_fetch` 复用同一分工；`announce_fetch_summary` 为
+  逐站计数唯一载体。用户从"每轮 2 条同义消息"降到 0~1 条。
+- **P1 降噪/闭环**：`notification.suppress_nochange` 默认 True（D-60 部分取代 D-38），抑制写 info 日志留痕；
+  `delivery_health` 增加错误类型分类与恢复判定，`notification_delivery_failed` 按「渠道+错误类型」1h 聚合，
+  新增 `notification_delivery_recovered`（一次告警配一条，正文含告警期失败数/中断时长）。
+- **P1 正文信息量**：新增 `_builders_archive.py`（归档正文/失败明细）与 `_builders_system_health.py`（投递健康族，
+  守 G-049）；`archive_complete`/`batch_download_complete`/`standard_first_registered`/日常桶聚合正文补
+  counts + 失败明细 top N + 耗时，均 ≤6 行。
+- **测试**：新增 `tests/test_notification_granularity.py`（23 例）；更新 `tests/announce/test_notifier.py`（+9 例）、
+  `tests/test_notification_suppress_nochange.py`、`tests/test_notification_e2e.py::TRIGGER_KEYS`、
+  `tests/test_notification_stage2b_enable_grey.py`（事件总数 45→46）；`tests/test_delivery_health.py` 保持绿。
+- **文档**：`core.md`、`manager.md`、`notification_event_dictionary.md`、`notification-user-guide.md`、
+  `08-known-boundaries.md`（#27 +#9 详述）、`docs/governance/notification_coverage.md`（矩阵重生成）、
+  `docs/governance/README.md`、`docs/onboarding/16-notification-matrix.md`（45→46）、`DECISIONS.md`（D-60）。
+- **风险/遗留**：恢复通知依赖"告警后仍有投递流量"才能观察到（渠道完全无新消息时不会自动探测恢复）；
+  日常桶聚合摘要用 `msg.body`/标题代替渲染首行（渠道渲染差异由聚合器 blocks 保留兜底）。
+>>>>>>> 4e4f85c9 (feat(notification): 通知内容颗粒度治理（批级汇总/公告分工/降噪/正文信息量）)

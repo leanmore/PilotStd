@@ -45,13 +45,18 @@ class ValidityChecker:
 
     # ── 注册新标准 ──────────────────────────────────────────────
 
-    def register_new_standard(self, standard_number: str, notification_mgr: Any = None) -> None:
-        """归档后注册新标准，初始状态='未知'，next_check_at=now（立即可查）。"""
+    def register_new_standard(self, standard_number: str, notification_mgr: Any = None) -> bool:
+        """归档后注册新标准，初始状态='未知'，next_check_at=now（立即可查）。
+
+        返回**是否真的新增**（已存在/畸形号 → False）：批量归档入口据此把"本批新登记了
+        哪些标准"汇总成 1 条 `standard_first_registered`（见 `_organize_notify`），
+        而不是逐标准发一条；`notification_mgr` 仅供单条调用方使用（批量入口传 None）。
+        """
         from .std_utils import is_canonical_standard_number
 
         if not is_canonical_standard_number(standard_number or ""):
             logger.warning("拒绝登记畸形标准号: %r", standard_number)  # i18n-allow: 内部日志
-            return
+            return False
         now = datetime.now(timezone.utc).isoformat()
         # 单条 INSERT OR IGNORE：并发首次登记不会撞 standard_number 唯一键，
         # 也不会在 SELECT 与 INSERT 之间被另一个线程抢先插入。
@@ -74,17 +79,13 @@ class ValidityChecker:
             ),
         )
         if not getattr(cursor, "rowcount", 0):
-            return
+            return False
         if notification_mgr:
             try:
-                notification_mgr.send_event(
-                    "standard_first_registered",
-                    {
-                        "standard_number": standard_number,
-                    },
-                )
+                notification_mgr.send_event("standard_first_registered", {"standard_number": standard_number})
             except Exception as e:
                 logger.warning("首次登记通知发送失败: %s, error=%s", standard_number, e)
+        return True
 
     # ── 状态更新 ──────────────────────────────────────────────
 

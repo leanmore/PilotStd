@@ -8,20 +8,18 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 import warnings
 from typing import TYPE_CHECKING, Any, Optional, cast
 
 from pilotstd.core import status as status_dict
 from pilotstd.core.status import Status
 
-from ...core.notification import EVENT_ARCHIVE_COMPLETE
 from ...core.notification.batch import ensure_batch_key
 from ...core.notification.context import NotificationContext
-from ...core.std_utils import classify_std_code, parse_std_number
-from ...i18n import t
 from ...models import ParsedStdInfo
-from ...organizer.industry_lookup import INDUSTRY_MAP
-from ._organize_keys import standard_number_for_item, standard_number_from_parsed
+from ._organize_keys import standard_number_for_item
+from ._organize_notify import notify_archive_complete, register_moved_standards
 from ._organize_payloads import _fmt_std_number, build_failed_item
 
 if TYPE_CHECKING:
@@ -29,39 +27,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 # 归档处理器，封装所有归档方法，替代原
-
-
-def _archive_category_stats(items: list[Any]) -> dict[str, int]:
-    """按标准代号分类统计归档条目（C-2：复用 std_utils.classify_std_code）。
-
-    行业标准进一步按行业映射细分（如 SH→石油化工、HG→化工），
-    与模板"国标：N 条，石化：N 条，化工：N 条"对齐；未知代号归入"其他"。
-    """
-    from collections import Counter
-
-    cat: Counter[str] = Counter()
-    for p in items:
-        code = getattr(p, "logical_code", "") or ""
-        cls = classify_std_code(code)
-        if cls == "gb":
-            label = t("notification.archive.category.national")
-        elif cls == "db":
-            label = t("notification.archive.category.local")
-        elif cls == "iso_iec":
-            label = t("notification.archive.category.international")
-        elif cls == "foreign":
-            label = t("notification.archive.category.foreign")
-        elif cls == "group":
-            label = t("notification.archive.category.group")
-        elif cls == "enterprise":
-            label = t("notification.archive.category.enterprise")
-        elif cls == "industry":
-            base = code.replace("/", "").upper()
-            label = INDUSTRY_MAP.get(base, t("notification.archive.category.industry"))
-        else:
-            label = t("notification.archive.category.other")
-        cat[label] += 1
-    return dict(cat)
 
 
 class OrganizeHandler:
@@ -179,33 +144,6 @@ class OrganizeHandler:
 
     # 归档_—统一归档入口，所有端（命令行//用户界面）均通过此方法归档
 
-    def _register_moved_standards(self, items: Any, ctx: NotificationContext, expire_statuses: Any) -> None:
-        """归档成功后登记 validity 键（并触发废止通知）；孤儿代号跳过登记。"""
-        for p in items:
-            std_no = standard_number_for_item(p)
-            if not std_no:
-                parsed = parse_std_number(getattr(p, "raw_filename", "") or "")
-                if parsed:
-                    std_no = standard_number_from_parsed(parsed)
-            if not std_no:
-                logger.warning(
-                    "跳过标准登记：无法确定规范标准号（code=%r number=%r）", p.logical_code, p.number
-                )  # i18n-allow: 内部日志
-                continue
-            try:
-                if self._core.validity_checker:
-                    self._core.validity_checker.register_new_standard(std_no, self._core.notification_mgr)
-            except Exception as e:
-                logger.warning("注册新标准失败: %s, error=%s", std_no, e)  # i18n-allow: 内部日志
-            try:
-                if self._core.notification_mgr and getattr(p, "effect_status", "") in expire_statuses:
-                    payload = {"standard_number": std_no, "target_path": getattr(p, "source_path", "")}
-                    if getattr(p, "std_name", ""):
-                        payload["standard_name"] = p.std_name
-                    self._core.notification_mgr.send_event("expire_standard_moved", payload, context=ctx)
-            except Exception as e:
-                logger.warning("发送废止标准通知失败: %s, error=%s", std_no, e)  # i18n-allow: 内部日志
-
     def _resolve_archived_pending(self, items: Any) -> None:
         """归档成功（moved>0）后按同一规范键核销 pending_lookup，避免“已归档仍待确认”。"""
         svc = getattr(self._core, "pending_svc", None)
@@ -232,8 +170,15 @@ class OrganizeHandler:
         on_result: Any = None,
         overwrite: bool = False,
         context: NotificationContext | None = None,
+        notify: bool = True,
     ) -> dict[str, Any]:
-        """统一归档入口：所有端（CLI/Web/WinUI）均通过此方法归档。"""
+        """统一归档入口：所有端（CLI/Web/WinUI）均通过此方法归档。
+
+        `notify=False`：**抑制本批**的 `archive_complete` 与 `standard_first_registered`
+        ——供批量链路（收藏下载 cron 的逐条 `[parsed]` 归档）按运行汇总 1 条通知，
+        避免"一标准一条"刷屏（2026-11-29 通知颗粒度 P0，审计 §P0-2）。
+        单条/手动路径保持默认 `True`（真正的单事件仍然发）。
+        """
         ctx = context or NotificationContext(scope="system")
         items = parsed_list if parsed_list is not None else self._core.parsed_results
         total = len(items)
@@ -251,41 +196,20 @@ class OrganizeHandler:
                 progress_callback(i + 1, total)
         if backfilled:
             logger.info("archive_standards: 回填 std_name %d/%d 条", backfilled, total)
+        started = time.monotonic()
         result = self._core.organizer_svc.organize(items, word_source_root, overwrite=overwrite)
+        elapsed_ms = int((time.monotonic() - started) * 1000)
         moved = result.get("moved", 0)
         _EXPIRE_STATUSES = status_dict.ABOLISHED_STATUSES_WITH_EXPIRED
         if moved > 0:
-            self._register_moved_standards(items, ctx, _EXPIRE_STATUSES)
+            # 批级汇总：本批新登记标准只发 1 条 `standard_first_registered`（notify=False 时由运行汇总承载）
+            register_moved_standards(
+                self._core, items, ctx, _EXPIRE_STATUSES, notify=notify
+            )
             self._resolve_archived_pending(items)
-        try:
-            if self._core.notification_mgr:
-                # 归档目标目录从整理器明细行的「源文件名 -> 目标路径」中提取（去重父目录）
-                directories = sorted(
-                    {
-                        os.path.dirname(d.split(" -> ", 1)[1])
-                        for d in result.get("details", [])
-                        if " -> " in d
-                    }
-                )
-                self._core.notification_mgr.send_event(
-                    EVENT_ARCHIVE_COMPLETE,
-                    {
-                        "count": moved,
-                        "total": len(items),
-                        "skipped_exists": int(result.get("skipped_exists", 0) or 0),
-                        "failed": int(result.get("failed", 0) or 0),
-                        "directories": directories,
-                        "category_stats": _archive_category_stats(items),
-                        # 通知聚合 B1 · E2：批次键随载荷透传（分发层搬到消息字段）
-                        "correlation_id": archive_batch_key,
-                        # 通知聚合 B1-1：失败明细（4 列口径；本方法内 `result` 来自 organize() 的返回值，
-                        # 无该键时降级为空列表 ⇒ 契约（G-045：声明的 key 必须由生产者提供）得到满足）
-                        "failed_items": result.get("failed_items", []),
-                    },
-                    context=ctx,
-                )
-        except Exception as e:
-            logger.warning("发送归档完成通知失败: %s", e)
+        if notify:
+            # 批级汇总：1 条 `archive_complete`（total/success/failed/失败明细 top3/耗时）
+            notify_archive_complete(self._core, items, result, ctx, archive_batch_key, elapsed_ms)
         # 收藏链路逐条归档完成事件由收藏下载任务中的下载完成事件覆盖
         # （收藏链为"下载即归档"一体链路，完成状态处已发送下载完成事件，
         #  本函数为手动/批量归档入口，无用户与记录标识上下文，无法逐条定位用户）

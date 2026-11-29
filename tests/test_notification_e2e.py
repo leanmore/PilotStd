@@ -241,22 +241,51 @@ TRIGGER_KEYS: dict[str, set[str]] = {
     "query_failed": {"standard_number", "standard_name", "error"},
     # P1 批 B-4：补对象——本次所查询的标准号清单
     "query_empty": {"total", "standards"},
-    "batch_download_complete": {"total", "success", "failed", "skipped", "failed_items"},
+    # 2026-11-29 通知颗粒度 P1：补「本批总数 / 运行耗时 / 非成功明细」（正文 ≤6 行）
+    "batch_download_complete": {
+        "total",
+        "success",
+        "failed",
+        "skipped",
+        "failed_items",
+        "details",
+        "elapsed_ms",
+    },
     # 下载族三事件自 2026-10-05 起载荷带名称键 standard_name（值＝「最高可得阶段名」，
     # 由 pilotstd/core/name_resolution.py 回退链取得）⇒ 必须与 event_spec.py 的 payload_keys 同批更新。
     "download_failed": {"user_id", "standard_number", "standard_name", "error", "favorite_id"},
     "normalize_complete": {"total", "success", "failed", "failed_items"},
     # P1 批 B-4：补对象——失败明细（4 列口径）
     "normalize_failed": {"total", "error", "failed_items"},
-    # 2026-10-05 B1-3：按**实现**对齐——`_organize.py::archive_standards` 实际只传
-    # count / directories / category_stats（原列出的 standard_number/status/target_id/elapsed_ms 从未传入），
-    # 并新增 failed_items（批量导入失败明细）。
-    "archive_complete": {"count", "directories", "category_stats", "failed_items"},
+    # 2026-11-29 通知颗粒度 P0/P1：批级汇总载荷（本批标准数/成功/失败/失败明细/耗时）；
+    # `skipped_exists` 沿用既有键名（构建器正文兼容读取），`correlation_id` 为聚合批次键。
+    "archive_complete": {
+        "count",
+        "total",
+        "success",
+        "skipped_exists",
+        "failed",
+        "directories",
+        "category_stats",
+        "correlation_id",
+        "failed_items",
+        "elapsed_ms",
+    },
     # P1 批 B-4：补对象——单条失败给 standard_number；多条失败给 failed_items
     "archive_failed": {"count", "error", "standard_number", "failed_items"},
     "archive_abandoned": {"standard_info", "error"},
     "expire_standard_moved": {"standard_number", "standard_name", "target_path"},
-    "announcement_fetch_complete": {"count", "source"},
+    # 2026-11-29 通知颗粒度 P0-2：与 summary 分工后，complete 只带新增公告 + 失败站点
+    "announcement_fetch_complete": {
+        "count",
+        "source",
+        "gb_count",
+        "hb_count",
+        "db_count",
+        "announcements",
+        "failed_sites",
+        "failed_count",
+    },
     "announcement_check_complete": {
         "total_announcements",
         "total_standards",
@@ -293,7 +322,10 @@ TRIGGER_KEYS: dict[str, set[str]] = {
         "samples",
         "failures",
         "consecutive",
+        "error_type",
     },
+    # 2026-11-29 通知颗粒度 P1：投递恢复（与失败告警配对闭环）
+    "notification_delivery_recovered": {"channel", "failures", "downtime_seconds"},
 }
 
 

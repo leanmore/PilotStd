@@ -89,6 +89,58 @@ def format_standard_status_changed_aggregated( _event_type: str, entries: list, 
     return body
 
 
+# 日常桶聚合摘要：正文行数上限（含头两行 + 明细 ≤3 + "等 N 条"）
+_DAILY_MAX_LINES = 6
+_DAILY_DETAIL_ITEMS = 3
+
+
+def format_daily_aggregated(_event_type: str, entries: list, count: int) -> str:
+    """日常桶（公告拉取/收藏/收藏转下载）聚合摘要：**分项计数 + 失败明细**。
+
+    2026-11-29 通知粒度 P1：原先只有"聚合 N 条 + 每条首行"，用户看不出
+    "这批里几件事成了、几件失败了"。现在：
+    1. 头行 `日常汇总：N 条通知`；
+    2. 计数行 `成功 X · 警告 Y · 失败 Z`（按消息级别统计，失败/警告优先可见）；
+    3. 明细行优先列**非 info**（警告/错误）的前 3 条首行，其次补成功项；
+    4. 超出部分 `… 等 N 条`。正文 ≤6 行。
+    """
+    from collections import Counter
+
+    from .aggregate_buffer import _first_content_line
+
+    levels = Counter((getattr(msg, "level", "") or "info") for msg, _ch, _ts in entries)
+    lines = [
+        t("notification.aggregated.daily.header").format(n=count),
+        t("notification.aggregated.daily.counts").format(
+            ok=levels.get("info", 0) + levels.get("", 0),
+            warn=levels.get("warning", 0),
+            err=levels.get("error", 0),
+        ),
+    ]
+    # 非 info 优先（用户先看异常），同级别内按到达序
+    ordered = [
+        (msg, _ch, _ts)
+        for msg, _ch, _ts in entries
+        if (getattr(msg, "level", "") or "info") != "info"
+    ] + [
+        (msg, _ch, _ts)
+        for msg, _ch, _ts in entries
+        if (getattr(msg, "level", "") or "info") == "info"
+    ]
+    room = _DAILY_MAX_LINES - len(lines) - (1 if count > _DAILY_DETAIL_ITEMS else 0)
+    shown = 0
+    for msg, _ch, _ts in ordered[:_DAILY_DETAIL_ITEMS]:
+        if shown >= room:
+            break
+        rendered = msg.body or ""
+        first_line = _first_content_line(rendered, getattr(msg, "level", ""), msg.title or "")
+        lines.append(t("notification.aggregated.daily.item").format(line=first_line[:60]))
+        shown += 1
+    if count > shown:
+        lines.append(t("notification.aggregated.daily.more").format(n=count - shown))
+    return "\n".join(lines)
+
+
 def do_test_send(
     mgr,
     channel: str,

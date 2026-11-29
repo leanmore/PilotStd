@@ -15,7 +15,6 @@ from ._builders_batch import (
     _build_favorite_abandoned_summary_message,
     _build_favorite_created_message,
     _build_normalize_complete_message,
-    _build_notification_delivery_failed_message,
 )
 from ._builders_system import (
     _build_announcement_check_complete_message,
@@ -33,6 +32,10 @@ from ._builders_system import (
     _build_task_execution_failed_message,
     _build_trust_ip_update_message,
     _build_worker_error_message,
+)
+from ._builders_system_health import (
+    _build_notification_delivery_failed_message,
+    _build_notification_delivery_recovered_message,
 )
 from ._builders_task_results import (
     _build_announce_fetch_summary_message,

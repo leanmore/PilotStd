@@ -66,8 +66,8 @@ class TestTableCompleteness(unittest.TestCase):
     def test_registry_covers_exactly_the_registered_events(self):
         """映射表的键集合必须与事件注册表**双向**一致（多一个孤儿键也算失败）。"""
         self.assertEqual(set(EVENT_MAPPINGS), set(ALL_EVENT_KEYS))
-        # 45 = 原 44 + `defense_probe_alert`（2026-11-29 抗造防线：站点反爬/接口结构变化巡检告警）
-        self.assertEqual(len(EVENT_MAPPINGS), 45, "已注册事件应为 45 个")
+        # 46 = 原 45 + `notification_delivery_recovered`（2026-11-29 通知颗粒度 P1：投递恢复闭环）
+        self.assertEqual(len(EVENT_MAPPINGS), 46, "已注册事件应为 46 个")
 
     def test_field_value_domains(self):
         for key, m in EVENT_MAPPINGS.items():
@@ -101,17 +101,18 @@ class TestTableCompleteness(unittest.TestCase):
             "anomaly_alert": 8,
             "security_alert": 5,
             "schedule_reminder": 2,
-            # system_health：1 → **2**（阶段 4 · P6 · 4c 登记平台层事件 `desktop_toast`，与
-            # `notification_delivery_failed` 同属"系统自身/平台层"桶）
-            "system_health": 2,
+            # system_health：2 → **3**（阶段 4 · P6 · 4c 登记平台层事件 `desktop_toast`；
+            # 2026-11-29 P1 新增投递恢复 `notification_delivery_recovered`，与 `notification_delivery_failed`
+            # 同属"系统自身/平台层"桶）
+            "system_health": 3,
             "manual_test": 0,  # 无业务事件承接（仅 POST /api/notification/test 用）
         }
         for name, want in expected.items():
             with self.subTest(notify_event=name):
                 self.assertEqual(actual.get(name, 0), want)
         self.assertEqual(sum(actual.values()), len(ALL_EVENT_KEYS))
-        # 45 = 原 44 + `defense_probe_alert`（2026-11-29 抗造防线巡检告警）
-        self.assertEqual(sum(expected.values()), 45)
+        # 46 = 原 45 + `notification_delivery_recovered`（2026-11-29 通知颗粒度 P1）
+        self.assertEqual(sum(expected.values()), 46)
 
     def test_no_event_mapped_to_manual_test(self):
         """`manual_test` 不得承接任何业务事件（它是测试专用类型）。"""

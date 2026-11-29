@@ -342,7 +342,7 @@ class TestManagerIntegration(unittest.TestCase):
         self.assertEqual(payload["reason"], REASON_CONSECUTIVE)
         self.assertEqual(payload["consecutive"], 3)
         # 渲染出的正文须含渠道名、且不得出现未翻译键
-        from pilotstd.core.notification._builders_batch import (
+        from pilotstd.core.notification._builders_system_health import (
             _build_notification_delivery_failed_message,
         )
 

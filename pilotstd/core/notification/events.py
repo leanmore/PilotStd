@@ -71,6 +71,10 @@ EVENT_FAVORITE_ABANDONED_SUMMARY = "favorite_abandoned_summary"
 # 生产实测：32 天内 629 条发送失败（54.8%），连续 7 天每天失败 25~151 条，
 # 全程无人知晓。本事件在"连败"或"窗口失败率超阈"时发出，避免"通知坏了没人知道"。
 EVENT_NOTIFICATION_DELIVERY_FAILED = "notification_delivery_failed"
+# 通知投递**恢复**通知（2026-11-29 通知颗粒度 P1）：渠道从告警态连续成功达阈值后发一条，
+# 与 `notification_delivery_failed` 配对形成"坏了→好了"闭环（载荷带告警期失败数/中断时长）。
+# 同为通知系统自身状态类事件 ⇒ 归 `system_health`、`subscribable=False`。
+EVENT_NOTIFICATION_DELIVERY_RECOVERED = "notification_delivery_recovered"
 
 # ── 安全告警（第 2 批：安全与审计闭环）──
 # 这三个事件的投递由 security_notifier 直连旧渠道同步发送，不经聚合器与静音时段
@@ -133,6 +137,7 @@ ALL_EVENTS: list[EventDef] = [
     EventDef(EVENT_DOWNLOAD_COMPLETE),
     EventDef(EVENT_FAVORITE_ABANDONED_SUMMARY),
     EventDef(EVENT_NOTIFICATION_DELIVERY_FAILED),
+    EventDef(EVENT_NOTIFICATION_DELIVERY_RECOVERED),
     EventDef(EVENT_NOTIFICATION_CREDENTIAL_CHANGED),
     EventDef(EVENT_SECURITY_PASSWORD_CHANGED),
     EventDef(EVENT_SECURITY_TOKEN_REFRESHED),

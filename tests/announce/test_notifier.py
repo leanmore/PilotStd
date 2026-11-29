@@ -147,11 +147,13 @@ class TestAnnouncementTitleWindow:
         )
 
     def test_no_titles_when_no_new_announcements(self, notifier):
+        """无新增且无失败 ⇒ 不发 announcement_fetch_complete（消除同义双发/空结果噪声）。"""
         result = {"matched": 0, "updated": 0, "total_announcements": 0,
                   "total_standards": 0, "adapters": []}
         notifier.after_fetch(result, source="定时", since="2026-09-13T01:00:00")
 
-        assert self._payload(notifier)["announcements"] == []
+        events = [c.args[0] for c in notifier.notification_mgr.send_event.call_args_list]
+        assert "announcement_fetch_complete" not in events
         notifier.mgr_db.fetchall.assert_not_called()
 
     def test_titles_scoped_by_run_window(self, notifier):
@@ -178,3 +180,104 @@ class TestAnnouncementTitleWindow:
 
         assert self._payload(notifier)["announcements"] == []
         notifier.mgr_db.fetchall.assert_not_called()
+
+
+class TestFetchCompleteDivision:
+    """2026-11-29 通知颗粒度 P0-2：summary 带计数、complete 只带新增/异常（避免同义双发）。"""
+
+    def _calls(self, notifier):
+        return notifier.notification_mgr.send_event.call_args_list
+
+    def _events(self, notifier):
+        return [c.args[0] for c in self._calls(notifier)]
+
+    def test_no_complete_when_no_new_and_no_error(self, notifier):
+        """逐站有成功但 0 新增、0 失败 ⇒ 只发 check + summary，不发 complete。"""
+        result = {
+            "matched": 0, "updated": 0, "total_announcements": 0,
+            "gb_count": 0, "hb_count": 0, "db_count": 0,
+            "adapters": [
+                {"name": "samr_gb", "type": "national", "count": 0, "status": "success", "error_msg": ""},
+            ],
+        }
+        notifier.after_fetch(result, source="定时", since="2026-11-29T01:00:00")
+
+        events = self._events(notifier)
+        assert "announce_fetch_summary" in events
+        assert "announcement_fetch_complete" not in events
+
+    def test_complete_carries_new_count_and_titles_only(self, notifier):
+        """有新增 ⇒ complete 只带"新增"计数与标题；逐站抓取计数由 summary 承载。"""
+        notifier.mgr_db.fetchall.return_value = [
+            {"announce_no": "2026年第31号", "announcement_title": "关于批准…的公告"}
+        ]
+        result = {
+            "matched": 5, "updated": 2, "total_announcements": 7,
+            "gb_count": 2, "hb_count": 0, "db_count": 0,
+            "adapters": [
+                {"name": "samr_gb", "type": "national", "count": 7, "status": "success", "error_msg": ""},
+            ],
+        }
+        notifier.after_fetch(result, source="定时", since="2026-11-29T01:00:00")
+
+        complete = next(c for c in self._calls(notifier) if c.args[0] == "announcement_fetch_complete")
+        summary = next(c for c in self._calls(notifier) if c.args[0] == "announce_fetch_summary")
+        # complete 的 count 是**新增**（DB 窗口分类计数 2），不是抓取总数 7
+        assert complete.args[1]["count"] == 2
+        assert complete.args[1]["announcements"][0]["title"] == "关于批准…的公告"
+        # summary 才带逐站抓取计数
+        assert summary.args[1]["total_count"] == 7
+
+    def test_complete_carries_failed_sites_when_partial_error(self, notifier):
+        """部分站点失败且无新增 ⇒ 仍发 complete（异常要可见），正文带失败站点名。"""
+        result = {
+            "matched": 0, "updated": 0, "total_announcements": 0,
+            "adapters": [
+                {"name": "samr_gb", "type": "national", "count": 0, "status": "success", "error_msg": ""},
+                {"name": "samr_hb", "type": "industry", "count": 0, "status": "error", "error_msg": "timeout"},
+            ],
+        }
+        notifier.after_fetch(result, source="定时")
+
+        complete = next(c for c in self._calls(notifier) if c.args[0] == "announcement_fetch_complete")
+        assert complete.args[1]["failed_sites"] == ["samr_hb"]
+        assert complete.args[1]["count"] == 0
+
+
+class TestManualFetchNotifier:
+    """手动抓取路径（docker/api/announce.py 调用）与定时路径同一分工。"""
+
+    def test_check_only_when_no_new(self):
+        from pilotstd.announce.notifier import notify_manual_fetch
+
+        mgr = MagicMock()
+        db = MagicMock()
+        stats = {
+            "source": "手动", "total_announcements": 0, "gb_count": 0, "hb_count": 0,
+            "db_count": 0, "failures": 0,
+        }
+        notify_manual_fetch(mgr, db, "2026-11-29T01:00:00", stats)
+
+        events = [c.args[0] for c in mgr.send_event.call_args_list]
+        assert events == ["announcement_check_complete"]
+        db.fetchall.assert_not_called()
+
+    def test_complete_when_new_announcements(self):
+        from pilotstd.announce.notifier import notify_manual_fetch
+
+        mgr = MagicMock()
+        db = MagicMock()
+        db.fetchall.return_value = [
+            {"announce_no": "2026年第31号", "announcement_title": "关于批准…的公告"}
+        ]
+        stats = {
+            "source": "手动", "total_announcements": 3, "gb_count": 3, "hb_count": 0,
+            "db_count": 0, "failures": 0,
+        }
+        notify_manual_fetch(mgr, db, "2026-11-29T01:00:00", stats)
+
+        events = [c.args[0] for c in mgr.send_event.call_args_list]
+        assert events == ["announcement_check_complete", "announcement_fetch_complete"]
+        payload = mgr.send_event.call_args_list[1].args[1]
+        assert payload["count"] == 3
+        assert payload["announcements"][0]["title"] == "关于批准…的公告"

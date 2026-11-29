@@ -190,6 +190,19 @@ StandardManager (BaseFacade)
   - `facade/_query_subsystem.py`：`batch_query_summary` 的 payload 追加 `"failed_items"`（查询失败为**整批一条**，明细暂为空列表）。
   - 契约表 `tests/test_notification_e2e.py::TRIGGER_KEYS` 已同批补 4 条；`archive_complete` 按实现对齐为
     `{"category_stats","count","directories","failed_items"}`。
+- **2026-11-29（通知内容颗粒度 P0，审计 PR #76）**：归档链路的**逐标准通知**按批收敛，逻辑抽到新模块
+  `facade/_organize_notify.py`（`_organize.py` 守 G-010 行数）：
+  - `archive_standards(..., notify=True)`：`notify=False` 时**不逐条发** `archive_complete` /
+    `standard_first_registered`——批量下载链（`tasks/favorite_download.py::_archive_inbox_file` 逐条
+    `[parsed]` 归档）改传 `notify=False`，由 `services/favorite_chain_processor` 的运行汇总
+    `batch_download_complete`（1 条）承载；手动/单条路径保持默认 `True`。
+  - `register_moved_standards`：本批**新登记**标准只在 `register_new_standard` 返回 True 时收集，
+    汇总为 **1 条** `standard_first_registered`（载荷 `standards` 列表 + `count` + 登记耗时）；
+    `standard_first_registered` 由"每标准一条"变为"每批一条"（单条归档仍是 1 条）。
+  - `notify_archive_complete`：1 条 `archive_complete`，载荷新增 `total` / `success` / `elapsed_ms`；
+    构建器正文补"本批 N 个标准：成功/失败/跳过" + 失败标准号 top3 + 耗时（正文 ≤6 行）。
+  - 回归：`tests/test_notification_granularity.py::TestBatchArchiveAggregation`（6 例）、
+    `TestFavoriteDownloadNotifyPropagation`（2 例）。
 - **2026-10-05**：`facade/_organize.py` 的**失败采集**接入通知聚合 B1-1（需求①「批量导入失败要说明标准号 + 标准名」）。
   `organize_stream` 的失败分支由 `except Exception` 改为 `except Exception as exc`，在累加 `result["failed"]` 的同时向
   `result["failed_items"]` 追加 4 列明细（`standard_number` / `standard_name` / `error_type` / `error_message`）；

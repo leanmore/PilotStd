@@ -58,6 +58,9 @@ DECLARED_EVENTS_WITHOUT_MOMENT: tuple[str, ...] = (
     # D-2（2026-10-18）：周期进度是"过程型快照"，不单独归属某个用户时刻；
     # 由各任务的完成/失败时刻承接，按显式例外登记。
     "task_progress",
+    # 2026-11-29 通知颗粒度 P1：投递恢复是**通知系统自身状态**（system_health），
+    # 不是"用户交办的一件事"；与 `desktop_toast` 同口径按显式例外登记。
+    "notification_delivery_recovered",
 )  # 裁决 1(b) + Q10
 
 # 【次要事件】与某时刻同刻的其它事件：设计 §1.3 的重复 5 + 粒度错配 7，
