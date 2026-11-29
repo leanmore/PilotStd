@@ -176,7 +176,7 @@ def test_end_to_end_with_real_pytest_junit(tmp_path: Path) -> None:
     proc = subprocess.run(
         [
             sys.executable, "-m", "pytest", str(sample), "-q",
-            "-p", "no:cacheprovider", "-p", "no:randomly", "-p", "no:xdist",
+            "-p", "no:cacheprovider", "-p", "no:randomly", "-p", "no:xdist", "-p", "no:pytest-qt",
             f"--junitxml={junit}",
         ],
         cwd=str(tmp_path),
