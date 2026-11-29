@@ -150,6 +150,37 @@ def absolute_link(base: str, link: str) -> str:
         return ""
     return f"{base.rstrip('/')}/{value.lstrip('/')}"
 
+
+# 企微菜单点击来源：菜单 URL 里带 `from=wecom&menu=<id>`，供落地页区分入口（真机 A-27）
+MENU_LINK_SOURCE = "wecom"
+
+
+def menu_view_link(base: str, link: str, menu_id: str) -> str:
+    """企微菜单 iew 的落点地址：站内相对路由 → <base>/<route>?from=wecom&menu=<id>。
+
+    **真机实测（2026-11-29，v0.214.0）**：前端是 **history 路由**（createWebHistory），
+    生产实测 .../#/pending 会被当成首页（hash 不参与路由）；且历史 URL
+    .../pending?from=wecom&menu=pending 能正常渲染待确认页、query 参数可被 router 读取。
+    真机地址栏里偶发的 #/pending 属 WebView 附加的惰性片段，不参与路由判定。
+    因此这里**输出 history 形态**（不注入 #），并附带来源参数便于审计/埋点。
+
+    · 已配置**绝对 URL** 或地址**已含 #** → 不重复处理，原样走 bsolute_link；
+    · 站内相对路由里已有 query 参数保留，并按 ?/& 正确拼接；
+    · 无基址或空地址 → 空串（调用方显式失败，不下发点不开的地址）。
+    """
+    value = (link or "").strip()
+    if not value:
+        return ""
+    if value.lower().startswith(("http://", "https://")) or "#" in value:
+        return absolute_link(base, value)
+    if not base:
+        return ""
+    route = value if value.startswith("/") else f"/{value}"
+    separator = "&" if "?" in route else "?"
+    base_url = base.rstrip("/")
+    return f"{base_url}{route}{separator}from={MENU_LINK_SOURCE}&menu={menu_id}"
+
+
 def absolutize_message_link(message: T, config: Any) -> T:
     """构建期把 `message.link` 补成绝对地址；不可用则清空（宁可不给，也不给坏链）。"""
     link = str(getattr(message, "link", "") or "").strip()

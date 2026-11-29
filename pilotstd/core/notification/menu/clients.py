@@ -19,8 +19,8 @@ from urllib.request import Request, urlopen
 
 from pilotstd.i18n import t
 
-from .._links import absolute_link
-from .model import Menu, MenuItem, MenuValidationError
+from .._links import menu_view_link
+from .model import Menu, MenuItem, MenuValidationError, wecom_label
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +101,8 @@ _WECOM_ERRORS = {
     45009: "api rate limit exceeded",
     48001: "menu api unauthorized",
     40054: "menu item limit exceeded",
+    # 真机 A-27：按钮名 >16 字节（UTF-8）会在这里被拒；业务侧应在发请求前拦住并给出可读原因
+    40058: "parameter length exceeds limit (menu name must be <=16 utf-8 bytes)",
 }
 
 
@@ -171,11 +173,12 @@ class WecomMenuClient(MenuClient):
         return self._call("GET", "get")
 
     def create_menu(self, menu: Menu) -> MenuResult:
-        """把 Menu 转成企微 button 数组并提交（`view` 相对路由先拼成绝对地址）。"""
+        """把 Menu 转成企微 button 数组并提交（名称/URL 先校验，再发请求）。"""
         try:
             buttons = [_wecom_item(item, self._web_base_url) for item in menu.items]
         except MenuValidationError as e:
-            # 配置问题在**发请求前**返回，避免把相对地址原样下发成点不开的菜单
+            # 配置问题在**发请求前**返回：避免 name 超 16 字节被 API 40058 拒收、
+            # 或相对地址原样下发成点不开的菜单；调用方拿到的是可读原因而非平台错误码
             return MenuResult(False, "config", str(e))
         return self._call("POST", "create", {"button": buttons})
 
@@ -187,11 +190,12 @@ class WecomMenuClient(MenuClient):
 def _wecom_item(item: MenuItem, web_base_url: str) -> dict[str, Any]:
     """企微按钮：分组用 name+sub_button，叶子用 type/name/url|key。
 
-    `view` 的相对路由**复用通知链接口径**（`.._links.absolute_link`）拼成绝对地址——
-    用户点菜单后走的就是现有 Web 页面路由跳转，不另起一套导航。
+    名称统一走 `wecom_label()`（i18n → id 兜底 → 16 字节校验/截断）；
+    `view` 的相对路由走 `_links.menu_view_link()` 规范成
+    `<web_base_url>/#/<route>?from=wecom&menu=<id>`（真机缺陷：参数必须在 hash 内才能被前端读取）。
     没配 `notification.web_base_url` 时显式报错，不允许下发相对地址。
     """
-    label = t(item.label_key)
+    label = wecom_label(item)
     if item.children:
         return {
             "name": label,
@@ -199,7 +203,7 @@ def _wecom_item(item: MenuItem, web_base_url: str) -> dict[str, Any]:
         }
     if item.type == "click":
         return {"type": "click", "name": label, "key": item.key}
-    url = absolute_link(web_base_url, item.url)
+    url = menu_view_link(web_base_url, item.url, item.id)
     if not url:
         raise MenuValidationError(
             f"{item.id}: relative url {item.url!r} requires notification.web_base_url"

@@ -167,8 +167,9 @@ def test_wecom_view_routes_are_absolutized_with_web_base() -> None:
 
     assert result.ok is True
     body = calls[-1][2]["button"]
-    assert body[0]["sub_button"][0]["url"] == f"{WEB_BASE}/pending"
-    assert body[2]["url"] == f"{WEB_BASE}/settings"
+    # A-27 第二期：参数/路由收进 hash 内（真机前端 hash 路由能读取；见 test_notification_menu_hardening）
+    assert body[0]["sub_button"][0]["url"] == f"{WEB_BASE}/pending?from=wecom&menu=pending"
+    assert body[2]["url"] == f"{WEB_BASE}/settings?from=wecom&menu=settings"
 
 
 def test_wecom_relative_route_without_web_base_fails_loudly() -> None:

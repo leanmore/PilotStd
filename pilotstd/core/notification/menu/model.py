@@ -9,8 +9,11 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
+
+logger = logging.getLogger(__name__)
 
 # 渠道闭集；新增渠道必须同时补 clients/limits/tests
 CHANNELS = ("wechat", "feishu", "telegram", "dingtalk")
@@ -18,6 +21,9 @@ CHANNELS = ("wechat", "feishu", "telegram", "dingtalk")
 SUPPORTED_TYPES = frozenset({"view", "click", "command", "group"})
 MAX_TOP = 3
 MAX_CHILDREN = 5
+# 企微 `button.name` 上限：官方按 **UTF-8 字节** 计（真机 API 报 40058 "exceed max length 16"），
+# 不是字符数——中文 1 字 = 3 字节，故必须按字节校验/截断，不能按 len(str)。
+WECOM_MAX_NAME_BYTES = 16
 _ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 
 
@@ -60,6 +66,51 @@ def channel_limits(channel: str) -> tuple[int, int, frozenset[str]]:
     if channel == "dingtalk":
         return 0, 0, frozenset()
     raise MenuValidationError(f"unknown channel: {channel}")
+
+
+def name_bytes(value: str) -> int:
+    """UTF-8 字节长度（企微菜单名按字节限长，不能用字符数）。"""
+    return len((value or "").encode("utf-8"))
+
+
+def truncate_bytes(value: str, max_bytes: int) -> str:
+    """按 UTF-8 字节截断，**不切坏多字节字符**（超限字符整体丢弃）。"""
+    raw = (value or "").encode("utf-8")
+    if len(raw) <= max_bytes:
+        return value or ""
+    return raw[:max_bytes].decode("utf-8", errors="ignore")
+
+
+def wecom_label(item: MenuItem) -> str:
+    """企微按钮名：i18n 文案 → id/可读名兜底 → 16 字节上限。
+
+    · 翻译命中且 ≤16 字节 → 原样使用（三语命中路径）；
+    · **i18n 缺键**（`t()` fail-loud 返回 key 本身）→ 回退 `id`（再取 key 末段），
+      按 16 字节截断并记 WARNING（真机 A-27：`menu.notifications` 17 字节原样下发被 40058 拒收）；
+    · 翻译命中但 **>16 字节**（自定义/存量文案）→ 抛可读 `MenuValidationError`，
+      由客户端在发请求前返回 `MenuResult(code="config")`，不再把企微 40058 透传给调用方。
+    """
+    from pilotstd.i18n import t
+
+    label = t(item.label_key)
+    if label == item.label_key:
+        # 缺键兜底：优先 id（配置里可读且唯一），其次 key 末段；两者都按字节截断
+        fallback = item.id or item.label_key.rsplit(".", 1)[-1]
+        clipped = truncate_bytes(fallback, WECOM_MAX_NAME_BYTES)
+        logger.warning(
+            "wecom menu label_key missing in i18n: key=%r id=%r fallback=%r",
+            item.label_key,
+            item.id,
+            clipped,
+        )
+        return clipped
+    length = name_bytes(label)
+    if length > WECOM_MAX_NAME_BYTES:
+        raise MenuValidationError(
+            f"{item.id}: menu name {label!r} is {length} bytes "
+            f"(wecom limit {WECOM_MAX_NAME_BYTES}); shorten label_key {item.label_key!r}"
+        )
+    return label
 
 
 def _check_url(value: str, field_name: str) -> None:

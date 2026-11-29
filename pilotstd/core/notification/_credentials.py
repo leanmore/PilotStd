@@ -22,6 +22,16 @@ SYSTEM_DEFAULT_USER_ID = 1
 MASKED_VALUE = "***"
 
 
+def normalize_credential_values(data: dict[str, Any]) -> dict[str, str]:
+    """渠道凭证值统一去首尾空白（保留数字字符串，如 `agentid=" 1000002"` → `"1000002"`）。
+
+    生产实测（A-27）：配置值带前导/尾随空格会被拼进 OAuth/菜单 URL，触发
+    “URL 含非法字符”并把菜单同步打成 500。**读取与写入共用这一个归一函数**：
+    读取时即时归一（DB 里的存量脏值无需立刻改库也能正常使用），写入时落库即干净。
+    """
+    return {str(k): (v.strip() if isinstance(v, str) else str(v)) for k, v in data.items()}
+
+
 class CredentialHelper:
     """用户渠道凭证读写。
 
@@ -79,7 +89,9 @@ class CredentialHelper:
             ch_name = row["channel"] if isinstance(row, dict) else row[0]
             try:
                 cred_raw = row["credentials"] if isinstance(row, dict) else row[1]
-                result[ch_name] = self._decrypt_credentials(cred_raw, user_id, ch_name)
+                decrypted = self._decrypt_credentials(cred_raw, user_id, ch_name)
+                # 读取即归一：DB 存量值（如 `agentid=" 1000002"`）无需改库也能正确使用
+                result[ch_name] = normalize_credential_values(decrypted)
             except Exception:
                 logger.warning("解密渠道 %s 凭证失败，跳过", ch_name)
         return result
@@ -95,7 +107,9 @@ class CredentialHelper:
         # 兼容行对象与元组两种取值方式
         cred_raw = row["credentials"] if isinstance(row, dict) else row[0]
         try:
-            return self._decrypt_credentials(cred_raw, user_id, channel)
+            decrypted = self._decrypt_credentials(cred_raw, user_id, channel)
+            # 读取即归一（与 set_channel 写入口径一致）：空格不进 URL/请求参数
+            return normalize_credential_values(decrypted)
         except Exception:
             logger.warning("解密渠道 %s 凭证失败", channel)
             return None
@@ -161,7 +175,8 @@ class CredentialHelper:
                 )
 
         existing = self.get_channel(user_id, channel) or {}
-        merged: dict[str, str] = {k: str(v) for k, v in existing.items()}
+        # 存量值读取时已归一；这里保证既有替身/异常实现返回的脏值也不会被回写放大
+        merged: dict[str, str] = normalize_credential_values(existing)
         for k, v in credentials.items():
             if k == "enabled":
                 merged[k] = "true" if v else "false"
@@ -172,7 +187,8 @@ class CredentialHelper:
                     merged.pop(k, None)
                 continue
             else:
-                merged[k] = str(v)
+                # 保存即归一（A-27：`agentid=" 1000002"` 这类手滑空格不落库）
+                merged[k] = v.strip() if isinstance(v, str) else str(v)
         plain = _json.dumps(merged, ensure_ascii=False)
         encrypted = self._fernet.encrypt(plain.encode()).decode()
         self._db.execute(

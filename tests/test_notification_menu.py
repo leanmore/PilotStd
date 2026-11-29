@@ -53,8 +53,8 @@ def test_wecom_menu_payload_and_limits() -> None:
     assert "/menu/create" in calls[-1][1]
     assert "agentid=1000001" in calls[-1][1]
     assert calls[-1][2]["button"][0]["type"] == "view"
-    # A-27 第一期：`view` 的相对路由先复用 `_links` 拼成绝对地址再下发
-    assert calls[-1][2]["button"][0]["url"] == "https://std.example.com/task"
+    # A-27 第二期：`view` 相对路由规范为 `/<web_base>/<route>?from=wecom&menu=<id>`（参数在 hash 内）
+    assert calls[-1][2]["button"][0]["url"] == "https://std.example.com/task?from=wecom&menu=task"
     assert calls[-1][2]["button"][2]["type"] == "click"
     assert calls[-1][2]["button"][2]["key"] == "menu:more"
 
