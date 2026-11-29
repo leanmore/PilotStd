@@ -110,6 +110,10 @@ const routes = [
     titleKey: 'nav.scheduler', icon: 'pi pi-clock', color: 'var(--text-dim)',
     showInSidebar: true, sidebarOrder: 10, permission: 'admin',
   } },
+  { path: '/monitor/tasks', component: () => import('./views/MonitorTasksView.vue'), meta: {
+    titleKey: 'nav.monitor_tasks', icon: 'pi pi-chart-bar', color: 'var(--text-dim)',
+    showInSidebar: true, sidebarOrder: 10.5, permission: 'admin',
+  } },
   { path: '/quality', component: () => import('./views/QualityView.vue'), meta: { permission: 'admin' } },
   { path: '/backup', component: () => import('./views/BackupView.vue'), meta: { permission: 'admin' } },
   { path: '/resources', component: () => import('./views/SystemResources.vue'), meta: { permission: 'admin' } },

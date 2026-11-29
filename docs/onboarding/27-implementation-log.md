@@ -1685,3 +1685,27 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - **风险/遗留**：恢复通知依赖"告警后仍有投递流量"才能观察到（渠道完全无新消息时不会自动探测恢复）；
   日常桶聚合摘要用 `msg.body`/标题代替渲染首行（渠道渲染差异由聚合器 blocks 保留兜底）。
 
+## 2026-11-29 后台任务可观测性（feat(monitor)，v0.228.0）
+
+- **背景**：个人自用部署下"任务跑没跑、卡在哪、失败几次"只能翻容器日志；v47 执行历史只记
+  任务名/结果/结束时间，无法回答开始时间、触发方式与跳过语义。
+- **改动**：v78 迁移重建 `task_execution_history`（放宽 `status` 允许 `skipped`、补 `trigger`，
+  历史行回填 `cron`；`started_at` v47 已有）；`task_status.capture_task_error` 统一记录
+  开始/结束时间、耗时、触发方式（`cron`/`manual`/`startup`）与 ≤1000 字符错误摘要，
+  `validity_check`/`auto_backup` 改用 `observe_task_error` 纳入观测（保留原异常链路）；
+  挂载保护跳过、备份业务失败分别落 `skipped`/`error`；手动备份演练入口用
+  `observe_task_run(..., trigger="manual")` 记录。新增 `pilotstd/monitor/task_health.py`
+  停滞检测（预期周期优先由 APScheduler 触发器推导；`now - 最近成功 > 周期×1.5` 判超期、
+  连续失败 ≥3 判停滞；只报告不重启）与只读 API `/api/monitor/task-runs`、
+  `/api/monitor/task-health`；新增 Web 只读面板 `/monitor/tasks`（展开看最近 5 次记录、三语）。
+- **测试**：`tests/test_monitor_task_runs.py`（38 例：v78 迁移/回填、记录写入/异常/跳过/手动、
+  停滞规则、API 分页与鉴权）；前端 `MonitorTasksView.test.ts` + `monitorTasks.test.ts`（8 例）
+  与 `router.test.ts` 路由清单；既有 monitor/scheduler/task_history 测试零回归。
+- **文档/门禁**：`core.md`（子模块数 151、schema v78、可观测性契约）、新增
+  `docs/architecture/modules/monitor.md`、`CHANGELOG`；G-052 计数联动（路由 144 /
+  route×method 161 / 迁移模块 34）、`generate_capabilities.py` 重生成。
+- **回滚**：只读能力，回滚 = 还原本批 commit；v78 迁移已放宽约束且保留全部历史行，
+  单独回滚代码不会破坏旧表（新列/`skipped` 对旧读取方无影响）。
+- **遗留风险**：多进程部署时非调度器 worker 健康页标 `registered=false`（不误报但不显示
+  预期周期）；每分钟任务历史约保留 33 小时（30 天窗口内统计足够）；"data_reconcile" 不在
+  本仓调度注册表，未纳入（清单以 `docker/scheduler.py` 实测为准）。

@@ -1,7 +1,7 @@
 # 18 · 全表 Schema 与迁移清单
 
 > 来源：`C:\Temp\pilotstd_live_logs\prebatch.bak` 的 `sqlite_master` / `PRAGMA table_info`，2026-11-07 只读实测。
-> 当前 schema **v77**；迁移可解析业务表 **46 张**；SQLite 实测业务表 **48 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **33 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
+> 当前 schema **v78**；迁移可解析业务表 **46 张**；SQLite 实测业务表 **48 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **34 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
 
 ## 一、表清单（历史快照 41 个表，非现行；当前口径见上文）
 
@@ -65,7 +65,7 @@
 
 > 裁决：P2-01 选 B——**不删列**，只标 deprecated；删列需 v77 迁移 + 维护窗口，未来确认“永久废弃”再评估。
 
-## 二、迁移模块（32 个文件 / 76 个版本）
+## 二、迁移模块（34 个文件 / 78 个版本）
 
 | # | 文件 | 注册版本 | 说明 |
 |---|---|---|---|
@@ -100,12 +100,15 @@
 | 29 | `_migrate_v73_normalize_timestamps.py` | 73 | v73：把历史表中的裸时间字符串规范为 ISO 8601 带时区偏移量。 |
 | 30 | `_migrate_v74_repair_validity_keys.py` | 74 | v74：修复 standard_validity 前导空格/缺代号畸形键；冲突合并、无匹配保留、幂等。 |
 | 31 | `_migrate_v75_validity_queue.py` | 75 | v75：补建 validity_check_queue（选中文件检查队列）。 |
+| 32 | `_migrate_v76_validity_check_log.py` | 76 | v76：补建 validity_check_log（时效性检查病历，查询结果/失败原因落盘）。 |
+| 33 | `_migrate_v77_download_capability.py` | 77 | v77：建 download_site / download_type / site_download_capability 三表并幂等 seed 下载能力规则。 |
+| 34 | `_migrate_v78_task_run_observability.py` | 78 | v78：task_execution_history 放宽 status（允许 skipped）、补 trigger 列并回填历史行为 cron。 |
 
 ## 三、迁移链要点
 
 - `_schema_version` 记录 `version` + `checksum`；迁移函数源码受 P-106 约束，不可改已执行迁移。
 - 迁移文件不是“一版一个文件”：`_migrate_v16_v49.py` 一个文件注册了多个版本；按版本号看，不按文件数看。
-- 最近六项：v70 language/foreign_name；v71 notification user_id；v72 公告标准号归一化；v73 时间字符串 ISO 化；v74 validity 畸形键修复；v75 选中文件检查队列。
+- 最近六项：v73 时间字符串 ISO 化；v74 validity 畸形键修复；v75 选中文件检查队列；v76 检查病历；v77 下载能力三表；v78 任务执行可观测性。
 - 新增迁移必须带幂等/断言/回滚说明；生产执行前先 dry-run + 备份。
 
 ## 四、与文档的关系

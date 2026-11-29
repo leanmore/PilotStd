@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, ValidationError
 from pilotstd.core.audit import get_current_user_id as audit_actor_id
 from pilotstd.core.audit import write_audit
 from pilotstd.core.notification.security_notifier import client_ip
+from pilotstd.core.task_status import mark_task_failed, observe_task_run
 from pilotstd.manager.backup_drill import default_report_path, read_last_report, run_backup_drill
 
 from ..auth import require_role
@@ -115,12 +116,17 @@ def run_backup_drill_now(request: Request, mgr=Depends(get_manager_dep)):
     from_ip = client_ip(request)
     db_path = mgr.db.path
     try:
-        report = run_backup_drill(
-            db_path,
-            notification_mgr=getattr(mgr, "notification_mgr", None),
-            report_path=default_report_path(db_path),
-            trigger="manual",
-        )
+        # 手动触发同样进入任务执行历史（`trigger=manual`），失败也要留痕
+        with observe_task_run("backup_drill", trigger="manual"):
+            report = run_backup_drill(
+                db_path,
+                notification_mgr=getattr(mgr, "notification_mgr", None),
+                report_path=default_report_path(db_path),
+                trigger="manual",
+            )
+            if not report.get("ok"):
+                # 演练返回失败（未抛异常）时落库 `error`，而不是伪装成成功
+                mark_task_failed(str(report.get("reason") or "backup drill failed"))
     except Exception as e:
         logger.exception("备份演练手动触发失败")  # i18n-allow: 内部运维日志
         write_audit(

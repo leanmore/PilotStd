@@ -1,0 +1,265 @@
+<script setup lang="ts">
+/**
+ * MonitorTasksView — 后台任务可观测性只读面板（/monitor/tasks）。
+ *
+ * 数据来源（均为只读端点）：
+ * - `GET /api/monitor/task-health`：每任务最近状态 / 成功率 / 连续失败 / 停滞标记；
+ * - `GET /api/monitor/task-runs`：展开某任务后取最近 N 次执行记录。
+ *
+ * 安全边界：本页没有任何写操作，不提供手动触发；停滞只做展示，不自动重启任务。
+ */
+defineOptions({ name: 'MonitorTasksView' })
+
+import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import Column from 'primevue/column'
+import Badge from 'primevue/badge'
+import { getTaskHealth, getTaskRuns } from '@/api/monitorTasks'
+import type { TaskHealthItem, TaskRunItem } from '@/api/monitorTasks'
+import type { RouteTag } from '@/types/route-tag'
+import { useAppToast } from '@/composables/useAppToast'
+import AppButton from '@/components/ui/AppButton.vue'
+import AppCard from '@/components/ui/AppCard.vue'
+import AppLoading from '@/components/ui/AppLoading.vue'
+import AppTable from '@/components/ui/AppTable.vue'
+import PageContainer from '@/components/ui/PageContainer.vue'
+
+/** 路由标签：切换页面时由 http 层精确取消本页未完成请求 */
+const ROUTE_TAG = '/monitor/tasks' as RouteTag
+/** 展开行展示的最近记录条数 */
+const RUNS_LIMIT = 5
+
+const { t } = useI18n()
+const notify = useAppToast()
+
+const tasks = ref<TaskHealthItem[]>([])
+const loading = ref(false)
+const expandedRows = ref<Record<string, boolean>>({})
+const runsByTask = ref<Record<string, TaskRunItem[]>>({})
+const runsLoading = ref<Record<string, boolean>>({})
+
+// 状态 / 触发方式 / 停滞原因一律走显式 key 映射，避免动态拼接 key 无法被 i18n 检查覆盖
+const STATUS_KEY: Record<string, string> = {
+  success: 'monitor_tasks.status.success',
+  failed: 'monitor_tasks.status.failed',
+  skipped: 'monitor_tasks.status.skipped',
+  unknown: 'monitor_tasks.status.unknown',
+}
+const TRIGGER_KEY: Record<string, string> = {
+  cron: 'monitor_tasks.trigger.cron',
+  manual: 'monitor_tasks.trigger.manual',
+  startup: 'monitor_tasks.trigger.startup',
+}
+const REASON_KEY: Record<string, string> = {
+  overdue: 'monitor_tasks.reason.overdue',
+  consecutive_failures: 'monitor_tasks.reason.consecutive_failures',
+  never_run: 'monitor_tasks.reason.never_run',
+}
+
+/** 状态文案（无历史记录时显示「未执行」） */
+const statusLabel = (status?: string | null): string =>
+  status ? t(STATUS_KEY[status] ?? 'monitor_tasks.status.unknown') : t('monitor_tasks.status.never')
+
+/** 状态徽标语义色 */
+const statusSeverity = (status?: string | null): string => {
+  if (status === 'success') return 'success'
+  if (status === 'failed') return 'danger'
+  if (status === 'skipped') return 'warn'
+  return 'secondary'
+}
+
+/** 触发方式文案 */
+const triggerLabel = (trigger?: string | null): string =>
+  t(TRIGGER_KEY[trigger ?? ''] ?? 'monitor_tasks.trigger.unknown')
+
+/** 停滞原因文案（多个原因用逗号连接） */
+const reasonsLabel = (task: TaskHealthItem): string => {
+  if (!task.reasons?.length) return '-'
+  return task.reasons.map((code) => t(REASON_KEY[code] ?? 'monitor_tasks.reason.unknown')).join(', ')
+}
+
+/** 时间展示：本地化；空值显示占位符 */
+const formatTime = (iso?: string | null): string =>
+  iso ? new Date(iso).toLocaleString() : '-'
+
+/** 耗时展示：毫秒；空值显示占位符 */
+const formatDuration = (ms?: number | null): string =>
+  ms === null || ms === undefined ? '-' : `${ms} ms`
+
+/** 成功率展示：百分比；无执行记录显示占位符 */
+const formatRate = (rate?: number | null): string =>
+  rate === null || rate === undefined ? '-' : `${Math.round(rate * 100)}%`
+
+/** 加载健康度（首屏 + 手动刷新） */
+const loadHealth = async (): Promise<void> => {
+  loading.value = true
+  try {
+    const resp = await getTaskHealth({ routeTag: ROUTE_TAG })
+    tasks.value = resp.data.tasks ?? []
+  } catch (e) {
+    console.error('load task health failed:', e) // i18n-allow: 开发者日志
+    notify.error({ key: 'monitor_tasks.load_failed' })
+  } finally {
+    loading.value = false
+  }
+}
+
+/** 展开行时按任务懒加载最近执行记录（同一任务只取一次） */
+const loadRuns = async (taskId: string): Promise<void> => {
+  if (runsByTask.value[taskId]) return
+  runsLoading.value = { ...runsLoading.value, [taskId]: true }
+  try {
+    const resp = await getTaskRuns({ task_id: taskId, limit: RUNS_LIMIT }, { routeTag: ROUTE_TAG })
+    runsByTask.value = { ...runsByTask.value, [taskId]: resp.data.items ?? [] }
+  } catch (e) {
+    console.error('load task runs failed:', e) // i18n-allow: 开发者日志
+    notify.error({ key: 'monitor_tasks.runs_failed' })
+  } finally {
+    runsLoading.value = { ...runsLoading.value, [taskId]: false }
+  }
+}
+
+/** DataTable 行展开事件：按需拉取该任务历史 */
+const onRowExpand = (event: { data?: TaskHealthItem }): void => {
+  const taskId = event?.data?.task_id
+  if (taskId) void loadRuns(taskId)
+}
+
+onMounted(loadHealth)
+</script>
+
+<template>
+  <PageContainer :max-width="1200" :title="t('monitor_tasks.title')">
+    <AppCard>
+      <template #content>
+        <div class="toolbar">
+          <span class="hint">{{ t('monitor_tasks.hint') }}</span>
+          <AppButton
+            icon="pi pi-refresh"
+            :label="t('monitor_tasks.refresh')"
+            size="s"
+            type="ghost"
+            :loading="loading"
+            @click="loadHealth"
+          />
+        </div>
+
+        <AppLoading
+          v-if="loading && tasks.length === 0"
+          variant="skeleton"
+          :rows="6"
+          :label="t('monitor_tasks.loading')"
+        />
+        <AppTable
+          v-else
+          v-model:expanded-rows="expandedRows"
+          :value="tasks"
+          data-key="task_id"
+          striped-rows
+          size="small"
+          :loading="loading"
+          @row-expand="onRowExpand"
+        >
+          <Column expander />
+          <Column field="task_id" :header="t('monitor_tasks.col_task')" />
+          <Column :header="t('monitor_tasks.col_last_status')">
+            <template #body="{ data }">
+              <Badge :value="statusLabel(data.last_status)" :severity="statusSeverity(data.last_status)" />
+            </template>
+          </Column>
+          <Column :header="t('monitor_tasks.col_last_run')">
+            <template #body="{ data }">{{ formatTime(data.last_run_at) }}</template>
+          </Column>
+          <Column :header="t('monitor_tasks.col_duration')">
+            <template #body="{ data }">{{ formatDuration(data.avg_duration_ms) }}</template>
+          </Column>
+          <Column :header="t('monitor_tasks.col_success_rate')">
+            <template #body="{ data }">{{ formatRate(data.success_rate) }}</template>
+          </Column>
+          <Column field="consecutive_failures" :header="t('monitor_tasks.col_failures')" />
+          <Column :header="t('monitor_tasks.col_stalled')">
+            <template #body="{ data }">
+              <Badge
+                :value="data.stalled ? t('monitor_tasks.stalled_yes') : t('monitor_tasks.stalled_no')"
+                :severity="data.stalled ? 'danger' : 'success'"
+              />
+            </template>
+          </Column>
+          <Column :header="t('monitor_tasks.col_reasons')">
+            <template #body="{ data }">{{ reasonsLabel(data) }}</template>
+          </Column>
+          <Column :header="t('monitor_tasks.col_next_run')">
+            <template #body="{ data }">{{ formatTime(data.next_run_at) }}</template>
+          </Column>
+
+          <template #expansion="slotProps">
+            <div class="runs">
+              <div class="runs-title">{{ t('monitor_tasks.recent_title', { n: RUNS_LIMIT }) }}</div>
+              <AppLoading
+                v-if="runsLoading[slotProps.data.task_id]"
+                variant="inline"
+                size="s"
+                :label="t('monitor_tasks.loading')"
+              />
+              <AppTable
+                v-else
+                :value="runsByTask[slotProps.data.task_id] ?? []"
+                size="small"
+              >
+                <Column :header="t('monitor_tasks.col_trigger')">
+                  <template #body="{ data }">{{ triggerLabel(data.trigger) }}</template>
+                </Column>
+                <Column :header="t('monitor_tasks.col_started')">
+                  <template #body="{ data }">{{ formatTime(data.started_at) }}</template>
+                </Column>
+                <Column :header="t('monitor_tasks.col_finished')">
+                  <template #body="{ data }">{{ formatTime(data.finished_at) }}</template>
+                </Column>
+                <Column :header="t('monitor_tasks.col_duration')">
+                  <template #body="{ data }">{{ formatDuration(data.duration_ms) }}</template>
+                </Column>
+                <Column :header="t('monitor_tasks.col_result')">
+                  <template #body="{ data }">
+                    <Badge :value="statusLabel(data.result)" :severity="statusSeverity(data.result)" />
+                  </template>
+                </Column>
+                <Column :header="t('monitor_tasks.col_error')">
+                  <template #body="{ data }">{{ data.error_summary || '-' }}</template>
+                </Column>
+              </AppTable>
+              <div
+                v-if="!runsLoading[slotProps.data.task_id] && !(runsByTask[slotProps.data.task_id] ?? []).length"
+                class="hint"
+              >
+                {{ t('monitor_tasks.no_runs') }}
+              </div>
+            </div>
+          </template>
+        </AppTable>
+      </template>
+    </AppCard>
+  </PageContainer>
+</template>
+
+<style scoped>
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-bottom: var(--space-16);
+}
+.hint {
+  color: var(--text-secondary);
+  font-size: var(--font-size-13);
+}
+.runs {
+  padding: var(--space-8) var(--space-12);
+}
+.runs-title {
+  color: var(--text-secondary);
+  font-size: var(--font-size-12);
+  margin-bottom: var(--space-8);
+}
+</style>

@@ -4,7 +4,7 @@
 from typing import Any, Callable
 
 # 当前期望的表结构版本号（每次新增迁移+1）
-CURRENT_SCHEMA_VERSION = 77  # v77: download_site / download_type / site_download_capability（下载能力三表）
+CURRENT_SCHEMA_VERSION = 78  # v78: task_execution_history 增加 started_at/trigger（任务可观测性；v77 为下载能力三表）
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

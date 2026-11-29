@@ -22,7 +22,8 @@
     "notification_logs": "通知記錄",
     "standards_status": "標準狀態",
     "scheduler": "排程器",
-    "settings": "設定"
+    "settings": "設定",
+    "monitor_tasks": "任務監控"
   },
   "action": {
     "scan_index": "掃描索引"
@@ -1233,6 +1234,51 @@
         "sat": "六",
         "sun": "日"
       }
+    }
+  },
+  "monitor_tasks": {
+    "title": "任務監控",
+    "hint": "唯讀面板：顯示背景任務最近執行結果與停滯狀態，不會自動重啟任務。",
+    "refresh": "重新整理",
+    "loading": "載入中",
+    "load_failed": "載入任務監控失敗",
+    "runs_failed": "載入執行記錄失敗",
+    "col_task": "任務",
+    "col_last_status": "最近結果",
+    "col_last_run": "最近執行",
+    "col_duration": "平均耗時",
+    "col_success_rate": "成功率",
+    "col_failures": "連續失敗",
+    "col_stalled": "停滯",
+    "col_reasons": "停滯原因",
+    "col_next_run": "下次執行",
+    "col_trigger": "觸發方式",
+    "col_started": "開始時間",
+    "col_finished": "結束時間",
+    "col_result": "結果",
+    "col_error": "錯誤摘要",
+    "recent_title": "最近 {n} 次執行記錄",
+    "no_runs": "暫無執行記錄",
+    "stalled_yes": "停滯",
+    "stalled_no": "正常",
+    "status": {
+      "success": "成功",
+      "failed": "失敗",
+      "skipped": "跳過",
+      "unknown": "未知",
+      "never": "未執行"
+    },
+    "trigger": {
+      "cron": "定時",
+      "manual": "手動",
+      "startup": "啟動補跑",
+      "unknown": "未知"
+    },
+    "reason": {
+      "overdue": "逾期未成功",
+      "consecutive_failures": "連續失敗",
+      "never_run": "從未執行",
+      "unknown": "未知"
     }
   }
 }

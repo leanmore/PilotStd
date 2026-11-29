@@ -5,17 +5,8 @@
 | 模块路径 | `pilotstd/core/` |
 | G-031 映射 | `pilotstd/core/`（2026-09-25 落地：`DOC_SYNC_MAP` 已含该条，改任何 core 文件都会要求同步本文件） |
 | 核心类 | `Database` / `ConfigManager` / `CacheManager` / `NotificationManager` |
-| 子模块数 | 150 个 `.py`（2026-11-29 数据完整性周巡检新增 `notification/_builders_monitor.py`（数据对账告警构建器）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
-
-| 子模块数 | 145 个 `.py`（2026-11-29 新增 `notification/_builders_backup_drill.py`（备份可恢复性演练通知，复用 `auto_backup` 事件的 `mode=drill` 分支）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
-
-| 子模块数 | 147 个 `.py`（2026-11-29 通知颗粒度批次新增 `notification/_builders_archive.py`（归档族构建器）与 `notification/_builders_system_health.py`（投递健康族构建器），均从既有构建器拆出以守 G-049；更早：2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-29**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
-| Schema 版本 | `CURRENT_SCHEMA_VERSION = 76`（`db/_constants.py`；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
-
-| 子模块数 | 147 个 `.py`（2026-11-29 新增 `db/_migrate_v77_download_capability.py`（下载能力三表，见 `docs/reference/download-pipeline.md` §9）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
-
-| 子模块数 | 147 个 `.py`（2026-11-29 新增 `notification/_builders_backup_drill.py`（备份可恢复性演练通知，复用 `auto_backup` 事件的 `mode=drill` 分支）与 `db/_migrate_v77_download_capability.py`（下载能力三表 v77）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
-| Schema 版本 | `CURRENT_SCHEMA_VERSION = 77`（`db/_constants.py`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
+| 子模块数 | 151 个 `.py`（2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-29**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+| Schema 版本 | `CURRENT_SCHEMA_VERSION = 78`（`db/_constants.py`；v78＝`task_execution_history` 补 `started_at`/`trigger` 并放宽 `status` 允许 `skipped`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
 | 状态 | 活跃 |
 
 ## 模块职责
@@ -32,7 +23,7 @@ pilotstd/core/
 │   ├── migrations.py          # 迁移注册表（装饰器 migration(N) 注册，按版本顺序执行）
 │   ├── _constants.py          # CURRENT_SCHEMA_VERSION + MIGRATIONS 字典
 │   ├── _migration_checksum.py # 迁移校验和（防篡改/防回潮；三级：通过/自愈/阻断）
-│   └── _migrate_*.py          # v2~v77 各版本迁移实现（大版本拆分独立文件，控 G-010）
+│   └── _migrate_*.py          # v2~v78 各版本迁移实现（大版本拆分独立文件，控 G-010）
 │                              # 分段文件：_migrate_v2_v15 / _v16_v49 / _v31_plus /
 │                              # _v37_plus / _v44 / _v50 ~ _v60（最新 v60 删 user_favorites 死列）
 │
@@ -704,7 +695,8 @@ pilotstd/core/
 - 缺旧值时用 `Status.UNKNOWN.value`，不得写死“未知”字面量——`#32-B` 收敛守卫
   （`tests/unit/core/test_status_convergence.py`）会扫出裸状态字面量并红灯。
 
-- 2026-11-19：alidity_replacement.is_backward_replacement() 判定年份倒退的 superseded_by（如 GB 30871-2022→2014 的“代替旧号”被误当新标准），避免降级替代通知。
+- 2026-11-19：
+alidity_replacement.is_backward_replacement() 判定年份倒退的 superseded_by（如 GB 30871-2022→2014 的“代替旧号”被误当新标准），避免降级替代通知。
 
 - 2026-11-19：A-45 dry-run——`notification.dry_run=true` 时 `send_event` 只写日志不投递。
 
@@ -742,7 +734,8 @@ pilotstd/core/
 
 ## 注释语言警告清零（V-17 收口，2026-11-21）
 
-- config/defaults.py、ile_utils.py 内三处注释里的裸英文词改为中文表述，check_g_012_comment_density 全仓 0 阻断 0 警告。
+- config/defaults.py、
+ile_utils.py 内三处注释里的裸英文词改为中文表述，check_g_012_comment_density 全仓 0 阻断 0 警告。
 
 ## 时效性 last_status 初始化（U-1，2026-11-21）
 
@@ -1121,7 +1114,8 @@ P1-5 复核（`docs/plans/2026-11-25-p1-unknown-refresh.md` §5.1/§5.3）暴露
 必须 http(s) 绝对地址且非回环），Web 设置页新增「站内访问地址」输入框（三语）。
 
 **2026-11-26 补记（0.209.1）**：纯文本模式的「点击查看」链接来源为 message.link **或** actions 里
-iew_detail/open_logs 的 rgs.url（多数事件只有 actions）——修复首版纯文本无链接的问题。
+
+iew_detail/open_logs 的 rgs.url（多数事件只有 actions）——修复首版纯文本无链接的问题。
 
 **2026-11-26 补记（0.209.2）**：真机截图暴露两处纯文本排版缺陷并修复 —— ① builder 的 ody 首行常等于标题
 ⇒ 	itle\nbody 标题重复；② 正文已带「详情：url」时再追加「点击查看」⇒ 链接重复。现做**标题首行去重**与
@@ -1217,3 +1211,69 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 表结构与行为矩阵见 `docs/reference/download-pipeline.md` §9；设计见
 `docs/plans/2026-11-29-download-capability-table-design.md`。迁移幂等（`IF NOT EXISTS` + `INSERT OR IGNORE`），
 重复执行不重复插行；不改动既有表，回滚只需保留/忽略未被读取的三表。
+
+## 后台任务可观测性（2026-11-29，v0.228.0）
+
+目标：个人自用部署下「任务跑没跑、卡在哪、失败几次」不再只能翻容器日志。本批为**读侧能力**，
+不新增任何手动触发端点，不自动重启任务。
+
+### 执行历史记录链路
+
+- `docker/scheduler.py::register_job_func()` 把注册表内**全部**任务包上观测装饰器：
+  普通任务走 `pilotstd/core/task_status.py::capture_task_error`（记录 + 异常上报）；
+  `validity_check` / `auto_backup` 保留既有独立异常链路，改用 `observe_task_error`
+  （只落库、不重复通知、异常原样抛出）。
+- 手动立即执行入口（如 `POST /api/maintenance/backup-drill/run`）用
+  `observe_task_run(task_id, trigger="manual")` 包裹，同样进入执行历史。
+- 记录字段：任务 id、触发方式（`cron` / `manual` / `startup`）、开始/结束时间、耗时毫秒、
+  结果（`success` / `error` / `skipped`）、错误摘要（统一截断 1000 字符）。
+  DB 中失败沿用历史值 `error`，读侧归一为 `failed`（老记录/老调用方零破坏）。
+- 跳过语义：`mark_task_skipped()` 用于「任务被主动跳过」（如 pending 缺失判定的挂载保护）；
+  `mark_task_failed()` 用于「正常返回但业务失败」（如备份返回 False）。
+
+### 数据模型（v78 迁移）
+
+`task_execution_history` 在执行历史表基础上补齐/放宽（不新建第二张历史表，避免双写与口径分裂）：
+
+| 列 | 说明 |
+|----|------|
+| `task_name` | 任务 id（如 `auto_scan`） |
+| `started_at` | 开始时间（UTC ISO 8601；老记录可能为空） |
+| `finished_at` | 结束时间（UTC ISO 8601） |
+| `duration_ms` | 耗时毫秒 |
+| `status` | `success` / `error` / `skipped`（v78 放宽 CHECK 约束） |
+| `error_message` | 错误摘要（≤1000 字符） |
+| `trigger` | `cron` / `manual` / `startup`（v78 新增，历史行回填 `cron`） |
+
+容量控制沿用既有清理策略：**30 天过期 + 每任务最多 2000 条**（每 10 次写入触发一次节流清理）。
+按每分钟任务估算，单任务保留约 33 小时；30 天窗口内健康统计足够，库不会无限增长。
+
+### 停滞检测（`pilotstd/monitor/task_health.py`，纯函数只读）
+
+- 预期周期：优先由 APScheduler 触发器推导（`IntervalTrigger.interval` / `CronTrigger` 采样两次
+  点火时间差），推导失败回退静态默认表；改 cron 配置后判定随真实周期变化。
+- 锚点：最近一次**成功**结束时间；没有成功记录时退化为最近一次执行。
+- 判据：`now - 锚点 > 预期周期 × 1.5` ⇒ 超期（`overdue`）；连续失败 ≥3 次 ⇒
+  `consecutive_failures`；注册在案但无任何记录 ⇒ `never_run`。
+- 输出：每任务最近状态、成功率（成功 /（成功+失败），跳过不计入分母）、连续失败数、
+  平均耗时、停滞标记与原因码；**只报告，不自动重启任务**。
+- 多进程部署时只有持有调度器锁的 worker 有任务快照；无快照的 worker 把任务标为
+  `registered=false`，不误报停滞、也不隐藏历史。
+
+### 只读 API（admin 鉴权）
+
+| 端点 | 说明 |
+|------|------|
+| `GET /api/monitor/task-runs?task_id=&limit=&offset=` | 执行历史分页；`limit` 1~100（默认 20），`offset` ≥0；返回 `{total, limit, offset, items}`，item 含原始 `status` 与归一 `result` |
+| `GET /api/monitor/task-health` | 每任务健康摘要；返回 `{generated_at, overdue_factor, failure_threshold, window_days, tasks}` |
+
+实现位置：`docker/api/monitor.py`；前端只读面板 `/monitor/tasks`（`web/src/views/MonitorTasksView.vue`）
+展示任务列表与可展开的最近 5 次执行记录，三语文案、App* 组件。
+
+### 边界与契约
+
+- 本批**无写端点**：不提供「立即执行 / 重启 / 清理历史」按钮，历史清理由调度器节流自动完成。
+- 记录写入失败只记日志，不影响任务本身返回；通知失败与执行记录解耦（不重复上报）。
+- 契约测试：`tests/test_monitor_task_runs.py`（38 例：v78 迁移与历史回填、成功/异常/跳过/手动
+  记录、停滞规则、API 分页与鉴权）；前端 `web/src/views/MonitorTasksView.test.ts`
+  + `web/src/api/monitorTasks.test.ts`（8 例）。
