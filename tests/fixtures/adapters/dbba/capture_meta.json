@@ -1,0 +1,16 @@
+{
+ "cases": {
+  "search_db11_1000": {
+   "file": "search_db11_1000.json",
+   "url": "https://dbba.sacinfo.org.cn/stdQueryList",
+   "http_status": 200,
+   "bytes": 1942,
+   "sha256": "03b656ed74e2db9afd2937b5d867232ee111b1e2903a9886ee87d6fadf8e7bb0",
+   "keyword": "DB11/T 1000",
+   "kind": "json",
+   "note": "搜索 API（JSON records[] / total）",
+   "captured_at": "2026-11-29T07:24:50+00:00"
+  }
+ },
+ "site": "dbba"
+}

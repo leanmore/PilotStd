@@ -259,3 +259,8 @@ A: `--required-only` 参数仅检查 `required` 级别能力。CI 也仅对 `req
 
 > v2.79（2026-11-24）：方向C 批次5续 —— 4 处批量/并发改造 + G-27 可诊断性 +
 > 批次4 台账收口（A-42 关闭 / V-3 转接受 / 12 条保留观察 / 8 处漂移订正）。
+
+> v2.80（2026-11-29）：登记适配器解析契约快照抓取脚本（`scripts/ops/capture_adapter_fixtures.py`，
+> 非门禁、默认离线、`--live` 才联网）；`gates.md` 执行入口补一条非门禁说明，方案见
+> `docs/plans/2026-11-29-adapter-contract-snapshots.md`。
+

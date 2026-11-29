@@ -1,0 +1,16 @@
+{
+ "cases": {
+  "search_api_610": {
+   "file": "search_api_610.json",
+   "url": "https://platform.cloud.coveo.com/rest/search/v2?organizationId=americanpetroleuminstituteproductionafn6944o",
+   "http_status": 200,
+   "bytes": 2882,
+   "sha256": "c94beb475940879af9bc46e189be942eb715727bfa89f8e586d2544c0fa3c269",
+   "keyword": "API STD 610",
+   "kind": "json",
+   "note": "搜索 API（Coveo results[].raw）",
+   "captured_at": "2026-11-29T07:24:54+00:00"
+  }
+ },
+ "site": "api_webstore"
+}

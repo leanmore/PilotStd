@@ -1,0 +1,2086 @@
+{
+ "count": 10000,
+ "count_new": {
+  "value": 10000,
+  "relation": "gte"
+ },
+ "next": "/standards/?page=2",
+ "results": [
+  {
+   "yf001": "7b008b838d9a085aa40d0c1c85300a0e",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 35081-2018",
+   "yf100": "GB/T 35081-2018",
+   "a298": "机械安全 GB/T 16855.1与GB/T 15706的关系",
+   "a301": "机械安全 GB/T 16855.1与GB/T 15706的关系",
+   "a302": "Safety of machinery—Relationship of GB/T 16855.1 to GB/T 15706",
+   "a825": "J09",
+   "a825name": "卫生、安全、劳动保护",
+   "a826": "13.110",
+   "a826name": "机械安全",
+   "country_name": "中国",
+   "a101": "2018-05-14",
+   "publicyear": 2018,
+   "a205": "2018-12-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "8de3c823df1ecb4462dc9aacc1503b7c",
+     "lang_name": "中文(简体)",
+     "source_price": 33.0,
+     "payload": "E",
+     "a100pub": "GB/T 35081-2018",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 33.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "0fc8e3be3ce8212bf47ad10257d5c868",
+     "lang_name": "中文(简体)",
+     "source_price": 33.0,
+     "payload": "P",
+     "a100pub": "GB/T 35081-2018",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 33.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 1
+  },
+  {
+   "yf001": "a890fdd350de2d490d686766da313426",
+   "a000": "现行",
+   "a104": "CN-NB",
+   "a104name": "行业标准-能源",
+   "a100": "NB/T 35081-2016",
+   "yf100": "NB/T 35081-2016",
+   "a298": "水电工程金属结构涂层强度拉开法测试规程",
+   "a301": "水电工程金属结构涂层强度拉开法测试规程",
+   "a302": "Pull-off testing specification for coating strength of metal structure in hydropower engineering",
+   "a825": "K55",
+   "a825name": "水轮机及其辅助设备",
+   "a826": "27.140",
+   "a826name": "水力工程",
+   "country_name": "中国",
+   "a101": "2016-01-07",
+   "publicyear": 2016,
+   "a205": "2016-06-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "5c8bc5dfc7ecdc04795c0d04ff716546",
+     "lang_name": "中文(简体)",
+     "source_price": 15.0,
+     "payload": "P",
+     "a100pub": "NB/T 35081-2016",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "DOMESTIC_PUB",
+     "sale_price_rmb": 15.0,
+     "spec": "纸质版/3-7个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 1
+  },
+  {
+   "yf001": "d3ce143437d88ebc8491327a7a246aa9",
+   "a000": "未生效",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 48558-2026",
+   "yf100": "GB/T 48558-2026",
+   "a298": "职业健康安全管理体系GB/T 45001—2020实施通用指南",
+   "a301": "职业健康安全管理体系GB/T 45001—2020实施通用指南",
+   "a302": "Occupational health and safety management systems—General guidelines for the implementation of GB/T 45001—2020",
+   "a825": "C78",
+   "a825name": "安全卫生管理",
+   "a826": "13.100",
+   "a826name": "职业安全、工业卫生",
+   "country_name": "中国",
+   "a101": "2026-10-30",
+   "publicyear": 2026,
+   "a205": "2027-05-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "d3ce143437d88ebc8491327a7a246aa9",
+     "lang_name": "中文(简体)",
+     "payload": "U",
+     "a100pub": "GB/T 48558-2026",
+     "lang_id": "zh-CN",
+     "currency": null,
+     "site_code": "STDGOV_GB",
+     "spec": "询价购买",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 0
+  },
+  {
+   "yf001": "af294337a8a678b72eb9cf3c4d8d076a",
+   "a000": "未生效",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 48219-2026",
+   "yf100": "GB/T 48219-2026",
+   "a298": "城市和社区可持续发展 开发单位 实施 GB/T 40759指南",
+   "a301": "城市和社区可持续发展 开发单位 实施 GB/T 40759指南",
+   "a302": "Sustainable cities and communities—Project developers—Guidance for practical implementation of GB/T 40759",
+   "a825": "A00",
+   "a825name": "标准化、质量管理",
+   "a826": "13.020.20",
+   "a826name": "环境经济",
+   "country_name": "中国",
+   "a101": "2026-09-28",
+   "publicyear": 2026,
+   "a205": "2027-01-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "9a32b27c8f571cea0c993d757136af52",
+     "lang_name": "中文(简体)",
+     "source_price": 62.0,
+     "payload": "E",
+     "a100pub": "GB/T 48219-2026",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 62.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 0
+  },
+  {
+   "yf001": "8f39c25647af3afcfc04da134f19246c",
+   "a000": "未生效",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 27865-2026",
+   "yf100": "GB/T 27865-2026",
+   "a298": "危险货物包装　包装、中型散装容器、大包装　GB/T 19001的应用指南",
+   "a301": "危险货物包装　包装、中型散装容器、大包装　GB/T 19001的应用指南",
+   "a302": "Packaging for dangerous goods—Packagings, intermediate bulk containers and large packagings—Guidelines for the application of GB/T 19001",
+   "a825": "A80",
+   "a825name": "标志、包装、运输、贮存综合",
+   "a826": "13.300",
+   "a826name": "危险品防护",
+   "country_name": "中国",
+   "a101": "2026-09-28",
+   "publicyear": 2026,
+   "a205": "2027-04-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "296f2a815d505be2e854ff0e83a1889c",
+     "lang_name": "中文(简体)",
+     "source_price": 87.0,
+     "payload": "E",
+     "a100pub": "GB/T 27865-2026",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 87.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 0
+  },
+  {
+   "yf001": "d0442b6d88a710140735bdc3a6ef3e6b",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 39653-2020",
+   "yf100": "GB/T 39653-2020",
+   "a298": "在管理体系中使用GB/T 36000",
+   "a301": "在管理体系中使用GB/T 36000",
+   "a302": "Using GB/T 36000 in management systems",
+   "a825": "A02",
+   "a825name": "经济管理",
+   "a826": "03.100.01",
+   "a826name": "公司(企业)的组织和管理综合",
+   "country_name": "中国",
+   "a101": "2020-12-14",
+   "publicyear": 2020,
+   "a205": "2020-12-14",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "b4901e5ec8bdd4f3a753dc4f46fd963f",
+     "lang_name": "中文(简体)",
+     "source_price": 90.0,
+     "payload": "E",
+     "a100pub": "GB/T 39653-2020",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 90.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 1
+  },
+  {
+   "yf001": "4b7e2f1a7b3e90462136aad4302c1644",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 19027-2025",
+   "yf100": "GB/T 19027-2025",
+   "a298": "质量管理　GB/T 19001-2016的统计技术指南",
+   "a301": "质量管理　GB/T 19001-2016的统计技术指南",
+   "a302": "Quality management—Guidance on statistical techniques for GB/T 19001-2016",
+   "a825": "A00",
+   "a825name": "标准化、质量管理",
+   "a826": "03.120.10",
+   "a826name": "质量管理和质量保证",
+   "country_name": "中国",
+   "a101": "2025-05-30",
+   "publicyear": 2025,
+   "a205": "2025-05-30",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "4b7e2f1a7b3e90462136aad4302c1644",
+     "lang_name": "中文(简体)",
+     "source_price": 62.0,
+     "payload": "E",
+     "a100pub": "GB/T 19027-2025",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 62.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "db775cdab352266cd813f0f862fb6125",
+     "lang_name": "中文(简体)",
+     "source_price": 62.0,
+     "payload": "P",
+     "a100pub": "GB/T 19027-2025",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 62.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 0
+  },
+  {
+   "yf001": "73f9d93174c719e7ff825d46052a541f",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 33174-2022",
+   "yf100": "GB/T 33174-2022",
+   "a298": "资产管理 管理体系 GB/T 33173应用指南",
+   "a301": "资产管理 管理体系 GB/T 33173应用指南",
+   "a302": "Asset management—Management systems—Guidelines for the application of GB/T 33173",
+   "a825": "A00",
+   "a825name": "标准化、质量管理",
+   "a826": "03.100.01",
+   "a826name": "公司(企业)的组织和管理综合",
+   "country_name": "中国",
+   "a101": "2022-12-30",
+   "publicyear": 2022,
+   "a205": "2022-12-30",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "4d9ab8a44ddf29e0952f2e9e5a1e7795",
+     "lang_name": "中文(简体)",
+     "source_price": 82.0,
+     "payload": "E",
+     "a100pub": "GB/T 33174-2022",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 82.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "4204281e4da0ebe2f2fe601b3cd5b794",
+     "lang_name": "中文(简体)",
+     "source_price": 82.0,
+     "payload": "P",
+     "a100pub": "GB/T 33174-2022",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 82.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 1
+  },
+  {
+   "yf001": "0d32558866448da0d28368640ff0ebcf",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 43833-2024",
+   "yf100": "GB/T 43833-2024",
+   "a298": "协作业务关系管理体系　GB/T 40144实施指南",
+   "a301": "协作业务关系管理体系　GB/T 40144实施指南",
+   "a302": "Collaborative business relationship management systems—Guidelines on the implementation of GB/T 40144",
+   "a825": "A10",
+   "a825name": "商业、贸易、合同",
+   "a826": "03.100.01",
+   "a826name": "公司(企业)的组织和管理综合",
+   "country_name": "中国",
+   "a101": "2024-03-15",
+   "publicyear": 2024,
+   "a205": "2024-03-15",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "0d32558866448da0d28368640ff0ebcf",
+     "lang_name": "中文(简体)",
+     "source_price": 119.0,
+     "payload": "E",
+     "a100pub": "GB/T 43833-2024",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 119.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "088353709c4fb97562e8123d47472555",
+     "lang_name": "中文(简体)",
+     "source_price": 119.0,
+     "payload": "P",
+     "a100pub": "GB/T 43833-2024",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCBOOK",
+     "sale_price_rmb": 119.0,
+     "spec": "纸质版/2-5个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 0
+  },
+  {
+   "yf001": "4124771f4cbfd343d5ddd811f4b5e49e",
+   "a000": "未生效",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 30993-2026",
+   "yf100": "GB/T 30993-2026",
+   "a298": "测量、控制和实验室用电气设备的安全要求 GB/T 42125.1的符合性验证报告格式",
+   "a301": "测量、控制和实验室用电气设备的安全要求 GB/T 42125.1的符合性验证报告格式",
+   "a302": "Safety requirements for electrical equipment for measurement, control, and laboratory use—Conformity verification report for GB/T 42125.1",
+   "a825": "N09",
+   "a825name": "卫生、安全、劳动保护",
+   "a826": "19.080",
+   "a826name": "电工和电子试验",
+   "country_name": "中国",
+   "a101": "2026-09-28",
+   "publicyear": 2026,
+   "a205": "2027-04-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "70086b3b877652852ac4767cbb154d8b",
+     "lang_name": "中文(简体)",
+     "source_price": 174.0,
+     "payload": "E",
+     "a100pub": "GB/T 30993-2026",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 174.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 0
+  },
+  {
+   "yf001": "d7901818509ceb66645253737abd6598",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 41734.3-2022",
+   "yf100": "GB/T 41734.3-2022",
+   "a298": "动物射频识别 第3部分：符合GB/T 20563和GB/T 22334的射频识别标签性能评估",
+   "a301": "动物射频识别 第3部分：符合GB/T 20563和GB/T 22334的射频识别标签性能评估",
+   "a302": "Radiofrequency identification of animals—Part 3:Evaluation of performance of RFID transponders conforming with GB/T 20563 and GB/T 22334",
+   "a825": "B90",
+   "a825name": "农、林机械与设备综合",
+   "a826": "65.040.99",
+   "a826name": "有关农用建筑物和装置的其他标准",
+   "country_name": "中国",
+   "a101": "2022-10-12",
+   "publicyear": 2022,
+   "a205": "2022-10-12",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "f7b0cf33c3e2f26f873a219e387399ce",
+     "lang_name": "中文(简体)",
+     "source_price": 62.0,
+     "payload": "E",
+     "a100pub": "GB/T 41734.3-2022",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 62.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "a95f1078f54ce7d4b234754c67a2e633",
+     "lang_name": "中文(简体)",
+     "source_price": 62.0,
+     "payload": "P",
+     "a100pub": "GB/T 41734.3-2022",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 62.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 1
+  },
+  {
+   "yf001": "2d448f42c5f8935749d28d8e12b9098d",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 41734.4-2023",
+   "yf100": "GB/T 41734.4-2023",
+   "a298": "动物射频识别 第4部分：符合GB/T 20563和GB/T 22334的射频识别读写器性能评估",
+   "a301": "动物射频识别 第4部分：符合GB/T 20563和GB/T 22334的射频识别读写器性能评估",
+   "a302": "Radiofrequency identification of animals—Part 4:Evaluation of performance of RFID transceivers conforming with GB/T 20563 and GB/T 22334",
+   "a825": "B90",
+   "a825name": "农、林机械与设备综合",
+   "a826": "65.040.99",
+   "a826name": "有关农用建筑物和装置的其他标准",
+   "country_name": "中国",
+   "a101": "2023-03-17",
+   "publicyear": 2023,
+   "a205": "2023-10-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "730f1e247567413f27da463b7b3488ac",
+     "lang_name": "中文(简体)",
+     "source_price": 44.0,
+     "payload": "E",
+     "a100pub": "GB/T 41734.4-2023",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 44.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "feef065ba12b7f46c3a6a227c9ea06e7",
+     "lang_name": "中文(简体)",
+     "source_price": 44.0,
+     "payload": "P",
+     "a100pub": "GB/T 41734.4-2023",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 44.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 1
+  },
+  {
+   "yf001": "9788db2c63c05f337286a29756d0434f",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 31595-2025",
+   "yf100": "GB/T 31595-2025",
+   "a298": "安全与韧性 业务连续性管理体系 GB/T 30146使用指南",
+   "a301": "安全与韧性 业务连续性管理体系 GB/T 30146使用指南",
+   "a302": "Security and resilience—Business continuity management systems—Guidance on the use of GB/T 30146",
+   "a825": "A90",
+   "a825name": "社会公共安全综合",
+   "a826": "03.100.01",
+   "a826name": "公司(企业)的组织和管理综合",
+   "country_name": "中国",
+   "a101": "2025-10-05",
+   "publicyear": 2025,
+   "a205": "2026-02-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "0fbd118fe0e9e578ef819ba91647f2f7",
+     "lang_name": "中文(简体)",
+     "source_price": 93.0,
+     "payload": "E",
+     "a100pub": "GB/T 31595-2025",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 93.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "3aafd9a95411569d28192caeb01591fc",
+     "lang_name": "中文(简体)",
+     "source_price": 93.0,
+     "payload": "P",
+     "a100pub": "GB/T 31595-2025",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 93.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 0
+  },
+  {
+   "yf001": "c043f750ed2b1db51538ccb5e3963649",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 19002-2018",
+   "yf100": "GB/T 19002-2018",
+   "a298": "质量管理体系 GB/T 19001—2016应用指南",
+   "a301": "质量管理体系 GB/T 19001—2016应用指南",
+   "a302": "Quality management systems—Guidelines for the application of GB/T 19001—2016",
+   "a825": "A00",
+   "a825name": "标准化、质量管理",
+   "a826": "03.120.10",
+   "a826name": "质量管理和质量保证",
+   "country_name": "中国",
+   "a101": "2018-12-28",
+   "publicyear": 2018,
+   "a205": "2019-07-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "15ce1fcc50e629f2bf11cbddea1f57f9",
+     "lang_name": "中文(简体)",
+     "source_price": 81.0,
+     "payload": "E",
+     "a100pub": "GB/T 19002-2018",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 81.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "392a0f1baf1aad0ae3a14943e244173e",
+     "lang_name": "中文(简体)",
+     "source_price": 81.0,
+     "payload": "P",
+     "a100pub": "GB/T 19002-2018",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 81.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 1
+  },
+  {
+   "yf001": "e5055565d890c5d6fde86ac8d6682666",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 47590-2026",
+   "yf100": "GB/T 47590-2026",
+   "a298": "城市和社区可持续发展 高等院校校园 实施GB/T 40759指南",
+   "a301": "城市和社区可持续发展 高等院校校园 实施GB/T 40759指南",
+   "a302": "Sustainable cities and communities—Campus of higher education institution—Guidance for practical implementation of GB/T 40759",
+   "a825": "A00",
+   "a825name": "标准化、质量管理",
+   "a826": "13.020.10",
+   "a826name": "环境管理",
+   "country_name": "中国",
+   "a101": "2026-05-25",
+   "publicyear": 2026,
+   "a205": "2026-09-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "f9ede42a2311e23abd720155fdc0c68c",
+     "lang_name": "中文(简体)",
+     "source_price": 62.0,
+     "payload": "E",
+     "a100pub": "GB/T 47590-2026",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 62.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "1efb469dea77283fed892aeea993b802",
+     "lang_name": "中文(简体)",
+     "source_price": 62.0,
+     "payload": "P",
+     "a100pub": "GB/T 47590-2026",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 62.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 0
+  },
+  {
+   "yf001": "0b05ea6b7e6307cf186e1c0b77fba7f8",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 41734.2-2022",
+   "yf100": "GB/T 41734.2-2022",
+   "a298": "动物射频识别 第2部分：射频识别读写器与GB/T 20563和GB/T 22334的一致性评估",
+   "a301": "动物射频识别 第2部分：射频识别读写器与GB/T 20563和GB/T 22334的一致性评估",
+   "a302": "Radiofrequency identification of animals—Part 2: Evaluation of conformance of RFID transceivers with GB/T 20563 and GB/T 22334",
+   "a825": "B90",
+   "a825name": "农、林机械与设备综合",
+   "a826": "65.040.99",
+   "a826name": "有关农用建筑物和装置的其他标准",
+   "country_name": "中国",
+   "a101": "2022-10-12",
+   "publicyear": 2022,
+   "a205": "2022-10-12",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "230527d97f7c6fde3700ffe92195814b",
+     "lang_name": "中文(简体)",
+     "source_price": 44.0,
+     "payload": "E",
+     "a100pub": "GB/T 41734.2-2022",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 44.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "29df5626405446c44cc898dffbbf14f9",
+     "lang_name": "中文(简体)",
+     "source_price": 44.0,
+     "payload": "P",
+     "a100pub": "GB/T 41734.2-2022",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 44.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 1
+  },
+  {
+   "yf001": "769862f7ad8714402af4a75c26454b30",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 45007-2024",
+   "yf100": "GB/T 45007-2024",
+   "a298": "职业健康安全管理体系 小型组织实施GB/T 45001—2020指南",
+   "a301": "职业健康安全管理体系 小型组织实施GB/T 45001—2020指南",
+   "a302": "Occupational health and safety management systems—Guidance for small organizations on implementation of GB/T 45001—2020",
+   "a825": "C78",
+   "a825name": "安全卫生管理",
+   "a826": "13.100",
+   "a826name": "职业安全、工业卫生",
+   "country_name": "中国",
+   "a101": "2024-03-15",
+   "publicyear": 2024,
+   "a205": "2024-03-15",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "2265660f883a29bd6a16da5c362d3245",
+     "lang_name": "中文(简体)",
+     "source_price": 81.0,
+     "payload": "E",
+     "a100pub": "GB/T 45007-2024",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 81.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "c084902cb844fc6b7f5a0d0124b722e1",
+     "lang_name": "中文(简体)",
+     "source_price": 81.0,
+     "payload": "P",
+     "a100pub": "GB/T 45007-2024",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 81.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 1
+  },
+  {
+   "yf001": "e1d1130208ea1c2b77263ffaf36ac6c1",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 34136-2017",
+   "yf100": "GB/T 34136-2017",
+   "a298": "机械电气安全 GB 28526和GB/T 16855.1用于机械安全相关控制系统设计的应用指南",
+   "a301": "机械电气安全 GB 28526和GB/T 16855.1用于机械安全相关控制系统设计的应用指南",
+   "a302": "Electrical safety of machinery—Guidance on the application of GB 28526 and GB/T 16855.1 in the design of safety-related control systems for machinery",
+   "a825": "J07",
+   "a825name": "电子计算机应用",
+   "a826": "29.020",
+   "a826name": "电气工程综合",
+   "country_name": "中国",
+   "a101": "2017-07-31",
+   "publicyear": 2017,
+   "a205": "2018-02-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "04bd6673b57881d5dec9a3385988a4a2",
+     "lang_name": "中文(简体)",
+     "source_price": 36.0,
+     "payload": "E",
+     "a100pub": "GB/T 34136-2017",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 36.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "633759583fa21ffaf9879b0415d6e0af",
+     "lang_name": "中文(简体)",
+     "source_price": 36.0,
+     "payload": "P",
+     "a100pub": "GB/T 34136-2017",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 36.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 1
+  },
+  {
+   "yf001": "d941b2cf4a2b02f20a3f75a25874b7ad",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 41734.5-2024",
+   "yf100": "GB/T 41734.5-2024",
+   "a298": "动物射频识别 第5部分： 射频识别读写器读取GB/T 20563和GB/T 22334射频识别标签的能力测试程序",
+   "a301": "动物射频识别 第5部分： 射频识别读写器读取GB/T 20563和GB/T 22334射频识别标签的能力测试程序",
+   "a302": "Radio frequency identification of animals—Part 5: Procedure for testing the capability of RFID transceivers of reading GB/T 20563 and GB/T 22334 transponders",
+   "a825": "B90",
+   "a825name": "农、林机械与设备综合",
+   "a826": "65.040.99",
+   "a826name": "有关农用建筑物和装置的其他标准",
+   "country_name": "中国",
+   "a101": "2024-08-23",
+   "publicyear": 2024,
+   "a205": "2024-12-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "eaa5bed898dd48993ed9f84602830979",
+     "lang_name": "中文(简体)",
+     "source_price": 44.0,
+     "payload": "E",
+     "a100pub": "GB/T 41734.5-2024",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 44.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "da88674e1ec7f37d23a400171589c0cf",
+     "lang_name": "中文(简体)",
+     "source_price": 44.0,
+     "payload": "P",
+     "a100pub": "GB/T 41734.5-2024",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 44.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 0
+  },
+  {
+   "yf001": "209b936b5c6abad15b06ee8f529a3e51",
+   "a000": "现行",
+   "a104": "CN-GB",
+   "a104name": "国家标准",
+   "a100": "GB/T 29456-2025",
+   "yf100": "GB/T 29456-2025",
+   "a298": "能源管理体系 实施、保持和改进GB/T 23331能源管理体系指南",
+   "a301": "能源管理体系 实施、保持和改进GB/T 23331能源管理体系指南",
+   "a302": "Energy management systems—Guidance for the implementation, maintenance and improvement of a GB/T 23331 energy management system",
+   "a825": "F01",
+   "a825name": "技术管理",
+   "a826": "27.010",
+   "a826name": "能源和热传导工程综合",
+   "country_name": "中国",
+   "a101": "2025-01-24",
+   "publicyear": 2025,
+   "a205": "2025-08-01",
+   "code_type": "STANDARD",
+   "formats": [
+    {
+     "uid": "264e3763256f8d0fbb492009efc5f0ba",
+     "lang_name": "中文(简体)",
+     "source_price": 68.0,
+     "payload": "E",
+     "a100pub": "GB/T 29456-2025",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCELEC",
+     "sale_price_rmb": 68.0,
+     "spec": "电子版/支付成功后自动开放下载/有水印",
+     "a300": "zh-CN"
+    },
+    {
+     "uid": "5533c6e8e544794e3bd8828f4828738b",
+     "lang_name": "中文(简体)",
+     "source_price": 68.0,
+     "payload": "P",
+     "a100pub": "GB/T 29456-2025",
+     "lang_id": "zh-CN",
+     "currency": "CNY",
+     "site_code": "SPCPRINT",
+     "sale_price_rmb": 68.0,
+     "spec": "纸质版/约1个工作日发快递/无授权单位水印",
+     "a300": "zh-CN"
+    }
+   ],
+   "nsl_collection_e": 0
+  }
+ ],
+ "took": 189,
+ "querytime": "2026-11-29T15:24:49.376",
+ "aggregations": {
+  "country": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "中国",
+     "doc_count": 99213
+    },
+    {
+     "key": "美国",
+     "doc_count": 6426
+    },
+    {
+     "key": "国际组织",
+     "doc_count": 858
+    },
+    {
+     "key": "未知国家",
+     "doc_count": 540
+    },
+    {
+     "key": "德国",
+     "doc_count": 510
+    },
+    {
+     "key": "英国",
+     "doc_count": 330
+    },
+    {
+     "key": "韩国",
+     "doc_count": 203
+    },
+    {
+     "key": "澳大利亚",
+     "doc_count": 155
+    },
+    {
+     "key": "俄罗斯",
+     "doc_count": 86
+    },
+    {
+     "key": "西班牙",
+     "doc_count": 57
+    },
+    {
+     "key": "日本",
+     "doc_count": 37
+    },
+    {
+     "key": "瑞士",
+     "doc_count": 25
+    },
+    {
+     "key": "印尼",
+     "doc_count": 19
+    },
+    {
+     "key": "加拿大",
+     "doc_count": 11
+    },
+    {
+     "key": "新西兰",
+     "doc_count": 1
+    }
+   ]
+  },
+  "publicyear": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": 2008,
+     "doc_count": 6395
+    },
+    {
+     "key": 2025,
+     "doc_count": 5144
+    },
+    {
+     "key": 2017,
+     "doc_count": 4505
+    },
+    {
+     "key": 2026,
+     "doc_count": 4418
+    },
+    {
+     "key": 2009,
+     "doc_count": 3573
+    },
+    {
+     "key": 2024,
+     "doc_count": 3398
+    },
+    {
+     "key": 2018,
+     "doc_count": 3350
+    },
+    {
+     "key": 2010,
+     "doc_count": 3283
+    },
+    {
+     "key": 2021,
+     "doc_count": 3208
+    },
+    {
+     "key": 2023,
+     "doc_count": 3203
+    },
+    {
+     "key": 1988,
+     "doc_count": 2958
+    },
+    {
+     "key": 1989,
+     "doc_count": 2804
+    },
+    {
+     "key": 2016,
+     "doc_count": 2728
+    },
+    {
+     "key": 2020,
+     "doc_count": 2648
+    },
+    {
+     "key": 2019,
+     "doc_count": 2626
+    },
+    {
+     "key": 2015,
+     "doc_count": 2600
+    },
+    {
+     "key": 2022,
+     "doc_count": 2587
+    },
+    {
+     "key": 2013,
+     "doc_count": 2471
+    },
+    {
+     "key": 2012,
+     "doc_count": 2465
+    },
+    {
+     "key": 2011,
+     "doc_count": 2389
+    },
+    {
+     "key": 2006,
+     "doc_count": 2254
+    },
+    {
+     "key": 1987,
+     "doc_count": 2210
+    },
+    {
+     "key": 2014,
+     "doc_count": 2109
+    },
+    {
+     "key": 1986,
+     "doc_count": 1847
+    },
+    {
+     "key": 2003,
+     "doc_count": 1839
+    },
+    {
+     "key": 1996,
+     "doc_count": 1734
+    },
+    {
+     "key": 2007,
+     "doc_count": 1712
+    },
+    {
+     "key": 1993,
+     "doc_count": 1651
+    },
+    {
+     "key": 1995,
+     "doc_count": 1645
+    },
+    {
+     "key": 1997,
+     "doc_count": 1640
+    },
+    {
+     "key": 2005,
+     "doc_count": 1636
+    },
+    {
+     "key": 1985,
+     "doc_count": 1628
+    },
+    {
+     "key": 1994,
+     "doc_count": 1548
+    },
+    {
+     "key": 1998,
+     "doc_count": 1430
+    },
+    {
+     "key": 1991,
+     "doc_count": 1344
+    },
+    {
+     "key": 1992,
+     "doc_count": 1338
+    },
+    {
+     "key": 2001,
+     "doc_count": 1323
+    },
+    {
+     "key": 2000,
+     "doc_count": 1291
+    },
+    {
+     "key": 2002,
+     "doc_count": 1231
+    },
+    {
+     "key": 1984,
+     "doc_count": 1230
+    },
+    {
+     "key": 1999,
+     "doc_count": 1175
+    },
+    {
+     "key": 2004,
+     "doc_count": 1103
+    },
+    {
+     "key": 1990,
+     "doc_count": 1002
+    },
+    {
+     "key": 1983,
+     "doc_count": 968
+    },
+    {
+     "key": 1982,
+     "doc_count": 772
+    },
+    {
+     "key": 1981,
+     "doc_count": 615
+    },
+    {
+     "key": 1980,
+     "doc_count": 362
+    },
+    {
+     "key": 1979,
+     "doc_count": 295
+    },
+    {
+     "key": 1977,
+     "doc_count": 209
+    },
+    {
+     "key": 1978,
+     "doc_count": 180
+    },
+    {
+     "key": 1976,
+     "doc_count": 144
+    },
+    {
+     "key": 1968,
+     "doc_count": 101
+    },
+    {
+     "key": 1963,
+     "doc_count": 78
+    },
+    {
+     "key": 1973,
+     "doc_count": 76
+    },
+    {
+     "key": 1974,
+     "doc_count": 70
+    },
+    {
+     "key": 1965,
+     "doc_count": 68
+    },
+    {
+     "key": 1967,
+     "doc_count": 65
+    },
+    {
+     "key": 1975,
+     "doc_count": 62
+    },
+    {
+     "key": 1964,
+     "doc_count": 58
+    },
+    {
+     "key": 1969,
+     "doc_count": 53
+    },
+    {
+     "key": 1962,
+     "doc_count": 46
+    },
+    {
+     "key": 1970,
+     "doc_count": 46
+    },
+    {
+     "key": 1966,
+     "doc_count": 42
+    },
+    {
+     "key": 1972,
+     "doc_count": 41
+    },
+    {
+     "key": 1960,
+     "doc_count": 38
+    },
+    {
+     "key": 1971,
+     "doc_count": 38
+    },
+    {
+     "key": 1961,
+     "doc_count": 23
+    }
+   ]
+  },
+  "a000": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "现行",
+     "doc_count": 62312
+    },
+    {
+     "key": "被代替",
+     "doc_count": 20403
+    },
+    {
+     "key": "作废",
+     "doc_count": 17176
+    },
+    {
+     "key": "废止",
+     "doc_count": 2988
+    },
+    {
+     "key": "未生效",
+     "doc_count": 2744
+    },
+    {
+     "key": "历史",
+     "doc_count": 2524
+    },
+    {
+     "key": "废止转行标",
+     "doc_count": 305
+    },
+    {
+     "key": "制定中",
+     "doc_count": 56
+    },
+    {
+     "key": "已修订",
+     "doc_count": 27
+    },
+    {
+     "key": "正在起草",
+     "doc_count": 12
+    },
+    {
+     "key": "正在征求意见",
+     "doc_count": 9
+    },
+    {
+     "key": "正在批准",
+     "doc_count": 6
+    },
+    {
+     "key": "正在审查",
+     "doc_count": 2
+    },
+    {
+     "key": "L",
+     "doc_count": 1
+    },
+    {
+     "key": "暂不实施",
+     "doc_count": 1
+    },
+    {
+     "key": "未知",
+     "doc_count": 1
+    }
+   ]
+  },
+  "a104": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "CN-GB",
+     "doc_count": 98405
+    },
+    {
+     "key": "US-MIL",
+     "doc_count": 3854
+    },
+    {
+     "key": "US-SAE",
+     "doc_count": 1932
+    },
+    {
+     "key": "UNKNOWN",
+     "doc_count": 540
+    },
+    {
+     "key": "DE-DIN",
+     "doc_count": 507
+    },
+    {
+     "key": "GB-BSI",
+     "doc_count": 283
+    },
+    {
+     "key": "IX-EURLEX",
+     "doc_count": 218
+    },
+    {
+     "key": "IX-CEN",
+     "doc_count": 207
+    },
+    {
+     "key": "KR-KS",
+     "doc_count": 203
+    },
+    {
+     "key": "IX-ETSI",
+     "doc_count": 192
+    },
+    {
+     "key": "US-ASTM",
+     "doc_count": 178
+    },
+    {
+     "key": "CN-TUANTI",
+     "doc_count": 177
+    },
+    {
+     "key": "IX-ISO",
+     "doc_count": 156
+    },
+    {
+     "key": "US-ATIS",
+     "doc_count": 135
+    },
+    {
+     "key": "IX-ITU",
+     "doc_count": 122
+    },
+    {
+     "key": "AU-SA",
+     "doc_count": 117
+    },
+    {
+     "key": "IX-ASD-STAN",
+     "doc_count": 103
+    },
+    {
+     "key": "CN-YD",
+     "doc_count": 98
+    },
+    {
+     "key": "RU-GOST",
+     "doc_count": 86
+    },
+    {
+     "key": "US-SAE-ADS",
+     "doc_count": 84
+    },
+    {
+     "key": "CN-HB",
+     "doc_count": 82
+    },
+    {
+     "key": "CN-JB",
+     "doc_count": 75
+    },
+    {
+     "key": "IX-IEC",
+     "doc_count": 72
+    },
+    {
+     "key": "CN-SJ",
+     "doc_count": 60
+    },
+    {
+     "key": "ES-UNE",
+     "doc_count": 57
+    },
+    {
+     "key": "GB-LEX",
+     "doc_count": 47
+    },
+    {
+     "key": "US-SMPTE",
+     "doc_count": 45
+    },
+    {
+     "key": "CN-STDBOOK",
+     "doc_count": 42
+    },
+    {
+     "key": "AU-AS",
+     "doc_count": 32
+    },
+    {
+     "key": "JP-JSA",
+     "doc_count": 30
+    },
+    {
+     "key": "CN-PLAN",
+     "doc_count": 29
+    },
+    {
+     "key": "CN-TB",
+     "doc_count": 29
+    },
+    {
+     "key": "US-DID",
+     "doc_count": 28
+    },
+    {
+     "key": "CH-LEX",
+     "doc_count": 25
+    },
+    {
+     "key": "CN-DL",
+     "doc_count": 25
+    },
+    {
+     "key": "US-AWWA",
+     "doc_count": 23
+    },
+    {
+     "key": "CN-JJG",
+     "doc_count": 22
+    },
+    {
+     "key": "CN-HG",
+     "doc_count": 21
+    },
+    {
+     "key": "US-NAS",
+     "doc_count": 21
+    },
+    {
+     "key": "ID-LEX",
+     "doc_count": 19
+    },
+    {
+     "key": "CN-DB",
+     "doc_count": 16
+    },
+    {
+     "key": "US-IEEE",
+     "doc_count": 16
+    },
+    {
+     "key": "CN-YY",
+     "doc_count": 14
+    },
+    {
+     "key": "CN-GA",
+     "doc_count": 13
+    },
+    {
+     "key": "US-NEMA",
+     "doc_count": 13
+    },
+    {
+     "key": "US-NFPA",
+     "doc_count": 12
+    },
+    {
+     "key": "CN-SN",
+     "doc_count": 11
+    },
+    {
+     "key": "US-DOD",
+     "doc_count": 11
+    },
+    {
+     "key": "US-PIP",
+     "doc_count": 11
+    },
+    {
+     "key": "CN-YB",
+     "doc_count": 10
+    },
+    {
+     "key": "US-CTI",
+     "doc_count": 9
+    },
+    {
+     "key": "CA-CGSB",
+     "doc_count": 8
+    },
+    {
+     "key": "CN-NB",
+     "doc_count": 8
+    },
+    {
+     "key": "CN-QB",
+     "doc_count": 8
+    },
+    {
+     "key": "CN-JT",
+     "doc_count": 7
+    },
+    {
+     "key": "US-UL",
+     "doc_count": 7
+    },
+    {
+     "key": "AU-AS/NZS",
+     "doc_count": 6
+    },
+    {
+     "key": "CN-CB",
+     "doc_count": 6
+    },
+    {
+     "key": "CN-JG",
+     "doc_count": 6
+    },
+    {
+     "key": "CN-MT",
+     "doc_count": 6
+    },
+    {
+     "key": "CN-YS",
+     "doc_count": 6
+    },
+    {
+     "key": "US-CFR",
+     "doc_count": 6
+    },
+    {
+     "key": "CN-GB-NY",
+     "doc_count": 5
+    },
+    {
+     "key": "CN-QJ",
+     "doc_count": 5
+    },
+    {
+     "key": "CN-SH",
+     "doc_count": 5
+    },
+    {
+     "key": "CN-SL",
+     "doc_count": 5
+    },
+    {
+     "key": "CN-ZB",
+     "doc_count": 5
+    },
+    {
+     "key": "US-ANSI",
+     "doc_count": 5
+    },
+    {
+     "key": "US-BHMA",
+     "doc_count": 5
+    },
+    {
+     "key": "US-CID",
+     "doc_count": 5
+    },
+    {
+     "key": "CN-DB32",
+     "doc_count": 4
+    },
+    {
+     "key": "IX-ECMA",
+     "doc_count": 4
+    },
+    {
+     "key": "JP-MIS",
+     "doc_count": 4
+    },
+    {
+     "key": "US-AWS",
+     "doc_count": 4
+    },
+    {
+     "key": "CA-CSA",
+     "doc_count": 3
+    },
+    {
+     "key": "CN-DB13",
+     "doc_count": 3
+    },
+    {
+     "key": "CN-DB36",
+     "doc_count": 3
+    },
+    {
+     "key": "CN-DB37",
+     "doc_count": 3
+    },
+    {
+     "key": "CN-DB65",
+     "doc_count": 3
+    },
+    {
+     "key": "CN-FZ",
+     "doc_count": 3
+    },
+    {
+     "key": "CN-HJB",
+     "doc_count": 3
+    },
+    {
+     "key": "DE-VDI",
+     "doc_count": 3
+    },
+    {
+     "key": "JP-SM",
+     "doc_count": 3
+    },
+    {
+     "key": "US-CCANSC",
+     "doc_count": 3
+    },
+    {
+     "key": "US-CLSI",
+     "doc_count": 3
+    },
+    {
+     "key": "CN-DB35",
+     "doc_count": 2
+    },
+    {
+     "key": "CN-DB42",
+     "doc_count": 2
+    },
+    {
+     "key": "CN-DB51",
+     "doc_count": 2
+    },
+    {
+     "key": "CN-DB61",
+     "doc_count": 2
+    },
+    {
+     "key": "CN-GF",
+     "doc_count": 2
+    },
+    {
+     "key": "CN-JC",
+     "doc_count": 2
+    },
+    {
+     "key": "CN-JJF",
+     "doc_count": 2
+    },
+    {
+     "key": "CN-LS",
+     "doc_count": 2
+    },
+    {
+     "key": "CN-NY",
+     "doc_count": 2
+    },
+    {
+     "key": "CN-WJ",
+     "doc_count": 2
+    },
+    {
+     "key": "IX-INCITS",
+     "doc_count": 2
+    },
+    {
+     "key": "US-ASHRAE",
+     "doc_count": 2
+    },
+    {
+     "key": "US-ECA",
+     "doc_count": 2
+    },
+    {
+     "key": "US-ISA",
+     "doc_count": 2
+    },
+    {
+     "key": "US-JEDEC",
+     "doc_count": 2
+    },
+    {
+     "key": "US-NASA",
+     "doc_count": 2
+    },
+    {
+     "key": "US-TIA",
+     "doc_count": 2
+    },
+    {
+     "key": "CN-DB22",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-DB34",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-DB43",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-DB44",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-DB64",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-DY",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-GC",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-JY",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-QIYE",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-SB",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-SC",
+     "doc_count": 1
+    },
+    {
+     "key": "CN-YZ",
+     "doc_count": 1
+    },
+    {
+     "key": "NZ-NZS",
+     "doc_count": 1
+    },
+    {
+     "key": "US-AIA",
+     "doc_count": 1
+    },
+    {
+     "key": "US-ASAE",
+     "doc_count": 1
+    },
+    {
+     "key": "US-ASME",
+     "doc_count": 1
+    },
+    {
+     "key": "US-CGA",
+     "doc_count": 1
+    },
+    {
+     "key": "US-EIA",
+     "doc_count": 1
+    },
+    {
+     "key": "US-NSF",
+     "doc_count": 1
+    },
+    {
+     "key": "US-RTCA",
+     "doc_count": 1
+    }
+   ]
+  },
+  "ics_level1": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "77",
+     "doc_count": 6689
+    },
+    {
+     "key": "67",
+     "doc_count": 5479
+    },
+    {
+     "key": "13",
+     "doc_count": 5410
+    },
+    {
+     "key": "29",
+     "doc_count": 5279
+    },
+    {
+     "key": "65",
+     "doc_count": 5076
+    },
+    {
+     "key": "35",
+     "doc_count": 4576
+    },
+    {
+     "key": "71",
+     "doc_count": 4368
+    },
+    {
+     "key": "25",
+     "doc_count": 4189
+    },
+    {
+     "key": "83",
+     "doc_count": 3317
+    },
+    {
+     "key": "27",
+     "doc_count": 2929
+    },
+    {
+     "key": "91",
+     "doc_count": 2865
+    },
+    {
+     "key": "03",
+     "doc_count": 2655
+    },
+    {
+     "key": "33",
+     "doc_count": 2366
+    },
+    {
+     "key": "59",
+     "doc_count": 2275
+    },
+    {
+     "key": "21",
+     "doc_count": 2103
+    },
+    {
+     "key": "17",
+     "doc_count": 2049
+    },
+    {
+     "key": "31",
+     "doc_count": 2012
+    },
+    {
+     "key": "73",
+     "doc_count": 1892
+    },
+    {
+     "key": "11",
+     "doc_count": 1826
+    },
+    {
+     "key": "23",
+     "doc_count": 1803
+    },
+    {
+     "key": "01",
+     "doc_count": 1691
+    },
+    {
+     "key": "75",
+     "doc_count": 1684
+    },
+    {
+     "key": "43",
+     "doc_count": 1679
+    },
+    {
+     "key": "97",
+     "doc_count": 1610
+    },
+    {
+     "key": "07",
+     "doc_count": 1605
+    },
+    {
+     "key": "47",
+     "doc_count": 1528
+    },
+    {
+     "key": "49",
+     "doc_count": 1235
+    },
+    {
+     "key": "19",
+     "doc_count": 1186
+    },
+    {
+     "key": "53",
+     "doc_count": 1170
+    },
+    {
+     "key": "81",
+     "doc_count": 1005
+    },
+    {
+     "key": "37",
+     "doc_count": 822
+    },
+    {
+     "key": "87",
+     "doc_count": 798
+    },
+    {
+     "key": "85",
+     "doc_count": 713
+    },
+    {
+     "key": "55",
+     "doc_count": 694
+    },
+    {
+     "key": "79",
+     "doc_count": 650
+    },
+    {
+     "key": "61",
+     "doc_count": 457
+    },
+    {
+     "key": "93",
+     "doc_count": 373
+    },
+    {
+     "key": "45",
+     "doc_count": 337
+    },
+    {
+     "key": "39",
+     "doc_count": 215
+    },
+    {
+     "key": "95",
+     "doc_count": 17
+    }
+   ]
+  },
+  "ccs_level1": {
+   "doc_count_error_upper_bound": 0,
+   "sum_other_doc_count": 0,
+   "buckets": [
+    {
+     "key": "J",
+     "doc_count": 11397
+    },
+    {
+     "key": "G",
+     "doc_count": 9084
+    },
+    {
+     "key": "H",
+     "doc_count": 8198
+    },
+    {
+     "key": "A",
+     "doc_count": 7930
+    },
+    {
+     "key": "L",
+     "doc_count": 7145
+    },
+    {
+     "key": "K",
+     "doc_count": 6555
+    },
+    {
+     "key": "B",
+     "doc_count": 6469
+    },
+    {
+     "key": "C",
+     "doc_count": 4933
+    },
+    {
+     "key": "Y",
+     "doc_count": 4707
+    },
+    {
+     "key": "X",
+     "doc_count": 4512
+    },
+    {
+     "key": "P",
+     "doc_count": 3699
+    },
+    {
+     "key": "Q",
+     "doc_count": 3454
+    },
+    {
+     "key": "N",
+     "doc_count": 2860
+    },
+    {
+     "key": "F",
+     "doc_count": 2633
+    },
+    {
+     "key": "D",
+     "doc_count": 2182
+    },
+    {
+     "key": "W",
+     "doc_count": 2059
+    },
+    {
+     "key": "T",
+     "doc_count": 1984
+    },
+    {
+     "key": "U",
+     "doc_count": 1848
+    },
+    {
+     "key": "M",
+     "doc_count": 1839
+    },
+    {
+     "key": "E",
+     "doc_count": 1509
+    },
+    {
+     "key": "Z",
+     "doc_count": 1332
+    },
+    {
+     "key": "V",
+     "doc_count": 997
+    },
+    {
+     "key": "R",
+     "doc_count": 874
+    },
+    {
+     "key": "S",
+     "doc_count": 701
+    }
+   ]
+  }
+ }
+}

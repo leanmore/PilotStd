@@ -1,0 +1,63 @@
+{
+ "current": 1,
+ "pages": 1,
+ "records": [
+  {
+   "actDate": 1648742400000,
+   "chName": "企业产品标准编写导则 第2部分:主要技术内容的编写",
+   "chargeDept": "北京市市场监督管理局",
+   "code": "DB11/T 1000.2-2021",
+   "empty": false,
+   "industry": "北京市",
+   "issueDate": 1640620800000,
+   "pk": "367d9207634b5fdda4ced9da05cbb6a630d587f397d37f700d1200255a34b637",
+   "recordDate": 1641484800000,
+   "recordNo": "86321-2022",
+   "reviseStdCodes": "DB11/T 1000.2-2009",
+   "status": "现行"
+  },
+  {
+   "actDate": 1617206400000,
+   "chName": "企业产品标准编写指南 第1部分：标准的结构和通用内容的编写",
+   "chargeDept": "北京市市场监督管理局",
+   "code": "DB11/T 1000.1-2020",
+   "empty": false,
+   "industry": "北京市",
+   "issueDate": 1608739200000,
+   "pk": "1a3af7c3ab3a8e88156a73b9f83feaa0e34cce23a9601447ba5772b2ce694d67",
+   "recordDate": 1610553600000,
+   "recordNo": "78421-2021",
+   "reviseStdCodes": "DB11/T 1000.1-2009",
+   "status": "现行"
+  },
+  {
+   "actDate": 1270051200000,
+   "chName": "企业产品标准编写指南 第1部分: 标准的结构和通用内容的编写",
+   "chargeDept": "北京市质量技术监督局",
+   "code": "DB11/T 1000.1-2009",
+   "empty": false,
+   "industry": "北京市",
+   "issueDate": 1260547200000,
+   "pk": "9fade57d5cc42af48ed492c66d5a0dce",
+   "recordDate": 1263312000000,
+   "recordNo": "26863-2010",
+   "status": "有更新版"
+  },
+  {
+   "actDate": 1270051200000,
+   "chName": "企业产品标准编写指南 第2部分: 主要技术内容的编写",
+   "chargeDept": "北京市质量技术监督局",
+   "code": "DB11/T 1000.2-2009",
+   "empty": false,
+   "industry": "北京市",
+   "issueDate": 1260547200000,
+   "pk": "961b0091cbcfe72ccbbdd7704d595b23",
+   "recordDate": 1263312000000,
+   "recordNo": "26864-2010",
+   "status": "有更新版"
+  }
+ ],
+ "searchCount": true,
+ "size": 15,
+ "total": 4
+}

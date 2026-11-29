@@ -114,6 +114,9 @@ cd web && npx playwright test e2e/
 
 # 相对导入有效性检查
 python scripts/fix_relative_imports.py
+
+# 适配器解析契约 fixture（默认离线；--live 才联网抓取，1 QPS）
+python scripts/ops/capture_adapter_fixtures.py --dry-run
 ```
 
 ## 许可证

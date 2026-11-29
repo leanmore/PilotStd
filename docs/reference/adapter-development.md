@@ -206,3 +206,21 @@ python scripts/smoke_adapters.py --live --site asme
 - **不进 CI 快闸**（CI 禁网）；离线一致性由 `tests/test_adapter_site_conformance.py`（15 例）锁定；
 - 福建站当前 **BLOCKED**（`220.160.53.32` 全端口 TCP 超时），脚本只打印结论、不做重试；
 - 新增/修改适配器后，先跑离线模式确认「路由选中的就是目标站点」，再 `--live` 验证真实可达。
+
+### 10. 解析契约快照（2026-11-29，改版信号第二道防线）
+
+改适配器解析时，除了既有单条 fixture 测试，还应在 `tests/fixtures/adapters/<site>/` 放一份
+**整页/整响应壳** fixture，并在 `tests/test_adapter_contract_<site>.py` 做结构断言
+（CSS selector / JSON 字段名 / 解析出的关键字段），失败信息统一以 `[契约漂移]` 指名位置。
+
+```bash
+python scripts/ops/capture_adapter_fixtures.py --dry-run              # 默认离线，只打印计划
+python scripts/ops/capture_adapter_fixtures.py --site <site> --live   # 真实抓取（1 QPS / UA 轮换 / <300KB）
+python -m pytest tests/test_adapter_contract_*.py -q                  # 全离线回放
+```
+
+- fixture 必须**真实抓取**，禁止手写/手改来让测试变绿；站点改版时先修解析函数再重抓；
+- 只用结构断言，不做全文 diff（时间戳/二维码/统计脚本会造成假红）；
+- 与 `defense_probe.schema_drop`（在线条数骤降）互补，合计两道改版防线。
+  方案、站点清单、维护流程见 `docs/plans/2026-11-29-adapter-contract-snapshots.md`。
+
