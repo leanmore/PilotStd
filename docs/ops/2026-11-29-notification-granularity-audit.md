@@ -48,7 +48,7 @@ Telegram 失败 ⇒ 每条失败都发 `notification_delivery_failed`（wechat�
 
 | 优先级 | 动作 | 预期效果 |
 |---|---|---|
-| P0 | Telegram 出站代理配置（`notification.channels.telegram.proxy_url` 或全局 `network.proxy`） | 消除 30 条失败与 3 条链式告警 |
+| P0 | Telegram 出站代理配置（通知渠道的代理配置（或全局网络代理）） | 消除 30 条失败与 3 条链式告警 |
 | P0 | `archive_complete`/`standard_first_registered` 改批级汇总（1 批 1 条，失败明细 top3） | 7 日通知量约 −75% |
 | P1 | 合并 `announcement_fetch_complete` / `announce_fetch_summary` 语义 | 消除同义双发 |
 | P1 | `scan_empty` 默认降噪（`suppress_nochange` 或连续空提示） | 每日噪声 → 0 |
