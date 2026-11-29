@@ -22,6 +22,8 @@ from ..core.std_utils import is_gb_code
 from .adapters.base import BaseDownloadAdapter
 from .capability_service import QUERY_TO_DOWNLOAD_SITE
 from .capability_service import resolve as resolve_capability
+from .failure_queue import prepare_task_for_persist
+from .failures import build_failure_groups, finalize_task
 from .filename_parts import build_filename_fields
 from .models import ADOPTED_SKIP_MESSAGE, BatchDownloadStats, DownloadStatus, DownloadTask
 from .part_cleanup import cleanup_stale_parts
@@ -81,6 +83,8 @@ class DownloadEngine:
     # 公共接口
 
     def _persist_task(self, task: DownloadTask) -> None:
+        # 落库前统一打失败分类并按退避排重试队列（无 db 时 prepare 仍是纯字段计算）
+        prepare_task_for_persist(task)
         if self._task_store is not None:
             self._task_store.persist(task)
 
@@ -133,7 +137,7 @@ class DownloadEngine:
             task.status = DownloadStatus.SKIPPED
             task.error_message = ADOPTED_SKIP_MESSAGE
             logger.info(f"跳过采标: {task.standard_number}")
-            return task
+            return finalize_task(task)
 
         # 下载前去重：目标文件已存在则跳过网络请求
         logger.debug("下载: %s | 适配器=%s", task.standard_number, task.source_site or "auto")
@@ -143,13 +147,13 @@ class DownloadEngine:
             task.saved_path = existing_path
             task.error_message = "文件已存在，跳过下载"
             logger.info(f"跳过已存在: {os.path.basename(existing_path)}")
-            return task
+            return finalize_task(task)
 
         adapter = self._find_adapter(task)
         if adapter is None:
             task.status = DownloadStatus.FAILED
             task.error_message = self._no_adapter_message(task)
-            return task
+            return finalize_task(task)
 
         self._session_mgr.delay()
         task.status = DownloadStatus.RUNNING
@@ -162,14 +166,16 @@ class DownloadEngine:
                 task.status = DownloadStatus.RETRYING
                 task.error_message = f"网络异常，将重试 ({task.retry_count}/{self._max_retries}): {e}"
                 logger.warning(task.error_message)
-                return task
+                return finalize_task(task)
             task.status = DownloadStatus.FAILED
             task.error_message = str(e)
-            return task
+            return finalize_task(task)
         except Exception as e:
             task.status = DownloadStatus.FAILED
             task.error_message = str(e)
-            return task
+            # 未知异常归 other，但**不得吞栈**：保留完整堆栈供排障（分类仍是可重试的 other）
+            logger.exception("下载未知异常: %s | %s", task.standard_number, e)  # i18n-allow: 内部排障日志
+            return finalize_task(task)
 
         if not content:  # None 或空 bytes 均视为失败
             # 适配器在下载阶段才发现的采标标准（版权闸）→ 归入「采标跳过」，
@@ -178,14 +184,14 @@ class DownloadEngine:
             if task.error_message == ADOPTED_SKIP_MESSAGE:
                 task.status = DownloadStatus.SKIPPED
                 logger.info("跳过采标（下载阶段判定）: %s", task.standard_number)
-                return task
+                return finalize_task(task)
             task.status = DownloadStatus.FAILED
             logger.warning(
                 "下载失败(content为空): %s | %s",
                 task.standard_number,
                 task.error_message or "无错误信息",
             )
-            return task
+            return finalize_task(task)
 
         saved = self._save_file(task, content, adapter)
         if saved:
@@ -194,7 +200,7 @@ class DownloadEngine:
             task.status = DownloadStatus.FAILED
             if not task.error_message:
                 task.error_message = "文件保存失败"
-        return task
+        return finalize_task(task)
 
     def _execute_retry_batch(
         self,
@@ -275,6 +281,8 @@ class DownloadEngine:
                 )
             else:
                 stats.errors += 1
+        # 失败分类汇总（推荐#6）：通知/日报只渲染「reason 计数 + 样本标准号」，不逐条刷屏
+        stats.failure_groups = build_failure_groups(completed)
 
     @staticmethod
     def _notify_download_complete(
@@ -303,6 +311,8 @@ class DownloadEngine:
                     "skipped": stats.skipped_adopted,
                     # 通知聚合 B1-1：失败明细（4 列口径；G-045 契约要求声明的 key 由生产者提供）
                     "failed_items": stats.failed_items,
+                    # 推荐#6：失败分类汇总（reason 计数 + 样本标准号，供正文一行渲染）
+                    "failure_groups": stats.failure_groups,
                 },
                 context=context,
             )

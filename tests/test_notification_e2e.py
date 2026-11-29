@@ -250,6 +250,8 @@ TRIGGER_KEYS: dict[str, set[str]] = {
         "failed_items",
         "details",
         "elapsed_ms",
+        # 推荐#6：失败分类汇总（reason 计数 + 样本标准号），正文只渲染分组不逐条刷屏
+        "failure_groups",
     },
     # 下载族三事件自 2026-10-05 起载荷带名称键 standard_name（值＝「最高可得阶段名」，
     # 由 pilotstd/core/name_resolution.py 回退链取得）⇒ 必须与 event_spec.py 的 payload_keys 同批更新。

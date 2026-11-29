@@ -39,6 +39,16 @@ class DownloadTask:
     error_message: str = ""
     saved_path: str = ""  # 下载后本地路径
 
+    # 失败分类（2026-11-29 推荐#6）：稳定机器键，取值见 `pilotstd/download/failures.py`。
+    # 默认空串 = 旧任务/非失败，读取方需按 `classify_task()` 兜底，保证向后兼容。
+    reason_code: str = ""
+    # 是否属瞬时故障（network/auth/other）；非可重试原因不占重试预算。
+    retryable: bool = False
+    # 重试队列：到期时间（带时区 ISO）与已排队的重试次数（0 = 尚未重试过）。
+    # 空串 = 不排队；`queue_attempts` 与引擎内 `retry_count` 是两个独立预算。
+    next_retry_at: str = ""
+    queue_attempts: int = 0
+
     # 供适配器使用的临时数据
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -57,3 +67,6 @@ class BatchDownloadStats:
     # error_type / error_message）。默认空列表 = 现状语义，供 `batch_download_complete` 的
     # 载荷（G-045 契约要求声明的 key 必须由生产者提供）与聚合渲染使用。
     failed_items: list[dict[str, str]] = field(default_factory=list)
+    # 失败分类汇总（推荐#6）：`[{"reason": <machine key>, "count": N, "samples": [标准号...]}]`。
+    # 默认空列表 = 旧行为；通知/日报只渲染"分组计数 + 样本"，不逐条刷屏。
+    failure_groups: list[dict[str, Any]] = field(default_factory=list)

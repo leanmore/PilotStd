@@ -333,6 +333,23 @@ def _drain_validity_queue():
 
 register_job_func("validity_queue_drain", _drain_validity_queue)
 
+
+def _drain_download_retries():
+    """消费下载失败重试队列：到期任务按 30s/2min/10min 退避重试（队列状态在 task_queue）。"""
+    from pilotstd.download.failure_queue import drain_due_retries
+
+    from .manager import get_manager
+
+    try:
+        count = drain_due_retries(get_manager().download_engine)
+        if count:
+            logger.info("[download-retry] 到期重试 %d 条", count)  # i18n-allow: 内部运维日志
+    except Exception:
+        logger.exception("[download-retry] 队列消费失败")
+
+
+register_job_func("download_retry_drain", _drain_download_retries)
+
 def start_scheduler():
     """启动调度器：获取互斥锁 → 注册定时任务 → 启动心跳线程。"""
     if not _acquire_scheduler_lock():
@@ -378,6 +395,8 @@ def start_scheduler():
     _add_cron_job("pending_missing_check", cfg.get("pending.mark_missing_cron", "30 3 * * *"))
     # 选中文件检查队列：每分钟消费一次；启动后立即补跑
     _add_interval_job("validity_queue_drain", 60)
+    # 下载失败重试队列：每分钟消费到期任务（退避 30s/2min/10min，最多 3 次）
+    _add_interval_job("download_retry_drain", 60)
     # 备份可恢复性演练（默认每月 1 日 05:00；配置可关，见 monitor.backup_drill）
     if bool(cfg.get("monitor.backup_drill.enabled", True)):
         _add_cron_job("backup_drill", cfg.get("monitor.backup_drill.cron", "0 5 1 * *"))

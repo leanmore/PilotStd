@@ -60,9 +60,31 @@ def _build_batch_download_complete_message(data: dict) -> NotificationMessage:
                 )
             )
         )
+    # 推荐#6（2026-11-29）：失败分类汇总（reason 计数 + 样本标准号），**替代**逐条明细刷屏。
+    # i18n 键命名约定与 `pilotstd/download/failures.py` 一致：notification.failure_reason.<reason>。
+    groups = [g for g in (data.get("failure_groups") or []) if isinstance(g, dict) and g.get("reason")]
+    if groups:
+        parts = [f"{t('notification.failure_reason.' + str(g['reason']))}×{int(g.get('count') or 0)}" for g in groups]
+        blocks.append(
+            TextBlock(
+                text=t("notification.download.batch_download_complete.body.failure_groups").format(
+                    groups="；".join(parts)
+                )
+            )
+        )
+        samples = [str(s) for g in groups for s in (g.get("samples") or [])][:4]
+        if samples:
+            blocks.append(
+                TextBlock(
+                    text=t("notification.download.batch_download_complete.body.failure_samples").format(
+                        samples=", ".join(samples)
+                    )
+                )
+            )
     limit = 4 if elapsed_ms > 0 else 5
     details = [str(d) for d in (data.get("details") or []) if d][:limit]
-    if details:
+    if details and not groups:
+        # 有分类汇总时不再逐条列失败明细（避免同一失败重复刷屏）；`details` 保留给收藏链旧载荷
         blocks.append(TextBlock(text="\n".join(details)))
     return NotificationMessage(
         title=t(title_key),

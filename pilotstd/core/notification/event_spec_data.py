@@ -168,7 +168,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         i18n_category="notification.download", default_channels=("wechat",), levels=("info", "warning"),
         module_key="notification.module.download", trigger_file="pilotstd/download/engine.py",
         payload_keys=frozenset(
-            {"details", "elapsed_ms", "failed", "failed_items", "skipped", "success", "total"}
+            {"details", "elapsed_ms", "failed", "failed_items", "failure_groups", "skipped", "success", "total"}
         ), security=False, branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="e2e",
