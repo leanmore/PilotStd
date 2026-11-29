@@ -87,10 +87,22 @@ def _ensure_trigger_column(db: Any) -> None:
     db.execute(f"ALTER TABLE {_TABLE} ADD COLUMN trigger TEXT NOT NULL DEFAULT ''")
 
 
+def _ensure_table(db: Any) -> None:
+    """跳跃升级库兜底建表：`_schema_version` 标记 v47 已执行、但表实际不存在的残缺库。
+
+    这类库（如测试构造的最小库、手工恢复的半截库）里 ALTER/UPDATE 都会因表缺失失败，
+    故按 v78 新结构直接建表；正常库走 `_rebuild_table`，本函数为 no-op。
+    """
+    if _table_exists(db, _TABLE):
+        return
+    db.execute(_CREATE_SQL.format(table=_TABLE))
+
+
 @migration(78)
 def _migrate_v78_task_run_observability(db: Any) -> None:
     """幂等迁移：放宽 status 约束、补 trigger 列、回填历史触发方式。"""
     _rebuild_table(db)
+    _ensure_table(db)
     _ensure_trigger_column(db)
     # 历史记录（v78 之前）全部由 APScheduler 定时任务产生
     db.execute(f"UPDATE {_TABLE} SET trigger = 'cron' WHERE trigger = ''")

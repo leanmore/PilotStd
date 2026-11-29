@@ -104,6 +104,38 @@ class TestMigrationV78:
         rows = _fetch_runs(db, "legacy_task")
         assert rows[0]["trigger"] == "cron"
 
+    def test_sparse_legacy_db_without_history_table(self) -> None:
+        """跳跃升级库：版本标记 v1~v77 已执行但 v47 表实际不存在时，v78 不得炸表。"""
+        import sqlite3
+
+        tmpdir = tempfile.mkdtemp(prefix="obs_mig_sparse_")
+        db_path = tmpdir + "/sparse.db"
+        raw = sqlite3.connect(db_path)
+        try:
+            raw.execute(
+                "CREATE TABLE _schema_version (version INTEGER PRIMARY KEY, checksum TEXT NOT NULL DEFAULT '')"
+            )
+            for v in range(1, 78):
+                raw.execute(
+                    "INSERT OR REPLACE INTO _schema_version (version, checksum) VALUES (?, '')",
+                    (v,),
+                )
+            raw.commit()
+        finally:
+            raw.close()
+        db = Database(db_path)
+        try:
+            assert db.schema_version == CURRENT_SCHEMA_VERSION
+            cols = {r["name"] for r in db.fetchall("PRAGMA table_info(task_execution_history)")}
+            assert {"started_at", "trigger"} <= cols
+        finally:
+            db.close()
+        reopened = Database(db_path)  # 二次打开：建表后仍幂等
+        try:
+            assert reopened.schema_version == CURRENT_SCHEMA_VERSION
+        finally:
+            reopened.close()
+
 
 # ── 记录写入：write_execution_record ─────────────────────
 
