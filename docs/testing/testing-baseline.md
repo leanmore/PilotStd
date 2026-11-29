@@ -31,6 +31,12 @@
 > `tests/unit/query/test_adapter_http_discipline.py`（HTTP 超时/Session 关闭/默认参数）。
 > 详见 `docs/plans/2026-11-25-final-debt-inventory.md` 与 `docs/plans/2026-11-25-deep-scan*.md`。
 
+> **2026-11-29 增量（适配器解析契约快照，feat/adapter-contract-snapshots）**：新增 **8 个测试文件**
+> / **80 例**——`tests/test_adapter_contract_*.py`（6 站点契约 59 例 + 框架自测 12 例，全离线回放
+> 6 站真实响应）与 `tests/ops/test_capture_adapter_fixtures.py`（9 例，抓取脚本离线逻辑）；
+> 同批新增 `tests/_adapter_contract.py` 断言工具与 12 份 fixture（6 响应 + 6 元数据），不改既有测试口径。
+> 方案与失败信号见 `docs/plans/2026-11-29-adapter-contract-snapshots.md`。
+
 > **2026-11-25 批次 9 增量（通知 P0 收口）**：新增 3 个测试文件共 **28 例**——
 > `tests/test_notification_tg_markdownv2_link.py`（TG MarkdownV2 链接行转义，内含与实现无关的
 > 极简校验器）、`tests/test_notification_wecom_card_contract.py`（企微 `template_card` 官方必填项 /
