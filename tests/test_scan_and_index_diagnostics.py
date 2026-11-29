@@ -180,3 +180,13 @@ def test_skip_breakdown_sums_to_skipped(tmp_path, monkeypatch):
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+@pytest.fixture(autouse=True)
+def _isolate_standard_root(monkeypatch, tmp_path):
+    """CI 设置了全局 STANDARD_ROOT（/tmp/standards），会覆盖注入 cfg 的库根目录。
+
+    本模块的用例把 cfg 的 storage.root_dir 指向 tmp_path；若环境变量优先，扫描会落到
+    CI 的共享目录（空），导致「计数应为 1 实际 0」的假红。此夹具把环境变量固定到
+    当前用例的 tmp_path，保证与 cfg 注入一致、且用例间隔离。
+    """
+    monkeypatch.setenv("STANDARD_ROOT", str(tmp_path))
