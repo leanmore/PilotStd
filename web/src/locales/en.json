@@ -22,7 +22,8 @@
     "notification_logs": "Notification Logs",
     "standards_status": "Standards Status",
     "scheduler": "Scheduler",
-    "settings": "Settings"
+    "settings": "Settings",
+    "monitor_tasks": "Task Monitor"
   },
   "action": {
     "scan_index": "Scan Index"
@@ -1233,6 +1234,51 @@
         "sat": "Sat",
         "sun": "Sun"
       }
+    }
+  },
+  "monitor_tasks": {
+    "title": "Task Monitor",
+    "hint": "Read-only panel: recent results and stall state of background tasks. Tasks are never restarted automatically.",
+    "refresh": "Refresh",
+    "loading": "Loading",
+    "load_failed": "Failed to load task monitor",
+    "runs_failed": "Failed to load execution history",
+    "col_task": "Task",
+    "col_last_status": "Last Result",
+    "col_last_run": "Last Run",
+    "col_duration": "Avg Duration",
+    "col_success_rate": "Success Rate",
+    "col_failures": "Consecutive Failures",
+    "col_stalled": "Stalled",
+    "col_reasons": "Stall Reasons",
+    "col_next_run": "Next Run",
+    "col_trigger": "Trigger",
+    "col_started": "Started",
+    "col_finished": "Finished",
+    "col_result": "Result",
+    "col_error": "Error Summary",
+    "recent_title": "Last {n} runs",
+    "no_runs": "No execution records",
+    "stalled_yes": "Stalled",
+    "stalled_no": "Healthy",
+    "status": {
+      "success": "Success",
+      "failed": "Failed",
+      "skipped": "Skipped",
+      "unknown": "Unknown",
+      "never": "Never run"
+    },
+    "trigger": {
+      "cron": "Scheduled",
+      "manual": "Manual",
+      "startup": "Startup",
+      "unknown": "Unknown"
+    },
+    "reason": {
+      "overdue": "Overdue",
+      "consecutive_failures": "Consecutive failures",
+      "never_run": "Never run",
+      "unknown": "Unknown"
     }
   }
 }

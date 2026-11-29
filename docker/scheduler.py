@@ -13,7 +13,12 @@ from apscheduler.triggers.cron import CronTrigger
 
 from pilotstd.core.config import ConfigManager, get_db_path
 from pilotstd.core.db import Database
-from pilotstd.core.task_status import capture_task_error
+from pilotstd.core.task_status import (
+    capture_task_error,
+    mark_task_failed,
+    mark_task_skipped,
+    observe_task_error,
+)
 from pilotstd.core.time_utils import iso_now, now, parse_iso
 
 logger = logging.getLogger(__name__)
@@ -45,11 +50,12 @@ _EXCLUDED_FROM_CAPTURE = {"validity_check", "auto_backup"}
 
 def register_job_func(job_id: str, func: Callable):
     """注册定时任务执行函数。app.py 启动时调用，将业务函数与 job_id 绑定。
-    所有任务统一由 capture_task_error 装饰器记录状态并上报异常；
-    validity_check / auto_backup 保留独立异常处理链路，不接入。
+    所有任务统一记录执行历史：普通任务走 capture_task_error（含异常上报）；
+    validity_check / auto_backup 保留独立异常处理链路，改用 observe_task_error
+    （只落库、不重复通知、异常原样抛出），不再有任务游离在观测之外。
     公告类任务额外包装为独立线程执行，不占用调度器线程池。"""
-    if job_id not in _EXCLUDED_FROM_CAPTURE:
-        func = capture_task_error(job_id)(func)
+    # 排除列表中的任务已有自己的通知/异常链路，只观测不接管
+    func = (observe_task_error(job_id) if job_id in _EXCLUDED_FROM_CAPTURE else capture_task_error(job_id))(func)
     if "announce" in job_id:
 
         def _wrapped():
@@ -111,6 +117,8 @@ def _backup_database(notification_mgr=None):
             except Exception as e:
                 logger.warning("自动备份成功通知发送失败: %s", e)
     else:
+        # 备份返回 False 属业务失败（不抛异常）：置标记让观测装饰器落库 `error`
+        mark_task_failed("backup returned false")
         if notification_mgr:
             try:
                 notification_mgr.send_event(
@@ -379,10 +387,10 @@ def start_scheduler():
 
     _schedule(cfg, _add_cron_job, _job_funcs)
 
-    # ✅#43:注册时效性检查调度任务
+    # ✅#43:注册时效性检查调度任务（走 _job_funcs 里的观测包装，避免绕过执行历史）
     v_kwargs = _get_validity_cron_kwargs()
     scheduler.add_job(
-        _check_validity_schedule,
+        _job_funcs.get(_VALIDITY_JOB_ID, _check_validity_schedule),
         trigger=CronTrigger(timezone=timezone.utc, **v_kwargs),
         id=_VALIDITY_JOB_ID,
         replace_existing=True,
@@ -398,7 +406,7 @@ def start_scheduler():
     from pilotstd.query.health_probe import run_health_check as _run_adapter_health
 
     scheduler.add_job(
-        _run_adapter_health,
+        observe_task_error("adapter_health")(_run_adapter_health),
         trigger=IntervalTrigger(hours=1),
         id="adapter_health",
         replace_existing=True,
@@ -492,6 +500,8 @@ def _check_pending_missing() -> None:
         logger.warning("pending 缺失标记任务失败: %s", exc)  # i18n-allow: 内部运维日志
         return
     if stats.get("skipped"):
+        # 挂载异常保护触发：本次没做任何事，记 `skipped` 而不是 `success`/`failed`
+        mark_task_skipped("mount guard skipped")
         logger.warning(
             "pending 缺失标记已跳过（疑似挂载异常）：缺失 %d/%d",  # i18n-allow: 运维日志
             stats.get("missing"),
@@ -525,7 +535,7 @@ def reschedule_validity_job():
         scheduler.reschedule_job(_VALIDITY_JOB_ID, trigger=trigger)
     else:
         scheduler.add_job(
-            _check_validity_schedule,
+            _job_funcs.get(_VALIDITY_JOB_ID, _check_validity_schedule),
             trigger=trigger,
             id=_VALIDITY_JOB_ID,
             replace_existing=True,

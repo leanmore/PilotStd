@@ -22,7 +22,8 @@
     "notification_logs": "通知日志",
     "standards_status": "标准状态",
     "scheduler": "调度器",
-    "settings": "设置"
+    "settings": "设置",
+    "monitor_tasks": "任务监控"
   },
   "action": {
     "scan_index": "扫描索引"
@@ -1233,6 +1234,51 @@
         "sat": "六",
         "sun": "日"
       }
+    }
+  },
+  "monitor_tasks": {
+    "title": "任务监控",
+    "hint": "只读面板：展示后台任务最近执行结果与停滞状态，不会自动重启任务。",
+    "refresh": "刷新",
+    "loading": "加载中",
+    "load_failed": "加载任务监控失败",
+    "runs_failed": "加载执行记录失败",
+    "col_task": "任务",
+    "col_last_status": "最近结果",
+    "col_last_run": "最近执行",
+    "col_duration": "平均耗时",
+    "col_success_rate": "成功率",
+    "col_failures": "连续失败",
+    "col_stalled": "停滞",
+    "col_reasons": "停滞原因",
+    "col_next_run": "下次执行",
+    "col_trigger": "触发方式",
+    "col_started": "开始时间",
+    "col_finished": "结束时间",
+    "col_result": "结果",
+    "col_error": "错误摘要",
+    "recent_title": "最近 {n} 次执行记录",
+    "no_runs": "暂无执行记录",
+    "stalled_yes": "停滞",
+    "stalled_no": "正常",
+    "status": {
+      "success": "成功",
+      "failed": "失败",
+      "skipped": "跳过",
+      "unknown": "未知",
+      "never": "未执行"
+    },
+    "trigger": {
+      "cron": "定时",
+      "manual": "手动",
+      "startup": "启动补跑",
+      "unknown": "未知"
+    },
+    "reason": {
+      "overdue": "超期未成功",
+      "consecutive_failures": "连续失败",
+      "never_run": "从未执行",
+      "unknown": "未知"
     }
   }
 }

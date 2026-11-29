@@ -217,3 +217,8 @@ from ._migrate_v76_validity_check_log import (  # noqa: E402, F401
 from ._migrate_v77_download_capability import (  # noqa: E402, F401
     _migrate_v77_download_capability,
 )
+
+# 第七十八版：任务执行历史补 started_at/trigger（后台任务可观测性）
+from ._migrate_v78_task_run_observability import (  # noqa: E402, F401
+    _migrate_v78_task_run_observability,
+)

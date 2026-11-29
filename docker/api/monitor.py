@@ -2,7 +2,7 @@
 import logging
 from typing import Any
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Query, Request
 from fastapi.routing import APIRouter
 from pydantic import BaseModel, field_validator
 
@@ -259,3 +259,147 @@ def post_db_vacuum(request: Request, body: VacuumRequest, mgr=Depends(get_manage
         logger.warning("db vacuum audit failed: %s", exc)
     return result
 
+# ── 后台任务执行可观测性（只读）──────────────────────────────
+# 响应模型：执行记录单条 / 历史分页 / 单任务健康摘要 / 全量健康报告
+# 原始状态（`status`）保留历史值 `error`，`result` 是给前端归一后的展示值
+
+
+class TaskRunItem(BaseModel):
+    """单条后台任务执行记录（原始状态 + 归一结果）。"""
+
+    id: int
+    task_id: str
+    trigger: str
+    started_at: str | None = None
+    finished_at: str
+    duration_ms: int | None = None
+    status: str
+    result: str
+    error_summary: str | None = None
+
+
+class TaskRunsResponse(BaseModel):
+    """任务执行历史分页响应（limit/offset 契约）。"""
+
+    total: int
+    limit: int
+    offset: int
+    items: list[TaskRunItem]
+
+
+# 健康摘要字段口径：`reasons` 是原因码（前端翻译），数值字段供展示与排序
+# 停滞判定为只读报告，端点不做任何自动重启 / 状态修正
+class TaskHealthItem(BaseModel):
+    """单任务健康摘要：最近状态、成功率、连续失败与停滞标记。"""
+
+    task_id: str
+    registered: bool
+    expected_interval_seconds: int | None = None
+    next_run_at: str | None = None
+    last_run_at: str | None = None
+    last_status: str | None = None
+    last_error: str | None = None
+    last_success_at: str | None = None
+    last_failure_at: str | None = None
+    total_runs: int
+    success_count: int
+    failure_count: int
+    skipped_count: int
+    success_rate: float | None = None
+    consecutive_failures: int
+    avg_duration_ms: int | None = None
+    overdue: bool
+    stalled: bool
+    reasons: list[str]
+
+
+class TaskHealthResponse(BaseModel):
+    """全部任务健康度响应（只读报告，不含任何写操作）。"""
+
+    generated_at: str
+    overdue_factor: float
+    failure_threshold: int
+    window_days: int
+    tasks: list[TaskHealthItem]
+
+
+def _scheduler_snapshot() -> dict[str, dict]:
+    """读取 APScheduler 已注册任务：预期周期 + 下次执行时间。
+
+    调度器未启动（多进程时只有一个持有锁）时返回空表，健康度端点据此把任务标为
+    `registered=false`，既不误报停滞、也不隐藏历史记录；不启动、不修改任何任务。
+    """
+    try:
+        from docker.scheduler import scheduler
+
+        jobs = scheduler.get_jobs()
+    except Exception as exc:  # noqa: BLE001 - 调度器快照不可用不应让只读报告 500
+        logger.warning("scheduler snapshot unavailable: %s", exc)
+        return {}
+
+    from pilotstd.monitor.task_health import expected_interval_from_trigger
+
+    # 逐个任务推导真实周期（触发器采样），推导失败则由健康度模块回退默认表
+    snapshot: dict[str, dict] = {}
+    for job in jobs:
+        next_run = getattr(job, "next_run_time", None)
+        snapshot[job.id] = {
+            "next_run_at": next_run.isoformat() if next_run else None,
+            "expected_interval_seconds": expected_interval_from_trigger(job.trigger),
+        }
+    return snapshot
+
+
+# 只读端点：沿用监控路由既有的管理员鉴权；不写审计、不触发任务
+@router.get("/api/monitor/task-runs", response_model=TaskRunsResponse)
+@require_role("admin")
+def get_monitor_task_runs(
+    request: Request,
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    task_id: str = Query(default="", max_length=64),
+):
+    """只读查询后台任务执行历史（可按 task_id 过滤，limit/offset 分页）。"""
+    from pilotstd.core.task_history import get_task_runs as _get_task_runs
+    from pilotstd.monitor.task_health import normalize_result
+
+    data = _get_task_runs(task_name=task_id.strip() or None, limit=limit, offset=offset)
+    items = [
+        {
+            "id": row.get("id", 0),
+            "task_id": row.get("task_name", ""),
+            "trigger": row.get("trigger") or "cron",
+            "started_at": row.get("started_at"),
+            "finished_at": row.get("finished_at", ""),
+            "duration_ms": row.get("duration_ms"),
+            "status": row.get("status", ""),
+            "result": normalize_result(row.get("status")),
+            "error_summary": row.get("error_message"),
+        }
+        for row in data["items"]
+    ]
+    return {
+        "total": data["total"],
+        "limit": data["limit"],
+        "offset": data["offset"],
+        "items": items,
+    }
+
+
+@router.get("/api/monitor/task-health", response_model=TaskHealthResponse)
+@require_role("admin")
+def get_monitor_task_health(request: Request):
+    """只读任务健康度报告：最近状态/成功率/连续失败/停滞标记与原因。"""
+    from pilotstd.core.task_history import get_recent_runs
+    from pilotstd.monitor.task_health import analyze_task_health
+
+    snapshot = _scheduler_snapshot()
+    intervals = {task_id: info["expected_interval_seconds"] for task_id, info in snapshot.items()}
+    report = analyze_task_health(
+        get_recent_runs(),
+        intervals=intervals,
+        active_task_ids=set(snapshot),
+    )
+    for task in report["tasks"]:
+        task["next_run_at"] = (snapshot.get(task["task_id"]) or {}).get("next_run_at")
+    return report

@@ -11,16 +11,17 @@ if root_dir not in sys.path:
     sys.path.insert(0, root_dir)
 
 from pilotstd.core.db.database import Database
-from pilotstd.core.db.migrations import _migrate_v47_task_execution_history
+from pilotstd.core.db.migrations import _migrate_v47_task_execution_history, _migrate_v78_task_run_observability
 from pilotstd.core.task_history import _set_db_override
 
 
 def _setup_test_db() -> Database:
-    """创建临时测试数据库并运行 v47 迁移。"""
+    """创建临时测试数据库并运行 v47 + v78 迁移（与最新 schema 对齐）。"""
     tmpdir = tempfile.mkdtemp()
     db_path = os.path.join(tmpdir, "test.db")
     db = Database(db_path)
     _migrate_v47_task_execution_history(db)
+    _migrate_v78_task_run_observability(db)
     return db, tmpdir
 
 

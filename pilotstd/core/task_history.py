@@ -1,5 +1,6 @@
 # 模块：项目/核心/_脚本
 # 阶段2:定时任务执行历史持久化—写入数据库+自动清理+查询
+# 阶段3（2026-11-29）:补 started_at/trigger，新增按 limit/offset 的分页查询与健康度取数
 
 import logging
 import threading
@@ -16,6 +17,13 @@ logger = logging.getLogger(__name__)
 _CLEANUP_EVERY_N = 10
 _write_count = 0
 _cleanup_lock = threading.Lock()
+
+# 错误摘要截断长度（DB 与 API 同一口径，防止单条异常把行撑爆）
+_MAX_ERROR_LEN = 1000
+# 触发方式列长度：只允许 cron/manual/startup 这类短标识
+_TRIGGER_MAX_LEN = 16
+# 健康度默认取数上限：每任务保留 2000 条，20 个任务仍在内存可接受范围
+_RECENT_RUNS_LIMIT = 50000
 
 # 测试注入：允许外部设置数据库实例覆盖（仅用于测试）
 _db_override: Optional[Database] = None
@@ -39,20 +47,27 @@ def write_execution_record(
     status: str,
     error_message: Optional[str] = None,
     duration_ms: Optional[int] = None,
+    started_at: Optional[str] = None,
+    trigger: str = "cron",
 ) -> None:
     """写入执行记录到 DB，同步更新 Phase1 内存缓存，触发清理。
 
-    此函数被 task_status.capture_task_error 装饰器调用。
+    此函数被 task_status.capture_task_error / observe_task_run 调用。
+    `started_at` 缺省（旧调用方）时保持 NULL，读取端按旧记录兼容展示；
+    `trigger` 归一为小写短标识（cron/manual/startup），非法值截断为 `cron`。
     """
     db = _get_db()
     finished_at = datetime.now(timezone.utc).isoformat()
+    trigger_norm = (trigger or "cron").strip().lower()[:_TRIGGER_MAX_LEN] or "cron"
+    if error_message is not None:
+        error_message = str(error_message)[:_MAX_ERROR_LEN]
 
     try:
         db.execute(
             "INSERT INTO task_execution_history"
-            " (task_name, status, error_message, finished_at, duration_ms)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (task_name, status, error_message, finished_at, duration_ms),
+            " (task_name, status, error_message, started_at, finished_at, duration_ms, trigger)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (task_name, status, error_message, started_at, finished_at, duration_ms, trigger_norm),
         )
     except Exception:
         logger.exception("写入 task_execution_history 失败: %s", task_name)
@@ -156,3 +171,64 @@ def get_task_stats() -> list[dict[str, Any]]:
         " ORDER BY task_name"
     )
     return [dict(r) for r in rows]
+
+
+def get_task_runs(
+    task_name: Optional[str] = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """按 `limit`/`offset` 查询执行历史（任务可观测性 API 使用）。
+
+    与 `get_task_history` 的 page/size 契约并存：老接口不动，新接口用 limit/offset
+    （前端展开行按「最近 N 条」取数）。返回 {total, limit, offset, items}。
+    """
+    db = _get_db()
+    limit = min(max(1, int(limit)), 100)
+    offset = max(0, int(offset))
+
+    if task_name:
+        total_row = db.fetchone(
+            "SELECT COUNT(*) AS cnt FROM task_execution_history WHERE task_name = ?",
+            (task_name,),
+        )
+        rows = db.fetchall(
+            "SELECT id, task_name, status, error_message, started_at, finished_at, duration_ms, trigger"
+            " FROM task_execution_history WHERE task_name = ?"
+            " ORDER BY finished_at DESC, id DESC LIMIT ? OFFSET ?",
+            (task_name, limit, offset),
+        )
+    else:
+        total_row = db.fetchone("SELECT COUNT(*) AS cnt FROM task_execution_history")
+        rows = db.fetchall(
+            "SELECT id, task_name, status, error_message, started_at, finished_at, duration_ms, trigger"
+            " FROM task_execution_history"
+            " ORDER BY finished_at DESC, id DESC LIMIT ? OFFSET ?",
+            (limit, offset),
+        )
+
+    total = total_row["cnt"] if total_row else 0
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "items": [dict(r) for r in rows],
+    }
+
+
+def get_recent_runs(limit: int = _RECENT_RUNS_LIMIT) -> list[dict[str, Any]]:
+    """取执行记录（降序），供健康度/停滞检测在内存聚合。
+
+    清理策略已保证 30 天 + 每任务 2000 条上限；时间窗口过滤放调用端（健康度模块），
+    因为历史数据存在 `isoformat()`（带时区）与 `datetime('now')`（空格分隔）两种格式，
+    交给 Python 统一解析比 SQL 字符串比较可靠。这里再兜一层 LIMIT 防异常库撑爆内存。
+    """
+    db = _get_db()
+    limit = min(max(1, int(limit)), _RECENT_RUNS_LIMIT)
+    rows = db.fetchall(
+        "SELECT id, task_name, status, error_message, started_at, finished_at, duration_ms, trigger"
+        " FROM task_execution_history ORDER BY finished_at DESC, id DESC LIMIT ?",
+        (limit,),
+    )
+    return [dict(r) for r in rows]
+

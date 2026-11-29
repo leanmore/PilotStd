@@ -1,4 +1,38 @@
 # CHANGELOG
+## v0.228.0 (2026-11-29)
+
+### Added
+- **feat(monitor) 后台任务可观测性**：`task_execution_history`（v78 迁移）补齐
+  `started_at` / `trigger` 并允许 `skipped` 结果；`capture_task_error` 统一记录开始/结束时间、
+  耗时、触发方式（定时 / 手动 / 启动补跑）与截断到 1000 字符的错误摘要；`validity_check` /
+  `auto_backup` 等原先排除的独立链路也纳入观测；挂载保护跳过、备份业务失败分别落
+  `skipped` / `error`，不再有任务游离在观测之外。
+- 新增 `pilotstd/monitor/task_health.py` 停滞检测（纯函数，只读）：以最近成功时间为锚点、
+  按预期周期 ×1.5 判超期，连续失败 ≥3 判停滞，输出原因码；预期周期优先从 APScheduler
+  触发器真实周期推导（改 cron 配置后判定跟着变）。**只报告，不自动重启任务**。
+- 新增只读 API：`GET /api/monitor/task-runs?task_id=&limit=&offset=`（执行历史分页）与
+  `GET /api/monitor/task-health`（每任务最近状态 / 成功率 / 连续失败 / 停滞原因）；
+  沿用 admin 鉴权，不写审计、不触发任务。
+- 新增 Web 只读面板 `/monitor/tasks`（任务监控）：任务列表（最近状态 / 平均耗时 / 连续失败 /
+  停滞徽标）+ 可展开最近 5 次执行记录；三语文案，使用 App* 设计系统组件与 AppLoading / AppToast；
+  不改聚合搜索页。
+
+### Changed
+- `task_history.write_execution_record` 增加 `started_at` / `trigger` 参数；新增
+  `get_task_runs`（limit/offset 分页）与 `get_recent_runs`（健康度取数）；容量控制沿用
+  「30 天 + 每任务 2000 条」清理策略，高频任务（每分钟）历史约保留 33 小时。
+- 手动备份演练入口 `POST /api/maintenance/backup-drill/run` 纳入执行历史（`trigger=manual`），
+  演练返回失败（未抛异常）也落 `error`。
+- 文档：`docs/architecture/modules/core.md` 补任务可观测性契约与 schema v78；新增模块文档
+  `docs/architecture/modules/monitor.md`。
+- 集成：rebase 到 main（下载能力表 v77 + 通知事件总数 47 后），本线迁移号由 v77 顺延为
+  **v78**，`CURRENT_SCHEMA_VERSION = 78`；能力表 v77 与本线 v78 同库共存、互不覆盖。
+
+### Tests
+- 新增 `tests/test_monitor_task_runs.py`（38 例：v78 迁移与历史回填、记录写入/异常/跳过/
+  手动触发、停滞判定规则、API 契约与分页/鉴权）；前端新增 `MonitorTasksView.test.ts` +
+  `monitorTasks.test.ts`（8 例），并同步 `router.test.ts` 的路由清单。
+
 ## v0.227.0 (2026-11-29)
 
 ### Added
