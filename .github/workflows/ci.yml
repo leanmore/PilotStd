@@ -528,15 +528,22 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
+          # 2026-11-29 分层修复：PR fast 层没有后端 coverage-data，GUI 单跑覆盖率必然低于
+          # 全量阈值（51%）→ 该场景只跑测试、不按阈值判红；full 层合并且照旧强制阈值。
+          COV_FAIL_UNDER=0
+          if [ "${{ needs.test-backend.outputs.tier }}" = "full" ]; then COV_FAIL_UNDER=51; fi
           xvfb-run -a -s "-screen 0 1920x1080x24" \
             python -m pytest tests/gui/ -rs \
-              --cov=pilotstd --cov-append \
+              --cov=pilotstd --cov-append --cov-fail-under=$COV_FAIL_UNDER \
               --timeout=60 --timeout_method=signal \
               -v --tb=long -p no:warnings
 
       - name: Report coverage delta
         run: |
-          python -m coverage report --show-missing
+          # 同上：fast 层只看覆盖率报告，不按全量阈值判红。
+          COV_REPORT_FAIL=0
+          if [ "${{ needs.test-backend.outputs.tier }}" = "full" ]; then COV_REPORT_FAIL=51; fi
+          python -m coverage report --show-missing --fail-under=$COV_REPORT_FAIL
 
       - name: Upload merged coverage data
         uses: actions/upload-artifact@v6

@@ -380,3 +380,16 @@ def test_render_summary_survives_missing_junit(timing, tmp_path: Path) -> None:
         tier="full", junit=tmp_path / "missing.xml", phases=[], budget_seconds=360
     )
     assert "junit 报告不可读" in text
+
+def test_gui_coverage_threshold_is_tier_conditional() -> None:
+    """fast 层没有后端 coverage 产物 → GUI 覆盖率不得按全量 51% 阈值判红。"""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    text = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    gui = text[text.find("test-gui-coverage:"):]
+    gui = gui[: gui.find("e2e-coverage:")]
+    assert 'needs.test-backend.outputs.tier' in gui, "GUI 覆盖率必须按分层条件化"
+    assert "--cov-fail-under=$COV_FAIL_UNDER" in gui
+    assert "--fail-under=$COV_REPORT_FAIL" in gui
+    assert "COV_FAIL_UNDER=51" in gui
