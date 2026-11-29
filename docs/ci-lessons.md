@@ -7,7 +7,7 @@
 
 
 > 最后更新：2026-11-29
-> 基于 2026-07-16 CI 综合修复（12 轮迭代）提炼；2026-09-21 追加第七节（mock 掩盖真实调用链）；2026-09-26 追加第八节（QThread 运行中被析构 → Qt qFatal）；2026-11-29 追加「版本号前跳」一节（version job 语义修复）
+> 基于 2026-07-16 CI 综合修复（12 轮迭代）提炼；2026-09-21 追加第七节（mock 掩盖真实调用链）；2026-09-26 追加第八节（QThread 运行中被析构 → Qt qFatal）；2026-11-29 追加「版本号前跳」一节（version job 语义修复）；最终追加 2026-11-29「CI 提速：test-backend 分层（fast/full）+ 缓存 + 可观测性」一节
 
 ---
 
@@ -681,3 +681,113 @@ CLI + workflow 静态契约），`tests/test_ci_version_tag_step.py` 同步改�
 4. 修此类流程缺陷时要同时堵住「修复本身造成回退」：`--apply` 若按基线 +1 计算，会把手动前跳的
    版本号写回旧值——门禁语义改了，写入路径必须同批对齐。
 
+## 2026-11-29 CI 提速：test-backend 分层（fast/full）+ 缓存 + 可观测性
+
+**目标**：不降低门禁强度，把 PR 反馈从「每次全量 ~18min」压到 fast 层目标 ≤6min；全量回归
+改由「合并后 main push + 每日定时 + 合并前 `ci:full` 标签」承接。**必需 check 名不变**
+（`test-backend` 等 job id/名称一个没改，分支保护依赖它）。
+
+### 一、分层清单与依据（唯一事实来源：`scripts/ci_test_tiers.py`）
+
+判据两条：**风险**决定「必须进 fast」，**实测耗时**决定「哪些昂贵套件留在 full」。
+
+| 组 | 文件 | 用例 | 全量 junit 累计秒 | 入选依据 |
+|---|---:|---:|---:|---|
+| gate-selftest | 47 | 381 | 117 | 门禁脚本自身回归；门禁判错=全仓假绿（G-013/G-029 范围事故、G-055 基线、docs_sync 空转） |
+| core-infra | 87 | 1082 | 393 | `pilotstd/core/` 底座（配置/DB/迁移/鉴权/i18n/状态机）承载全部数据写入与权限判定 |
+| download-chain | 17 | 217 | 232 | 2026-09-21「session 委派写错→全量下载 3 个月 0 成功」而 CI 全绿（本文件 §7） |
+| announcement-pipeline | 34 | 303 | 44 | 公告解析/入库状态机；字段/去重错污染主数据，golden 归一化是既有教训 |
+| query-router | 29 | 349 | 41 | 回退链/评分决定「查不到」是否被误报为「无此标准」 |
+| scan-parser-stdnum | 24 | 391 | 48 | 标准号判错直接写错文件名与索引 |
+| manager-facade | 21 | 242 | 52 | 任务编排与归档组织写入路径（G-049 防膨胀），facade 边界最易漏回归 |
+| api-contract | 8 | 30 | 5 | G-051 权限矩阵 / response_model 覆盖门禁唯一的行为侧证据 |
+| **fast 合计** | **253** | **3053** | **663**（占全量 23.4%） | 22 个锚点（`REQUIRED_FAST_FILES`）由 `--check` 强制不得移出 |
+
+留在 full 层的昂贵套件（`FAST_EXCLUDED`，38 个文件 / 574s）：`test_core.py`(86s 历史大文件)、
+`test_docker_auth.py`(55s 慢哈希)、能力表 API/状态(39+32s)、任务历史(60s)、迁移历史变体(20s 级)、
+快照/性能型用例 —— 全量层仍逐个执行，**覆盖没有消失**，只是不占 PR 关键路径。
+
+### 二、实测数据（本地 8 核 Windows 复刻；`CI=true`、`-n auto`、不含覆盖率）
+
+| 层 | verdict | 墙钟 | junit 累计（worker 时间之和） |
+|---|---|---|---|
+| full（改造前口径） | 7439 passed / 29 skipped / 1 failed* | **12:56**（776.65s） | 2836s |
+| fast（新 PR 层） | 3072 passed / 6 skipped | **4:46**（286.43s） | 479s |
+
+\* 该失败是 `tests/test_ci_failed_nodes.py::test_end_to_end_with_real_pytest_junit` 在
+**本地 xdist 并发**下的既有环境 flake（单独跑通过；Linux CI 历史全绿；本 lane 未改该测试与
+被测脚本），非本次改动引入。
+
+**墙钟 −63%**（fast/full = 36.9%）；junit 累计占比 16.9% —— 两者差值即**收集/导入的固定开销**
+（fast 单独 collect 实测 51.7s），所以「用例数占比」不能直接当耗时占比用。
+CI（ubuntu-latest 4 核，全量 job ~18min≈安装+静态门禁 ~3min + pytest ~15min）预期：
+fast pytest ≈ 15min × (16.9%~36.9%) ≈ **2.5~5.5min**，job 合计 **≈5~8min**；
+精确值由首次 PR 的 `test-backend` step summary（本次新增）实测后，
+按 `FAST_EXCLUDED` 单文件级微调。**这是估算，不是实测 CI 值**（本 lane 未开 PR，不触发 CI）。
+
+### 三、缓存（配置见 `ci.yml`）
+
+- `setup-python@v6` 的 `cache: pip` 默认缓存键**只覆盖仓库根 `requirements.txt`/`pyproject.toml`**，
+  而 test-backend 实际安装 `docker/requirements-docker.txt` + `requirements-dev.txt` →
+  依赖变更时键不动（命中陈旧缓存）。全部 pip 作业改为显式
+  `cache-dependency-path`（列出其真实安装入口；`-e .` 的构建依赖也吃 pip wheel 缓存）。
+- 补 `test-gui-coverage` / `frontend-e2e` 的 pip 缓存（原先纯冷装）。
+- `frontend-e2e` / `docker` 补 pnpm store 缓存，并把 `pnpm/action-setup` 前移到 `setup-node`
+  之前 —— `setup-node` 的 `cache: pnpm` 需要先能执行 `pnpm store path`，顺序反了会直接报错。
+- 命中率口径：key = 所列文件内容哈希；同一依赖集内的连续 run 命中，改 requirements 即自动换 key。
+  GitHub 侧命中率无法本地实测（无 Actions 日志权限），本 PR 首次 run 后可在
+  `Setup Python` 步骤日志确认 `Cache restored from key: ...`。`pytest` 缓存（`.pytest_cache`）
+  **不接**：它只服务 `--lf/--ff`，本仓不用这两个开关，接了也不减耗时。
+
+### 四、分片决策：保留 `-n auto`，**不引入 pytest-split**
+
+- 单 runner 内 xdist 已经把 3053 个 fast 用例分摊到 4 核；跨 job 分片要付 **重复 pip 安装**
+  （每片 +30~60s，正是本次要消掉的浪费）+ 覆盖率产物跨 job 合并（`coverage combine` 的
+  `.coverage.*` 并行文件、G-034 需要合并后再断言），复杂度与失败面显著上升；
+- 需要跨 job 并行的场景是 full 层（main push/定时），其时长不占 PR 反馈，先用「分层 + 缓存 +
+  并行度」拿收益；如后续 full 层仍需压缩，再按此记录的三条前置条件（安装复用 / 覆盖率合并 /
+  必需 check 聚合 job）单独立项。
+
+### 五、并行度 / 并发组
+
+- T-30 起并发组已按 `github.ref` 拆分 + `cancel-in-progress`，排队问题当时已归零（本文件上方记录）。
+  本次新增 `schedule`（每日 02:00 Asia/Shanghai）后，schedule 与 main push **同 ref**
+  （`refs/heads/main`），若共组会 cancel 正在跑的发布 run（version/docker 腰斩）→ group 并入
+  `github.event_name`；`cancel-in-progress` 保持不变。
+- `schedule` 下与 push/PR 事件范围绑定的作业（repo-compliance 的 `before..sha`、各 GUI/E2E 作业）
+  显式 `if: github.event_name != 'schedule'` 跳过 —— 否则空范围会让 G-029 等按「范围取值异常」判红
+  （假红，同 2026-11-21 记录）。
+
+### 六、可观测性（`scripts/ci_timing_summary.py`）
+
+- `test-backend` 各阶段打点（`mark`：job start / deps / guards / pytest / post-checks），
+  pytest 加 `--durations=20`；step summary 输出「阶段耗时表 + 慢测试 top20 + 按目录归因 +
+  fast 预算判定（360s）」。
+- 报告解析失败只 `[obs] WARN`（exit 0）——可观测性不是门禁，不能把绿 run 判红；
+  但 fast 超预算会显式标红在 summary 上，供下一次微调 `FAST_EXCLUDED`。
+
+### 七、风险与回滚
+
+| 风险 | 缓解 |
+|---|---|
+| PR 不再跑全量，可能合入只在 full 层暴露的回归 | full 在 main push **合并即跑** + 每日定时 + 合并前 `ci:full` 标签；回归最坏延迟到下一次 push 即暴露，且 tag/发版前必经 full |
+| fast 层漏掉某高风险模块 | `--check` 强制 22 个锚点 + 分组依据；`tests/test_ci_workflow_contract.py` 锁 job 名/full 门禁参数/忽略集一致性 |
+| fast 层变慢（文件悄悄增加） | `FAST_MAX_FILES` 护栏 + step summary 预算判定 + 本表实测基准 |
+| 覆盖率门禁被误读为放宽 | 阈值口径未动：full 层 `--cov-fail-under=45` + G-034 仍在，只是 fast 子集不做全量阈值断言（否则结构性假红） |
+| schedule 取消发布 run | 并发组并入 event_name（见上） |
+| YAML 结构错（历史事故：误删相邻 `- name`） | `yaml.safe_load` 校验 + 契约测试解析 jobs/steps + 本地 `check_all --ci` |
+
+**回滚**：`test-backend` 的 `Resolve test tier` 改为固定输出 `full`（或删步骤与 fast 分支）即回到
+改造前行为；`scripts/ci_test_tiers.py`、`ci_timing_summary.py` 与对应契约测试可一并删除。
+
+### 八、教训
+
+1. **「提速」不能靠删门禁**：能砍的只有「重复的覆盖」与「不在关键路径的覆盖」，且必须有另一个
+   触发点兜住；本次 fast 保留全部静态门禁（G-008~G-052、ruff、vulture）与覆盖率阈值口径。
+2. **必需 check 名是分支保护的锚**：拆层只能改「跑什么」，不能改 job id/name；把这条写成契约测试。
+3. **用例占比 ≠ 耗时占比**：fast 用例数占 40.9%，junit 累计只占 16.9%，但墙钟占 36.9%
+   —— 少看数字、多测墙钟；收集/导入是固定开销，裁文件对「秒」不敏感对「文件数」敏感。
+4. **缓存键要跟着真实安装入口走**：`cache-dependency-path` 缺省值不覆盖子目录 requirements，
+   缓存「看着命中、实际陈旧」。
+5. **新增定时触发要连带检查并发组与事件字段**：schedule 与 push 同 ref，共组会 cancel 发布；
+   范围类门禁在 schedule 下取不到 before/base → 假红。

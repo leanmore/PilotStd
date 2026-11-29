@@ -272,3 +272,11 @@ A: `--required-only` 参数仅检查 `required` 级别能力。CI 也仅对 `req
 **2026-11-29 门禁实现修复**：G-052 check_docs_drift.py --fix 修正「回调返回全文导致文档成倍膨胀」，新增幂等/防膨胀测试；详见 gates.md G-031 段与 ci-lessons。
 
 **2026-11-29 G-018 兼容 mask_secret**：密钥治理后 OCR 敏感字段统一走 mask_secret()，G-018 静态检查接受字面量与助手调用；vulture 白名单登记 clean_secret_env fixture。
+
+> **2026-11-29（gates.md v2.65）CI 测试分层执行**：`test-backend` 拆 fast（PR 默认，≤6min，
+> 门禁自测 + 高风险模块回归）/ full（main push / 每日 schedule / PR `ci:full` 标签），job 名与
+> 分支保护必需 check 不变；G-034 覆盖率阈值只在 full 层断言（阈值口径不变），其余后端静态门禁
+> 两层全跑。分层清单唯一事实来源 `scripts/ci_test_tiers.py`，契约见
+> `tests/test_ci_workflow_contract.py`；缓存键补齐与 CI 可观测性（阶段耗时 / 慢测试 top20）同步
+> 落地，教训见 `docs/ci-lessons.md`。详见 `gates.md` 执行入口「CI 测试分层」节。
+
