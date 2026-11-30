@@ -14,7 +14,7 @@
 ::
 
     python scripts/ci_timing_summary.py mark "deps+guards"   # 记一个阶段边界
-    python scripts/ci_timing_summary.py summary --junit /tmp/backend-report.xml \
+    python scripts/ci_timing_summary.py summary --junit /tmp/junit-full.xml \
         --tier fast --budget-seconds 360
 
 阶段文件默认 ``/tmp/ci-phases.tsv``（可用 ``CI_PHASE_FILE`` 覆盖；格式 ``epoch<TAB>名称``）。
@@ -196,7 +196,7 @@ def main() -> int:
     mark_parser.add_argument("--phase-file", default=str(DEFAULT_PHASE_FILE))
 
     summary_parser = sub.add_parser("summary", help="生成并输出耗时报告（含 step summary）")
-    summary_parser.add_argument("--junit", default="/tmp/backend-report.xml")
+    summary_parser.add_argument("--junit", default="/tmp/junit-full.xml")
     summary_parser.add_argument("--tier", default="full", choices=("fast", "full"))
     summary_parser.add_argument("--budget-seconds", type=int, default=360)
     summary_parser.add_argument("--phase-file", default=str(DEFAULT_PHASE_FILE))

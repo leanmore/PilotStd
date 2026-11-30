@@ -253,8 +253,10 @@ jobs:
           mkdir -p /tmp/standards
           # 两层共用参数（逐字保留改造前口径）：-rs 跳过明细、-n auto xdist、junit（重试与
           # 失败报告依赖它）、单测 60s 超时；新增 --durations=20 供观测（慢测试 top20 进日志）。
+          # 2026-12-01（CI 失败可取证）：报告按「首跑/重跑」分成两个固定文件名，
+          # 供失败摘要注解与 `pytest-junit-failures` artifact 上传共用。
           ARGS=(-q -rs --tb=short -n auto -p no:pytest-qt
-                --junitxml=/tmp/backend-report.xml
+                --junitxml=/tmp/junit-full.xml
                 --timeout=60 --timeout_method=signal
                 --durations=20)
           if [ "$TIER" = "fast" ]; then
@@ -297,6 +299,8 @@ jobs:
       # 2026-11-29 加固：本仓约 250 个参数化用例的 nodeid 含空格（如 `test_x[API 610-2004]`），
       # 旧写法 `pytest $(cat /tmp/failed_nodes.txt)` 会被 shell 词分割 → 重跑命令报错，真 flake 仍判红。
       # 解析逻辑抽到 `scripts/ci_failed_nodes.py`（可单测），这里用 bash 数组按行原样传递。
+      # 2026-12-01（CI 失败可取证）：注解从「只有测试名」升级为「file/line + 断言首行」，
+      # 首跑/重跑分别落 /tmp/junit-full.xml 与 /tmp/junit-retry.xml（上传 artifact，完整 traceback 可下载）。
       - name: Retry failed backend tests once (flake guard)
         id: backend-retry
         if: steps.backend-tests.outcome == 'failure'
@@ -305,7 +309,7 @@ jobs:
           SUPERUSER: superadmin
           ADMIN_USERNAME: superadmin
         run: |
-          python scripts/ci_failed_nodes.py /tmp/backend-report.xml > /tmp/failed_nodes.txt
+          python scripts/ci_failed_nodes.py /tmp/junit-full.xml > /tmp/failed_nodes.txt
           if [ ! -s /tmp/failed_nodes.txt ]; then
             echo "::error title=Backend tests::没有解析到失败用例，无法重试"
             exit 1
@@ -314,9 +318,15 @@ jobs:
           cat /tmp/failed_nodes.txt
           # NEW-47：`mapfile` + 数组逐项传递，nodeid 内含空格时不会被词分割
           mapfile -t FAILED_NODES < /tmp/failed_nodes.txt
+          # 2026-12-01：重跑也落 junit，供摘要区分「flake 已消化」与「重跑仍失败（真失败）」
           python -m pytest "${FAILED_NODES[@]}" -q -rs --tb=short -p no:pytest-qt \
+            --junitxml=/tmp/junit-retry.xml \
             --timeout=60 --timeout_method=signal
 
+      # 2026-12-01（CI 失败可取证）：历史失败 run 的注解只给到测试名，无法定位断言 —
+      # 本步骤用 `ci_failed_nodes.failure_details()` 解析 junit 的 `<failure message>` 首行
+      # 与文件/行号，输出 `::error file=...,line=...::<nodeid>: <message>`（限 20 条防刷屏）。
+      # 重跑后仍失败 → error（真失败）；首跑失败但重跑通过 → warning（flake 已消化，job 不判红）。
       - name: Backend failures summary
         if: always()
         run: |
@@ -327,28 +337,59 @@ jobs:
 
           # NEW-47：与重试步骤共用同一解析器，避免两处 nodeid 口径漂移
           sys.path.insert(0, "scripts")
-          from ci_failed_nodes import failed_node_ids
+          from ci_failed_nodes import failure_details, format_annotation
 
-          path = Path("/tmp/backend-report.xml")
+          MAX_ANNOTATIONS = 20  # 限流：一次失败很多时不刷屏，完整明细见 junit artifact
+          full_path = Path("/tmp/junit-full.xml")
+          retry_path = Path("/tmp/junit-retry.xml")
           summary = os.environ.get("GITHUB_STEP_SUMMARY")
           # 重试步骤只在首跑失败时运行；其 outcome 可区分「flake 已消化」与「真失败」
           retry_outcome = os.environ.get("RETRY_OUTCOME", "")
-          if not path.exists():
+          if not full_path.exists():
               message = "`junit` 报告缺失（可能是 collection/覆盖率阈值等非用例失败）"
               print(f"::error title=Backend tests::{message}")
               if summary:
                   with open(summary, "a", encoding="utf-8") as fh:
                       fh.write(f"### 后端失败\n\n- {message}\n")
               raise SystemExit(0)
-          failed = failed_node_ids(path)
-          for name in failed[:25]:
-              print(f"::error title=Pytest failure::{name}")
-          print(f"failed={len(failed)} retry={retry_outcome or 'not-run'}")
+          first = failure_details(full_path)
+          # 重跑仍失败 = 真失败；重跑通过 = flake；重跑未运行 = 首跑即终态
+          retry_ran = retry_outcome == "failure"
+          still_failing = {
+              detail.node_id: detail for detail in failure_details(retry_path)
+          } if retry_ran and retry_path.exists() else {}
+          if retry_ran and still_failing:
+              # 真失败优先：注解带重跑报告里的断言消息（与首跑同一用例时两者等价）
+              annotated = [(detail, "error") for detail in still_failing.values()]
+              annotated += [
+                  (detail, "warning")
+                  for detail in first
+                  if detail.node_id not in still_failing
+              ]
+          elif retry_outcome == "success":
+              annotated = [(detail, "warning") for detail in first]
+          else:
+              # 重试未运行，或重试步骤自身失败到没产出 junit（如解析/命令错误）→ 都按真失败标注
+              annotated = [(detail, "error") for detail in first]
+          for detail, level in annotated[:MAX_ANNOTATIONS]:
+              print(format_annotation(detail, level=level))
+          print(
+              f"failed={len(first)} retry_failed={len(still_failing)} "
+              f"retry={retry_outcome or 'not-run'}"
+          )
           if summary:
               with open(summary, "a", encoding="utf-8") as fh:
-                  fh.write(f"### 后端失败用例（首跑 {len(failed)}）\n\n")
-                  for name in failed[:50]:
-                      fh.write(f"- `{name}`\n")
+                  fh.write(f"### 后端失败用例（首跑 {len(first)}）\n\n")
+                  for detail in first[:50]:
+                      if detail.node_id in still_failing:
+                          suffix = "（重跑仍失败 → 真失败）"
+                      elif retry_outcome == "success" or (
+                          retry_ran and retry_path.exists()
+                      ):
+                          suffix = "（重跑通过 → flake）"
+                      else:
+                          suffix = ""
+                      fh.write(f"- `{detail.node_id}` — {detail.message}{suffix}\n")
                   if retry_outcome == "success":
                       fh.write(
                           "\n> 失败用例已只重跑一次并通过 → 属间歇性 flake，"
@@ -356,11 +397,30 @@ jobs:
                       )
                   elif retry_outcome == "failure":
                       fh.write("\n> 失败用例重跑后仍失败 → 真失败，job 判红。\n")
-                  if not failed:
+                  if not first:
                       fh.write("- `junit` 报告存在但无失败用例：失败可能来自覆盖率阈值或其它步骤\n")
+                  fh.write(
+                      "\n> 完整断言栈见 artifact `pytest-junit-failures`"
+                      "（`junit-full.xml` / `junit-retry.xml`）。\n"
+                  )
           PY
         env:
           RETRY_OUTCOME: ${{ steps.backend-retry.outcome }}
+
+      # 2026-12-01（CI 失败可取证）：junit 原始报告作为 artifact 上传 —— check-run 注解只到
+      # 断言首行，完整 traceback / 参数化矩阵需要下载 XML。`if: always()` + 文件缺失忽略：
+      # 只有真的产出报告才上传，不因「没失败所以没有报告」把 job 弄红。
+      - name: Upload pytest junit reports (failure forensics)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: pytest-junit-failures
+          path: |
+            /tmp/junit-full.xml
+            /tmp/junit-retry.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
 
       # G-034（2026-10-17 接线，体检 A-3/B-1）：报告此前是 2026-08-21 的陈旧快照
       # （62.5%），门禁读旧数等于没接；故在本次 coverage.xml 生成后立即重生成并断言。
@@ -454,7 +514,7 @@ jobs:
         run: |
           python scripts/ci_timing_summary.py mark "post-checks"
           python scripts/ci_timing_summary.py summary \
-            --junit /tmp/backend-report.xml \
+            --junit /tmp/junit-full.xml \
             --phase-file "$PHASES" \
             --tier "${TIER:-full}" --budget-seconds 360
 

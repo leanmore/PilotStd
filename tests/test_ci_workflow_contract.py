@@ -393,3 +393,34 @@ def test_gui_coverage_threshold_is_tier_conditional() -> None:
     assert "--cov-fail-under=$COV_FAIL_UNDER" in gui
     assert "--fail-under=$COV_REPORT_FAIL" in gui
     assert "COV_FAIL_UNDER=51" in gui
+
+
+# ────────────────────────────────────────────────────────────────
+# 8. CI 失败可取证（2026-12-01，lane ci-failure-forensics）
+#    历史失败 run 的注解只有测试名、没有断言内容 → 无法定位；这里锁死
+#    「junit 固定文件名 + always 上传 artifact + 注解带 file/line 与消息」。
+# ────────────────────────────────────────────────────────────────
+def test_backend_junit_reports_are_named_and_uploaded_always(workflow: dict) -> None:
+    """首跑/重跑 junit 落固定文件名，并总是上传为 `pytest-junit-failures` artifact。"""
+    run = _step(workflow, "test-backend", "Run backend tests")["run"]
+    assert "--junitxml=/tmp/junit-full.xml" in run
+    retry = _step(workflow, "test-backend", "Retry failed backend tests once")["run"]
+    assert "--junitxml=/tmp/junit-retry.xml" in retry
+    upload = _step(workflow, "test-backend", "Upload pytest junit reports")
+    assert upload.get("if") == "always()", "junit 上传必须 always（失败 run 才能取下报告）"
+    assert upload["with"]["name"] == "pytest-junit-failures"
+    paths = upload["with"]["path"]
+    assert "/tmp/junit-full.xml" in paths and "/tmp/junit-retry.xml" in paths
+    assert upload["with"]["if-no-files-found"] == "ignore", "报告不存在时跳过上传，不把 job 弄红"
+    # 摘要/耗时报告读同一份首跑报告，避免多处路径各自漂移
+    assert "/tmp/junit-full.xml" in _step(workflow, "test-backend", "Test timing report")["run"]
+
+
+def test_backend_summary_annotates_failure_message_with_location(workflow: dict) -> None:
+    """失败注解必须带 file/line 与断言首行（历史注解只有测试名，无法定位）。"""
+    summary = _step(workflow, "test-backend", "Backend failures summary")
+    run = summary["run"]
+    assert "failure_details" in run, "必须复用 scripts/ci_failed_nodes.failure_details 解析消息"
+    assert "format_annotation" in run
+    assert "MAX_ANNOTATIONS = 20" in run, "注解必须限流（一次失败很多时不刷屏）"
+    assert "RETRY_OUTCOME" in (summary.get("env") or {}), "摘要必须区分 flake 与真失败"
