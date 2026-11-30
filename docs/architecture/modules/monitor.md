@@ -1,4 +1,4 @@
-# 模块文档：监控与任务可观测性（Monitor）
+﻿# 模块文档：监控与任务可观测性（Monitor）
 
 | 属性 | 值 |
 |------|-----|
@@ -17,6 +17,9 @@
 | `task_health.py` | 后台任务健康度与停滞检测（**纯函数、只读**；2026-11-29 新增） |
 | `data_reconcile.py` | 数据完整性周巡检编排（四组八项对账 + 库体积体检 + 单条汇总告警；默认零业务写入） |
 | `reconcile_checks.py` | 对账检查组实现（只读 SELECT + 文件系统探测；2026-11-30 组 4b 口径对齐 matcher） |
+| `data_repair.py` | 数据完整性漂移修复核心（干跑计划 + 单事务应用 + 同事务域审计；0.236.0 从离线脚本抽出） |
+| `data_repair_match.py` | 修复候选匹配（索引/存活公告行唯一候选判定；0.236.0 为守 G-010 从 `data_repair.py` 拆出） |
+| `maintenance_ops.py` | 受控维护操作框架（op 注册表 + 干跑计划令牌 + 单飞锁 + 自动备份 + 审计 + 观测；0.236.0 首批 `data_repair`） |
 | `db_health.py` | SQLite 体积/留存体检与手动 `VACUUM` 守卫（不进 cron） |
 
 > 执行历史的**写入链路**在 `pilotstd/core/task_status.py` / `task_history.py`，
@@ -38,6 +41,22 @@
   `docs/ops/2026-11-30-data-integrity-remediation.md`。
 - API：`GET /api/monitor/data-reconcile/report`（只读）、`POST /api/monitor/data-reconcile/run`
   （admin + 审计）、`GET /api/monitor/db-health`、`POST /api/monitor/db-health/vacuum`（admin + 守卫 + 审计）。
+
+## 受控维护操作（2026-11-30 起，v0.236.0）
+
+周巡检只报告、离线脚本只能在容器内跑；**远程 apply** 走受控维护操作框架：
+
+- 契约：`pilotstd/monitor/maintenance_ops.py::MaintenanceOp`（op_id / 风险 / 是否写库 /
+  是否需备份 / 是否支持干跑 / 超时），本批只注册 `data_repair`（核心实现
+  `pilotstd/monitor/data_repair.py`，与 `scripts/ops/data_reconcile_repair.py` 同源）；
+- 安全包络：admin + CSRF、**干跑计划令牌**（`plan_hash` 绑定 + 600s TTL + 一次性）、
+  apply 前重算计划比对哈希、单飞锁、apply 前自动备份、包络审计 + 同事务域审计、
+  `task_execution_history` 观测；错误码 401/403/404/409/422 语义见模块文档；
+- API：`GET /api/maintenance/ops`、`POST /api/maintenance/ops/{op_id}/dry-run`、
+  `POST /api/maintenance/ops/{op_id}/apply`（admin；写端点 G-051）+ 前端「设置 → 系统管理 →
+  维护操作」卡片；
+- 完整契约/流程/回滚手册：`docs/architecture/modules/maintenance.md`、
+  `docs/ops/2026-11-30-maintenance-ops-runbook.md`。
 
 ## 任务可观测性
 

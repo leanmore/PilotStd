@@ -1,4 +1,4 @@
-// web/src/config/taskLabels.test.ts — 任务 id → 三语任务名映射契约
+﻿// web/src/config/taskLabels.test.ts — 任务 id → 三语任务名映射契约
 //
 // 锁定的用户可见行为（「调度器 / 任务监控显示内部 id」问题的回归网）：
 // - 18 个调度器任务 id 全部有映射（漏登记会让界面退化为内部 id）；
@@ -30,6 +30,8 @@ const EXPECTED_TASK_IDS = [
   'retention_cleanup',
   'adapter_health',
   'download_retry_drain',
+  'maintenance_op_dry_run',
+  'maintenance_op_apply',
 ]
 
 /** 产品口径的中文任务名（用户可读；禁止退化成内部 id） */
@@ -52,6 +54,8 @@ const EXPECTED_ZH_CN: Record<string, string> = {
   retention_cleanup: '数据保留清理',
   adapter_health: '适配器健康检查',
   download_retry_drain: '下载重试',
+  maintenance_op_dry_run: '维护操作干跑',
+  maintenance_op_apply: '维护操作执行',
 }
 
 /** 按点分 key 从语言包取值（测试内最小解析器，不依赖 i18n 实例） */
@@ -75,7 +79,7 @@ const zhTWT = makeT(zhTW)
 const enT = makeT(en)
 
 describe('TASK_LABEL_KEYS 映射完整性', () => {
-  it('18 个任务 id 全部登记，且一一对应 task_name.<id> 显式键', () => {
+  it('20 个任务 id 全部登记，且一一对应 task_name.<id> 显式键', () => {
     expect(Object.keys(TASK_LABEL_KEYS).sort()).toEqual([...EXPECTED_TASK_IDS].sort())
     for (const id of EXPECTED_TASK_IDS) {
       expect(TASK_LABEL_KEYS[id], id).toBe(`task_name.${id}`)

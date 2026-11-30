@@ -1,4 +1,41 @@
 # CHANGELOG
+## v0.236.0 (2026-11-30)
+
+### Added
+- **feat(maintenance) 受控远程维护操作框架 + 数据修复 op**：运维方无 NAS 的 Docker/SSH 通道时，
+  0.234 的离线修复无法 apply。新增 `pilotstd/monitor/maintenance_ops.py`：维护操作 = 注册表里的
+  `MaintenanceOp`（op_id / 风险 / `mutates_db` / `backup_required` / `dry_run_supported` / 超时），
+  本批只注册 `data_repair`；安全包络 = admin + CSRF + **干跑计划令牌**（绑定 `plan_hash`、
+  600s TTL、一次性）+ apply 前重算计划比对哈希（数据漂移 409 `plan_stale`）+ 单飞锁
+  （并发 409 `op_locked`）+ apply 前自动备份 + 包络审计 `MAINTENANCE_OP_APPLY` +
+  `task_execution_history`（`maintenance_op_dry_run` / `maintenance_op_apply`，trigger=manual）。
+- **feat(monitor) 修复核心抽取** `pilotstd/monitor/data_repair.py`：0.234 的 `scripts/ops/data_reconcile_repair.py`
+  计划/单事务应用/同事务域审计/幂等语义整体上移，CLI 改为薄壳复用同一实现（避免两套逻辑）；
+  新增计划规范化哈希与 SQL 超时看门狗（`sqlite3` 进度处理器）。
+- **feat(api) 维护操作端点**：`GET /api/maintenance/ops`、`POST /api/maintenance/ops/{op_id}/dry-run`、
+  `POST /api/maintenance/ops/{op_id}/apply`（body: `plan_token` + `confirm:true`；全部 admin，
+  写端点 CSRF + 审计 + `audit_api_matrix` 登记；错误码 401/403/404/409/422 语义见模块文档）。
+- **feat(web) 设置 → 系统管理「维护操作」卡片**：列出操作契约，干跑后展示 `plan_hash`（截断）与
+  计划计数，确认后携带令牌执行；三语 `maintenance.*`，并登记
+  `task_name.maintenance_op_dry_run` / `maintenance_op_apply`（任务名映射 18 → 20）。
+
+### Tests
+- 新增 `tests/test_maintenance_ops.py`（23 例：注册表契约 / dry-run 零写 / 令牌未知/过期/篡改/
+  一次性 / 计划漂移 / 单飞并发 / 备份成功与失败 / 空计划 noop / 审计 detail 不含业务数据 /
+  task history 成功与失败 / 超时看门狗 / 93 项同类样本（92 路径 + 1 双表改指）端到端 + 幂等复核）。
+- 新增 `tests/test_api_maintenance_ops.py`（19 例：admin + CSRF、401/403/404/409/422、
+  端到端 apply + 真实备份文件 + 双审计 + task history）。
+- 回归 `tests/ops/test_data_reconcile_repair.py`（6 例，薄壳复用后行为不变）。
+- 新增 `web/src/components/MaintenanceOpsCard.test.ts`（8 例）+ `SettingsTabSystem.test.ts` /
+  `taskLabels.test.ts` 同步。
+
+### Docs
+- 新增 `docs/architecture/modules/maintenance.md`（契约 / 安全包络 / 执行流程 / API 契约表 /
+  错误码语义 / 回滚手册 / 遗留风险与扩展点）与
+  `docs/ops/2026-11-30-maintenance-ops-runbook.md`（部署后 dry-run→apply→验证→回滚 + 错误码处置）；
+  `docs/architecture/modules/monitor.md`、`docs/governance/gates.md`（v2.67）、
+  `docs/governance/README.md`、onboarding `08` / `26`（D-04）/ `27` 同批更新。
+
 ## v0.235.0 (2026-11-30)
 
 ### Changed
