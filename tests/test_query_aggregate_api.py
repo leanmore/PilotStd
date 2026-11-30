@@ -107,9 +107,51 @@ class TestAggregateEndpoint:
             "items",
             "rank_moved",
             "rank_top_changed",
+            "sites_detail",
         }
         assert payload["stats"]["rank_moved"] >= 0
         assert payload["stats"]["rank_top_changed"] in (0, 1)
+
+    def test_number_query_returns_shape_and_normalized(self) -> None:
+        """编号查询：响应回传 query_kind/normalized_query（规范化用于精确匹配）。"""
+        client = _client(enabled=True)
+        resp = client.get("/api/query/aggregate", params={"query": "gb/t1.1-2020", "max_sites": 2})
+        assert resp.status_code == 200
+        payload = resp.json()
+        assert payload["query"] == "gb/t1.1-2020"
+        assert payload["query_kind"] == "number"
+        assert payload["normalized_query"] == "GB/T 1.1-2020"
+        # 路由链站点均未装配适配器 ⇒ 全部失败，归因 all_sites_failed
+        assert payload["reason"] == "all_sites_failed"
+        detail = payload["stats"]["sites_detail"]
+        assert isinstance(detail, list) and detail
+        assert set(detail[0]) == {"site", "ok", "count", "elapsed_ms", "error_kind", "error"}
+        assert detail[0]["ok"] is False and detail[0]["error_kind"] == "adapter_unavailable"
+
+    def test_keyword_query_returns_keyword_kind_and_site_detail(self) -> None:
+        """关键词查询：query_kind=keyword、normalized_query 保留原文；逐站明细带命中数。"""
+        client = _client(enabled=True)
+        resp = client.get("/api/query/aggregate", params={"query": "压力容器", "max_sites": 2})
+        assert resp.status_code == 200
+        payload = resp.json()
+        assert payload["query_kind"] == "keyword"
+        assert payload["normalized_query"] == "压力容器"
+        assert payload["items"]
+        assert payload["reason"] == ""
+        detail = {row["site"]: row for row in payload["stats"]["sites_detail"]}
+        assert detail["fake_site"]["ok"] is True and detail["fake_site"]["count"] == 1
+        assert isinstance(detail["fake_site"]["elapsed_ms"], int)
+        assert detail["fake_site"]["error_kind"] == ""
+
+    def test_empty_result_reason_contract(self) -> None:
+        """空结果归因：全站失败 ⇒ all_sites_failed（并带各站原因）。"""
+        client = _client(enabled=True)
+        resp = client.get("/api/query/aggregate", params={"query": "GB/T 1.1-2020", "max_sites": 1})
+        payload = resp.json()
+        assert payload["items"] == []
+        assert payload["reason"] == "all_sites_failed"
+        assert payload["stats"]["sites_failed"] == payload["stats"]["sites_total"]
+
 
 
 

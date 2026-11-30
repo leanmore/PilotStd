@@ -496,6 +496,20 @@
     "view_grouped": "按站點分組",
     "summary": "共 {items} 條結果，來自 {ok} / {total} 個站點，用時 {ms} ms",
     "sources": "來源站點",
+    "query_kind": {
+      "number": "識別為標準號 · 精確查詢",
+      "keyword": "識別為名稱/關鍵詞 · 關鍵詞搜尋",
+      "mixed": "名稱與標準號混合 · 按關鍵詞檢索並優先精確匹配"
+    },
+    "sites_status": "{ok} / {total} 站點成功",
+    "hit_sites": "{n} 站命中",
+    "partial_failed": "部分站點失敗，結果可能不完整",
+    "error_kind": {
+      "timeout": "逾時",
+      "adapter_unavailable": "站點未設定",
+      "exception": "異常",
+      "unknown": "未知錯誤"
+    },
     "confidence": {
       "exact": "精確",
       "keyword": "關鍵詞"
@@ -529,6 +543,8 @@
     "disabled_hint": "伺服器目前關閉了聚合搜尋（query.aggregate.enabled=false）。請讓管理員在設定中開啟後重試。",
     "empty": "未找到符合的標準",
     "empty_hint": "換個標準號或關鍵詞再試，例如 GB/T 1.1-2020。",
+    "empty_all_failed": "站點異常，本次沒有取得結果",
+    "empty_all_failed_hint": "候選站點全部檢索失敗，可稍後重試或查看下方各站失敗原因。",
     "group_empty": "該站點未回傳結果",
     "search_failed": "聚合搜尋失敗"
   },

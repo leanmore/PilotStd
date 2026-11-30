@@ -496,6 +496,20 @@
     "view_grouped": "按站点分组",
     "summary": "共 {items} 条结果，来自 {ok} / {total} 个站点，用时 {ms} ms",
     "sources": "来源站点",
+    "query_kind": {
+      "number": "识别为标准号 · 精确查询",
+      "keyword": "识别为名称/关键词 · 关键词搜索",
+      "mixed": "名称与标准号混合 · 按关键词检索并优先精确匹配"
+    },
+    "sites_status": "{ok} / {total} 站点成功",
+    "hit_sites": "{n} 站命中",
+    "partial_failed": "部分站点失败，结果可能不完整",
+    "error_kind": {
+      "timeout": "超时",
+      "adapter_unavailable": "站点未配置",
+      "exception": "异常",
+      "unknown": "未知错误"
+    },
     "confidence": {
       "exact": "精确",
       "keyword": "关键词"
@@ -529,6 +543,8 @@
     "disabled_hint": "服务器当前关闭了聚合搜索（query.aggregate.enabled=false）。请让管理员在设置中开启后重试。",
     "empty": "未找到匹配的标准",
     "empty_hint": "换个标准号或关键词再试，例如 GB/T 1.1-2020。",
+    "empty_all_failed": "站点异常，本次没有拿到结果",
+    "empty_all_failed_hint": "候选站点全部检索失败，可稍后重试或查看下方各站失败原因。",
     "group_empty": "该站点未返回结果",
     "search_failed": "聚合搜索失败"
   },

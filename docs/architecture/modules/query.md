@@ -545,6 +545,67 @@ DB11/T 1000-2020（北京）→ dbba（cqis 被排除）；GB/T 1.1-2020 与关�
   `web/src/components/AggregateRankReason.test.ts`、`web/src/views/AggregateSearchView.test.ts`。
 
 
+## 聚合搜索输入形态与站点级明细（2026-11-30，v0.239.0）
+
+颗粒度补强（用户核心判断：功能都有但颗粒度不够）：能区分「标准号精确查询」与「名称/关键词搜索」，
+能逐站看到失败/耗时/命中数，空结果能区分「站点都没收录」与「站点失败导致没搜到」。
+编排器拆分：数据类 → `pilotstd/query/aggregation_models.py`，纯函数规则 → `pilotstd/query/aggregation_input.py`
+（`aggregation.py` 控制在 G-010 警告档 400 有效行以内）。
+
+### 输入形态矩阵（`GET /api/query/aggregate`）
+
+| 输入示例 | `query_kind` | `normalized_query` | 候选站点 |
+|---|---|---|---|
+| `GB/T 1.1-2020`、`gb/t1.1-2020`、`gb/t 1.1 - 2020` | `number` | `GB/T 1.1-2020`（代码大写、空白/分隔符归一） | 路由链 |
+| `DB50/T 950-2026`、`ISO 9001:2015`、`MSS SP 55-2006` | `number` | 归一后编号（保留编号本体写法） | 路由链 |
+| `压力容器`、`Pressure vessel`、`1.1`、`GB` | `keyword` | 原文（去首尾空白） | `query.aggregate.keyword_sites` |
+| `压力容器 GB/T 48564-2026`、`GB/T 1.1-2020 压力容器`、`GB 50011 建筑抗震设计规范` | `mixed` | 原文（编号部分仍由 `parse_std_number` 做精确匹配） | 路由链（编号可解析） |
+
+- **规范化用于精确匹配**：`number` 形态的 `normalized_query` 作为精确匹配键参与 `confidence=exact`
+  判定（大小写/空白/紧凑写法不会再漏判 exact）；`keyword`/`mixed` 保留原文，避免改写用户的名称检索词。
+- **兼容**：`query` 字段仍回传原始输入；新增字段纯增量。
+
+### 站点级明细（`stats.sites_detail[]`）
+
+每站一条，旧 `sites[]`（`site/ok/elapsed_ms/count/error`）**契约不变**；明细额外提供失败分类与脱敏摘要：
+
+| 字段 | 说明 |
+|---|---|
+| `site` | 站点 id |
+| `ok` | 是否成功 |
+| `count` | 该站命中数（已按 `query.aggregate.per_site_limit` 截断，默认 10） |
+| `elapsed_ms` | 该站耗时（超时为单站超时预算） |
+| `error_kind` | 失败分类机器键：`timeout` / `adapter_unavailable` / `exception` / `unknown`；成功为空串 |
+| `error` | 错误摘要：空白压缩、URL 用户信息与常见 `token/key/secret/password` 参数打码、截断到 160 字符内 |
+
+`stats` 旧键（`sites_total` / `sites_ok` / `sites_failed` / `items` / `rank_moved` / `rank_top_changed`）
+全部保留；`sites_detail` 为新增键。
+
+### 空结果/部分失败归因矩阵（响应 `reason`）
+
+| 命中数 | 失败站点 | `reason` | 前端表现 |
+|---|---|---|---|
+| 有 | 有 | `partial_sites_failed` | 结果照常展示 + 「部分站点失败，结果可能不完整」提示 |
+| 有 | 无 | `""` | 正常结果 |
+| 0 | 全部站点失败 | `all_sites_failed` | 「站点异常，本次没有拿到结果」+ 建议 + 各站失败原因 |
+| 0 | 至少一个站点正常（或无失败站点） | `not_found_any` | 「未找到匹配的标准」+ 换词建议（不误报为站点失败） |
+
+### 不得回退的契约
+
+- 硬预算：总预算 `total_budget`（12s）、单站 `per_site_timeout`（8s）、每站上限 `per_site_limit`（10）
+  与「不 join 慢线程」行为不变（既有硬预算用例继续锁定）。
+- 失败隔离：单站失败/超时不影响其它站点结果；`sites[]` 与 `sources[]` 顺序稳定。
+- 关闭开关（`query.aggregate.enabled=false`）仍返回 409 且零网络请求。
+- 前端：每条结果新增「N 站命中」，既有 `rank_reason` / 可下载徽标不破坏。
+
+### 验证锚点
+
+`tests/test_query_aggregation.py`（形态矩阵 / `sites_detail` 契约 / 四种归因 / 错误脱敏 / 硬预算）、
+`tests/test_query_aggregate_api.py`（新字段 + 旧字段兼容 + 409）、
+`web/src/utils/queryKind.test.ts`、`web/src/components/AggregateSitesStatus.test.ts`、
+`web/src/components/AggregateEmptyState.test.ts`、`web/src/views/AggregateSearchView.granularity.test.ts`。
+
+
 ## 抗造防线：站点巡检与告警（2026-11-29）
 
 pilotstd/query/defense_probe.py（巡检）+ defense_probe_classify.py（内容分类）+ defense_probe_report.py（基线/报告/通知载荷）：

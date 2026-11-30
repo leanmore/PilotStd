@@ -288,3 +288,185 @@ class TestBoundaryRobustness:
         assert elapsed < 1.5, f"hard budget violated: {elapsed:.2f}s"
         assert result.enabled is True
         assert any(o.error == "timeout" for o in result.sites)
+        assert result.reason == "partial_sites_failed"
+
+
+class _BoomAdapter:
+    """抛指定消息的假适配器（验证站点级错误脱敏/截断，不依赖真实网络）。"""
+
+    def __init__(self, site: str, message: str) -> None:
+        self._site = site
+        self._message = message
+
+    @property
+    def site_name(self) -> str:
+        return self._site
+
+    def _search_candidates(self, term: str) -> list[QueryResult]:
+        raise RuntimeError(self._message)
+
+
+class TestQueryKind:
+    """输入形态识别矩阵：number / keyword / mixed + normalized_query 规范化口径。"""
+
+    def test_number_forms_normalized(self) -> None:
+        """编号形态：大小写/空白/紧凑写法都规范化成 `<CODE> <body>`（精确匹配键）。"""
+        from pilotstd.query.aggregation_input import detect_query_input
+
+        cases = {
+            "GB/T 1.1-2020": "GB/T 1.1-2020",
+            "gb/t1.1-2020": "GB/T 1.1-2020",
+            "gb/t 1.1 - 2020": "GB/T 1.1-2020",
+            "DB50/T 950-2026": "DB50/T 950-2026",
+            "ISO 9001:2015": "ISO 9001:2015",
+        }
+        for raw, expected in cases.items():
+            item = detect_query_input(raw)
+            assert item.kind == "number", raw
+            assert item.normalized_query == expected, raw
+
+    def test_keyword_forms_keep_raw_text(self) -> None:
+        """关键词形态：无法解析出编号 ⇒ normalized_query 保留原文（含英文/纯数字/空串）。"""
+        from pilotstd.query.aggregation_input import detect_query_input
+
+        for raw in ("压力容器", "Pressure vessel", "1.1", "GB", "  "):
+            item = detect_query_input(raw)
+            assert item.kind == "keyword", raw
+            assert item.normalized_query == raw.strip(), raw
+
+    def test_mixed_forms_keep_raw_text(self) -> None:
+        """混合形态：名称前置/后置编号都识别为 mixed，原文保留（编号部分仍走解析）。"""
+        from pilotstd.query.aggregation_input import detect_query_input
+
+        for raw in (
+            "GB/T 1.1-2020 压力容器",
+            "压力容器 GB/T 1.1-2020",
+            "GB 50011 建筑抗震设计规范",
+            "GB/T 1.1-2020 design",
+        ):
+            item = detect_query_input(raw)
+            assert item.kind == "mixed", raw
+            assert item.normalized_query == raw, raw
+
+    def test_service_returns_kind_and_uses_normalized_for_exact_match(self) -> None:
+        """服务层：响应回传形态；紧凑编号查询经规范化后仍判 exact。"""
+        adapter = FakeAdapter("std_gov", [row("GB/T 1.1-2020", "标准化工作导则")])
+        service = AggregationService(adapters=[adapter], routing=FakeRouting(["std_gov"]), config=enabled_cfg())
+        result = service.search("gb/t1.1-2020")
+        assert result.query_kind == "number"
+        assert result.normalized_query == "GB/T 1.1-2020"
+        assert result.items[0].confidence == "exact"
+
+    def test_service_keyword_query_keeps_original(self) -> None:
+        """关键词查询：normalized_query == 原文，且置信度为 keyword。"""
+        adapter = FakeAdapter("std_gov", [row("GB/T 48564-2026", "压力容器规范")])
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["std_gov"]})
+        service = AggregationService(adapters=[adapter], routing=FakeRouting(["std_gov"]), config=cfg)
+        result = service.search("压力容器")
+        assert result.query_kind == "keyword"
+        assert result.normalized_query == "压力容器"
+        assert result.items[0].confidence == "keyword"
+
+
+class TestSitesDetail:
+    """站点级明细契约：每站 ok/count/elapsed_ms/error_kind/error（脱敏截断）。"""
+
+    def test_detail_keys_and_counts(self) -> None:
+        """sites_detail[] 键集合固定；命中站点 count 与 per_site_limit 后的条数一致。"""
+        ok = FakeAdapter("std_gov", [row("GB/T 1.1-2020"), row("GB/T 1.2-2020")])
+        bad = _BoomAdapter("csres", "boom")
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["std_gov", "csres"]})
+        service = AggregationService(adapters=[ok, bad], routing=FakeRouting(["std_gov"]), config=cfg)
+        result = service.search("压力容器")
+        detail = {row["site"]: row for row in result.stats["sites_detail"]}
+        assert set(detail["std_gov"]) == {"site", "ok", "count", "elapsed_ms", "error_kind", "error"}
+        assert detail["std_gov"]["ok"] is True and detail["std_gov"]["count"] == 2
+        assert detail["std_gov"]["error_kind"] == ""
+        assert detail["csres"]["ok"] is False
+        assert detail["csres"]["error_kind"] == "exception"
+        # 旧 sites[] 契约不变（仍只有 5 个字段）
+        assert set(result.sites[0].to_dict()) == {"site", "ok", "elapsed_ms", "count", "error"}
+
+    def test_error_kind_timeout_and_unavailable(self) -> None:
+        """失败分类：超时 = timeout、未装配适配器 = adapter_unavailable。"""
+        slow = FakeAdapter("slow", [], delay=0.6)
+        cfg = enabled_cfg(**{CONFIG_PER_SITE_TIMEOUT: 0.1, CONFIG_TOTAL_BUDGET: 0.2})
+        service = AggregationService(
+            adapters=[slow], routing=FakeRouting(["slow", "missing"]), config=cfg
+        )
+        result = service.search("GB/T 1.1-2020")
+        detail = {row["site"]: row for row in result.stats["sites_detail"]}
+        assert detail["slow"]["error_kind"] == "timeout"
+        assert detail["missing"]["error_kind"] == "adapter_unavailable"
+        assert detail["slow"]["error"] == "timeout"
+
+    def test_error_is_sanitized_and_truncated(self) -> None:
+        """错误摘要：URL 凭证/常见 token 参数打码，超长截断到 160 字符以内。"""
+        secret = "RuntimeError: https://user:pass@example.com/x?token=abc123&a=1 " + ("x" * 400)
+        bad = _BoomAdapter("csres", secret)
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["csres"]})
+        service = AggregationService(adapters=[bad], routing=FakeRouting(["csres"]), config=cfg)
+        result = service.search("压力容器")
+        error = result.stats["sites_detail"][0]["error"]
+        assert "user:pass@" not in error
+        assert "abc123" not in error
+        assert len(error) <= 160 and error.endswith("...")
+
+    def test_keyword_sites_report_counts(self) -> None:
+        """关键词查询用 keyword_sites 检索，并逐站回传命中数（每站上限 10）。"""
+        a = FakeAdapter("std_gov", [row("GB/T 48564-2026", "压力容器规范")])
+        b = FakeAdapter("csres", [row(f"GB/T {i}.1-2020") for i in range(25)])
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["std_gov", "csres"]})
+        service = AggregationService(adapters=[a, b], routing=FakeRouting(["njbz365"]), config=cfg)
+        result = service.search("压力容器")
+        detail = {row["site"]: row for row in result.stats["sites_detail"]}
+        assert detail["std_gov"]["count"] == 1
+        assert detail["csres"]["count"] == 10  # per_site_limit 默认 10
+
+
+class TestEmptyReason:
+    """空结果归因矩阵：all_sites_failed / not_found_any / partial_sites_failed / 空串。"""
+
+    def test_all_sites_failed(self) -> None:
+        bad1 = _BoomAdapter("a", "boom")
+        bad2 = _BoomAdapter("b", "boom")
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["a", "b"]})
+        service = AggregationService(adapters=[bad1, bad2], routing=FakeRouting(["a"]), config=cfg)
+        result = service.search("压力容器")
+        assert result.items == []
+        assert result.reason == "all_sites_failed"
+        assert {row["site"] for row in result.stats["sites_detail"]} == {"a", "b"}
+        assert all(row["error_kind"] == "exception" for row in result.stats["sites_detail"])
+
+    def test_not_found_any_when_sites_ok(self) -> None:
+        a = FakeAdapter("std_gov", [])
+        b = FakeAdapter("csres", [])
+        service = AggregationService(adapters=[a, b], routing=FakeRouting(["std_gov"]), config=enabled_cfg())
+        result = service.search("不存在的标准xyz")
+        assert result.items == []
+        assert result.reason == "not_found_any"
+
+    def test_partial_sites_failed_with_results(self) -> None:
+        good = FakeAdapter("std_gov", [row("GB/T 1.1-2020")])
+        bad = _BoomAdapter("csres", "boom")
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["std_gov", "csres"]})
+        service = AggregationService(adapters=[good, bad], routing=FakeRouting(["std_gov"]), config=cfg)
+        result = service.search("压力容器")
+        assert result.items
+        assert result.reason == "partial_sites_failed"
+
+    def test_no_reason_when_all_ok_and_hit(self) -> None:
+        good = FakeAdapter("std_gov", [row("GB/T 1.1-2020")])
+        service = AggregationService(adapters=[good], routing=FakeRouting(["std_gov"]), config=enabled_cfg())
+        result = service.search("GB/T 1.1-2020")
+        assert result.items and result.reason == ""
+
+    def test_partial_failure_without_items_is_not_found(self) -> None:
+        """部分失败且 0 命中：仍有站点正常返回空 ⇒ not_found_any（不是「全站失败」）。"""
+        ok = FakeAdapter("std_gov", [])
+        bad = _BoomAdapter("csres", "boom")
+        cfg = enabled_cfg(**{CONFIG_KEYWORD_SITES: ["std_gov", "csres"]})
+        service = AggregationService(adapters=[ok, bad], routing=FakeRouting(["std_gov"]), config=cfg)
+        result = service.search("压力容器")
+        assert result.items == [] and result.reason == "not_found_any"
+

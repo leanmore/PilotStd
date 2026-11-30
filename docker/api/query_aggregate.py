@@ -4,7 +4,12 @@
 行为：
 - 默认关闭（`query.aggregate.enabled=false`）⇒ 返回 409 + 明确错误，不发任何网络请求；
 - 开启后：按路由链选候选站点（受 `max_sites` 限制）并行检索、合并去重、按置信度排序；
-- 单站失败/超时不影响整体，响应里逐站给出 `sites[]` 摘要（UI 的「N 个站点暂不可用」数据源）。
+- 输入形态：响应回传 `query_kind`（number/keyword/mixed）与 `normalized_query`
+  （编号形态规范化后用于精确匹配；关键词/混合保留原文）；
+- 单站失败/超时不影响整体，响应里逐站给出 `sites[]` 摘要（UI 的「N 个站点暂不可用」数据源）；
+- 站点级明细：`stats.sites_detail[]` 带每站命中数/耗时/失败分类（`error_kind`）与脱敏错误；
+- 空结果归因：`reason` 为 `all_sites_failed`（全站失败）/ `not_found_any`（站点正常但 0 命中）/
+  `partial_sites_failed`（部分失败但有命中），正常有结果且无失败时为空串。
 """
 
 from __future__ import annotations
@@ -12,6 +17,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from fastapi import Depends, Query
 from fastapi.responses import JSONResponse
@@ -61,10 +67,17 @@ class AggregateResponse(BaseModel):
 
     enabled: bool
     query: str
+    # 输入形态：number（标准号精确）/ keyword（名称/关键词）/ mixed（名称+编号）
+    query_kind: str = "keyword"
+    # 编号形态的规范化结果（精确匹配键）；keyword/mixed 保留用户原文
+    normalized_query: str = ""
+    # 空结果/部分失败归因："" / not_found_any / all_sites_failed / partial_sites_failed
+    reason: str = ""
     elapsed_ms: int
     items: list[AggregateItemView]
     sites: list[AggregateSiteView]
-    stats: dict[str, int] = {}
+    # 旧键（sites_total/ok/failed/items/rank_*）全部保留；新增 sites_detail[]
+    stats: dict[str, Any] = {}
 
 
 def _capability_resolver(mgr) -> Callable[[str, str], bool] | None:
