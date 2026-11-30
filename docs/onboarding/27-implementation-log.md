@@ -1797,3 +1797,19 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - **遗留**：去重迁移/重解析链路缺引用保护、归档改名缺 `favorite_downloads.local_path` 回填；
   `GB/T 713.7-2023` 索引行消失原因待人工确认；两张备份表删除待用户确认。
 
+## 2026-11-30 调度器 / 任务监控显示中文任务名（feat(web)，v0.235.0）
+
+- **取证**：`/scheduler` 与 `/monitor/tasks` 的任务列直接渲染 `auto_scan` / `defense_probe` /
+  `download_retry_drain` 等内部 task id（日志与 API 的排障标识），用户不可读；后端
+  `_builders_system._TASK_NAME_KEY_MAP` 已有中文名口径，但前端两页各写各的列，没有共用映射。
+- **改动（纯前端展示层，零 API/调度器/后端改动）**：新增唯一映射
+  `web/src/config/taskLabels.ts`（`TASK_LABEL_KEYS` 18 个已注册 id → `task_name.*`，
+  `taskLabel()` 未知返回空串、`taskLabelOrId()` 未知回退原 id）；两页任务列主字段显示三语任务名，
+  副行小字 + `title` 保留原始 id，未知 id 回退原 id（不空白、不重复副行）；
+  调度器列头「任务 ID」→「任务」。三语 `task_name.*` 逐键对齐（en：Auto scan / Announcement fetch /
+  Defense probe…；zh-TW：自動掃描 / 自動公告抓取 / 站點巡檢…）。
+- **测试**：新增 `web/src/config/taskLabels.test.ts`（18/18 映射完整、未知回退、三语非空且不退化成 id）；
+  `SchedulerStatus.test.ts` / `MonitorTasksView.test.ts` 补「中文名 + 小字 id + title」断言（含 en 切换）。
+- **回滚**：还原本批 commit 即可（纯展示层 + 语言包键，无数据迁移、无 API/调度器行为变更）。
+- **遗留**：将来新增定时任务时必须同批补 `TASK_LABEL_KEYS` + 三语 `task_name.*`（测试会因
+  「映射键在语言包解析失败」或 id 集合不一致而红）；未知 id 三语统一回退原 id，无中文兜底。

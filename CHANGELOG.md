@@ -1,4 +1,25 @@
 # CHANGELOG
+## v0.235.0 (2026-11-30)
+
+### Changed
+- **feat(web) 调度器 / 任务监控显示中文任务名（内部 task id 下沉为副行）**：`/scheduler` 与
+  `/monitor/tasks` 的任务列原样显示 `auto_scan` / `defense_probe` / `download_retry_drain` 等
+  内部标识，用户不可读。新增唯一映射 `web/src/config/taskLabels.ts::TASK_LABEL_KEYS`
+  （18 个已注册任务 id → `task_name.*`，覆盖 0.229.0 新增 `download_retry_drain`）：
+  主字段显示三语任务名，副行小字 + `title` 保留原始 id 供日志/API 排障；未登记 id 回退原 id，
+  不出现空白。调度器列头「任务 ID」改为「任务」。三语 `task_name.*` 逐键对齐
+  （zh-CN / zh-TW / en，en 用 Auto scan / Announcement fetch / Defense probe 等自然英文名）。
+- 不改 API 契约、调度器行为与后端代码；只动前端展示层 + 对应模块文档。
+
+### Tests
+- 新增 `web/src/config/taskLabels.test.ts`：18/18 映射完整、未知 id 回退、三语逐键非空且不退化为 id。
+- `web/src/views/SchedulerStatus.test.ts` / `web/src/views/MonitorTasksView.test.ts` 补
+  「中文名 + 小字 id + title」断言（含 en 切换与未知 id 回退）。
+
+### Docs
+- `docs/architecture/modules/monitor.md` / `core.md`：任务名展示规则（映射表 + 副行 id + 未知回退）；
+  `docs/onboarding/27-implementation-log.md` 记录取证 / 改动 / 测试 / 回滚 / 遗留。
+
 ## v0.234.0 (2026-11-30)
 
 ### Fixed

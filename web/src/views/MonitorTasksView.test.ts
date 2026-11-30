@@ -117,8 +117,15 @@ describe('MonitorTasksView', () => {
 
     const text = wrapper.text()
     expect(wrapper.find('.page-title').text()).toBe('任务监控')
+    // 任务列：主字段中文名（用户可读），副行小字原始 task_id（排障用）
+    expect(text).toContain('自动扫描')
+    expect(text).toContain('自动备份')
     expect(text).toContain('auto_scan')
     expect(text).toContain('auto_backup')
+    const labels = wrapper.findAll('.task-label')
+    expect(labels.map((node) => node.text())).toEqual(['自动扫描', '自动备份'])
+    expect(labels.map((node) => node.attributes('title'))).toEqual(['auto_scan', 'auto_backup'])
+    expect(wrapper.findAll('.task-id').map((node) => node.text())).toEqual(['auto_scan', 'auto_backup'])
     expect(text).toContain('成功')
     expect(text).toContain('失败')
     expect(text).toContain('停滞')
@@ -160,11 +167,15 @@ describe('MonitorTasksView', () => {
     expect(wrapper.find('.page-title').exists()).toBe(true)
   })
 
-  it('切换语言到 en 后标题与状态文案随之变化', async () => {
+  it('切换语言到 en 后标题、状态文案与任务名随之变化', async () => {
     const english = mountView('en')
     await flushPromises()
     expect(english.find('.page-title').text()).toBe('Task Monitor')
     expect(english.text()).toContain('Stalled')
     expect(english.text()).toContain('Healthy')
+    // 任务名走 task_name.* 三语键，原始 id 保留在副行
+    expect(english.text()).toContain('Auto scan')
+    expect(english.text()).toContain('Auto backup')
+    expect(english.text()).toContain('auto_scan')
   })
 })

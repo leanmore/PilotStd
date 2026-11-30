@@ -387,7 +387,7 @@
     "stopped": "Stopped",
     "job_count": "Jobs: {n}",
     "updated": "Updated: {time}",
-    "col_job_id": "Job ID",
+    "col_job": "Task",
     "col_next_run": "Next Run",
     "col_trigger": "Trigger",
     "col_status": "Status",
@@ -1289,5 +1289,25 @@
       "never_run": "Never run",
       "unknown": "Unknown"
     }
+  },
+  "task_name": {
+    "auto_scan": "Auto scan",
+    "auto_announce": "Announcement fetch",
+    "auto_backup": "Auto backup",
+    "auto_health_check": "Health check",
+    "auto_archive_retry": "Archive retry",
+    "date_reminder": "Date reminder",
+    "pending_missing_check": "Pending confirmation check",
+    "validity_check": "Validity check",
+    "defense_probe": "Defense probe",
+    "data_reconcile": "Data integrity check",
+    "backup_drill": "Backup restore drill",
+    "task_progress_report": "Task progress report",
+    "validity_queue_drain": "Validity queue drain",
+    "release_suppressed": "Suppressed notification release",
+    "notification_cleanup": "Notification log cleanup",
+    "retention_cleanup": "Data retention cleanup",
+    "adapter_health": "Adapter health check",
+    "download_retry_drain": "Download retry drain"
   }
 }

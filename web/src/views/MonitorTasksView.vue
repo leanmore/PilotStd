@@ -16,6 +16,7 @@ import Column from 'primevue/column'
 import Badge from 'primevue/badge'
 import { getTaskHealth, getTaskRuns } from '@/api/monitorTasks'
 import type { TaskHealthItem, TaskRunItem } from '@/api/monitorTasks'
+import { taskLabel, taskLabelOrId } from '@/config/taskLabels'
 import type { RouteTag } from '@/types/route-tag'
 import { useAppToast } from '@/composables/useAppToast'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -161,7 +162,12 @@ onMounted(loadHealth)
           @row-expand="onRowExpand"
         >
           <Column expander />
-          <Column field="task_id" :header="t('monitor_tasks.col_task')" />
+          <Column :header="t('monitor_tasks.col_task')">
+            <template #body="{ data }">
+              <span class="task-label" :title="data.task_id">{{ taskLabelOrId(data.task_id, t) }}</span>
+              <span v-if="taskLabel(data.task_id, t)" class="task-id">{{ data.task_id }}</span>
+            </template>
+          </Column>
           <Column :header="t('monitor_tasks.col_last_status')">
             <template #body="{ data }">
               <Badge :value="statusLabel(data.last_status)" :severity="statusSeverity(data.last_status)" />
@@ -256,6 +262,14 @@ onMounted(loadHealth)
 }
 .runs {
   padding: var(--space-8) var(--space-12);
+}
+.task-label {
+  display: block;
+}
+.task-id {
+  display: block;
+  font-size: var(--font-size-11);
+  color: var(--text-secondary);
 }
 .runs-title {
   color: var(--text-secondary);
