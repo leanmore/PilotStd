@@ -1,4 +1,71 @@
 # CHANGELOG
+## v0.243.0 (2026-12-01)
+
+### Added
+- **feat(manager) 下载/归档链路逐条状态模型**（颗粒度审计批次3 D-01~D-06；rebase 到
+  0.242.0 主线，迁移号顺延 v80）：
+  - 新增迁移 **v80**：`_migrate_v80_pipeline_items.py`——`pipeline_items` 逐条状态子表
+    （`run_id × standard_number` 唯一，状态/失败分类/阶段历史/耗时）+ `favorite_downloads`
+    阶段三列（`stage`/`stage_started_at`/`stage_finished_at`）；`CURRENT_SCHEMA_VERSION` 79→80
+    （原 lane 编号 v79 与主线 N-01 通知级别落库撞号，整合时顺延）；
+  - 12 态状态机（`pilotstd/task/item_status.py`）：`pending/querying/found/not_found/
+    downloading/downloaded/normalizing/normalized/archiving/archived/failed/skipped`，
+    阶段历史记录每阶段 `at/duration_ms`；失败原因 18 类机器键（下载 7 类 + 归档/规范化
+    7 类 + 复用键），文档/前端/通知共用一套口径；
+  - 五处写入点（扫描/查询/下载/规范化/归档）经 `docker/api/_pipeline.safe_mark_items()`
+    统一落库，写失败只记日志、不阻断主链路；查询写入点按主线四分类对齐
+    （matched→found、采标→skipped、not_found/unrecognized→not_found、site_failed→failed）；
+  - 新增只读端点 `GET /api/pipeline/{run_id}/items?status=&limit=&offset=`（admin；
+    含整次运行 `by_status` 分布与分页）；`GET /api/tasks` 的 `TaskItem` 补 `result`
+    解析对象（下载队列页逐条失败原因，D-04 后端部分）。
+- **feat(manager) 批级 `partial`**（D-05）：归档收尾按逐条汇总把 `pipeline_runs.status`
+  写为 `completed/partial/failed`（有成功且有失败 ⇒ partial），`step_results.archive`
+  补 `item_summary`；不改单条状态语义。
+- **feat(manager) 归档结构化逐条结果**（D-06）：`organize()` 返回
+  `result["items"]`（`number/name/from/to/outcome/status/reason_code/reason/duration_ms`），
+  归档 API 响应同步透出，`details` 字符串保留兼容。
+- **feat(manager) 收藏下载链阶段细化**（D-02）：`download_to_inbox` 写
+  `download→archive→index→done` 阶段与进入/结束时间，失败出口保留"最后阶段"；
+  `/api/favorites` 与批量状态接口透出阶段字段。
+- **前端**：`DownloadQueue.vue` 展开行展示逐条失败（标准号/分类/原始原因/重试状态）；
+  `TaskView/PipelineBatchSummary.vue`（批级「N 成功 / M 失败」提示 + 逐条明细弹窗 + 状态筛选）
+  与 `TaskView/PipelineItemsTable.vue`；`utils/failureReason.ts` 单一原因映射；
+  zh-CN/zh-TW/en 三语新键（状态/原因/明细列）。
+
+### Fixed
+- **fix(manager) 归档/规范化失败类型恒 `unknown`**（D-01）：`failed_items[].error_type`
+  按真实原因分类（`file_missing/permission/parse_error/move_error/timeout/conflict/...`），
+  映射到 0.242 主线通知构建器已登记的 5 值枚举；`failed_items` 每条补扩展键
+  `number/reason_code/reason`（构建器暂不消费，兼容既有 4 列契约）。
+- **fix(manager) 归档器拆分**：`_record_archive_conflict/_register_standard/
+  _log_organize_summary/_dedup_standard` 迁 `organize/persist_ops.py`，Word/非 Word
+  逐条处理拆"入口 + 落盘"两级，守 G-010 行数门禁。
+
+### 与 0.242.0 主线的整合口径
+- `docker/api/query.py`：保留主线四分类 API 契约（`stats.unrecognized/failed`、
+  `results[].result_kind/input_kind/raw_input` 回填），叠加逐条状态写入；
+  `site_failed` 落 `failed`，不伪装成"未收录"。
+- 通知：保留主线 N-02 级别矩阵 / N-04 参数化标题 / N-05 脱敏；本批只补结构化载荷
+  （`items`/`partial` 随 `notify_archive_complete` 发出），**不改 `core/notification/`**；
+  `reason_code` → 五值 `_ERROR_TYPE_KEYS` 的扩展接线留待后续（见 27 实施记录「遗留」）。
+- 迁移：主线 N-01 占 v79，本批 v79→v80（文件名/函数名/注册键/`CURRENT_SCHEMA_VERSION`/
+  文档/测试同步）。
+
+### Tests
+- 后端新增：`tests/test_pipeline_item_status.py`（53）、`tests/test_pipeline_items_store.py`（17）、
+  `tests/test_pipeline_items_api.py`（11）、`tests/test_archive_failure_types.py`（13）、
+  `tests/test_favorite_stage_machine.py`（4）、`tests/test_download_failure_persist.py`（11，
+  D-03 代码侧落库保证：失败行 reason_code 非空率 100% 由 `_persist_task()` 顺序锁定）。
+- 前端新增/更新：`DownloadQueue.test.ts`、`TaskView/PipelineItemsTable.test.ts`、
+  `TaskView/PipelineBatchSummary.test.ts`、`utils/pipelineRunView.test.ts`。
+- 相关后端套件（pipeline/download/archive/favorite/query/notification）零回归；web 四件套全绿；
+  `check_all.sh --fast --guards --local` 与 `--ci` 全绿。
+
+### Docs
+- `docs/reference/download-pipeline.md` §11（状态机/表结构/API 契约/批级 partial/
+  归档逐条结果/通知接线点）；`docs/architecture/modules/manager.md`、
+  `docs/architecture/modules/core.md`（迁移 v80）、`docs/architecture.md`、
+  `docs/onboarding/27-implementation-log.md`、`docs/testing/testing-baseline.md`。
 ## v0.242.0 (2026-12-01)
 
 ### Fixed

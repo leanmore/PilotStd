@@ -1,4 +1,5 @@
 # 容器//下载脚本—标准文件下载接口
+import time
 from typing import Optional
 
 from fastapi import Body, Depends, File, Form, HTTPException, Query, Request, UploadFile
@@ -10,7 +11,7 @@ from pilotstd.core.notification.batch import batch_scope
 
 from ..auth import require_role
 from ..manager import get_manager_dep
-from ._pipeline import safe_update_step
+from ._pipeline import safe_mark_items, safe_update_step
 
 router = APIRouter(tags=["download"])
 
@@ -156,6 +157,46 @@ def get_download_capabilities(
     return {"capabilities": {number: cap.to_api() for number, cap in capabilities.items()}}
 
 
+def _download_item_states(tasks) -> list[dict[str, object]]:
+    """下载任务 → 逐条状态（D-01/D-04 的写入侧：单条失败原因落到对应标准）。
+
+    状态口径：`success→downloaded`、采标跳过→`skipped/adopted`、其它跳过→`skipped`、
+    失败/重试中→`failed + reason_code`。`reason` 保留引擎原文（可读中文），
+    机器键 `reason_code` 供统计/筛选（取值见 `pilotstd/download/failures.py`）。
+    """
+    from pilotstd.download.failures import classify_task
+    from pilotstd.download.models import ADOPTED_SKIP_MESSAGE, DownloadStatus
+
+    states: list[dict[str, object]] = []
+    for task in tasks:
+        number = str(getattr(task, "standard_number", "") or "")
+        if not number:
+            continue
+        status_value = getattr(task, "status", None)
+        reason_code = ""
+        if status_value == DownloadStatus.SUCCESS:
+            item_status = "downloaded"
+        elif status_value == DownloadStatus.SKIPPED:
+            message = str(getattr(task, "error_message", "") or "")
+            item_status = "skipped"
+            reason_code = "adopted" if message == ADOPTED_SKIP_MESSAGE else ""
+        elif status_value in (DownloadStatus.FAILED, DownloadStatus.RETRYING):
+            item_status = "failed"
+            reason_code = classify_task(task) or "other"
+        else:
+            item_status = "pending"
+        states.append(
+            {
+                "standard_number": number,
+                "standard_name": str(getattr(getattr(task, "query_result", None), "standard_name", "") or ""),
+                "status": item_status,
+                "reason_code": reason_code,
+                "reason": str(getattr(task, "error_message", "") or "") if item_status == "failed" else "",
+            }
+        )
+    return states
+
+
 @router.post("/api/download", response_model=DownloadBatchResponse)
 @require_role("admin")
 def download_standards(
@@ -167,10 +208,15 @@ def download_standards(
     """批量下载标准文件。"""
     # 更新管道：进入下载阶段（失败只记日志，不阻断）
     safe_update_step(mgr.pipeline_store, run_id, "download", "running", 40, step_results={"count": len(numbers)})
+    # 逐条状态：下载期间整批置 downloading（长任务可见），结束后按单条结果收敛
+    safe_mark_items(mgr, run_id, [{"standard_number": n, "status": "downloading"} for n in numbers if n])
+    started = time.monotonic()
 
     try:
         tasks, stats = mgr.download_by_numbers(numbers)
+        elapsed_ms = int((time.monotonic() - started) * 1000)
         results = [_result_item(t) for t in tasks]
+        written = safe_mark_items(mgr, run_id, _download_item_states(tasks))
         mgr.pipeline_store.update_step(
             run_id,
             "download",
@@ -180,6 +226,8 @@ def download_standards(
                 "success": stats.success,
                 "failed": stats.failed,
                 "skipped": stats.skipped_adopted,
+                "elapsed_ms": elapsed_ms,
+                "items_written": written,
                 "results": results,
             },
         )

@@ -13,6 +13,7 @@ from pilotstd.core.path_guard import get_allowed_roots, validate_path_in_root
 
 from ..auth import get_current_user_id, require_role
 from ..manager import get_manager_dep
+from ._pipeline import safe_mark_items
 from .models import ScanIndexResponse
 
 router = APIRouter(tags=["scan"])
@@ -63,6 +64,32 @@ def _validate_path(user_path: str, mgr=None) -> str:
     raise ValueError("路径不在允许的目录范围内")
 
 
+def _files_of(parsed_list: list) -> list[dict]:
+    """扫描结果条目（API 响应字段口径；抽成函数守 G-010 单函数行数上限）。"""
+    files = []
+    for p in parsed_list:
+        src = getattr(p, "source_path", "")
+        files.append(
+            {
+                "name": os.path.basename(src),
+                "full_path": src,
+                "size": 0,
+                "status": "parsed",
+                "standard_number": p.get_full_number(),
+                "logical_code": p.logical_code,
+                "number": p.number,
+                "year": p.year,
+                "part": p.part,
+                "num_prefix": p.num_prefix,
+                "num_suffix": p.num_suffix,
+                "ext": p.ext or ".pdf",
+                "language": p.language,
+                "std_name": p.std_name,
+            }
+        )
+    return files
+
+
 # 扫描端点：解析路径 → 调用 StandardManager 扫描文件列表
 @router.post("/api/scan", response_model=ScanDirectoryResponse)
 @require_role("admin")
@@ -97,27 +124,7 @@ def scan_directory(
         )
         return JSONResponse({"error": str(exc), "run_id": run_id}, status_code=500)
 
-    files = []
-    for p in parsed_list:
-        src = getattr(p, "source_path", "")
-        files.append(
-            {
-                "name": os.path.basename(src),
-                "full_path": src,
-                "size": 0,
-                "status": "parsed",
-                "standard_number": p.get_full_number(),
-                "logical_code": p.logical_code,
-                "number": p.number,
-                "year": p.year,
-                "part": p.part,
-                "num_prefix": p.num_prefix,
-                "num_suffix": p.num_suffix,
-                "ext": p.ext or ".pdf",
-                "language": p.language,
-                "std_name": p.std_name,
-            }
-        )
+    files = _files_of(parsed_list)
 
     # 更新管道：扫描完成（补全 files 列表，供前端恢复详情卡片）
     mgr.pipeline_store.update_step(
@@ -132,6 +139,21 @@ def scan_directory(
             "dup_skipped": 0,
             "files": files,
         },
+    )
+    # 颗粒度审计 D-01~D-06：扫描即建逐条状态（每条标准一行），后续查询/下载/规范化/归档
+    # 各阶段 UPSERT 推进；无法解析标准号的文件用文件名占位，避免从明细里"消失"。
+    safe_mark_items(
+        mgr,
+        run_id,
+        [
+            {
+                "standard_number": f["standard_number"] or f["name"],
+                "standard_name": f.get("std_name") or f["name"],
+                "status": "pending",
+            }
+            for f in files
+            if f.get("standard_number") or f.get("name")
+        ],
     )
 
     return {

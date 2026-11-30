@@ -5,8 +5,8 @@
 | 模块路径 | `pilotstd/core/` |
 | G-031 映射 | `pilotstd/core/`（2026-09-25 落地：`DOC_SYNC_MAP` 已含该条，改任何 core 文件都会要求同步本文件） |
 | 核心类 | `Database` / `ConfigManager` / `CacheManager` / `NotificationManager` |
-| 子模块数 | 155 个 `.py`（2026-12-01：通知硬化 v79 新增 `db/_migrate_v79_notification_log_level.py`（通知日志 level 列）与 `notification/_builders_announce.py`（公告构建器拆出守 G-010）；2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-12-01**；顶层 = 3 个包 config / db / notification + 24 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
-| Schema 版本 | `CURRENT_SCHEMA_VERSION = 79`（`db/_constants.py`；v79＝`notification_log` 补 `level` 列 + 历史行保守回填（N-01，写入端落真实业务级别）；v78＝`task_execution_history` 补 `started_at`/`trigger` 并放宽 `status` 允许 `skipped`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
+| 子模块数 | 156 个 `.py`（2026-12-01 整合：逐条状态 v80 新增 `db/_migrate_v80_pipeline_items.py`（逐条状态子表 + 收藏链阶段列，原 lane v79 与通知硬化撞号后顺延）；2026-12-01 通知硬化 v79 新增 `db/_migrate_v79_notification_log_level.py`（通知日志 level 列）与 `notification/_builders_announce.py`（公告构建器拆出守 G-010）；2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-12-01**；顶层 = 3 个包 config / db / notification + 24 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+| Schema 版本 | `CURRENT_SCHEMA_VERSION = 80`（`db/_constants.py`；v80＝`pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（逐条状态 D-01~D-06）；v79＝`notification_log` 补 `level` 列 + 历史行保守回填（N-01，写入端落真实业务级别）；v78＝`task_execution_history` 补 `started_at`/`trigger` 并放宽 `status` 允许 `skipped`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
 
 | 子模块数 | 151 个 `.py`（2026-11-29 密钥治理新增 `config/secrets.py`（密钥来源/敏感判定/掩码 SSOT）；2026-11-29 数据完整性周巡检新增 `notification/_builders_monitor.py`（数据对账告警构建器）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
 
@@ -35,7 +35,7 @@ pilotstd/core/
 │   ├── migrations.py          # 迁移注册表（装饰器 migration(N) 注册，按版本顺序执行）
 │   ├── _constants.py          # CURRENT_SCHEMA_VERSION + MIGRATIONS 字典
 │   ├── _migration_checksum.py # 迁移校验和（防篡改/防回潮；三级：通过/自愈/阻断）
-│   └── _migrate_*.py          # v2~v79 各版本迁移实现（大版本拆分独立文件，控 G-010）
+│   └── _migrate_*.py          # v2~v80 各版本迁移实现（大版本拆分独立文件，控 G-010）
 │                              # 分段文件：_migrate_v2_v15 / _v16_v49 / _v31_plus /
 │                              # _v37_plus / _v44 / _v50 ~ _v60（最新 v60 删 user_favorites 死列）
 │
@@ -1466,3 +1466,17 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 - 契约测试：`tests/test_monitor_task_runs.py`（38 例：v78 迁移与历史回填、成功/异常/跳过/手动
   记录、停滞规则、API 分页与鉴权）；前端 `web/src/views/MonitorTasksView.test.ts`
   + `web/src/api/monitorTasks.test.ts`（8 例）。
+## 迁移 v80：`pipeline_items` + 收藏下载链阶段列（2026-12-01，v0.243.0）
+
+`_migrate_v80_pipeline_items.py`（`CURRENT_SCHEMA_VERSION` 79 → 80；本 lane 原编 v79，与
+主线 0.242.0 的 N-01 通知级别落库撞号后顺延）做两件事，整体幂等：
+
+1. 建 `pipeline_items` 逐条状态子表（列/索引见 `docs/reference/download-pipeline.md` §11.1），
+   承载一次管道运行内每条标准的状态、失败分类与阶段历史；
+2. 给 `favorite_downloads` 补 `stage` / `stage_started_at` / `stage_finished_at`，
+   并按 status 回填存量阶段（downloading→download、archiving→archive、done→done；
+   failed/pending 留空由读侧回退，不做猜测）。
+
+**为什么同版本号**：两项都是颗粒度审计批次3 的同一批 schema 变更，拆两个版本号只会拉长
+迁移链；表/列均 `IF NOT EXISTS`/`PRAGMA` 判定后补，重复执行零副作用（
+`tests/test_pipeline_items_store.py` 锁幂等）。

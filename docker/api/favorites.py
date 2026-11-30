@@ -116,6 +116,9 @@ class FavoriteListItem(BaseModel):
     standard_name: str
     download_status: Optional[str] = None
     download_error: Optional[str] = None
+    download_stage: Optional[str] = None
+    stage_started_at: Optional[str] = None
+    stage_finished_at: Optional[str] = None
     last_attempt: Optional[str] = None
     download_updated_at: Optional[str] = None
 
@@ -133,12 +136,15 @@ class FavoritesExportResponse(BaseModel):
 
 
 class FavoriteStatusItem(BaseModel):
-    """批量收藏状态单条：收藏状态与下载队列四字段进度。"""
+    """批量收藏状态单条：收藏状态与下载队列进度（含阶段细分，D-02）。"""
 
     favorite_id: int
     status: str
     download_status: Optional[str] = None
     download_error: Optional[str] = None
+    download_stage: Optional[str] = None
+    stage_started_at: Optional[str] = None
+    stage_finished_at: Optional[str] = None
     last_attempt: Optional[str] = None
     download_updated_at: Optional[str] = None
 
@@ -371,10 +377,15 @@ _LATEST_DOWNLOAD_JOIN = (
     " ORDER BY COALESCE(last_attempt, '') DESC, id DESC LIMIT 1)"
 )
 
-# 下载状态四字段（列表/批量/单条三个接口共用同一口径，避免前端维护两套映射）
+# 下载状态字段（列表/批量/单条三个接口共用同一口径，避免前端维护两套映射）
+# D-02（2026-11-30）：补阶段三列 —— status 只表达"下载/归档"粗状态，`stage` 细分
+# （download/archive/index/done）并给出进入/结束时间，失败时能判断卡在哪一步。
 _DOWNLOAD_FIELDS = (
     " fd.status AS download_status,"
     " fd.error_message AS download_error,"
+    " fd.stage AS download_stage,"
+    " fd.stage_started_at,"
+    " fd.stage_finished_at,"
     " fd.last_attempt,"
     " fd.updated_at AS download_updated_at"
 )
@@ -458,6 +469,9 @@ def batch_get_favorite_status(
             "status": row["status"],
             "download_status": row["download_status"],
             "download_error": row["download_error"],
+            "download_stage": row["download_stage"],
+            "stage_started_at": row["stage_started_at"],
+            "stage_finished_at": row["stage_finished_at"],
             "last_attempt": row["last_attempt"],
             "download_updated_at": row["download_updated_at"],
         }

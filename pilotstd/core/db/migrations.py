@@ -227,3 +227,9 @@ from ._migrate_v78_task_run_observability import (  # noqa: E402, F401
 from ._migrate_v79_notification_log_level import (  # noqa: E402, F401
     _migrate_v79_notification_log_level,
 )
+
+# 第八十版：管道逐条状态子表 pipeline_items + 收藏下载链阶段列（颗粒度审计批次3
+# D-01/D-02/D-04/D-05/D-06；v79 已被 N-01 通知级别落库占用，故本迁移顺延为 v80）
+from ._migrate_v80_pipeline_items import (  # noqa: E402, F401
+    _migrate_v80_pipeline_items,
+)

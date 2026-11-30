@@ -240,7 +240,44 @@
       "col_items": "Items",
       "col_created": "Created",
       "col_action": "Action",
-      "empty": "No queued tasks"
+      "empty": "No queued tasks",
+      "status": {
+        "pending": "Pending",
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "paused": "Paused",
+        "unknown": "Unknown"
+      },
+      "expand": {
+        "title": "Item details",
+        "standard_number": "Standard No.",
+        "standard_name": "Standard name",
+        "status": "Status",
+        "reason": "Reason",
+        "error": "Raw error",
+        "retry": "Retries",
+        "next_retry": "Next retry",
+        "raw_result": "Raw result",
+        "empty": "No item details for this task",
+        "expand_hint": "Expand for details"
+      }
+    },
+    "failure_reason": {
+      "no_adapter": "No download adapter for this standard type",
+      "requires_hcno": "Missing hcno (not matched on openstd search page)",
+      "adopted": "Adopted standard restricted by copyright (skipped)",
+      "network": "Network error (connection/timeout)",
+      "auth": "Authentication failed (login/captcha/session)",
+      "not_found": "Standard or full text not found",
+      "other": "Other failure",
+      "file_missing": "Source file missing or moved",
+      "permission": "Permission denied (file locked or directory not writable)",
+      "parse_error": "Failed to parse standard number / file",
+      "move_error": "Failed to move/rename into target directory",
+      "timeout": "Processing timed out",
+      "conflict": "Name conflict (target exists with different content)"
     }
   },
   "pending": {
@@ -349,6 +386,37 @@
       "field_error": "Error:",
       "retry_failed": "Failed to retry task",
       "cancel_failed": "Failed to cancel task"
+    },
+    "items": {
+      "title": "Item details",
+      "batch_partial": "{s} succeeded / {f} failed",
+      "batch_failed": "All failed ({f})",
+      "view_detail": "View details",
+      "filter_all": "All statuses",
+      "filter_label": "Status filter",
+      "col_number": "Standard No.",
+      "col_name": "Standard name",
+      "col_status": "Status",
+      "col_reason": "Reason",
+      "col_duration": "Duration",
+      "duration_ms": "{n} ms",
+      "empty": "No item records for this run",
+      "loading": "Loading…",
+      "total": "{n} items",
+      "status": {
+        "pending": "Pending",
+        "querying": "Querying",
+        "found": "Found",
+        "not_found": "Not found",
+        "downloading": "Downloading",
+        "downloaded": "Downloaded",
+        "normalizing": "Normalizing",
+        "normalized": "Normalized",
+        "archiving": "Archiving",
+        "archived": "Archived",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      }
     }
   },
   "organize": {

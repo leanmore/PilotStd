@@ -1,7 +1,7 @@
 # 18 · 全表 Schema 与迁移清单
 
 > 来源：`C:\Temp\pilotstd_live_logs\prebatch.bak` 的 `sqlite_master` / `PRAGMA table_info`，2026-11-07 只读实测。
-> 当前 schema **v79**；迁移可解析业务表 **46 张**；SQLite 实测业务表 **48 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **35 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
+> 当前 schema **v80**；迁移可解析业务表 **47 张**；SQLite 实测业务表 **49 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **36 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
 
 ## 一、表清单（历史快照 41 个表，非现行；当前口径见上文）
 
@@ -65,7 +65,7 @@
 
 > 裁决：P2-01 选 B——**不删列**，只标 deprecated；删列需 v77 迁移 + 维护窗口，未来确认“永久废弃”再评估。
 
-## 二、迁移模块（34 个文件 / 78 个版本）
+## 二、迁移模块（36 个文件 / 80 个版本）
 
 | # | 文件 | 注册版本 | 说明 |
 |---|---|---|---|
@@ -104,12 +104,13 @@
 | 33 | `_migrate_v77_download_capability.py` | 77 | v77：建 download_site / download_type / site_download_capability 三表并幂等 seed 下载能力规则。 |
 | 34 | `_migrate_v78_task_run_observability.py` | 78 | v78：task_execution_history 放宽 status（允许 skipped）、补 trigger 列并回填历史行为 cron。 |
 | 35 | `_migrate_v79_notification_log_level.py` | 79 | v79：notification_log 补 `level` 列（TEXT NOT NULL DEFAULT 'info'）+ 历史行保守回填（N-01 通知业务级别落库）。 |
+| 36 | `_migrate_v80_pipeline_items.py` | 80 | v80：建 `pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（stage/stage_started_at/stage_finished_at）并按 status 回填。 |
 
 ## 三、迁移链要点
 
 - `_schema_version` 记录 `version` + `checksum`；迁移函数源码受 P-106 约束，不可改已执行迁移。
 - 迁移文件不是“一版一个文件”：`_migrate_v16_v49.py` 一个文件注册了多个版本；按版本号看，不按文件数看。
-- 最近六项：v74 validity 畸形键修复；v75 选中文件检查队列；v76 检查病历；v77 下载能力三表；v78 任务执行可观测性；v79 通知日志 level 列（N-01）。
+- 最近七项：v74 validity 畸形键修复；v75 选中文件检查队列；v76 检查病历；v77 下载能力三表；v78 任务执行可观测性；v79 通知日志 level 列（N-01）；v80 管道逐条状态子表 + 收藏链阶段列。
 - 新增迁移必须带幂等/断言/回滚说明；生产执行前先 dry-run + 备份。
 
 ## 四、与文档的关系
