@@ -857,4 +857,12 @@ body-fallback 渠道读 `msg.body` ⇒ 用户只看到标题。
   外键声明仍在，但历史迁移连接未启用外键时会静默放过；后续去重/重解析需加引用保护。
 - **离线修复脚本不自动删除**：`scripts/ops/data_reconcile_repair.py` 默认干跑，`--apply` 需 `--yes`；
   只做"改指到已存在对象"，不改 `status`、不删行；周巡检的 `--fix-safe` 仍是唯一自动修复入口。
+- **远程维护的执行护栏在服务端，不在前端**（v0.236.0）：维护操作必须"先 dry-run 拿 `plan_token`，
+  再 apply"，令牌绑定计划哈希 + 600s TTL + 一次性，apply 前重算计划比对哈希（数据变了即 409
+  `plan_stale`）、单飞锁、自动备份。**但令牌与锁是进程内状态**——单容器部署成立；若将来
+  uvicorn 多 worker 或多副本，dry-run 与 apply 可能落到不同进程（令牌 409 `plan_token_invalid`，
+  锁不跨进程），届时需换 DB 表/文件锁。
+- **`data_repair` 修复范围有限**：只处理"唯一候选"的 `favorite_done_path` 与
+  `favorite_orphan_record`；无候选/多候选行进 `unresolved`（只报告），
+  `announcement_matched_without_file` 只观察。修复不会放宽匹配规则来提高"修复数"。
 

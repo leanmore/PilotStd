@@ -1290,6 +1290,52 @@
       "unknown": "未知"
     }
   },
+  "maintenance": {
+    "title": "维护操作",
+    "subtitle": "受控远程维护：先干跑生成计划，确认后携带计划令牌执行（执行前自动备份 + 审计）",
+    "admin_only": "维护操作仅限管理员",
+    "loading": "加载中…",
+    "load_failed": "维护操作列表加载失败",
+    "empty": "暂无维护操作",
+    "risk": "风险",
+    "risk_low": "低",
+    "risk_medium": "中",
+    "risk_high": "高",
+    "backup_required": "执行前自动备份",
+    "backup_not_required": "无需备份",
+    "dry_run": "干跑（生成计划）",
+    "plan_summary": "计划 {items} 项 / {updates} 行变更，未决 {unresolved} 项",
+    "plan_hash": "计划哈希",
+    "plan_expires": "令牌 {seconds} 秒内有效（一次性）",
+    "already_clean": "数据已一致，无需执行",
+    "confirm_apply": "确认执行",
+    "apply_done": "已执行：修复 {rows} 行；备份 {backup}",
+    "apply_noop": "无需执行：数据已一致",
+    "ops": {
+      "data_repair": {
+        "title": "数据完整性修复",
+        "desc": "改指唯一索引/存活公告行（不删行、不改状态）"
+      }
+    },
+    "error": {
+      "op_not_found": "维护操作不存在",
+      "op_locked": "该操作正在执行，请稍后再试",
+      "plan_token_invalid": "计划令牌无效或已使用，请重新干跑",
+      "plan_token_expired": "计划令牌已过期，请重新干跑",
+      "plan_token_mismatch": "计划令牌不属于该操作",
+      "plan_stale": "数据已变化，请重新干跑后再执行",
+      "confirmation_required": "需要显式确认才能执行",
+      "backup_failed": "执行前备份失败，已中止",
+      "backup_unavailable": "备份不可用，已中止",
+      "apply_timeout": "执行超时",
+      "apply_failed": "执行失败",
+      "dry_run_failed": "干跑失败",
+      "database_unavailable": "数据库不可用",
+      "apply_not_supported": "该操作不支持执行",
+      "dry_run_unsupported": "该操作不支持干跑",
+      "plan_conflict": "计划与实际数据不符（已回滚）"
+    }
+  },
   "task_name": {
     "auto_scan": "自动扫描",
     "auto_announce": "自动公告抓取",
@@ -1308,6 +1354,8 @@
     "notification_cleanup": "通知日志清理",
     "retention_cleanup": "数据保留清理",
     "adapter_health": "适配器健康检查",
-    "download_retry_drain": "下载重试"
+    "download_retry_drain": "下载重试",
+    "maintenance_op_dry_run": "维护操作干跑",
+    "maintenance_op_apply": "维护操作执行"
   }
 }

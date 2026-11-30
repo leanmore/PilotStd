@@ -1,14 +1,27 @@
-# 模块：容器/接口—备份可恢复性演练（管理员只读报告 + 手动触发）
-"""备份可恢复性演练的管理接口（**仅管理员**）。
+# 模块：容器/接口—备份可恢复性演练 + 受控维护操作（管理员）
+"""维护类管理接口（**仅管理员**）。
+
+备份可恢复性演练：
 
 - `GET  /api/maintenance/backup-drill/report`：读取最近一次演练报告（只读，无副作用）；
 - `POST /api/maintenance/backup-drill/run`：手动触发一次演练（写操作，G-051 admin + 审计）。
 
+受控维护操作（v0.236.0，框架见 `pilotstd/monitor/maintenance_ops.py`）：
+
+- `GET  /api/maintenance/ops`：列出注册的操作契约（op_id / 风险 / 是否写库 / 是否需备份）；
+- `POST /api/maintenance/ops/{op_id}/dry-run`：生成计划并签发 `plan_token`（只读，不写库）；
+- `POST /api/maintenance/ops/{op_id}/apply`：携带 `plan_token` + `confirm=true` 执行
+  （写操作：admin + CSRF + 干跑令牌 + 单飞锁 + apply 前自动备份 + 审计 + 任务执行历史）。
+
 演练本身只在临时目录恢复备份并校验，**不打开、不修改生产数据库**；详见
-`pilotstd/manager/backup_drill.py` 的模块说明。
+`pilotstd/manager/backup_drill.py` 的模块说明。维护操作的安全包络与错误码语义见
+`docs/architecture/modules/maintenance.md`。
 """
 
 import logging
+import os
+from datetime import datetime
+from typing import Any
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.routing import APIRouter
@@ -19,6 +32,7 @@ from pilotstd.core.audit import write_audit
 from pilotstd.core.notification.security_notifier import client_ip
 from pilotstd.core.task_status import mark_task_failed, observe_task_run
 from pilotstd.manager.backup_drill import default_report_path, read_last_report, run_backup_drill
+from pilotstd.monitor import maintenance_ops
 
 from ..auth import require_role
 from ..manager import get_manager_dep
@@ -144,3 +158,160 @@ def run_backup_drill_now(request: Request, mgr=Depends(get_manager_dep)):
         user_id=actor_id,
     )
     return BackupDrillReport.model_validate(report)
+
+
+# ══════════════════════════════════════════════════════════════
+# 受控维护操作（契约注册表 + 干跑计划令牌 + apply 自动备份/审计）
+# ══════════════════════════════════════════════════════════════
+
+
+class MaintenanceOpItem(BaseModel):
+    """一个维护操作契约的公开字段（OP 列表项）。"""
+
+    op_id: str
+    risk_level: str
+    mutates_db: bool
+    backup_required: bool
+    dry_run_supported: bool
+    timeout_seconds: int
+    categories: list[str] = Field(default_factory=list)
+
+
+class MaintenanceOpsResponse(BaseModel):
+    """`GET /api/maintenance/ops` 的响应。"""
+
+    ops: list[MaintenanceOpItem] = Field(default_factory=list)
+
+
+class MaintenancePlanUpdate(BaseModel):
+    """计划中的一条 UPDATE（before/after 值可作回滚依据）。"""
+
+    table: str
+    row_id: int
+    column: str
+    old: Any = None
+    new: Any = None
+
+
+class MaintenancePlanItem(BaseModel):
+    """一条修复计划项（类别 + 原因 + 该行的 UPDATE 列表）。"""
+
+    category: str = ""
+    reason: str = ""
+    updates: list[MaintenancePlanUpdate] = Field(default_factory=list)
+
+
+class MaintenanceDryRunResponse(BaseModel):
+    """`POST /api/maintenance/ops/{op_id}/dry-run` 的响应（含一次性 plan_token）。"""
+
+    op_id: str
+    dry_run: bool = True
+    plan_hash: str
+    plan_token: str
+    expires_in_seconds: int
+    counts: dict[str, Any] = Field(default_factory=dict)
+    items: list[MaintenancePlanItem] = Field(default_factory=list)
+    items_truncated: bool = False
+    unresolved: list[dict[str, Any]] = Field(default_factory=list)
+    unresolved_truncated: bool = False
+    observed: dict[str, Any] = Field(default_factory=dict)
+    duration_ms: int = 0
+
+
+class MaintenanceApplyRequest(BaseModel):
+    """apply 请求体：必须带 dry-run 返回的令牌，且显式确认。"""
+
+    plan_token: str = Field(min_length=1)
+    confirm: bool = False
+
+
+class MaintenanceApplyResponse(BaseModel):
+    """`POST /api/maintenance/ops/{op_id}/apply` 的响应（before/after 计数）。"""
+
+    op_id: str
+    plan_hash: str
+    before: dict[str, Any] = Field(default_factory=dict)
+    after: dict[str, Any] = Field(default_factory=dict)
+    applied_rows: int = 0
+    already_clean: bool = False
+    audit_log_id: int = 0
+    backup_file: str = ""
+    duration_ms: int = 0
+
+
+def _http_error(exc: maintenance_ops.MaintenanceError) -> HTTPException:
+    """把框架受控错误映射为 HTTP（detail 带 code/message_key 供前端分支与三语提示）。"""
+    return HTTPException(
+        status_code=exc.status_code,
+        detail={
+            "code": exc.code,
+            "message_key": f"maintenance.error.{exc.code}",
+            "detail": exc.detail,
+        },
+    )
+
+
+def _maintenance_backup_path(db_path: str, op_id: str) -> str:
+    """apply 前自动备份的目标路径：与应用备份同目录（`<data>/backups`），文件名带 op。"""
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return os.path.join(os.path.dirname(db_path), "backups", f"pilotstd_maintenance_{op_id}_{stamp}.bak")
+
+
+# 读端点：仅管理员，只读不写审计（与 backup-drill/report 同口径）
+@router.get("/api/maintenance/ops", response_model=MaintenanceOpsResponse)
+@require_role("admin")
+def list_maintenance_ops(request: Request):
+    """列出全部维护操作契约（**仅管理员**，只读无副作用）。"""
+    return MaintenanceOpsResponse(ops=[MaintenanceOpItem(**item) for item in maintenance_ops.list_op_views()])
+
+
+# dry-run：只读计划 + 签发令牌；不写库，故不写审计（任务执行历史由框架记录）
+@router.post("/api/maintenance/ops/{op_id}/dry-run", response_model=MaintenanceDryRunResponse)
+@require_role("admin")
+def dry_run_maintenance_op(op_id: str, request: Request, mgr=Depends(get_manager_dep)):
+    """生成维护操作计划并签发一次性 `plan_token`（**仅管理员**，只读）。"""
+    try:
+        payload = maintenance_ops.dry_run(op_id, mgr.db.path)
+    except maintenance_ops.MaintenanceError as exc:
+        raise _http_error(exc) from exc
+    return MaintenanceDryRunResponse.model_validate(payload)
+
+
+# apply：写端点 → admin（G-051）+ CSRF（中间件）+ 令牌 + 单飞锁 + 自动备份 + 审计（G-043）
+@router.post("/api/maintenance/ops/{op_id}/apply", response_model=MaintenanceApplyResponse)
+@require_role("admin")
+def apply_maintenance_op(
+    op_id: str,
+    body: MaintenanceApplyRequest,
+    request: Request,
+    mgr=Depends(get_manager_dep),
+):
+    """执行维护操作（**仅管理员**，写操作 → 审计 + 任务执行历史留痕）。
+
+    必须携带 `dry-run` 返回的 `plan_token`；`confirm` 不为 true 时 422 拒绝。
+    令牌过期/已用/计划漂移/单飞锁冲突 → 409；未知 op → 404。
+    """
+    if not body.confirm:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "confirmation_required",
+                "message_key": "maintenance.error.confirmation_required",
+                "detail": "confirm=true is required",
+            },
+        )
+    actor_id = audit_actor_id()
+    db_path = mgr.db.path
+    try:
+        payload = maintenance_ops.apply(
+            op_id,
+            body.plan_token,
+            db_path,
+            backup_fn=lambda: mgr.db.backup(_maintenance_backup_path(db_path, op_id)),
+            user_id=actor_id,
+            audit_resource=f"POST /api/maintenance/ops/{op_id}/apply",
+            audit_extra={"from_ip": client_ip(request)},
+        )
+    except maintenance_ops.MaintenanceError as exc:
+        raise _http_error(exc) from exc
+    return MaintenanceApplyResponse.model_validate(payload)

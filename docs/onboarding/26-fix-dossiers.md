@@ -494,3 +494,34 @@ G-013（新增 4 个测试文件 + 前端测试）、G-031（core/scan/parser/qu
 **遗留**：去重/归档链路仍缺"引用保护 / local_path 回填"的代码级修复（本批只修数据与 checker 口径）；
 `GB/T 713.7-2023` 需人工确认。
 
+---
+
+## D-04 运维无容器通道时的受控远程修复（v0.236.0）
+
+### 现象
+
+0.234 的修复工具只能在容器内 `python scripts/ops/data_reconcile_repair.py --apply --yes`；
+运维方没有 NAS 的 Docker/SSH 通道，生产 93 项可修漂移无法落地，人工进容器又是用户明确拒绝的路径。
+
+### L3 调用链
+
+| 步骤 | 代码 | 事实 |
+|---|---|---|
+| 契约 | `pilotstd/monitor/maintenance_ops.py::MaintenanceOp` | op_id/风险/是否写库/是否需备份/是否支持干跑/超时；本批只注册 `data_repair` |
+| 干跑 | `POST /api/maintenance/ops/{op_id}/dry-run` → `plan_fn` → `_issue_token` | 只读连接生成计划；签发绑定 `plan_hash` 的 600s 一次性令牌；落 task history |
+| 执行 | `POST .../apply {plan_token, confirm:true}` → `_peek_token` → 单飞锁 → 重算计划比对哈希 → 备份 → `apply_fn` 单事务 → 域审计 → after 复核 | 任一环节失败即拒/回滚；包络审计 `MAINTENANCE_OP_APPLY(_FAILED)` |
+| 同源 | `pilotstd/monitor/data_repair.py` | CLI 与 op 共用同一实现，杜绝两套逻辑 |
+
+### 判据（就绪度）
+
+- dry-run 计数与 2026-11-30 生产快照一致（93 项 / 94 行 / 1 未决 / 1 观察）；
+- apply 前自动备份文件存在；apply 后 `counts.planned_updates == 0`（幂等收敛）；
+- `audit_logs` 同时有包络审计与域审计；`/monitor/tasks` 有 `trigger=manual` 记录；
+- 令牌过期/篡改/一次性/计划漂移/并发全部被 409 拒绝。
+
+### 边界
+
+- 令牌/锁进程内；多副本需持久化（见 `08-known-boundaries.md`）。
+- 备份恢复本身仍需文件系统通道（NAS 管理界面/SMB），框架只保证"备份可下载 + 审计可追溯"。
+
+

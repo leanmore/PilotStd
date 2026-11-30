@@ -1813,3 +1813,28 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - **回滚**：还原本批 commit 即可（纯展示层 + 语言包键，无数据迁移、无 API/调度器行为变更）。
 - **遗留**：将来新增定时任务时必须同批补 `TASK_LABEL_KEYS` + 三语 `task_name.*`（测试会因
   「映射键在语言包解析失败」或 id 集合不一致而红）；未知 id 三语统一回退原 id，无中文兜底。
+
+## 2026-11-30 受控远程维护操作框架 + 数据修复 op（feat(maintenance)，v0.236.0）
+
+- **取证**：0.234 的 `scripts/ops/data_reconcile_repair.py` 只能在容器内 `--apply`；运维方没有 NAS 的
+  Docker/SSH 通道，生产快照 dry-run 已确认 93 项可修（92 `favorite_done_path` + 1 双表改指
+  `favorite_orphan_record`）+ 1 未决 + 1 观察项，因此需要"可干跑、可审计、可回滚"的远程执行通道。
+- **改动（后端）**：新增 `pilotstd/monitor/data_repair.py`（0.234 修复核心抽取：计划/单事务应用/
+  同事务域审计/计划哈希/SQL 超时看门狗）与 `pilotstd/monitor/maintenance_ops.py`（`MaintenanceOp`
+  注册表 + 干跑计划令牌〔plan_hash 绑定 + 600s TTL + 一次性〕+ 单飞锁 + apply 前自动备份 +
+  包络审计 `MAINTENANCE_OP_APPLY` + `task_execution_history` 观测）；`docker/api/maintenance.py`
+  新增 3 个 admin 端点（列表/干跑/apply）；`scripts/ops/data_reconcile_repair.py` 改为薄壳复用同一
+  实现（旧私有名 `_open_connection`/`_apply_plan`/`AUDIT_ACTION` 保留兼容）。
+- **改动（前端）**：`web/src/api/maintenance.ts` + `web/src/components/MaintenanceOpsCard.vue`
+  （设置 → 系统管理「维护操作」卡片：干跑 → 展示 plan_hash/计数 → 确认执行），三语
+  `maintenance.*` + `task_name.maintenance_op_*`；`taskLabels.ts` 18 → 20 个已登记 id。
+- **测试**：`tests/test_maintenance_ops.py`（23 例：注册表契约/干跑零写/令牌未知过期篡改一次性/
+  计划漂移/单飞并发/备份失败/空计划 noop/审计 detail 不含业务数据/task history/超时看门狗/
+  93 项样本端到端）、`tests/test_api_maintenance_ops.py`（19 例：admin+CSRF、401/403/404/409/422、
+  端到端 apply+备份+双审计）、`tests/ops/test_data_reconcile_repair.py`（6 例回归）、
+  `web/src/components/MaintenanceOpsCard.test.ts`（8 例）。
+- **回滚**：纯新增模块 + 新增端点，无 schema/迁移变更；`git revert` 本批 commit 即可。
+  已执行过的数据修复回滚见 `docs/ops/2026-11-30-maintenance-ops-runbook.md` §5（按备份文件或
+  域审计 `plans[].updates[].old` 反向 UPDATE）。
+- **遗留**：令牌/单飞锁是进程内状态（多副本部署需改 DB/文件锁）；备份文件不自动清理；
+  `timeout_seconds` 只约束 SQL 执行；`data_repair` 匹配规则仍是"唯一候选才改指"的启发式。

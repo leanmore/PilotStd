@@ -12,6 +12,7 @@ import SettingsTabSystem from './SettingsTabSystem.vue'
 const stubs = {
   CacheManager: { name: 'CacheManager', template: '<div class="cache-stub" />' },
   TaskManager: { name: 'TaskManager', template: '<div class="task-stub" />' },
+  MaintenanceOpsCard: { name: 'MaintenanceOpsCard', template: '<div class="maintenance-stub" />' },
 }
 
 function mountTab(sections = { cacheManager: true, taskManager: true }) {
@@ -33,6 +34,13 @@ describe('SettingsTabSystem 折叠区域', () => {
     expect(headers.map((h) => h.text())).toEqual(orders)
     expect(wrapper.find('.cache-stub').exists()).toBe(true)
     expect(wrapper.find('.task-stub').exists()).toBe(true)
+  })
+
+  it('系统管理 Tab 挂载维护操作卡片（v0.236.0，非折叠、独立于 sections）', () => {
+    const wrapper = mountTab({ cacheManager: false, taskManager: false })
+    // 维护操作卡片与两个折叠区无关：折叠全部收起时仍渲染
+    expect(wrapper.find('.maintenance-stub').exists()).toBe(true)
+    expect(wrapper.findAll('.collapsible-header').length).toBe(2)
   })
 
   it('sections 为 false 时子组件隐藏但保留在 DOM（v-show，不重新挂载）', () => {

@@ -1290,6 +1290,52 @@
       "unknown": "Unknown"
     }
   },
+  "maintenance": {
+    "title": "Maintenance operations",
+    "subtitle": "Controlled remote maintenance: dry-run to build a plan, then confirm to apply with the plan token (auto backup + audit)",
+    "admin_only": "Maintenance operations are admin-only",
+    "loading": "Loading…",
+    "load_failed": "Failed to load maintenance operations",
+    "empty": "No maintenance operations available",
+    "risk": "Risk",
+    "risk_low": "Low",
+    "risk_medium": "Medium",
+    "risk_high": "High",
+    "backup_required": "Automatic backup before apply",
+    "backup_not_required": "No backup required",
+    "dry_run": "Dry run (build plan)",
+    "plan_summary": "Plan: {items} items / {updates} row changes, {unresolved} unresolved",
+    "plan_hash": "Plan hash",
+    "plan_expires": "Token valid for {seconds}s (single use)",
+    "already_clean": "Data is already consistent; nothing to apply",
+    "confirm_apply": "Confirm and apply",
+    "apply_done": "Applied: {rows} rows fixed; backup {backup}",
+    "apply_noop": "Nothing applied: data is already consistent",
+    "ops": {
+      "data_repair": {
+        "title": "Data integrity repair",
+        "desc": "Repoint to unique index rows / surviving announcement rows (no row deletion, no status change)"
+      }
+    },
+    "error": {
+      "op_not_found": "Maintenance operation not found",
+      "op_locked": "This operation is already running; try again later",
+      "plan_token_invalid": "Plan token is invalid or already used; run dry-run again",
+      "plan_token_expired": "Plan token expired; run dry-run again",
+      "plan_token_mismatch": "Plan token belongs to another operation",
+      "plan_stale": "Data changed since dry-run; run dry-run again before applying",
+      "confirmation_required": "Explicit confirmation is required",
+      "backup_failed": "Pre-apply backup failed; apply aborted",
+      "backup_unavailable": "Backup unavailable; apply aborted",
+      "apply_timeout": "Apply timed out",
+      "apply_failed": "Apply failed",
+      "dry_run_failed": "Dry-run failed",
+      "database_unavailable": "Database unavailable",
+      "apply_not_supported": "This operation does not support apply",
+      "dry_run_unsupported": "This operation does not support dry-run",
+      "plan_conflict": "Plan no longer matches current data (rolled back)"
+    }
+  },
   "task_name": {
     "auto_scan": "Auto scan",
     "auto_announce": "Announcement fetch",
@@ -1308,6 +1354,8 @@
     "notification_cleanup": "Notification log cleanup",
     "retention_cleanup": "Data retention cleanup",
     "adapter_health": "Adapter health check",
-    "download_retry_drain": "Download retry drain"
+    "download_retry_drain": "Download retry drain",
+    "maintenance_op_dry_run": "Maintenance dry run",
+    "maintenance_op_apply": "Maintenance apply"
   }
 }

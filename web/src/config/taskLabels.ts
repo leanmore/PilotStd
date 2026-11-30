@@ -31,6 +31,8 @@ export const TASK_LABEL_KEYS: Record<string, string> = {
   retention_cleanup: 'task_name.retention_cleanup',
   adapter_health: 'task_name.adapter_health',
   download_retry_drain: 'task_name.download_retry_drain',
+  maintenance_op_dry_run: 'task_name.maintenance_op_dry_run',
+  maintenance_op_apply: 'task_name.maintenance_op_apply',
 }
 
 /** 翻译函数：与 vue-i18n `t` 兼容的最小子集 */

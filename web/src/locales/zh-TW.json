@@ -1290,6 +1290,52 @@
       "unknown": "未知"
     }
   },
+  "maintenance": {
+    "title": "維護操作",
+    "subtitle": "受控遠端維護：先乾跑產生計畫，確認後攜帶計畫權杖執行（執行前自動備份 + 稽核）",
+    "admin_only": "維護操作僅限管理員",
+    "loading": "載入中…",
+    "load_failed": "維護操作清單載入失敗",
+    "empty": "尚無維護操作",
+    "risk": "風險",
+    "risk_low": "低",
+    "risk_medium": "中",
+    "risk_high": "高",
+    "backup_required": "執行前自動備份",
+    "backup_not_required": "無需備份",
+    "dry_run": "乾跑（產生計畫）",
+    "plan_summary": "計畫 {items} 項 / {updates} 行變更，未決 {unresolved} 項",
+    "plan_hash": "計畫雜湊",
+    "plan_expires": "權杖 {seconds} 秒內有效（一次性）",
+    "already_clean": "資料已一致，無需執行",
+    "confirm_apply": "確認執行",
+    "apply_done": "已執行：修復 {rows} 行；備份 {backup}",
+    "apply_noop": "無需執行：資料已一致",
+    "ops": {
+      "data_repair": {
+        "title": "資料完整性修復",
+        "desc": "改指唯一索引/存活公告列（不刪列、不改狀態）"
+      }
+    },
+    "error": {
+      "op_not_found": "維護操作不存在",
+      "op_locked": "該操作正在執行，請稍後再試",
+      "plan_token_invalid": "計畫權杖無效或已使用，請重新乾跑",
+      "plan_token_expired": "計畫權杖已過期，請重新乾跑",
+      "plan_token_mismatch": "計畫權杖不屬於該操作",
+      "plan_stale": "資料已變更，請重新乾跑後再執行",
+      "confirmation_required": "需要明確確認才能執行",
+      "backup_failed": "執行前備份失敗，已中止",
+      "backup_unavailable": "備份不可用，已中止",
+      "apply_timeout": "執行逾時",
+      "apply_failed": "執行失敗",
+      "dry_run_failed": "乾跑失敗",
+      "database_unavailable": "資料庫不可用",
+      "apply_not_supported": "該操作不支援執行",
+      "dry_run_unsupported": "該操作不支援乾跑",
+      "plan_conflict": "計畫與實際資料不符（已回滾）"
+    }
+  },
   "task_name": {
     "auto_scan": "自動掃描",
     "auto_announce": "自動公告抓取",
@@ -1308,6 +1354,8 @@
     "notification_cleanup": "通知日誌清理",
     "retention_cleanup": "資料保留清理",
     "adapter_health": "適配器健康檢查",
-    "download_retry_drain": "下載重試"
+    "download_retry_drain": "下載重試",
+    "maintenance_op_dry_run": "維護操作乾跑",
+    "maintenance_op_apply": "維護操作執行"
   }
 }

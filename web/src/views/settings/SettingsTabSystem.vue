@@ -2,10 +2,11 @@
 /**
  * SettingsTabSystem — 系统管理 Tab
  * Q18: 文件监控已迁移至 SettingsTabSchedule
- * 包含缓存管理、任务管理两个可折叠区域。
+ * 包含缓存管理、任务管理两个可折叠区域 + 维护操作卡片（v0.236.0，只读契约 + 干跑/确认执行）。
  */
 import { useI18n } from 'vue-i18n'
 import CacheManager from '@/components/CacheManager.vue'
+import MaintenanceOpsCard from '@/components/MaintenanceOpsCard.vue'
 import TaskManager from '@/components/TaskManager.vue'
 
 defineOptions({ name: 'SettingsTabSystem' })
@@ -57,6 +58,9 @@ function toggle(key: keyof SystemSections) {
         </div>
       </transition>
     </div>
+
+    <!-- 维护操作（受控远程维护；非折叠，admin 才请求） -->
+    <MaintenanceOpsCard />
   </div>
 </template>
 
