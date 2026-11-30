@@ -1,7 +1,8 @@
 """全局聚合搜索（P0 后端编排）——一次查询跨站并行检索、合并去重、按置信度排序。
 
 设计要点（见 `docs/plans/2026-11-26-global-aggregate-search-plan.md`）：
-1. **默认关闭**：`query.aggregate.enabled=false`，不改变现有单站查询链路；
+1. **默认开启**（2026-11-29 投产起，`query.aggregate.enabled=true`）；显式关闭时直接返回
+   `enabled=False`（API 层 409），不改变现有单站查询链路；
 2. **并发闸门**：线程池 + 全局并发上限（默认 4）+ 单站超时（默认 8s）+ 总预算（默认 12s），
    单站失败/超时**不影响整体**（结果里带 `errors` 与逐站耗时）；
 3. **按站限速**：同一站点两次调用间隔下限（默认 0.5s），避免聚合放大触发风控；
@@ -138,7 +139,7 @@ class AggregationService:
 
     @property
     def enabled(self) -> bool:
-        """当前是否启用聚合（默认关闭，不影响单站查询）。"""
+        """当前是否启用聚合（默认开启；显式关闭时返回 False，不影响单站查询）。"""
         return bool(self._cfg(CONFIG_ENABLED))
 
     # ── 站点选择 ──
@@ -343,7 +344,7 @@ class AggregationService:
     # ── 入口 ──
 
     def search(self, query: str, max_sites: int | None = None) -> AggregateResult:
-        """执行一次聚合检索（默认关闭时直接返回 `enabled=False`，不发任何网络请求）。"""
+        """执行一次聚合检索（显式关闭时直接返回 `enabled=False`，不发任何网络请求）。"""
         # 输入上限：超长关键词会让部分站点进入极慢检索（压测实测 2000 字符 → 单站 21s）；
         # 截断到 200 字符（正常标准号/关键词远小于此），并在 API 层同样限制（400/422 可读）。
         query = str(query or "").strip()[:200]

@@ -64,6 +64,14 @@ export interface AggregateItem {
   rank_score: number
   /** R7 排序理由机器键：`<status>[/<N>sites][/downloadable]`，由前端三语本地化 */
   rank_reason: string
+  /**
+   * C-03 内联下载能力：新后端每条一次给全，前端优先用这些字段渲染徽标；
+   * 缺失或为 null（旧后端 / 能力服务降级）时回退 `GET /api/download/capabilities` 批量查询。
+   */
+  downloadable?: boolean | null
+  /** full_text / metadata_only / requires_login / unsupported */
+  download_type?: string | null
+  requires_hcno?: boolean | null
 }
 
 /** 单站检索摘要（ok=false 时 error 非空，供「N 个站点暂不可用」展开） */

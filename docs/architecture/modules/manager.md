@@ -539,3 +539,16 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
   `download_stage / stage_started_at / stage_finished_at`（旧客户端忽略即可）；
   前端收藏页可据此展示阶段徽标。存量行迁移时按 status 回填
   （downloading→download、archiving→archive、done→done，failed/pending 留空由读侧回退）。
+
+## 查询/下载输入契约收口（2026-12-01，v0.245.0，颗粒度审计 Q-02/Q-08）
+
+- **Q-02 `download_by_numbers` 对齐缺陷修复**：旧实现先 `if p:` 丢弃不可解析行、再
+  `zip(numbers, query_results)` 对齐 ⇒ 含 1 行不可解析时第 2..N 条的查询结果/下载目标**整体错位**
+  （P0 数据面事故）。现改为：不可解析行按**原下标占位**、引擎只收可解析项且条目统一为
+  7 元组 `(code, number, year, std_name, part, num_prefix, num_suffix)`（代号用 `raw_code`，
+  与 `query_by_numbers` 同口径）；结果按原下标回填，采标跳过只影响自身。
+  回归：`tests/unit/manager/test_query_input_contract.py`（3 例：错位防护/采标跳过/全不可解析）。
+- **Q-08 多行重查逐行状态**：`/api/pending/requery` 复用 `query_by_numbers` 的"输入 N 行 ⇒
+  输出 N 条"契约（不可解析行回填 `result_kind=unrecognized`），接口层逐条透出
+  `line_no/raw_input/result_kind/input_kind`；前端待确认页逐行显示行号与「无法识别」。
+  回归：`tests/test_pending_requery_lines.py`、`web/src/views/PendingView.test.ts`。

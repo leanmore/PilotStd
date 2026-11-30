@@ -157,4 +157,45 @@ describe('PendingView 待确认', () => {
     // 站点标签渲染：Tag 取 _site 显示名，不再恒空
     expect(wrapper.text()).toContain('安徽标准')
   })
+
+  it('Q-08 逐行结果：输入 N 行 ⇒ N 行展示，无法识别行标行号与「无法识别」', async () => {
+    vi.mocked(postRequery).mockResolvedValue({
+      results: [
+        {
+          line_no: 1,
+          raw_input: 'GB/T 1-2020',
+          standard_number: 'GB/T 1-2020',
+          standard_name: '标准1',
+          status: '现行',
+          status_key: 'active',
+          source_site: 'ahbz',
+          result_kind: 'matched',
+          input_kind: 'number',
+        },
+        {
+          line_no: 2,
+          raw_input: '乱码 ABC',
+          standard_number: '乱码 ABC',
+          standard_name: '',
+          status: '',
+          status_key: '',
+          source_site: '',
+          result_kind: 'unrecognized',
+          input_kind: 'unrecognized',
+        },
+      ],
+    } as never)
+
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.find('textarea').setValue('GB/T 1-2020\n乱码 ABC')
+    await button(wrapper, '重新查询')!.trigger('click')
+    await flushPromises()
+
+    // 逐行占位：2 行输入 ⇒ 2 行结果（不可解析行不丢）
+    expect(wrapper.findAll('.pending-line')).toHaveLength(2)
+    expect(wrapper.text()).toContain('第 2 行')
+    expect(wrapper.text()).toContain('无法识别')
+    expect(wrapper.text()).toContain('乱码 ABC')
+  })
 })

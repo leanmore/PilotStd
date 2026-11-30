@@ -292,7 +292,10 @@
     "sites_loading": "加载站点列表…",
     "refresh": "刷新",
     "requery": "重新查询",
-    "requery_failed": "重新查询失败，请查看日志"
+    "requery_failed": "重新查询失败，请查看日志",
+    "line_no": "第 {n} 行",
+    "unrecognized": "无法识别",
+    "not_found": "未收录"
   },
   "task": {
     "title": "任务",

@@ -18,6 +18,23 @@ from .favorites import get_db
 
 router = APIRouter(tags=["pending"])
 
+
+def _text(value: Any) -> str:
+    """把查询结果对象字段收敛为字符串：测试替身/脏数据给非字符串时返回空串（不 500）。"""
+    return value if isinstance(value, str) else ""
+
+
+def _result_kind(result: Any) -> str:
+    """四分类机器键：优先显式 `result_kind`，否则调 `resolved_kind()`（只接受字符串结果）。"""
+    kind = _text(getattr(result, "result_kind", ""))
+    if kind:
+        return kind
+    resolver = getattr(result, "resolved_kind", None)
+    if not callable(resolver):
+        return ""
+    resolved = resolver()
+    return resolved if isinstance(resolved, str) else ""
+
 # ════════════════════════════════════════════════════════════════ 分隔
 # 响应模型：与各路由成功返回的字典键一一对应
 # ════════════════════════════════════════════════════════════════ 分隔
@@ -35,8 +52,21 @@ class PendingMarkMissingResponse(BaseModel):
 
 
 class PendingRequeryItem(BaseModel):
-    """重新查询结果条目：标准号、名称、状态、状态键、来源与匹配状态。"""
+    """重新查询结果条目：标准号、名称、状态、状态键、来源与匹配状态。
 
+    Q-08（0.245.0）：多行粘贴**输入 N 行 ⇒ 输出 N 条**，每条带 `line_no` / `raw_input` /
+    `result_kind`（四分类）/ `input_kind`（输入形态）——不可解析行也占位返回，
+    前端可逐行标「无法识别」，不再丢失第几行。
+    """
+
+    # 行号（1-based，与提交的 numbers 顺序一一对应）
+    line_no: int = 0
+    # 用户原始输入（回显；`standard_number` 在同号归一后可能与原文不同）
+    raw_input: str = ""
+    # 四分类：matched / not_found / unrecognized / site_failed（`QueryResult.resolved_kind`）
+    result_kind: str = ""
+    # 输入形态：number / mixed_with_name / name_only / unrecognized
+    input_kind: str = ""
     standard_number: str
     standard_name: str
     status: str
@@ -85,28 +115,37 @@ def get_pending(db: Database = Depends(get_db), mgr=Depends(get_manager_dep)):
 @router.post("/api/pending/requery", response_model=PendingRequeryResponse)
 @require_role("admin")
 def requery_pending(request: Request, numbers: list[str] = Body(), site: str = "", mgr=Depends(get_manager_dep)):
-    """对待确认标准进行重新查询。指定 site 时置顶该站点，否则引擎自动路由。"""
+    """对待确认标准进行重新查询。指定 site 时置顶该站点，否则引擎自动路由。
+
+    Q-08（0.245.0）：`query_by_numbers` 0.241 起对不可解析输入按原顺序回填
+    `result_kind=unrecognized` 占位（不再静默丢弃）⇒ 本接口**输出条数 == 输入行数**；
+    逐条透出 `line_no/raw_input/result_kind/input_kind`，前端据此逐行显示状态。
+    """
     results, _ = mgr.query_by_numbers(numbers, preferred_site=site)
 
     # 31:查询成功的条目从待确认列表移除
     confirmed: list[str] = []
     for r in results:
-        if r.standard_name:
-            confirmed.append(r.standard_number)
+        if _text(r.standard_name):
+            confirmed.append(_text(r.standard_number))
     if confirmed:
         mgr.resolve_pending_by_numbers(confirmed, "confirmed")
 
     return {
         "results": [
             {
-                "standard_number": r.standard_number,
-                "standard_name": r.standard_name,
-                "status": r.status,
-                "status_key": status_key(r.status),
-                "source_site": r.source_site,
-                "match_status": getattr(r, "match_status", ""),
+                "line_no": index,
+                "raw_input": _text(getattr(r, "raw_input", "")) or _text(r.standard_number),
+                "result_kind": _result_kind(r),
+                "input_kind": _text(getattr(r, "input_kind", "")),
+                "standard_number": _text(r.standard_number),
+                "standard_name": _text(r.standard_name),
+                "status": _text(r.status),
+                "status_key": status_key(_text(r.status)),
+                "source_site": _text(r.source_site),
+                "match_status": _text(getattr(r, "match_status", "")),
             }
-            for r in results
+            for index, r in enumerate(results, start=1)
         ]
     }
 

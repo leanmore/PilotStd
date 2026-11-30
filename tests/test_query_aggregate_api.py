@@ -1,4 +1,4 @@
-"""聚合端点 API 层测试（GET 纯读语义 + 默认关闭 409 + 开启后返回聚合结果）。"""
+"""聚合端点 API 层测试（GET 纯读语义 + 显式关闭 409 + 开启后返回聚合结果 + C-03 内联能力字段）。"""
 
 from __future__ import annotations
 
@@ -43,17 +43,52 @@ class _Adapter:
 class _Engine:
     """假查询引擎：只提供一个站点与适配器。"""
 
+    def __init__(self, adapter: object | None = None) -> None:
+        self._adapter = adapter or _Adapter()
+
     def get_all_sites(self) -> list[str]:
         return ["fake_site"]
 
     def get_adapter(self, site: str):
-        return _Adapter() if site == "fake_site" else None
+        return self._adapter if site == "fake_site" else None
 
 
-def _client(enabled: bool) -> TestClient:
+class _NonGbAdapter:
+    """假适配器：固定返回一条非国标标准（C-03 能力判定应 unsupported）。"""
+
+    @property
+    def site_name(self) -> str:
+        return "fake_site"
+
+    def _search_candidates(self, term: str) -> list[QueryResult]:
+        return [
+            QueryResult(
+                standard_number="ASME BPVC.VIII.1-2025",
+                standard_name="压力容器建造规则",
+                status="现行",
+            )
+        ]
+
+
+class _ManyAdapter:
+    """假适配器：返回多条结果（验证能力解析是批量一次、不逐条请求）。"""
+
+    @property
+    def site_name(self) -> str:
+        return "fake_site"
+
+    def _search_candidates(self, term: str) -> list[QueryResult]:
+        return [
+            QueryResult(standard_number=f"GB/T {index}.1-2020", standard_name=f"导则 {index}")
+            for index in range(1, 21)
+        ]
+
+
+def _client(enabled: bool, engine: object | None = None) -> TestClient:
     app = FastAPI()
     app.include_router(query_aggregate.router)
-    mgr = SimpleNamespace(query_engine=_Engine(), cfg=_Cfg(enabled))
+    # `db=None`：能力服务走代码兜底（GB→openstd 全文 / 非国标→unsupported），不连库
+    mgr = SimpleNamespace(query_engine=engine or _Engine(), cfg=_Cfg(enabled), db=None)
     app.dependency_overrides[query_aggregate.get_manager_dep] = lambda: mgr
     return TestClient(app)
 
@@ -161,6 +196,92 @@ class TestAggregateEndpoint:
 
         service = AggregationService(adapters=[], config=None)
         assert service.enabled is True
+
+
+class TestAggregateItemCapability:
+    """C-03：聚合条目内联下载能力（downloadable/download_type/requires_hcno）。"""
+
+    def test_gb_item_inline_full_text(self) -> None:
+        """国标 → downloadable=true / full_text / requires_hcno=true（与能力服务同源）。"""
+        client = _client(enabled=True)
+        resp = client.get("/api/query/aggregate", params={"query": "压力容器", "max_sites": 2})
+        assert resp.status_code == 200
+        item = resp.json()["items"][0]
+        assert item["standard_number"] == "GB/T 1.1-2020"
+        assert item["downloadable"] is True
+        assert item["download_type"] == "full_text"
+        assert item["requires_hcno"] is True
+
+    def test_non_gb_item_inline_unsupported(self) -> None:
+        """非国标（ASME）→ downloadable=false / unsupported / requires_hcno=false。"""
+        client = _client(enabled=True, engine=_Engine(adapter=_NonGbAdapter()))
+        resp = client.get("/api/query/aggregate", params={"query": "压力容器", "max_sites": 2})
+        assert resp.status_code == 200
+        item = resp.json()["items"][0]
+        assert item["standard_number"] == "ASME BPVC.VIII.1-2025"
+        assert item["downloadable"] is False
+        assert item["download_type"] == "unsupported"
+        assert item["requires_hcno"] is False
+
+    def test_capability_service_failure_degrades_to_null(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """能力服务异常 ⇒ 三字段 null，聚合照常返回（不阻断查询主链）。"""
+        import pilotstd.download.capability_service as capability_service
+
+        def _boom(*args, **kwargs):
+            raise RuntimeError("capability service down")
+
+        monkeypatch.setattr(capability_service, "batch_resolve", _boom)
+        client = _client(enabled=True)
+        resp = client.get("/api/query/aggregate", params={"query": "压力容器", "max_sites": 2})
+        assert resp.status_code == 200
+        item = resp.json()["items"][0]
+        assert item["standard_number"] == "GB/T 1.1-2020"
+        assert item["downloadable"] is None
+        assert item["download_type"] is None
+        assert item["requires_hcno"] is None
+        # 旧字段/排序仍完整（降级只影响能力展示字段）
+        assert item["rank_reason"].startswith("active")
+        assert item["sources"] == ["fake_site"]
+
+    def test_capability_batch_resolved_once(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """批量解析：多站结果只调用一次 batch_resolve（不逐条请求、不逐条查库）。"""
+        import pilotstd.download.capability_service as capability_service
+
+        calls: list[list[str]] = []
+        original = capability_service.batch_resolve
+
+        def _spy(numbers, source_sites=None, db=None):
+            calls.append(list(numbers))
+            return original(numbers, source_sites, db=db)
+
+        monkeypatch.setattr(capability_service, "batch_resolve", _spy)
+        client = _client(enabled=True, engine=_Engine(adapter=_ManyAdapter()))
+        resp = client.get("/api/query/aggregate", params={"query": "压力容器", "max_sites": 2})
+        assert resp.status_code == 200
+        # 单站每站上限默认 10（per_site_limit）⇒ 10 条结果，仍只批量解析一次
+        assert len(resp.json()["items"]) == 10
+        assert len(calls) == 1
+        assert len(calls[0]) == 10
+
+    def test_capability_fields_additive_backward_compatible(self) -> None:
+        """新增字段是增量：旧字段集合不变（旧前端/脚本不受影响）。"""
+        client = _client(enabled=True)
+        item = client.get(
+            "/api/query/aggregate", params={"query": "压力容器", "max_sites": 2}
+        ).json()["items"][0]
+        old_fields = {
+            "standard_number",
+            "standard_name",
+            "status",
+            "status_key",
+            "confidence",
+            "sources",
+            "rank_score",
+            "rank_reason",
+        }
+        assert old_fields <= set(item)
+        assert {"downloadable", "download_type", "requires_hcno"} <= set(item)
+
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))

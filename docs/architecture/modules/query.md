@@ -590,6 +590,32 @@ DB11/T 1000-2020（北京）→ dbba（cqis 被排除）；GB/T 1.1-2020 与关�
 | 0 | 全部站点失败 | `all_sites_failed` | 「站点异常，本次没有拿到结果」+ 建议 + 各站失败原因 |
 | 0 | 至少一个站点正常（或无失败站点） | `not_found_any` | 「未找到匹配的标准」+ 换词建议（不误报为站点失败） |
 
+### item 级下载能力内联（C-03，2026-12-01，v0.245.0）
+
+颗粒度审计 C-03：聚合结果条目原先只有 `standard_number/status/confidence/sources/rank_*`，
+前端要再发一次 `GET /api/download/capabilities` 批量请求才能渲染「可下载 / 仅元数据 /
+无适配器」徽标。现在**每条结果一次给全**：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `downloadable` | `bool \| null` | 是否可下载；`null` = 能力服务不可用/解析异常（安全降级） |
+| `download_type` | `str \| null` | `full_text` / `metadata_only` / `requires_login` / `unsupported` |
+| `requires_hcno` | `bool \| null` | GB 全文下载需要 hcno 标识（已知边界，前端提示用） |
+
+- **数据来源唯一**：`docker/api/query_aggregate.py::_attach_capabilities()` 在 API 层懒导入
+  `pilotstd/download/capability_service.batch_resolve()`（与 `/api/download/capabilities`、
+  `engine` 同一服务，一致率 100%）；**查询模块不反向依赖下载层**（依赖方向仍是
+  `docker/api → pilotstd/download`）。
+- **性能**：批量解析（一次 `batch_resolve`），能力矩阵本身有进程内 TTL 60s 缓存；不进
+  `AggregationService` 的 12s 硬预算路径（检索结束后一次性补齐），聚合硬预算不回归。
+- **安全降级**：能力服务导入失败/批量解析抛异常 ⇒ 三字段 `null`，聚合结果与排序照常返回；
+  前端对缺失项回退既有批量能力接口（旧后端/降级场景行为不变）。
+- **前端**：`AggregateSearchView.vue` 优先用 items 内联字段渲染徽标；只有缺失项才调
+  `GET /api/download/capabilities`（通常零额外请求）。
+- **验证锚点**：`tests/test_query_aggregate_api.py::TestAggregateItemCapability`（GB→true/full_text、
+  非国标→false/unsupported、服务异常→null、批量一次、旧字段兼容）、
+  `web/src/views/AggregateSearchView.test.ts`（内联优先/仅缺失项回退/旧响应兼容）。
+
 ### 不得回退的契约
 
 - 硬预算：总预算 `total_budget`（12s）、单站 `per_site_timeout`（8s）、每站上限 `per_site_limit`（10）
@@ -712,4 +738,41 @@ otify_on_ok 可开） |
 站点故障才用 error。回归：`tests/unit/core/notification/test_query_notification_classification.py`、
 `tests/unit/manager/facade/test_query_finalize_notifications.py`、
 `tests/integration/test_query_input_e2e.py`、`tests/unit/core/test_query_input_parse.py`。
+
+## 名称查询入口矩阵（Q-07/W-01，2026-12-01，v0.245.0）
+
+"名称"原先分散在三处、口径互不一致（查询页只认标准号、待确认页只做逐行重查、标准状态页只有
+`name` 过滤）。现明确**信息架构**（不是新增一套名称查询实现）：
+
+| 输入 | 入口 | 行为 | 说明 |
+|---|---|---|---|
+| 标准号（含名称+编号混输） | 查询页 `/task` 批处理、`POST /api/query` | 结构化查询 + 四分类 | 主入口；`mixed_with_name` 自动提取编号 |
+| 名称/关键词（纯名称） | **聚合搜索页 `/aggregate`**（`GET /api/query/aggregate`） | `query_kind=keyword` 跨站检索 | 名称查询唯一入口；`input_kind=name_only` 时引导用户到此 |
+| 名称深链 | `/aggregate?q=<名称或关键词>` | 带入输入并自动检索 | Q-07 深链：其它页面/通知/书签用该 URL 跳入，不复制实现 |
+| 标准号列表过滤 | 标准状态页 `/standards`（`name` 参数） | 列表过滤（非查询链路） | 仅筛已入库标准，不发起跨站查询 |
+| 多行标准号 | 待确认页 `/pending`（`POST /api/pending/requery`） | 逐行重查 + 逐行状态 | 见 Q-08 契约 |
+| 直接下载/归档 | 标准号 → 下载 | 能力表判定 | 名称不参与下载（GB 全文按标准号） |
+
+- **遗留（有条件）**：查询页内联"按名称查询"按钮未加——`web/src/views/TaskView.vue` 有效代码行
+  463 / G-010 警告档基线 472，加按钮会触发"警告档不允许增长"门禁；需先拆分 TaskView 再补。
+  当前入口矩阵已用深链兜住跳转（`/aggregate?q=`），不阻塞名称查询可用。
+- 前端回归：`web/src/views/AggregateSearchView.test.ts`（`?q=` 深链带入并自动检索、无参数不检索）。
+
+## 三入口结果判定映射（Q-10，2026-12-01，v0.245.0）
+
+"什么算查到"只有一个事实源：`QueryResult.result_kind`（四分类，见上）。三入口只是**消费**它，
+映射固定如下（不要各自再写判定规则）：
+
+| `result_kind` | 查询页（`POST /api/query`） | 待确认页（`POST /api/pending/requery`） | 聚合页（`GET /api/query/aggregate`） |
+|---|---|---|---|
+| `matched` | `results[].result_kind=matched`；可进入下载（下载选择仍要求 `match_status=exact`） | 逐行 `result_kind=matched`，从 pending 移除 | `confidence=exact`（编号精确）/`keyword`（模糊命中） |
+| `not_found` | `stats.not_found`，进批量汇总明细 | 逐行 `result_kind=not_found`，**不**确认 | 空结果归因 `not_found_any` |
+| `unrecognized` | `stats.unrecognized`，汇总为引导（不发失败通知） | 逐行 `result_kind=unrecognized` + `input_kind`，标"无法识别" | `query_kind` + 空态引导 |
+| `site_failed` | `stats.failed`，唯一发 `query_failed` | 逐行 `result_kind=site_failed`，不清 pending | 站点级 `sites[].ok=false` + `reason=all_sites_failed/partial_sites_failed` |
+
+- 聚合页没有 `result_kind`（它是合并去重后的跨站条目），其"命中强度"由 `confidence` 表达；
+  与四分类的映射固定为 `exact/keyword → matched`，其余（空结果）由 `reason` 归因。
+- 回归：`tests/unit/manager/test_query_result_classification.py`、`tests/test_pending_requery_lines.py`、
+  `tests/test_query_aggregation.py`、`tests/test_granularity_batch5_closure.py`（跨入口映射断言）。
+
 

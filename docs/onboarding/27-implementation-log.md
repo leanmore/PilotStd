@@ -2089,3 +2089,52 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   ② 阶段计数来自 `step_results` 数字摘取，非数字字段（如 `details` 字符串）不入 counts；
   ③ 自动管道的 `area`/`query` 阶段计数依赖调用方传入 stats，缺失时为 0（不阻塞链路）；
   ④ `pipeline_items` 与 `stage_metrics` 两种口径并存，前端展示需明确区分（文档已写明）。
+
+## 2026-12-01 颗粒度批次5收口：C-01~C-04 + 整体清零验收（fix/feat，v0.245.0）
+
+**背景**：颗粒度审计 31 条缺陷的批次 1~4 已随 0.239~0.243 与 0.244 lane 落地，本 lane 做
+批次5 数据口径/文档/契约收口并做整体清零验收（矩阵见
+`docs/plans/2026-12-01-granularity-acceptance-matrix.md` §九）。
+
+- **C-01 历史通知口径**：不做历史回填（真实级别/真实事件未落库，回填只能造假）。
+  交付：`docs/ops/2026-12-01-production-notification-30d-evidence.md` §11（分界版本/字段级
+  可信度矩阵/6 组只读 SQL）、`docs/onboarding/08-known-boundaries.md` #31、`core.md` 已知边界；
+  `GET /api/notification/logs?level=` 只读筛选（`_manager_ops.get_logs` 落库列过滤，非法值 422）。
+  测试：`tests/test_notification_log_level_filter.py`（8 例）。
+- **C-02 文档漂移**：`docker/api/query_aggregate.py`/`pilotstd/query/aggregation.py`/
+  `pilotstd/core/config/defaults.py` 的「POST/默认关闭」docstring 修正为 GET/默认开启（0.214 起），
+  `gates.md`/`governance-principles.md`/`governance/README.md`/`core.md` 同步，两个计划存档加收口注记。
+- **C-03 聚合 item 能力字段**：`_attach_capabilities()` 在 **API 层**懒导入
+  `pilotstd/download/capability_service.py` 的批量解析 `batch_resolve`（查询模块不反向依赖下载层），items 内联
+  `downloadable/download_type/requires_hcno`；异常/服务不可用降级为 null 不阻断聚合；
+  批量一次 + 既有 TTL 缓存，不进 12s 硬预算路径。前端 `AggregateSearchView` 优先 items 字段，
+  仅缺失项回退 `/api/download/capabilities`。测试：`test_query_aggregate_api.py` 能力 5 例 +
+  `test_granularity_batch5_closure.py` 同源一致 + 前端 2 例（内联优先/仅缺失回退）。
+- **C-04 清零验收**：矩阵新增 §九（31 条逐条状态/版本/证据/生产下一步；21 ✅ / 9 🟡 / 1 ⚠️）；
+  新增跨模块收口回归 `tests/test_granularity_batch5_closure.py`（10 例：输入形态/四分类/
+  body 契约/逐条 partial/管道 partial+reason/聚合能力同源）。
+- **补口（收口验收暴露的真实缺口，非本批原范围）**：
+  - **Q-02** `download_by_numbers` 仍用 6 元组 + `zip(numbers, query_results)`：任一行不可解析
+    即导致后续下载目标错位（P0 数据面）。改为原下标回填 + 7 元组（`raw_code` 保留斜杠）；
+    测试 `tests/unit/manager/test_query_input_contract.py`（3 例）。
+  - **Q-07/W-01**：`query.md` 新增「名称查询入口矩阵」+ 聚合页 `/aggregate?q=` 深链
+    （`AggregateSearchView` onMounted 读 `?q=` 自动检索）；Q-07 查询页内联按钮因
+    `TaskView.vue` 有效行 463 / G-010 警告档基线 472 **未加**（门禁性遗留，见矩阵 §九.6）。
+  - **Q-08**：`POST /api/pending/requery` 逐条透出 `line_no/raw_input/result_kind/input_kind`
+    （0.241 起后端已按原顺序回填 unrecognized，接口层此前未透出）；待确认页逐行显示行号与
+    「无法识别」标签。测试：`tests/test_pending_requery_lines.py`（3）+ `PendingView.test.ts`。
+  - **Q-10**：`query.md` 新增「三入口结果判定映射」（四分类 → 查询页/待确认页/聚合页），
+    待确认接口透出 `result_kind`，跨入口断言进 closure 测试。
+- **门禁**：G-010（新增测试文件不计；产品文件均在预算内：`query_aggregate.py` 119→、`aggregation.py`
+  350 级、`TaskView.vue` 未改）；G-013（fix/feat 均带测试）；G-031（query.md/manager.md/core.md/
+  download-pipeline.md/gates.md 同批）；G-047（无新增 Python 中文日志字面量）；G-051（只加 GET 参数，
+  不触写端点）；G-055（新增 UI 均为 App 组件/令牌，无新字面量）；G-052（`check_docs_drift.py` 0 违规）。
+- **验证**：`python -m pytest tests/test_granularity_batch5_closure.py
+  tests/unit/manager/test_query_input_contract.py tests/test_pending_requery_lines.py
+  tests/test_notification_log_level_filter.py tests/test_query_aggregate_api.py -q` 全绿；
+  相关后端套件（query/notification/pipeline/download/manager）零回归；Web 四件套全绿；
+  `bash scripts/check_all.sh --fast --guards --local` 与 `--ci` 绿。
+- **回滚**：单分支单 PR；能力字段为纯增量（旧客户端忽略）、`level=` 为只读参数、Q-02 修正可
+  单独 revert（但 revert 会恢复 P0 错位，不建议）；无 schema/迁移变更（v81 由 0.244 lane 持有）。
+- **遗留**：见矩阵 §九.6（9 条生产复核待部署、Q-07 内联按钮需拆 TaskView、N-05 token 轮换需
+  用户决策、TaskView/aggregation 继续拆分）。

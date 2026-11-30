@@ -1,5 +1,10 @@
 # 颗粒度验收矩阵与缺陷清单（2026-12-01）
 
+> **收口状态（2026-12-01，v0.245.0，批次5 C-04）**：31 条缺陷逐条状态/证据/下一步见 **§九**。
+> 结论：**代码侧 31/31 闭环**（21 条已修复无待办 / 9 条待生产复核 / 1 条含门禁性遗留）；
+> 批次1~4 分别随 0.239~0.243 与 0.244 lane 落地，批次5 随本分支（0.245.0）收口。
+> 本文档其余章节保留 2026-12-01 审计当时的**历史快照口径**（缺陷证据/建议修法），不逐句改写。
+
 > 审计 lane：`docs/granularity-audit`（worktree `C:\Temp\wt-granularity`，基于 origin/main=v0.235.0）
 > 审计性质：**只读审计 + 只改文档**；不改业务代码（审计期间未改任何 `.py`/前端实现）。
 > 数据源：仓库代码（行号基于 v0.235 工作树 HEAD）+ 生产只读日志（`http://192.168.1.18:9028`，
@@ -708,6 +713,9 @@ success/error、页面层只展示计数不展示逐条。31 条缺陷中 14 条
      占比 <20%、新任务 partial 可观测、pipeline 5 阶段覆盖 ≥95%；
   3. 每个缺陷至少 1 个自动化用例（§五矩阵），`check_all.sh --ci` 绿；
   4. 文档：`query.md`/`core.md`/`architecture.md`（schema）与本文档状态同步，`docs/index.md` 更新。
+- **2026-12-01 收口结论（v0.245.0）**：判据 1/3/4 已满足（31 条代码侧闭环、本次收口测试补齐、
+  文档同步）；**判据 2（生产抽检）尚待生产部署 0.242~0.245 后按 §九「待生产复核」行执行**——
+  当前生产仍为旧版本（审计时 schema 78），属外部证据缺口，不是代码遗留。
 
 ---
 
@@ -752,6 +760,9 @@ success/error、页面层只展示计数不展示逐条。31 条缺陷中 14 条
 
 ## 七、已确认 vs 待验证（诚实分级）
 
+> 本节的「已确认/待验证」是 **2026-12-01 审计当时**的分级快照；**收口后的权威状态见 §九**
+> （逐条 已修复版本 / 测试证据 / 生产复核下一步），本节保留历史口径用于追溯。
+
 **已确认（代码 + 生产证据）**：Q-01（代码+生产样本）、Q-03、Q-04（级别 0.237 已修、计数仍缺）、
 Q-05（代码+生产）、Q-08、Q-10、N-01（代码+API 抽样）、N-02、N-04、N-05（安全）、
 D-01、D-02（代码+生产表数据）、D-04、D-05、D-06、T-01（代码+30 天全 success）、
@@ -777,3 +788,96 @@ T-02（代码+3 行生产）、T-03、T-04、T-05、C-01、C-02、C-03、C-04。
   只读自证与敏感信息处置。
 - 既有基线：`docs/ops/2026-11-29-notification-granularity-audit.md`（近 7 日）、
   `docs/ops/2026-11-30-production-acceptance-v232-v235.md` §3（正文颗粒度前后对比）。
+
+---
+
+## 九、收口状态（2026-12-01，v0.245.0，批次5 C-04）
+
+> 权威状态表：31 条逐条给出「已修复版本 / 自动化证据 / 生产复核或遗留」。
+> 状态口径：`✅` = 代码 + 自动化测试闭环；`🟡` = 代码已修复、**生产侧证据待补**；
+> `⚠️` = 已修复主体但含门禁性遗留（需后续拆分，非用户决策）。
+>
+> **统计**：31/31 代码侧闭环。`✅` 21 条；`🟡` 9 条（待生产复核，均因生产尚未部署
+> 0.242~0.245，属外部证据缺口）；`⚠️` 1 条（Q-07：查询页内联按钮受 G-010 行数门禁）。
+> 另有 1 条**用户决策项**（N-05 历史 token 轮换）已并入 🟡 行说明。
+
+### 9.1 批次1 · 查询输入/结果分类（0.239/0.241 + 本批补口）
+
+| # | 缺陷 | 状态 | 已修复版本 | 自动化证据 | 生产复核 / 遗留下一步 |
+|---|---|---|---|---|---|
+| Q-01 | `/api/query` 静默丢弃不可识别输入 | 🟡 | 0.241.0（PR #103） | `tests/unit/core/test_query_input_parse.py`（29）、`tests/unit/manager/test_query_result_classification.py`、`tests/integration/test_query_input_e2e.py`、`test_docker_api.py` 四分类契约 | 部署 0.241+ 后抽 1 批含非法行：断言 `len(results)==len(inputs)`、`stats.unrecognized>0` |
+| Q-02 | 入口元组契约错位（含 `download_by_numbers`） | ✅ | 0.241.0（`query_by_numbers`）+ **0.245.0（本批补 `download_by_numbers` 按原下标对齐）** | `tests/unit/manager/test_query_input_contract.py`（3：错位防护/采标跳过/全不可解析）、`test_query_input_e2e.py` | 无（纯代码契约，测试锁定） |
+| Q-03 | 统计维度缺失（errors/pending/exact） | 🟡 | 0.241.0 | `test_query_result_classification.py`（`total=found+not_found+unrecognized+failed`）、`test_docker_api.py` | 部署后抽样 `POST /api/query` 的 stats 五类之和==total |
+| Q-04 | 批量汇总正文缺计数 / `failed_items` 恒空 | 🟡 | 0.241.0（载荷补计数/failed_items）+ 0.242（级别矩阵） | `tests/unit/core/notification/test_query_notification_classification.py`、`tests/unit/manager/facade/test_query_finalize_notifications.py` | 部署后抽样 `batch_query_summary` 正文出现「命中/未收录/未识别/失败」四计数 |
+| Q-05 | 聚合输入形态分类缺失 | ✅ | 0.239.0（PR #101） | `tests/test_query_aggregation.py`（形态矩阵/归因）、`web/src/utils/queryKind.test.ts`、`AggregateSearchView.granularity.test.ts` | 无 |
+| Q-06 | 聚合结果分类 / 逐站失败原因不可分类 | ✅ | 0.239.0 | `tests/test_query_aggregation.py`（`sites_detail`/`error_kind`/四种 `reason`）、`AggregateSitesStatus.test.ts`、`AggregateEmptyState.test.ts` | 无 |
+| Q-07 | 名称查询入口分裂、查询页无名称入口 | ⚠️ | **0.245.0（本批：`query.md` 名称查询入口矩阵 + `/aggregate?q=` 深链）** | `web/src/views/AggregateSearchView.test.ts`（深链带入并检索 / 无参数不检索）、`docs/architecture/modules/query.md`「名称查询入口矩阵」 | **遗留 1 项**：查询页内联「按名称查询」按钮——`TaskView.vue` 有效行 463/警告档基线 472，加按钮即触发 G-010「警告档不允许增长」；需先拆 TaskView 再补（门禁性约束，非用户决策） |
+| Q-08 | 多行粘贴无逐行结果状态 | ✅ | **0.245.0（本批）** | `tests/test_pending_requery_lines.py`（N 行⇒N 条/line_no/只确认 matched）、`web/src/views/PendingView.test.ts`（逐行状态+「无法识别」标签） | 无 |
+| Q-09 | 输入形态矩阵无测试锁定 | ✅ | 0.241.0 + **0.245.0（跨层矩阵断言）** | `tests/unit/core/test_query_input_parse.py`（29 形态）、`tests/test_granularity_batch5_closure.py::test_input_shape_matrix_across_layers` | 无 |
+| Q-10 | 三入口结果判定口径不一致 | ✅ | 0.241.0（四分类）+ **0.245.0（待确认接口透出 `result_kind` + `query.md` 三入口映射表 + 跨入口断言）** | `test_query_result_classification.py`、`tests/test_pending_requery_lines.py`、`tests/test_granularity_batch5_closure.py::test_four_classification_total_equals_sum_of_parts` | 无（聚合页按 `confidence` 映射固定：exact/keyword→matched，文档锁定） |
+| W-01 | 名称查询能力分散、无信息架构定义 | ✅ | **0.245.0（本批）** | `docs/architecture/modules/query.md`「名称查询入口矩阵」（6 类输入 × 入口 × 行为） | 无（纯文档，关系图见 Q-07） |
+
+### 9.2 批次2 · 通知级别/文案/正文（0.237/0.240/0.242）
+
+| # | 缺陷 | 状态 | 已修复版本 | 自动化证据 | 生产复核 / 遗留下一步 |
+|---|---|---|---|---|---|
+| N-01 | 通知 level 未落库、API 派生不可靠 | ✅ | 0.242.0（迁移 v79） | `tests/test_notification_level_column.py`（补列/回填/幂等/写路径/API 列优先） | 无（历史回填口径见 §九.6 / ops §11） |
+| N-02 | 有失败仍发 info（3 类完成事件） | ✅ | 0.242.0 | `tests/test_notification_level_matrix.py`（4 事件 × 0/部分/全失败） | 无 |
+| N-03 | 聚合单条 body=全文渲染（含标题/级别前缀） | 🟡 | 0.237.0（产生点）+ 0.240.0（`ensure_body` 契约，三出口） | `tests/test_notification_query_level_text.py`、`tests/test_notification_body_contract.py`（47 构建器遍历 + 落库/发送出口）、`tests/test_granularity_batch5_closure.py::test_body_contract_and_failure_level` | 部署后按 ops 附录 §11 SQL 抽样：`body` 含 title 占比 <1%、空 body=0 |
+| N-04 | 通知标题无对象/批次标识 | ✅ | 0.242.0 | `tests/test_notification_level_matrix.py`（标题参数化）、`test_notification_query_level_text.py` | 无（历史标题不可区分，已声明） |
+| N-05 | `error_msg` 含渠道凭据明文（安全） | 🟡 | 0.242.0 | `tests/test_notification_error_redaction.py`（4 渠道/落库/日志出口/函数矩阵） | 生产新失败行 `error_msg LIKE '%bot%:%'`=0 待抽样；**历史已泄漏 token 需轮换（用户决策/运维窗口）** |
+
+### 9.3 批次3 · 下载/归档/规范化逐条状态（0.243.0）
+
+| # | 缺陷 | 状态 | 已修复版本 | 自动化证据 | 生产复核 / 遗留下一步 |
+|---|---|---|---|---|---|
+| D-01 | 归档/规范化失败类型恒 `unknown` | ✅ | 0.243.0 | `tests/test_archive_failure_types.py`（13：分类矩阵/结构化 items） | 无（细分 `reason_code`；通知 4 列映射闭合） |
+| D-02 | 收藏下载链无阶段细分/时间 | ✅ | 0.243.0（迁移 v80 三列） | `tests/test_favorite_stage_machine.py` | 无 |
+| D-03 | 下载失败 `reason_code` 生产覆盖率 0% | 🟡 | 0.243.0（落库顺序修正） | `tests/test_download_failure_persist.py`（11：失败行 reason_code 非空率 100%） | 部署后取新失败行：`reason_code` 非空率 100%、`/api/download/failures` 有分类计数（旧 6 行为分类上线前数据） |
+| D-04 | 下载队列页不展示逐条失败/原因 | ✅ | 0.243.0 | `web/src/views/DownloadQueue.test.ts`、`GET /api/tasks` `TaskItem.result` | 无 |
+| D-05 | 批级 `partial` 状态缺失 | ✅ | 0.243.0 | `tests/test_pipeline_item_status.py`（partial 判定）、`tests/test_pipeline_items_store.py`、`tests/test_granularity_batch5_closure.py::test_item_status_partial_through_store` | 无 |
+| D-06 | 归档逐条结果非结构化 | ✅ | 0.243.0 | `tests/test_archive_failure_types.py::test_organize_emits_structured_items`、载荷透出 | 无 |
+
+### 9.4 批次4 · 任务/调度链路指标（0.244.0 lane）
+
+> 本分支基于 0.243 主线，0.244 在 `feat/task-chain-metrics` lane（合并顺序 0.244→0.245）。
+> 证据取自该 lane 的测试与 CHANGELOG（合并后即在 main）。
+
+| # | 缺陷 | 状态 | 已修复版本 | 自动化证据 | 生产复核 / 遗留下一步 |
+|---|---|---|---|---|---|
+| T-01 | 任务历史无 partial/计数/原因、全绿假象 | 🟡 | 0.244.0 lane（迁移 v81） | `tests/test_task_history_partial.py`（partial/计数矩阵/历史行不伪造） | 合并+部署后：`task_execution_history` 30 天出现 partial/error 分布 |
+| T-02 | `pipeline_runs` 链路指标不可用（30 天仅 3 行） | 🟡 | 0.244.0 lane（v81 阶段指标 + 自动管道接线） | `tests/test_pipeline_run_metrics.py`（5 阶段/终态/API） | 合并+部署后：连续 3 次 Web 一键处理 + 1 次自动管道可见 5 阶段记录 |
+| T-03 | 任务失败/停滞原因无分类 | ✅ | 0.244.0 lane | `tests/test_task_history_partial.py`（结构化 reasons/last_failure_reason_code） | 无（合并后生效） |
+| T-04 | 任务监控页无链路级视图 | ✅ | 0.244.0 lane | `web/src/components/monitor/PipelineRunsPanel.test.ts`、`MonitorTasksView.test.ts` | 无 |
+| T-05 | 两个历史入口口径不一致 | ✅ | 0.244.0 lane | `tests/test_task_history_partial.py`（两入口共用 `monitor/task_runs.py` 映射） | 无 |
+
+### 9.5 批次5 · 数据口径/文档/契约收口（0.245.0，本分支）
+
+| # | 缺陷 | 状态 | 已修复版本 | 自动化证据 | 生产复核 / 遗留下一步 |
+|---|---|---|---|---|---|
+| C-01 | 历史通知数据口径不可回溯 | 🟡 | 0.245.0 | `tests/test_notification_log_level_filter.py`（level 只读筛选/非法值 422）、`docs/ops/...evidence.md` §11（分界版本/字段矩阵/只读 SQL）、`docs/onboarding/08-known-boundaries.md` #31、`core.md` 已知边界 | 部署 0.242+ 后按 §11 SQL 取「分界后」样本统计（历史不回填） |
+| C-02 | `query_aggregate.py` 文档漂移（POST/默认关闭） | ✅ | 0.245.0 | 代码 docstring/注释修正（`docker/api/query_aggregate.py`、`pilotstd/query/aggregation.py`、`defaults.py`）、`gates.md`/`governance-principles.md`/`core.md`/计划存档注记；`check_docs_drift.py` 0 违规 | 无 |
+| C-03 | 聚合 item 级可下载性字段缺失 | ✅ | 0.245.0 | `tests/test_query_aggregate_api.py::TestAggregateItemCapability`（5：GB/非国标/异常降级/批量一次/旧字段兼容）、`tests/test_granularity_batch5_closure.py::test_aggregate_item_capability_matches_capability_service`、`web/src/views/AggregateSearchView.test.ts`（内联优先/仅缺失项回退） | 无（12s 硬预算既有用例继续锁定，能力解析在检索后批量一次） |
+| C-04 | 测试矩阵/门禁收口 | ✅ | 0.245.0 | 本节状态表 + `tests/test_granularity_batch5_closure.py`（10 例跨模块）+ `tests/unit/manager/test_query_input_contract.py`（3）+ `tests/test_pending_requery_lines.py`（3）+ `tests/test_notification_log_level_filter.py`（8）+ `tests/test_query_aggregate_api.py` 能力 5 例；`check_all.sh --fast --guards --local` 与 `--ci` 全绿；`check_docs_drift.py` 0 违规 | 生产复核项见各 🟡 行（外部证据） |
+
+### 9.6 收口统计与遗留清单
+
+| 分类 | 条数 | 说明 |
+|---|---:|---|
+| `✅` 已修复（代码+自动化测试，无待办） | 21 | Q-02/05/06/08/09/10、W-01、N-01/02/04、D-01/02/04/05/06、T-03/04/05、C-02/03/04 |
+| `🟡` 已修复（代码）+ 待生产复核 | 9 | Q-01/03/04、N-03、N-05、D-03、T-01/02、C-01 |
+| `⚠️` 已修复主体 + 门禁性遗留 | 1 | Q-07（查询页内联按钮，G-010 行数门禁） |
+| **合计** | **31** | 代码侧 31/31 闭环 |
+
+**遗留清单（均附原因与下一步）**：
+
+1. **生产复核（9 条 🟡）**：需生产部署 0.242~0.245 后按各行「生产复核」列抽样。
+   这属**外部证据缺口**（生产红线：不写库、不重启；由运维在维护窗口升级），不是代码遗留。
+2. **Q-07 查询页内联「按名称查询」按钮**：`TaskView.vue` 有效代码行 463 / G-010 警告档基线 472，
+   新增按钮会触发「警告档不允许增长」。下一步：拆分 TaskView（如把查询/下载面板抽子组件）后
+   再补按钮；当前名称查询入口已由聚合页 `?q=` 深链 + 入口矩阵覆盖，不阻塞使用。
+   **需用户/架构决策**：是否接受"按名称查询统一走聚合页（不回流查询页）"的信息架构。
+3. **N-05 历史已泄漏 token 轮换**：**需用户决策**（安全处置时机与影响面；本批不改生产凭据）。
+4. **G-010 长期**：`TaskView.vue`（463）/`aggregation.py`（350+）等文件应继续拆分，避免后续批次
+   无法在目标文件上做增量；本批通过 API 层注入能力字段避免 query 模块膨胀。
+

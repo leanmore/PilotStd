@@ -313,6 +313,59 @@ describe('AggregateSearchView 聚合搜索页', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
+  it('items 内联能力字段优先（C-03）：不发批量能力请求即可渲染徽标', async () => {
+    const response: AggregateResponse = {
+      ...RESPONSE,
+      items: [
+        { ...RESPONSE.items[0], downloadable: true, download_type: 'full_text', requires_hcno: true },
+        { ...RESPONSE.items[1], downloadable: false, download_type: 'unsupported', requires_hcno: false },
+      ],
+    }
+    mockedSearch.mockResolvedValueOnce(response)
+    const wrapper = mountView()
+
+    await doSearch(wrapper)
+    await nextTick()
+
+    // 内联字段齐全 ⇒ 零额外请求（省一次往返）
+    expect(mockedCapabilities).not.toHaveBeenCalled()
+    const items = wrapper.findAll('.agg-item')
+    expect(items[0].find('.agg-capability').text()).toBe('可下载')
+    expect(items[1].find('.agg-capability').text()).toBe('无适配器')
+  })
+
+  it('内联能力缺失项回退批量接口：只请求缺失项（旧后端/降级兼容）', async () => {
+    const response: AggregateResponse = {
+      ...RESPONSE,
+      items: [
+        { ...RESPONSE.items[0], downloadable: true, download_type: 'full_text', requires_hcno: true },
+        // 旧后端无内联字段 / 能力服务降级为 null ⇒ 该条回退批量查询
+        { ...RESPONSE.items[1], downloadable: null, download_type: null, requires_hcno: null },
+      ],
+    }
+    mockedSearch.mockResolvedValueOnce(response)
+    mockedCapabilities.mockResolvedValueOnce({
+      capabilities: {
+        'GB/T 1.2-2020': {
+          downloadable: false,
+          type: 'unsupported',
+          adapter: '',
+          reason: 'no_adapter_for_std_type',
+        },
+      },
+    })
+    const wrapper = mountView()
+
+    await doSearch(wrapper)
+    await nextTick()
+
+    expect(mockedCapabilities).toHaveBeenCalledTimes(1)
+    expect(mockedCapabilities).toHaveBeenCalledWith(['GB/T 1.2-2020'], '/aggregate', ['dbba'])
+    const items = wrapper.findAll('.agg-item')
+    expect(items[0].find('.agg-capability').text()).toBe('可下载') // 内联命中
+    expect(items[1].find('.agg-capability').text()).toBe('无适配器') // 回退命中
+  })
+
   it('「按站点分组」视图同样展示下载能力徽标', async () => {
     mockedSearch.mockResolvedValueOnce(RESPONSE)
     mockedCapabilities.mockResolvedValueOnce({
@@ -393,5 +446,26 @@ describe('AggregateSearchView 聚合搜索页', () => {
     expect(wrapper.find('.search-row button').text()).toContain('Search')
     expect(wrapper.find('.agg-disabled').text()).toContain('Aggregate search is not enabled')
     expect(wrapper.html()).not.toContain('aggregate_search.')
+  })
+
+  it('Q-07 名称查询深链：/aggregate?q= 带入输入并自动检索', async () => {
+    window.history.pushState({}, '', '/aggregate?q=GB%2FT%201.1-2020')
+    mockedSearch.mockResolvedValueOnce(RESPONSE)
+    try {
+      const wrapper = mountView()
+      await flushPromises()
+
+      expect((wrapper.find('input').element as HTMLInputElement).value).toBe('GB/T 1.1-2020')
+      expect(mockedSearch).toHaveBeenCalledWith('GB/T 1.1-2020', 6, '/aggregate')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('Q-07 深链无 q 参数时不自动检索（默认空态不变）', async () => {
+    mockedSearch.mockClear()
+    mountView()
+    await flushPromises()
+    expect(mockedSearch).not.toHaveBeenCalled()
   })
 })

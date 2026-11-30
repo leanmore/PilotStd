@@ -292,7 +292,10 @@
     "sites_loading": "Loading site list…",
     "refresh": "Refresh",
     "requery": "Re-query",
-    "requery_failed": "Re-query failed, please check the logs"
+    "requery_failed": "Re-query failed, please check the logs",
+    "line_no": "Line {n}",
+    "unrecognized": "Unrecognized",
+    "not_found": "Not found"
   },
   "task": {
     "title": "Task",

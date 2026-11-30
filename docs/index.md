@@ -70,5 +70,5 @@
 
 | 文档 | 内容 | 适用场景 |
 |---|---|---|
-| [plans/2026-12-01-granularity-acceptance-matrix.md](plans/2026-12-01-granularity-acceptance-matrix.md) | 颗粒度验收矩阵（功能 × 输入形态/状态阶段 × 结果分类 × 通知文案 × 测试 × 缺口）、31 条缺陷清单（证据/修法/可量化验收）、5 批次排期与依赖图、文件冲突点、测试矩阵建议 | 修复排期 / 验收 / 代码评审 |
-| [ops/2026-12-01-production-notification-30d-evidence.md](ops/2026-12-01-production-notification-30d-evidence.md) | 近 30 天生产只读证据：通知 body 空率/标题重复/level 分布/投递失败聚类、任务与管道指标、下载/归档状态、只读自证 | 复盘 / 基线对比 / 运维取证 |
+| [plans/2026-12-01-granularity-acceptance-matrix.md](plans/2026-12-01-granularity-acceptance-matrix.md) | 颗粒度验收矩阵（功能 × 输入形态/状态阶段 × 结果分类 × 通知文案 × 测试 × 缺口）、31 条缺陷清单（证据/修法/可量化验收）、5 批次排期与依赖图、文件冲突点、测试矩阵建议；**§九 收口状态**（31 条逐条已修复版本/测试证据/生产复核下一步，21 ✅ / 9 🟡 / 1 ⚠️） | 修复排期 / 收口验收 / 代码评审 |
+| [ops/2026-12-01-production-notification-30d-evidence.md](ops/2026-12-01-production-notification-30d-evidence.md) | 近 30 天生产只读证据：通知 body 空率/标题重复/level 分布/投递失败聚类、任务与管道指标、下载/归档状态、只读自证；**§11 历史 vs 新数据可统计口径边界**（字段可信度/分界版本/只读 SQL 与 API level 筛选） | 复盘 / 基线对比 / 运维取证 / 统计口径 |

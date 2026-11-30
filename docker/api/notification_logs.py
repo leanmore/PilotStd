@@ -3,10 +3,15 @@
 GET `/api/notification/unread-count`。
 
 **端点路径与请求/响应 schema 与拆分前逐字一致**（约束 D-1/D-2）；本模块只做搬迁，不改逻辑。
+
+**历史 vs 新数据统计口径（C-01，0.245.0）**：列表/分布接口优先读 `level` 落库列；
+`level=` 只读筛选参数按落库列匹配（v79 起新行为真实级别，历史行为迁移保守回填值，
+多级别事件一律 `info`），完整口径与只读 SQL 示例见
+`docs/ops/2026-12-01-production-notification-30d-evidence.md` §11。
 """
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
@@ -184,12 +189,20 @@ def get_logs(
     start_date: str | None = Query(None),
     end_date: str | None = Query(None),
     is_read: bool | None = Query(None),
+    level: Literal["info", "warning", "error"] | None = Query(
+        None,
+        description="filter by stored level column (v79+; historical rows are conservative backfill)",
+    ),
     all: bool = Query(False),
     user_id: int | None = Query(None),
     nmgr=Depends(_get_notification_mgr),
     current_user: int = Depends(_get_user_id),
 ):
-    """查询通知发送日志（分页+筛选）；all=true 仅管理员可用。"""
+    """查询通知发送日志（分页+筛选）；all=true 仅管理员可用。
+
+    `level=`（C-01）是**只读**筛选：按落库 `level` 列精确匹配——新行是真实业务级别，
+    v79 之前历史行是迁移保守回填值（多级别事件一律 info），不可当历史真值做统计断言。
+    """
     if all and user_id is not None:
         raise HTTPException(400, "all and user_id are mutually exclusive")
     role = get_current_role(request)
@@ -210,6 +223,7 @@ def get_logs(
         start_date=start_date,
         end_date=end_date,
         is_read=is_read,
+        level=level,
         user_id=filter_user,
         # 管理员默认看“自己 + 系统通知”；`all=true` 才是所有用户
         include_system=bool(role == "admin" and not all and user_id is None),
