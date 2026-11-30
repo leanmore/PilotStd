@@ -866,3 +866,28 @@ body-fallback 渠道读 `msg.body` ⇒ 用户只看到标题。
   `favorite_orphan_record`；无候选/多候选行进 `unresolved`（只报告），
   `announcement_matched_without_file` 只观察。修复不会放宽匹配规则来提高"修复数"。
 
+### 通知正文（body）标题/级别前缀契约边界（2026-11-30，v0.240.0）
+
+> 契约实现：`pilotstd/core/notification/renderer_base.py::ensure_body / plain_heading /
+> strip_duplicate_lead`；回归：`tests/test_notification_body_contract.py`。
+> 用户侧说明：`docs/reference/notification-user-guide.md` §2.1 / §5.3。
+
+- **历史脏数据不回填**：近 30 天已入库的重复标题行（`batch_summary` 1238、`security_alert` 253、
+  `daily` 39、`task_result` 24、`anomaly_alert` 14、`favorite_created` 2、`scan_empty` 2）
+  **保持原样**——它们记录的是当时真实发送内容，回填会破坏审计真实性。契约只覆盖**新构建/新发送/
+  新落库**；历史行被单条重试（`callback_service`）时按新契约剥离后再发。
+- **只剥"整行相同"内容，不做子串匹配**：标题「扫描完成」与正文首行「扫描完成，共 3 个文件」不是
+  重复，必须保留（否则会吞业务正文）。标题的等价形式覆盖 `#`/`##`/`###` heading、`**粗体**`、
+  `*斜体*`（与 `MarkdownRenderer`/Telegram 标题渲染形态一致），不含 HTML/卡片 JSON（body 不存这些）。
+- **级别前缀剥离按"消息当前级别"判定**：只删 `level_prefix(message.level)` 对应的行；`info` 消息
+  前缀为空，因此历史脏数据里**级别与内容不一致**的残留（如 info 消息 body 里仍有 `⚠️ 警告`）不会被
+  本契约剥掉（那属于"级别判定"缺陷，不是正文去重缺陷；0.237.0 已修产生点）。
+- **双层防护，勿删任一层**：`ensure_body`（统一出口）之外，`channels/wechat.py::_format_app_text`
+  仍保留自己的标题/级别行剥离——渠道可能收到**外部直接构造**的消息（测试/自定义发送方），
+  渠道层兜底不能依赖调用方已过闸。
+- **未来新增旁路发送路径必须过 `ensure_body`**：`_dispatcher.send_now` 覆盖主链与聚合/补发/重试，
+  但**直连 `channel.send()`** 的路径（如安全告警 `security_notifier`）不会自动经过它；
+  目前两处直连（安全告警、回调重试）已各自显式调用，新增同类路径需照做。
+- **上限仍为 ≤6 行 / ≤2000 字符**：剥离后若仍超限按既有 `truncate_body` 截断（另附「另有 N 行明细」），
+  完整明细在 blocks 与通知日志详情里，不在 body。
+

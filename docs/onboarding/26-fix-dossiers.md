@@ -566,3 +566,46 @@ G-013（新增 4 个测试文件 + 前端测试）、G-031（core/scan/parser/qu
 **遗留**：真实生产版本需在下个版本窗口发布后才消除；`pending` 的「需人工确认」明细与
 `query_failed` 单条失败事件仍是两条独立事件，用户需同时看汇总与失败明细。
 
+## D-13 通知正文（body）重复标题 / 级别前缀：契约缺位（2026-11-30，v0.240.0）
+
+**现象（生产取证，近 30 天 `notification_log`）**：`body` 首行以 `title` 开头的条数：
+`batch_summary` 1238、`security_alert` 253、`daily` 39、`task_result` 24、`anomaly_alert` 14、
+`favorite_created` 2、`scan_empty` 2。实例（`batch_query_summary`）：
+
+```
+body == "⚠️ 警告\n标准查询完成\n\n查询完成，共 367 条结果"
+```
+
+⇒ 通知日志「内容摘要」列重复显示标题、markdown 渠道标题出现两遍、历史数据继续脏。
+
+**根因**：0.237.0（D-12）只修了两个**产生点**——聚合单条摘要不再用含标题的 `render()`、
+企微 app 文本路径自行去重；但 **body 契约本身**仍允许标题/级别前缀进入正文。任何新的旁路
+（聚合摘要复用渲染结果、历史行补发/重试、直连渠道的安全告警）都会把重复标题写回日志。
+
+**修法（唯一出口 `ensure_body`，不改渠道发送语义）**：
+
+- `renderer_base.plain_heading()`：标题等价形式归一化（`#`/`##` heading、`**`、`*`），
+  与渲染器标题形态一致；`channels/wechat.py` 的 app 文本去重改为复用（消除两套判定）。
+- `renderer_base.strip_duplicate_lead(body, title, prefix)`：剥正文**首部**与标题相同（可连续多行）、
+  与 `level_prefix(level)` 相同的行；级别前缀行在正文中一律删除（级别由渲染层在标题后只补一次）；
+  **只剥整行相同内容**，不做子串匹配（标题是正文前缀时保留，防吞业务正文）。
+- `ensure_body()`：剥净后为空 → 三语 `notification.body.title_only_fallback`（「详情见通知记录」/
+  「詳情見通知記錄」/「See the notification log for details」）兜底，**永不为空、绝不回退标题**；
+  只记 `logger.debug`（`# i18n-allow`），不影响发送。
+- **三处出口统一执行**：构建出口 `manager._build_message`、发送出口 `_dispatcher.send_now`
+  （覆盖聚合摘要/静默补发/渠道重试）、落库出口 `NotificationOps.log`；直连旁路
+  `security_notifier._build_security_message` 与回调重试 `callback_service` 各自显式过闸。
+
+**全量复核（AGENTS §0.0"同类问题"要求）**：用最小合法载荷遍历全部 47 个 EVENT_SPECS 构建器，
+**0 个**构建器显式 body 以 title 开头（重复标题全部来自渲染/聚合/历史旁路）⇒ 无需逐个改构建器；
+修复前 21 个契约用例红（含 7 类已知命中事件），修复后 71 例全绿。
+
+**回归**：`tests/test_notification_body_contract.py`（表驱动 47 构建器 + 已知命中 7 类精确断言 +
+标题等价形式/幂等/过度剥离边界 + `NotificationOps.log` 落库 body + `_dispatcher.send_now` 发送出口）；
+同步两条 0.237.0 遗留旧断言（`test_aggregate_buffer.py::test_build_summary_single_item_renders_blocks`
+原断言"摘要含标题"、`unit/core/notification/test_message_builders_snapshot.py::test_batch_query_summary_with_results`
+原断言 `pending→warning`）——二者在 origin/main 上本就红，属被 0.237.0 修复的缺陷行为。
+
+**遗留**：历史脏数据**不回填**（见 `08-known-boundaries.md`）；级别前缀剥离按"消息当前级别"判定，
+info 消息里历史残留的 `⚠️` 行不属本契约范围；真实生产需下个版本窗口发布后才消除。
+

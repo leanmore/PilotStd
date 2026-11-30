@@ -255,12 +255,15 @@ class TestNotificationAggregator(unittest.TestCase):
         self.assertEqual(result, "hello")
 
     def test_build_summary_single_item_renders_blocks(self) -> None:
-        """单条消息摘要取正文（不含标题/级别前缀）——2026-11-30 契约。"""
+        """单条消息（有 blocks）基于 blocks 渲染正文，**不含标题**（0.240.0 正文契约）。
+
+        原断言要求摘要含标题 `归档完成`，属 0.237.0 已修复的缺陷行为（聚合摘要复用含标题的
+        `render()` 会与渠道层标题重复）；本批 0.240.0 把「body 不得重复标题」固化为契约。
+        """
         msg = _make_msg(title="归档完成", blocks=[TextBlock(text="已归档 3 个目录")])
         entries: list = [(msg, [], time.monotonic())]
         result = self.agg._build_summary(entries)
         self.assertIn("已归档 3 个目录", result)
-        # body 必须由正文生成，不能把标题再塞一遍（生产 79.8% 重复的根因之一）
         self.assertNotIn("归档完成", result)
 
     def test_build_summary_multiple_items_statistics(self) -> None:

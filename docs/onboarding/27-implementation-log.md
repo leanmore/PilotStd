@@ -1855,3 +1855,27 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - **回滚**：还原本批 commit 即可（纯通知模块 + i18n + 测试/文档，无 schema、无 API、无数据迁移）。
 - **遗留**：生产需等本版本发布；`pending` 明细与 `query_failed` 单条失败事件仍是两条独立消息。
 
+## 2026-11-30 通知正文契约：body 不得重复标题/级别前缀（fix(notification)，v0.240.0）
+
+- **取证**：生产近 30 天 `notification_log` 中 `body` 首行以 `title` 开头的条数：`batch_summary` 1238、
+  `security_alert` 253、`daily` 39、`task_result` 24、`anomaly_alert` 14、`favorite_created` 2、
+  `scan_empty` 2；实例 `batch_query_summary` 的 body == `⚠️ 警告\n标准查询完成\n\n查询完成，共 367 条结果`。
+  0.237.0（D-12）只修了产生点（聚合单条摘要 `render()` 含标题、企微 app 文本去重），body 契约仍缺位。
+- **改动**：`renderer_base.py` 新增 `plain_heading()`（标题等价形式归一化：`#`/`##`/`**`/`*`）、
+  `strip_duplicate_lead()`（剥正文首部重复标题行/级别前缀行，只剥整行相同内容）；`ensure_body()` 接入
+  剥离 + 空则三语兜底 `notification.body.title_only_fallback`「详情见通知记录」+ `logger.debug`
+  （`# i18n-allow`）。统一三处出口：`manager._build_message`（既有）、`_dispatcher.send_now`（新增，
+  发送出口）、`NotificationOps.log`（新增，落库出口）；直连旁路 `security_notifier._build_security_message`
+  与回调重试 `callback_service` 各自显式过闸。`channels/wechat.py` 的去重判定改用 `plain_heading()`
+  （0.237.0 行为不变，仅消除第二套归一化实现）。**未改**任何构建器的显式 body、渠道排版语义、
+  聚合窗口/策略表/阈值。
+- **测试**：新增 `tests/test_notification_body_contract.py`（71 例；修复前 21 failed / 50 passed，
+  修复后 71 passed）：表驱动遍历全部 47 个构建器 + 已知命中 7 类事件精确断言 + 标题等价形式/连续重复/
+  无过度剥离/幂等边界 + `NotificationOps.log` 落库 body + `_dispatcher.send_now` 发送出口。
+  通知套件 `tests/test_notification*.py` **1204 passed / 392 subtests**；通知相关全量扫描
+  （115 文件）**1683 passed**。同步两条 0.237.0 遗留旧断言（aggregate 单条摘要"含标题"、
+  batch_query_summary `pending→warning`，二者在 origin/main 本就红）。
+- **回滚**：`git revert` 本批 commit 即可（纯通知模块 + i18n + 测试/文档，无 schema/API/迁移/前端改动）。
+- **遗留**：历史脏数据**不回填**（保留当时真实发送内容作审计；新写入与重试发送才干净）；
+  级别前缀剥离按"消息当前级别"判定，info 消息里历史残留的 `⚠️` 行不剥；生产需等本版本发布。
+

@@ -14,21 +14,11 @@ from ..channel import NotificationMessage
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
     from ..interaction import ChannelCapabilities
 from ..renderer import MarkdownRenderer, split_for_channel
-from ..renderer_base import level_prefix, text_body
+from ..renderer_base import level_prefix, plain_heading, text_body
 from ..renderer_wecom_card import WeChatCardRenderer
 from .base import NotificationChannel, is_rate_limited, is_retryable_http_status
 
 logger = logging.getLogger(__name__)
-
-
-def _plain_heading(line: str) -> str:
-    """去掉 markdown 标题/加粗装饰后的行文本（只用于「这行是不是标题」判定）。"""
-    text = line.strip()
-    if text.startswith("#"):
-        text = text.lstrip("#").strip()
-    if text.startswith("**") and text.endswith("**") and len(text) > 4:
-        text = text[2:-2].strip()
-    return text
 
 
 def _strip_text_lead(body: str, title: str, prefix: str) -> str:
@@ -36,10 +26,12 @@ def _strip_text_lead(body: str, title: str, prefix: str) -> str:
 
     2026-11-30 真机缺陷：聚合摘要把 `render()` 结果（`⚠️ 警告` + 标题 heading + 正文）
     塞进 `body`，纯文本路径再补一次标题 ⇒ 标题出现两次、级别行夹在中间。
+    归一化判定统一走 `renderer_base.plain_heading()`（与 `ensure_body` 同一口径，
+    避免两套「这行是不是标题」的判定漂移）；本函数额外折叠正文内空行（手机端排版）。
     """
     lines = body.replace("\n\n", "\n").splitlines()
     while lines:
-        head = _plain_heading(lines[0])
+        head = plain_heading(lines[0])
         if not head or head == title or (prefix and lines[0].strip() == prefix):
             lines.pop(0)
             continue

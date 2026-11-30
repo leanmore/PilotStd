@@ -27,6 +27,7 @@ from ._links import attach_web_actions
 from .channel import NotificationMessage
 from .context import NotificationContext
 from .delivery_health import classify_error
+from .renderer_base import ensure_body
 
 logger = logging.getLogger(__name__)
 
@@ -264,7 +265,11 @@ def send_now(host: Any, msg: NotificationMessage, target_channels: list[str]) ->
 
     **崩溃/回填失败时的口径**：占位状态用 `failed` + "无详情"文案（**最保守**——不会出现
     "实际没发出去却显示成功"）；回填失败只记 warning，**绝不重发/回滚**（用户裁定）。
+
+    **正文契约**（2026-11-30，v0.240.0）：本函数是**发送出口**，任何绕过构建出口的消息
+    （聚合摘要/静默补发/渠道重试）都在此统一 `ensure_body`——body 不得以标题/级别前缀开头。
     """
+    ensure_body(msg)  # 发送出口统一正文契约（渠道渲染与落库读同一份 clean body）
     event_type = msg.event_type
     channels_for = getattr(host, "channels_for", None)
     host_uid = getattr(host, "_user_id", 0)

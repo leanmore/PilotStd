@@ -813,11 +813,11 @@ ile_utils.py 内三处注释里的裸英文词改为中文表述，check_g_012_c
 - `renderer_base.py` 新增 `text_body(message)`（用私有 `_BodyRenderer` 从 blocks 渲染纯文本，
   不含标题/级别/链接；列表块正文只取前 4 条）、`truncate_body()`（**≤6 行 / ≤2000 字符**，
   超行追加 `notification.body.truncated` 提示行，空白行不计入预算）、`ensure_body()`（保留构建器显式 body，
-  只做长度收敛；空则从 blocks 生成）。
+  做**正文契约剥离**（见下条「正文不得重复标题/级别前缀」）与长度收敛；空则从 blocks 生成）。
 - 构建出口 `manager._build_message()` 统一调用 `ensure_body()`（含兜底构建器分支）——**所有事件、所有
   发送/落库/本地信号路径**都经过这里，新增构建器自动获得正文兜底，不需要各自实现。
-- 落库出口 `_manager_ops.NotificationOps.log()`：`msg.body` 为空（直接构造消息的旁路）时用
-  `text_body()` 渲染回退，保证 `notification_log.body` 永不为空。
+- 落库出口 `_manager_ops.NotificationOps.log()`：同样执行 `ensure_body()`（`body` 为空时再用
+  `text_body()` 渲染回退），保证 `notification_log.body` **永不为空、且不以标题/级别前缀开头**。
 - 聚合摘要 `aggregate_buffer._build_summary()` 多条路径改用条目 `body` 首行（原先渲染首行是标题，
   聚合后 body 只剩一排标题、counts 被吞）；完整 blocks 仍全量合并，失败明细不丢。
 
@@ -858,6 +858,41 @@ ile_utils.py 内三处注释里的裸英文词改为中文表述，check_g_012_c
 **契约/回归**：`tests/test_notification_granularity.py`（日常桶语义段折叠、无"总计"行）与
 `tests/test_notification_body_granularity.py`（公告聚合端到端：标题带来源、正文含「通知投递」「公告抓取」
 两语义段、≤6 行、blocks 明细不丢）；前端 `NotificationLogsView.test.ts`（摘要截断/悬浮全文/空 body/三语）。
+
+### 正文（body）不得重复标题 / 级别前缀（2026-11-30，v0.240.0）
+
+**问题取证**（近 30 天生产 `notification_log`，`body` 首行以 `title` 开头的条数）：
+`batch_summary` 1238、`security_alert` 253、`daily` 39、`task_result` 24、`anomaly_alert` 14、
+`favorite_created` 2、`scan_empty` 2。实例：`batch_query_summary` 的
+`body == "⚠️ 警告\n标准查询完成\n\n查询完成，共 367 条结果"`（级别前缀行 + 标题都进了 body）。
+
+**根因**：0.237.0 只修了「聚合单条摘要用 `render()` 含标题」与「企微 app 文本去重」两个**产生点**；
+但 **body 契约本身**仍允许标题/级别前缀进入正文 ⇒ 日志「内容摘要」列重复、markdown 渠道标题重复、
+历史脏数据在补发/重试时继续外发。
+
+**修法（唯一出口 `ensure_body`，不改渠道发送语义）**：
+- `renderer_base.plain_heading()`：标题等价形式归一化（`#`/`##` heading、`**粗体**`、`*斜体*`），
+  与 `MarkdownRenderer`/Telegram 的标题渲染形态一致；`channels/wechat.py` 的 app 文本去重改为复用它
+  （消除两套「这行是不是标题」判定）。
+- `renderer_base.strip_duplicate_lead(body, title, prefix)`：剥掉正文**首部**与 `title` 相同的行
+  （可连续多行）、与 `level_prefix(level)` 相同的行；级别前缀行在正文中**一律删除**（级别由渲染层在
+  标题后只补一次）。**只剥整行相同内容**，不做子串匹配——标题是正文前缀（标题「扫描完成」、正文首行
+  「扫描完成，共 3 个文件」）时必须保留，否则会吞业务正文。
+- `ensure_body()`：剥离后为空时用三语 i18n `notification.body.title_only_fallback`
+  （「详情见通知记录」/「詳情見通知記錄」/「See the notification log for details」）兜底，
+  **绝不为空、绝不回退成标题**；仅记录 `logger.debug`（`# i18n-allow`），不影响发送。
+- **三处出口统一执行**：构建出口 `manager._build_message()`、**发送出口 `_dispatcher.send_now()`**
+  （覆盖聚合摘要、静默补发、渠道重试等绕过构建出口的消息）、落库出口 `NotificationOps.log()`；
+  安全告警直连路径 `security_notifier._build_security_message()`（不经主链）与回调重试
+  `callback_service`（从历史日志行重建消息）也各自过闸。
+
+**Web 日志/导出**：`notification_log.body` 新数据不再重复标题，「内容摘要」列自然受益（前端零改动）。
+**历史脏数据不回填**（近 30 天已入库的重复标题仍在日志里，只保证新写入与重试发送干净）。
+
+**契约/回归**：`tests/test_notification_body_contract.py`（表驱动全部 47 个构建器 + 已知命中 7 类事件
+精确断言 + 标题等价形式/幂等/过度剥离边界 + 落库与发送出口；`NotificationOps.log` 写入 body 也满足契约）；
+`tests/test_aggregate_buffer.py`、`tests/unit/core/notification/test_message_builders_snapshot.py`
+的 0.237.0 遗留旧断言同步（原断言"摘要含标题 / pending→warning"，属被修复的缺陷行为）。
 
 ## 零渠道事件可见性（D-2 缺口①补强，2026-11-21）
 
