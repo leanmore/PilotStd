@@ -28,6 +28,16 @@ vi.mock('@/api', () => ({
 
 vi.mock('@/api/tasks', () => ({
   getPipelineRun: vi.fn(),
+  // 0.242：TaskView 内嵌 <PipelineBatchSummary> 会读取逐条状态（终态时）；单测里给空结果
+  getPipelineItems: vi.fn(async () => ({
+    run_id: 'run-1',
+    total: 0,
+    run_total: 0,
+    limit: 200,
+    offset: 0,
+    by_status: {},
+    items: [],
+  })),
   stopPipelineRun: (...args: any[]) => mockStopPipelineRun(...args),
   resumePipelineRun: (...args: any[]) => mockResumePipelineRun(...args),
 }))

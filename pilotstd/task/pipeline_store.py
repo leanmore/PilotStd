@@ -9,15 +9,22 @@ from typing import Any, Callable
 
 from pilotstd.core.db import Database
 
+from .pipeline_items import PipelineItemStore
+
 logger = logging.getLogger(__name__)
 
 
 class PipelineRunStore:
-    """管道运行追踪存储。"""
+    """管道运行追踪存储。
+
+    `items` 是同一次运行的逐条状态子存储（`pipeline_items` 表，D-01~D-06）：
+    阶段推进/失败分类写 `items`，本类只保留运行级汇总与步骤状态。
+    """
 
     def __init__(self, db: Database) -> None:
         self._db = db
         self._ensure_table()
+        self.items = PipelineItemStore(db)
         # D-2：阶段切换即时回调（由 `app` 注入进度汇报器；None 表示未接线）
         self.on_step_changed: Callable[[str, str], None] | None = None
 

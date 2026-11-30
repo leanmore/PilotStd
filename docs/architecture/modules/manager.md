@@ -503,3 +503,34 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
   `tests/unit/manager/test_query_result_classification.py`、
   `tests/unit/manager/test_scheduled_service_query_stats.py`。
 
+## 归档逐条结果与失败分类（2026-12-01，v0.243.0，颗粒度审计 D-01/D-06）
+
+- **D-01 失败类型不再恒 `unknown`**：`pilotstd/manager/organize/result_items.py` 统一
+  「失败分类 → 4 列失败明细」口径；`_record_failed_item` 按异常类型/文案归类
+  （`file_missing / permission / parse_error / move_error / timeout / conflict / network /
+  adopted / other`），`failed_items[].error_type` 映射到通知构建器已登记的 5 值闭合集，
+  细分类写扩展键 `reason_code`；`_organize_payloads.build_failed_item` 与
+  `_organize.normalize_files_stream` 的失败出口同步改造。
+- **D-06 逐条结果结构化**：`organizer.organize()` 返回值新增 `result["items"]`
+  （`number/name/from/to/outcome/status/reason_code/reason/duration_ms/at`），
+  `details` 字符串保留兼容；`POST /api/archive` 响应同步透出 `items`。
+- **归档器拆分（守 G-010）**：原 `_record_archive_conflict / _register_standard /
+  _log_organize_summary / _dedup_standard` 迁到 `pilotstd/manager/organize/persist_ops.py`；
+  Word/非 Word 逐条处理拆成"入口 + 落盘"两级函数（单函数 ≤80 行）。
+- **通知载荷已就绪、构建器接线待后续**：`archive_complete` 载荷已带
+  `failed_items`（扩展 `number/reason_code/reason`）、`items`、`partial`；本 lane 不改
+  `pilotstd/core/notification/`，0.242 主线已合入的 N-02 级别矩阵 / N-04 参数化标题 /
+  N-05 脱敏保持原样，构建器仍按 5 值枚举渲染；`reason_code` 直出展示的扩展接线留待后续批次。
+
+## 收藏下载链阶段细化（2026-12-01，v0.243.0，颗粒度审计 D-02）
+
+- 迁移 v80 给 `favorite_downloads` 补 `stage` / `stage_started_at` / `stage_finished_at`；
+  阶段枚举：`download`（status=downloading）→ `archive`（status=archiving）→
+  `index`（等待 file_index 登记）→ `done`。
+- `pilotstd/tasks/favorite_download.download_to_inbox` 在各状态更新处一并写阶段与时间；
+  失败出口用 `CASE WHEN status=…` 保留"最后阶段"并写 `stage_finished_at`，
+  从而能回答"卡在下载还是归档/索引"。
+- 读侧：`GET /api/favorites` 与批量状态接口在既有四字段外补
+  `download_stage / stage_started_at / stage_finished_at`（旧客户端忽略即可）；
+  前端收藏页可据此展示阶段徽标。存量行迁移时按 status 回填
+  （downloading→download、archiving→archive、done→done，failed/pending 留空由读侧回退）。

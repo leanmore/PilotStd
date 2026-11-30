@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from pilotstd.core.status import status_key
 
 from ..manager import get_manager_dep
-from ._pipeline import safe_update_step
+from ._pipeline import safe_mark_items, safe_update_step
 
 router = APIRouter(tags=["query"])
 
@@ -101,6 +101,8 @@ def query_standards(
     safe_update_step(
         mgr.pipeline_store, run_id, "query", "running", 20, step_results={"count": len(numbers)}
     )
+    # 颗粒度审计 D-01~D-06：先把本次输入全部置 querying（长查询期间逐条可见）
+    safe_mark_items(mgr, run_id, [{"standard_number": n, "status": "querying"} for n in numbers if n])
 
     try:
         results, stats = mgr.query_by_numbers(numbers, force_refresh=force_refresh)
@@ -108,6 +110,9 @@ def query_standards(
         # `resolved_kind()` 推断后回填，避免 API 透出空串让前端无法分支）
         for result in results:
             result.result_kind = result.resolved_kind()
+        # 颗粒度审计 D-01~D-06：查询结果 → 逐条状态（found/not_found/skipped/failed）
+        items = _query_item_states(numbers, results)
+        written = safe_mark_items(mgr, run_id, items)
         mgr.pipeline_store.update_step(
             run_id,
             "query",
@@ -121,6 +126,7 @@ def query_standards(
                 "unrecognized": stats.unrecognized,
                 "failed": stats.failed,
                 "results": [asdict(r) for r in results],
+                "items_written": written,
             },
         )
     except Exception as exc:
@@ -144,6 +150,61 @@ def query_standards(
         },
         "results": results,
     }
+
+
+def _query_item_states(numbers: list[str], results: list[Any]) -> list[dict[str, Any]]:
+    """查询结果 → 逐条状态（`found`/`not_found`/`skipped`/`failed`）。
+
+    对齐口径：`query_by_numbers` 按解析成功项返回结果，长度可能小于输入（Q-01/Q-02 侧
+    修完后恒等）；长度相同时按索引对齐，否则按结果自带标准号落库，避免错位串号。
+    采标标准（`is_adopted`）在下载阶段必然跳过，这里直接落 `skipped + adopted`：
+    否则它会永远停在 `found`，把批级汇总的"成功"数抬高。
+
+    失败口径（0.240.0 主线四分类，整合时对齐）：`result_kind` 为 matched → found
+    （采标 → skipped）；not_found / unrecognized → not_found（业务终态，非失败）；
+    **site_failed → failed**——站点/网络/鉴权/配额异常是唯一失败类别，与
+    `_query_subsystem` 只对 site_failed 发 `query_failed` 的语义一致。逐条状态因此
+    不会把站点故障伪装成"未收录"。
+    """
+    from pilotstd.query.models import RESULT_KIND_MATCHED, RESULT_KIND_SITE_FAILED
+    from pilotstd.task.item_status import (
+        REASON_ADOPTED,
+        STATUS_FAILED,
+        STATUS_FOUND,
+        STATUS_NOT_FOUND,
+        STATUS_SKIPPED,
+    )
+
+    aligned = len(results) == len(numbers)
+    states: list[dict[str, Any]] = []
+    for index, result in enumerate(results):
+        number = str(numbers[index]) if aligned else str(getattr(result, "standard_number", "") or "")
+        if not number:
+            continue
+        kind = str(getattr(result, "resolved_kind", lambda: "matched")())
+        if kind == RESULT_KIND_MATCHED and getattr(result, "is_adopted", False):
+            status, reason_code = STATUS_SKIPPED, REASON_ADOPTED
+        elif kind == RESULT_KIND_MATCHED:
+            status, reason_code = STATUS_FOUND, ""
+        elif kind == RESULT_KIND_SITE_FAILED:
+            status, reason_code = STATUS_FAILED, ""
+        else:
+            status, reason_code = STATUS_NOT_FOUND, ""
+        states.append(
+            {
+                "standard_number": number,
+                "standard_name": str(getattr(result, "standard_name", "") or ""),
+                "status": status,
+                "reason_code": reason_code,
+                "reason": str(getattr(result, "error_message", "") or ""),
+            }
+        )
+    # 无结果回落的输入：视为未命中（否则会永远停在 querying，污染批级汇总）
+    covered = {state["standard_number"] for state in states}
+    for number in numbers:
+        if number and number not in covered and not aligned:
+            states.append({"standard_number": number, "status": STATUS_NOT_FOUND})
+    return states
 
 
 @router.post("/api/query/save", response_model=SaveQueryResponse)

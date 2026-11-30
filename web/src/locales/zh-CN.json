@@ -240,7 +240,44 @@
       "col_items": "条目",
       "col_created": "创建时间",
       "col_action": "操作",
-      "empty": "暂无队列任务"
+      "empty": "暂无队列任务",
+      "status": {
+        "pending": "待处理",
+        "running": "运行中",
+        "completed": "已完成",
+        "failed": "失败",
+        "cancelled": "已取消",
+        "paused": "已暂停",
+        "unknown": "未知"
+      },
+      "expand": {
+        "title": "逐条明细",
+        "standard_number": "标准号",
+        "standard_name": "标准名称",
+        "status": "状态",
+        "reason": "失败原因",
+        "error": "原始原因",
+        "retry": "重试",
+        "next_retry": "下次重试",
+        "raw_result": "原始结果",
+        "empty": "该任务暂无逐条明细",
+        "expand_hint": "展开查看逐条"
+      }
+    },
+    "failure_reason": {
+      "no_adapter": "无下载出口（该标准类型暂不支持下载）",
+      "requires_hcno": "缺少 hcno（openstd 搜索页未匹配到）",
+      "adopted": "采标受限（版权保护，自动跳过）",
+      "network": "网络异常（连接/超时）",
+      "auth": "鉴权失败（登录/验证码/会话）",
+      "not_found": "标准或全文不存在",
+      "other": "其他失败",
+      "file_missing": "源文件不存在或已被移动",
+      "permission": "权限不足（文件被占用或目录不可写）",
+      "parse_error": "标准号/文件解析失败",
+      "move_error": "移动/重命名到目标目录失败",
+      "timeout": "处理超时",
+      "conflict": "同名冲突（目标已存在不同内容）"
     }
   },
   "pending": {
@@ -349,6 +386,37 @@
       "field_error": "错误:",
       "retry_failed": "重试任务失败",
       "cancel_failed": "取消任务失败"
+    },
+    "items": {
+      "title": "逐条处理明细",
+      "batch_partial": "本批 {s} 成功 / {f} 失败",
+      "batch_failed": "本批全部失败（{f} 条）",
+      "view_detail": "查看逐条明细",
+      "filter_all": "全部状态",
+      "filter_label": "状态筛选",
+      "col_number": "标准号",
+      "col_name": "标准名称",
+      "col_status": "状态",
+      "col_reason": "失败原因",
+      "col_duration": "耗时",
+      "duration_ms": "{n} 毫秒",
+      "empty": "本次运行暂无逐条记录",
+      "loading": "加载中…",
+      "total": "共 {n} 条",
+      "status": {
+        "pending": "待处理",
+        "querying": "查询中",
+        "found": "已找到",
+        "not_found": "未收录",
+        "downloading": "下载中",
+        "downloaded": "已下载",
+        "normalizing": "规范化中",
+        "normalized": "已规范化",
+        "archiving": "归档中",
+        "archived": "已归档",
+        "failed": "失败",
+        "skipped": "已跳过"
+      }
     }
   },
   "organize": {

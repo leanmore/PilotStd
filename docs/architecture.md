@@ -329,4 +329,11 @@ PKCS#7 **按 32 字节块**填充、解密后校验 `receiveid`（企微为 corp
 > 2026-10-21：`announcement_record` 增加 `language`（语种）/`foreign_name`（外文名称），唯一键扩展为 `(source_site,pid,standard_number,language)`；v70 迁移重建表。
 
 > **2026-11-02 契约收口**：全部 /api 路由已声明 response_model（5 个流式/文件端点豁免）；CI 新增 check_response_model_coverage；前后端 interface 子集测试 tests/test_frontend_contract.py。
+## 逐条状态子表 `pipeline_items`（2026-12-01，v0.243.0）
 
+数据模型（迁移 v80）：`pipeline_runs`（运行级）↔ `pipeline_items`（逐条级，逻辑外键
+`run_id`，唯一键 `(run_id, standard_number)`）。`pipeline_runs` 仍是运行事实的唯一来源，
+逐条表只补"每条标准在四阶段走到哪一步、为什么失败、耗时多少"这一维；批级 `partial`
+由逐条汇总派生后回写 `pipeline_runs.status`，不另设状态表。收藏链
+`favorite_downloads` 同批补阶段三列（`stage`/`stage_started_at`/`stage_finished_at`）。
+接口与状态语义见 `docs/reference/download-pipeline.md` §11。

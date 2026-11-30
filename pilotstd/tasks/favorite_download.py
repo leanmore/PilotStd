@@ -303,7 +303,8 @@ def _reuse_existing_file(
     if not existing:
         return False
     db.execute(
-        "UPDATE favorite_downloads SET status = 'done', local_path = ?,"
+        "UPDATE favorite_downloads SET status = 'done', stage = 'done',"
+        " stage_finished_at = datetime('now'), local_path = ?,"
         " updated_at = datetime('now') WHERE favorite_id = ?",
         (existing, favorite_id),
     )
@@ -350,7 +351,17 @@ def _wait_for_archive_registration(
     """轮询 file_index 直至归档器登记完成；成功时置 done + 通知并返回路径。
 
     轮询期的瞬时数据库读失败不得把整条任务判死：记警告后进入下一轮。
+    D-02：进入轮询即处于「索引登记」阶段（stage=index），页面可据此显示"正在登记索引"。
     """
+    # 阶段推进：归档器已搬移文件，正在等待 file_index 登记（此阶段无独立 status，用 stage 表达）
+    try:
+        db.execute(
+            "UPDATE favorite_downloads SET stage = 'index', stage_started_at = datetime('now'),"
+            " updated_at = datetime('now') WHERE favorite_id = ?",
+            (favorite_id,),
+        )
+    except DatabaseError as e:
+        logger.warning("favorite stage(index) 写入失败: %s", e)  # i18n-allow: 内部运维日志
     for _ in range(30):
         time.sleep(2)
         try:
@@ -361,7 +372,8 @@ def _wait_for_archive_registration(
         if not found:
             continue
         db.execute(
-            "UPDATE favorite_downloads SET status = 'done', local_path = ?,"
+            "UPDATE favorite_downloads SET status = 'done', stage = 'done',"
+            " stage_finished_at = datetime('now'), local_path = ?,"
             " updated_at = datetime('now') WHERE favorite_id = ?",
             (found, favorite_id),
         )
@@ -406,7 +418,9 @@ def download_to_inbox(favorite_id: int, user_id: int, record_id: int, notify: bo
         # 校验通过后再通知用户下载开始（避免"有始无终"）
         _notify_download_started(user_id, standard_number, favorite_id, notify)
         db.execute(
-            "UPDATE favorite_downloads SET status = 'downloading', updated_at = datetime('now') WHERE favorite_id = ?",
+            "UPDATE favorite_downloads SET status = 'downloading', stage = 'download',"
+            " stage_started_at = datetime('now'), stage_finished_at = NULL,"
+            " updated_at = datetime('now') WHERE favorite_id = ?",
             (favorite_id,),
         )
 
@@ -419,7 +433,8 @@ def download_to_inbox(favorite_id: int, user_id: int, record_id: int, notify: bo
             _fetch_into_inbox(mgr, query_result, standard_number, inbox_path)
 
         db.execute(
-            "UPDATE favorite_downloads SET status = 'archiving', local_path = ?,"
+            "UPDATE favorite_downloads SET status = 'archiving', stage = 'archive',"
+            " stage_started_at = datetime('now'), stage_finished_at = NULL, local_path = ?,"
             " updated_at = datetime('now') WHERE favorite_id = ?",
             (str(inbox_path), favorite_id),
         )
@@ -432,6 +447,10 @@ def download_to_inbox(favorite_id: int, user_id: int, record_id: int, notify: bo
 
         db.execute(
             "UPDATE favorite_downloads SET status = 'failed', error_message = ?,"
+            " stage = CASE WHEN status = 'downloading' THEN 'download'"
+            "              WHEN status = 'archiving' THEN 'archive'"
+            "              ELSE stage END,"
+            " stage_finished_at = datetime('now'),"
             " updated_at = datetime('now') WHERE favorite_id = ?",
             (
                 "归档超时：文件未被归档器登记进索引" + (f"（{archive_error}）" if archive_error else ""),
@@ -449,6 +468,10 @@ def download_to_inbox(favorite_id: int, user_id: int, record_id: int, notify: bo
         if db:
             db.execute(
                 "UPDATE favorite_downloads SET status = 'failed', error_message = ?,"
+                " stage = CASE WHEN status = 'downloading' THEN 'download'"
+                "              WHEN status = 'archiving' THEN 'archive'"
+                "              ELSE stage END,"
+                " stage_finished_at = datetime('now'),"
                 " updated_at = datetime('now') WHERE favorite_id = ?",
                 (str(e), favorite_id),
             )

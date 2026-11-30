@@ -710,3 +710,181 @@ ASME（`ASME B16.5-2020`）、BPVC 等编号 **38/40 解析不出** → 解析�
   该文案的最终真因仍以现场 `viewGb` 请求记录为准。
 - 队列只消费**带 `next_retry_at`** 的行；历史 failed 行（本功能上线前写入）不会被自动重试，
   需人工点击手动重试入口（或等下次同标准下载时覆盖）。
+## 十一、逐条状态模型：`pipeline_items`（v0.243.0，颗粒度审计批次3）
+
+审计缺陷 D-01/D-04/D-05/D-06 的共同根因：下载/归档链路只有**批次计数**，页面上看不到
+"哪条标准卡在哪一步、为什么失败、耗时多久"。本版不新建第二套运行体系，而是在
+`pipeline_runs`（v26）下加**逐条子表**，四个业务阶段统一写入。
+
+### 11.1 表结构（迁移 v80）
+
+```sql
+CREATE TABLE pipeline_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id TEXT NOT NULL,                 -- 逻辑外键 → pipeline_runs.run_id
+  standard_number TEXT NOT NULL,        -- 与扫描/查询阶段同一口径
+  standard_name TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  stage TEXT NOT NULL DEFAULT '',       -- 最近阶段（query/download/normalize/archive/other）
+  reason_code TEXT NOT NULL DEFAULT '', -- 稳定机器键（见 11.3）
+  reason TEXT NOT NULL DEFAULT '',      -- 可读原因原文（失败时）
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  stage_history TEXT NOT NULL DEFAULT '[]', -- [{stage,status,at,duration_ms}]，最多 24 条
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (run_id, standard_number)
+);
+```
+
+索引：`(run_id, status)`、`(run_id, updated_at)`。**一标准一行**，状态推进用 UPSERT 覆盖；
+阶段历史另存 JSON，避免为了"每阶段时间"把行数乘阶段数。
+
+### 11.2 状态机（`pilotstd/task/item_status.py`）
+
+| 状态 | 含义 | 所属阶段 |
+|---|---|---|
+| `pending` | 扫描入列，尚未查询 | query |
+| `querying` | 查询中（长任务可见） | query |
+| `found` | 查询命中 | query |
+| `not_found` | 未命中/不可下载（业务终态，**不是失败**） | query |
+| `downloading` / `downloaded` | 下载中 / 已下载 | download |
+| `normalizing` / `normalized` | 规范化中 / 已规范化 | normalize |
+| `archiving` / `archived` | 归档中 / 已归档 | archive |
+| `failed` | 失败（`reason_code` 说明原因） | other（按上一阶段） |
+| `skipped` | 业务终态跳过（采标受限/已存在/冲突等） | other |
+
+成功侧终态 = `{archived, normalized, downloaded}`；失败侧 = `{failed}`；
+`not_found`/`skipped` 是业务结论，不计入成功也不计入失败（批级判定见 11.6）。
+
+### 11.3 失败分类 reason_code（D-01）
+
+- **下载 7 类**（复用 0.229 `pilotstd/download/failures.py`）：
+  `no_adapter / requires_hcno / adopted / network / auth / not_found / other`；
+- **归档/规范化 7 类**（`pilotstd/task/item_status.py`）：
+  `file_missing / permission / parse_error / move_error / timeout / conflict / other`。
+
+分类顺序有意义（先"可操作原因"后"泛化原因"）：permission → file_missing → timeout →
+network → parse_error → move_error → conflict → adopted → other；异常类型优先
+（`PermissionError`/`FileNotFoundError`/`TimeoutError` 比文案更可靠）。生产样本
+「归档超时：…（标准号无法解析: …）」按**超时**归类（用户处置 = 重试），不按解析失败。
+
+**通知 4 列 `error_type` 兼容**：通知构建器当前只认
+`{not_found, parse, network, timeout, unknown}`（闭合集由
+`tests/test_notification_failed_items.py` 锁定，本 lane 不改 `pilotstd/core/notification/`），
+故生产者侧映射到已登记取值，细分类写扩展键 `reason_code`。接线点见 §11.9。
+
+### 11.4 写入点（四个业务端点）
+
+| 阶段 | 端点 | 写入 |
+|---|---|---|
+| 扫描 | `POST /api/scan` | 每条文件 `pending`（无法解析标准号时用文件名占位，避免从明细消失） |
+| 查询 | `POST /api/query` | 整批 `querying` → 逐条 `found` / `not_found` / `skipped`(adopted) |
+| 下载 | `POST /api/download` | 整批 `downloading` → 逐条 `downloaded` / `failed(+reason_code)` / `skipped` |
+| 规范化 | `POST /api/normalize` | 整批 `normalizing` → `normalized`；单条校验失败 `failed + parse_error` |
+| 归档 | `POST /api/archive` | 整批 `archiving` → 按 organizer 结构化结果 `archived` / `failed` / `skipped` |
+
+写入全部经 `docker/api/_pipeline.py` 的 `safe_mark_items()`：状态写入失败只记日志，
+**绝不影响下载/归档主流程**（可观测性缺陷不能反过来搞挂业务）。
+
+### 11.5 API 契约（只读，admin；G-051）
+
+`GET /api/pipeline/{run_id}/items?status=&limit=&offset=`
+
+```json
+{
+  "run_id": "…",
+  "total": 12,          // 过滤后条数（分页用）
+  "run_total": 40,      // 整次运行条数（= 各状态之和）
+  "limit": 50, "offset": 0,
+  "by_status": {"pending":0,"querying":0,"found":0,"not_found":2,"downloading":0,
+                "downloaded":0,"normalizing":0,"normalized":0,"archiving":0,
+                "archived":37,"failed":1,"skipped":0},
+  "items": [{
+    "standard_number": "GB/T 1-2020", "standard_name": "…",
+    "status": "failed", "stage": "archive",
+    "reason_code": "permission", "reason": "权限不足：文件被占用",
+    "duration_ms": 12,
+    "stage_history": [{"stage":"download","status":"downloaded","at":"…","duration_ms":0}],
+    "created_at": "…", "updated_at": "…"
+  }]
+}
+```
+
+- `by_status`/`run_total` **始终是整次运行口径**，不受 `status` 过滤影响；
+- `status` 非法 → 422；run 不存在 → 404；`limit` 上限 500（超出截断）；
+- 端点只读：不写库、不触发下载/归档/通知，无审计写（G-051）。
+
+**D-04 后端部分**：`GET /api/tasks` 的 `TaskItem` 新增 `result`（`result_json` 解析后的对象，
+含 `standard_number/standard_name/reason_code/error_message/retry_count/next_retry_at/saved_path`），
+空/损坏/非对象一律 `null`；旧客户端忽略即可。
+
+### 11.6 批级 `partial`（D-05）
+
+`batch_status` 由逐条汇总派生（`pilotstd/task/item_status.batch_status()`）：
+
+- `failed == 0` ⇒ **completed**；
+- `succeeded == 0`（且 failed>0）⇒ **failed**；
+- 有成功且有失败 ⇒ **partial**。
+
+归档是管道最后一个阶段，`POST /api/archive` 收尾时按逐条汇总把 `pipeline_runs.status`
+写为 `completed/partial/failed`，并把 `item_summary`（total/succeeded/failed/skipped/
+not_found/by_status/batch_status）写进 `step_results.archive`。**不改单条状态语义**，
+`partial` 只存在于批级。
+
+### 11.7 归档结构化逐条结果（D-06）
+
+`OrganizerCore.organize()` 返回值新增 `result["items"]`：
+
+```json
+{"number":"GB/T 1-2020","name":"…","from":"/inbox/a.pdf","to":"/lib/GB/…pdf",
+ "outcome":"moved","status":"archived","reason_code":"","reason":"",
+ "duration_ms":12,"at":"2026-11-30T…"}
+```
+
+`outcome`：`moved / word_mirrored / failed / skipped_exists / dedup_skipped /
+conflict_pending / skipped_no_source / skipped_pending`；`status` 是前端徽标分组
+（archived/failed/skipped）。`details`（"a -> b" 字符串）**保留**，向后兼容既有消费方；
+`POST /api/archive` 响应新增 `items` 字段。归档通知载荷同时带 `items` / `failed_items` /
+`partial`（见 §11.9）。
+
+### 11.8 前端（三语，D-04/D-05/D-06）
+
+- `DownloadQueue.vue`（D-04）：行可展开 → 逐条明细（标准号/名称/状态徽标/失败分类/
+  原始原因/重试次数/下次重试）；状态与原因一律 i18n，不显示机器键；
+  原因映射唯一出处 `web/src/utils/failureReason.ts`（下载队列与管道明细共用）。
+- `TaskView/PipelineBatchSummary.vue`（D-05/D-06）：终态时读 items 端点，
+  有失败才显示「N 成功 / M 失败」（全失败 = danger「本批全部失败」）；点击打开弹窗 +
+  状态筛选 + 逐条表。TaskView 只加一行标签（行数守 G-010）。
+- `TaskView/PipelineItemsTable.vue`：状态徽标/失败原因/耗时列。
+- i18n 新键：`download.queue.status.*`、`download.queue.expand.*`、
+  `download.failure_reason.*`（14 类）、`task.items.*`（zh-CN / zh-TW / en 三语齐备）。
+
+### 11.9 与通知的接线点（notif-hardening 合并后，主线完成）
+
+本 lane **不修改** `pilotstd/core/notification/`（与 notif-hardening 同文件），已把结构化数据
+准备好，待合并后由主线接线：
+
+1. `archive_complete` 载荷已含 `failed_items`（每条扩展 `number` / `reason_code` / `reason`）、
+   `items`（结构化逐条）、`partial`（bool）；
+2. `_builders_archive._ERROR_TYPE_KEYS` 仍是 5 值闭合集：接 `permission/move_error/
+   file_missing/conflict` 四个展示文案键（对应 i18n 已有
+   `notification.archive_failure_reason.*`）后，失败明细"错误类型"列即可显示真实分类；
+3. N-02 级别语义：`failed>0` 或 `partial` ⇒ warning，全部失败 ⇒ error（`event_spec_data`
+   的 `levels` 同步声明）；本 lane 只保证载荷字段齐备，不改级别。
+
+### 11.10 回归与边界
+
+- 新增测试：`tests/test_pipeline_item_status.py`（状态/分类/partial/三语）、
+  `tests/test_pipeline_items_store.py`（存储/迁移/分页/错误降级）、
+  `tests/test_pipeline_items_api.py`（API 契约 + 四阶段写入 + partial）、
+  `tests/test_archive_failure_types.py`（8 类归档错误映射 + 结构化逐条结果 + 通知载荷）、
+  `tests/test_favorite_stage_machine.py`（D-02 阶段机）、
+  `tests/test_download_failure_persist.py`（D-03 代码侧落库保证）；
+  前端 `DownloadQueue.test.ts` / `TaskView/PipelineItemsTable.test.ts` /
+  `TaskView/PipelineBatchSummary.test.ts` / `utils/pipelineRunView.test.ts`。
+- **边界**：逐条下载 `duration_ms` 恒 0 —— 引擎未产出逐条耗时（改 engine 会撞 G-010 行数档），
+  阶段时间以 `stage_history[].at` 为准；查询/规范化同理只有批次耗时（`step_results.*.elapsed_ms`）。
+- `pipeline_items` **无自动清理**：历史 run 的逐条行会累积，后续按 run 保留窗口清理
+  （删除接口已备 `delete_run_items`，本版未接定时任务）。
+- 迁移号 **v80**（本 lane 原编 v79；整合到 0.242.0 主线时 N-01 通知级别落库已占 v79，故顺延）：
+  `CURRENT_SCHEMA_VERSION` 79→80，文件名/函数名/注册键同步。

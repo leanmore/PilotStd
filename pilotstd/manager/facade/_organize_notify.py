@@ -97,6 +97,12 @@ def notify_archive_complete(
         # 通知聚合 B1-1：失败明细（4 列口径；本方法内 `result` 来自 organize() 的返回值，
         # 无该键时降级为空列表 ⇒ 契约（G-045：声明的 key 必须由生产者提供）得到满足）
         "failed_items": result.get("failed_items", []),
+        # 颗粒度审计 D-06：结构化逐条结果（`{number,name,from,to,outcome,reason_code,...}`）。
+        # 通知构建器尚无消费方（与 notif-hardening 同文件，本 lane 不改 core/notification）：
+        # 数据先随载荷发出，待合并后由主线在 `build_archive_blocks` 接线。
+        "items": result.get("items", []),
+        # 颗粒度审计 D-05：本批是否为 partial（有成功且有失败）；级别语义由 N-02 分支接线
+        "partial": bool(result.get("moved", 0)) and bool(result.get("failed", 0)),
         # 2026-11-29 通知颗粒度 P1：归档耗时进正文（构建器格式化为"耗时 N 秒"）
         "elapsed_ms": elapsed_ms,
     }

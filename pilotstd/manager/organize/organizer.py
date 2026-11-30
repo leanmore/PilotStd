@@ -4,6 +4,7 @@
 
 import logging
 import os
+import time
 from typing import Any
 
 from pilotstd.core.status import Status, normalize_status_for_write
@@ -15,7 +16,22 @@ from ...core.file_utils import (
     strip_long_path,
 )
 from ...scan.parser import StandardParser
+from ...task.item_status import REASON_FILE_MISSING
+from . import persist_ops
 from ._utils import _is_word_or_template, _resolve_industry_in_path
+from .result_items import (
+    OUTCOME_DEDUP,
+    OUTCOME_FAILED,
+    OUTCOME_MOVED,
+    OUTCOME_NO_SOURCE,
+    OUTCOME_PENDING_CONFIRM,
+    OUTCOME_SKIPPED,
+    OUTCOME_WORD_MIRRORED,
+    build_failed_payload,
+    build_item,
+    classify_failure,
+    item_number,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -76,6 +92,8 @@ class OrganizerCore:
             # P1 批 B-4：逐条失败明细（archive_failed 的「对象」）。4 列口径与
             # `_builders_batch.build_failed_items_block` 一致；只采集数据，不改变归档控制流。
             "failed_items": [],
+            # 颗粒度审计 D-06：结构化逐条结果（API/UI 直接消费，不再反解析 details 字符串）
+            "items": [],
         }
         _content_hashes: dict[str, str] = {}
         _org_total, _org_count, _org_t0 = len(items), 0, 0.0
@@ -90,15 +108,18 @@ class OrganizerCore:
                 _pct = int(_org_count / _org_total * 100) if _org_total > 0 else 0
                 logger.info("归档进度: %d/%d (%d%%) 已耗时 %.0fs", _org_count, _org_total, _pct, _elapsed)
             if getattr(p, "next_action", "") == "pending":
+                self._record_item(result, p, OUTCOME_PENDING_CONFIRM, reason="待确认，未归档")
                 continue  # 待确认条目跳过归档
             src = getattr(p, "source_path", "")
             if not src or not os.path.isfile(src):
                 result["details"].append(f"跳过（无源文件）: {p.get_full_number()}")
+                self._record_item(result, p, OUTCOME_NO_SOURCE, reason_code=REASON_FILE_MISSING)
                 continue
+            item_started = time.monotonic()
             if _is_word_or_template(src):
-                self._organize_word_item(p, root, word_source_root, result, on_exists)
+                self._organize_word_item(p, root, word_source_root, result, on_exists, item_started)
             else:
-                self._organize_nonword_item(p, mover, result, _content_hashes, on_exists)
+                self._organize_nonword_item(p, mover, result, _content_hashes, on_exists, item_started)
         self._log_organize_summary(result)
         return result
 
@@ -106,63 +127,119 @@ class OrganizerCore:
         """确保目标目录存在。"""
         os.makedirs(target_root, exist_ok=True)
 
-    def _record_failed_item(self, result: dict, parsed: Any, error_message: str = "") -> None:
-        """采集一条归档失败明细（P1 批 B-4：让 `archive_failed` 能说出"哪条失败"）。
-
-        只写 `result["failed_items"]`，**不改变归档控制流**；字段口径与
-        `_builders_batch.build_failed_items_block` 的 4 列一致
-        （standard_number / standard_name / error_type / error_message）。
-        """
-        result.setdefault("failed_items", []).append(
-            {
-                "standard_number": str(parsed.get_full_number() or ""),
-                "standard_name": getattr(parsed, "std_name", "") or "-",
-                "error_type": "unknown",
-                "error_message": error_message[:120],
-            }
+    def _record_item(
+        self,
+        result: dict,
+        parsed: Any,
+        outcome: str,
+        *,
+        src: str = "",
+        dst: str = "",
+        reason_code: str = "",
+        reason: str = "",
+        duration_ms: int = 0,
+    ) -> None:
+        """采集结构化逐条结果（D-06）；只写 `result["items"]`，不改变控制流。"""
+        result.setdefault("items", []).append(
+            build_item(
+                parsed,
+                outcome,
+                src=src,
+                dst=dst,
+                reason_code=reason_code,
+                reason=reason,
+                duration_ms=duration_ms,
+            )
         )
 
+    def _record_failed_item(
+        self,
+        result: dict,
+        parsed: Any,
+        error_message: str = "",
+        *,
+        exc: BaseException | None = None,
+        src: str = "",
+        dst: str = "",
+        duration_ms: int = 0,
+    ) -> str:
+        """采集一条归档失败明细（D-01：错误类型按真实原因分类，不再恒 unknown）。
+
+        只写 `result["failed_items"]` / `result["items"]`，**不改变归档控制流**；
+        `failed_items` 保持 4 列口径（通知构建器契约）+ 扩展机器键（待接线）。
+        返回分类后的 `reason_code`（供调用方做阶段统计）。
+        """
+        code = classify_failure(error_message, exc)
+        payload = build_failed_payload(parsed, error_message, number=item_number(parsed), reason_code=code)
+        if payload is not None:
+            result.setdefault("failed_items", []).append(payload)
+        self._record_item(
+            result,
+            parsed,
+            OUTCOME_FAILED,
+            src=src,
+            dst=dst,
+            reason_code=code,
+            reason=payload.get("reason", "") if payload else "",
+            duration_ms=duration_ms,
+        )
+        return code
+
+    @staticmethod
+    def _elapsed_ms(started: float) -> int:
+        """逐条耗时（毫秒）；为 0 表示未测量（保持字段存在，API 契约稳定）。"""
+        return int((time.monotonic() - started) * 1000)
+
     def _organize_word_item(
-        self, p: Any, root: str, word_source_root: str | None, result: dict, on_exists: str
+        self,
+        p: Any,
+        root: str,
+        word_source_root: str | None,
+        result: dict,
+        on_exists: str,
+        item_started: float = 0.0,
     ) -> None:
-        """Word 文件归档：有标准号→分类归档，无标准号→镜像源目录。"""
+        """Word 文件归档入口：先算目标路径（分类归档 or 源目录镜像），再交给 `_word_apply`。"""
         src = getattr(p, "source_path", "")
         clean_src = strip_long_path(src)
         ext = os.path.splitext(clean_src)[1]
-
         parsed = self._std_parser.parse(os.path.basename(clean_src)) if self._std_parser else None
-
         if parsed and parsed.logical_code and parsed.number > 0 and parsed.year > 0:
             # 有标准号→走分类归档，复用便携文档路径生成，保留原扩展名
-            dst = self._file_mover.normalize_filename(parsed)
-            dst = os.path.splitext(dst)[0] + ext
-            logical_code = parsed.logical_code
-            number = parsed.number
-            year = parsed.year
-            std_name = parsed.std_name
+            dst = os.path.splitext(self._file_mover.normalize_filename(parsed))[0] + ext
+            meta = (parsed.logical_code, parsed.number, parsed.year, parsed.std_name)
         else:
             # 无标准号 → 镜像源目录
-            if word_source_root:
-                clean_root = strip_long_path(word_source_root)
-                if clean_src.startswith(clean_root):
-                    rel = os.path.relpath(clean_src, clean_root)
-                else:
-                    rel = os.path.basename(clean_src)
-            else:
-                rel = os.path.basename(clean_src)
-            rel = _resolve_industry_in_path(rel)
-            dst = os.path.join(root, rel)
-            logical_code = "WORD"
-            number = 0
-            year = 0
-            std_name = os.path.basename(clean_src)
-
+            dst = os.path.join(root, self._word_relative(clean_src, word_source_root))
+            meta = ("WORD", 0, 0, os.path.basename(clean_src))
         if not dst:
             logger.warning("Word 路径计算失败: %s", src)
             result["failed"] += 1
             result["details"].append(f"Word: 无法计算目标路径: {src}")
-            self._record_failed_item(result, p)
+            self._record_failed_item(
+                result, p, "无法计算目标路径", src=src, duration_ms=self._elapsed_ms(item_started)
+            )
             return
+        self._word_apply(p, src, dst, meta, result, on_exists, item_started)
+
+    @staticmethod
+    def _word_relative(clean_src: str, word_source_root: str | None) -> str:
+        """Word 无标准号时的镜像相对路径（有源根按相对路径，否则仅文件名）。"""
+        if word_source_root:
+            clean_root = strip_long_path(word_source_root)
+            if clean_src.startswith(clean_root):
+                rel = os.path.relpath(clean_src, clean_root)
+            else:
+                rel = os.path.basename(clean_src)
+        else:
+            rel = os.path.basename(clean_src)
+        return _resolve_industry_in_path(rel)
+
+    def _word_apply(
+        self, p: Any, src: str, dst: str, meta: tuple, result: dict, on_exists: str, item_started: float
+    ) -> None:
+        """Word 落盘：去重/冲突/移动/索引登记（拆分自入口，守单函数 ≤80 行）。"""
+        logical_code, number, year, std_name = meta
         try:
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             if os.path.exists(dst) and on_exists != "overwrite":
@@ -171,17 +248,25 @@ class OrganizerCore:
                 if src_hash and src_hash == dst_hash:
                     result["dedup_skipped"] = result.get("dedup_skipped", 0) + 1
                     result["skipped_exists"] = result.get("skipped_exists", 0) + 1
+                    self._record_item(result, p, OUTCOME_DEDUP, src=src, dst=dst, reason="同名同内容，已存在")
                     return
                 self._record_archive_conflict(p, src, dst)
                 result["conflict_pending"] = result.get("conflict_pending", 0) + 1
                 result["skipped_exists"] = result.get("skipped_exists", 0) + 1
                 result["skipped_source"] = result.get("skipped_source", 0) + 1
-                self._skipped_source_files.add(clean_src)
+                self._skipped_source_files.add(strip_long_path(src))
+                self._record_item(
+                    result, p, OUTCOME_SKIPPED, src=src, dst=dst, reason_code="conflict",
+                    reason="同名不同内容，待确认",  # i18n-allow: 归档跳过原因（沿用历史 details 口径）
+                )
                 return
             safe_move(src, dst, on_exists=on_exists)
             result["moved"] += 1
             result["word_mirrored"] += 1
             result["details"].append(f"Word: {os.path.basename(src)} -> {dst}")
+            self._record_item(
+                result, p, OUTCOME_WORD_MIRRORED, src=src, dst=dst, duration_ms=self._elapsed_ms(item_started)
+            )
             if self._file_index:
                 self._file_index.upsert(
                     file_path=dst,
@@ -195,15 +280,27 @@ class OrganizerCore:
             logger.warning("Word 归档失败(权限不足): %s — 请关闭占用程序后重试", os.path.basename(src))
             result["failed"] += 1
             result["details"].append(f"Word 归档失败(权限不足): {os.path.basename(src)} — 请关闭占用程序后重试")
-            self._record_failed_item(result, p, str(e))
+            self._record_failed_item(
+                result, p, str(e), exc=e, src=src, dst=dst, duration_ms=self._elapsed_ms(item_started)
+            )
         except OSError as e:
             logger.warning("Word 归档失败: %s - %s", os.path.basename(src), e)
             result["failed"] += 1
             result["details"].append(f"Word 归档失败: {os.path.basename(src)} - {e}")
-            self._record_failed_item(result, p, str(e))
+            self._record_failed_item(
+                result, p, str(e), exc=e, src=src, dst=dst, duration_ms=self._elapsed_ms(item_started)
+            )
 
     # _归类__—非文件：哈希去重后移动，更新索引
-    def _organize_nonword_item(self, p: Any, mover: Any, result: dict, content_hashes: dict, on_exists: str) -> None:
+    def _organize_nonword_item(
+        self,
+        p: Any,
+        mover: Any,
+        result: dict,
+        content_hashes: dict,
+        on_exists: str,
+        item_started: float = 0.0,
+    ) -> None:
         """非 Word 文件去重 + 移动 + 索引更新。"""
         src = getattr(p, "source_path", "")
         try:
@@ -213,165 +310,102 @@ class OrganizerCore:
         if fhash and fhash in content_hashes:
             logger.info("内容重复，跳过: %s (已归档为 %s)", os.path.basename(src), content_hashes[fhash])
             result["dedup_skipped"] = result.get("dedup_skipped", 0) + 1
+            self._record_item(
+                result, p, OUTCOME_DEDUP, src=src, dst=content_hashes[fhash],
+                reason="内容重复，已归档", duration_ms=self._elapsed_ms(item_started),
+            )
             return
-        # 先算目标路径，区分“同名同内容”和“同名不同内容”：
-        # 同内容跳过；不同内容绝不覆盖，源文件留在待确认列表（D-01/C）。
+        # 先算目标路径，区分“同名同内容”和“同名不同内容”：同内容跳过；不同内容绝不覆盖。
         dst = mover.normalize_filename(p)
         if on_exists != "overwrite" and os.path.exists(dst):
-            target_hash = hash_file_content(dst)
-            if fhash and target_hash and fhash == target_hash:
-                result["dedup_skipped"] = result.get("dedup_skipped", 0) + 1
-                result["skipped_exists"] = result.get("skipped_exists", 0) + 1
-                if self._cfg.get("organize.auto_clean_source", False):
-                    try:
-                        os.remove(src)
-                    except OSError as e:
-                        # i18n-allow: 内部运维日志
-                        logger.warning("归档源文件删除失败（源目录将残留重复件）: %s: %s", src, e)
+            if self._nonword_target_exists(p, src, dst, fhash, result, item_started):
                 return
-            self._record_archive_conflict(p, src, dst)
-            result["conflict_pending"] = result.get("conflict_pending", 0) + 1
-            result["skipped_source"] = result.get("skipped_source", 0) + 1
-            self._skipped_source_files.add(src)
-            return
-        dst = mover.move_to_code_dir(src, p, on_exists=on_exists)
-        if dst:
-            result["moved"] += 1
-            result["details"].append(f"{os.path.basename(src)} -> {dst}")
-            if fhash:
-                content_hashes[fhash] = dst
-            self._dedup_standard(p, dst)
-            if self._file_index:
-                # 写入端统一归一（N3，P1-5 §5.4）：`effect_status` 可能来自站点原文/历史数据
-                # （如 `未生效`），必须映射为规范数据值再落库，否则批次 12 清洗后仍会再生脏值。
-                self._file_index.upsert(
-                    file_path=dst,
-                    logical_code=p.logical_code,
-                    number=p.number,
-                    year=p.year,
-                    part=getattr(p, "part", None),
-                    std_name=p.std_name or "",
-                    status=normalize_status_for_write(
-                        getattr(p, "effect_status", "") or Status.ACTIVE.value
-                    ),
-                    raw_number=p.raw_number or "",
-                )
-            # 6-0:归档成功后注册到表
-            if fhash:
+        self._nonword_move(p, mover, src, dst, fhash, result, content_hashes, on_exists, item_started)
+
+    def _nonword_target_exists(
+        self, p: Any, src: str, dst: str, fhash: Any, result: dict, item_started: float
+    ) -> bool:
+        """目标已存在：同内容算去重跳过，不同内容进待确认（返回 True = 已处理，不再移动）。"""
+        target_hash = hash_file_content(dst)
+        if fhash and target_hash and fhash == target_hash:
+            result["dedup_skipped"] = result.get("dedup_skipped", 0) + 1
+            result["skipped_exists"] = result.get("skipped_exists", 0) + 1
+            if self._cfg.get("organize.auto_clean_source", False):
                 try:
-                    file_size = os.path.getsize(dst)
-                except OSError:
-                    file_size = 0
-                self._register_standard(p, fhash, file_size)
-        else:
-            result["failed"] += 1
-            self._record_failed_item(result, p)
-
-    def _record_archive_conflict(self, p: Any, src: str, dst: str) -> None:
-        """同名不同内容 → pending_lookup，供待确认页/SQL 统一查看；不移动源文件。"""
-        if self._db is None:
-            return
-        try:
-            number = p.get_full_number()
-            existing = self._db.fetchone(
-                "SELECT id FROM pending_lookup WHERE standard_number=? AND status='pending' "
-                "AND reason='archive_conflict' LIMIT 1",
-                (number,),
-            )
-            if existing:
-                return
-            from ...core.time_utils import iso_now
-
-            self._db.execute(
-                "INSERT INTO pending_lookup (standard_number, std_name, found_name, found_number, "
-                "match_status, effect_status, score, source_site, file_path, source_name, final_name, "
-                "reason, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, "
-                "'archive_conflict', 'pending', ?)",
-                (
-                    number,
-                    getattr(p, "std_name", "") or "",
-                    getattr(p, "found_name", "") or "",
-                    dst,
-                    "conflict",
-                    getattr(p, "effect_status", "") or "",
-                    getattr(p, "found_source_site", "") or "",
-                    src,
-                    getattr(p, "source_name", "") or os.path.basename(src),
-                    dst,
-                    iso_now(),
-                ),
-            )
-        except Exception as exc:
-            logger.warning("记录归档冲突失败: %s (%s)", src, exc)
-
-    def _register_standard(self, parsed: Any, file_hash: str, file_size: int) -> None:
-        """Q6-0: 将成功归档的标准注册到 standards 表。
-        使用 INSERT OR IGNORE，四要素冲突时静默跳过。
-        失败不回滚归档结果，仅记录错误日志。
-        """
-        sql = """
-            INSERT OR IGNORE INTO standards (sha256, code, name, size, scan_status, updated_at)
-            VALUES (?, ?, ?, ?, 'pending', CURRENT_TIMESTAMP)
-        """
-        try:
-            self._file_index.db.execute(sql, (file_hash, parsed.logical_code, parsed.std_name or "", file_size))
-        except Exception as e:
-            logger.error(
-                "standards 表写入失败（文件已归档成功）: code=%s, hash=%s..., error=%s",
-                getattr(parsed, "logical_code", "?"),
-                file_hash[:16] if file_hash else "",
-                e,
-            )
-
-    def _log_organize_summary(self, result: dict) -> None:
-        """输出归类汇总日志。"""
-        logger.info(
-            "归类完成: %d 已移动 (Word: %d), %d 目标已存在(%d源保留), %d 内容去重跳过, %d 失败",
-            result["moved"],
-            result["word_mirrored"],
-            result["skipped_exists"],
-            result["skipped_source"],
-            result["dedup_skipped"],
-            result["failed"],
-        )
-        try:
-            if result.get("failed", 0) > 0 and self._core.notification_mgr:  # type: ignore[attr-defined]  # organizer.py _core 属性由门面注入
-                failed_items = list(result.get("failed_items") or [])
-                self._core.notification_mgr.send_event(  # type: ignore[attr-defined]
-                    "archive_failed",
-                    {
-                        "count": result["failed"],
-                        "error": "部分文件归档失败，请检查日志",
-                        # P1 批 B-4：补「对象」——单条失败直接给标准号；多条走失败明细
-                        # （构建器二选一渲染，避免同一条失败重复展示两遍）。
-                        "standard_number": (
-                            str(failed_items[0].get("standard_number") or "")
-                            if len(failed_items) == 1
-                            else ""
-                        ),
-                        "failed_items": failed_items,
-                    },
-                )
-        except Exception as e:
-            logger.warning("归档失败通知发送失败: %s", e)
-
-    # __—相同标准号旧路径清理，避免分类变化导致双份文件
-    def _dedup_standard(self: Any, parsed: Any, new_path: str) -> None:
-        """去重：同标准号旧路径残留（分类变化导致双份文件）。"""
-        if not self._file_index:
-            return
-        dups = self._file_index.find_by_standard(
-            parsed.logical_code, parsed.number, parsed.year, getattr(parsed, "part", None)
-        )
-        for dup in dups:
-            old_path = dup.get("file_path", "")
-            if not old_path or old_path == new_path:
-                continue
-            if os.path.isfile(old_path):
-                try:
-                    os.remove(old_path)
-                    logger.info("去重清理旧路径: %s", old_path)
+                    os.remove(src)
                 except OSError as e:
                     # i18n-allow: 内部运维日志
-                    logger.warning("归档重复件删除失败（旧路径残留）: %s: %s", old_path, e)
-            self._file_index.remove(old_path)
+                    logger.warning("归档源文件删除失败（源目录将残留重复件）: %s: %s", src, e)
+            self._record_item(result, p, OUTCOME_DEDUP, src=src, dst=dst, reason="同名同内容，已存在")
+            return True
+        self._record_archive_conflict(p, src, dst)
+        result["conflict_pending"] = result.get("conflict_pending", 0) + 1
+        result["skipped_source"] = result.get("skipped_source", 0) + 1
+        self._skipped_source_files.add(src)
+        self._record_item(
+            result, p, OUTCOME_SKIPPED, src=src, dst=dst, reason_code="conflict", reason="同名不同内容，待确认"
+        )
+        return True
+
+    def _nonword_move(
+        self, p: Any, mover: Any, src: str, dst: str, fhash: Any, result: dict,
+        content_hashes: dict, on_exists: str, item_started: float,
+    ) -> None:
+        """执行移动 + 索引/standard 登记（拆分自入口，守单函数 ≤80 行）。"""
+        dst = mover.move_to_code_dir(src, p, on_exists=on_exists)
+        if not dst:
+            result["failed"] += 1
+            self._record_failed_item(
+                result,
+                p,
+                "归档移动失败",  # i18n-allow: 归档失败原因
+                src=src,
+                duration_ms=self._elapsed_ms(item_started),
+            )
+            return
+        result["moved"] += 1
+        result["details"].append(f"{os.path.basename(src)} -> {dst}")
+        self._record_item(
+            result, p, OUTCOME_MOVED, src=src, dst=dst, duration_ms=self._elapsed_ms(item_started)
+        )
+        if fhash:
+            content_hashes[fhash] = dst
+        self._dedup_standard(p, dst)
+        if self._file_index:
+            # 写入端统一归一（N3，P1-5 §5.4）：`effect_status` 可能来自站点原文/历史数据
+            # （如 `未生效`），必须映射为规范数据值再落库，否则批次 12 清洗后仍会再生脏值。
+            self._file_index.upsert(
+                file_path=dst,
+                logical_code=p.logical_code,
+                number=p.number,
+                year=p.year,
+                part=getattr(p, "part", None),
+                std_name=p.std_name or "",
+                status=normalize_status_for_write(
+                    getattr(p, "effect_status", "") or Status.ACTIVE.value
+                ),
+                raw_number=p.raw_number or "",
+            )
+        if fhash:
+            try:
+                file_size = os.path.getsize(dst)
+            except OSError:
+                file_size = 0
+            self._register_standard(p, fhash, file_size)
+
+    # ── 落盘副作用：实现见 `persist_ops.py`（拆出守 G-010）──
+    def _record_archive_conflict(self, p: Any, src: str, dst: str) -> None:
+        """同名不同内容 → pending_lookup，供待确认页/SQL 统一查看；不移动源文件。"""
+        persist_ops.record_archive_conflict(self, p, src, dst)
+
+    def _register_standard(self, parsed: Any, file_hash: str, file_size: int) -> None:
+        """归档成功后登记 standards 表（失败不回滚归档结果）。"""
+        persist_ops.register_standard(self, parsed, file_hash, file_size)
+
+    def _log_organize_summary(self, result: dict) -> None:
+        """输出归类汇总日志 + 失败通知。"""
+        persist_ops.log_organize_summary(self, result)
+
+    def _dedup_standard(self, parsed: Any, new_path: str) -> None:
+        """去重：同标准号旧路径残留（分类变化导致双份文件）。"""
+        persist_ops.dedup_standard(self, parsed, new_path)

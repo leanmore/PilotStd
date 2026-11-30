@@ -71,6 +71,22 @@
 > 与 G-013 消息读取 `[WARN]` 用例（1 例）；`pytest` 全量 **6740 passed / 12 skipped**
 > （见 `docs/governance/ISSUE_LEDGER.md` P2-10、P3-16）。
 
+> **2026-11-30 增量（下载/归档逐条状态模型，feat/pipeline-item-status）**：后端新增
+> **6 个测试文件 / 109 例**——`tests/test_pipeline_item_status.py`（53 例：12 态状态机/阶段映射/
+> 批级 partial 矩阵/归档失败 14 类文案矩阵/异常类型优先/通知 error_type 兼容映射/三语原因文案）、
+> `tests/test_pipeline_items_store.py`（17 例：v80 迁移幂等/唯一键/阶段历史/原因清空/汇总与分页/
+> 读失败降级）、`tests/test_pipeline_items_api.py`（11 例：只读 items 端点契约 404/422/分页/
+> 状态分布 + 五阶段写入点 + partial 运行终态 + `/api/tasks` result 字段）、
+> `tests/test_archive_failure_types.py`（13 例：归档失败 8 类映射/结构化逐条结果/归档完成载荷
+> items+partial）、`tests/test_favorite_stage_machine.py`（4 例：收藏链阶段列迁移回填 +
+> download→archive→index→done 写库 + 失败保留最后阶段）、
+> `tests/test_download_failure_persist.py`（11 例：失败行 reason_code 落库率 100% 的代码顺序保证，
+> D-03 取证子项）。前端新增 3 个测试文件 + 扩充 `DownloadQueue.test.ts`（共 27 例）：
+> `web/src/views/TaskView/PipelineItemsTable.test.ts`、`PipelineBatchSummary.test.ts`、
+> `web/src/utils/pipelineRunView.test.ts`。同批更新 `tests/fixtures/engine_mock_tree.py` 的
+> `favorite_downloads` 表结构（补 v80 三列，Schema 一致性门禁）。行为/API 见
+> `docs/reference/download-pipeline.md` §11。
+
 ## 核心模块覆盖状态
 
 | 模块 | E2E | Integration | 备注 |

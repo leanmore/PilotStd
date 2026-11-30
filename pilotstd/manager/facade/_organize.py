@@ -20,7 +20,7 @@ from ...core.notification.context import NotificationContext
 from ...models import ParsedStdInfo
 from ._organize_keys import standard_number_for_item
 from ._organize_notify import notify_archive_complete, register_moved_standards
-from ._organize_payloads import _fmt_std_number, build_failed_item
+from ._organize_payloads import build_failed_item
 
 if TYPE_CHECKING:
     from ._core import ManagerCore
@@ -91,16 +91,10 @@ class OrganizeHandler:
                     on_result(i, status)
             except Exception as exc:
                 # 通知聚合 B1-1：失败时**同时**采集逐条明细（需求①：失败要说明"标准号 + 标准名"）。
-                # 4 列口径见 channel.NotificationMessage.failed_items（standard_number / standard_name /
-                # error_type / error_message）；标准名走 ADR-016 回退链，全空时填 '-'。
-                result.setdefault("failed_items", []).append(
-                    {
-                        "standard_number": _fmt_std_number(p),
-                        "standard_name": (p.final_name or p.found_name or p.std_name or "-"),
-                        "error_type": "unknown",
-                        "error_message": str(exc)[:120],
-                    }
-                )
+                # 2026-11-30 D-01：错误类型按异常/文案真实分类（不再恒 unknown）。
+                failed_item = build_failed_item(p, str(exc))
+                if failed_item is not None:
+                    result.setdefault("failed_items", []).append(failed_item)
                 if on_result:
                     on_result(i, "归档失败")
                 result["failed"] += 1

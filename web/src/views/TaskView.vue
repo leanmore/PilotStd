@@ -12,8 +12,10 @@ import Tag from 'primevue/tag'
 import ProgressBar from 'primevue/progressbar'
 import { TASK_HISTORY_PAGE_SIZES, resolveRows } from '@/utils/pagination'
 import { buildArchiveItems, resolveScanFields } from '@/utils/taskPipeline'
+import { applyRunToSteps, isTerminalRunStatus, stepSeverity } from '@/utils/pipelineRunView'
 import LogBar from '@/components/LogBar.vue'
 import TaskHistoryList from './TaskView/TaskHistoryList.vue'
+import PipelineBatchSummary from './TaskView/PipelineBatchSummary.vue'
 import type { StepState, TaskRecord } from './TaskView/types'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
@@ -43,32 +45,17 @@ const progress = ref(0)
 
 // 管道运行追踪
 const runId = ref<string | null>(null)
+const runStatus = ref('')
 const stopping = ref(false)
 const stopRequested = ref(false)
 const interruptedRun = ref(false)
 const resumeStart = ref(0)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let pollFailCount = 0
-const STEP_ORDER = ['scan', 'query', 'download', 'normalize', 'archive'] as const
 
-/** 将后端 PipelineRun 状态映射到本地 steps */
+/** 将后端 PipelineRun 状态映射到本地 steps（纯映射见 utils/pipelineRunView） */
 function updateStepsFromRun(run: PipelineRun) {
-  const currentIdx = STEP_ORDER.indexOf(run.current_step as typeof STEP_ORDER[number])
-  for (let i = 0; i < STEP_ORDER.length; i++) {
-    const s = steps.value[i]
-    if (i < currentIdx && s.status !== 'done' && s.status !== 'fail') {
-      s.status = 'done'
-    } else if (i === currentIdx) {
-      if (run.status === 'failed') {
-        s.status = 'fail'
-        s.summary = run.error_message || t('task.run_failed')
-      } else if (run.status === 'completed') {
-        s.status = 'done'
-      } else {
-        s.status = 'running'
-      }
-    }
-  }
+  applyRunToSteps(steps.value, run, t)
   progress.value = run.progress
   if (run.status === 'failed' && !error.value) {
     error.value = run.error_message || t('task.pipeline_failed')
@@ -82,8 +69,9 @@ function startPolling() {
     try {
       const run = await getPipelineRun(runId.value!)
       pollFailCount = 0
+      runStatus.value = run.status
       updateStepsFromRun(run)
-      if (run.status === 'completed' || run.status === 'failed') {
+      if (isTerminalRunStatus(run.status)) {
         stopPolling()
         // 终态清除持久化的 runId，避免重进时误恢复旧任务
         removeItem('task_active_run')
@@ -109,6 +97,7 @@ async function restoreActiveRun() {
   const resolved = await resolveActiveRun()
   if (!resolved) return
   runId.value = resolved.runId
+  runStatus.value = resolved.run.status
   const restored = restoreResultsFromStepResults(resolved.run.step_results)
   scanResult.value = restored.scan
   queryResult.value = restored.query
@@ -337,6 +326,13 @@ async function runPipeline(resume = false) {
     if (abortIfStopped()) { finalStatus = 'stopped'; return }
 
     progress.value = 100
+    // D-05：归档是最后阶段 ⇒ 以**后端批级派生状态**为准（partial = 有成功且有失败）。
+    // 后端不可达时保留前端本地判定，不让状态同步失败反过来改坏任务结果。
+    try {
+      const run = await getPipelineRun(runId.value!)
+      runStatus.value = run.status
+      if (run.status === 'partial') finalStatus = 'partial'
+    } catch { /* 同步失败不覆盖本地结果 */ }
   } catch (e: any) {
     setStep(currentStep.value, 'fail', e.response?.data?.error || e.message || t('task.unknown_error'))
     error.value = e.response?.data?.error || e.message || t('task.unknown_error')
@@ -354,10 +350,6 @@ async function runPipeline(resume = false) {
   }
 }
 
-function stepSeverity(s: string) {
-  if (s === 'done') return 'success'; if (s === 'running') return 'info'
-  if (s === 'fail') return 'danger'; return 'secondary'
-}
 </script>
 
 <template>
@@ -422,6 +414,9 @@ function stepSeverity(s: string) {
       <Tag :value="step.status === 'done' ? t('task.status.done') : step.status === 'running' ? t('task.status.running') : step.status === 'fail' ? t('task.status.failed') : t('task.status.pending')" :severity="stepSeverity(step.status)" />
     </div>
   </div>
+
+  <!-- 批级结果（D-05 partial 提示 + D-06 逐条明细）：有失败才出现，正常批次不加噪声 -->
+  <PipelineBatchSummary class="mt-3" :run-id="runId" :run-status="runStatus" />
 
   <!-- 扫描结果 -->
   <div v-if="scanResult" class="card mt-3">

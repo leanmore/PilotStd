@@ -1854,7 +1854,6 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   pending 断言（原断言 warning，属被修复的缺陷行为）。通知/企微套件 **1133 passed**。
 - **回滚**：还原本批 commit 即可（纯通知模块 + i18n + 测试/文档，无 schema、无 API、无数据迁移）。
 - **遗留**：生产需等本版本发布；`pending` 明细与 `query_failed` 单条失败事件仍是两条独立消息。
-
 ## 2026-11-30 通知正文契约：body 不得重复标题/级别前缀（fix(notification)，v0.240.0）
 
 - **取证**：生产近 30 天 `notification_log` 中 `body` 首行以 `title` 开头的条数：`batch_summary` 1238、
@@ -1976,3 +1975,43 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   ④ 其他模块自行 `logger.exception` 渠道异常不在通知出口覆盖内（`tests/test_log_redaction.py`
   静态扫描为第二道防线）。
 
+## 2026-12-01 下载/归档逐条状态模型 + 批级 partial（feat(manager)，v0.243.0；迁移 v80）
+
+- **整合前置**：本 lane 原基于 0.237.0、原编迁移 v79 / 版本 0.242.0；rebase 到含
+  0.242.0 通知硬化的 `origin/main`（0c297a6a）后，迁移号与 N-01 撞号 ⇒ **顺延 v80**，
+  版本改 **0.243.0**（`CURRENT_SCHEMA_VERSION` 79→80）。
+- **取证**：`docs/plans/2026-12-01-granularity-acceptance-matrix.md`（docs/granularity-audit）
+  D-01~D-06；代码证据 `_organize_payloads.py:36-43`（error_type 恒 unknown）、
+  `organizer.py:96-101`（details 字符串）、`download/models.py:16-24`（无 partial）、
+  `DownloadQueue.vue:14,50-75`（只列 task_id/type/status/items）、`_migrate_v44.py:25-41`
+  （收藏链无阶段列）。
+- **改动**：
+  - 逐条状态模型：`pilotstd/task/item_status.py`（12 态 + 18 类 reason_code + partial 派生）、
+    `pilotstd/task/pipeline_items.py`（`pipeline_items` 存储：UPSERT/阶段历史/分页/汇总）、
+    迁移 v80（表 + 收藏阶段列），`PipelineRunStore.items` 接线；
+  - 写入点：扫描/查询/下载/规范化/归档五处（`docker/api/{scan,query,download,normalize,archive}.py`），
+    归档收尾按逐条汇总写运行终态 completed/partial/failed；查询写入点与主线四分类对齐
+    （matched→found、采标→skipped、not_found/unrecognized→not_found、site_failed→failed）；
+  - API：新增只读 `GET /api/pipeline/{run_id}/items`（admin，G-051）；`GET /api/tasks`
+    的 `TaskItem` 补 `result` 解析对象（D-04 后端）；
+  - 归档：`result["items"]` 结构化逐条结果（D-06）+ 失败分类（D-01），归档器拆
+    `persist_ops.py` 守 G-010；通知载荷补 `items`/`partial`/扩展 `failed_items`
+    （构建器仍按 0.242 的 5 值枚举渲染，不改 `core/notification/`）；
+  - 收藏链：`download_to_inbox` 阶段写库（D-02），favorites API 透出阶段字段；
+  - 前端：`DownloadQueue.vue` 展开逐条失败原因、`TaskView/PipelineBatchSummary.vue` +
+    `PipelineItemsTable.vue`（partial 提示 + 明细弹窗 + 筛选）、`utils/failureReason.ts`
+    唯一原因映射、`utils/pipelineRunView.ts`（TaskView 行数守 G-010）；三语 i18n 新键；
+  - 文档：`docs/reference/download-pipeline.md` §11、`modules/manager.md`、`modules/core.md`、
+    `docs/architecture.md`；VERSION/`__version__` → 0.243.0 + CHANGELOG。
+- **测试**：新增 `tests/test_pipeline_item_status.py`（53）、`test_pipeline_items_store.py`（17）、
+  `test_pipeline_items_api.py`（11）、`test_archive_failure_types.py`（13）、
+  `test_favorite_stage_machine.py`（4）、`test_download_failure_persist.py`（11，
+  D-03 代码侧覆盖）；前端 27 例（DownloadQueue 9 + PipelineItemsTable 5 +
+  PipelineBatchSummary 6 + pipelineRunView 7）。相关后端套件全绿、web 四件套全绿。
+- **回滚**：纯增量（新表/新列/新端点/新组件），无数据改写；`git revert` 本批 commit 即可。
+  迁移 v80 已执行的回滚 = 删 `pipeline_items` 表 + drop 三列（无外部依赖）。
+- **遗留**：D-03 生产 `task_queue` 失败行 reason_code 覆盖率需在新版本发布后抽样确认
+  （代码侧已由 `_persist_task()` 顺序保证并有测试锁定）；通知 `error_type` 细分类
+  （permission/move_error/conflict/adopted）当前映射到 5 值枚举的 `unknown`，
+  `reason_code` 直出展示的 `_ERROR_TYPE_KEYS` 扩展与三语 i18n 待后续批次；
+  逐条耗时仅归档阶段实测；`pipeline_items` 无自动清理策略。
