@@ -226,6 +226,7 @@ class NotificationOps:
         start_date: str | None = None,
         end_date: str | None = None,
         is_read: bool | None = None,
+        level: str | None = None,
         user_id: int | None = None,
         include_system: bool = False,
     ) -> dict[str, Any]:
@@ -233,32 +234,25 @@ class NotificationOps:
 
         `include_system=True` 时，在 user_id 过滤中同时纳入系统通知（user_id=0/NULL）——
         管理员默认可见系统通知；普通用户不传该参数。
+
+        `level`（C-01，0.245.0）按**落库 `level` 列**过滤：v79 起新行是真值，v79 之前
+        历史行是迁移时的保守回填值（多级别事件一律 info，见
+        `docs/ops/2026-12-01-production-notification-30d-evidence.md` §11）；
+        列缺失/为空的老库行不参与本筛选（`_level_of` 的派生兜底只用于展示）。
         """
         db = self._db
-        conditions: list[str] = []
-        params: list[Any] = []
-
-        if channel:
-            conditions.append("channel = ?")
-            params.append(channel)
-        if status:
-            conditions.append("status = ?")
-            params.append(status)
-        # 日期过滤：允许调用方只传 YYYY-MM-DD（API 语义），补足时间边界；
-        # 否则字符串比较 `sent_at <= "2026-10-28"` 会排除当天所有记录（A-26）。
-        if start_date:
-            conditions.append("sent_at >= ?")
-            params.append(start_date if "T" in start_date else f"{start_date}T00:00:00")
-        if end_date:
-            conditions.append("sent_at <= ?")
-            params.append(end_date if "T" in end_date else f"{end_date}T23:59:59")
-        if user_id is not None:
-            clause, scope_params = _log_scope.user_clause(user_id, include_system)
-            conditions.append(clause)
-            params.extend(scope_params)
-        if is_read is not None:
-            conditions.append("is_read = ?")
-            params.append(1 if is_read else 0)
+        # 筛选条件唯一拼装入口（`_log_scope.build_conditions`；列名固定字面量/值占位符，
+        # total 与 items 共用同一 WHERE，避免“筛选后条数对不上”的经典分页缺陷）。
+        conditions, params = _log_scope.build_conditions(
+            channel=channel,
+            status=status,
+            start_date=start_date,
+            end_date=end_date,
+            is_read=is_read,
+            level=level,
+            user_id=user_id,
+            include_system=include_system,
+        )
 
         where_sql = ("WHERE " + " AND ".join(conditions)) if conditions else ""
         offset = (page - 1) * size

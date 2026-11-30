@@ -27,6 +27,7 @@
 | 表 | `pending_lookup`、`download_queue` |
 | 状态 | `pending` / `resolved` / `manual_required` |
 | 重查 | `requery_count`；达到上限转 `manual_required` |
+| 多行重查契约（Q-08，0.245.0） | **输入 N 行 ⇒ 输出 N 条**：`results[]` 每条带 `line_no`/`raw_input`/`result_kind`（四分类）/`input_kind`；不可解析行也占位（`unrecognized`），前端逐行标「第 N 行 / 无法识别」 |
 | 下载等待 | `download_queue`：`waiting` → `done`；`expected_available` 公开期 |
 | 注意 | `download_queue` 是“等待公开期队列”，不是下载执行队列 |
 

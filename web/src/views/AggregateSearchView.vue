@@ -9,9 +9,10 @@ defineOptions({ name: 'AggregateSearchView' })
 //   - 默认「合并列表」：标准号 / 名称 / 状态标签 / 置信度徽标 / 来源站 chips / 命中站点数；
 //   - 可切换「按站点分组」；
 //   - 站点状态：N / M 站点成功 + 失败站点摘要，可展开逐站 error（不谎报为空）；
+//   - 下载能力徽标：优先用 items 内联字段（C-03，新后端一次给全），缺失项才回退批量能力接口；
 //   - 空结果按后端 `reason` 分「未收录」与「站点异常」两种文案；
 //   - 未启用（409）：内联说明，不弹错误提示；加载态用 AppLoading 骨架屏。
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Tag from 'primevue/tag'
 import { getAggregateSearch } from '@/api/queryAggregate'
@@ -118,18 +119,47 @@ function isDisabledError(err: unknown): boolean {
   return (err as { response?: { status?: number } } | undefined)?.response?.status === 409
 }
 
-/** 批量标注结果行的下载能力；失败只清空徽标，绝不打断搜索主流程（辅助信息降级） */
+/** 把 items 内联能力（C-03）转成徽标组件消费的结构；缺失/降级返回 null 走回退查询 */
+function inlineCapability(item: AggregateItem): DownloadCapability | null {
+  if (typeof item.downloadable !== 'boolean' || !item.download_type) return null
+  return {
+    downloadable: item.downloadable,
+    type: item.download_type,
+    adapter: '',
+    reason: '',
+    requires_hcno: item.requires_hcno ?? undefined,
+  }
+}
+
+/**
+ * 结果行下载能力标注（C-03）：**优先 items 内联字段**，只对缺失项回退批量接口。
+ *
+ * - 新后端：`_attach_capabilities` 一次给全 ⇒ 零额外请求、无二次往返；
+ * - 旧后端 / 能力服务降级（字段为 null）⇒ 仅缺失项发一次批量请求，保持旧行为；
+ * - 回退请求失败只清空徽标，绝不打断搜索主流程（辅助信息降级）。
+ */
 async function loadCapabilities(list: AggregateItem[]): Promise<void> {
   if (!list.length) return
+  const inline: Record<string, DownloadCapability> = {}
+  const missing: AggregateItem[] = []
+  for (const item of list) {
+    const capability = inlineCapability(item)
+    if (capability) inline[item.standard_number] = capability
+    else missing.push(item)
+  }
+  if (!missing.length) {
+    capabilities.value = inline
+    return
+  }
   try {
     const data = await getDownloadCapabilities(
-      list.map(item => item.standard_number),
+      missing.map(item => item.standard_number),
       ROUTE_TAG,
-      list.map(item => item.sources[0] ?? ''),
+      missing.map(item => item.sources[0] ?? ''),
     )
-    capabilities.value = data?.capabilities ?? {}
+    capabilities.value = { ...inline, ...(data?.capabilities ?? {}) }
   } catch {
-    capabilities.value = {}
+    capabilities.value = inline
   }
 }
 
@@ -157,6 +187,21 @@ async function runSearch(): Promise<void> {
     loading.value = false
   }
 }
+
+/**
+ * Q-07 名称/关键词查询入口：`/aggregate?q=<输入>` 深链直接带入并检索。
+ *
+ * 入口矩阵（docs/architecture/modules/query.md「名称查询入口矩阵」）：名称查询统一走聚合页；
+ * 其它页面/通知/书签以该深链跳入，避免再复制一套名称查询实现。
+ */
+function applyDeepLink(): void {
+  const deepLink = new URLSearchParams(window.location.search).get('q')?.trim() ?? ''
+  if (!deepLink) return
+  query.value = deepLink
+  void runSearch()
+}
+
+onMounted(applyDeepLink)
 </script>
 
 <template>

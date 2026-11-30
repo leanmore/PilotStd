@@ -292,7 +292,10 @@
     "sites_loading": "載入站點列表…",
     "refresh": "重新整理",
     "requery": "重新查詢",
-    "requery_failed": "重新查詢失敗，請查看日誌"
+    "requery_failed": "重新查詢失敗，請查看日誌",
+    "line_no": "第 {n} 行",
+    "unrecognized": "無法識別",
+    "not_found": "未收錄"
   },
   "task": {
     "title": "任務",

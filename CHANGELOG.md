@@ -1,4 +1,75 @@
 # CHANGELOG
+## v0.245.0 (2026-12-01)
+
+颗粒度审计批次5 收口（C-01~C-04）+ 整体清零验收（矩阵见
+`docs/plans/2026-12-01-granularity-acceptance-matrix.md` §九：31/31 代码侧闭环，
+21 ✅ / 9 🟡 待生产复核 / 1 ⚠️ 门禁性遗留）。本批同时修掉收口验收暴露的 2 个真实缺口
+（Q-02 下载目标错位 P0、Q-07/Q-08/Q-10 名称入口/逐行状态/三入口映射）。
+
+### Added
+- **feat(api) 聚合条目内联下载能力（C-03）**：`GET /api/query/aggregate` 的 `items[]` 新增
+  `downloadable` / `download_type` / `requires_hcno`。在 **API 层**懒导入
+  `pilotstd/download/capability_service.batch_resolve()`（查询模块不反向依赖下载层），
+  与 `/api/download/capabilities`、下载引擎同一服务（一致率 100%）；批量一次 + 既有 60s
+  TTL 缓存，检索结束后一次性补齐，不进 12s 硬预算路径；能力服务不可用/解析异常降级为
+  `null`（不阻断聚合）。前端聚合页优先用 items 内联字段渲染徽标，**仅缺失项**才回退旧批量接口。
+- **feat(api) 通知日志 `level=` 只读筛选（C-01）**：`GET /api/notification/logs?level=info|warning|error`
+  按落库 `level` 列精确匹配（v79+ 新行为真实级别、历史行为迁移保守回填值；非法值 422），
+  不改任何写路径与权限。
+- **feat(web) 名称查询入口矩阵 + 深链（Q-07/W-01）**：`docs/architecture/modules/query.md`
+  新增「名称查询入口矩阵」（标准号/名称/深链/列表过滤/多行重查 6 类入口）；聚合页支持
+  `/aggregate?q=<名称或关键词>` 带入并自动检索，其它页面/通知/书签统一用该深链跳入。
+- **feat(web) 待确认逐行状态（Q-08）**：`POST /api/pending/requery` 逐条透出
+  `line_no` / `raw_input` / `result_kind`（四分类）/ `input_kind`；待确认页逐行显示行号与
+  「无法识别 / 未收录」标签，输入 N 行 ⇒ 输出 N 条占位。
+
+### Fixed
+- **fix(manager) `download_by_numbers` 输入丢弃导致下载目标整体错位（Q-02，P0）**：旧实现
+  先 `if p:` 丢弃不可解析行、再 `zip(numbers, query_results)` 对齐 ⇒ 含 1 行不可解析时第 2..N 条
+  的查询结果/下载目标全部错配（可能把 A 标准的结果配到 B 号）。现按原下标回填、不可解析行占位
+  `None`（不构造下载任务），引擎条目统一为 7 元组
+  `(code, number, year, std_name, part, num_prefix, num_suffix)` 且代号用 `raw_code`
+  （与 `query_by_numbers` 同口径）。
+- **fix(query) 聚合搜索文档漂移（C-02）**：`docker/api/query_aggregate.py` /
+  `pilotstd/query/aggregation.py` / `pilotstd/core/config/defaults.py` 的
+  「POST /api/query/aggregate + 默认关闭」docstring/注释修正为 `GET` + **默认开启**
+  （0.214/2026-11-29 投产起；显式关闭才 409）；`gates.md` / `governance-principles.md` /
+  `governance/README.md` / `core.md` 同步，两个计划存档加收口注记。
+- **fix(web) 待确认重查结果逐行契约（Q-08）**：结果行 key 改用 `line_no`，避免不可解析行
+  标准号重复导致渲染串行；空 status 不再渲染空 Tag。
+
+### Tests
+- 新增 `tests/test_granularity_batch5_closure.py`（10 例跨模块收口回归：输入形态矩阵 /
+  四分类 total==sum / body 契约+失败级别 / 逐条状态 partial / 管道 partial+reason /
+  聚合能力字段与服务同源）；
+- 新增 `tests/unit/manager/test_query_input_contract.py`（3：不可解析行不错位 / 采标跳过
+  不连带 / 全不可解析）；
+- 新增 `tests/test_pending_requery_lines.py`（3：N 行⇒N 条 / 只确认 matched / 空结果契约）；
+- 新增 `tests/test_notification_log_level_filter.py`（8：落库列过滤 / 缺省不变 / 非法 422）；
+- `tests/test_query_aggregate_api.py` 新增 `TestAggregateItemCapability`（5：GB→true/full_text、
+  非国标→false/unsupported、能力服务异常→null、批量只调一次、旧字段兼容）；
+- 前端：`AggregateSearchView.test.ts`（内联能力优先 / 仅缺失项回退 / `?q=` 深链）、
+  `PendingView.test.ts`（逐行状态 + 无法识别标签）；Web 四件套全绿。
+
+### Docs
+- `docs/ops/2026-12-01-production-notification-30d-evidence.md` §11（历史 vs 新数据可统计口径：
+  分界版本/字段级可信度矩阵/6 组只读 SQL/API 口径/为何不回填）；
+- `docs/onboarding/08-known-boundaries.md` #31 + 详述、`docs/onboarding/23-peripheral-features.md`
+  （多行重查契约）、`docs/onboarding/27-implementation-log.md`（本批记录）；
+- `docs/architecture/modules/query.md`（item 能力字段 / 名称查询入口矩阵 / 三入口映射）、
+  `docs/architecture/modules/manager.md`（Q-02/Q-08）、`docs/architecture/modules/core.md`
+  （C-01 口径 + level 筛选 + 聚合默认值纠正）、`docs/reference/download-pipeline.md` §9.6
+  （徽标数据来源）、`docs/governance/gates.md`、`docs/index.md`；
+- `docs/plans/2026-12-01-granularity-acceptance-matrix.md` §九（31 条逐条收口状态/证据/下一步）
+  与 §4.3 清零判据实测结论。
+
+### 与 0.244.0 主线的整合口径
+- 本分支基线为 **0.244.0**（PR #108，已合并；本 lane 期间 main 由 0.243 前移到 0.244，分支已 rebase）。
+  矩阵 §九.4 的 T 项证据取自 0.244.0 的测试，本批不重复改
+  `pilotstd/core/task_*` / `pilotstd/monitor/` / `pilotstd/task/pipeline_store.py`。
+- 无 schema/迁移变更（v81 由 0.244 lane 持有）；不改 `pilotstd/core/notification/` 构建器
+  （仅 `_manager_ops.get_logs` 增加只读 level 过滤参数）、不改 `.github/`。
+
 ## v0.244.0 (2026-12-01)
 
 颗粒度审计批次4（T-01 ~ T-05）：任务/调度链路指标。生产背景：`task_execution_history`

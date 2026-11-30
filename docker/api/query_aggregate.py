@@ -1,8 +1,9 @@
 # 容器//查询脚本—全局聚合搜索端点（P0）
-"""全局聚合搜索 API：`POST /api/query/aggregate`。
+"""全局聚合搜索 API：`GET /api/query/aggregate`。
 
 行为：
-- 默认关闭（`query.aggregate.enabled=false`）⇒ 返回 409 + 明确错误，不发任何网络请求；
+- 默认开启（`query.aggregate.enabled=true`，2026-11-29 投产起）；**显式**关闭时
+  （`query.aggregate.enabled=false`）⇒ 返回 409 + 明确错误，不发任何网络请求；
 - 开启后：按路由链选候选站点（受 `max_sites` 限制）并行检索、合并去重、按置信度排序；
 - 输入形态：响应回传 `query_kind`（number/keyword/mixed）与 `normalized_query`
   （编号形态规范化后用于精确匹配；关键词/混合保留原文）；
@@ -39,7 +40,11 @@ _CAPABILITIES = Path(__file__).resolve().parents[2] / "config" / "site_capabilit
 
 
 class AggregateItemView(BaseModel):
-    """聚合结果条目（`rank_score`/`rank_reason` 为 R7 新增字段，向后兼容）。"""
+    """聚合结果条目（`rank_score`/`rank_reason` 为 R7 新增字段，向后兼容）。
+
+    C-03（颗粒度收口）：内联下载能力三字段，聚合页每条结果一次给全，前端不再必然二次请求
+    `/api/download/capabilities`；能力服务不可用/解析异常时为 `None`（安全降级，不阻断聚合）。
+    """
 
     standard_number: str
     standard_name: str = ""
@@ -50,6 +55,11 @@ class AggregateItemView(BaseModel):
     # 排序可解释性：rank_score 为加权总分；rank_reason 为机器键（前端三语本地化，不翻译 reason）
     rank_score: float = 0.0
     rank_reason: str = ""
+    # 下载能力（C-03）：None = 能力服务不可用/解析异常 ⇒ 前端回退独立批量接口
+    downloadable: bool | None = None
+    # full_text / metadata_only / requires_login / unsupported
+    download_type: str | None = None
+    requires_hcno: bool | None = None
 
 
 class AggregateSiteView(BaseModel):
@@ -136,6 +146,38 @@ def _build_service(mgr) -> AggregationService:
     )
 
 
+def _attach_capabilities(mgr, items: list[dict[str, Any]]) -> None:
+    """给聚合条目内联下载能力（C-03）：批量解析 + 进程内缓存，异常只降级不改结果。
+
+    依赖方向：**只在 API 层**懒导入下载层（`pilotstd/query` 不得反向依赖 `pilotstd/download`）。
+    失败语义：导入/批量解析异常 ⇒ 三字段保持 `None`（前端回退独立批量接口），不阻断聚合。
+    性能：`batch_resolve` 一次读整张能力矩阵（TTL 60s 进程内缓存），不逐条查库。
+    """
+    if not items:
+        return
+    try:
+        from pilotstd.download.capability_service import batch_resolve
+    except Exception as exc:  # noqa: BLE001 - 能力服务不可用时聚合仍可用
+        logger.warning("aggregate capability service unavailable: %s", exc)
+        return
+    numbers = [str(item.get("standard_number") or "").strip() for item in items]
+    source_sites = [
+        str((item.get("sources") or [""])[0]) if item.get("sources") else "" for item in items
+    ]
+    try:
+        resolved = batch_resolve(numbers, source_sites, db=getattr(mgr, "db", None))
+    except Exception as exc:  # noqa: BLE001 - 批量解析失败只影响展示字段
+        logger.warning("aggregate capability batch failed: %s", exc)
+        return
+    for item in items:
+        capability = resolved.get(str(item.get("standard_number") or "").strip())
+        if capability is None:
+            continue
+        item["downloadable"] = bool(capability.downloadable)
+        item["download_type"] = capability.download_type
+        item["requires_hcno"] = bool(capability.requires_hcno)
+
+
 @router.get("/api/query/aggregate", response_model=AggregateResponse)
 def aggregate_query(
     query: str = Query(
@@ -147,11 +189,16 @@ def aggregate_query(
     max_sites: int | None = Query(None, description="override max candidate sites"),
     mgr=Depends(get_manager_dep),
 ):
-    """跨站聚合检索（P0 **纯读**：GET + 不落库；关闭时 409 且零网络请求）。"""
+    """跨站聚合检索（P0 **纯读**：GET + 不落库；关闭时 409 且零网络请求）。
+
+    C-03：`items[]` 内联 `downloadable/download_type/requires_hcno`（能力服务批量解析）。
+    """
     result = _build_service(mgr).search(query, max_sites=max_sites)
     if not result.enabled:
         return JSONResponse(
             {"error": "aggregate disabled (query.aggregate.enabled=false)"},
             status_code=409,
         )
-    return result.to_dict()
+    payload = result.to_dict()
+    _attach_capabilities(mgr, payload["items"])
+    return payload

@@ -39,6 +39,7 @@
 | 28 | **高价值通知 `body` 为空**（正文细节只在 blocks） | 已修复（2026-11-29，v0.232.0） | 10 类事件生产实测 body 100% 为空（日志/导出一片空白）；构建出口统一 `ensure_body` 从 blocks 生成 ≤6 行正文，落库出口兜底；颗粒度与防打扰概念在用户指南 §五 分开定义。见 #9 详述 |
 | 29 | **投递失败 `error_msg` 含渠道凭据明文**（`notification_log.error_msg` 现存 `https://api.telegram.org/bot<token>/...`、webhook URL `key=`/`corpsecret=` 片段） | 已修复（2026-12-01，v0.242.0） | 落库/正文/应用日志出口统一经 `_redact.redact_secrets` 掩码 bot token / webhook key / corpsecret / access_token / Authorization；主机名/HTTP 码保留可排障；**已泄漏 token 需轮换（安全处置，用户决定时机）**；边界见文末「通知错误文本脱敏边界」 |
 | 30 | **通知 `level` 未落库 / 有失败仍发 info / 标题无对象** | 已修复（2026-12-01，v0.242.0） | v79 给 `notification_log` 加 `level` 列并落真实业务级别；`archive_complete`/`normalize_complete`/`announcement_fetch_complete` 按失败语义升 warning/error（全失败 error）；标题带数量/对象。**历史 level 为迁移保守回填值，不可用于统计断言** |
+| 31 | **历史通知数据口径不可回溯**（`level` 回填、`body` 空/含标题、`event_type` 类别化、`error_msg` 含凭据、`failed_items` 恒 unknown） | 已收口（2026-12-01，v0.245.0，C-01）：**不回填**，只声明口径 + API 只读 `level=` 筛选 | 历史 vs 新数据分界按**版本**（`level` v0.242/v79、`body` 非空 v0.232、正文契约 v0.240、真实 `event_type` v0.237、失败分类 v0.243、脱敏 v0.242）；字段级可信度矩阵 + 只读 SQL 示例见 [30 天证据附录 §11](../ops/2026-12-01-production-notification-30d-evidence.md)；历史行禁止导出 `error_msg`、不可按真实级别/失败类型统计 |
 
 ---
 
@@ -954,3 +955,24 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 **已知盲区**：collection 错误/覆盖率阈值失败时没有 junit → 摘要显式报「junit 报告缺失」；
 同时真实出网类测试在 CI 离线 guard 下仍可能有 DNS/重试等待（离线 guard 只拦 `socket.connect`），
 写网络相关测试应 mock `pilotstd.query.network.safe_*` 或注入替身，不要依赖「offline guard 会让它很快失败」。
+
+## 历史通知数据可统计口径边界（2026-12-01，v0.245.0，C-01）
+
+**边界**：`notification_log` 的历史行（v0.232~v0.243 各分界版本之前写入）**不可回填、不可追改**，
+且部分字段永远不可用于统计断言：
+
+| 字段 | 分界版本 | 历史行状态 | 用法 |
+|---|---|---|---|
+| `level` | v0.242.0（v79） | 迁移保守回填：唯一级别事件取真值、多级别事件一律 `info` | 历史只可统计"事件唯一级别"；多级别事件不可断言 |
+| `body` | v0.232.0（非空）/ v0.240.0（不含标题/前缀） | 437 条空 body、79.8% 含标题 | 历史 body 不可展出/统计 |
+| `event_type` | v0.237.0 | 聚合行是类别名 `batch_summary` | 历史按 `notify_event` 类别统计；新数据聚合行按首条事件归类，行数≠事件数 |
+| `failed_items[].error_type` | v0.243.0 | 恒 `unknown`/空 | 历史只能看"有没有失败" |
+| `error_msg` | v0.242.0 | 可能含 bot token / webhook 明文 | 历史禁止导出/外发 |
+
+**为什么**：真实级别/真实事件在写入时未落库、事后无字段可还原，回填只能造假；历史
+`body`/`error_msg` 已污染，回填会破坏历史原貌证据链（细节见 C-01 结论与 30 天证据附录 §11）。
+
+**怎么用**：只读筛选 `GET /api/notification/logs?level=info|warning|error`（按落库列精确匹配，
+只读不加写路径；历史行=回填值）；统计只取"版本分界之后"的行，SQL 模板与字段级矩阵见
+`docs/ops/2026-12-01-production-notification-30d-evidence.md` §11。**不要**提供/调用历史回填端点
+（本批有意不实现）。

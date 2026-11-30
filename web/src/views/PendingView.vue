@@ -135,14 +135,20 @@ onMounted(() => { ensure() })
   <template v-if="results.length">
     <DataView :value="paginatedResults" size="small" class="mt-3">
       <template #list="slotProps">
-        <div v-for="item in slotProps.items" :key="item.standard_number" class="p-2 border-bottom">
+        <div v-for="item in slotProps.items" :key="item.line_no ?? item.standard_number" class="p-2 border-bottom">
           <div class="flex justify-content-between align-items-center" style="display:flex;gap:var(--space-12);padding:var(--space-6) 0;border-bottom:1px solid var(--border-light)">
             <div style="flex:1;min-width:0">
               <div><strong>{{ item.standard_number }}</strong></div>
               <div class="text-dim" style="font-size:var(--font-size-13);color:var(--text-dim)">{{ item.standard_name }}</div>
+              <!-- Q-08：逐行状态——输入 N 行 ⇒ 输出 N 行，不可解析行也占位并标行号 -->
+              <div class="text-dim pending-line">
+                {{ t('pending.line_no', { n: item.line_no }) }}<template v-if="item.raw_input && item.raw_input !== item.standard_number"> · {{ item.raw_input }}</template>
+              </div>
             </div>
             <div class="flex" style="display:flex;gap:var(--space-6);flex-wrap:wrap;align-items:center">
-              <Tag :value="item.status" :severity="severity(item.status_key)" />
+              <Tag v-if="item.result_kind === 'unrecognized'" severity="warn" :value="t('pending.unrecognized')" />
+              <Tag v-else-if="item.result_kind === 'not_found'" severity="secondary" :value="t('pending.not_found')" />
+              <Tag v-if="item.status" :value="item.status" :severity="severity(item.status_key)" />
               <Tag :value="item._site" severity="info" />
             </div>
           </div>
@@ -159,6 +165,7 @@ onMounted(() => { ensure() })
 <style scoped>
 .btn-row { display: flex; align-items: center; gap: var(--space-12); }
 .import-msg { font-size: var(--font-size-12); color: var(--accent); }
+.pending-line { font-size: var(--font-size-12); }
 .err-msg { color: var(--danger); font-size: var(--font-size-12); margin-top: var(--space-6); }
 
 /* 站点卡片网格 —— 与设置页站点管理一致 */

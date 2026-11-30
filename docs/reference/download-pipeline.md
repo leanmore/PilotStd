@@ -581,11 +581,15 @@ ASME（`ASME B16.5-2020`）、BPVC 等编号 **38/40 解析不出** → 解析�
 
 ### 9.6 前端徽标
 
-聚合页结果行（合并视图与按站点分组视图）调用上述端点批量标注，展示
-「可下载 / 仅元数据 / 需登录 / 无适配器」徽标（组件 `web/src/components/DownloadCapabilityTag.vue`，
-三语键 `aggregate_search.capability.*`）；标注请求失败**静默降级为不显示徽标**，不打断搜索/收藏/下载动作链。
-回归：`web/src/components/DownloadCapabilityTag.test.ts`、`web/src/views/AggregateSearchView.test.ts`、
-`web/src/api/downloadCapabilities.test.ts`。
+聚合页结果行（合并视图与按站点分组视图）展示「可下载 / 仅元数据 / 需登录 / 无适配器」徽标
+（组件 `web/src/components/DownloadCapabilityTag.vue`，三语键 `aggregate_search.capability.*`）。
+
+- **数据来源（C-03，v0.245.0 起）**：优先用 `GET /api/query/aggregate` 的 items 内联字段
+  `downloadable/download_type/requires_hcno`（后端 `_attach_capabilities` 批量解析，与本节
+  能力服务同源）；**只有缺失项**（旧后端 / 能力服务降级为 null）才回退调用本节的批量端点。
+- 标注请求失败**静默降级为不显示徽标**，不打断搜索/收藏/下载动作链。
+- 回归：`web/src/components/DownloadCapabilityTag.test.ts`、`web/src/views/AggregateSearchView.test.ts`、
+  `web/src/api/downloadCapabilities.test.ts`、`tests/test_query_aggregate_api.py::TestAggregateItemCapability`。
 
 ---
 

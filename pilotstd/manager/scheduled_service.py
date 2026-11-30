@@ -291,30 +291,45 @@ class ScheduledService:
         return results, BatchQueryStats.from_results(results)
 
     def download_by_numbers(self, numbers: List[str]) -> tuple[Any, Any]:
-        """按标准号列表下载。先查询获取采标状态，采标标准给提示并跳过。"""
+        """按标准号列表下载。先查询获取采标状态，采标标准给提示并跳过。
+
+        Q-02（0.245.0）：不可解析输入**按原下标占位**（旧实现 `if p:` 丢弃后用
+        `zip(numbers, query_results)` 对齐 ⇒ 一旦有输入被丢，后续查询结果/下载目标整体错位）；
+        引擎条目统一为 7 元组 `(code, number, year, std_name, part, num_prefix, num_suffix)`
+        （与 `query_by_numbers`/引擎解包口径一致，代号用 `raw_code` 保留 `GB/T` 斜杠）。
+        """
         from ..core.std_utils import parse_std_number
 
-        parsed = []
-        for n in numbers:
-            p = parse_std_number(n)
-            if p:
-                parsed.append((n, p))
-        items = [
-            (
-                p["code"],
-                p["number"],
-                p.get("year", 0),
-                p.get("num_prefix", ""),
-                p.get("part"),
-                n,
+        positions: list[int] = []
+        items: list[tuple[Any, ...]] = []
+        for index, raw in enumerate(numbers):
+            item = parse_std_number(raw)
+            if item is None:
+                continue
+            positions.append(index)
+            items.append(
+                (
+                    item["raw_code"],
+                    item["number"],
+                    item.get("year", 0),
+                    "",
+                    item.get("part"),
+                    item.get("num_prefix", ""),
+                    item.get("num_suffix", ""),
+                )
             )
-            for n, p in parsed
-        ]
-        query_results = self._query_engine.query_standards(items, use_parallel=True)
+        queried = self._query_engine.query_standards(items, use_parallel=True) if items else []
+        # 结果按原下标回填：不可解析行占位 None，绝不把结果错配到别的标准号
+        query_results: list[Any] = [None] * len(numbers)
+        for position, result in zip(positions, queried):
+            query_results[position] = result
         tasks = []
         adopted_skipped = []
         for n, r in zip(numbers, query_results):
-            if r and getattr(r, "is_adopted", False):
+            if r is None:
+                # 输入无法解析（无 target）：跳过该行，但不影响其它行的目标
+                continue
+            if getattr(r, "is_adopted", False):
                 adopted_skipped.append(n)
                 logger.info("采标标准，跳过下载: %s", n)
             else:

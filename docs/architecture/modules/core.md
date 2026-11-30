@@ -538,6 +538,7 @@ pilotstd/core/
 > **通知日志日期过滤（2026-10-29，A-26）**：`NotificationOps.get_logs` 对仅日期（`YYYY-MM-DD`）的 `start_date`/`end_date` 补时间边界（`T00:00:00`/`T23:59:59`）——原字符串比较会排除当日记录；带 `T` 的入参原样使用。
 
 > **通知日志只读字段（2026-10-29，A-30）**：列表接口新增 `notify_event` 与按配置白名单裁剪的 `task_context`（默认 `duration_seconds`/`stage_tier`，新增键改 `notification.logs.task_context_whitelist`）；新增 `GET /api/notification/logs/{id}/diagnostics`（仅 admin，固定返回 callback_data/channel_message_ids/actions/attachments）。
+> **通知日志 level 只读筛选（2026-12-01，C-01）**：列表接口新增 `level=info|warning|error` 参数，按落库 `level` 列精确匹配（新行真值、历史回填值；空列旧行不参与筛选），不改任何写路径与权限；口径见 ops 附录 §11。
 > **通知配置分层（A-28，2026-10-30）**：新增 pilotstd/core/config/scope.py 归属判定（系统级：总开关/回调密钥；用户级：静音/规则/渠道凭证）；scripts/migrate_notification_scope.py 默认 dry-run，--apply 前备份 config 与 user_preferences/notification_policy，静音键写入偏好且保留 config 原键（回滚）。
 > **A-28 更新（2026-10-30）**：渠道白名单键 `notification.channels.allowed` 归系统级；未知键告警一次；迁移脚本支持 `--reset`/`--force`，失败不写标记。
 > **A-28 阶段二（2026-10-31）**：enabled_for(user_id) 组合系统 AND 用户；静音判定偏好优先、解析失败回退 config；_is_quiet_hours 兼容无参替身。
@@ -1240,6 +1241,12 @@ P1-5 复核（`docs/plans/2026-11-25-p1-unknown-refresh.md` §5.1/§5.3）暴露
   （写入端取 `msg.level`），列表/分布接口优先读列；**v79 之前的历史行**是迁移时按
   "事件声明唯一级别 / 类别名"回填的**保守值**（多级别事件一律 `info`），
   **不可用于统计断言**（详见 `docs/onboarding/27-implementation-log.md` 本批记录）。
+- **历史 vs 新数据可统计口径（C-01，0.245.0）**：字段级可信度与分界版本——
+  `level`（v79 起真值 / 历史保守回填）、`body`（v0.232 起非空、v0.240 起不含标题/级别前缀）、
+  `event_type`（v0.237 起聚合行取真实事件，历史是类别名）、`failed_items.error_type`
+  （v0.243 起分类，历史恒 `unknown`）、`error_msg`（v0.242 起脱敏，历史可能含凭据明文）。
+  历史数据**不回填**（不可逆/无法还原），只提供口径声明 + 只读筛选（`GET /api/notification/logs?level=`）；
+  完整矩阵与只读 SQL 示例见 `docs/ops/2026-12-01-production-notification-30d-evidence.md` §11。
 - **错误文本脱敏**：v79 同批（N-05）在落库/日志出口统一掩码渠道凭据（bot token /
   webhook key / corpsecret / access_token / Authorization），只保留协议/主机/错误码；
   边界与不覆盖项见 `docs/onboarding/08-known-boundaries.md`。
@@ -1305,7 +1312,7 @@ iew_detail/open_logs 的 rgs.url（多数事件只有 actions）——修复首
 与 `docs/plans/2026-11-27-aggregate-matrix-3sites.md`。
 **2026-11-29 P1 补记**：`pilotstd/core/config/defaults.py` 追加聚合键
 `query.aggregate.per_site_limit`（默认 10）与 `query.aggregate.keyword_sites`（关键词候选站列表），
-均默认关闭/有默认值；`query.aggregate.enabled` 仍默认 false。
+均有默认值；`query.aggregate.enabled` 自 2026-11-29 投产起默认 true（见下文投产补记）。
 **2026-11-29 R7 补记（0.230.0）**：追加排序键 `query.aggregate.site_weights`（站点权重字典，
 默认 gov/官方源 1.1~1.3、样例/商业聚合源 0.7~0.9，未登记站点回退 1.0）；
 与 `pilotstd/query/aggregation_ranking.DEFAULT_SITE_WEIGHTS` 一致（测试锁定），
