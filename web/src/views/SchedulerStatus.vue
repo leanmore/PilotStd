@@ -4,6 +4,7 @@ import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Column from 'primevue/column'
 import { getSchedulerStatus } from '@/api/scheduler'
+import { taskLabel, taskLabelOrId } from '@/config/taskLabels'
 import type { RouteTag } from '@/types/route-tag'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppTable from '@/components/ui/AppTable.vue'
@@ -64,7 +65,12 @@ onMounted(() => fetchStatus('/scheduler'))
           />
         </div>
         <AppTable :value="status.jobs" striped-rows size="small" :loading="loading">
-          <Column field="id" :header="t('scheduler.col_job_id')" />
+          <Column :header="t('scheduler.col_job')">
+            <template #body="{ data }">
+              <span class="task-label" :title="data.id">{{ taskLabelOrId(data.id, t) }}</span>
+              <span v-if="taskLabel(data.id, t)" class="task-id">{{ data.id }}</span>
+            </template>
+          </Column>
           <Column :header="t('scheduler.col_next_run')">
             <template #body="{ data }">
               {{ data.next_run_time ? formatTime(data.next_run_time) : '-' }}
@@ -88,4 +94,6 @@ onMounted(() => fetchStatus('/scheduler'))
   margin-bottom: var(--space-16); gap: var(--space-12); flex-wrap: wrap;
 }
 .text-sm { font-size: var(--font-size-13); color: var(--text-secondary); }
+.task-label { display: block; }
+.task-id { display: block; font-size: var(--font-size-11); color: var(--text-secondary); }
 </style>

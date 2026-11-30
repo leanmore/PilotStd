@@ -387,7 +387,7 @@
     "stopped": "已停止",
     "job_count": "任务数: {n}",
     "updated": "更新: {time}",
-    "col_job_id": "任务 ID",
+    "col_job": "任务",
     "col_next_run": "下次执行",
     "col_trigger": "触发器",
     "col_status": "状态",
@@ -1289,5 +1289,25 @@
       "never_run": "从未执行",
       "unknown": "未知"
     }
+  },
+  "task_name": {
+    "auto_scan": "自动扫描",
+    "auto_announce": "自动公告抓取",
+    "auto_backup": "自动备份",
+    "auto_health_check": "健康检查",
+    "auto_archive_retry": "归档重试",
+    "date_reminder": "日期提醒",
+    "pending_missing_check": "待确认缺失检查",
+    "validity_check": "有效性检查",
+    "defense_probe": "站点巡检",
+    "data_reconcile": "数据完整性对账",
+    "backup_drill": "备份可恢复演练",
+    "task_progress_report": "任务进度播报",
+    "validity_queue_drain": "有效性队列清空",
+    "release_suppressed": "抑制通知释放",
+    "notification_cleanup": "通知日志清理",
+    "retention_cleanup": "数据保留清理",
+    "adapter_health": "适配器健康检查",
+    "download_retry_drain": "下载重试"
   }
 }

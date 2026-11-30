@@ -1384,7 +1384,9 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 | `GET /api/monitor/task-health` | 每任务健康摘要；返回 `{generated_at, overdue_factor, failure_threshold, window_days, tasks}` |
 
 实现位置：`docker/api/monitor.py`；前端只读面板 `/monitor/tasks`（`web/src/views/MonitorTasksView.vue`）
-展示任务列表与可展开的最近 5 次执行记录，三语文案、App* 组件。
+展示任务列表与可展开的最近 5 次执行记录，三语文案、App* 组件。`/scheduler` 与 `/monitor/tasks`
+的任务列统一走 `web/src/config/taskLabels.ts::TASK_LABEL_KEYS`：主字段显示 `task_name.*` 三语任务名，
+副行小字保留原始 task id 供排障，未登记 id 回退原 id。
 
 ### 边界与契约
 
