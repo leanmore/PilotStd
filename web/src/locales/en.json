@@ -496,6 +496,20 @@
     "view_grouped": "Group by site",
     "summary": "{items} results from {ok} / {total} sites in {ms} ms",
     "sources": "Sources",
+    "query_kind": {
+      "number": "Standard number detected · Exact lookup",
+      "keyword": "Name/keyword detected · Keyword search",
+      "mixed": "Name + number detected · Keyword search, exact match first"
+    },
+    "sites_status": "{ok} / {total} sites succeeded",
+    "hit_sites": "{n} sites",
+    "partial_failed": "Some sites failed; results may be incomplete",
+    "error_kind": {
+      "timeout": "Timeout",
+      "adapter_unavailable": "Not configured",
+      "exception": "Error",
+      "unknown": "Unknown error"
+    },
     "confidence": {
       "exact": "Exact",
       "keyword": "Keyword"
@@ -529,6 +543,8 @@
     "disabled_hint": "The server has aggregate search disabled (query.aggregate.enabled=false). Ask an administrator to enable it in settings and retry.",
     "empty": "No matching standards",
     "empty_hint": "Try another standard number or keyword, e.g. GB/T 1.1-2020.",
+    "empty_all_failed": "Sites are having trouble — no results this time",
+    "empty_all_failed_hint": "All candidate sites failed. Retry later or check the site errors below.",
     "group_empty": "No results from this site",
     "search_failed": "Aggregate search failed"
   },

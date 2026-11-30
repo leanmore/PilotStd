@@ -41,6 +41,15 @@ export interface QueryResponse {
 /** 聚合条目的置信度：精确命中标准号 / 关键词模糊命中 */
 export type AggregateConfidence = 'exact' | 'keyword'
 
+/** 输入形态：标准号精确查询 / 名称关键词搜索 / 名称+编号混合 */
+export type AggregateQueryKind = 'number' | 'keyword' | 'mixed'
+
+/** 空结果与部分失败归因（正常有结果且无失败时为空串） */
+export type AggregateReason = '' | 'not_found_any' | 'all_sites_failed' | 'partial_sites_failed'
+
+/** 站点失败分类机器键（前端按它走三语标签；空串 = 成功） */
+export type AggregateSiteErrorKind = '' | 'timeout' | 'adapter_unavailable' | 'exception' | 'unknown'
+
 /** 合并去重后的单条标准（同号多站合并为一条，sources 记录命中站点） */
 export interface AggregateItem {
   standard_number: string
@@ -64,6 +73,20 @@ export interface AggregateSite {
   elapsed_ms: number
   count: number
   error: string
+  /** 失败分类机器键（旧后端无此字段；stats.sites_detail 必有） */
+  error_kind?: AggregateSiteErrorKind | string
+}
+
+/** 站点级明细（`stats.sites_detail[]`）：比 sites[] 多失败分类与脱敏错误摘要 */
+export interface AggregateSiteDetail {
+  site: string
+  ok: boolean
+  elapsed_ms: number
+  count: number
+  /** 失败分类机器键：timeout / adapter_unavailable / exception / unknown（成功为空串） */
+  error_kind: AggregateSiteErrorKind | string
+  /** 脱敏并截断后的错误摘要（排查用，不在主视觉） */
+  error: string
 }
 
 /** 聚合级指标：候选站点总数/成功数/失败数与合并后条目数 */
@@ -72,6 +95,8 @@ export interface AggregateStats {
   sites_ok: number
   sites_failed: number
   items: number
+  /** 站点级明细（2026-11-30 新增，可选以兼容旧后端） */
+  sites_detail?: AggregateSiteDetail[]
   /** R7 排序前后对比（新增可选字段）：位置变化的条目数 */
   rank_moved?: number
   /** R7 排序前后对比（新增可选字段）：头部是否易主（0/1） */
@@ -82,6 +107,12 @@ export interface AggregateStats {
 export interface AggregateResponse {
   enabled: boolean
   query: string
+  /** 输入形态（可选以兼容旧后端；新后端必回传） */
+  query_kind?: AggregateQueryKind | string
+  /** 编号形态规范化后的精确匹配键；keyword/mixed 保留原文 */
+  normalized_query?: string
+  /** 空结果/部分失败归因机器键 */
+  reason?: AggregateReason | string
   elapsed_ms: number
   items: AggregateItem[]
   sites: AggregateSite[]

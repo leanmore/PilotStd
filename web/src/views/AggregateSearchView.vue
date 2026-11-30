@@ -5,9 +5,11 @@ defineOptions({ name: 'AggregateSearchView' })
 // 后端：GET /api/query/aggregate?query=...&max_sites=6（v0.211.0 起存在）。
 // 交互（docs/plans/2026-11-26-global-aggregate-search-plan.md §4）：
 //   - 搜索框（标准号或关键词）+ 搜索按钮，回车立即检索；
-//   - 默认「合并列表」：标准号 / 名称 / 状态标签 / 置信度徽标 / 来源站 chips；
+//   - 输入形态提示：像标准号 →「精确查询」，像名称 →「关键词搜索」（三语）；
+//   - 默认「合并列表」：标准号 / 名称 / 状态标签 / 置信度徽标 / 来源站 chips / 命中站点数；
 //   - 可切换「按站点分组」；
-//   - 失败可见：N 个站点暂不可用，展开逐站 error（不谎报为空）；
+//   - 站点状态：N / M 站点成功 + 失败站点摘要，可展开逐站 error（不谎报为空）；
+//   - 空结果按后端 `reason` 分「未收录」与「站点异常」两种文案；
 //   - 未启用（409）：内联说明，不弹错误提示；加载态用 AppLoading 骨架屏。
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -17,6 +19,7 @@ import { getDownloadCapabilities } from '@/api/downloadCapabilities'
 import { getApiErrorMessage } from '@/api/http'
 import type { AggregateItem, AggregateResponse, DownloadCapability } from '@/types/api'
 import { severityOfStatusKey } from '@/utils/stdStatus'
+import { detectQueryKind } from '@/utils/queryKind'
 import { useAppToast } from '@/composables/useAppToast'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -26,6 +29,8 @@ import AppSelectButton from '@/components/ui/AppSelectButton.vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import DownloadCapabilityTag from '@/components/DownloadCapabilityTag.vue'
 import AggregateRankReason from '@/components/AggregateRankReason.vue'
+import AggregateSitesStatus from '@/components/AggregateSitesStatus.vue'
+import AggregateEmptyState from '@/components/AggregateEmptyState.vue'
 
 /** 候选站点上限：与后端 query.aggregate.max_sites 默认一致 */
 const MAX_SITES = 6
@@ -54,7 +59,6 @@ const notify = useAppToast()
 const query = ref('')
 const loading = ref(false)
 const disabled = ref(false)
-const failedExpanded = ref(false)
 const viewMode = ref<ViewMode>('merged')
 const result = ref<AggregateResponse | null>(null)
 /** 标准号 → 下载能力（搜索后批量标注；接口失败时为空，不渲染徽标） */
@@ -65,9 +69,14 @@ const viewOptions = computed(() => [
   { label: t('aggregate_search.view_grouped'), value: 'grouped' },
 ])
 
+/** 搜索框输入形态提示（仅提示，权威形态以后端响应 query_kind 为准） */
+const inputKind = computed(() => detectQueryKind(query.value))
+const kindHintKey = computed(() => `aggregate_search.query_kind.${inputKind.value}`)
+
 const items = computed<AggregateItem[]>(() => result.value?.items ?? [])
 const sites = computed(() => result.value?.sites ?? [])
-const failedSites = computed(() => sites.value.filter(s => !s.ok))
+/** 站点级明细（新后端 `stats.sites_detail`；旧后端为空时子组件回退 sites[]） */
+const siteDetails = computed(() => result.value?.stats.sites_detail ?? [])
 /** 按站点分组：同一标准可命中多站，会在每个命中站点的分组里各出现一次 */
 const groupedSites = computed(() =>
   sites.value.map(site => ({
@@ -129,7 +138,6 @@ async function runSearch(): Promise<void> {
   if (!keyword || loading.value) return
   loading.value = true
   disabled.value = false
-  failedExpanded.value = false
   capabilities.value = {}
   try {
     const data = await getAggregateSearch(keyword, MAX_SITES, ROUTE_TAG)
@@ -175,6 +183,8 @@ async function runSearch(): Promise<void> {
             @click="runSearch"
           />
         </div>
+        <!-- 输入形态提示：像标准号 → 精确查询；像名称 → 关键词搜索（三语） -->
+        <p v-if="query.trim()" class="agg-query-kind">{{ t(kindHintKey) }}</p>
       </template>
     </AppCard>
 
@@ -224,23 +234,14 @@ async function runSearch(): Promise<void> {
         />
       </div>
 
-      <!-- 失败可见：先给计数，再按需展开逐站 error（不把失败站点藏成「无结果」） -->
-      <AppButton
-        v-if="failedSites.length"
-        class="agg-sites-failed"
-        icon="pi pi-exclamation-triangle"
-        :label="t('aggregate_search.sites_failed', { n: failedSites.length })"
-        size="s"
-        type="ghost"
-        @click="failedExpanded = !failedExpanded"
+      <!-- 站点状态：N/M 站点成功 + 失败站点摘要（可展开脱敏错误），partial 时提示结果不完整 -->
+      <AggregateSitesStatus
+        :sites="sites"
+        :details="siteDetails"
+        :sites-ok="result.stats.sites_ok"
+        :sites-total="result.stats.sites_total"
+        :reason="result.reason ?? ''"
       />
-      <div v-if="failedSites.length && failedExpanded" class="agg-site-errors">
-        <div v-for="site in failedSites" :key="site.site" class="agg-site-error">
-          <strong>{{ site.site }}</strong>
-          <span class="agg-site-error-text">{{ site.error || '-' }}</span>
-          <span class="agg-site-elapsed">{{ t('aggregate_search.site_elapsed', { ms: site.elapsed_ms }) }}</span>
-        </div>
-      </div>
 
       <!-- 默认视图：合并去重后的列表 -->
       <div v-if="viewMode === 'merged'" class="agg-list">
@@ -250,6 +251,7 @@ async function runSearch(): Promise<void> {
               <strong class="agg-number">{{ item.standard_number }}</strong>
               <Tag class="agg-status" :severity="statusSeverity(item)" :value="statusText(item)" />
               <Tag class="agg-confidence" :severity="confidenceSeverity(item)" :value="confidenceText(item)" />
+              <span class="agg-hit-sites">{{ t('aggregate_search.hit_sites', { n: item.sources.length }) }}</span>
               <DownloadCapabilityTag :capability="capabilities[item.standard_number]" />
               <AggregateRankReason :reason="item.rank_reason" :score="item.rank_score" />
             </div>
@@ -260,10 +262,12 @@ async function runSearch(): Promise<void> {
             </div>
           </template>
         </AppCard>
-        <div v-if="!items.length" class="agg-empty">
-          <p class="state-title">{{ t('aggregate_search.empty') }}</p>
-          <p class="state-hint">{{ t('aggregate_search.empty_hint') }}</p>
-        </div>
+        <AggregateEmptyState
+          v-if="!items.length"
+          :reason="result.reason ?? ''"
+          :sites="sites"
+          :details="siteDetails"
+        />
       </div>
 
       <!-- 按站点分组视图：保留每站命中明细，方便判断「去哪个站看详情/下载」 -->
@@ -283,6 +287,7 @@ async function runSearch(): Promise<void> {
                 <strong class="agg-number">{{ item.standard_number }}</strong>
                 <span class="agg-name">{{ item.standard_name }}</span>
                 <Tag class="agg-status" :severity="statusSeverity(item)" :value="statusText(item)" />
+                <span class="agg-hit-sites">{{ t('aggregate_search.hit_sites', { n: item.sources.length }) }}</span>
                 <DownloadCapabilityTag :capability="capabilities[item.standard_number]" />
                 <AggregateRankReason :reason="item.rank_reason" :score="item.rank_score" />
               </div>
@@ -322,32 +327,16 @@ async function runSearch(): Promise<void> {
   color: var(--text-secondary);
   font-size: var(--font-size-13);
 }
-.agg-sites-failed {
-  margin-bottom: var(--space-12);
-}
-.agg-site-errors {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding: var(--space-12) var(--space-16);
-  margin-bottom: var(--space-12);
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--ds-radius-md);
-}
-.agg-site-error {
-  color: var(--danger);
+/* 输入形态提示：弱化层级，仅作引导，不抢结果注意力 */
+.agg-query-kind {
+  margin: var(--space-8) 0 0;
+  color: var(--text-dim);
   font-size: var(--font-size-12);
 }
-.agg-site-error strong {
-  color: var(--text-heading);
-}
-.agg-site-error-text {
-  margin-left: var(--space-8);
-}
-.agg-site-elapsed {
-  margin-left: var(--space-8);
+/* 每条结果的命中站点数：多站交叉验证的可视化提示 */
+.agg-hit-sites {
   color: var(--text-dim);
+  font-size: var(--font-size-12);
 }
 .agg-list {
   display: flex;
@@ -422,9 +411,5 @@ async function runSearch(): Promise<void> {
   margin: 0 0 var(--space-12);
   color: var(--text-secondary);
   font-size: var(--font-size-13);
-}
-.agg-empty {
-  padding: var(--space-24) 0;
-  text-align: center;
 }
 </style>

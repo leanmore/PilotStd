@@ -18,10 +18,11 @@ import logging
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from pilotstd.core.std_utils import parse_std_number
+from pilotstd.query.aggregation_input import build_stats, detect_query_input, empty_reason
+from pilotstd.query.aggregation_models import AggregateItem, AggregateResult, SiteOutcome
 from pilotstd.query.aggregation_ranking import (
     CONFIG_SITE_WEIGHTS,
     DEFAULT_SITE_WEIGHTS,
@@ -75,78 +76,6 @@ def _to_int(value: Any, default: int) -> int:
         return int(value)
     except (TypeError, ValueError):
         return default
-
-
-@dataclass
-class SiteOutcome:
-    """单站检索结果摘要（用于可观测性与 UI 的失败可见）。"""
-
-    site: str
-    ok: bool
-    elapsed_ms: int
-    count: int = 0
-    error: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        """转可 JSON 序列化字典。"""
-        return {
-            "site": self.site,
-            "ok": self.ok,
-            "elapsed_ms": self.elapsed_ms,
-            "count": self.count,
-            "error": self.error,
-        }
-
-
-@dataclass
-class AggregateItem:
-    """聚合后的单条标准（同号合并多站来源）。"""
-
-    standard_number: str
-    standard_name: str = ""
-    status: str = ""
-    status_key: str = ""
-    confidence: str = "keyword"
-    sources: list[str] = field(default_factory=list)
-    # 排序可解释性（R7）：rank_score 为加权总分，rank_reason 为机器键（前端三语本地化）
-    rank_score: float = 0.0
-    rank_reason: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        """转可 JSON 序列化字典。"""
-        return {
-            "standard_number": self.standard_number,
-            "standard_name": self.standard_name,
-            "status": self.status,
-            "status_key": self.status_key,
-            "confidence": self.confidence,
-            "sources": list(self.sources),
-            "rank_score": self.rank_score,
-            "rank_reason": self.rank_reason,
-        }
-
-
-@dataclass
-class AggregateResult:
-    """聚合查询结果：是否启用 + 合并条目 + 逐站摘要 + 总耗时。"""
-
-    query: str
-    enabled: bool
-    items: list[AggregateItem] = field(default_factory=list)
-    sites: list[SiteOutcome] = field(default_factory=list)
-    elapsed_ms: int = 0
-    stats: dict[str, int] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, Any]:
-        """转可 JSON 序列化字典（API 响应直接复用）。"""
-        return {
-            "query": self.query,
-            "enabled": self.enabled,
-            "elapsed_ms": self.elapsed_ms,
-            "items": [item.to_dict() for item in self.items],
-            "sites": [site.to_dict() for site in self.sites],
-            "stats": dict(self.stats),
-        }
 
 
 def _dedupe_key(standard_number: str) -> str:
@@ -288,7 +217,14 @@ class AggregationService:
         adapter = self._adapter_for(site)
         started = time.monotonic()
         if adapter is None:
-            return [], SiteOutcome(site=site, ok=False, elapsed_ms=0, error="adapter unavailable")
+            return [], SiteOutcome(
+                site=site,
+                ok=False,
+                elapsed_ms=0,
+                error="adapter unavailable",
+                error_kind="adapter_unavailable",
+                detail="adapter unavailable",
+            )
         try:
             self._throttle(site)
             rows = adapter._search_candidates(query) or []
@@ -300,7 +236,15 @@ class AggregationService:
         except Exception as exc:  # noqa: BLE001 - 单站失败隔离，不影响整体
             elapsed = int((time.monotonic() - started) * 1000)
             logger.warning("aggregate site %s failed: %s", site, exc)
-            return [], SiteOutcome(site=site, ok=False, elapsed_ms=elapsed, error=type(exc).__name__)
+            # `error` 保持旧契约（异常类型名）；`detail` 带消息供站点级明细脱敏后展示
+            return [], SiteOutcome(
+                site=site,
+                ok=False,
+                elapsed_ms=elapsed,
+                error=type(exc).__name__,
+                error_kind="timeout" if isinstance(exc, TimeoutError) else "exception",
+                detail=f"{type(exc).__name__}: {exc}",
+            )
 
     # ── 合并 ──
 
@@ -404,8 +348,15 @@ class AggregationService:
         # 截断到 200 字符（正常标准号/关键词远小于此），并在 API 层同样限制（400/422 可读）。
         query = str(query or "").strip()[:200]
         started = time.monotonic()
+        # 输入形态在检索前识别：`number` 提供规范化编号（精确匹配键），`keyword`/`mixed` 保留原文
+        query_input = detect_query_input(query)
         if not self.enabled:
-            return AggregateResult(query=query, enabled=False)
+            return AggregateResult(
+                query=query,
+                enabled=False,
+                query_kind=query_input.kind,
+                normalized_query=query_input.normalized_query,
+            )
         sites = self._candidate_sites(query, max_sites)
         per_site_timeout = max(0.1, _to_float(self._cfg(CONFIG_PER_SITE_TIMEOUT), 8.0))
         total_budget = max(per_site_timeout, _to_float(self._cfg(CONFIG_TOTAL_BUDGET), 12.0))
@@ -435,6 +386,8 @@ class AggregationService:
                         ok=False,
                         elapsed_ms=int(per_site_timeout * 1000),
                         error="timeout",
+                        error_kind="timeout",
+                        detail="timeout",
                     )
                 )
         finally:
@@ -445,21 +398,16 @@ class AggregationService:
         outcomes.sort(key=lambda o: o.site)
         # 合并顺序固定（按站点名）⇒ 同一查询多次调用时 sources[] 顺序稳定（API 契约可断言）
         batches.sort(key=lambda batch: batch[0])
-        items = self._merge(query, batches, {name: idx for idx, name in enumerate(sites)})
+        # 精确匹配用规范化查询：`number` 形态下大小写/空白变体归一后与结果编号比较
+        items = self._merge(query_input.normalized_query, batches, {name: idx for idx, name in enumerate(sites)})
         # 排序前后对比：旧顺序（合并后置信度/来源数/标准号）→ 新顺序（rank_score/标准号）
         before_order = [item.standard_number for item in items]
         items = self._rank(items)
         after_order = [item.standard_number for item in items]
         elapsed = int((time.monotonic() - started) * 1000)
-        stats = {
-            "sites_total": len(outcomes),
-            "sites_ok": sum(1 for o in outcomes if o.ok),
-            "sites_failed": sum(1 for o in outcomes if not o.ok),
-            "items": len(items),
-            # 排序前后对比（新增可选字段，向后兼容）：位置变化的条目数 + 头部是否易主
-            "rank_moved": sum(1 for old, new in zip(before_order, after_order) if old != new),
-            "rank_top_changed": int(bool(before_order) and before_order[0] != after_order[0]),
-        }
+        # stats 保持旧键并新增 sites_detail；reason 是空结果/部分失败的归因机器键
+        stats = build_stats(outcomes, len(items), before_order, after_order)
+        reason = empty_reason(stats["sites_total"], stats["sites_failed"], stats["items"])
         return AggregateResult(
             query=query,
             enabled=True,
@@ -467,4 +415,7 @@ class AggregationService:
             sites=outcomes,
             elapsed_ms=elapsed,
             stats=stats,
+            query_kind=query_input.kind,
+            normalized_query=query_input.normalized_query,
+            reason=reason,
         )

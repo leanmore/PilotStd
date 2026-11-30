@@ -1,4 +1,34 @@
 # CHANGELOG
+## v0.239.0 (2026-11-30)
+
+### Added
+- **feat(query) 聚合搜索输入形态与站点级明细（颗粒度补强）**：`GET /api/query/aggregate` 响应新增
+  `query_kind`（`number` 标准号精确 / `keyword` 名称关键词 / `mixed` 名称+编号）与
+  `normalized_query`（编号形态规范化后用于精确匹配；keyword/mixed 保留原文），
+  前端搜索框按输入形态提示「精确查询 / 关键词搜索 / 混合」（三语）。
+- **站点级明细**：`stats.sites_detail[]` 逐站给出 `site/ok/count/elapsed_ms/error_kind/error`
+  （失败分类 `timeout`/`adapter_unavailable`/`exception`/`unknown`；错误摘要压缩、凭证打码、截断 160 字符），
+  旧 `sites[]` 与 `stats` 计数键全部保留（纯增量、向后兼容）。
+- **空结果归因**（响应 `reason`）：`all_sites_failed`（全站失败）/`not_found_any`（站点正常但 0 命中）/
+  `partial_sites_failed`（部分失败但有命中）；前端按归因给不同文案与建议，不再把「站点失败」谎报成「未收录」。
+- 前端结果行新增「N 站命中」，既有排序理由（`rank_reason`）与可下载徽标不破坏。
+
+### Tests
+- `tests/test_query_aggregation.py`：形态识别矩阵（number/keyword/mixed、规范化、mixed 原文保留）、
+  `sites_detail` 契约（键集合/count/失败分类/错误脱敏截断）、四种空结果归因、关键词选站逐站命中数，
+  并保留硬预算「不等慢线程」用例（reason 断言 partial_sites_failed）。
+- `tests/test_query_aggregate_api.py`：新字段（`query_kind`/`normalized_query`/`reason`/`sites_detail`）
+  与旧字段兼容、409 未启用语义不变。
+- 前端新增 `web/src/utils/queryKind.test.ts`、`web/src/components/AggregateSitesStatus.test.ts`、
+  `web/src/components/AggregateEmptyState.test.ts`、`web/src/views/AggregateSearchView.granularity.test.ts`
+  （形态提示三语、站点状态摘要/展开、命中站点数、两种空归因文案、partial 提示）。
+
+### Docs
+- `docs/architecture/modules/query.md`：新增「聚合搜索输入形态与站点级明细（2026-11-30）」——
+  形态矩阵、`sites_detail` 契约、归因矩阵、不得回退契约与验证锚点。
+- `docs/plans/2026-11-30-aggregate-input-granularity-analysis.md`：任务包分析（归属/类别/改动面/
+  并行判定/验收/门禁预检）。
+
 ## v0.237.0 (2026-11-30)
 
 ### Fixed
