@@ -23,6 +23,7 @@ from typing import Any
 from pilotstd.i18n import t
 
 from ._credentials import SYSTEM_DEFAULT_USER_ID
+from ._redact import redact_secrets
 from .callback import (
     STATUS_FORBIDDEN,
     STATUS_GONE,
@@ -214,9 +215,10 @@ def _retry(db: Any, log_id: int, channel: str, creds: dict[str, Any]) -> bool:
         logger.warning("notification retry: channel %s send raised: %s", channel, e)
 
     # ④ 真发结果写回同一行（只动 status/error_msg，不臆造 delivery_status 枚举值）
+    # N-05：重投失败同样落 `error_msg`，与首投同一脱敏口径（渠道异常原文可能带凭据）
     db.execute(
         "UPDATE notification_log SET status = ?, error_msg = ? WHERE id = ?",
-        ("success" if ok else "failed", err_msg, log_id),
+        ("success" if ok else "failed", redact_secrets(err_msg), log_id),
     )
     return ok
 

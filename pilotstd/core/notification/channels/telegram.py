@@ -9,6 +9,7 @@ import requests
 
 from pilotstd.i18n import t
 
+from .._redact import redact_secrets
 from ..channel import NotificationMessage
 from ..interaction import ANCHOR_MESSAGE_ID
 
@@ -53,7 +54,7 @@ class TelegramChannel(NotificationChannel):
         self._chat_id = chat_id.strip()
         self._renderer = TelegramRenderer()
         # 错误详情透传给管理层（发送日志记录使用）
-        self.last_error: str = ""
+        self.last_error = ""
         # 去重：记录上次错误信息及时间戳
         self._last_error_key: str = ""
         self._last_error_time: float = 0.0
@@ -128,7 +129,7 @@ class TelegramChannel(NotificationChannel):
                 return True, False
             desc = data.get("description", "")
             self.last_error = t("notification.channel.telegram.send_failed").format(detail=desc)
-            logger.warning("Telegram 通知失败: %s", desc)
+            logger.warning("Telegram 通知失败: %s", redact_secrets(desc))
             return False, False
         except requests.HTTPError as e:
             http_resp = e.response
@@ -162,7 +163,7 @@ class TelegramChannel(NotificationChannel):
                 )
                 desc = body or str(e)
             self.last_error = f"HTTP {code}: {desc}"
-            logger.warning("Telegram send failed: HTTP %s, body=%s", code, body)
+            logger.warning("Telegram send failed: HTTP %s, body=%s", code, redact_secrets(body))
             # 404/401→配置错误（无效/已撤销），不应重试
             # 429/`5xx`→服务端临时故障，退避重试
             if code == 404:
@@ -173,17 +174,17 @@ class TelegramChannel(NotificationChannel):
             elif code == 401:
                 self._log_dedup("Telegram 401 Unauthorized — bot token 鉴权失败，请重新生成 token。")
             else:
-                logger.warning("Telegram HTTP %s: %s", code, e)
+                logger.warning("Telegram HTTP %s: %s", code, redact_secrets(str(e)))
             return False, code == 429 or code >= 500
         except (requests.RequestException, OSError) as e:
             # 网络类异常（连接重置/握手超时/域名解析失败，含网络库错误）属瞬时故障 → 退避重试
             self.last_error = t("notification.channel.telegram.send_exception").format(error=e)
-            logger.warning("Telegram 通知异常: %s", e)
+            logger.warning("Telegram 通知异常: %s", redact_secrets(str(e)))
             return False, True
         except Exception as e:
             # 非网络类异常（如解析/编程错误）重试无意义
             self.last_error = t("notification.channel.telegram.send_exception").format(error=e)
-            logger.warning("Telegram 通知异常: %s", e)
+            logger.warning("Telegram 通知异常: %s", redact_secrets(str(e)))
             return False, False
 
     def _log_dedup(self, msg: str) -> None:
@@ -236,9 +237,12 @@ class TelegramChannel(NotificationChannel):
                 return False
             data = json.loads(resp.content.decode("utf-8"))
         except Exception as e:
-            api_error = t("notification.channel.api_exception").format(method=method, error=e)
+            api_error = redact_secrets(
+                t("notification.channel.api_exception").format(method=method, error=e)
+            )
             self.last_error = api_error
-            logger.warning("%s", api_error, exc_info=True)
+            # N-05：不得带 `exc_info=True`——traceback 里含原始异常文本（请求 URL 含 bot token）
+            logger.warning("Telegram %s 调用异常 (%s): %s", method, type(e).__name__, api_error)
             return False
         if data.get("ok") is True:
             return True

@@ -194,3 +194,24 @@ def build_archive_blocks(data: dict) -> list:
     if failed_block is not None:
         blocks.append(failed_block)
     return blocks
+
+def build_archive_complete_title(data: dict) -> str:
+    """归档完成标题（N-04）：带批次数量或单个对象，避免列表里 1242 行都叫"归档完成"。
+
+    三档取值：单对象（`standard_number` 且 total<=1）→ 对象；有批次 → 本批数量
+    （有失败时带失败数）；无批次（旧/零搬移载荷）→ 原固定标题兜底，保持可读。
+    """
+    total = int(data.get("total") or data.get("count") or 0)
+    failed = int(data.get("failed") or 0)
+    standard_number = str(data.get("standard_number") or "").strip()
+    if standard_number and total <= 1:
+        return t("notification.archive.archive_complete.title.with_object").format(
+            obj=standard_number
+        )
+    if total > 0:
+        if failed > 0:
+            return t("notification.archive.archive_complete.title.with_failure").format(
+                n=total, failed=failed
+            )
+        return t("notification.archive.archive_complete.title.with_count").format(n=total)
+    return t("notification.archive.archive_complete.title")

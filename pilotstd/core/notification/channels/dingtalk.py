@@ -21,6 +21,7 @@ import requests
 
 from pilotstd.i18n import t
 
+from .._redact import redact_secrets
 from ..channel import NotificationMessage
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
@@ -70,7 +71,7 @@ class DingTalkChannel(NotificationChannel):
         self._token = ""
         self._token_expire_at = 0.0
         # 错误详情透传给管理层（发送日志记录使用）
-        self.last_error: str = ""
+        self.last_error = ""
 
     def _sign(self) -> str:
         """钉钉加签：timestamp + secret → HMAC-SHA256 → Base64 → URL encode。"""
@@ -121,7 +122,7 @@ class DingTalkChannel(NotificationChannel):
         except Exception as e:
             # 外层兜底：签名计算或分段循环本身出错（分段内的异常由 `_post_segment_once` 自行处理）
             self.last_error = str(e)
-            logger.warning("钉钉通知异常（分段外层）: %s", e, exc_info=True)
+            logger.warning("钉钉通知异常（分段外层, %s）: %s", type(e).__name__, redact_secrets(str(e)))
             return False
 
     def _send_segment_with_retry(self, url: str, title: str, seg: str) -> bool:
@@ -165,17 +166,17 @@ class DingTalkChannel(NotificationChannel):
                 return True, False
             errmsg = data.get("errmsg") or t("notification.channel.api_unknown_error")
             self.last_error = t("notification.channel.dingtalk.api_failed").format(detail=errmsg)
-            logger.warning("钉钉通知失败: %s", errmsg)
+            logger.warning("钉钉通知失败: %s", redact_secrets(errmsg))
             return False, is_rate_limited("dingtalk", data.get("errcode"), errmsg)
         except (requests.RequestException, OSError) as e:
             # 网络类异常（连接重置/超时/域名解析失败）属瞬时故障 → 可重试
             self.last_error = str(e)
-            logger.warning("钉钉通知异常: %s", e, exc_info=True)
+            logger.warning("钉钉通知异常 (%s): %s", type(e).__name__, redact_secrets(str(e)))
             return False, True
         except Exception as e:
             # 非网络类异常（如 JSON 解析/编程错误）重试无意义
             self.last_error = str(e)
-            logger.warning("钉钉通知异常: %s", e, exc_info=True)
+            logger.warning("钉钉通知异常 (%s): %s", type(e).__name__, redact_secrets(str(e)))
             return False, False
 
     def _send_webhook_text(self, url: str, title: str, rendered: str) -> bool:
@@ -276,23 +277,23 @@ class DingTalkChannel(NotificationChannel):
                     status=resp2.status_code
                 )
                 self.last_error = deliver_error
-                logger.warning("%s", deliver_error)
+                logger.warning("%s", redact_secrets(deliver_error))
                 return False, is_retryable_http_status(resp2.status_code)
             return True, False
         except (requests.RequestException, OSError) as e:
             self.last_error = t("notification.channel.dingtalk.enterprise_send_failed").format(error=e)
             logger.warning(
-                "%s",
-                t("notification.channel.dingtalk.enterprise_send_failed").format(error=e),
-                exc_info=True,
+                "钉钉企业级发送异常 (%s): %s",
+                type(e).__name__,
+                redact_secrets(t("notification.channel.dingtalk.enterprise_send_failed").format(error=e)),
             )
             return False, True
         except Exception as e:
             self.last_error = t("notification.channel.dingtalk.enterprise_send_failed").format(error=e)
             logger.warning(
-                "%s",
-                t("notification.channel.dingtalk.enterprise_send_failed").format(error=e),
-                exc_info=True,
+                "钉钉企业级发送异常 (%s): %s",
+                type(e).__name__,
+                redact_secrets(t("notification.channel.dingtalk.enterprise_send_failed").format(error=e)),
             )
             return False, False
 

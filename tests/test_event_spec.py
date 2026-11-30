@@ -488,6 +488,9 @@ class TestScopeOfThisSubStep(unittest.TestCase):
             # 2026-11-29 抗造防线：`defense_probe_alert` 的契约消费方——校验告警载荷键集与
             # 规格 `payload_keys` 一致、构建器可解析（只读事件声明，不派生文案/渠道）。
             "tests/test_defense_probe.py",
+            # 2026-12-01 N-02：批量完成事件改为多级别后，用例需读取 `levels` 闭集断言
+            # "3 个事件已声明 info/warning/error 全级别"（只读级别声明，不派生文案/渠道）。
+            "tests/test_notification_level_matrix.py",
         }
         self_relative = SPEC_FILE.relative_to(ROOT).as_posix()
         this_file = Path(__file__).resolve().relative_to(ROOT).as_posix()

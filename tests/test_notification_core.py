@@ -309,7 +309,8 @@ class TestMessageBuilders(unittest.TestCase):
         msg = self.mixin._build_normalize_complete_message({
             "total": 10, "success": 9, "failed": 1,
         })
-        self.assertEqual(msg.level, "info")
+        # N-02（2026-12-01）：有失败时级别至少 warning，"完成"不再吞掉失败
+        self.assertEqual(msg.level, "warning")
 
     def test_scan_complete(self):
         msg = self.mixin._build_scan_complete_message({

@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from pilotstd.i18n import t
 
+from .._redact import redact_secrets
 from ..channel import NotificationMessage
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
@@ -128,8 +129,31 @@ class NotificationChannel(ABC):
     """通知渠道抽象基类。"""
 
     def __init__(self) -> None:
-        # 错误详情透传：发送失败时由子类填充具体原因供管理层读取
-        self.last_error: str = ""
+        # 错误详情透传：发送失败时由子类填充具体原因供管理层读取。
+        # N-05：赋值即走 property setter（统一脱敏）；保留赋值形式也满足 G-011
+        # 「本文件内 self.last_error 有定义」的静态属性完整性检查。
+        self.last_error = ""
+
+    @property
+    def last_error(self) -> str:
+        """最近一次失败原因（**写入即脱敏**，见 `_redact.redact_secrets`）。
+
+        N-05（安全，2026-12-01）：四家渠道的失败原因来自 `requests`/`urllib` 异常，
+        其字符串常带完整请求 URL（Telegram bot token、企微 corpsecret、钉钉 access_token）。
+        这些值会进 `notification_log.error_msg`、投递告警正文与应用日志。
+        把脱敏集中到属性 setter ⇒ 所有渠道、未来新渠道、测试替身的任意赋值路径都覆盖；
+        不可写普通属性，否则某个渠道 `self.last_error = str(e)` 就会把凭据写进库。
+        """
+        return getattr(self, "_last_error", "")
+
+    @last_error.setter
+    def last_error(self, value: object) -> None:
+        self._last_error = redact_secrets(value)
+
+    @last_error.deleter
+    def last_error(self) -> None:
+        # 兼容历史测试「删除属性模拟未初始化渠道」的用法（`del ch.last_error`）
+        self._last_error = ""
 
     # ── 统一重试驱动（各家 send() 复用，避免"只有 telegram 会重试"）──
 

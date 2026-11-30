@@ -9,6 +9,7 @@ from urllib.request import ProxyHandler, Request, build_opener, urlopen
 
 from pilotstd.i18n import t
 
+from .._redact import redact_secrets
 from ..channel import NotificationMessage
 
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
@@ -100,7 +101,7 @@ class WechatChannel(NotificationChannel):
         self._token = ""
         self._token_expire_at = 0.0
         # 错误详情透传给管理层（发送日志记录使用）
-        self.last_error: str = ""
+        self.last_error = ""
 
     @property
     def _app_configured(self) -> bool:
@@ -205,7 +206,7 @@ class WechatChannel(NotificationChannel):
                 body = json.loads(resp.read().decode("utf-8"))
         except Exception as e:
             self.last_error = str(e)
-            logger.warning("企业微信应用消息异常: %s", e, exc_info=True)
+            logger.warning("企业微信应用消息异常 (%s): %s", type(e).__name__, redact_secrets(str(e)))
             return False, True
         errcode = int(body.get("errcode", -1))
         if errcode == 0:
@@ -341,7 +342,12 @@ class WechatChannel(NotificationChannel):
                     logger.debug("错误响应体读取失败: %s", read_exc)
             # 透传具体错误描述
             self.last_error = f"{e}: {body}" if body else str(e)
-            logger.warning("企业微信通知异常: %s, body=%s", e, body, exc_info=True)  # i18n-allow: 内部运维日志
+            logger.warning(
+                "企业微信通知异常 (%s): %s, body=%s",  # i18n-allow: 内部运维日志
+                type(e).__name__,
+                redact_secrets(str(e)),
+                redact_secrets(body),
+            )
             # HTTP 429/`5xx` 或网络类异常（无 HTTPError 即连接/超时类）⇒ 可重试
             return False, is_retryable_http_status(status) if status else True
 

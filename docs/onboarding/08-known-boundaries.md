@@ -37,6 +37,8 @@
 | 26 | **monitor 实时路径：旧目录正常、新目录不触发** | 已知限制（2026-11-15） | 572 文件写入既有目录 → 572 事件触发；12:29 后新建 TSG 目录（33 文件）→ 零触发（推断新目录未建 watch）。新目录投放必须 `docker compose restart` 走补扫（mtime>watermark）；旧目录可实时。修复见 A-44 |
 | 27 | **通知内容颗粒度**（单标准逐条发 / 公告同义双发 / 每日空扫描 / 投递失败链式告警） | 已修复（2026-11-29，v0.222.0） | 批级汇总 1 条；公告 summary/complete 分工（complete 只发新增/异常）；`scan_empty` 默认抑制且留痕；投递失败按「渠道+错误类型」1 小时聚合 + 恢复通知。见 #9 详述 |
 | 28 | **高价值通知 `body` 为空**（正文细节只在 blocks） | 已修复（2026-11-29，v0.232.0） | 10 类事件生产实测 body 100% 为空（日志/导出一片空白）；构建出口统一 `ensure_body` 从 blocks 生成 ≤6 行正文，落库出口兜底；颗粒度与防打扰概念在用户指南 §五 分开定义。见 #9 详述 |
+| 29 | **投递失败 `error_msg` 含渠道凭据明文**（`notification_log.error_msg` 现存 `https://api.telegram.org/bot<token>/...`、webhook URL `key=`/`corpsecret=` 片段） | 已修复（2026-12-01，v0.242.0） | 落库/正文/应用日志出口统一经 `_redact.redact_secrets` 掩码 bot token / webhook key / corpsecret / access_token / Authorization；主机名/HTTP 码保留可排障；**已泄漏 token 需轮换（安全处置，用户决定时机）**；边界见文末「通知错误文本脱敏边界」 |
+| 30 | **通知 `level` 未落库 / 有失败仍发 info / 标题无对象** | 已修复（2026-12-01，v0.242.0） | v79 给 `notification_log` 加 `level` 列并落真实业务级别；`archive_complete`/`normalize_complete`/`announcement_fetch_complete` 按失败语义升 warning/error（全失败 error）；标题带数量/对象。**历史 level 为迁移保守回填值，不可用于统计断言** |
 
 ---
 
@@ -891,3 +893,45 @@ body-fallback 渠道读 `msg.body` ⇒ 用户只看到标题。
 - **上限仍为 ≤6 行 / ≤2000 字符**：剥离后若仍超限按既有 `truncate_body` 截断（另附「另有 N 行明细」），
   完整明细在 blocks 与通知日志详情里，不在 body。
 
+### 通知错误文本脱敏边界（2026-12-01，v0.242.0 · N-05）
+
+**为什么做**：生产 `notification_log.error_msg` 出现渠道凭据明文——`requests`/
+`urllib` 的网络异常字符串包含完整请求 URL（Telegram `bot<id>:<token>`、企微 webhook
+`?key=`、钉钉 `?access_token=`、飞书 `/hook/<uuid>`），此前被原样落库并在渠道日志里
+带 traceback 打出。
+
+**脱敏口径（只掩凭据本体，不牺牲可排障性）**：`redact_secrets()` 掩码
+① `/bot<id>:<token>` → `/bot***`；② URL 查询串 `key/access_token/corpsecret/secret/
+token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authorization` 头与
+裸 `Bearer <token>`；④ `corpsecret=/access_token=/bot_token=/webhook_url=` 等 KV 形式；
+⑤ URL 内嵌 basic auth；⑥ 飞书 `/hook/<uuid>`。**协议/主机/路径/HTTP 状态码/错误描述
+全部保留**（例：`HTTP 404 ... url: https://api.telegram.org/bot***/sendMessage`）。
+
+**覆盖出口**（同批接线，均为**落库/透出前**一次性处理）：
+- `NotificationOps.log()`：`error_msg` 与通知正文（正文兜底 `ensure_body` 也可能带异常原文）；
+- `NotificationOps.update_log_fields()`：占位行结果回填；
+- `_dispatcher.send_now()`：渠道 `last_error` + except 兜底异常两条路径；
+- `callback_service._retry()`：用户点“重投”后的失败回写；
+- `_suppression_queue.release()`：静音补发失败写 `notification_queue.error_msg`；
+- 四家渠道基类 `NotificationChannel.last_error` 改为 **property setter 统一脱敏**
+  （任何渠道/未来渠道/测试替身的赋值路径都覆盖）；渠道日志不再用 `exc_info=True`
+  输出原始 traceback（traceback 里的异常文本同样含 URL）；
+- 构建器把 `error` 载荷写进 blocks/正文的路径（`auto_backup`/`worker_error`/
+  `task_execution_failed`/`archive_failed` 等）逐处过 `redact_secrets`；
+- `_format_utils.do_test_send()`：测试连接的异常文本会原样回前端，同样脱敏。
+
+**不要误判 / 不覆盖项**：
+- `notification_log.failed_items[].error_message` **仍存原始报文**（排障需要，且同权限 DB 内）；
+  对外透出由 `GET .../failed-items` 的 `redact_message()` 收敛——**“落库存真、展示脱敏”**只适用
+  这一列，`error_msg`/正文/日志是**落库前即脱敏**。
+- `trust_ip_update` 的 `title`/`body` 是**外部预格式化内容直出**，不做整段脱敏（脱敏会改变用户
+  意图的展示文本）；如未来该载荷来自异常文本，需在生产侧先脱敏。
+- `desktop` 渠道没有 `error_msg` 落库路径（本地托盘气泡无投递日志），其**通知正文**受同一
+  正文出口约束；不存在“桌面失败原因泄漏到 DB”的路径。
+- 其他模块（`manager/`、`download/`）若自行 `logger.exception` 渠道异常，不在本次通知出口
+  覆盖内；`tests/test_log_redaction.py` 的静态扫描仍是第二道防线。
+- **已泄漏的历史 token 必须轮换**：脱敏只止血新数据，历史行/已导出文件/告警正文里的旧值
+  仍在；轮换时机与影响面属安全处置决策（本批不自动改生产凭据）。
+- 验收：`tests/test_notification_error_redaction.py`（四渠道异常 + 落库/日志出口 + 函数级矩阵）；
+  生产新失败行抽查 SQL：`SELECT COUNT(*) FROM notification_log WHERE error_msg LIKE '%bot%:%'`
+  应为 0（迁移前旧行不计）。

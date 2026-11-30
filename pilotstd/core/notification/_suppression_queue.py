@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Callable
 
 from . import _json_codec
+from ._redact import redact_secrets
 from .channel import NotificationMessage
 from .specs import specs_to_jsonable
 
@@ -201,8 +202,9 @@ class SuppressionQueue:
                 self._db.execute("UPDATE notification_queue SET status='sent' WHERE id=?", (row["id"],))
             except Exception as e:
                 failures.append(str(e))
+                # N-05：补发失败原因落 `notification_queue.error_msg`，与 notification_log 同口径脱敏
                 self._db.execute(
                     "UPDATE notification_queue SET status='failed', error_msg=? WHERE id=?",
-                    (str(e), row["id"]),
+                    (redact_secrets(str(e)), row["id"]),
                 )
         return len(rows), failures

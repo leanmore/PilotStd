@@ -226,6 +226,17 @@ Handler 通过构造函数显式注入依赖，所有方法通过 `self._handler
 > （新字段优先，非并集）；为空 ⇒ 回退 `events`——这条回退路径是第 1 层回滚开关（`NOTIFY_REDESIGN_STAGE=3`）的技术前提。
 > 回滚：应用层开关回退阶段 3（无需改代码）；数据层靠迁移前全表快照恢复（禁改已执行迁移，P-106）。
 
+> **v79 通知日志级别落库**（2026-12-01，颗粒度批次2 · N-01）：`notification_log` 新增
+> `level TEXT NOT NULL DEFAULT 'info'`（迁移 `_migrate_v79_notification_log_level.py`，
+> `CURRENT_SCHEMA_VERSION` 78 → 79）。此前日志表无 `level` 列，`GET /api/notification/logs`
+> 只能按"事件声明级别唯一 → 类别名映射 → info"反推，多级别事件（如 `batch_query_summary` /
+> `archive_complete`）的真实级别不可还原。写入端 `NotificationOps.log` 现落 `msg.level`；
+> 读侧 `_level_of()` **优先读列**、列缺失/为空时才回退规格派生。历史行由迁移**保守回填**
+> （唯一级别事件/类别名给真实级别，多级别事件一律 `info`）——历史 level 属推断值，
+> **不可用于统计断言**。**不加索引**：读路径按 `sent_at` 过滤，无按 level 过滤的查询。
+> 同批（N-05）在 `error_msg`/正文/日志出口统一脱敏渠道凭据，边界见
+> `docs/onboarding/08-known-boundaries.md`。
+
 **下载进度**：`favorite_downloads` 为事实来源，`status` 取值 `pending/downloading/archiving/done/failed/abandoned`（6 值全集；"采标跳过"等业务终态也落 `abandoned`，不入 `skipped`）。
 
 **API 端点**：

@@ -140,7 +140,7 @@ _UNIQUE_EVENT_LEVELS: dict[str, str] = {
 
 
 def _business_level(event_type: str, notify_event: str = "") -> str:
-    """业务级别：渠道投递成功不代表任务成功（列表与分布接口共用同一口径）。
+    """业务级别的**兜底推导**：优先读 `level` 列，列缺失/为空时才用本函数。
 
     **修复背景（D7-3）**：旧实现只拿 `event_type` 与 `security_alert`/`task_failure`
     两个**类别名**比较，而非聚合行的 `event_type` 是**真实事件名**（如 `download_failed`）
@@ -150,8 +150,10 @@ def _business_level(event_type: str, notify_event: str = "") -> str:
     2. 类别名映射（优先 `notify_event`；兼容旧行 `event_type` 本身就是类别名）；
     3. 其余 `info`。
 
-    已知边界：多级别事件（同一事件按分支产生 info/warning/error）的真实级别**未落库**
-    （`notification_log` 无 level 列），只能落到第 2 步的类别映射；彻底修复需加列迁移。
+    **N-01（2026-12-01）**：`notification_log.level` 列已随 v79 落库（写入端
+    `NotificationOps.log` 落 `msg.level`），列表/分布接口优先读列（`_level_of`）。
+    本函数仅用于**旧库（未迁移）/旧行为空**的兼容回退——多级别事件的历史行在列里是
+    迁移时的保守值（见 `_migrate_v79_notification_log_level.py`），不再依赖本函数猜。
     """
     declared = _UNIQUE_EVENT_LEVELS.get(event_type or "")
     if declared:
@@ -162,6 +164,14 @@ def _business_level(event_type: str, notify_event: str = "") -> str:
         if name == "task_failure":
             return "error"
     return "info"
+
+
+def _level_of(row: Any) -> str:
+    """取一行的业务级别：**优先 `level` 列**（N-01），空/列缺失时回退事件规格派生。"""
+    stored = str(row.get("level") or "").strip()
+    if stored:
+        return stored
+    return _business_level(row.get("event_type") or "", row.get("notify_event") or "")
 
 
 @router.get("/api/notification/logs", response_model=NotificationLogPageResponse)
@@ -218,8 +228,8 @@ def get_logs(
                 "standard_number": r["standard_number"],
                 "status": r["status"],
                 # 投递状态与业务级别分开：安全告警/任务失败即使渠道投递成功也标 warning/error。
-                # D7-3：非聚合行的 `event_type` 是真实事件名，必须连同 `notify_event` 一起判定。
-                "level": _business_level(r["event_type"], r.get("notify_event") or ""),
+                # N-01：优先读落库列（`level`），旧库/旧行为空时才按事件规格派生（`_level_of`）。
+                "level": _level_of(r),
                 "error_msg": r["error_msg"],
                 "sent_at": r["sent_at"],
                 "is_read": r.get("is_read", 0),
@@ -377,20 +387,31 @@ def get_log_level_distribution(
     try:
         from collections import Counter
 
-        rows = nmgr.ops._db.fetchall(  # noqa: SLF001 - ops 无公开的分布接口
-            # D7-3：`notify_event` 参与 level 判定（只有 event_type 会恒 info）
-            "SELECT event_type, notify_event FROM notification_log WHERE sent_at >= datetime('now', ?)",
-            (f"-{days} days",),
-        )
-        dist = Counter(_business_level(r["event_type"], r.get("notify_event") or "") for r in rows)
+        db = nmgr.ops._db  # noqa: SLF001 - ops 无公开的分布接口
+        # N-01：优先读 `level` 列；旧库（v79 未迁移/测试最小库）没有列时回退旧查询，
+        # 保持"列缺失 → 事件规格派生"的兼容口径（不得因缺列把整个端点打 500）。
+        try:
+            rows = db.fetchall(
+                "SELECT event_type, notify_event, level FROM notification_log "
+                "WHERE sent_at >= datetime('now', ?)",
+                (f"-{days} days",),
+            )
+        except Exception:  # noqa: BLE001 - 老库缺 level 列属预期兼容分支
+            rows = db.fetchall(
+                "SELECT event_type, notify_event FROM notification_log "
+                "WHERE sent_at >= datetime('now', ?)",
+                (f"-{days} days",),
+            )
+        dist = Counter(_level_of(r) for r in rows)
         by_event = Counter(r["event_type"] for r in rows)
         return {
             "days": days,
             "total": len(rows),
-            # level 口径与 /logs 列表完全一致（同一 _business_level 函数）
+            # level 口径与 /logs 列表完全一致（同一 `_level_of` 函数：列优先、规格派生兜底）
             "by_level": dict(sorted(dist.items())),
             "by_event_type": dict(by_event.most_common(50)),
             "level_rule": {
+                "stored_level": "notification_log.level (v79+, real level written by producer)",
                 "security_alert": "warning",
                 "anomaly_alert": "warning",
                 "task_failure": "error",

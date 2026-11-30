@@ -19,6 +19,7 @@ from pilotstd.i18n import t
 from ._builders_batch import build_failed_items_block
 from ._builders_common import _std_label
 from ._format_utils import translate_error_message
+from ._redact import redact_secrets
 from .blocks import (
     KeyValueBlock,
     NotificationBlock,
@@ -132,7 +133,7 @@ def _build_query_failed_message(data: dict) -> NotificationMessage:
     blocks: list[NotificationBlock] = [
         TextBlock(
             text=t("notification.query.query_failed.body").format(
-                standard_number=_std_label(std_no, std_name), error=error
+                standard_number=_std_label(std_no, std_name), error=redact_secrets(error)
             )
         ),
         TextBlock(text=t("notification.query.query_failed.body.advice")),
@@ -210,7 +211,9 @@ def _build_archive_failed_message(data: dict) -> NotificationMessage:
     count = data.get("count", 0)
     error = data.get("error", t("notification.common.unknown_error"))
     blocks: list[NotificationBlock] = [
-        TextBlock(text=t("notification.archive.archive_failed.body").format(count=count, error=error))
+        TextBlock(text=t("notification.archive.archive_failed.body").format(
+                count=count, error=redact_secrets(error)
+            ))
     ]
     std_no = data.get("standard_number") or ""
     if std_no:

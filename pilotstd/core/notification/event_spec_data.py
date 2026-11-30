@@ -197,7 +197,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
     # ── 规范化（2）──
     EventSpec(key="normalize_complete", notify_event="batch_summary", content_type="text", task_kind="normalize",
         builder_ref="pilotstd.core.notification._builders_batch:_build_normalize_complete_message",
-        i18n_category="notification.archive", default_channels=(), levels=("info",),
+        i18n_category="notification.archive", default_channels=(), levels=("info", "warning", "error"),
         module_key="notification.module.normalize", trigger_file="pilotstd/manager/facade/_organize.py",
         payload_keys=frozenset({"failed", "failed_items", "success", "total"}), security=False, branch_by=None,
         subscribable=True,
@@ -220,7 +220,7 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
     # ── 归档（3）──
     EventSpec(key="archive_complete", notify_event="batch_summary", content_type="list", task_kind="organize",
         builder_ref="pilotstd.core.notification._builders_system:_build_archive_complete_message",
-        i18n_category="notification.archive", default_channels=("wechat",), levels=("info",),
+        i18n_category="notification.archive", default_channels=("wechat",), levels=("info", "warning", "error"),
         module_key="notification.module.archive", trigger_file="pilotstd/manager/facade/_organize.py",
         # 2026-10-05 B1-3：按**实现**对齐——`_organize.py::archive_standards` 实际只传
         # `count` / `directories` / category_stats
@@ -283,8 +283,8 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
     # ── 公告抓取（4）──
     EventSpec(key="announcement_fetch_complete", notify_event="user_activity", content_type="list",
         task_kind="announce_fetch",
-        builder_ref="pilotstd.core.notification._builders_batch:_build_announcement_fetch_complete_message",
-        i18n_category="notification.announce", default_channels=("wechat",), levels=("info",),
+        builder_ref="pilotstd.core.notification._builders_announce:_build_announcement_fetch_complete_message",
+        i18n_category="notification.announce", default_channels=("wechat",), levels=("info", "warning", "error"),
         module_key="notification.module.announce", trigger_file="docker/api/announce.py",
         # 2026-11-29 通知颗粒度 P0-2：与 `announce_fetch_summary` 分工——
         # summary 只带逐站计数；本事件只带**新增/异常**（新增公告标题 + 失败站点）。

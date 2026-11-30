@@ -9,6 +9,7 @@ import logging
 from pilotstd.i18n import t
 
 from ._format_utils import translate_error_message
+from ._redact import redact_secrets
 from .blocks import (
     KeyValueBlock,
     NotificationBlock,
@@ -74,17 +75,27 @@ def _build_archive_complete_message(data: dict) -> NotificationMessage:
     结构块与日志正文统一由 `_builders_archive` 生成（同源口径，正文 ≤6 行）：
     统计行（本批/成功/失败/跳过）→ 失败标准号 top3 → 耗时 → 分类统计 → 归档目录
     → 失败明细表（4 列完整信息，不再只列标准号）。
+
+    N-02（2026-12-01）：级别按失败语义判定（全失败 error / 部分失败 warning / 无失败 info）。
     """
-    from ._builders_archive import build_archive_blocks, build_archive_complete_body
+    from ._builders_archive import (
+        build_archive_blocks,
+        build_archive_complete_body,
+        build_archive_complete_title,
+    )
+    from ._builders_common import batch_level
 
     category_stats = data.get("category_stats") or {}
     directories = data.get("directories") or []
-    blocks: list[NotificationBlock] = build_archive_blocks(data)
+    blocked = build_archive_blocks(data)
+    # 失败数取「计数」与「明细条数」的较大值（旧载荷可能只给其一）
+    failed = max(int(data.get("failed", 0) or 0), len(data.get("failed_items", []) or []))
+    success = int(data.get("success", data.get("count", 0)) or 0)
     return NotificationMessage(
-        title=t("notification.archive.archive_complete.title"),
-        blocks=blocks,
+        title=build_archive_complete_title(data),
+        blocks=blocked,
         body=build_archive_complete_body(data, category_stats, directories),
-        level="info",
+        level=batch_level(success, failed),
         standard_number=data.get("standard_number"),
         event_type="archive_complete",
         link=_make_link(data.get("standard_number")),
@@ -126,7 +137,7 @@ def _build_auto_backup_message(data: dict) -> NotificationMessage:
     blocks = [
         TextBlock(
             text=t("notification.system.auto_backup.body.error").format(
-                err=data.get("error", t("notification.common.unknown_error"))
+                err=redact_secrets(data.get("error", t("notification.common.unknown_error")))
             )
         )
     ]
@@ -199,15 +210,19 @@ def _build_announcement_check_complete_message(data: dict) -> NotificationMessag
 
 
 def _build_fallback_message(event_type: str, data: dict) -> NotificationMessage:
-    """兜底构建器：未知事件类型（正常不触发，防御性）。"""
+    """兜底构建器：未知事件类型（正常不触发，防御性）。
+
+    N-04：标题带事件名（如 `未分类通知：scan_finished_v2`），否则日志列表无法区分未知事件。
+    """
+    raw_event = str(data.get("event_type") or event_type or "unknown")
     blocks: list[NotificationBlock] = [
-        TextBlock(text=t("notification.fallback.body.event_type").format(t=data.get("event_type", "unknown")))
+        TextBlock(text=t("notification.fallback.body.event_type").format(t=raw_event))
     ]
     if data:
         # 不直接 str(data)：未知事件的原始 `dict` 会把内部键名泄露到用户通知
         blocks.append(TextBlock(text=t("notification.fallback.body.details_omitted")))
     return NotificationMessage(
-        title=t("notification.fallback.title"),
+        title=t("notification.fallback.title.with_event").format(event=redact_secrets(raw_event)),
         blocks=blocks,
         level="info",
         event_type=event_type,
@@ -220,7 +235,9 @@ def _build_image_update_available_message(data: dict) -> NotificationMessage:
     if data.get("error"):
         blocks: list[NotificationBlock] = [
             TextBlock(
-                text=t("notification.system.image_update_available.body.error").format(e=data["error"])
+                text=t("notification.system.image_update_available.body.error").format(
+                    e=redact_secrets(data["error"])
+                )
             )
         ]
         return NotificationMessage(
@@ -293,9 +310,9 @@ def _build_worker_error_message(data: dict) -> NotificationMessage:
         TextBlock(text=t("notification.system.worker_error.body.worker").format(worker=worker)),
     ]
     if error:
-        blocks.append(TextBlock(text=t("notification.common.error").format(e=error)))
+        blocks.append(TextBlock(text=t("notification.common.error").format(e=redact_secrets(error))))
     if data.get("traceback"):
-        blocks.append(TextBlock(text=data["traceback"]))
+        blocks.append(TextBlock(text=redact_secrets(data["traceback"])))
     return NotificationMessage(
         title=t("notification.system.worker_error.title"),
         blocks=blocks,
@@ -336,7 +353,9 @@ def _build_announcement_fetch_failed_message(data: dict) -> NotificationMessage:
         title=t("notification.announce.announcement_fetch_failed.title"),
         blocks=[
             TextBlock(
-                text=t("notification.announce.announcement_fetch_failed.body").format(source=source, error=error)
+                text=t("notification.announce.announcement_fetch_failed.body").format(
+                    source=source, error=redact_secrets(error)
+                )
             )
         ],
         level="error",

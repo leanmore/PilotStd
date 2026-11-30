@@ -46,7 +46,8 @@ class _Db:
                 task_id TEXT, notify_event TEXT, content_type TEXT, task_context TEXT,
                 actions TEXT, callback_data TEXT, attachments TEXT,
                 channel_message_ids TEXT, task_kind TEXT,
-                failed_items TEXT NOT NULL DEFAULT '[]'
+                failed_items TEXT NOT NULL DEFAULT '[]',
+                level TEXT NOT NULL DEFAULT 'info'
             );
             CREATE TABLE users (
                 id INTEGER PRIMARY KEY, username TEXT, password_hash TEXT, salt TEXT,
