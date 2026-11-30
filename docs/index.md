@@ -57,3 +57,8 @@
 | [plans/2026-11-29-adapter-contract-snapshots.md](plans/2026-11-29-adapter-contract-snapshots.md) | 6 站解析契约方案、fixture 生成方式、失败信号、维护流程、遗留风险 | 站点改版排查 / 扩容契约覆盖 |
 | [reference/fixture-schema.md](reference/fixture-schema.md) | 适配器 fixture 约定（单条样本 + 整页/整响应壳两种） | 开发或修改适配器、改 fixture |
 
+## 生产验收记录（2026-11-30）
+
+| 文档 | 内容 | 适用场景 |
+|---|---|---|
+| [ops/2026-11-30-production-acceptance-v232-v235.md](ops/2026-11-30-production-acceptance-v232-v235.md) | v0.232→v0.235 生产只读验收：版本/schema、A-27 菜单真机、通知正文颗粒度前后基线、聚合与能力表、Web 包证据、461 处数据修复 dry-run 结论 | 发版验收 / 复盘 / 运维交接 |
