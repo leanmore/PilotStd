@@ -1773,3 +1773,27 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - **遗留**：逐站明细只在合并后 blocks / 详情里可见（摘要按用户裁定只保留一条语义段）；
   `announce_fetch_summary` 的 `total_count` 口径是"各站抓取计数之和"，与检查汇总的
   `total_announcements`（窗口内新公告数）可能不同——聚合摘要优先展示检查汇总那条，另一条的数值仍在其 blocks 中。
+
+## 2026-11-30 数据完整性 remediation（fix(monitor)，v0.234.0）
+
+- **取证（只读）**：生产 v0.232 周巡检 461 处告警，经 admin 只读 SQL 端点 `POST /query`
+  （全部 SELECT/PRAGMA）拉取报告 + `file_index` 786 行 + 近 30 天 `matched=1` 窗口 844 行
+  （含 `superseded_by`）+ `favorite_downloads` 140 行（done 93）等快照，落本地复算。
+  明细与证据：`docs/ops/2026-11-30-data-integrity-remediation.md`。
+- **结论**：450 公告类 = 273 分部命名差异 + 159 新版未下载 + 17 被代替号命中（均为 checker 与
+  matcher 口径漂移导致的误报）+ **1 真漂移**；10 收藏路径无效 = `local_path` 写入时快照未随
+  `file_index` 改名回填（10/10 有唯一索引文件）；1 孤儿引用 = v72 去重删行未改指收藏/下载引用
+  （2074014 → 存活 2074035）；库体积 268.45 MB 主要来自两张迁移列级备份（观察项）。
+- **改动**：`monitor/reconcile_checks.py` 4b 判据对齐 `announcement/matcher.py`
+  （代号归一 + 编号，含 `superseded_by` 回退，part/year 不参与）；新增
+  `scripts/ops/data_reconcile_repair.py`（默认 dry-run，`--apply` 需 `--yes` 且单事务 + 审计 + 幂等；
+  A 类改指唯一索引路径、B 类双表同事务改指存活公告行、C 类 only-observe）；新增
+  `tests/ops/test_data_reconcile_repair.py` 与 4b 口径测试。本 lane 未执行 apply、未新增 API 写端点。
+- **验证**：`python -m pytest tests/ops/test_data_reconcile_repair.py tests/test_monitor_data_reconcile.py -q`
+  18 passed；影子库（只读快照重建，未入仓）干跑输出 `修复计划 11 项 / 未决 0 / 观察 checked=844 drift=1`；
+  `bash scripts/check_all.sh --fast --guards --local` 与 `--ci` 全绿（见提交说明）。
+- **回滚**：checker 代码可 revert；A/B 类数据修复的 before/after 在 `audit_logs.detail` 与 `--json`
+  计划文件中，可按 old 值逐条回写；本 lane 未改 schema、未删数据。
+- **遗留**：去重迁移/重解析链路缺引用保护、归档改名缺 `favorite_downloads.local_path` 回填；
+  `GB/T 713.7-2023` 索引行消失原因待人工确认；两张备份表删除待用户确认。
+

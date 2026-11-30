@@ -835,3 +835,26 @@ body-fallback 渠道读 `msg.body` ⇒ 用户只看到标题。
 - **日志/审计红线**：`tests/test_log_redaction.py` 静态扫描 `docker/api` + `core/config` +
   `core/notification` + `manager` 层；新增日志若带 `password/token/secret/api_key/webhook`
   变量即红（`t("静态键")` 文案豁免）。审计 detail 只允许键名/渠道名/来源 IP。
+
+### 对账告警口径边界（2026-11-30，v0.234.0）
+
+2026-11-30 周巡检告警 461 处，只读取证后 449 处是 checker 与 matcher 的**口径漂移**，不是数据不一致：
+
+- **`announcement_record.matched=1` 的语义**：由 `announcement/matcher.py::_find_in_file_index` 写入，
+  它按 `logical_code IN (变体) AND number=?` 匹配——**不比分部号**，且同年份不存在时回退到同编号
+  任意年份（"发现新版"路径），`replaces_code` 命中（被代替号）也算 `matched=1`。因此 `matched=1`
+  只承诺"同代号同编号的标准在索引里有"，**不承诺公告那一版/那个分部已入库**。
+- **组 4b 判据已对齐 matcher**（`monitor/reconcile_checks.py`）：代号归一 + 编号命中即算有对应，
+  另含 `superseded_by` 被代替号回退；`part`/`year` 不再参与。旧精确键口径会把「分部命名差异
+  （GB 4053.3 vs 索引 GB 4053）」「新版尚未下载（GB/T 7607-2026 vs 索引 2010 版）」「被代替号命中」
+  误报成索引丢失，且掩盖真实信号（2026-11-30 生产：450 → 1）。
+- **`favorite_downloads.local_path` 是"写入时快照"**：下载链路把当时的 `file_index.file_path` 写进
+  收藏表；之后扫描/归档按 `core/file_utils.normalize_std_filename`（NFKC 全角转半角、压缩空白）改名
+  时**不会回填**收藏表，所以 `done` 行的 `local_path` 可能指向旧文件名（文件本体仍在库）。
+  修法与边界见 `docs/ops/2026-11-30-data-integrity-remediation.md`。
+- **去重迁移会留孤儿引用**：`db/_migrate_v72_announcement_dedupe.py` 删重复公告行时不检查/不改指
+  `favorite_downloads.record_id` / `user_favorites.record_id`（生产 1 例：2074014 → 存活行 2074035）。
+  外键声明仍在，但历史迁移连接未启用外键时会静默放过；后续去重/重解析需加引用保护。
+- **离线修复脚本不自动删除**：`scripts/ops/data_reconcile_repair.py` 默认干跑，`--apply` 需 `--yes`；
+  只做"改指到已存在对象"，不改 `status`、不删行；周巡检的 `--fix-safe` 仍是唯一自动修复入口。
+

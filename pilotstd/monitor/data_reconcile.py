@@ -9,7 +9,9 @@
 3. `favorite_downloads` ↔ 终态：`done` 行缺 `local_path` 或路径悬空 / 孤儿公告引用 /
    `pending|failed` 行长期停滞；
 4. `announcement_record` ↔ `file_index`（仅最近 `lookback_days` 天、最多
-   `announce_scan_limit` 行）：`matched=1` 的标准在索引中已无对应 / 标准号无法解析。
+   `announce_scan_limit` 行）：`matched=1` 的标准在索引中已无对应（判据与写入 `matched` 的
+   `announcement.matcher._find_in_file_index` **同口径**：代号归一 + 同编号，另含被代替号回退；
+   分部号/新版年代号差异不算漂移）/ 标准号无法解析。
 
 ## 安全边界
 

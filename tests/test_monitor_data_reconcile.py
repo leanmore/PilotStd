@@ -203,6 +203,71 @@ def test_detects_each_relation_group(tmp_path) -> None:
     assert report["severity"] == "warning"
 
 
+# ── 组 4b 判定口径：必须与写入 `matched=1` 的 matcher 同口径 ─────────────────
+# 2026-11-30 生产取证：旧口径（代号+编号+分部+年份精确相等）把 450/844 判成"索引已无对应"，
+# 其中 273 处是分部号命名差异、159 处是新版未下载、17 处是被代替号命中、1 处疑似真实索引丢失。
+
+
+def _announce_group(db: Database) -> dict:
+    report = run_reconcile(db=db, cfg=_FakeCfg())
+    return _groups(report)[GROUP_ANNOUNCE_MISSING_FILE]
+
+
+def _insert_matched_announce(db: Database, standard_number: str, superseded_by: str = "") -> None:
+    db.execute(
+        "INSERT INTO announcement_record (source_site, pid, standard_number, fetched_at, matched, superseded_by)"
+        " VALUES ('s', ?, ?, datetime('now'), 1, ?)",
+        (standard_number, standard_number, superseded_by),
+    )
+
+
+def test_announce_group_aligns_with_matcher_semantics(tmp_path) -> None:
+    """分部号差异/新版未下载/被代替号命中都不算漂移（与 matcher._find_in_file_index 同口径）。"""
+    db = _make_db(tmp_path)
+    try:
+        # 分部号：索引只有合并编号行 GB 4053-2025，公告列 GB 4053.3-2025（同一物理标准）
+        db.execute(
+            "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, status)"
+            " VALUES (?, 'GB', 4053, 2025, -1, '固定式金属梯及平台安全要求 第3部分', '现行')",
+            (str(tmp_path / "gb4053.pdf"),),
+        )
+        # 新版未下载：索引只有 2010 版，公告 2026 新版（matcher 走"发现新版"路径，matched=1）
+        _insert_file_index(db, str(tmp_path / "gbt7607.pdf"), number=7607, year=2010)
+        # 被代替号命中：公告新标准不在索引，但它的 superseded_by（旧标准）在索引
+        _insert_file_index(db, str(tmp_path / "gbt30000.pdf"), number=30000, year=2023)
+        # 代号变体：索引存 GBT，公告写 GB/T（归一后同键）
+        db.execute(
+            "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, status)"
+            " VALUES (?, 'GBT', 1234, 2020, -1, '测试', '现行')",
+            (str(tmp_path / "gbt1234.pdf"),),
+        )
+        for number, superseded in (
+            ("GB 4053.3-2025", ""),
+            ("GB/T 7607-2026", ""),
+            ("GB/T 21617-2023", "GB/T 30000.31-2023"),
+            ("GB/T 1234-2020", ""),
+        ):
+            _insert_matched_announce(db, number, superseded)
+        group = _announce_group(db)
+    finally:
+        db.close()
+    assert group["drift"] == 0, group
+
+
+def test_announce_group_reports_true_index_loss(tmp_path) -> None:
+    """连同编号标准都不在索引（且无被代替号回退）才是真漂移，需人工确认索引行为何消失。"""
+    db = _make_db(tmp_path)
+    try:
+        _insert_matched_announce(db, "GB/T 713.7-2023")
+        _insert_matched_announce(db, "GB/T 1111-2020", "!!不可解析")
+        group = _announce_group(db)
+    finally:
+        db.close()
+    assert group["drift"] == 2, group
+    assert set(group["samples"]) == {"GB/T 713.7-2023", "GB/T 1111-2020"}
+
+
+
 def test_fix_safe_marks_reason_without_deleting_rows(tmp_path) -> None:
     db = _make_db(tmp_path)
     missing = str(tmp_path / "gone.pdf")

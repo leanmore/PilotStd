@@ -1309,6 +1309,14 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
   `--fix-safe`（显式打开可逆修复）/ `--vacuum`（手动 VACUUM）。
 - **契约**：`tests/test_monitor_data_reconcile.py`（四组正反例/通知载荷/cron/API 权限）、
   `tests/test_monitor_db_health.py`（体积与留存/阈值/VACUUM 成功与三条失败路径/dry-run 零写）。
+- **v0.234.0 口径修正（2026-11-30）**：组 4b「公告命中标准在索引无对应」判据对齐
+  `announcement/matcher.py::_find_in_file_index`——代号归一 + 编号命中即算有对应（另含
+  `superseded_by` 被代替号回退），`part`/`year` 不参与。旧精确键口径把「分部号命名差异 /
+  新版未下载 / 被代替号命中」误报为索引丢失（生产实测 450 → 1）。同批新增离线干跑修复脚本
+  `scripts/ops/data_reconcile_repair.py`（默认 dry-run；`--apply` 需 `--yes`，单事务 + 审计 + 幂等；
+  收藏路径/孤儿引用改指、公告类 only-observe）与取证报告
+  `docs/ops/2026-11-30-data-integrity-remediation.md`；新增 `tests/ops/test_data_reconcile_repair.py`
+  及 4b 口径测试。
 
 ## 下载能力三表（v77，2026-11-29）
 
