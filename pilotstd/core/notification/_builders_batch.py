@@ -221,15 +221,34 @@ def _build_favorite_abandoned_summary_message(data: dict) -> NotificationMessage
 
 
 def _build_batch_query_summary_message(data: dict) -> NotificationMessage:
-    """原 Mixin 方法，现为模块级纯函数。"""
-    total = data.get("total", 0)
-    found = data.get("found", 0)
-    pending = data.get("pending", 0)
+    """标准查询汇总：级别按**失败语义**判定，`pending` 只进明细、不升级级别。
+
+    **2026-11-30 生产缺陷（真机企微实证）**：8 条查询正常完成、3 条待人工确认，
+    却显示 `⚠️ 警告` 且标题重复两次。根因 `pending` 被误当失败映射为 warning。
+
+    级别矩阵（与 `docs/reference/notification-user-guide.md` §2.1 级别表同口径）：
+    - `failed_items` 非空 / `failed`>0 ⇒ **warning**（部分失败，需关注）；
+    - 全部未查到（`found`==0 且 `total`>0；或失败数覆盖总数）⇒ **error**；
+    - 正常完成 ⇒ **info**——即使 `pending`>0：`pending` 是"需人工确认"不是失败。
+    `pending` 不改变级别，但正文补一行「其中 N 条需人工确认」，让用户知道要处理什么。
+    """
+    total = int(data.get("total", 0) or 0)
+    # 旧载荷无 `found` 键（早期字段是 success）：缺省视为全部找到，避免误判为全失败
+    found = int(data.get("found", total) or 0)
+    pending = int(data.get("pending", 0) or 0)
     results = data.get("results", [])
+    failed_items = data.get("failed_items") or []
+    failed = int(data.get("failed", 0) or 0)
+    if isinstance(failed_items, list):
+        failed = max(failed, len(failed_items))
     n = len(results) if results else total
     blocks: list[NotificationBlock] = [
         TextBlock(text=t("notification.query.batch_query_summary.body.total").format(n=n))
     ]
+    if pending > 0:
+        blocks.append(
+            TextBlock(text=t("notification.query.batch_query_summary.body.pending").format(n=pending))
+        )
     if results:
         items = [{"number": r["number"], "name": r.get("name", "")} for r in results]
         blocks.append(
@@ -239,10 +258,10 @@ def _build_batch_query_summary_message(data: dict) -> NotificationMessage:
                 total=n,
             )
         )
-    if pending > 0:
+    if total > 0 and found == 0:
+        level = "error"
+    elif failed > 0:
         level = "warning"
-    elif found == total:
-        level = "info"
     else:
         level = "info"
     return NotificationMessage(

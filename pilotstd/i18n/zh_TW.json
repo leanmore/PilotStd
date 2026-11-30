@@ -539,6 +539,7 @@
   "notification.query.batch_query_summary.title": "標準查詢完成",
   "notification.query.batch_query_summary.body.total": "查詢完成，共 {n} 條結果",
   "notification.query.batch_query_summary.body.list_header": "查詢結果",
+  "notification.query.batch_query_summary.body.pending": "其中 {n} 條需人工確認",
   "notification.query.query_failed.title": "標準查詢失敗",
   "notification.query.query_failed.body": "{standard_number} 查詢失敗：{error}",
   "notification.query.query_empty.title": "查詢完成",

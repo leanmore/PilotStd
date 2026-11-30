@@ -1,4 +1,35 @@
 # CHANGELOG
+## v0.237.0 (2026-11-30)
+
+### Fixed
+- **fix(notification) 标准查询汇总级别误报**：`_build_batch_query_summary_message` 原把
+  `pending`（需人工确认的标准数，**不是失败**）映射为 `warning`，导致查询正常完成（8/58 条结果）
+  却显示 `⚠️ 警告`。现按**失败语义**判定：`failed_items` 非空 / `failed`>0 ⇒ warning；
+  `found==0` 且 `total`>0（全失败/异常）⇒ error；正常完成为 info（pending>0 仍为 info）。
+  pending 不改变级别，但正文补一行「其中 N 条需人工确认」（zh_CN/zh_TW/en 三语新键），body ≤6 行。
+- **fix(notification) 企微纯文本标题重复 + 级别行夹中间**：真机实证
+  `标准查询完成 / ⚠️ 警告 / 标准查询完成 / 查询完成，共 8 条结果 / 点击查看：…`。根因：
+  `aggregate_buffer._build_summary` 单条聚合把 `BlockRenderer.render(msg)`（含级别前缀 + 标题）
+  当 `body`，`WechatChannel._format_app_text` 再补一次标题。现单条摘要优先取条目 `body`
+  （构建出口 `ensure_body` 已生成），无 body 才用 `renderer_base.text_body()`（不含标题/级别）；
+  `_format_app_text` 兜底剥正文首部标题 heading（`##`/`**`）与 `level_prefix()` 级别行，
+  warning/error 级别行只在标题后出现一次、info 不出现；链接「点击查看」去重保持。
+  企微 webhook（markdown）路径级别行同样只出现一次、标题不重复。
+
+### Tests
+- 新增 `tests/test_notification_query_level_text.py`：级别矩阵 8 例（pending 不升级 / 部分失败
+  warning / 全失败 error / 旧载荷兼容）、企微文本路径**精确文本**（标题一次、info 无 `⚠️`、
+  warning 级别行一次、链接一次）、聚合摘要正文不含标题/级别、webhook markdown 标题一次、
+  app 文本去重回归、`scan_empty`/`announcement_fetch_complete` 同路径不被破坏。
+- `tests/test_notification_core.py::test_batch_query_summary_pending` 断言语义同步更新
+  （原断言 warning 属被修复的缺陷行为）。通知/企微套件 1133 passed。
+
+### Docs
+- `docs/reference/notification-user-guide.md` §2.1 级别判定口径（info=正常完成含需人工确认 /
+  warning=有失败或部分失败 / error=全失败或异常）+ 企微纯文本排版规则；
+  `docs/architecture/modules/core.md`（聚合摘要取 body、企微文本去重）；
+  `docs/onboarding/26-fix-dossiers.md` D-12、`docs/onboarding/27-implementation-log.md`。
+
 ## v0.236.0 (2026-11-30)
 
 ### Added

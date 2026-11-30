@@ -622,6 +622,7 @@
   "notification.query.batch_query_summary.title": "标准查询完成",
   "notification.query.batch_query_summary.body.total": "查询完成，共 {n} 条结果",
   "notification.query.batch_query_summary.body.list_header": "查询结果",
+  "notification.query.batch_query_summary.body.pending": "其中 {n} 条需人工确认",
   "notification.query.query_failed.title": "标准查询失败",
   "notification.query.query_failed.body": "{standard_number} 查询失败：{error}",
   "notification.query.query_empty.title": "查询完成",

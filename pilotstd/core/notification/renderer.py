@@ -45,6 +45,7 @@ __all__ = [
     "_text_size",
     "logger",
     "split_for_channel",
+    "text_body",
 ]
 
 from .renderer_base import (  # noqa: F401  (detail_link_line/level_prefix 供卡片渲染器使用)
@@ -60,6 +61,7 @@ from .renderer_base import (  # noqa: F401  (detail_link_line/level_prefix 供�
     _text_size,
     logger,
     split_for_channel,
+    text_body,
 )
 from .renderer_telegram import (  # noqa: E402
     _TELEGRAM_CALLBACK_DATA_LIMIT,

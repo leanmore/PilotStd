@@ -1838,3 +1838,20 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   域审计 `plans[].updates[].old` 反向 UPDATE）。
 - **遗留**：令牌/单飞锁是进程内状态（多副本部署需改 DB/文件锁）；备份文件不自动清理；
   `timeout_seconds` 只约束 SQL 执行；`data_repair` 匹配规则仍是"唯一候选才改指"的启发式。
+
+## 2026-11-30 标准查询汇总级别 + 企微文本去重（fix(notification)，v0.237.0）
+
+- **取证**：用户真机企微截图（`标准查询完成 / ⚠️ 警告 / 标准查询完成 / 查询完成，共 8 条结果 /
+  点击查看：…`）；本地复现：`_build_batch_query_summary_message({"total":58,"found":58,"pending":3})`
+  → level=`warning`；聚合单条摘要 `render()` → `⚠️ 警告\n标准查询完成\n\n查询完成…` 进 body，
+  `WechatChannel._format_app_text` 再补标题 ⇒ 与截图逐字一致。
+- **改动**：`_builders_batch.py` 级别矩阵按失败语义（pending 不再升级；失败>0 warning；
+  全失败 error）+「其中 N 条需人工确认」明细行（zh_CN/zh_TW/en 三语新键）；
+  `aggregate_buffer._build_summary` 单条摘要改用 `body`/`text_body()`（不含标题/级别）；
+  `channels/wechat.py::_format_app_text` 剥标题 heading/级别前缀、warning 级别行只出现一次。
+- **测试**：新增 `tests/test_notification_query_level_text.py`（级别矩阵、精确文本、聚合正文、
+  webhook markdown、app 去重回归、其他事件回归）；同步更新 `test_notification_core.py` 的
+  pending 断言（原断言 warning，属被修复的缺陷行为）。通知/企微套件 **1133 passed**。
+- **回滚**：还原本批 commit 即可（纯通知模块 + i18n + 测试/文档，无 schema、无 API、无数据迁移）。
+- **遗留**：生产需等本版本发布；`pending` 明细与 `query_failed` 单条失败事件仍是两条独立消息。
+

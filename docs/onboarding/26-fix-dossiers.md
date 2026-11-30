@@ -524,4 +524,45 @@ G-013（新增 4 个测试文件 + 前端测试）、G-031（core/scan/parser/qu
 - 令牌/锁进程内；多副本需持久化（见 `08-known-boundaries.md`）。
 - 备份恢复本身仍需文件系统通道（NAS 管理界面/SMB），框架只保证"备份可下载 + 审计可追溯"。
 
+## D-12 标准查询汇总「级别误报 + 标题重复」（2026-11-30 真机，v0.237.0）
+
+> 编号续 D-11（本文件存在两条 D-11，历史遗留，不回溯重编）。
+
+**现象（用户真机截图，企微纯文本）**：
+
+```
+标准查询完成
+⚠️ 警告
+标准查询完成
+查询完成，共 8 条结果
+点击查看：http://192.168.1.18:9028/notification-logs
+```
+
+查询正常完成（8/58 条结果）却显示 `⚠️ 警告`，且 `标准查询完成` 出现两次、级别行夹在中间。
+
+**根因（两条，均已本地复现）**：
+
+1. **级别错误**：`_builders_batch._build_batch_query_summary_message` 把 `pending`
+   （= 需人工确认的标准数，**不是失败**）当作失败映射为 `warning`；
+2. **标题重复**：`aggregate_buffer._build_summary` 单条聚合把 `BlockRenderer.render(msg)`
+   （含 `⚠️ 警告` 前缀 + 标题行）直接当 `body`；企微纯文本路径 `_format_app_text`
+   按「title + body」拼接 ⇒ 标题两次、级别行夹在中间。截图首行/第三行同标题即此路径实证。
+
+**修法**：
+
+- builder 级别改按**失败语义**判定：`failed_items` 非空 / `failed`>0 ⇒ warning；
+  `found==0 且 total>0`（全失败/异常）⇒ error；否则 info（**pending>0 也是 info**）。
+  pending 只加正文明细行「其中 N 条需人工确认」（三语 i18n）。
+- `_build_summary` 单条摘要优先用条目 `body`（构建出口 `ensure_body` 已生成），
+  无 body 才用 `renderer_base.text_body()`（不含标题/级别）；不再用含标题的 `render()` 全文。
+- `WechatChannel._format_app_text` 兜底去重：剥正文首部标题行（含 `##`/`**` 装饰）与
+  `level_prefix()` 级别行，级别行（warning/error）只在标题后出现一次；info 不出现；
+  正文为空才回退 `text_body()`；链接「点击查看」去重保持。
+
+**回归**：`tests/test_notification_query_level_text.py`（级别矩阵 8 例 + 精确文本 +
+聚合摘要不含标题 + webhook markdown 标题一次 + app 去重回归 + scan_empty/announcement 不被破坏）；
+`tests/test_notification_core.py::test_batch_query_summary_pending` 断言语义同步更新。
+
+**遗留**：真实生产版本需在下个版本窗口发布后才消除；`pending` 的「需人工确认」明细与
+`query_failed` 单条失败事件仍是两条独立事件，用户需同时看汇总与失败明细。
 

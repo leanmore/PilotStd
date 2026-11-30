@@ -34,7 +34,7 @@ from copy import deepcopy
 from pilotstd.i18n import t
 
 from .channel import NotificationMessage
-from .renderer import _fallback_text, level_prefix
+from .renderer import _fallback_text, level_prefix, text_body
 
 # ── 分组键语义（实现在 `aggregate_keys.py`；T-41/4 拆分，此处**再导出** + 薄委托，保持既有用法）──
 # `__all__` 必须收录再导出名，否则 `ruff --fix` 会按「未使用」删除它们（T-41/3 实测教训）。
@@ -510,17 +510,18 @@ class NotificationAggregator:
     # ── 摘要格式化 ──
 
     def _build_summary(self, entries: list[_Entry]) -> str:
-        """摘要生成：单条渲染全文，多条渲染统计加明细。
+        """摘要生成：单条取条目正文，多条渲染统计加明细。
 
-        统一基于结构块渲染（非原始正文截断），保证任何路径下摘要非空：
-        - 单条：渲染全文；渲染结果为空则回退标题，再兜底固定文案。
+        统一保证摘要非空，且**不含标题 heading / 级别前缀**（2026-11-30 真机缺陷：
+        旧实现用含 `⚠️ 警告` + 标题的 `render()` 当 body，企微文本路径再补一次标题）：
+        - 单条：优先 `body`（构建出口 `ensure_body` 已生成），否则 `text_body()` 从 blocks 生成；
         - 多条：统计头加每条渲染首行（前 60 字符）；明细超过 5 条时
           截断显示 "… 等 N 条"（v1.1 增强：控制单条通知体积）。
         """
         if len(entries) == 1:
             msg = entries[0][0]
-            rendered = self._renderer.render(msg)
-            return rendered or msg.title or _fallback_text()
+            content = msg.body or text_body(msg)
+            return content or msg.title or _fallback_text()
 
         lines: list[str] = [t("notification.aggregated.body.header").format(n=len(entries))]
         for msg, _ch, _ts in entries[:_PREVIEW_ITEMS]:
