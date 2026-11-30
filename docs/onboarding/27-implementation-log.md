@@ -2015,3 +2015,34 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   （permission/move_error/conflict/adopted）当前映射到 5 值枚举的 `unknown`，
   `reason_code` 直出展示的 `_ERROR_TYPE_KEYS` 扩展与三语 i18n 待后续批次；
   逐条耗时仅归档阶段实测；`pipeline_items` 无自动清理策略。
+
+## 2026-12-01 CI 失败可取证 + 两个适配器测试去环境依赖（feat(ci)/test(adapters)，无版本 bump）
+
+**背景**：main push 的 `test-backend` 连续失败且注解只有测试名，Actions 日志无权限（404），
+无法定位 → 发版被阻塞。
+
+- **CI 取证**（`.github/workflows/ci.yml`）：首跑 junit 固定 `/tmp/junit-full.xml`；重试步骤新增
+  `--junitxml=/tmp/junit-retry.xml`；新增 `if: always()` 的 `Upload pytest junit reports`
+  （artifact `pytest-junit-failures`，`if-no-files-found: ignore`，retention 7 天）；
+  `Backend failures summary` 改用 `scripts/ci_failed_nodes.failure_details()/format_annotation()`，
+  输出 `::error file=...,line=...::<nodeid>: <断言首行>`（限 20 条），重跑仍失败→error、
+  重跑通过→warning（flake 不判红）；`scripts/ci_timing_summary.py` 默认 junit 路径同步。
+- **解析器**（`scripts/ci_failed_nodes.py`）：新增 `FailureDetail` + `failure_details()` +
+  `format_annotation()`（`<failure>/<error message>` 首行、截断 300 字、`file`/`line` 属性优先、
+  traceback 末行兜底、GitHub workflow command 转义）；`node_id()` 语义不变。
+- **测试去脆**：`tests/test_adapters.py::TestBaseQueryWithStrategy` 每个测试 fresh adapter，mock
+  `_session.request`/`post` 双入口并断言 mock 命中（修复「mock 打错缝 → 真实出网」）；
+  `tests/test_e2e_adapters.py::TestAllSitesCooled` 改为替身适配器 + 本测试私有 `SiteRotator`
+  （无 db）、pin v1 路由，断言全部冷却时零查询请求且 `error_message` 可读。
+- **门禁**：G-031（`scripts/`、`.github/workflows/` → `docs/governance/gates.md` v2.68 +
+  `docs/governance/README.md` 同步）；G-013 不适用（本 lane 无 `fix:` 产品改动）。
+  CI `docs_sync_check` 要求 CI workflow 变更同批更新 `docs/ci-lessons.md`，已补同日节。
+- **验证**：`pytest tests/test_ci_failed_nodes.py tests/test_ci_workflow_contract.py
+  tests/test_ci_backend_flake_guard.py -q` → 53 passed；目标两文件 `CI=true -n auto` →
+  125 passed / 15 skipped；`bash scripts/check_all.sh --fast --guards --local` 与 `--ci` 均 exit 0；
+  `yaml.safe_load(ci.yml)` OK；本地探针确认改造前测试真实出网（4 POST / 6 GET）。
+- **回滚**：还原两个 commit（纯 CI 配置 + 测试；无产品代码、无 DB/版本变更）。
+- **遗留风险**：v2 路由默认不消费 rotator 冷却（本 lane 不改产品行为，测试 pin v1 验证语义）；
+  注解只含断言首行，完整栈依赖 artifact；本地 Windows 全量套件另有 2 个既有红（日期/高并发
+  内层 pytest），与 CI Linux full 层无关。
+

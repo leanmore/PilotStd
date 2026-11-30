@@ -643,3 +643,48 @@ info 消息里历史残留的 `⚠️` 行不属本契约范围；真实生产�
 **遗留**：`download_by_numbers` 同样对不可解析输入 `if p:` 静默丢弃，本 lane 未扩围（下载 lane 独立改造）；
 站点适配器内部 `error_message` 仍以中文文案为准，分类优先显式标注、其次关键字推断。
 
+## CI 失败可取证 + 两个适配器测试去环境依赖（lane ci-failure-forensics，2026-12-01）
+
+**现象**：main push 的 `test-backend` 连续 3 次失败（run 46440842346 / 46444140818 / 46446438080 等），
+check-run 注解只有测试名（`::error title=Pytest failure::<nodeid>`），无断言消息/行号；重试步骤
+（只重跑失败用例）也失败。典型失败：
+`tests/test_adapters.py::TestBaseQueryWithStrategy::test_query_with_strategy_no_results`、
+`tests/test_e2e_adapters.py::TestAllSitesCooled::test_all_sites_cooled_returns_graceful`。
+本地（Windows + `CI=true` + `-n auto`，单文件/双文件）均通过。
+
+**根因（两层缺陷叠加）**：
+
+1. **可诊断性缺口**：失败摘要只写 nodeid、重试步骤不产 junit、junit 文件不上传 ⇒ check-run 注解与
+   artifact 两处都拿不到断言内容；Actions job 日志 API 需 `actions:read`（本仓 token 拿不到，404）
+   ⇒ 失败 run 实际上「零信息」。这是发版被阻塞时无法定位的直接原因。
+2. **两个用例真实出网**（与进程级污染无关，故「只重跑失败用例」兜不住）：
+   - `test_query_with_strategy_no_results` 把 mock 打在 `HbbaAdapter._session.post` 上，而
+     `pilotstd/query/network.py::safe_post` 实际走 `session.request("POST", ...)` ⇒ mock 失效；
+     实测该用例发出 4 次真实 POST（本地 CI=true 探针），CI 离线环境每次都要 DNS + 重试 `sleep(1)`。
+   - `TestAllSitesCooled` 用空 `SiteRotator`（`list_sites()==[]`）替换引擎轮转器 ⇒ 循环没有冷却
+     任何站点，「全部冷却」是假前提；随后对真实站点批量查询（探针实测 6 次真实 GET），在 CI 的
+     60s 单测超时预算内累积成确定性红。
+
+**修法**：
+
+| 层 | 改动 |
+|---|---|
+| 取证 | 首跑/重跑 junit 固定 `/tmp/junit-full.xml`、`/tmp/junit-retry.xml`；新增 `if: always()` 上传 artifact `pytest-junit-failures`（`if-no-files-found: ignore`） |
+| 注解 | `scripts/ci_failed_nodes.py` 新增 `failure_details()`/`format_annotation()`（断言首行 + file/line + 转义），摘要输出 `::error file=...,line=...::<nodeid>: <消息>` 限 20 条；重跑仍失败→error、重跑通过→warning |
+| 测试 | `TestBaseQueryWithStrategy` 每个测试 fresh adapter + session 的 `request`/`post` 双入口 mock，并断言 mock 命中；`TestAllSitesCooled` 改为「替身适配器 + 本测试私有 SiteRotator（无 db）」、pin v1 路由验证冷却语义，断言「全部冷却时零查询请求 + 可读 error_message」 |
+
+**回归**：`tests/test_ci_failed_nodes.py`（+8 例）、`tests/test_ci_workflow_contract.py`（+2 例）、
+`tests/test_ci_backend_flake_guard.py`（+1 例）；两个目标测试 hermetic 后单跑 4 例 1.5s
+（改造前同条件约 14s 出网等待），两文件 `-n auto` 125 passed / 15 skipped。
+
+**证据**：GitHub REST API check-run annotations（失败 run 只到 nodeid）；本地探针（模拟 socket guard）
+计数 4 次 POST / 6 次 GET；junit 文件属性 `failures=2` 与注解解析。
+
+**回滚**：还原本 lane 两个 commit 即可（纯 CI 配置 + 测试，无产品代码/DB 变更）。
+
+**遗留**：① v2 路由（默认）不消费 rotator 冷却状态，`TestAllSitesCooled` 的「全部冷却」语义
+由 v1 路径 pin 住验证（v2 行为属产品决策，本 lane 不改）；② 注解只带断言首行，完整 traceback
+需下载 artifact（artifact 保留 7 天）；③ 本地全量套件在 Windows 上有两个与本 lane 无关的既有红
+（`tests/test_cqis.py` 日期相关、`test_ci_failed_nodes.py::test_end_to_end_with_real_pytest_junit`
+高并发下的内层 pytest 环境问题），不影响 CI Linux full 层。
+
