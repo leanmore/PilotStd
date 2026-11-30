@@ -625,7 +625,8 @@ class TestBatchBuildersSnapshot:
             "success": 48,
             "failed": 2,
         })
-        assert msg.level == "info"
+        # N-02（2026-12-01）：有失败时级别至少 warning（与 archive/扫描/查询汇总同口径）
+        assert msg.level == "warning"
         assert msg.event_type == "normalize_complete"
 
     # ── _build_scan_complete_message ──

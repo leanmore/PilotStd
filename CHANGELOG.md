@@ -1,4 +1,51 @@
 # CHANGELOG
+## v0.242.0 (2026-12-01)
+
+### Fixed
+- **fix(notification) 投递失败 `error_msg` 含渠道凭据明文（N-05，安全）**：生产
+  `notification_log.error_msg` 曾出现 `https://api.telegram.org/bot<token>/sendMessage`、
+  webhook URL 含 `key=`/`corpsecret=` 明文（`requests`/`urllib` 网络异常串带完整请求 URL，
+  原样落库 + 带 traceback 打日志）。新增 `_redact.redact_secrets()`：只掩凭据本体
+  （bot token / URL 查询串凭据 / `Authorization`/`Bearer` / `corpsecret` / 飞书 `/hook/<uuid>`），
+  **保留协议、主机、路径、HTTP 状态码**。接线出口：`NotificationOps.log()`（`error_msg` + 通知正文）、
+  `update_log_fields()`、`_dispatcher.send_now()`、`callback_service._retry()`、
+  `_suppression_queue.release()`、四家渠道基类 `last_error` 属性 setter（统一覆盖）、渠道应用日志
+  （不再用 `exc_info=True` 输出含原始 URL 的 traceback）、构建器 raw `error` 入正文路径、
+  `do_test_send()` 回前端错误。**已泄漏的历史 token 需轮换**（属安全处置，见
+  `docs/onboarding/08-known-boundaries.md`「通知错误文本脱敏边界」）。
+- **fix(notification) `level` 未落库、API 派生不可靠（N-01）**：新增迁移 v79
+  `_migrate_v79_notification_log_level.py` 给 `notification_log` 加
+  `level TEXT NOT NULL DEFAULT 'info'`（`CURRENT_SCHEMA_VERSION` 78 → 79，幂等、缺表跳过）；
+  写入端 `NotificationOps.log` 落 `msg.level`（空值按 info）；历史行**保守回填**
+  （级别唯一事件/类别名给真实级别、多级别事件一律 info）；日志 API `_level_of()` **优先读列**、
+  列缺失/为空才回退事件规格派生，列表与分布端点同口径。**历史 level 为推断值，不可用于统计断言**。
+- **fix(notification) 有失败仍发 info（N-02）**：`archive_complete` / `normalize_complete` /
+  `announcement_fetch_complete`（及同语义 `batch_query_summary`）统一级别矩阵——全失败 `error`、
+  部分失败 `warning`、无失败 `info`，与 0.237 `batch_query_summary` 的失败语义对齐；事件规格
+  `levels` 同步声明 `("info","warning","error")`；正文补失败对象 topN/计数。
+- **fix(notification) 标题无对象/批次标识（N-04）**：归档/规范化/公告完成/查询汇总标题参数化
+  （如「归档完成：本批 3 个标准，失败 1」「归档完成：GB/T 1-2020」「公告拉取完成：新增 2 条，
+  1 个站点异常」「标准查询完成：10 条结果」），fallback 标题带事件名；三语 i18n 同步。
+
+### Tests
+- 新增 `tests/test_notification_error_redaction.py`（N-05：脱敏函数矩阵 + 四渠道异常
+  `last_error`/应用日志无明文且主机/错误码可读 + 落库出口 INSERT/UPDATE + dispatcher 异常兜底）；
+  `tests/test_notification_level_column.py`（N-01：v79 补列/回填/幂等/缺表跳过、完整迁移链
+  有列、写路径落 msg.level、API 列优先与兜底）；`tests/test_notification_level_matrix.py`
+  （N-02/N-04：4 事件 × 无失败/部分/全失败 × level/title + 正文 topN + 规格闭集）。
+  同步更新 `test_notification_core.py`（normalize 有失败应 warning）、
+  `test_notification_query_level_text.py`（标题带结果条数）、
+  `unit/core/notification/test_message_builders_snapshot.py`（normalize 级别 + 0.237 后
+  pending 不再升级的既有陈旧断言）。实测通知套件 **1177 passed / 392 subtests passed**
+  （79 个 `test_notification*.py` 文件，`-n auto`）。
+
+### Docs
+- `docs/onboarding/08-known-boundaries.md`（快速表 #29/#30 + 「通知错误文本脱敏边界」）、
+  `docs/onboarding/27-implementation-log.md`（本批实施记录）、
+  `docs/architecture.md` / `docs/architecture/modules/core.md` / `docs/architecture/overview.md` /
+  `docs/onboarding/04-data-model.md` / `docs/onboarding/18-schema-migrations.md`（schema v79）、
+  `docs/testing/testing-baseline.md`（测试增量）。
+
 ## v0.241.0 (2026-11-30)
 
 ### Fixed

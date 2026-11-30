@@ -57,3 +57,43 @@ def _expected_download_date(publish_date: str) -> str:
         return (d + timedelta(days=cooldown)).isoformat()
     except (ValueError, TypeError):
         return ""
+
+
+# 批次完成事件的级别判定顺序：先看失败数（0 ⇒ info），再区分部分/全部失败。
+# 调用方负责把各事件的载荷计数口径归一为（成功数, 失败数）两个整数。
+# 与 `batch_query_summary` 的失败语义对齐，避免各构建器各写一套。
+def batch_level(success: int, failed: int) -> str:
+    """批量完成事件的**级别矩阵**（N-02，2026-12-01）。
+
+    与批次1 `batch_query_summary` 的失败语义对齐：
+    · 无失败/异常 ⇒ `info`（"完成"就是完成，不假装告警）；
+    · 有失败但仍有成功 ⇒ `warning`（部分失败，需要人看一眼）；
+    · 全部失败（成功数为 0 且失败数 > 0）⇒ `error`（"完成"不能吞掉全失败）。
+
+    调用方按事件载荷算出**成功数/失败数**再调用（不在这里猜字段名，避免各事件口径漂移）。
+    """
+    if failed <= 0:
+        return "info"
+    return "error" if success <= 0 else "warning"
+
+
+# 正文只列失败对象 topN（去重保序）；完整明细仍由 blocks/落库列承载。
+def failed_top_numbers(data: dict, limit: int = 3) -> list[str]:
+    """从载荷 `failed_items` 取失败对象**标准号**（去重、保序、topN）。
+
+    正文只列 topN 是既定口径（`_builders_archive` 已用同一规则）；明细本体仍在
+    `blocks`/`failed_items` 落库列里，正文压缩不丢信息。
+    """
+    seen: set[str] = set()
+    numbers: list[str] = []
+    for item in data.get("failed_items") or []:
+        if not isinstance(item, dict):
+            continue
+        number = str(item.get("standard_number") or "").strip()
+        if not number or number in seen:
+            continue
+        seen.add(number)
+        numbers.append(number)
+        if len(numbers) >= limit:
+            break
+    return numbers

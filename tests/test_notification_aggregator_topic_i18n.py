@@ -605,6 +605,10 @@ class TestDynamicValueBoundaries:
         assert multi, "样本缺失"
         for key, template in multi:
             owner = next((e for e in EVENTS if e in key.split(".")), None)
+            if owner is None:
+                # 非事件标题（如 `notification.fallback.title.with_event` 这类通用兜底键）：
+                # 没有"事件 → 主题"归属可断言；非法占位符/渲染异常已由上面的渲染步骤覆盖。
+                continue
             from pilotstd.core.notification_aggregator import _TOPIC_BY_EVENT
 
             expected = _TOPIC_BY_EVENT.get(owner or "")

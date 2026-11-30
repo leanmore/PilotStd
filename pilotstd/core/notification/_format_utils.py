@@ -5,6 +5,7 @@ from typing import Any
 from pilotstd.i18n import t
 
 from .. import status as status_dict
+from ._redact import redact_secrets
 
 # 废止类状态的数据口径（适配器/检查器写入的原始状态值）。
 # 严禁用翻译函数的展示文案参与逻辑比较：英文环境下废止状态的译文是"已过期"，
@@ -276,10 +277,11 @@ def do_test_send(
         except Exception as e:
             return {
                 "ok": False,
-                "error": t("notification.channel_test.init_failed").format(e=e),
+                "error": t("notification.channel_test.init_failed").format(e=redact_secrets(str(e))),
             }
     try:
         ok = ch.send(message)
         return {"ok": ok, "error": "" if ok else t("notification.channel_test.send_failed")}
     except Exception as e:
-        return {"ok": False, "error": str(e)}
+        # N-05：测试发送的异常文本会原样返回前端，凭据（webhook/token）必须先脱敏
+        return {"ok": False, "error": redact_secrets(str(e))}

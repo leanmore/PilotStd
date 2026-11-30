@@ -5,6 +5,7 @@ from pilotstd.i18n import t
 
 from ._builders_common import _std_label
 from ._format_utils import is_abolished_status, translate_error_message
+from ._redact import redact_secrets
 from .blocks import (
     ListBlock,
     NotificationBlock,
@@ -242,7 +243,7 @@ def _build_validity_standard_failed_message(data: dict) -> NotificationMessage:
         TextBlock(text=t("notification.common.std_no").format(s=_std_label(std_no, std_name)))
     ]
     if data.get("error"):
-        blocks.append(TextBlock(text=t("notification.common.error").format(e=data["error"])))
+        blocks.append(TextBlock(text=t("notification.common.error").format(e=redact_secrets(data["error"]))))
     return NotificationMessage(
         title=t("notification.validity.validity_standard_failed.title"),
         blocks=blocks,

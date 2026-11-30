@@ -13,6 +13,7 @@ import requests
 
 from pilotstd.i18n import t
 
+from .._redact import redact_secrets
 from ..channel import NotificationMessage
 from ..interaction import ANCHOR_MESSAGE_ID, MessageHandle
 
@@ -73,7 +74,7 @@ class FeishuChannel(NotificationChannel):
         self._token = ""
         self._token_expire_at = 0.0
         # 错误详情透传给管理层（发送日志记录使用）
-        self.last_error: str = ""
+        self.last_error = ""
 
     # ── 应用形态（阶段 3 · Step 4 ③）────────────────────────────────────────────
 
@@ -149,11 +150,11 @@ class FeishuChannel(NotificationChannel):
             data = json.loads(resp.content.decode("utf-8"))
         except (requests.RequestException, OSError) as e:
             self.last_error = str(e)
-            logger.warning("feishu app message failed: %s", e)
+            logger.warning("feishu app message failed: %s", redact_secrets(str(e)))
             return False, "retryable"
         except Exception as e:
             self.last_error = str(e)
-            logger.warning("feishu app message failed: %s", e)
+            logger.warning("feishu app message failed: %s", redact_secrets(str(e)))
             return False, ""
         if resp.status_code != 200:
             self.last_error = t("notification.channel.feishu.api_failed").format(
@@ -207,7 +208,7 @@ class FeishuChannel(NotificationChannel):
             data = json.loads(resp.content.decode("utf-8"))
         except Exception as e:
             self.last_error = str(e)
-            logger.warning("feishu edit message failed: %s", e)
+            logger.warning("feishu edit message failed: %s", redact_secrets(str(e)))
             return False
         if int(data.get("code", -1)) != 0:
             self.last_error = t("notification.channel.feishu.api_failed").format(
@@ -250,7 +251,7 @@ class FeishuChannel(NotificationChannel):
                 return self._send_app(message)
             except Exception as e:
                 self.last_error = str(e)
-                logger.warning("feishu app send raised: %s", e, exc_info=True)
+                logger.warning("feishu app send raised (%s): %s", type(e).__name__, redact_secrets(str(e)))
                 return False
         if not self._url:
             self.last_error = t("notification.channel.not_configured_webhook")
@@ -269,7 +270,7 @@ class FeishuChannel(NotificationChannel):
         except Exception as e:
             # 外层兜底：渲染或分片本身出错（卡片投递内的异常由 `_send_card` 自行处理）
             self.last_error = str(e)
-            logger.warning("飞书通知异常（分片外层）: %s", e, exc_info=True)
+            logger.warning("飞书通知异常（分片外层, %s）: %s", type(e).__name__, redact_secrets(str(e)))
             return False
 
     def _split_card(self, card: dict) -> list[dict]:
@@ -367,7 +368,7 @@ class FeishuChannel(NotificationChannel):
                     return True, False
                 msg = data.get("msg", "")
                 self.last_error = t("notification.channel.feishu.api_failed").format(detail=msg)
-                logger.warning("飞书通知失败: %s", msg)
+                logger.warning("飞书通知失败: %s", redact_secrets(msg))
                 return False, is_rate_limited("feishu", data.get("code"), msg)
             self.last_error = t("notification.channel.feishu.http_error").format(
                 status=resp.status_code
@@ -375,11 +376,11 @@ class FeishuChannel(NotificationChannel):
             return False, is_retryable_http_status(resp.status_code)
         except (requests.RequestException, OSError) as e:
             self.last_error = str(e)
-            logger.warning("飞书通知异常: %s", e, exc_info=True)
+            logger.warning("飞书通知异常 (%s): %s", type(e).__name__, redact_secrets(str(e)))
             return False, True
         except Exception as e:
             self.last_error = str(e)
-            logger.warning("飞书通知异常: %s", e, exc_info=True)
+            logger.warning("飞书通知异常 (%s): %s", type(e).__name__, redact_secrets(str(e)))
             return False, False
 
     @staticmethod

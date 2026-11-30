@@ -235,3 +235,12 @@
 > pending 不升级）。合跑口径 `tests/test_query*.py tests/test_std*.py tests/test_notification*.py`
 > + 新增/通知单元目录：**1590 passed / 392 subtests**。测试文件数变化幅度较大，按 CI 严格模式要求在此登记。
 
+> **2026-12-01 增量（通知硬化：级别/标题/错误脱敏，fix(notification)，v0.242.0）**：后端新增
+> **3 个测试文件**——`tests/test_notification_error_redaction.py`（N-05：脱敏函数矩阵 + 四渠道异常
+> `last_error`/应用日志无明文 + 落库 INSERT/UPDATE + dispatcher 兜底）、
+> `tests/test_notification_level_column.py`（N-01：v79 迁移补列/回填/幂等/缺表 + 完整迁移链 +
+> 写路径 + API 列优先/兜底）、`tests/test_notification_level_matrix.py`（N-02/N-04：4 事件 ×
+> 无失败/部分/全失败 × level/title + 正文 topN + 规格闭集）；另同步更新
+> `tests/test_notification_core.py`、`tests/test_notification_query_level_text.py`、
+> `tests/unit/core/notification/test_message_builders_snapshot.py` 的既有陈旧断言
+> （有失败仍断言 info / 标题未参数化）。测试文件数变化幅度较大，按 CI 严格模式要求在此登记。

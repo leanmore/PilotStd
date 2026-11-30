@@ -24,6 +24,7 @@ from pilotstd.core.time_utils import iso_now
 from pilotstd.i18n import t
 
 from ._links import attach_web_actions
+from ._redact import redact_secrets
 from .channel import NotificationMessage
 from .context import NotificationContext
 from .delivery_health import classify_error
@@ -316,11 +317,15 @@ def send_now(host: Any, msg: NotificationMessage, target_channels: list[str]) ->
         try:
             ok = channel.send(msg)
             # 读取渠道错误详情透传具体原因，无详情时回退默认文案
+            # N-05（安全）：渠道 `last_error` 会被写入 `notification_log.error_msg` 与投递告警
+            # 正文，此处统一脱敏（基座 `last_error` 属性已脱敏，这里是**防御性第二道**——
+            # 测试替身/历史渠道可能绕过属性直接赋值）。
             if ok:
                 err_msg = ""
             else:
-                err_msg = getattr(channel, "last_error", "") or t(
-                    "notification.manager.send_failed_no_detail"
+                err_msg = redact_secrets(
+                    getattr(channel, "last_error", "")
+                    or t("notification.manager.send_failed_no_detail")
                 )
             # ③ 回填结果（失败只告警，不回滚/重发）
             if log_id:
@@ -329,11 +334,12 @@ def send_now(host: Any, msg: NotificationMessage, target_channels: list[str]) ->
                 host._log(event_type, ch_name, msg, "success" if ok else "failed", err_msg, sent_at)
             host._record_delivery(ch_name, ok, classify_error(err_msg) if not ok else "")
         except Exception as e:
+            safe_error = redact_secrets(str(e))
             if log_id:
-                host.ops.update_log_fields(log_id, status="failed", error_msg=str(e))
+                host.ops.update_log_fields(log_id, status="failed", error_msg=safe_error)
             else:
-                host._log(event_type, ch_name, msg, "failed", str(e), sent_at)
-            host._record_delivery(ch_name, False, classify_error(str(e)))
+                host._log(event_type, ch_name, msg, "failed", safe_error, sent_at)
+            host._record_delivery(ch_name, False, classify_error(safe_error))
 
 
 def record_delivery(host: Any, channel: str, ok: bool, error_type: str = "") -> None:

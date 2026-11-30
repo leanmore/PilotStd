@@ -1911,3 +1911,68 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   `docs/onboarding/16-notification-matrix.md`、`docs/onboarding/21-notification-builders.md`、
   `docs/reference/notification-user-guide.md`（级别表）。
 
+## 2026-12-01 通知级别/标题/错误脱敏硬化（fix(notification)，v0.242.0）
+
+颗粒度验收矩阵批次 2 的通知硬化部分（N-01 / N-02 / N-04 / N-05），基于 `origin/main=0.237.0`
+（含 0.237 查询汇总级别口径）。四个缺陷同批收敛，理由：N-01 的 `level` 列是 N-02"真实级别落库"
+的前提，N-02 的级别矩阵与 N-04 的标题参数化共用同一批 builder 文件，拆开提交只会互相冲突。
+
+- **N-05（安全，最优先）脱敏前后样例**（`_redact.redact_secrets`）：
+  - `... url: /bot123456789:AAH.../sendMessage` → `... url: /bot***/sendMessage`
+    （主机 `api.telegram.org`、HTTP 状态码保留）
+  - `...webhook/send?key=693a9c3f-...` → `...webhook/send?key=***`
+  - `...robot/send?access_token=...&timestamp=1` → `...?access_token=***&timestamp=1`
+  - `.../bot/v2/hook/<uuid>` → `.../bot/v2/hook/***`；`corpsecret=...` / `Authorization: Bearer ...`
+    同口径掩码。
+  - 接线出口：`NotificationOps.log`（`error_msg`+正文）、`update_log_fields`、
+    `_dispatcher.send_now`、`callback_service._retry`、`_suppression_queue.release`、
+    四家渠道基类 `last_error` property setter、渠道应用日志（移除含原始 URL 的 `exc_info`
+    traceback）、builder raw error 入正文、`do_test_send` 回前端错误。
+  - 边界（**落库存真 vs 落库前脱敏**）：`failed_items[].error_message` 仍存原文供排障，
+    对外透出时 `redact_message()` 收敛；`error_msg`/正文/日志则是**写入前**已脱敏。
+    详见 `docs/onboarding/08-known-boundaries.md`「通知错误文本脱敏边界」。
+- **N-01 迁移/回填**：新增 v79 `_migrate_v79_notification_log_level.py`
+  （`level TEXT NOT NULL DEFAULT 'info'`，`CURRENT_SCHEMA_VERSION` 78 → 79）。历史行**保守回填**：
+  ① 事件声明级别唯一的 20 个事件（如 `archive_failed`→error、`query_empty`→warning）；
+  ② 类别名映射（`security_alert`/`anomaly_alert`→warning、`task_failure`→error）；
+  ③ **其余（含全部多级别事件）一律 info**。⇒ **历史 level 是保守推断值，不可用于统计断言**；
+  新行由 `NotificationOps.log` 落真实 `msg.level`，可与 builder 实际级别 100% 对齐。
+  **不加索引**（无按 level 过滤的查询）。日志 API `_level_of()` 列优先，列缺失/为空回退
+  事件规格派生（旧库兼容）。
+- **N-02 级别矩阵**（4 事件 × 三态，`tests/test_notification_level_matrix.py` 表驱动）：
+  | 事件 | 无失败 | 部分失败 | 全失败 |
+  |---|---|---|---|
+  | `archive_complete` | info | warning | error |
+  | `normalize_complete` | info | warning | error |
+  | `announcement_fetch_complete` | info | warning | error |
+  | `batch_query_summary` | info | warning | error |
+  三个事件的 `event_spec_data.levels` 同步声明 `("info","warning","error")`（E2E 契约派生依赖）。
+  正文补失败对象 top3/计数（归档原有；规范化新增失败标准号行；公告失败站点 top5 + 新增标题 top3）。
+- **N-04 标题样例**（中文；三语同步）：
+  - 归档：`归档完成：GB/T 1-2020`（单对象）/ `归档完成：本批 3 个标准`（无失败）/
+    `归档完成：本批 4 个标准，失败 1`（有失败）
+  - 规范化：`规范化完成：5 个标准` / `规范化完成：3 个标准，失败 3`
+  - 公告：`公告拉取完成：新增 2 条` / `公告拉取完成：新增 2 条，1 个站点异常` /
+    `公告拉取完成：2 个站点抓取异常`（仅失败）
+  - 查询汇总：`标准查询完成：10 条结果` / `标准查询完成：10 条结果，失败 1`
+  - fallback：`未分类通知：<event_type>`（未知事件可区分）
+- **测试**：新增 `tests/test_notification_error_redaction.py`（N-05）、
+  `tests/test_notification_level_column.py`（N-01）、`tests/test_notification_level_matrix.py`
+  （N-02/N-04）；同步更新 `test_notification_core.py`（normalize 有失败应 warning）、
+  `test_notification_query_level_text.py`（标题带结果条数）、
+  `tests/unit/core/notification/test_message_builders_snapshot.py`（normalize 级别 + 0.237 后
+  `pending` 不升级的陈旧断言）。
+  **实测**：`pytest tests/test_notification*.py -q -n auto` → **1177 passed / 392 subtests passed**；
+  `bash scripts/check_all.sh --fast --guards --local` 全绿（本 worktree 先给 `web/node_modules`
+  建立指向主工作区的目录联接后才可跑 vue-tsc；本批未改前端）。
+- **门禁**：G-010（公告构建器拆出 `_builders_announce.py` 守单函数/单文件上限）、
+  G-013（fix 带测试）、G-031（core.md 同步）、G-047（新增文案走 i18n）、G-052（迁移模块数
+  34→35 计数声明同步）、G-048（core .py 数 152→154）。
+- **回滚**：应用层还原本批 commit；**数据库 v79 不回滚**（加列 + 历史回填只增信息，旧代码不读
+  `level` 列即等价于回滚；`ALTER TABLE DROP COLUMN` 会丢新级别，不建议）。
+- **遗留风险**：① 已泄漏的历史 token 需轮换（安全处置，需用户/运维窗口；脱敏只止血新数据）；
+  ② 历史行 level 为保守回填值（多级别事件记 info），统计口径应从本版起按新行算；
+  ③ `trust_ip_update` 的外部预格式化 title/body 不做整段脱敏（避免改变用户意图文本）；
+  ④ 其他模块自行 `logger.exception` 渠道异常不在通知出口覆盖内（`tests/test_log_redaction.py`
+  静态扫描为第二道防线）。
+

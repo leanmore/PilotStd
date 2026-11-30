@@ -33,8 +33,23 @@ def _is_static_i18n(node: ast.AST) -> bool:
     return False
 
 
+def _is_redacted(node: ast.AST) -> bool:
+    """`redact_secrets(...)` 的返回值是**已脱敏文本**，记日志不算泄露。
+
+    N-05（2026-12-01）把四家渠道的应用日志统一改为 `logger.warning(..., redact_secrets(str(e)))`
+    ——函数名本身含 `secret` 关键字会被本静态扫描误判；而它正是项目的掩码 SSOT
+    （`pilotstd/core/notification/_redact.py`），参数保证已掩凭据本体后才会返回。
+    这里只放行**对该函数的直接调用**，不放过任何裸值。
+    """
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "redact_secrets"
+    )
+
+
 def _dangerous(arg, text: str) -> bool:
-    if _is_static_i18n(arg):
+    if _is_static_i18n(arg) or _is_redacted(arg):
         return False
     snippet = (ast.get_source_segment(text, arg) or "").lower()
     if not any(k in snippet for k in KEYWORDS):

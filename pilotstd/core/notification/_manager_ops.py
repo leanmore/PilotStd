@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..db import Database
 from . import _json_codec, _log_scope
+from ._redact import redact_secrets
 from .channel import NotificationMessage
 from .mapping import EVENT_MAPPINGS, NOTIFY_EVENTS, project
 from .renderer_base import ensure_body, text_body
@@ -80,16 +81,19 @@ class NotificationOps:
         （生产历史 1238+253+39… 条重复标题即由此进入日志的「内容摘要」列）。
         """
         try:
+            # 正文契约（v0.240.0）：落库出口统一执行 ensure_body——body 不得以标题/级别前缀开头。
             ensure_body(msg)
-            body = msg.body or text_body(msg)
+            # N-05（安全）：正文可能与 `error_msg` 同源地带上渠道凭据（构建器把异常文本写进
+            # blocks/body 的路径），落库前统一脱敏——只掩凭据本体，正常文案/标准号原样保留。
+            body = redact_secrets(msg.body or text_body(msg))
             cur = self._db.execute(
                 "INSERT INTO notification_log (event_type, channel, title, body, "
                 "standard_number, status, error_msg, sent_at, aggregated_count, link, icon, "
                 "message_id, correlation_id, delivery_status, ack_status, "
                 "task_id, notify_event, content_type, task_context, "
                 "actions, callback_data, attachments, channel_message_ids, "
-                "task_kind, failed_items, user_id) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "task_kind, failed_items, user_id, level) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     event_type,
                     channel,
@@ -97,7 +101,9 @@ class NotificationOps:
                     body,
                     msg.standard_number,
                     status,
-                    error_msg,
+                    # N-05（安全）：`error_msg` 是渠道异常原文（requests 异常含完整请求 URL /
+                    # bot token），落库前必须掩码凭据本体；主机名/状态码保留供排障。
+                    redact_secrets(error_msg),
                     sent_at,
                     msg.aggregated_count,
                     msg.link,
@@ -122,6 +128,9 @@ class NotificationOps:
                     _json_codec.dumps(msg.failed_items),
                     # A-21 第三步：归属来自消息上下文；0=系统任务
                     msg.user_id,
+                    # N-01：**真实业务级别落库**（此前日志表无 level 列，API 只能按事件规格反推，
+                    # 多级别事件恒 info）。空串按 info 兜底，保证列语义是闭集。
+                    str(getattr(msg, "level", "") or "info"),
                 ),
             )
             return int(getattr(cur, "lastrowid", 0) or 0) or None
@@ -153,7 +162,8 @@ class NotificationOps:
             params.append(status)
         if error_msg is not None:
             sets.append("error_msg = ?")
-            params.append(error_msg)
+            # N-05：同一出口统一脱敏（占位行回填与渠道异常两条路径都经这里）
+            params.append(redact_secrets(error_msg))
         if callback_data is not None:
             sets.append("callback_data = ?")
             params.append(callback_data)

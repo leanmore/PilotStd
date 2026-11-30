@@ -222,3 +222,8 @@ from ._migrate_v77_download_capability import (  # noqa: E402, F401
 from ._migrate_v78_task_run_observability import (  # noqa: E402, F401
     _migrate_v78_task_run_observability,
 )
+
+# 第七十九版：notification_log 增加 level 列 + 历史行保守回填（N-01 通知业务级别落库）
+from ._migrate_v79_notification_log_level import (  # noqa: E402, F401
+    _migrate_v79_notification_log_level,
+)

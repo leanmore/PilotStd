@@ -44,8 +44,17 @@ BASE = "http://192.168.1.18:9028"
 LOGS_URL = f"{BASE}/notification-logs"
 
 _TITLE = "notification.query.batch_query_summary.title"
+_TITLE_COUNT = "notification.query.batch_query_summary.title.with_count"
+_TITLE_FAILURE = "notification.query.batch_query_summary.title.with_failure"
 _TOTAL = "notification.query.batch_query_summary.body.total"
 _PENDING = "notification.query.batch_query_summary.body.pending"
+
+
+def _expected_title(total: int, failed: int = 0) -> str:
+    """N-04（2026-12-01）：标题带结果条数（有失败再带失败数）。"""
+    if failed > 0:
+        return t(_TITLE_FAILURE).format(n=total, failed=failed)
+    return t(_TITLE_COUNT).format(n=total)
 
 
 def _build(**payload: object) -> NotificationMessage:
@@ -89,14 +98,15 @@ def _expected_text(
     unrecognized: int = 0,
     not_found_items: tuple[str, ...] = (),
     unrecognized_items: tuple[str, ...] = (),
+    failed: int = 0,
 ) -> str:
     """按 i18n 拼出期望文本（语言可切换，断言不写死中文）。
 
     0.238 四分类后正文多一行计数（成功/未收录/未识别/站点失败）+ 未收录/未识别明细；
-    `pending` 行、明细行按有无追加。
+    `pending` 行、明细行按有无追加。N-04 后标题带结果条数（失败>0 再带失败数）。
     """
     parts = [
-        t(_TITLE),
+        _expected_title(total, failed),
         level_prefix(level),
         t(_TOTAL).format(n=total),
         t("notification.query.batch_query_summary.body.stats").format(
@@ -234,6 +244,7 @@ def test_wechat_text_path_warning_level_line_appears_once() -> None:
     )
     text = _channel()._format_app_text(merged)
     prefix = level_prefix("warning")
+    expected_title = _expected_title(8)
     assert text == _expected_text(
         total=8,
         found=6,
@@ -242,9 +253,9 @@ def test_wechat_text_path_warning_level_line_appears_once() -> None:
         not_found_items=("GB/T 99999-2020", "GB/T 99998-2020"),
     ), f"实测文本:\n{text}"
     assert prefix and text.count(prefix) == 1
-    assert text.splitlines()[0] == t(_TITLE)
+    assert text.splitlines()[0] == expected_title
     assert text.splitlines()[1] == prefix
-    assert text.count(t(_TITLE)) == 1
+    assert text.count(expected_title) == 1
     assert text.count(LOGS_URL) == 1
 
 
@@ -286,7 +297,10 @@ def test_wechat_webhook_markdown_title_once_info() -> None:
 
 
 def test_wechat_webhook_markdown_level_line_once_error() -> None:
-    """webhook（markdown）路径：站点失败 ⇒ error 级别行只出现一次且标题不重复。"""
+    """webhook（markdown）路径：站点失败 ⇒ error 级别行只出现一次且标题不重复。
+
+    N-04 后标题为 `with_failure`（带结果数与失败数），故断言具体标题串一次。
+    """
     merged = _aggregate(
         _build(
             total=8,
@@ -297,7 +311,9 @@ def test_wechat_webhook_markdown_level_line_once_error() -> None:
     )
     rendered = _channel()._renderer.render(merged)
     prefix = level_prefix("error")
+    expected_title = _expected_title(8, 1)
     assert rendered.count(prefix) == 1, rendered
+    assert rendered.count(expected_title) == 1, rendered
     assert rendered.count(t(_TITLE)) == 1, rendered
 
 

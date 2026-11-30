@@ -18,7 +18,10 @@ from ._builders_common import (  # noqa: E402
     _expected_download_date,
     _make_link,
     _std_type_text,
+    batch_level,
+    failed_top_numbers,
 )
+from ._redact import redact_secrets
 from .blocks import (
     ListBlock,
     NotificationBlock,
@@ -49,6 +52,9 @@ __all__ = [
     "_std_type_text",
 ]
 
+from ._builders_announce import (  # noqa: E402
+    _build_announcement_fetch_complete_message,  # noqa: E402  (2026-12-01 拆出守 G-010，此处再导出)
+)
 from ._builders_batch_download import (  # noqa: E402
     _build_batch_download_complete_message,
     _build_download_complete_message,
@@ -76,71 +82,6 @@ _ABANDON_REASON_KEYS = {
 
 
 
-
-
-
-
-def _build_announcement_fetch_complete_message(data: dict) -> NotificationMessage:
-    """公告抓取完成（原 Mixin 方法，现为模块级纯函数）。
-
-    **2026-11-29 通知颗粒度 P0-2（与 `announce_fetch_summary` 分工）**：本事件只承担
-    **新增/异常**——新增公告计数与标题明细、抓取失败站点；逐站抓取计数由
-    `announce_fetch_summary` 承载。因此 count=0 且无失败时该事件**不会被发送**
-    （发送侧已拦截，"新增 0 条"不再刷屏）。
-
-    模板：来源行 →（有新增时）"新增公告：N；其中国标：G…" →（有失败时）异常站点行
-    → 新增公告标题明细（≤N 行）。
-    """
-    blocks: list[NotificationBlock] = []
-    if data.get("source"):
-        blocks.append(
-            TextBlock(
-                text=t("notification.announce.announcement_fetch_complete.body.source").format(s=data["source"])
-            )
-        )
-    count = int(data.get("count", 0) or 0)
-    if count > 0:
-        summary = t("notification.announce.announcement_fetch_complete.body.summary").format(
-            n=count,
-            g=data.get("gb_count", 0),
-            h=data.get("hb_count", 0),
-            d=data.get("db_count", 0),
-        )
-        blocks.append(TextBlock(text=summary))
-    failed_sites = [str(s) for s in (data.get("failed_sites") or []) if s]
-    failed_count = int(data.get("failed_count", 0) or 0)
-    if failed_sites:
-        blocks.append(
-            TextBlock(
-                text=t("notification.announce.announcement_fetch_complete.body.failed_sites").format(
-                    sites="、".join(failed_sites)
-                )
-            )
-        )
-    elif failed_count > 0:
-        blocks.append(
-            TextBlock(
-                text=t("notification.announce.announcement_fetch_complete.body.failed_count").format(
-                    n=failed_count
-                )
-            )
-        )
-    announcements = data.get("announcements") or []
-    titles = [a.get("title", "") for a in announcements if a.get("title")]
-    if titles:
-        # 明细仅在本次确有新增公告时出现（列表头 + 逐行 "• {title}"）
-        blocks.append(
-            TextBlock(text=t("notification.announce.announcement_fetch_complete.body.list_header"))
-        )
-        item_key = "notification.announce.announcement_fetch_complete.body.item"
-        blocks.append(TextBlock(text="\n".join(t(item_key).format(t=tt) for tt in titles)))
-    return NotificationMessage(
-        title=t("notification.announce.announcement_fetch_complete.title"),
-        blocks=blocks,
-        level="info",
-        event_type="announcement_fetch_complete",
-        icon="pi pi-megaphone",
-    )
 
 
 
@@ -287,6 +228,8 @@ def _build_batch_query_summary_message(data: dict) -> NotificationMessage:
     - 旧载荷 `found`==0 且无四分类计数（全未找到）⇒ **error**（0.237 口径）；
     - 正常完成 ⇒ **info**。
     正文由 blocks 自动收敛到 ≤6 行，逐条明细全量保留在 blocks。
+
+    **N-04（2026-12-01 硬化）**：标题带结果条数（有失败再带失败数），列表里可区分不同批次。
     """
     total = int(data.get("total", 0) or 0)
     # 旧载荷无 `found` 键（早期字段是 success）：缺省视为全部找到，避免误判为全失败
@@ -325,9 +268,20 @@ def _build_batch_query_summary_message(data: dict) -> NotificationMessage:
             )
         )
     blocks.extend(_batch_query_detail_blocks(data))
+    # 级别采用 0.241 四分类口径（站点失败⇒error / 未收录·未识别⇒warning）
     level = _batch_query_summary_level(total, found, not_found, unrecognized, failed)
+    # N-04（分支硬化）：标题带结果条数（有失败再带失败数），列表里可区分不同批次
+    if n > 0:
+        if failed > 0:
+            title = t("notification.query.batch_query_summary.title.with_failure").format(
+                n=n, failed=failed
+            )
+        else:
+            title = t("notification.query.batch_query_summary.title.with_count").format(n=n)
+    else:
+        title = t("notification.query.batch_query_summary.title")
     return NotificationMessage(
-        title=t("notification.query.batch_query_summary.title"),
+        title=title,
         blocks=blocks,
         level=level,
         event_type="batch_query_summary",
@@ -341,7 +295,7 @@ def _build_auto_scan_failed_message(data: dict) -> NotificationMessage:
         TextBlock(text=t("notification.scan.auto_scan_failed.body.path").format(p=data.get("path", "")))
     ]
     if data.get("error"):
-        blocks.append(TextBlock(text=t("notification.common.error").format(e=data["error"])))
+        blocks.append(TextBlock(text=t("notification.common.error").format(e=redact_secrets(data["error"]))))
     return NotificationMessage(
         title=t("notification.scan.auto_scan_failed.title"),
         blocks=blocks,
@@ -410,7 +364,7 @@ def _build_archive_abandoned_message(data: dict) -> NotificationMessage:
         ),
         TextBlock(
             text=t("notification.common.error").format(
-                e=data.get("error", t("notification.common.unknown_error"))
+                e=redact_secrets(data.get("error", t("notification.common.unknown_error")))
             )
         ),
     ]
@@ -433,17 +387,35 @@ from ._builders_archive import (  # noqa: E402
 
 
 def _build_normalize_complete_message(data: dict) -> NotificationMessage:
-    """原 Mixin 方法，现为模块级纯函数。"""
-    total = data.get("total", 0)
-    success = data.get("success", total)
-    failed = data.get("failed", 0)
-    blocks: list[NotificationBlock] = [
-        TextBlock(
-            text=t("notification.archive.normalize_complete.body.stats").format(
-                total=total, success=success, failed=failed
+    """规范化完成（N-02：级别按失败语义判定；N-04：标题带本批数量）。
+
+    级别矩阵与 `batch_query_summary` / `archive_complete` 同口径：
+    全失败 ⇒ error、部分失败 ⇒ warning、无失败 ⇒ info（"完成"不得吞掉失败）。
+    正文补「失败标准号 top3 + 失败计数」，明细表仍由 blocks 承载。
+    """
+    total = int(data.get("total", 0) or 0)
+    failed = int(data.get("failed", 0) or 0)
+    failed_items = data.get("failed_items") or []
+    if isinstance(failed_items, list):
+        failed = max(failed, len(failed_items))
+    success = data.get("success")
+    if success is None:
+        # 旧载荷可能只给 total/failed：成功数按差额推断（不能默认 success=total，否则
+        # "3 条全失败"会被算成 3 成功 3 失败 ⇒ 级别停在 warning 而非 error）。
+        success = max(total - failed, 0)
+    success = int(success or 0)
+    stats = t("notification.archive.normalize_complete.body.stats").format(
+        total=total, success=success, failed=failed
+    )
+    body_lines = [stats]
+    numbers = failed_top_numbers(data)
+    if failed > 0 and numbers:
+        body_lines.append(
+            t("notification.archive.normalize_complete.body.failed_numbers").format(
+                numbers="、".join(numbers), n=failed
             )
-        ),
-    ]
+        )
+    blocks: list[NotificationBlock] = [TextBlock(text=stats)]
     # 2026-10-05 通知聚合 B1：失败明细（payload.failed_items）渲染为列表块。
     # 为什么在构建器而不是聚合器：构建器是"每条消息长什么样"的唯一出处；
     # 聚合器只负责把多条消息的 blocks **按到达序拼接**（Z-21），**不做行数截断**——
@@ -451,10 +423,20 @@ def _build_normalize_complete_message(data: dict) -> NotificationMessage:
     failed_block = build_failed_items_block(data)
     if failed_block is not None:
         blocks.append(failed_block)
+    if total > 0:
+        if failed > 0:
+            title = t("notification.archive.normalize_complete.title.with_failure").format(
+                n=total, failed=failed
+            )
+        else:
+            title = t("notification.archive.normalize_complete.title.with_count").format(n=total)
+    else:
+        title = t("notification.archive.normalize_complete.title")
     return NotificationMessage(
-        title=t("notification.archive.normalize_complete.title"),
+        title=title,
         blocks=blocks,
-        level="info",
+        body="\n".join(body_lines),
+        level=batch_level(success, failed),
         event_type="normalize_complete",
         icon="pi pi-check-square",
     )
