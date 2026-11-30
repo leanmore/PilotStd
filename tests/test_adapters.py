@@ -376,44 +376,66 @@ class TestCsresAdapter(unittest.TestCase):
 
 
 class TestBaseQueryWithStrategy(unittest.TestCase):
-    """验证 base.py query_with_strategy 正确覆盖子类的 match_status。"""
+    """验证 base.py query_with_strategy 正确覆盖子类的 match_status。
+
+    hermetic（2026-12-01，lane ci-failure-forensics）：本类**不得产生任何真实网络请求**。
+    历史缺陷：``test_query_with_strategy_no_results`` 把 mock 打在 ``_session.post`` 上，而
+    本仓 ``pilotstd/query/network.py::safe_post`` 实际调用的是
+    ``session.request("POST", ...)`` —— mock 打在不存在的调用缝上，用例在离线 CI 中仍会
+    真实出网（每次失败请求要 DNS + ``safe_request`` 的 1 次重试 ``sleep(1)``），在 60s
+    单测超时预算里累积成确定性红，且「只重跑失败用例」仍红（见 docs/ci-lessons.md
+    2026-12-01）。故统一 mock 会话层的 ``request``/``post`` 两个入口（任一被调用都拦下），
+    并断言 mock 确实命中 —— 防止未来「mock 打错缝 → 静默真实出网」再次发生。
+    """
 
     def setUp(self):
-        # 用一个真实适配器来测 base.py 的 query_with_strategy
+        # 每个测试都用 fresh 适配器：不共享类级/模块级 session 或真实站点状态
         self.a = HbbaAdapter()
+        self._http_mock = None
 
-    def _mock_response(self, recs):
+    def _mock_http(self, payload):
+        """替换该适配器 session 的 HTTP 入口为固定响应（零真实出网）。"""
         mock_resp = MagicMock()
         mock_resp.status_code = 200
-        mock_resp.json.return_value = {"records": list(recs)}
-        self.a._session.request = MagicMock(return_value=mock_resp)
+        mock_resp.json.return_value = payload
+        mock_resp.text = ""
+        self._http_mock = MagicMock(return_value=mock_resp)
+        # ``request`` 是 safe_get/safe_post 的真实调用缝；``post`` 一并兜住，避免网 layer 变动后漏 mock
+        self.a._session.request = self._http_mock
+        self.a._session.post = self._http_mock
+        return self._http_mock
+
+    def _assert_http_mocked(self):
+        """断言 HTTP 替身真的被调用：否则说明请求绕过 mock 走了真实网络。"""
+        self.assertIsNotNone(self._http_mock)
+        self.assertTrue(self._http_mock.called, "HTTP mock 未被调用：用例可能正在真实出网（CI 会超时）")
 
     def test_query_with_strategy_overwrites_match_status(self):
         """base.py query_with_strategy 用目标参数重新计算 match_status，
         覆盖子类 _parse_result 可能产生的错误值。"""
         # API 返回 SH/T 1610-2011（与目标不同版本）
-        self._mock_response([_hbba_rec("SH/T 1610-2011", "苯乙烯-丁二烯橡胶")])
+        self._mock_http({"records": [_hbba_rec("SH/T 1610-2011", "苯乙烯-丁二烯橡胶")]})
         # 搜索目标：SH/T 1610-2001（旧版）
         r = self.a.query_with_strategy("SH/T", 1610, 2001)
         self.assertIsNotNone(r)
         # base.py 用目标参数 (SH/T, 1610, 2001) 重新计算 → newer
         self.assertEqual(r.match_status, "newer")
+        self._assert_http_mocked()
 
     def test_query_with_strategy_exact_match(self):
-        self._mock_response([_hbba_rec("SH/T 1610-2011", "苯乙烯-丁二烯橡胶")])
+        self._mock_http({"records": [_hbba_rec("SH/T 1610-2011", "苯乙烯-丁二烯橡胶")]})
         r = self.a.query_with_strategy("SH/T", 1610, 2011)
         self.assertIsNotNone(r)
         self.assertEqual(r.match_status, "exact")
+        self._assert_http_mocked()
 
     def test_query_with_strategy_no_results(self):
-        """无结果时返回 error_message 的 QueryResult"""
-        mock_resp = MagicMock()
-        mock_resp.status_code = 200
-        mock_resp.json.return_value = {"success": True, "data": {"records": []}}
-        self.a._session.post = MagicMock(return_value=mock_resp)
+        """无结果时返回带 error_message 的 QueryResult（全 mock，零实时网络）。"""
+        self._mock_http({"records": []})
         r = self.a.query_with_strategy("SH/T", 99999, 2099)
         self.assertIsNotNone(r)
         self.assertTrue(r.error_message)
+        self._assert_http_mocked()
 
 
 # ════════════════════════════════════════════════════════════════

@@ -28,6 +28,9 @@ def _load():
     spec = importlib.util.spec_from_file_location("ci_failed_nodes", SCRIPT)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
+    # Python 3.14 的 dataclass 处理依赖 `sys.modules[cls.__module__]`（frozen dataclass 的
+    # KW_ONLY 类型检查）；未注册会让 import 阶段抛 `'NoneType' object has no attribute __dict__`。
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -154,6 +157,109 @@ def test_main_missing_report_exits_1(tmp_path: Path, capsys) -> None:
 def test_main_wrong_argv_exits_2() -> None:
     """参数个数不对 → 2（与脚本约定一致）。"""
     assert mod.main(["ci_failed_nodes.py"]) == 2
+
+
+# ── 失败消息与位置（2026-12-01 CI 失败可取证）──────────────────────
+# 背景：历史失败 run 的注解只有测试名。`failure_details()` 从 junit 取断言首行，
+# 并还原 file/line 供 `::error file=...,line=...::<test>: <message>` 使用。
+
+
+def _write_raw(path: Path, cases: str) -> Path:
+    """写一份带任意 testcase 内容的 junit 报告。"""
+    path.write_text(
+        "<?xml version='1.0' encoding='utf-8'?><testsuites><testsuite>"
+        + cases
+        + "</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_failure_details_parse_message_and_location(tmp_path: Path) -> None:
+    """有 file/line 属性时直接用；消息取 `<failure message>` 首行。"""
+    report = _write_raw(
+        tmp_path / "r.xml",
+        '<testcase classname="tests.test_a" name="test_fail" file="tests/test_a.py" line="42">'
+        '<failure message="AssertionError: expected 1&#10;assert 0">traceback</failure>'
+        "</testcase>",
+    )
+    details = mod.failure_details(report)
+    assert len(details) == 1
+    detail = details[0]
+    assert detail.node_id == "tests/test_a.py::test_fail"
+    assert (detail.file, detail.line) == ("tests/test_a.py", 42)
+    assert detail.message == "AssertionError: expected 1", "只取首行断言，避免注解刷屏"
+
+
+def test_failure_details_derive_file_and_line_without_attributes(tmp_path: Path) -> None:
+    """junit 缺 file/line 属性时：file 由 classname 还原，line 取 traceback 末行行号。"""
+    report = _write_raw(
+        tmp_path / "r.xml",
+        '<testcase classname="tests.test_b.TestB" name="test_boom">'
+        "<failure message='RuntimeError: boom'>trace\n"
+        "tests/test_b.py:17: RuntimeError</failure></testcase>",
+    )
+    detail = mod.failure_details(report)[0]
+    assert detail.file == "tests/test_b.py"
+    assert detail.line == 17
+    assert detail.message == "RuntimeError: boom"
+
+
+def test_failure_details_empty_message_has_placeholder(tmp_path: Path) -> None:
+    """`<error>` 无 message 时给显式占位，不产生 `node: ` 的空白注解。"""
+    report = _write_raw(
+        tmp_path / "r.xml",
+        '<testcase classname="tests.test_c" name="test_err"><error/></testcase>',
+    )
+    detail = mod.failure_details(report)[0]
+    assert detail.message == "（junit 未记录失败消息）"
+    assert detail.line == 1, "无任何位置信息时兜底 line=1（否则注解不合语法）"
+
+
+def test_failure_details_message_is_truncated(tmp_path: Path) -> None:
+    """超长断言消息截断到上限（保留省略号），避免单条注解淹没其它失败。"""
+    long_message = "X" * (mod.MAX_MESSAGE_CHARS + 50)
+    report = _write_raw(
+        tmp_path / "r.xml",
+        f'<testcase classname="tests.test_d" name="test_long">'
+        f'<failure message="{long_message}"/></testcase>',
+    )
+    detail = mod.failure_details(report)[0]
+    assert len(detail.message) == mod.MAX_MESSAGE_CHARS
+    assert detail.message.endswith("…")
+
+
+def test_format_annotation_includes_file_line_and_message() -> None:
+    """注解格式：`::error file=...,line=...::<nodeid>: <message>`（GitHub workflow command）。"""
+    detail = mod.FailureDetail(
+        node_id="tests/test_a.py::TestA::test_x[API 610-2004]",
+        file="tests/test_a.py",
+        line=7,
+        message="AssertionError: boom",
+    )
+    annotation = mod.format_annotation(detail)
+    assert annotation.startswith("::error file=tests/test_a.py,line=7::")
+    assert "tests/test_a.py::TestA::test_x[API 610-2004]: AssertionError: boom" in annotation
+    assert "::warning" in mod.format_annotation(detail, level="warning")
+
+
+def test_format_annotation_escapes_workflow_command_payload() -> None:
+    """消息/属性里的 `%`、换行与属性分隔符必须转义，否则注解会被截断或解析失败。"""
+    detail = mod.FailureDetail(
+        node_id="tests/test_a.py::test_x",
+        file="tests/test_a.py",
+        line=1,
+        message="100% failed\r\nnext line",
+    )
+    annotation = mod.format_annotation(detail)
+    assert "%25" in annotation, "% 必须转义为 %25（GitHub workflow command 约定）"
+    assert "%0A" in annotation, "换行必须转义，否则注解只显示第一行"
+    assert "\n" not in annotation and "\r" not in annotation
+    # file 属性里的 `:` / `,` 若出现也必须转义；正常文件路径无这些字符
+    escaped = mod.FailureDetail(
+        node_id="tests/test_a.py::test_x", file="tests/a:b.py", line=1, message="m"
+    )
+    assert "file=tests/a%3Ab.py" in mod.format_annotation(escaped)
 
 
 def test_end_to_end_with_real_pytest_junit(tmp_path: Path) -> None:

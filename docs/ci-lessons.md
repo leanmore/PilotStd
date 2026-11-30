@@ -791,3 +791,63 @@ fast pytest ≈ 15min × (16.9%~36.9%) ≈ **2.5~5.5min**，job 合计 **≈5~8m
    缓存「看着命中、实际陈旧」。
 5. **新增定时触发要连带检查并发组与事件字段**：schedule 与 push 同 ref，共组会 cancel 发布；
    范围类门禁在 schedule 下取不到 before/base → 假红。
+
+## 2026-12-01 `test-backend` 连续失败：注解只有测试名 + 两个测试真实出网（lane ci-failure-forensics）
+
+**现象**：main push 的 `test-backend` 连续失败（run 46440842346 / 46444140818 / 46446438080 等），
+check-run 注解只有 `::error title=Pytest failure::<nodeid>`（例如
+`tests/test_adapters.py::TestBaseQueryWithStrategy::test_query_with_strategy_no_results`、
+`tests/test_e2e_adapters.py::TestAllSitesCooled::test_all_sites_cooled_returns_graceful`），
+**没有断言消息/行号**；重试步骤也失败 ⇒ job 红。Actions job 日志下载端点仍 404/BlobNotFound
+（仓库 token 无 `actions:read`），注解是唯一可读信号。
+
+**取证口径**：用 GitHub REST API 读 check-run annotations（`/check-runs/{id}/annotations`），
+确认失败 run 的注解只到 nodeid；retry 步骤注解只有 `Process completed with exit code 1`，
+**无法知道重跑里谁还红**。本地（Windows + `CI=true` + `-n auto`，单文件/双文件）两个用例均通过 ⇒
+差异在 CI 环境/规模，而非断言逻辑。补强后（本 lane 第一个 commit）用 `workflow_dispatch` 在分支上
+跑了一次 Linux full 层：**同一批用例通过**（`Run backend tests` step success、retry 未触发）——
+说明它们不是 100% 确定性红，而是**环境相关的 flake**（真实出网 + CI DNS/延迟波动），
+与「本地绿、CI 红」的取证结论一致。
+
+**根因判断（两条独立缺陷叠加）**：
+
+1. **可诊断性缺口（系统能力）**：失败摘要只写 nodeid、重跑不产 junit、junit 报告不上传，
+   于是「失败原因」在 check-run 注解与 artifact 两处都不可得 —— 这是本次 main 无法发版时
+   「定位不了」的直接原因，而不是测试本身。
+2. **两个用例真实出网（测试缺陷）**：本地用「模拟 CI socket guard」的探针实测：
+   - `test_query_with_strategy_no_results` 把 mock 打在 `HbbaAdapter._session.post` 上，而
+     `pilotstd/query/network.py::safe_post` 走的是 `session.request("POST", ...)` ⇒ mock 失效，
+     该用例实际发出 **4 次真实 POST**（hbba 站点）；
+   - `TestAllSitesCooled` 用 `StandardManager()` 构造真实 `QueryEngine` + 真实适配器 + 空
+     `SiteRotator`（`list_sites()==[]` ⇒ 循环没有冷却任何站点），断言「全部冷却」实际上是
+     **什么都没冷却**、随后对真实站点发起批量查询（探针实测 **6 次真实 GET**）。
+   离线 guard 只拦 `socket.connect`，**DNS 解析与 `safe_request` 的 1 次重试 `sleep(1)` 仍会发生**；
+   CI 上这些真实尝试的耗时随 DNS/负载波动，会撞 60s 单测超时预算 → 首跑红、只重跑这两个用例
+   仍红（与「进程级污染」无关，故重试兜不住）。
+
+**修复**：
+
+| 层 | 改动 |
+|---|---|
+| 失败取证 | junit 固定 `/tmp/junit-full.xml`（首跑）/`/tmp/junit-retry.xml`（重跑，此前没有）；新增 `if: always()` 的 `pytest-junit-failures` artifact（`if-no-files-found: ignore`，完整 traceback 可下载） |
+| 注解 | `scripts/ci_failed_nodes.py` 新增 `failure_details()`/`format_annotation()`：`classname→nodeid`、`<failure message>` 首行、`file`/`line`（traceback 兜底）、GitHub command 转义；摘要输出 `::error file=...,line=...::<nodeid>: <消息>`，限 20 条 |
+| 口径 | 重跑仍失败 → error（真失败）；重跑通过 → warning（flake 已消化，job 不判红）；重试未跑/无 junit → error，不再「静默当 flake」 |
+| 测试去脆 | 两个用例改为 hermetic：mock 打在 `safe_post`/`_session.request` 的**真实调用缝**上，或注入临时 DB + 轻量替身，完全不发真实请求；冷却状态只由本测试设置并 `finally` 清理。回归见 `tests/test_ci_failed_nodes.py`（+8 例）、`tests/test_ci_workflow_contract.py`（+2 例）、`tests/test_ci_backend_flake_guard.py`（+1 例） |
+
+**教训**：
+
+1. **「注解只有测试名」不算可诊断**：失败摘要必须带 `file/line` + 断言首行，并把原始 junit 上传
+   artifact；否则 token 无日志权限时等于零信息。
+2. **重试兜底必须落重跑 junit**：没有重跑报告就无法区分「flake 已消化」与「真失败」，
+   retry 步骤自己失败时更会丢掉全部信息。
+3. **mock 打在错误的方法上 = 静默真实出网**：`Session.post` 与 `Session.request("POST", ...)`
+   不是同一个调用缝；本仓 `safe_post` 走后者。离线 guard 只拦 connect，**DNS/重试 sleep 仍消耗
+   时间** → 在 CI 放大成 60s 超时。改网络相关测试应 mock `pilotstd.query.network.safe_*`
+   或在 adapter 层注入 fake，而不是依赖「offline guard 会让它很快失败」。
+4. **「全部冷却」类测试必须先把冷却设到真实站点集合上**：空 `SiteRotator` 的
+   `list_sites()==[]` 让循环空转，断言仍可能通过（假绿）或走到真实网络（假红）——两种都不可接受。
+5. **artifact 上传必须排在 `Restore network` 之后**：本 lane 首次在 CI 验证时把
+   `Upload pytest junit reports` 放在 G-034 之前（仍在 iptables 阻断窗口内），结果绿测试 run
+   被上传步骤判红：`Failed to CreateArtifact: Unable to make request: ECONNREFUSED`（run 46462265574）。
+   「离线阻断只包住 pytest」是既有口径，新增任何需要外网/artifact 服务的步骤都要检查自己在不在
+   窗口内；`tests/test_ci_workflow_contract.py` 已把「上传步骤索引 > Restore network 索引」钉成契约。

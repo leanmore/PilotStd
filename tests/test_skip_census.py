@@ -58,9 +58,15 @@ def test_summarize_reports_per_file_counts() -> None:
 
 
 def test_static_inventory_matches_r11_4_measurement() -> None:
-    """静态口径：`self.skipTest` 60 处（T-20 原登记值）——运行期实测远小于此，故两者必须分开统计。"""
+    """静态口径：`self.skipTest` 59 处 —— 运行期实测远小于此，故两者必须分开统计。
+
+    2026-12-01（lane ci-failure-forensics）：由 60 → 59。`TestAllSitesCooled` 去环境依赖时
+    删除了 `if not rotator: self.skipTest("轮转器未初始化")` —— 该守卫会把「轮转器没初始化」
+    这种测试自身构造失败静默跳过（属假绿），改为替身适配器 + 本测试私有 rotator 后不再需要；
+    这不是覆盖率的静默漂移，故同步本基线并记录到 26/27 文档。
+    """
     counts = sc.static_inventory()["counts"]
-    assert counts["skipTest"] == 60, f"self.skipTest 静态调用点由 60 变为 {counts['skipTest']}；请同步主簿 T-20"
+    assert counts["skipTest"] == 59, f"self.skipTest 静态调用点由 59 变为 {counts['skipTest']}；请同步主簿 T-20"
     # T-29 / R13-1：8 处永久 skip 转为真实用例；T-33 / R13-2：最后 2 处 GUI 空壳占位删除。
     # 故 tests/ 下**永久 skip 应为 0**——任何新增都必须在此登记并同步主簿。
     assert counts["mark_skip"] == 0, (

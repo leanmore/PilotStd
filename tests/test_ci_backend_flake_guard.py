@@ -46,8 +46,16 @@ def test_retry_uses_testable_parser() -> None:
     """nodeid 还原必须走可单测脚本，而不是 workflow 内嵌 heredoc。"""
     job = _job_text()
     assert PARSER.exists(), "缺少 scripts/ci_failed_nodes.py"
-    assert "python scripts/ci_failed_nodes.py /tmp/backend-report.xml" in job
+    assert "python scripts/ci_failed_nodes.py /tmp/junit-full.xml" in job
     assert "import xml.etree.ElementTree as ET" not in job, "解析逻辑不应再内嵌在 workflow"
+
+
+def test_retry_writes_its_own_junit() -> None:
+    """重跑必须落独立 junit（/tmp/junit-retry.xml）：摘要据此区分 flake 与真失败。"""
+    job = _job_text()
+    assert "--junitxml=/tmp/junit-retry.xml" in job
+    # 首跑报告固定名，重跑报告不得覆盖它（否则 artifact 只剩重跑结果，无法对照）
+    assert "--junitxml=/tmp/junit-full.xml" in job
 
 
 def test_retry_preserves_spaces_in_nodeids() -> None:

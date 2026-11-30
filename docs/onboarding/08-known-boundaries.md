@@ -935,3 +935,22 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 - 验收：`tests/test_notification_error_redaction.py`（四渠道异常 + 落库/日志出口 + 函数级矩阵）；
   生产新失败行抽查 SQL：`SELECT COUNT(*) FROM notification_log WHERE error_msg LIKE '%bot%:%'`
   应为 0（迁移前旧行不计）。
+
+## 29. CI 失败诊断：注解只到断言首行，完整栈在 junit artifact（2026-12-01）
+
+**边界**：`test-backend` 的失败摘要只把失败用例的**断言首行 + file/line** 写成 check-run 注解
+（`::error file=...,line=...::<nodeid>: <message>`，限 20 条防刷屏）；完整 traceback、参数化矩阵、
+首跑/重跑对照在 artifact `pytest-junit-failures`（`/tmp/junit-full.xml` + `/tmp/junit-retry.xml`，
+保留 7 天）。Actions job 日志下载端点需 `actions:read`，本仓 CI token 拿不到（返回 404），
+**不要指望日志 API**。
+
+**为什么**：历史失败 run 的注解只有测试名、无断言内容 → main push 连续失败时无法定位；
+重试步骤此前不产 junit，重跑结果不可回读。
+
+**使用口径**：① 先看 check-run 注解拿 `file:line` 与断言首行；② 需要完整栈就下载 artifact；
+③ 注解里的 nodeid 可直接 `pytest <nodeid>` 复现；④ 重跑通过 = flake（warning 级注解、job 不判红），
+重跑仍失败 = 真失败（error 级注解、job 判红）。
+
+**已知盲区**：collection 错误/覆盖率阈值失败时没有 junit → 摘要显式报「junit 报告缺失」；
+同时真实出网类测试在 CI 离线 guard 下仍可能有 DNS/重试等待（离线 guard 只拦 `socket.connect`），
+写网络相关测试应 mock `pilotstd.query.network.safe_*` 或注入替身，不要依赖「offline guard 会让它很快失败」。
