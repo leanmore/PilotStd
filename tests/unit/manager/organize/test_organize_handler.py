@@ -667,6 +667,10 @@ class TestNormalizeStreamNotificationExceptions:
             with pytest.raises(RuntimeError, match="boom"):
                 handler.normalize_files_stream([p])
 
+        from unittest.mock import ANY
+
+        # 0.243（v80 逐条状态）给 failed_items 追加结构化扩展键：
+        # number / reason_code / reason（4 列兼容键保持），此处按语义断言并放行扩展键。
         handler._core.notification_mgr.send_event.assert_any_call(
             "normalize_failed",
             {
@@ -678,6 +682,9 @@ class TestNormalizeStreamNotificationExceptions:
                         "standard_name": "-",
                         "error_type": "unknown",
                         "error_message": "boom",
+                        "number": ANY,
+                        "reason_code": ANY,
+                        "reason": ANY,
                     }
                 ],
             },
