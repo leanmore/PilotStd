@@ -537,7 +537,8 @@ class TestBatchBuildersSnapshot:
             ],
         })
         assert msg.event_type == "batch_query_summary"
-        assert msg.level == "warning"
+        # 2026-11-30 语义修正：pending（需人工确认）不是失败，正常完成应为 info
+        assert msg.level == "info"
         assert any(isinstance(b, ListBlock) for b in msg.blocks)
 
     def test_batch_query_summary_no_results(self):
