@@ -2023,7 +2023,9 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 
 - **CI 取证**（`.github/workflows/ci.yml`）：首跑 junit 固定 `/tmp/junit-full.xml`；重试步骤新增
   `--junitxml=/tmp/junit-retry.xml`；新增 `if: always()` 的 `Upload pytest junit reports`
-  （artifact `pytest-junit-failures`，`if-no-files-found: ignore`，retention 7 天）；
+  （artifact `pytest-junit-failures`，`if-no-files-found: ignore`，retention 7 天；
+  **必须排在 `Restore network (always)` 之后** —— 首次 CI 验证时放在 iptables 阻断窗口内导致
+  `Failed to CreateArtifact: ECONNREFUSED`、绿 run 被判红，已修并加契约测试）；
   `Backend failures summary` 改用 `scripts/ci_failed_nodes.failure_details()/format_annotation()`，
   输出 `::error file=...,line=...::<nodeid>: <断言首行>`（限 20 条），重跑仍失败→error、
   重跑通过→warning（flake 不判红）；`scripts/ci_timing_summary.py` 默认 junit 路径同步。

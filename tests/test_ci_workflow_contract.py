@@ -412,6 +412,11 @@ def test_backend_junit_reports_are_named_and_uploaded_always(workflow: dict) -> 
     paths = upload["with"]["path"]
     assert "/tmp/junit-full.xml" in paths and "/tmp/junit-retry.xml" in paths
     assert upload["with"]["if-no-files-found"] == "ignore", "报告不存在时跳过上传，不把 job 弄红"
+    # 上传必须在恢复网络之后：iptables 阻断窗口内 artifact 服务不可达（实测
+    # `Failed to CreateArtifact: ECONNREFUSED` 会把绿 job 判红，run 46462265574）
+    assert _step_index(workflow, "test-backend", "Upload pytest junit reports") > _step_index(
+        workflow, "test-backend", "Restore network"
+    ), "junit 上传必须排在 Restore network 之后（阻断窗口内 artifact 服务不可达）"
     # 摘要/耗时报告读同一份首跑报告，避免多处路径各自漂移
     assert "/tmp/junit-full.xml" in _step(workflow, "test-backend", "Test timing report")["run"]
 

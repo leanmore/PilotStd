@@ -407,21 +407,6 @@ jobs:
         env:
           RETRY_OUTCOME: ${{ steps.backend-retry.outcome }}
 
-      # 2026-12-01（CI 失败可取证）：junit 原始报告作为 artifact 上传 —— check-run 注解只到
-      # 断言首行，完整 traceback / 参数化矩阵需要下载 XML。`if: always()` + 文件缺失忽略：
-      # 只有真的产出报告才上传，不因「没失败所以没有报告」把 job 弄红。
-      - name: Upload pytest junit reports (failure forensics)
-        if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: pytest-junit-failures
-          path: |
-            /tmp/junit-full.xml
-            /tmp/junit-retry.xml
-          if-no-files-found: ignore
-          retention-days: 7
-
-
       # G-034（2026-10-17 接线，体检 A-3/B-1）：报告此前是 2026-08-21 的陈旧快照
       # （62.5%），门禁读旧数等于没接；故在本次 coverage.xml 生成后立即重生成并断言。
       # 阈值唯一来源是 pyproject.toml 的 fail_under；CI 各作业的 --cov-fail-under 是作业级下限。
@@ -443,6 +428,23 @@ jobs:
           sudo iptables -w -F PILOTSTD_BLOCK 2>/dev/null || true
           sudo iptables -w -X PILOTSTD_BLOCK 2>/dev/null || true
           echo "🌐 Network restored"
+
+      # 2026-12-01（CI 失败可取证）：junit 原始报告作为 artifact 上传 —— check-run 注解只到
+      # 断言首行，完整 traceback / 参数化矩阵需要下载 XML。`if: always()` + 文件缺失忽略：
+      # 只有真的产出报告才上传，不因「没失败所以没有报告」把 job 弄红。
+      # ⚠️ 必须排在 `Restore network (always)` **之后**：此前放在 G-034 之前实测
+      # `Failed to CreateArtifact: ECONNREFUSED`（artifact 服务在 iptables 阻断窗口内不可达），
+      # 上传步骤把绿 job 判红（run 46462265574）。契约测试锁定该顺序。
+      - name: Upload pytest junit reports (failure forensics)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: pytest-junit-failures
+          path: |
+            /tmp/junit-full.xml
+            /tmp/junit-retry.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Observability self-check
         run: python tests/test_observability.py --check-all

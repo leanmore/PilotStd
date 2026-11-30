@@ -804,22 +804,26 @@ check-run 注解只有 `::error title=Pytest failure::<nodeid>`（例如
 **取证口径**：用 GitHub REST API 读 check-run annotations（`/check-runs/{id}/annotations`），
 确认失败 run 的注解只到 nodeid；retry 步骤注解只有 `Process completed with exit code 1`，
 **无法知道重跑里谁还红**。本地（Windows + `CI=true` + `-n auto`，单文件/双文件）两个用例均通过 ⇒
-差异在 CI 环境/规模，而非断言逻辑。
+差异在 CI 环境/规模，而非断言逻辑。补强后（本 lane 第一个 commit）用 `workflow_dispatch` 在分支上
+跑了一次 Linux full 层：**同一批用例通过**（`Run backend tests` step success、retry 未触发）——
+说明它们不是 100% 确定性红，而是**环境相关的 flake**（真实出网 + CI DNS/延迟波动），
+与「本地绿、CI 红」的取证结论一致。
 
 **根因判断（两条独立缺陷叠加）**：
 
 1. **可诊断性缺口（系统能力）**：失败摘要只写 nodeid、重跑不产 junit、junit 报告不上传，
    于是「失败原因」在 check-run 注解与 artifact 两处都不可得 —— 这是本次 main 无法发版时
    「定位不了」的直接原因，而不是测试本身。
-2. **两个用例真实出网（测试缺陷）**：
+2. **两个用例真实出网（测试缺陷）**：本地用「模拟 CI socket guard」的探针实测：
    - `test_query_with_strategy_no_results` 把 mock 打在 `HbbaAdapter._session.post` 上，而
      `pilotstd/query/network.py::safe_post` 走的是 `session.request("POST", ...)` ⇒ mock 失效，
-     用例实际发出**多次真实 HTTP 请求**（hbba 站点），本地因网络可用/失败快而「碰巧通过」；
+     该用例实际发出 **4 次真实 POST**（hbba 站点）；
    - `TestAllSitesCooled` 用 `StandardManager()` 构造真实 `QueryEngine` + 真实适配器 + 空
      `SiteRotator`（`list_sites()==[]` ⇒ 循环没有冷却任何站点），断言「全部冷却」实际上是
-     **什么都没冷却**、随后对真实站点发起批量查询；离线 guard 只拦 `socket.connect`，
-     每次请求仍要 DNS + 1 次重试 `sleep(1)`，CI 上这些真实尝试累积到单测 60s 超时
-     ⇒ 首跑红、只重跑这两个用例仍红（与「进程级污染」无关，故重试兜不住）。
+     **什么都没冷却**、随后对真实站点发起批量查询（探针实测 **6 次真实 GET**）。
+   离线 guard 只拦 `socket.connect`，**DNS 解析与 `safe_request` 的 1 次重试 `sleep(1)` 仍会发生**；
+   CI 上这些真实尝试的耗时随 DNS/负载波动，会撞 60s 单测超时预算 → 首跑红、只重跑这两个用例
+   仍红（与「进程级污染」无关，故重试兜不住）。
 
 **修复**：
 
@@ -842,3 +846,8 @@ check-run 注解只有 `::error title=Pytest failure::<nodeid>`（例如
    或在 adapter 层注入 fake，而不是依赖「offline guard 会让它很快失败」。
 4. **「全部冷却」类测试必须先把冷却设到真实站点集合上**：空 `SiteRotator` 的
    `list_sites()==[]` 让循环空转，断言仍可能通过（假绿）或走到真实网络（假红）——两种都不可接受。
+5. **artifact 上传必须排在 `Restore network` 之后**：本 lane 首次在 CI 验证时把
+   `Upload pytest junit reports` 放在 G-034 之前（仍在 iptables 阻断窗口内），结果绿测试 run
+   被上传步骤判红：`Failed to CreateArtifact: Unable to make request: ECONNREFUSED`（run 46462265574）。
+   「离线阻断只包住 pytest」是既有口径，新增任何需要外网/artifact 服务的步骤都要检查自己在不在
+   窗口内；`tests/test_ci_workflow_contract.py` 已把「上传步骤索引 > Restore network 索引」钉成契约。
