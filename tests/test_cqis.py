@@ -29,8 +29,20 @@ class TestCqisParseResult(unittest.TestCase):
         self.a = CqisAdapter()
 
     def test_parse_result_from_fixture(self):
+        # 2026-12-01 起 fixture 的实施日期已到期，原断言（即将实施）会随真实时间漂移成
+        # 假红（main push 实测）。日期语义由下面的专用用例覆盖；此处把时钟冻结到
+        # fixture 冻结日 2026-11-24，保证字段映射断言与运行日期无关。
+        from datetime import datetime as _real_datetime
+        from unittest.mock import patch
+
+        class _FrozenDatetime(_real_datetime):
+            @classmethod
+            def now(cls, tz=None):  # noqa: ANN001 - 测试替身
+                return _real_datetime(2026, 11, 24, 12, 0, 0, tzinfo=tz)
+
         rec = _fixture()["rows"][0]
-        result = self.a._parse_result(rec, "DB50/T 950-2026")
+        with patch("pilotstd.query.adapters.cqis.datetime", _FrozenDatetime):
+            result = self.a._parse_result(rec, "DB50/T 950-2026")
         self.assertIsInstance(result, QueryResult)
         self.assertEqual(result.standard_number, "DB50/T 950-2026")
         self.assertEqual(result.standard_name, "荣昌卤鹅加工技术规范")
