@@ -1350,12 +1350,15 @@
     "col_finished": "結束時間",
     "col_result": "結果",
     "col_error": "錯誤摘要",
+    "col_reason": "原因",
+    "col_summary": "摘要",
     "recent_title": "最近 {n} 次執行記錄",
     "no_runs": "暫無執行記錄",
     "stalled_yes": "停滯",
     "stalled_no": "正常",
     "status": {
       "success": "成功",
+      "partial": "部分成功",
       "failed": "失敗",
       "skipped": "跳過",
       "unknown": "未知",
@@ -1372,6 +1375,52 @@
       "consecutive_failures": "連續失敗",
       "never_run": "從未執行",
       "unknown": "未知"
+    },
+    "run_reason": {
+      "network": "網路故障",
+      "auth": "驗證失敗",
+      "timeout": "執行逾時",
+      "data_missing": "資料缺失",
+      "permission": "權限不足",
+      "unknown": "未知原因"
+    },
+    "outcome": {
+      "success": "成功",
+      "partial": "部分成功",
+      "failed": "失敗",
+      "stopped": "已停止",
+      "interrupted": "已中斷",
+      "unknown": "未知"
+    },
+    "pipeline": {
+      "title": "鏈路（最近批次處理）",
+      "hint": "唯讀：一次批次處理（掃描→查詢→下載→歸檔）的階段耗時與計數",
+      "empty": "暫無批次處理記錄",
+      "load_failed": "載入鏈路記錄失敗",
+      "trigger_web": "網頁",
+      "trigger_auto": "自動管道",
+      "trigger_manual": "手動",
+      "stage_status": {
+        "running": "進行中",
+        "completed": "已完成",
+        "failed": "失敗",
+        "stopped": "已停止",
+        "skipped": "跳過",
+        "unknown": "未知"
+      },
+      "col_run": "批次",
+      "col_outcome": "終態",
+      "col_trigger": "來源",
+      "col_started": "開始時間",
+      "col_duration": "總耗時",
+      "col_stages": "階段",
+      "stage_title": "階段明細（{n}）",
+      "col_stage": "階段",
+      "col_stage_status": "階段狀態",
+      "col_stage_duration": "階段耗時",
+      "col_stage_counts": "計數",
+      "col_stage_error": "階段錯誤",
+      "no_stages": "該批次無階段指標（歷史批次不可統計）"
     }
   },
   "maintenance": {

@@ -337,3 +337,22 @@ PKCS#7 **按 32 字节块**填充、解密后校验 `receiveid`（企微为 corp
 由逐条汇总派生后回写 `pipeline_runs.status`，不另设状态表。收藏链
 `favorite_downloads` 同批补阶段三列（`stage`/`stage_started_at`/`stage_finished_at`）。
 接口与状态语义见 `docs/reference/download-pipeline.md` §11。
+
+## 任务链路指标（2026-12-01，v0.244.0 / 迁移 v81）
+
+在主线 v80 逐条状态之上补**运行级/执行级**可观测性，两者并存、不重复建表：
+
+- `task_execution_history`（迁移 v81）：`status` CHECK 放宽为
+  `success/partial/failed/error/skipped`（`error` 保留为历史值，读侧归一 `failed`），新增
+  `reason_code`（`network/auth/timeout/data_missing/permission/unknown`）、`summary`（可读摘要）
+  与 `processed_count`/`succeeded_count`/`failed_count`/`skipped_count` 四计数；
+  **历史行新列保持 NULL**（不可统计，不伪造成功率/原因分布）。
+- `pipeline_runs`（迁移 v81）：新增 `stage_metrics`（每阶段
+  `{status, started_at, finished_at, duration_ms, counts, error}` JSON）、`outcome`
+  （`success/partial/failed/stopped/interrupted`；历史行空串=unknown）、`finished_at`、`trigger`
+  （`web/auto/manual`）。`PipelineRunStore.update_step()` 签名不变即自动折算阶段耗时/计数与
+  run 终态；自动管道经 `pilotstd/task/pipeline_metrics.py` 创建 run（此前生产 30 天仅 3 行）。
+- **口径分工**：`pipeline_items`（主线 v80）是每条标准的状态/阶段历史；`stage_metrics`
+  （v81）是阶段操作计数。链路只读 API `GET /api/monitor/pipeline-runs[/{run_id}]` 同时消费两者
+  （run 级 `items_summary` 复用 `PipelineItemStore.summary()`，阶段 `items` 由其 `by_status`
+  经 `item_status.item_stage()` 折算），不另建逐条表。

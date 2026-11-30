@@ -1,7 +1,7 @@
 # 18 · 全表 Schema 与迁移清单
 
 > 来源：`C:\Temp\pilotstd_live_logs\prebatch.bak` 的 `sqlite_master` / `PRAGMA table_info`，2026-11-07 只读实测。
-> 当前 schema **v80**；迁移可解析业务表 **47 张**；SQLite 实测业务表 **49 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **36 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
+> 当前 schema **v81**；迁移可解析业务表 **47 张**；SQLite 实测业务表 **49 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **37 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
 
 ## 一、表清单（历史快照 41 个表，非现行；当前口径见上文）
 
@@ -30,7 +30,7 @@
 | 21 | `file_index` | id:INTEGER<br>file_path:TEXT<br>logical_code:TEXT<br>number:INTEGER<br>year:INTEGER<br>part:INTEGER<br>std_name:TEXT<br>file_hash:TEXT<br>status:TEXT<br>scanned_at:TEXT<br>last_checked:TEXT<br>raw_number:TEXT<br>source_version:TEXT<br>data_state:TEXT<br>last_accessed_at:TEXT |
 | 22 | `login_attempts` | ip:TEXT<br>attempt_time:REAL |
 | 23 | `monitor_stats` | id:INTEGER<br>stat_key:TEXT<br>stat_value:INTEGER<br>stat_date:TEXT<br>updated_at:TEXT |
-| 24 | `notification_log` | id:INTEGER<br>event_type:TEXT<br>channel:TEXT<br>title:TEXT<br>body:TEXT<br>standard_number:TEXT<br>status:TEXT<br>error_msg:TEXT<br>sent_at:TEXT<br>is_read:INTEGER<br>aggregated_count:INTEGER<br>link:TEXT<br>icon:TEXT<br>message_id:TEXT<br>correlation_id:TEXT<br>delivery_status:TEXT<br>ack_status:TEXT<br>task_id:TEXT<br>notify_event:TEXT<br>content_type:TEXT<br>task_context:TEXT<br>actions:TEXT<br>callback_data:TEXT<br>attachments:TEXT<br>channel_message_ids:TEXT<br>task_kind:TEXT<br>failed_items:TEXT<br>user_id:INTEGER<br>level:TEXT |
+| 24 | `notification_log` | id:INTEGER<br>event_type:TEXT<br>channel:TEXT<br>title:TEXT<br>body:TEXT<br>standard_number:TEXT<br>status:TEXT<br>error_msg:TEXT<br>sent_at:TEXT<br>is_read:INTEGER<br>aggregated_count:INTEGER<br>link:TEXT<br>icon:TEXT<br>message_id:TEXT<br>correlation_id:TEXT<br>delivery_status:TEXT<br>ack_status:TEXT<br>task_id:TEXT<br>notify_event:TEXT<br>content_type:TEXT<br>task_context:TEXT<br>actions:TEXT<br>callback_data:TEXT<br>attachments:TEXT<br>channel_message_ids:TEXT<br>task_kind:TEXT<br>failed_items:TEXT<br>user_id:INTEGER |
 | 25 | `notification_policy` | id:INTEGER<br>user_id:INTEGER<br>channel:TEXT<br>enabled:INTEGER<br>events:TEXT<br>created_at:TEXT<br>updated_at:TEXT<br>event_classes:TEXT |
 | 26 | `notification_queue` | id:INTEGER<br>event_type:TEXT<br>event_data:TEXT<br>status:TEXT<br>scheduled_time:TEXT<br>error_msg:TEXT<br>created_at:TEXT<br>user_id:INTEGER |
 | 27 | `pending_lookup` | id:INTEGER<br>standard_number:TEXT<br>std_name:TEXT<br>found_name:TEXT<br>found_number:TEXT<br>match_status:TEXT<br>effect_status:TEXT<br>score:INTEGER<br>source_site:TEXT<br>file_path:TEXT<br>source_name:TEXT<br>final_name:TEXT<br>reason:TEXT<br>status:TEXT<br>created_at:TEXT<br>resolved_at:TEXT<br>requery_count:INTEGER |
@@ -105,12 +105,13 @@
 | 34 | `_migrate_v78_task_run_observability.py` | 78 | v78：task_execution_history 放宽 status（允许 skipped）、补 trigger 列并回填历史行为 cron。 |
 | 35 | `_migrate_v79_notification_log_level.py` | 79 | v79：notification_log 补 `level` 列（TEXT NOT NULL DEFAULT 'info'）+ 历史行保守回填（N-01 通知业务级别落库）。 |
 | 36 | `_migrate_v80_pipeline_items.py` | 80 | v80：建 `pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（stage/stage_started_at/stage_finished_at）并按 status 回填。 |
+| 37 | `_migrate_v81_task_chain_metrics.py` | 81 | v81：`task_execution_history` 放宽 status CHECK（partial/failed）并补 reason_code/summary/四计数；`pipeline_runs` 补 stage_metrics/outcome/finished_at/trigger（历史行保持 NULL/空，不伪造）。 |
 
 ## 三、迁移链要点
 
 - `_schema_version` 记录 `version` + `checksum`；迁移函数源码受 P-106 约束，不可改已执行迁移。
 - 迁移文件不是“一版一个文件”：`_migrate_v16_v49.py` 一个文件注册了多个版本；按版本号看，不按文件数看。
-- 最近七项：v74 validity 畸形键修复；v75 选中文件检查队列；v76 检查病历；v77 下载能力三表；v78 任务执行可观测性；v79 通知日志 level 列（N-01）；v80 管道逐条状态子表 + 收藏链阶段列。
+- 最近八项：v74 validity 畸形键修复；v75 选中文件检查队列；v76 检查病历；v77 下载能力三表；v78 任务执行可观测性；v79 通知日志 level 列（N-01）；v80 管道逐条状态子表 + 收藏链阶段列；v81 任务链路指标（执行历史维度 + 管道阶段指标）。
 - 新增迁移必须带幂等/断言/回滚说明；生产执行前先 dry-run + 备份。
 
 ## 四、与文档的关系

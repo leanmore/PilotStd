@@ -7,15 +7,25 @@ import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
-from typing import Iterator, Optional
+from typing import Any, Iterator, Optional
+
+from .task_reason import (
+    build_summary,
+    classify_failure,
+    counts_from_result,
+    derive_status,
+    normalize_counts,
+)
 
 logger = logging.getLogger(__name__)
 
 # 结果状态：与既有契约保持一致——异常沿用历史值 `error`（老 API/老记录兼容），
-# 新增 `skipped` 表示任务被主动跳过；读取端把 `error`/`failed` 统一归一为 `failed`。
+# 新增 `skipped` 表示任务被主动跳过、`partial` 表示「有成功也有失败」；
+# 读取端把 `error`/`failed` 统一归一为 `failed`。
 STATUS_SUCCESS = "success"
 STATUS_ERROR = "error"
 STATUS_SKIPPED = "skipped"
+STATUS_PARTIAL = "partial"
 
 # 触发方式：默认按定时器（APScheduler 调用），手动/启动补跑由调用端显式指定
 TRIGGER_CRON = "cron"
@@ -27,18 +37,36 @@ TRIGGER_STARTUP = "startup"
 _trigger_var: ContextVar[str] = ContextVar("task_trigger", default=TRIGGER_CRON)
 _skip_var: ContextVar[Optional[str]] = ContextVar("task_skip_reason", default=None)
 _fail_var: ContextVar[Optional[str]] = ContextVar("task_fail_reason", default=None)
+_partial_var: ContextVar[Optional[str]] = ContextVar("task_partial_reason", default=None)
+_counts_var: ContextVar[Optional[dict[str, int]]] = ContextVar("task_counts", default=None)
+_reason_var: ContextVar[Optional[str]] = ContextVar("task_reason_code", default=None)
 
 # ── 内存缓存 ──────────────────────────────────────────────
 
 _task_status_cache: dict[str, dict] = {}
 
 
-def record_task_result(task_name: str, status: str, error_msg: Optional[str] = None) -> None:
-    """记录任务最近一次执行结果（内存缓存，Phase1 API 使用）。"""
+def record_task_result(
+    task_name: str,
+    status: str,
+    error_msg: Optional[str] = None,
+    *,
+    reason_code: Optional[str] = None,
+    summary: Optional[str] = None,
+    counts: Optional[dict[str, int]] = None,
+) -> None:
+    """记录任务最近一次执行结果（内存缓存，Phase1 API 使用）。
+
+    `reason_code` / `summary` / `counts` 是批次4新增维度：老调用方只传前三个参数时
+    行为不变；读取端按缺省值展示（不伪造计数）。
+    """
     _task_status_cache[task_name] = {
         "last_run_time": datetime.now(timezone.utc).isoformat(),
         "last_run_status": status,
         "last_error_message": error_msg,
+        "last_reason_code": reason_code,
+        "last_summary": summary,
+        "last_counts": counts,
     }
 
 
@@ -76,9 +104,39 @@ def mark_task_skipped(reason: str = "") -> None:
     _skip_var.set(reason or STATUS_SKIPPED)
 
 
-def mark_task_failed(reason: str) -> None:
-    """标记本次执行「正常返回但业务失败」（如备份返回 False），装饰器据此落库 `error`。"""
+def mark_task_failed(reason: str, reason_code: Optional[str] = None) -> None:
+    """标记本次执行「正常返回但业务失败」（如备份返回 False），装饰器据此落库 `error`。
+
+    `reason_code` 可选：业务侧已知稳定原因（network/auth/...）时直接给码，
+    避免读取端再按文案猜测；不给则按 `reason` 文案分类。
+    """
     _fail_var.set(reason)
+    if reason_code:
+        _reason_var.set(reason_code)
+
+
+def mark_task_partial(reason: str = "", reason_code: Optional[str] = None) -> None:
+    """标记本次执行「部分成功」（如 10 条中 2 条失败），装饰器据此落库 `partial`。
+
+    能拿到底层计数的任务优先用 `mark_task_counts()`（装饰器会自动判定 partial），
+    本函数用于只知道"部分成功"但拿不到计数的任务。
+    """
+    _partial_var.set(reason or STATUS_PARTIAL)
+    if reason_code:
+        _reason_var.set(reason_code)
+
+
+def mark_task_counts(
+    processed: Optional[int] = None,
+    succeeded: Optional[int] = None,
+    failed: Optional[int] = None,
+    skipped: Optional[int] = None,
+) -> None:
+    """回报本次执行的处理计数；有失败且有成功时装饰器自动落 `partial`。
+
+    计数缺省项补 0，`processed` 缺省按其余三项之和推导（见 `task_reason.normalize_counts`）。
+    """
+    _counts_var.set(normalize_counts(processed, succeeded, failed, skipped))
 
 
 # ── 内部助手 ──────────────────────────────────────────────
@@ -94,6 +152,21 @@ def _elapsed_ms(began: float) -> int:
     return int((time.monotonic() - began) * 1000)
 
 
+def _resolve_outcome() -> tuple[str, Optional[str]]:
+    """按上下文标记推导本次执行状态与错误摘要（跳过 > 显式失败 > partial > 计数）。"""
+    skip_reason = _skip_var.get()
+    fail_reason = _fail_var.get()
+    partial_reason = _partial_var.get()
+    if skip_reason:
+        return STATUS_SKIPPED, skip_reason
+    if fail_reason:
+        return STATUS_ERROR, fail_reason
+    if partial_reason:
+        return STATUS_PARTIAL, partial_reason if partial_reason != STATUS_PARTIAL else None
+    counts = _counts_var.get()
+    return derive_status(counts), None
+
+
 def _record(
     task_name: str,
     status: str,
@@ -103,7 +176,22 @@ def _record(
 ) -> None:
     """更新内存缓存并写执行历史；写库失败只留痕，不拖垮任务本身。"""
     duration_ms = _elapsed_ms(began)
-    record_task_result(task_name, status, error_msg)
+    counts = _counts_var.get()
+    reason_code = _reason_var.get() or classify_failure(error_msg, status)
+    summary = build_summary(
+        status,
+        counts=counts,
+        error_message=error_msg,
+        skip_reason=error_msg if status == STATUS_SKIPPED else None,
+    )
+    record_task_result(
+        task_name,
+        status,
+        error_msg,
+        reason_code=reason_code or None,
+        summary=summary,
+        counts=counts,
+    )
     try:
         from .task_history import write_execution_record
 
@@ -114,6 +202,9 @@ def _record(
             duration_ms,
             started_at=started_at,
             trigger=get_task_trigger(),
+            reason_code=reason_code or None,
+            summary=summary,
+            counts=counts,
         )
     except Exception:
         logger.exception("Failed to write execution record for %s", task_name)
@@ -151,6 +242,31 @@ def _handle_failure(
 # ── 异常捕获装饰器（定时任务主入口）───────────────────────
 
 
+def _push_observation_context() -> tuple[Any, ...]:
+    """进入一次观测作用域：清空上一次的跳过/失败/partial/计数/原因标记。
+
+    返回各类 ContextVar 的 reset token，由 `_pop_observation_context` 精确还原，
+    避免同一线程内嵌套调用时标记串味。
+    """
+    return (
+        _skip_var.set(None),
+        _fail_var.set(None),
+        _partial_var.set(None),
+        _counts_var.set(None),
+        _reason_var.set(None),
+    )
+
+
+def _pop_observation_context(tokens: tuple[Any, ...]) -> None:
+    """退出观测作用域：按入栈逆序还原 ContextVar（嵌套安全）。"""
+    skip_token, fail_token, partial_token, counts_token, reason_token = tokens
+    _reason_var.reset(reason_token)
+    _counts_var.reset(counts_token)
+    _partial_var.reset(partial_token)
+    _fail_var.reset(fail_token)
+    _skip_var.reset(skip_token)
+
+
 def capture_task_error(task_name: str, notify: bool = True, reraise: bool = False):
     """定时任务执行记录装饰器：内存缓存 + DB 持久化 + 异常上报。
 
@@ -164,11 +280,10 @@ def capture_task_error(task_name: str, notify: bool = True, reraise: bool = Fals
 
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
-            """执行任务并记录本次运行（成功 / 异常 / 跳过）。"""
+            """执行任务并记录本次运行（成功 / 部分成功 / 异常 / 跳过）。"""
             started_at = _now_iso()
             began = time.monotonic()
-            skip_token = _skip_var.set(None)
-            fail_token = _fail_var.set(None)
+            tokens = _push_observation_context()
             try:
                 try:
                     result = func(*args, **kwargs)
@@ -177,14 +292,17 @@ def capture_task_error(task_name: str, notify: bool = True, reraise: bool = Fals
                     if reraise:
                         raise
                     return None
-                skip_reason = _skip_var.get()
-                fail_reason = _fail_var.get()
-                status = STATUS_SKIPPED if skip_reason else (STATUS_ERROR if fail_reason else STATUS_SUCCESS)
-                _record(task_name, status, skip_reason or fail_reason, began, started_at)
+                # 统一产出计数：任务返回计数 dict（扫描/下载/归档等）时自动摘取，
+                # 有失败且有成功即落 partial；显式 mark_task_counts 优先。
+                if _counts_var.get() is None:
+                    auto_counts = counts_from_result(result)
+                    if auto_counts:
+                        _counts_var.set(auto_counts)
+                status, message = _resolve_outcome()
+                _record(task_name, status, message, began, started_at)
                 return result
             finally:
-                _skip_var.reset(skip_token)
-                _fail_var.reset(fail_token)
+                _pop_observation_context(tokens)
 
         return wrapper
 
@@ -207,8 +325,7 @@ def observe_task_run(task_name: str, trigger: str = TRIGGER_MANUAL) -> Iterator[
     started_at = _now_iso()
     began = time.monotonic()
     trigger_token = _trigger_var.set((trigger or TRIGGER_MANUAL).strip().lower() or TRIGGER_MANUAL)
-    skip_token = _skip_var.set(None)
-    fail_token = _fail_var.set(None)
+    tokens = _push_observation_context()
     try:
         try:
             yield
@@ -216,11 +333,8 @@ def observe_task_run(task_name: str, trigger: str = TRIGGER_MANUAL) -> Iterator[
             _handle_failure(task_name, exc, began, started_at, notify=False)
             raise
         else:
-            skip_reason = _skip_var.get()
-            fail_reason = _fail_var.get()
-            status = STATUS_SKIPPED if skip_reason else (STATUS_ERROR if fail_reason else STATUS_SUCCESS)
-            _record(task_name, status, skip_reason or fail_reason, began, started_at)
+            status, message = _resolve_outcome()
+            _record(task_name, status, message, began, started_at)
     finally:
-        _skip_var.reset(skip_token)
-        _fail_var.reset(fail_token)
+        _pop_observation_context(tokens)
         _trigger_var.reset(trigger_token)

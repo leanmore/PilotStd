@@ -233,3 +233,8 @@ from ._migrate_v79_notification_log_level import (  # noqa: E402, F401
 from ._migrate_v80_pipeline_items import (  # noqa: E402, F401
     _migrate_v80_pipeline_items,
 )
+
+# 第八十一版：任务链路指标（执行历史 partial/计数/原因码/摘要 + 管道阶段指标/outcome）
+from ._migrate_v81_task_chain_metrics import (  # noqa: E402, F401
+    _migrate_v81_task_chain_metrics,
+)

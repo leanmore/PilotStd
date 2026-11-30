@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({ get: vi.fn() }))
 
 vi.mock('./http', () => ({ default: h }))
 
-import { getTaskHealth, getTaskRuns } from './monitorTasks'
+import { getPipelineRuns, getTaskHealth, getTaskRuns } from './monitorTasks'
 
 describe('monitorTasks API', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -47,5 +47,18 @@ describe('monitorTasks API', () => {
     h.get.mockRejectedValueOnce(err)
 
     await expect(getTaskHealth()).rejects.toBe(err)
+  })
+
+  it('getPipelineRuns 走 GET /monitor/pipeline-runs 并透传 limit/offset 与 routeTag', async () => {
+    const response = { status: 200, data: { total: 0, limit: 10, offset: 0, items: [] } }
+    h.get.mockResolvedValueOnce(response)
+
+    const result = await getPipelineRuns({ limit: 10, offset: 0 }, { routeTag: '/monitor/tasks' })
+
+    expect(h.get).toHaveBeenCalledWith('/monitor/pipeline-runs', {
+      params: { limit: 10, offset: 0 },
+      routeTag: '/monitor/tasks',
+    })
+    expect(result).toBe(response)
   })
 })

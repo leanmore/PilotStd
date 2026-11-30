@@ -20,10 +20,21 @@ _cleanup_lock = threading.Lock()
 
 # 错误摘要截断长度（DB 与 API 同一口径，防止单条异常把行撑爆）
 _MAX_ERROR_LEN = 1000
+# 可读摘要长度（比错误摘要更短：摘要只给一行结论，明细仍看 error_message）
+_MAX_SUMMARY_LEN = 500
+# 原因码列长度：只允许 network/auth/timeout/data_missing/permission/unknown 这类短键
+_REASON_MAX_LEN = 32
 # 触发方式列长度：只允许 cron/manual/startup 这类短标识
 _TRIGGER_MAX_LEN = 16
 # 健康度默认取数上限：每任务保留 2000 条，20 个任务仍在内存可接受范围
 _RECENT_RUNS_LIMIT = 50000
+
+# 执行历史的读取列清单（含批次4新增维度；`SELECT *` 在跨版本库上会因列不一致漂移，
+# 统一显式列名，读取端字段语义只有这一份）
+_RUN_COLUMNS = (
+    "id, task_name, status, error_message, started_at, finished_at, duration_ms, trigger,"
+    " reason_code, summary, processed_count, succeeded_count, failed_count, skipped_count"
+)
 
 # 测试注入：允许外部设置数据库实例覆盖（仅用于测试）
 _db_override: Optional[Database] = None
@@ -49,35 +60,80 @@ def write_execution_record(
     duration_ms: Optional[int] = None,
     started_at: Optional[str] = None,
     trigger: str = "cron",
+    *,
+    reason_code: Optional[str] = None,
+    summary: Optional[str] = None,
+    counts: Optional[dict[str, Any]] = None,
 ) -> None:
     """写入执行记录到 DB，同步更新 Phase1 内存缓存，触发清理。
 
     此函数被 task_status.capture_task_error / observe_task_run 调用。
     `started_at` 缺省（旧调用方）时保持 NULL，读取端按旧记录兼容展示；
     `trigger` 归一为小写短标识（cron/manual/startup），非法值截断为 `cron`。
+
+    批次4新增维度：`reason_code`（稳定机器键）、`summary`（可读摘要）、`counts`
+    （processed/succeeded/failed/skipped）。旧调用方不传时四列写 NULL——**不伪造 0**，
+    读取端据此区分「历史不可统计」与「确实 0 条」。
     """
     db = _get_db()
     finished_at = datetime.now(timezone.utc).isoformat()
     trigger_norm = (trigger or "cron").strip().lower()[:_TRIGGER_MAX_LEN] or "cron"
     if error_message is not None:
         error_message = str(error_message)[:_MAX_ERROR_LEN]
+    reason_norm = (str(reason_code).strip()[:_REASON_MAX_LEN] or None) if reason_code else None
+    summary_norm = (str(summary).strip()[:_MAX_SUMMARY_LEN] or None) if summary else None
+    count_values = _count_columns(counts)
 
     try:
         db.execute(
             "INSERT INTO task_execution_history"
-            " (task_name, status, error_message, started_at, finished_at, duration_ms, trigger)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (task_name, status, error_message, started_at, finished_at, duration_ms, trigger_norm),
+            " (task_name, status, error_message, started_at, finished_at, duration_ms, trigger,"
+            "  reason_code, summary, processed_count, succeeded_count, failed_count, skipped_count)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                task_name,
+                status,
+                error_message,
+                started_at,
+                finished_at,
+                duration_ms,
+                trigger_norm,
+                reason_norm,
+                summary_norm,
+                *count_values,
+            ),
         )
     except Exception:
         logger.exception("写入 task_execution_history 失败: %s", task_name)
         return
 
     # 同步更新阶段1内存缓存（保持向前兼容）
-    record_task_result(task_name, status, error_message)
+    record_task_result(
+        task_name,
+        status,
+        error_message,
+        reason_code=reason_norm,
+        summary=summary_norm,
+        counts=counts,
+    )
 
     # 节流清理
     _cleanup_if_needed(db)
+
+
+def _count_columns(counts: Optional[dict[str, Any]]) -> tuple[Optional[int], ...]:
+    """把计数 dict 归一为四列插入值；缺项保持 NULL（历史语义：未知而非 0）。"""
+    if not counts:
+        return (None, None, None, None)
+    values: list[Optional[int]] = []
+    for key in ("processed", "succeeded", "failed", "skipped"):
+        raw = counts.get(key)
+        try:
+            values.append(None if raw is None else max(0, int(raw)))
+        except (TypeError, ValueError):
+            values.append(None)
+    return tuple(values)
+
 
 
 def _cleanup_if_needed(db: Database) -> None:
@@ -132,13 +188,15 @@ def get_task_history(
             (task_name,),
         )
         rows = db.fetchall(
-            "SELECT * FROM task_execution_history WHERE task_name = ? ORDER BY finished_at DESC LIMIT ? OFFSET ?",
+            f"SELECT {_RUN_COLUMNS} FROM task_execution_history WHERE task_name = ?"
+            " ORDER BY finished_at DESC, id DESC LIMIT ? OFFSET ?",
             (task_name, size, offset),
         )
     else:
         total_row = db.fetchone("SELECT COUNT(*) AS cnt FROM task_execution_history")
         rows = db.fetchall(
-            "SELECT * FROM task_execution_history ORDER BY finished_at DESC LIMIT ? OFFSET ?",
+            f"SELECT {_RUN_COLUMNS} FROM task_execution_history"
+            " ORDER BY finished_at DESC, id DESC LIMIT ? OFFSET ?",
             (size, offset),
         )
 
@@ -152,20 +210,27 @@ def get_task_history(
 
 
 def get_task_stats() -> list[dict[str, Any]]:
-    """获取每个任务的聚合统计：成功率、平均耗时、最近错误、最近成功时间。"""
+    """获取每个任务的聚合统计：成功率、平均耗时、最近错误、最近成功时间。
+
+    批次4：补 `partial_count`（部分成功次数）与 `failure_count` 显式列——原实现只有
+    success 计数，成功率分母用 COUNT(*)，无法区分"部分成功"与"完全失败"。
+    """
     db = _get_db()
     rows = db.fetchall(
         "SELECT"
         "  task_name,"
         "  COUNT(*) AS total_count,"
+        "  SUM(CASE WHEN status='success' THEN 1 ELSE 0 END) AS success_count,"
+        "  SUM(CASE WHEN status='partial' THEN 1 ELSE 0 END) AS partial_count,"
+        "  SUM(CASE WHEN status IN ('error','failed') THEN 1 ELSE 0 END) AS failure_count,"
         "  CAST(SUM(CASE WHEN status='success' THEN 1 ELSE 0 END) AS REAL) / COUNT(*) AS success_rate,"
         "  CAST(AVG(CASE WHEN duration_ms IS NOT NULL THEN duration_ms END) AS INTEGER) AS avg_duration_ms,"
         "  (SELECT error_message FROM task_execution_history t2"
-        "   WHERE t2.task_name = t1.task_name AND t2.status = 'error'"
-        "   ORDER BY t2.finished_at DESC LIMIT 1) AS last_error,"
+        "   WHERE t2.task_name = t1.task_name AND t2.status IN ('error','failed')"
+        "   ORDER BY t2.finished_at DESC, t2.id DESC LIMIT 1) AS last_error,"
         "  (SELECT finished_at FROM task_execution_history t3"
         "   WHERE t3.task_name = t1.task_name AND t3.status = 'success'"
-        "   ORDER BY t3.finished_at DESC LIMIT 1) AS last_success"
+        "   ORDER BY t3.finished_at DESC, t3.id DESC LIMIT 1) AS last_success"
         " FROM task_execution_history t1"
         " GROUP BY task_name"
         " ORDER BY task_name"
@@ -193,16 +258,14 @@ def get_task_runs(
             (task_name,),
         )
         rows = db.fetchall(
-            "SELECT id, task_name, status, error_message, started_at, finished_at, duration_ms, trigger"
-            " FROM task_execution_history WHERE task_name = ?"
+            f"SELECT {_RUN_COLUMNS} FROM task_execution_history WHERE task_name = ?"
             " ORDER BY finished_at DESC, id DESC LIMIT ? OFFSET ?",
             (task_name, limit, offset),
         )
     else:
         total_row = db.fetchone("SELECT COUNT(*) AS cnt FROM task_execution_history")
         rows = db.fetchall(
-            "SELECT id, task_name, status, error_message, started_at, finished_at, duration_ms, trigger"
-            " FROM task_execution_history"
+            f"SELECT {_RUN_COLUMNS} FROM task_execution_history"
             " ORDER BY finished_at DESC, id DESC LIMIT ? OFFSET ?",
             (limit, offset),
         )
@@ -226,8 +289,7 @@ def get_recent_runs(limit: int = _RECENT_RUNS_LIMIT) -> list[dict[str, Any]]:
     db = _get_db()
     limit = min(max(1, int(limit)), _RECENT_RUNS_LIMIT)
     rows = db.fetchall(
-        "SELECT id, task_name, status, error_message, started_at, finished_at, duration_ms, trigger"
-        " FROM task_execution_history ORDER BY finished_at DESC, id DESC LIMIT ?",
+        f"SELECT {_RUN_COLUMNS} FROM task_execution_history ORDER BY finished_at DESC, id DESC LIMIT ?",
         (limit,),
     )
     return [dict(r) for r in rows]

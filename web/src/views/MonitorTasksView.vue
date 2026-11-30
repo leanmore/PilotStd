@@ -14,8 +14,8 @@ import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Column from 'primevue/column'
 import Badge from 'primevue/badge'
-import { getTaskHealth, getTaskRuns } from '@/api/monitorTasks'
-import type { TaskHealthItem, TaskRunItem } from '@/api/monitorTasks'
+import { getPipelineRuns, getTaskHealth, getTaskRuns } from '@/api/monitorTasks'
+import type { PipelineRunItem, TaskHealthItem, TaskRunItem } from '@/api/monitorTasks'
 import { taskLabel, taskLabelOrId } from '@/config/taskLabels'
 import type { RouteTag } from '@/types/route-tag'
 import { useAppToast } from '@/composables/useAppToast'
@@ -24,11 +24,14 @@ import AppCard from '@/components/ui/AppCard.vue'
 import AppLoading from '@/components/ui/AppLoading.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
+import PipelineRunsPanel from '@/components/monitor/PipelineRunsPanel.vue'
 
 /** 路由标签：切换页面时由 http 层精确取消本页未完成请求 */
 const ROUTE_TAG = '/monitor/tasks' as RouteTag
 /** 展开行展示的最近记录条数 */
 const RUNS_LIMIT = 5
+/** 链路区块展示的最近批处理条数 */
+const PIPELINE_LIMIT = 10
 
 const { t } = useI18n()
 const notify = useAppToast()
@@ -38,10 +41,13 @@ const loading = ref(false)
 const expandedRows = ref<Record<string, boolean>>({})
 const runsByTask = ref<Record<string, TaskRunItem[]>>({})
 const runsLoading = ref<Record<string, boolean>>({})
+const pipelineRuns = ref<PipelineRunItem[]>([])
+const pipelineLoading = ref(false)
 
 // 状态 / 触发方式 / 停滞原因一律走显式 key 映射，避免动态拼接 key 无法被 i18n 检查覆盖
 const STATUS_KEY: Record<string, string> = {
   success: 'monitor_tasks.status.success',
+  partial: 'monitor_tasks.status.partial',
   failed: 'monitor_tasks.status.failed',
   skipped: 'monitor_tasks.status.skipped',
   unknown: 'monitor_tasks.status.unknown',
@@ -64,6 +70,7 @@ const statusLabel = (status?: string | null): string =>
 /** 状态徽标语义色 */
 const statusSeverity = (status?: string | null): string => {
   if (status === 'success') return 'success'
+  if (status === 'partial') return 'warn'
   if (status === 'failed') return 'danger'
   if (status === 'skipped') return 'warn'
   return 'secondary'
@@ -73,10 +80,20 @@ const statusSeverity = (status?: string | null): string => {
 const triggerLabel = (trigger?: string | null): string =>
   t(TRIGGER_KEY[trigger ?? ''] ?? 'monitor_tasks.trigger.unknown')
 
-/** 停滞原因文案（多个原因用逗号连接） */
+/**
+ * 停滞/异常原因文案（T-03 结构化：code + 三语 message_key + detail）。
+ * 优先按 message_key 翻译（缺键回退 code 映射），detail 作为悬浮提示给排障信息。
+ */
 const reasonsLabel = (task: TaskHealthItem): string => {
-  if (!task.reasons?.length) return '-'
-  return task.reasons.map((code) => t(REASON_KEY[code] ?? 'monitor_tasks.reason.unknown')).join(', ')
+  const reasons = task.reasons ?? []
+  if (!reasons.length) return '-'
+  return reasons.map((reason) => t(reason.message_key || REASON_KEY[reason.code] || 'monitor_tasks.reason.unknown')).join(', ')
+}
+
+/** 原因 detail（脱敏后的最近失败摘要等），作为 tooltip */
+const reasonsDetail = (task: TaskHealthItem): string => {
+  const reasons = task.reasons ?? []
+  return reasons.map((reason) => reason.detail).filter((detail) => detail && detail !== '-').join(' | ')
 }
 
 /** 时间展示：本地化；空值显示占位符 */
@@ -105,6 +122,26 @@ const loadHealth = async (): Promise<void> => {
   }
 }
 
+/** 加载最近批处理的链路摘要（T-04；只读） */
+const loadPipelines = async (): Promise<void> => {
+  pipelineLoading.value = true
+  try {
+    const resp = await getPipelineRuns({ limit: PIPELINE_LIMIT }, { routeTag: ROUTE_TAG })
+    pipelineRuns.value = resp.data.items ?? []
+  } catch (e) {
+    console.error('load pipeline runs failed:', e) // i18n-allow: 开发者日志
+    notify.error({ key: 'monitor_tasks.pipeline.load_failed' })
+  } finally {
+    pipelineLoading.value = false
+  }
+}
+
+/** 刷新整页（任务健康度 + 链路） */
+const refreshAll = (): void => {
+  void loadHealth()
+  void loadPipelines()
+}
+
 /** 展开行时按任务懒加载最近执行记录（同一任务只取一次） */
 const loadRuns = async (taskId: string): Promise<void> => {
   if (runsByTask.value[taskId]) return
@@ -126,7 +163,9 @@ const onRowExpand = (event: { data?: TaskHealthItem }): void => {
   if (taskId) void loadRuns(taskId)
 }
 
-onMounted(loadHealth)
+onMounted(() => {
+  refreshAll()
+})
 </script>
 
 <template>
@@ -140,8 +179,8 @@ onMounted(loadHealth)
             :label="t('monitor_tasks.refresh')"
             size="s"
             type="ghost"
-            :loading="loading"
-            @click="loadHealth"
+            :loading="loading || pipelineLoading"
+            @click="refreshAll"
           />
         </div>
 
@@ -192,7 +231,9 @@ onMounted(loadHealth)
             </template>
           </Column>
           <Column :header="t('monitor_tasks.col_reasons')">
-            <template #body="{ data }">{{ reasonsLabel(data) }}</template>
+            <template #body="{ data }">
+              <span :title="reasonsDetail(data)">{{ reasonsLabel(data) }}</span>
+            </template>
           </Column>
           <Column :header="t('monitor_tasks.col_next_run')">
             <template #body="{ data }">{{ formatTime(data.next_run_at) }}</template>
@@ -229,6 +270,15 @@ onMounted(loadHealth)
                     <Badge :value="statusLabel(data.result)" :severity="statusSeverity(data.result)" />
                   </template>
                 </Column>
+                <Column :header="t('monitor_tasks.col_reason')">
+                  <template #body="{ data }">
+                    <span v-if="data.reason_key" :title="data.reason_code">{{ t(data.reason_key) }}</span>
+                    <span v-else>-</span>
+                  </template>
+                </Column>
+                <Column :header="t('monitor_tasks.col_summary')">
+                  <template #body="{ data }">{{ data.summary || '-' }}</template>
+                </Column>
                 <Column :header="t('monitor_tasks.col_error')">
                   <template #body="{ data }">{{ data.error_summary || '-' }}</template>
                 </Column>
@@ -244,6 +294,14 @@ onMounted(loadHealth)
         </AppTable>
       </template>
     </AppCard>
+
+    <!-- T-04 链路视图：最近批处理的阶段分布（只读，展开看阶段耗时/计数） -->
+    <PipelineRunsPanel
+      class="pipeline-block"
+      :runs="pipelineRuns"
+      :loading="pipelineLoading"
+      @refresh="loadPipelines"
+    />
   </PageContainer>
 </template>
 
@@ -275,5 +333,9 @@ onMounted(loadHealth)
   color: var(--text-secondary);
   font-size: var(--font-size-12);
   margin-bottom: var(--space-8);
+}
+.pipeline-block {
+  display: block;
+  margin-top: var(--space-16);
 }
 </style>

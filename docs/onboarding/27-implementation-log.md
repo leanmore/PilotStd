@@ -2050,3 +2050,42 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   注解只含断言首行，完整栈依赖 artifact；本地 Windows 全量套件另有 2 个既有红（日期/高并发
   内层 pytest），与 CI Linux full 层无关。
 
+## 2026-12-01 任务链路指标：执行历史维度 + 管道阶段指标 + 监控链路视图（feat(monitor)，v0.244.0；迁移 v81）
+
+- **整合前置**：本 lane 原基于 0.242.0，原编迁移 v80 / 版本 0.243.0；rebase 到含
+  逐条状态模型的 `origin/main`（12f7c737，PR #105）后，v80 已被 `pipeline_items` 占用 ⇒
+  **顺延 v81**，版本改 **0.244.0**（`CURRENT_SCHEMA_VERSION` 80→81）。
+- **取证**：`docs/plans/2026-12-01-granularity-acceptance-matrix.md`（批次4 T-01~T-05）；
+  生产 30 天 `task_execution_history` 全 `success`（0 error/skipped），同期投递失败/
+  扫描不可识别/查询失败均有发生；`pipeline_runs` 30 天仅 3 行（只有 Web `/api/scan` 创建 run）。
+- **改动**：
+  - 迁移 v81（`pilotstd/core/db/_migrate_v81_task_chain_metrics.py`）：`task_execution_history`
+    重建表放宽 CHECK（`partial`/`failed`）并补 `reason_code`/`summary`/四计数；
+    `pipeline_runs` 补 `stage_metrics`/`outcome`/`finished_at`/`trigger`；历史行保持 NULL/空串
+    （不伪造历史统计）；
+  - 执行历史维度：`pilotstd/core/task_status.py`（partial 判定/计数摘取/显式标记）、
+    `pilotstd/core/task_reason.py`（原因码枚举/关键词分类/摘要模板/脱敏）、
+    `pilotstd/core/task_history.py`（新列读写与节流清理兼容）；
+  - 管道阶段指标：`pilotstd/task/pipeline_store.py` 四列 + `update_step` 自动折算；
+    `pilotstd/task/pipeline_metrics.py` 接线自动管道（`manager/facade/_auto.py`），
+    新建 run 并记 scan/query/download/archive；
+  - 监控只读 API：`docker/api/_monitor_pipeline.py`（`GET /api/monitor/pipeline-runs`
+    与 `/{run_id}`，admin），`docker/api/monitor.py` 聚合、`docker/api/scheduler.py`
+    历史入口口径统一（`pilotstd/monitor/task_runs.py` + `task_health.py` 结构化原因）；
+  - **与主线 `pipeline_items` 的整合**：以 v80 逐条表为准，本批**不重复建表**；只读链路视图
+    新增 run 级 `items_summary`（复用 `PipelineItemStore.summary()`）与阶段 `items` 计数
+    （`by_status` 经 `item_status.item_stage()` 折算）；`_derive_outcome` 透传主线
+    `safe_update_batch_status()` 写的批级 `partial/failed`；
+  - 前端：`web/src/components/monitor/PipelineRunsPanel.vue` 链路区块 +
+    `MonitorTasksView.vue` 接入、`web/src/api/monitorTasks.ts` 契约、三语文案；VERSION/
+    `__version__` → 0.244.0 + CHANGELOG。
+- **测试**：新增 `tests/test_task_history_partial.py`（v81 迁移/partial 矩阵/原因分类/脱敏/
+  结构化 reasons/两历史入口口径统一）、`tests/test_pipeline_run_metrics.py`（自动管道阶段指标/
+  run 终态/链路只读 API/复用 `pipeline_items` 汇总）；前端新增
+  `PipelineRunsPanel.test.ts` 并扩充 `MonitorTasksView.test.ts`/`monitorTasks.test.ts`。
+- **回滚**：纯增量（加列 + 读侧新字段/新端点/新组件），无数据改写，`git revert` 本批 commit
+  即可；迁移 v81 已执行的回滚 = 应用层还原（旧代码不读新列即等价回滚），不建议 drop 列。
+- **遗留风险**：① 历史行不可统计（文档/前端均已提示，统计口径应从 0.244.0 起算）；
+  ② 阶段计数来自 `step_results` 数字摘取，非数字字段（如 `details` 字符串）不入 counts；
+  ③ 自动管道的 `area`/`query` 阶段计数依赖调用方传入 stats，缺失时为 0（不阻塞链路）；
+  ④ `pipeline_items` 与 `stage_metrics` 两种口径并存，前端展示需明确区分（文档已写明）。

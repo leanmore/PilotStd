@@ -1,4 +1,75 @@
 # CHANGELOG
+## v0.244.0 (2026-12-01)
+
+颗粒度审计批次4（T-01 ~ T-05）：任务/调度链路指标。生产背景：`task_execution_history`
+30 天 **0 error**（"全绿假象"，同期投递失败/扫描不可识别/查询失败均有发生）、
+`pipeline_runs` 30 天仅 3 行（自动管道从不创建 run）、失败无原因分类、监控页无链路视图、
+两个历史入口 `error` vs `failed` 口径不一致。
+
+### Added
+- **feat(monitor) 任务执行历史补维度（T-01）**：迁移 v81 给 `task_execution_history` 增
+  `reason_code`/`summary`/`processed_count`/`succeeded_count`/`failed_count`/`skipped_count`
+  并把 `status` CHECK 放宽到 `success/partial/failed/error/skipped`。观测 wrapper
+  （`pilotstd/core/task_status.py`）统一产出：计数可由 `mark_task_counts()` 显式回报，
+  也可从调度任务的计数返回值自动摘取（`indexed/skipped/failed` 等）；
+  **有失败且有成功 ⇒ `partial`**，不再把部分成功算作 success。新增公共分类模块
+  `pilotstd/core/task_reason.py`（reason_code 枚举/关键词分类/摘要模板/脱敏）。
+  历史行新列保持 NULL（不可统计，不伪造），文档明确"历史数据只能看跑没跑/耗时"。
+- **feat(monitor) 管道链路指标（T-02）**：迁移 v81 给 `pipeline_runs` 增
+  `stage_metrics`（每阶段 started/finished/duration/counts）、`outcome`、`finished_at`、
+  `trigger`。`PipelineRunStore.update_step()` 签名不变即自动折算阶段耗时/计数（Web 四端点
+  零改动），`archive` 完成按 moved/failed 推导 run 终态；自动管道
+  （`pilotstd/manager/facade/_auto.py`）经 `pilotstd/task/pipeline_metrics.py` 创建 run 并记
+  scan/query/download/archive 四阶段（此前完全未接线，是生产仅 3 行的根因）。
+  新增只读 API `GET /api/monitor/pipeline-runs?limit=` 与
+  `GET /api/monitor/pipeline-runs/{run_id}`（admin）。
+- **feat(monitor) 停滞/失败原因分类（T-03）**：`/api/monitor/task-health` 的 `reasons`
+  结构化 `{code, message_key, detail}`（`reason_codes` 保留纯码兼容），连续失败带最近失败
+  `last_failure_reason_code/key/detail`；新增 `partial_count`。失败原因码
+  `network/auth/timeout/data_missing/permission/unknown`；历史失败行按文案只读回放分类。
+- **feat(web) 任务监控链路视图（T-04）**：`/monitor/tasks` 新增「链路（最近批处理）」区块
+  （`web/src/components/monitor/PipelineRunsPanel.vue`）：run 终态/来源/总耗时/阶段链，
+  展开行看每阶段状态/耗时/计数/错误；历史批次提示"不可统计"。三语文案 + App* 组件 + vitest。
+- **feat(monitor) 历史入口口径统一（T-05）**：`pilotstd/monitor/task_runs.py` 成为执行历史行
+  → API item 的唯一映射，`/api/monitor/task-runs` 与 `/api/scheduler/history` 共用；
+  排序统一 `finished_at DESC, id DESC`，同一 run 两页显示相同 `result`/原因/摘要/计数。
+  `/api/scheduler/history` 标记为兼容入口，不删数据、不迁移历史行。
+
+### Fixed
+- **fix(monitor) 失败任务错误信息对外未脱敏**：`/api/monitor/task-runs` 与
+  `/api/monitor/task-health` 的 `error_summary`/`last_error` 现统一经
+  `pilotstd/core/notification/_redact.py::redact_message` 脱敏（URL 查询串/绝对路径/令牌样长串/
+  邮箱手机号）；DB 保留原始报文供排障。0.241 lane 若后续在写入端脱敏，本 lane 的展示侧脱敏
+  仍成立（双保险，见报告遗留风险）。
+
+### 与 0.243.0 主线（pipeline_items v80）的整合口径
+- **迁移号顺延**：主线 0.243.0 的 `v80` 已被 `pipeline_items` 逐条状态子表占用，本批
+  `task_execution_history` 维度扩展 + `pipeline_runs` 阶段指标顺延为 **v81**
+  （`_migrate_v81_task_chain_metrics.py`、`@migration(81)`、`CURRENT_SCHEMA_VERSION 80→81`）。
+- **不重复建表**：逐条状态继续由主线 `pipeline_items`（`pilotstd/task/pipeline_items.py`）
+  承载；本批只给 `pipeline_runs` 增量叠加 `stage_metrics/outcome/finished_at/trigger` 四列。
+- **链路视图复用逐条汇总**：`docker/api/_monitor_pipeline.py` 的 run 视图新增
+  `items_summary`（`PipelineItemStore.summary()` 批级口径），`_ordered_stages` 用其
+  `by_status` + 主线 `item_status.item_stage()` 折算各阶段 `items` 条数，不再自建逐条表。
+- **批级 partial 对齐**：主线 `safe_update_batch_status()` 写入的 `partial/failed` 状态
+  在 `_derive_outcome` 中直接透传为 run `outcome`，两套口径收敛到同一 `outcome` 字段。
+
+### Tests
+- 新增 `tests/test_task_history_partial.py`（v81 迁移与历史行不伪造、partial/计数矩阵、
+  自动摘取计数、原因分类/脱敏、结构化 reasons/最近失败原因、两个历史入口口径统一）；
+- 新增 `tests/test_pipeline_run_metrics.py`（自动管道 5 阶段指标、run 终态 success/partial/
+  failed/stopped/interrupted、Web 逐阶段耗时/计数、链路只读 API 契约/404/鉴权/limit 校验）；
+- 前端新增 `web/src/components/monitor/PipelineRunsPanel.test.ts`；
+  `MonitorTasksView.test.ts` / `monitorTasks.test.ts` 补链路区块、partial、结构化 reasons、
+  新 API 契约；`tests/test_monitor_task_runs.py` 的 task-health 断言同步为结构化 reasons。
+- 回归：`tests/test_monitor*.py` + `tests/test_scheduler*.py` + pipeline/task_history 套件
+  **208 passed**（零回归）。
+
+### Docs
+- `docs/architecture/modules/core.md`（v81 schema、执行历史维度、管道链路指标、只读 API、
+  脱敏口径、边界与契约）；`docs/architecture/modules/monitor.md`（记录维度/原因分类/链路指标/
+  历史入口单一事实源/前端链路区块/契约测试）。
+
 ## v0.243.0 (2026-12-01)
 
 ### Added
@@ -66,6 +137,7 @@
   归档逐条结果/通知接线点）；`docs/architecture/modules/manager.md`、
   `docs/architecture/modules/core.md`（迁移 v80）、`docs/architecture.md`、
   `docs/onboarding/27-implementation-log.md`、`docs/testing/testing-baseline.md`。
+
 ## v0.242.0 (2026-12-01)
 
 ### Fixed

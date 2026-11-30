@@ -510,7 +510,10 @@ class TestTaskHealthApi:
         assert task["expected_interval_seconds"] == 86400
         assert task["overdue"] is True
         assert task["stalled"] is True
-        assert "overdue" in task["reasons"]
+        # T-03：API 的 reasons 已结构化（{code, message_key, detail}），纯码列表保留兼容
+        assert task["reason_codes"] == ["overdue"]
+        assert [item["code"] for item in task["reasons"]] == ["overdue"]
+        assert task["reasons"][0]["message_key"] == "monitor_tasks.reason.overdue"
 
     def test_scheduler_down_hides_never_run_tasks(self, db: Database, monkeypatch) -> None:
         import docker.api.monitor as monitor_api
