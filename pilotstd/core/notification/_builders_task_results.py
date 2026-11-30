@@ -120,7 +120,12 @@ def _build_scan_empty_message(data: dict) -> NotificationMessage:
 
 # ── 查询 ──
 def _build_query_failed_message(data: dict) -> NotificationMessage:
-    """原 Mixin 方法，现为模块级纯函数。"""
+    """单条查询失败（**仅站点/网络/鉴权异常**，0.240.0 四分类后收窄）。
+
+    旧实现把任何 `error_message` 都发本事件（未收录/未识别也被报成"查询失败"）；
+    现在生产者 `_query_notify.build_query_failed_payloads` 只对 `site_failed` 触发。
+    正文：标准号 + 失败原因 + **可执行建议**（重试/检查站点）。
+    """
     std_no = data.get("standard_number", "")
     std_name = data.get("standard_name", "")
     error = data.get("error", t("notification.common.unknown_error"))
@@ -130,6 +135,7 @@ def _build_query_failed_message(data: dict) -> NotificationMessage:
                 standard_number=_std_label(std_no, std_name), error=error
             )
         ),
+        TextBlock(text=t("notification.query.query_failed.body.advice")),
     ]
     return NotificationMessage(
         title=t("notification.query.query_failed.title"),
@@ -141,16 +147,37 @@ def _build_query_failed_message(data: dict) -> NotificationMessage:
 
 
 def _build_query_empty_message(data: dict) -> NotificationMessage:
-    """批量查询全部未命中（P1 批 B-4：补「对象」——所查询的标准号清单）。
+    """批量查询全部未命中；0.240.0 起兼「全部输入未识别」的引导形态。
 
-    原实现只有"共 N 条标准，均未查询到结果"，用户不知道"该重新查哪几条"。
-    payload 的 `standards` 由 `_query_subsystem.py` 传入（本次查询的标准号，按结果顺序）；
-    正文列**前 N 条**（`_MAX_QUERY_EMPTY_STANDARDS`），总数仍由首行给出。
+    两种形态（载荷区分）：
+    · 普通：`total` + `standards`（所查询标准号，列前 N 条）——"共 N 条标准，均未查询到结果"；
+    · 引导：`unrecognized` 非空——标题切「标准号未识别」，正文给「请检查格式或使用名称搜索」
+      + 原输入前 5 条。用户输入问题不是站点故障，不再报 error。
     """
+    unrecognized = [str(s).strip() for s in (data.get("unrecognized") or []) if str(s).strip()]
+    if unrecognized:
+        unrecognized_total = int(data.get("unrecognized_total") or data.get("total") or len(unrecognized))
+        blocks: list[NotificationBlock] = [
+            TextBlock(
+                text=t("notification.query.query_empty.body.unrecognized_total").format(
+                    total=unrecognized_total
+                )
+            ),
+            TextBlock(text=t("notification.query.query_empty.body.unrecognized_advice")),
+        ]
+        item_key = "notification.query.query_empty.body.unrecognized_item"
+        lines = [t(item_key).format(text=sample) for sample in unrecognized]
+        if lines:
+            blocks.append(TextBlock(text="\n".join(lines)))
+        return NotificationMessage(
+            title=t("notification.query.query_empty.title_unrecognized"),
+            blocks=blocks,
+            level="warning",
+            event_type="query_empty",
+            icon="pi pi-search",
+        )
     total = data.get("total", 0)
-    blocks: list[NotificationBlock] = [
-        TextBlock(text=t("notification.query.query_empty.body").format(total=total))
-    ]
+    blocks = [TextBlock(text=t("notification.query.query_empty.body").format(total=total))]
     standards = [str(s).strip() for s in (data.get("standards") or []) if str(s).strip()]
     if standards:
         blocks.append(

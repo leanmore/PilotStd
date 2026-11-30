@@ -5,7 +5,7 @@
 | 模块路径 | `pilotstd/core/` |
 | G-031 映射 | `pilotstd/core/`（2026-09-25 落地：`DOC_SYNC_MAP` 已含该条，改任何 core 文件都会要求同步本文件） |
 | 核心类 | `Database` / `ConfigManager` / `CacheManager` / `NotificationManager` |
-| 子模块数 | 152 个 `.py`（2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-29**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+| 子模块数 | 153 个 `.py`（2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-30**；顶层 = 3 个包 config / db / notification + 24 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
 | Schema 版本 | `CURRENT_SCHEMA_VERSION = 78`（`db/_constants.py`；v78＝`task_execution_history` 补 `started_at`/`trigger` 并放宽 `status` 允许 `skipped`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
 
 | 子模块数 | 151 个 `.py`（2026-11-29 密钥治理新增 `config/secrets.py`（密钥来源/敏感判定/掩码 SSOT）；2026-11-29 数据完整性周巡检新增 `notification/_builders_monitor.py`（数据对账告警构建器）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
@@ -435,7 +435,8 @@ pilotstd/core/
 │   ├── file_index.py / _file_index_query.py  # 本地索引与查询；**批次三 B3-d**：缓存命中后**展示名** `std_name` 按回退链 ③决策→②查询→①解析 重算（**纯内存、不回查 DB、无 N+1**），`found_name` 保持「②查询名」语义不变（D5）；**B3-e**：`get_full_info()` 的返回字典显式带入 `final_name`（上游提供时③优先，缺列时 `None` 不影响），并由 `tests/test_file_index_resolved_name.py` 锁定接线
 │   ├── name_resolution.py     # 标准名称「最高可得阶段」回退链：③决策名 `final_name` → ②查询名（standard_info_cache.result_json 的 `standard_name`）→ ①解析名 `std_name`；**对外边界统一全写 `standard_name`，DB 存储列名不动**（2026-10-05 名称解析统一批次一；承接 2026-06-20「名称决策」专项的 `source_name`/`normalized_name`/`final_name` 语义）；**批次三 B3-a 增批量入口 `fetch_resolved_names()`**（固定两次数据查询 + 内存映射 + 超 900 号自动分块，供收藏列表/导出等接口避免 N+1）
 │   ├── file_utils.py / download_utils.py / export_utils.py
-│   ├── std_utils.py           # 标准号分类（classify_std_code → "gb" 等）
+│   ├── std_utils.py           # 标准号分类（classify_std_code → "gb" 等）；`parse_std_number` 自 0.240.0 起带内嵌编号兜底
+│   ├── query_input.py         # 查询输入的唯一边界：`parse_query_input` 四形态（number/mixed_with_name/name_only/unrecognized）+ 多行切分；名称+编号混输/全角/噪声前缀容错
 │   ├── context.py / logger.py / project.py / settings_utils.py
 │   └── notification_aggregator.py
 ```
@@ -1136,6 +1137,32 @@ P1-5 复核（`docs/plans/2026-11-25-p1-unknown-refresh.md` §5.1/§5.3）暴露
 **回归锚点**：`tests/test_std_utils_asme.py`、`tests/unit/scan/parser/test_bpvc_section_snapshot.py`、
 `tests/unit/core/notification/test_message_builders_snapshot.py::TestObjectInMessage`、
 `tests/test_notification_wechat_card.py`、`tests/test_notification_security_channel_form.py`。
+
+### 查询输入容错与四分类通知（0.240.0，fix/query-input-classification）
+
+- **输入解析**：新增 `pilotstd/core/query_input.py`——`parse_query_input(text) -> QueryInput`
+  （`parsed/normalized/kind/original/reason`）+ `split_query_inputs()` 多行切分。
+  形态闭集 `number / mixed_with_name / name_only / unrecognized`；名称+编号混输
+  （生产真机 `TSG 气瓶安全技术规程 23-2021`）、全角破折号/空格/数字（NFKC）、噪声前缀、
+  `TSG Z 8001-2021` 子类型前缀都在此归一。`std_utils.parse_std_number` 在同批增加
+  「NFKC → 去中文 → 内嵌正则」三级兜底（仍走原严格解析链，语法定义只一份），
+  公告/对账等既有调用方自动受益；无年份「代号+数字」沿用旧 `_try_parse_fallback` 口径。
+- **结果四分类**：`pilotstd/query/models.py` 的 `QueryResult.result_kind`
+  （`matched/not_found/unrecognized/site_failed`，空值按 `resolved_kind()` 推断）+ `input_kind`/`raw_input`；
+  `BatchQueryStats` 扩 `unrecognized`/`failed`（`errors` 保留为 `failed` 同口径别名），
+  `from_results` 单一来源，`total = found + not_found + unrecognized + failed`。
+- **通知语义**：`_query_notify.py` 产出通知计划——只有 `site_failed` 逐条发 `query_failed`(error)；
+  `not_found` 进 `batch_query_summary` 明细；`unrecognized` 汇总为一条引导
+  （全未识别走 `query_empty` 引导形态，标题「标准号未识别」+ 原输入前 5 条）。
+  级别：全成功 info / 有未收录·未识别 warning / 有站点失败 error。
+  事件规格：`batch_query_summary` levels 增 `error`、payload_keys 增四分类与明细键；
+  `query_empty` payload_keys 增引导形态键（与 `tests/test_notification_e2e.py::TRIGGER_KEYS` 同批）。
+- **回归锚点**：`tests/unit/core/test_query_input_parse.py`、
+  `tests/unit/manager/test_query_result_classification.py`、
+  `tests/unit/core/notification/test_query_notification_classification.py`、
+  `tests/unit/manager/facade/test_query_finalize_notifications.py`、
+  `tests/integration/test_query_input_e2e.py`。
+
 
 ## 归档对账：目录树只走一遍（2026-11-25，方向 C 深度扫描）
 

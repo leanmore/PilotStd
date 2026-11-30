@@ -15,9 +15,9 @@
 | 8 | `scan_complete` | `_build_scan_complete_message` | count, failed | `pilotstd/manager/facade/_scan.py` |
 | 9 | `scan_empty` | `_build_scan_empty_message` | — | `pilotstd/manager/facade/_scan.py` |
 | 10 | `auto_scan_failed` | `_build_auto_scan_failed_message` | error, path | `pilotstd/manager/facade/_scan.py` |
-| 11 | `batch_query_summary` | `_build_batch_query_summary_message` | failed_items, found, pending, results, total | `pilotstd/manager/facade/_query_subsystem.py` |
+| 11 | `batch_query_summary` | `_build_batch_query_summary_message` | correlation_id, failed, failed_items, found, not_found, not_found_items, pending, results, total, unrecognized, unrecognized_items | `pilotstd/manager/facade/_query_subsystem.py` |
 | 12 | `query_failed` | `_build_query_failed_message` | error, standard_name, standard_number | `pilotstd/manager/facade/_query_subsystem.py` |
-| 13 | `query_empty` | `_build_query_empty_message` | total | `pilotstd/manager/facade/_query_subsystem.py` |
+| 13 | `query_empty` | `_build_query_empty_message` | name_only, standards, total, unrecognized, unrecognized_total | `pilotstd/manager/facade/_query_subsystem.py` |
 | 14 | `batch_download_complete` | `_build_batch_download_complete_message` | failed, failed_items, skipped, success | `pilotstd/download/engine.py` |
 | 15 | `download_failed` | `_build_download_failed_message` | error, standard_name, standard_number | `pilotstd/tasks/favorite_download.py` |
 | 16 | `normalize_complete` | `_build_normalize_complete_message` | failed, failed_items, success, total | `pilotstd/manager/facade/_organize.py` |

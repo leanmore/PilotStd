@@ -648,3 +648,68 @@ otify_on_ok 可开） |
   `docs/plans/2026-11-29-adapter-contract-snapshots.md` §7。
 
 回归：`python -m pytest tests/test_adapter_contract_*.py -q`（71 例，含框架自测；全离线）。
+
+## 查询输入形态与容错解析（0.240.0，fix/query-input-classification）
+
+生产真机：输入 `TSG 气瓶安全技术规程 23-2021` 时 `parse_std_number` 返回 None（解析链要求
+「代号紧邻编号」）⇒ 查询被静默丢弃、最终通知「标准查询失败：未找到匹配结果」。
+
+**唯一入口**：`pilotstd/core/query_input.py::parse_query_input(text) -> QueryInput`
+（`parsed` 结构化编号 / `normalized` 规范文本 / `kind` 四形态 / `original` 原文 / `reason` 可读原因）。
+多行粘贴用 `split_query_inputs()` 逐行解析。`std_utils.parse_std_number` 增加**同一套**容错兜底：
+严格解析失败后，按「NFKC 归一 → 去中文/中文标点 → `STD_CODE_TOKEN_PATTERN` 内嵌搜索」三级降级
+产出候选文本，再走原严格解析链（语法定义只有一份，不另造语法）。
+
+| 输入形态 | 示例 | `kind` | 行为 |
+|---|---|---|---|
+| 纯编号 | `GB/T 1234-2020`、`TSG 23-2021` | `number` | 结构化查询 |
+| 编号后置名称（旧已支持，保持） | `TSG 23-2021 气瓶安全技术规程` | `mixed_with_name` | 结构化查询 |
+| 名称+编号混输（生产用例） | `TSG 气瓶安全技术规程 23-2021`、`气瓶安全技术规程 TSG 23-2021` | `mixed_with_name` | 提取编号后查询 |
+| 全角破折号/全角空格/NFKC 全角数字 | `TSG 23—2021`、`TSG　23-2021`、`TSG ２３－２０２１` | `number` | 归一化为 `TSG 23-2021` |
+| 子类型前缀（代号的一部分） | `TSG Z 8001-2021`、`TSG Q 7015-2018` | `number` | 规范化为 `TSG Z8001-2021`（`num_prefix=Z`） |
+| 噪声前缀 | `【公告】GB/T 1234-2020`、`Standard GB/T 1234-2020 issued` | `mixed_with_name` | 提取编号后查询 |
+| 纯名称 | `气瓶安全技术规程`、`steel pipe specification` | `name_only` | **不报失败**；引导「检查格式或使用名称搜索」 |
+| 空/纯数字/残缺 | `""`、`12345`、`@@@###` | `unrecognized` | 引导型通知（附原输入前 5 条） |
+| 多行粘贴 | 每行一个条目 | 逐行 | 分别解析、保持顺序 |
+
+`QueryInput.reason` 的文案键：`query.input.reason.{empty,name_only,incomplete_number,digits_only,no_std_number}`（三语齐备）。
+
+## 查询结果四分类（0.240.0）
+
+`QueryResult.result_kind` ∈ `matched / not_found / unrecognized / site_failed`，由
+`QueryResult.resolved_kind()` 解析：**显式标注优先**，旧构造点按 `error_message` 关键字推断
+（含「未找到/无结果/未完成/不存在」→ `not_found`，其余错误 → `site_failed`）。
+`QueryResult` 另带 `input_kind`（输入形态）与 `raw_input`（用户原文，回显/通知用）。
+
+| 类别 | 语义 | 通知动作 |
+|---|---|---|
+| `matched` | 命中 | 计入「成功」 |
+| `not_found` | 站点查询成功但未收录 | 计入「未收录」+ 批量汇总明细；**不发** `query_failed` |
+| `unrecognized` | 输入无法识别（格式/名称问题） | 汇总为一条**引导**；**不发** `query_failed` |
+| `site_failed` | 站点/网络/鉴权/配额/响应异常 | **唯一**逐条发 `query_failed`(error)，≤5 条 |
+
+统计口径单一来源 `BatchQueryStats.from_results`：`total = found + not_found + unrecognized + failed`
+（保留旧字段 `errors`，与 `failed` 同口径；`downloadable/exact/pending` 口径不变）。
+
+`POST /api/query` 契约（向后兼容）：
+- `stats` 新增 `unrecognized`、`failed`（原 `total/found/downloadable/not_found` 不变）；
+- `results[]` 新增 `result_kind`、`input_kind`、`raw_input`（缺省空串；`result_kind` 在 API 边界按
+  `resolved_kind()` 回填，保证不出现空串）；
+- `name_only` 输入不再静默失败：返回 `result_kind=unrecognized` + `input_kind=name_only`，
+  前端据此提示「检查格式或使用名称搜索」。
+
+## 查询通知矩阵（0.240.0）
+
+| 事件 | 触发 | 级别 | 正文（blocks 自动收敛 ≤6 行；明细全量保留） |
+|---|---|---|---|
+| `query_failed` | 仅 `site_failed` | error | `{标准号} 查询失败：{原因}` + 建议（重试/检查站点/网络） |
+| `batch_query_summary` | 存在可解析结果且非"全未命中/全未识别" | 有站点失败→error；有未收录/未识别→warning（说明性缺口）；`pending` 只进明细不升级（0.237 口径）；全成功→info | 总数行 + `成功 M · 未收录 U · 未识别 K · 站点失败 F` +（pending>0）「其中 N 条需人工确认」+ `• 未收录：X` + `• 未识别：Y（建议检查格式或使用名称搜索）` + 站点失败明细 |
+| `query_empty` | 全部可解析输入均未命中 | warning | `共 N 条标准，均未查询到结果` + 标准号清单（前 10 条） |
+| `query_empty`（引导形态） | 全部输入均未识别 | warning | 标题「标准号未识别」+「未识别标准号 N 条，未执行查询」+ 检查格式/名称搜索建议 + 原输入前 5 条 |
+
+互斥口径：全部未识别 ⇒ 只发一条 `query_empty`（引导形态）；全部未命中 ⇒ `query_empty`；
+其余（含混合未收录/未识别/站点失败）⇒ `batch_query_summary`。说明性缺口用 warning（不惊扰），
+站点故障才用 error。回归：`tests/unit/core/notification/test_query_notification_classification.py`、
+`tests/unit/manager/facade/test_query_finalize_notifications.py`、
+`tests/integration/test_query_input_e2e.py`、`tests/unit/core/test_query_input_parse.py`。
+

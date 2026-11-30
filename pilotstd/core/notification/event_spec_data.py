@@ -130,10 +130,12 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
     # ── 查询（3）──
     EventSpec(key="batch_query_summary", notify_event="batch_summary", content_type="list", task_kind="query",
         builder_ref="pilotstd.core.notification._builders_batch:_build_batch_query_summary_message",
-        i18n_category="notification.query", default_channels=(), levels=("info", "warning"),
+        i18n_category="notification.query", default_channels=(), levels=("info", "warning", "error"),
         module_key="notification.module.query", trigger_file="pilotstd/manager/facade/_query_subsystem.py",
-        payload_keys=frozenset({"failed_items", "found", "pending", "results", "total"}), security=False,
-        branch_by=None,
+        # 0.240.0 四分类：成功/未收录/未识别/站点失败 + 明细 + 批次键（站点失败 → error）
+        payload_keys=frozenset({"correlation_id", "failed", "failed_items", "found", "not_found",
+            "not_found_items", "pending", "results", "total", "unrecognized", "unrecognized_items"}),
+        security=False, branch_by=None,
         subscribable=True, aggregation="aggregate",
 
         verify="e2e",
@@ -155,7 +157,9 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
         i18n_category="notification.query", default_channels=(), levels=("warning",),
         module_key="notification.module.query", trigger_file="pilotstd/manager/facade/_query_subsystem.py",
         # P1 批 B-4：补对象——本次所查询的标准号清单（构建器正文列前 N 条，总数仍在首行）。
-        payload_keys=frozenset({"standards", "total"}), security=False, branch_by=None, subscribable=True,
+        # 0.240.0：全部输入未识别时走本事件的**引导形态**（原文前 5 条 + 名称搜索建议）。
+        payload_keys=frozenset({"name_only", "standards", "total", "unrecognized", "unrecognized_total"}),
+        security=False, branch_by=None, subscribable=True,
         aggregation="aggregate",
 
         verify="manual", verify_reason="real_chain_only",

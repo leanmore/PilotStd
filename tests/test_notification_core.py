@@ -422,7 +422,8 @@ class TestMessageBuilders(unittest.TestCase):
             ],
         })
         self.assertEqual(msg.level, "info")
-        self.assertEqual(len(msg.blocks), 2)  # TextBlock + ListBlock
+        # 0.240.0 四分类：总数行 + 计数行（成功/未收录/未识别/站点失败）+ 结果明细
+        self.assertEqual(len(msg.blocks), 3)
 
 
 class TestNotificationPolicyHelper(unittest.TestCase):

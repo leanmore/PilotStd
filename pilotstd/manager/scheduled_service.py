@@ -217,32 +217,77 @@ class ScheduledService:
     def query_by_numbers(
         self, numbers: List[str], force_refresh: bool = False, preferred_site: str | None = None
     ) -> tuple[Any, Any]:
-        """直接按标准号字符串列表查询（跳过扫描步骤）。"""
-        from ..core.std_utils import parse_std_number
+        """直接按标准号字符串列表查询（跳过扫描步骤）。
 
-        parsed = []
-        for n in numbers:
-            p = parse_std_number(n)
-            if p:
-                parsed.append((n, p))
-        items = [
-            (
-                p["code"],
-                p["number"],
-                p.get("year", 0),
-                p.get("num_prefix", ""),
-                p.get("part"),
-                n,
+        0.240.0（fix/query-input-classification）：
+        - 输入先经 `parse_query_input` 统一识别——名称+编号混输（生产真机
+          `TSG 气瓶安全技术规程 23-2021`）、全角破折号、噪声前缀均可容错提取编号；
+        - **不可解析的输入不再静默丢弃**（旧实现 `if p:` 直接跳过 ⇒ 结果数组比入参短、
+          API 无法区分「未识别」与「未收录」）：按原顺序回填一条
+          `result_kind=unrecognized` 结果，携带 `input_kind`/`raw_input` 供前端给引导；
+        - 引擎条目元组修正为 `(code, number, year, std_name, part, num_prefix, num_suffix)`，
+          与 `QueryEngine.query_standards` 的既有解包口径一致（旧实现把 `num_prefix`
+          塞进 `std_name`、把用户原串塞进 `num_prefix`，TSG Z 系列会丢掉分类字母）。
+        """
+        from ..core.query_input import parse_query_input
+        from ..i18n import t as _t
+        from ..query.models import RESULT_KIND_SITE_FAILED, RESULT_KIND_UNRECOGNIZED, BatchQueryStats, QueryResult
+
+        inputs = [parse_query_input(n) for n in numbers]
+        items: list[tuple[Any, ...]] = []
+        item_indexes: list[int] = []
+        for idx, query_input in enumerate(inputs):
+            parsed = query_input.parsed
+            if parsed is None or not query_input.queryable:
+                continue
+            items.append(
+                (
+                    # 用 `raw_code`（`GB/T`、`DB35/T`）而不是去斜杠的 `code`：适配器按站点
+                    # 站点写法拼检索词，`GBT` 会与 `GB/T 12345-2024` 类结果不匹配。
+                    parsed.get("raw_code") or parsed["code"],
+                    parsed["number"],
+                    parsed.get("year", 0),
+                    "",
+                    parsed.get("part"),
+                    parsed.get("num_prefix", ""),
+                    parsed.get("num_suffix", ""),
+                )
             )
-            for n, p in parsed
-        ]
-        results = self._query_engine.query_standards(
-            items, use_parallel=True, force_refresh=force_refresh, preferred_site=preferred_site
-        )
-        # 统计口径统一由 BatchQueryStats.from_results 负责（勿再只填 total/found：
-        # /api/query 会透出 downloadable/not_found，漏填即恒为 0，与逐条字段矛盾）。
-        from ..query.models import BatchQueryStats
+            item_indexes.append(idx)
 
+        engine_results: list[Any] = []
+        if items:
+            engine_results = self._query_engine.query_standards(
+                items, use_parallel=True, force_refresh=force_refresh, preferred_site=preferred_site
+            )
+        # 全量可解析：保持旧行为（原样返回引擎结果列表，对象同一性不变）
+        if len(item_indexes) == len(inputs):
+            return engine_results, BatchQueryStats.from_results(engine_results)
+
+        by_index = {orig_idx: result for orig_idx, result in zip(item_indexes, engine_results)}
+        results: list[Any] = []
+        for idx, query_input in enumerate(inputs):
+            if idx in by_index:
+                results.append(by_index[idx])
+            elif idx in item_indexes:
+                results.append(
+                    QueryResult(
+                        standard_number=query_input.normalized or query_input.original,
+                        raw_input=query_input.original,
+                        input_kind=query_input.kind,
+                        error_message=_t("query.result.missing"),
+                        result_kind=RESULT_KIND_SITE_FAILED,
+                    )
+                )
+            else:
+                results.append(
+                    QueryResult(
+                        standard_number=query_input.original,
+                        raw_input=query_input.original,
+                        input_kind=query_input.kind,
+                        result_kind=RESULT_KIND_UNRECOGNIZED,
+                    )
+                )
         return results, BatchQueryStats.from_results(results)
 
     def download_by_numbers(self, numbers: List[str]) -> tuple[Any, Any]:

@@ -609,3 +609,37 @@ body == "⚠️ 警告\n标准查询完成\n\n查询完成，共 367 条结果"
 **遗留**：历史脏数据**不回填**（见 `08-known-boundaries.md`）；级别前缀剥离按"消息当前级别"判定，
 info 消息里历史残留的 `⚠️` 行不属本契约范围；真实生产需下个版本窗口发布后才消除。
 
+## 查询输入分类 / 结果分类 / 通知区分（v0.240.0，2026-11-30）
+
+**现象（生产真机）**：输入 `TSG 气瓶安全技术规程 23-2021` → 通知「…查询失败：未找到匹配结果」。
+`parse_std_number` 实测：编号前置 `TSG 23-2021` ✅、编号后置名称 ✅、**名称+编号混合 / 纯名称 ❌ None**
+（解析链要求代号紧邻编号）；`POST /api/query` 路径 `query_by_numbers` 对解析失败项 `if p:` 静默丢弃，
+结果数组比入参短，API 无法区分「未识别」与「未收录」。
+
+**根因**：① 输入解析只有严格语法、无「编号被名称/噪声包住」的容错入口；② 结果没有分类，
+`_finalize_query` 把任何 `error_message` 一律当失败逐条发 `query_failed`(error)——
+站点「未收录」与输入「未识别」都被报成"标准查询失败"；③ 汇总通知只有 total/found，缺分类口径。
+
+**修法**：
+- 新增 `pilotstd/core/query_input.py`（`parse_query_input`/`split_query_inputs`，四形态 +
+  NFKC/全角/噪声/多行），`std_utils.parse_std_number` 增加同一套三级容错兜底；
+  `query_by_numbers` 改用该入口并**按原顺序回填**未识别结果（`result_kind`/`input_kind`/`raw_input`），
+  引擎条目元组修正为七元组且代号用 `raw_code`（保留 `GB/T` 斜杠、`TSG Z` 分类字母）。
+- `QueryResult.result_kind` 四分类 + `BatchQueryStats{found,not_found,unrecognized,failed}` 单一来源；
+  `_query_notify.py` 产出通知计划：只有 `site_failed` 发 `query_failed`(error)，`not_found`/`unrecognized`
+  进汇总明细或引导通知；级别 info/warning/error 按「说明性缺口 vs 站点故障」分档。
+- API：`stats` 增 `unrecognized`/`failed`，`results[]` 增 `result_kind`/`input_kind`/`raw_input`（向后兼容）。
+
+**回归**：`tests/unit/core/test_query_input_parse.py`、`tests/unit/manager/test_query_result_classification.py`、
+`tests/unit/core/notification/test_query_notification_classification.py`、
+`tests/unit/manager/facade/test_query_finalize_notifications.py`、`tests/integration/test_query_input_e2e.py`、
+`tests/test_docker_api.py::test_query_stats_four_categories_and_result_kind`。
+
+**证据**：`TSG 气瓶安全技术规程 23-2021` → `mixed_with_name` + 解析为 `TSG 23-2021`；
+全未识别 → 单条「标准号未识别」引导；未收录 → warning 汇总（不再红色 error）。
+
+**回滚**：还原本 lane 提交即可（无 DB schema 变更、无生产库写入；API 新增字段均向后兼容）。
+
+**遗留**：`download_by_numbers` 同样对不可解析输入 `if p:` 静默丢弃，本 lane 未扩围（下载 lane 独立改造）；
+站点适配器内部 `error_message` 仍以中文文案为准，分类优先显式标注、其次关键字推断。
+

@@ -11,7 +11,7 @@ import os
 import time
 from typing import TYPE_CHECKING, Any, Optional, cast
 
-from ..models import QueryResult
+from ..models import RESULT_KIND_NOT_FOUND, RESULT_KIND_SITE_FAILED, QueryResult
 from ..routing.router_v2 import AllRoutesExhaustedException, get_routing_service, is_v2_enabled
 from ..routing.router_v2_metrics import build_decision, record_decision, record_v1_brief, record_v2_skip
 
@@ -152,20 +152,22 @@ class SingleQueryHandler:
 
     @staticmethod
     def _step_quota_exhausted(target: str) -> QueryResult:
-        """Step 4：配额耗尽兜底 — 所有站点今日配额已用尽。"""
+        """Step 4：配额耗尽兜底 — 所有站点今日配额已用尽（站点失败，不是"未收录"）。"""
         return QueryResult(
             standard_number=target,
             error_message="所有站点今日配额已用尽，请明日再试",
             source_site="",
+            result_kind=RESULT_KIND_SITE_FAILED,
         )
 
     @staticmethod
     def _step_not_found(target: str, tried: list[str]) -> QueryResult:
-        """Step 5：未找到兜底 — 所有来源均未匹配到该标准。"""
+        """Step 5：未找到兜底 — 所有来源均未匹配到该标准（未收录，不是站点故障）。"""
         return QueryResult(
             standard_number=target,
             error_message="所有来源均未找到该标准",
             source_site="",
+            result_kind=RESULT_KIND_NOT_FOUND,
         )
 
     # ── 编排方法 ──
@@ -215,7 +217,12 @@ class SingleQueryHandler:
                 )
             except AllRoutesExhaustedException as exc:
                 logger.info("查询 [%s] ✗%s", target, exc)
-                return QueryResult(standard_number=target, error_message=str(exc), source_site="")
+                return QueryResult(
+                    standard_number=target,
+                    error_message=str(exc),
+                    source_site="",
+                    result_kind=RESULT_KIND_SITE_FAILED,
+                )
 
         # v1 精简对比日志计时（用于 4.4 回归对比）
         _v1_t0 = time.time()

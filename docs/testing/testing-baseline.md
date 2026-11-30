@@ -221,3 +221,17 @@
 > `tests/test_backup_retention.py` / `test_scheduler_extra.py` / `test_p2_10_silent_error_triage.py`
 > （保留策略迁移到 `pilotstd/manager/backup_paths.py` 后的导入位置）与 `test_notification_e2e.py`
 > （`auto_backup.payload_keys` 增加 `mode`）。测试文件数变化幅度较大，按 CI 严格模式要求在此登记。
+
+> **2026-11-30 增量（查询输入容错 / 结果四分类 / 通知区分，fix(query)）**：新增 6 个测试文件共 66 例——
+> `tests/unit/core/test_query_input_parse.py`（29 例：解析矩阵/多行/噪声/非法）、
+> `tests/unit/manager/test_query_result_classification.py`（四分类推断 + 引擎兜底 + `BatchQueryStats`）、
+> `tests/unit/core/notification/test_query_notification_classification.py`（三分类文案/级别/通知计划路由）、
+> `tests/unit/manager/facade/test_query_finalize_notifications.py`（只有 site_failed 发 `query_failed`、
+> 全未识别一条引导、未识别不进分类路由）、`tests/integration/test_query_input_e2e.py`（名称+编号混输 →
+> 真实 Mock 适配器命中）、`tests/test_docker_api.py` 新增 1 例四分类 API 契约。同批更新
+> `tests/test_notification_core.py` / `tests/test_notification_e2e.py::TRIGGER_KEYS` /
+> `tests/unit/core/notification/test_message_builders_snapshot.py`（快照与载荷键对齐），并与 0.237.0
+> 合并 `tests/test_notification_query_level_text.py` 的级别矩阵（未收录/未识别 warning、站点失败 error、
+> pending 不升级）。合跑口径 `tests/test_query*.py tests/test_std*.py tests/test_notification*.py`
+> + 新增/通知单元目录：**1590 passed / 392 subtests**。测试文件数变化幅度较大，按 CI 严格模式要求在此登记。
+

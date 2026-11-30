@@ -23,7 +23,8 @@ from pilotstd.core.status import Status
 from ...core.notification.batch import ensure_batch_key
 from ...core.notification.context import NotificationContext
 from ...core.std_utils import GB_CODES, classify_std_code
-from ...query.models import BatchQueryStats, QueryResult
+from ...query.models import RESULT_KIND_SITE_FAILED, RESULT_KIND_UNRECOGNIZED, BatchQueryStats, QueryResult
+from ._query_notify import build_query_failed_payloads, build_query_summary_plan
 
 logger = logging.getLogger(__name__)
 
@@ -180,6 +181,7 @@ class QuerySubsystem:
                 results[i] = QueryResult(
                     standard_number=f"{p.logical_code} {p.raw_number or str(p.number)}{part_str}-{p.year}",
                     error_message="查询未执行",
+                    result_kind=RESULT_KIND_SITE_FAILED,
                 )
         return results
 
@@ -218,7 +220,7 @@ class QuerySubsystem:
         results: list[QueryResult],
         context: NotificationContext | None = None,
     ) -> tuple[list[QueryResult], BatchQueryStats]:
-        """统计 + 分类路由 + 待确认持久化 + 汇总报告。"""
+        """统计 + 分类路由 + 待确认持久化 + 四分类通知（通知计划见 `_query_notify`）。"""
         ctx = context or NotificationContext(scope="system")
         # 通知聚合 B1 · E1：**一次批量查询 = 一个批次**。批次键让本次查询汇总通知走①批次键
         # （`correlation_id × notify_event`）收敛成一条；为空则退化 ②日常键（按实体分组）。
@@ -228,58 +230,28 @@ class QuerySubsystem:
         # 统计口径单一来源（BatchQueryStats.from_results），与按号查询入口共用同一套规则
         stats = BatchQueryStats.from_results(results)
 
-        failed_items = [
-            (
-                r.standard_number,
-                getattr(r, "standard_name", "") or "",
-                getattr(r, "error_message", "") or "未知错误",
-            )
-            for r in results
-            if getattr(r, "error_message", "") and r.standard_number
-        ]
+        # 只有 site_failed（网络/鉴权/配额/响应异常）才逐条发 error；未收录/未识别不发
         try:
-            if self._core.notification_mgr and failed_items:
-                for std_no, std_name, err in failed_items[:5]:
-                    payload = {"standard_number": std_no, "error": err}
-                    if std_name:
-                        payload["standard_name"] = std_name
+            if self._core.notification_mgr:
+                for payload in build_query_failed_payloads(results):
                     self._core.notification_mgr.send_event("query_failed", payload, context=ctx)
         except Exception as e:
             logger.warning("查询失败通知发送失败: %s", e)
 
-        self._classify_after_query(items, results)
+        # 未识别结果的 standard_number 是用户原文、不是可查询实体 ⇒ 不参与分类路由
+        queryable_results = [r for r in results if r.resolved_kind() != RESULT_KIND_UNRECOGNIZED]
+        self._classify_after_query(items[: len(queryable_results)], queryable_results)
         if self._core.pending_list:
             self.record_pending(self._core.pending_list)
         self._report_query_summary(stats, items, results)
 
         try:
-            pending_count = len(self._core.pending_list)
             if self._core.notification_mgr:
-                if stats.found == 0 and stats.total > 0:
-                    # P1 批 B-4：补「对象」——所查询的标准号清单（用户据此决定重新查哪几条；
-                    # 构建器只列前 N 条，总数仍由首行给出，故此处不截断 payload）。
-                    standards = [
-                        r.standard_number for r in results if getattr(r, "standard_number", "")
-                    ]
-                    self._core.notification_mgr.send_event(
-                        "query_empty",
-                        {"total": stats.total, "standards": standards},
-                        context=ctx,
-                    )
+                plan = build_query_summary_plan(stats, results, query_batch_key, len(self._core.pending_list))
+                if plan.event == "query_empty":
+                    self._core.notification_mgr.send_event("query_empty", plan.payload, context=ctx)
                 else:
-                    self._core.notification_mgr.send_event(
-                        "batch_query_summary",
-                        # 通知聚合 B1-1：失败明细键（4 列口径）。查询失败为**整批一条**（已查实），
-                        # 逐条明细此处暂无 ⇒ 先以空列表满足 G-045 契约（声明的 key 必须由生产者提供）。
-                        {
-                            "total": stats.total,
-                            "found": stats.found,
-                            "pending": pending_count,
-                            "failed_items": [],
-                            "correlation_id": query_batch_key,
-                        },
-                        context=ctx,
-                    )
+                    self._core.notification_mgr.send_event("batch_query_summary", plan.payload, context=ctx)
         except Exception as e:
             logger.warning("查询汇总通知发送失败: %s", e)
         return results, stats

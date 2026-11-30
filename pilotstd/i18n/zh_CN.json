@@ -968,5 +968,19 @@
   "notification.failure_reason.not_found": "标准或全文不存在",
   "notification.failure_reason.other": "其他失败",
   "notification.download.batch_download_complete.body.failure_groups": "失败分类：{groups}",
-  "notification.download.batch_download_complete.body.failure_samples": "样本：{samples}"
+  "notification.download.batch_download_complete.body.failure_samples": "样本：{samples}",
+  "query.input.reason.empty": "输入为空",
+  "query.input.reason.name_only": "未包含标准编号，请使用名称搜索",
+  "query.input.reason.incomplete_number": "标准号不完整（缺少年份或序号），请检查格式",
+  "query.input.reason.digits_only": "只有数字，缺少标准代号",
+  "query.input.reason.no_std_number": "未找到标准编号，请检查格式或使用名称搜索",
+  "notification.query.batch_query_summary.body.stats": "成功 {found} · 未收录 {not_found} · 未识别 {unrecognized} · 站点失败 {failed}",
+  "notification.query.query_failed.body.advice": "建议：稍后重试；若持续失败，请检查站点状态或网络连接。",
+  "notification.query.query_empty.title_unrecognized": "标准号未识别",
+  "notification.query.query_empty.body.unrecognized_total": "未识别标准号 {total} 条，未执行查询",
+  "notification.query.query_empty.body.unrecognized_advice": "请检查格式（如 GB/T 1234-2020），或使用名称搜索。",
+  "notification.query.query_empty.body.unrecognized_item": "• 未识别：{text}（建议检查格式或使用名称搜索）",
+  "query.result.missing": "查询未返回结果",
+  "notification.query.batch_query_summary.body.not_found_item": "• 未收录：{number}",
+  "notification.query.batch_query_summary.body.unrecognized_item": "• 未识别：{text}（建议检查格式或使用名称搜索）"
 }
