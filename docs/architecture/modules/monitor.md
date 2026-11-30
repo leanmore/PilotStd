@@ -15,9 +15,29 @@
 | `scheduler.py` | 基于 watchdog 的文件监控调度器（外部调用入口 `FileMonitorScheduler`） |
 | `handler.py` | 监控事件处理（去抖、去重、归档触发） |
 | `task_health.py` | 后台任务健康度与停滞检测（**纯函数、只读**；2026-11-29 新增） |
+| `data_reconcile.py` | 数据完整性周巡检编排（四组八项对账 + 库体积体检 + 单条汇总告警；默认零业务写入） |
+| `reconcile_checks.py` | 对账检查组实现（只读 SELECT + 文件系统探测；2026-11-30 组 4b 口径对齐 matcher） |
+| `db_health.py` | SQLite 体积/留存体检与手动 `VACUUM` 守卫（不进 cron） |
 
 > 执行历史的**写入链路**在 `pilotstd/core/task_status.py` / `task_history.py`，
 > 本模块只负责「读历史 → 算健康度」，不修改任务执行状态。
+
+## 数据完整性周巡检（2026-11-29 起，v0.234.0 口径修正）
+
+- 四组关系：`file_index` ↔ 磁盘；`pending_lookup` ↔ `file_index`；`favorite_downloads` ↔ 终态；
+  `announcement_record` ↔ `file_index`（近期 `matched=1` 窗口）。只报告漂移，不删/不改业务数据；
+  `fix_safe`（默认关）只把"文件已丢失"的 pending 行标 `reason='file_missing'`。
+- 报告落 `cache_config` 状态键 `monitor_state.data_reconcile_report`，按周 cron `data_reconcile`
+  （默认周日 03:00）执行；有漂移/超阈值发一条 `data_reconcile_alert` 汇总。
+- **组 4b 口径（v0.234.0）**：对齐写入 `matched=1` 的 `announcement/matcher.py`
+  （代号归一 + 编号；含 `superseded_by` 被代替号回退；`part`/`year` 不参与）。`matched=1` 语义是
+  "同代号同编号的标准在索引里有"，不承诺公告那一版/那个分部已入库——分部命名差异与新版未下载不是
+  数据不一致（2026-11-30 生产 450 处 → 1 处）。
+- **离线修复**：`scripts/ops/data_reconcile_repair.py` 默认干跑（`--apply` 需 `--yes`，单事务 + 审计 +
+  幂等，只改指到已存在对象；公告类 only-observe）。取证与处置见
+  `docs/ops/2026-11-30-data-integrity-remediation.md`。
+- API：`GET /api/monitor/data-reconcile/report`（只读）、`POST /api/monitor/data-reconcile/run`
+  （admin + 审计）、`GET /api/monitor/db-health`、`POST /api/monitor/db-health/vacuum`（admin + 守卫 + 审计）。
 
 ## 任务可观测性
 

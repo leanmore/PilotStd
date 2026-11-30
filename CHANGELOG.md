@@ -1,4 +1,39 @@
 # CHANGELOG
+## v0.234.0 (2026-11-30)
+
+### Fixed
+- **fix(monitor) 周巡检 4b「公告命中标准在索引无对应」口径对齐 matcher**：生产 v0.232
+  `data_reconcile_alert` 报 461 处，其中 450 处是该组误报——`announcement_record.matched=1`
+  由 `announcement/matcher.py::_find_in_file_index` 按「归一化代号 + 编号（同年份优先，无同年回退任意年份，
+  另含 `replaces_code` 被代替号命中）」写入，而旧 checker 用 `(代号,编号,分部,年份)` 精确键比对，
+  把 273 处分部号命名差异（公告 `GB 4053.3-2025` vs 索引 `GB 4053-2025`）、159 处「新版未下载」、
+  17 处「被代替号命中」全部误报成索引丢失，并掩盖 1 条真实信号（`GB/T 713.7-2023`：11-20 有匹配、
+  11-28 重扫后索引无该行，需人工确认）。修正后判据与 matcher 同口径（`superseded_by` 回退，
+  `part`/`year` 不参与），生产只读复算 **844 行 → 直接 826 / 被代替号 17 / 漂移 1**。
+
+### Added
+- **feat(ops) 离线数据修复干跑工具** `scripts/ops/data_reconcile_repair.py`：默认 `--dry-run` 零写入
+  （只 SELECT + 计划输出，连接以 `PRAGMA query_only=ON` 兜底）；`--apply` 必须同时给 `--yes`，
+  单事务 `BEGIN IMMEDIATE` + 逐行 `rowcount==1` 校验 + 失败 `ROLLBACK` + `audit_logs` 审计 + 幂等
+  （计划为空不写审计）；支持按类别选择（`favorite_done_path` / `favorite_orphan_record` /
+  `announcement_matched_without_file`）。修复只做「改指到已存在对象」：收藏 `done` 行 `local_path`
+  改指唯一 `file_index` 路径、孤儿 `record_id` 在 `favorite_downloads`/`user_favorites` 双表同事务改指
+  唯一存活公告行；公告类 only-observe（不自动修复）。**不删行、不改 status、不动 file_index**。
+- **证据链**：`docs/ops/2026-11-30-data-integrity-remediation.md`——461 分类明细（含每类 ≤20 样本特征）、
+  每类根因假设/影响/处置/验证 SQL/回滚方式、461 明细导出 SQL、影子库干跑输出、遗留风险。
+
+### Tests
+- 新增 `tests/ops/test_data_reconcile_repair.py`（7 例：干跑零写入、缺 `--yes` 拒绝且零写入、
+  收藏路径改指 + 审计 + 幂等、孤儿双表同事务改指 + 幂等、未决项不外改、单事务失败回滚）；
+- `tests/test_monitor_data_reconcile.py` 新增 4b 口径 2 例（分部/新版/被代替/代号变体不漂移；
+  真索引丢失 + 被代替号不可解析仍漂移），原四组正反例/通知载荷/cron/API 权限用例保持绿。
+
+### Docs
+- `docs/architecture/modules/monitor.md`（模块构成 + 周巡检与 4b 口径）、
+  `docs/architecture/modules/core.md`（v0.234.0 口径修正）、`docs/onboarding/08-known-boundaries.md`
+  「对账告警口径边界」、`docs/onboarding/26-fix-dossiers.md` D-11、`docs/onboarding/27-implementation-log.md`、
+  `docs/governance/gates.md` v2.66、`docs/governance/README.md`。
+
 ## v0.233.0 (2026-11-30)
 
 ### Changed

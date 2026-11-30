@@ -461,3 +461,36 @@ G-013（新增 4 个测试文件 + 前端测试）、G-031（core/scan/parser/qu
 **回归**：`tests/test_notification_granularity.py`（日常桶语义段折叠 / 无"总计"行）、
 `tests/test_notification_body_granularity.py`（公告聚合端到端：标题带来源 + 两语义段 + ≤6 行 + blocks 不丢）、
 `web/src/views/NotificationLogsView.test.ts`（摘要截断 / 悬浮全文 / 空 body / 三语）。
+
+## D-11 周巡检 461 处告警：checker 口径漂移 + 收藏路径/孤儿引用（2026-11-30，v0.234.0）
+
+**现象**：生产 v0.232 `data_reconcile_alert` 周巡检报告 461 处：收藏下载已完成但本地路径无效 10、
+收藏下载引用公告不存在 1、近期公告命中标准在文件索引无对应 450；库体积 268.45 MB。
+
+**根因（三类，证据见 `docs/ops/2026-11-30-data-integrity-remediation.md`）**：
+
+1. **450 是 checker 口径漂移（449 误报 + 1 真）**：`matched=1` 由 matcher 按"代号+编号（含任意年份/
+   被代替号回退）"写入，旧 4b 却按 `(代号,编号,分部,年份)` 精确键比对 → 273 分部命名差异、
+   159 新版未下载、17 被代替号命中全部误报；真漂移 1 条为 `GB/T 713.7-2023`（11-20 有匹配、11-28
+   重扫后索引无该行，需人工确认文件去向）。
+2. **10 条 `done` 路径悬空是"写入时快照未回填"**：下载链路写 `file_index.file_path` 当时的路径，
+   扫描/归档按 `normalize_std_filename`（NFKC + 压缩空白）改名后未回填 favorite 表；10/10 均有唯一
+   索引文件，只是旧命名（空白/全角括号/解析残留前缀）。
+3. **1 条孤儿引用是去重迁移未保护引用**：`_migrate_v72_announcement_dedupe.py` 删了破折号写法的重复行
+   2074014、保留归一写法 2074035，未改指 `favorite_downloads.record_id` / `user_favorites.record_id`。
+
+**修法**：
+
+- checker 4b 对齐 matcher（`monitor/reconcile_checks.py::check_announce_missing_file` 改键口径 +
+  `superseded_by` 回退），加两条口径测试；生产复算 450 → 1。
+- 新增离线干跑修复工具 `scripts/ops/data_reconcile_repair.py`（默认干跑 / `--apply` 双闸
+  `--yes` / 单事务 / 审计 / 幂等 / 未决不外改），A 类改指唯一索引路径、B 类双表同事务改指存活行；
+  C 类只观察不修复。本 lane **未执行 apply**。
+- 库体积：主表 23.4 万行 + 两张迁移列级备份约 46.7 万行，未达 warn 阈值，删除备份需用户确认。
+
+**回归**：`tests/ops/test_data_reconcile_repair.py`（7 例）、`tests/test_monitor_data_reconcile.py`
+（4b 口径 2 例 + 原四组正反例/通知/cron/API 权限）。
+
+**遗留**：去重/归档链路仍缺"引用保护 / local_path 回填"的代码级修复（本批只修数据与 checker 口径）；
+`GB/T 713.7-2023` 需人工确认。
+

@@ -269,6 +269,12 @@ A: `--required-only` 参数仅检查 `required` 级别能力。CI 也仅对 `req
 > 汇总事件；周巡检接入 `docker/scheduler.py`（默认每周日 03:00），admin 端点见
 > `GET /api/monitor/data-reconcile/report` 等。详见 `gates.md` 版本历史与 `docs/architecture/modules/core.md`。
 
+> v2.66（2026-11-30）：数据完整性修复 lane —— 新增 `scripts/ops/data_reconcile_repair.py`（默认干跑，
+> `--apply` 需 `--yes`，单事务 + 审计 + 幂等；收藏路径/孤儿引用改指、公告类 only-observe）；
+> 同批把周巡检组 4b 判据对齐 `announcement/matcher.py`（代号+编号，含被代替号回退，part/year 不参与），
+> 修掉 2026-11-30 生产 450 处误报。取证/处置见 `docs/ops/2026-11-30-data-integrity-remediation.md`；
+> 详见 `gates.md` v2.66 与 `docs/architecture/modules/monitor.md`。
+
 **2026-11-29 门禁实现修复**：G-052 check_docs_drift.py --fix 修正「回调返回全文导致文档成倍膨胀」，新增幂等/防膨胀测试；详见 gates.md G-031 段与 ci-lessons。
 
 **2026-11-29 G-018 兼容 mask_secret**：密钥治理后 OCR 敏感字段统一走 mask_secret()，G-018 静态检查接受字面量与助手调用；vulture 白名单登记 clean_secret_env fixture。

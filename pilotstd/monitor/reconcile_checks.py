@@ -173,7 +173,8 @@ def check_favorite_stale(db: Any, limit: int, stale_days: int) -> dict[str, Any]
 # ── 组 4：announcement_record ↔ file_index（近期窗口）───────────
 # 全表 `matched` 行可达 20 万+，周巡检只取最近 `lookback_days` 天、最多 `announce_scan_limit` 行
 # 做窗口扫描；`truncated` 标记"窗口内仍有未扫描行"，避免把抽样结论误读成全量结论。
-# 键比对口径与 `pilotstd/announcement/matcher.py` 一致：代号去空格/斜杠、同编号同分部同年代号。
+# 键比对口径与 `pilotstd/announcement/matcher.py` 一致：代号去空格/斜杠、只比编号（见
+# `_announce_match_key` 的注释——`matched=1` 不承诺"公告那一版已在索引"）。
 def _announce_window(settings: dict[str, Any]) -> tuple[str, tuple[Any, ...]]:
     """近期公告窗口：`matched=1` 且 `fetched_at` 在 lookback 天内。"""
     bound = f"-{settings['lookback_days']} days"
@@ -186,18 +187,28 @@ def _scan_announce(db: Any, settings: dict[str, Any]) -> tuple[int, list[dict[st
     where, params = _announce_window(settings)
     total = _count(db, f"SELECT COUNT(*) AS c {where}", params)  # noqa: S608 - where 为常量
     rows = db.fetchall(
-        f"SELECT standard_number {where} LIMIT ?", (*params, int(settings["announce_scan_limit"]))
+        f"SELECT standard_number, superseded_by {where} LIMIT ?",
+        (*params, int(settings["announce_scan_limit"])),
     )  # noqa: S608
     return total, rows
 
 
-def _canonical_key(parsed: dict[str, Any]) -> tuple[str, int, int, int] | None:
-    """把解析结果归一为索引键 `(代号, 编号, 分部, 年份)`；代号/编号非法返回 None。"""
+def _announce_match_key(parsed: dict[str, Any]) -> tuple[str, int] | None:
+    """公告/索引共用的匹配键 `(归一化代号, 编号)`；代号/编号非法返回 None。
+
+    **为什么只比代号+编号**（2026-11-30 生产取证后的口径修正）：
+    `matched=1` 由 `matcher._find_in_file_index` 写入，它查索引时 `WHERE logical_code IN (...)
+    AND number=?`——**不比对 `part`，且同年代号不存在时回退到同编号任意年份**（"发现新版"路径）；
+    `replaces_code` 命中也会让 `matched=1`。因此 `matched=1` 只承诺"同代号同编号的标准在索引里有"，
+    不承诺"公告那一版/那个分部已入库"。旧口径要求 `(代号, 编号, 分部, 年份)` 精确相等，把
+    「分部号命名差异」（公告 `GB 4053.3-2025` vs 索引 `GB 4053-2025`）、「新版未下载」
+    （公告 `GB/T 7607-2026` vs 索引 `GB/T 7607-2010`）和「被代替号命中」统统误报成索引丢失。
+    """
     code = _norm_code(str(parsed.get("raw_code") or parsed.get("code") or ""))
     number = coerce_int(parsed.get("number"), 0)
     if not code or number <= 0:
         return None
-    return (code, number, coerce_int(parsed.get("part"), -1), coerce_int(parsed.get("year"), 0))
+    return (code, number)
 
 
 def check_announce_unparsable(db: Any, settings: dict[str, Any], limit: int) -> dict[str, Any]:
@@ -218,38 +229,42 @@ def check_announce_unparsable(db: Any, settings: dict[str, Any], limit: int) -> 
     )
 
 
-def _index_key_sets(db: Any) -> tuple[set[tuple[str, int, int, int]], set[tuple[str, int, int]]]:
-    """索引键空间：完整键 `(代号, 编号, 分部, 年份)` + 年份无关前缀键。"""
-    rows = db.fetchall("SELECT logical_code, number, part, year FROM file_index")
-    full: set[tuple[str, int, int, int]] = set()
-    prefix: set[tuple[str, int, int]] = set()
+def _index_match_keys(db: Any) -> set[tuple[str, int]]:
+    """索引匹配键空间：`{(归一化代号, 编号)}`（与 matcher 的 `_find_in_file_index` 同口径）。"""
+    rows = db.fetchall("SELECT logical_code, number FROM file_index")
+    keys: set[tuple[str, int]] = set()
     for row in rows:
         code = _norm_code(str(row.get("logical_code") or ""))
-        if not code:
-            continue
         number = coerce_int(row.get("number"), 0)
-        part = coerce_int(row.get("part"), -1)
-        year = coerce_int(row.get("year"), 0)
-        full.add((code, number, part, year))
-        prefix.add((code, number, part))
-    return full, prefix
+        if code and number > 0:
+            keys.add((code, number))
+    return keys
 
 
 def check_announce_missing_file(db: Any, settings: dict[str, Any], limit: int) -> dict[str, Any]:
-    """组 4b：近期 `matched=1` 的标准在 `file_index` 中是否仍有对应（按年份/前缀键比对）。"""
+    """组 4b：近期 `matched=1` 的标准在 `file_index` 中是否仍有同口径对应。
+
+    判据与写入 `matched` 的 `matcher._find_in_file_index` 完全对齐：
+    直接键（代号归一 + 编号）命中，或 `superseded_by`（被代替号）回退键命中，即算"仍有对应"。
+    只有**连同编号标准都找不到**才判漂移——那才可能是索引行真的丢了（`file_index` 被删/改名）；
+    分部号/年代号差异属于命名口径与"新版未下载"，不是数据不一致（2026-11-30 生产 450 处实测）。
+    """
     total, rows = _scan_announce(db, settings)
-    full, prefix = _index_key_sets(db)
+    keys = _index_match_keys(db)
     hits: list[str] = []
     for row in rows:
         number = str(row.get("standard_number") or "")
         parsed = parse_std_number(number)
-        key = _canonical_key(parsed) if parsed else None
+        key = _announce_match_key(parsed) if parsed else None
         if key is None:
+            continue  # 不可解析归 4a，避免同一行被两组重复计数
+        if key in keys:
             continue
-        code, num, part, year = key
-        present = (code, num, part, year) in full if year > 0 else (code, num, part) in prefix
-        if not present:
-            hits.append(number)
+        replaced = parse_std_number(str(row.get("superseded_by") or ""))
+        replaced_key = _announce_match_key(replaced) if replaced else None
+        if replaced_key is not None and replaced_key in keys:
+            continue
+        hits.append(number)
     return build_group(
         GROUP_ANNOUNCE_MISSING_FILE,
         "announcement_record",
