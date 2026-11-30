@@ -26,7 +26,7 @@ from ..db import Database
 from . import _json_codec, _log_scope
 from .channel import NotificationMessage
 from .mapping import EVENT_MAPPINGS, NOTIFY_EVENTS, project
-from .renderer_base import text_body
+from .renderer_base import ensure_body, text_body
 from .specs import specs_to_jsonable
 from .stage import is_config_layers_enabled, is_mapping_enabled
 
@@ -74,9 +74,14 @@ class NotificationOps:
         **正文兜底**（2026-11-29 通知颗粒度）：`msg.body` 为空时用渲染后的纯文本正文回退
         （`renderer_base.text_body`，≤6 行 / ≤2000 字符），保证通知日志 UI/导出永远有内容——
         生产实测构建器普遍把细节放 blocks，直接写空 body 会让日志列长期为空。
+
+        **正文契约**（2026-11-30，v0.240.0）：本方法同时是**落库出口**，统一执行
+        `renderer_base.ensure_body`——`notification_log.body` 不得以标题/级别前缀开头
+        （生产历史 1238+253+39… 条重复标题即由此进入日志的「内容摘要」列）。
         """
         try:
-            body = str(msg.body or "").strip() or text_body(msg)
+            ensure_body(msg)
+            body = msg.body or text_body(msg)
             cur = self._db.execute(
                 "INSERT INTO notification_log (event_type, channel, title, body, "
                 "standard_number, status, error_msg, sent_at, aggregated_count, link, icon, "

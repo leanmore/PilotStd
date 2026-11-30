@@ -27,6 +27,7 @@ from typing import Any
 from pilotstd.i18n import t
 
 from .channel import NotificationMessage
+from .renderer_base import ensure_body
 
 logger = logging.getLogger(__name__)
 
@@ -238,7 +239,12 @@ def notify_security_event(
 
 
 def _build_security_message(event_type: str, payload: dict[str, Any]) -> NotificationMessage | None:
-    """按事件类型构造安全告警消息；构建器缺失时返回 None（调用方记失败原因）。"""
+    """按事件类型构造安全告警消息；构建器缺失时返回 None（调用方记失败原因）。
+
+    **正文契约**（2026-11-30，v0.240.0）：安全告警**不经** `manager.send_event` 主链
+    （防聚合/静音延迟，见模块 docstring），故这里必须自己过 `ensure_body` 这道闸——
+    否则直连渠道的 body 可能为空或以标题（告警事件名）开头。
+    """
     builders = {
         "notification_credential_changed": _build_notification_credential_changed_message,
         "security_password_changed": _build_security_password_changed_message,
@@ -249,10 +255,13 @@ def _build_security_message(event_type: str, payload: dict[str, Any]) -> Notific
         logger.warning("安全告警事件未登记构建器: %s", event_type)
         return None
     try:
-        return builder(payload)  # type: ignore[no-any-return]
+        return ensure_body(builder(payload))  # type: ignore[no-any-return]
     except Exception as exc:  # noqa: BLE001 - 构建失败降级为固定文本，绝不抛给调用方
         logger.warning("安全告警消息构建失败 %s: %s", event_type, exc)
-        return NotificationMessage(title=event_type, body=event_type, event_type=event_type, level="warning")
+        # 降级文案：标题用事件名可让用户知道"哪类告警丢了构建器"；body 留空由
+        # `ensure_body` 生成标题之外的兜底文案（不重复事件名，绝不空 body）。
+        fallback = NotificationMessage(title=event_type, event_type=event_type, level="warning")
+        return ensure_body(fallback)
 
 
 def notify_credential_change(

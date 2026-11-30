@@ -712,6 +712,7 @@
   "notification.aggregated.daily.item": "• {line}",
   "notification.aggregated.daily.more": "… 等 {n} 条",
   "notification.body.truncated": "… 另有 {n} 行明细（完整内容见通知详情）",
+  "notification.body.title_only_fallback": "详情见通知记录",
   "notification.desktop.level.success": "[成功]",
   "notification.desktop.level.failure": "[失败]",
   "notification.desktop.level.elapsed": "[耗时]",

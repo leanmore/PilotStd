@@ -154,6 +154,66 @@ def level_prefix(level: str) -> str:
     return t(key) if key else ""
 
 
+# ── 正文（body）契约：不得以标题 / 级别前缀开头 ────────────────────────────────
+# 背景（2026-11-30 生产审计，近 30 天 `notification_log`）：body 首行以 title 开头的条数
+# `batch_summary` 1238、`security_alert` 253、`daily` 39、`task_result` 24、`anomaly_alert` 14、
+# `favorite_created` 2、`scan_empty` 2。实例 `batch_query_summary` 的 body ==
+# `⚠️ 警告\n标准查询完成\n\n查询完成，共 367 条结果`（级别前缀行 + 标题都进了 body）。
+#
+# 0.237.0 只修了「聚合单条摘要用 render() 含标题」与「企微 app 文本去重」两个**产生点**；
+# 但 body 契约本身仍允许标题/级别前缀进入 body ⇒ 日志「内容摘要」列重复、markdown 渠道重复、
+# 历史脏数据继续被补发。本批把契约收敛到**唯一出口 `ensure_body`**：构建/发送/落库三处都过闸，
+# 不要求 30+ 个构建器各自记得"别把标题写进正文"。
+_TITLE_ONLY_FALLBACK_KEY = "notification.body.title_only_fallback"
+
+
+def plain_heading(line: str) -> str:
+    """去掉 markdown 标题 / 粗体 / 斜体装饰后的行文本（只用于「这行是不是标题」判定）。
+
+    与渲染器标题形态对齐：`MarkdownRenderer._render_title` 输出 `## {title}`，
+    Telegram 的标题渲染是 `*{title}*`（转义后）；`**` 先于 `*` 匹配，避免把 `**x**`
+    剥成 `*x*`（那样会漏判）。
+    """
+    text = str(line or "").strip()
+    if text.startswith("#"):
+        text = text.lstrip("#").strip()
+    for mark in ("**", "*"):
+        if len(text) > 2 * len(mark) and text.startswith(mark) and text.endswith(mark):
+            return text[len(mark) : -len(mark)].strip()
+    return text
+
+
+def strip_duplicate_lead(body: str, title: str, prefix: str) -> str:
+    """剥掉正文首部与标题 / 级别前缀重复的行，并删除整行级别前缀。
+
+    口径（为什么这样判）：
+    · **可连续多行**：生产形态是 `⚠️ 警告` + `标题` + 空行 + `## 标题`，逐行剥离直到业务内容；
+    · **标题按 `plain_heading()` 归一化比较**：`## 标题` / `# 标题` / `**标题**` / `*标题*`
+      都是渲染器的标题等价形式；
+    · **只剥整行相同的内容**，不做子串匹配——标题是正文前缀（如标题「扫描完成」、正文首行
+      「扫描完成，共 3 个文件」）时必须保留，否则会吞掉业务正文；
+    · 级别前缀行（`level_prefix()`）**行首、行中一律删除**：级别由渲染层在标题之后补且只补
+      一次（0.237.0 真机裁定），body 里再留一份会在纯文本/markdown 路径显示两遍。
+    """
+    norm_title = plain_heading(title) if title else ""
+    lines = str(body or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    start = 0
+    while start < len(lines):
+        current = lines[start].strip()
+        if not current:
+            start += 1
+            continue
+        if norm_title and plain_heading(current) == norm_title:
+            start += 1
+            continue
+        if prefix and current == prefix:
+            start += 1
+            continue
+        break
+    kept = [line for line in lines[start:] if not (prefix and line.strip() == prefix)]
+    return "\n".join(kept).strip()
+
+
 def detail_link_line(message: NotificationMessage) -> str:
     """详情链接行（`message.link` 非空时）；渲染层统一追加，避免四渠道各写一套。
 
@@ -386,12 +446,29 @@ def text_body(message: NotificationMessage) -> str:
 
 
 def ensure_body(message: NotificationMessage) -> NotificationMessage:
-    """保证 `message.body` 非空且满足正文上限（构建出口/落库出口统一调用）。
+    """保证 `message.body` 非空、满足上限，且**不以标题 / 级别前缀开头**（统一正文契约）。
 
-    构建器已显式设置 body 时**保留其业务口径**，只做长度收敛；未设置时由 blocks 生成。
+    调用点（三处统一出口，任何路径都过同一道闸）：
+    ① 构建出口 `manager._build_message`；② 发送出口 `_dispatcher.send_now`
+    （聚合摘要/静默补发/重试等绕过构建出口的消息也覆盖）；③ 落库出口 `NotificationOps.log`。
+
+    构建器已显式设置 body 时**保留其业务口径**，只做契约剥离与长度收敛；剥离见
+    `strip_duplicate_lead()`。剥净后为空（body 只有标题/级别前缀）时用标题之外的兜底文案，
+    **绝不为空、绝不回退成标题**（否则日志「内容摘要」列仍会重复标题）。
     """
     body = str(getattr(message, "body", "") or "").strip()
     if not body:
         body = text_body(message)
+    title = str(getattr(message, "title", "") or "").strip()
+    prefix = level_prefix(str(getattr(message, "level", "") or ""))
+    before = body
+    body = strip_duplicate_lead(body, title, prefix)
+    if not body:
+        body = t(_TITLE_ONLY_FALLBACK_KEY)
+        if not body or body == _TITLE_ONLY_FALLBACK_KEY:
+            body = _fallback_text()
+        logger.debug("通知正文仅含标题/级别前缀，已回退兜底文案")  # i18n-allow: 内部排查日志
+    elif body != before:
+        logger.debug("通知正文剥离重复标题/级别前缀")  # i18n-allow: 内部排查日志
     message.body = truncate_body(body)
     return message

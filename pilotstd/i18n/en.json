@@ -708,6 +708,7 @@
   "notification.aggregated.daily.item": "• {line}",
   "notification.aggregated.daily.more": "… and {n} more",
   "notification.body.truncated": "… {n} more lines (see notification details)",
+  "notification.body.title_only_fallback": "See the notification log for details",
   "notification.desktop.level.success": "[OK]",
   "notification.desktop.level.failure": "[FAIL]",
   "notification.desktop.level.elapsed": "[ELAPSED]",

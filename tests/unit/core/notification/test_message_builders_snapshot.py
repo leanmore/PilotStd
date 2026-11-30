@@ -537,7 +537,8 @@ class TestBatchBuildersSnapshot:
             ],
         })
         assert msg.event_type == "batch_query_summary"
-        # 2026-11-30 语义修正：pending（需人工确认）不是失败，正常完成应为 info
+        # 0.237.0 级别口径：`pending`（需人工确认）**不是失败**，正常完成即 info；
+        # 原断言为 warning，属被 0.237.0 修复的缺陷行为（本批 0.240.0 同类复核补同步）。
         assert msg.level == "info"
         assert any(isinstance(b, ListBlock) for b in msg.blocks)
 

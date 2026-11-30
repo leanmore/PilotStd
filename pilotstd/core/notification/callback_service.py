@@ -34,6 +34,7 @@ from .callback import (
     verify_callback,
 )
 from .callback_store import LogBackedReplayGuard
+from .renderer_base import ensure_body
 from .wechat_crypto import WeChatCrypto, WeChatCryptoError, credentials_from, parse_plain_xml
 
 logger = logging.getLogger(__name__)
@@ -202,6 +203,9 @@ def _retry(db: Any, log_id: int, channel: str, creds: dict[str, Any]) -> bool:
     msg = NotificationMessage(title=str(row.get("title") or ""))
     msg.body = str(row.get("body") or "")
     msg.event_type = str(row.get("event_type") or "")
+    # 正文契约（2026-11-30，v0.240.0）：重试是独立发送出口，历史日志行里的脏 body
+    # （标题/级别前缀）不得原样再发一遍 ⇒ 统一过 `ensure_body`（历史数据不回填，只保证重试干净）。
+    ensure_body(msg)
     try:
         ok = bool(ch.send(msg))
         err_msg = "" if ok else (getattr(ch, "last_error", "") or "retry failed")

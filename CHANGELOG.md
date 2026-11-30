@@ -1,4 +1,52 @@
 # CHANGELOG
+## v0.240.0 (2026-11-30)
+
+### Fixed
+- **fix(notification) 通知正文（body）不得重复标题 / 级别前缀**：生产近 30 天 `notification_log` 中
+  `body` 首行以 `title` 开头的条数为 `batch_summary` 1238、`security_alert` 253、`daily` 39、
+  `task_result` 24、`anomaly_alert` 14、`favorite_created` 2、`scan_empty` 2（实例
+  `batch_query_summary` 的 body == `⚠️ 警告\n标准查询完成\n\n查询完成，共 367 条结果`）。
+  0.237.0 只修了两个**产生点**（聚合单条摘要 `render()` 含标题、企微 app 文本去重），
+  body 契约本身仍允许标题/级别前缀进入正文 ⇒ 日志「内容摘要」列重复、markdown 渠道标题重复、
+  历史数据继续脏。本批把契约收敛到唯一出口 `renderer_base.ensure_body()`：
+  · 新增 `plain_heading()`（标题等价形式归一化：`#`/`##` heading、`**粗体**`、`*斜体*`，与渲染器一致）
+    与 `strip_duplicate_lead()`（剥正文首部与 title 相同、与 `level_prefix(level)` 相同的行；
+    可连续多行；**只剥整行相同内容**，不做子串匹配，防止标题是正文前缀时吞掉业务正文）；
+  · 剥净后为空用三语新键 `notification.body.title_only_fallback`（「详情见通知记录」/
+    「詳情見通知記錄」/「See the notification log for details」）兜底，**永不为空、绝不回退标题**；
+    仅记 `logger.debug`（`# i18n-allow`），不影响发送；
+  · **三处出口统一执行**：构建出口 `manager._build_message`、发送出口 `_dispatcher.send_now`
+    （覆盖聚合摘要/静默补发/渠道重试等绕过构建出口的消息）、落库出口 `NotificationOps.log`；
+    直连旁路 `security_notifier._build_security_message`（安全告警不经主链）与回调重试
+    `callback_service`（从历史日志行重建消息）也各自显式过闸；
+  · `channels/wechat.py` 的 app 文本去重改用共享 `plain_heading()`（0.237.0 行为不变，
+    只消除第二套「这行是不是标题」判定）；**未改**任何构建器显式 body、渠道排版语义、
+    聚合窗口/策略表/阈值。
+- **fix(notification) 正文契约配套的 0.237.0 遗留旧断言同步**：`tests/test_aggregate_buffer.py`
+  单条聚合摘要原断言"摘要含标题 `归档完成`"、`tests/unit/core/notification/test_message_builders_snapshot.py`
+  原断言 `batch_query_summary` 的 `pending→warning`——二者断言的都是 0.237.0 已修复的缺陷行为，
+  在 origin/main 上本就红；本批 0.240.0 同类复核时同步修正（前者改为断言**不含**标题）。
+
+### Tests
+- 新增 `tests/test_notification_body_contract.py`（71 例）：表驱动遍历全部 **47 个 EVENT_SPECS 构建器**
+  （最小合法载荷，经构建器注册表黑盒遍历）：`ensure_body` 后 body 非空、不以标题开头（归一化后）、
+  不含级别前缀行、≤6 行 / ≤2000 字符、幂等；已知命中 7 类事件（batch_summary / security_alert /
+  daily / task_result / anomaly_alert / favorite_created / scan_empty）按生产脏 body 形态逐个精确断言；
+  标题等价形式（`##`/`#`/`###`/`**`/`*`）、连续重复、无过度剥离、空 body 兜底边界；
+  落库出口 `NotificationOps.log` 写入 body 满足契约；发送出口 `_dispatcher.send_now` 渠道与日志
+  拿到的 body 都满足契约。**修复前 21 failed / 50 passed → 修复后 71 passed**。
+- 通知套件 `tests/test_notification*.py`：**1204 passed / 392 subtests**；通知相关全量扫描
+  （115 个测试文件，含 aggregate/delivery/security/callback）**1683 passed**。
+
+### Docs
+- `docs/reference/notification-user-guide.md` §2.1 / §5.3：新增「正文不得重复标题/级别前缀，由
+  `ensure_body` 统一保证」与「历史脏数据不回填」的用户侧说明；
+- `docs/architecture/modules/core.md`：正文颗粒度契约小节补充 `ensure_body` 剥离口径，并新增
+  「正文（body）不得重复标题 / 级别前缀（v0.240.0）」小节；
+- `docs/onboarding/08-known-boundaries.md`（正文契约边界：历史不回填 / 只剥整行 / 级别按当前
+  level 判定 / 双层防护 / 直连旁路需显式过闸）、`26-fix-dossiers.md` D-13、
+  `27-implementation-log.md`（取证/改动/测试/回滚/遗留）。
+
 ## v0.239.0 (2026-11-30)
 
 ### Added
