@@ -483,3 +483,23 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
 安全边界：演练不打开生产数据库（`db_path` 只用于推算目录），临时目录在校验后删除，任何代码路径都**不修改
 `data/` 生产库、不删除备份**。回归：`tests/test_backup_drill.py`、`tests/test_api_backup_drill.py`、
 `tests/ops/test_backup_drill_script.py`。
+
+## 查询输入容错与四分类通知（0.240.0，fix/query-input-classification）
+
+- `scheduled_service.py::query_by_numbers`（`POST /api/query` / 收藏下载共用）：
+  输入先经 `core/query_input.parse_query_input` 统一识别，名称+编号混输可容错提取编号；
+  **不可解析输入不再静默丢弃**（旧 `if p:` 会让结果数组比入参短），而是按原顺序回填
+  `result_kind=unrecognized` + `input_kind` + `raw_input`。引擎条目元组修正为
+  `(code, number, year, std_name, part, num_prefix, num_suffix)` 且 `code` 用 `raw_code`
+  （保留 `GB/T` 斜杠，旧实现传去斜杠的 `GBT` 会让站点检索词与结果不匹配、且丢失 TSG 分类字母）。
+- `facade/_query_subsystem.py::_finalize_query`：分类逻辑外移到新增
+  `facade/_query_notify.py`（`build_query_failed_payloads` / `build_query_summary_plan`），
+  本文件只保留 `send_event("query_failed"/"batch_query_summary"/"query_empty")` 字面量
+  （e2e 互斥断言依赖它们留在本文件）；未识别结果不参与 `classifier.classify` 路由。
+- 语义：只有 `site_failed` 发 `query_failed`(error)；`not_found` 进批量汇总明细；
+  `unrecognized` 汇总为引导（全未识别 → `query_empty` 引导形态）。详见
+  `docs/architecture/modules/query.md`「查询结果四分类」「查询通知矩阵」。
+- 回归：`tests/unit/manager/facade/test_query_finalize_notifications.py`、
+  `tests/unit/manager/test_query_result_classification.py`、
+  `tests/unit/manager/test_scheduled_service_query_stats.py`。
+

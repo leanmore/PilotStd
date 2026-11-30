@@ -18,6 +18,10 @@
 本文件锁定：级别矩阵（info/warning/error）、pending 明细行、聚合摘要正文不含
 标题/级别前缀、企微文本路径**精确文本**（标题一次、级别行至多一次、链接一次）、
 webhook markdown 路径标题一次、其他文本消息（scan_empty/announcement）不受影响。
+
+**0.240.0 合并口径（fix/query-input-classification rebase 后）**：级别判定叠加查询结果
+四分类——站点失败（`failed`/`failed_items`）⇒ error、未收录/未识别 ⇒ warning、
+`pending` 仍只进明细不升级（0.237 口径保留）；正文多一行四分类计数与未收录/未识别明细。
 """
 
 from __future__ import annotations
@@ -76,13 +80,37 @@ def _channel() -> WechatChannel:
     return WechatChannel(webhook_url="http://example.invalid/hook")
 
 
-def _expected_text(total: int, pending: int, level: str = "info") -> str:
-    """按 i18n 拼出期望文本（语言可切换，断言不写死中文）。"""
+def _expected_text(
+    total: int,
+    found: int,
+    pending: int = 0,
+    level: str = "info",
+    not_found: int = 0,
+    unrecognized: int = 0,
+    not_found_items: tuple[str, ...] = (),
+    unrecognized_items: tuple[str, ...] = (),
+) -> str:
+    """按 i18n 拼出期望文本（语言可切换，断言不写死中文）。
+
+    0.238 四分类后正文多一行计数（成功/未收录/未识别/站点失败）+ 未收录/未识别明细；
+    `pending` 行、明细行按有无追加。
+    """
     parts = [
         t(_TITLE),
         level_prefix(level),
         t(_TOTAL).format(n=total),
+        t("notification.query.batch_query_summary.body.stats").format(
+            found=found, not_found=not_found, unrecognized=unrecognized, failed=0
+        ),
         t(_PENDING).format(n=pending) if pending > 0 else "",
+        *(
+            t("notification.query.batch_query_summary.body.not_found_item").format(number=num)
+            for num in not_found_items
+        ),
+        *(
+            t("notification.query.batch_query_summary.body.unrecognized_item").format(text=raw)
+            for raw in unrecognized_items
+        ),
         f"点击查看：{LOGS_URL}",
     ]
     return "\n".join(p for p in parts if p)
@@ -97,7 +125,7 @@ def _expected_text(total: int, pending: int, level: str = "info") -> str:
         # 正常完成，即使 pending>0 也不是失败
         ({"total": 58, "found": 58, "pending": 3}, "info"),
         ({"total": 58, "found": 58, "pending": 0}, "info"),
-        # 部分失败 ⇒ warning
+        # 站点失败 ⇒ error（0.238 四分类：failed 只表示站点/网络/鉴权/配额异常）
         (
             {
                 "total": 8,
@@ -107,11 +135,11 @@ def _expected_text(total: int, pending: int, level: str = "info") -> str:
                     {"standard_number": "GB/T 1-2020", "error_type": "network", "error_message": "timeout"}
                 ],
             },
-            "warning",
+            "error",
         ),
-        # 失败数 > 0（旧载荷键 `failed`）⇒ warning
-        ({"total": 8, "found": 6, "failed": 2}, "warning"),
-        # 失败 + pending 并存：失败语义优先
+        # 失败数 > 0（旧载荷键 `failed`）⇒ error
+        ({"total": 8, "found": 6, "failed": 2}, "error"),
+        # 失败 + pending 并存：失败语义优先（error）
         (
             {
                 "total": 8,
@@ -119,9 +147,12 @@ def _expected_text(total: int, pending: int, level: str = "info") -> str:
                 "pending": 3,
                 "failed_items": [{"standard_number": "GB/T 1-2020"}],
             },
-            "warning",
+            "error",
         ),
-        # 全部未查到 ⇒ error
+        # 0.238 四分类：未收录/未识别是说明性缺口 ⇒ warning（不是故障）
+        ({"total": 8, "found": 3, "not_found": 5}, "warning"),
+        ({"total": 8, "found": 6, "unrecognized": 2}, "warning"),
+        # 全部未查到（旧载荷无四分类计数）⇒ error
         ({"total": 8, "found": 0}, "error"),
         (
             {
@@ -134,12 +165,17 @@ def _expected_text(total: int, pending: int, level: str = "info") -> str:
             },
             "error",
         ),
-        # 旧载荷没有 found（早期字段是 success）：不误判为全失败
-        ({"total": 100, "success": 95, "failed": 5}, "warning"),
+        # 旧载荷没有 found（早期字段是 success）：`failed`>0 且无分类计数 ⇒ error
+        ({"total": 100, "success": 95, "failed": 5}, "error"),
     ],
 )
 def test_level_matrix(payload: dict, expected_level: str) -> None:
-    """级别按**失败语义**判定：pending 不升级；失败>0 warning；全失败 error。"""
+    """级别按**失败语义 + 0.238 四分类**判定：
+
+    - pending 不升级（0.237 真机缺陷口径）；
+    - 站点失败（failed/failed_items）⇒ error；未收录/未识别 ⇒ warning；
+    - 旧载荷全未找到且无分类计数 ⇒ error（0.237 口径）。
+    """
     msg = _build_batch_query_summary_message(payload)
     assert msg.level == expected_level, f"payload={payload!r} 期望 {expected_level}，实测 {msg.level}"
 
@@ -175,32 +211,36 @@ def test_single_entry_aggregated_body_has_no_title_or_level_prefix() -> None:
 
 
 def test_wechat_text_path_exact_text_info() -> None:
-    """info：标题一次、正文、pending 明细、链接一次，**无 ⚠️ 行**（与真机期望逐字一致）。"""
+    """info：标题一次、正文（总数 + 四分类计数）、pending 明细、链接一次，**无 ⚠️ 行**。"""
     merged = _with_logs_link(_aggregate(_build(total=58, found=58, pending=3)))
     text = _channel()._format_app_text(merged)
-    assert text == _expected_text(total=58, pending=3), f"实测文本:\n{text}"
+    assert text == _expected_text(total=58, found=58, pending=3), f"实测文本:\n{text}"
     assert text.count(t(_TITLE)) == 1
     assert "⚠️" not in text
     assert text.count(LOGS_URL) == 1
 
 
 def test_wechat_text_path_warning_level_line_appears_once() -> None:
-    """warning：级别行只出现一次、排在标题后；标题不重复、链接只出现一次。"""
+    """warning（未收录）：级别行只出现一次、排在标题后；标题不重复、链接只出现一次。"""
     merged = _with_logs_link(
         _aggregate(
             _build(
                 total=8,
                 found=6,
-                pending=0,
-                failed_items=[
-                    {"standard_number": "GB/T 1-2020", "error_type": "network", "error_message": "timeout"}
-                ],
+                not_found=2,
+                not_found_items=["GB/T 99999-2020", "GB/T 99998-2020"],
             )
         )
     )
     text = _channel()._format_app_text(merged)
     prefix = level_prefix("warning")
-    assert text == _expected_text(total=8, pending=0, level="warning"), f"实测文本:\n{text}"
+    assert text == _expected_text(
+        total=8,
+        found=6,
+        level="warning",
+        not_found=2,
+        not_found_items=("GB/T 99999-2020", "GB/T 99998-2020"),
+    ), f"实测文本:\n{text}"
     assert prefix and text.count(prefix) == 1
     assert text.splitlines()[0] == t(_TITLE)
     assert text.splitlines()[1] == prefix
@@ -245,8 +285,8 @@ def test_wechat_webhook_markdown_title_once_info() -> None:
     assert t(_PENDING).format(n=3) in rendered
 
 
-def test_wechat_webhook_markdown_level_line_once_warning() -> None:
-    """webhook（markdown）路径：warning 级别行只出现一次且标题不重复。"""
+def test_wechat_webhook_markdown_level_line_once_error() -> None:
+    """webhook（markdown）路径：站点失败 ⇒ error 级别行只出现一次且标题不重复。"""
     merged = _aggregate(
         _build(
             total=8,
@@ -256,7 +296,7 @@ def test_wechat_webhook_markdown_level_line_once_warning() -> None:
         )
     )
     rendered = _channel()._renderer.render(merged)
-    prefix = level_prefix("warning")
+    prefix = level_prefix("error")
     assert rendered.count(prefix) == 1, rendered
     assert rendered.count(t(_TITLE)) == 1, rendered
 

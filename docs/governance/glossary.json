@@ -1,13 +1,20 @@
 {
   "meta": {
     "version": 1,
-    "updated": "2026-10-07",
+    "updated": "2026-11-30",
     "gate": "G-044",
     "scope_keys": [
       "notification.*"
     ],
     "docs": "docs/plans/batch5-terminology-design.md",
-    "notes": "术语唯一数据源。forbidden 只登记『词组』不登记单字——单字（如『保存』）在『保存项目/保存CSV』中是正确用法，登记为禁用会造成大面积误报。aliases 只提示不阻断，用于容纳可接受的同义写法。"
+    "notes": "术语唯一数据源。forbidden 只登记『词组』不登记单字——单字（如『保存』）在『保存项目/保存CSV』中是正确用法，登记为禁用会造成大面积误报。aliases 只提示不阻断，用于容纳可接受的同义写法。",
+    "exempt_key_reasons": {
+      "notification.query.batch_query_summary.body.stats": "查询结果四分类用「未识别」指代**输入无法识别**（用户任务包口径）；与 scan 术语「无法识别」是不同语境（扫描的是文件、查询的是用户输入），沿用任务包要求的用户可见措辞；由 2026-11-30 fix/query-input-classification 登记。",
+      "notification.query.batch_query_summary.body.unrecognized_item": "查询结果四分类用「未识别」指代**输入无法识别**（用户任务包口径）；与 scan 术语「无法识别」是不同语境（扫描的是文件、查询的是用户输入），沿用任务包要求的用户可见措辞；由 2026-11-30 fix/query-input-classification 登记。",
+      "notification.query.query_empty.title_unrecognized": "查询结果四分类用「未识别」指代**输入无法识别**（用户任务包口径）；与 scan 术语「无法识别」是不同语境（扫描的是文件、查询的是用户输入），沿用任务包要求的用户可见措辞；由 2026-11-30 fix/query-input-classification 登记。",
+      "notification.query.query_empty.body.unrecognized_total": "查询结果四分类用「未识别」指代**输入无法识别**（用户任务包口径）；与 scan 术语「无法识别」是不同语境（扫描的是文件、查询的是用户输入），沿用任务包要求的用户可见措辞；由 2026-11-30 fix/query-input-classification 登记。",
+      "notification.query.query_empty.body.unrecognized_item": "查询结果四分类用「未识别」指代**输入无法识别**（用户任务包口径）；与 scan 术语「无法识别」是不同语境（扫描的是文件、查询的是用户输入），沿用任务包要求的用户可见措辞；由 2026-11-30 fix/query-input-classification 登记。"
+    }
   },
   "exempt_terms": [
     "Webhook",
@@ -38,7 +45,12 @@
     "ocr_tencent_secret_id",
     "ocr_tencent_secret_key",
     "ocr_aliyun_access_key_id",
-    "ocr_aliyun_access_key_secret"
+    "ocr_aliyun_access_key_secret",
+    "notification.query.batch_query_summary.body.stats",
+    "notification.query.batch_query_summary.body.unrecognized_item",
+    "notification.query.query_empty.title_unrecognized",
+    "notification.query.query_empty.body.unrecognized_total",
+    "notification.query.query_empty.body.unrecognized_item"
   ],
   "terms": [
     {

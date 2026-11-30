@@ -422,10 +422,32 @@ def parse_std_number(text: str) -> dict[str, Any] | None:
       'ASME VIII.1-2021'（罗马数字）, 'API 685-2000',
       'UL 982-2019', 'MSS SP 55-2006'
 
+    **容错兜底**（0.240.0，fix/query-input-classification）：严格解析失败后，按
+    `query_input.extract_std_number_candidates` 的三级降级（NFKC/去中文/内嵌搜索）
+    再试一遍——覆盖 `TSG 气瓶安全技术规程 23-2021`、`【公告】GB/T 1234-2020`
+    这类「编号被名称/噪声包住」的输入。候选文本仍走同一严格解析链，语法定义只有一份。
+
     Returns:
       {raw_code, code, number, year, part, num_prefix, num_suffix}
       或 None（无法解析）。
     """
+    if not text:
+        return None
+    stripped = text.strip()
+    result = _parse_std_number_strict(stripped)
+    if result is not None:
+        return result
+    from .query_input import extract_std_number_candidates
+
+    for candidate in extract_std_number_candidates(stripped):
+        result = _parse_std_number_strict(candidate)
+        if result is not None:
+            return result
+    return None
+
+
+def _parse_std_number_strict(text: str) -> dict[str, Any] | None:
+    """严格解析（不抽取内嵌编号）：调用方须先保证文本基本就是标准号。"""
     if not text:
         return None
     text = text.strip()

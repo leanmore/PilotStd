@@ -968,5 +968,19 @@
   "notification.failure_reason.not_found": "Standard or full text not found",
   "notification.failure_reason.other": "Other failure",
   "notification.download.batch_download_complete.body.failure_groups": "Failure groups: {groups}",
-  "notification.download.batch_download_complete.body.failure_samples": "Samples: {samples}"
+  "notification.download.batch_download_complete.body.failure_samples": "Samples: {samples}",
+  "query.input.reason.empty": "Empty input",
+  "query.input.reason.name_only": "No standard number found; try a name search",
+  "query.input.reason.incomplete_number": "Incomplete standard number (missing year or serial); check the format",
+  "query.input.reason.digits_only": "Digits only; the standard code is missing",
+  "query.input.reason.no_std_number": "No standard number found; check the format or use name search",
+  "notification.query.batch_query_summary.body.stats": "Matched {found} · Not found {not_found} · Unrecognized {unrecognized} · Site failed {failed}",
+  "notification.query.query_failed.body.advice": "Advice: retry later; if it keeps failing, check the site status or network connection.",
+  "notification.query.query_empty.title_unrecognized": "Standard number not recognized",
+  "notification.query.query_empty.body.unrecognized_total": "{total} unrecognized standard number(s); no query executed",
+  "notification.query.query_empty.body.unrecognized_advice": "Check the format (e.g. GB/T 1234-2020) or use name search.",
+  "notification.query.query_empty.body.unrecognized_item": "• Unrecognized: {text} (check the format or use name search)",
+  "query.result.missing": "Query returned no result",
+  "notification.query.batch_query_summary.body.not_found_item": "• Not found: {number}",
+  "notification.query.batch_query_summary.body.unrecognized_item": "• Unrecognized: {text} (check the format or use name search)"
 }

@@ -525,6 +525,8 @@ class TestAPIEndpoints(unittest.TestCase):
         mock_stats.found = 1
         mock_stats.downloadable = 1
         mock_stats.not_found = 0
+        mock_stats.unrecognized = 0
+        mock_stats.failed = 0
         mock_mgr = MagicMock()
         mock_mgr.query_by_numbers.return_value = ([mock_result], mock_stats)
         self.client.app.dependency_overrides[get_manager_dep] = lambda: mock_mgr
@@ -535,6 +537,39 @@ class TestAPIEndpoints(unittest.TestCase):
         self.assertEqual(data["stats"]["found"], 1)
         self.assertEqual(len(data["results"]), 1)
         self.assertEqual(data["results"][0]["standard_number"], "GB/T 1-2020")
+
+    def test_query_stats_four_categories_and_result_kind(self):
+        """0.240.0 契约：stats 四分类 + `results[].result_kind`（向后兼容字段齐全）。"""
+        from pilotstd.query.models import BatchQueryStats, QueryResult
+
+        classified = [
+            QueryResult(standard_number="GB/T 1-2020", standard_name="甲"),
+            QueryResult(standard_number="GB/T 2-2020", error_message="未找到匹配结果"),
+            QueryResult(
+                standard_number="气瓶安全技术规程",
+                raw_input="气瓶安全技术规程",
+                input_kind="name_only",
+                result_kind="unrecognized",
+            ),
+            QueryResult(standard_number="GB/T 3-2020", error_message="网络错误"),
+        ]
+        mock_mgr = MagicMock()
+        mock_mgr.query_by_numbers.return_value = (classified, BatchQueryStats.from_results(classified))
+        self.client.app.dependency_overrides[get_manager_dep] = lambda: mock_mgr
+        r = self.client.post(
+            "/api/query", json={"numbers": ["GB/T 1-2020", "x"], "run_id": "test-run-2"}
+        )
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual(data["stats"]["unrecognized"], 1)
+        self.assertEqual(data["stats"]["failed"], 1)
+        self.assertEqual(data["stats"]["not_found"], 1)
+        self.assertEqual(data["stats"]["found"], 1)
+        self.assertEqual(data["stats"]["total"], 4)
+        kinds = [item["result_kind"] for item in data["results"]]
+        self.assertEqual(kinds, ["matched", "not_found", "unrecognized", "site_failed"])
+        self.assertEqual(data["results"][2]["input_kind"], "name_only")
+        self.assertEqual(data["results"][2]["raw_input"], "气瓶安全技术规程")
 
     @patch("builtins.open")
     def test_query_save_persists_results(self, mock_open):

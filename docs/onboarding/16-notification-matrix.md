@@ -15,7 +15,7 @@
 | 8 | `scan_complete` | task_result |  |  |  |  | info,warning |
 | 9 | `scan_empty` | task_result |  |  |  |  | info |
 | 10 | `auto_scan_failed` | batch_summary | ✓ |  |  |  | error |
-| 11 | `batch_query_summary` | batch_summary |  |  |  |  | info,warning |
+| 11 | `batch_query_summary` | batch_summary |  |  |  |  | info,warning,error |
 | 12 | `query_failed` | task_failure |  |  |  |  | error |
 | 13 | `query_empty` | batch_summary |  |  |  |  | warning |
 | 14 | `batch_download_complete` | batch_summary | ✓ |  |  |  | info,warning |

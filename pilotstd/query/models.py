@@ -5,6 +5,26 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Sequence
 
+# ── 查询结果四分类（0.240.0，fix/query-input-classification）──
+# 背景：旧实现把任何 `error_message` 一律当「查询失败」逐条发 `query_failed`(error)，
+# 「站点未收录」与「输入无法识别」也被报成「标准查询失败」。分类后：
+#   matched    —— 命中（有标准名、无错误）
+#   not_found  —— 站点查询成功但未收录该标准（说明性，不是故障）
+#   unrecognized —— 输入无法识别（名称/格式问题，引导名称搜索）
+#   site_failed —— 站点/网络/鉴权/配额异常（唯一应发 error 通知的类别）
+RESULT_KIND_MATCHED = "matched"
+RESULT_KIND_NOT_FOUND = "not_found"
+RESULT_KIND_UNRECOGNIZED = "unrecognized"
+RESULT_KIND_SITE_FAILED = "site_failed"
+RESULT_KINDS: tuple[str, ...] = (
+    RESULT_KIND_MATCHED,
+    RESULT_KIND_NOT_FOUND,
+    RESULT_KIND_UNRECOGNIZED,
+    RESULT_KIND_SITE_FAILED,
+)
+# 兼容旧构造：未标 kind 时，error_message 含这些词判「未收录」而不是「站点失败」
+_NOT_FOUND_HINTS = ("未找到", "未发现", "未查询到", "无结果", "未完成", "不存在")  # i18n-allow: 匹配中文错误文案关键字
+
 
 @dataclass
 class QueryResult:
@@ -29,6 +49,12 @@ class QueryResult:
 
     is_downloadable: bool = True  # 是否可下载（采标标准不可下载）
     error_message: str = ""  # 查询失败时的错误信息
+    # ── 0.240.0 四分类（空=兼容旧构造，按 error_message 推断，见 resolved_kind）──
+    result_kind: str = ""
+    # 输入形态（`query_input.QueryInput.kind`）：未识别/纯名称时用于给"检查格式/名称搜索"引导
+    input_kind: str = ""
+    # 用户原始输入（回显/通知「原输入」；normalized 编号见 standard_number）
+    raw_input: str = ""
 
     def is_found(self) -> bool:
         """查询结果是否有效。
@@ -36,10 +62,31 @@ class QueryResult:
         构造 QueryResult 时若遗漏 standard_name，此方法返回 False。"""
         return bool(self.standard_name) and not self.error_message
 
+    def resolved_kind(self) -> str:
+        """解析四分类（唯一口径）：显式 `result_kind` 优先，否则按字段推断。
+
+        推断只用于**旧构造点**（引擎/适配器之外的历史代码与测试夹具）：
+        - 有标准名且无错误 ⇒ matched；
+        - error_message 含「未找到/无结果/未完成/不存在」⇒ not_found（站点查询成功但无收录）；
+        - 其余 error_message ⇒ site_failed（网络/鉴权/配额/响应异常）；
+        - 无 error_message 且未命中 ⇒ not_found（适配器空结果）。
+        """
+        explicit = (self.result_kind or "").strip()
+        if explicit in RESULT_KINDS:
+            return explicit
+        if self.is_found():
+            return RESULT_KIND_MATCHED
+        message = self.error_message or ""
+        if any(hint in message for hint in _NOT_FOUND_HINTS):
+            return RESULT_KIND_NOT_FOUND
+        if message:
+            return RESULT_KIND_SITE_FAILED
+        return RESULT_KIND_NOT_FOUND
+
 
 @dataclass
 class BatchQueryStats:
-    """批量查询统计"""
+    """批量查询统计（四分类为唯一口径，`from_results` 是唯一来源）"""
 
     total: int = 0
     found: int = 0
@@ -47,16 +94,18 @@ class BatchQueryStats:
     adopted_restricted: int = 0
     exact: int = 0  # 精确匹配条数（置信100分）
     pending: int = 0  # 待确认条数（match_score <= 80，含 mismatch）
-    not_found: int = 0
-    errors: int = 0
+    not_found: int = 0  # 未收录（站点查询成功但无该标准）
+    unrecognized: int = 0  # 未识别输入（格式/名称问题，非故障）
+    failed: int = 0  # 站点失败（网络/鉴权/配额/响应异常）
+    errors: int = 0  # 兼容旧字段：与 `failed` 同口径
 
     @classmethod
     def from_results(cls, results: Sequence[Any]) -> "BatchQueryStats":
         """按逐条查询结果统计各项计数（**唯一**统计口径，各查询入口共用）。
 
         ⚠️ 不要退回"只填 total/found"的写法：`/api/query` 会原样透出
-        `downloadable`/`not_found`，漏填即恒为 0，与逐条 `is_downloadable=true`
-        自相矛盾，使用方据此判断会误判（2026-10-16 现场实测：两条结果都
+        `downloadable`/`not_found`/`unrecognized`/`failed`，漏填即恒为 0，与逐条
+        `result_kind` 自相矛盾，使用方据此判断会误判（2026-10-16 现场实测：两条结果都
         `is_downloadable=true`，而 `stats.downloadable=0`）。
 
         `downloadable` 按 `is_downloadable` 计——未命中项因该字段默认 `True` 也计入，
@@ -64,8 +113,13 @@ class BatchQueryStats:
         """
         stats = cls(total=len(results))
         for r in results:
-            if r.is_found():
+            kind = r.resolved_kind()
+            if kind == RESULT_KIND_MATCHED:
                 stats.found += 1
+            elif kind == RESULT_KIND_UNRECOGNIZED:
+                stats.unrecognized += 1
+            elif kind == RESULT_KIND_SITE_FAILED:
+                stats.failed += 1
             else:
                 stats.not_found += 1
             if r.is_downloadable:
@@ -74,7 +128,9 @@ class BatchQueryStats:
                 stats.adopted_restricted += 1
             if getattr(r, "match_status", "") == "exact":
                 stats.exact += 1
+        stats.errors = stats.failed
         return stats
+
 
 
 @dataclass

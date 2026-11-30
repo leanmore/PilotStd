@@ -1,7 +1,56 @@
 # CHANGELOG
-## v0.240.0 (2026-11-30)
+## v0.241.0 (2026-11-30)
 
 ### Fixed
+- **fix(query) 查询输入容错 / 结果四分类 / 通知区分**（生产真机：`TSG 气瓶安全技术规程 23-2021`
+  被报「查询失败：未找到匹配结果」）：
+  - **输入容错**：新增 `pilotstd/core/query_input.py`（`parse_query_input` → `QueryInput`：
+    `parsed/normalized/kind/original/reason`；kind ∈ `number/mixed_with_name/name_only/unrecognized`；
+    `split_query_inputs` 多行逐条）。覆盖名称+编号混输、名称前置/后置、全角破折号/全角空格/
+    NFKC 全角数字、噪声前缀、`TSG Z 8001-2021` 子类型前缀、纯名称（`name_only`）、空/纯数字/
+    残缺（`unrecognized` + 可读原因）。`std_utils.parse_std_number` 同批加「NFKC → 去中文 →
+    内嵌正则」三级兜底（仍走原严格解析链，语法定义只一份），公告/对账等既有调用方自动受益。
+  - **四分类**：`QueryResult.result_kind`（`matched/not_found/unrecognized/site_failed`，
+    旧构造按 `error_message` 关键字推断）+ `input_kind`/`raw_input`；`BatchQueryStats` 扩
+    `unrecognized`/`failed`（`errors` 保留为同口径别名），`from_results` 为唯一来源；
+    `total = found + not_found + unrecognized + failed`。
+  - **通知区分**：`_finalize_query` 只有 `site_failed` 逐条发 `query_failed`(error)；
+    `not_found` 进 `batch_query_summary` 明细；`unrecognized` 汇总为一条引导
+    （全未识别 → `query_empty` 引导形态，标题「标准号未识别」+ 原输入前 5 条 + 名称搜索建议）；
+    级别：全成功 info / 有未收录·未识别 warning / 有站点失败 error。`query_failed` 正文补
+    「重试/检查站点」建议。
+  - **API（向后兼容）**：`POST /api/query` 的 `stats` 增 `unrecognized`/`failed`；
+    `results[]` 增 `result_kind`/`input_kind`/`raw_input`（`result_kind` 在 API 边界按
+    `resolved_kind()` 回填）；`name_only` 输入不再静默失败。
+  - **同批修正**：`query_by_numbers` 不再静默丢弃不可解析输入（旧 `if p:` 会让结果数组比入参短）；
+    进入引擎的条目元组修正为 `(code, number, year, std_name, part, num_prefix, num_suffix)`
+    且代号用 `raw_code`（保留 `GB/T` 斜杠与 `TSG Z` 分类字母）。
+
+### Tests
+- 新增 `tests/unit/core/test_query_input_parse.py`（29 例：解析矩阵/多行/噪声/非法）；
+  `tests/unit/manager/test_query_result_classification.py`（分类推断 + 引擎兜底 + stats 四分类）；
+  `tests/unit/core/notification/test_query_notification_classification.py`（三分类文案/级别/
+  通知计划路由）；`tests/unit/manager/facade/test_query_finalize_notifications.py`
+  （只有 site_failed 发 query_failed、全未识别一条引导、未识别不进分类路由）；
+  `tests/integration/test_query_input_e2e.py`（名称+编号混输 → 真实 Mock 适配器命中）；
+  `tests/test_docker_api.py` 新增四分类 API 契约用例。
+- 更新既有快照：`tests/test_notification_core.py`（汇总新增计数块）、
+  `tests/test_notification_e2e.py::TRIGGER_KEYS`（四分类载荷键同批对齐）。
+
+### Docs
+- `docs/architecture/modules/query.md`：输入形态矩阵 / 结果四分类 / 通知矩阵 / API 契约；
+  `docs/architecture/modules/core.md`（新模块 + 子模块数 152→153）、`manager.md`（门面链路）；
+  `docs/reference/notification-user-guide.md` 级别表；`docs/notification_event_dictionary.md`、
+  `docs/onboarding/16-notification-matrix.md`、`docs/onboarding/21-notification-builders.md`；
+  `docs/onboarding/26-fix-dossiers.md` / `27-implementation-log.md` 回写。
+
+### 与 0.237.0 / 0.239.0 的合并口径
+- 本 lane rebase 到含 0.237.0（查询汇总级别 + 企微文本去重）的 main：**级别判定**采用四分类语义
+  （站点失败→error/未收录·未识别→warning），同时保留 0.237 的「`pending` 不升级级别，只进明细」
+  与企微文本去重（标题/级别行各一次）；旧载荷「全未查到且无四分类计数」仍按 0.237 口径为 error。
+  正文补 0.237 的「其中 N 条需人工确认」行（参数 `{n}`），`_build_batch_query_summary_message`
+  拆出 `_batch_query_detail_blocks` / `_batch_query_summary_level` 守 G-010 函数 80 行上限。
+
 - **fix(notification) 通知正文（body）不得重复标题 / 级别前缀**：生产近 30 天 `notification_log` 中
   `body` 首行以 `title` 开头的条数为 `batch_summary` 1238、`security_alert` 253、`daily` 39、
   `task_result` 24、`anomaly_alert` 14、`favorite_created` 2、`scan_empty` 2（实例
@@ -76,7 +125,6 @@
   形态矩阵、`sites_detail` 契约、归因矩阵、不得回退契约与验证锚点。
 - `docs/plans/2026-11-30-aggregate-input-granularity-analysis.md`：任务包分析（归属/类别/改动面/
   并行判定/验收/门禁预检）。
-
 ## v0.237.0 (2026-11-30)
 
 ### Fixed

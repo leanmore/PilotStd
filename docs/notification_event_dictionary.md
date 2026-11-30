@@ -54,9 +54,9 @@
 
 | 事件名 | 触发时机 | 级别 | 聚合/bypass | 字段规格 | 互斥/备注 |
 |--------|---------|------|:---:|---------|---------|
-| `batch_query_summary` | 批量查询完成且有命中 | info/warning | 聚合 | `{"total": "int [必填]", "found": "int [必填]", "pending": "int [必填]", "results": "list [可选]"}` | **互斥: query_empty** (found>0→summary, found=0→empty) |
-| `query_failed` | 单条标准查询异常 | error | bypass | `{"standard_number": "str [必填]", "error": "str [必填]"}` | 最多报 5 条防轰炸 |
-| `query_empty` | 批量查询完成但全部未命中 | warning | 聚合 | `{"total": "int [必填]"}` | **互斥: batch_query_summary** |
+| `batch_query_summary` | 批量查询完成（存在可解析结果且非"全未命中/全未识别"） | info（全成功）/warning（有未收录·未识别·待确认）/error（有站点失败） | 聚合 | `{"total": "int [必填]", "found": "int [必填]", "not_found": "int", "unrecognized": "int", "failed": "int", "pending": "int", "correlation_id": "str", "not_found_items": "list[str]", "unrecognized_items": "list[str]", "failed_items": "list[dict]", "results": "list [可选]"}` | **互斥: query_empty**；0.240.0 起按结果四分类分行，站点失败才 error |
+| `query_failed` | **仅站点/网络/鉴权/配额异常**（0.240.0 四分类后收窄；未收录/未识别不再触发） | error | bypass | `{"standard_number": "str [必填]", "standard_name": "str", "error": "str [必填]"}` | 最多报 5 条防轰炸；正文含「重试/检查站点」建议 |
+| `query_empty` | 批量查询全部未命中；或**全部输入未识别**（引导形态） | warning | 聚合 | `{"total": "int [必填]", "standards": "list[str]", "unrecognized": "list[str]", "unrecognized_total": "int", "name_only": "bool"}` | **互斥: batch_query_summary**；引导形态标题「标准号未识别」，附原输入前 5 条 + 名称搜索建议 |
 
 ### 4. 下载 (2)
 
@@ -122,7 +122,7 @@
 | 互斥对 | 条件 A | 条件 B |
 |--------|--------|--------|
 | `scan_complete` ↔ `scan_empty` | count > 0 | count = 0 |
-| `batch_query_summary` ↔ `query_empty` | found > 0 | found = 0 |
+| `batch_query_summary` ↔ `query_empty` | 存在可解析结果且非全未命中/全未识别 | 全部可解析输入未命中，或全部输入未识别（引导形态） |
 
 ## 同时触发事件
 

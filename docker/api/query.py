@@ -26,16 +26,27 @@ QUERY_RESULTS_FILE = os.path.join(
 
 
 class QueryStatsResponse(BaseModel):
-    """批量查询统计：总数、命中、可下载与未命中计数。"""
+    """批量查询统计：四分类口径（0.240.0 起）。
+
+    `total = found + not_found + unrecognized + failed`；
+    `errors` 字段未暴露（内部兼容字段，与 `failed` 同口径）。
+    """
 
     total: int
     found: int
     downloadable: int
     not_found: int
+    unrecognized: int = 0
+    failed: int = 0
 
 
 class QueryResultItem(BaseModel):
-    """单条查询结果：标准号、名称、有效性状态、来源与可下载标记。"""
+    """单条查询结果：标准号、名称、有效性状态、来源与可下载标记。
+
+    0.240.0 增补（向后兼容，缺省空串=旧客户端不受影响）：
+    `result_kind`（matched/not_found/unrecognized/site_failed）、
+    `input_kind`（number/mixed_with_name/name_only/unrecognized）、`raw_input`（用户原文）。
+    """
 
     standard_number: str
     standard_name: str = ""
@@ -53,6 +64,9 @@ class QueryResultItem(BaseModel):
     split_into: str = ""
     is_downloadable: bool = True
     error_message: str = ""
+    result_kind: str = ""
+    input_kind: str = ""
+    raw_input: str = ""
 
 
 class QueryResponse(BaseModel):
@@ -90,6 +104,10 @@ def query_standards(
 
     try:
         results, stats = mgr.query_by_numbers(numbers, force_refresh=force_refresh)
+        # 0.240.0 契约：`results[].result_kind` 必须**有值**（旧构造点未显式标注的按
+        # `resolved_kind()` 推断后回填，避免 API 透出空串让前端无法分支）
+        for result in results:
+            result.result_kind = result.resolved_kind()
         mgr.pipeline_store.update_step(
             run_id,
             "query",
@@ -100,6 +118,8 @@ def query_standards(
                 "downloadable": stats.downloadable,
                 "total": stats.total,
                 "not_found": stats.not_found,
+                "unrecognized": stats.unrecognized,
+                "failed": stats.failed,
                 "results": [asdict(r) for r in results],
             },
         )
@@ -119,6 +139,8 @@ def query_standards(
             "found": stats.found,
             "downloadable": stats.downloadable,
             "not_found": stats.not_found,
+            "unrecognized": stats.unrecognized,
+            "failed": stats.failed,
         },
         "results": results,
     }

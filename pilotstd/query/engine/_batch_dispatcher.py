@@ -19,7 +19,7 @@ from pilotstd.core.config.paths import get_db_path
 from pilotstd.core.db import Database
 
 from ...core.status import Status
-from ..models import QueryResult
+from ..models import RESULT_KIND_NOT_FOUND, QueryResult
 from ..search_strategy import ADAPTER_TYPE_MAP
 from ._constants import PROGRESS_TAG
 
@@ -41,12 +41,17 @@ def _log_trace_id() -> str:
 
 
 def pending_fallback_result(parsed: tuple) -> QueryResult:
-    """无结果/未完成的默认结果：按 chain_exhausted 归 pending（A-47 分类修复）。"""
+    """无结果/未完成的默认结果：按 chain_exhausted 归 pending（A-47 分类修复）。
+
+    0.240.0：四分类标 `not_found`——"链上无结果"是未收录语义，不应被升级成
+    `site_failed` 的 error 通知（否则每轮批量查询都会刷「查询失败」）。
+    """
     return QueryResult(
         standard_number=f"{parsed[0]} {parsed[1]}-{parsed[2]}",
         status=Status.PENDING.value,
         match_status="chain_exhausted",
         error_message="查询未完成（无结果）",
+        result_kind=RESULT_KIND_NOT_FOUND,
     )
 
 

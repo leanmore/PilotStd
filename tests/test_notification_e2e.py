@@ -237,10 +237,24 @@ TRIGGER_KEYS: dict[str, set[str]] = {
     # 登记它是为了消除 G-045 盲区（旧处置＝方案 B 显式声明未覆盖）。
     "desktop_toast": set(),
     "auto_scan_failed": {"path", "error"},
-    "batch_query_summary": {"total", "found", "pending", "results", "failed_items"},
+    "batch_query_summary": {
+        "total",
+        "found",
+        "pending",
+        "results",
+        "failed_items",
+        # 0.240.0 四分类（未收录/未识别/站点失败 + 明细）+ 批次键
+        "not_found",
+        "unrecognized",
+        "failed",
+        "not_found_items",
+        "unrecognized_items",
+        "correlation_id",
+    },
     "query_failed": {"standard_number", "standard_name", "error"},
     # P1 批 B-4：补对象——本次所查询的标准号清单
-    "query_empty": {"total", "standards"},
+    # 0.240.0：全部输入未识别时走引导形态（原文前 5 条 + 名称搜索建议）
+    "query_empty": {"total", "standards", "unrecognized", "unrecognized_total", "name_only"},
     # 2026-11-29 通知颗粒度 P1：补「本批总数 / 运行耗时 / 非成功明细」（正文 ≤6 行）
     "batch_download_complete": {
         "total",

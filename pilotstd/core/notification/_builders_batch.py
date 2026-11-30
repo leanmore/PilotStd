@@ -220,37 +220,103 @@ def _build_favorite_abandoned_summary_message(data: dict) -> NotificationMessage
     )
 
 
+def _batch_query_detail_blocks(data: dict) -> list[NotificationBlock]:
+    """查询汇总的明细块：未收录/未识别逐条文案 + 站点失败 4 列明细。
+
+    正文由 `ensure_body` 收敛到 ≤6 行（超出显式提示「另有 N 行」），**完整明细保留在 blocks**。
+    """
+    blocks: list[NotificationBlock] = []
+    not_found_items = [str(x).strip() for x in (data.get("not_found_items") or []) if str(x).strip()]
+    if not_found_items:
+        blocks.append(
+            TextBlock(
+                text="\n".join(
+                    t("notification.query.batch_query_summary.body.not_found_item").format(number=num)
+                    for num in not_found_items
+                )
+            )
+        )
+    unrecognized_items = [str(x).strip() for x in (data.get("unrecognized_items") or []) if str(x).strip()]
+    if unrecognized_items:
+        # 引导文案内联在每条明细里：输入问题要告诉用户「检查格式/名称搜索」
+        blocks.append(
+            TextBlock(
+                text="\n".join(
+                    t("notification.query.batch_query_summary.body.unrecognized_item").format(text=raw)
+                    for raw in unrecognized_items
+                )
+            )
+        )
+    failed_block = build_failed_items_block(data)
+    if failed_block is not None:
+        blocks.append(failed_block)
+    return blocks
+
+
+def _batch_query_summary_level(
+    total: int, found: int, not_found: int, unrecognized: int, failed: int
+) -> str:
+    """查询汇总级别（唯一口径，见 `docs/reference/notification-user-guide.md` §2.1）。
+
+    站点失败 ⇒ error；未收录/未识别 ⇒ warning（说明性缺口）；旧载荷全未找到 ⇒ error；
+    `pending` 不参与判定（0.237 真机口径：需人工确认不是失败）。
+    """
+    if failed > 0:
+        return "error"
+    if not_found > 0 or unrecognized > 0:
+        return "warning"
+    if total > 0 and found == 0:
+        return "error"
+    return "info"
+
+
 def _build_batch_query_summary_message(data: dict) -> NotificationMessage:
-    """标准查询汇总：级别按**失败语义**判定，`pending` 只进明细、不升级级别。
+    """标准查询汇总：级别按**失败语义**判定 + 四分类明细（0.237/0.238 两批合并口径）。
 
-    **2026-11-30 生产缺陷（真机企微实证）**：8 条查询正常完成、3 条待人工确认，
-    却显示 `⚠️ 警告` 且标题重复两次。根因 `pending` 被误当失败映射为 warning。
+    **0.237 生产缺陷（真机企微实证）**：8 条查询正常完成、3 条待人工确认，却显示
+    `⚠️ 警告` 且标题重复两次——`pending` 被误当失败映射为 warning。故：
+    `pending` **不改变级别**，只在正文补一行「其中 N 条需人工确认」。
 
-    级别矩阵（与 `docs/reference/notification-user-guide.md` §2.1 级别表同口径）：
-    - `failed_items` 非空 / `failed`>0 ⇒ **warning**（部分失败，需关注）；
-    - 全部未查到（`found`==0 且 `total`>0；或失败数覆盖总数）⇒ **error**；
-    - 正常完成 ⇒ **info**——即使 `pending`>0：`pending` 是"需人工确认"不是失败。
-    `pending` 不改变级别，但正文补一行「其中 N 条需人工确认」，让用户知道要处理什么。
+    **0.238 四分类**（载荷见 `_query_notify.build_query_summary_plan`）：
+    `total/found/not_found/unrecognized/failed/pending` + `not_found_items`（标准号）+
+    `unrecognized_items`（用户原输入）+ `failed_items`（4 列）+ `correlation_id`。
+
+    级别矩阵（与 `docs/reference/notification-user-guide.md` §2.1 同口径）：
+    - 有站点失败（`failed`>0 / `failed_items` 非空）⇒ **error**（故障才红色）；
+    - 有未收录/未识别（`not_found`/`unrecognized`>0）⇒ **warning**（说明性缺口）；
+    - 旧载荷 `found`==0 且无四分类计数（全未找到）⇒ **error**（0.237 口径）；
+    - 正常完成 ⇒ **info**。
+    正文由 blocks 自动收敛到 ≤6 行，逐条明细全量保留在 blocks。
     """
     total = int(data.get("total", 0) or 0)
     # 旧载荷无 `found` 键（早期字段是 success）：缺省视为全部找到，避免误判为全失败
     found = int(data.get("found", total) or 0)
-    pending = int(data.get("pending", 0) or 0)
-    results = data.get("results", [])
-    failed_items = data.get("failed_items") or []
+    not_found = int(data.get("not_found", 0) or 0)
+    unrecognized = int(data.get("unrecognized", 0) or 0)
     failed = int(data.get("failed", 0) or 0)
+    pending = int(data.get("pending", 0) or 0)
+    results = data.get("results", []) or []
+    failed_items = data.get("failed_items") or []
     if isinstance(failed_items, list):
         failed = max(failed, len(failed_items))
     n = len(results) if results else total
     blocks: list[NotificationBlock] = [
         TextBlock(text=t("notification.query.batch_query_summary.body.total").format(n=n))
     ]
+    if total > 0:
+        blocks.append(
+            TextBlock(
+                text=t("notification.query.batch_query_summary.body.stats").format(
+                    found=found, not_found=not_found, unrecognized=unrecognized, failed=failed
+                )
+            )
+        )
     if pending > 0:
         blocks.append(
             TextBlock(text=t("notification.query.batch_query_summary.body.pending").format(n=pending))
         )
     if results:
-        items = [{"number": r["number"], "name": r.get("name", "")} for r in results]
+        items = [{"number": r.get("number", ""), "name": r.get("name", "")} for r in results]
         blocks.append(
             ListBlock(
                 title=t("notification.query.batch_query_summary.body.list_header"),
@@ -258,12 +324,8 @@ def _build_batch_query_summary_message(data: dict) -> NotificationMessage:
                 total=n,
             )
         )
-    if total > 0 and found == 0:
-        level = "error"
-    elif failed > 0:
-        level = "warning"
-    else:
-        level = "info"
+    blocks.extend(_batch_query_detail_blocks(data))
+    level = _batch_query_summary_level(total, found, not_found, unrecognized, failed)
     return NotificationMessage(
         title=t("notification.query.batch_query_summary.title"),
         blocks=blocks,

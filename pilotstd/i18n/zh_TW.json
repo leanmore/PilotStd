@@ -968,5 +968,19 @@
   "notification.failure_reason.not_found": "標準或全文不存在",
   "notification.failure_reason.other": "其他失敗",
   "notification.download.batch_download_complete.body.failure_groups": "失敗分類：{groups}",
-  "notification.download.batch_download_complete.body.failure_samples": "樣本：{samples}"
+  "notification.download.batch_download_complete.body.failure_samples": "樣本：{samples}",
+  "query.input.reason.empty": "輸入為空",
+  "query.input.reason.name_only": "未包含標準編號，請使用名稱搜尋",
+  "query.input.reason.incomplete_number": "標準號不完整（缺少年份或序號），請檢查格式",
+  "query.input.reason.digits_only": "只有數字，缺少標準代號",
+  "query.input.reason.no_std_number": "未找到標準編號，請檢查格式或使用名稱搜尋",
+  "notification.query.batch_query_summary.body.stats": "成功 {found} · 未收錄 {not_found} · 未識別 {unrecognized} · 站點失敗 {failed}",
+  "notification.query.query_failed.body.advice": "建議：稍後重試；若持續失敗，請檢查站點狀態或網路連線。",
+  "notification.query.query_empty.title_unrecognized": "標準號未識別",
+  "notification.query.query_empty.body.unrecognized_total": "未識別標準號 {total} 條，未執行查詢",
+  "notification.query.query_empty.body.unrecognized_advice": "請檢查格式（如 GB/T 1234-2020），或使用名稱搜尋。",
+  "notification.query.query_empty.body.unrecognized_item": "• 未識別：{text}（建議檢查格式或使用名稱搜尋）",
+  "query.result.missing": "查詢未返回結果",
+  "notification.query.batch_query_summary.body.not_found_item": "• 未收錄：{number}",
+  "notification.query.batch_query_summary.body.unrecognized_item": "• 未識別：{text}（建議檢查格式或使用名稱搜索）"
 }

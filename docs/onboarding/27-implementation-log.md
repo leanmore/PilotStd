@@ -1879,3 +1879,35 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - **遗留**：历史脏数据**不回填**（保留当时真实发送内容作审计；新写入与重试发送才干净）；
   级别前缀剥离按"消息当前级别"判定，info 消息里历史残留的 `⚠️` 行不剥；生产需等本版本发布。
 
+## 2026-11-30 查询输入容错 / 结果四分类 / 通知区分（fix(query)，v0.240.0）
+
+- **取证**：生产真机 `TSG 气瓶安全技术规程 23-2021` → `parse_std_number` 返回 None（解析链要求
+  代号紧邻编号）；`scheduled_service.query_by_numbers` 对不可解析项 `if p:` 静默丢弃；
+  `_finalize_query` 对任何 `error_message` 逐条发 `query_failed`(error)。
+- **改动**：
+  - 新增 `pilotstd/core/query_input.py`（`QueryInput` + `parse_query_input` + `split_query_inputs`，
+    kind ∈ number/mixed_with_name/name_only/unrecognized；NFKC 全角、去中文/标点、内嵌编号搜索）；
+    `std_utils.parse_std_number` 加同样三级兜底（严格解析链不变，语法只一份）。
+  - `pilotstd/query/models.py`：`QueryResult.result_kind`（四分类 + `resolved_kind()` 兼容推断）、
+    `input_kind`/`raw_input`；`BatchQueryStats` 增 `unrecognized`/`failed`（`errors` 同口径别名），
+    `from_results` 单一来源；引擎/适配器兜底点显式标注。
+  - 新增 `pilotstd/manager/facade/_query_notify.py`（失败载荷/汇总计划/级别）；
+    `_finalize_query` 只在 `site_failed` 发 `query_failed`，未识别不参与分类路由；
+    `query_by_numbers` 修正条目元组（七元组 + `raw_code`）并按原顺序回填未识别结果。
+  - 构建器：`batch_query_summary` 四分类计数 + 未收录/未识别明细（level info/warning/error）；
+    `query_failed` 加「重试/检查站点」建议；`query_empty` 增「全部未识别」引导形态
+    （标题「标准号未识别」+ 原输入前 5 条）。三语 i18n 齐备。
+  - API `docker/api/query.py`：`stats` 增 `unrecognized`/`failed`；`results[]` 增
+    `result_kind`/`input_kind`/`raw_input`（空值在 API 边界按 `resolved_kind()` 回填）。
+  - 事件规格：`batch_query_summary` levels 增 `error` + 四分类/明细 payload_keys；
+    `query_empty` 增引导形态 keys；`tests/test_notification_e2e.py::TRIGGER_KEYS` 同批对齐。
+- **验证**：`python -m pytest tests/test_query*.py tests/test_std*.py tests/test_notification*.py -q`
+  全绿（见提交说明统计）；`bash scripts/check_all.sh --fast --guards --local` / `--ci` 全绿。
+- **回滚**：还原本 lane 提交即可；无 schema 变更、无生产库写入。
+- **遗留**：`download_by_numbers` 的同类静默丢弃未扩围（下载 lane）；适配器内部错误仍为中文文案，
+  分类优先显式标注、其次「未找到/无结果」关键字推断。
+- **文档**：`docs/architecture/modules/query.md`（输入矩阵/四分类/通知矩阵）、`core.md`（新模块 +
+  子模块数 152→153）、`manager.md`（门面链路）、`docs/notification_event_dictionary.md`、
+  `docs/onboarding/16-notification-matrix.md`、`docs/onboarding/21-notification-builders.md`、
+  `docs/reference/notification-user-guide.md`（级别表）。
+

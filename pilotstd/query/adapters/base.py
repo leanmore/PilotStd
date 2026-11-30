@@ -5,7 +5,7 @@ import logging
 from abc import ABC, abstractmethod
 from typing import Any, Optional, Tuple
 
-from ..models import QueryResult
+from ..models import RESULT_KIND_NOT_FOUND, QueryResult
 from ..search_strategy import (
     MATCH_SCORE,
     MATCH_SCORE_CONFIRMED,
@@ -215,6 +215,7 @@ class BaseAdapter(ABC):
             standard_number=target,
             error_message="未找到匹配结果",
             source_site=self.site_name,
+            result_kind=RESULT_KIND_NOT_FOUND,
         )
 
     def _search_candidates(self, search_term: str) -> list[QueryResult]:
