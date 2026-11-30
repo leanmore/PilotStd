@@ -364,6 +364,22 @@ body-fallback 渠道读 `msg.body` ⇒ 用户只看到标题。
   合并后 counts 全丢）；完整 blocks 仍全量合并，失败明细不丢。
 - 契约：`tests/test_notification_body_granularity.py`（14 事件表驱动 + 静默/聚合不损颗粒度 + 落库回退）。
 
+**已改（2026-11-30，v0.233.0 · 公告聚合文案按口径分行 + 日志摘要列，边界 #28 续）**
+
+生产企微实证：公告检查 + 逐站汇总的日常桶聚合后是
+`公告检查完成 / 日常汇总：2 条通知 / 成功 2 · 警告 0 · 失败 0 / • 来源：手动 / • 总计: 0`。
+"2 条通知"＝聚合条数、"总计 0"＝公告新增数，两套口径混排且无标签，被读成"总量 0"。
+
+- **摘要分行**：`format_daily_aggregated` 删除头行 `日常汇总：N 条通知`，第 1 行改为
+  `通知投递：成功 X · 警告 Y · 失败 Z`；公告族条目折叠成**一行** `公告抓取：新增 N 条`；
+  其余条目仍按"非 info 优先"逐条列首行。逐站/分类明细不丢（blocks 全量合并）。
+- **构建器模板**：`announcement_check_complete` 来源并入标题、正文 `公告抓取：新增 N 条` + 分类行；
+  `announce_fetch_summary` 的 `总计: N` 改为 `公告抓取：新增 N 条`。
+- **Web 通知日志**：列表新增「内容摘要」列（body 首个非空行 ≤40 字符 + 省略号，悬浮看全文，
+  空正文显示 `—`）；详情弹窗仍展示完整正文。
+- 契约：`tests/test_notification_granularity.py`、`tests/test_notification_body_granularity.py`、
+  `web/src/views/NotificationLogsView.test.ts`。
+
 ---
 
 ### 10. DB 写竞争（已修复）

@@ -1,4 +1,33 @@
 # CHANGELOG
+## v0.233.0 (2026-11-30)
+
+### Changed
+- **feat(notification) 公告聚合文案按口径分行**：生产企微实证旧文案把"聚合 2 条通知"与公告新增数
+  `总计: 0` 混排，被读成"总量 0"。`_format_utils.format_daily_aggregated` 删除歧义头行
+  `日常汇总：N 条通知`，改为 `通知投递：成功 X · 警告 Y · 失败 Z`（三数之和即聚合条数）；
+  公告族条目（`announcement_check_complete` / `announce_fetch_summary` / `announcement_fetch_complete` /
+  `announcement_fetch_failed`）折叠成**一条** `公告抓取：新增 N 条` 语义段，逐站/分类明细不丢——
+  仍在合并后的 blocks 里。正文 ≤6 行。
+- `announcement_check_complete` 来源并入标题（`公告检查完成（来源：手动）`），正文改为
+  `公告抓取：新增 N 条` + `分类：国标 … · 涉及标准 …`；`announce_fetch_summary` 统计行由
+  `总计: N` 改为 `公告抓取：新增 N 条`。三语 i18n 同步（简/繁/英键数一致）。
+- **feat(web) 通知日志列表新增「内容摘要」列**：取 `body` 首个非空行（≤40 字符，超出加省略号），
+  悬浮 `title` 展示全文（≤200 字符）；空正文显示 `—`；三语
+  `notification.logs.column.summary` / `notification.logs.column.empty`。列宽与标题列共用截断规则
+  （不新增布局尺寸字面量），窄屏仍由表格横滚兜底；详情弹窗继续展示完整 body。
+
+### Tests
+- 后端：`tests/test_notification_body_granularity.py` 新增 `announcement_check_complete` 正文表驱动用例
+  与日常桶公告聚合端到端用例（标题带来源、正文含「通知投递」「公告抓取」两语义段、无「总计」行、
+  ≤6 行、blocks 明细不丢）；`tests/test_notification_granularity.py` 更新日常桶断言语义段折叠。
+- 前端：`web/src/views/NotificationLogsView.test.ts` 覆盖摘要首行截断 + 悬浮全文、空 body 显示 `—`、
+  三语列标题。
+
+### Docs
+- `docs/architecture/modules/core.md`（聚合摘要语义段 + 日志摘要列）、
+  `docs/reference/notification-user-guide.md`（§3.4 合并后文案 + 日志列）、
+  `docs/onboarding/08-known-boundaries.md` / `26-fix-dossiers.md` / `27-implementation-log.md`。
+
 ## v0.232.0 (2026-11-29)
 
 ### Added

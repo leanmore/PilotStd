@@ -820,6 +820,40 @@ ile_utils.py 内三处注释里的裸英文词改为中文表述，check_g_012_c
 ≥20 字符、≤6 行、含关键数字/失败样本；开启 `suppress_nochange` 后聚合消息 body 仍含 counts；
 落库回退与 2000 字符上限）。**未改**渠道渲染、聚合窗口、策略表与任何阈值。
 
+### 公告聚合摘要按口径分行（2026-11-30，v0.233.0）
+
+**问题取证**：生产企微实证（公告检查 + 逐站汇总的日常桶聚合）旧正文：
+`公告检查完成 / 日常汇总：2 条通知 / 成功 2 · 警告 0 · 失败 0 / • 来源：手动 / • 总计: 0`。
+"2 条通知"是**聚合条数**、"总计 0"是**公告新增数**，两套口径混排且都无标签，用户读成"总量 0"。
+
+**可见路径**：企微**应用消息默认 `text` 模式**由 `WechatChannel._format_app_text()` 拼「标题 + body」
+（`_send_app_text`，真机默认路径），所以 `body` 改版直接决定用户看到的文案；企微 markdown/卡片模式
+按 blocks 渲染（Z-21 全量保留语义不变，本次未动）。
+
+**改动（只改模板与摘要排版，不改聚合策略/时间窗/频控）**：
+- `_format_utils.format_daily_aggregated()`：删除头行 `日常汇总：N 条通知`（与投递行重复且是歧义源），
+  第 1 行固定为 `通知投递：成功 X · 警告 Y · 失败 Z`（三数之和＝聚合条数）；
+  公告族事件（`announcement_check_complete` / `announce_fetch_summary` / `announcement_fetch_complete` /
+  `announcement_fetch_failed`）按 `_ANNOUNCE_PRIORITY` **折叠成一条**语义段（取条目正文首行，
+  构建器已写成 `公告抓取：新增 N 条`）；其余条目仍按"非 info 优先"逐条列首行（≤3 条 + 等 N 条）。
+  逐站/分类明细**不丢**：合并消息保留全部条目的 blocks（Z-21 语义不变）。正文 ≤6 行。
+- 构建器：`_builders_system._build_announcement_check_complete_message` 把来源并入标题
+  （`公告检查完成（来源：手动）`），正文改为 `公告抓取：新增 N 条` + `分类：国标 … · 涉及标准 …`；
+  `_builders_task_results._build_announce_fetch_summary_message` 统计行由 `总计: N` 改为
+  `公告抓取：新增 N 条`（KeyValueBlock 的 key/value 两段 i18n）。
+- 三语 i18n：新增/改写 `notification.announce.announcement_check_complete.{title.with_source,body.fetch_new,
+  body.breakdown}`、`notification.announce.announce_fetch_summary.body.{total,total_value}`、
+  `notification.aggregated.daily.counts`；删除已无消费方的 daily 头行键（原本文案为「日常汇总：N 条通知」）。
+
+**Web 通知日志列表**：`web/src/views/NotificationLogsView.vue` 新增「内容摘要」列——取 `body` 首个非空行
+（≤40 字符，超出省略号），悬浮 `title` 展示全文（≤200 字符），空正文显示 `—`；详情弹窗不变
+（仍展示完整 body）。摘要/全文换算在 `useNotificationLogs.ts` 的 `bodySummary/bodyFullText`
+（按 Unicode 字符截断，避免中文/emoji 被劈开）。列宽与标题列共用同一条截断规则（不新增布局字面量）。
+
+**契约/回归**：`tests/test_notification_granularity.py`（日常桶语义段折叠、无"总计"行）与
+`tests/test_notification_body_granularity.py`（公告聚合端到端：标题带来源、正文含「通知投递」「公告抓取」
+两语义段、≤6 行、blocks 明细不丢）；前端 `NotificationLogsView.test.ts`（摘要截断/悬浮全文/空 body/三语）。
+
 ## 零渠道事件可见性（D-2 缺口①补强，2026-11-21）
 
 - `_dispatcher.send_event` 在目标渠道为空时不再只打日志：写一行 `channel='none'`、`status='skipped'`

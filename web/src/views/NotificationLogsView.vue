@@ -47,6 +47,8 @@ const {
   statusSeverity,
   statusLabel,
   eventLabel,
+  bodySummary,
+  bodyFullText,
   loadLogs,
   onSearch,
   onReset,
@@ -149,6 +151,16 @@ const {
             </Column>
             <Column :header="t('notification.logs.field.title')" class="title-cell">
               <template #body="{ data }"><span class="title-cell">{{ data.title }}</span></template>
+            </Column>
+            <Column :header="t('notification.logs.column.summary')" class="summary-cell">
+              <template #body="{ data }">
+                <span
+                  v-if="bodySummary(data.body)"
+                  class="summary-cell"
+                  :title="bodyFullText(data.body)"
+                >{{ bodySummary(data.body) }}</span>
+                <span v-else class="summary-empty">{{ t('notification.logs.column.empty') }}</span>
+              </template>
             </Column>
             <Column :header="t('notification.logs.field.action')">
               <template #body="{ data }">
@@ -306,7 +318,10 @@ const {
 .log-table th { position: sticky; top: 0; background: var(--surface-raised); z-index: 1; }
 .log-table th, .log-table td { padding: var(--space-10) var(--space-12); text-align: left; border-bottom: 1px solid var(--border); }
 .log-table th { font-weight: var(--font-weight-semibold); color: var(--text-secondary); font-size: var(--font-size-11); text-transform: uppercase; letter-spacing: 0.05em; }
-.title-cell { max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 标题列与「内容摘要」列共用同一条截断规则（G-055：不新增第二个布局尺寸字面量）；
+   摘要列内容取 body 首行（≤40 字符），悬浮 title 看全文，窄屏由 .table-scroll 横滚兜底 */
+.title-cell, .summary-cell { max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.summary-empty { color: var(--text-dim); }
 .empty { color: var(--text-dim); font-size: var(--font-size-14); padding: var(--space-32) 0; text-align: center; }
 
 /* 拖拽手柄 */

@@ -1747,3 +1747,29 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   共 386 例回归绿。
 - **遗留**：`auto_health_check` 不是 EventSpec 事件（定时任务失败走 `task_execution_failed`），按生产事件形态覆盖；
   多条目聚合的 body 摘要只保留每条首行，失败样本仍在合并后 blocks（渠道可见、日志 failed_items 可见）。
+
+## 2026-11-30 公告聚合文案按口径分行 + 通知日志摘要列（feat(notification)，v0.233.0）
+
+- **取证**：生产企微实证（公告检查 + 逐站汇总同属日常桶聚合）正文为
+  `公告检查完成 / 日常汇总：2 条通知 / 成功 2 · 警告 0 · 失败 0 / • 来源：手动 / • 总计: 0`。
+  `2 条通知`＝聚合条数、`总计 0`＝公告新增数，两套口径混排且无标签，被读成"总量 0"。
+- **改动（只改模板/排版，不改聚合策略、窗口、频控）**：`format_daily_aggregated` 删除头行
+  `日常汇总：N 条通知`，第 1 行改为 `通知投递：成功 X · 警告 Y · 失败 Z`；公告族事件
+  （检查汇总/逐站汇总/新增明细/全站失败）折叠成**一行** `公告抓取：新增 N 条`（构建器正文首行）；
+  其余条目仍按"非 info 优先"列首行；逐站/分类明细不丢（blocks 全量合并，正文 ≤6 行）。
+  `announcement_check_complete` 来源并入标题、正文改 `公告抓取：新增 N 条` + 分类行；
+  `announce_fetch_summary` 统计行 `总计: N` → `公告抓取：新增 N 条`。三语 i18n 同步
+  （新增 title.with_source / body.fetch_new / body.breakdown / total_value，删 daily.header）。
+- **Web**：`NotificationLogsView.vue` 新增「内容摘要」列（`useNotificationLogs` 的
+  `bodySummary/bodyFullText`：body 首个非空行 ≤40 字符 + 省略号，悬浮 title 全文 ≤200 字符，
+  空正文 `—`；按 Unicode 字符截断）；详情弹窗不变；三语 `notification.logs.column.summary/empty`。
+  列宽与标题列共用同一截断规则（不新增 G-055 布局字面量）。
+- **测试**：`tests/test_notification_granularity.py`（日常桶语义段折叠/无"总计"行）、
+  `tests/test_notification_body_granularity.py`（新增 announcement_check_complete 正文表驱动用例 +
+  公告聚合端到端：标题带来源、两语义段、≤6 行、blocks 不丢）、`web/src/views/NotificationLogsView.test.ts`
+  （摘要截断/悬浮全文/空 body/三语）；通知相关后端套件 1132 passed。
+- **回滚**：还原本批 commit 即可（纯文案/模板/展示层，无数据迁移、无配置键变更）；已发出的旧格式通知
+  不回溯。
+- **遗留**：逐站明细只在合并后 blocks / 详情里可见（摘要按用户裁定只保留一条语义段）；
+  `announce_fetch_summary` 的 `total_count` 口径是"各站抓取计数之和"，与检查汇总的
+  `total_announcements`（窗口内新公告数）可能不同——聚合摘要优先展示检查汇总那条，另一条的数值仍在其 blocks 中。

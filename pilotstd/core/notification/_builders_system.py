@@ -142,22 +142,32 @@ def _build_auto_backup_message(data: dict) -> NotificationMessage:
 def _build_announcement_check_complete_message(data: dict) -> NotificationMessage:
     """原 Mixin 方法，现为模块级纯函数。
 
-    模板：来源单独成行 → 统计折叠为一行（消除零结果逐行罗列）：
-    "公告总数：N，国标：G，行标：H，地标：D，涉及标准：S"
+    模板（v0.233.0 起按**语义分段**，消除聚合摘要的"总计 0"歧义）：
+    - 标题带来源：`公告检查完成（来源：手动）`——来源不再单独占一行；
+    - 正文首行 `公告抓取：新增 N 条`（**聚合摘要按条目 body 首行提取语义段**，
+      见 `_format_utils.format_daily_aggregated` 的公告折叠逻辑）；
+    - 次行 `分类：国标 G · 行标 H · 地标 D · 涉及标准 S 项`。
+
+    为什么改（生产实证 2026-11-30，企微）：
+    `日常汇总：2 条通知 / 成功 2 · 警告 0 · 失败 0 / • 来源：手动 / • 总计: 0`
+    把"聚合条数 2"与"公告新增 0"混排，用户读成"总量 0"；现两段各自带口径标签，
+    且来源并入标题、不重复占行。`body` 仍由 `renderer_base.ensure_body` 从 blocks 生成。
     """
     source = data.get("source", "")
-    blocks: list[NotificationBlock] = []
-    # 来源信息追加到消息块头部（定时/手动路径均携带）
-    if source:
-        blocks.append(TextBlock(text=t("notification.announce.announcement_check_complete.body.source").format(s=source)))
-    summary = t("notification.announce.announcement_check_complete.body.summary").format(
-        t=data.get("total_announcements", 0),
-        g=data.get("gb_count", 0),
-        h=data.get("hb_count", 0),
-        d=data.get("db_count", 0),
-        s=data.get("total_standards", 0),
-    )
-    blocks.append(TextBlock(text=summary))
+    total = data.get("total_announcements", 0)
+    blocks: list[NotificationBlock] = [
+        TextBlock(
+            text=t("notification.announce.announcement_check_complete.body.fetch_new").format(t=total)
+        ),
+        TextBlock(
+            text=t("notification.announce.announcement_check_complete.body.breakdown").format(
+                g=data.get("gb_count", 0),
+                h=data.get("hb_count", 0),
+                d=data.get("db_count", 0),
+                s=data.get("total_standards", 0),
+            )
+        ),
+    ]
     missed = int(data.get("missed_gap_hours", 0) or 0)
     if missed > 0:
         blocks.append(
@@ -166,15 +176,21 @@ def _build_announcement_check_complete_message(data: dict) -> NotificationMessag
             )
         )
     failures = data.get("failures", 0)
-    total = data.get("total_announcements", 0)
     if failures > 0 and total == 0:
         level = "error"
     elif failures > 0 or missed > 0:
         level = "warning"
     else:
         level = "info"
+    # 来源并入标题：`with_source` 变体带 `{s}` 占位符；无来源时用无占位符键
+    # （`format` 会静默忽略多余关键字参数，故统一调用一次）。
+    title_key = (
+        "notification.announce.announcement_check_complete.title.with_source"
+        if source
+        else "notification.announce.announcement_check_complete.title"
+    )
     return NotificationMessage(
-        title=t("notification.announce.announcement_check_complete.title"),
+        title=t(title_key).format(s=source),
         blocks=blocks,
         level=level,
         event_type="announcement_check_complete",

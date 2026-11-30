@@ -7,6 +7,7 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 import PrimeVue from 'primevue/config'
 import NotificationLogsView from './NotificationLogsView.vue'
 import zhCN from '@/locales/zh-CN.json'
+import zhTW from '@/locales/zh-TW.json'
 import en from '@/locales/en.json'
 
 // mock notification API
@@ -26,10 +27,10 @@ vi.mock('@/api/notification', () => ({
 
 const routes = [{ path: '/notification-logs', component: NotificationLogsView }]
 
-function mountComponent(locale: 'zh-CN' | 'en' = 'zh-CN') {
+function mountComponent(locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN') {
   const pinia = createPinia()
   setActivePinia(pinia)
-  const i18n = createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, en } })
+  const i18n = createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en } })
   const router = createRouter({ history: createMemoryHistory(), routes })
 
   // 模块二-B5：表格由 <AppTable>（内部 PrimeVue DataTable）渲染。
@@ -107,8 +108,8 @@ describe('NotificationLogsView', () => {
     await nextTick()
     await nextTick()
     const row = wrapper.find('tbody tr')
-    // 表头列数：时间/渠道/事件/状态/标题/操作 = 6（原先 7，含「已读」）
-    expect(wrapper.findAll('thead th').length).toBe(6)
+    // 表头列数：时间/渠道/事件/状态/标题/内容摘要/操作 = 7（v0.233.0 新增「内容摘要」列）
+    expect(wrapper.findAll('thead th').length).toBe(7)
     expect(row.text()).toContain('归档完成')
     expect(row.text()).not.toContain('×5')
     expect(row.find('a').exists()).toBe(false)
@@ -290,5 +291,80 @@ describe('NotificationLogsView', () => {
     expect(wrapper.html()).toContain('失败明细加载失败')
     expect(warnSpy).toHaveBeenCalled()
     warnSpy.mockRestore()
+  })
+
+  // ── v0.233.0：列表新增「内容摘要」列（详情弹窗仍展示完整 body）──────────────────
+
+  it('★ 「内容摘要」列取 body 首个非空行，超 40 字符省略；悬浮 title 显示全文（含后续行）', async () => {
+    const longFirstLine = '这是一段超过四十个字符的通知正文首行用于验证列表摘要列的截断行为是否正确生效'.repeat(2)
+    expect(Array.from(longFirstLine).length).toBeGreaterThan(40)
+    const body = `${longFirstLine}\n通知投递：成功 2 · 警告 0 · 失败 0\n公告抓取：新增 0 条`
+    mockGetLogs.mockResolvedValueOnce({
+      items: [
+        {
+          id: 1, event_type: 'announcement_check_complete', channel: 'wechat', title: '公告检查完成',
+          body, standard_number: null, status: 'success', error_msg: null,
+          sent_at: '2026-11-30T10:00:00', is_read: false,
+        },
+      ],
+      total: 1, page: 1, page_size: 20,
+    })
+    const wrapper = mountComponent()
+    await nextTick(); await nextTick(); await nextTick()
+
+    // 列存在（顺序：时间/渠道/事件/状态/标题/内容摘要/操作）
+    expect(wrapper.findAll('thead th').map(th => th.text())).toContain('内容摘要')
+    const summaryCell = wrapper.findAll('tbody tr td')[5]
+    const shown = summaryCell.text()
+    // 首行 40 字符 + 省略号（按字符而非码元计数，避免中文/emoji 截断出错）
+    expect(shown).toBe(`${Array.from(longFirstLine).slice(0, 40).join('')}…`)
+    // 悬浮 title 显示**全文**（首行原样 + 后续行都在）
+    const title = summaryCell.find('[title]').attributes('title') ?? ''
+    expect(title).toContain(longFirstLine)
+    expect(title).toContain('通知投递：成功 2 · 警告 0 · 失败 0')
+    expect(title).toContain('公告抓取：新增 0 条')
+  })
+
+  it('body 为空时「内容摘要」列显示 —（不伪造内容）', async () => {
+    mockGetLogs.mockResolvedValueOnce({
+      items: [
+        {
+          id: 2, event_type: 'test', channel: 'wechat', title: '仅有标题',
+          body: '', standard_number: null, status: 'success', error_msg: null,
+          sent_at: '2026-11-30T10:00:00', is_read: false,
+        },
+      ],
+      total: 1, page: 1, page_size: 20,
+    })
+    const wrapper = mountComponent()
+    await nextTick(); await nextTick(); await nextTick()
+    const summaryCell = wrapper.findAll('tbody tr td')[5]
+    expect(summaryCell.text()).toBe('—')
+    expect(summaryCell.find('[title]').exists()).toBe(false)
+  })
+
+  it('「内容摘要」列标题三语齐备（zh-CN / zh-TW / en）', async () => {
+    // 表头位于 AppTable 内，`v-if="logs.length"` ⇒ 三种语言各自先给一条数据再断言。
+    mockGetLogs.mockResolvedValue({
+      items: [
+        {
+          id: 3, event_type: 'test', channel: 'wechat', title: 'T',
+          body: 'B', standard_number: null, status: 'success', error_msg: null,
+          sent_at: '2026-11-30T10:00:00', is_read: false,
+        },
+      ],
+      total: 1, page: 1, page_size: 20,
+    })
+    const zh = mountComponent('zh-CN')
+    await nextTick(); await nextTick(); await nextTick()
+    expect(zh.findAll('thead th').map(th => th.text())).toContain('内容摘要')
+
+    const tw = mountComponent('zh-TW')
+    await nextTick(); await nextTick(); await nextTick()
+    expect(tw.findAll('thead th').map(th => th.text())).toContain('內容摘要')
+
+    const english = mountComponent('en')
+    await nextTick(); await nextTick(); await nextTick()
+    expect(english.findAll('thead th').map(th => th.text())).toContain('Summary')
   })
 })

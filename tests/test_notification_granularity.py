@@ -433,7 +433,7 @@ class TestBodyInformation:
         entries = [
             (
                 NotificationMessage(
-                    title="公告抓取完成", body="新增公告：2", level="info", event_type="announcement_fetch_complete"
+                    title="扫描完成", body="共扫描 3 个文件：识别成功 3 个", level="info", event_type="scan_complete"
                 ),
                 [],
                 0.0,
@@ -456,7 +456,45 @@ class TestBodyInformation:
         text = format_daily_aggregated("daily", entries, 3)
         lines = text.splitlines()
         assert len(lines) <= 6, text
-        assert "日常汇总：3 条通知" in lines[0]
-        assert "成功 2" in lines[1] and "失败 1" in lines[1]
+        # v0.233.0：头行改为**投递口径**（原「日常汇总：N 条通知」删除——它与"总计 0"混排造成歧义；
+        # 投递三数之和即聚合条数，信息未丢）。
+        assert lines[0].startswith("通知投递：成功 2"), text
+        assert "失败 1" in lines[0]
+        assert "日常汇总" not in text
         # 失败明细优先展示（可行动信息）
         assert "GB/T 9-2020" in text
+
+    def test_daily_aggregate_folds_announcement_entries_into_one_segment(self):
+        """公告族条目折叠成**一条**「公告抓取」语义段，不与投递条数混排（2026-11-30 用户裁定）。"""
+        from pilotstd.core.notification._format_utils import format_daily_aggregated
+        from pilotstd.core.notification.channel import NotificationMessage
+
+        entries = [
+            (
+                NotificationMessage(
+                    title="公告检查完成（来源：手动）",
+                    body="公告抓取：新增 0 条\n分类：国标 0 · 行标 0 · 地标 0 · 涉及标准 0 项",
+                    level="info",
+                    event_type="announcement_check_complete",
+                ),
+                [],
+                0.0,
+            ),
+            (
+                NotificationMessage(
+                    title="公告抓取完成",
+                    body="公告抓取: 新增 0 条\n国标: 0 条",
+                    level="info",
+                    event_type="announce_fetch_summary",
+                ),
+                [],
+                0.0,
+            ),
+        ]
+        text = format_daily_aggregated("daily", entries, 2)
+        lines = text.splitlines()
+        assert len(lines) <= 6, text
+        assert lines[0].startswith("通知投递：成功 2"), text
+        # 折叠：两条公告族消息只贡献一行"公告抓取"语义段（逐站明细仍在合并后的 blocks 里）
+        assert text.count("公告抓取") == 1, text
+        assert "总计" not in text, f"不得再出现歧义「总计」行: {text}"
