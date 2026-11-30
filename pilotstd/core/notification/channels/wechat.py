@@ -14,10 +14,44 @@ from ..channel import NotificationMessage
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
     from ..interaction import ChannelCapabilities
 from ..renderer import MarkdownRenderer, split_for_channel
+from ..renderer_base import level_prefix, text_body
 from ..renderer_wecom_card import WeChatCardRenderer
 from .base import NotificationChannel, is_rate_limited, is_retryable_http_status
 
 logger = logging.getLogger(__name__)
+
+
+def _plain_heading(line: str) -> str:
+    """去掉 markdown 标题/加粗装饰后的行文本（只用于「这行是不是标题」判定）。"""
+    text = line.strip()
+    if text.startswith("#"):
+        text = text.lstrip("#").strip()
+    if text.startswith("**") and text.endswith("**") and len(text) > 4:
+        text = text[2:-2].strip()
+    return text
+
+
+def _strip_text_lead(body: str, title: str, prefix: str) -> str:
+    """剥掉正文首部与标题 / 级别前缀重复的行（标题可带 `##`/`**` 装饰，可连续多行）。
+
+    2026-11-30 真机缺陷：聚合摘要把 `render()` 结果（`⚠️ 警告` + 标题 heading + 正文）
+    塞进 `body`，纯文本路径再补一次标题 ⇒ 标题出现两次、级别行夹在中间。
+    """
+    lines = body.replace("\n\n", "\n").splitlines()
+    while lines:
+        head = _plain_heading(lines[0])
+        if not head or head == title or (prefix and lines[0].strip() == prefix):
+            lines.pop(0)
+            continue
+        break
+    return "\n".join(lines).strip()
+
+
+def _drop_line(text: str, needle: str) -> str:
+    """删除与 `needle` 完全相同的行（级别行只保留调用方补的那一次）。"""
+    if not needle:
+        return text
+    return "\n".join(line for line in text.splitlines() if line.strip() != needle).strip()
 
 
 class WechatChannel(NotificationChannel):
@@ -228,15 +262,23 @@ class WechatChannel(NotificationChannel):
         **2026-11-26 真机修正（0.209.2）**：
         1. 标题去重——多数 builder 的 `body` 首行就是标题，直接 `title\nbody` 会出现两遍；
         2. 链接去重——正文里常已带「详情：<url>」，再追加「点击查看」会重复两个链接。
+
+        **2026-11-30 真机修正（0.237.0，`⚠️ 警告` 夹在两次标题之间）**：
+        3. 正文首部**标题 heading（`## 标题`）/ 级别前缀行**一并剥掉（聚合摘要复用
+           `BlockRenderer.render()` 时会同时带上这两者）；
+        4. 级别行（`level_prefix()`，warning/error）**只在标题后出现一次**，info 不出现；
+        5. 正文为空时才回退 `text_body()` 从 blocks 生成——不再直接拿含标题的渲染全文。
         """
         title = str(getattr(message, "title", "") or "").strip()
-        body = str(getattr(message, "body", "") or "").strip().replace("\n\n", "\n")
-        # 1) body 首行与标题相同 ⇒ 去掉该行，避免标题出现两次（可能连续多次）
-        lines = body.splitlines()
-        while title and lines and lines[0].strip() == title:
-            lines.pop(0)
-        body = "\n".join(lines).strip()
-        content = f"{title}\n{body}" if title and body else (title or body)
+        prefix = level_prefix(getattr(message, "level", ""))
+        body = str(getattr(message, "body", "") or "").strip()
+        if not body:
+            # 无 body（少数手工/旧消息）才从 blocks 生成；text_body 不含标题 heading 与级别前缀
+            body = text_body(message) or self._renderer.render(message)
+        body = _strip_text_lead(body, title, prefix)
+        # 级别行只在标题后补一次：正文里已有的（可能在中间）一律删掉
+        body = _drop_line(body, prefix)
+        content = "\n".join(part for part in (title, prefix, body) if part)
         link = str(getattr(message, "link", "") or "").strip()
         if not link:
             # 多数事件没有 `message.link`，站内入口在 `actions`（`view_detail`/`open_logs` 的 args.url）

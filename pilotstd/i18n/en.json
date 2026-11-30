@@ -618,6 +618,7 @@
   "notification.query.batch_query_summary.title": "Standard Query Complete",
   "notification.query.batch_query_summary.body.total": "Query complete, {n} result(s) in total",
   "notification.query.batch_query_summary.body.list_header": "Query Results",
+  "notification.query.batch_query_summary.body.pending": "{n} of them need manual confirmation",
   "notification.query.query_failed.title": "Standard Query Failed",
   "notification.query.query_failed.body": "Failed to query {standard_number}: {error}",
   "notification.query.query_empty.title": "Query Complete",

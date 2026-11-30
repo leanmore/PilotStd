@@ -189,6 +189,11 @@ pilotstd/core/
 │   │   `jump_list` 跳转按钮；
 │   │   ④两形态都配好时**优先应用形态**（与 `status_rule` 分支序一致）；统一请求入口 `_open()`
 │   │   使 `proxy_url` 对两形态都生效（Webhook 路径行为不变，仅改为经同一入口）
+│   │   ⑤**2026-11-30 企微纯文本路径去重（v0.237.0）**：`_format_app_text` 先剥正文首部的
+│   │   标题行 / 标题 heading（`##`/`**` 装饰）/ `renderer_base.level_prefix()` 级别行，再按
+│   │   `title` → 「级别行（仅 warning/error，一次）」→ 正文拼接；正文为空才回退
+│   │   `renderer_base.text_body()`（从 blocks 生成、**不含标题/级别**），不再直接拿含标题的
+│   │   `render()` 全文。修生产实证「标准查询完成 / ⚠️ 警告 / 标准查询完成」标题两次缺陷。
 │   ├── （2026-10-06 · **阶段 3 · Step 2：形态选择产品化**）：`channel_spec` 增两类**机器可读**声明——
 │   │   ①`FieldSpec.form`（字段归属形态：`webhook` / `app` / 空串＝通用字段）；
 │   │   ②`ChannelSpec.forms`（`FormSpec(key, label_key, hint_key, required, extra)`，声明式给出各形态的
@@ -381,7 +386,7 @@ pilotstd/core/
 │   │   优先在换行处切、超长单行硬切，**段间标「续 N/M」**（i18n `notification.segment.continued`），
 │   │   **不做行数截断**（`MAX_FAILED_ROWS` 作废）；`channels/telegram.py::send` 已接入
 │   │   （逐段独立重试，任一段失败即整体失败）
-│   ├── aggregate_buffer.py    # 聚合缓冲（窗口内合并同类事件）；**2026-10-05 Z-21**：`_send_merged` 由"仅保留首条 blocks 作骨架"改为**全部条目按到达序拼接**（旧实现丢失第 2..N 条明细；新语义支撑聚合需求①②），身份字段（`message_id`/`correlation_id`）显式搬运约束保持不变；**同日分组键分层（B1-4）**：`_group_key` 按批次标识分流——①有 `correlation_id` ⇒ `1<SEP>批次<SEP>notify_event`（整批一条，**不含 target_id**）／②无 ⇒ `2<SEP>notify_event<SEP>target_id`（`notify_event` 为空回退 `event_type`）；`_events_in_group` **按模式取段**、`_group_entity` 仅 ② 返回实体；`flush()` 对 ①批次组不再按实体筛选（否则永不刷新）。**窗口机制（`_timers`/`_window_start`/`_buffers`）未改动**
+│   ├── aggregate_buffer.py    # 聚合缓冲（窗口内合并同类事件）；**2026-10-05 Z-21**：`_send_merged` 由"仅保留首条 blocks 作骨架"改为**全部条目按到达序拼接**（旧实现丢失第 2..N 条明细；新语义支撑聚合需求①②），身份字段（`message_id`/`correlation_id`）显式搬运约束保持不变；**同日分组键分层（B1-4）**：`_group_key` 按批次标识分流——①有 `correlation_id` ⇒ `1<SEP>批次<SEP>notify_event`（整批一条，**不含 target_id**）／②无 ⇒ `2<SEP>notify_event<SEP>target_id`（`notify_event` 为空回退 `event_type`）；`_events_in_group` **按模式取段**、`_group_entity` 仅 ② 返回实体；`flush()` 对 ①批次组不再按实体筛选（否则永不刷新）。**窗口机制（`_timers`/`_window_start`/`_buffers`）未改动**；**2026-11-30（v0.237.0）**：`_build_summary` 单条摘要优先取条目 `body`（构建出口 `ensure_body` 已生成），无 body 才用 `renderer_base.text_body()` 从 blocks 生成——不再用含「⚠️ 警告」前缀与标题行的 `BlockRenderer.render()` 全文（该全文进 `body` 后被企微纯文本路径再补一次标题，真机实证标题重复两次）。
 │   ├── （2026-10-05 S-1 分类体系扩展）：`event_spec.py` 的 `notify_event` 由 6 类实值扩为 **10 类全集**——
 │   │   `task_lifecycle` 拆为 **`task_progress`（过程型）/ `task_result`（成功终局）/ `task_failure`（失败终局）**，
 │   │   新增 **`user_activity`**（公告拉取 4 事件 + `favorite_created` + `favorite_abandoned_summary`），

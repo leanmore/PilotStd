@@ -149,11 +149,19 @@ class TestMessageBuilders(unittest.TestCase):
         self.assertEqual(len(msg.blocks), 2)  # KeyValueBlock + TextBlock(source)
 
     def test_batch_query_summary_pending(self):
-        """有 pending 时 level 升级为 warning。"""
+        """`pending`（需人工确认）不是失败：级别保持 info，正文补一行明细。
+
+        2026-11-30 真机修复：旧实现把 pending>0 映射为 warning，导致"查询正常完成"
+        却显示 `⚠️ 警告`（见 tests/test_notification_query_level_text.py 级别矩阵）。
+        """
         msg = self.mixin._build_batch_query_summary_message({
             "total": 5, "found": 3, "pending": 2,
         })
-        self.assertEqual(msg.level, "warning")
+        self.assertEqual(msg.level, "info")
+        self.assertTrue(
+            any("需人工确认" in getattr(b, "text", "") for b in msg.blocks),
+            "pending>0 时正文应补「其中 N 条需人工确认」明细行",
+        )
 
     # ── 补充覆盖 _ValidityBuildersMixin 未覆盖路径 ──
 
