@@ -24,13 +24,17 @@ if root_dir not in sys.path:
     sys.path.insert(0, root_dir)
 
 import unittest
+from unittest.mock import patch
 
 from pilotstd.query.adapters.ahbz import AhbzAdapter
+from pilotstd.query.adapters.base import BaseAdapter
 from pilotstd.query.adapters.dbba import DbbaAdapter
 from pilotstd.query.adapters.hbba import HbbaAdapter
 from pilotstd.query.adapters.iso_gov import IsoGovAdapter
 from pilotstd.query.adapters.njbz365 import Njbz365Adapter
 from pilotstd.query.adapters.std_gov import StdGovAdapter
+from pilotstd.query.engine import QueryEngine
+from pilotstd.query.rotator import SiteRotator, SiteState
 
 # A-37：网络 e2e 改为"显式开启"而非"CI 才跳过"——无外网环境（办公室/离线）直接跑会红
 _RUN_NETWORK = os.environ.get("PILOTSTD_RUN_NETWORK_TESTS", "").lower() in ("1", "true", "yes")
@@ -272,46 +276,86 @@ class TestE2EAhbz(unittest.TestCase):
         )
 
 
+class _RecordingAdapter(BaseAdapter):
+    """只记录调用、**不做任何网络请求**的适配器替身（hermetic 测试用）。
+
+    冷却/轮转类测试只需要「适配器是否被调用」这一信号，不需要真实站点响应；
+    用替身可保证 CI 离线 guard 下也不会真实出网。
+    """
+
+    def __init__(self, site_name: str):
+        self._site_name = site_name
+        self.search_terms: list[str] = []
+
+    @property
+    def site_name(self) -> str:
+        return self._site_name
+
+    @property
+    def site_label(self) -> str:
+        return f"{self._site_name}-stub"
+
+    def _search(self, search_term: str):
+        """记录一次查询意图并返回 None（模拟站点无结果），绝不发网络请求。"""
+        self.search_terms.append(search_term)
+        return None
+
+
 class TestAllSitesCooled(unittest.TestCase):
-    """异常韧性——全部站点冷却后查询不崩溃，返回明确错误（第三维度）"""
+    """异常韧性——全部站点冷却后查询不崩溃，返回明确错误（第三维度）。
 
-    def setUp(self):
-        from pilotstd.manager.facade import StandardManager
-        from pilotstd.query.rotator import SiteRotator
+    hermetic（2026-12-01，lane ci-failure-forensics）：改为「轻量替身适配器 + 本测试私有
+    SiteRotator」，不构造真实 StandardManager/真实站点，零网络、零共享 DB/状态。
+    历史缺陷：旧实现用**空** SiteRotator 覆盖引擎轮转器（``list_sites()==[]``），
+    循环没有冷却任何站点 → 「全部冷却」实际什么都没冷却，查询随后对真实站点出网；
+    离线 CI 下 DNS + 重试 sleep 会撞 60s 单测超时（首跑红、只重跑这两个用例仍红，
+    见 docs/ci-lessons.md 2026-12-01）。
 
-        self.mgr = StandardManager()
-        if not getattr(self.mgr.query_engine, "_rotator", None):
-            self.mgr.query_engine._core.rotator = SiteRotator()
+    现在断言两条不变量：① 全部站点冷却时不发出任何查询请求（替身记录为空）；
+    ② 查询不崩溃且返回可读 ``error_message``。冷却状态只设在本测试私有 rotator 上，
+    ``finally`` 复位，不与其它测试文件共享。
+    """
+
+    # GB/T 路由链上的站点（与 ADAPTER_TYPE_MAP["gb"]["chain"] 一致）；全部设为冷却
+    _SITES = ("ahbz", "std_gov", "njbz365", "csres")
+
+    def _build_engine(self):
+        """构造只依赖内存替身的查询引擎（真实 QueryEngine + 真实 SiteRotator）。"""
+        adapters = [_RecordingAdapter(name) for name in self._SITES]
+        sites = [
+            SiteState(
+                name=adapter.site_name,
+                base_url="https://stub.invalid",
+                search_url="https://stub.invalid",
+            )
+            for adapter in adapters
+        ]
+        rotator = SiteRotator(sites)  # 无 db → 冷却状态不落盘，只存在于本测试
+        engine = QueryEngine(adapters=adapters, cache=None, use_cache=False, rotator=rotator)
+        return engine, adapters, rotator
 
     def test_all_sites_cooled_returns_graceful(self):
-        """模拟全部站点冷却，查询应不崩溃并返回错误信息。"""
-        mgr = self.mgr
-        rotator = mgr.query_engine.rotator
-        if not rotator:
-            self.skipTest("轮转器未初始化")
-
-        # 记录原有状态以便恢复
-        original = {}
+        """模拟全部站点冷却，查询应不崩溃、返回可读错误，且不发任何查询请求。"""
+        engine, adapters, rotator = self._build_engine()
         for name in rotator.list_sites():
-            remaining = rotator.get_cooldown_remaining(name)
-            original[name] = remaining
-
+            rotator.force_cooldown(name, 3600)
+        self.assertTrue(rotator.all_in_cooldown(list(self._SITES)))
         try:
-            # 强制全部站点进入冷却（1 小时）
-            for name in rotator.list_sites():
-                rotator.force_cooldown(name, 3600)
-
-            # 查询一条标准——应不崩溃，返回无可用站点错误
-            results, stats = mgr.query_by_numbers(["GB/T 1-2020"])
-            self.assertEqual(len(results), 1)
-            self.assertIsNotNone(results[0].error_message, "全部站点冷却时应有 error_message")
-
+            # 固定走 v1 路由：v2 路由（默认）不消费 rotator 冷却状态，本用例的语义是
+            # 「冷却生效时不发请求」，故显式 pin v1 以保证断言稳定（不依赖 CI 环境变量）。
+            with patch.dict(os.environ, {"ROUTING_ENGINE_VERSION": "v1"}):
+                results = engine.query_standards(
+                    [("GB/T", 1, 2020, "", None, "", "")], use_parallel=False
+                )
         finally:
-            # 恢复冷却状态
             rotator.reset_all_cooldowns()
-            for name, remaining in original.items():
-                if remaining > 0:
-                    rotator.force_cooldown(name, int(remaining))
+
+        self.assertEqual(len(results), 1, f"应逐条返回结果，实际 {len(results)} 条")
+        error_message = results[0].error_message
+        self.assertIsNotNone(error_message, "全部站点冷却时应有可读的 error_message")
+        self.assertTrue(error_message.strip(), "error_message 不能是空白字符串")
+        called = [term for adapter in adapters for term in adapter.search_terms]
+        self.assertEqual(called, [], f"全部站点冷却时不得发出任何查询请求，实际调用: {called}")
 
 
 @unittest.skipUnless(_RUN_NETWORK, "未设置 PILOTSTD_RUN_NETWORK_TESTS=1，跳过网络依赖测试")
