@@ -671,7 +671,7 @@ check-run 注解只有测试名（`::error title=Pytest failure::<nodeid>`），
 |---|---|
 | 取证 | 首跑/重跑 junit 固定 `/tmp/junit-full.xml`、`/tmp/junit-retry.xml`；新增 `if: always()` 上传 artifact `pytest-junit-failures`（`if-no-files-found: ignore`） |
 | 注解 | `scripts/ci_failed_nodes.py` 新增 `failure_details()`/`format_annotation()`（断言首行 + file/line + 转义），摘要输出 `::error file=...,line=...::<nodeid>: <消息>` 限 20 条；重跑仍失败→error、重跑通过→warning |
-| 测试 | `TestBaseQueryWithStrategy` 每个测试 fresh adapter + session 的 `request`/`post` 双入口 mock，并断言 mock 命中；`TestAllSitesCooled` 改为「替身适配器 + 本测试私有 SiteRotator（无 db）」、pin v1 路由验证冷却语义，断言「全部冷却时零查询请求 + 可读 error_message」 |
+| 测试 | `TestBaseQueryWithStrategy` 每个测试 fresh adapter + session 的 `request`/`post` 双入口 mock，并断言 mock 命中；`TestAllSitesCooled` 改为「替身适配器 + 本测试私有 SiteRotator（无 db）」、pin v1 路由验证冷却语义，断言「全部冷却时零查询请求 + 可读 error_message」；删除其 `if not rotator: self.skipTest(...)` 假绿守卫 → 跳过普查基线 60→59（`tests/test_skip_census.py` 同步） |
 
 **回归**：`tests/test_ci_failed_nodes.py`（+8 例）、`tests/test_ci_workflow_contract.py`（+2 例）、
 `tests/test_ci_backend_flake_guard.py`（+1 例）；两个目标测试 hermetic 后单跑 4 例 1.5s

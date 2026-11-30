@@ -2035,7 +2035,9 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - **测试去脆**：`tests/test_adapters.py::TestBaseQueryWithStrategy` 每个测试 fresh adapter，mock
   `_session.request`/`post` 双入口并断言 mock 命中（修复「mock 打错缝 → 真实出网」）；
   `tests/test_e2e_adapters.py::TestAllSitesCooled` 改为替身适配器 + 本测试私有 `SiteRotator`
-  （无 db）、pin v1 路由，断言全部冷却时零查询请求且 `error_message` 可读。
+  （无 db）、pin v1 路由，断言全部冷却时零查询请求且 `error_message` 可读；删除其
+  `if not rotator: self.skipTest(...)` 假绿守卫 → `tests/test_skip_census.py` 的静态
+  `skipTest` 基线 60→59（同批同步，非覆盖静默漂移）。
 - **门禁**：G-031（`scripts/`、`.github/workflows/` → `docs/governance/gates.md` v2.68 +
   `docs/governance/README.md` 同步）；G-013 不适用（本 lane 无 `fix:` 产品改动）。
   CI `docs_sync_check` 要求 CI workflow 变更同批更新 `docs/ci-lessons.md`，已补同日节。
