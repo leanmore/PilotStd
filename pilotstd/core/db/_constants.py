@@ -4,9 +4,10 @@
 from typing import Any, Callable
 
 # 当前期望的表结构版本号（每次新增迁移+1）
-# v79: notification_log 增加 level 列（N-01 业务级别落库；v78 为任务可观测性）
-# v80: pipeline_items 逐条状态子表 + favorite_downloads 阶段列（颗粒度批次3；v79 已占通知级别）
-CURRENT_SCHEMA_VERSION = 80
+# v79：notification_log 增加 level 列（N-01 业务级别落库；v78 为任务可观测性）
+# v80：pipeline_items 逐条状态子表 + favorite_downloads 阶段列（颗粒度批次3）
+# v81：任务链路指标（执行历史 partial/计数/原因码/摘要 + 管道 runs 阶段指标/outcome）
+CURRENT_SCHEMA_VERSION = 81
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

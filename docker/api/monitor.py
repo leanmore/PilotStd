@@ -7,15 +7,19 @@ from fastapi.routing import APIRouter
 from pydantic import BaseModel, field_validator
 
 from pilotstd.core.audit import write_audit
+from pilotstd.core.task_reason import reason_message_key, redact_error
 from pilotstd.monitor.data_reconcile import load_latest_report, run_reconcile, store_report
 from pilotstd.monitor.db_health import collect_db_health, vacuum_database
 from pilotstd.monitor.scheduler import get_scheduler
 
 from ..auth import require_role
 from ..manager import get_manager_dep
+from ._monitor_pipeline import router as pipeline_router
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["monitor"])
+# 链路（管道运行）只读视图单独成文件（G-010 规模控制），共用本模块的 router 前缀与鉴权口径
+router.include_router(pipeline_router)
 
 # 响应模型：配置读写、运行状态、当日统计与启停结果
 
@@ -264,8 +268,17 @@ def post_db_vacuum(request: Request, body: VacuumRequest, mgr=Depends(get_manage
 # 原始状态（`status`）保留历史值 `error`，`result` 是给前端归一后的展示值
 
 
+class TaskRunCounts(BaseModel):
+    """单次执行的处理计数（批次4新增；历史行全为 None 表示不可统计）。"""
+
+    processed: int | None = None
+    succeeded: int | None = None
+    failed: int | None = None
+    skipped: int | None = None
+
+
 class TaskRunItem(BaseModel):
-    """单条后台任务执行记录（原始状态 + 归一结果）。"""
+    """单条后台任务执行记录（原始状态 + 归一结果 + 批次4维度）。"""
 
     id: int
     task_id: str
@@ -276,6 +289,10 @@ class TaskRunItem(BaseModel):
     status: str
     result: str
     error_summary: str | None = None
+    reason_code: str | None = None
+    reason_key: str | None = None
+    summary: str | None = None
+    counts: TaskRunCounts | None = None
 
 
 class TaskRunsResponse(BaseModel):
@@ -287,8 +304,16 @@ class TaskRunsResponse(BaseModel):
     items: list[TaskRunItem]
 
 
-# 健康摘要字段口径：`reasons` 是原因码（前端翻译），数值字段供展示与排序
-# 停滞判定为只读报告，端点不做任何自动重启 / 状态修正
+# 健康摘要字段口径：`reasons` 是结构化原因（前端按 message_key 翻译），
+# `reason_codes` 保留旧前端可用的纯码列表（向后兼容）
+class TaskHealthReason(BaseModel):
+    """结构化停滞/异常原因：稳定码 + 三语 message_key + 可读 detail。"""
+
+    code: str
+    message_key: str
+    detail: str = ""
+
+
 class TaskHealthItem(BaseModel):
     """单任务健康摘要：最近状态、成功率、连续失败与停滞标记。"""
 
@@ -301,8 +326,12 @@ class TaskHealthItem(BaseModel):
     last_error: str | None = None
     last_success_at: str | None = None
     last_failure_at: str | None = None
+    last_failure_reason_code: str | None = None
+    last_failure_reason_key: str | None = None
+    last_failure_reason_detail: str | None = None
     total_runs: int
     success_count: int
+    partial_count: int = 0
     failure_count: int
     skipped_count: int
     success_rate: float | None = None
@@ -310,7 +339,8 @@ class TaskHealthItem(BaseModel):
     avg_duration_ms: int | None = None
     overdue: bool
     stalled: bool
-    reasons: list[str]
+    reasons: list[TaskHealthReason]
+    reason_codes: list[str] = []
 
 
 class TaskHealthResponse(BaseModel):
@@ -361,35 +391,21 @@ def get_monitor_task_runs(
 ):
     """只读查询后台任务执行历史（可按 task_id 过滤，limit/offset 分页）。"""
     from pilotstd.core.task_history import get_task_runs as _get_task_runs
-    from pilotstd.monitor.task_health import normalize_result
+    from pilotstd.monitor.task_runs import to_task_run_item
 
     data = _get_task_runs(task_name=task_id.strip() or None, limit=limit, offset=offset)
-    items = [
-        {
-            "id": row.get("id", 0),
-            "task_id": row.get("task_name", ""),
-            "trigger": row.get("trigger") or "cron",
-            "started_at": row.get("started_at"),
-            "finished_at": row.get("finished_at", ""),
-            "duration_ms": row.get("duration_ms"),
-            "status": row.get("status", ""),
-            "result": normalize_result(row.get("status")),
-            "error_summary": row.get("error_message"),
-        }
-        for row in data["items"]
-    ]
     return {
         "total": data["total"],
         "limit": data["limit"],
         "offset": data["offset"],
-        "items": items,
+        "items": [to_task_run_item(dict(row)) for row in data["items"]],
     }
 
 
 @router.get("/api/monitor/task-health", response_model=TaskHealthResponse)
 @require_role("admin")
 def get_monitor_task_health(request: Request):
-    """只读任务健康度报告：最近状态/成功率/连续失败/停滞标记与原因。"""
+    """只读任务健康度报告：最近状态/成功率/连续失败/停滞标记与结构化原因。"""
     from pilotstd.core.task_history import get_recent_runs
     from pilotstd.monitor.task_health import analyze_task_health
 
@@ -402,4 +418,13 @@ def get_monitor_task_health(request: Request):
     )
     for task in report["tasks"]:
         task["next_run_at"] = (snapshot.get(task["task_id"]) or {}).get("next_run_at")
+        # T-03：reasons 结构化（{code, message_key, detail}），并保留纯码列表兼容旧前端；
+        # last_error 与 detail 一律脱敏（落库存真、展示脱敏）
+        details = task.pop("reason_details", [])
+        task["reason_codes"] = [item["code"] for item in details]
+        task["reasons"] = details
+        if task.get("last_error"):
+            task["last_error"] = redact_error(task["last_error"])
+        if task.get("last_failure_reason_code") and not task.get("last_failure_reason_key"):
+            task["last_failure_reason_key"] = reason_message_key(task["last_failure_reason_code"])
     return report

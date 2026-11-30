@@ -1,4 +1,4 @@
-﻿# 模块文档：监控与任务可观测性（Monitor）
+# 模块文档：监控与任务可观测性（Monitor）
 
 | 属性 | 值 |
 |------|-----|
@@ -14,7 +14,8 @@
 | `config.py` | 文件监控配置与当日统计（配置存 `cache_config`，统计按天落 `monitor_stats`） |
 | `scheduler.py` | 基于 watchdog 的文件监控调度器（外部调用入口 `FileMonitorScheduler`） |
 | `handler.py` | 监控事件处理（去抖、去重、归档触发） |
-| `task_health.py` | 后台任务健康度与停滞检测（**纯函数、只读**；2026-11-29 新增） |
+| `task_health.py` | 后台任务健康度与停滞检测（**纯函数、只读**；2026-11-29 新增；0.244.0 增结构化原因/partial/最近失败原因） |
+| `task_runs.py` | 执行历史行的对外视图映射（两个历史入口单一事实源；0.244.0 新增） |
 | `data_reconcile.py` | 数据完整性周巡检编排（四组八项对账 + 库体积体检 + 单条汇总告警；默认零业务写入） |
 | `reconcile_checks.py` | 对账检查组实现（只读 SELECT + 文件系统探测；2026-11-30 组 4b 口径对齐 matcher） |
 | `data_repair.py` | 数据完整性漂移修复核心（干跑计划 + 单事务应用 + 同事务域审计；0.236.0 从离线脚本抽出） |
@@ -70,8 +71,15 @@
 - 手动立即执行入口（如备份可恢复性演练）：`observe_task_run(..., trigger="manual")`。
 
 记录字段：任务 id、触发方式（`cron` / `manual` / `startup`）、开始/结束时间、耗时、结果
-（`success` / `error` / `skipped`）、错误摘要（≤1000 字符）。失败在 DB 中沿用历史值 `error`，
-读取侧统一归一为 `failed`，保证老调用方与老记录兼容。
+（`success` / `partial` / `error` / `skipped`；失败在 DB 中沿用历史值 `error`，读取侧统一归一为
+`failed`，保证老调用方与老记录兼容）、错误摘要（≤1000 字符）。**0.244.0（颗粒度批次4）**起
+执行历史再补四维：`reason_code`（`network/auth/timeout/data_missing/permission/unknown`）、
+`summary`（可读摘要）、`processed/succeeded/failed/skipped` 计数。装饰器统一产出——调度任务
+返回计数 dict 时自动摘取（`indexed/skipped/failed` 等），也可显式 `mark_task_counts()` /
+`mark_task_partial()`；**有成功也有失败 ⇒ `partial`**，不再把部分成功算作 success。
+历史行（v81 之前）新列保持 NULL：只可展示"跑没跑/耗时"，**不可用于成功率/原因分布统计**；
+读取历史失败行时按错误文案做只读原因回放（不写库）。对外展示的 `error_summary` 一律脱敏
+（复用通知模块 `redact_message`），落库保留原始报文供排障。
 
 ### 停滞判定（`task_health.py`）
 
@@ -84,18 +92,49 @@
 从未执行 ← 任务在注册表内但没有任何执行记录
 ```
 
-输出每任务：最近状态、成功率、连续失败数、平均耗时、下次执行时间、停滞标记与原因码。
+输出每任务：最近状态、成功率（成功 /（成功+partial+失败））、连续失败数、`partial_count`、
+平均耗时、下次执行时间、停滞标记与**结构化原因**（`{code, message_key, detail}`）：
+连续失败的 detail 是最近失败的脱敏摘要，并附 `last_failure_reason_code/key` 供前端三语展示。
 判定**只报告不重启**；多进程部署时没有调度器快照的 worker 把任务标为 `registered=false`，
 既不误报停滞，也不隐藏历史记录。
+
+### 任务链路指标（`pipeline_runs`，0.244.0 T-02）
+
+- 生产 30 天 `pipeline_runs` 仅 3 行的根因：只有 Web `/api/scan` 会创建 run，自动管道
+  （`pilotstd/manager/facade/_auto.py`）从未接线。0.244.0 起自动管道经
+  `pilotstd/task/pipeline_metrics.py` 创建 run 并按 scan/query/download/archive 记阶段指标；
+- `PipelineRunStore.update_step()` 签名不变：进入阶段记 `started_at`、完成/失败折算
+  `duration_ms` 并摘取 `step_results` 数字计数；`archive` 完成时按 moved/failed 推导 run 终态
+  （`success/partial/failed/stopped/interrupted`）；四个 Web 端点零改动即获得链路指标；
+- 历史 run 的 `outcome` 为空串（unknown）、`stage_metrics` 为 `{}`——**不把历史成功猜成
+  success**，前端显示"历史批次不可统计"。
+- **与主线 0.243 `pipeline_items` 的整合**：逐条状态继续由主线 `pipeline_items` 承载，本批
+  **不重复建表**；链路只读视图的每个 run 附 `items_summary`（`PipelineItemStore.summary()`
+  批级口径），阶段 `items` 计数由 `by_status` 经主线 `item_status.item_stage()` 折算，
+  与 `stage_metrics` 的阶段操作计数并存（两种口径，互不覆盖）。
 
 ## 只读 API
 
 | 端点 | 说明 |
 |------|------|
-| `GET /api/monitor/task-runs?task_id=&limit=&offset=` | 执行历史分页（`limit` 1~100、默认 20，`offset` ≥0）；item 同时含原始 `status` 与归一 `result` |
-| `GET /api/monitor/task-health` | 每任务健康摘要与停滞原因；响应含 `overdue_factor` / `failure_threshold` / `window_days` |
+| `GET /api/monitor/task-runs?task_id=&limit=&offset=` | 执行历史分页（`limit` 1~100、默认 20，`offset` ≥0）；item 同时含原始 `status` 与归一 `result`，以及 `reason_code`/`reason_key`/`summary`/`counts`（历史行 counts=null 表示不可统计） |
+| `GET /api/monitor/task-health` | 每任务健康摘要与**结构化停滞原因**（`reasons: [{code, message_key, detail}]`，`reason_codes` 兼容旧前端）；响应含 `overdue_factor` / `failure_threshold` / `window_days` / `partial_count` |
+| `GET /api/monitor/pipeline-runs?limit=&offset=` | 最近批处理链路摘要：`outcome`/`trigger`/总耗时/每阶段 `stages`（状态、起止、耗时、计数、逐条 `items`）/`items_summary`（复用主线 `pipeline_items` 批级汇总） |
+| `GET /api/monitor/pipeline-runs/{run_id}` | 单次批处理阶段明细（附加原始 `step_results` 与 `items_summary`）；run 不存在 404 |
 
-两者均沿用监控路由既有的 admin 鉴权，只读无副作用、不写审计、不触发任务。
+均沿用监控路由既有的 admin 鉴权，只读无副作用、不写审计、不触发任务。
+
+### 历史入口口径统一（0.244.0 T-05）
+
+`/api/scheduler/history`（旧入口，page/size）与 `/api/monitor/task-runs`（新入口，limit/offset）
+是同一张 `task_execution_history` 的两个入口。0.244.0 起：
+
+- **单一事实源**：行 → API item 的唯一映射在 `pilotstd/monitor/task_runs.py`
+  （`to_task_run_item`），两个端点共用；排序统一 `finished_at DESC, id DESC`，过滤参数语义一致；
+- 同一 run 在两页显示相同 `result`/`reason_code`/`summary`/`counts`，不再出现 `error` vs `failed`
+  对不上账；旧字段名（`task_name`/`error_message`）保留但 `error_message` 已是脱敏值；
+- `/api/scheduler/history` 标记为**兼容入口**，新代码用 `/api/monitor/task-runs`；
+  不删除历史数据、不迁移历史行。
 
 ## 前端面板
 
@@ -105,8 +144,14 @@
 - **任务名展示规则**：主字段显示三语任务名（唯一映射表 `web/src/config/taskLabels.ts::TASK_LABEL_KEYS`
   → 语言包 `task_name.*`），副行小字与 `title` 悬浮保留原始 task id 供日志/API 排障；
   未登记的新 id 回退原 id 显示，不出现空白单元格（新增任务须同批补映射与三语文案）；
-- 展开行：按需拉取该任务最近 5 次执行记录（触发方式 / 开始 / 结束 / 耗时 / 结果 / 错误摘要）；
-- 三语文案（`monitor_tasks.*`），使用 App* 设计系统组件与 `AppLoading` / `AppToast`；
+- 展开行：按需拉取该任务最近 5 次执行记录（触发方式 / 开始 / 结束 / 耗时 / 结果 / 原因 /
+  摘要 / 错误摘要）；
+- **链路区块**（0.244.0 T-04）：`web/src/components/monitor/PipelineRunsPanel.vue` 展示最近
+  10 次批处理的终态（`success/partial/failed/stopped/interrupted/unknown`）、来源
+  （web/auto/manual）、总耗时与阶段链；展开行看每阶段状态/耗时/计数/错误，历史批次提示
+  "不可统计"；数据来自 `GET /api/monitor/pipeline-runs`；
+- 三语文案（`monitor_tasks.*`，含 `monitor_tasks.pipeline.*` / `run_reason.*` / `status.partial`），
+  使用 App* 设计系统组件与 `AppLoading` / `AppToast`；
 - 与 `/scheduler`（调度器运行态）互补：前者回答「任务健康吗」，后者回答「任务排在哪」。
 
 ## 容量与边界
@@ -119,6 +164,13 @@
 
 - `tests/test_monitor_task_runs.py`：v78 迁移与历史回填、成功/异常/跳过/手动记录、
   停滞规则（超期/连续失败/从未执行/窗口过滤）、API 分页与鉴权；
-- `web/src/views/MonitorTasksView.test.ts` + `web/src/api/monitorTasks.test.ts`：面板渲染、
-  展开加载、三语切换、失败提示与 API 契约；
-- 既有回归：`tests/test_monitor*.py`、`tests/test_scheduler*.py`、`tests/test_task_history.py`。
+- `tests/test_task_history_partial.py`：v81 迁移（partial/计数/原因/摘要列，历史行不伪造）、
+  partial 判定矩阵、原因分类与脱敏、结构化 reasons/最近失败原因、两个历史入口口径统一；
+- `tests/test_pipeline_run_metrics.py`：自动管道创建 run 并记 5 阶段指标、Web 逐阶段
+  `update_step` 的耗时/计数/终态推导（含主线批级 `partial` 透传）、链路只读 API 契约与鉴权、
+  链路视图复用主线 `pipeline_items` 汇总（`items_summary`/阶段 `items`）；
+- 前端：`web/src/views/MonitorTasksView.test.ts`（任务表 + 链路区块 + 三语）、
+  `web/src/components/monitor/PipelineRunsPanel.test.ts`（阶段/展开/历史不可统计/刷新事件）、
+  `web/src/api/monitorTasks.test.ts`（API 契约）；
+- 既有回归：`tests/test_monitor*.py`、`tests/test_scheduler*.py`、`tests/test_task_history.py`、
+  `tests/test_pipeline_store.py`。

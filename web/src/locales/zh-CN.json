@@ -1350,12 +1350,15 @@
     "col_finished": "结束时间",
     "col_result": "结果",
     "col_error": "错误摘要",
+    "col_reason": "原因",
+    "col_summary": "摘要",
     "recent_title": "最近 {n} 次执行记录",
     "no_runs": "暂无执行记录",
     "stalled_yes": "停滞",
     "stalled_no": "正常",
     "status": {
       "success": "成功",
+      "partial": "部分成功",
       "failed": "失败",
       "skipped": "跳过",
       "unknown": "未知",
@@ -1372,6 +1375,52 @@
       "consecutive_failures": "连续失败",
       "never_run": "从未执行",
       "unknown": "未知"
+    },
+    "run_reason": {
+      "network": "网络故障",
+      "auth": "鉴权失败",
+      "timeout": "执行超时",
+      "data_missing": "数据缺失",
+      "permission": "权限不足",
+      "unknown": "未知原因"
+    },
+    "outcome": {
+      "success": "成功",
+      "partial": "部分成功",
+      "failed": "失败",
+      "stopped": "已停止",
+      "interrupted": "已中断",
+      "unknown": "未知"
+    },
+    "pipeline": {
+      "title": "链路（最近批处理）",
+      "hint": "只读：一次批处理（扫描→查询→下载→归档）的阶段耗时与计数",
+      "empty": "暂无批处理记录",
+      "load_failed": "加载链路记录失败",
+      "trigger_web": "网页",
+      "trigger_auto": "自动管道",
+      "trigger_manual": "手动",
+      "stage_status": {
+        "running": "进行中",
+        "completed": "已完成",
+        "failed": "失败",
+        "stopped": "已停止",
+        "skipped": "跳过",
+        "unknown": "未知"
+      },
+      "col_run": "批次",
+      "col_outcome": "终态",
+      "col_trigger": "来源",
+      "col_started": "开始时间",
+      "col_duration": "总耗时",
+      "col_stages": "阶段",
+      "stage_title": "阶段明细（{n}）",
+      "col_stage": "阶段",
+      "col_stage_status": "阶段状态",
+      "col_stage_duration": "阶段耗时",
+      "col_stage_counts": "计数",
+      "col_stage_error": "阶段错误",
+      "no_stages": "该批次无阶段指标（历史批次不可统计）"
     }
   },
   "maintenance": {

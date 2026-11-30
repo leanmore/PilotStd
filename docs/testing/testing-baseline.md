@@ -87,6 +87,17 @@
 > `favorite_downloads` 表结构（补 v80 三列，Schema 一致性门禁）。行为/API 见
 > `docs/reference/download-pipeline.md` §11。
 
+> **2026-12-01 增量（任务/调度链路指标，feat/task-chain-metrics）**：后端新增
+> **2 个测试文件**——`tests/test_task_history_partial.py`（v81 迁移与历史行不伪造、
+> partial/计数矩阵、自动摘取计数、原因分类/脱敏、结构化 reasons/最近失败原因、
+> 两个历史入口口径统一）、`tests/test_pipeline_run_metrics.py`（自动管道创建 run 并记
+> 5 阶段指标、Web 逐阶段耗时/计数、run 终态 success/partial/failed/stopped/interrupted、
+> 链路只读 API 契约/404/鉴权/limit 校验、复用主线 `pipeline_items` 汇总的 `items_summary`
+> 与阶段 `items` 计数）；并更新 `tests/test_monitor_task_runs.py` 的 task-health 断言
+> （结构化 reasons）。前端新增 `web/src/components/monitor/PipelineRunsPanel.test.ts`，
+> 扩充 `MonitorTasksView.test.ts` / `monitorTasks.test.ts`（链路区块/partial/新 API 契约）。
+> 相关回归：monitor/scheduler/task_history/pipeline 套件全绿。
+
 ## 核心模块覆盖状态
 
 | 模块 | E2E | Integration | 备注 |

@@ -87,11 +87,20 @@ def get_scheduler_history(
     page: int = Query(default=1, ge=1),
     size: int = Query(default=20, ge=1, le=100),
 ):
-    """分页查询任务执行历史，支持按 task_name 过滤。"""
+    """分页查询任务执行历史（**旧入口**，与 `/api/monitor/task-runs` 同源同口径）。
+
+    T-05 口径统一：两个历史入口都读 `task_execution_history`，排序统一
+    `finished_at DESC, id DESC`，item 字段语义统一由 `pilotstd/monitor/task_runs.py`
+    映射——同一 run 在两页显示相同 `result`/原因/计数，不再出现 `error` vs `failed` 对不上账。
+    新代码请用 `/api/monitor/task-runs`（limit/offset 契约）；本端点保留 page/size 兼容老调用方。
+    """
     from pilotstd.core.task_history import get_task_history
+    from pilotstd.monitor.task_runs import to_task_run_item
 
     name = task_name.strip() if task_name else None
-    return get_task_history(task_name=name, page=page, size=size)
+    data = get_task_history(task_name=name, page=page, size=size)
+    data["items"] = [to_task_run_item(dict(row)) for row in data["items"]]
+    return data
 
 
 @router.get("/api/scheduler/history/stats", response_model=SchedulerHistoryStatsResponse)

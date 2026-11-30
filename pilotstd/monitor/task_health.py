@@ -19,6 +19,8 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Optional
 
+from ..core.task_reason import classify_failure, reason_message_key, redact_error
+
 logger = logging.getLogger(__name__)
 
 # 预期周期默认值（秒）：配置改 `cron` 后由触发器实际周期覆盖，这里只是兜底
@@ -48,17 +50,28 @@ FAILURE_THRESHOLD = 3
 # 健康度观察窗口（天）：与执行历史 30 天清理策略一致
 WINDOW_DAYS = 30
 
-# 归一化结果：DB 历史值 `error` 与后续可能写入的 `failed` 都算失败
+# 归一化结果：DB 历史值 `error` 与后续可能写入的 `failed` 都算失败；
+# 批次4新增 `partial`（有成功也有失败），健康度单独计数，不再并入 success 制造全绿假象。
 _FAILED_STATUSES = {"error", "failed"}
 _SUCCESS_STATUS = "success"
 _SKIPPED_STATUS = "skipped"
+_PARTIAL_STATUS = "partial"
+
+# 停滞原因 → 前端三语 message_key（与 web/src/locales `monitor_tasks.reason.*` 同键）
+_REASON_MESSAGE_KEYS: dict[str, str] = {
+    "never_run": "monitor_tasks.reason.never_run",
+    "overdue": "monitor_tasks.reason.overdue",
+    "consecutive_failures": "monitor_tasks.reason.consecutive_failures",
+}
 
 
 def normalize_result(status: Optional[str]) -> str:
-    """把 DB 原始状态归一为 success / failed / skipped / unknown。"""
+    """把 DB 原始状态归一为 success / partial / failed / skipped / unknown。"""
     value = (status or "").strip().lower()
     if value == _SUCCESS_STATUS:
         return "success"
+    if value == _PARTIAL_STATUS:
+        return "partial"
     if value in _FAILED_STATUSES:
         return "failed"
     if value == _SKIPPED_STATUS:
@@ -141,13 +154,27 @@ def _first_with_status(rows: Iterable[dict[str, Any]], wanted: str) -> Optional[
 
 
 def _consecutive_failures(rows: list[dict[str, Any]]) -> int:
-    """从最新一条向前数连续失败次数（遇到 success/skipped/unknown 中断）。"""
+    """从最新一条向前数连续失败次数（遇到 success/partial/skipped/unknown 中断）。"""
     count = 0
     for row in rows:
         if normalize_result(row.get("status")) != "failed":
             break
         count += 1
     return count
+
+
+def _failure_reason(row: Optional[dict[str, Any]]) -> tuple[Optional[str], Optional[str], Optional[str]]:
+    """失败行 → (reason_code, message_key, 脱敏摘要)。
+
+    优先用落库的稳定 reason_code（批次4起写入）；历史行没有该列时按文案分类，
+    保证 30 天回放也能得到原因分布（只读推导，不回写 DB）。
+    """
+    if not row:
+        return None, None, None
+    raw_code = str(row.get("reason_code") or "").strip() or classify_failure(row.get("error_message"), "error")
+    code: Optional[str] = raw_code or None
+    detail = redact_error(row.get("error_message")) or None
+    return code, (reason_message_key(code) if code else None), detail
 
 
 def _analyze_one(
@@ -161,9 +188,10 @@ def _analyze_one(
 ) -> dict[str, Any]:
     """聚合单任务健康摘要（输入行已按新→旧排序）。"""
     success_count = sum(1 for r in rows if normalize_result(r.get("status")) == "success")
+    partial_count = sum(1 for r in rows if normalize_result(r.get("status")) == "partial")
     failure_count = sum(1 for r in rows if normalize_result(r.get("status")) == "failed")
     skipped_count = sum(1 for r in rows if normalize_result(r.get("status")) == "skipped")
-    executed = success_count + failure_count
+    executed = success_count + partial_count + failure_count
     durations = [d for d in (_duration_of(r) for r in rows) if d is not None]
     avg_duration = int(sum(durations) / len(durations)) if durations else None
 
@@ -174,11 +202,16 @@ def _analyze_one(
     last_failure_at = last_failure.get("finished_at") if last_failure else None
     last_run_at = last_row.get("finished_at") if last_row else None
     consecutive = _consecutive_failures(rows)
+    fail_code, fail_key, fail_detail = _failure_reason(last_failure)
 
     overdue = False
     reasons: list[str] = []
+    reason_details: list[dict[str, str]] = []
     if registered and not rows:
         reasons.append("never_run")
+        reason_details.append(
+            {"code": "never_run", "message_key": _REASON_MESSAGE_KEYS["never_run"], "detail": ""}
+        )
     # 锚点：优先最近成功（成功说明任务真的干活了），没有成功才看最近任意执行
     anchor = parse_ts(last_success_at) or parse_ts(last_run_at)
     if interval and anchor is not None and registered:
@@ -186,8 +219,23 @@ def _analyze_one(
         if age_seconds > interval * overdue_factor:
             overdue = True
             reasons.append("overdue")
+            reason_details.append(
+                {
+                    "code": "overdue",
+                    "message_key": _REASON_MESSAGE_KEYS["overdue"],
+                    "detail": last_success_at or last_run_at or "",
+                }
+            )
     if consecutive >= failure_threshold:
         reasons.append("consecutive_failures")
+        reason_details.append(
+            {
+                "code": "consecutive_failures",
+                "message_key": _REASON_MESSAGE_KEYS["consecutive_failures"],
+                # 连续失败必须能回答"最近为什么失败"：脱敏摘要 + 稳定原因码
+                "detail": fail_detail or fail_code or "",
+            }
+        )
 
     return {
         "task_id": task_id,
@@ -198,8 +246,12 @@ def _analyze_one(
         "last_error": last_failure.get("error_message") if last_failure else None,
         "last_success_at": last_success_at,
         "last_failure_at": last_failure_at,
+        "last_failure_reason_code": fail_code,
+        "last_failure_reason_key": fail_key,
+        "last_failure_reason_detail": fail_detail,
         "total_runs": len(rows),
         "success_count": success_count,
+        "partial_count": partial_count,
         "failure_count": failure_count,
         "skipped_count": skipped_count,
         "success_rate": round(success_count / executed, 4) if executed else None,
@@ -208,6 +260,7 @@ def _analyze_one(
         "overdue": overdue,
         "stalled": overdue or consecutive >= failure_threshold,
         "reasons": reasons,
+        "reason_details": reason_details,
     }
 
 

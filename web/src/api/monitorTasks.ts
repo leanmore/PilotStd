@@ -14,6 +14,19 @@ export interface TaskRunItem {
   status: string
   result: string
   error_summary: string | null
+  /** 批次4：稳定失败原因码 + 三语 message_key + 可读摘要 + 计数（历史行计数为 null） */
+  reason_code: string | null
+  reason_key: string | null
+  summary: string | null
+  counts: TaskRunCounts | null
+}
+
+/** 单次执行的处理计数（历史行整组为 null，表示不可统计而非 0 条） */
+export interface TaskRunCounts {
+  processed: number | null
+  succeeded: number | null
+  failed: number | null
+  skipped: number | null
 }
 
 export interface TaskRunsResponse {
@@ -21,6 +34,13 @@ export interface TaskRunsResponse {
   limit: number
   offset: number
   items: TaskRunItem[]
+}
+
+/** 结构化停滞/异常原因（T-03：code + 三语 message_key + detail） */
+export interface TaskHealthReason {
+  code: string
+  message_key: string
+  detail: string
 }
 
 /** 单任务健康摘要（停滞判定为只读报告，不自动重启任务） */
@@ -34,8 +54,12 @@ export interface TaskHealthItem {
   last_error: string | null
   last_success_at: string | null
   last_failure_at: string | null
+  last_failure_reason_code: string | null
+  last_failure_reason_key: string | null
+  last_failure_reason_detail: string | null
   total_runs: number
   success_count: number
+  partial_count: number
   failure_count: number
   skipped_count: number
   success_rate: number | null
@@ -43,7 +67,8 @@ export interface TaskHealthItem {
   avg_duration_ms: number | null
   overdue: boolean
   stalled: boolean
-  reasons: string[]
+  reasons: TaskHealthReason[]
+  reason_codes: string[]
 }
 
 export interface TaskHealthResponse {
@@ -56,6 +81,45 @@ export interface TaskHealthResponse {
 
 export interface TaskRunsQuery {
   task_id?: string
+  limit?: number
+  offset?: number
+}
+
+/** 链路（管道运行）单个阶段的耗时/计数（T-02/T-04） */
+export interface PipelineStageItem {
+  step: string
+  status: string
+  started_at: string | null
+  finished_at: string | null
+  duration_ms: number | null
+  counts: Record<string, number>
+  error: string | null
+}
+
+/** 一次批处理的链路摘要（outcome 为 run 终态；历史行为 unknown） */
+export interface PipelineRunItem {
+  run_id: string
+  current_step: string
+  status: string
+  outcome: string
+  trigger: string
+  progress: number
+  created_at: string
+  updated_at: string
+  finished_at: string | null
+  duration_ms: number | null
+  stages: PipelineStageItem[]
+  error_summary: string | null
+}
+
+export interface PipelineRunsResponse {
+  total: number
+  limit: number
+  offset: number
+  items: PipelineRunItem[]
+}
+
+export interface PipelineRunsQuery {
   limit?: number
   offset?: number
 }
@@ -73,4 +137,12 @@ export function getTaskHealth(
   options?: { routeTag?: RouteTag },
 ): Promise<AxiosResponse<TaskHealthResponse>> {
   return http.get<TaskHealthResponse>('/monitor/task-health', options)
+}
+
+/** 查询最近批处理的链路摘要（只读，含每阶段耗时/计数） */
+export function getPipelineRuns(
+  params: PipelineRunsQuery = {},
+  options?: { routeTag?: RouteTag },
+): Promise<AxiosResponse<PipelineRunsResponse>> {
+  return http.get<PipelineRunsResponse>('/monitor/pipeline-runs', { params, ...options })
 }

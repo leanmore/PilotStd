@@ -1350,12 +1350,15 @@
     "col_finished": "Finished",
     "col_result": "Result",
     "col_error": "Error Summary",
+    "col_reason": "Reason",
+    "col_summary": "Summary",
     "recent_title": "Last {n} runs",
     "no_runs": "No execution records",
     "stalled_yes": "Stalled",
     "stalled_no": "Healthy",
     "status": {
       "success": "Success",
+      "partial": "Partial",
       "failed": "Failed",
       "skipped": "Skipped",
       "unknown": "Unknown",
@@ -1372,6 +1375,52 @@
       "consecutive_failures": "Consecutive failures",
       "never_run": "Never run",
       "unknown": "Unknown"
+    },
+    "run_reason": {
+      "network": "Network error",
+      "auth": "Authentication failed",
+      "timeout": "Timed out",
+      "data_missing": "Missing data",
+      "permission": "Permission denied",
+      "unknown": "Unknown reason"
+    },
+    "outcome": {
+      "success": "Success",
+      "partial": "Partial",
+      "failed": "Failed",
+      "stopped": "Stopped",
+      "interrupted": "Interrupted",
+      "unknown": "Unknown"
+    },
+    "pipeline": {
+      "title": "Chain (recent batches)",
+      "hint": "Read-only: stage duration and counts of one batch (scan → query → download → archive)",
+      "empty": "No batch records",
+      "load_failed": "Failed to load chain records",
+      "trigger_web": "Web",
+      "trigger_auto": "Auto pipeline",
+      "trigger_manual": "Manual",
+      "stage_status": {
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "stopped": "Stopped",
+        "skipped": "Skipped",
+        "unknown": "Unknown"
+      },
+      "col_run": "Batch",
+      "col_outcome": "Outcome",
+      "col_trigger": "Source",
+      "col_started": "Started",
+      "col_duration": "Total Duration",
+      "col_stages": "Stages",
+      "stage_title": "Stage details ({n})",
+      "col_stage": "Stage",
+      "col_stage_status": "Stage Status",
+      "col_stage_duration": "Stage Duration",
+      "col_stage_counts": "Counts",
+      "col_stage_error": "Stage Error",
+      "no_stages": "No stage metrics (legacy batch is not measurable)"
     }
   },
   "maintenance": {

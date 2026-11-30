@@ -18,12 +18,14 @@ import en from '@/locales/en.json'
 const mocks = vi.hoisted(() => ({
   health: vi.fn(),
   runs: vi.fn(),
+  pipelines: vi.fn(),
   toastError: vi.fn(),
 }))
 
 vi.mock('@/api/monitorTasks', () => ({
   getTaskHealth: mocks.health,
   getTaskRuns: mocks.runs,
+  getPipelineRuns: mocks.pipelines,
 }))
 vi.mock('@/composables/useAppToast', () => ({
   useAppToast: () => ({ error: mocks.toastError, success: vi.fn(), info: vi.fn(), warn: vi.fn() }),
@@ -36,20 +38,25 @@ const TASKS = [
     expected_interval_seconds: 86400,
     next_run_at: '2026-11-30T01:00:00+00:00',
     last_run_at: '2026-11-29T01:00:00+00:00',
-    last_status: 'success',
+    last_status: 'partial',
     last_error: null,
     last_success_at: '2026-11-29T01:00:00+00:00',
-    last_failure_at: null,
+    last_failure_at: '2026-11-29T02:00:00+00:00',
+    last_failure_reason_code: 'timeout',
+    last_failure_reason_key: 'monitor_tasks.run_reason.timeout',
+    last_failure_reason_detail: 'connect timeout',
     total_runs: 3,
-    success_count: 3,
+    success_count: 2,
+    partial_count: 1,
     failure_count: 0,
     skipped_count: 0,
-    success_rate: 1,
+    success_rate: 0.67,
     consecutive_failures: 0,
     avg_duration_ms: 120,
     overdue: false,
     stalled: false,
     reasons: [],
+    reason_codes: [],
   },
   {
     task_id: 'auto_backup',
@@ -61,8 +68,12 @@ const TASKS = [
     last_error: 'backup returned false',
     last_success_at: '2026-11-01T01:00:00+00:00',
     last_failure_at: '2026-11-20T01:00:00+00:00',
+    last_failure_reason_code: 'data_missing',
+    last_failure_reason_key: 'monitor_tasks.run_reason.data_missing',
+    last_failure_reason_detail: 'backup file missing',
     total_runs: 4,
     success_count: 1,
+    partial_count: 0,
     failure_count: 3,
     skipped_count: 0,
     success_rate: 0.25,
@@ -70,7 +81,11 @@ const TASKS = [
     avg_duration_ms: 80,
     overdue: true,
     stalled: true,
-    reasons: ['overdue', 'consecutive_failures'],
+    reasons: [
+      { code: 'overdue', message_key: 'monitor_tasks.reason.overdue', detail: '2026-11-01T01:00:00+00:00' },
+      { code: 'consecutive_failures', message_key: 'monitor_tasks.reason.consecutive_failures', detail: 'backup file missing' },
+    ],
+    reason_codes: ['overdue', 'consecutive_failures'],
   },
 ]
 
@@ -85,6 +100,30 @@ const RUNS = [
     status: 'error',
     result: 'failed',
     error_summary: 'boom',
+    reason_code: 'timeout',
+    reason_key: 'monitor_tasks.run_reason.timeout',
+    summary: 'run failed: timeout',
+    counts: { processed: 10, succeeded: 7, failed: 3, skipped: 0 },
+  },
+]
+
+const PIPELINES = [
+  {
+    run_id: 'run-1234567890',
+    current_step: 'archive',
+    status: 'completed',
+    outcome: 'partial',
+    trigger: 'auto',
+    progress: 100,
+    created_at: '2026-11-29T01:00:00+00:00',
+    updated_at: '2026-11-29T01:02:00+00:00',
+    finished_at: '2026-11-29T01:02:00+00:00',
+    duration_ms: 120000,
+    error_summary: null,
+    stages: [
+      { step: 'scan', status: 'completed', started_at: '2026-11-29T01:00:00+00:00', finished_at: '2026-11-29T01:00:05+00:00', duration_ms: 5000, counts: { total: 5 }, error: null },
+      { step: 'archive', status: 'completed', started_at: '2026-11-29T01:01:00+00:00', finished_at: '2026-11-29T01:02:00+00:00', duration_ms: 60000, counts: { moved: 3, failed: 2 }, error: null },
+    ],
   },
 ]
 
@@ -109,6 +148,9 @@ describe('MonitorTasksView', () => {
     mocks.runs.mockResolvedValue({
       data: { total: 1, limit: 5, offset: 0, items: RUNS },
     })
+    mocks.pipelines.mockResolvedValue({
+      data: { total: 1, limit: 10, offset: 0, items: PIPELINES },
+    })
   })
 
   it('渲染任务列表：最近结果、连续失败与停滞标记', async () => {
@@ -130,7 +172,38 @@ describe('MonitorTasksView', () => {
     expect(text).toContain('失败')
     expect(text).toContain('停滞')
     expect(text).toContain('超期未成功')
+    // T-03：结构化 reasons 按 message_key 三语展示，detail 进 title
+    expect(text).toContain('连续失败')
     expect(mocks.health).toHaveBeenCalledWith({ routeTag: '/monitor/tasks' })
+  })
+
+  it('首屏同时加载链路区块：批处理终态/阶段/耗时（T-04）', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(mocks.pipelines).toHaveBeenCalledWith({ limit: 10 }, { routeTag: '/monitor/tasks' })
+    const text = wrapper.text()
+    expect(text).toContain('链路（最近批处理）')
+    expect(text).toContain('部分成功')
+    expect(text).toContain('自动管道')
+    expect(text).toContain('scan → archive')
+    expect(text).toContain('120000 ms')
+  })
+
+  it('partial 状态与批次4字段在任务展开行可见', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    const table = wrapper.findComponent(AppTable)
+    table.vm.$emit('update:expandedRows', { auto_scan: true })
+    table.vm.$emit('row-expand', { data: { task_id: 'auto_scan' } })
+    await flushPromises()
+
+    const text = wrapper.text()
+    expect(text).toContain('部分成功')
+    expect(text).toContain('执行超时')
+    expect(text).toContain('run failed: timeout')
+    expect(text).toContain('boom')
   })
 
   it('展开行时按 task_id 加载最近执行记录并展示错误摘要', async () => {

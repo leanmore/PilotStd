@@ -9,6 +9,15 @@ from typing import TYPE_CHECKING, Any
 
 from ...core.notification.batch import batch_scope, current_batch_key
 from ...core.notification.context import NotificationContext
+from ...task.pipeline_metrics import (
+    finish_run,
+    outcome_from_counts,
+    record_archive_stage,
+    record_download_stage,
+    record_query_stage,
+    record_scan_stage,
+    start_run,
+)
 
 if TYPE_CHECKING:
     from ._core import ManagerCore
@@ -38,6 +47,10 @@ class AutoPipeline:
         self._download = download_handler
         self._organize = organize_handler
 
+    def _pipeline_store(self):
+        """取链路指标存储（未接线的测试替身返回 None，record_* 全部 no-op）。"""
+        return getattr(self._core, "pipeline_store", None)
+
     # ── 一键自动运行（同步版） ────────────────────────────
 
     def auto_run(
@@ -49,11 +62,23 @@ class AutoPipeline:
         # 通知聚合 B1 · E1：一次"一键处理"（扫描→查询→下载→规范化→归档）= **一个批次** ⇒
         # 四阶段通知共用同一批次键，被聚合器按①批次键收敛为**一条**（需求①"一次导入汇总成 1 条"）。
         # 用作用域而非层层传参：见 pilotstd/core/notification/batch.py 的模块 docstring。
+        # T-02：自动管道同样要在 `pipeline_runs` 留链路指标（此前只有 Web 扫描入口会创建 run）。
+        run_id = start_run(self._pipeline_store(), trigger="auto")
         with batch_scope("imp"):
-            return self._auto_run_impl(root_path, _adapter, context=context)
+            try:
+                report = self._auto_run_impl(root_path, _adapter, context=context, run_id=run_id)
+            except Exception as exc:
+                finish_run(self._pipeline_store(), run_id, "failed", error=str(exc))
+                raise
+        finish_run(self._pipeline_store(), run_id, _report_outcome(report))
+        return report
 
     def _auto_run_impl(
-        self, root_path: str, _adapter: Any = None, context: NotificationContext | None = None
+        self,
+        root_path: str,
+        _adapter: Any = None,
+        context: NotificationContext | None = None,
+        run_id: Any = None,
     ) -> dict[str, int]:
         """`auto_run` 的实际实现（批次作用域由入口负责打开，见 `auto_run` 的注释）。"""
         report: dict[str, int] = {
@@ -66,24 +91,28 @@ class AutoPipeline:
 
         parsed = self._scan.scan_directory(root_path)
         report["scan"] = len(parsed)
+        record_scan_stage(self._pipeline_store(), run_id, len(parsed))
         logger.info("阶段耗时 scan: %.1fs (%d 条)", _time.monotonic() - t_stage, len(parsed))
         t_stage = _time.monotonic()
 
         # 查询阶段：调用查询_处理器.查询
         _, q_stats = self._query.query(parsed)
         report["query_found"] = q_stats.found
+        record_query_stage(self._pipeline_store(), run_id, q_stats)
         logger.info("阶段耗时 query: %.1fs (%d 条)", _time.monotonic() - t_stage, q_stats.found)
         t_stage = _time.monotonic()
 
         # 下载阶段：从下载_下载文件
         dl_tasks, dl_stats = self._download.download()
         report["download_success"] = dl_stats.success
+        record_download_stage(self._pipeline_store(), run_id, dl_stats)
         logger.info("阶段耗时 download: %.1fs (%d 成功)", _time.monotonic() - t_stage, report["download_success"])
         t_stage = _time.monotonic()
 
         org_result = self._organize.archive_standards(parsed)
         report["organize_moved"] = org_result["moved"]
         report["organize_failed"] = int(org_result.get("failed", 0) or 0)
+        record_archive_stage(self._pipeline_store(), run_id, org_result)
         # 2026-11-15：归档明细计数必须可见（否则"查到没搬"无法区分同名同内容/同名冲突）
         logger.info(
             "归档明细: moved=%d failed=%d skipped_exists=%d conflict_pending=%d "  # i18n-allow: 内部日志
@@ -156,6 +185,7 @@ class AutoPipeline:
         on_query_result: Any,
         report: dict[str, int],
         t_stage: float,
+        run_id: Any = None,
     ) -> tuple[dict[str, int], float]:
         """查询阶段：包装进度回调 → 调用 query → 更新 report。"""
         _progress_cb = None
@@ -172,6 +202,7 @@ class AutoPipeline:
             on_query_progress(100, 100)
 
         report["query_found"] = q_stats.found
+        record_query_stage(self._pipeline_store(), run_id, q_stats)
         logger.info("阶段耗时 query: %.1fs (%d 条)", _time.monotonic() - t_stage, q_stats.found)
         return report, _time.monotonic()
 
@@ -183,6 +214,7 @@ class AutoPipeline:
         on_stage_change: Any,
         report: dict[str, int],
         t_stage: float,
+        run_id: Any = None,
     ) -> dict[str, int]:
         """归档 + 镜像跳过目录 + 兜底残留文件 + done 信号。"""
         if on_stage_change:
@@ -191,7 +223,8 @@ class AutoPipeline:
         to_archive = [p for p in parsed if getattr(p, "next_action", "") != "pending"]
         org_result = self._organize.archive_standards(to_archive, on_result=on_archive_result)
         report["organize_moved"] = org_result.get("moved", 0)
-        logger.info("阶段耗时 archive: %.1fs (%d 已移动)", _time.monotonic() - t_stage, report["organize_moved"])
+        report["organize_failed"] = int(org_result.get("failed", 0) or 0)
+        record_archive_stage(self._pipeline_store(), run_id, org_result)
         report["mirror_skipped"] = 0
         report["fallback_mirrored"] = 0
         t_stage = _time.monotonic()
@@ -243,19 +276,27 @@ class AutoPipeline:
         """
         # 通知聚合 B1 · E1：流式"一键处理"同样是**一个批次**（与 auto_run 同款作用域），
         # 四阶段通知共用批次键 ⇒ 收敛为一条（需求①）。
+        run_id = start_run(self._pipeline_store(), trigger="auto")
         with batch_scope("imp"):
-            return self._auto_run_stream_impl(
-                root_path,
-                on_scan_batch=on_scan_batch,
-                on_scan_progress=on_scan_progress,
-                on_query_progress=on_query_progress,
-                on_query_result=on_query_result,
-                on_download_progress=on_download_progress,
-                on_download_result=on_download_result,
-                on_archive_result=on_archive_result,
-                on_stage_change=on_stage_change,
-                context=context,
-            )
+            try:
+                report = self._auto_run_stream_impl(
+                    root_path,
+                    on_scan_batch=on_scan_batch,
+                    on_scan_progress=on_scan_progress,
+                    on_query_progress=on_query_progress,
+                    on_query_result=on_query_result,
+                    on_download_progress=on_download_progress,
+                    on_download_result=on_download_result,
+                    on_archive_result=on_archive_result,
+                    on_stage_change=on_stage_change,
+                    context=context,
+                    run_id=run_id,
+                )
+            except Exception as exc:
+                finish_run(self._pipeline_store(), run_id, "failed", error=str(exc))
+                raise
+        finish_run(self._pipeline_store(), run_id, _report_outcome(report))
+        return report
 
     def _auto_run_stream_impl(
         self,
@@ -269,6 +310,7 @@ class AutoPipeline:
         on_archive_result: Any = None,
         on_stage_change: Any = None,
         context: NotificationContext | None = None,
+        run_id: Any = None,
     ) -> dict[str, int]:
         """`auto_run_stream` 的实际实现（批次作用域由入口 `auto_run_stream` 负责打开）。
 
@@ -287,6 +329,7 @@ class AutoPipeline:
 
         parsed = self._scan.scan_directory_stream(root_path, on_progress=on_scan_progress, on_batch=on_scan_batch)
         report["scan"] = len(parsed)
+        record_scan_stage(self._pipeline_store(), run_id, len(parsed))
         logger.info("阶段耗时 scan: %.1fs (%d 条)", _time.monotonic() - t_stage, len(parsed))
         t_stage = _time.monotonic()
 
@@ -298,7 +341,9 @@ class AutoPipeline:
         if on_stage_change:
             on_stage_change("query", 0, len(parsed))
 
-        report, t_stage = self._auto_stage_query(parsed, on_query_progress, on_query_result, report, t_stage)
+        report, t_stage = self._auto_stage_query(
+            parsed, on_query_progress, on_query_result, report, t_stage, run_id=run_id
+        )
 
         dl_list = self._core.download_list
         if dl_list:
@@ -306,12 +351,21 @@ class AutoPipeline:
                 on_stage_change("download", 0, len(dl_list))
             _, dl_stats = self._download.download_stream(on_progress=on_download_progress, on_result=on_download_result)
             report["download_success"] = dl_stats.success
+            record_download_stage(self._pipeline_store(), run_id, dl_stats)
 
         logger.info("阶段耗时 download: %.1fs (%d 成功)", _time.monotonic() - t_stage, report["download_success"])
         t_stage = _time.monotonic()
 
         result = self._auto_stage_archive_and_fallback(
-            parsed, root_path, on_archive_result, on_stage_change, report, t_stage
+            parsed, root_path, on_archive_result, on_stage_change, report, t_stage, run_id=run_id
         )
         self._notify_auto_pipeline_summary(result, context, root_path)
         return result
+
+
+def _report_outcome(report: dict[str, int]) -> str:
+    """自动管道 report → run 终态（有失败且有成功=partial；全失败=failed）。"""
+    succeeded = int(report.get("download_success", 0) or 0) + int(report.get("organize_moved", 0) or 0)
+    failed = int(report.get("organize_failed", 0) or 0)
+    processed = int(report.get("scan", 0) or 0)
+    return outcome_from_counts(succeeded=succeeded, failed=failed, processed=processed)
