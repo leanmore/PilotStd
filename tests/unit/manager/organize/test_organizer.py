@@ -140,7 +140,10 @@ class TestOrganize:
 
         import logging
 
-        caplog.set_level(logging.INFO, logger="pilotstd.manager.organize.organizer")
+        # 组织器重构成 facade 后 logger 名为 pilotstd.manager.facade._organize；
+        # 原先只对旧 logger 名 set_level → 在顺序/并行变化时 caplog 为空（CI 实测）。
+        # 改为在根 logger 捕获 INFO，断言不依赖具体 logger 名。
+        caplog.set_level(logging.INFO)
 
         with (
             patch("pilotstd.manager.organize.organizer.get_library_root") as mock_root,
@@ -756,19 +759,41 @@ class TestDedupStandard:
 
 
 class TestLogSummary:
-    def test_summary_logs_all_counters(self, organizer, caplog):
+    def test_summary_logs_all_counters(self, organizer):
+        """汇总日志包含全部计数。
+
+        2026-12-01：原实现依赖 caplog 根 handler + 旧 logger 名，日志实现已拆到
+        pilotstd.manager.organize.persist_ops，在顺序/并行变化时 caplog 为空（CI 实测
+        偶发红）。改为直接对真实 logger 挂临时 handler，捕获结果与测试顺序无关。
+        """
         import logging
 
-        caplog.set_level(logging.INFO, logger="pilotstd.manager.organize.organizer")
-        result = {
-            "moved": 5, "word_mirrored": 2, "skipped_exists": 1,
-            "skipped_source": 0, "dedup_skipped": 3, "failed": 1, "details": [],
-        }
-        organizer._log_organize_summary(result)
-        assert "5" in caplog.text
-        assert "2" in caplog.text
-        assert "3" in caplog.text
-        assert "1" in caplog.text
+        records: list[str] = []
+
+        class _Capture(logging.Handler):
+            def emit(self, record: logging.LogRecord) -> None:  # noqa: D401
+                records.append(record.getMessage())
+
+        target = logging.getLogger("pilotstd.manager.organize.persist_ops")
+        handler = _Capture()
+        old_level = target.level
+        target.addHandler(handler)
+        target.setLevel(logging.INFO)
+        try:
+            result = {
+                "moved": 5, "word_mirrored": 2, "skipped_exists": 1,
+                "skipped_source": 0, "dedup_skipped": 3, "failed": 1, "details": [],
+            }
+            organizer._log_organize_summary(result)
+        finally:
+            target.removeHandler(handler)
+            target.setLevel(old_level)
+
+        text = "\n".join(records)
+        assert "5" in text
+        assert "2" in text
+        assert "3" in text
+        assert "1" in text
 
     def test_notification_triggered_on_failure(self, organizer, caplog):
         """failed > 0 且有 notification_mgr → 发送通知"""
