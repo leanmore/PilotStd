@@ -15,6 +15,18 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-01 增量（颗粒度批次5收口，v0.245.0）**：后端新增 **4 个测试文件 / 24 例**——
+> `tests/test_granularity_batch5_closure.py`（10 例跨模块收口回归：输入形态矩阵/四分类/
+> body 契约+失败级别/逐条 partial/管道 partial+reason/聚合能力同源）、
+> `tests/unit/manager/test_query_input_contract.py`（3 例：不可解析行不错位/采标跳过不连带/
+> 全不可解析）、`tests/test_pending_requery_lines.py`（3 例：N 行⇒N 条/只确认 matched/空结果）、
+> `tests/test_notification_log_level_filter.py`（8 例：落库列过滤/缺省不变/非法 422）；
+> 既有文件扩充：`tests/test_query_aggregate_api.py` 能力字段 5 例。
+> 前端扩充：`web/src/views/AggregateSearchView.test.ts`（+2：内联能力优先/深链）、
+> `web/src/views/PendingView.test.ts`（+1：逐行状态）。同批修复上游遗留的
+> `tests/unit/manager/organize/test_organizer.py` 顺序敏感断言（0.244 已由集成修复）。
+> 相关后端套件回归 **3240 passed / 392 subtests**，Web 四件套全绿。
+
 > **2026-11-25 增量（NEW-44 归零 / PR #27 合并）**——测试规模大幅变化，基线刷新：
 >
 > | 指标 | 变更前 | 变更后 | 说明 |
