@@ -2,7 +2,7 @@
 
 > **收口状态（2026-12-01，v0.245.0，批次5 C-04）**：31 条缺陷逐条状态/证据/下一步见 **§九**。
 > 结论：**代码侧 31/31 闭环**（21 条已修复无待办 / 9 条待生产复核 / 1 条含门禁性遗留）；
-> 批次1~4 分别随 0.239~0.243 与 0.244 lane 落地，批次5 随本分支（0.245.0）收口。
+> 批次1~4 分别随 0.239~0.243 与 0.244.0 落地，批次5 随本分支（0.245.0）收口。
 > 本文档其余章节保留 2026-12-01 审计当时的**历史快照口径**（缺陷证据/建议修法），不逐句改写。
 
 > 审计 lane：`docs/granularity-audit`（worktree `C:\Temp\wt-granularity`，基于 origin/main=v0.235.0）
@@ -838,18 +838,18 @@ T-02（代码+3 行生产）、T-03、T-04、T-05、C-01、C-02、C-03、C-04。
 | D-05 | 批级 `partial` 状态缺失 | ✅ | 0.243.0 | `tests/test_pipeline_item_status.py`（partial 判定）、`tests/test_pipeline_items_store.py`、`tests/test_granularity_batch5_closure.py::test_item_status_partial_through_store` | 无 |
 | D-06 | 归档逐条结果非结构化 | ✅ | 0.243.0 | `tests/test_archive_failure_types.py::test_organize_emits_structured_items`、载荷透出 | 无 |
 
-### 9.4 批次4 · 任务/调度链路指标（0.244.0 lane）
+### 9.4 批次4 · 任务/调度链路指标（0.244.0，PR #108）
 
-> 本分支基于 0.243 主线，0.244 在 `feat/task-chain-metrics` lane（合并顺序 0.244→0.245）。
-> 证据取自该 lane 的测试与 CHANGELOG（合并后即在 main）。
+> **基线说明**：本 lane 期间 main 由 0.243 前移到 **0.244.0**（PR #108，任务链路 T-01~T-05），
+> 本分支已 rebase 到 0.244 基线；T 项证据取自 0.244.0 的测试与 CHANGELOG。
 
 | # | 缺陷 | 状态 | 已修复版本 | 自动化证据 | 生产复核 / 遗留下一步 |
 |---|---|---|---|---|---|
-| T-01 | 任务历史无 partial/计数/原因、全绿假象 | 🟡 | 0.244.0 lane（迁移 v81） | `tests/test_task_history_partial.py`（partial/计数矩阵/历史行不伪造） | 合并+部署后：`task_execution_history` 30 天出现 partial/error 分布 |
-| T-02 | `pipeline_runs` 链路指标不可用（30 天仅 3 行） | 🟡 | 0.244.0 lane（v81 阶段指标 + 自动管道接线） | `tests/test_pipeline_run_metrics.py`（5 阶段/终态/API） | 合并+部署后：连续 3 次 Web 一键处理 + 1 次自动管道可见 5 阶段记录 |
-| T-03 | 任务失败/停滞原因无分类 | ✅ | 0.244.0 lane | `tests/test_task_history_partial.py`（结构化 reasons/last_failure_reason_code） | 无（合并后生效） |
-| T-04 | 任务监控页无链路级视图 | ✅ | 0.244.0 lane | `web/src/components/monitor/PipelineRunsPanel.test.ts`、`MonitorTasksView.test.ts` | 无 |
-| T-05 | 两个历史入口口径不一致 | ✅ | 0.244.0 lane | `tests/test_task_history_partial.py`（两入口共用 `monitor/task_runs.py` 映射） | 无 |
+| T-01 | 任务历史无 partial/计数/原因、全绿假象 | 🟡 | 0.244.0（迁移 v81） | `tests/test_task_history_partial.py`（partial/计数矩阵/历史行不伪造） | 合并+部署后：`task_execution_history` 30 天出现 partial/error 分布 |
+| T-02 | `pipeline_runs` 链路指标不可用（30 天仅 3 行） | 🟡 | 0.244.0（v81 阶段指标 + 自动管道接线） | `tests/test_pipeline_run_metrics.py`（5 阶段/终态/API） | 合并+部署后：连续 3 次 Web 一键处理 + 1 次自动管道可见 5 阶段记录 |
+| T-03 | 任务失败/停滞原因无分类 | ✅ | 0.244.0 | `tests/test_task_history_partial.py`（结构化 reasons/last_failure_reason_code） | 无（合并后生效） |
+| T-04 | 任务监控页无链路级视图 | ✅ | 0.244.0 | `web/src/components/monitor/PipelineRunsPanel.test.ts`、`MonitorTasksView.test.ts` | 无 |
+| T-05 | 两个历史入口口径不一致 | ✅ | 0.244.0 | `tests/test_task_history_partial.py`（两入口共用 `monitor/task_runs.py` 映射） | 无 |
 
 ### 9.5 批次5 · 数据口径/文档/契约收口（0.245.0，本分支）
 

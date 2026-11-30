@@ -2092,7 +2092,7 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 
 ## 2026-12-01 颗粒度批次5收口：C-01~C-04 + 整体清零验收（fix/feat，v0.245.0）
 
-**背景**：颗粒度审计 31 条缺陷的批次 1~4 已随 0.239~0.243 与 0.244 lane 落地，本 lane 做
+**背景**：颗粒度审计 31 条缺陷的批次 1~4 已随 0.239~0.243 与 0.244.0 落地，本 lane 做
 批次5 数据口径/文档/契约收口并做整体清零验收（矩阵见
 `docs/plans/2026-12-01-granularity-acceptance-matrix.md` §九）。
 
@@ -2135,6 +2135,6 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   相关后端套件（query/notification/pipeline/download/manager）零回归；Web 四件套全绿；
   `bash scripts/check_all.sh --fast --guards --local` 与 `--ci` 绿。
 - **回滚**：单分支单 PR；能力字段为纯增量（旧客户端忽略）、`level=` 为只读参数、Q-02 修正可
-  单独 revert（但 revert 会恢复 P0 错位，不建议）；无 schema/迁移变更（v81 由 0.244 lane 持有）。
+  单独 revert（但 revert 会恢复 P0 错位，不建议）；无 schema/迁移变更（v81 已随 0.244.0 合入基线）。
 - **遗留**：见矩阵 §九.6（9 条生产复核待部署、Q-07 内联按钮需拆 TaskView、N-05 token 轮换需
   用户决策、TaskView/aggregation 继续拆分）。

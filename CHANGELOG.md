@@ -64,9 +64,9 @@
   与 §4.3 清零判据实测结论。
 
 ### 与 0.244.0 主线的整合口径
-- 本分支基于 0.243.0 主线；0.244.0（任务链路 T-01~T-05）在 `feat/task-chain-metrics` lane，
-  合并顺序 **0.244 → 0.245**。矩阵 §九.4 的 T 项证据取自该 lane（合并后在 main 生效），
-  本批不重复改 `pilotstd/core/task_*` / `pilotstd/monitor/` / `pilotstd/task/pipeline_store.py`。
+- 本分支基线为 **0.244.0**（PR #108，已合并；本 lane 期间 main 由 0.243 前移到 0.244，分支已 rebase）。
+  矩阵 §九.4 的 T 项证据取自 0.244.0 的测试，本批不重复改
+  `pilotstd/core/task_*` / `pilotstd/monitor/` / `pilotstd/task/pipeline_store.py`。
 - 无 schema/迁移变更（v81 由 0.244 lane 持有）；不改 `pilotstd/core/notification/` 构建器
   （仅 `_manager_ops.get_logs` 增加只读 level 过滤参数）、不改 `.github/`。
 
