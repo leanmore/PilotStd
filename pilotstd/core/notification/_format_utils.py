@@ -89,20 +89,71 @@ def format_standard_status_changed_aggregated( _event_type: str, entries: list, 
     return body
 
 
-# 日常桶聚合摘要：正文行数上限（含头两行 + 明细 ≤3 + "等 N 条"）
+# 日常桶聚合摘要：正文行数上限（投递统计 + 公告语义段 + 其余明细 ≤3 + "等 N 条"）
 _DAILY_MAX_LINES = 6
 _DAILY_DETAIL_ITEMS = 3
 
+# 公告族事件：同一条业务链（检查汇总 / 逐站计数 / 新增明细 / 全站失败）在**日常桶**里
+# 必须折叠成**一个**「公告抓取」语义段，而不是逐条列首行——否则"总计: 0"会被读成
+# "整条聚合的总量 0"（生产实证 2026-11-30）。完整逐站/分类明细仍在合并后的 blocks 里。
+_ANNOUNCE_EVENTS = frozenset(
+    {
+        "announcement_check_complete",
+        "announce_fetch_summary",
+        "announcement_fetch_complete",
+        "announcement_fetch_failed",
+    }
+)
+# 折叠时的取值优先级：检查汇总（正文首行 `公告抓取：新增 N 条` + 分类块）> 逐站汇总 >
+# 新增明细 > 全站失败。取第一个能找到非空正文首行的条目。
+_ANNOUNCE_PRIORITY = (
+    "announcement_check_complete",
+    "announce_fetch_summary",
+    "announcement_fetch_complete",
+    "announcement_fetch_failed",
+)
+
+
+def _announce_segment(entries: list) -> str:
+    """从日常桶条目里取**一条**公告语义段（条目正文首行，由构建器写成带口径的文案）。
+
+    返回空串表示桶里没有公告族条目（或它们连正文/标题都没有，无可展示内容）。
+    """
+    from .aggregate_buffer import _first_content_line
+
+    by_event: dict[str, Any] = {}
+    for msg, _ch, _ts in entries:
+        by_event.setdefault(getattr(msg, "event_type", "") or "", msg)
+    for event_type in _ANNOUNCE_PRIORITY:
+        msg = by_event.get(event_type)
+        if msg is None:
+            continue
+        line = _first_content_line(
+            getattr(msg, "body", "") or "", getattr(msg, "level", ""), msg.title or ""
+        )
+        if line:
+            return line
+    return ""
+
 
 def format_daily_aggregated(_event_type: str, entries: list, count: int) -> str:
-    """日常桶（公告拉取/收藏/收藏转下载）聚合摘要：**分项计数 + 失败明细**。
+    """日常桶（公告拉取/收藏/收藏转下载）聚合摘要：**分语义段 + 失败优先明细**。
 
-    2026-11-29 通知粒度 P1：原先只有"聚合 N 条 + 每条首行"，用户看不出
-    "这批里几件事成了、几件失败了"。现在：
-    1. 头行 `日常汇总：N 条通知`；
-    2. 计数行 `成功 X · 警告 Y · 失败 Z`（按消息级别统计，失败/警告优先可见）；
-    3. 明细行优先列**非 info**（警告/错误）的前 3 条首行，其次补成功项；
-    4. 超出部分 `… 等 N 条`。正文 ≤6 行。
+    2026-11-30（v0.233.0）改版动机——生产企微实证：
+    ```
+    公告检查完成
+    日常汇总：2 条通知          ← 聚合条数
+    成功 2 · 警告 0 · 失败 0
+    • 来源：手动
+    • 总计: 0                   ← 公告新增数，与上面"2 条"混排被读成"总量 0"
+    ```
+    现改为**按口径分行**（≤6 行）：
+    1. `通知投递：成功 X · 警告 Y · 失败 Z`——投递视角（三者之和＝聚合条数，
+       原"日常汇总：N 条通知"头行删除：它既与投递行重复，又是歧义源头）；
+    2. 公告族条目折叠成**一条**语义段（构建器正文首行 `公告抓取：新增 N 条`），
+       逐站/分类明细不丢——仍在合并后的 blocks 里；不与"投递 N 条"混排；
+    3. 其余条目优先列**非 info**（警告/错误）的前 `_DAILY_DETAIL_ITEMS` 条首行，其次补成功项；
+    4. 超出部分 `… 等 N 条`（N 只统计"其余条目"，公告段已折叠，不重复计数）。
     """
     from collections import Counter
 
@@ -110,24 +161,29 @@ def format_daily_aggregated(_event_type: str, entries: list, count: int) -> str:
 
     levels = Counter((getattr(msg, "level", "") or "info") for msg, _ch, _ts in entries)
     lines = [
-        t("notification.aggregated.daily.header").format(n=count),
         t("notification.aggregated.daily.counts").format(
             ok=levels.get("info", 0) + levels.get("", 0),
             warn=levels.get("warning", 0),
             err=levels.get("error", 0),
         ),
     ]
+    announce_line = _announce_segment(entries)
+    if announce_line:
+        lines.append(announce_line)
+    others = [
+        entry for entry in entries if (getattr(entry[0], "event_type", "") or "") not in _ANNOUNCE_EVENTS
+    ]
     # 非 info 优先（用户先看异常），同级别内按到达序
     ordered = [
         (msg, _ch, _ts)
-        for msg, _ch, _ts in entries
+        for msg, _ch, _ts in others
         if (getattr(msg, "level", "") or "info") != "info"
     ] + [
         (msg, _ch, _ts)
-        for msg, _ch, _ts in entries
+        for msg, _ch, _ts in others
         if (getattr(msg, "level", "") or "info") == "info"
     ]
-    room = _DAILY_MAX_LINES - len(lines) - (1 if count > _DAILY_DETAIL_ITEMS else 0)
+    room = _DAILY_MAX_LINES - len(lines) - (1 if len(ordered) > _DAILY_DETAIL_ITEMS else 0)
     shown = 0
     for msg, _ch, _ts in ordered[:_DAILY_DETAIL_ITEMS]:
         if shown >= room:
@@ -136,8 +192,8 @@ def format_daily_aggregated(_event_type: str, entries: list, count: int) -> str:
         first_line = _first_content_line(rendered, getattr(msg, "level", ""), msg.title or "")
         lines.append(t("notification.aggregated.daily.item").format(line=first_line[:60]))
         shown += 1
-    if count > shown:
-        lines.append(t("notification.aggregated.daily.more").format(n=count - shown))
+    if len(ordered) > shown:
+        lines.append(t("notification.aggregated.daily.more").format(n=len(ordered) - shown))
     return "\n".join(lines)
 
 

@@ -1188,6 +1188,10 @@
         "body": "Content",
         "error": "Error"
       },
+      "column": {
+        "summary": "Summary",
+        "empty": "—"
+      },
       "start_date": "Start Date",
       "end_date": "End Date",
       "search": "Search",

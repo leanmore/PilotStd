@@ -1188,6 +1188,10 @@
         "body": "内容",
         "error": "错误"
       },
+      "column": {
+        "summary": "内容摘要",
+        "empty": "—"
+      },
       "start_date": "开始日期",
       "end_date": "结束日期",
       "search": "查询",

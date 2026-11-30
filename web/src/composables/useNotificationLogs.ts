@@ -202,6 +202,34 @@ export function useNotificationLogs() {
     return te(key) ? t(key) : v
   }
 
+  // ── 列表「内容摘要」列（v0.233.0）───────────────────────────────────────────
+  // 取 body **首个非空行**（日志正文已是 ≤6 行摘要，首行即语义段），超 40 字符省略；
+  // 悬浮 title 展示**全文**（多行保留换行，截断 200 字符避免 tooltip 被超长文本撑爆）。
+  // 详情弹窗仍展示完整 body（本列只是列表预览，不改变详情）。
+  const SUMMARY_MAX_CHARS = 40
+  const SUMMARY_TITLE_MAX_CHARS = 200
+
+  /** 列表列文案：body 首行摘要（空正文返回空串，由模板回退「—」）。 */
+  function bodySummary(body: string | null | undefined): string {
+    const text = (body ?? '').trim()
+    if (!text) return ''
+    const firstLine = text.split(/\r?\n/).map((line) => line.trim()).find((line) => line.length > 0) ?? ''
+    const chars = Array.from(firstLine)
+    return chars.length > SUMMARY_MAX_CHARS
+      ? `${chars.slice(0, SUMMARY_MAX_CHARS).join('')}…`
+      : firstLine
+  }
+
+  /** 悬浮全文：保留换行，超 200 字符省略（与列表摘要同源，便于跨渠道核对）。 */
+  function bodyFullText(body: string | null | undefined): string {
+    const text = (body ?? '').trim()
+    if (!text) return ''
+    const chars = Array.from(text)
+    return chars.length > SUMMARY_TITLE_MAX_CHARS
+      ? `${chars.slice(0, SUMMARY_TITLE_MAX_CHARS).join('')}…`
+      : text
+  }
+
   async function loadLogs() {
     loading.value = true
     errMsg.value = ''
@@ -338,6 +366,8 @@ export function useNotificationLogs() {
     statusSeverity,
     statusLabel,
     eventLabel,
+    bodySummary,
+    bodyFullText,
     loadLogs,
     onSearch,
     onReset,

@@ -283,7 +283,13 @@ def _adapter_label(name: str) -> str:
 
 
 def _build_announce_fetch_summary_message(data: dict) -> NotificationMessage:
-    """公告抓取逐站汇总（4 段式：标题 + 总计统计行 + 适配器明细（≤5 条））。"""
+    """公告抓取逐站汇总（4 段式：标题 + 总计统计行 + 适配器明细（≤5 条））。
+
+    v0.233.0 起统计行语义化：`公告抓取：新增 N 条`（原为 `总计: N`）——
+    与 `announcement_check_complete` 的正文首行同口径，聚合摘要可据此折叠成
+    **一条**「公告抓取」语义段（见 `_format_utils.format_daily_aggregated`），
+    不再让"总计 0"与"聚合 2 条"混排被读成"总量 0"（生产实证 2026-11-30）。
+    """
     adapters = data.get("adapters", [])
     total = data.get("total_count", 0)
     has_error = data.get("has_error", False)
@@ -291,7 +297,10 @@ def _build_announce_fetch_summary_message(data: dict) -> NotificationMessage:
     MAX_ADAPTER_DISPLAY = 5
     # 统计行 + 适配器明细（最多 5 个）
     blocks: list[NotificationBlock] = [
-        KeyValueBlock(key=t("notification.announce.announce_fetch_summary.body.total"), value=str(total))
+        KeyValueBlock(
+            key=t("notification.announce.announce_fetch_summary.body.total"),
+            value=t("notification.announce.announce_fetch_summary.body.total_value").format(count=total),
+        )
     ]
 
     display_adapters = adapters[:MAX_ADAPTER_DISPLAY]

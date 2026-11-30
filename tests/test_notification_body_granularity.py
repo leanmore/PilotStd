@@ -135,6 +135,22 @@ _BODY_CASES = [
         },
         ["8", "5", "3", "timeout"],
     ),
+    # v0.233.0：检查汇总正文改为按口径分行（首行「公告抓取：新增 N 条」+ 分类行），
+    # 聚合摘要据此折叠语义段，不再让"总计 0"与"聚合 2 条"混排。
+    (
+        "announcement_check_complete",
+        "announcement_check_complete",
+        {
+            "source": "手动",
+            "total_announcements": 50,
+            "gb_count": 30,
+            "hb_count": 15,
+            "db_count": 5,
+            "total_standards": 120,
+            "failures": 0,
+        },
+        ["公告抓取", "新增 50 条", "120"],
+    ),
     (
         "standard_first_registered",
         "standard_first_registered",
@@ -332,10 +348,74 @@ def test_aggregated_message_body_keeps_counts_and_samples() -> None:
     assert "GB/T 9-2020" in merged_blocks_text, "聚合后失败样本不应丢失"
 
 
+def test_announcement_daily_aggregate_splits_semantic_segments() -> None:
+    """公告检查 + 逐站汇总经**日常桶**聚合：按口径分行，不再出现歧义「总计: 0」单行。
+
+    生产实证（2026-11-30，企微）旧文案：
+        公告检查完成 / 日常汇总：2 条通知 / 成功 2 · 警告 0 · 失败 0 / • 来源：手动 / • 总计: 0
+    —— "2 条通知"（聚合条数）与"总计 0"（公告新增数）混排，被读成"总量 0"。
+    本节锁定修复后的端到端输出：标题带来源；正文两段（投递 / 公告抓取）各自带口径；
+    公告逐站明细不丢（仍在合并后的 blocks 里）。
+    """
+    from pilotstd.core.notification._format_utils import format_daily_aggregated
+
+    received: list[NotificationMessage] = []
+    agg = NotificationAggregator(
+        lambda msg, _channels: received.append(msg), window_seconds=60.0, batch_size=10
+    )
+    # 日常桶的 formatter 由生产 manager 注册（`register_formatter("daily", ...)`），
+    # 这里用同一个函数，避免测试自造第二套摘要逻辑。
+    agg.register_formatter("daily", format_daily_aggregated)
+
+    check = _build(
+        "announcement_check_complete",
+        {
+            "source": "手动",
+            "total_announcements": 0,
+            "gb_count": 0,
+            "hb_count": 0,
+            "db_count": 0,
+            "total_standards": 0,
+            "failures": 0,
+        },
+    )
+    summary = _build(
+        "announce_fetch_summary",
+        {
+            "adapters": [
+                {"name": "samr_gb", "status": "success", "count": 0},
+                {"name": "samr_hb", "status": "success", "count": 0},
+            ],
+            "total_count": 0,
+            "has_error": False,
+        },
+    )
+    for msg in (check, summary):
+        # 生产由 `NotificationOps.apply_mapping()` 回填 notify_event；分组键（日常桶）依赖它。
+        msg.notify_event = "user_activity"
+        agg.enqueue(msg, ["wechat"])
+    agg.flush("daily")
+
+    assert len(received) == 1, "公告检查 + 逐站汇总应合并为日常桶 1 条"
+    merged = received[0]
+    assert merged.aggregated_count == 2
+    assert merged.title == "公告检查完成（来源：手动）", "来源应并入标题，不再单独占正文行"
+    body = merged.body
+    assert "通知投递：成功 2 · 警告 0 · 失败 0" in body, body
+    assert "公告抓取：新增 0 条" in body, body
+    assert "总计" not in body, f"不得再出现歧义「总计」行:\n{body}"
+    assert len(body.splitlines()) <= MAX_BODY_LINES, body
+    # 逐站明细不因摘要折叠而丢失：合并消息仍保留全部条目的 blocks。
+    merged_blocks_text = "\n".join(
+        getattr(b, "text", "") or f"{getattr(b, 'key', '')}{getattr(b, 'value', '')}"
+        for b in merged.blocks
+    )
+    assert "国标" in merged_blocks_text, merged_blocks_text
+
+
 # ════════════════════════════════════════════════════════════════════
 # 3. 落库回退：msg.body 为空时 notification_log.body 写渲染正文
 # ════════════════════════════════════════════════════════════════════
-
 
 def _ops(tmp_path):
     from pilotstd.core.db import Database
