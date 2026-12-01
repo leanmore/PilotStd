@@ -3,6 +3,10 @@
 
 > **已被取代**：2026-12-01-win-crossplatform-alignment-whitepaper.md（v1，2026-12-01）是总纲；本文保留为首版四轴评估与 7 BUG 详单。
 
+> **权限轴补充（2026-12-01）**：本报告的四轴对比未单列权限/安全审计；该轴单独成文：
+> [2026-12-01-win-permission-model-assessment.md](2026-12-01-win-permission-model-assessment.md)
+> （权限矩阵、文件系统回退链缺口、危险操作确认/审计矩阵、B0/B1 增补项与验收方式）。
+
 > **评估 lane**：`docs/win-web-alignment`（worktree `C:\Temp\wt-align`，基于 `origin/main` = **v0.247.0**，
 > 分支 `docs/win-web-alignment`）。
 > **性质**：**只读评估 + 只写文档**——未修改任何 `pilotstd/`、`docker/`、`web/` 产品代码。
