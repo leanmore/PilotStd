@@ -26,6 +26,7 @@ from pilotstd.ui.widgets.base_input import BaseInput, BaseSelect
 from ....core.settings_utils import sanitize_setting_value  # noqa: F401  # re-exported for backward compat
 from ....i18n import _, t
 from ._settings_io import SettingsConfigIO
+from ._settings_resilience import build_pages_safely, load_configs_safely
 from .settings_io_flow_engine import ICON_OPTIONS
 
 
@@ -87,6 +88,8 @@ class SettingsHandler:
 
         # 配置输入输出委托
         self._io = SettingsConfigIO(config, self)
+        # 最近一次配置加载错误（空串=正常）；供诊断/测试读取，不向用户抛异常
+        self._last_load_error = ""
 
     # ── 页面注册 ──
 
@@ -102,22 +105,16 @@ class SettingsHandler:
     # ──公共接口──
 
     def build_all_pages(self, stack: QStackedWidget) -> None:
-        """构建所有 8 个 Tab 页面并加入 QStackedWidget。"""
-        self._build_storage_page()
-        self._build_network_page()
-        self._build_appearance_page()
-        self._build_scan_page()
-        self._build_compat_page()
-        self._build_notification_page()
-        self._build_ocr_page()
-        self._build_columns_page()
-
-        for page in self._pages:
-            stack.addWidget(page)
+        """构建所有 Tab：逐页隔离，单页失败不阻断设置对话框（细节见 `_settings_resilience`）。"""
+        build_pages_safely(
+            self, stack,
+            (self._build_storage_page, self._build_network_page, self._build_appearance_page,
+             self._build_scan_page, self._build_compat_page, self._build_notification_page,
+             self._build_ocr_page, self._build_columns_page),
+        )
 
     def load_all_configs(self) -> None:
-        """委托 SettingsConfigIO 加载所有设置。"""
-        self._io.load_all_configs()
+        load_configs_safely(self._io, self)
 
     def save_all_configs(self) -> None:
         """委托 SettingsConfigIO 保存所有设置。"""
@@ -325,14 +322,14 @@ class SettingsHandler:
         form.addRow("识别方式", self._ocr_provider_combo)
         self._ocr_model_status = QLabel("检查本地 OCR 模型…")
         self._ocr_model_status.setWordWrap(True)
-        self._ocr_download_btn = BaseButton("下载本地 OCR 模型", kind="primary")
+        self._ocr_download_btn = BaseButton("下载本地 OCR 模型", kind="primary")  # i18n-allow: 旧文案
         self._ocr_download_btn.clicked.connect(self._download_local_ocr_model)
         local_row = QWidget()
         local_layout = QHBoxLayout(local_row)
         local_layout.setContentsMargins(0, 0, 0, 0)
         local_layout.addWidget(self._ocr_model_status, 1)
         local_layout.addWidget(self._ocr_download_btn)
-        form.addRow("本地模型", local_row)
+        form.addRow("本地模型", local_row)  # i18n-allow: 旧基线文案，迁 i18n 另排期
         self._ocr_api_key = BaseInput(password=True)
         self._ocr_api_key.setPlaceholderText("百度云 API Key")  # i18n-allow
         form.addRow(_("ocr_baidu_api_key"), self._ocr_api_key)

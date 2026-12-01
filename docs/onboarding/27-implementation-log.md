@@ -2236,3 +2236,21 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - **回滚**：单文件逻辑收敛 + 纯新增测试/文档，`git revert` 单 commit 即恢复；无 schema/迁移变更。
 - **遗留**：手动/定时演练通知均**经聚合器**（默认 5 秒窗口）后落库，验收查库需等窗口刷出；
   若生产仍无行，按上文核对部署镜像与通知投递日志（本 lane 无生产写权限，未做生产验证）。
+
+### v0.248.0 Win 端偏好设置打开韧性（2026-12-01）
+
+- **背景**：用户反馈 Win 端「偏好设置」打不开；本地/CI 的 GUI 套件（1129 例）与无头构造
+  （含真实 `data/config.json`、PyInstaller 排除项模拟）均无法复现，说明失败发生在用户运行环境
+  （打包 exe/环境差异/单 Tab 依赖），而原实现没有任何兜底与可读线索（异常直接冒泡，表现为「点了没反应」）。
+- **决策：先兜底，再定位**（在没有用户侧 traceback 前不猜根因）：
+  1. `_on_settings` 全程 try/except：`logger.exception` + `QMessageBox.critical`（文案含错误原因与
+     `logs/app.log` 指引），失败不应用语言/主题，避免二次异常；
+  2. `SettingsHandler.build_all_pages` 逐 Tab 隔离：失败 Tab 用占位页替代、traceback 落日志、
+     已注册半成品页回滚（导航与 `QStackedWidget` 页数保持一致）；
+  3. `load_all_configs` 失败降级为 `_last_load_error` + 日志，不阻断对话框打开。
+- **测试**：新增 `tests/gui/test_settings_resilience.py` 4 例（单 Tab 失败隔离/半成品回滚/
+  构造失败弹窗且不冒泡/成功路径副作用顺序）；`tests/gui` 全量 1129 → 1133 例通过。
+- **下一步（需要用户侧证据）**：用户升级到含本修复的版本后，若仍打不开，弹窗会直接显示
+  出错 Tab/异常文本，同时 exe 目录 `logs/app.log` 有完整 traceback；据此可精确定位并做根治修复。
+- 已查阅：`docs/onboarding/08-known-boundaries.md`（桌面端边界）、`pilotstd/ui/pages/settings/_dialog.py`、
+  `pilotstd/ui/main_window/parts/_actions_ops.py::_on_settings`、`pilotstd/ui/core/handlers/_settings.py`。
