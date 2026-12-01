@@ -4,6 +4,27 @@
 > 原四轴（核心能力/状态映射/UI-UX/可观测）未单列"权限与安全审计"，本报告补齐，
 > 并作为 Win 现代化 **B0 热修 / B1 查询语义**之前的硬前提。
 
+## 零、前提：Web 是 Linux 权限模型，Win 是 Windows 安全模型（不可照搬）
+
+用户明确要求：**Web 端按 Linux 权限管理（设置页有权限/用户设置），Win 端权限管理方式与 Web 不一致，必须区别对待。** 本文档以此为第一前提。
+
+| 维度 | Web / Linux（Docker 容器） | Win 桌面（Windows） |
+|---|---|---|
+| 身份载体 | 容器进程 uid/gid + 应用层用户表（JWT/角色） | Windows 账户 SID（当前登录用户） |
+| 资源授权 | 文件属主 + POSIX mode（0644/0600）+ volume 属主；应用层 RBAC + CSRF | NTFS ACL/DACL + 共享权限 + UAC 完整性级别 |
+| 权限设置入口 | 设置页「用户/权限」Tab（`web/src/views/settings/SettingsTabUsers.vue`） | **不应有 Web 式用户/角色页**：单机单用户，身份即 Windows 用户 |
+| 提权方式 | root/sudo、容器 capabilities、compose user | UAC 提权（`Start-Process -Verb RunAs`）、管理员组 |
+| 敏感数据保护 | 文件权限位 + 加密配置 + 环境变量注入 | 每用户目录 ACL + DPAPI（`CryptProtectData` 绑定用户）+ 加密配置 |
+| 文件锁语义 | `flock`/POSIX 建议锁 | Windows 共享/独占打开语义（占用即 Errno 32），SQLite WAL 行为不同 |
+| 配置/数据位置 | `/app/data`、volume 挂载点（可 chown） | `exe_dir/{config,data}` → 不可写时回退 `%APPDATA%/PilotStd`；Program Files 安装不可写 |
+| 防误删/合规 | 审计表 + 维护 ops plan_token + 自动备份 | 确认弹窗 + 本地审计（当前缺失）+ 自动备份（当前静默失败） |
+
+**由此得出三条设计约束（写进 B0/B1）**：
+
+1. **不得把 `chmod 0600` 当 Win 端安全边界**：Windows 上 `os.chmod` 只影响只读属性，不构成访问控制。现有 `config/crypto.py:87`、`config/manager.py:108`、`config/migrate.py:25` 的 `0o600` 在 Win 端是"Linux 假设"——需改为 **DPAPI 加密主密钥** 或 **对 `%APPDATA%/PilotStd` 收紧 ACL**（`icacls`），同时保留 Linux 路径行为不变；
+2. **Win 设置页不要新增用户/角色/权限 Tab**（那是 Web/Linux 的权限管理）；Win 需要的是 **"本机数据目录权限诊断 + 只读状态"**（能否写 config/data/logs/库根/备份目录），把权限问题变成可见状态；
+3. **危险操作的 Win 审计走本地 SQLite `audit_log`**（OS 用户名 + 动作 + 对象 + 结果），与 Web 审计表结构对齐、但身份字段记录 Windows 账户，不伪造 Web 角色。
+
 ## 一、两端权限模型对照
 
 | 维度 | Web（Docker） | Win（PyQt6 桌面） | 判定 |
