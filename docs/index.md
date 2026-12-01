@@ -102,3 +102,5 @@ B0~B5 批次拆分与"不做/暂缓"边界。
 | [plans/2026-12-01-win-web-alignment-assessment.md](plans/2026-12-01-win-web-alignment-assessment.md) | 四轴逐项对比（能力/现状/证据文件:行/差距等级 P0/P1/P2/建议动作）、32 行能力矩阵、Win 现代化小战役 B0~B5（范围/依赖/风险/验收）、不做/暂缓清单、7 个顺带发现的真实 bug（含复现与修法） | Win 现代化立项 / 排期 / 评审 / 复用边界确认 |
 | [plans/2026-12-01-win-privilege-decoupling.md](plans/2026-12-01-win-privilege-decoupling.md) | Win 本地权限与 Web 鉴权解耦方案（DesktopOperator/DesktopOps/DPAPI/本地审计/路径隔离 + B0.5 清单） | Win 现代化 / 权限专项 |
 | [plans/2026-12-01-win-crossplatform-alignment-whitepaper.md](plans/2026-12-01-win-crossplatform-alignment-whitepaper.md) | **Win 跨平台架构与体验对齐白皮书 v1**：权限/网络/生命周期/文件系统/凭据/崩溃 6 底座 + 7 BUG 归属 + 战役排期 | 总纲 / Win 现代化 |
+
+| [plans/2026-12-01-win-permission-model-assessment.md](plans/2026-12-01-win-permission-model-assessment.md) | Win 端权限模型/文件系统回退链/危险操作审计矩阵 + B0 权限热修与验收方式 | Win 现代化 / 权限排障 |
