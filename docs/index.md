@@ -100,3 +100,4 @@ B0~B5 批次拆分与"不做/暂缓"边界。
 | 文档 | 内容 | 适用场景 |
 |---|---|---|
 | [plans/2026-12-01-win-web-alignment-assessment.md](plans/2026-12-01-win-web-alignment-assessment.md) | 四轴逐项对比（能力/现状/证据文件:行/差距等级 P0/P1/P2/建议动作）、32 行能力矩阵、Win 现代化小战役 B0~B5（范围/依赖/风险/验收）、不做/暂缓清单、7 个顺带发现的真实 bug（含复现与修法） | Win 现代化立项 / 排期 / 评审 / 复用边界确认 |
+| [plans/2026-12-01-win-privilege-decoupling.md](plans/2026-12-01-win-privilege-decoupling.md) | Win 本地权限与 Web 鉴权解耦方案（DesktopOperator/DesktopOps/DPAPI/本地审计/路径隔离 + B0.5 清单） | Win 现代化 / 权限专项 |
