@@ -55,6 +55,10 @@ class QueryResult:
     input_kind: str = ""
     # 用户原始输入（回显/通知「原输入」；normalized 编号见 standard_number）
     raw_input: str = ""
+    # ── 0.246.0 Q-07：未识别输入的名称搜索引导（仅 result_kind=unrecognized 填充）──
+    # `guidance` 是可读文案；`guidance_url` 是聚合页深链 `/aggregate?q=<原文 URL 编码>`。
+    guidance: str = ""
+    guidance_url: str = ""
 
     def is_found(self) -> bool:
         """查询结果是否有效。

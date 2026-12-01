@@ -24,6 +24,7 @@ from ...core.notification.batch import ensure_batch_key
 from ...core.notification.context import NotificationContext
 from ...core.std_utils import GB_CODES, classify_std_code
 from ...query.models import RESULT_KIND_SITE_FAILED, RESULT_KIND_UNRECOGNIZED, BatchQueryStats, QueryResult
+from ...query.result_meta import apply_pipeline_input_meta
 from ._query_notify import build_query_failed_payloads, build_query_summary_plan
 
 logger = logging.getLogger(__name__)
@@ -222,6 +223,9 @@ class QuerySubsystem:
     ) -> tuple[list[QueryResult], BatchQueryStats]:
         """统计 + 分类路由 + 待确认持久化 + 四分类通知（通知计划见 `_query_notify`）。"""
         ctx = context or NotificationContext(scope="system")
+        # 0.246.0：管道查询同样按**条目下标**回填 `input_kind`/`raw_input`——此前引擎结果
+        # 只有标准号，API/GUI 拿不到输入形态（与 `query_by_numbers` 同一对齐思路）。
+        apply_pipeline_input_meta(items, results)
         # 通知聚合 B1 · E1：**一次批量查询 = 一个批次**。批次键让本次查询汇总通知走①批次键
         # （`correlation_id × notify_event`）收敛成一条；为空则退化 ②日常键（按实体分组）。
         # 外层若有导入上下文（batch_scope）则共用其键 ⇒ 与下载/规范化/存档合成一条。

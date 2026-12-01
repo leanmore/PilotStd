@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from unittest.mock import MagicMock
+from urllib.parse import quote
 
 from pilotstd.manager.scheduled_service import ScheduledService
 from pilotstd.query.models import QueryResult
@@ -87,6 +88,54 @@ class TestQueryByNumbersStats:
 
         assert stats.downloadable == 2
         assert stats.not_found == 0
+
+
+class TestQueryInputMeta:
+    """0.246.0：`input_kind`/`raw_input` 必须按原输入下标回填到**所有**结果行。
+
+    生产 v0.245 实测：输入 `TSG 气瓶安全技术规程 23-2021` 命中后，
+    结果行 `input_kind=""`、`raw_input=""`（只有未识别占位行有值）。
+    """
+
+    def test_matched_result_carries_raw_input_and_kind(self):
+        matched = QueryResult(standard_number="TSG 23-2021", standard_name="气瓶安全技术规程")
+        svc, _engine = _service([matched])
+        raw = "TSG 气瓶安全技术规程 23-2021"
+
+        returned, _stats = svc.query_by_numbers([raw])
+
+        assert returned is _engine.query_standards.return_value, "就地回填，不复制结果列表"
+        assert returned[0] is matched
+        assert matched.standard_number == "TSG 23-2021", "命中行保留引擎归一化编号"
+        assert matched.raw_input == raw, "raw_input 必须是用户原始输入"
+        assert matched.input_kind == "mixed_with_name"
+        assert matched.guidance == "" and matched.guidance_url == "", "命中行不应给名称搜索引导"
+
+    def test_all_rows_aligned_by_original_index(self):
+        """混合输入：可解析行取引擎结果、未识别行占位，元数据按原下标一一对应。"""
+        engine_results = [QueryResult(standard_number="GB/T 12345-2024", standard_name="甲")]
+        svc, engine = _service(engine_results)
+        raw = ["气瓶安全技术规程", "GB/T 12345-2024"]
+
+        results, _stats = svc.query_by_numbers(raw)
+
+        assert len(results) == 2
+        assert results[1] is engine_results[0]
+        assert [r.input_kind for r in results] == ["name_only", "number"]
+        assert [r.raw_input for r in results] == raw
+        # 未识别行给聚合页深链；深链 q 参数取原文并整体 URL 编码
+        assert results[0].guidance
+        assert results[0].guidance_url == f"/aggregate?q={quote(raw[0], safe='')}"
+        assert results[1].guidance == ""
+
+    def test_not_found_row_filled_from_engine_result(self):
+        not_found = QueryResult(standard_number="GB/T 99999-2020", error_message="未找到匹配结果")
+        svc, _engine = _service([not_found])
+
+        svc.query_by_numbers(["GB/T 99999-2020"])
+
+        assert not_found.input_kind == "number"
+        assert not_found.raw_input == "GB/T 99999-2020"
 
 
 class TestQueryByNumbersParameterForwarding:

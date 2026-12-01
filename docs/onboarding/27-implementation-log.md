@@ -2138,3 +2138,60 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   单独 revert（但 revert 会恢复 P0 错位，不建议）；无 schema/迁移变更（v81 已随 0.244.0 合入基线）。
 - **遗留**：见矩阵 §九.6（9 条生产复核待部署、Q-07 内联按钮需拆 TaskView、N-05 token 轮换需
   用户决策、TaskView/aggregation 继续拆分）。
+
+## 2026-12-01 查询结果输入元数据 / 自动备份三态级别 / 名称查询内联入口（v0.246.0，lane minor）
+
+基于 `origin/main=0.245.0` 的三项微修（用户已批准随下一个小版本发布），单分支
+`fix/granularity-minor`、单 commit（不建 PR / 不合并）。
+
+### 1) `input_kind`/`raw_input` 全行填充（fix(query)）
+
+- 生产 v0.245 实测：`POST /api/query` 输入 `TSG 气瓶安全技术规程 23-2021` → 命中行
+  `standard_number=TSG 23-2021`、`result_kind=matched`，但 `input_kind=""`、`raw_input=""`。
+- 修法：新增 `pilotstd/query/result_meta.py`（唯一实现）——`apply_number_input_meta` 按原输入
+  下标回填、`apply_pipeline_input_meta` 按管道条目下标回填（长度不等跳过，宁缺不串号）、
+  `apply_guidance` 给未识别行补名称搜索引导。接线：`ScheduledService.query_by_numbers`、
+  `QuerySubsystem._finalize_query`、`docker/api/query.py`（API 边界兜底）。
+- 测试：`tests/unit/manager/test_scheduled_service_query_stats.py`（+3）、
+  `tests/integration/test_query_input_e2e.py`（+1 并强化 2 例）、`tests/test_docker_api.py`
+  （四分类行逐条断言 input_kind/raw_input/guidance）。
+
+### 2) `auto_backup` 失败级别口径（fix(notification)）
+
+- 生产 `notification_log` 的 `auto_backup` 历史行出现「❌ 错误正文 + level=warning」（v79 按类别
+  `anomaly_alert` 保守回填的历史值）；同时规格只声明 `("info","error")`、构建器无 warning 分支。
+- 修法：构建器从 `_builders_system.py`（有效行 348/350，G-049 上限）拆到新增
+  `_builders_auto_backup.py`（`_builders_system` 再导出保持导入面），实现 N-02 三态：
+  失败/校验未通过 ⇒ `error`；成功但有告警（非致命错误文本 / `size_mb` 无法读取或为 0 /
+  `elapsed_ms` ≥ 5 分钟）⇒ `warning`；成功 ⇒ `info`。演练 `mode=drill` 仍委托
+  `_builders_backup_drill.py`（`ok=false` ⇒ `error`，同族一致）。`event_spec_data.py` 级别闭集
+  扩为 `info/warning/error`、payload 增可选 `elapsed_ms`；三语新增 4 键
+  （`title.warning` / `body.warning` / `warning.size` / `warning.slow`）。
+- 测试：`tests/test_backup_drill.py::TestAutoBackupLevelMatrix`（表驱动三态 + 演练一致性 +
+  三语不露键名）、`tests/test_notification_level_matrix.py`（规格闭集断言）。
+
+### 3) Q-07 名称查询内联引导（fix(web)）
+
+- 后端：`POST /api/query` 未识别行新增 `guidance`（可读文案，i18n
+  `query.result.guidance.name_search`）+ `guidance_url`（`/aggregate?q=<原文 URL 编码>`）；
+  `QueryResultItem` 契约同步，API 边界兜底填充。
+- 前端：新增 `web/src/components/NameSearchGuidance.vue`（只对 `name_only`/`unrecognized` 行、
+  同原文去重、最多 3 条），`TaskView.vue` 接入（仅 +2 行，有效行 463→465 ≤ 警告档基线 472）；
+  三语 `task.name_search.hint/link`。聚合页 `?q=` 深链 0.245 已支持，本批补中文编码往返测试。
+- 测试：`docs/architecture/modules/query.md`「名称查询入口矩阵」去掉 0.245 的门禁性遗留；
+  `web/src/components/NameSearchGuidance.test.ts`（5 例）、
+  `web/src/views/AggregateSearchView.test.ts`（中文 `?q=` 深链）。
+
+### 门禁与验证
+
+- G-010：`TaskView.vue` 463→465（≤ 基线 472）；`_builders_system.py` 348→约 310（新模块
+  `_builders_auto_backup.py` 约 120）；新增文件均 ≤400。G-048：`core.md` 子模块数 158→159。
+- G-013：两处 `fix:` 均带测试。G-031：`query.md` / `manager.md` / `core.md` 同批。
+- G-047：新增文案全部走 i18n（三语）。G-055：新组件不含内联视觉字面量（复用全局工具类）。
+- G-052：`check_docs_drift.py` 0 违规。G-049：通知热点文件全部达标。
+- 后端：`python -m pytest tests/test_query* tests/test_notification* tests/unit/manager -q` 全绿。
+- Web 四件套：type-check / lint / test / build 全绿。
+- `bash scripts/check_all.sh --fast --guards --local` 与 `--ci` 全绿（以本地实测输出为准）。
+- 回滚：三项均为纯增量（新字段缺省空串、新级别分支、新组件），可分别 revert；无 schema/迁移变更。
+- 遗留：历史 `notification_log` 行级别不回填（推断值，边界见 `08-known-boundaries.md`）；
+  `elapsed_ms` 生产者（`docker/scheduler.py`）本批未改（不在允许改动面内），传入即生效。

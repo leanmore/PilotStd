@@ -1009,5 +1009,10 @@
   "notification.query.query_empty.body.unrecognized_item": "• 未識別：{text}（建議檢查格式或使用名稱搜尋）",
   "query.result.missing": "查詢未返回結果",
   "notification.query.batch_query_summary.body.not_found_item": "• 未收錄：{number}",
-  "notification.query.batch_query_summary.body.unrecognized_item": "• 未識別：{text}（建議檢查格式或使用名稱搜索）"
+  "notification.query.batch_query_summary.body.unrecognized_item": "• 未識別：{text}（建議檢查格式或使用名稱搜索）",
+  "query.result.guidance.name_search": "未識別為有效標準號：請前往聚合頁按名稱搜尋",
+  "notification.system.auto_backup.title.warning": "自動備份完成（有告警）",
+  "notification.system.auto_backup.body.warning": "備份已完成，但存在告警：{reason}",
+  "notification.system.auto_backup.warning.size": "備份檔案大小異常（無法讀取或為 0）",
+  "notification.system.auto_backup.warning.slow": "備份耗時異常（超過 5 分鐘）"
 }

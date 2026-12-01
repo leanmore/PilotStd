@@ -228,10 +228,16 @@ class ScheduledService:
         - 引擎条目元组修正为 `(code, number, year, std_name, part, num_prefix, num_suffix)`，
           与 `QueryEngine.query_standards` 的既有解包口径一致（旧实现把 `num_prefix`
           塞进 `std_name`、把用户原串塞进 `num_prefix`，TSG Z 系列会丢掉分类字母）。
+
+        0.246.0（fix/query-minor）：
+        - `input_kind`/`raw_input` 按**原输入下标**回填到**所有**结果行（生产 v0.245 实测：
+          命中行这两个字段为空，只有自建的 unrecognized 占位行有值）；
+        - 未识别行补 `guidance`/`guidance_url`（聚合页 `?q=` 深链，Q-07 名称搜索引导）。
         """
         from ..core.query_input import parse_query_input
         from ..i18n import t as _t
         from ..query.models import RESULT_KIND_SITE_FAILED, RESULT_KIND_UNRECOGNIZED, BatchQueryStats, QueryResult
+        from ..query.result_meta import apply_guidance, apply_number_input_meta
 
         inputs = [parse_query_input(n) for n in numbers]
         items: list[tuple[Any, ...]] = []
@@ -262,32 +268,37 @@ class ScheduledService:
             )
         # 全量可解析：保持旧行为（原样返回引擎结果列表，对象同一性不变）
         if len(item_indexes) == len(inputs):
-            return engine_results, BatchQueryStats.from_results(engine_results)
-
-        by_index = {orig_idx: result for orig_idx, result in zip(item_indexes, engine_results)}
-        results: list[Any] = []
-        for idx, query_input in enumerate(inputs):
-            if idx in by_index:
-                results.append(by_index[idx])
-            elif idx in item_indexes:
-                results.append(
-                    QueryResult(
-                        standard_number=query_input.normalized or query_input.original,
-                        raw_input=query_input.original,
-                        input_kind=query_input.kind,
-                        error_message=_t("query.result.missing"),
-                        result_kind=RESULT_KIND_SITE_FAILED,
+            results = engine_results
+        else:
+            by_index = {orig_idx: result for orig_idx, result in zip(item_indexes, engine_results)}
+            results = []
+            for idx, query_input in enumerate(inputs):
+                if idx in by_index:
+                    results.append(by_index[idx])
+                elif idx in item_indexes:
+                    results.append(
+                        QueryResult(
+                            standard_number=query_input.normalized or query_input.original,
+                            raw_input=query_input.original,
+                            input_kind=query_input.kind,
+                            error_message=_t("query.result.missing"),
+                            result_kind=RESULT_KIND_SITE_FAILED,
+                        )
                     )
-                )
-            else:
-                results.append(
-                    QueryResult(
-                        standard_number=query_input.original,
-                        raw_input=query_input.original,
-                        input_kind=query_input.kind,
-                        result_kind=RESULT_KIND_UNRECOGNIZED,
+                else:
+                    results.append(
+                        QueryResult(
+                            standard_number=query_input.original,
+                            raw_input=query_input.original,
+                            input_kind=query_input.kind,
+                            result_kind=RESULT_KIND_UNRECOGNIZED,
+                        )
                     )
-                )
+        # 0.246.0：引擎结果对象此前不带输入元数据 ⇒ 命中/未收录/站点失败行 `input_kind`/
+        # `raw_input` 恒为空。按原输入下标统一回填（与 Q-02 下载错位修复同一对齐思路），
+        # 再给未识别行补名称搜索引导（含聚合页深链）。就地修改，返回对象同一性不变。
+        apply_number_input_meta(inputs, results)
+        apply_guidance(results)
         return results, BatchQueryStats.from_results(results)
 
     def download_by_numbers(self, numbers: List[str]) -> tuple[Any, Any]:

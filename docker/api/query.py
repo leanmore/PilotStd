@@ -9,6 +9,7 @@ from fastapi.routing import APIRouter
 from pydantic import BaseModel
 
 from pilotstd.core.status import status_key
+from pilotstd.query.result_meta import apply_guidance
 
 from ..manager import get_manager_dep
 from ._pipeline import safe_mark_items, safe_update_step
@@ -67,6 +68,10 @@ class QueryResultItem(BaseModel):
     result_kind: str = ""
     input_kind: str = ""
     raw_input: str = ""
+    # 0.246.0（Q-07）：未识别输入的名称搜索引导——可读文案 + 聚合页深链
+    # `/aggregate?q=<原文 URL 编码>`；仅 `result_kind=unrecognized` 行有值。
+    guidance: str = ""
+    guidance_url: str = ""
 
 
 class QueryResponse(BaseModel):
@@ -110,6 +115,9 @@ def query_standards(
         # `resolved_kind()` 推断后回填，避免 API 透出空串让前端无法分支）
         for result in results:
             result.result_kind = result.resolved_kind()
+        # 0.246.0（Q-07）：未识别行的名称搜索引导在 **API 边界**兜底填充——服务层已填，
+        # 这里保证替身/旧实现同样满足契约（幂等，不覆盖已有文案）。
+        apply_guidance(results)
         # 颗粒度审计 D-01~D-06：查询结果 → 逐条状态（found/not_found/skipped/failed）
         items = _query_item_states(numbers, results)
         written = safe_mark_items(mgr, run_id, items)

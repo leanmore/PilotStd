@@ -1,4 +1,45 @@
 # CHANGELOG
+## v0.246.0 (2026-12-01)
+
+三项微修（用户批准随本小版本发布）：查询结果输入元数据全行填充、`auto_backup` 三态级别口径、
+Q-07 名称查询内联引导。无 schema / 迁移变更。
+
+### Fixed
+- **fix(query) 查询结果 `input_kind`/`raw_input` 四类行全量填充**：生产 v0.245 实测
+  `POST /api/query` 输入 `TSG 气瓶安全技术规程 23-2021` → 命中行 `standard_number=TSG 23-2021`、
+  `result_kind=matched`，但 `input_kind=""`、`raw_input=""`（只有 unrecognized 行有值）。
+  新增 `pilotstd/query/result_meta.py`（唯一实现）：`query_by_numbers` 按**原输入下标**回填、
+  `_finalize_query` 按管道条目下标回填、`docker/api/query.py` 边界兜底；命中/未收录/站点失败行
+  从此都带输入形态与用户原文，对象同一性不变（与 Q-02 下载目标错位修复同一对齐思路）。
+- **fix(notification) `auto_backup` 失败语义三态级别**：构建器迁入新增
+  `_builders_auto_backup.py`（原 `_builders_system.py` 有效行 348/350，守 G-049），按 N-02
+  统一口径：备份失败 / 校验未通过（含演练 `ok=false`）⇒ `error`；成功但有告警（非致命错误文本 /
+  文件大小无法读取或为 0 / `elapsed_ms` ≥ 5 分钟）⇒ `warning`；成功 ⇒ `info`。事件规格级别闭集由
+  `("info","error")` 扩为 `("info","warning","error")`，payload 增可选 `elapsed_ms`；三语文案
+  `notification.system.auto_backup.{title.warning,body.warning,warning.size,warning.slow}` 齐备。
+- **fix(web) Q-07 查询页名称搜索内联引导**：查询结果里出现 `input_kind=name_only/unrecognized`
+  行时渲染可点击深链「前往聚合搜索按名称查找」→ `/aggregate?q=<原始输入>`（同原文去重、最多 3 条，
+  三语）；后端未识别行新增 `guidance` / `guidance_url` 字段（API 边界兜底填充）。为守 G-010，
+  引导全部落在新增 `web/src/components/NameSearchGuidance.vue`，`TaskView.vue` 仅 +2 行（463→465，
+  警告档基线 472）。
+
+### Tests
+- 后端新增/扩展：`tests/unit/manager/test_scheduled_service_query_stats.py::TestQueryInputMeta`（3）、
+  `tests/integration/test_query_input_e2e.py`（混合输入/四类行元数据/引导）、
+  `tests/test_docker_api.py`（四分类行字段 + guidance URL 编码）、
+  `tests/test_backup_drill.py::TestAutoBackupLevelMatrix`（表驱动三态 + 演练一致性 + 三语）、
+  `tests/test_notification_level_matrix.py`（`auto_backup` 规格级别闭集）。
+- 前端新增/扩展：`web/src/components/NameSearchGuidance.test.ts`（5：文案/深链 URL 编码/去重上限/
+  raw_input 回退/三语）、`web/src/views/AggregateSearchView.test.ts`（中文 `?q=` 深链解码后检索）。
+
+### Docs
+- `docs/architecture/modules/query.md`（字段契约 + 名称查询入口矩阵收口）、
+  `docs/architecture/modules/manager.md`（输入元数据回填）、
+  `docs/architecture/modules/core.md`（子模块数 159 + 三态级别）、
+  `docs/notification_event_dictionary.md`、`docs/reference/notification-user-guide.md`、
+  `docs/onboarding/08-known-boundaries.md`（历史级别边界）、`docs/onboarding/26-fix-dossiers.md`
+  （D-14）、`docs/onboarding/27-implementation-log.md`。
+
 ## v0.245.0 (2026-12-01)
 
 颗粒度审计批次5 收口（C-01~C-04）+ 整体清零验收（矩阵见

@@ -1009,5 +1009,10 @@
   "notification.query.query_empty.body.unrecognized_item": "• 未识别：{text}（建议检查格式或使用名称搜索）",
   "query.result.missing": "查询未返回结果",
   "notification.query.batch_query_summary.body.not_found_item": "• 未收录：{number}",
-  "notification.query.batch_query_summary.body.unrecognized_item": "• 未识别：{text}（建议检查格式或使用名称搜索）"
+  "notification.query.batch_query_summary.body.unrecognized_item": "• 未识别：{text}（建议检查格式或使用名称搜索）",
+  "query.result.guidance.name_search": "未识别为有效标准号：请前往聚合页按名称搜索",
+  "notification.system.auto_backup.title.warning": "自动备份完成（有告警）",
+  "notification.system.auto_backup.body.warning": "备份已完成，但存在告警：{reason}",
+  "notification.system.auto_backup.warning.size": "备份文件大小异常（无法读取或为 0）",
+  "notification.system.auto_backup.warning.slow": "备份耗时异常（超过 5 分钟）"
 }

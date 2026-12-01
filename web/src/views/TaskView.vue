@@ -16,6 +16,7 @@ import { applyRunToSteps, isTerminalRunStatus, stepSeverity } from '@/utils/pipe
 import LogBar from '@/components/LogBar.vue'
 import TaskHistoryList from './TaskView/TaskHistoryList.vue'
 import PipelineBatchSummary from './TaskView/PipelineBatchSummary.vue'
+import NameSearchGuidance from '@/components/NameSearchGuidance.vue'
 import type { StepState, TaskRecord } from './TaskView/types'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
@@ -438,6 +439,8 @@ async function runPipeline(resume = false) {
       <div class="sum-item"><span class="sum-label">{{ t('task.download_success') }}</span><span class="sum-val">{{ t('task.count_items', { n: downloadResult?.stats?.success || 0 }) }}</span></div>
       <div class="sum-item"><span class="sum-label">{{ t('task.step.normalize') }}</span><span class="sum-val">{{ t('task.count_files', { n: normalizeResult?.results?.length || 0 }) }}</span></div>
     </div>
+    <!-- Q-07：未识别输入的可点击引导 → `/aggregate?q=<原文>`（文案/编码/行数在子组件内） -->
+    <NameSearchGuidance :results="queryResult.results || []" />
   </div>
 
   <!-- 任务历史 -->

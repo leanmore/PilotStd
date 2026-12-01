@@ -22,6 +22,16 @@ export interface QueryResult {
   split_into: string
   is_downloadable: boolean
   error_message: string
+  /** 四分类（0.240.0）：matched / not_found / unrecognized / site_failed */
+  result_kind?: string
+  /** 输入形态（0.241.0）：number / mixed_with_name / name_only / unrecognized */
+  input_kind?: string
+  /** 用户原始输入（回显 / 名称搜索深链的 q 参数） */
+  raw_input?: string
+  /** 未识别输入的可读引导（Q-07，0.246.0；仅 result_kind=unrecognized 有值） */
+  guidance?: string
+  /** 聚合页深链 `/aggregate?q=<原文 URL 编码>`（Q-07，0.246.0） */
+  guidance_url?: string
 }
 
 /** 批量查询响应（实际 API 返回 shape） */

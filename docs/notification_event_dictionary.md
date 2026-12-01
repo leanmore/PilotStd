@@ -100,7 +100,7 @@
 
 | 事件名 | 触发时机 | 级别 | 聚合/bypass | 字段规格 | 互斥/备注 |
 |--------|---------|------|:---:|---------|---------|
-| `auto_backup` | 每周自动备份数据库 | info(成功)/error(失败) | bypass | `{"success": "bool [必填]", "backup_path": "str [条件: 成功时]", "size_mb": "float [条件: 成功时]", "error": "str [条件: 失败时]"}` | 每周日凌晨 3 点执行 |
+| `auto_backup` | 每周自动备份数据库（`mode=drill` 为备份可恢复性演练结果） | info(成功无告警)/warning(成功但有告警)/error(失败或校验未通过) | bypass | `{"success": "bool [必填]", "backup_path": "str [条件: 成功时]", "size_mb": "float [条件: 成功时]", "error": "str [条件: 失败或告警时]", "mode": "str [条件: 演练]", "elapsed_ms": "int [可选；≥5 分钟判耗时告警]"}` | 每周日凌晨 3 点执行；成功但 `size_mb`≤0（大小无法读取）或耗时异常 ⇒ warning（N-02 三态，0.246.0） |
 | `image_update_available` | 镜像新版本可用 / 检查失败 | info/error | bypass | `{"error": "str [条件: 失败时]", "old_digest": "str [条件: 成功时]", "new_digest": "str [条件: 成功时]", "release_notes": "str [可选]"}` | 向下兼容: old_version/new_version 回退读取 |
 | `worker_error` | 后台 Worker 线程异常 | error | bypass | `{"worker": "str [必填]", "error": "str [必填]", "traceback": "str [可选]"}` | pending_query_dialog 中的 Worker |
 | `task_execution_failed` | APScheduler 定时任务执行异常 | error | bypass | `{"task_name": "str [必填]", "error": "str [必填]"}` | 全局 error listener 触发 |

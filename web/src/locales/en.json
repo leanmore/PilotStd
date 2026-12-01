@@ -420,6 +420,10 @@
         "failed": "Failed",
         "skipped": "Skipped"
       }
+    },
+    "name_search": {
+      "hint": "These inputs are not valid standard numbers; search by name instead:",
+      "link": "Search by name in Aggregate Search: {q}"
     }
   },
   "organize": {

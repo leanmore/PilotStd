@@ -543,15 +543,30 @@ class TestAPIEndpoints(unittest.TestCase):
         from pilotstd.query.models import BatchQueryStats, QueryResult
 
         classified = [
-            QueryResult(standard_number="GB/T 1-2020", standard_name="甲"),
-            QueryResult(standard_number="GB/T 2-2020", error_message="未找到匹配结果"),
+            QueryResult(
+                standard_number="GB/T 1-2020",
+                standard_name="甲",
+                raw_input="GB/T 1-2020",
+                input_kind="number",
+            ),
+            QueryResult(
+                standard_number="GB/T 2-2020",
+                error_message="未找到匹配结果",
+                raw_input="GB/T 2-2020 某标准",
+                input_kind="mixed_with_name",
+            ),
             QueryResult(
                 standard_number="气瓶安全技术规程",
                 raw_input="气瓶安全技术规程",
                 input_kind="name_only",
                 result_kind="unrecognized",
             ),
-            QueryResult(standard_number="GB/T 3-2020", error_message="网络错误"),
+            QueryResult(
+                standard_number="GB/T 3-2020",
+                error_message="网络错误",
+                raw_input="GB/T 3-2020",
+                input_kind="number",
+            ),
         ]
         mock_mgr = MagicMock()
         mock_mgr.query_by_numbers.return_value = (classified, BatchQueryStats.from_results(classified))
@@ -568,8 +583,24 @@ class TestAPIEndpoints(unittest.TestCase):
         self.assertEqual(data["stats"]["total"], 4)
         kinds = [item["result_kind"] for item in data["results"]]
         self.assertEqual(kinds, ["matched", "not_found", "unrecognized", "site_failed"])
-        self.assertEqual(data["results"][2]["input_kind"], "name_only")
-        self.assertEqual(data["results"][2]["raw_input"], "气瓶安全技术规程")
+        # 0.246.0：三类结果行都必须带 input_kind/raw_input（生产 v0.245 只有 unrecognized 有值）
+        self.assertEqual(
+            [item["input_kind"] for item in data["results"]],
+            ["number", "mixed_with_name", "name_only", "number"],
+        )
+        self.assertEqual(
+            [item["raw_input"] for item in data["results"]],
+            ["GB/T 1-2020", "GB/T 2-2020 某标准", "气瓶安全技术规程", "GB/T 3-2020"],
+        )
+        # Q-07：未识别行给可读引导 + 聚合页深链（q 参数 URL 编码）
+        guide = data["results"][2]
+        self.assertIn("聚合页", guide["guidance"])
+        self.assertEqual(
+            guide["guidance_url"],
+            "/aggregate?q=%E6%B0%94%E7%93%B6%E5%AE%89%E5%85%A8%E6%8A%80%E6%9C%AF%E8%A7%84%E7%A8%8B",
+        )
+        self.assertEqual(data["results"][0]["guidance"], "")
+        self.assertEqual(data["results"][0]["guidance_url"], "")
 
     @patch("builtins.open")
     def test_query_save_persists_results(self, mock_open):
