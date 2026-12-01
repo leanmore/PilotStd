@@ -1,5 +1,8 @@
 # Win 端与 Web 端能力及体验对齐评估报告（2026-12-01）
 
+
+> **已被取代**：2026-12-01-win-crossplatform-alignment-whitepaper.md（v1，2026-12-01）是总纲；本文保留为首版四轴评估与 7 BUG 详单。
+
 > **评估 lane**：`docs/win-web-alignment`（worktree `C:\Temp\wt-align`，基于 `origin/main` = **v0.247.0**，
 > 分支 `docs/win-web-alignment`）。
 > **性质**：**只读评估 + 只写文档**——未修改任何 `pilotstd/`、`docker/`、`web/` 产品代码。
