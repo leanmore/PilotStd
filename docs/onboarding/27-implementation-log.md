@@ -2195,3 +2195,44 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - 回滚：三项均为纯增量（新字段缺省空串、新级别分支、新组件），可分别 revert；无 schema/迁移变更。
 - 遗留：历史 `notification_log` 行级别不回填（推断值，边界见 `08-known-boundaries.md`）；
   `elapsed_ms` 生产者（`docker/scheduler.py`）本批未改（不在允许改动面内），传入即生效。
+
+## 2026-12-01 手动备份演练通知链路加固（fix(maintenance)，v0.247.0，lane `fix/manual-drill-notify`）
+
+- **已查阅**：`docs/architecture/modules/maintenance.md`（§四 API 契约 / §五 观测）、
+  `docs/onboarding/27-implementation-log.md`（0.246.0 `auto_backup` 三态级别条目）、
+  `docs/ops/2026-12-01-v245-acceptance-and-repair.md`（§4/§8：`auto_backup` 失败级别待部署复核）、
+  `docs/governance/gates.md`（G-010/G-013/G-031/G-047/G-052/G-049 判据）、
+  `docs/plans/2026-12-01-manual-drill-notify-analysis.md`（本批六项分析 + 根因复核）。
+- **背景（生产验收）**：0.246.1 要求验证「`auto_backup` 失败/校验未通过新行应为 error」。
+  定时演练（05:00，0.245 旧版）行是 warning（历史回填，符合已知口径）；手动触发
+  `POST /api/maintenance/backup-drill/run`（报告 `ok=false, reason=sample_invalid`）后**无任何通知行**，
+  无法验收级别。
+- **根因复核（与派单假设不一致，实测为准）**：派单假设「门面无 `notification_mgr` 属性 ⇒
+  `getattr` 返回 None」在 HEAD（=v0.246.1）**不成立**：
+  `pilotstd/manager/facade/_base.py:46-50` 白名单含 `notification_mgr`，`__getattr__`（同文件 72-76）
+  代理到 `_core.notification_mgr`；`StandardManager.__new__` + `SimpleNamespace` 核心实测
+  `facade.notification_mgr` 与 `getattr(facade, "notification_mgr", None)` 均非 None；
+  既有用例 `tests/test_api_backup_drill.py::test_admin_runs_and_audits` 改动前即断言该管理器被传入；
+  真实 `NotificationManager` + 临时库实测 `send_event("auto_backup", {mode:"drill", success:False})`
+  会落 `notification_log` 且 `level=error`（链路在 HEAD 通）。
+  故本批按**防御性加固 + 回归锁定**交付；生产症状剩余可能原因（聚合窗口延迟/查询时机/镜像与 tag
+  不一致）需生产侧日志核对：建议查 API 启动日志是否出现「备份演练结果通知发送失败」告警行。
+- **改动**：`docker/api/maintenance.py` 新增 `resolve_notification_mgr(mgr)`（公开属性 →
+  `_core.notification_mgr` → None，收敛手动维护端点唯一取用入口），`run_backup_drill_now` 改用它；
+  其余手动端点语义不变（`data-reconcile/run` 产品明确静默、`backup/create` 仅审计、`ops/apply`
+  走审计与任务历史）。同类排查：`docker/api/` 内仅此一处 `getattr(mgr, "notification_mgr", ...)`；
+  `docker/auth.py` 登录失败告警有同款写法（不在本 lane 允许改动面，登记为后续观察项）。
+- **测试**：`tests/test_api_backup_drill.py` 新增 `TestResolveNotificationMgr`（公开属性优先 /
+  `_core` 兜底 / 缺失→None / `StandardManager` 代理形态）与
+  `test_manual_drill_notifies_via_core_fallback`（断言 `send_event("auto_backup", payload)` 被调用且
+  `payload.mode=drill`、`payload.success=False`）；`tests/test_backup_drill.py` 新增
+  `TestManualTriggerNotificationChain`（手动/定时载荷逐字段一致 + 构建器 `error`；
+  临时库 + 真实 `NotificationManager` 落 `auto_backup`/`level=error` 行）。两文件 50 例全绿。
+- **文档**：`docs/architecture/modules/maintenance.md` 新增「六、手动维护操作通知链路（0.247.0 加固）」
+  （取用口径 + 各手动端点语义表 + 验证入口）；本条目。
+- **门禁**：G-013（`fix:` 带测试）；G-010（`maintenance.py` 约 340 有效行 < 400 警告档）；
+  G-047（新增仅 docstring/英文，无新增中文业务字面量）；G-052（新增文档引用的
+  `/api/maintenance/backup-drill/run` 为真实路由）；`check_all.sh --fast --guards --local` 与 `--ci` 全绿。
+- **回滚**：单文件逻辑收敛 + 纯新增测试/文档，`git revert` 单 commit 即恢复；无 schema/迁移变更。
+- **遗留**：手动/定时演练通知均**经聚合器**（默认 5 秒窗口）后落库，验收查库需等窗口刷出；
+  若生产仍无行，按上文核对部署镜像与通知投递日志（本 lane 无生产写权限，未做生产验证）。

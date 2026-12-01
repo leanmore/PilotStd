@@ -1,4 +1,4 @@
-﻿# 模块文档：受控维护操作（Maintenance）
+# 模块文档：受控维护操作（Maintenance）
 
 | 属性 | 值 |
 |------|-----|
@@ -152,7 +152,40 @@ POST /api/maintenance/ops/{op_id}/apply  {plan_token, confirm:true}
   `task_history` 统一截断到 1000 字符；`/monitor/tasks` 可见（任务名已登记三语映射）。
 - **不新增日志表**。
 
-## 六、回滚手册（摘要）
+## 六、手动维护操作通知链路（0.247.0 加固）
+
+> 背景：手动操作"结果通知"必须与定时路径同口径，否则生产验收拿不到级别证据
+> （`auto_backup` 校验未通过应为 `error`）。演练本体在 `pilotstd/manager/backup_drill.py`，
+> 端点包装在 `docker/api/maintenance.py`；本模块文档记录两边的通知契约。
+
+### 取用口径（唯一入口）
+
+`docker/api/maintenance.py::resolve_notification_mgr(mgr)`：公开属性 `mgr.notification_mgr` 优先，
+回退 `mgr._core.notification_mgr`，两者皆无返回 None。
+
+**禁止**在手动端点另写 `getattr(mgr, "notification_mgr", None)`：门面（`StandardManager`）靠
+`BaseFacade._CORE_PROXY_WHITELIST` 代理该属性，门面重构或换成只暴露 `_core` 的适配层/替身时，
+这类写法会**静默**得到 None，下游 `run_backup_drill` 的 `_send_notification` 直接 return，
+表现为"报告已落盘、通知行零条"（成功与失败都无线索）。
+
+### 各手动端点语义
+
+| 端点 | 是否通知 | 口径 |
+|------|----------|------|
+| `POST /api/maintenance/backup-drill/run` | 是 | 复用 `auto_backup` 事件的 `mode=drill` 分支；`ok=false` → `error`、`ok=true` → `info`。与定时演练调用同一 `run_backup_drill`，通知载荷逐字段一致 |
+| `POST /api/maintenance/ops/{op_id}/apply` | 否（审计 + 任务历史） | 维护操作框架的观测出口是包络/域审计与 `task_execution_history`；不新增群消息（避免"点一次按钮=一条群消息"） |
+| `POST /api/monitor/data-reconcile/run` | 否（产品明确静默） | 端点 docstring 已声明"只返回结果、不额外发通知，避免噪声"；周巡检 cron 才汇总通知 |
+| `POST /api/backup/create` | 否（仅审计） | 手动备份写 `BACKUP_CREATE` / `BACKUP_CREATE_FAILED` 审计；定时 `auto_backup` 才走通知链 |
+
+### 验证
+
+- API 层：`tests/test_api_backup_drill.py::TestResolveNotificationMgr`（公开属性优先 / `_core` 兜底 /
+  都无返回 None / `StandardManager` 代理形态）与 `test_manual_drill_notifies_via_core_fallback`
+  （断言 `send_event` 被调用且载荷 `mode=drill, success=False`）。
+- 端到端：`tests/test_backup_drill.py::TestManualTriggerNotificationChain`（手动/定时载荷逐字段一致；
+  临时库 + 真实 `NotificationManager` 落 `auto_backup` 且 `level=error` 的通知行）。
+
+## 七、回滚手册（摘要）
 
 1. **未 apply**：无需回滚；重新 dry-run 看计数即可。
 2. **apply 失败**：单事务已 `ROLLBACK`，数据未变；按错误码处理（`plan_stale` → 重新 dry-run）。
@@ -163,7 +196,7 @@ POST /api/maintenance/ops/{op_id}/apply  {plan_token, confirm:true}
 4. **只回退单行**：按域审计 detail 的 `plans[].updates[]`（`old`/`new`/`row_id`）逐条反向 UPDATE，
    仍走单事务 + 审计。
 
-## 七、遗留风险与后续扩展点
+## 八、遗留风险与后续扩展点
 
 | 风险 | 现状 | 后续 |
 |------|------|------|
@@ -177,7 +210,7 @@ POST /api/maintenance/ops/{op_id}/apply  {plan_token, confirm:true}
 **后续候选 op**（不在本批）：`vacuum_db`（已有 `/api/monitor/db-health/vacuum`）、
 `backfill_missing_index`（需下载链配合，默认只观察）、`notification_log_purge`（已有 cron）。
 
-## 八、相关文档
+## 九、相关文档
 
 - 运行手册：`docs/ops/2026-11-30-maintenance-ops-runbook.md`
 - 0.234 修复语义与生产取证：`docs/ops/2026-11-30-data-integrity-remediation.md`

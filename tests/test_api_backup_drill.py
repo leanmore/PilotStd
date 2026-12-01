@@ -12,6 +12,7 @@ import os
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -94,6 +95,40 @@ def _csrf(client: TestClient) -> None:
     client.headers["X-CSRF-Token"] = "test_csrf"
 
 
+class TestResolveNotificationMgr:
+    """手动端点取通知管理器的唯一入口：公开属性优先、`_core` 兜底、都无则 None。
+
+    生产门面 `StandardManager` 经 `_CORE_PROXY_WHITELIST` 代理 `notification_mgr`；
+    这条测试把"代理形态"与"仅 `_core` 形态"都钉住，防止将来门面重构后
+    `getattr(mgr, "notification_mgr", None)` 静默拿到 None（手动演练不落通知行）。
+    """
+
+    def test_prefers_public_attribute(self):
+        public = MagicMock()
+        mgr = SimpleNamespace(notification_mgr=public, _core=SimpleNamespace(notification_mgr=MagicMock()))
+        assert maintenance_api.resolve_notification_mgr(mgr) is public
+
+    def test_falls_back_to_core_attribute(self):
+        core_nmgr = MagicMock()
+        mgr = SimpleNamespace(notification_mgr=None, _core=SimpleNamespace(notification_mgr=core_nmgr))
+        assert maintenance_api.resolve_notification_mgr(mgr) is core_nmgr
+
+    def test_standard_manager_proxy_shape_resolves(self):
+        """生产形态：属性只存在于 `_core`，门面经 `__getattr__` 代理返回。"""
+        from pilotstd.manager.facade import StandardManager
+
+        facade = StandardManager.__new__(StandardManager)
+        core_nmgr = MagicMock()
+        facade._core = SimpleNamespace(notification_mgr=core_nmgr)
+        assert facade.notification_mgr is core_nmgr
+        assert maintenance_api.resolve_notification_mgr(facade) is core_nmgr
+
+    def test_none_when_absent(self):
+        assert maintenance_api.resolve_notification_mgr(None) is None
+        assert maintenance_api.resolve_notification_mgr(SimpleNamespace()) is None
+        assert maintenance_api.resolve_notification_mgr(SimpleNamespace(_core=SimpleNamespace())) is None
+
+
 class TestGetReport:
     """GET /api/maintenance/backup-drill/report：只读、admin only。"""
 
@@ -149,6 +184,42 @@ class TestRunDrill:
         assert captured["notification_mgr"] is mgr.notification_mgr
         assert audits and audits[0]["action"] == "BACKUP_DRILL_RUN"
         assert audits[0]["detail"]["ok"] is True
+
+    def test_manual_drill_notifies_via_core_fallback(self, client, monkeypatch):
+        """门面只暴露 `_core.notification_mgr` 时，手动演练仍必须走通知链（0.247.0）。
+
+        失败场景（`ok=false, reason=sample_invalid`）是生产验收对象：必须产出
+        `send_event("auto_backup", {mode: "drill", success: False})`，构建器随后给 `error`。
+        """
+        mgr = client.app.dependency_overrides[get_manager_dep]()
+        recorder = MagicMock()
+        mgr.notification_mgr = None
+        mgr._core = SimpleNamespace(notification_mgr=recorder)
+        monkeypatch.setattr(maintenance_api, "write_audit", lambda **kw: None)
+        captured: dict = {}
+
+        def fake_run(db_path, notification_mgr=None, **kwargs):
+            captured["notification_mgr"] = notification_mgr
+            # 与 `run_backup_drill._send_notification` 同形：拿到真管理器才会发事件
+            notification_mgr.send_event(
+                "auto_backup",
+                {"mode": "drill", "success": False, "backup_path": "", "size_mb": 0.0, "error": "sample_invalid"},
+            )
+            return _report(ok=False, reason="sample_invalid")
+
+        monkeypatch.setattr(maintenance_api, "run_backup_drill", fake_run)
+        _login(client, "admin")
+        _csrf(client)
+        r = client.post("/api/maintenance/backup-drill/run")
+        assert r.status_code == 200
+        assert r.json()["ok"] is False
+        assert captured["notification_mgr"] is recorder
+        recorder.send_event.assert_called_once()
+        event_type, payload = recorder.send_event.call_args[0]
+        assert event_type == "auto_backup"
+        assert payload["mode"] == "drill"
+        assert payload["success"] is False
+        assert payload["error"] == "sample_invalid"
 
     def test_failure_returns_500_and_audits_failure(self, client, monkeypatch):
         audits: list[dict] = []
