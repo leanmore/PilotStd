@@ -988,3 +988,12 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 `warning`；成功 ⇒ `info`），**新数据可断言级别与正文一致**；历史行只作基线参考，不作为
 "备份失败率"统计依据。不要新增回填迁移改写历史（结论见
 `docs/ops/2026-12-01-production-notification-30d-evidence.md` 第 11 节）。
+
+## 桌面端设置页韧性（2026-12-01）
+
+- **边界**：设置页是 8 个独立 Tab 的聚合，任一 Tab 依赖（OCR 模型目录、通知聚合器、配置值类型）
+  失败都可能发生；**单 Tab 失败不得让整个「偏好设置」打不开**。
+- **契约**：`SettingsHandler.build_all_pages` 对每个 Tab 单独 try/except，失败用占位页并在日志
+  写下 tab 名 + traceback；`_on_settings` 对对话框构造/exec 再做一层兜底并弹可读错误。
+- **定位入口**：exe 目录 `logs/app.log`（搜索「构建设置页失败」/「打开偏好设置失败」），
+  弹窗文案含错误原因；不要只凭「打不开」猜根因。

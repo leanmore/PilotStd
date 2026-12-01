@@ -303,3 +303,21 @@ G-012 的 `[LANG]` 检查会先剔除反引号内内容再判定。三个 UI 控
 
 结果：`[LANG]` 从 20 条降到 **0 条**。纯注释改动，无代码逻辑变更
 （`tests/gui/test_base_input.py` + `test_base_table.py` 54 例全绿）。
+
+## 设置页打开韧性（2026-12-01，v0.248.0）
+
+**背景**：用户反馈 Win 端「偏好设置」打不开；本地 GUI 全量 1129 例、真实配置无头构造、
+PyInstaller 排除项模拟均无法复现，失败发生在用户运行环境，而原实现异常直接冒泡，
+菜单动作表现为「点了没反应」且无日志线索。
+
+**分层兜底**（新增 pilotstd/ui/core/handlers/_settings_resilience.py）：
+1. _settings_resilience.build_pages_safely：逐 Tab 构建，单 Tab 抛错时回滚其半成品注册、
+   用占位页替代、logger.exception 记录 Tab 名与 traceback，其余 Tab 照常可用；
+2. _settings_resilience.load_configs_safely：配置加载失败写入 _last_load_error 并留日志，
+   不阻断对话框打开；
+3. _on_settings：构造/exec 全程兜底，QMessageBox.critical 显示错误原因与
+   logs/app.log 排查指引，失败时不应用语言/主题。
+
+**定位入口**：exe 目录 logs/app.log 搜索「构建设置页失败」/「打开偏好设置失败」；
+弹窗文案含异常文本。**守护**：	ests/gui/test_settings_resilience.py（4 例）。
+

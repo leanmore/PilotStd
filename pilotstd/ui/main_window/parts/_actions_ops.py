@@ -189,11 +189,28 @@ def _on_task_center(self) -> None:
 
 
 def _on_settings(self) -> None:
-    """打开设置对话框，应用语言/主题/图标变更。"""
-    from ...pages.settings_page import SettingsDialog
+    """打开设置对话框，应用语言/主题/图标变更。
 
-    dlg = SettingsDialog(self._config, self)
-    dlg.exec()
+    2026-12-01（Win 端偏好设置打不开反馈）：构造/exec 全程兜底——失败时写完整
+    traceback 到 `logs/app.log` 并弹可读错误（含排查指引），不再让异常冒泡把菜单
+    动作变成「点了没反应」；页面内部单 Tab 构建失败也由 Handler 兜底，见
+    `SettingsHandler.build_all_pages`。
+    """
+    from PyQt6.QtWidgets import QMessageBox as _QMessageBox
+
+    try:
+        from ...pages.settings_page import SettingsDialog
+
+        dlg = SettingsDialog(self._config, self)
+        dlg.exec()
+    except Exception as exc:  # noqa: BLE001 - UI 边界：任何失败都必须可见、可诊断
+        logger.exception("打开偏好设置失败")
+        _QMessageBox.critical(
+            self,
+            _("settings_title"),
+            _("settings_open_failed").format(err=str(exc)),
+        )
+        return
     self._apply_language()
     self._apply_theme()
     self._apply_icon()
@@ -292,7 +309,7 @@ def _on_check_update(self) -> None:
             return
         self._download_update_file(release)  # 异步：QThread 完成后触发 _prompt_restart
     except Exception as e:  # 网络/API 失败仅提示，不阻断应用
-        logger.warning("检查更新失败: %s", e)
+        logger.warning("检查更新失败: %s", e)  # i18n-allow: 内部运维日志
         QMessageBox.information(self, _("title_no_update"), _("update_connection_failed").format(current=current))
 
 
