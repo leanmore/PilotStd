@@ -104,3 +104,5 @@ B0~B5 批次拆分与"不做/暂缓"边界。
 | [plans/2026-12-01-win-crossplatform-alignment-whitepaper.md](plans/2026-12-01-win-crossplatform-alignment-whitepaper.md) | **Win 跨平台架构与体验对齐白皮书 v1**：权限/网络/生命周期/文件系统/凭据/崩溃 6 底座 + 7 BUG 归属 + 战役排期 | 总纲 / Win 现代化 |
 
 | [plans/2026-12-01-win-permission-model-assessment.md](plans/2026-12-01-win-permission-model-assessment.md) | Win 端权限模型/文件系统回退链/危险操作审计矩阵 + B0 权限热修与验收方式 | Win 现代化 / 权限排障 |
+
+| [plans/2026-12-01-win-network-foundation-design.md](plans/2026-12-01-win-network-foundation-design.md) | Win 网络底座设计（B0.6）：三态状态机/离线策略/retry drain/stale 缓存/错误分类 + 验收与拍板点 | Win 现代化 / 网络底座 |
