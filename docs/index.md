@@ -78,3 +78,9 @@
 | 文档 | 内容 | 适用场景 |
 |---|---|---|
 | [ops/2026-12-01-telegram-token-rotation.md](ops/2026-12-01-telegram-token-rotation.md) | Telegram Bot Token 轮换 3 步操作 + 7 项验证清单 + 回滚 | 安全事件处置 / 凭据轮换 |
+
+## v0.245 生产验收与数据修复记录（2026-12-01）
+
+| 文档 | 内容 | 适用场景 |
+|---|---|---|
+| [ops/2026-12-01-v245-acceptance-and-repair.md](ops/2026-12-01-v245-acceptance-and-repair.md) | v0.245 生产只读验收（查询四分类/聚合/通知/任务）+ 数据修复 apply 结果（11 项/12 行/备份/审计/归零）+ 遗留与下一步 | 发版验收 / 数据修复复盘 |
