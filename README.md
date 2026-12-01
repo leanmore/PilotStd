@@ -18,6 +18,11 @@
 - **公告监控** — 定期拉取国家标准公告，交叉比对本地标准库，发现更新自动提醒
 - **双端可用** — PyQt6 桌面端 + Docker Web 端，共享同一引擎
 
+## 里程碑与验收
+
+- **2026-12-01 · 颗粒度审计战役闭环**：[颗粒度审计闭环报告](docs/ops/2026-12-01-granularity-closure-report.md) — 5 批次 31 条缺陷全量清零（查询输入容错与四分类、聚合逐站明细、通知级别/脱敏、下载归档逐条状态、任务链路指标、维护框架），附生产验收与数据修复证据。
+- **生产验收记录**：[v0.245 生产验收与数据修复](docs/ops/2026-12-01-v245-acceptance-and-repair.md) · [通知 30 天证据](docs/ops/2026-12-01-production-notification-30d-evidence.md) · [Telegram Token 轮换](docs/ops/2026-12-01-telegram-token-rotation.md)
+
 ## 新人入门
 
 第一次接触本项目，从 [`docs/onboarding/README.md`](docs/onboarding/README.md) 开始：按“一条文件的旅程”理解业务，再进入架构、数据模型、代码地图和上手实验。
