@@ -976,3 +976,15 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 只读不加写路径；历史行=回填值）；统计只取"版本分界之后"的行，SQL 模板与字段级矩阵见
 `docs/ops/2026-12-01-production-notification-30d-evidence.md` §11。**不要**提供/调用历史回填端点
 （本批有意不实现）。
+
+## 自动备份通知历史级别边界（2026-12-01，v0.246.0）
+
+**边界**：`notification_log` 中 `auto_backup` 的**历史行**可能出现「正文带 `❌ 错误` 级别前缀、
+但 `level=warning`」的组合——v79 迁移把 `notify_event=anomaly_alert` 的历史行按类别保守回填成
+`warning`（多级别事件无法还原当时分支），而发送时的正文渲染用的是当时真实的 `error` 前缀。
+`auto_backup` 本身是 `info/warning/error` 三态事件，恰好落在这个"类别回填"盲区。
+
+**怎么用**：0.246.0 起新行由构建器显式三态落库（失败/校验未通过 ⇒ `error`；成功但有告警 ⇒
+`warning`；成功 ⇒ `info`），**新数据可断言级别与正文一致**；历史行只作基线参考，不作为
+"备份失败率"统计依据。不要新增回填迁移改写历史（结论见
+`docs/ops/2026-12-01-production-notification-30d-evidence.md` 第 11 节）。

@@ -688,3 +688,37 @@ check-run 注解只有测试名（`::error title=Pytest failure::<nodeid>`），
 （`tests/test_cqis.py` 日期相关、`test_ci_failed_nodes.py::test_end_to_end_with_real_pytest_junit`
 高并发下的内层 pytest 环境问题），不影响 CI Linux full 层。
 
+## D-14 查询结果输入元数据缺失 / auto_backup 级别口径 / 名称查询内联入口（v0.246.0，2026-12-01）
+
+**现象（生产 v0.245 实测）**：① `POST /api/query` 输入 `TSG 气瓶安全技术规程 23-2021` →
+结果行 `standard_number=TSG 23-2021`、`result_kind=matched`，但 `input_kind=""`、`raw_input=""`，
+只有 unrecognized 行有值；② `notification_log` 的 `auto_backup` 历史行正文含「❌ 错误 /
+备份可恢复性校验未通过」但 `level=warning`；③ 查询页没有名称查询入口（0.245 因 G-010 行数门禁
+只落了文档矩阵 + `/aggregate?q=` 深链）。
+
+**根因**：① `query_by_numbers` 只在自建占位行写输入元数据，命中/未收录/站点失败行直接返回引擎
+对象、从未按输入下标回填；② `auto_backup` 是 `info/warning/error` 三态事件，但规格只声明
+`("info","error")`、构建器也没有 warning 分支，历史行级别是 v79 按类别 `anomaly_alert` 的保守
+回填值；③ `TaskView.vue` 有效行 463 / 警告档基线 472，内联引导若塞在页面里会触发"警告档不允许
+增长"。
+
+**修法**：
+| 层 | 改动 |
+|---|---|
+| 查询元数据 | 新增 `pilotstd/query/result_meta.py`（唯一实现）：`apply_number_input_meta`（按原输入下标）、`apply_pipeline_input_meta`（按条目下标，长度不等跳过）、`apply_guidance`（未识别行文案 + `/aggregate?q=<原文 URL 编码>` 深链）；`query_by_numbers` / `_finalize_query` / `docker/api/query.py` 三处接线；`QueryResult` 增 `guidance`/`guidance_url` |
+| 通知级别 | `_build_auto_backup_message` 迁入新增 `_builders_auto_backup.py`（守 G-049，348/350），三态：失败/校验未通过 error、成功但有告警（非致命错误文本/大小无法读取/耗时异常）warning、成功 info；演练 `ok=false` 仍 error；规格级别闭集扩为 `info/warning/error`、payload 增可选 `elapsed_ms`；三语文案 4 键 |
+| 名称入口 | 新增 `web/src/components/NameSearchGuidance.vue`（只对 name_only/unrecognized 行、同原文去重、最多 3 条），`TaskView.vue` 仅 +2 行接入；Web 三语 `task.name_search.*` |
+
+**回归**：`tests/unit/manager/test_scheduled_service_query_stats.py::TestQueryInputMeta`、
+`tests/integration/test_query_input_e2e.py`（混合输入/四类行元数据）、`tests/test_docker_api.py`
+（四分类行字段 + guidance 深链编码）、`tests/test_backup_drill.py::TestAutoBackupLevelMatrix`
+（表驱动三态 + 演练一致性 + 三语）、`tests/test_notification_level_matrix.py`（规格闭集）、
+`web/src/components/NameSearchGuidance.test.ts`（文案/深链 URL 编码/去重上限）、
+`web/src/views/AggregateSearchView.test.ts`（中文 `?q=` 深链解码后检索）。
+
+**回滚**：纯增量字段与分支，可按 fix 单独 revert；`auto_backup` 构建器再导出保证旧导入面无损。
+无 schema/迁移变更。
+
+**遗留**：历史 `notification_log` 行不回填（级别推断值，见 `08-known-boundaries.md`「自动备份通知
+历史级别边界」）；管道查询 `raw_input` 回显规范编号（无用户原文）；`elapsed_ms` 生产者（调度器）
+暂未传参，传入即生效。

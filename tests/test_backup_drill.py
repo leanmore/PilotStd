@@ -22,6 +22,7 @@ import pytest
 import pilotstd.manager.backup_drill as drill
 from pilotstd import i18n
 from pilotstd.core.config.defaults import FACTORY_DEFAULTS
+from pilotstd.core.notification._builders_auto_backup import BACKUP_SLOW_MS
 from pilotstd.core.notification._builders_backup_drill import _build_backup_drill_message
 from pilotstd.core.notification._builders_system import _build_auto_backup_message
 from pilotstd.manager.backup_paths import get_backup_dir
@@ -302,6 +303,70 @@ class TestI18nAndBuilder:
         message = _build_auto_backup_message({"mode": "drill", "success": True})
         assert message.event_type == "auto_backup"
         assert "备份" in message.title or "Backup" in message.title or "備份" in message.title
+
+
+# (载荷, 期望级别, 期望块数)；N-02 失败语义：失败/校验未通过 ⇒ error；
+# 成功但有告警（大小异常/耗时异常/非致命错误）⇒ warning；成功 ⇒ info。
+_AUTO_BACKUP_LEVEL_CASES = [
+    (
+        {"success": True, "backup_path": "/b/pilotstd.bak", "size_mb": 12.5},
+        "info",
+        2,
+    ),
+    (
+        # 大小告警：调度器读取文件大小失败时传 0.0（`except OSError: size_mb = 0.0`）
+        {"success": True, "backup_path": "/b/pilotstd.bak", "size_mb": 0},
+        "warning",
+        3,
+    ),
+    (
+        {"success": True, "backup_path": "/b/pilotstd.bak", "size_mb": 12.5, "elapsed_ms": BACKUP_SLOW_MS},
+        "warning",
+        3,
+    ),
+    (
+        {"success": True, "backup_path": "/b/pilotstd.bak", "size_mb": 12.5, "error": "post-check failed"},
+        "warning",
+        3,
+    ),
+    ({"success": False, "error": "disk full"}, "error", 1),
+]
+
+
+class TestAutoBackupLevelMatrix:
+    """`auto_backup` 三态级别（N-02 口径）+ 事件规格闭集 + 演练同族一致性（0.246.0）。"""
+
+    @pytest.mark.parametrize(("payload", "level", "blocks"), _AUTO_BACKUP_LEVEL_CASES)
+    def test_three_state_levels(self, payload, level, blocks):
+        message = _build_auto_backup_message(payload)
+        assert message.level == level, payload
+        assert message.event_type == "auto_backup"
+        assert len(message.blocks) == blocks, payload
+
+    def test_success_title_differs_from_warning_title(self):
+        ok = _build_auto_backup_message({"success": True, "backup_path": "/b", "size_mb": 1.5})
+        warn = _build_auto_backup_message({"success": True, "backup_path": "/b", "size_mb": 0})
+        assert ok.title != warn.title
+        assert warn.title != _build_auto_backup_message({"success": False, "error": "x"}).title
+
+    def test_drill_failure_level_matches_auto_backup_failure(self):
+        """同族一致性：演练 `ok=false` 与备份失败同为 error（此前日志行出现 warning 的根因之一）。"""
+        drill_msg = _build_auto_backup_message({"mode": "drill", "success": False, "error": "no_backup"})
+        backup_msg = _build_auto_backup_message({"success": False, "error": "no_backup"})
+        assert drill_msg.level == "error" == backup_msg.level
+        assert drill_msg.level == _build_backup_drill_message({"success": False, "error": "no_backup"}).level
+
+    @pytest.mark.parametrize("lang", ("zh_CN", "zh_TW", "en"))
+    def test_warning_copy_translated_in_three_languages(self, lang):
+        """三语对齐：告警标题/正文不得回显 i18n 键名。"""
+        with i18n.language(lang):
+            message = _build_auto_backup_message(
+                {"success": True, "backup_path": "/b", "size_mb": 0}
+            )
+            text = message.title + "\n" + "\n".join(str(getattr(b, "text", "")) for b in message.blocks)
+            assert message.level == "warning"
+            assert "notification.system" not in text
+            assert "auto_backup" not in text
 
 def test_scheduler_registers_backup_drill_default_cron():
     """合并后回归：start_scheduler 必须注册 backup_drill 且默认 cron 为每月 1 日 05:00。"""

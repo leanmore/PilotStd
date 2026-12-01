@@ -552,3 +552,18 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
   输出 N 条"契约（不可解析行回填 `result_kind=unrecognized`），接口层逐条透出
   `line_no/raw_input/result_kind/input_kind`；前端待确认页逐行显示行号与「无法识别」。
   回归：`tests/test_pending_requery_lines.py`、`web/src/views/PendingView.test.ts`。
+
+## 查询结果输入元数据回填（2026-12-01，v0.246.0，生产 v0.245 缺陷）
+
+- **现象**：`POST /api/query` 输入 `TSG 气瓶安全技术规程 23-2021` → 命中行
+  `standard_number=TSG 23-2021`、`result_kind=matched`，但 `input_kind=""`、`raw_input=""`；
+  只有 unrecognized 占位行有值。
+- **根因**：`query_by_numbers` 只在**自建**占位行上写输入元数据，命中/未收录/站点失败行
+  直接返回查询引擎对象，从未按输入下标回填。
+- **修法**（唯一实现在 `pilotstd/query/result_meta.py`）：
+  - `query_by_numbers` 按原输入下标回填 `input_kind`/`raw_input`（就地修改、对象同一性不变）；
+    未识别行补 `guidance` + `guidance_url`（聚合页 `?q=` 深链，Q-07）；
+  - `_finalize_query` 对管道查询按条目下标回填（长度不等时跳过，宁缺不串号）；
+  - API 边界（`docker/api/query.py`）兜底补 `guidance`，保证替身/旧实现也满足契约。
+- 回归：`tests/unit/manager/test_scheduled_service_query_stats.py::TestQueryInputMeta`、
+  `tests/integration/test_query_input_e2e.py`、`tests/test_docker_api.py`（四分类行字段断言）。

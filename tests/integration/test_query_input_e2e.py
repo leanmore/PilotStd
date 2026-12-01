@@ -71,6 +71,9 @@ class TestMixedInputEndToEnd:
         assert results[0].is_found()
         assert results[0].standard_number == "GB/T 12345-2024"
         assert results[0].resolved_kind() == RESULT_KIND_MATCHED
+        # 0.246.0：命中行也必须带输入元数据（生产 v0.245 此处为空串）
+        assert results[0].raw_input == "信息技术 测试标准规范 GB/T 12345-2024"
+        assert results[0].input_kind == "mixed_with_name"
         assert isinstance(stats, BatchQueryStats)
         assert stats.found == 1 and stats.total == 1
 
@@ -83,7 +86,27 @@ class TestMixedInputEndToEnd:
         assert engine.items == [("TSG", 23, 2021, "", None, "", "")], engine.items
         assert len(results) == 1, "每条输入都必须有对应结果（旧实现会静默少一条）"
         assert results[0].resolved_kind() == RESULT_KIND_NOT_FOUND
+        # 0.246.0：未收录行同样回填原文与输入形态（生产缺陷：matched/not_found 行为空）
+        assert results[0].raw_input == "TSG 气瓶安全技术规程 23-2021"
+        assert results[0].input_kind == "mixed_with_name"
         assert stats.not_found == 1 and stats.failed == 0
+
+    def test_all_result_kinds_carry_input_meta(self) -> None:
+        """matched/not_found/unrecognized/site_failed 四类结果行都带 input_kind/raw_input。"""
+        svc, _engine = _service()
+        raw = ["GB/T 12345-2024", "GB/T 99999-2020", "气瓶安全技术规程"]
+
+        results, _stats = svc.query_by_numbers(raw)
+
+        kinds = [r.resolved_kind() for r in results]
+        assert kinds == [RESULT_KIND_MATCHED, RESULT_KIND_NOT_FOUND, RESULT_KIND_UNRECOGNIZED]
+        assert [r.raw_input for r in results] == raw, "raw_input 必须是用户原始输入"
+        assert [r.input_kind for r in results] == ["number", "number", "name_only"]
+        # 未识别行给名称搜索引导 + 聚合页深链（Q-07）
+        assert results[2].guidance
+        assert results[2].guidance_url.startswith("/aggregate?q=")
+        # 命中/未收录行不是未识别，不应带名称搜索引导
+        assert results[0].guidance == "" and results[1].guidance == ""
 
     def test_unrecognized_keeps_order_and_kind(self) -> None:
         """混合输入：可解析项走查询，纯名称/空号按原顺序回填 unrecognized。"""

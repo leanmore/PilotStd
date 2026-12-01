@@ -707,6 +707,19 @@ otify_on_ok 可开） |
 （含「未找到/无结果/未完成/不存在」→ `not_found`，其余错误 → `site_failed`）。
 `QueryResult` 另带 `input_kind`（输入形态）与 `raw_input`（用户原文，回显/通知用）。
 
+**0.246.0 起 `input_kind`/`raw_input` 对四类结果行全部有值**（生产 v0.245 实测：输入
+`TSG 气瓶安全技术规程 23-2021` → 命中行 `standard_number=TSG 23-2021`、`result_kind=matched`，
+但 `input_kind=""`、`raw_input=""`；只有 unrecognized 行有值）。回填规则唯一实现在
+`pilotstd/query/result_meta.py`：
+
+- `ScheduledService.query_by_numbers`：按**原输入下标**回填（与 Q-02 下载目标错位修复同一
+  索引对齐思路；引擎返回对象的同一性不变）；
+- `QuerySubsystem._finalize_query`：管道查询按**条目下标**回填（长度不等时跳过，宁可缺字段也不串号；
+  管道输入来自扫描文件名，`raw_input` 回显规范编号）；
+- 未识别行（`result_kind=unrecognized`）另补 `guidance`（可读引导，i18n 键
+  `query.result.guidance.name_search`）与 `guidance_url`（聚合页深链 `/aggregate?q=<原文 URL 编码>`，
+  Q-07 名称搜索引导；命中/未收录/站点失败行这两个字段为空串）。
+
 | 类别 | 语义 | 通知动作 |
 |---|---|---|
 | `matched` | 命中 | 计入「成功」 |
@@ -721,8 +734,22 @@ otify_on_ok 可开） |
 - `stats` 新增 `unrecognized`、`failed`（原 `total/found/downloadable/not_found` 不变）；
 - `results[]` 新增 `result_kind`、`input_kind`、`raw_input`（缺省空串；`result_kind` 在 API 边界按
   `resolved_kind()` 回填，保证不出现空串）；
+- **0.246.0**：`input_kind`/`raw_input` 对 `matched`/`not_found`/`site_failed`/`unrecognized`
+  **全部结果行**有值（按原输入下标回填）；`unrecognized` 行另带 `guidance` + `guidance_url`
+  （API 边界兜底填充，保证服务层替身也满足契约）。字段样例：
+
+  ```json
+  {"standard_number": "TSG 23-2021", "result_kind": "matched",
+   "input_kind": "mixed_with_name", "raw_input": "TSG 气瓶安全技术规程 23-2021",
+   "guidance": "", "guidance_url": ""}
+  {"standard_number": "气瓶安全技术规程", "result_kind": "unrecognized",
+   "input_kind": "name_only", "raw_input": "气瓶安全技术规程",
+   "guidance": "未识别为有效标准号：请前往聚合页按名称搜索",
+   "guidance_url": "/aggregate?q=%E6%B0%94%E7%93%B6%E5%AE%89%E5%85%A8%E6%8A%80%E6%9C%AF%E8%A7%84%E7%A8%8B"}
+  ```
+
 - `name_only` 输入不再静默失败：返回 `result_kind=unrecognized` + `input_kind=name_only`，
-  前端据此提示「检查格式或使用名称搜索」。
+  前端据此提示「检查格式或使用名称搜索」并给出名称搜索深链。
 
 ## 查询通知矩阵（0.240.0）
 
@@ -739,7 +766,7 @@ otify_on_ok 可开） |
 `tests/unit/manager/facade/test_query_finalize_notifications.py`、
 `tests/integration/test_query_input_e2e.py`、`tests/unit/core/test_query_input_parse.py`。
 
-## 名称查询入口矩阵（Q-07/W-01，2026-12-01，v0.245.0）
+## 名称查询入口矩阵（Q-07/W-01，2026-12-01，v0.245.0；0.246.0 补查询页内联深链）
 
 "名称"原先分散在三处、口径互不一致（查询页只认标准号、待确认页只做逐行重查、标准状态页只有
 `name` 过滤）。现明确**信息架构**（不是新增一套名称查询实现）：
@@ -753,10 +780,14 @@ otify_on_ok 可开） |
 | 多行标准号 | 待确认页 `/pending`（`POST /api/pending/requery`） | 逐行重查 + 逐行状态 | 见 Q-08 契约 |
 | 直接下载/归档 | 标准号 → 下载 | 能力表判定 | 名称不参与下载（GB 全文按标准号） |
 
-- **遗留（有条件）**：查询页内联"按名称查询"按钮未加——`web/src/views/TaskView.vue` 有效代码行
-  463 / G-010 警告档基线 472，加按钮会触发"警告档不允许增长"门禁；需先拆分 TaskView 再补。
-  当前入口矩阵已用深链兜住跳转（`/aggregate?q=`），不阻塞名称查询可用。
-- 前端回归：`web/src/views/AggregateSearchView.test.ts`（`?q=` 深链带入并自动检索、无参数不检索）。
+- **0.246.0 已补内联入口**：查询页（`web/src/views/TaskView.vue`）接入 `NameSearchGuidance.vue`——
+  查询结果里出现 `input_kind=name_only/unrecognized` 行时，渲染「前往聚合搜索按名称查找」的
+  可点击深链 `/aggregate?q=<原始输入>`（最多 3 条、同原文去重；文案三语来自 `task.name_search.*`）。
+  为守 G-010（`TaskView.vue` 有效行 463，警告档基线 472），引导体量全部落在子组件内，TaskView 只
+  增加 2 行 import/template。
+- 前端回归：`web/src/views/AggregateSearchView.test.ts`（`?q=` 深链带入并自动检索、中文名称编码
+  解码、无参数不检索）；`web/src/components/NameSearchGuidance.test.ts`（只对未识别行、文案三语、
+  深链 URL 编码、去重上限）。
 
 ## 三入口结果判定映射（Q-10，2026-12-01，v0.245.0）
 

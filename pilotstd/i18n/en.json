@@ -1009,5 +1009,10 @@
   "notification.query.query_empty.body.unrecognized_item": "• Unrecognized: {text} (check the format or use name search)",
   "query.result.missing": "Query returned no result",
   "notification.query.batch_query_summary.body.not_found_item": "• Not found: {number}",
-  "notification.query.batch_query_summary.body.unrecognized_item": "• Unrecognized: {text} (check the format or use name search)"
+  "notification.query.batch_query_summary.body.unrecognized_item": "• Unrecognized: {text} (check the format or use name search)",
+  "query.result.guidance.name_search": "Not a valid standard number; search by name on the Aggregate Search page",
+  "notification.system.auto_backup.title.warning": "Auto backup completed with warnings",
+  "notification.system.auto_backup.body.warning": "Backup finished, but there are warnings: {reason}",
+  "notification.system.auto_backup.warning.size": "Backup file size is abnormal (unreadable or 0)",
+  "notification.system.auto_backup.warning.slow": "Backup took unusually long (over 5 minutes)"
 }

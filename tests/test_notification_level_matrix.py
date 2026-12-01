@@ -193,3 +193,15 @@ def test_event_spec_declares_all_levels(event_key: str) -> None:
     from pilotstd.core.notification.event_spec import spec_for
 
     assert set(spec_for(event_key).levels) == {"info", "warning", "error"}
+
+
+def test_auto_backup_declares_three_levels_and_payload() -> None:
+    """0.246.0：`auto_backup` 成功/告警/失败三态 ⇒ 规格必须声明完整级别闭集。
+
+    此前声明 `("info", "error")`，构建器也没有 warning 分支；告警态无法落库。
+    """
+    from pilotstd.core.notification.event_spec import spec_for
+
+    spec = spec_for("auto_backup")
+    assert set(spec.levels) == {"info", "warning", "error"}
+    assert "elapsed_ms" in spec.payload_keys

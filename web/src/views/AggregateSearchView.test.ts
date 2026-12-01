@@ -468,4 +468,15 @@ describe('AggregateSearchView 聚合搜索页', () => {
     await flushPromises()
     expect(mockedSearch).not.toHaveBeenCalled()
   })
+
+  it('Q-07 深链 q 为中文名称（URL 编码）：解码后带入并检索', async () => {
+    const name = '气瓶安全技术规程'
+    window.history.pushState({}, '', `/aggregate?q=${encodeURIComponent(name)}`)
+    mockedSearch.mockResolvedValueOnce(RESPONSE)
+    const wrapper = mountView()
+    await flushPromises()
+    expect((wrapper.find('input').element as HTMLInputElement).value).toBe(name)
+    expect(mockedSearch).toHaveBeenCalledWith(name, 6, '/aggregate')
+    window.history.pushState({}, '', '/')
+  })
 })

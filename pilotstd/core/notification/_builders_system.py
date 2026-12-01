@@ -39,6 +39,9 @@ __all__ = [
     "_build_security_login_failed_message",
 ]
 
+# 自动备份族（三态级别 + 演练委托）实现在 `_builders_auto_backup.py`（G-049 拆分）；
+# 此处再导出保持既有导入面（`_message_builders` / 测试 / 安全通知）不变。
+from ._builders_auto_backup import _build_auto_backup_message  # noqa: E402,F401
 from ._builders_system_security import (  # noqa: E402
     _build_notification_credential_changed_message,
     _build_security_login_failed_message,
@@ -103,50 +106,6 @@ def _build_archive_complete_message(data: dict) -> NotificationMessage:
         status=data.get("status", ""),
         target_id=data.get("target_id", ""),
         elapsed_ms=data.get("elapsed_ms", 0),
-    )
-
-
-def _build_auto_backup_message(data: dict) -> NotificationMessage:
-    """自动备份结果（4 段式：标题 + 元数据行（路径/大小）或错误行）。
-
-    `mode="drill"` 时是"备份可恢复性演练"结果，渲染交给
-    `_builders_backup_drill._build_backup_drill_message`（文案/级别不同）。
-    """
-    if data.get("mode") == "drill":
-        from ._builders_backup_drill import _build_backup_drill_message
-
-        return _build_backup_drill_message(data)
-    success = data.get("success", False)
-    path = data.get("backup_path", "")
-    size = data.get("size_mb", "")
-    if success:
-        blocks: list[NotificationBlock] = [
-            KeyValueBlock(key=t("notification.system.auto_backup.body.path"), value=str(path)),
-            # `size_mb` 由调度器按 `getsize()` 除以 `1024*1024` 计算，是 **float**；
-            # `KeyValueBlock.value` 声明 str 但无运行时校验，原样传入会让 Telegram 渲染器的
-            # `re.sub` 抛 `TypeError` ⇒ **整条通知投递失败**（生产 notification_log 编号 2034）。
-            KeyValueBlock(key=t("notification.system.auto_backup.body.size"), value=str(size)),
-        ]
-        return NotificationMessage(
-            title=t("notification.system.auto_backup.title.success"),
-            blocks=blocks,
-            level="info",
-            event_type="auto_backup",
-            icon="pi pi-database",
-        )
-    blocks = [
-        TextBlock(
-            text=t("notification.system.auto_backup.body.error").format(
-                err=redact_secrets(data.get("error", t("notification.common.unknown_error")))
-            )
-        )
-    ]
-    return NotificationMessage(
-        title=t("notification.system.auto_backup.title.failed"),
-        blocks=blocks,
-        level="error",
-        event_type="auto_backup",
-        icon="pi pi-database",
     )
 
 

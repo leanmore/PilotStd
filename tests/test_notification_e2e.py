@@ -316,7 +316,7 @@ TRIGGER_KEYS: dict[str, set[str]] = {
     },
     "announcement_fetch_failed": {"source", "error"},
     "replacement_not_found": {"standard_number", "standard_name", "searched_sources"},
-    "auto_backup": {"success", "backup_path", "size_mb", "error", "mode"},
+    "auto_backup": {"success", "backup_path", "size_mb", "error", "mode", "elapsed_ms"},
     "image_update_available": {"error", "old_digest", "new_digest"},
     "worker_error": {"worker", "error", "traceback"},
     "task_execution_failed": {"task_name", "error"},

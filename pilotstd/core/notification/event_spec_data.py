@@ -328,11 +328,11 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
 
     # ── 系统运维（7）──
     EventSpec(key="auto_backup", notify_event="anomaly_alert", content_type="field_list", task_kind="backup",
-        builder_ref="pilotstd.core.notification._builders_system:_build_auto_backup_message",
-        i18n_category="notification.system", default_channels=("wechat",), levels=("info", "error"),
+        builder_ref="pilotstd.core.notification._builders_auto_backup:_build_auto_backup_message",
+        i18n_category="notification.system", default_channels=("wechat",), levels=("info", "warning", "error"),
         module_key="notification.module.system", trigger_file="docker/scheduler.py", security=False,
-        payload_keys=frozenset({"mode", "backup_path", "error", "size_mb", "success"}), branch_by=None,
-        subscribable=True, aggregation="aggregate",
+        payload_keys=frozenset({"mode", "backup_path", "error", "size_mb", "success", "elapsed_ms"}),
+        branch_by=None, subscribable=True, aggregation="aggregate",
 
         verify="manual", verify_reason="time_based",
     ),
