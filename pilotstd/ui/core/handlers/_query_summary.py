@@ -35,6 +35,12 @@ from pilotstd.ui.widgets.base_dialog import BaseDialog
 
 from ....i18n import _ as tr
 from ....models import ParsedStdInfo
+from .query_result_kind_panel import build_result_kind_panel
+from .query_result_semantics import (
+    QueryResultSummary,
+    build_counts_text,
+    build_result_summary,
+)
 from .query_summary_flow_engine import QuerySummaryFlowEngine
 
 logger = logging.getLogger(__name__)
@@ -82,10 +88,26 @@ class QuerySummaryHandler:
         self._export_pending_csv_cb = export_pending_csv
         self._write_pending_to_db_cb = write_pending_to_db
         self._engine = QuerySummaryFlowEngine()
+        # B1：本次查询的逐条结果（共享四分类来源）；仅由 `set_query_results` 写入
+        self._results: list[Any] = []
         # 汇总弹窗临时状态
         self._summary_sections: dict[str, QFrame] = {}
         self._summary_container_layout: QVBoxLayout | None = None
         self._summary_total_label: QLabel | None = None
+
+    # ── 四分类结果（B1）──────────────────────────────────────
+
+    def set_query_results(self, results: list[Any] | None) -> None:
+        """记录本次查询的逐条结果，供汇总弹窗按共享四分类口径展示。
+
+        必须在 `show_query_summary()` 之前调用（`QueryUIHandler.on_query_finished`
+        已接线）；旧路径（待确认对话等）不提供结果时汇总保持原有分桶展示。
+        """
+        self._results = [result for result in (results or []) if result is not None]
+
+    def build_result_summary(self) -> QueryResultSummary:
+        """按共享口径构建四分类汇总（计数 = `BatchQueryStats.from_results`）。"""
+        return build_result_summary(self._results)
 
     # _—将解析结果按_分桶
     def build_buckets(self) -> dict[str, list[Any]]:
@@ -250,8 +272,14 @@ class QuerySummaryHandler:
 
     # ── 汇总弹窗构建与销毁 ──
 
-    def build_summary_dialog(self, buckets: dict, total: int, has_download: bool) -> BaseDialog:
-        """构建分栏式汇总弹窗。"""
+    def build_summary_dialog(
+        self,
+        buckets: dict,
+        total: int,
+        has_download: bool,
+        result_summary: QueryResultSummary | None = None,
+    ) -> BaseDialog:
+        """构建分栏式汇总弹窗（B1：顶部追加四分类计数/失败原因/名称引导面板）。"""
         section_order = ["organize", "normalize", "expire", "pending", "manual_download", "download"]
         self._summary_sections = {}
 
@@ -266,6 +294,10 @@ class QuerySummaryHandler:
         font.setPointSize(11)
         self._summary_total_label.setFont(font)
         main_layout.addWidget(self._summary_total_label)
+
+        if result_summary is not None:
+            # 四分类汇总（成功/未收录/未识别/站点失败 + 站点失败原因 + 名称搜索引导）
+            main_layout.addWidget(build_result_kind_panel(result_summary, dlg))
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -317,6 +349,9 @@ class QuerySummaryHandler:
         if not self._parsed_results:
             return
         total = len(self._parsed_results)
+        # B1：逐条结果由 `set_query_results()` 提供（on_query_finished 接线）；
+        # 待确认对话等旧路径没有 QueryResult 时不追加四分类面板，保持既有展示。
+        result_summary = self.build_result_summary() if self._results else None
 
         pending = [p for p in self._parsed_results if p.next_action == "pending"]
         if pending:
@@ -331,6 +366,9 @@ class QuerySummaryHandler:
 
         buckets = self.build_buckets()
         summary = self._engine.build_summary_message(buckets, total)
+        if result_summary is not None:
+            # 托盘正文空间有限：本次查询优先展示四分类计数（同一共享口径）
+            summary = build_counts_text(result_summary)
         NotifyService.get().show(tr("query_toast_title"), summary)
 
         # 检查__（需要调用才能得到布尔值）
@@ -338,7 +376,7 @@ class QuerySummaryHandler:
             return
 
         has_download = len(buckets.get("download", [])) > 0
-        dlg = self.build_summary_dialog(buckets, total, has_download)
+        dlg = self.build_summary_dialog(buckets, total, has_download, result_summary)
         dlg.exec()
 
         self._summary_sections = {}

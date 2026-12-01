@@ -27,6 +27,19 @@
 > `tests/test_task.py`。`pytest tests/gui` 全量 **1161 passed（4m40s）**，基线 1133；净增 28 例
 > （含删除/改写 5 例后）。相关后端套件（facade/organize/task）全绿。
 
+> **2026-12-02 增量（Win B1 查询语义对齐，v0.250.0）**：新增 **4 个测试文件 / 34 例**——
+> `tests/gui/test_query_result_semantics.py`（22 例：四分类标签/共享计数/文案/tooltip/引导/三语键）、
+> `tests/gui/test_query_four_kinds_ui.py`（2 例：mock manager 返回 4 类结果 → 表格工作状态/输入形态/
+> tooltip + 汇总面板计数/失败原因/名称引导）、
+> `tests/gui/test_scan_input_tolerance_and_state.py`（3 例：名称+编号混输单文件扫描、扫描后
+> file_index 无记录（BUG-7）、待确认 CSV 容错）、
+> `tests/unit/scan/parser/test_tolerant_input.py`（7 例：混输/噪声前缀/纯编号/编号后名称/纯名称）。
+> 另扩写：`tests/gui/test_query_flow_engine.py`（+3 四类工作状态/输入形态/名称回显）、
+> `tests/gui/test_table.py`（11 列）、`tests/gui/test_query.py`（四分类工作状态断言）、
+> `tests/gui/test_coverage_queries.py` / `test_main_window_core.py`（旧 MagicMock 补显式 result_kind）。
+> `pytest tests/gui` 全量 **1191 passed**（基线 1161，净 +30 例：4 个新文件 34 例中含 7 例
+> 后端解析器用例，不计入 GUI 套件）；相关后端（manager/query-input/parser/scan）全绿。
+
 > **2026-12-01 增量（颗粒度批次5收口，v0.245.0）**：后端新增 **4 个测试文件 / 24 例**——
 > `tests/test_granularity_batch5_closure.py`（10 例跨模块收口回归：输入形态矩阵/四分类/
 > body 契约+失败级别/逐条 partial/管道 partial+reason/聚合能力同源）、

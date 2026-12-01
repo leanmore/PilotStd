@@ -40,6 +40,7 @@ def test_on_query_result_ready_populates_table(window, qtbot):
     mock_result.responsible_dept = "国家标准化管理委员会"
     mock_result.is_adopted = False
     mock_result.is_downloadable = True
+    mock_result.result_kind = "matched"
 
     window._on_query_result_ready(0, mock_result)
 
@@ -72,6 +73,7 @@ def test_on_query_result_ready_website_no_category(window, qtbot):
     mock_result.responsible_dept = "网站无此分类"
     mock_result.is_adopted = False
     mock_result.is_downloadable = True
+    mock_result.result_kind = "matched"
 
     window._on_query_result_ready(0, mock_result)
     table = window.work_table
@@ -101,6 +103,7 @@ def test_on_query_result_ready_status_colors(window, qtbot):
     mock_result.responsible_dept = ""
     mock_result.is_adopted = False
     mock_result.is_downloadable = True
+    mock_result.result_kind = "matched"
     window._on_query_result_ready(0, mock_result)
     assert window.work_table.item(0, 4).foreground().color() == Qt.GlobalColor.darkGreen
 

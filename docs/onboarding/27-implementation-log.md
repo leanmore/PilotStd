@@ -2298,3 +2298,39 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   ③ 下载 `download_batch` 路径的 `skipped_adopted` 不区分已存在/采标（引擎在 `pilotstd/download/`，
   超出本 lane 允许改动范围，已在 08/26 登记）；④ BUG-2 手工验收（切四主题看按钮/表格/弹窗）需在
   Win 真机/打包版复核，本 lane 以 GUI 单测 + offscreen 构造覆盖。
+
+### v0.250.0 Win B1 查询语义对齐（2026-12-02）
+
+- **依据**：`docs/plans/2026-12-01-win-crossplatform-alignment-whitepaper.md` §十二 B1；
+  `docs/plans/2026-12-01-win-web-alignment-assessment.md` §二（查询四分类 P0、输入容错 P1）与
+  §九 BUG-7；已查阅 `docs/onboarding/08-known-boundaries.md`、`26-fix-dossiers.md`、
+  `docs/architecture/modules/ui.md`、`parser.md`、`scan.md`、`docs/architecture/modules/query.md`
+  （共享四分类/元数据契约）、`pilotstd/query/result_meta.py`、`pilotstd/core/query_input.py`。
+- **改动**（只改 `pilotstd/ui/`、`pilotstd/scan/parser/`（容错接线处）、`tests/`、`docs/`、
+  VERSION/CHANGELOG 与 i18n 三语；不改 docker/web/.github/core/notification/monitor/download）：
+  1. **四分类消费**：新增 `ui/core/handlers/query_result_semantics.py`（零 Qt，只读
+     `resolved_kind()`/`BatchQueryStats.from_results()` 并翻译 i18n）与
+     `query_result_kind_panel.py`（汇总面板：四类计数/站点失败原因/未识别引导+占位说明）；
+     工作状态列四分类文案 + 新增第 11 列「输入形态」+ 两列 tooltip（分类/输入形态/原始输入/
+     失败原因/名称引导）；`QueryUIHandler.on_query_finished` → `set_query_results()`，汇总弹窗
+     追加四分类面板，托盘正文优先四类计数。
+  2. **输入容错**：`scan/parser/StandardParser.parse()` 严格通道失败后回退
+     `core/std_utils.parse_std_number`（0.241 唯一实现）；命中用规范编号构建 `ParsedStdInfo`，
+     原文件名保留在 `raw_filename`/`source_name` 供展示；Win 单文件扫描与待确认 CSV 两条链生效；
+     表格名称列为空时回显 `source_name`。
+  3. **BUG-7**：删除 `ScanUIHandler._scan_single_file` 扫描期 `upsert_file_index(..., 现行)`，
+     file_index 单一写点归 organizer。
+- **测试**：新增 `tests/gui/test_query_result_semantics.py`（22 例）、
+  `tests/gui/test_query_four_kinds_ui.py`（2 例：mock manager 返回 4 类结果 → 表格/汇总）、
+  `tests/unit/scan/parser/test_tolerant_input.py`（7 例）、
+  `tests/gui/test_scan_input_tolerance_and_state.py`（3 例：混输扫描/无索引写入/CSV 容错）；
+  扩写 `tests/gui/test_query_flow_engine.py`（四类工作状态/输入形态/名称回显）、
+  `tests/gui/test_table.py`（11 列）、`tests/gui/test_query.py`（工作状态改四分类断言）、
+  `tests/gui/test_coverage_queries.py` / `test_main_window_core.py`（旧 MagicMock 补显式
+  `result_kind`，避免替身自证分类）。i18n 三语新增 24 键（`query.result.kind.*` /
+  `query.input.kind.*` / tooltip / 汇总 / `col_input_kind` / `failure_reason_unknown`）。
+- **门禁**：见本批 CHANGELOG 的 Tests/Docs 与 `check_all.sh --fast --guards --local` / `--ci` 结果；
+  ruff/mypy/docs_drift/G-010/G-013/G-031/G-047/G-052/G-055 同批核对。
+- **遗留/风险**：聚合搜索窗口（名称查询）属 B2，未做；guidance 入口以汇总面板可见文字 +
+  行 tooltip 呈现（不新开窗口）；解析器容错是共享层变更，Web 扫描/公告附件同链路受益，
+  语义不变仅扩大可识别文件名集合。

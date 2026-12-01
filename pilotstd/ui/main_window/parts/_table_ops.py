@@ -233,17 +233,22 @@ def _add_table_row(self, update: RowUpdate) -> None:
     self.work_table.insertRow(row)
     width = max(2, len(str(update.total))) if update.total else max(2, len(str(update.seq)))
     std_num = update.parsed.get_full_number()
+    # 名称缺失时回显扫描保留的原串（如 `TSG 气瓶安全技术规程 23-2021`，B1 输入容错），
+    # 避免名称+编号混输文件名在表格里只剩规范编号、看不到用户原串。
+    std_name = update.std_name_override or update.parsed.std_name or getattr(update.parsed, "source_name", "")
     items = [
         QTableWidgetItem(f"{update.seq:0{width}d}"),
         QTableWidgetItem(update.work_status),
         QTableWidgetItem(std_num),
-        QTableWidgetItem(update.std_name_override or update.parsed.std_name),
+        QTableWidgetItem(std_name),
         QTableWidgetItem(update.effect_status),
         QTableWidgetItem(getattr(update.parsed, "found_replaces", "")),
         QTableWidgetItem(update.publish_date),
         QTableWidgetItem(update.implement_date),
         QTableWidgetItem(update.responsible_dept),
         QTableWidgetItem("采标" if update.is_adopted else ""),
+        # B1 输入形态列：初始为空，查询结果到达时由 QueryUIHandler 写入
+        QTableWidgetItem(""),
     ]
     for c, item in enumerate(items):
         item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)

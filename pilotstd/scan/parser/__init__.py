@@ -244,6 +244,12 @@ class StandardParser:
             if result is not None:
                 return result
 
+        # B1（0.250.0，Win 输入容错）：严格通道全部失败后，复用 `parse_std_number` 的
+        # 混输容错兜底（`TSG 气瓶安全技术规程 23-2021.pdf` 这类「名称+编号」文件名）。
+        tolerant = self._parse_tolerant_number(cleaned, os.path.splitext(filename)[0])
+        if tolerant is not None:
+            return self._enrich_and_finalize(tolerant, raw_ext, language, filename, "tolerant")
+
         # A-9：统一失败日志为四段键值（与项目既有 "xxx失败: key=%s" 风格一致，见
         # announcement/base.py、core/audit.py、core/cache_manager.py），便于 grep 与排障。
         self.log.info(
@@ -254,6 +260,54 @@ class StandardParser:
             f"{len(channels)}_matchers",
         )
         return None
+
+    def _normalize_logical_code(self, raw_code: str) -> str:
+        """把 `parse_std_number` 的 `raw_code` 归一为解析器既有 `logical_code` 口径。
+
+        `parse_std_number` 返回 `GB/T` / `DB35/T` 这类带斜杠原形，而解析器内部代号表
+        以去斜杠形态为键（`GBT → GB/T`）；两者都查不到时保留原形（如 `TSG`）。
+        """
+        compact = raw_code.replace(" ", "").replace("/", "")
+        return self.code_mapping.get(compact) or self.code_mapping.get(raw_code) or raw_code
+
+    def _parse_tolerant_number(self, text: str, raw_base: str = "") -> Optional[ParsedStdInfo]:
+        """名称+编号混输容错兜底：严格通道失败后按 0.241 语义抽取内嵌编号。
+
+        - 只调用 `pilotstd.core.std_utils.parse_std_number`（唯一容错实现），解析器
+          不另写正则；命中后用规范编号构造 `ParsedStdInfo`（后续查询直接用规范编号）。
+        - `raw_filename` / `source_name` 保留扫描到的原始文件名（不含扩展名），
+          供表格/索引展示「原串」，不把混输串当标准名写入 `std_name`。
+        - 纯名称/纯数字等无法抽取编号的输入仍返回 `None`，既有失败行为不变。
+        """
+        if not text:
+            return None
+        from ...core.std_utils import parse_std_number
+
+        parsed = parse_std_number(text)
+        if not parsed:
+            return None
+        raw_code = str(parsed.get("raw_code") or parsed.get("code") or "").strip()
+        number = parsed.get("number")
+        year = int(parsed.get("year") or 0)
+        if not raw_code or not isinstance(number, int) or number <= 0:
+            return None
+        info = self._core.build_result(
+            text,
+            len(text),  # 名称在编号之前/之外时没有可提取的尾部名称
+            self._normalize_logical_code(raw_code),
+            number,
+            parsed.get("part"),
+            year,
+            num_prefix=str(parsed.get("num_prefix") or ""),
+            num_suffix=str(parsed.get("num_suffix") or ""),
+            raw_number=str(number),
+        )
+        if info is None:
+            return None
+        if raw_base:
+            info.raw_filename = raw_base
+            info.source_name = raw_base
+        return info
 
     def _classify_code(self, logical_code: str) -> str:
         """按标准代号返回分类: domestic / iso_iec / foreign / unknown。

@@ -112,3 +112,17 @@ pilotstd/scan/
 **已知边界**：`year=0` 记录进入归档后仍需下游按「无年份」展示/去重；国内标准仍不接受无年份。
 
 回归：`tests/unit/scan/parser/test_no_year_and_series.py`、`tests/unit/scan/test_parser_failure_log.py`。
+
+## 名称+编号混输容错（2026-12-02，v0.250.0，Win B1）
+
+扫描链（`ScanHandler.scan_directory` / `scan_directory_stream` → `parser.parse`）与
+`ScanFlowEngine.parse_filename_to_std` 共用 `pilotstd/scan/parser/StandardParser`。B1 起该
+解析器在严格通道失败后回退 `core/std_utils.parse_std_number` 抽取内嵌编号，因此：
+
+- 「名称+编号」文件名（`TSG 气瓶安全技术规程 23-2021.pdf`）可被目录扫描/单文件扫描识别，
+  规范编号进入查询链；解析器详情与边界见 [parser.md](parser.md) 同名章节；
+- **扫描期不写 `file_index`**：单文件扫描路径已删除 `status=现行` 的 upsert（Win B1 / BUG-7），
+  扫描只登记工作区；`file_index` 由 organizer 在归档/查询结果到达后按真实状态写入
+  （与 Web 扫描端点「不写 file_index」口径一致）；
+- **回归**：`tests/gui/test_scan_input_tolerance_and_state.py`（混输单文件扫描 + 扫描后
+  file_index 无记录）、`tests/unit/scan/parser/test_tolerant_input.py`。

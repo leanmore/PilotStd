@@ -1,4 +1,65 @@
 # CHANGELOG
+## v0.250.0 (2026-12-02)
+
+Win 现代化 **B1 查询语义对齐**：Win 消费共享查询四分类 + 输入容错接入解析链 + BUG-7 扫描期
+`file_index` 写点收敛。依据 `docs/plans/2026-12-01-win-crossplatform-alignment-whitepaper.md`
+§十二 B1 与 `docs/plans/2026-12-01-win-web-alignment-assessment.md` §二/§九；无 schema/迁移，
+不改 Web/docker，不重新实现共享分类。
+
+### Added
+- **feat(gui) Win 查询结果四分类消费（P0）**：新增 `pilotstd/ui/core/handlers/query_result_semantics.py`
+  （零 Qt）——分类只读共享 `QueryResult.resolved_kind()`、计数只读 `BatchQueryStats.from_results()`
+  （唯一口径），仅把 `result_kind`/`input_kind` 翻译为三语文案；新增
+  `query_result_kind_panel.py` 构建汇总面板。工作表格「工作状态」列按四分类显示
+  （命中仍为 `已查询(站点)`；未收录/未识别/站点失败显示分类名，站点失败不再折叠进「待确认」），
+  新增第 11 列「输入形态」（number/mixed_with_name/name_only/unrecognized 的中文名），
+  「工作状态」「输入形态」两列 tooltip 展示分类、输入形态、原始输入、站点失败原因与未识别
+  名称搜索引导。查询汇总弹窗顶部新增「查询结果分类」面板：四类计数（复用共享通知模板
+  `notification.query.batch_query_summary.body.stats`）、站点失败单列（编号/站点/原因）、
+  未识别单列（原文/`guidance` 引导）+「聚合搜索窗口后续版本提供」占位说明（B2 前不新开窗口）；
+  `QueryUIHandler.on_query_finished` 把逐条结果交给 `QuerySummaryHandler.set_query_results()`。
+  待确认对话等旧路径没有 `QueryResult` 时不加面板，既有 7 桶分栏不变。i18n 三语新增 24 键。
+
+### Fixed
+- **fix(parser) Win 名称+编号混输文件名解析失败（P1）**：`StandardParser.parse()` 的 9 条严格
+  通道全部失败后，回退 `core/std_utils.parse_std_number`（0.241 唯一容错实现，不新增第二套
+  语法）：`TSG 气瓶安全技术规程 23-2021.pdf` → 规范编号 `TSG 23-2021`；命中后
+  `raw_filename`/`source_name` 保留原文件名供展示、`std_name` 不写混输串；纯编号/名称-only
+  既有行为不变。Win 单文件扫描（`ScanFlowEngine.parse_filename_to_std` →
+  `mgr.parse_standard_number`）与待确认 CSV（`QueryFlowEngine.parse_csv_content`）两条链生效；
+  表格名称列为空时回显扫描原串（`parsed.source_name`）。共享解析器变更，Web 扫描/公告附件
+  同链路受益（语义不变，仅扩大可识别文件名集合）。
+- **fix(gui) 单文件扫描即写 `file_index=现行`（P3，BUG-7）**：`ScanUIHandler._scan_single_file`
+  扫描成功即 `upsert_file_index(..., status=现行)`，但此时尚未查询有效性 = 伪造事实。
+  删除扫描期写入（扫描只登记工作区）；`file_index` 单一写点归 organizer，查询/归档结果到达后
+  按真实状态写入（B0 的 BUG-6 已收口）。
+
+### Tests
+- 新增 `tests/gui/test_query_result_semantics.py`（22 例：四分类/输入形态标签、共享计数口径、
+  工作状态、tooltip、失败原因/名称引导、三语键完整性）；
+  `tests/gui/test_query_four_kinds_ui.py`（2 例：mock manager 返回 4 类结果 → 表格四类工作状态 +
+  输入形态列 + tooltip，汇总面板计数/站点失败原因/未识别引导/占位说明）；
+  `tests/gui/test_scan_input_tolerance_and_state.py`（3 例：名称+编号混输单文件扫描、扫描后
+  `file_index` 无记录、待确认 CSV 容错）；
+  `tests/unit/scan/parser/test_tolerant_input.py`（7 例：混输/噪声前缀/纯编号/编号后名称/纯名称保持 None）。
+- 扩写：`tests/gui/test_query_flow_engine.py`（四类工作状态/输入形态列/名称原串回显）、
+  `tests/gui/test_table.py`（11 列）、`tests/gui/test_query.py`（工作状态改四分类断言）、
+  `tests/gui/test_coverage_queries.py` / `test_main_window_core.py`（旧 MagicMock 补显式
+  `result_kind`，避免 UI 替身自行“分类”）。
+- 全量 `pytest tests/gui` **1191 passed**（基线 1161）；相关后端（manager/query-input/parser/scan）
+  全绿。
+
+### Docs
+- `docs/architecture/modules/ui.md`：新增「Win B1 查询语义对齐」小节（四分类消费/输入形态列/
+  汇总面板/容错展示/BUG-7 写点收敛）。
+- `docs/architecture/modules/parser.md`：新增「名称+编号混输容错兜底」小节（接入口/展示字段/边界）。
+- `docs/architecture/modules/scan.md`：扫描链容错与「扫描期不写 file_index」口径。
+- `docs/onboarding/08-known-boundaries.md`：登记四分类只消费不重判、名称引导仅提示（B2 前）、
+  容错边界、扫描索引边界。
+- `docs/onboarding/26-fix-dossiers.md`：D-16 Win B1 三条修复的根因/修法/回归/回滚/遗留。
+- `docs/onboarding/27-implementation-log.md`：本批实施记录与遗留风险。
+- `docs/testing/testing-baseline.md`：测试增量记录。
+
 ## v0.249.0 (2026-12-01)
 
 Win 现代化 **B0 热修**：五个真实 bug（依据 `docs/plans/2026-12-01-win-web-alignment-assessment.md` §九），无 schema/迁移变更，不改 Web/docker。

@@ -755,3 +755,30 @@ check-run 注解只有测试名（`::error title=Pytest failure::<nodeid>`），
 令牌化留待 B5；回执文本仍是文本契约（机器键化留待 B3 逐条状态接线）；下载 `download_batch`
 路径（`download_by_numbers`）因引擎 `_collect_batch_stats` 只在 `pilotstd/download/` 内，
 本批未改（受改动范围约束），其 `skippedAdopted` 统计仍不区分已存在/采标。
+
+## D-16 Win B1 查询语义对齐（v0.250.0，2026-12-02）
+
+**来源**：`docs/plans/2026-12-01-win-crossplatform-alignment-whitepaper.md` §十二 B1；
+`docs/plans/2026-12-01-win-web-alignment-assessment.md` §二 2.1/2.2、§九 BUG-7。
+**范围**：Win 消费共享四分类 + 输入容错接入解析链 + 扫描期索引写点收敛；不改 Web/docker、
+不改共享分类实现、无 schema/迁移。
+
+| # | 现象（用户可见） | 根因（证据） | 修法 |
+|---|---|---|---|
+| 1 | Win 查询完成只看到「已查询/空白」；站点网络失败被折叠进「待确认」且无原因；看不到输入形态/原始输入 | `_query.py::on_query_result_ready` 只写 9 个单元格，不读共享 `result_kind/input_kind/raw_input/guidance`；汇总按 `next_action` 7 桶，`effect_status` 为空的路由进 pending | 新增 `query_result_semantics.py`（分类/计数只消费共享 `resolved_kind()` + `BatchQueryStats.from_results()`）；工作状态列按四分类显示、新增「输入形态」列、两列 tooltip 带原始输入/原因/引导；汇总弹窗顶部四类计数 + 站点失败单列原因 + 未识别单列引导 + B2 占位说明；`on_query_finished` 把结果交给 `QuerySummaryHandler.set_query_results()` |
+| 2 | 名称+编号混输文件名（`TSG 气瓶安全技术规程 23-2021.pdf`）扫描静默丢；CSV 同形态行进失败清单 | Win 解析链走 `StandardParser.parse`（严格通道要求代号紧邻编号），0.241 容错只在 `std_utils.parse_std_number` | `StandardParser.parse()` 严格通道全失败后回退 `parse_std_number`（唯一实现），命中用规范编号构建 `ParsedStdInfo`；`raw_filename`/`source_name` 保留原串供展示，`std_name` 不写混输串；纯编号/名称-only 行为不变 |
+| 3 | 单文件扫描后 `file_index` 被写成「现行」，但尚未查询有效性；后续查询失败/未归档时留下错误状态 | `_scan.py::_scan_single_file` 扫描成功即 `upsert_file_index(..., Status.ACTIVE)`（P3，BUG-7） | 删除扫描期写入；file_index 单一写点归 organizer（查询/归档结果到达后按真实状态写入，B0/BUG-6 已收口）；扫描只登记工作区 |
+
+**回归**：`tests/gui/test_query_result_semantics.py`（四分类/计数/文案/tooltip/三语键）、
+`tests/gui/test_query_four_kinds_ui.py`（mock manager 返回 4 类结果 → 表格/汇总）、
+`tests/unit/scan/parser/test_tolerant_input.py`、`tests/gui/test_scan_input_tolerance_and_state.py`
+（单文件扫描/CSV 容错 + 扫描后 file_index 无记录）、`tests/gui/test_query_flow_engine.py`
+（四类工作状态 + 输入形态列）、`tests/gui/test_table.py`（11 列）。
+
+**回滚**：三个改动可分别 revert；新增 `query_result_semantics.py` / `query_result_kind_panel.py`
+为叶子模块；列新增是纯增量（`_add_table_row` 补空单元格），无 schema/迁移。
+
+**遗留**：① 聚合搜索窗口（名称查询入口）属 B2，本批只给文字引导与占位说明，不新开窗口；
+② 名称列在网站未返回名称时回显扫描原串（`source_name`），若上游解析器未来补名称提取可去掉；
+③ 查询汇总的空桶（归档/下载等 next_action 分栏）与四分类面板并存，后者不替代前者；
+④ mock 环境下个别行可能停留在「查询中...」（既有后端链路问题，非本批引入）。

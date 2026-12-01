@@ -272,7 +272,8 @@ def _setup_work_table(self) -> None:
     header = self.work_table.horizontalHeader()
     for c in range(len(WORK_COLUMNS)):
         header.setSectionResizeMode(c, QHeaderView.ResizeMode.Interactive)
-    header.setSectionResizeMode(9, QHeaderView.ResizeMode.Stretch)
+    # 最后一列（B1 起为「输入形态」）拉伸填满剩余宽度
+    header.setSectionResizeMode(len(WORK_COLUMNS) - 1, QHeaderView.ResizeMode.Stretch)
     self._col_specs = {
         0: (34, 34),
         1: (54, 54),
@@ -284,6 +285,7 @@ def _setup_work_table(self) -> None:
         7: (60, 60),
         8: (65, 65),
         9: (34, 34),
+        10: (70, 30),
     }
     self.work_table.horizontalHeader().setMinimumSectionSize(30)
     for c, (w, mn) in self._col_specs.items():

@@ -15,6 +15,7 @@ import pytest
 from pilotstd.core.status import Status
 from pilotstd.models import ParsedStdInfo
 from pilotstd.ui.core.handlers.query_flow_engine import QueryFlowEngine
+from pilotstd.ui.table_constants import COL_INPUT_KIND
 
 # ── 测试辅助 ─────────────────────────────────────────────────
 
@@ -32,6 +33,12 @@ class _MockResult:
     is_adopted: bool = False
     is_downloadable: bool = True
     source_site: str = "mock"
+    # B1：工作状态/输入形态消费共享四分类字段（不再靠 UI 猜类别）
+    result_kind: str = "matched"
+    input_kind: str = ""
+    raw_input: str = ""
+    error_message: str = ""
+    guidance: str = ""
 
 
 def _make_parsed(logical_code: str = "GB/T", number: int = 1, year: int = 2020) -> ParsedStdInfo:
@@ -221,6 +228,43 @@ class TestBuildResultCells:
         parsed.std_name = "备选名称"
         cells = engine.build_result_cells(result, parsed, "mock")
         assert cells[1] == (3, "备选名称")
+
+    # ── B1：四分类工作状态 + 输入形态列（消费共享语义，不重新分类）──────
+
+    def test_four_kind_work_status(self, engine):
+        """四分类 → 工作状态文本：命中保持既有「已查询(站点)」，其余显示分类名。"""
+        parsed = _make_parsed()
+        cases = [
+            (_MockResult(result_kind="matched", source_site="mock"), "已查询(mock)"),
+            (_MockResult(result_kind="not_found"), "未收录"),
+            (_MockResult(result_kind="unrecognized", input_kind="name_only"), "未识别"),
+            (_MockResult(result_kind="site_failed", error_message="连接超时"), "站点失败"),
+        ]
+        for result, expected in cases:
+            cells = dict(engine.build_result_cells(result, parsed, result.source_site))
+            assert cells[1] == expected, result.result_kind
+
+    def test_input_kind_column(self, engine):
+        """输入形态列：number/mixed_with_name/name_only/unrecognized → 三语文案。"""
+        parsed = _make_parsed()
+        expected = {
+            "number": "编号",
+            "mixed_with_name": "名称+编号",
+            "name_only": "纯名称",
+            "unrecognized": "未识别",
+            "": "",
+        }
+        for kind, label in expected.items():
+            cells = dict(engine.build_result_cells(_MockResult(input_kind=kind), parsed, "mock"))
+            assert cells[COL_INPUT_KIND] == label, kind
+
+    def test_name_falls_back_to_scan_source_name(self, engine):
+        """网站未返回名称时回显扫描保留的原串（名称+编号混输文件名，B1 输入容错）。"""
+        parsed = _make_parsed()
+        parsed.std_name = ""
+        parsed.source_name = "TSG 气瓶安全技术规程 23-2021"
+        cells = dict(engine.build_result_cells(_MockResult(standard_name=""), parsed, "mock"))
+        assert cells[3] == "TSG 气瓶安全技术规程 23-2021"
 
 
 # ════════════════════════════════════════════════════════════════

@@ -17,6 +17,8 @@ from pilotstd.core.status import Status
 
 from ....i18n import _ as tr
 from ....models import ParsedStdInfo
+from ...table_constants import COL_INPUT_KIND
+from .query_result_semantics import input_kind_label, work_status_text
 
 logger = logging.getLogger(__name__)
 
@@ -99,19 +101,24 @@ class QueryFlowEngine:
         """将 QueryResult + ParsedStdInfo 转换为表格单元格列表 [(col, text), ...]。
 
         字段映射：
-          col1 → 工作状态, col3 → 标准名称, col4 → 生效状态,
-          col5 → 替代标准, col6 → 发布日期, col7 → 实施日期,
-          col8 → 归口单位, col9 → 采标标记
+          col1 → 工作状态（四分类文案）, col3 → 标准名称（名称缺失时回显扫描原串）,
+          col4 → 生效状态, col5 → 替代标准, col6 → 发布日期, col7 → 实施日期,
+          col8 → 归口单位, col9 → 采标标记, col10 → 输入形态（B1 新增）
+
+        四分类/输入形态均消费共享语义（`query_result_semantics`），本函数不重新分类。
+        `parsed.source_name` 是扫描解析时保留的原文件名/原串（B1 输入容错），
+        网站未返回名称时用它回显，避免行看起来“没有名称”。
         """
         return [
-            (1, f"已查询({source_label})"),
-            (3, result.standard_name or parsed.std_name),
+            (1, work_status_text(result, source_label)),
+            (3, result.standard_name or parsed.std_name or getattr(parsed, "source_name", "")),
             (4, result.status),
             (5, result.replaces if result.replaces != _WEBSITE_NO_CATEGORY else ""),
             (6, result.publish_date if result.publish_date != _WEBSITE_NO_CATEGORY else ""),
             (7, result.implementation_date if result.implementation_date != _WEBSITE_NO_CATEGORY else ""),
             (8, result.responsible_dept if result.responsible_dept != _WEBSITE_NO_CATEGORY else ""),
             (9, "采标" if result.is_adopted else ""),
+            (COL_INPUT_KIND, input_kind_label(result)),
         ]
 
     @staticmethod

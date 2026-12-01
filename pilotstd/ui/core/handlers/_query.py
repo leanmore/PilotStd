@@ -28,11 +28,13 @@ from ....i18n import _ as tr
 from ....models import ParsedStdInfo
 from ...pending_query_dialog import PendingQueryDialog
 from ...qt_lifecycle import is_qt_alive, stop_worker_gracefully
+from ...table_constants import COL_INPUT_KIND
 from ...widgets.base_dialog import BaseDialog
 from ..event_bus import EventBus
 from ._query_summary import QuerySummaryHandler
 from .protocols import IQueryDependencies, QueryCallbacks
 from .query_flow_engine import QueryFlowEngine
+from .query_result_semantics import build_cell_tooltip
 
 logger = logging.getLogger(__name__)
 
@@ -167,6 +169,8 @@ class QueryUIHandler:
                 return  # 窗口已销毁：跳过进度条与汇总弹窗，避免访问已删除控件
             if self._force_finish_progress:
                 self._force_finish_progress()
+            # B1：把逐条结果交给汇总处理器，按共享四分类口径展示计数/失败原因/名称引导
+            self._summary.set_query_results(_results or [])
             self._publish_event("query.finished", {"count": len(_results) if _results else 0})
             self.show_query_summary()
 
@@ -208,13 +212,19 @@ class QueryUIHandler:
             return
         wt = self._deps.table.get_work_table()
 
-        # 纯逻辑：构建单元格列表
+        # 纯逻辑：构建单元格列表（含四分类工作状态、输入形态列）
         cells = self._engine.build_result_cells(result, parsed, source_label)
+        tooltip = build_cell_tooltip(result)
         for col, text in cells:
             if text:
                 item = wt.item(row, col) or None
                 if item:
                     item.setText(str(text))
+        # 原始输入/失败原因/名称引导悬浮提示挂在「工作状态」「输入形态」两列（B1）
+        for col in (1, COL_INPUT_KIND):
+            item = wt.item(row, col)
+            if item is not None:
+                item.setToolTip(tooltip)
 
         # 纯逻辑：确定状态颜色→负责界面框架着色
         status_item = wt.item(row, 4)

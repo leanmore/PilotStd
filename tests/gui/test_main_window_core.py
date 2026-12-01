@@ -324,6 +324,7 @@ def test_on_query_result_ready_updates_table(window, qtbot):
     mock_result.is_adopted = False
     mock_result.is_downloadable = True
     mock_result.source_site = "njbz365"
+    mock_result.result_kind = "matched"
 
     window._on_query_result_ready(0, mock_result)
     # 不抛异常即通过

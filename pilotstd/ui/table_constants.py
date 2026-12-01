@@ -12,6 +12,8 @@ WORK_COLUMNS = [
     "实施日期",
     "发布部门",
     "采标",
+    # 数据键用英文（仅作导出/行字典键），展示名走 `col_input_kind` 三语文案
+    "input_kind",
 ]
 WORK_COLUMN_KEYS = [
     "col_seq",
@@ -24,5 +26,8 @@ WORK_COLUMN_KEYS = [
     "col_impl_date",
     "col_responsible_dept",
     "col_adopted",
+    "col_input_kind",
 ]
-TOGGLEABLE_COLS = [4, 5, 6, 7, 8, 9]
+TOGGLEABLE_COLS = [4, 5, 6, 7, 8, 9, 10]
+# 「输入形态」列下标（B1）：number/mixed_with_name/name_only/unrecognized 的三语文案
+COL_INPUT_KIND = 10
