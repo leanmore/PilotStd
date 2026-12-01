@@ -148,5 +148,6 @@ def _retranslate_ui(self) -> None:
         _("col_impl_date"),
         _("col_responsible_dept"),
         _("col_adopted"),
+        _("col_input_kind"),
     ]
     self.work_table.setHorizontalHeaderLabels(cols)

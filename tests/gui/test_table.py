@@ -6,17 +6,22 @@ root_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 if root_dir not in sys.path:
     sys.path.insert(0, root_dir)
 
-from pilotstd.ui.table_constants import WORK_COLUMNS
+from pilotstd.i18n import _
+from pilotstd.ui.table_constants import WORK_COLUMN_KEYS, WORK_COLUMNS
 
 
 def test_table_has_all_columns(window):
-    """表格应有全部 10 列且列头正确。"""
+    """表格应有全部 11 列（B1 新增「输入形态」）且列头与三语键一致。
+
+    列头文案走 i18n 键（`WORK_COLUMN_KEYS`）；`WORK_COLUMNS` 是导出/行字典的
+    数据键（B1 新增列为英文 `input_kind`，避免新增写死中文触发 G-047）。
+    """
     table = window.work_table
-    assert table.columnCount() == 10
-    for i, name in enumerate(WORK_COLUMNS):
+    assert table.columnCount() == len(WORK_COLUMNS) == 11
+    for i, key in enumerate(WORK_COLUMN_KEYS):
         item = table.horizontalHeaderItem(i)
         assert item is not None
-        assert item.text() == name
+        assert item.text() == _(key)
 
 
 def test_table_default_column_widths(window):

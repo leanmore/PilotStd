@@ -113,3 +113,27 @@ StandardParser (入口)
 
 **回归锚点**：`tests/unit/scan/parser/test_no_year_and_series.py`、
 `tests/unit/scan/parser/test_bpvc_section_snapshot.py`、`tests/test_scanner.py`。
+
+## 名称+编号混输容错兜底（2026-12-02，v0.250.0，Win B1）
+
+> 依据：`docs/plans/2026-12-01-win-web-alignment-assessment.md` §二 2.2 / §七 B1；
+> 容错实现唯一来源：`pilotstd/core/std_utils.py::parse_std_number`（0.240.0，含
+> `core/query_input.extract_std_number_candidates` 三级降级）。
+
+- **接入口**：`StandardParser.parse()` 在 9 条严格通道全部失败后调用
+  `_parse_tolerant_number()`，内部只调 `parse_std_number`（不新增第二套语法/正则），
+  命中时用规范编号构造 `ParsedStdInfo`；`logical_code` 经 `_normalize_logical_code()`
+  归一到既有代号表口径（`GBT → GB/T`，`TSG` 保留）。
+- **展示字段**：`raw_filename` / `source_name` 保留扫描到的原始文件名（不含扩展名，
+  如 `TSG 气瓶安全技术规程 23-2021`），`std_name` 不写入混输串；UI 在网站未返回名称时
+  回显 `source_name`。
+- **边界**：
+  - 只覆盖「名称/噪声包住编号」的输入（`TSG 气瓶安全技术规程 23-2021`、
+    `【公告】GB/T 1234-2020`）；纯名称/纯数字仍返回 `None`（名称查询走 B2 聚合搜索，
+    解析链不猜）；
+  - 无年份的国内标准仍被 `validate_result` 拒绝（既有口径，不因容错放宽）；
+  - 该兜底在共享解析器内生效，Web 扫描/公告附件解析同链路受益；语义不变，仅扩大
+    「可识别文件名」集合。
+- **回归**：`tests/unit/scan/parser/test_tolerant_input.py`（混输/噪声前缀/纯编号/
+  编号后名称/纯名称保持 None）、`tests/gui/test_scan_input_tolerance_and_state.py`
+  （单文件扫描 + 待确认 CSV 两条 Win 入口）。

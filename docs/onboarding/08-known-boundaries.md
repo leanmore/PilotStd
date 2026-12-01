@@ -1025,3 +1025,22 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 - **守护**：`tests/unit/manager/facade/test_archive_receipt_contract.py`（真实 OrganizerService）、
   `tests/gui/test_archive_receipt_ui.py`、`tests/gui/test_download_summary_three_states.py`、
   `tests/unit/manager/facade/test_download_handler.py`。
+
+## Win 端查询四分类/输入容错/扫描索引边界（2026-12-02，v0.250.0，Win B1）
+
+- **四分类只消费、不重判**：Win 查询 UI 的工作状态/汇总计数只读共享
+  `QueryResult.resolved_kind()` 与 `BatchQueryStats.from_results()`；UI 侧禁止按
+  `error_message`/`standard_name` 自行 if/else 分类（会形成第二套事实源）。共享契约见
+  `docs/architecture/modules/query.md`「查询结果四分类」。
+- **站点失败不再折叠**：`site_failed` 行在工作状态列显示「站点失败」，汇总弹窗单列原因；
+  不再像旧实现那样因 `effect_status` 为空被路由进「待确认」。原因文案是共享
+  `error_message` 原文（仅折叠空白），UI 不翻译、不改写。
+- **名称搜索引导仅提示**：未识别行展示共享 `guidance` 文案 + 「聚合搜索窗口后续版本提供」
+  占位说明；Win 尚无聚合搜索窗口（B2），本批**不新开窗口**、不实现名称查询。
+- **输入容错边界**：解析器容错只覆盖「编号被名称/噪声包住」；纯名称/纯数字仍返回 `None`。
+  扫描单文件与待确认 CSV 两条 Win 入口同批生效；名称-only 的查询入口仍属 B2。
+- **扫描索引边界（BUG-7）**：单文件扫描不再写 `file_index`（旧实现扫描即写「现行」=
+  伪造有效性）；扫描只登记工作区，索引单一写点归 organizer。若后续需要「扫描即离线可查」，
+  只能写「未知」状态，不得写「现行」。
+- **守护**：`tests/gui/test_query_result_semantics.py`、`tests/gui/test_query_four_kinds_ui.py`、
+  `tests/gui/test_scan_input_tolerance_and_state.py`、`tests/unit/scan/parser/test_tolerant_input.py`。

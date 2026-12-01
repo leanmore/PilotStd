@@ -378,3 +378,44 @@ PyInstaller 排除项模拟均无法复现，失败发生在用户运行环境�
 - **守护**：`tests/unit/manager/facade/test_archive_receipt_contract.py`（真实 `OrganizerService` 端到端）、
   `tests/gui/test_archive_receipt_ui.py`、`tests/gui/test_archive_flow_engine.py`。
 
+
+### Win B1 查询语义对齐（2026-12-02，v0.250.0）
+
+> 依据：`docs/plans/2026-12-01-win-crossplatform-alignment-whitepaper.md` §十二 B1、
+> `docs/plans/2026-12-01-win-web-alignment-assessment.md` §二（查询四分类 P0、输入容错 P1）、§九 BUG-7。
+
+**四分类消费（只读共享语义，不重新分类）**
+
+- 新增 `pilotstd/ui/core/handlers/query_result_semantics.py`（零 Qt）：分类读
+  `QueryResult.resolved_kind()`、计数读 `BatchQueryStats.from_results()`（唯一口径）；
+  仅把枚举翻译为 i18n 文案（`query.result.kind.*` / `query.input.kind.*`）。
+- 工作表格「工作状态」列：命中仍显示 `已查询(站点)`，未收录/未识别/站点失败分别显示分类名
+  （`query.result.work_status.matched` + `query.result.kind.*`）；新增第 11 列「输入形态」
+  （`table_constants.COL_INPUT_KIND=10`，数据键 `input_kind`，展示名走 `col_input_kind` 三语）
+  并在「工作状态/输入形态」两列挂 tooltip：分类、输入形态、原始输入、站点失败原因、
+  未识别名称搜索引导（`guidance`，缺失时回退共享 i18n 键）。
+- 查询汇总：`QueryUIHandler.on_query_finished` 把逐条结果交给 `QuerySummaryHandler.set_query_results()`；
+  弹窗顶部新增 `query_result_kind_panel.build_result_kind_panel()`：四类计数（复用共享通知模板
+  `notification.query.batch_query_summary.body.stats`）、站点失败单列（编号/站点/原因）、
+  未识别单列（原文/引导）+「聚合搜索窗口后续版本提供」占位说明（B2 前不新开窗口）。
+  托盘汇总正文在有条结果时优先展示四类计数。
+- 兼容：待确认对话等旧路径没有 `QueryResult` 列表时不加四分类面板，既有 7 桶分栏展示不变。
+
+**输入容错接入解析链（P1）**
+
+- `pilotstd/scan/parser/__init__.py::parse()` 严格通道全部失败后回退
+  `pilotstd/core/std_utils.py::parse_std_number`（0.241 唯一容错实现）；命中用规范编号构建
+  `ParsedStdInfo`，`raw_filename`/`source_name` 保留原文件名（不含扩展名）供表格展示，
+  `std_name` 不写入混输串。纯编号/名称-only 既有行为不变。
+- Win 扫描单文件（`ScanFlowEngine.parse_filename_to_std` → `mgr.parse_standard_number`）与
+  待确认 CSV（`QueryFlowEngine.parse_csv_content`）两条链同时生效；表格名称列为空时回显
+  `parsed.source_name`（名称+编号混输原串）。
+
+**BUG-7 扫描期 file_index 写点收敛（P3）**
+
+- 删除 `ScanUIHandler._scan_single_file` 中的 `mgr.upsert_file_index(..., status=现行)`：
+  扫描时有效性未知，不得伪造「现行」；file_index 单一写点归 organizer
+  （查询/归档结果到达后按真实状态写入，B0 的 BUG-6 已收口）。
+- **守护**：`tests/gui/test_query_result_semantics.py`、`tests/gui/test_query_four_kinds_ui.py`、
+  `tests/gui/test_scan_input_tolerance_and_state.py`、`tests/unit/scan/parser/test_tolerant_input.py`、
+  `tests/gui/test_query_flow_engine.py`（四类工作状态/输入形态列）、`tests/gui/test_table.py`（11 列）。

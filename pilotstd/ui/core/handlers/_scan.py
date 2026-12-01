@@ -12,8 +12,6 @@ from PyQt6.QtWidgets import QApplication, QMessageBox, QTableWidget
 if TYPE_CHECKING:
     from ....core.config import ConfigManager
 
-from pilotstd.core.status import Status
-
 from ....i18n import _
 from ...qt_lifecycle import stop_worker_gracefully
 from ...workers import RowUpdate, ScanWorker
@@ -176,16 +174,9 @@ class ScanUIHandler:
             )
             self._status_cb(_("status_scan_single_ok"))
             self._register_task("扫描", 1, 1, 0)
-            self._mgr.upsert_file_index(
-                file_path,
-                parsed.logical_code,
-                parsed.number,
-                parsed.year,
-                part=parsed.part,
-                std_name=parsed.std_name,
-                status=Status.ACTIVE.value,
-                raw_number=parsed.raw_number,
-            )
+            # BUG-7（B1）：扫描期**不写** file_index。旧实现此处直接写 `status=现行`，
+            # 但此时尚未查询有效性 = 伪造事实；file_index 的单一写点归归档器
+            # （查询/归档结果到达后按真实状态写入，见 B0 的 BUG-6 收口）。
         else:
             self._status_cb(f"无法识别标准号: {filename}")
             self._unrecognized_files.append(file_path)

@@ -13,7 +13,9 @@ from pilotstd.core.status import Status
 
 from ....i18n import _
 from ...core.handlers.query_flow_engine import QueryFlowEngine
+from ...core.handlers.query_result_semantics import build_cell_tooltip
 from ...pending_query_dialog import PendingQueryDialog
+from ...table_constants import COL_INPUT_KIND
 from ...widgets.base_dialog import BaseDialog
 from ...workers import RowUpdate
 
@@ -30,20 +32,15 @@ def _on_query_result_ready(self, idx: int, result: Any) -> None:
     row = self._find_row_by_seq(idx + 1)
     if row < 0:
         return
-    cells = [
-        (1, f"已查询({source_label})"),
-        (3, result.standard_name or parsed.std_name),
-        (4, result.status),
-        (5, result.replaces if result.replaces != "网站无此分类" else ""),
-        (6, result.publish_date if result.publish_date != "网站无此分类" else ""),
-        (7, result.implementation_date if result.implementation_date != "网站无此分类" else ""),
-        (8, result.responsible_dept if result.responsible_dept != "网站无此分类" else ""),
-        (9, "采标" if result.is_adopted else ""),
-    ]
+    # 单一映射在 QueryFlowEngine（含四分类工作状态 + 输入形态列，B1）
+    cells = QueryFlowEngine.build_result_cells(result, parsed, source_label)
+    tooltip = build_cell_tooltip(result)
     for col, text in cells:
         item = self.work_table.item(row, col)
-        if item:
+        if item and text:
             item.setText(text)
+        if item is not None and col in (1, COL_INPUT_KIND):
+            item.setToolTip(tooltip)
     status_item = self.work_table.item(row, 4)
     if status_item:
         # BUG-3：着色映射单一来源在 QueryFlowEngine（键取 `Status` 枚举，含被代替/过期），
@@ -108,9 +105,7 @@ def _do_pending_query(self) -> None:
     logger.debug("_do_pending_query: 修改前 id=%s", id(self._parsed_results))
     self._parsed_results.clear()
     self._parsed_results.extend(parsed_list)
-    logger.debug(
-        "_do_pending_query: 修改后 id=%s len=%d", id(self._parsed_results), len(self._parsed_results)
-    )
+    logger.debug("_do_pending_query: 修改后 id=%s len=%d", id(self._parsed_results), len(self._parsed_results))
     for i, p in enumerate(self._parsed_results):
         self._add_table_row(
             RowUpdate(
