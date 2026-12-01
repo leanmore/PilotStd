@@ -202,3 +202,36 @@ class TestTaskPage:
         page = TaskPage()
         qtbot.addWidget(page)
         assert page.detail_view.isReadOnly() is True
+
+
+class TestTaskBusinessNames:
+    """BUG-4：任务中心业务名必须覆盖全部 TaskType，归档任务不能再显示「扫描」。"""
+
+    def test_archive_task_shows_save_not_scan(self, qtbot) -> None:
+        from pilotstd.task.models import TaskInfo, TaskStatus, TaskType
+        from pilotstd.ui.pages.task_page import TaskPage, business_name
+
+        # 2026-12-01 Win B0 / BUG-4：归档动作 label=「保存」曾落成 TaskType.SCAN → 显示"扫描"
+        assert business_name(TaskType.ARCHIVE) == "保存"
+        assert business_name(TaskType.SCAN) == "扫描"
+
+        archived = TaskInfo(
+            task_id="t-archive", task_type=TaskType.ARCHIVE, status=TaskStatus.COMPLETED,
+            total_items=1, completed_items=1, failed_items=0,
+            updated_at="2026-12-01T10:00:00.000000",
+        )
+        q = MagicMock()
+        q.list_all.return_value = [archived]
+        page = TaskPage(q)
+        qtbot.addWidget(page)
+        assert page.task_table.item(0, 0).text() == "保存"  # type: ignore[union-attr]
+
+    def test_all_task_types_have_business_name(self) -> None:
+        """表驱动：每个 TaskType 都有业务名（新增类型不得落成"未知任务"）。"""
+        from pilotstd.task.models import TaskType
+        from pilotstd.ui.pages.task_page import _BUSINESS_KEYS, business_name
+
+        missing = [member.name for member in TaskType if member not in _BUSINESS_KEYS]
+        assert not missing, f"任务中心业务名缺类型：{missing}"
+        for member in TaskType:
+            assert business_name(member) != "未知任务", f"{member.name} 未登记业务名"

@@ -924,6 +924,8 @@
   "download_summary_failed": "下載失敗: {count} 個",
   "download_summary_failed_detail": "失敗詳情:",
   "download_summary_success": "下載成功: {count} 個",
+  "download_summary_skipped_exists": "跳過（檔案已存在）: {count} 個",
+  "download_summary_skipped_adopted": "跳過（採標受限）: {count} 個",
   "download_summary_total": "下載總數: {total} 個",
   "download_summary_too_new": "暫不可下載: {count} 個（發布不滿20個工作日，尚未公開）",
   "download_toast_all_failed": "全部 {total} 個檔案下載失敗，請檢查網路",

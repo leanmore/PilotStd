@@ -12,7 +12,9 @@
 | 执行队列视角 | `task_type` | 哪个任务在跑 | `pilotstd/task/models.py::TaskType` |
 
 - `TASK_KINDS`（当前 10 个业务域名词）：`announce_fetch` / `scan` / `query` / `organize` / `normalize` / `favorite_download` / `validity_check` / `backup` / `image_update` / `auto_pipeline`。
-- `TaskType`（5 个执行队列类型）：`scan` / `query` / `download` / `organize` / `expire`。
+- `TaskType`（6 个执行队列类型）：`scan` / `query` / `download` / `organize` / `archive` / `expire`。
+  （`archive` 为 2026-12-01 Win B0 / BUG-4 新增，仅用于 Win 本地任务中心区分「保存」业务名，
+  不参与通知 `task_kind` 翻译。）
 - 两侧**不同轴**，交集仅 `scan` / `query` / `organize`；一个任务名可产出多个 `task_kind` 的通知，一个 `task_kind` 也可被多个任务写。
 
 ### 1.2 单向翻译（**双 SSOT**，不提供反向函数）
@@ -36,7 +38,9 @@
 
 - **只做单向**（`task_kind → task_type`），**不提供反向函数**——反向是“一对多”（如 `query` 可来自 `query` 或 `announce_fetch`），强行反向必然要猜。
 - 未知 `task_kind`（含空串）返回 `""`，调用方据此跳过翻译，而不是猜一个值。
-- 已知缺口：`TaskType.expire` 没有对应的 `task_kind`（无“到期处理”类通知语义），由 `TestTaskKindMappingTable::test_known_gap_is_documented` 显式记录。
+- 已知缺口：`TaskType.expire` 没有对应的 `task_kind`（无“到期处理”类通知语义）；
+  `TaskType.archive`（Win B0 新增）同样无 `task_kind` 对应（仅本地任务中心用）。
+  两者均由 `TestTaskKindMappingTable::test_known_gap_is_documented` 显式记录。
 
 ### 1.3 落地状态（阶段 2.5a）
 
@@ -58,7 +62,7 @@
 | `_QUEUE_MESSAGE_FIELDS`（含 `task_kind`） | `pilotstd/core/notification/_suppression_queue.py:53-55` |
 | INSERT 列与值 | `pilotstd/core/notification/_manager_ops.py:80`、`:108-109` |
 | 迁移 v65 建列 | `pilotstd/core/db/_migrate_v65_notification_log_task_kind.py:19-23` |
-| `TaskType` 值域 | `pilotstd/task/models.py:8-15` |
+| `TaskType` 值域 | `pilotstd/task/models.py:8-21` |
 
 ## 三、测试锚点
 

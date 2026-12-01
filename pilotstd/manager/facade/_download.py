@@ -9,7 +9,13 @@ from typing import TYPE_CHECKING, Any
 from pilotstd.core.notification.context import NotificationContext
 from pilotstd.core.status import Status
 
-from ...download.models import BatchDownloadStats, DownloadTask
+from ...download.models import ADOPTED_SKIP_MESSAGE, BatchDownloadStats, DownloadTask
+from ._receipts import (
+    DOWNLOAD_FAILED,
+    DOWNLOAD_SKIPPED_ADOPTED,
+    DOWNLOAD_SKIPPED_EXISTS,
+    DOWNLOAD_SUCCESS,
+)
 
 if TYPE_CHECKING:
     from ._core import ManagerCore
@@ -88,10 +94,11 @@ class DownloadHandler:
         self._post_process_download(completed, tasks)
 
         logger.info(
-            "下载完成: 入队 %d, 成功 %d, 跳过(已存在) %d, 失败 %d",
+            "下载完成: 入队 %d, 成功 %d, 跳过(已存在 %d/采标 %d), 失败 %d",
             len(tasks),
             stats.success,
             stats.skipped_exists,
+            stats.skipped_adopted,
             stats.failed,
         )
         return tasks, stats
@@ -143,17 +150,22 @@ class DownloadHandler:
             elif result.status.value == "failed":
                 stats.failed += 1
             else:
-                stats.skipped_exists += 1
+                # BUG-5：SKIPPED 有两种业务终态——「文件已存在」与「采标受限（版权）」。
+                # 此前统一记 skipped_exists、回执统一写「采标受限」，UI 汇总再把它们算成失败。
+                # 这里按引擎打的 error_message 区分（唯一来源 `download/models.py`）。
+                if result.error_message == ADOPTED_SKIP_MESSAGE:
+                    stats.skipped_adopted += 1
+                else:
+                    stats.skipped_exists += 1
 
-            status = (
-                "已下载"
-                if result.status.value == "success"
-                else "下载失败"
-                if result.status.value == "failed"
-                else "采标受限"
-                if result.status.value == "skipped"
-                else result.status.value
-            )
+            if result.status.value == "success":
+                status = DOWNLOAD_SUCCESS
+            elif result.status.value == "failed":
+                status = DOWNLOAD_FAILED
+            elif result.error_message == ADOPTED_SKIP_MESSAGE:
+                status = DOWNLOAD_SKIPPED_ADOPTED
+            else:
+                status = DOWNLOAD_SKIPPED_EXISTS
             if on_result:
                 on_result(orig_idx, status)
             if on_progress:
@@ -166,7 +178,8 @@ class DownloadHandler:
         # 桌面(DownloadWorker) 批量下载结束零通知；`favorites` 链经 run_paced_batches
         # 自建汇总，不经过本方法，故不会重复通知。
         # 载荷四键与引擎 _notify_download_complete 同口径（`builders` 读取同名键）：
-        # `total` 由循环累加，本方法记 skipped_exists 而通知口径用 `skipped`，故直接映射。
+        # `total` 由循环累加；通知契约只有一个 `skipped`，故把它映射为**跳过总数**
+        # （已存在 + 采标）；两种跳过的细分计数保留在 `stats` 里供 UI 汇总分列（BUG-5）。
         if self._core.notification_mgr:
             try:
                 self._core.notification_mgr.send_event(
@@ -175,7 +188,7 @@ class DownloadHandler:
                         "total": stats.total,
                         "success": stats.success,
                         "failed": stats.failed,
-                        "skipped": stats.skipped_exists,
+                        "skipped": stats.skipped_exists + stats.skipped_adopted,
                     },
                     context=context,
                 )
@@ -183,9 +196,10 @@ class DownloadHandler:
                 logger.warning("批量下载完成通知发送失败: %s", e)
 
         logger.info(
-            "流式下载完成: 成功 %d, 跳过 %d, 失败 %d",
+            "流式下载完成: 成功 %d, 跳过(已存在 %d/采标 %d), 失败 %d",
             stats.success,
             stats.skipped_exists,
+            stats.skipped_adopted,
             stats.failed,
         )
         return completed, stats

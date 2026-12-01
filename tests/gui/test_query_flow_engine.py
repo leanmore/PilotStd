@@ -140,6 +140,30 @@ class TestDetermineStatusColor:
         # 待确认不受 is_downloadable 覆盖
         assert engine.determine_status_color(Status.PENDING.value, False) == "#808000"
 
+    # ── BUG-3：被代替/过期两态 + 全枚举覆盖（表驱动）──────────────────
+
+    def test_superseded_and_expired_are_danger(self, engine):
+        """BUG-3：被代替/过期此前缺映射不着红，现与 Web 同口径（danger 红）。"""
+        for status in (Status.SUPERSEDED.value, Status.EXPIRED.value):
+            assert engine.determine_status_color(status, True) == "#ff0000", status
+            # 废止族不受"不可下载"覆盖（与既有 废止 行为一致）
+            assert engine.determine_status_color(status, False) == "#ff0000", status
+
+    def test_every_status_enum_has_mapping(self):
+        """表驱动：`Status` 枚举的每个取值都必须在着色映射里登记（不硬编码旧枚举）。"""
+        from pilotstd.core.status import Status
+        from pilotstd.ui.core.handlers.query_flow_engine import _STATUS_COLOR_MAP
+
+        missing = [member.value for member in Status if member.value not in _STATUS_COLOR_MAP]
+        assert not missing, f"状态着色映射缺枚举值：{missing}"
+
+    def test_unknown_maps_to_no_color(self):
+        """未知态显式映射为空串（无特殊着色），而不是靠 dict 缺键兜底。"""
+        from pilotstd.core.status import Status
+        from pilotstd.ui.core.handlers.query_flow_engine import _STATUS_COLOR_MAP
+
+        assert _STATUS_COLOR_MAP[Status.UNKNOWN.value] == ""
+
 
 # ════════════════════════════════════════════════════════════════
 # build_result_cells

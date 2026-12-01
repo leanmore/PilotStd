@@ -1,4 +1,59 @@
 # CHANGELOG
+## v0.249.0 (2026-12-01)
+
+Win 现代化 **B0 热修**：五个真实 bug（依据 `docs/plans/2026-12-01-win-web-alignment-assessment.md` §九），无 schema/迁移变更，不改 Web/docker。
+
+### Fixed
+- **fix(manager) Win 归档逐条回执丢失（P0，BUG-1）**：`pilotstd/manager/facade/_organize.py::archive_standards()`
+  此前接收 `on_result` 却从未调用 ⇒ UI 工作表格状态不更新、完成弹窗恒「已归档 0 个 / 跳过 0 个」、任务中心 0/0
+  （文件实际已移动）。现在归档结束后按 `result["items"]` 的 `outcome` 回放逐条回执（按源路径/标准号匹配输入下标，
+  去重项回执「跳过」，保证每条输入一个回执）；回执文本收敛到新增 `pilotstd/manager/facade/_receipts.py` 单一来源；
+  自动管线 `_auto_stage_archive_and_fallback` 把回执下标映射回原始 `parsed` 下标（此前会更新错行）；
+  UI 三态统计改为「已归档/归档失败/跳过」，任务中心计数与回执一致。同批收口 BUG-6：删除 UI 侧重复
+  `upsert_file_index` 与重复状态映射 `determine_status_label`（单一写点归 organizer）。
+- **fix(gui) 四主题下 DS 控件不跟随（P1，BUG-2）**：`BaseButton/BaseInput/BaseSelect/BaseTable/BaseDialog`
+  的 `theme` 默认硬编码 `"light"`，全仓无调用点传参 ⇒ 切到暗夜黑/护眼绿/科技蓝后按钮/表格/弹窗/输入框仍是浅色。
+  新增 `pilotstd/ui/theme_state.py` 保存进程级当前主题（配置中文名 ↔ 令牌主题键唯一映射）；控件构造默认跟随；
+  `themes.apply_theme()` 同步状态、`_apply_theme()` 对已打开控件调 `refresh_open_widgets()` 重套样式；
+  新弹窗/新控件构造即跟随。色值仍全部取自 `tokens_generated`（G-055，无新增字面色值）。
+- **fix(gui) 状态着色缺「被代替/过期」（P2，BUG-3）**：`query_flow_engine._STATUS_COLOR_MAP` 仅 6 键，
+  被代替/过期不着红；且 `_query_ops._on_query_result_ready` 维护第二份 if/elif 映射。现在映射以 `Status`
+  枚举为键覆盖全部 9 态（被代替/过期 → danger 红，与 Web `stdStatus.ts` 同口径）；不可下载覆盖排除废止族
+  （被代替/过期的真实查询结果通常不可下载，若被 warn 黄覆盖仍看不出"不现行"）；`_query_ops` 改为消费引擎
+  单一映射，删除重复实现。
+- **fix(gui) 归档任务在任务中心显示「扫描」（P2，BUG-4）**：归档路径 `_register_task("保存", ...)` 但
+  `type_map` 无「保存」键 ⇒ 落 `TaskType.SCAN`。新增 `TaskType.ARCHIVE`（`pilotstd/task/models.py`）并映射
+  「保存 → ARCHIVE」，任务中心业务名取既有 i18n 键 `task_save`（保存/儲存/Save）；「规范化」仍为 `ORGANIZE`。
+- **fix(gui) 下载汇总把「已存在跳过/采标跳过」计为失败（P2，BUG-5）**：`download_stream` 对 `SKIPPED` 统一
+  返回「采标受限」并一律记 `skipped_exists`；UI 汇总用总数减法推失败数 ⇒ 已存在跳过被算成失败、任务中心
+  `failed` 混淆。现在门面按引擎 `error_message` 区分「已存在跳过 / 采标受限」（分别计 `skipped_exists` /
+  `skipped_adopted`、回执分开），UI 汇总分列成功/失败/两种跳过，任务中心失败只计真失败；通知 `skipped`
+  为跳过总数（保持既有载荷契约）。
+
+### Tests
+- `tests/unit/manager/facade/test_archive_receipt_contract.py`（新增，4 例）：**真实 `OrganizerService` + 临时文件**
+  端到端断言门面逐条回执（真实移动/无源文件/入口去重三态），并用「只返回 items、不回调」的替身证明回执由
+  门面回放产生（旧 GUI 用例用替身自回调掩盖了真实契约）；`tests/gui/test_archive_receipt_ui.py`（新增，4 例）
+  锁定完成弹窗三态统计、任务中心计数、无重复 `file_index` 写入。
+- `tests/gui/test_theme_follow.py`（新增，21 例）：主题键映射、控件构造跟随、显式 theme 覆盖、切换后新控件跟随、
+  `refresh_open_widgets()` 重套旧控件、主题状态模块无字面色值。
+- `tests/gui/test_download_summary_three_states.py`（新增，3 例）+ `tests/unit/manager/facade/test_download_handler.py`
+  （+3 例）：成功/失败/两种跳过分列、全跳过不再提示"全部失败"、过新/未排队不计失败、门面两种跳过的计数与回执。
+- `tests/gui/test_query_flow_engine.py`：表驱动断言 `Status` 全枚举有映射、被代替/过期 → danger。
+- `tests/gui/test_task_center_dialog.py`、`tests/test_task.py`：归档任务业务名「保存」、全部 `TaskType` 有业务名、
+  「保存」标签映射到 `ARCHIVE`；`tests/unit/manager/facade/test_auto_handler.py`：自动管线回执下标映射。
+- 全量 `tests/gui` **1161 passed**；后端全量 `pytest tests --ignore=tests/gui` **8406 passed / 23 skipped /
+  411 subtests**（见 27 实施记录）。
+
+### Docs
+- `docs/architecture/modules/ui.md`：新增「Win B0 热修（2026-12-01，v0.249.0）」小节（主题传播、状态着色单一映射、
+  任务中心类型、下载三态汇总、归档回执 UI 契约与 BUG-6 收口）。
+- `docs/architecture/modules/manager.md`：新增「逐条回执契约」与「下载/归档统计口径」小节。
+- `docs/onboarding/08-known-boundaries.md`：登记主题传播的边界（全局 QSS 仍是第二份色值来源，B5 再令牌化；
+  已打开的非 `Base*` 控件只随全局 QSS）、回执文本机器契约、下载跳过口径。
+- `docs/onboarding/26-fix-dossiers.md`：B0 五条 bug 的根因/修法/回归/回滚/遗留。
+- `docs/onboarding/27-implementation-log.md`：本批实施记录与门禁结果。
+
 ## v0.248.1 (2026-12-01)
 
 ### Fixed

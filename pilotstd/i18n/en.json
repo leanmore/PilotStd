@@ -151,6 +151,8 @@
   "download_summary_failed": "Failed: {count}",
   "download_summary_failed_detail": "Failure details:",
   "download_summary_success": "Succeeded: {count}",
+  "download_summary_skipped_exists": "Skipped (file exists): {count}",
+  "download_summary_skipped_adopted": "Skipped (adopted, copyright-restricted): {count}",
   "download_summary_total": "Total: {total}",
   "download_summary_too_new": "Not yet available: {count} (published less than 20 business days ago)",
   "download_toast_all_failed": "All {total} downloads failed. Check your network",

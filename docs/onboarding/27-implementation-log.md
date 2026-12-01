@@ -2254,3 +2254,47 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   出错 Tab/异常文本，同时 exe 目录 `logs/app.log` 有完整 traceback；据此可精确定位并做根治修复。
 - 已查阅：`docs/onboarding/08-known-boundaries.md`（桌面端边界）、`pilotstd/ui/pages/settings/_dialog.py`、
   `pilotstd/ui/main_window/parts/_actions_ops.py::_on_settings`、`pilotstd/ui/core/handlers/_settings.py`。
+
+### v0.249.0 Win B0 热修（五个真实 bug，2026-12-01）
+
+- **依据**：`docs/plans/2026-12-01-win-web-alignment-assessment.md` §九（BUG-1~BUG-5，含文件:行证据）；
+  权限模型评估只用于确认边界（本批不做权限改造，未引入 Linux-only 假设）；
+  已查阅 `docs/onboarding/08-known-boundaries.md`、`26-fix-dossiers.md`、`docs/architecture/modules/ui.md`、
+  `manager.md`、`web/src/utils/stdStatus.ts`、`pilotstd/download/models.py`、`pilotstd/task/models.py`。
+- **改动**（只改 `pilotstd/ui/`、`pilotstd/manager/facade/`、`tests/`、`docs/`、VERSION/CHANGELOG，
+  外加 BUG-4 必要的 `pilotstd/task/models.py` 枚举与 i18n 三语 2 键；不改 docker/web/.github/
+  core/notification/monitor）：
+  1. BUG-1：`facade/_organize.py` 按 organizer `result["items"]` 回放 `on_result(输入下标, 回执)`；
+     新增 `facade/_receipts.py` 收敛回执文本；`_auto.py` 回执下标映射回原始 `parsed` 下标；
+     UI `count_archive_results` 三态 `(saved, failed, skipped)`；同批收口 BUG-6（删 UI 重复
+     `upsert_file_index` 与 `determine_status_label`）。
+  2. BUG-2：新增 `ui/theme_state.py`（配置中文名↔令牌主题键唯一映射、进程级当前主题）；
+     五个 `Base*` 的 `theme` 默认 `None`=跟随 + 新增 `set_theme()`；`MainWindow.__init__` 建控件前
+     `set_theme_from_config`；`themes.apply_theme()` 同步状态；`_apply_theme()` 末尾
+     `refresh_open_widgets()` 给已打开控件重套样式。
+  3. BUG-3：`query_flow_engine._STATUS_COLOR_MAP` 以 `Status` 枚举为键覆盖 9 态（被代替/过期→danger），
+     不可下载覆盖排除废止族；`_query_ops` 删除第二份映射、消费引擎单一实现。
+  4. BUG-4：新增 `TaskType.ARCHIVE`；`_register_task` 的 `type_map` 补「保存 → ARCHIVE」；
+     任务中心 `_BUSINESS_KEYS[ARCHIVE]="task_save"`（既有三语文案）。
+  5. BUG-5：`facade/_download.py::download_stream` 按引擎 `error_message` 区分「已存在/采标」并分别计数、
+     分类回执；通知 `skipped` 为两者之和；UI 汇总分列成功/失败/两种跳过；任务中心失败只计真失败；
+     i18n 三语新增 `download_summary_skipped_exists/adopted`。
+- **测试**：新增 `tests/unit/manager/facade/test_archive_receipt_contract.py`（真实 `OrganizerService` +
+  临时文件，4 例）、`tests/gui/test_archive_receipt_ui.py`（4）、`tests/gui/test_theme_follow.py`（21）、
+  `tests/gui/test_download_summary_three_states.py`（3）；扩写 `test_download_handler.py`（+3）、
+  `test_auto_handler.py`、`test_query_flow_engine.py`（+3 表驱动）、`test_task_center_dialog.py`（+2）、
+  `test_task.py`、`test_archive_flow_engine.py`（删重复状态映射用例，改三态统计）。
+  **统计**：`pytest tests/gui -q` → **1161 passed（4m40s/4m43s 两次）**（基线 1133）；
+  `pytest tests --ignore=tests/gui -q` → **8406 passed / 23 skipped / 411 subtests（21m17s）**。
+  另修正两处既有测试对旧口径的断言：`tests/test_c2_log_levels.py`（too_new/未排队不再计入 failed）、
+  `tests/unit/core/test_status.py`（UI 派生集 = 共享集 ∪ 被代替/过期，BUG-3）。
+- **门禁**：`bash scripts/check_all.sh --fast --guards --local` 与 `--ci` 全绿（结果见本条目所在提交）；
+  `check_docs_drift.py` 0 违规；`ruff`（全仓）与 `mypy`（549 files）0 issue；
+  G-010/G-013/G-031/G-047/G-052/G-055 同批核对。
+- **回滚**：单个 fix 可独立 revert；无 schema/迁移；`theme_state.py`/`_receipts.py` 为叶子模块；
+  `TaskType.ARCHIVE` 是纯增量枚举值（`task_queue.task_type` 为 TEXT，旧行不受影响）。
+- **遗留/风险**：① BUG-2 的"旧窗口"处理=重套样式而非重建（`themes.py COLOR_SCHEMES` 仍是第二份
+  色值来源，非 `Base*` 控件只随全局 QSS；令牌化留 B5）；② 回执仍是文本契约（机器键化留 B3 逐条状态接线）；
+  ③ 下载 `download_batch` 路径的 `skipped_adopted` 不区分已存在/采标（引擎在 `pilotstd/download/`，
+  超出本 lane 允许改动范围，已在 08/26 登记）；④ BUG-2 手工验收（切四主题看按钮/表格/弹窗）需在
+  Win 真机/打包版复核，本 lane 以 GUI 单测 + offscreen 构造覆盖。

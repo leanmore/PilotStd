@@ -15,6 +15,18 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-01 增量（Win B0 热修，v0.249.0）**：新增 **4 个测试文件 / 32 例**——
+> GUI 侧 28 例：`tests/gui/test_theme_follow.py`（21 例：主题键映射/控件构造跟随/显式覆盖/
+> 切换后新控件与旧控件重套/无字面色值）、`tests/gui/test_archive_receipt_ui.py`（4 例：归档三态统计/
+> 任务中心计数/单写点）、`tests/gui/test_download_summary_three_states.py`（3 例：成功/失败/两种跳过分列，
+> 全跳过不提示"全部失败"）；后端 4 例：`tests/unit/manager/facade/test_archive_receipt_contract.py`
+> （真实 `OrganizerService` + 临时文件端到端回执契约）。
+> 另改写：`tests/gui/test_archive_flow_engine.py`（删重复状态映射用例，三态统计）、
+> `test_query_flow_engine.py`（+3 表驱动全枚举）、`test_task_center_dialog.py`（+2 归档业务名）、
+> `tests/unit/manager/facade/test_download_handler.py`（+3 两种跳过）、`test_auto_handler.py`、
+> `tests/test_task.py`。`pytest tests/gui` 全量 **1161 passed（4m40s）**，基线 1133；净增 28 例
+> （含删除/改写 5 例后）。相关后端套件（facade/organize/task）全绿。
+
 > **2026-12-01 增量（颗粒度批次5收口，v0.245.0）**：后端新增 **4 个测试文件 / 24 例**——
 > `tests/test_granularity_batch5_closure.py`（10 例跨模块收口回归：输入形态矩阵/四分类/
 > body 契约+失败级别/逐条 partial/管道 partial+reason/聚合能力同源）、

@@ -51,9 +51,10 @@ from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLayout, QToolButton, QWidget
 
 from pilotstd.i18n import _
 from pilotstd.ui import tokens_generated as T
+from pilotstd.ui.theme_state import resolve_theme
 
-# 四主题白名单：未知主题必须显式报错，不能静默回退 `light`（否则配色错误无人发现）
-_THEMES = ("light", "dark", "green", "blue")
+# 四主题白名单在 `theme_state.THEME_KEYS`（令牌产物的主题键），不在控件里重复登记；
+# 未知主题由 `resolve_theme()` 显式抛错，不能静默回退 `light`（否则配色错误无人发现）。
 
 
 # ── 令牌读取（缺令牌即抛错，不静默降级）────────────────────
@@ -107,13 +108,12 @@ class BaseDialog(QDialog):
         self,
         parent: QWidget | None = None,
         *,
-        theme: str = "light",
+        theme: str | None = None,
         closable: bool = False,
     ) -> None:
         super().__init__(parent)
-        if theme not in _THEMES:
-            raise ValueError(f"unknown theme: {theme!r}; expected one of {_THEMES}")
-        self._theme = theme
+        # `theme=None` = 跟随当前主题（BUG-2：此前默认硬编码 `"light"`）
+        self._theme = resolve_theme(theme)
         self._closable = bool(closable)
         # 调用方显式改过 `layout` `margin` 后就不再覆盖（尊重业务自定义布局）
         self._margin_applied = False
@@ -202,6 +202,12 @@ class BaseDialog(QDialog):
         super().resizeEvent(event)
         if self._closable and self._close_button is not None:
             self._place_close_button()
+
+    # ── 主题切换 ─────────────────────────────────────────────
+    def set_theme(self, theme: str) -> None:
+        """重设主题并立即重套样式（主题切换时由 `refresh_open_widgets()` 调用）。"""
+        self._theme = resolve_theme(theme)
+        self._apply_style()
 
     # ── 便于测试/调试 ─────────────────────────────────────────
     @property

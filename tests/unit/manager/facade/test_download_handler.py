@@ -282,6 +282,89 @@ class TestDownloadStream:
             context=ANY,
         )
 
+    @staticmethod
+    def _prepare_single_skipped(mock_core, error_message: str) -> None:
+        """构造单条 SKIPPED 任务（区分「文件已存在」与「采标受限」）。"""
+        parsed = MagicMock()
+        mock_core.download_list = [parsed]
+        mock_core.queried_items = [parsed]
+        result_mock = MagicMock()
+        result_mock.standard_number = "GB/T 1234"
+        result_mock.source_site = "ahbz"
+        mock_core.query_results = [result_mock]
+
+        dl_task = DownloadTask(
+            standard_number="GB/T 1234",
+            query_result=result_mock,
+            source_site="ahbz",
+        )
+        dl_task.status = DownloadStatus.SKIPPED
+        dl_task.error_message = error_message
+        mock_core.download_engine.download_single.return_value = dl_task
+
+    def test_stream_skipped_exists_counted_and_receipted(self, handler, mock_core):
+        """BUG-5：文件已存在跳过 → `skipped_exists` 计数 + 「已存在跳过」回执。"""
+        from pilotstd.manager.facade._receipts import DOWNLOAD_SKIPPED_EXISTS
+
+        self._prepare_single_skipped(mock_core, "文件已存在，跳过下载")
+        on_result = MagicMock()
+
+        _completed, stats = handler.download_stream(on_result=on_result)
+
+        assert stats.skipped_exists == 1
+        assert stats.skipped_adopted == 0
+        assert stats.failed == 0
+        on_result.assert_called_once_with(0, DOWNLOAD_SKIPPED_EXISTS)
+
+    def test_stream_skipped_adopted_counted_and_receipted(self, handler, mock_core):
+        """BUG-5：采标跳过 → `skipped_adopted` 计数 + 「采标受限」回执。"""
+        from pilotstd.download.models import ADOPTED_SKIP_MESSAGE
+        from pilotstd.manager.facade._receipts import DOWNLOAD_SKIPPED_ADOPTED
+
+        self._prepare_single_skipped(mock_core, ADOPTED_SKIP_MESSAGE)
+        on_result = MagicMock()
+
+        _completed, stats = handler.download_stream(on_result=on_result)
+
+        assert stats.skipped_adopted == 1
+        assert stats.skipped_exists == 0
+        on_result.assert_called_once_with(0, DOWNLOAD_SKIPPED_ADOPTED)
+
+    def test_stream_both_skip_kinds_sum_in_notification(self, handler, mock_core):
+        """BUG-5：两种跳过都计入通知的 skipped（已存在 + 采标），失败数不受影响。"""
+        from pilotstd.download.models import ADOPTED_SKIP_MESSAGE
+
+        parsed0, parsed1 = MagicMock(), MagicMock()
+        mock_core.download_list = [parsed0, parsed1]
+        mock_core.queried_items = [parsed0, parsed1]
+        results = [MagicMock(), MagicMock()]
+        for i, r in enumerate(results):
+            r.standard_number = f"GB/T {i}"
+            r.source_site = "ahbz"
+        mock_core.query_results = results
+
+        def _mk(index: int, message: str) -> DownloadTask:
+            task = DownloadTask(
+                standard_number=f"GB/T {index}",
+                query_result=results[index],
+                source_site="ahbz",
+            )
+            task.status = DownloadStatus.SKIPPED
+            task.error_message = message
+            return task
+
+        tasks = [_mk(0, "文件已存在，跳过下载"), _mk(1, ADOPTED_SKIP_MESSAGE)]
+        mock_core.download_engine.download_single.side_effect = tasks
+
+        _completed, stats = handler.download_stream()
+
+        assert (stats.skipped_exists, stats.skipped_adopted, stats.failed) == (1, 1, 0)
+        mock_core.notification_mgr.send_event.assert_called_once_with(
+            "batch_download_complete",
+            {"total": 2, "success": 0, "failed": 0, "skipped": 2},
+            context=ANY,
+        )
+
 
 # ════════════════════════════════════════════════════════════
 # download 等待队列

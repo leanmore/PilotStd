@@ -722,3 +722,36 @@ check-run 注解只有测试名（`::error title=Pytest failure::<nodeid>`），
 **遗留**：历史 `notification_log` 行不回填（级别推断值，见 `08-known-boundaries.md`「自动备份通知
 历史级别边界」）；管道查询 `raw_input` 回显规范编号（无用户原文）；`elapsed_ms` 生产者（调度器）
 暂未传参，传入即生效。
+
+## D-15 Win 端五个真实 bug 热修（v0.249.0，2026-12-01，Win B0）
+
+**来源**：`docs/plans/2026-12-01-win-web-alignment-assessment.md` §九（7 条真实 bug）中的前 5 条；
+本批只修缺陷，不做能力对齐，不改 Web/docker，无 schema/迁移。
+
+| # | 现象（用户可见） | 根因（证据） | 修法 |
+|---|---|---|---|
+| BUG-1 | 归档后工作表格状态不变、完成弹窗恒「已归档 0 个/跳过 0 个」、任务中心 0/0（文件实际已移动） | `facade/_organize.py::archive_standards()` 接收 `on_result` 却从未调用；UI `_archive_results` 只由该回执填充 | organizer 结束后按 `result["items"]` 回放回执（源路径/标准号匹配输入下标；去重项→跳过）；回执文本收敛到新 `facade/_receipts.py`；自动管线回执下标映射回原始 `parsed` 下标；UI 三态统计 `(saved, failed, skipped)` |
+| BUG-2 | 切暗夜黑/护眼绿/科技蓝后窗口变深，但按钮/表格/弹窗/输入框仍浅色 | 五个 `Base*` 的 `theme` 默认硬编码 `"light"`，全仓零调用点传参；`_apply_theme` 只套全局 QSS（控件级 QSS 优先） | 新增 `ui/theme_state.py` 进程级当前主题（配置中文名↔令牌主题键唯一映射）；`Base*` 构造默认跟随、新增 `set_theme()`；`refresh_open_widgets()` 重套已打开控件 |
+| BUG-3 | 被代替/过期标准「生效状态」列不着红 | `query_flow_engine._STATUS_COLOR_MAP` 仅 6 键；`_query_ops` 另有第二份 if/elif 映射 | 映射以 `Status` 枚举为键覆盖 9 态（被代替/过期→danger 红，与 Web `stdStatus.ts` 同口径）；不可下载覆盖排除废止族；`_query_ops` 消费引擎单一映射 |
+| BUG-4 | 归档完成后任务中心最新一条业务名是「扫描」 | `_register_task("保存", ...)` 的 `type_map` 无「保存」键 → `TaskType.SCAN` | 新增 `TaskType.ARCHIVE`，「保存」→ ARCHIVE；任务中心业务名取既有 i18n 键 `task_save`（保存/儲存/Save） |
+| BUG-5 | 对库中已存在的标准再下载 → 汇总显示「失败 1」（实际已存在跳过） | `download_stream` 对 SKIPPED 统一写「采标受限」并一律记 `skipped_exists`；UI 用总数减法推失败数 | 门面按引擎 `error_message` 区分「已存在/采标」并分别计数与回执；UI 汇总分列成功/失败/两种跳过；任务中心失败只计真失败；通知 `skipped`=两者之和（既有载荷契约） |
+
+**同批收口（BUG-6，评估报告建议）**：删除 UI 侧重复 `upsert_file_index` 与
+`determine_status_label`（归档器已用 `normalize_status_for_write` 单一写点写 file_index；
+旧 UI 映射把 即将实施/过期 归成「现行」）。
+
+**回归**：`tests/unit/manager/facade/test_archive_receipt_contract.py`（真实 `OrganizerService` + 临时文件
+端到端，替换旧「替身自回调」掩盖契约的写法）、`tests/gui/test_archive_receipt_ui.py`、
+`tests/gui/test_theme_follow.py`、`tests/gui/test_query_flow_engine.py`（表驱动全枚举）、
+`tests/gui/test_task_center_dialog.py`、`tests/gui/test_download_summary_three_states.py`、
+`tests/unit/manager/facade/test_download_handler.py`、`tests/unit/manager/facade/test_auto_handler.py`、
+`tests/test_task.py`。
+
+**回滚**：按 bug 单独 revert；新增 `theme_state.py` / `_receipts.py` 为叶子模块，无 schema/迁移；
+`TaskType.ARCHIVE` 为纯增量枚举值（task_queue.task_type 为 TEXT，旧行不受影响）。
+
+**遗留**：主题切换的"旧控件"处理为**重套样式**（`refresh_open_widgets`）而不是重建窗口——
+全局 QSS（`themes.py COLOR_SCHEMES`）仍是第二份色值来源，非 `Base*` 控件只随全局 QSS 变化，
+令牌化留待 B5；回执文本仍是文本契约（机器键化留待 B3 逐条状态接线）；下载 `download_batch`
+路径（`download_by_numbers`）因引擎 `_collect_batch_stats` 只在 `pilotstd/download/` 内，
+本批未改（受改动范围约束），其 `skippedAdopted` 统计仍不区分已存在/采标。
