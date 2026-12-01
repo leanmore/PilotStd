@@ -37,3 +37,20 @@
 - 抽查生产 `notification_log` 确认无新明文 token；
 - 更新本文档的时间与执行人；
 - 在 `docs/onboarding/08-known-boundaries.md` 的密钥治理边界处标注「已完成轮换」。
+
+## 五、执行记录（2026-12-01 已完成）
+
+用户已在 @BotFather 完成 `/revoke` 并更新生产配置；运维方复核结果：
+
+| # | 检查 | 实测结果 | 判定 |
+|---|---|---|---|
+| 1 | `/api/health` | `version=96242011`（0.246.1）/ `schema=81` | ✅ |
+| 2 | Web 配置掩码 | `GET /api/notification/config` → `telegram.bot_token="***"`，响应体无明文 token | ✅ |
+| 3 | Telegram 测试发送 | `POST /api/notification/test {channel:"telegram"}` → `{"ok": true}` | ✅ |
+| 4 | 真实投递 | `notification_log` #5138 `scan_complete` telegram `status=success`（20:07） | ✅ |
+| 5 | 旧 token 失效 | 轮换窗口内旧配置投递行 #5135 `error_msg="HTTP 401: Unauthorized"`（旧 token 被吊销的实证） | ✅ |
+| 6 | 新数据无明文 token | 2026-12-01 新行非空 `error_msg` 扫描（正则含 `bot<id>:AA...`）→ **0 命中** | ✅ |
+| 7 | error_msg 历史明文 | 历史仍有 **33 行** 含 `bot%:%`（0.242 前数据，按 C-01 口径不回填） | 记录 |
+| 8 | 配置不落盘明文 | 未直接读取容器 `config.json`；API 仅回显掩码 + 0.242 env 优先机制 | 部分验证 |
+
+**结论：轮换已生效，Telegram 渠道恢复可用；历史 33 行明文属不可回溯历史（不可改写的审计数据），0.242 起新数据已统一脱敏。**
