@@ -1,4 +1,32 @@
 # CHANGELOG
+## v0.247.0 (2026-12-01)
+
+### Fixed
+- **fix(maintenance) 手动备份演练通知链路**：`POST /api/maintenance/backup-drill/run` 原先用
+  `getattr(mgr, "notification_mgr", None)` 取通知管理器——门面（`StandardManager`）靠
+  `_CORE_PROXY_WHITELIST` 代理该属性，一旦门面重构或调用方拿到只暴露 `_core` 的适配层/替身，
+  该写法会静默返回 None，`run_backup_drill` 的 `_send_notification` 直接 return ⇒ 演练报告照常落盘
+  但**零通知行**，手动演练结果丢失、级别无法验收。新增
+  `docker/api/maintenance.py::resolve_notification_mgr(mgr)` 作为手动维护端点唯一取用入口
+  （公开属性 → `mgr._core.notification_mgr` → None），演练端点改用它；手动与定时走同一条
+  `auto_backup` 的 `mode=drill` 通知链（`ok=false` ⇒ `error`、`ok=true` ⇒ `info`）。
+  其余手动端点语义不变：`POST /api/monitor/data-reconcile/run` 产品明确静默、
+  `POST /api/backup/create` 仅审计、`POST /api/maintenance/ops/{op_id}/apply` 走审计与任务历史。
+
+### Tests
+- `tests/test_api_backup_drill.py`：`TestResolveNotificationMgr`（公开属性优先 / `_core` 兜底 /
+  缺失→None / `StandardManager` 代理形态）+ `test_manual_drill_notifies_via_core_fallback`
+  （monkeypatch manager，断言 `send_event("auto_backup", payload)` 被调用且
+  `payload.mode=drill`、`payload.success=False`）。
+- `tests/test_backup_drill.py`：`TestManualTriggerNotificationChain`（手动/定时通知载荷逐字段一致 +
+  构建器 `level=error`；临时库 + 真实 `NotificationManager` 端到端落 `auto_backup` 且
+  `level=error` 的通知行）。
+
+### Docs
+- `docs/architecture/modules/maintenance.md`（新增「手动维护操作通知链路」：取用口径 + 各手动端点
+  通知语义表 + 验证入口）、`docs/onboarding/27-implementation-log.md`、
+  `docs/plans/2026-12-01-manual-drill-notify-analysis.md`（六项分析 + 根因复核证据）。
+
 ## v0.246.1 (2026-12-01)
 
 ### Fixed

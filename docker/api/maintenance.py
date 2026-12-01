@@ -41,6 +41,28 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["maintenance"])
 
 
+def resolve_notification_mgr(mgr: Any) -> Any:
+    """解析管理器门面上真实的通知管理器（手动维护操作唯一取用入口）。
+
+    生产门面 `StandardManager` 通过 `BaseFacade._CORE_PROXY_WHITELIST` 暴露
+    `notification_mgr`，而该代理依赖门面的 `__getattr__` 白名单：一旦门面重构，
+    或调用方拿到的是只暴露 `_core` 的适配层/测试替身，`getattr(mgr, "notification_mgr",
+    None)` 会**静默**得到 None，`run_backup_drill` 的 `_send_notification` 随即直接
+    return ⇒ 手动演练结果不落任何通知行、级别无法验收（"校验未通过应为 error"失去证据）。
+
+    取用顺序固定为：公开属性 → `_core.notification_mgr` → None。收敛到本函数，
+    避免每个手动端点各写一份（`pilotstd/manager/organize/persist_ops.py` 已有同款
+    `core` 兜底先例）。
+    """
+    if mgr is None:
+        return None
+    notification_mgr = getattr(mgr, "notification_mgr", None)
+    if notification_mgr is not None:
+        return notification_mgr
+    core = getattr(mgr, "_core", None)
+    return getattr(core, "notification_mgr", None) if core is not None else None
+
+
 # 响应模型：单条校验项 / 关键表抽样 / 完整报告 / 读取包装
 
 
@@ -125,6 +147,11 @@ def run_backup_drill_now(request: Request, mgr=Depends(get_manager_dep)):
 
     演练是只读生产数据的重活（恢复 + `PRAGMA integrity_check`），由线程池执行，
     结果同时落盘到 `default_report_path()` 并写入审计 `BACKUP_DRILL_RUN`。
+
+    通知管理器经 `resolve_notification_mgr()` 解析（公开属性 → `_core`）：手动触发与
+    定时触发必须走同一条通知链（`auto_backup` 事件的 `mode=drill` 分支），
+    否则"演练失败应产 error 行"无法验收。其余手动维护端点的通知语义见
+    `docs/architecture/modules/maintenance.md`「手动维护操作通知链路」。
     """
     actor_id = audit_actor_id()
     from_ip = client_ip(request)
@@ -134,7 +161,7 @@ def run_backup_drill_now(request: Request, mgr=Depends(get_manager_dep)):
         with observe_task_run("backup_drill", trigger="manual"):
             report = run_backup_drill(
                 db_path,
-                notification_mgr=getattr(mgr, "notification_mgr", None),
+                notification_mgr=resolve_notification_mgr(mgr),
                 report_path=default_report_path(db_path),
                 trigger="manual",
             )

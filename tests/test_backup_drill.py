@@ -368,6 +368,71 @@ class TestAutoBackupLevelMatrix:
             assert "notification.system" not in text
             assert "auto_backup" not in text
 
+class TestManualTriggerNotificationChain:
+    """手动触发与定时触发的通知口径一致，且失败结果必须落 `error` 行（0.247.0）。
+
+    背景：手动端点此前用 `getattr(mgr, "notification_mgr", None)` 取通知管理器，
+    门面形态变化后可能静默拿到 None ⇒ 演练报告照常落盘但**无任何通知行**，
+    "校验未通过应为 error" 在生产无法验收。这里从通知载荷到真实通知管理器落库
+    两层都钉住，防止回归。
+    """
+
+    def test_manual_and_scheduled_payloads_are_identical(self, tmp_path):
+        _make_backup(tmp_path, empty_file_path=True)
+        manual, scheduled = MagicMock(), MagicMock()
+        manual_report = _run(tmp_path, notification_mgr=manual, trigger="manual")
+        scheduled_report = _run(tmp_path, notification_mgr=scheduled, trigger="scheduled")
+        assert manual_report["trigger"] == "manual"
+        assert scheduled_report["trigger"] == "scheduled"
+        assert manual_report["reason"] == scheduled_report["reason"] == drill.REASON_SAMPLE_INVALID
+        assert manual_report["ok"] is False
+        manual_event = manual.send_event.call_args[0]
+        assert manual_event == scheduled.send_event.call_args[0], "手动/定时通知载荷必须同口径"
+        event_type, payload = manual_event
+        assert event_type == "auto_backup"
+        assert payload["mode"] == "drill"
+        assert payload["success"] is False
+        assert _build_auto_backup_message(payload).level == "error"
+
+    def test_real_notification_manager_records_error_row(self, tmp_path):
+        """端到端：临时库 + 真实 `NotificationManager`，失败演练必须落 `level=error` 行。"""
+        from pilotstd.core.db import Database
+        from pilotstd.core.notification.manager import NotificationManager
+
+        _make_backup(tmp_path, empty_file_path=True)
+
+        class _Cfg:
+            """最小配置桩：开通知、关聚合与投递健康（无需渠道/网络）。"""
+
+            def __init__(self) -> None:
+                self._filepath = str(tmp_path / "config.json")
+
+            def get(self, key, default=None):
+                return {
+                    "notification.enabled": True,
+                    "notification.aggregate_enabled": False,
+                    "notification.delivery_health_enabled": False,
+                }.get(key, default)
+
+        db = Database(str(tmp_path / "live.db"))
+        try:
+            db.execute(
+                "INSERT OR REPLACE INTO users (id, username, password_hash, salt, role) VALUES (?, ?, ?, ?, ?)",
+                (1, "drill_admin", "x", "s", "admin"),
+            )
+            nmgr = NotificationManager(_Cfg(), db, user_id=1)
+            report = _run(tmp_path, notification_mgr=nmgr, trigger="manual")
+            assert report["ok"] is False
+            rows = db.fetchall(
+                "SELECT event_type, level FROM notification_log WHERE event_type='auto_backup' ORDER BY id"
+            )
+            assert rows, "手动演练失败未落任何通知行（通知链路断了）"
+            assert rows[-1]["event_type"] == "auto_backup"
+            assert rows[-1]["level"] == "error"
+        finally:
+            db.close()
+
+
 def test_scheduler_registers_backup_drill_default_cron():
     """合并后回归：start_scheduler 必须注册 backup_drill 且默认 cron 为每月 1 日 05:00。"""
     source = (
