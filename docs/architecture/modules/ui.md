@@ -321,3 +321,60 @@ PyInstaller 排除项模拟均无法复现，失败发生在用户运行环境�
 **定位入口**：exe 目录 logs/app.log 搜索「构建设置页失败」/「打开偏好设置失败」；
 弹窗文案含异常文本。**守护**：	ests/gui/test_settings_resilience.py（4 例）。
 
+## Win B0 热修（2026-12-01，v0.249.0）
+
+依据 `docs/plans/2026-12-01-win-web-alignment-assessment.md` §九 的真实 bug 清单，本批只修缺陷、
+不做能力对齐；无 schema/迁移变更，不改 Web/docker。
+
+### BUG-2 主题跟随：`theme_state` + `refresh_open_widgets`
+
+- **问题**：`BaseButton/BaseInput/BaseSelect/BaseTable/BaseDialog` 的 `theme` 参数默认硬编码 `"light"`，
+  `pilotstd/ui` 内**零调用点**传参；`_apply_theme()` 只 `apply_theme(app, theme)` 套全局 QSS。
+  Qt 控件级 QSS 优先于应用级 ⇒ 切暗夜黑/护眼绿/科技蓝后主窗口变深、按钮/表格/弹窗/输入框仍浅色。
+- **修法**：新增 `pilotstd/ui/theme_state.py`（叶子模块，不 import 控件/themes）：
+  - `CONFIG_TO_THEME_KEY`：配置中文名（经典白/暗夜黑/护眼绿/科技蓝）→ `tokens_generated` 主题键
+    （light/dark/green/blue）的**唯一映射**；`THEME_KEYS` 直接取生成物，不再在各控件重复白名单；
+  - 五个 `Base*` 的 `theme` 默认改为 `None` = 跟随 `current_theme()`；新增 `set_theme()` 供重套；
+  - `MainWindow.__init__` 在建控件前 `set_theme_from_config(config)`；`themes.apply_theme()` 同步状态；
+  - `_apply_theme()` 末尾 `refresh_open_widgets()`：遍历 `QApplication.allWidgets()` 给已打开的 `Base*`
+    重套样式（最小可行方案，见 08 边界）。
+- **取舍**：本批不迁移 `themes.py COLOR_SCHEMES`（全局 QSS 第二份色值来源，B5 才令牌化）；
+  已打开的非 `Base*` 控件只随全局 QSS 变化，`Base*` 由 `refresh_open_widgets()` 保证跟随。
+- **守护**：`tests/gui/test_theme_follow.py`（21 例）。
+
+### BUG-3 状态着色单一映射
+
+- `query_flow_engine._STATUS_COLOR_MAP` 改为以 `Status` 枚举为键覆盖 **9 态**（被代替/过期 → danger 红，
+  与 `web/src/utils/stdStatus.ts` 同口径）；不可下载覆盖排除废止族（被代替/过期的真实查询结果通常不可下载，
+  若被 warn 黄覆盖仍看不出"不现行"）。
+- `_query_ops._on_query_result_ready` 删除第二份 if/elif 映射，改为调用 `QueryFlowEngine.determine_status_color`
+  并 `QColor` 转 `QBrush`；无着色时清空旧 brush。
+- **守护**：`tests/gui/test_query_flow_engine.py`（表驱动：`Status` 全枚举有映射 + 两态 danger）。
+
+### BUG-4 归档任务业务名
+
+- 归档路径 `_register_task("保存", ...)` 在 `_dialog_ops.type_map` 缺键 → 落 `TaskType.SCAN`（显示"扫描"）。
+- 新增 `TaskType.ARCHIVE`（`pilotstd/task/models.py`，「保存」→ ARCHIVE）；任务中心 `_BUSINESS_KEYS`
+  取既有 i18n 键 `task_save`（保存/儲存/Save），「规范化」仍映射 `ORGANIZE`。
+- **守护**：`tests/gui/test_task_center_dialog.py`（归档行显示"保存"、全 `TaskType` 有业务名）、
+  `tests/test_task.py`（标签映射）。
+
+### BUG-5 下载汇总三态口径
+
+- 门面 `download_stream()` 对 `SKIPPED` 按引擎 `error_message` 区分「文件已存在」与「采标受限」，
+  分别累加 `skipped_exists` / `skipped_adopted`，回执文本区分；通知 `skipped` 为两者之和（既有载荷契约不变）。
+- `DownloadUIHandler.on_download_finished` 按门面回执（`manager/facade/_receipts.py`）分列
+  成功/失败/跳过（已存在/采标）；任务中心失败只计真失败（跳过由 `TaskInfo` 派生）；
+  汇总弹窗新增两种跳过的分列行（i18n 三语新增 2 键）。
+- **守护**：`tests/gui/test_download_summary_three_states.py`、`tests/unit/manager/facade/test_download_handler.py`。
+
+### BUG-1/BUG-6 归档回执与单写点
+
+- 门面 `archive_standards()` 归档结束后按 `result["items"]` 回放 `on_result(输入下标, 回执)`；
+  UI `count_archive_results()` 改三态 `(saved, failed, skipped)`，任务中心计真失败；
+  自动管线把回执下标映射回原始 `parsed` 下标（过滤 pending 后下标会错位）。
+- 删除 UI 侧重复 `upsert_file_index` 与 `determine_status_label`（归档器已用
+  `normalize_status_for_write` 单一写点写 file_index）。
+- **守护**：`tests/unit/manager/facade/test_archive_receipt_contract.py`（真实 `OrganizerService` 端到端）、
+  `tests/gui/test_archive_receipt_ui.py`、`tests/gui/test_archive_flow_engine.py`。
+

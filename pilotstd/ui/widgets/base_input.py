@@ -15,6 +15,7 @@ from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QComboBox, QLineEdit, QWidget
 
 from pilotstd.ui import tokens_generated as T
+from pilotstd.ui.theme_state import resolve_theme
 
 # 尺寸档 → (高度令牌, 水平内边距令牌, 字号令牌)
 # 取值口径与 web/src/components/ui/AppInput.vue 的 `.app-input--*` 一致：
@@ -87,7 +88,7 @@ class BaseInput(QLineEdit):
         text: str = "",
         *,
         size: str = "m",
-        theme: str = "light",
+        theme: str | None = None,
         password: bool = False,
         parent: QWidget | None = None,
     ) -> None:
@@ -95,7 +96,8 @@ class BaseInput(QLineEdit):
         if size not in _SIZE_TOKENS:
             raise ValueError(f"unknown size: {size!r}; expected l/m/s")
         self._size_name = size
-        self._theme = theme
+        # `theme=None` = 跟随当前主题（BUG-2：此前默认硬编码 `"light"`）
+        self._theme = resolve_theme(theme)
         self._password = password
         if password:
             self.setEchoMode(QLineEdit.EchoMode.Password)
@@ -152,6 +154,12 @@ class BaseInput(QLineEdit):
         self.setPalette(palette)
         self.updateGeometry()
 
+    # ── 主题切换 ─────────────────────────────────────────────
+    def set_theme(self, theme: str) -> None:
+        """重设主题并立即重套样式（主题切换时由 `refresh_open_widgets()` 调用）。"""
+        self._theme = resolve_theme(theme)
+        self._apply_style()
+
     # ── 便于测试/调试 ─────────────────────────────────────────
     @property
     def size_name(self) -> str:
@@ -180,14 +188,15 @@ class BaseSelect(QComboBox):
         items: list[str] | None = None,
         *,
         size: str = "m",
-        theme: str = "light",
+        theme: str | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         if size not in _SELECT_SIZE_TOKENS:
             raise ValueError(f"unknown size: {size!r}; expected l/m/s")
         self._size_name = size
-        self._theme = theme
+        # `theme=None` = 跟随当前主题（BUG-2：此前默认硬编码 `"light"`）
+        self._theme = resolve_theme(theme)
         if items:
             self.addItems(items)
         self._apply_style()
@@ -250,6 +259,12 @@ class BaseSelect(QComboBox):
         # 同 BaseInput：应用级样式表下首次 `polish` 前 `sizeHint` 会退回 `22px`，立即 `polish` 修正
         self.ensurePolished()
         self.updateGeometry()
+
+    # ── 主题切换 ─────────────────────────────────────────────
+    def set_theme(self, theme: str) -> None:
+        """重设主题并立即重套样式（主题切换时由 `refresh_open_widgets()` 调用）。"""
+        self._theme = resolve_theme(theme)
+        self._apply_style()
 
     # ── 便于测试/调试 ─────────────────────────────────────────
     @property

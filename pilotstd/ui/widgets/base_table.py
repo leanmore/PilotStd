@@ -55,11 +55,9 @@ import logging
 from PyQt6.QtWidgets import QTableWidget, QWidget
 
 from pilotstd.ui import tokens_generated as T
+from pilotstd.ui.theme_state import resolve_theme
 
 logger = logging.getLogger(__name__)
-
-# 四主题白名单：未知主题必须显式报错，不能静默回退 `light`（否则配色错误无人发现）
-_THEMES = ("light", "dark", "green", "blue")
 
 
 # ── 令牌读取（缺令牌即抛错，不静默降级）────────────────────
@@ -179,14 +177,13 @@ class BaseTable(QTableWidget):
         rows: int = 0,
         columns: int = 0,
         *,
-        theme: str = "light",
+        theme: str | None = None,
         striped: bool = True,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(rows, columns, parent)
-        if theme not in _THEMES:
-            raise ValueError(f"unknown theme: {theme!r}; expected one of {_THEMES}")
-        self._theme = theme
+        # `theme=None` = 跟随当前主题（BUG-2：此前默认硬编码 `"light"`）
+        self._theme = resolve_theme(theme)
         self._striped = bool(striped)
         self._apply_style()
 
@@ -267,6 +264,12 @@ class BaseTable(QTableWidget):
         # 用的是未套控件 QSS 的值；立即 `polish` 让构造完成即拿到令牌尺寸，避免首帧按旧值排版。
         self.ensurePolished()
         self.updateGeometry()
+
+    # ── 主题切换 ─────────────────────────────────────────────
+    def set_theme(self, theme: str) -> None:
+        """重设主题并立即重套样式（主题切换时由 `refresh_open_widgets()` 调用）。"""
+        self._theme = resolve_theme(theme)
+        self._apply_style()
 
     # ── 便于测试/调试 ─────────────────────────────────────────
     @property

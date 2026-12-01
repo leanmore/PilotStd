@@ -9,18 +9,10 @@ from __future__ import annotations
 import os
 from typing import Any, Callable
 
-from pilotstd.core.status import Status
+from pilotstd.manager.facade._receipts import ARCHIVE_FAILED, ARCHIVE_MOVED
 
 from ....core.config import get_library_root
 from ....i18n import _
-
-# ── 状态 → 标签映射常量 ────────────────────────────────────
-_STATUS_LABELS: dict[str, str] = {
-    Status.SUPERSEDED.value: Status.SUPERSEDED.value,
-    Status.WITHDRAWN.value: Status.WITHDRAWN.value,
-    Status.WITHDRAWN_NORMALIZED.value: Status.WITHDRAWN.value,
-    Status.VOIDED.value: Status.WITHDRAWN.value,
-}
 
 
 class ArchiveFlowEngine:
@@ -28,24 +20,6 @@ class ArchiveFlowEngine:
 
     所有方法均为静态方法，不持有任何状态。
     """
-
-    # ═══════════════════════════════════════════════════════════ 分隔
-    # 状态映射
-    # ═══════════════════════════════════════════════════════════ 分隔
-
-    @staticmethod
-    def determine_status_label(effect_status: str) -> str:
-        """将生效状态映射为 file_index 中使用的状态标签。
-
-        被代替 → '被代替'
-        废止/已废止/作废 → '废止'
-        其他 → '现行'
-        """
-        if effect_status == Status.SUPERSEDED.value:
-            return Status.SUPERSEDED.value
-        if effect_status in (Status.WITHDRAWN.value, Status.WITHDRAWN_NORMALIZED.value, Status.VOIDED.value):
-            return Status.WITHDRAWN.value
-        return Status.ACTIVE.value
 
     # ═══════════════════════════════════════════════════════════ 分隔
     # 冲突检测
@@ -97,11 +71,16 @@ class ArchiveFlowEngine:
     @staticmethod
     def count_archive_results(
         archive_results: list[tuple[int, str]],
-    ) -> tuple[int, int]:
-        """统计归档结果中的成功/跳过数量。返回 (saved, skipped)。"""
-        saved = sum(1 for _i, s in archive_results if s == "已归档")
-        skipped = len(archive_results) - saved
-        return saved, skipped
+    ) -> tuple[int, int, int]:
+        """统计归档回执的 成功/失败/跳过 三态，返回 (saved, failed, skipped)。
+
+        BUG-1：回执文本的单一来源是 `manager/facade/_receipts.py`；此前只区分
+        "已归档/其余"两态，把失败混进跳过。三态口径与任务中心「成功/失败/跳过」一致。
+        """
+        saved = sum(1 for _i, status in archive_results if status == ARCHIVE_MOVED)
+        failed = sum(1 for _i, status in archive_results if status == ARCHIVE_FAILED)
+        skipped = len(archive_results) - saved - failed
+        return saved, failed, skipped
 
     # ═══════════════════════════════════════════════════════════ 分隔
     # 缺失名称检测
@@ -124,7 +103,7 @@ class ArchiveFlowEngine:
         """格式化归档跳过的文件详情列表。"""
         details: list[str] = []
         for idx, status in archive_results:
-            if status != "已归档" and idx < len(parsed_results):
+            if status != ARCHIVE_MOVED and idx < len(parsed_results):
                 p = parsed_results[idx]
                 fname = os.path.basename(getattr(p, "source_path", "") or getattr(p, "raw_filename", "") or "")
                 details.append(_("msg_archive_skip_line").format(name=fname, reason=status))

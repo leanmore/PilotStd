@@ -6,12 +6,18 @@ from enum import Enum
 
 
 class TaskType(Enum):
-    """任务类型枚举：扫描、查询、下载、归档、过期处理。"""
+    """任务类型枚举：扫描、查询、下载、归档（normalize 复用 ORGANIZE）、保存、过期处理。
+
+    2026-12-01 Win B0 / BUG-4：归档动作原被写成「保存」标签，任务中心 `type_map` 无该键
+    ⇒ 落成 `SCAN`（显示「扫描」）。新增 `ARCHIVE` 与 `normalize` 的 `ORGANIZE` 区分开，
+    任务中心才能显示正确的「保存」业务名。
+    """
 
     SCAN = "scan"
     QUERY = "query"
     DOWNLOAD = "download"
     ORGANIZE = "organize"
+    ARCHIVE = "archive"
     EXPIRE = "expire"
 
 

@@ -20,17 +20,35 @@ from ....models import ParsedStdInfo
 
 logger = logging.getLogger(__name__)
 
-# ──状态→颜色映射常量──────────────────────────────────
+# ──状态→颜色映射（DS 语义色；键全部来自 `Status` 枚举，禁止硬编码旧枚举）──
+# 与 Web `web/src/utils/stdStatus.ts` 的严重度分级同口径：
+#   现行→`success` / 即将实施→`info` / 废止族(含被代替/过期)→`danger` / 待确认→`warn` / 未知→无特殊色
+# 颜色值沿用 Win 端既有 DS 语义色（历史表格前景色，未新增视觉字面量）：
+_COLOR_SUCCESS = "#008000"  # DS `success`（现行）
+_COLOR_INFO = "#0000ff"  # DS `info`（即将实施）
+_COLOR_DANGER = "#ff0000"  # DS `danger`（废止族：废止/已废止/被代替/作废/过期）
+_COLOR_WARN = "#808000"  # DS `warn`（待确认 / 不可下载覆盖）
+
 _STATUS_COLOR_MAP: dict[str, str] = {
-    Status.ACTIVE.value: "#008000",
-    Status.UPCOMING.value: "#0000ff",
-    Status.WITHDRAWN.value: "#ff0000",
-    Status.WITHDRAWN_NORMALIZED.value: "#ff0000",
-    Status.VOIDED.value: "#ff0000",
-    Status.PENDING.value: "#808000",
+    Status.ACTIVE.value: _COLOR_SUCCESS,
+    Status.UPCOMING.value: _COLOR_INFO,
+    Status.WITHDRAWN.value: _COLOR_DANGER,
+    Status.WITHDRAWN_NORMALIZED.value: _COLOR_DANGER,
+    # BUG-3：被代替/过期此前缺映射 ⇒ 这两类行不着红（Web 端同为 `danger`）
+    Status.SUPERSEDED.value: _COLOR_DANGER,
+    Status.VOIDED.value: _COLOR_DANGER,
+    Status.EXPIRED.value: _COLOR_DANGER,
+    Status.PENDING.value: _COLOR_WARN,
+    # 未知态不着色（与改造前一致：表格默认前景色即"次要"层级）
+    Status.UNKNOWN.value: "",
 }
-_FALLBACK_COLOR = "#808000"  # darkYellow（不可下载覆盖）
-_EXCLUDED_FROM_OVERRIDE = status_dict.NON_OVERRIDABLE_STATUSES
+_FALLBACK_COLOR = _COLOR_WARN  # `darkYellow`（不可下载覆盖）
+# 「废止族」在不可下载时也保持 `danger` 红（被代替/过期的真实查询结果通常不可下载，
+# 若被 `warn` 覆盖就仍看不出"这不现行"——BUG-3 的复现正是这两态）。
+# 待确认仍按既有口径排除覆盖（NON_OVERRIDABLE_STATUSES 已含）。
+_EXCLUDED_FROM_OVERRIDE = status_dict.NON_OVERRIDABLE_STATUSES | frozenset(
+    {Status.SUPERSEDED.value, Status.EXPIRED.value}
+)
 _WEBSITE_NO_CATEGORY = "网站无此分类"
 
 
@@ -58,10 +76,10 @@ class QueryFlowEngine:
 
     @staticmethod
     def determine_status_color(status: str, is_downloadable: bool) -> str:
-        """根据生效状态和可下载性返回十六进制颜色代码。
+        """根据生效状态和可下载性返回十六进制颜色代码（`Status` 枚举为唯一键来源）。
 
-        规则：现行 → 深绿、即将实施 → 蓝、废止/已废止/作废 → 红、
-        待确认 → 暗黄、不可下载且非废止/待确认 → 暗黄覆盖、其他 → 无特殊着色。
+        规则：现行 → 深绿、即将实施 → 蓝、废止/已废止/作废/被代替/过期 → 红、
+        待确认 → 暗黄、未知 → 无着色；不可下载且非废止族/待确认 → 暗黄覆盖。
         """
         color = _STATUS_COLOR_MAP.get(status, "")
         if not is_downloadable and status not in _EXCLUDED_FROM_OVERRIDE:

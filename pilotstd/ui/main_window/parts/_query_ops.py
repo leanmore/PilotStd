@@ -6,12 +6,13 @@ import csv
 import logging
 from typing import Any
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QBrush, QColor
 from PyQt6.QtWidgets import QFileDialog, QMessageBox
 
 from pilotstd.core.status import Status
 
 from ....i18n import _
+from ...core.handlers.query_flow_engine import QueryFlowEngine
 from ...pending_query_dialog import PendingQueryDialog
 from ...widgets.base_dialog import BaseDialog
 from ...workers import RowUpdate
@@ -45,22 +46,14 @@ def _on_query_result_ready(self, idx: int, result: Any) -> None:
             item.setText(text)
     status_item = self.work_table.item(row, 4)
     if status_item:
-        s = result.status
-        if s in (Status.ACTIVE.value,):
-            status_item.setForeground(Qt.GlobalColor.darkGreen)
-        elif s == Status.UPCOMING.value:
-            status_item.setForeground(Qt.GlobalColor.blue)
-        elif s in (Status.WITHDRAWN.value, Status.WITHDRAWN_NORMALIZED.value, Status.VOIDED.value):
-            status_item.setForeground(Qt.GlobalColor.red)
-        elif s == Status.PENDING.value:
-            status_item.setForeground(Qt.GlobalColor.darkYellow)
-        if not result.is_downloadable and s not in (
-            Status.WITHDRAWN.value,
-            Status.WITHDRAWN_NORMALIZED.value,
-            Status.VOIDED.value,
-            Status.PENDING.value,
-        ):
-            status_item.setForeground(Qt.GlobalColor.darkYellow)
+        # BUG-3：着色映射单一来源在 QueryFlowEngine（键取 `Status` 枚举，含被代替/过期），
+        # 此处不再维护第二份 if/elif 映射（旧实现缺两态且与引擎漂移）。
+        color = QueryFlowEngine.determine_status_color(result.status, result.is_downloadable)
+        if color:
+            status_item.setForeground(QBrush(QColor(color)))
+        else:
+            # 未知/空状态：清掉上一行遗留的自定义前景色（表格重建复用行时不会自动复位）。
+            status_item.setForeground(QBrush())
 
 
 # ── 待确认查询入口 ──

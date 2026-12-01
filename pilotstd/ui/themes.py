@@ -294,6 +294,11 @@ def _set_titlebar_dark_mode(hwnd: int, dark: bool) -> None:
 
 def apply_theme(app: Any, theme_name: str) -> None:
     """应用主题样式表 + 标题栏明暗自适应。"""
+    # BUG-2：把当前主题同步给进程级状态 —— `Base*` 控件构造时按它取令牌上色；
+    # 已打开控件的重套由调用方 `_apply_theme` 调 `refresh_open_widgets()` 完成。
+    from .theme_state import set_theme
+
+    set_theme(theme_name)
     qss = generate_qss(theme_name)
     if qss:
         app.setStyle("Fusion")  # 强制 Fusion 确保 QMenu/QMessageBox 受 CSS 和翻译控制

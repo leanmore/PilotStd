@@ -432,15 +432,20 @@ class TestTaskKindMappingTable(unittest.TestCase):
                 self.assertEqual(TASK_KIND_TO_TASK_TYPE[k], k)
 
     def test_known_gap_is_documented(self):
-        """已知缺口：`TaskType.expire` 无 task_kind 对应（无"到期处理"类通知语义）。
+        """已知缺口：`TaskType.expire` / `TaskType.archive` 无 task_kind 对应。
 
-        本用例把它**显式记录**而非默默忽略——一旦将来补上，本用例会失败并提醒更新文档。
+        - `expire`：无"到期处理"类通知语义；
+        - `archive`：2026-12-01 Win B0 / BUG-4 新增，仅用于 Win 本地任务中心的动作归类
+          （"保存"业务名），不参与通知 `task_kind` 单向翻译；任务中心的归档完成事件仍走
+          `archive_complete`（task_kind=archive→TaskType.organize 既有翻译）。
+
+        本用例把缺口**显式记录**而非默默忽略——一旦将来补上，本用例会失败并提醒更新文档。
         """
         from pilotstd.core.notification.mapping import TASK_KIND_TO_TASK_TYPE
         from pilotstd.task.models import TaskType
 
         unmapped = {t.value for t in TaskType} - set(TASK_KIND_TO_TASK_TYPE.values())
-        self.assertEqual(unmapped, {"expire"})
+        self.assertEqual(unmapped, {"expire", "archive"})
 
     def test_no_reverse_function(self):
         """★ **不得提供反向函数**（一对多必然要猜，属后门）。"""

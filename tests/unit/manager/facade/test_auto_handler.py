@@ -300,15 +300,29 @@ class TestAutoStageArchiveAndFallback:
         assert "fallback" not in stages
 
     def test_with_archive_result_callback(self, pipeline, mock_organize):
-        """on_archive_result → 传给 archive_standards。"""
+        """on_archive_result 必须被转发，且回执下标映射回原始 parsed 下标（BUG-1）。"""
         on_result = MagicMock()
 
+        def _fake_archive(parsed_list, **kwargs):
+            """替身只回调（按自身收到的 to_archive 下标），不替门面决定映射。"""
+            kwargs["on_result"](0, "已归档")
+            return {"moved": 1}
+
+        mock_organize.archive_standards.side_effect = _fake_archive
+
+        pending = MagicMock()
+        pending.next_action = "pending"
+        normal = MagicMock()
+        normal.next_action = ""
         pipeline._auto_stage_archive_and_fallback(
-            [], "/root", on_result, None, {"organize_moved": 0}, 0
+            [pending, normal], "/root", on_result, None, {"organize_moved": 0}, 0
         )
 
         call_kwargs = mock_organize.archive_standards.call_args[1]
-        assert call_kwargs["on_result"] is on_result
+        assert callable(call_kwargs["on_result"])
+        assert call_kwargs["on_result"] is not on_result, "自动管线必须先做下标映射再转发"
+        # to_archive[0] 在原始 parsed 里是下标 1（下标 0 是 pending，被过滤）
+        on_result.assert_called_once_with(1, "已归档")
 
     def test_skipped_dirs_empty_no_mirror_stage(self, pipeline, mock_core, mock_organize):
         """mirror enabled 但 last_skipped_dirs 为空 → 不触发 mirror_skipped 阶段。"""

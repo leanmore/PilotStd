@@ -174,8 +174,8 @@ class TestTaskWriterMapping(unittest.TestCase):
         _register_task(window, label, total=3, completed=3, failed=0)
         return queue.enqueue.call_args.args[0]
 
-    def test_all_five_business_names_mapped(self):
-        """W1/W4：扫描/查询/下载/规范化/过期处理 五类都必须映射到各自的 TaskType。"""
+    def test_all_six_business_names_mapped(self):
+        """W1/W4 + BUG-4：扫描/查询/下载/规范化/保存/过期处理 六类都必须映射到各自 TaskType。"""
         from pilotstd.task.models import TaskType
 
         expected = {
@@ -183,6 +183,8 @@ class TestTaskWriterMapping(unittest.TestCase):
             "查询": TaskType.QUERY,
             "下载": TaskType.DOWNLOAD,
             "规范化": TaskType.ORGANIZE,
+            # 2026-12-01 Win B0 / BUG-4：归档动作传 label=「保存」，缺映射会落成 SCAN
+            "保存": TaskType.ARCHIVE,
             "过期处理": TaskType.EXPIRE,
         }
         for label, task_type in expected.items():

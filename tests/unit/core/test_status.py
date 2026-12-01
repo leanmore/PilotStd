@@ -164,14 +164,23 @@ def test_ui_containers_are_the_shared_sets():
 
     这两个模块 import PyQt6，而 `test-backend` 作业不安装 GUI 依赖 → 用 `importorskip`
     做**环境守卫**（可选依赖缺失时跳过；本地与 CI 的 GUI 作业中会真实执行）。
+
+    2026-12-01 Win B0 / BUG-3：`query_flow_engine._EXCLUDED_FROM_OVERRIDE` 在共享集
+    `NON_OVERRIDABLE_STATUSES` 之上追加「被代替/过期」两态（真实查询结果通常不可下载，
+    若被 warn 覆盖就仍看不出"不现行"）。共享集本身仍是唯一事实源，故断言为**派生式**：
+    共享集 ∪ {被代替, 过期}。
     """
     pytest.importorskip("PyQt6", reason="后端测试作业不含 GUI 依赖（PyQt6）")
 
+    from pilotstd.core.status import Status
     from pilotstd.ui.core.handlers.auto_flow_engine import AutoFlowEngine
     from pilotstd.ui.core.handlers.query_flow_engine import _EXCLUDED_FROM_OVERRIDE
 
     assert AutoFlowEngine.EXPIRED_STATUSES is status_dict.EXPIRED_STATUSES
-    assert _EXCLUDED_FROM_OVERRIDE is status_dict.NON_OVERRIDABLE_STATUSES
+    assert _EXCLUDED_FROM_OVERRIDE == status_dict.NON_OVERRIDABLE_STATUSES | {
+        Status.SUPERSEDED.value,
+        Status.EXPIRED.value,
+    }
 
 
 def test_api_valid_statuses_is_still_a_tuple():

@@ -328,6 +328,25 @@ def qapp():
 
 
 # ════════════════════════════════════════════════════════════════
+# 主题状态复位（function）
+# ════════════════════════════════════════════════════════════════
+
+
+@pytest.fixture(autouse=True)
+def _reset_theme_state():
+    """每个 GUI 用例前后把进程级主题复位为 light。
+
+    BUG-2 起 `Base*` 控件默认跟随 `pilotstd.ui.theme_state.current_theme()`；主题是进程级
+    状态，若某用例切到暗色后不复位，后续用例的「默认 theme == light」断言会随机失败。
+    """
+    from pilotstd.ui.theme_state import set_theme
+
+    set_theme("light")
+    yield
+    set_theme("light")
+
+
+# ════════════════════════════════════════════════════════════════
 # 测试数据目录
 # ════════════════════════════════════════════════════════════════
 

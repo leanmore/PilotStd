@@ -183,10 +183,12 @@ def test_filter_too_new_mixed_two_ok_one_failed() -> None:
 
 
 def test_on_download_finished_excludes_skipped_from_failed(monkeypatch) -> None:
-    """汇总：skipped 单列，不混进 failed_count。
+    """汇总：过新/未排队单列，不混进 failed_count。
 
-    4 条 = 1 成功 + 2 过新 + 1 未排队 ⇒ failed_count 必须是 0。
-    若 skipped 被算进失败，`_register_task` 的第 4 个参数会变成 4 而不是 3。
+    4 条 = 1 成功 + 2 过新 + 1 未排队 ⇒ 真失败数必须是 0。
+    2026-12-01 Win B0 / BUG-5 起 `_register_task` 的 failed 只计**真失败**（此前把
+    too_new/skipped 一并塞进 failed，任务中心会把"未下载"显示成失败）；跳过的细分由
+    `TaskInfo` 的"总数-成功-失败"派生，不再由 UI 直接写进 failed。
     """
     _require_qt()
     import pilotstd.platform.notify as notify_mod
@@ -217,8 +219,8 @@ def test_on_download_finished_excludes_skipped_from_failed(monkeypatch) -> None:
     handler.on_download_finished(items, {1, 2}, 4, None, {3})
 
     assert recorded["ok"] == 1
-    # bad = failed(0) + too_new(2) + skipped(1)；若 skipped 混进 failed 则为 4
-    assert recorded["bad"] == 3
+    # 真失败 0 条；too_new(2)/未排队(1) 由任务中心"跳过"派生，不再混入 failed
+    assert recorded["bad"] == 0, "过新/未排队不是失败（BUG-5）"
 
 
 # ── R7 / E1：_njbz365 三个 except 统一 WARNING ───────────────────────────

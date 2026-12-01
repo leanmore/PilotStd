@@ -997,3 +997,31 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   写下 tab 名 + traceback；`_on_settings` 对对话框构造/exec 再做一层兜底并弹可读错误。
 - **定位入口**：exe 目录 `logs/app.log`（搜索「构建设置页失败」/「打开偏好设置失败」），
   弹窗文案含错误原因；不要只凭「打不开」猜根因。
+
+## Win 端主题传播边界（2026-12-01，v0.249.0，Win B0 / BUG-2）
+
+- **现状**：`Base*` 控件（按钮/输入/下拉/表格/弹窗）构造时读取 `pilotstd/ui/theme_state.py`
+  的进程级当前主题（配置中文名 ↔ `tokens_generated` 令牌主题键唯一映射）；显式传
+  `theme=` 仍可覆盖。主题切换时 `_apply_theme()` 调 `refresh_open_widgets()` 给**已打开**的
+  `Base*` 重套样式，新控件构造即跟随。
+- **仍存在的第二份色值来源**：`pilotstd/ui/themes.py` 的 `COLOR_SCHEMES`（全局 QSS）尚未由
+  `tokens_generated.THEME_COLORS` 生成，两处色值仍有漂移（已登记，B5 战役才令牌化）。
+  因此**非 `Base*` 控件**（菜单/工具栏/原生 Qt 控件）只随全局 QSS 变化，属已知边界。
+- **不要**在控件里手写色值或主题白名单：主题键从 `theme_state.THEME_KEYS` 取、色值从
+  `tokens_generated` 取（G-055）；新增主题需同时改 Web `themes.ts`、生成脚本与三处基线。
+- **守护**：`tests/gui/test_theme_follow.py`（构造跟随/切换后新控件跟随/旧控件重套/无字面色值）。
+
+## Win 端逐条回执与下载统计边界（2026-12-01，v0.249.0，Win B0 / BUG-1、BUG-5）
+
+- **回执是机器契约**：归档/下载的 `on_result(idx, status)` 回执文本统一定义在
+  `pilotstd/manager/facade/_receipts.py`；UI 按文本分类统计，**翻译即失效**，故不接 i18n。
+  修改取值属于契约变更，必须同批改生产方、消费方与测试。
+- **归档回执**：`archive_standards()` 按 organizer 的 `result["items"]` 回放；一次归档每个输入
+  条目恰好一个回执（入口去重的重复项回执「跳过」），`已归档+失败+跳过 == 输入总数`。
+- **下载跳过**：`skipped_exists`（文件已存在）与 `skipped_adopted`（采标版权受限）是两种业务
+  终态，均**不计失败**；通知负载只有一个 `skipped`（两者之和），UI 汇总分列两种跳过。
+- **任务中心口径**：`TaskInfo` 只有 total/completed/failed 三个计数，"跳过"= total-completed-failed
+  （含过新/未排队等未下载项）；不要把跳过写进 failed 来"凑总数"。
+- **守护**：`tests/unit/manager/facade/test_archive_receipt_contract.py`（真实 OrganizerService）、
+  `tests/gui/test_archive_receipt_ui.py`、`tests/gui/test_download_summary_three_states.py`、
+  `tests/unit/manager/facade/test_download_handler.py`。

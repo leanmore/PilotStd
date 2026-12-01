@@ -21,12 +21,37 @@ from ...models import ParsedStdInfo
 from ._organize_keys import standard_number_for_item
 from ._organize_notify import notify_archive_complete, register_moved_standards
 from ._organize_payloads import build_failed_item
+from ._receipts import ARCHIVE_FAILED, ARCHIVE_MOVED, ARCHIVE_SKIPPED
 
 if TYPE_CHECKING:
     from ._core import ManagerCore
 
 logger = logging.getLogger(__name__)
 # 归档处理器，封装所有归档方法，替代原
+
+#: `organizer.organize()` 逐条 `outcome`（`manager/organize/result_items.py`）→ 回执状态。
+#: 未列出的 `outcome`（skipped_exists / dedup_skipped / conflict_pending / skipped_no_source /
+#: skipped_pending）一律回执「跳过」——它们都不是失败。
+_OUTCOME_TO_RECEIPT: dict[str, str] = {
+    "moved": ARCHIVE_MOVED,
+    "word_mirrored": ARCHIVE_MOVED,
+    "failed": ARCHIVE_FAILED,
+}
+
+
+def _pop_archive_entry(remaining: list[dict[str, Any]], parsed: ParsedStdInfo) -> dict[str, Any] | None:
+    """从待回放条目里按源路径（首选）/标准号（次选）取一条，取不到返回 None。"""
+    src = str(getattr(parsed, "source_path", "") or "")
+    if src:
+        for i, cand in enumerate(remaining):
+            if cand.get("from") == src:
+                return remaining.pop(i)
+    number = standard_number_for_item(parsed)
+    if number:
+        for i, cand in enumerate(remaining):
+            if cand.get("number") == number:
+                return remaining.pop(i)
+    return None
 
 
 class OrganizeHandler:
@@ -78,11 +103,11 @@ class OrganizeHandler:
             try:
                 single = self._core.organizer_svc.organize([p], word_source_root)
                 status = (
-                    "已归档"
+                    ARCHIVE_MOVED
                     if single.get("moved", 0) > 0
-                    else "跳过"
+                    else ARCHIVE_SKIPPED
                     if single.get("skipped_exists", 0) > 0
-                    else "归档失败"
+                    else ARCHIVE_FAILED
                 )
                 result["moved"] += single.get("moved", 0)
                 result["skipped_exists"] += single.get("skipped_exists", 0)
@@ -96,7 +121,7 @@ class OrganizeHandler:
                 if failed_item is not None:
                     result.setdefault("failed_items", []).append(failed_item)
                 if on_result:
-                    on_result(i, "归档失败")
+                    on_result(i, ARCHIVE_FAILED)
                 result["failed"] += 1
             if on_progress:
                 on_progress(i + 1, total)
@@ -156,6 +181,35 @@ class OrganizeHandler:
         if keys:
             svc.resolve_pending_by_numbers(keys, "resolved")
 
+    def _replay_archive_results(
+        self,
+        items: list[ParsedStdInfo],
+        result: dict[str, Any],
+        on_result: Any,
+    ) -> int:
+        """把 `organizer.organize()` 的逐条结果按**输入下标**回放给 `on_result`。
+
+        2026-12-01 Win B0 / BUG-1：`archive_standards()` 此前只接收 `on_result` 却从未调用，
+        UI 工作表格状态与汇总因此恒为 0/0（文件实际已移动）。回放契约与已废弃的
+        `organize_stream()` 一致：`on_result(输入列表下标, 回执文案)`。
+
+        为什么按源路径/标准号匹配而不是直接按下标：`organizer.organize()` 入口会按
+        (代号, 序号, 年份) 去重，`items` 数量可能少于输入，下标不能一一对应。匹配不到的
+        输入（多为被去重的重复项）回执「跳过」，保证「每条输入一个回执」——
+        UI 侧 `已归档 + 失败 + 跳过 == 输入总数` 才成立。
+
+        返回回放条数；`result` 无逐条结果时返回 0（旧替身/降级路径不虚构回执）。
+        """
+        entries = [entry for entry in (result.get("items") or []) if isinstance(entry, dict)]
+        if not entries:
+            return 0
+        remaining = list(entries)
+        for index, parsed in enumerate(items):
+            entry = _pop_archive_entry(remaining, parsed)
+            outcome = str((entry or {}).get("outcome", ""))
+            on_result(index, _OUTCOME_TO_RECEIPT.get(outcome, ARCHIVE_SKIPPED))
+        return len(items)
+
     def archive_standards(
         self,
         parsed_list: list[ParsedStdInfo] | None = None,
@@ -194,6 +248,10 @@ class OrganizeHandler:
         result = self._core.organizer_svc.organize(items, word_source_root, overwrite=overwrite)
         elapsed_ms = int((time.monotonic() - started) * 1000)
         moved = result.get("moved", 0)
+        # BUG-1：逐条回执必须在归档结束后按结构化结果回放（此前 on_result 从未被调用）。
+        if on_result:
+            replayed = self._replay_archive_results(items, result, on_result)
+            logger.debug("archive_standards: 逐条回执 %d/%d 条", replayed, total)
         _EXPIRE_STATUSES = status_dict.ABOLISHED_STATUSES_WITH_EXPIRED
         if moved > 0:
             # 批级汇总：本批新登记标准只发 1 条 `standard_first_registered`（notify=False 时由运行汇总承载）

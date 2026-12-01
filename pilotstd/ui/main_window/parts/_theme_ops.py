@@ -38,11 +38,15 @@ def _apply_icon(self) -> None:
 
 
 def _apply_theme(self) -> None:
-    """根据当前 theme 配置应用 QSS 样式表。"""
+    """根据当前 theme 配置应用 QSS 样式表，并让已打开的 DS 控件跟随主题。"""
+    from ...theme_state import refresh_open_widgets
     from ...themes import apply_theme
 
     theme = self._config.get("appearance.theme", "经典白")
     apply_theme(QApplication.instance(), theme)
+    # BUG-2：全局 QSS 只覆盖非 DS 控件；`Base*` 的控件级 QSS 优先级更高，必须重套，
+    # 否则切到暗夜黑后主窗口变深色、按钮/表格/弹窗仍是浅色。
+    refresh_open_widgets()
 
 
 # ──界面框架翻译器加载──

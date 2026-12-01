@@ -5,6 +5,7 @@ from __future__ import annotations
 from PyQt6.QtWidgets import QPushButton, QWidget
 
 from pilotstd.ui import tokens_generated as T
+from pilotstd.ui.theme_state import resolve_theme
 
 # 层级 → (背景, 文字, 边框) 的三元组；值为 CSS 变量名，运行时从令牌解析
 _KIND_TOKENS: dict[str, tuple[str, str, str]] = {
@@ -39,9 +40,10 @@ class BaseButton(QPushButton):
         *,
         kind: str = "secondary",
         size: str = "m",
-        theme: str = "light",
+        theme: str | None = None,
         parent: QWidget | None = None,
     ) -> None:
+        # `theme=None` = 跟随当前主题（BUG-2：此前默认硬编码 `"light"`，四主题下按钮恒浅色）
         super().__init__(text, parent)
         if kind not in _KIND_TOKENS:
             raise ValueError(f"unknown kind: {kind!r}; expected primary/secondary/danger/ghost")
@@ -49,7 +51,7 @@ class BaseButton(QPushButton):
             raise ValueError(f"unknown size: {size!r}; expected l/m/s")
         self._kind = kind
         self._size_name = size
-        self._theme = theme
+        self._theme = resolve_theme(theme)
         self.setProperty("variant", kind)
         self._apply_style()
 
@@ -108,6 +110,12 @@ class BaseButton(QPushButton):
             f" QPushButton:disabled {{ background: {disabled_bg}; color: {disabled_fg}; }}"
         )
 
+    # ── 主题切换 ─────────────────────────────────────────────
+    def set_theme(self, theme: str) -> None:
+        """重设主题并立即重套样式（主题切换时由 `refresh_open_widgets()` 调用）。"""
+        self._theme = resolve_theme(theme)
+        self._apply_style()
+
     # ── 便于测试/调试 ─────────────────────────────────────────
     @property
     def kind(self) -> str:
@@ -116,3 +124,7 @@ class BaseButton(QPushButton):
     @property
     def size_name(self) -> str:
         return self._size_name
+
+    @property
+    def theme_name(self) -> str:
+        return self._theme

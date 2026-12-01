@@ -567,3 +567,31 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
   - API 边界（`docker/api/query.py`）兜底补 `guidance`，保证替身/旧实现也满足契约。
 - 回归：`tests/unit/manager/test_scheduled_service_query_stats.py::TestQueryInputMeta`、
   `tests/integration/test_query_input_e2e.py`、`tests/test_docker_api.py`（四分类行字段断言）。
+
+## 逐条回执契约与归档/下载统计口径（2026-12-01，v0.249.0，Win B0）
+
+**背景**：Win 端归档/下载都以 `on_result(idx, status)` **文本回执**驱动表格与汇总；
+生产方（`facade/_organize.py` / `facade/_download.py`）与消费方（`ui/workers`、`ui/core/handlers`）
+各自写字面量。归档门面曾声明并接收 `on_result` 却从未调用（BUG-1），下载门面把
+「文件已存在跳过」与「采标受限」都写成「采标受限」（BUG-5）⇒ 界面上「已归档 0 个」、
+「把跳过算失败」这类静默错位。
+
+**契约（单一来源 `pilotstd/manager/facade/_receipts.py`）**：
+
+| 链路 | 回执常量 | 取值 | 含义 |
+|---|---|---|---|
+| 归档 | `ARCHIVE_MOVED` / `ARCHIVE_FAILED` / `ARCHIVE_SKIPPED` | 已归档 / 归档失败 / 跳过 | organizer `result["items"]` 的 `outcome` 映射（moved/word_mirrored→已归档；failed→归档失败；其余→跳过） |
+| 下载 | `DOWNLOAD_SUCCESS` / `DOWNLOAD_FAILED` / `DOWNLOAD_SKIPPED_EXISTS` / `DOWNLOAD_SKIPPED_ADOPTED` | 已下载 / 下载失败 / 已存在跳过 / 采标受限 | `DownloadStatus` + 引擎 `error_message`（`ADOPTED_SKIP_MESSAGE` 判定采标） |
+
+- 这些文本是**机器契约**（消费方按它分类统计），不是展示文案，故不接 i18n；要本地化须先把回执改成机器键。
+- `archive_standards()` 在 organizer 结束后**按输入下标回放**回执（源路径优先、标准号次之匹配；
+  入口去重的重复项回执「跳过」），保证「每条输入一个回执」且 `已归档+失败+跳过 == 输入总数`。
+- 自动管线（`_auto_stage_archive_and_fallback`）先过滤 pending 条目再归档，故把回执下标映射回
+  原始 `parsed` 下标后才交给 UI（否则表格更新错行）。
+- `BatchDownloadStats` 口径：`skipped_exists`（文件已存在）/ `skipped_adopted`（采标版权受限）分开计；
+  `batch_download_complete` 载荷的 `skipped` 为两者之和（既有载荷契约不变）。
+- 归档/下载完成后 UI 的三态统计与任务中心计数以回执为准；`TaskInfo` 无 skipped 字段，
+  任务中心「跳过」= 总数 - 成功 - 失败（含过新/未排队等"未下载"）。
+- 回归：`tests/unit/manager/facade/test_archive_receipt_contract.py`（真实 `OrganizerService`）、
+  `tests/unit/manager/facade/test_download_handler.py`、`tests/gui/test_archive_receipt_ui.py`、
+  `tests/gui/test_download_summary_three_states.py`。

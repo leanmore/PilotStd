@@ -12,7 +12,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from pilotstd.core.status import Status
 from pilotstd.models import ParsedStdInfo
 from pilotstd.ui.core.handlers.archive_flow_engine import ArchiveFlowEngine
 
@@ -64,31 +63,31 @@ def engine():
 
 
 # ════════════════════════════════════════════════════════════════
-# determine_status_label
+# 回执文案单一来源（BUG-1/BUG-6）
 # ════════════════════════════════════════════════════════════════
 
 
-class TestDetermineStatusLabel:
-    def test_replaced(self, engine):
-        assert engine.determine_status_label(Status.SUPERSEDED.value) == Status.SUPERSEDED.value
+class TestReceiptContractSource:
+    """回执状态文本必须来自门面 `_receipts.py`（UI 不再维护第二份状态映射）。"""
 
-    def test_abolished(self, engine):
-        assert engine.determine_status_label(Status.WITHDRAWN.value) == Status.WITHDRAWN.value
+    def test_engine_does_not_define_status_label_mapping(self, engine):
+        """BUG-6：UI 侧重复的 `determine_status_label` 已删除（单一写点归 organizer）。"""
+        assert not hasattr(engine, "determine_status_label")
 
-    def test_abolished_variant(self, engine):
-        assert engine.determine_status_label(Status.WITHDRAWN_NORMALIZED.value) == Status.WITHDRAWN.value
+    def test_count_uses_receipt_constants(self, engine):
+        """统计只认门面回执常量，不写死字面量。"""
+        from pilotstd.manager.facade._receipts import (
+            ARCHIVE_FAILED,
+            ARCHIVE_MOVED,
+            ARCHIVE_SKIPPED,
+        )
 
-    def test_cancelled(self, engine):
-        assert engine.determine_status_label(Status.VOIDED.value) == Status.WITHDRAWN.value
-
-    def test_current(self, engine):
-        assert engine.determine_status_label(Status.ACTIVE.value) == Status.ACTIVE.value
-
-    def test_about_to_implement(self, engine):
-        assert engine.determine_status_label(Status.UPCOMING.value) == Status.ACTIVE.value
-
-    def test_empty_string(self, engine):
-        assert engine.determine_status_label("") == Status.ACTIVE.value
+        results = [
+            (0, ARCHIVE_MOVED),
+            (1, ARCHIVE_SKIPPED),
+            (2, ARCHIVE_FAILED),
+        ]
+        assert engine.count_archive_results(results) == (1, 1, 1)
 
 
 # ════════════════════════════════════════════════════════════════
@@ -220,28 +219,22 @@ class TestFilterByAction:
 
 
 class TestCountArchiveResults:
+    """BUG-1/BUG-5 口径：成功 / 失败 / 跳过 三态分开统计。"""
+
     def test_empty(self, engine):
-        saved, skipped = engine.count_archive_results([])
-        assert saved == 0
-        assert skipped == 0
+        assert engine.count_archive_results([]) == (0, 0, 0)
 
     def test_all_saved(self, engine):
         results = [(0, "已归档"), (1, "已归档"), (2, "已归档")]
-        saved, skipped = engine.count_archive_results(results)
-        assert saved == 3
-        assert skipped == 0
+        assert engine.count_archive_results(results) == (3, 0, 0)
 
     def test_all_skipped(self, engine):
         results = [(0, "已存在"), (1, "跳过")]
-        saved, skipped = engine.count_archive_results(results)
-        assert saved == 0
-        assert skipped == 2
+        assert engine.count_archive_results(results) == (0, 0, 2)
 
-    def test_mixed(self, engine):
-        results = [(0, "已归档"), (1, "已归档"), (2, "已存在"), (3, "失败")]
-        saved, skipped = engine.count_archive_results(results)
-        assert saved == 2
-        assert skipped == 2
+    def test_mixed_three_states(self, engine):
+        results = [(0, "已归档"), (1, "已归档"), (2, "已存在"), (3, "归档失败")]
+        assert engine.count_archive_results(results) == (2, 1, 1)
 
 
 # ════════════════════════════════════════════════════════════════

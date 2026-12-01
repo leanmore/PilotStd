@@ -27,13 +27,16 @@ from ...task.models import TaskInfo, TaskStatus, TaskType
 from ...task.queue import TaskQueue
 
 # 业务名（用户语言）：TaskType → i18n 键。
-# `desktop` 写入方（`_dialog_ops._register_task`）目前只映射 4 类（无 `expire`），但本表覆盖
-# 全部 5 类——否则新增写入方时会出现"未知类型"。
+# `desktop` 写入方（`_dialog_ops._register_task`）映射 6 类（扫描/查询/下载/规范化/保存/过期处理），
+# 本表覆盖全部 6 类——否则新增写入方时会出现"未知类型"。
+# 2026-12-01 Win B0 / BUG-4：归档任务此前因写入方 type_map 缺「保存」键落成 `SCAN`（显示"扫描"），
+# 现在走独立的 `TaskType.ARCHIVE`，业务名取既有 i18n 键 `task_save`（"保存/儲存/Save"）。
 _BUSINESS_KEYS: dict[TaskType, str] = {
     TaskType.SCAN: "task_scan",
     TaskType.QUERY: "task_query",
     TaskType.DOWNLOAD: "task_download",
     TaskType.ORGANIZE: "task_normalize",
+    TaskType.ARCHIVE: "task_save",
     TaskType.EXPIRE: "task_expire",
 }
 

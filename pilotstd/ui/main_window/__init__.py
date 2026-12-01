@@ -194,6 +194,11 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         super().__init__()
         self._config = config
         self._project = project
+        # BUG-2：控件创建前先把配置主题同步到进程级状态——`Base*` 构造时读它取色，
+        # 否则首帧按默认 `light` 建好后要等 `_apply_theme()` 再刷一次。
+        from ..theme_state import set_theme_from_config
+
+        set_theme_from_config(config)
         self._current_project_path: Optional[str] = None
 
         self.setWindowTitle("PilotStd — 标准文件管理工具")

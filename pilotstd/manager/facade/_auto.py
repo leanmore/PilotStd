@@ -221,7 +221,26 @@ class AutoPipeline:
             on_stage_change("archive", 0, len(parsed))
 
         to_archive = [p for p in parsed if getattr(p, "next_action", "") != "pending"]
-        org_result = self._organize.archive_standards(to_archive, on_result=on_archive_result)
+        # BUG-1：archive_standards() 的回执下标是**它收到的列表**下标；本方法先过滤掉
+        # pending 条目，若直接转发，UI 工作表格会按 to_archive 下标更新到错误的行。
+        # 故把回执下标映射回原始 `parsed` 下标（与扫描阶段建行顺序一致）后再交给 UI。
+        archive_cb = on_archive_result
+        if on_archive_result is not None:
+            original_indices = [
+                i for i, p in enumerate(parsed) if getattr(p, "next_action", "") != "pending"
+            ]
+
+            def _remap_archive_result(archive_index: Any, status: str) -> None:
+                """把 to_archive 下标映射回 parsed 下标后转发（越界时原样传，不静默丢）。"""
+                mapped = (
+                    original_indices[archive_index]
+                    if isinstance(archive_index, int) and 0 <= archive_index < len(original_indices)
+                    else archive_index
+                )
+                on_archive_result(mapped, status)
+
+            archive_cb = _remap_archive_result
+        org_result = self._organize.archive_standards(to_archive, on_result=archive_cb)
         report["organize_moved"] = org_result.get("moved", 0)
         report["organize_failed"] = int(org_result.get("failed", 0) or 0)
         record_archive_stage(self._pipeline_store(), run_id, org_result)

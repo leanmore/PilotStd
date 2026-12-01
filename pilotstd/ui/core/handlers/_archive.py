@@ -264,29 +264,20 @@ class ArchiveUIHandler:
         return True, reply == QMessageBox.StandardButton.Yes
 
     def _handle_archive_completed(self, root_dir: str) -> None:
-        """归档完成回调：统计结果 + 写入 file_index + 过期合并 + 汇总弹窗。"""
-        self._force_finish_progress()
-        # 纯逻辑：统计
-        saved, skipped = self._engine.count_archive_results(self._archive_results)
-        self._status_cb(_("save_complete").format(saved, skipped))
-        self._register_task("保存", len(self._archive_results), saved, skipped)
+        """归档完成回调：统计结果 + 过期合并 + 汇总弹窗。
 
-        for idx, status in self._archive_results:
-            if status != "已归档":
-                continue
-            parsed = self._parsed_results[idx]
-            if parsed.source_path:
-                st = self._engine.determine_status_label(parsed.effect_status)
-                self._mgr.upsert_file_index(
-                    file_path=parsed.source_path,
-                    logical_code=parsed.logical_code,
-                    number=parsed.number,
-                    year=parsed.year,
-                    part=parsed.part,
-                    std_name=parsed.std_name,
-                    status=st,
-                    raw_number=parsed.raw_number,
-                )
+        BUG-1：逐条回执由门面 `archive_standards()` 按 `result["items"]` 回放后填充
+        `self._archive_results`，本方法只负责三态统计与展示。
+        BUG-6（同批收口）：原实现在这里对每条已归档再 `upsert_file_index()` 一次，且用
+        UI 自己的 `determine_status_label()` 映射状态（把 即将实施/过期 归成「现行」）——
+        与归档器 `normalize_status_for_write()` 的落库写点重复且口径更差。归档器已按
+        真实目标路径写 file_index，故删除 UI 侧重复 upsert 与重复状态映射（单一写点归 organizer）。
+        """
+        self._force_finish_progress()
+        # 纯逻辑：三态统计（回执文本单一来源见 manager/facade/_receipts.py）
+        saved, failed, skipped = self._engine.count_archive_results(self._archive_results)
+        self._status_cb(_("save_complete").format(saved, skipped))
+        self._register_task("保存", len(self._archive_results), saved, failed)
 
         self._merge_expire_from_source(root_dir)
         if not self._suppress_dialogs():

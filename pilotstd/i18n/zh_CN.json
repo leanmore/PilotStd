@@ -151,6 +151,8 @@
   "download_summary_failed": "下载失败: {count} 个",
   "download_summary_failed_detail": "失败详情:",
   "download_summary_success": "下载成功: {count} 个",
+  "download_summary_skipped_exists": "跳过（文件已存在）: {count} 个",
+  "download_summary_skipped_adopted": "跳过（采标受限）: {count} 个",
   "download_summary_total": "下载总数: {total} 个",
   "download_summary_too_new": "暂不可下载: {count} 个（发布不满20个工作日，尚未公开）",
   "download_toast_all_failed": "全部 {total} 个文件下载失败，请检查网络",

@@ -17,6 +17,12 @@ if TYPE_CHECKING:
 
 from ....core.notification.batch import batch_scope
 from ....i18n import _
+from ....manager.facade._receipts import (
+    DOWNLOAD_FAILED,
+    DOWNLOAD_SKIPPED_ADOPTED,
+    DOWNLOAD_SKIPPED_EXISTS,
+    DOWNLOAD_SUCCESS,
+)
 from ...qt_lifecycle import stop_worker_gracefully
 from ...workers import DownloadWorker, RowUpdate
 from ..event_bus import EventBus
@@ -292,13 +298,43 @@ class DownloadUIHandler:
         download_list: Any = None,
         skipped_set: set | None = None,
     ) -> None:
-        """下载完成：统计成功/失败/过新/未排队数量 → 通知 → 汇总弹窗。"""
-        # 统计各项计数
+        """下载完成：按回执三态统计 → 通知 → 汇总弹窗。
+
+        BUG-5：此前只用「已下载」判成功、其余一律进失败明细，且
+        `failed = total - 成功 - 过新 - 未排队` 把「文件已存在跳过」和「采标受限」都算失败。
+        现在按门面回执（`manager/facade/_receipts.py`）分四类计数：
+        成功 / 失败 / 跳过（已存在）/ 跳过（采标），并分别呈现。
+        """
         too_new_count = len(too_new_set)
         skipped_set = skipped_set or set()
-        skipped_count = len(skipped_set)
-        success_count = 0
-        failed_details: list[str] = []
+        counts = self._collect_download_counts(to_download, too_new_set, skipped_set)
+        success_count = counts["success"]
+        failed_count = counts["failed"]
+
+        self._status_cb(f"下载完成: {success_count}/{total} 成功")
+        self._project_mark_dirty()
+        # 任务中心的"跳过"= 总数 - 成功 - 失败，由 TaskInfo 派生（too_new/未排队同属"未下载"）。
+        self._register_task("下载", total, success_count, failed_count)
+        self._notify_download_outcome(success_count, failed_count, total)
+
+        if not self._suppress_dialogs():
+            self._show_download_summary(
+                total=total,
+                too_new_count=too_new_count,
+                skipped_count=len(skipped_set),
+                **counts,
+            )
+
+    def _collect_download_counts(self, to_download: list, too_new_set: set, skipped_set: set) -> dict[str, Any]:
+        """按回执把每个下载条目分到 成功/失败/跳过（已存在/采标），返回计数与失败明细。"""
+        counts: dict[str, Any] = {
+            "success": 0,
+            "failed": 0,
+            "skipped_exists": 0,
+            "skipped_adopted": 0,
+            "failed_details": [],
+        }
+        failed_details: list[str] = counts["failed_details"]
         for orig_idx, p in to_download:
             if orig_idx in too_new_set or orig_idx in skipped_set:
                 continue
@@ -307,20 +343,23 @@ class DownloadUIHandler:
                 continue
             item = self._work_table.item(row, 1)
             status = item.text() if item else ""
-            if status == "已下载":
-                success_count += 1
+            if status == DOWNLOAD_SUCCESS:
+                counts["success"] += 1
+            elif status == DOWNLOAD_SKIPPED_EXISTS:
+                counts["skipped_exists"] += 1
+            elif status == DOWNLOAD_SKIPPED_ADOPTED:
+                counts["skipped_adopted"] += 1
             else:
+                counts["failed"] += 1
                 fname = os.path.basename(
                     getattr(p, "source_path", "") or getattr(p, "raw_filename", "") or p.get_full_number()
                 )
-                failed_details.append(f"  • {fname} — {status or '下载失败'}")
-        failed_count = total - success_count - too_new_count - skipped_count
+                failed_details.append(f"  • {fname} — {status or DOWNLOAD_FAILED}")
+        return counts
 
-        self._status_cb(f"下载完成: {success_count}/{total} 成功")
-        self._project_mark_dirty()
-        self._register_task("下载", total, success_count, failed_count + too_new_count + skipped_count)
-
-        # 发送本地通知（按成功/失败比例选择不同通知类型）
+    @staticmethod
+    def _notify_download_outcome(success_count: int, failed_count: int, total: int) -> None:
+        """发送本地完成通知（跳过不算失败；按成功/失败比例选通知类型）。"""
         from ....platform.notify import NotifyService
 
         if success_count > 0 and failed_count == 0:
@@ -333,33 +372,51 @@ class DownloadUIHandler:
                 _("download_results_title"),
                 _("download_toast_partial").format(success=success_count, failed=failed_count),
             )
-        else:
+        elif failed_count > 0:
             NotifyService.get().show_warning(
                 _("download_toast_failed_title"), _("download_toast_all_failed").format(total=total)
             )
 
-        if not self._suppress_dialogs():
-            lines = [
-                _("download_summary_total").format(total=total),
-                _("download_summary_success").format(count=success_count),
-                _("download_summary_failed").format(count=failed_count),
-            ]
-            if too_new_count > 0:
-                lines.append(_("download_summary_too_new").format(count=too_new_count))
-            if failed_details:
-                lines.append("")
-                lines.append(_("download_summary_failed_detail"))
-                shown = failed_details[:15]
-                lines.extend(shown)
-                if len(failed_details) > 15:
-                    lines.append(f"  ... {len(failed_details) - 15} more")
-            suffix = _("download_summary_all_failed_hint") if success_count == 0 and failed_count > 0 else ""
-            self._show_stage_dialog(
-                _("download_results_title"),
-                "\n".join(lines) + suffix,
-                next_action=None,
-                next_label="",
-            )
+    def _show_download_summary(
+        self,
+        *,
+        total: int,
+        success: int,
+        failed: int,
+        skipped_exists: int,
+        skipped_adopted: int,
+        too_new_count: int,
+        skipped_count: int,
+        failed_details: list[str],
+    ) -> None:
+        """汇总弹窗：总数/成功/失败 + 两种跳过分列 + 过新/未排队 + 失败明细。"""
+        lines = [
+            _("download_summary_total").format(total=total),
+            _("download_summary_success").format(count=success),
+            _("download_summary_failed").format(count=failed),
+        ]
+        if skipped_exists > 0:
+            lines.append(_("download_summary_skipped_exists").format(count=skipped_exists))
+        if skipped_adopted > 0:
+            lines.append(_("download_summary_skipped_adopted").format(count=skipped_adopted))
+        if too_new_count > 0:
+            lines.append(_("download_summary_too_new").format(count=too_new_count))
+        if skipped_count > 0:
+            lines.append(_("download_skipped_bad_date").format(count=skipped_count))
+        if failed_details:
+            lines.append("")
+            lines.append(_("download_summary_failed_detail"))
+            shown = failed_details[:15]
+            lines.extend(shown)
+            if len(failed_details) > 15:
+                lines.append(f"  ... {len(failed_details) - 15} more")
+        suffix = _("download_summary_all_failed_hint") if success == 0 and failed > 0 else ""
+        self._show_stage_dialog(
+            _("download_results_title"),
+            "\n".join(lines) + suffix,
+            next_action=None,
+            next_label="",
+        )
 
     def on_download_error(self, msg: str) -> None:
         """下载错误回调。"""
