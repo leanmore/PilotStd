@@ -20,6 +20,7 @@ import ctypes
 import logging
 import sys
 from ctypes import wintypes
+from typing import cast
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +53,13 @@ def is_encrypted(payload: bytes) -> bool:
     """payload 是否为 DPAPI 密文（带魔数前缀）。"""
     return payload.startswith(MAGIC)
 
+
+def _win_error() -> OSError:
+    """取 Windows 最近一次 API 错误；Linux/CI 下 ctypes.WinError 不存在，用 OSError 兜底。"""
+    factory = getattr(ctypes, "WinError", None)
+    if factory is not None:
+        return cast("OSError", factory())
+    return OSError("Win32 API call failed")
 
 def _make_blob(data: bytes) -> tuple[_DataBlob, ctypes.Array[ctypes.c_char]]:
     """构造 DATA_BLOB；返回 (blob, buffer) 以保持缓冲区生命周期。"""
@@ -89,7 +97,7 @@ def _protect_ctypes(data: bytes) -> bytes:
         ctypes.byref(out_blob),
     )
     if not ok:
-        raise DPAPIError(f"CryptProtectData failed: {ctypes.WinError()}")
+        raise DPAPIError(f"CryptProtectData failed: {_win_error()}")
     try:
         return ctypes.string_at(out_blob.pbData, out_blob.cbData)
     finally:
@@ -111,7 +119,7 @@ def _unprotect_ctypes(payload: bytes) -> bytes:
         ctypes.byref(out_blob),
     )
     if not ok:
-        raise DPAPIError(f"CryptUnprotectData failed: {ctypes.WinError()}")
+        raise DPAPIError(f"CryptUnprotectData failed: {_win_error()}")
     try:
         return ctypes.string_at(out_blob.pbData, out_blob.cbData)
     finally:

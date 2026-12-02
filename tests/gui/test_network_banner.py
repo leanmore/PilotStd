@@ -130,3 +130,13 @@ def network_reason_text(reason: str) -> str:
     from pilotstd.core import network_errors
 
     return network_errors.reason_text(reason)
+
+
+def test_banner_message_is_str(qapp):
+    """`message` 属性必须返回 str（CI mypy no-any-return 修复的回归）。"""
+    from pilotstd.ui.widgets.network_banner import NetworkBanner
+
+    banner = NetworkBanner()
+    banner.show_state("degraded", "部分站点不可用", retry_visible=False)
+    assert isinstance(banner.message, str)
+    banner.deleteLater()

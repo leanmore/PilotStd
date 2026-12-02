@@ -148,3 +148,11 @@ class TestFernetKeyStorage:
             crypto._get_fernet(str(tmp_path))
         # 失败时不得静默重建/清空密钥文件
         assert key_file.read_bytes() == dpapi.MAGIC + b"corrupted"
+
+
+def test_win_error_helper_returns_oserror():
+    """`_win_error()` 在 Windows/Linux 都必须返回 OSError（CI mypy attr-defined 修复的回归）。"""
+    from pilotstd.core.config.dpapi import _win_error
+
+    err = _win_error()
+    assert isinstance(err, OSError)
