@@ -1,0 +1,720 @@
+﻿standard_number,name,source_site,source_known,reason_key,created_at,pending_year,local_years,category
+GB/T 3836-2010,爆炸性环境 第19部分 现场总线本质安全概念(FISCO),,False,file_missing,2026-11-13T22:04:49+08:00,2010,"2017,2019,2021,2022,2024",local_newer
+GB/T 3836-2014,爆炸性环境 第14部分-场所分类爆炸性气体环境,,False,file_missing,2026-11-13T22:04:49+08:00,2014,"2017,2019,2021,2022,2024",local_newer
+GB/T 3836.14-2014,爆炸性环境 第14部分-场所分类爆炸性气体环境,,False,already_local,2026-12-01T20:27:47+08:00,2014,"2017,2019,2021,2022,2024",local_newer
+GB/T 3836.20-2010,爆炸性环境 第20部分-设备保护级别(EPL)为Ga级的设备,,False,already_local,2026-12-01T20:27:47+08:00,2010,"2017,2019,2021,2022,2024",local_newer
+SH/T 3503-2007,石油化工建设工程项目交工技术文件规定,,False,file_missing,2026-11-30T22:06:13+08:00,2007,2017,local_newer
+SH/T 3543-2007,石油化工建设工程项目施工过程技术文件规定,,False,file_missing,2026-11-30T22:06:13+08:00,2007,2017,local_newer
+SY/T 0538-2012,管式加热炉规范,,False,already_local,2026-11-30T22:10:57+08:00,2012,2021,local_newer
+TSG 001-2006,安全阀安全技术监察规程,,False,already_local,2026-11-30T22:10:57+08:00,2006,2014,local_newer
+TSG 1-2009,压力管道安全技术监察规程-工业管道,,False,already_local,2026-11-30T22:10:57+08:00,2009,2014,local_newer
+TSG 1-2012,锅炉安全技术监察规程 标准释义,,False,already_local,2026-11-30T22:10:57+08:00,2012,2014,local_newer
+TSG 4-2007,特种设备制造、安装、改造、维修质量保证体系基本要求,,False,already_local,2026-11-30T22:10:57+08:00,2007,2009,local_newer
+API 610-2012,石油工业重化学工业天然气工业用离心泵,,False,already_local,2026-11-30T22:02:40+08:00,2012,2004,local_older_pending_newer
+GB 50016-2018,建筑设计防火规范,,False,file_missing,2026-11-13T22:04:49+08:00,2018,2014,local_older_pending_newer
+GB 50319-2013,建设工程监理规范,csres,True,file_missing,2026-11-30T22:05:47+08:00,2013,2000,local_older_pending_newer
+NB/T 47013.15-2024,承压设备无损检测 第16部分-红外热成像检测,,False,already_local,2026-11-30T22:02:40+08:00,2024,"2010,2012,2015,2021,2023",local_older_pending_newer
+AQ 3064.2-2025,“工业互联网+危化安全生产”建设规范 第2部分：特殊作业审批与作业过程管理,,False,already_local,2026-12-01T20:27:47+08:00,2025,2025,same_year_diff_part
+AQ 3064.3-2025,“工业互联网+危化安全生产”建设规范 第3部分：人员定位,,False,already_local,2026-11-30T22:10:57+08:00,2025,2025,same_year_diff_part
+AQ 9010.2-2026,安全生产责任保险事故预防服务规范 第2部分：金属冶炼,,False,already_local,2026-12-01T20:27:47+08:00,2026,2026,same_year_diff_part
+AQ 9010.3-2026,安全生产责任保险事故预防服务规范 第3部分：危险化学品,,False,already_local,2026-12-01T20:27:47+08:00,2026,2026,same_year_diff_part
+GB 12514.3-2006,消防接口 第3部分:卡式消防接口型式和基本参数,,False,already_local,2026-12-01T20:27:47+08:00,2006,"2005,2006",same_year_diff_part
+GB 12514.4-2006,消防接口  第4部分：螺纹式消防接口型式和基本参数,,False,already_local,2026-12-01T20:27:47+08:00,2006,"2005,2006",same_year_diff_part
+GB 1499.2-2024,钢筋混凝土用钢 第2部分：热轧带肋钢筋,,False,already_local,2026-12-01T20:27:47+08:00,2024,2024,same_year_diff_part
+GB 150.1-2011,压力容器 第1部分:通用要求,,False,already_local,2026-12-01T20:27:47+08:00,2011,"1998,2011",same_year_diff_part
+GB 30000.1-2024,化学品分类和标签规范 第1部分：通则,csres,True,file_missing,2026-11-30T22:06:33+08:00,2024,"2013,2024,2025",same_year_diff_part
+GB 30000.10-2013,化学品分类和标签规范 第10部分：自燃液体,csres,True,file_missing,2026-11-30T22:06:33+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.11-2013,化学品分类和标签规范 第11部分：自燃固体,csres,True,file_missing,2026-11-30T22:06:33+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.12-2013,化学品分类和标签规范 第12部分：自热物质和混合物,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.13-2013,化学品分类和标签规范 第13部分：遇水放出易燃气体的物质和混合物,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.14-2013,化学品分类和标签规范 第14部分：氧化性液体,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.15-2013,化学品分类和标签规范 第15部分：氧化性固体,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.16-2013,化学品分类和标签规范 第16部分：有机过氧化物,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.17-2013,化学品分类和标签规范 第17部分：金属腐蚀物,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.18-2013,化学品分类和标签规范 第18部分:急性毒性,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.19-2013,化学品分类和标签规范 第19部分:皮肤腐蚀/刺激,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.2-2013,化学品分类和标签规范 第2部分:爆炸物,,False,file_missing,2026-11-30T22:06:33+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.20-2013,化学品分类和标签规范 第20部分:严重眼损伤/眼刺激,,False,file_missing,2026-11-30T22:06:33+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.21-2013,化学品分类和标签规范 第21部分:呼吸道或皮肤致敏,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.22-2013,化学品分类和标签规范 第22部分:生殖细胞致突变性,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.23-2013,化学品分类和标签规范 第23部分:致癌性,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.24-2013,化学品分类和标签规范 第24部分:生殖毒性,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.25-2013,化学品分类和标签规范 第25部分:特异性靶器官毒性 一次接触,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.26-2013,化学品分类和标签规范 第26部分:特异性靶器官毒性 反复接触,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.27-2013,化学品分类和标签规范 第27部分:吸入危害,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.28-2013,化学品分类和标签规范 第28部分:对水生环境的危害,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.29-2013,化学品分类和标签规范 第29部分:对臭氧层的危害,,False,file_missing,2026-11-30T22:06:33+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.3-2013,化学品分类和标签规范 第3部分:易燃气体,,False,file_missing,2026-11-30T22:06:33+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.4-2013,化学品分类和标签规范 第4部分：气溶胶,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.5-2013,化学品分类和标签规范 第5部分：氧化性气体,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.6-2013,化学品分类和标签规范 第6部分：加压气体,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.7-2013,化学品分类和标签规范 第7部分：易燃液体,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.8-2013,化学品分类和标签规范  第8部分：易燃固体,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 30000.9-2013,化学品分类和标签规范  第9部分：自反应物质和混合物,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2024,2025",same_year_diff_part
+GB 39800.1-2020,个体防护装备配备规范 第1部分:总则,,False,file_missing,2026-11-30T22:06:33+08:00,2020,"2020,2023,2024,2025",same_year_diff_part
+GB 39800.10-2025,个体防护装备配备规范 第10部分：机械,,False,file_missing,2026-11-30T22:06:33+08:00,2025,"2020,2023,2024,2025",same_year_diff_part
+GB 39800.11-2025,个体防护装备配备规范 第11部分：地铁,,False,file_missing,2026-11-30T22:06:33+08:00,2025,"2020,2023,2024,2025",same_year_diff_part
+GB 39800.12-2025,个体防护装备配备规范 第12部分：建筑,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2020,2023,2024,2025",same_year_diff_part
+GB 39800.2-2020,个体防护装备配备规范  第2部分：石油、化工、天然气,,False,file_missing,2026-11-30T22:06:33+08:00,2020,"2020,2023,2024,2025",same_year_diff_part
+GB 39800.3-2020,个体防护装备配备规范 第3部分：冶金、有色,,False,file_missing,2026-11-30T22:06:33+08:00,2020,"2020,2023,2024,2025",same_year_diff_part
+GB 39800.4-2020,个体防护装备配备规范  第4部分：非煤矿山,,False,already_local,2026-12-01T20:27:47+08:00,2020,"2020,2023,2024,2025",same_year_diff_part
+GB 39800.6-2023,个体防护装备配备规范 第6部分：电力,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2020,2023,2024,2025",same_year_diff_part
+GB 39800.7-2023,个体防护装备配备规范  第7部分：电子,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2020,2023,2024,2025",same_year_diff_part
+GB 39800.8-2024,个体防护装备配备规范 第8部分：船舶,,False,file_missing,2026-11-30T22:06:33+08:00,2024,"2020,2023,2024,2025",same_year_diff_part
+GB 39800.9-2024,个体防护装备配备规范 第9部分：汽车,,False,file_missing,2026-11-30T22:06:33+08:00,2024,"2020,2023,2024,2025",same_year_diff_part
+GB 4053.1-2009,固定式钢梯及平台安全要求 第1部分:钢直梯,,False,already_local,2026-11-30T22:06:33+08:00,2009,"2009,2025",same_year_diff_part
+GB 4053.1-2025,固定式金属梯及平台安全要求 第1部分：直梯,,False,file_missing,2026-11-30T22:06:33+08:00,2025,"2009,2025",same_year_diff_part
+GB 4053.2-2009,固定式钢梯及平台安全要求 第2部分:钢斜梯,,False,already_local,2026-11-30T22:06:33+08:00,2009,"2009,2025",same_year_diff_part
+GB 4053.2-2025,固定式金属梯及平台安全要求 第2部分：斜梯,,False,file_missing,2026-11-30T22:06:33+08:00,2025,"2009,2025",same_year_diff_part
+GB 4053.3-2009,固定式钢梯及平台安全要求  第3部分：工业防护栏杆及钢平台,,False,already_local,2026-11-30T22:06:33+08:00,2009,"2009,2025",same_year_diff_part
+GB 4053.3-2025,固定式金属梯及平台安全要求 第3部分：工业防护栏杆及平台,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2009,2025",same_year_diff_part
+GB/T 10002.1-2006,06 给水用硬聚氯乙烯（PVC-U）管材,,False,already_local,2026-12-01T20:27:47+08:00,2006,"2003,2006,2011,2023",same_year_diff_part
+GB/T 10002.1-2023,给水用硬聚氯乙烯（PVC-U）管材,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2003,2006,2011,2023",same_year_diff_part
+GB/T 10002.2-2003,03 给水用硬聚氯乙烯（PVC-U）管件,,False,already_local,2026-12-01T20:27:47+08:00,2003,"2003,2006,2011,2023",same_year_diff_part
+GB/T 10002.2-2023,给水用硬聚氯乙烯（PVC-U）管件,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2003,2006,2011,2023",same_year_diff_part
+GB/T 10002.3-2011,11 给水用硬聚氯乙烯（PVC-U）阀门,,False,already_local,2026-12-01T20:27:47+08:00,2011,"2003,2006,2011,2023",same_year_diff_part
+GB/T 12706.1-2020,额定电压1 kV（Um=1.2 kV）到35 kV（Um=40.5 kV）挤包绝缘电力电缆及附件 第1部分：额定电压1 kV（Um=1.2 kV）和3 kV（Um=3.6 kV）电缆,,False,already_local,2026-12-01T20:27:47+08:00,2020,2020,same_year_diff_part
+GB/T 12706.2-2020,额定电压1 kV（Um=1.2 kV）到35 kV（Um=40.5 kV）挤包绝缘电力电缆及附件 第2部分：额定电压6 kV（Um=7.2kV）到30 kV（Um=36 kV）电缆,,False,already_local,2026-12-01T20:27:47+08:00,2020,2020,same_year_diff_part
+GB/T 12706.3-2020,额定电压1kV（Um=1.2 kV）到35kV（Um=40.5 kV）挤包绝缘电力电缆及附件 第3部分：额定电压35kV（Um=40.5kV）电缆,,False,already_local,2026-12-01T20:27:47+08:00,2020,2020,same_year_diff_part
+GB/T 12706.4-2020,额定电压1kV（Um=1.2kV）到35kV（Um=40.5kV）挤包绝缘电力电缆及附件 第4部分:额定电压6kV（Um=7.2kV）到35kV（Um=40.5kV）电力电缆附件试验要求,,False,already_local,2026-12-01T20:27:47+08:00,2020,2020,same_year_diff_part
+GB/T 1499.3-2022,22 钢筋混凝土用钢 第3部分：钢筋焊接网,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2017,2018,2022",same_year_diff_part
+GB/T 16507.1-2022,水管锅炉 第1部分：总则,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16507.2-2022,水管锅炉 第2部分：材料,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16507.3-2022,水管锅炉 第3部分：结构设计,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16507.4-2022,水管锅炉 第4部分：受压元件强度计算,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16507.5-2022,水管锅炉  第5部分：制造,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16507.6-2013,水管锅炉 第6部分：检验、试验和验收 部分代替,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2022",same_year_diff_part
+GB/T 16507.6-2022,水管锅炉 第6部分：检验、试验和验收,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16507.7-2022,水管锅炉 第7部分：安全附件和仪表,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16507.8-2022,水管锅炉 第8部分：安装与运行,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16508.1-2022,锅壳锅炉 第1部分：总则,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16508.2-2022,锅壳锅炉 第2部分：材料,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16508.3-2022,锅壳锅炉 第3部分：设计与强度计算,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16508.4-2013,锅壳锅炉 第4部分：制造、检验与验收 部分代替,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2013,2022",same_year_diff_part
+GB/T 16508.4-2022,锅壳锅炉 第4部分：制造、检验与验收,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16508.5-2022,锅壳锅炉 第5部分：安全附件和仪表,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16508.6-2022,锅壳锅炉 第6部分：燃烧系统,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16508.7-2022,锅壳锅炉 第7部分：安装,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 16508.8-2022,锅壳锅炉  第8部分:运行,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2013,2022",same_year_diff_part
+GB/T 18442.1-2019,固定式真空绝热深冷压力容器 第1部分:总则,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019",same_year_diff_part
+GB/T 18442.2-2019,固定式真空绝热深冷压力容器 第2部分:材料,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019",same_year_diff_part
+GB/T 18442.3-2019,固定式真空绝热深冷压力容器 第3部分：设计,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019",same_year_diff_part
+GB/T 18442.4-2019,固定式真空绝热深冷压力容器 第4部分：制造,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019",same_year_diff_part
+GB/T 18442.5-2019,固定式真空绝热深冷压力容器 第5部分：检验与试验,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019",same_year_diff_part
+GB/T 18442.6-2019,固定式真空绝热深冷压力容器  第6部分：安全防护,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019",same_year_diff_part
+GB/T 18442.7-2017,17 固定式真空绝热深冷压力容器 第7部分：内容器应变强化技术规定,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2017,2019",same_year_diff_part
+GB/T 18443.1-2010,真空绝热深冷设备性能试验方法 第1部分：基本要求,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_diff_part
+GB/T 18443.2-2010,真空绝热深冷设备性能试验方法 第2部分：真空度测量,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_diff_part
+GB/T 18443.3-2010,真空绝热深冷设备性能试验方法 第3部分：漏率测量,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_diff_part
+GB/T 18443.4-2010,真空绝热深冷设备性能试验方法 第4部分：漏放气速率测量,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_diff_part
+GB/T 18443.5-2010,真空绝热深冷设备性能试验方法 第5部分：静态蒸发率测量,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_diff_part
+GB/T 18443.6-2010,真空绝热深冷设备性能试验方法 第6部分：漏热量测量,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_diff_part
+GB/T 18443.7-2010,真空绝热深冷设备性能试验方法 第7部分：维持时间测量,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_diff_part
+GB/T 18443.8-2010,真空绝热深冷设备性能试验方法  第8部分：容积测量,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_diff_part
+GB/T 18742.1-2002,冷热水用聚丙烯管道系统-第1部分-总则,,False,already_local,2026-12-01T20:27:47+08:00,2002,"2002,2017",same_year_diff_part
+GB/T 18742.1-2017,冷热水用聚丙烯管道系统 第1部分：总则,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2002,2017",same_year_diff_part
+GB/T 18742.2-2002,冷热水用聚丙烯管道系统-第2部分-管材,,False,already_local,2026-12-01T20:27:47+08:00,2002,"2002,2017",same_year_diff_part
+GB/T 18742.2-2017,冷热水用聚丙烯管道系统 第2部分：管材,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2002,2017",same_year_diff_part
+GB/T 18742.3-2017,17 冷热水用聚丙烯管道系统 第3部分：管件,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2002,2017",same_year_diff_part
+GB/T 20801.1-2006,压力管道规范-工业管道 第1部分 总则,,False,already_local,2026-12-01T20:27:47+08:00,2006,"2006,2020,2025",same_year_diff_part
+GB/T 20801.1-2020,压力管道规范 工业管道 第1部分:总则,,False,already_local,2026-12-01T20:27:47+08:00,2020,"2006,2020,2025",same_year_diff_part
+GB/T 20801.1-2025,压力管道规范 第1部分：工业管道,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2006,2020,2025",same_year_diff_part
+GB/T 20801.2-2006,压力管道规范-工业管道 第2部分 材料,,False,already_local,2026-12-01T20:27:47+08:00,2006,"2006,2020,2025",same_year_diff_part
+GB/T 20801.3-2006,压力管道规范-工业管道 第3部分 设计和计算,,False,already_local,2026-12-01T20:27:47+08:00,2006,"2006,2020,2025",same_year_diff_part
+GB/T 20801.4-2006,压力管道规范-工业管道 第4部分 制作和安装,,False,already_local,2026-12-01T20:27:47+08:00,2006,"2006,2020,2025",same_year_diff_part
+GB/T 20801.5-2006,压力管道规范-工业管道 第5部分 检验与试验,,False,already_local,2026-12-01T20:27:47+08:00,2006,"2006,2020,2025",same_year_diff_part
+GB/T 20801.5-2020,压力管道规范 工业管道 第5部分:检验与试验,,False,already_local,2026-12-01T20:27:47+08:00,2020,"2006,2020,2025",same_year_diff_part
+GB/T 20801.5-2025,压力管道规范 第5部分：氢用管道,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2006,2020,2025",same_year_diff_part
+GB/T 20801.6-2006,06 压力管道规范 工业管道 第6部分：安全防护,,False,already_local,2026-12-01T20:27:47+08:00,2006,"2006,2020,2025",same_year_diff_part
+GB/T 231.4-2009,09 金属材料  布氏硬度试验  第4部分：硬度值表,,False,already_local,2026-12-01T20:27:47+08:00,2009,2009,same_year_diff_part
+GB/T 24921.1-2010,石化工业用压力释放阀的尺寸确定、选型和安装 第1部分：尺寸的确定和选型,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_diff_part
+GB/T 24921.2-2010,石化工业用压力释放阀的尺寸确定、选型和安装  第2部分：安装,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_diff_part
+GB/T 26548.2-2011,11 手持便携式动力工具  振动试验方法  第2部分：气扳机、螺母扳手和螺丝刀,,False,already_local,2026-12-01T20:27:47+08:00,2011,2011,same_year_diff_part
+GB/T 28712.1-2023,热交换器型式与基本参数 第1部分：浮头式热交换器,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2012,2023",same_year_diff_part
+GB/T 28712.2-2023,热交换器型式与基本参数 第2部分：固定管板式热交换器,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2012,2023",same_year_diff_part
+GB/T 28712.3-2023,热交换器型式与基本参数 第3部分：U形管式热交换器,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2012,2023",same_year_diff_part
+GB/T 28712.4-2023,热交换器型式与基本参数 第4部分：热虹吸式重沸器,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2012,2023",same_year_diff_part
+GB/T 28712.5-2023,热交换器型式与基本参数 第5部分：螺旋板式热交换器,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2012,2023",same_year_diff_part
+GB/T 28712.6-2023,热交换器型式与基本参数 第6部分：空冷式热交换器,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2012,2023",same_year_diff_part
+GB/T 2893.1-2013,图形符号 安全色和安全标志 第1部分：安全标志和安全标记的设计原则,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2010,2013,2020",same_year_diff_part
+GB/T 2893.2-2020,图形符号 安全色和安全标志 第2部分：产品安全标签的设计原则,,False,already_local,2026-12-01T20:27:47+08:00,2020,"2010,2013,2020",same_year_diff_part
+GB/T 2893.3-2010,10 图形符号  安全色和安全标志  第3部分：安全标志用图形符号设计原则,,False,already_local,2026-12-01T20:27:47+08:00,2010,"2010,2013,2020",same_year_diff_part
+GB/T 2893.4-2013,13 图形符号  安全色和安全标志  第4部分：安全标志材料的色度属性和光度属性,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2010,2013,2020",same_year_diff_part
+GB/T 2893.5-2020,20 图形符号  安全色和安全标志  第5部分：安全标志使用原则与要求,,False,already_local,2026-12-01T20:27:47+08:00,2020,"2010,2013,2020",same_year_diff_part
+GB/T 30000.31-2023,化学品分类和标签规范 第31部分：化学品作业场所警示性标志,,False,already_local,2026-12-01T20:27:47+08:00,2023,2023,same_year_diff_part
+GB/T 3390.1-2013,手动套筒扳手 套筒,,False,already_local,2026-12-01T20:27:47+08:00,2013,2013,same_year_diff_part
+GB/T 3390.2-2013,手动套筒扳手 传动方榫和方孔,,False,already_local,2026-12-01T20:27:47+08:00,2013,2013,same_year_diff_part
+GB/T 3390.3-2013,手动套筒扳手 传动附件,,False,already_local,2026-12-01T20:27:47+08:00,2013,2013,same_year_diff_part
+GB/T 3390.4-2013,手动套筒扳手 连接附件,,False,already_local,2026-12-01T20:27:47+08:00,2013,2013,same_year_diff_part
+GB/T 3390.5-2013,13 手动套筒扳手 检验规则、包装与标志,,False,already_local,2026-12-01T20:27:47+08:00,2013,2013,same_year_diff_part
+GB/T 3836.1-2021,爆炸性环境 第1部分：设备 通用要求,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.11-2022,爆炸性环境 第11部分：气体和蒸气物质特性分类 试验方法和数据,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.12-2019,爆炸性环境 第12部分：可燃性粉尘物质特性 试验方法,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.13-2021,爆炸性环境 第13部分：设备的修理、检修、修复和改造,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.17-2019,爆炸性环境 第17部分：由正压房间“p”和人工通风房间“v”保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.18-2024,24 爆炸性环境 第18部分：本质安全电气系统,,False,already_local,2026-12-01T20:27:47+08:00,2024,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.2-2021,爆炸性环境 第2部分：由隔爆外壳“d”保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.21-2022,爆炸性环境 第21部分：防爆产品生产质量管理体系的应用,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.23-2017,爆炸性环境 第23部分：用于瓦斯和/或煤尘环境的I类EPL Ma级设备,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.24-2017,爆炸性环境 第24部分：由特殊型s保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.25-2019,爆炸性环境 第25部分：可燃性工艺流体与电气系统之间的工艺密封要求,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.26-2019,爆炸性环境 第26部分：静电危害 指南,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.27-2019,19 爆炸性环境 第27部分：静电危害 试验,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.28-2021,爆炸性环境 第28部分：爆炸性环境用非电气设备 基本方法和要求,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.29-2021,爆炸性环境 第29部分：爆炸性环境用非电气设备 结构安全型“c”、控制点燃源型“b”、液浸型“k”,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.3-2021,爆炸性环境 第3部分：由增安型“e”保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.30-2021,爆炸性环境 第30部分：地下矿井爆炸性环境用设备和元件,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.31-2021,爆炸性环境 第31部分: 由防粉尘点燃外壳“t”保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.32-2021,爆炸性环境 第32部分：电子控制火花时限本质安全系统,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.33-2021,爆炸性环境 第33部分：严酷工作条件用设备,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.34-2021,爆炸性环境 第34部分：成套设备,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.35-2021,爆炸性环境 第35部分：爆炸性粉尘环境场所分类,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.36-2022,22 爆炸性环境　第36部分：控制防爆设备潜在点燃源的电气安全装置,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.4-2021,爆炸性环境 第4部分：由本质安全型“i”保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.5-2021,爆炸性环境 第5部分：由正压外壳“p”保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.6-2017,爆炸性环境 第6部分：由液浸型o保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.7-2017,17 爆炸性环境 第7部分：由充砂型“q”保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.8-2021,爆炸性环境 第8部分：由“n”型保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 3836.9-2021,21 爆炸性环境 第9部分：由浇封型“m”保护的设备,,False,already_local,2026-12-01T20:27:47+08:00,2021,"2017,2019,2021,2022,2024",same_year_diff_part
+GB/T 43079.1-2023,钢制管法兰、垫片及紧固件选用规定 第1部分：PN系列,,False,already_local,2026-12-01T20:27:47+08:00,2023,2023,same_year_diff_part
+GB/T 43079.2-2023,钢制管法兰、垫片及紧固件选用规定 第2部分：Class系列,,False,already_local,2026-12-01T20:27:47+08:00,2023,2023,same_year_diff_part
+GB/T 4334.6-2015,15 不锈钢5%硫酸腐蚀试验方法,,False,already_local,2026-12-01T20:27:47+08:00,2015,"2008,2015,2020",same_year_diff_part
+GB/T 6247.1-2013,凿岩机械与便携式动力工具 术语 第1部分：凿岩机械、气动工具和气动机械,,False,file_missing,2026-11-30T22:10:57+08:00,2013,2013,same_year_diff_part
+GB/T 6247.2-2013,凿岩机械与便携式动力工具 术语 第2部分：液压工具,,False,file_missing,2026-11-30T22:10:57+08:00,2013,2013,same_year_diff_part
+GB/T 6247.3-2013,凿岩机械与便携式动力工具 术语 第3部分：零部件与机构,,False,file_missing,2026-11-30T22:10:57+08:00,2013,2013,same_year_diff_part
+GB/T 6247.4-2013,凿岩机械与便携式动力工具 术语 第4部分：性能试验,,False,file_missing,2026-11-30T22:10:57+08:00,2013,2013,same_year_diff_part
+HG/T 20570.1-1995,设备和管道系统设计压力和设计温度的确定,,False,already_local,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.10-1995,工艺系统专业噪声控制设计,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.11-1995,隔热、保温类型的选用,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.12-1995,火炬系统设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.13-1995,公用物料站的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.14-1995,人身防护应急系统的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.15-1995,管路限流孔板的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.16-1995,气封的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.17-1995,液封的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.18-1995,阀门的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.19-1995,阻火器的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.2-1995,安全阀的设置和选用,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.20-1995,静态混合器的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.21-1995,蒸汽疏水阀的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.22-1995,管道过滤器的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.23-1995,盲板的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.24-1995,检流器的设置,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.3-1995,爆破片的设置和选用,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.4-1995,泵和压缩机压差分析,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.5-1995,泵的系统特性计算和设备相对安装高度的确定,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.6-1995,管径选择,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.7-1995,管道压力降计算,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.8-1995,气--液分离器设计,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20570.9-1995,设备进、出管口压力损失计算,,False,file_missing,2026-11-30T22:06:21+08:00,1995,1995,same_year_diff_part
+HG/T 20646.1-1999,化工装置管道材料设计内容和深度规定,,False,already_local,2026-11-30T22:06:21+08:00,1999,1999,same_year_diff_part
+HG/T 20646.2-1999,化工装置管道材料设计工程规定,,False,file_missing,2026-11-30T22:06:21+08:00,1999,1999,same_year_diff_part
+HG/T 20646.3-1999,化工装置管道材料控制专业技术管理规定,,False,file_missing,2026-11-30T22:06:21+08:00,1999,1999,same_year_diff_part
+HG/T 20646.4-1999,化工装置管道材料控制专业提出的设计条件,,False,file_missing,2026-11-30T22:06:21+08:00,1999,1999,same_year_diff_part
+HG/T 20646.5-1999,化工装置管道材料设计技术规定,,False,file_missing,2026-11-30T22:06:21+08:00,1999,1999,same_year_diff_part
+HG/T 21559.3-2005,不锈钢丝网波纹填料(附条文说明),,False,file_missing,2026-11-30T22:06:21+08:00,2005,"2005,2013",same_year_diff_part
+HG/T 3683.1-2014,工业瓷球 惰性瓷球,,False,already_local,2026-11-30T22:06:21+08:00,2014,2014,same_year_diff_part
+HG/T 3683.3-2014,工业瓷球 开孔瓷球,,False,file_missing,2026-11-30T22:06:21+08:00,2014,2014,same_year_diff_part
+HG/T 3796.1-2005,搅拌器标准,,False,already_local,2026-11-30T22:06:21+08:00,2005,2005,same_year_diff_part
+JB 4730.2-2005,承压设备无损检测 第2部分-射线检测,,False,already_local,2026-12-01T20:27:47+08:00,2005,2005,same_year_diff_part
+JB 4730.3-2005,承压设备无损检测 第3部分-超声检测,,False,already_local,2026-12-01T20:27:47+08:00,2005,2005,same_year_diff_part
+JB 4730.4-2005,承压设备无损检测 第4部分-磁粉检测,,False,already_local,2026-12-01T20:27:47+08:00,2005,2005,same_year_diff_part
+JB 4730.5-2005,承压设备无损检测 第5部分-渗透检测,,False,already_local,2026-12-01T20:27:47+08:00,2005,2005,same_year_diff_part
+JB 4730.6-2005,承压设备无损检测 第6部分-涡流检测,,False,already_local,2026-12-01T20:27:47+08:00,2005,2005,same_year_diff_part
+NB/T 47002.2-2019,压力容器用复合板  第2部分：镍－钢复合板,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2009,2019",same_year_diff_part
+NB/T 47002.3-2019,压力容器用复合板  第3部分：钛－钢复合板,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2009,2019",same_year_diff_part
+NB/T 47002.4-2019,压力容器用复合板  第4部分：铜－钢复合板,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2009,2019",same_year_diff_part
+NB/T 47013.1-2015,承压设备无损检测  第1部分：通用要求,,False,already_local,2026-12-01T20:27:47+08:00,2015,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47013.10-2015,承压设备无损检测  第10部分：衍射时差法超声检测,,False,already_local,2026-12-01T20:27:47+08:00,2015,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47013.12-2015,承压设备无损检测  第12部分：漏磁检测,,False,already_local,2026-12-01T20:27:47+08:00,2015,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47013.13-2015,承压设备无损检测  第13部分：脉冲涡流检测,,False,already_local,2026-12-01T20:27:47+08:00,2015,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47013.14-2023,承压设备无损检测 第14部分：射线计算机辅助成像检测,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47013.2-2015,承压设备无损检测  第2部分：射线检测,,False,already_local,2026-12-01T20:27:47+08:00,2015,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47013.3-2023,承压设备无损检测 第3部分：超声检测,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47013.4-2015,承压设备无损检测  第4部分：磁粉检测,,False,already_local,2026-12-01T20:27:47+08:00,2015,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47013.5-2015,承压设备无损检测  第5部分：渗透检测,,False,already_local,2026-12-01T20:27:47+08:00,2015,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47013.6-2015,承压设备无损检测  第6部分：涡流检测,,False,already_local,2026-12-01T20:27:47+08:00,2015,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47013.9-2012,承压设备无损检测  第9部分：声发射检测,,False,already_local,2026-12-01T20:27:47+08:00,2012,"2010,2012,2015,2021,2023",same_year_diff_part
+NB/T 47018.2-2017,承压设备用焊接材料订货技术条件  第2部分：钢焊条,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2011,2017,2022",same_year_diff_part
+NB/T 47018.3-2017,承压设备用焊接材料订货技术条件  第3部分：气体保护电弧焊钢焊丝和填充丝,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2011,2017,2022",same_year_diff_part
+NB/T 47018.5-2017,承压设备用焊接材料订货技术条件  第5部分：堆焊用不锈钢焊带和焊剂,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2011,2017,2022",same_year_diff_part
+NB/T 47018.7-2022,承压设备用焊接材料订货技术条件 第7部分：钛及钛合金焊丝和填充丝,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2011,2017,2022",same_year_diff_part
+NB/T 47018.8-2022,承压设备用焊接材料订货技术条件 第8部分：锆及锆合金焊丝和填充丝,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2011,2017,2022",same_year_diff_part
+NB/T 47019.2-2021,锅炉、热交换器用管订货技术条件 第2部分：规定室温性能的非合金钢和合金钢,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_diff_part
+NB/T 47019.3-2021,锅炉、热交换器用管订货技术条件 第3部分：规定高温性能的非合金钢和合金钢,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_diff_part
+NB/T 47019.4-2021,锅炉、热交换器用管订货技术条件 第4部分：低温用低合金钢,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_diff_part
+NB/T 47019.5-2021,锅炉、热交换器用管订货技术条件 第5部分：不锈钢,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_diff_part
+NB/T 47019.6-2021,锅炉、热交换器用管订货技术条件 第6部分：奥氏体-铁素体型双相不锈钢,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_diff_part
+NB/T 47019.7-2021,锅炉、热交换器用管订货技术条件 第7部分：铜和铜合金,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_diff_part
+NB/T 47019.8-2021,锅炉、热交换器用管订货技术条件 第8部分：钛和钛合金,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_diff_part
+NB/T 47019.9-2021,锅炉、热交换器用管订货技术条件 第9部分：镍和镍合金,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_diff_part
+YB/T 4001.3-2020,钢格栅板及配套件 第<em>3</em>部分:钢格板楼梯踏板,,False,already_local,2026-12-01T20:27:47+08:00,2020,"2007,2019,2020",same_year_diff_part
+API 614-2008,石油、石油化学和天然气工业用润滑、轴密封和控制油系统及辅助设备,csres,True,already_local,2026-12-01T20:22:15+08:00,2008,"2008,2022",same_year_part_same
+API 618-2007,石油化工和天然气工业用往复式压缩机,csres,True,already_local,2026-12-01T20:22:15+08:00,2007,2007,same_year_part_same
+API 6D-2008,石油和天然气工业管线输送系统管线阀门,csres,True,already_local,2026-12-01T20:22:15+08:00,2008,2008,same_year_part_same
+API STD 2000-2014,Venting Atmospheric and Low<em>-</em>pressure Storage Tanks (Seventh Edition),csres,True,already_local,2026-12-01T20:22:15+08:00,2014,2014,same_year_part_same
+API STD 614-2022,"Lubrication, Shaft<em>-</em>sealing, and Oil<em>-</em>control Systems and Auxiliaries <em>-</em> SIXTH EDITION",csres,True,already_local,2026-12-01T20:22:15+08:00,2022,"2008,2022",same_year_part_same
+API STD 653-2014,"Tank Inspection, Repair, Alteration, and Reconstruction <em>-</em> FIFTH EDITION; Incorporating Addendum 1: April 2018; ERTA 1: March 2020; Addendum 2: May 2020; Addendum 3: November 2023; ERTA 2: February 2025; Addendum 4: July 2025",csres,True,already_local,2026-12-01T20:22:15+08:00,2014,2014,same_year_part_same
+AQ 3064.1-2025,“工业互联网+危化安全生产”建设规范 第1部分：总则,csres,True,already_local,2026-12-01T20:27:47+08:00,2025,2025,same_year_part_same
+AQ 9004-2025,025 企业安全文化建设指南,csres,True,already_local,2026-12-01T20:23:33+08:00,2025,2025,same_year_part_same
+AQ/T 6107-2008,,,False,already_local,2026-11-30T22:10:57+08:00,2008,2008,same_year_part_same
+ASME 16-2017,Pipe Flanges and Flanged Fittings,,False,file_missing,2026-11-13T22:04:49+08:00,2017,"2017,2020",same_year_part_same
+ASME 16-2020,管法兰和法兰管件,,False,file_missing,2026-11-13T22:04:49+08:00,2020,"2017,2020",same_year_part_same
+ASME B16.5-2017,,csres,True,file_missing,2026-12-01T20:22:02+08:00,2017,"2017,2020",same_year_part_same
+ASME B16.5-2020,,csres,True,file_missing,2026-12-01T20:22:02+08:00,2020,"2017,2020",same_year_part_same
+ASME BPVC.IX-2021,焊接 钎接和粘接工艺评定,csres,True,file_missing,2026-12-01T20:22:02+08:00,2021,2021,same_year_part_same
+CJ 94-2005,饮用净水水质标准,,False,already_local,2026-12-01T20:27:47+08:00,2005,2005,same_year_part_same
+GB 10827.1-2014,工业车辆 安全要求和验证 第1部分：自行式工业车辆（除无人驾驶车辆、伸缩臂式叉车和载运车）,csres,True,already_local,2026-11-30T22:10:57+08:00,2014,2014,same_year_part_same
+GB 11120-2011,涡轮机油,,False,already_local,2026-12-01T20:24:39+08:00,2011,2011,same_year_part_same
+GB 12158-2024,防止静电事故通用要求,,False,already_local,2026-12-01T20:24:39+08:00,2024,2024,same_year_part_same
+GB 12358-2024,作业场所环境气体检测报警仪器 通用技术要求,,False,already_local,2026-12-01T20:24:39+08:00,2024,2024,same_year_part_same
+GB 12514.1-2005,消防接口  第1部分：消防接口通用技术条件,,False,already_local,2026-12-01T20:24:39+08:00,2005,"2005,2006",same_year_part_same
+GB 12514.2-2006,消防接口 第2部分:内扣式消防接口型式和基本参数,,False,already_local,2026-12-01T20:24:39+08:00,2006,"2005,2006",same_year_part_same
+GB 12955-2024,防火门,csres,True,already_local,2026-11-30T22:10:57+08:00,2024,2024,same_year_part_same
+GB 14907-2018,钢结构防火涂料,,False,already_local,2026-12-01T20:24:39+08:00,2018,2018,same_year_part_same
+GB 1499.1-2024,钢筋混凝土用钢 第1部分：热轧光圆钢筋,,False,already_local,2026-12-01T20:24:39+08:00,2024,2024,same_year_part_same
+GB 150-2011,《压力容器》标准释义,,False,already_local,2026-12-01T20:27:47+08:00,2011,"1998,2011",same_year_part_same
+GB 15499-2025,生产安全事故伤害损失工作日判定,,False,already_local,2026-12-01T20:24:39+08:00,2025,2025,same_year_part_same
+GB 15603-2022,危险化学品仓库储存通则,,False,already_local,2026-12-01T20:24:39+08:00,2022,2022,same_year_part_same
+GB 16297-1996,大气污染物综合排放标准,,False,already_local,2026-12-01T20:24:39+08:00,1996,1996,same_year_part_same
+GB 17323-1998,瓶装饮用纯净水,,False,already_local,2026-12-01T20:27:47+08:00,1998,1998,same_year_part_same
+GB 17440-2025,粮食加工、储运系统粉尘防爆安全规范,,False,already_local,2026-12-01T20:27:47+08:00,2025,2025,same_year_part_same
+GB 17681-2024,危险化学品重大危险源安全监控技术规范,,False,already_local,2026-12-01T20:27:47+08:00,2024,2024,same_year_part_same
+GB 18265-2019,危险化学品经营企业安全技术基本要求,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+GB 18664-2025,呼吸防护装备的选择、使用和维护,std_gov,True,archive_conflict,2026-11-30T22:06:33+08:00,2025,2025,same_year_part_same
+GB 19081-2025,饲料加工系统粉尘防爆安全规范,,False,already_local,2026-12-01T20:27:47+08:00,2025,2025,same_year_part_same
+GB 20031-2024,泡沫灭火设备,,False,already_local,2026-12-01T20:27:47+08:00,2024,2024,same_year_part_same
+GB 23466-2025,听力防护装备的选择、使用和维护,std_gov,True,archive_conflict,2026-11-30T22:06:34+08:00,2025,2025,same_year_part_same
+GB 23468-2025,坠落防护装备的选择、使用和维护,std_gov,True,archive_conflict,2026-11-30T22:06:34+08:00,2025,2025,same_year_part_same
+GB 24536-2025,防护服装 化学防护服的选择、使用和维护,std_gov,True,archive_conflict,2026-11-30T22:02:40+08:00,2025,2025,same_year_part_same
+GB 24539-2025,防护服装 化学防护服,csres,True,already_local,2026-11-30T22:10:57+08:00,2025,2025,same_year_part_same
+GB 26131-2010,硝酸工业污染物排放标准,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_part_same
+GB 27900-2026,消防员呼救器,,False,already_local,2026-12-01T20:27:47+08:00,2026,2026,same_year_part_same
+GB 28409-2025,足部防护装备的选择、使用和维护,std_gov,True,archive_conflict,2026-11-30T22:06:34+08:00,2025,2025,same_year_part_same
+GB 2894-2025,安全色和安全标志,,False,already_local,2026-12-01T20:27:47+08:00,2025,2025,same_year_part_same
+GB 29512-2025,手部防护装备的选择、使用和维护,std_gov,True,archive_conflict,2026-11-30T22:06:34+08:00,2025,2025,same_year_part_same
+GB 30000.30-2025,化学品分类和标签规范 第30部分：退敏爆炸物,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2013,2024,2025",same_year_part_same
+GB 30041-2025,头部防护装备的选择、使用和维护,csres,True,archive_conflict,2026-11-30T22:06:34+08:00,2025,2025,same_year_part_same
+GB 30077-2023,危险化学品单位应急救援物资配备要求,csres,True,already_local,2026-11-30T22:10:57+08:00,2023,2023,same_year_part_same
+GB 30871-2022,危险化学品企业特殊作业安全规范,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB 31571-2015,石油化学工业污染物排放标准,,False,already_local,2026-12-01T20:27:47+08:00,2015,2015,same_year_part_same
+GB 3608-2025,高处作业分级,,False,already_local,2026-12-01T20:27:47+08:00,2025,2025,same_year_part_same
+GB 36894-2018,危险化学品生产装置和储存设施风险基准,,False,already_local,2026-12-01T20:27:47+08:00,2018,2018,same_year_part_same
+GB 37822-2019,挥发性有机物无组织排放控制标准,,False,file_missing,2026-11-30T22:06:33+08:00,2019,2019,same_year_part_same
+GB 39800.5-2023,个体防护装备配备规范 第5部分：建材,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2020,2023,2024,2025",same_year_part_same
+GB 45067-2024,特种设备重大事故隐患判定准则,csres,True,already_local,2026-11-30T22:10:57+08:00,2024,2024,same_year_part_same
+GB 45673-2025,危险化学品企业安全生产标准化通用规范,,False,already_local,2026-11-30T22:06:33+08:00,2025,2025,same_year_part_same
+GB 46309-2025,防护服装 阻燃和热防护服的选择、使用和维护,,False,file_missing,2026-11-30T22:06:33+08:00,2025,2025,same_year_part_same
+GB 46768-2025,有限空间作业安全技术规范,,False,already_local,2026-11-30T22:06:33+08:00,2025,2025,same_year_part_same
+GB 50016-2014,建筑设计防火规范(2018版),,False,already_local,2026-11-30T22:06:33+08:00,2014,2014,same_year_part_same
+GB 50017-2017,钢结构设计标准(附条文说明),,False,already_local,2026-11-30T22:06:33+08:00,2017,2017,same_year_part_same
+GB 50052-2009,供配电系统设计规范,,False,already_local,2026-11-30T22:06:33+08:00,2009,2009,same_year_part_same
+GB 50058-2014,爆炸危险环境电力装置设计规范(附条文说明),,False,already_local,2026-11-30T22:06:33+08:00,2014,2014,same_year_part_same
+GB 50093-2013,自动化仪表工程施工及质量验收规范,,False,already_local,2026-12-01T20:27:47+08:00,2013,2013,same_year_part_same
+GB 50128-2014,立式圆筒形钢制焊接储罐施工规范(附条文说明),,False,already_local,2026-11-30T22:06:33+08:00,2014,2014,same_year_part_same
+GB 50160-2008,石油化工企业设计防火规范,,False,already_local,2026-11-30T22:06:33+08:00,2008,2008,same_year_part_same
+GB 50205-2020,钢结构工程施工质量验收标准,,False,already_local,2026-11-30T22:06:33+08:00,2020,"2001,2020",same_year_part_same
+GB 50268-2008,给水排水管道工程施工及验收规范,csres,True,already_local,2026-11-30T22:10:57+08:00,2008,2008,same_year_part_same
+GB 50316-2000,工业金属管道设计规范,cssn,True,archive_conflict,2026-12-01T20:27:49+08:00,2000,2000,same_year_part_same
+GB 50661-2011,钢结构焊接规范,,False,already_local,2026-12-01T20:27:47+08:00,2011,2011,same_year_part_same
+GB 50683-2011,现场设备、工业管道焊接工程施工质量验收规范,,False,already_local,2026-12-01T20:27:47+08:00,2011,2011,same_year_part_same
+GB 50728-2011,工程结构加固材料安全性鉴定技术规范,,False,already_local,2026-12-01T20:27:47+08:00,2011,2011,same_year_part_same
+GB 50755-2012,钢结构工程施工规范,,False,already_local,2026-12-01T20:27:47+08:00,2012,2012,same_year_part_same
+GB 51283-2020,精细化工企业工程设计防火标准,,False,already_local,2026-12-01T20:27:47+08:00,2020,2020,same_year_part_same
+GB 55006-2021,钢结构通用规范,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_part_same
+GB 55023-2022,施工脚手架通用规范,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB 55037-2022,建筑防火通用规范,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB 5749-2022,生活饮用水卫生标准,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB 5908-2024,阻火器,,False,already_local,2026-12-01T20:27:47+08:00,2024,2024,same_year_part_same
+GB 6095-2021,坠落防护 安全带,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_part_same
+GB 6441-2025,生产安全事故分类与编码,,False,already_local,2026-12-01T20:27:47+08:00,2025,"1986,2025",same_year_part_same
+GB 6442-2025,生产安全事故调查技术规范,,False,already_local,2026-12-01T20:27:47+08:00,2025,2025,same_year_part_same
+GB 6721-2025,生产安全事故直接经济损失统计要求,,False,already_local,2026-12-01T20:27:47+08:00,2025,"1986,2025",same_year_part_same
+GB 6944-2025,危险货物分类和品名编号,,False,already_local,2026-12-01T20:27:47+08:00,2025,2025,same_year_part_same
+GB/T 1-2020,标准化工作导则 第1部分-标准化文件的结构和起草规则,,False,file_missing,2026-11-13T22:04:49+08:00,2020,2020,same_year_part_same
+GB/T 1031-2009,产品几何技术规范（GPS） 表面结构 轮廓法 表面粗糙度参数及其数值,,False,already_local,2026-12-01T20:27:47+08:00,2009,2009,same_year_part_same
+GB/T 10444-2024,机械密封产品型号编制方法,,False,already_local,2026-12-01T20:27:47+08:00,2024,"2016,2024",same_year_part_same
+GB/T 1047-2019,管道元件　公称尺寸的定义和选用,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2005,2019",same_year_part_same
+GB/T 1048-2019,管道元件　公称压力的定义和选用,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+GB/T 10610-2009,产品几何技术规范（GPS） 表面结构 轮廓法 评定表面结构的规则和方法,,False,already_local,2026-12-01T20:27:47+08:00,2009,2009,same_year_part_same
+GB/T 10827.3-2022,22 工业车辆  安全要求和验证  第3部分：对带有起升操作台的车辆和专门设计为带起升载荷运行的车辆的附加要求,csres,True,already_local,2026-11-30T22:10:57+08:00,2022,"2022,2023",same_year_part_same
+GB/T 10827.5-2023,23 工业车辆  安全要求和验证  第5部分：步行式车辆,csres,True,already_local,2026-11-30T22:10:57+08:00,2023,"2022,2023",same_year_part_same
+GB/T 10827.6-2023,23 工业车辆  安全要求和验证  第6部分：货物及人员载运车,csres,True,already_local,2026-11-30T22:10:57+08:00,2023,"2022,2023",same_year_part_same
+GB/T 10868-2018,电站减温减压阀,,False,already_local,2026-12-01T20:27:47+08:00,2018,2018,same_year_part_same
+GB/T 11263-2024,热轧H型钢和剖分T型钢,,False,already_local,2026-12-01T20:27:47+08:00,2024,"2010,2017,2024",same_year_part_same
+GB/T 1220-2007,不锈钢棒,,False,already_local,2026-12-01T20:27:47+08:00,2007,2007,same_year_part_same
+GB/T 12234-2019,石油、天然气工业用螺柱连接阀盖的钢制闸阀,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2007,2019",same_year_part_same
+GB/T 12235-2025,石油、石化及相关工业用钢制截止阀和升降式止回阀,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2007,2025",same_year_part_same
+GB/T 12236-2025,石油、化工及相关工业用钢制旋启式止回阀,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2008,2025",same_year_part_same
+GB/T 12238-2008,法兰和对夹连接弹性密封蝶阀,,False,already_local,2026-12-01T20:27:47+08:00,2008,2008,same_year_part_same
+GB/T 12241-2021,安全阀 一般要求,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_part_same
+GB/T 12243-2021,弹簧直接载荷式安全阀,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_part_same
+GB/T 12245-2025,减压阀性能试验方法,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2006,2025",same_year_part_same
+GB/T 12247-2015,蒸汽疏水阀 分类,,False,already_local,2026-12-01T20:27:47+08:00,2015,2015,same_year_part_same
+GB/T 12459-2025,钢制对焊管件 类型与参数,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2005,2017,2025",same_year_part_same
+GB/T 12465-2017,管路补偿接头,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 12470-2018,埋弧焊用热强钢实心焊丝、药芯焊丝和焊丝-焊剂组合分类要求,,False,already_local,2026-12-01T20:27:47+08:00,2018,"2003,2018",same_year_part_same
+GB/T 12716-1991,60°圆锥管螺纹,,False,already_local,2026-12-01T20:27:47+08:00,1991,"1991,2011",same_year_part_same
+GB/T 12716-2011,11 60°密封管螺纹,,False,already_local,2026-12-01T20:27:47+08:00,2011,"1991,2011",same_year_part_same
+GB/T 12771-2019,流体输送用不锈钢焊接钢管,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+GB/T 12777-2019,19 金属波纹管膨胀节通用技术条件,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+GB/T 13098-2006,工业用环氧乙烷,,False,already_local,2026-12-01T20:27:47+08:00,2006,2006,same_year_part_same
+GB/T 131-2006,产品几何技术规范（GPS） 技术产品文件中表面结构的表示法,,False,already_local,2026-12-01T20:27:47+08:00,2006,2006,same_year_part_same
+GB/T 13148-2008,08 不锈钢复合钢板焊接技术要求,,False,already_local,2026-12-01T20:27:47+08:00,2008,2008,same_year_part_same
+GB/T 13296-2023,23 锅炉、热交换器用不锈钢无缝钢管,,False,already_local,2026-12-01T20:27:47+08:00,2023,2023,same_year_part_same
+GB/T 13401-2025,25 钢制对焊管件 技术规范,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2017,2025",same_year_part_same
+GB/T 13402-2019,大直径钢制管法兰,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+GB/T 13793-2008,08 直缝电焊钢管,,False,already_local,2026-12-01T20:27:47+08:00,2008,"2008,2016",same_year_part_same
+GB/T 13861-2022,生产过程危险和有害因素分类与代码,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB/T 13927-2022,22 工业阀门 压力试验,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB/T 14382-2008,08 管道用三通过滤器,,False,already_local,2026-12-01T20:27:47+08:00,2008,2008,same_year_part_same
+GB/T 14383-2021,21 锻制承插焊和螺纹管件,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_part_same
+GB/T 14957-1994,熔化焊用钢丝,,False,already_local,2026-12-01T20:27:47+08:00,1994,1994,same_year_part_same
+GB/T 14976-2025,25 输送流体用不锈钢无缝钢管,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2012,2025",same_year_part_same
+GB/T 151-2026,热交换器,,False,already_local,2026-12-01T20:27:47+08:00,2026,"2014,2026",same_year_part_same
+GB/T 1591-2018,低合金高强度结构钢,,False,already_local,2026-12-01T20:27:47+08:00,2018,"2008,2018",same_year_part_same
+GB/T 16474-2011,11 变形铝及铝合金牌号表示方法,,False,already_local,2026-12-01T20:27:47+08:00,2011,2011,same_year_part_same
+GB/T 16483-2008,化学品安全技术说明书 内容和项目顺序,,False,already_local,2026-12-01T20:27:47+08:00,2008,2008,same_year_part_same
+GB/T 16693-1996,96 软管快速接头,,False,already_local,2026-12-01T20:27:47+08:00,1996,1996,same_year_part_same
+GB/T 17395-2024,钢管尺寸、外形、重量及允许偏差,,False,already_local,2026-12-01T20:27:47+08:00,2024,"2008,2024",same_year_part_same
+GB/T 17519-2013,13 化学品安全技术说明书编写指南,,False,already_local,2026-12-01T20:27:47+08:00,2013,2013,same_year_part_same
+GB/T 17854-2018,18 埋弧焊用不锈钢焊丝-焊剂组合分类要求,,False,already_local,2026-12-01T20:27:47+08:00,2018,"1999,2018",same_year_part_same
+GB/T 17897-2016,金属和合金的腐蚀 不锈钢三氯化铁点腐蚀试验方法,,False,already_local,2026-12-01T20:27:47+08:00,2016,2016,same_year_part_same
+GB/T 19000-2016,16 质量管理体系  基础和术语,,False,already_local,2026-12-01T20:27:47+08:00,2016,2016,same_year_part_same
+GB/T 19001-2016,的统计技术指南,,False,already_local,2026-12-01T20:27:47+08:00,2016,2016,same_year_part_same
+GB/T 19249-2017,反渗透水处理设备,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 19326-2022,22 锻制支管座,,False,already_local,2026-12-01T20:27:47+08:00,2022,"2003,2022",same_year_part_same
+GB/T 20016-2005,金属和其它无机覆盖层 不锈钢部件平整和钝化的电抛光法,,False,already_local,2026-12-01T20:27:47+08:00,2005,2005,same_year_part_same
+GB/T 20801-2006,《压力管道规范工业管道》总体说明,,False,already_local,2026-12-01T20:27:47+08:00,2006,"2006,2020,2025",same_year_part_same
+GB/T 20878-2024,不锈钢 牌号及化学成分,,False,already_local,2026-12-01T20:27:47+08:00,2024,"2007,2024",same_year_part_same
+GB/T 20910-2025,25 热水系统用温度压力安全阀,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2007,2025",same_year_part_same
+GB/T 2101-2017,型钢验收、包装、标志及质量证明书的一般规定,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 21433-2008,08 不锈钢压力容器晶间腐蚀敏感性检验,,False,already_local,2026-12-01T20:27:47+08:00,2008,2008,same_year_part_same
+GB/T 2260-2007,07 中华人民共和国行政区划代码,,False,already_local,2026-12-01T20:27:47+08:00,2007,2007,same_year_part_same
+GB/T 23257-2017,17 埋地钢质管道聚乙烯防腐层,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 23259-2009,压力容器用视镜玻璃,,False,already_local,2026-12-01T20:27:47+08:00,2009,2009,same_year_part_same
+GB/T 24920-2010,10 石化工业用钢制压力释放阀,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_part_same
+GB/T 24925-2019,低温阀门 技术条件,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+GB/T 25150-2010,工业设备化学清洗中奥氏体不锈钢钝化膜质量的测试方法 蓝点法,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_part_same
+GB/T 2518-2019,19 连续热镀锌和锌合金镀层钢板及钢带,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2008,2019",same_year_part_same
+GB/T 25198-2023,23 压力容器封头,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2010,2023",same_year_part_same
+GB/T 25778-2010,10 焊接材料采购指南,,False,already_local,2026-12-01T20:27:47+08:00,2010,2010,same_year_part_same
+GB/T 26429-2022,22 设备工程监理规范,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB/T 26480-2011,11 阀门的检验和试验,,False,already_local,2026-12-01T20:27:47+08:00,2011,2011,same_year_part_same
+GB/T 28713-2023,23 热交换器用强化传热管,,False,already_local,2026-12-01T20:27:47+08:00,2023,2023,same_year_part_same
+GB/T 28778-2023,23 先导式安全阀,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2012,2023",same_year_part_same
+GB/T 29026-2012,低温介质用弹簧直接载荷式安全阀,,False,already_local,2026-12-01T20:27:47+08:00,2012,2012,same_year_part_same
+GB/T 29463-2023,管壳式热交换器用垫片,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2012,2023",same_year_part_same
+GB/T 29465-2023,23 浮头式热交换器用法兰,,False,already_local,2026-12-01T20:27:47+08:00,2023,2023,same_year_part_same
+GB/T 30583-2014,14 承压设备焊后热处理规程,,False,already_local,2026-12-01T20:27:47+08:00,2014,2014,same_year_part_same
+GB/T 3091-2025,25 低压流体输送用焊接钢管,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2008,2015,2025",same_year_part_same
+GB/T 3104-1982,82 紧固件  六角产品的对边宽度,,False,already_local,2026-12-01T20:27:47+08:00,1982,1982,same_year_part_same
+GB/T 31480-2015,深冷容器用高真空多层绝热材料,,False,already_local,2026-12-01T20:27:47+08:00,2015,2015,same_year_part_same
+GB/T 3181-2008,08 漆膜颜色标准,,False,already_local,2026-12-01T20:27:47+08:00,2008,2008,same_year_part_same
+GB/T 3186-2006,色漆、清漆和色漆与清漆用原材料 取样,,False,already_local,2026-12-01T20:27:47+08:00,2006,2006,same_year_part_same
+GB/T 3190-2020,变形铝及铝合金化学成分,,False,already_local,2026-12-01T20:27:47+08:00,2020,2020,same_year_part_same
+GB/T 3227-2018,18 螺栓螺母用装配工具  机动套筒工具的传动四方,,False,already_local,2026-12-01T20:27:47+08:00,2018,2018,same_year_part_same
+GB/T 3228-2022,22 螺栓螺母用装配工具  冲击式机动四方传动套筒的尺寸,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB/T 324-2008,08 焊缝符号表示法,,False,already_local,2026-12-01T20:27:47+08:00,2008,2008,same_year_part_same
+GB/T 3274-2017,17 碳素结构钢和低合金结构钢热轧钢板和钢带,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 3280-2015,15 不锈钢冷轧钢板和钢带,,False,already_local,2026-12-01T20:27:47+08:00,2015,2015,same_year_part_same
+GB/T 32808-2016,16 阀门  型号编制方法,,False,already_local,2026-12-01T20:27:47+08:00,2016,2016,same_year_part_same
+GB/T 33000-2025,25 大中型企业安全生产标准化管理体系要求,,False,already_local,2026-12-01T20:27:47+08:00,2025,"2016,2025",same_year_part_same
+GB/T 33087-2016,16 仪器分析用高纯水规格及试验方法,,False,already_local,2026-12-01T20:27:47+08:00,2016,2016,same_year_part_same
+GB/T 33814-2017,17 焊接H型钢,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 33974-2017,17 热轧花纹钢板及钢带,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 34275-2024,24 压力管道规范 长输管道,,False,already_local,2026-12-01T20:27:47+08:00,2024,"2017,2024",same_year_part_same
+GB/T 34714-2017,17 化学品GHS标签和安全技术说明书的可理解性测试方法,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 34863-2017,17 冷却塔节能用水轮机技术规范,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 34926-2017,17 额定电压0.6/1kV及以下云母带矿物绝缘波纹铜护套电缆及终端,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 3505-2009,09 产品几何技术规范（GPS） 表面结构  轮廓法  术语、定义及表面结构参数,,False,already_local,2026-12-01T20:27:47+08:00,2009,2009,same_year_part_same
+GB/T 35981-2018,18 冶金设备 焊接吊耳 技术规范,,False,already_local,2026-12-01T20:27:47+08:00,2018,2018,same_year_part_same
+GB/T 37243-2019,19 危险化学品生产装置和储存设施外部安全防护距离确定方法,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+GB/T 38599-2020,20 安全阀与爆破片安全装置的组合,,False,already_local,2026-12-01T20:27:47+08:00,2020,2020,same_year_part_same
+GB/T 40011-2021,21 低温先导式安全阀,,False,already_local,2026-12-01T20:27:47+08:00,2021,2021,same_year_part_same
+GB/T 41681-2022,22 管道用Y型铸铁过滤器,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB/T 4208-2017,17 外壳防护等级（IP代码）,,False,already_local,2026-12-01T20:27:47+08:00,2017,2017,same_year_part_same
+GB/T 42300-2022,22 精细化工反应安全风险评估规范,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB/T 4237-2015,15 不锈钢热轧钢板和钢带,,False,already_local,2026-12-01T20:27:47+08:00,2015,2015,same_year_part_same
+GB/T 42594-2023,23 承压设备介质危害分类导则,,False,already_local,2026-12-01T20:27:47+08:00,2023,2023,same_year_part_same
+GB/T 4272-2024,24 设备及管道绝热技术通则,,False,already_local,2026-12-01T20:27:47+08:00,2024,"2008,2024",same_year_part_same
+GB/T 4334-2020,20 金属和合金的腐蚀  奥氏体及铁素体-奥氏体（双相）不锈钢晶间腐蚀试验方法,,False,already_local,2026-12-01T20:27:47+08:00,2020,"2008,2015,2020",same_year_part_same
+GB/T 4388-2008,08 呆扳手、梅花扳手、两用扳手的型式,,False,already_local,2026-12-01T20:27:47+08:00,2008,2008,same_year_part_same
+GB/T 4389-2013,双头呆扳手、双头梅花扳手、两用扳手 头部外形的最大尺寸,,False,already_local,2026-12-01T20:27:47+08:00,2013,2013,same_year_part_same
+GB/T 4392-2019,19 敲击呆扳手和敲击梅花扳手,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+GB/T 4393-2008,呆扳手、梅花扳手、两用扳手 技术规范,,False,already_local,2026-12-01T20:27:47+08:00,2008,2008,same_year_part_same
+GB/T 4440-2022,22 活扳手,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB/T 45420-2025,25 危险化学品安全生产风险分级管控技术规范,,False,already_local,2026-12-01T20:27:47+08:00,2025,2025,same_year_part_same
+GB/T 4625-2022,22 螺钉和螺母的装配工具 命名法,,False,already_local,2026-12-01T20:27:47+08:00,2022,2022,same_year_part_same
+GB/T 50034-2024,建筑照明设计标准,,False,already_local,2026-12-01T20:27:47+08:00,2024,2024,same_year_part_same
+GB/T 50050-2017,工业循环冷却水处理设计规范,,False,file_missing,2026-11-30T22:10:57+08:00,2017,2017,same_year_part_same
+GB/T 50185-2019,工业设备及管道绝热工程施工质量验收标准,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+GB/T 50326-2017,建设工程项目管理规范,,False,file_missing,2026-11-30T22:10:57+08:00,2017,2017,same_year_part_same
+GB/T 50392-2016,机械通风冷却塔工艺设计规范,,False,file_missing,2026-11-30T22:10:57+08:00,2016,2016,same_year_part_same
+GB/T 50484-2019,石油化工建设工程施工安全技术标准,,False,file_missing,2026-11-30T22:10:57+08:00,2019,2019,same_year_part_same
+GB/T 50493-2019,石油化工可燃气体和有毒气体检测报警设计标准,,False,file_missing,2026-11-30T22:10:57+08:00,2019,2019,same_year_part_same
+GB/T 50726-2023,工业设备及管道防腐蚀工程技术标准,,False,file_missing,2026-11-30T22:10:57+08:00,2023,2023,same_year_part_same
+GB/T 50770-2013,石油化工安全仪表系统设计规范(附条文说明),,False,file_missing,2026-11-30T22:10:57+08:00,2013,2013,same_year_part_same
+GB/T 50779-2022,石油化工建筑物抗爆设计标准,,False,file_missing,2026-11-30T22:10:57+08:00,2022,2022,same_year_part_same
+GB/T 5117-2012,非合金钢及细晶粒钢焊条,,False,file_missing,2026-11-30T22:10:57+08:00,2012,2012,same_year_part_same
+GB/T 5118-2012,热强钢焊条,,False,file_missing,2026-11-30T22:10:57+08:00,2012,2012,same_year_part_same
+GB/T 5293-2018,埋弧焊用非合金钢及细晶粒钢实心焊丝、药芯焊丝和焊丝-焊剂组合分类要求,,False,file_missing,2026-11-30T22:10:57+08:00,2018,"1999,2018",same_year_part_same
+GB/T 5310-2023,高压锅炉用无缝钢管,,False,file_missing,2026-11-30T22:10:57+08:00,2023,2023,same_year_part_same
+GB/T 5894-2015,机械密封名词术语,,False,file_missing,2026-11-30T22:10:57+08:00,2015,2015,same_year_part_same
+GB/T 6170-2015,1型六角螺母,,False,file_missing,2026-11-30T22:10:57+08:00,2015,2015,same_year_part_same
+GB/T 6175-2016,2型六角螺母,,False,file_missing,2026-11-30T22:10:57+08:00,2016,2016,same_year_part_same
+GB/T 6176-2016,2型六角螺母 细牙,,False,file_missing,2026-11-30T22:10:57+08:00,2016,2016,same_year_part_same
+GB/T 6394-2017,金属平均晶粒度测定方法,,False,file_missing,2026-11-30T22:10:57+08:00,2017,2017,same_year_part_same
+GB/T 6556-2024,机械密封的型式、主要尺寸、材料和识别标志,,False,file_missing,2026-11-30T22:10:57+08:00,2024,"2016,2024",same_year_part_same
+GB/T 700-2006,碳素结构钢,,False,file_missing,2026-11-30T22:10:57+08:00,2006,2006,same_year_part_same
+GB/T 706-2016,热轧型钢,,False,file_missing,2026-11-30T22:10:57+08:00,2016,"2008,2016",same_year_part_same
+GB/T 709-2019,热轧钢板和钢带的尺寸、外形、重量及允许偏差,,False,file_missing,2026-11-30T22:10:57+08:00,2019,"2006,2019",same_year_part_same
+GB/T 711-2017,优质碳素结构钢热轧钢板和钢带,,False,file_missing,2026-11-30T22:10:57+08:00,2017,"2017,2026",same_year_part_same
+GB/T 7144-2016,6 气瓶颜色标志,,False,file_missing,2026-11-30T22:10:57+08:00,2016,2016,same_year_part_same
+GB/T 7607-2010,柴油机油换油指标,,False,file_missing,2026-11-30T22:10:57+08:00,2010,2010,same_year_part_same
+GB/T 7723-2017,固定式电子衡器,,False,file_missing,2026-11-30T22:10:57+08:00,2017,2017,same_year_part_same
+GB/T 7778-2017,制冷剂编号方法和安全性分类,,False,file_missing,2026-11-30T22:10:57+08:00,2017,2017,same_year_part_same
+GB/T 7782-2020,计量泵,,False,file_missing,2026-11-30T22:10:57+08:00,2020,2020,same_year_part_same
+GB/T 8022-2019,润滑油抗乳化性能测定法,,False,file_missing,2026-11-30T22:10:57+08:00,2019,2019,same_year_part_same
+GB/T 8162-2018,结构用无缝钢管,,False,file_missing,2026-11-30T22:10:57+08:00,2018,"2008,2018",same_year_part_same
+GB/T 8165-2025,不锈钢复合钢板和钢带,,False,file_missing,2026-11-30T22:10:57+08:00,2025,"2008,2025",same_year_part_same
+GB/T 8174-2025,设备及管道绝热效果的测试与评价,,False,file_missing,2026-11-30T22:10:57+08:00,2025,"2008,2025",same_year_part_same
+GB/T 8175-2025,设备及管道绝热设计导则,,False,file_missing,2026-11-30T22:10:57+08:00,2025,"2008,2025",same_year_part_same
+GB/T 8259-2008,卡箍式柔性管接头技术条件,,False,file_missing,2026-11-30T22:10:57+08:00,2008,2008,same_year_part_same
+GB/T 8260-2008,卡箍式柔性管接头 型式与尺寸,,False,file_missing,2026-11-30T22:10:57+08:00,2008,2008,same_year_part_same
+GB/T 9019-2015,压力容器公称直径,,False,file_missing,2026-11-30T22:10:57+08:00,2015,2015,same_year_part_same
+GB/T 9237-2017,制冷系统及热泵 安全与环境要求,,False,file_missing,2026-11-30T22:10:57+08:00,2017,2017,same_year_part_same
+GB/T 9452-2023,热处理炉有效加热区测定方法,,False,file_missing,2026-11-30T22:10:57+08:00,2023,"2012,2023",same_year_part_same
+GB/T 9711-2023,石油天然气工业 管线输送系统用钢管,,False,file_missing,2026-11-30T22:10:57+08:00,2023,"2011,2017,2023",same_year_part_same
+GB/T 9948-2025,石化和化工装置用无缝钢管,,False,file_missing,2026-11-30T22:10:57+08:00,2025,2025,same_year_part_same
+GB/T 997-2022,旋转电机结构型式、安装型式及接线盒位置的分类（IM代码）,,False,file_missing,2026-11-30T22:10:57+08:00,2022,"2008,2022",same_year_part_same
+HG 20202-2014,脱脂工程施工及验收规范(附条文说明),,False,already_local,2026-12-01T20:50:31+08:00,2014,2014,same_year_part_same
+HG 20231-2014,化学工业建设项目试车规范(附条文说明),,False,already_local,2026-12-01T20:50:31+08:00,2014,2014,same_year_part_same
+HG 20592-1997,钢制管法兰、垫片、紧固件第1号修改单,,False,already_local,2026-11-30T22:10:57+08:00,1997,1997,same_year_part_same
+HG 20652-1998,塔器设计技术规定,,False,already_local,2026-12-01T20:50:31+08:00,1998,1998,same_year_part_same
+HG 21506-1992,补强圈,,False,already_local,2026-12-01T20:50:31+08:00,1992,1992,same_year_part_same
+HG/T 20203-2017,化工机器安装工程施工及验收规范(通用规定),csres,True,already_local,2026-11-30T22:06:21+08:00,2017,2017,same_year_part_same
+HG/T 20229-2017,化工设备、管道防腐蚀工程施工及验收规范,csres,True,already_local,2026-11-30T22:06:21+08:00,2017,2017,same_year_part_same
+HG/T 20236-2021,化工设备安装工程施工质量验收标准,csres,True,already_local,2026-11-30T22:06:21+08:00,2021,2021,same_year_part_same
+HG/T 20237-2014,化学工业工程建设交工技术文件规定,csres,True,already_local,2026-11-30T22:06:21+08:00,2014,2014,same_year_part_same
+HG/T 20275-2017,化工设备工程施工及验收规范,csres,True,already_local,2026-11-30T22:06:21+08:00,2017,2017,same_year_part_same
+HG/T 2051.1-2019,搪玻璃搅拌器  锚式搅拌器,,False,already_local,2026-12-01T20:23:52+08:00,2019,2019,same_year_part_same
+HG/T 20510-2014,仪表供气设计规范,csres,True,already_local,2026-11-30T22:06:21+08:00,2014,2014,same_year_part_same
+HG/T 20512-2014,仪表配管配线设计规范,csres,True,already_local,2026-11-30T22:06:21+08:00,2014,2014,same_year_part_same
+HG/T 20519-2009,化工工艺设计施工图内容和深度统一规定,csres,True,already_local,2026-11-30T22:06:21+08:00,2009,2009,same_year_part_same
+HG/T 20549-1998,化工装置管道布置设计内容和深度规定,csres,True,already_local,2026-11-30T22:06:21+08:00,1998,1998,same_year_part_same
+HG/T 20553-2011,化工配管用无缝及焊接钢管尺寸,csres,True,already_local,2026-11-30T22:06:21+08:00,2011,2011,same_year_part_same
+HG/T 20569-2013,机械搅拌设备,csres,True,already_local,2026-11-30T22:06:21+08:00,2013,2013,same_year_part_same
+HG/T 20580-2020,钢制化工容器设计基础规范,,False,already_local,2026-11-30T22:06:21+08:00,2020,2020,same_year_part_same
+HG/T 20581-2020,钢制化工容器材料选用规范,,False,already_local,2026-11-30T22:06:21+08:00,2020,2020,same_year_part_same
+HG/T 20582-2020,钢制化工容器强度计算规范,,False,already_local,2026-11-30T22:06:21+08:00,2020,2020,same_year_part_same
+HG/T 20583-2020,钢制化工容器结构设计规范,,False,already_local,2026-11-30T22:06:21+08:00,2020,2020,same_year_part_same
+HG/T 20584-2020,钢制化工容器制造技术规范,,False,already_local,2026-11-30T22:06:21+08:00,2020,2020,same_year_part_same
+HG/T 20585-2020,钢制低温压力容器技术规范,,False,already_local,2026-11-30T22:06:21+08:00,2020,2020,same_year_part_same
+HG/T 20592-2009,钢制管法兰(PN系列),,False,already_local,2026-11-30T22:06:21+08:00,2009,2009,same_year_part_same
+HG/T 20643-2012,化工设备基础设计规定(附条文说明),,False,already_local,2026-11-30T22:06:21+08:00,2012,2012,same_year_part_same
+HG/T 20645-2022,化工装置管道机械设计规定,,False,already_local,2026-11-30T22:06:21+08:00,2022,2022,same_year_part_same
+HG/T 20660-2017,压力容器中化学介质毒性危害和爆炸危险程度分类标准(附条文说明),,False,already_local,2026-12-01T20:23:52+08:00,2017,2017,same_year_part_same
+HG/T 20675-1990,化工企业静电接地设计规程,,False,already_local,2026-12-01T20:23:52+08:00,1990,1990,same_year_part_same
+HG/T 20679-2014,化工设备、管道外防腐设计规范(附条文说明),,False,already_local,2026-12-01T20:50:31+08:00,2014,"1990,2014",same_year_part_same
+HG/T 20696-2018,纤维增强塑料化工设备技术规范(附条文说明),,False,already_local,2026-12-01T20:23:52+08:00,2018,2018,same_year_part_same
+HG/T 2098-2011,釜用机械密封类型、主要尺寸及标志,,False,already_local,2026-12-01T20:50:31+08:00,2011,2011,same_year_part_same
+HG/T 2122-2020,釜用机械密封辅助装置,,False,already_local,2026-12-01T20:50:31+08:00,2020,2020,same_year_part_same
+HG/T 21514-2014,钢制人孔和手孔的类型与技术条件(附条文说明),,False,already_local,2026-12-01T20:50:31+08:00,2014,2014,same_year_part_same
+HG/T 21543-2009,圆形塔平台通用图(图),,False,already_local,2026-12-01T20:50:31+08:00,2009,2009,same_year_part_same
+HG/T 21547-2016,管道用钢制插板、垫环、8字盲板系列,,False,already_local,2026-11-30T22:06:21+08:00,2016,2016,same_year_part_same
+HG/T 21559.1-2013,不锈钢网孔板波纹填料工程技术规范(附条文说明),,False,already_local,2026-12-01T20:50:31+08:00,2013,"2005,2013",same_year_part_same
+HG/T 21559.2-2005,不锈钢孔板波纹填料(附条文说明),,False,already_local,2026-12-01T20:50:31+08:00,2005,"2005,2013",same_year_part_same
+HG/T 21574-2018,化工设备吊耳设计选用规范(附条文说明),,False,already_local,2026-11-30T22:06:21+08:00,2018,"1994,2018",same_year_part_same
+HG/T 21581-2012,自控安装图册(上、下册),,False,already_local,2026-12-01T20:50:31+08:00,2012,2012,same_year_part_same
+HG/T 21585.1-1998,可拆型槽盘气液分布器(附条文说明),,False,already_local,2026-12-01T20:50:31+08:00,1998,1998,same_year_part_same
+HG/T 21586-1998,抽屉式丝网除沫器,,False,already_local,2026-11-30T22:06:21+08:00,1998,1998,same_year_part_same
+HG/T 21594-2014,衬不锈钢人、手孔分类与技术条件(附条文说明),,False,already_local,2026-12-01T20:50:31+08:00,2014,2014,same_year_part_same
+HG/T 21618-1998,丝网除沫器,,False,already_local,2026-12-01T20:50:31+08:00,1998,1998,same_year_part_same
+HG/T 21619-1986,压力容器视镜,,False,already_local,2026-11-30T22:06:21+08:00,1986,1986,same_year_part_same
+HG/T 21629-2021,管架标准图(附条文说明),,False,already_local,2026-12-01T20:50:31+08:00,2021,2021,same_year_part_same
+HG/T 21637-2021,化工管道过滤器系列(附条文说明),,False,already_local,2026-12-01T20:50:31+08:00,2021,2021,same_year_part_same
+HG/T 3683.2-2014,工业瓷球 活性瓷球,,False,already_local,2026-12-01T20:50:31+08:00,2014,2014,same_year_part_same
+HG/T 3982-2007,电去离子纯水制备装置,,False,already_local,2026-12-01T20:50:31+08:00,2007,2007,same_year_part_same
+HG/T 4079-2009,金属抛光表面质量检测及评判规则,,False,already_local,2026-12-01T20:50:31+08:00,2009,2009,same_year_part_same
+HG/T 4278-2011,化工设备塔用轻瓷填料,,False,already_local,2026-11-30T22:06:21+08:00,2011,2011,same_year_part_same
+HG/T 4279-2011,化工设备塔用支撑条梁,,False,already_local,2026-11-30T22:06:21+08:00,2011,2011,same_year_part_same
+HG/T 4370-2012,化工用复合材料气体吸收塔,,False,already_local,2026-12-01T20:50:31+08:00,2012,2012,same_year_part_same
+HG/T 4374-2012,金属塔填料技术条件,,False,already_local,2026-11-30T22:06:21+08:00,2012,2012,same_year_part_same
+HG/T 4590-2014,塔填料表面润湿性能测定方法,,False,already_local,2026-11-30T22:06:21+08:00,2014,2014,same_year_part_same
+HG/T 5825-2021,填料塔液体分布装置分布性能测试方法,,False,already_local,2026-12-01T20:50:31+08:00,2021,2021,same_year_part_same
+HGJ 232-1992,化学工业大、中型装置生产准备工作规范,,False,already_local,2026-12-01T20:50:31+08:00,1992,1992,same_year_part_same
+ITU 1331-2020,,,False,already_local,2026-12-01T20:27:47+08:00,2020,2020,same_year_part_same
+JB 4709-2000,钢制压力容器焊接规程,csres,True,already_local,2026-11-30T22:06:04+08:00,2000,2000,same_year_part_same
+JB 4732-1995,钢制压力容器-分析设计标准,csres,True,already_local,2026-11-30T22:06:04+08:00,1995,1995,same_year_part_same
+JB/T 12514-2015,热流道用电加热器,csres,True,already_local,2026-11-30T22:06:04+08:00,2015,2015,same_year_part_same
+JB/T 4365-1997,专用的润滑、轴密封和控制油系统,csres,True,already_local,2026-12-01T20:23:02+08:00,1997,1997,same_year_part_same
+JB/T 4736-2002,补强圈,csres,True,already_local,2026-12-01T20:23:02+08:00,2002,2002,same_year_part_same
+JB/T 4746-2002,钢制压力容器用封头,csres,True,already_local,2026-11-30T22:06:04+08:00,2002,2002,same_year_part_same
+JB/T 74-2015,钢制管路法兰 技术条件,,False,already_local,2026-12-01T20:27:47+08:00,2015,2015,same_year_part_same
+JB/T 7538-2016,管道用篮式过滤器,,False,already_local,2026-12-01T20:27:47+08:00,2016,2016,same_year_part_same
+JB/T 7660-2016,静态混合器,,False,already_local,2026-12-01T20:27:47+08:00,2016,2016,same_year_part_same
+JB/T 8411-2016,冲击式气扳机,csres,True,file_missing,2026-11-30T22:06:04+08:00,2016,2016,same_year_part_same
+JB/T 8693-2015,大中型空气分离设备,csres,True,file_missing,2026-11-30T22:06:04+08:00,2015,2015,same_year_part_same
+JB/T 90-2015,管路法兰用缠绕式垫片,csres,True,file_missing,2026-11-30T22:06:04+08:00,2015,2015,same_year_part_same
+JGJ 130-2011,建筑施工扣件式钢管脚手架安全技术规范(附条文说明),csres,True,already_local,2026-11-30T22:04:53+08:00,2011,2011,same_year_part_same
+JGJ 59-2011,建筑施工安全检查标准(附条文说明),csres,True,already_local,2026-11-30T22:04:53+08:00,2011,2011,same_year_part_same
+JGJ 61-2003,网壳结构技术规程(附条文说明),,False,already_local,2026-12-01T20:27:47+08:00,2003,2003,same_year_part_same
+JGJ 7-2010,空间网格结构技术规程(附条文说明),csres,True,already_local,2026-11-30T22:04:53+08:00,2010,2010,same_year_part_same
+JGJ/T 128-2019,建筑施工门式钢管脚手架安全技术标准(附条文说明),csres,True,already_local,2026-11-30T22:04:53+08:00,2019,2019,same_year_part_same
+NB 47065.1-2018,容器支座 第1部分-鞍式支座,,False,already_local,2026-12-01T20:50:03+08:00,2018,2018,same_year_part_same
+NB/T 47002-2019,压力容器用复合板 第4部分-铜-钢复合板,csres,True,file_missing,2026-11-17T20:00:35+08:00,2019,"2009,2019",same_year_part_same
+NB/T 47003-2022,常压容器 第2部分-固体料仓,csres,True,file_missing,2026-11-17T20:00:35+08:00,2022,"2009,2022",same_year_part_same
+NB/T 47004-2021,板式热交换器 第2部分-焊接板式热交换器,csres,True,file_missing,2026-11-17T20:00:35+08:00,2021,"2017,2021",same_year_part_same
+NB/T 47013-2012,承压设备无损检测 第8部分-泄漏检测,csres,True,file_missing,2026-11-17T20:02:26+08:00,2012,"2010,2012,2015,2021,2023",same_year_part_same
+NB/T 47013-2015,承压设备无损检测(勘误表),,False,file_missing,2026-11-30T22:05:12+08:00,2015,"2010,2012,2015,2021,2023",same_year_part_same
+NB/T 47013-2021,承压设备无损检测 第15部分-相控阵超声检测,csres,True,file_missing,2026-11-17T20:02:26+08:00,2021,"2010,2012,2015,2021,2023",same_year_part_same
+NB/T 47013-2023,承压设备无损检测 第3部分 超声检测,csres,True,file_missing,2026-11-17T20:02:26+08:00,2023,"2010,2012,2015,2021,2023",same_year_part_same
+NB/T 47018-2017,承压设备用焊接材料订货技术条件 第4部分-埋弧焊钢焊丝和焊剂,csres,True,file_missing,2026-11-17T20:02:26+08:00,2017,"2011,2017,2022",same_year_part_same
+NB/T 47018-2022,承压设备用焊接材料订货技术条件 第8部分-锆及锆合金焊丝和填充丝,csres,True,file_missing,2026-11-17T20:02:26+08:00,2022,"2011,2017,2022",same_year_part_same
+NB/T 47019-2021,锅炉、热交换器用管订货技术条件 第9部分-镍和镍合金,csres,True,file_missing,2026-11-17T20:02:26+08:00,2021,2021,same_year_part_same
+NB/T 47052-2016,简单压力容器,,False,already_local,2026-12-01T20:50:03+08:00,2016,2016,same_year_part_same
+QB/T 3002-2008,梅花扳手,,False,already_local,2026-12-01T20:27:47+08:00,2008,2008,same_year_part_same
+QB/T 4144-2019,家用和类似用途纯净水处理器,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+QB/T 5257-2018,聚四氟乙烯(PTFE)板材,csres,True,file_missing,2026-11-17T20:00:35+08:00,2018,2018,same_year_part_same
+QB/T 5376-2019,单头呆扳手,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+SC/T 7250-2025,鳖腮腺炎病诊断方法 第1部分-中华鳖出血综合征病毒,csres,True,file_missing,2026-11-17T20:00:35+08:00,2025,2025,same_year_part_same
+SH 3012-2011,石油化工金属管道布置设计规范(附条文说明),csres,True,already_local,2026-11-30T22:06:40+08:00,2011,2011,same_year_part_same
+SH 3040-2002,石油化工伴管和夹套管设计规范,csres,True,file_missing,2026-11-17T19:58:43+08:00,2002,2002,same_year_part_same
+SH 3501-2011,石油化工有毒、可燃介质钢制管道工程施工及验收规范(附条文说明),csres,True,file_missing,2026-11-17T19:58:43+08:00,2011,2011,same_year_part_same
+SH 3543-2017,,,False,already_local,2026-12-01T20:51:28+08:00,2017,2017,same_year_part_same
+SH/T 3007-2014,石油化工储运系统罐区设计规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2014,2014,same_year_part_same
+SH/T 3010-2013,石油化工设备和管道绝热工程设计规范,csres,True,file_missing,2026-11-17T19:58:43+08:00,2013,2013,same_year_part_same
+SH/T 3020-2013,石油化工仪表供气设计规范,,False,already_local,2026-11-30T22:06:40+08:00,2013,2013,same_year_part_same
+SH/T 3022-2019,石油化工设备和管道涂料防腐蚀设计标准(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2019,"2011,2019",same_year_part_same
+SH/T 3030-2009,石油化工塔型设备基础设计规范,csres,True,file_missing,2026-11-17T19:58:43+08:00,2009,2009,same_year_part_same
+SH/T 3031-2013,石油化工逆流式机械通风冷却塔结构设计规范,,False,already_local,2026-11-30T22:06:40+08:00,2013,2013,same_year_part_same
+SH/T 3040-2012,石油化工管道伴管及夹套管设计规范,,False,already_local,2026-11-30T22:06:40+08:00,2012,2012,same_year_part_same
+SH/T 3043-2014,石油化工设备管道钢结构表面色和标志规定(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2014,2014,same_year_part_same
+SH/T 3046-2024,石油化工立式圆筒形钢制焊接储罐设计规范,,False,already_local,2026-11-30T22:06:40+08:00,2024,2024,same_year_part_same
+SH/T 3051-2014,石油化工配管工程术语,,False,already_local,2026-11-30T22:06:40+08:00,2014,2014,same_year_part_same
+SH/T 3080-2013,石油化工横流式机械通风冷却塔结构设计规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2013,2013,same_year_part_same
+SH/T 3088-2012,石油化工塔盘技术规范,,False,already_local,2026-11-30T22:06:40+08:00,2012,2012,same_year_part_same
+SH/T 3097-2017,石油化工静电接地设计规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2017,2017,same_year_part_same
+SH/T 3098-2025,石油化工塔器设计规范,,False,already_local,2026-11-30T22:06:40+08:00,2025,"2011,2025",same_year_part_same
+SH/T 3126-2013,石油化工仪表及管道伴热和绝热设计规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2013,2013,same_year_part_same
+SH/T 3137-2025,石油化工钢结构防火保护技术规范(附条文说明),ahbz,True,archive_conflict,2026-11-30T22:02:40+08:00,2025,2025,same_year_part_same
+SH/T 3142-2016,石油化工计量泵工程技术规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2016,2016,same_year_part_same
+SH/T 3148-2016,石油化工无密封离心泵工程技术规范,,False,already_local,2026-11-30T22:06:40+08:00,2016,2016,same_year_part_same
+SH/T 3161-2021,石油化工非金属管道技术规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2021,"2011,2021",same_year_part_same
+SH/T 3209-2020,石油化工企业供配电系统自动装置设计规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2020,2020,same_year_part_same
+SH/T 3210-2020,石油化工装置安全泄压设施工艺设计规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2020,2020,same_year_part_same
+SH/T 3404-2013,石油化工钢制管法兰用紧固件,,False,already_local,2026-11-30T22:06:40+08:00,2013,2013,same_year_part_same
+SH/T 3405-2012,石油化工钢管尺寸系列,csres,True,file_missing,2026-11-17T19:58:43+08:00,2012,"2012,2017",same_year_part_same
+SH/T 3405-2017,石油化工钢管尺寸系列,,False,already_local,2026-11-30T22:06:40+08:00,2017,"2012,2017",same_year_part_same
+SH/T 3406-2022,石油化工钢制管法兰技术规范,,False,already_local,2026-11-30T22:06:40+08:00,2022,"2013,2022",same_year_part_same
+SH/T 3407-2013,石油化工钢制管法兰用缠绕式垫片,,False,already_local,2026-11-30T22:06:40+08:00,2013,2013,same_year_part_same
+SH/T 3408-2022,石油化工钢制对焊管件技术规范,,False,already_local,2026-11-30T22:06:40+08:00,2022,"2012,2022",same_year_part_same
+SH/T 3410-2012,石油化工锻钢制承插焊和螺纹管件,,False,already_local,2026-11-30T22:06:40+08:00,2012,2012,same_year_part_same
+SH/T 3412-2017,石油化工管道用金属软管选用、检验及验收标准(附条文说明),,False,file_missing,2026-11-30T22:10:57+08:00,2017,2017,same_year_part_same
+SH/T 3413-2019,石油化工石油气管道阻火器选用、检验及验收标准(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2019,2019,same_year_part_same
+SH/T 3500-2016,石油化工工程质量监督规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2016,2016,same_year_part_same
+SH/T 3501-2021,石油化工有毒、可燃介质钢制管道工程施工及验收规范(附条文说明),,False,file_missing,2026-11-30T22:10:57+08:00,2021,2021,same_year_part_same
+SH/T 3503-2017,石油化工建设工程项目交工技术文件规定(附条文说明)(附光盘),,False,already_local,2026-12-01T20:51:13+08:00,2017,2017,same_year_part_same
+SH/T 3507-2011,石油化工钢结构工程施工质量验收规范(附条文说明),,False,already_local,2026-12-01T20:27:47+08:00,2011,"2011,2024",same_year_part_same
+SH/T 3507-2024,石油化工钢结构工程施工及验收规范(附条文说明),,False,already_local,2026-11-30T22:10:57+08:00,2024,"2011,2024",same_year_part_same
+SH/T 3508-2011,石油化工安装工程施工质量验收统一标准(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2011,2011,same_year_part_same
+SH/T 3510-2011,石油化工设备混凝土基础工程施工质量验收规范(附条文说明),,False,already_local,2026-12-01T20:27:47+08:00,2011,"2011,2017",same_year_part_same
+SH/T 3510-2017,石油化工设备混凝土基础工程施工质量验收规范(附条文说明),,False,file_missing,2026-11-30T22:10:57+08:00,2017,"2011,2017",same_year_part_same
+SH/T 3513-2009,石油化工铝制料仓施工质量验收规范(附条文说明),,False,already_local,2026-12-01T20:27:47+08:00,2009,"2009,2019",same_year_part_same
+SH/T 3513-2019,立式圆筒形料仓施工及验收规范,,False,already_local,2026-11-30T22:06:40+08:00,2019,"2009,2019",same_year_part_same
+SH/T 3515-2003,大型设备吊装工程施工工艺标准,,False,already_local,2026-12-01T20:27:47+08:00,2003,"2003,2017",same_year_part_same
+SH/T 3515-2017,石油化工大型设备吊装工程施工技术规程(附条文说明),,False,file_missing,2026-11-30T22:10:57+08:00,2017,"2003,2017",same_year_part_same
+SH/T 3517-2013,石油化工钢制管道工程施工技术规程(附条文说明),,False,already_local,2026-12-01T20:27:47+08:00,2013,2013,same_year_part_same
+SH/T 3518-2025,石油化工阀门检验、试验与安装规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2025,2025,same_year_part_same
+SH/T 3522-2017,石油化工绝热工程施工技术规程(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2017,2017,same_year_part_same
+SH/T 3528-2014,石油化工钢制储罐地基与基础施工及验收规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2014,2014,same_year_part_same
+SH/T 3533-2024,石油化工给水排水管道工程施工及验收规范,,False,already_local,2026-11-30T22:10:57+08:00,2024,2024,same_year_part_same
+SH/T 3538-2017,石油化工机器设备安装工程施工及验收通用规范(附条文说明),,False,file_missing,2026-11-30T22:10:57+08:00,2017,2017,same_year_part_same
+SH/T 3542-2007,石油化工静设备安装工程施工技术规程,,False,already_local,2026-11-30T22:06:40+08:00,2007,2007,same_year_part_same
+SH/T 3543-2017,石油化工建设工程项目施工过程技术文件规定(附条文说明)(附光盘),,False,already_local,2026-12-01T20:51:13+08:00,2017,2017,same_year_part_same
+SH/T 3548-2011,石油化工涂料防腐蚀工程施工质量验收规范(附条文说明),,False,already_local,2026-12-01T20:27:47+08:00,2011,"2011,2024",same_year_part_same
+SH/T 3548-2024,石油化工涂料防腐蚀工程施工及验收规范,,False,already_local,2026-11-30T22:06:40+08:00,2024,"2011,2024",same_year_part_same
+SH/T 3558-2016,石油化工工程焊接通用规范(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2016,2016,same_year_part_same
+SH/T 3603-2019,石油化工钢结构防腐蚀涂料应用技术规程(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2019,2019,same_year_part_same
+SH/T 3606-2011,石油化工涂料防腐蚀工程施工技术规程(附条文说明),,False,already_local,2026-12-01T20:27:47+08:00,2011,2011,same_year_part_same
+SH/T 3608-2011,石油化工设备混凝土基础工程施工技术规程(附条文说明),,False,already_local,2026-11-30T22:06:40+08:00,2011,2011,same_year_part_same
+SH/T 3903-2004,石油化工建设工程项目监理规范,,False,already_local,2026-12-01T20:27:47+08:00,2004,"2004,2017",same_year_part_same
+SH/T 3903-2017,石油化工建设工程项目监理规范,,False,already_local,2026-11-30T22:06:40+08:00,2017,"2004,2017",same_year_part_same
+SH/T 3904-2014,石油化工建设工程项目竣工验收规定(附条文说明),,False,file_missing,2026-11-30T22:06:40+08:00,2014,2014,same_year_part_same
+SHS 10013-2004,真空粉末绝热低温液体贮槽维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1002-2004,石油化工设备润滑管理制度,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1010-2004,空气冷却器维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1011-2004,钢制圆筒形常压容器维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1012-2004,常压立式圆筒形钢制焊接储罐维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1013-2004,离心泵维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1014-2004,蒸汽往复泵维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1015-2004,电动往复泵维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1016-2004,螺杆泵维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1018-2004,离心式空气压缩机维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1019-2004,离心式氨气压缩机维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1020-2004,活塞式压缩机维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1021-2004,螺杆压缩机维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1022-2004,离心式风机维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1023-2004,轴流式风机维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1024-2004,罗茨鼓风机维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1025-2004,小型工业汽轮机维护检修规程,csres,True,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1026-2004,转鼓真空过滤机维护检修规程,,False,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1027-2004,板框过滤机维护检修规程,,False,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 1028-2004,变速机维护检修规程,,False,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 5028-2004,往复式合成气压缩机组维护检修规程,,False,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SHS 5033-2004,炼厂干气压缩机组维护检修规程,,False,already_local,2026-11-30T22:06:40+08:00,2004,2004,same_year_part_same
+SL 176-2007,水利水电工程施工质量检验与评定规程,,False,already_local,2026-12-01T20:27:47+08:00,2007,2007,same_year_part_same
+SL/T 223-2025,水利水电建设工程验收规程,csres,True,already_local,2026-11-30T22:04:58+08:00,2025,2025,same_year_part_same
+SY/T 0413-2002,埋地钢质管道聚乙烯防腐层技术标准,,False,already_local,2026-12-01T20:27:47+08:00,2002,2002,same_year_part_same
+SY/T 10043-2002,泄压和减压系统指南,,False,already_local,2026-12-01T20:27:47+08:00,2002,2002,same_year_part_same
+SY/T 10044-2002,炼油厂压力泄放装置的尺寸确定．选择和安装的推荐作法,,False,already_local,2026-12-01T20:27:47+08:00,2002,2002,same_year_part_same
+SY/T 4201.2-2019,石油天然气建设工程施工质量验收规范 设备安装工程 第2部分:塔类(附条文说明),,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+SY/T 5037-2023,普通流体输送管道用埋弧焊钢管,,False,already_local,2026-12-01T20:27:47+08:00,2023,"2018,2023",same_year_part_same
+SY/T 511-2024,立式圆筒形钢制焊接储罐附件,csres,True,already_local,2026-11-30T22:05:33+08:00,2024,2024,same_year_part_same
+SY/T 538-2021,管式加热炉规范,csres,True,already_local,2026-11-30T22:05:33+08:00,2021,2021,same_year_part_same
+SY/T 7349-2016,低温储罐绝热防腐技术规范,,False,already_local,2026-12-01T20:27:47+08:00,2016,2016,same_year_part_same
+SY/T 7419-2018,低温管道绝热工程设计、施工和验收规范,csres,True,already_local,2026-11-30T22:05:33+08:00,2018,2018,same_year_part_same
+TSG 01-2014,特种设备安全技术规范制定导则,,False,already_local,2026-12-01T20:27:47+08:00,2014,2014,same_year_part_same
+TSG 03-2015,特种设备事故报告和调查处理导则,,False,already_local,2026-12-01T20:27:47+08:00,2015,"2015,2024",same_year_part_same
+TSG 03-2024,特种设备事故报告和调查处理导则,,False,already_local,2026-12-01T20:27:47+08:00,2024,"2015,2024",same_year_part_same
+TSG 07-2019,特种设备生产和充装单位许可规则（2024年最新版）,,False,already_local,2026-11-30T22:10:57+08:00,2019,2019,same_year_part_same
+TSG 08-2017,特种设备使用管理规则,,False,already_local,2026-12-01T20:27:47+08:00,2017,"2017,2026",same_year_part_same
+TSG 08-2026,特种设备使用管理规则,,False,already_local,2026-12-01T20:27:47+08:00,2026,"2017,2026",same_year_part_same
+TSG 1-2014,特种设备安全技术规范制定导则,csres,True,already_local,2026-11-30T22:07:11+08:00,2014,2014,same_year_part_same
+TSG 11-2020,锅炉安全技术规程,,False,already_local,2026-11-30T22:10:57+08:00,2020,2020,same_year_part_same
+TSG 21-2016,固定式压力容器安全技术监察规程,csres,True,already_local,2026-11-30T22:07:11+08:00,2016,2016,same_year_part_same
+TSG 23-2021,气瓶安全技术规程,csres,True,already_local,2026-11-30T22:07:11+08:00,2021,2021,same_year_part_same
+TSG 3-2024,特种设备事故报告和调查处理导则,csres,True,already_local,2026-11-30T22:07:11+08:00,2024,"2015,2024",same_year_part_same
+TSG 3001-2009,压力管道安装许可规则,,False,already_local,2026-11-30T22:10:57+08:00,2009,2009,same_year_part_same
+TSG 31-2025,工业管道安全技术规程,csres,True,already_local,2026-11-30T22:07:11+08:00,2025,2025,same_year_part_same
+TSG 4-2009,固定式压力容器安全技术监察规程,,False,already_local,2026-11-30T22:10:57+08:00,2009,2009,same_year_part_same
+TSG 51-2023,起重机械安全技术规程,csres,True,already_local,2026-11-30T22:07:11+08:00,2023,2023,same_year_part_same
+TSG 6001-2019,特种设备作业人员考核规则,csres,True,already_local,2026-11-30T22:07:11+08:00,2019,2019,same_year_part_same
+TSG 6002-2010,特种设备焊接操作人员考核细则,,False,already_local,2026-12-01T20:27:47+08:00,2010,"2010,2026",same_year_part_same
+TSG 6002-2026,特种设备焊接操作人员考核细则,csres,True,already_local,2026-11-30T22:07:11+08:00,2026,"2010,2026",same_year_part_same
+TSG 7-2019,特种设备生产和充装单位许可规则,csres,True,already_local,2026-11-30T22:07:11+08:00,2019,2019,same_year_part_same
+TSG 7001-2013,客运索道监督检验和定期检验规则,csres,True,file_missing,2026-11-30T22:07:11+08:00,2013,"2013,2015,2021,2023",same_year_part_same
+TSG 7001-2021,特种设备检验机构核准规则,csres,True,already_local,2026-11-30T22:07:11+08:00,2021,"2013,2015,2021,2023",same_year_part_same
+TSG 7001-2023,电梯监督检验和定期检验规则,csres,True,already_local,2026-11-30T22:07:11+08:00,2023,"2013,2015,2021,2023",same_year_part_same
+TSG 7002-2022,特种设备检测机构核准规则,csres,True,already_local,2026-11-30T22:07:11+08:00,2022,"2022,2023",same_year_part_same
+TSG 7002-2023,压力管道元件型式试验规则,csres,True,already_local,2026-11-30T22:07:11+08:00,2023,"2022,2023",same_year_part_same
+TSG 7004-2010,压力管道定期检验规则-公用管道,csres,True,already_local,2026-11-30T22:07:11+08:00,2010,"2010,2013",same_year_part_same
+TSG 7004-2013,压力容器监督检验规则,,False,already_local,2026-12-01T20:27:47+08:00,2013,"2010,2013",same_year_part_same
+TSG 7006-2020,压力管道监督检验规则,csres,True,already_local,2026-11-30T22:07:11+08:00,2020,2020,same_year_part_same
+TSG 7008-2023,电梯自行检测规则,csres,True,already_local,2026-11-30T22:07:11+08:00,2023,2023,same_year_part_same
+TSG 71-2023,大型游乐设施安全技术规程,csres,True,already_local,2026-11-30T22:07:11+08:00,2023,2023,same_year_part_same
+TSG 8-2026,特种设备使用管理规则,csres,True,already_local,2026-11-30T22:07:11+08:00,2026,"2017,2026",same_year_part_same
+TSG 8001-2019,特种设备无损检测人员考核规则,csres,True,already_local,2026-11-30T22:07:11+08:00,2019,"2013,2019",same_year_part_same
+TSG 8002-2022,特种设备检验人员考核规则,csres,True,file_missing,2026-11-30T22:07:11+08:00,2022,2022,same_year_part_same
+TSG 81-2022,场(厂)内专用机动车辆安全技术规程,csres,True,already_local,2026-11-30T22:07:11+08:00,2022,2022,same_year_part_same
+TSG 91-2021,锅炉节能环保技术规程,csres,True,already_local,2026-11-30T22:07:11+08:00,2021,2021,same_year_part_same
+TSG 92-2026,承压类特种设备安全附件安全技术规程,csres,True,already_local,2026-11-30T22:07:11+08:00,2026,2026,same_year_part_same
+UL 982-2019,电动家用食物准备机,,False,already_local,2026-12-01T20:27:47+08:00,2019,2019,same_year_part_same
+YB/T 3301-2005,焊接H型钢,,False,already_local,2026-12-01T20:27:47+08:00,2005,2005,same_year_part_same
+YB/T 4001.1-2007,钢格栅板及配套件第1部分钢格栅板,,False,already_local,2026-12-01T20:27:47+08:00,2007,"2007,2019,2020",same_year_part_same
+YB/T 4001.1-2019,钢格栅板及配套件 第<em>1</em>部分:钢格栅板,,False,already_local,2026-12-01T20:27:47+08:00,2019,"2007,2019,2020",same_year_part_same
+YB/T 4001.2-2020,钢格栅板及配套件 第<em>2</em>部分:钢格板平台球型护栏,,False,already_local,2026-12-01T20:27:47+08:00,2020,"2007,2019,2020",same_year_part_same
+YB/T 4282-2012,压力容器用热轧不锈钢复合钢板,,False,already_local,2026-12-01T20:27:47+08:00,2012,2012,same_year_part_same
+YB/T 5092-2016,焊接用不锈钢丝,,False,already_local,2026-12-01T20:27:47+08:00,2016,2016,same_year_part_same
+YJ/T 9007-2019,生产安全事故应急演练基本规范,,False,already_local,2026-11-30T22:10:57+08:00,2019,2019,same_year_part_same
