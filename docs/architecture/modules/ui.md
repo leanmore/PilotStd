@@ -419,3 +419,19 @@ PyInstaller 排除项模拟均无法复现，失败发生在用户运行环境�
 - **守护**：`tests/gui/test_query_result_semantics.py`、`tests/gui/test_query_four_kinds_ui.py`、
   `tests/gui/test_scan_input_tolerance_and_state.py`、`tests/unit/scan/parser/test_tolerant_input.py`、
   `tests/gui/test_query_flow_engine.py`（四类工作状态/输入形态列）、`tests/gui/test_table.py`（11 列）。
+
+## 桌面宿主底座（B0.5，2026-12-02）
+
+Win 是**单文件便携版**：无安装目录、无 UAC 前置、不写注册表/服务。以下接线均在 Desktop 宿主层，Core 保持纯净（见 `docs/architecture/modules/core.md`「宿主端口与层边界」）：
+
+| 能力 | 文件 | 行为 |
+|---|---|---|
+| 入口路径解析 | `main.py` + `platform/portable_paths.py` | 启动即解析 `exe 同级 → %APPDATA%/PilotStd → %TEMP%/PilotStd`（逐级写探测）；全失败 `QMessageBox.critical` + 退出码 1；崩溃日志写解析后的 `logs/crash_log.txt` |
+| 单实例锁 | `main.py` + `platform/single_instance.py` | 锁文件在**解析后的 data 目录**（`pilotstd.lock`，`QLockFile` + 60s mtime stale 兜底）；第二实例经 `QLocalSocket` 发送 activate，首实例还原窗口后第二实例退出码 0 |
+| 本地操作者身份 | `platform/desktop_operator.py` | `getpass.getuser()` + 机器名 + `IsUserAnAdmin` 档位；注册为 `core.audit` 的 actor provider（user_id=NULL，detail 带 actor） |
+| 危险操作审计 | `platform/desktop_audit.py` | 归档成功 `ARCHIVE_MOVE`、清理删除 `CLEAN_EMPTY_DIRS`、退出备份 `BACKUP_CREATE(_FAILED)`、更新替换 `UPDATE_REPLACE`；resource 统一 `desktop://...`，失败不阻断业务 |
+| 通知 Qt 桥 | `platform/desktop_bridge.py` | QTimer.singleShot 回主线程；入口在 QApplication 创建后安装，且 `NotifyService.init()`（托盘初始化）再兜底安装一次（覆盖测试/嵌入直接建窗路径）；无 Qt 环境同步直调 |
+| 数据目录诊断 | `ui/core/handlers/settings_diagnostics.py` | 设置-存储页新增**只读**面板：当前数据目录/DB/日志/备份、来源（portable/appdata/temp/dev）、可写性、磁盘空间、迁移说明；不是用户/角色页 |
+
+**自更新零提权**：`ui/workers/update_download.py` 在 exe 目录写探测通过后用普通 `open` 启动替换脚本（此前固定 `runas` 提权）；目录不可写时提示换到可写目录（UAC 仅为可选的极端路径）。
+

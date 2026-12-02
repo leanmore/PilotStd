@@ -1044,3 +1044,37 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   只能写「未知」状态，不得写「现行」。
 - **守护**：`tests/gui/test_query_result_semantics.py`、`tests/gui/test_query_four_kinds_ui.py`、
   `tests/gui/test_scan_input_tolerance_and_state.py`、`tests/unit/scan/parser/test_tolerant_input.py`。
+
+
+## Win 便携版路径/审计/凭据底座边界（2026-12-02，v0.251.0，B0.5 架构底座）
+
+- **Win 是单文件便携版**：没有安装目录、不要求 UAC/管理员、不写注册表/服务。路径解析顺序
+  `exe 同级 → %APPDATA%/PilotStd → %TEMP%/PilotStd` 逐级**静默写探测**
+  （`pilotstd/platform/portable_paths.py`），全部失败才 `QMessageBox.critical` + 退出码 1；
+  **禁止**再写"Program Files/安装目录/必须管理员"假设。
+- **路径策略不在 Core**：`core/config/paths.py`、`core/logger.py` 只读
+  `core/config/host_paths.py` 的 `PathSet`；frozen/APPDATA 分支仅在 `platform/portable_paths.py`。
+  服务端不注入解析器，默认语义 = 改造前非冻结分支（容器 `/app/data` 卷行为不变）。
+- **锁在 data 目录**：单实例 `QLockFile` 放解析后的 `data_dir`（exe 目录可能只读）；
+  第二实例经 `QLocalSocket` 激活已有窗口后退出；崩溃残留锁 30s（QLockFile）+ 60s mtime 兜底。
+- **审计身份两端不同源**：Web 仍写 `user_id`（ContextVar）；Win `user_id=NULL`，
+  `detail.actor/actor_source/actor_privilege` 由 `platform/desktop_operator.py` 注入。
+  危险操作动作名与 Web 对齐：`ARCHIVE_MOVE`/`CLEAN_EMPTY_DIRS`/`BACKUP_CREATE(_FAILED)`；
+  `UPDATE_REPLACE` 仅桌面自更新（Web 无对应端点）。
+- **`.fernet_key` 在 Win 用 DPAPI**：`core/config/dpapi.py`（win32crypt 优先、ctypes 直调
+  `crypt32.dll` 兜底）；读取顺序 DPAPI 密文 → 旧明文（成功一次自动升级、保留 `.bak`）；
+  解密失败显式报错，**禁止静默重建**（会永久损坏旧凭据）。Linux/CI 保持明文 + 0600。
+  **实现约束**：二进制密文读取**禁止 strip**（末字节可能是空白字符，截断即"数据无效"）；
+  写入必须临时文件 + `os.replace` 原子替换（并发读者只看到完整旧/新文件）。
+- **Qt 不在 Core**：`core/notification_aggregator.py` 不再 import PyQt6；Qt 定时/托盘桥在
+  `platform/desktop_bridge.py`，通过 `set_post_to_main_thread()` 注入。
+- **边界门禁**：`scripts/check_arch_layers.py`（AST import 方向）；当前唯一基线豁免
+  `query/defense_probe_report.py → docker.manager`（V2，B0.6 修复后必须删除，失效即 FAIL）。
+- **仍存边界（本批未做，已登记）**：Core 内仍有其他宿主路径假设（如 `download/engine.py` 用
+  `sys.executable`、`announcement/ocr/_local.py` 读 `/app/data`）未纳入本批范围，后续 B 战役按
+  V3 同法收敛；`UPDATE_REPLACE` 的"UAC 提权可选路径"未实现，exe 目录不可写时只提示换目录。
+- **守护**：`tests/test_portable_paths.py`、`tests/test_host_paths_port.py`、
+  `tests/test_audit_actor.py`、`tests/test_dpapi_key.py`、
+  `tests/test_notification_aggregator_bridge.py`、`tests/test_main_boot_paths.py`、
+  `tests/gui/test_single_instance.py`、`tests/gui/test_settings_data_dir_diag.py`、
+  `tests/test_arch_layers_gate.py`。

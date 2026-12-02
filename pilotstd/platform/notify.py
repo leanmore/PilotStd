@@ -30,6 +30,12 @@ class NotifyService:
 
     @classmethod
     def init(cls, tray: QSystemTrayIcon) -> None:
+        # B0.5 V1/V5：托盘初始化即安装 Qt 主线程调度桥——聚合器 flush 由 threading.Timer
+        # 后台线程触发，`showMessage` 必须在 GUI 线程执行（否则 Qt 直接 fail-fast 崩溃）。
+        # 入口 `_run_main.run()` 也会安装一次；这里覆盖"测试/嵌入直接建 MainWindow"的路径。
+        from .desktop_bridge import install_desktop_bridge
+
+        install_desktop_bridge()
         cls._instance = cls(tray)
 
     @classmethod

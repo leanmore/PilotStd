@@ -6,6 +6,7 @@ import datetime
 import faulthandler
 import os
 import sys
+import tempfile
 import threading
 import traceback
 
@@ -26,11 +27,26 @@ if not getattr(sys, "frozen", False):
 # 加载环境配置文件（优先级：系统环境变量 > 配置文件）
 load_dotenv(os.path.join(os.path.dirname(__file__) or ".", ".env"))
 
-# ── 全局异常捕获：未捕获异常写入崩溃日志文件 ──
-if getattr(sys, "frozen", False):
-    _CRASH_LOG = os.path.join(os.path.dirname(sys.executable), "crash_log.txt")
-else:
-    _CRASH_LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "crash_log.txt")
+
+def _crash_log_path() -> str:
+    """返回崩溃日志路径：实际解析出的 `logs` 目录（便携回退后 `exe` 只读也能写）。
+
+    路径解析前（导入期）异常也会走到这里：`host_paths.current()` 未注入时返回默认目录，
+    若仍不可建则退到系统临时目录，保证崩溃现场一定能落盘。
+    """
+    try:
+        from pilotstd.core.config.host_paths import current
+
+        log_dir = current().log_dir
+    except Exception as e:
+        print(f"[warn] 解析崩溃日志目录失败: {e}", file=sys.stderr)
+        log_dir = tempfile.gettempdir()
+    try:
+        os.makedirs(log_dir, exist_ok=True)
+    except OSError as e:
+        print(f"[warn] 创建崩溃日志目录失败，改用临时目录: {e}", file=sys.stderr)
+        log_dir = tempfile.gettempdir()
+    return os.path.join(log_dir, "crash_log.txt")
 
 
 def _global_excepthook(exc_type, exc_value, exc_tb):
@@ -38,7 +54,7 @@ def _global_excepthook(exc_type, exc_value, exc_tb):
     tb_lines = traceback.format_exception(exc_type, exc_value, exc_tb)
     msg = "".join(tb_lines)
     try:
-        with open(_CRASH_LOG, "a", encoding="utf-8") as f:
+        with open(_crash_log_path(), "a", encoding="utf-8") as f:
             f.write(f"\n{'=' * 60}\n")
             f.write(f"CRASH [{datetime.datetime.now().isoformat()}]\n")
             f.write(msg)
@@ -57,7 +73,7 @@ def _thread_excepthook(args: threading.ExceptHookArgs) -> None:
     tb_lines = traceback.format_exception(exc_type, exc_value, exc_tb)
     msg = "".join(tb_lines)
     try:
-        with open(_CRASH_LOG, "a", encoding="utf-8") as f:
+        with open(_crash_log_path(), "a", encoding="utf-8") as f:
             f.write(f"\n{'=' * 60}\n")
             f.write(f"THREAD CRASH [{datetime.datetime.now().isoformat()}] thread={thread_name}\n")
             f.write(msg)
@@ -71,10 +87,47 @@ sys.excepthook = _global_excepthook
 threading.excepthook = _thread_excepthook  # type: ignore[assignment]
 
 
+def _show_no_writable_dialog(technical: str) -> None:
+    """三级路径探测全失败：弹窗明确提示后优雅退出（退出码非 0），绝不静默半死。
+
+    `technical` 含尝试过的目录列表（英文，便于用户贴给支持）；面向用户的说明走 i18n。
+    """
+    from pilotstd.i18n import _ as _i18n
+
+    title = _i18n("storage.no_writable.title")
+    body = _i18n("storage.no_writable.body")
+    try:
+        from PyQt6.QtWidgets import QApplication, QMessageBox
+
+        app = QApplication.instance()
+        if app is None:
+            app = QApplication(sys.argv)
+        _ = app  # 保持 QApplication 存活直到弹窗返回
+        QMessageBox.critical(None, title, f"{body}\n\n{technical}")
+    except Exception as e:
+        # 打包环境 Qt 不可用属极端情况：至少把原因写到 stderr（不吞掉）
+        print(f"{title}: {body} ({technical}) [{e}]", file=sys.stderr)
+
+
 def main():
+    from pilotstd.platform.portable_paths import NoWritableDataDir, configure_portable_paths
+
+    # ── 宿主机路径解析（`StoragePathsPort`，V3）──
+    # 必须在日志/配置初始化之前：便携 `exe` 的目录探测结果决定 `config`/`data`/`logs` 位置。
+    try:
+        path_set = configure_portable_paths()
+    except NoWritableDataDir as e:
+        _show_no_writable_dialog(str(e))
+        return 1
+
     from pilotstd.core.logger import LoggerManager
 
     logger = LoggerManager.get_logger("PilotStd")
+
+    # ── 本地操作者身份注入（`AuditPort`，V4）：Win=`Windows` 账户，无 Cookie/RBAC ──
+    from pilotstd.platform.desktop_operator import install_actor_provider
+
+    install_actor_provider()
 
     # ── 超级用户环境变量处理 ──
     is_packaged = getattr(sys, "frozen", False)
@@ -107,13 +160,22 @@ def main():
 
         return cli_main()
 
+    # ── 单实例锁（`data` 目录；便携回退后 `exe` 目录只读也能建锁）──
+    from pilotstd.platform.single_instance import SingleInstanceGuard
+
+    guard = SingleInstanceGuard(path_set.data_dir)
+    if not guard.acquire():
+        logger.info("another PilotStd instance owns the data dir, activating it and exiting")
+        if not guard.activate_existing():
+            logger.warning("existing instance did not answer activation request (may be starting)")
+        return 0
+
     from pilotstd.ui.main_window import run
 
     try:
-        run()
-    except Exception:
-        # 兜底：极端情况下全局异常钩子未能触发时仍写入崩溃日志（已禁用）
-        raise
+        run(guard=guard)
+    finally:
+        guard.release()
     return 0
 
 

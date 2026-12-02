@@ -36,6 +36,7 @@ from pilotstd.ui.widgets.base_dialog import BaseDialog
 
 from ....core.file_utils import ensure_long_path, safe_move
 from ....i18n import _
+from ....platform.desktop_audit import audit_cleanup_deleted
 from .cleanup_flow_engine import CleanupFlowEngine
 
 logger = logging.getLogger(__name__)
@@ -196,6 +197,8 @@ class CleanupHandler:
                         f"删除失败: {name}\n{e}\n\n请检查是否有文件正在被其他程序占用。",
                     )
 
+        # 本地审计（与 Web CLEAN_EMPTY_DIRS 同名；actor 由 Desktop 注入的 provider 合并）
+        audit_cleanup_deleted(deleted)
         QMessageBox.information(self._parent, _("dialog_cleanup_title"), _("msg_cleanup_done").format(count=deleted))
         return deleted
 

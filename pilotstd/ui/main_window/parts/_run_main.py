@@ -10,18 +10,25 @@ from PyQt6.QtCore import QMessageLogContext, QTimer, QtMsgType, qInstallMessageH
 from PyQt6.QtWidgets import QApplication
 
 
-def run() -> None:
-    """启动 GUI 应用。"""
+def run(guard: object = None) -> None:
+    """启动 GUI 应用。
+
+    guard: 桌面单实例守卫（main.py 注入）；第二实例已提前退出，这里只负责在首实例
+    上启动"激活消息"监听，收到第二实例消息时还原/唤醒窗口。
+    """
     from pilotstd.core.config import ConfigManager
     from pilotstd.core.frozen import is_frozen
     from pilotstd.core.logger import LoggerManager
     from pilotstd.core.project import ProjectManager
+    from pilotstd.platform.desktop_bridge import install_desktop_bridge
 
     from .. import MainWindow
 
     LoggerManager(level=logging.INFO)
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+    # V1/V5：Qt 通知桥在 Desktop 层安装；Core 聚合器只保留注入点（无 Qt 可运行）
+    install_desktop_bridge()
 
     # ──界面框架消息处理器：捕获界面框架++层致命/严重错误→_文本──
     _qt_fatal_seen = False
@@ -56,6 +63,13 @@ def run() -> None:
     window._apply_icon()
     window._ui_translatable = True
     window.show()
+
+    # 首实例：监听第二实例的激活消息（无 Qt 环境/未注入时 guard 为 None）
+    if guard is not None:
+        activate = getattr(guard, "start_activation_server", None)
+        restore = getattr(window, "_restore_from_tray", None) or window.show
+        if activate is not None:
+            activate(restore)
 
     # 界面框架销毁前关闭，释放对的引用
     def _close_log_handlers() -> None:

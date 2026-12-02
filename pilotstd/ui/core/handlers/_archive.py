@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from ....core.config import ConfigManager
 
 from ....i18n import _
+from ....platform.desktop_audit import audit_archive_success
 from ...qt_lifecycle import stop_worker_gracefully
 from ...workers import RowUpdate
 from ..event_bus import EventBus
@@ -278,6 +279,8 @@ class ArchiveUIHandler:
         saved, failed, skipped = self._engine.count_archive_results(self._archive_results)
         self._status_cb(_("save_complete").format(saved, skipped))
         self._register_task("保存", len(self._archive_results), saved, failed)
+        # 本地审计（与 Web ARCHIVE_MOVE 同名；actor 由 Desktop 注入的 provider 合并）
+        audit_archive_success(saved=saved, failed=failed, skipped=skipped)
 
         self._merge_expire_from_source(root_dir)
         if not self._suppress_dialogs():

@@ -5,7 +5,7 @@
 | 模块路径 | `pilotstd/core/` |
 | G-031 映射 | `pilotstd/core/`（2026-09-25 落地：`DOC_SYNC_MAP` 已含该条，改任何 core 文件都会要求同步本文件） |
 | 核心类 | `Database` / `ConfigManager` / `CacheManager` / `NotificationManager` |
-| 子模块数 | 159 个 `.py`（2026-12-01 通知微修 v0.246.0 新增 `notification/_builders_auto_backup.py`（`auto_backup` 三态级别构建器，从 `_builders_system.py` 拆出守 G-049）；2026-12-01 整合：任务链路指标 v81 新增 `task_reason.py`（失败原因分类/摘要/脱敏）与 `db/_migrate_v81_task_chain_metrics.py`（执行历史维度 + 管道阶段指标；原 lane 编号 v80 与主线 pipeline_items 撞号后顺延）；2026-12-01 逐条状态 v80 新增 `db/_migrate_v80_pipeline_items.py`（逐条状态子表 + 收藏链阶段列，原 lane v79 与通知硬化撞号后顺延）；2026-12-01 通知硬化 v79 新增 `db/_migrate_v79_notification_log_level.py`（通知日志 level 列）与 `notification/_builders_announce.py`（公告构建器拆出守 G-010）；2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-12-01**；顶层 = 3 个包 config / db / notification + 25 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+| 子模块数 | 161 个 `.py`（2026-12-02 架构底座 B0.5 新增 `config/host_paths.py`（宿主路径端口 StoragePathsPort：PathSet/Resolver/configure/current）与 `config/dpapi.py`（Windows DPAPI 凭据保护：win32crypt 优先、ctypes 直调 crypt32 兜底）；2026-12-01 通知微修 v0.246.0 新增 `notification/_builders_auto_backup.py`（`auto_backup` 三态级别构建器，从 `_builders_system.py` 拆出守 G-049）；2026-12-01 整合：任务链路指标 v81 新增 `task_reason.py`（失败原因分类/摘要/脱敏）与 `db/_migrate_v81_task_chain_metrics.py`（执行历史维度 + 管道阶段指标；原 lane 编号 v80 与主线 pipeline_items 撞号后顺延）；2026-12-01 逐条状态 v80 新增 `db/_migrate_v80_pipeline_items.py`（逐条状态子表 + 收藏链阶段列，原 lane v79 与通知硬化撞号后顺延）；2026-12-01 通知硬化 v79 新增 `db/_migrate_v79_notification_log_level.py`（通知日志 level 列）与 `notification/_builders_announce.py`（公告构建器拆出守 G-010）；2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-12-01**；顶层 = 3 个包 config / db / notification + 25 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
 | Schema 版本 | `CURRENT_SCHEMA_VERSION = 81`（`db/_constants.py`；v81＝任务链路指标（`task_execution_history` 增 `partial`/`reason_code`/`summary`/四计数；`pipeline_runs` 增 `stage_metrics`/`outcome`/`finished_at`/`trigger`；v80 的 `pipeline_items` 逐条状态继续复用、不另建表）；v80＝`pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（逐条状态 D-01~D-06）；v79＝`notification_log` 补 `level` 列 + 历史行保守回填（N-01，写入端落真实业务级别）；v78＝`task_execution_history` 补 `started_at`/`trigger` 并放宽 `status` 允许 `skipped`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
 
 | 子模块数 | 151 个 `.py`（2026-11-29 密钥治理新增 `config/secrets.py`（密钥来源/敏感判定/掩码 SSOT）；2026-11-29 数据完整性周巡检新增 `notification/_builders_monitor.py`（数据对账告警构建器）；2026-11-25 批次10 新增 `std_utils_asme.py`（ASME 分类字母/系列词解析）与 `std_number_format.py`（标准号表示唯一实现）；再上一轮新增 `validity_log.py` + `db/_migrate_v76_validity_check_log.py`（检查病历，2026-11-07）；上一轮 `notification/_log_scope.py`（日志用户/系统可见性）；上一轮 `db/_migrate_v75_validity_queue.py`（选中文件检查队列）；再上一轮 `db/_migrate_v74_repair_validity_keys.py`（validity 畸形键修复）；上一轮新增 `archive_reconcile.py`（启动归档对账，C-2，2026-11-05）；再上一轮 `db/_migrate_v72_announcement_dedupe.py`（公告记录去重 + `standard_count` 重算，2026-11-03）；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-11-07**；顶层 = 3 个包 config / db / notification + 23 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
@@ -41,10 +41,17 @@ pilotstd/core/
 │
 ├── config/                    # 配置管理
 │   ├── manager.py             # ConfigManager：点分隔 JSON 持久化 + 原子替换 + 环境变量覆盖层
-│   ├── paths.py               # get_data_dir / get_db_path / get_library_root
+│   ├── paths.py               # get_data_dir / get_db_path / get_library_root（只消费宿主端口结果）
+│   ├── host_paths.py          # **StoragePathsPort（2026-12-02，B0.5 V3）**：PathSet + Resolver 协议 +
+│   │                          #   configure/current；frozen/APPDATA 策略已迁至 `platform/portable_paths.py`
+│   ├── dpapi.py               # **Windows DPAPI 凭据保护（2026-12-02，B0.5）**：win32crypt 优先、
+│   │                          #   ctypes 直调 crypt32.dll 兜底；密文前缀 `DPAPI1:`，旧明文一次性升级
 │   ├── secrets.py             # 密钥治理 SSOT（2026-11-29）：敏感键/环境变量映射/掩码/来源解析；
 │   │                          #   crypto（落盘加密）、API（回显掩码）、通知凭据都从这里派生
-│   ├── crypto.py              # Fernet Key 管理与加密解密
+│   ├── crypto.py              # Fernet Key 管理与加密解密；**Windows 分支用 DPAPI 保护 `.fernet_key`**
+│   │                          #   （B0.5：读取顺序 DPAPI 密文 → 旧明文；升级成功保留 `.fernet_key.bak`；
+│   │                          #   Linux/CI 仍为明文 + 0600，行为不变）；二进制密文禁止 strip、
+│   │                          #   密钥写入用临时文件 + `os.replace` 原子替换
 │   │                          #   ⚠️ **密钥不落日志**（2026-10-17，体检 D-21）：首次生成密钥时
 │   │                          #   原实现 `logger.info("【重要】请立即备份此 Key: %s", key.decode())`
 │   │                          #   会把 Fernet **主密钥明文**写进 `logs/` 与容器日志 ⇒ 能读日志者
@@ -428,7 +435,9 @@ pilotstd/core/
 │   ├── security.py            # 密码哈希（bcrypt）/ 会话令牌
 │   ├── frozen.py              # 冻结（PyInstaller exe）环境检测
 │   ├── path_guard.py          # 路径穿越防护
-│   ├── audit.py               # 审计日志
+│   ├── audit.py               # 审计日志 + **AuditSinkPort（B0.5 V4）**：`configure_actor_provider()`
+│   │                          #   由 Desktop 注入 Windows 账户（detail.actor/actor_source/actor_privilege），
+│   │                          #   Web 保持 user_id/ContextVar 不变；`write_audit` 旧签名兼容
 │   ├── cache_manager.py       # 版本驱动失效策略缓存
 │   ├── task_history.py / task_status.py
 │   ├── validity_checker.py / _validity_pipeline.py
@@ -440,6 +449,20 @@ pilotstd/core/
 │   ├── context.py / logger.py / project.py / settings_utils.py
 │   └── notification_aggregator.py
 ```
+
+## 宿主端口与层边界（B0.5 架构底座，2026-12-02）
+
+依据 `docs/plans/2026-12-02-architecture-layer-matrix.md` §二/§六：**Core 不感知宿主**，宿主能力通过端口注入。B0.5 落地的四个端口/边界如图（改动均为去耦，不改业务语义）：
+
+| 端口/边界 | Core 侧（注入点） | Desktop 注入方 | Server 现状 |
+|---|---|---|---|
+| StoragePathsPort（V3） | `config/host_paths.PathSet` + `configure()/current()`；`config/paths.py`、`logger.py` 只读端口 | `platform/portable_paths.py`：`exe 同级 → %APPDATA%/PilotStd → %TEMP%/PilotStd` 逐级写探测，全失败抛 `NoWritableDataDir`（入口弹窗 + 退出码 1） | 不注入，默认语义 = 原非冻结分支（容器内 `/app/data` 卷行为不变） |
+| AuditSinkPort（V4） | `core/audit.configure_actor_provider()`；`write_audit` 合并 `detail.actor*` | `platform/desktop_operator.py` 注入 Windows 账户；危险操作经 `platform/desktop_audit.py` 写 `ARCHIVE_MOVE`/`CLEAN_EMPTY_DIRS`/`BACKUP_CREATE*`/`UPDATE_REPLACE`（resource=`desktop://...`） | 不注入；user_id 仍来自 ContextVar，行为不变 |
+| Notification Qt 桥（V1/V5） | `core/notification_aggregator.set_post_to_main_thread()`；Core 不再 import PyQt6 | `platform/desktop_bridge.py`（QTimer 回主线程）；入口在 QApplication 创建后安装 | 不安装 → 同步直调（无头可运行） |
+
+**边界门禁**：`scripts/check_arch_layers.py` 用 AST 检查 import 方向（Core 禁 PyQt6/PySide6/fastapi/starlette/docker/pilotstd.ui/pilotstd.platform；ui/platform 禁 docker/fastapi/starlette；docker 可 import pilotstd）。当前仅一条基线豁免：`query/defense_probe_report.py → docker.manager`（V2，B0.6 改注入后删除；基线失效会被门禁判 FAIL）。受控测试：`tests/test_arch_layers_gate.py`。
+
+**诊断可见性**：设置页「数据目录诊断」只读面板由 `platform/portable_paths.describe_paths()` 提供（当前目录/来源/可写性/磁盘空间/迁移说明），**不是**用户/角色页——便携单用户模型无 RBAC。
 
 ## 通知渠道菜单（A-27，2026-11-08；第一期收口 2026-11-29）
 
@@ -488,6 +511,8 @@ pilotstd/core/
   | L1 服务端聚合 | `notification/aggregate_buffer.NotificationAggregator` | 时间窗口聚合：按「事件类型 × 关联实体」累积，窗口/数量双触发，生成摘要后投递 | 不做消息格式化（→ `renderer.py`）、渠道路由与发送（→ `manager._send_now` / `channels/`）、静音时段判断（→ `manager._is_quiet_hours`）、桌面去重；**不派生** `target_id` |
   | L2 桌面协调 | `core/notification_aggregator.NotificationAggregator`（单例） | 桌面托盘的暂停/恢复、自动暂停触发（30s 内 3 条警告/错误 → 暂停 5 分钟）、暂停状态持久化、桥接 L1 | 不自己合并消息（委托 L1）；`_extract_topic` 把标题映射为主题串作为 `target_id`，是桌面链路的实体标识来源 |
   | L3 瞬时防抖 | `platform/notify.py:_check_dedup` | 3 秒内**同标题字面相同**的托盘气泡丢弃（防重绘） | 不做主题分组、不合并内容 |
+
+  **B0.5 V1/V5 边界（2026-12-02）**：L2 `core/notification_aggregator.py` **不再 import PyQt6**，Qt 定时/托盘桥迁至 `platform/desktop_bridge.py`，Core 只保留 `set_post_to_main_thread()` 注入点；未注入时同步直调，故服务端/无头/CLI 环境可运行（受控测试 `tests/test_notification_aggregator_bridge.py`）。
 
   **关键事实（易误判）**：① L2 与 L3 是**独立链路、不共享状态**——L1 服务 `manager.send_event` 触发的服务端通知（Web / Webhook / 定时任务），L2 服务 `platform/notify.py` 触发的桌面托盘通知，两者仅通过"L2 持有 L1 实例并委托 `push()`"相连；② L3 与 L2 **在调用路径上互斥**：`NotifyService.show/show_warning` 在 `auto_pause_enabled` 为假时走 `_check_dedup` + 立即显示，为真时走 `should_show()` → L1（0.3 秒窗口合并），同一时刻只有一条生效；③ `_do_send` 只做"是否聚合"的分支决策，合并逻辑全部委托 L1。渠道层（`channels/`）**没有任何消息合并逻辑**——钉钉的 URL 加签是签名计算，与布局无关。
 - **通知渠道异常处理（2026-09-26）**：`notification/channels/{dingtalk,feishu,wechat}.py` 的错误响应体读取分支（`except Exception: pass`）统一为「记录 `read_exc` + 以 `<body 读取失败: ...>` 标记回填 `body` + `logger.debug`」，三个渠道的外层 `logger.warning` 统一补 `exc_info=True`。**动机**：原 `pass` 使"服务端未返回 body"与"body 读取失败"两种情形在日志里不可区分（都表现为 `body=`），且外层告警丢异常栈。捕获本身**不是**吞错——外层已设置 `last_error`、记录告警并 `return False`，故内层只影响诊断文本丰富度。全链路审计脚本的吞错计数由此从 3 归零（`scripts/audit_notification_chain.py --scope notification`）。
