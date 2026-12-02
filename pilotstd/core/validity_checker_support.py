@@ -53,7 +53,7 @@ def _fetch_name(
     try:
         row = db.fetchone(sql, params)
     except Exception as exc:  # noqa: BLE001 — 单源查询失败降级为空（继续下一来源）
-        log.info("std_name lookup failed for %s: %s", standard_number, exc)
+        log.debug("std_name lookup failed for %s: %s", standard_number, exc)
         return ""
     if not row:
         return ""

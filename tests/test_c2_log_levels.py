@@ -345,3 +345,24 @@ def test_energy_dead_branch_removed() -> None:
 
     src = Path(energy_mod.__file__).read_text(encoding="utf-8")
     assert "energy 第%d页请求失败: keyword=" not in src, "不可达的 debug 分支应已删除"
+
+
+def test_std_name_lookup_uses_support_logger(caplog):
+    """0.254 重构后日志出口为 `validity_checker_support`，失败仍必须是 DEBUG（不可升 INFO 刷屏）。"""
+    import logging
+
+    from pilotstd.core.validity_checker_support import lookup_local_std_name
+
+    class _Down:
+        def fetchone(self, *_a, **_k):
+            raise RuntimeError("db down")
+
+        def fetchall(self, *_a, **_k):
+            raise RuntimeError("db down")
+
+    with caplog.at_level(logging.DEBUG):
+        assert lookup_local_std_name(_Down(), "GB 1-2020", logging.getLogger("x")) == ""
+    assert any(
+        r.levelno == logging.DEBUG and "std_name lookup failed" in r.getMessage()
+        for r in caplog.records
+    )

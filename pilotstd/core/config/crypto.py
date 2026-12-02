@@ -110,6 +110,22 @@ def _write_new_key(key_path: str, new_key: bytes, logger: Any) -> None:
         os.chmod(key_path, 0o600)
 
 
+def get_fernet_key_material(config_dir: str) -> bytes:
+    """返回 Fernet Key 原始 material（诊断/指纹用；Windows DPAPI 密文自动解密）。
+
+    公开辅助：调用方（凭证指纹、诊断）不再依赖 `cryptography` 的私有属性
+    `Fernet._signing_key/_encryption_key`（新版 rust 实现已无这些属性）。
+    旧明文 key 在 Windows 上会顺带触发既有自动升级流程（与 `_get_fernet` 同口径）。
+    """
+    import logging
+
+    # 先走 _get_fernet：确保文件存在（首次初始化/旧明文升级）并与加密路径同口径
+    _get_fernet(config_dir)
+    key_path = os.path.join(config_dir, ".fernet_key")
+    raw = _read_key_file(key_path)
+    return _decode_key_material(key_path, raw, logging.getLogger(__name__))
+
+
 def _get_fernet(config_dir: str) -> Any:
     """获取 Fernet 加密实例（挂载 config 目录场景专用）。
 

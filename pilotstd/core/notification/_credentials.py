@@ -66,11 +66,12 @@ class CredentialHelper:
 
     def __init__(self, db: Any, config_dir: str) -> None:
         self._db = db
-        from pilotstd.core.config.crypto import _get_fernet
+        from pilotstd.core.config.crypto import _get_fernet, get_fernet_key_material
 
         self._fernet = _get_fernet(config_dir)
-        # 保存密钥原文，供指纹校验（哈希摘要前缀）使用
-        self._fernet_key: bytes = self._fernet._signing_key + self._fernet._encryption_key
+        # 保存密钥原文，供指纹校验（哈希摘要前缀）使用；不读取 `cryptography` 私有属性
+        # （新版 rust Fernet 无 `_signing_key`/`_encryption_key`，CI 实证 AttributeError）。
+        self._fernet_key: bytes = get_fernet_key_material(config_dir)
 
     # ── 读取 ─────────────────────────────────────────────────
 

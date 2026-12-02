@@ -32,7 +32,7 @@ ACTIVATE_MESSAGE = b"activate\n"
 
 def server_name_for(lock_dir: str) -> str:
     """由 data 目录哈希派生 QLocalServer 名，隔离不同数据目录的多个便携实例。"""
-    digest = hashlib.sha1(os.path.abspath(lock_dir).encode("utf-8")).hexdigest()[:12]
+    digest = hashlib.sha256(os.path.abspath(lock_dir).encode("utf-8")).hexdigest()[:12]
     return f"PilotStd-{digest}"
 
 
