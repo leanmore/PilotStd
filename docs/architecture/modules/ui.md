@@ -505,3 +505,43 @@ Win 是**单文件便携版**：无安装目录、无 UAC 前置、不写注册�
   `test_aggregate_search_dialog.py`、`test_aggregate_search_semantics.py`、
   `test_aggregate_entry_closure.py`、`test_query_four_kinds_ui.py`。
 
+
+### Win B3 待确认消费 / 扫描原因 / 名称兜底（2026-12-02，v0.256.0）
+
+> 依据：`docs/plans/2026-12-01-win-web-alignment-assessment.md` §2.1/§2.4 的「同一层级消费」原则；
+> 依赖共享 0.255 的 pending 计算字段与 0.254 的扫描失败原因分类器（本 lane 只接线、不重造）。
+
+**待确认清单消费（`pending_list_panel.py` + `pending_query_dialog.py`）**
+
+- 新增 `pilotstd/ui/pending_list_panel.py`（约 300 行，独立子组件以满足 G-010）：只读
+  `manager.get_pending_items()` 行，四列「标准号/名称/来源/标记」；顶部统计
+  `待确认 N 条 · 当前显示 M 条`，支持按标记过滤（全部/本地已有/文件缺失）与刷新（重新拉取、
+  不重开对话框）；分页每页 100 行，811 行实测首页渲染约 66 ms（只建当前页控件）。
+- 计算字段 `in_local_index` / `source_known` / `source_site` / `reason_key` 由共享 lane 追加：
+  读取用「字典值优先、属性回退」的宽松函数，字段暂缺一律按未知降级（不显示「本地已有」、
+  来源显示原值或「未知来源」、原因键为空）；**不硬依赖、不抛异常**。
+- 名称列：共享行内 `standard_name` → `std_name` → `found_name`，全空显示三语
+  「（名称未获取）」；来源未知显示「未知来源」；`in_local_index=true` 显示「本地已有」徽标，
+  `reason_key=file_missing` 显示「文件缺失」。
+- 二次查询仍用既有流程（站点选择/冷却/重试上限/命中后 `resolve_pending(..., "confirmed")`）；
+  未传 CSV 解析列表时用当前过滤后的待确认行经 `mgr.parse_standard_number` 生成查询目标。
+  **展示/刷新/过滤不触发任何核销**，「本地已有」行不会被自动批量 resolve（防误核销）。
+
+**未识别文件树「原因」列（`_cleanup.py`）**
+
+- `build_unrecognized_tree` 由三列扩为四列（文件名/源目录/目标目录/原因）；按后缀分组行为不变，
+  「收集未识别文件」勾选/搬迁行为不变（路径仍存列 0 的 UserRole）。
+- 原因读取共享扫描结果字段（`reason_label`/`reason`/`reason_key`/`error`/`message`），
+  文案优先、机器键其次；条目仍是纯路径字符串（0.254 未合入）时显示 `-`，
+  **Win 侧不以文件名/扩展名自行推断失败原因**。
+
+**名称兜底（查询结果表）**
+
+- `QueryFlowEngine.build_result_cells` 名称列优先级：`result.standard_name` → `parsed.std_name`
+  → `parsed.source_name` → 三语「（名称未获取）」；名称来源以 manager/共享结果为准。
+
+**有效性通知 level 展示**
+
+- 托盘桥（`_ui_setup_ops._TrayEventBridge`）与 `NotifyService.show_event` 已按 `level` 分流：
+  `warning`/`error` 走 `show_warning`（Warning 图标、立即发射），其余走信息样式；
+  本 lane 只补测试锁定，不覆盖/降级共享 level。

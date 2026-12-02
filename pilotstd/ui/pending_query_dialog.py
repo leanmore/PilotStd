@@ -23,6 +23,7 @@ from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
 
 from ..i18n import _
+from .pending_list_panel import PendingListPanel, display_name, standard_number
 from .qt_lifecycle import stop_worker_gracefully
 from .workers import QueryWorker
 
@@ -42,10 +43,11 @@ class PendingQueryDialog(BaseDialog):
         self._init_fields(manager, parsed_list, parent)
 
         self.setWindowTitle(_("title_pending_query"))
-        self.setMinimumSize(540, 320)
+        self.setMinimumSize(760, 520)
         layout = QVBoxLayout(self)
 
         layout.addWidget(self._build_info_label())
+        layout.addWidget(self._build_pending_panel())
         layout.addWidget(self._build_site_selection_group())
 
         progress, btn_row, cancel_btn = self._build_progress_and_buttons()
@@ -74,6 +76,52 @@ class PendingQueryDialog(BaseDialog):
         info = QLabel(_("pq_info_count").format(count=len(self._parsed_list)))
         info.setStyleSheet("font-weight: bold;")
         return info
+
+    def _build_pending_panel(self) -> PendingListPanel:
+        """创建待确认清单面板（只读展示 + 过滤 + 刷新 + 分页）。
+
+        数据来自共享 `manager.get_pending_items()`：`in_local_index` / `source_known` /
+        `reason_key` 等计算字段由共享 lane 追加，本面板按未知降级，不硬依赖。
+        面板只负责展示，**不**对「本地已有」行做批量核销（防误核销）。
+        """
+        self._pending_panel = PendingListPanel(self._fetch_pending_rows, self)
+        return self._pending_panel
+
+    def _fetch_pending_rows(self) -> list[Any]:
+        """读取共享待确认行；管理器不支持或读失败时返回空列表（优雅降级）。"""
+        getter = getattr(self._mgr, "get_pending_items", None)
+        if not callable(getter):
+            return []
+        try:
+            rows = getter()
+        except Exception as e:
+            logger.warning("待确认清单读取失败，按空列表降级: %s", e)
+            return []
+        return list(rows) if isinstance(rows, (list, tuple)) else []
+
+    def _build_parsed_from_pending(self) -> list[Any]:
+        """解析列表为空时，用当前过滤后的待确认行拼二次查询目标。
+
+        标准号交给共享 `mgr.parse_standard_number` 解析（与 CSV 流程同口径，不重写解析规则）；
+        名称优先用 manager 行内名称回填，便于查询结果表显示。
+        """
+        parsed_list: list[Any] = []
+        for row in self._pending_panel.visible_rows:
+            number = standard_number(row)
+            if not number:
+                continue
+            try:
+                parsed = self._mgr.parse_standard_number(number + ".pdf")
+            except Exception as e:
+                logger.warning("待确认标准号解析失败: %s — %s", number, e)
+                continue
+            if not parsed:
+                continue
+            name = display_name(row)
+            if name and not getattr(parsed, "std_name", ""):
+                parsed.std_name = name
+            parsed_list.append(parsed)
+        return parsed_list
 
     def _build_site_selection_group(self) -> QGroupBox:
         """创建站点单选按钮组（QGroupBox + QGridLayout）。"""
@@ -203,6 +251,12 @@ class PendingQueryDialog(BaseDialog):
 
     def _on_start(self) -> None:
         """用户点击开始查询。"""
+        # 未传入解析列表（DB 待确认消费路径）时，用当前过滤后的待确认行作为查询目标
+        if not self._parsed_list:
+            self._parsed_list = self._build_parsed_from_pending()
+            if not self._parsed_list:
+                QMessageBox.warning(self, _("title_hint"), _("pending_list_empty"))
+                return
         for name, rb in self._radio_group.items():
             if rb.isChecked():
                 self._selected_site = name
@@ -291,6 +345,7 @@ class PendingQueryDialog(BaseDialog):
             if hasattr(self._mgr, "notification_mgr"):
                 self._mgr.notification_mgr.send_event("worker_error", {"worker": worker_name, "error": error_msg})
         except Exception as e:
+            # i18n-allow: 内部运维日志
             logger.warning("工作线程异常通知发送失败: %s", e)
 
     # ── 本地数据库查询 ──
