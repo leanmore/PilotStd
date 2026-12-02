@@ -108,3 +108,4 @@ B0~B5 批次拆分与"不做/暂缓"边界。
 | [plans/2026-12-01-win-permission-model-assessment.md](plans/2026-12-01-win-permission-model-assessment.md) | Win 端权限模型/文件系统回退链/危险操作审计矩阵 + B0 权限热修与验收方式 | Win 现代化 / 权限排障 |
 
 | [plans/2026-12-01-win-network-foundation-design.md](plans/2026-12-01-win-network-foundation-design.md) | Win 网络底座设计（B0.6）：三态状态机/离线策略/retry drain/stale 缓存/错误分类 + 验收与拍板点 | Win 现代化 / 网络底座 |
+| [plans/2026-12-02-architecture-layer-matrix.md](plans/2026-12-02-architecture-layer-matrix.md) | **架构矩阵**：Core Engine / Server Host / Desktop Host 三层边界、零跨宿主 import、端口契约、便携版路径策略、现存越界与门禁草案 | 顶层设计 / 所有端开发 |
