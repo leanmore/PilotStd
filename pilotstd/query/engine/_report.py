@@ -11,6 +11,8 @@ import logging
 import time
 from typing import TYPE_CHECKING
 
+from ..models import CACHE_STATE_HIT, CACHE_STATE_STALE
+
 if TYPE_CHECKING:
     from ._core_types import EngineCore
 
@@ -161,6 +163,22 @@ class ReportHandler:
                 cache_hit / n * 100,
             )
 
+    def _log_cache_state(self, results: dict) -> None:
+        """输出缓存来源分布（B0.6）：请求前命中 / 网络失败回退旧值（stale）。
+
+        与 `_log_cache_hit_rate` 的区别：后者按缓存表反查命中率（历史口径），
+        本项按**本次结果自带的 `cache_state`** 统计，能区分"实时查询/命中/回退"。
+        """
+        hit = 0
+        stale = 0
+        for result in results.values():
+            state = getattr(result, "cache_state", "")
+            if state == CACHE_STATE_HIT:
+                hit += 1
+            elif state == CACHE_STATE_STALE:
+                stale += 1
+        logger.info("[CACHE_STATE] 请求前命中=%d 网络失败回退=%d", hit, stale)  # i18n-allow: 内部批量统计日志
+
     def _report_batch_summary(self, report: dict) -> None:
         """输出桶统计、站点配额、评分卡、链追踪等汇总日志。"""
         bucket_times = report["bucket_times"]
@@ -191,4 +209,5 @@ class ReportHandler:
         _log_item_details(item_chains, pending_reasons)
         self._log_quota_water(overflow_quota, temp_cooldown_skips)
         self._log_cache_hit_rate(n, results)
+        self._log_cache_state(results)
         _log_funnel(n, results, all_overflow, pending_reasons, _bucket_t0)

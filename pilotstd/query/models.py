@@ -25,6 +25,17 @@ RESULT_KINDS: tuple[str, ...] = (
 # 兼容旧构造：未标 kind 时，error_message 含这些词判「未收录」而不是「站点失败」
 _NOT_FOUND_HINTS = ("未找到", "未发现", "未查询到", "无结果", "未完成", "不存在")  # i18n-allow: 匹配中文错误文案关键字
 
+# ── B0.6 stale 缓存回退（2026-12-02，v0.252.0）──
+# `cache_state` 三值：
+#   ""      —— 本次结果未走缓存（实时查询）；
+#   "hit"   —— 请求前命中新鲜缓存（既有 use_cache 语义）；
+#   "stale" —— 在线查询失败后回退到旧缓存（结果可能过期，UI 须标注 cached_at）。
+# `cached_at` 是缓存写入时间（ISO 字符串；只有命中/回退时非空）。
+CACHE_STATE_NONE = ""
+CACHE_STATE_HIT = "hit"
+CACHE_STATE_STALE = "stale"
+CACHE_STATES: tuple[str, ...] = (CACHE_STATE_HIT, CACHE_STATE_STALE)
+
 
 @dataclass
 class QueryResult:
@@ -59,6 +70,10 @@ class QueryResult:
     # `guidance` 是可读文案；`guidance_url` 是聚合页深链 `/aggregate?q=<原文 URL 编码>`。
     guidance: str = ""
     guidance_url: str = ""
+    # ── B0.6 stale 缓存回退（0.252.0）──
+    # `""`=实时查询 / `"hit"`=请求前命中 / `"stale"`=网络失败回退旧值（可能过期）
+    cache_state: str = ""
+    cached_at: str = ""  # 缓存写入时间（ISO；命中/回退时填充），供 UI 标注"缓存时间"
 
     def is_found(self) -> bool:
         """查询结果是否有效。
@@ -102,6 +117,9 @@ class BatchQueryStats:
     unrecognized: int = 0  # 未识别输入（格式/名称问题，非故障）
     failed: int = 0  # 站点失败（网络/鉴权/配额/响应异常）
     errors: int = 0  # 兼容旧字段：与 `failed` 同口径
+    # ── B0.6 缓存来源计数（0.252.0）：请求前命中 / 网络失败回退旧值 ──
+    cache_hit: int = 0  # `cache_state="hit"` 的条数
+    cache_stale: int = 0  # `cache_state="stale"` 的条数
 
     @classmethod
     def from_results(cls, results: Sequence[Any]) -> "BatchQueryStats":
@@ -132,6 +150,11 @@ class BatchQueryStats:
                 stats.adopted_restricted += 1
             if getattr(r, "match_status", "") == "exact":
                 stats.exact += 1
+            cache_state = getattr(r, "cache_state", "")
+            if cache_state == CACHE_STATE_HIT:
+                stats.cache_hit += 1
+            elif cache_state == CACHE_STATE_STALE:
+                stats.cache_stale += 1
         stats.errors = stats.failed
         return stats
 

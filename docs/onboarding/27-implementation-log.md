@@ -5,6 +5,31 @@
 
 ---
 
+## 2026-12-02 Win B0.6 网络底座（v0.252.0）
+
+> 依据：`docs/plans/2026-12-01-win-network-foundation-design.md`（用户已批准）、
+> `docs/plans/2026-12-02-architecture-layer-matrix.md` §四/§八（网络底座全部在 Desktop 层）。
+> 未建 PR、未合并；分支 `feat/win-b06-network`。
+
+**新增（Core 纯函数）**：`pilotstd/core/network_errors.py`（异常/状态码/文案 → reason +
+可重试判定，`download_reason()` 单向映射下载链既有 `reason_code`，避免第二套落库口径）。
+
+**新增（Desktop）**：`platform/network_state.py`（三态 + 探测 + 站点反馈 + 广播）、
+`platform/offline_policy.py`（allow/queue/read_cache_only/reject）、`platform/offline_queue.py`
+（离线下载排队 JSON，500/24h）、`ui/runtime/retry_drain.py`（QTimer 60s 失败队列消费）、
+`ui/widgets/network_banner.py`、`ui/main_window/parts/_network_ops.py`、`ui/core/handlers/download_offline.py`。
+
+**修改**：`query/models.py`（`cache_state/cached_at` + stats 计数）、`query/engine/_single.py`
+（stale 回退）、`query/engine/_stale_cache.py`（新，只读取数）、`query/engine/_report.py`（缓存来源汇总）、
+`query/defense_probe_report.py`（V2 去 docker import + provider 注入）、主窗口/查询/下载/公告 handler
+离线接线、`i18n/*.json` 三语新增 30 键。
+
+**已知风险**：离线排队多实例并发（同一 data 目录）无文件锁；`QNetworkInformation` 跨 Qt 版本
+探测差异需真机验证；离线排队暂无逐条取消入口；OCR 下载离线排队仅策略层。
+
+**回滚**：新增模块可停用（不创建服务/不启动 drain）；stale 回退受 `use_cache` 控制；
+V2 注入默认 None 不影响既有调用方。
+
 ## 2026-11-10（P1-05/P1-07/P1-04）
 
 ### P1-04 batch_state 定性为完成审计（不实现续跑）

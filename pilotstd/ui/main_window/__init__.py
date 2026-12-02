@@ -41,6 +41,8 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
     # 信号：供外部模块更新进度
     progress_changed = pyqtSignal(int)
     status_changed = pyqtSignal(str)
+    # B0.6：网络状态变更（订阅回调可能在工作线程，经本信号切回主线程再碰 Qt 控件）
+    network_state_changed = pyqtSignal(object)
     # query_result_ready 已删除：查询结果由 QueryUIHandler.on_result_ready 直接更新表格
 
     # 由 parts/_ui_setup_ops 等导入方法在运行时创建：显式声明（D-17）
@@ -56,6 +58,15 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
     _scan_source_root: str
     _unrecognized_files: list[Any]
     _ui_translatable: bool
+    # B0.6 网络底座：由 parts/_network_ops.py 的导入方法在运行时创建（先声明避免 attr-defined）
+    _network_state: Any
+    _network_banner: Any
+    _network_status_label: Any
+    _network_probe_timer: Any
+    _network_unsubscribe: Any
+    _network_dock: Any
+    _retry_drain: Any
+    _last_network_state: str
 
     # ──导入方法片段（从/注入，替代原内联）──
 
@@ -123,6 +134,17 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _populate_children,
         _populate_quick_access,
         _retranslate_file_tree,
+    )
+    from .parts._network_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）
+        _apply_network_snapshot,
+        _network_banner_text,
+        _notify_network_transition,
+        _on_network_changed,
+        _on_network_retry,
+        _resume_offline_downloads,
+        _setup_network,
+        _shutdown_network,
+        _start_retry_drain,
     )
     from .parts._persistence_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）
         _on_open_project,
@@ -229,6 +251,8 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         self._setup_log_handler()
         self._setup_auto_save()
         self._setup_tray()
+        # B0.6 网络底座：三态横幅/状态栏 + 周期探测（manager 就绪后再启动 retry drain）
+        self._setup_network()
 
         self.progress_changed.connect(self._on_progress)
         self.status_changed.connect(self._on_status)
@@ -356,4 +380,5 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
             navigate_to_cb=self._navigate_to,
             get_work_state_cb=self._collect_state,
             set_unrecognized_files_cb=lambda files: setattr(self, "_unrecognized_files", files),
+            network_state=self._network_state,
         )

@@ -24,8 +24,11 @@ if TYPE_CHECKING:
 
 from pilotstd.core.status import Status
 
+from ....core import network_errors
 from ....i18n import _ as tr
 from ....models import ParsedStdInfo
+from ....platform.offline_policy import Action, Decision, decide
+from ....query.models import RESULT_KIND_MATCHED, RESULT_KIND_SITE_FAILED
 from ...pending_query_dialog import PendingQueryDialog
 from ...qt_lifecycle import is_qt_alive, stop_worker_gracefully
 from ...table_constants import COL_INPUT_KIND
@@ -34,7 +37,7 @@ from ..event_bus import EventBus
 from ._query_summary import QuerySummaryHandler
 from .protocols import IQueryDependencies, QueryCallbacks
 from .query_flow_engine import QueryFlowEngine
-from .query_result_semantics import build_cell_tooltip
+from .query_result_semantics import build_cell_tooltip, result_kind
 
 logger = logging.getLogger(__name__)
 
@@ -65,10 +68,12 @@ class QueryUIHandler:
         project_mark_dirty: Callable[[], None] | None = None,
         notify_worker_error: Callable[[str, str], None] | None = None,
         on_download_cb: Callable[[], None] | None = None,
+        network_state: Any = None,
     ) -> None:
         self._deps = deps
         self._config = config
         self._mgr = mgr
+        self._network_state = network_state
         self._parsed_results = parsed_results
         self._run_scan_cb = run_scan_cb
         self._status_changed = status_changed
@@ -120,12 +125,57 @@ class QueryUIHandler:
             return False
         return is_qt_alive(wt)
 
+    # ── B0.6 网络底座：离线策略 / 站点反馈 ───────────────────
+
+    def _network_snapshot(self) -> Any:
+        """读网络快照；未注入状态服务时回退进程级默认实例（桌面端共享一份状态）。"""
+        service = self._network_state
+        if service is None:
+            from ....platform.network_state import get_network_state
+
+            service = get_network_state()
+        snapshot_fn = getattr(service, "snapshot", None)
+        return snapshot_fn() if callable(snapshot_fn) else None
+
+    def _query_offline_decision(self) -> tuple[Decision, str]:
+        """按共享离线策略判定查询动作（缓存关闭时离线直接拒绝，不做无网写入）。"""
+        use_cache = bool(self._config.get("query.use_cache", True))
+        return decide(Action.QUERY, self._network_snapshot(), has_cache=True, use_cache=use_cache)
+
+    def _report_site_result(self, result: Any) -> None:
+        """把逐条查询结果反馈给网络状态服务：站点失败→降级横幅；命中→累计恢复成功。"""
+        service = self._network_state
+        if service is None:
+            return
+        notify = getattr(service, "notify_site_result", None)
+        if not callable(notify):
+            return
+        kind = result_kind(result)
+        site = str(getattr(result, "source_site", "") or "")
+        if kind == RESULT_KIND_MATCHED:
+            if site:
+                notify(site, True)
+            return
+        if kind == RESULT_KIND_SITE_FAILED:
+            reason = network_errors.classify(text=str(getattr(result, "error_message", "") or ""))
+            notify(site or "unknown", False, reason)
+
     # ═══════════════════════════════════════════════════════════ 分隔
     # 核心查询执行
     # ═══════════════════════════════════════════════════════════ 分隔
 
     def on_query(self) -> None:
-        """查询主入口：前置准备 → Worker 创建 → 信号连接。"""
+        """查询主入口：离线策略前置判断 → 前置准备 → Worker 创建 → 信号连接。"""
+        decision, _reason = self._query_offline_decision()
+        if decision is Decision.REJECT:
+            # 离线且无可用缓存：明确拒绝（不发起网络读/写），提示联网后重试
+            if self._status_changed:
+                self._status_changed(tr("network.offline.query_rejected"))
+            return
+        if decision is Decision.READ_CACHE_ONLY:
+            # 离线只读降级：继续走引擎缓存优先链路，结果由 stale 回退兜底（UI 标注）
+            if self._status_changed:
+                self._status_changed(tr("network.offline.query_read_only"))
         if not self._parsed_results:
             choice = self._deps.dialog.stage_prereq_dialog(tr("title_hint"), tr("msg_scan_prereq"), tr("task_scan"))
             if choice == "run_prereq" and self._run_scan_cb:
@@ -204,6 +254,8 @@ class QueryUIHandler:
         """实时刷新表格行（由 worker 信号触发）。"""
         if not self._work_table_alive():
             return
+        # B0.6：把站点结果反馈给网络状态服务（失败→降级横幅，成功→恢复计数）
+        self._report_site_result(result)
         parsed = self._parsed_results[idx]
         source_label = getattr(result, "source_site", "") or Status.UNKNOWN.value
 

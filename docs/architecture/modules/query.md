@@ -807,3 +807,22 @@ otify_on_ok 可开） |
   `tests/test_query_aggregation.py`、`tests/test_granularity_batch5_closure.py`（跨入口映射断言）。
 
 
+
+
+## Win B0.6 stale 缓存回退（2026-12-02，v0.252.0）
+
+`QueryResult` 新增 `cache_state`（`""` 实时 / `"hit"` 请求前命中 / `"stale"` 网络失败回退）与
+`cached_at`（缓存写入 ISO 时间）；`BatchQueryStats` 新增 `cache_hit` / `cache_stale` 计数
+（`from_results` 为唯一统计口径）。**不改变既有 `use_cache` / `force_refresh` 语义**。
+
+- **请求前命中**：`_single._step_cache_lookup` 命中新鲜缓存后标 `cache_state="hit"`；
+- **失败回退**：`_single._step_stale_fallback` 在 v1 网络错误增量 / 适配器异常 / v2 全链失败时，
+  经 `_stale_cache.fetch_stale_result` 直读 `standard_info_cache`（其次公告缓存）旧值，标
+  `cache_state="stale"` + `cached_at`；只读、绕过 TTL/`data_state`，**不修改** `cache.py` 命中语义
+  （正常查询链路 `data_state='stale'` 仍不命中）；
+- **`force_refresh`**：仍跳过请求前命中，但网络失败后允许回退旧值（新增行为，避免强制刷新遇断网直接报错）；
+- **无兜底**：无旧值或 `use_cache=False` 时不伪造缓存结果，保持原 not_found/site_failed；
+- **汇总**：`_report._log_cache_state` 输出 `[CACHE_STATE] 请求前命中=N 网络失败回退=M`。
+
+> 守护：`tests/unit/query/test_stale_cache_engine.py`（在线命中/失败回退/过期标注/force_refresh/
+> 无缓存保持/统计透出）。

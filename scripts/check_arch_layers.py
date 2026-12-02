@@ -68,12 +68,9 @@ PLATFORM_FORBIDDEN: tuple[str, ...] = ("docker", "fastapi", "starlette")
 
 # 基线豁免：(仓库相对路径 POSIX 形式, 顶层模块) -> 理由
 # 要求：每条必须写明"归属批次 + 修复方式"，且修复后必须删除（stale 会 FAIL）。
-BASELINE_EXEMPTIONS: dict[tuple[str, str], str] = {
-    (
-        "pilotstd/query/defense_probe_report.py",
-        "docker.manager",
-    ): "V2：架构矩阵 §六，由 B0.6 改注入 manager_provider 后删除本条",
-}
+# 2026-12-02（v0.252.0）：V2（query/defense_probe_report.py → docker.manager）已由 B0.6
+# 改为 manager_provider 注入，豁免已删除，基线**清空**——此后任何新越界都直接阻断。
+BASELINE_EXEMPTIONS: dict[tuple[str, str], str] = {}
 
 
 class Violation(NamedTuple):

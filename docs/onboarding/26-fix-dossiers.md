@@ -782,3 +782,39 @@ check-run 注解只有测试名（`::error title=Pytest failure::<nodeid>`），
 ② 名称列在网站未返回名称时回显扫描原串（`source_name`），若上游解析器未来补名称提取可去掉；
 ③ 查询汇总的空桶（归档/下载等 next_action 分栏）与四分类面板并存，后者不替代前者；
 ④ mock 环境下个别行可能停留在「查询中...」（既有后端链路问题，非本批引入）。
+
+
+## D-17 Win 网络底座四缺口（2026-12-02，v0.252.0，Win B0.6）
+
+**现象（修复前）**
+
+1. Win 失败下载只写 `task_queue` 永不重试：retry drain 只有 Docker 调度器调用（P0 行为缺口）；
+2. 断网/站点全挂时查询直接报错：请求前只「命中缓存」，失败后不回退旧值；
+3. 用户看不到整体网络状态（只能看到零散站点失败），无法判断「是我断网还是站点挂了」；
+4. `query/defense_probe_report.py` 反向 `import docker.manager`（Core→Server 宿主越界，V2）。
+
+**修法**
+
+| # | 修法 | 文件 |
+|---|---|---|
+| 1 | Win retry drain：QTimer 60s 调 `download_engine.retry_pending()`，离线暂停、恢复补一次、启动延迟首个 tick | `ui/runtime/retry_drain.py`、`main_window/parts/_network_ops.py` |
+| 2 | 三态 `NetworkStateService`（Qt/socket 探测 + 站点反馈 + 订阅广播） | `platform/network_state.py` |
+| 3 | 离线策略纯函数 + 离线下载本地排队（data 目录 JSON，500/24h） | `platform/offline_policy.py`、`platform/offline_queue.py`、`handlers/download_offline.py` |
+| 4 | stale 缓存回退：`QueryResult.cache_state/cached_at` + 失败回退旧值（只读、不改命中语义） | `query/models.py`、`query/engine/_single.py`、`query/engine/_stale_cache.py`、`_report.py` |
+| 5 | 统一网络错误分类（异常/状态码/文案 → reason + 可重试），与下载链 reason 单向对齐 | `core/network_errors.py` |
+| 6 | V2：去 docker import，`manager_provider` 注入（默认 None 离线安全） | `query/defense_probe_report.py` |
+| 7 | UI 接线：三态横幅/状态栏/恢复 Toast/离线排队/离线公告跳过；i18n 三语 | `ui/widgets/network_banner.py`、`main_window/parts/_network_ops.py`、`handlers/*`、`i18n/*.json` |
+
+**回归守护**：`tests/unit/platform/test_network_state.py`（状态机/探测/订阅/TTL）、
+`tests/unit/platform/test_offline_policy.py`（行为矩阵）、`tests/unit/platform/test_offline_queue.py`（持久化/上限/TTL/坏文件）、
+`tests/unit/ui/test_retry_drain.py`（fake timer/离线暂停/恢复/异常兜底）、
+`tests/unit/query/test_stale_cache_engine.py`（命中/回退/过期标注/force_refresh/无缓存）、
+`tests/unit/core/test_network_errors.py`（分类表 + 与下载链口径对齐）、
+`tests/unit/query/test_defense_probe_no_docker.py`（AST 无 docker import + provider 注入）、
+`tests/gui/test_network_banner.py`（横幅三态/重试/离线排队/恢复）。
+
+**回滚**：网络底座均为新增模块；退化为现状只需不创建服务/不启动 drain（或后续
+`network.offline_mode_enabled=false` 开关），stale 回退由 `use_cache` 控制，V2 注入默认 None 不影响既有传参路径。
+
+**遗留**：多实例并发写同一张离线排队文件（后续接入单实例锁/文件锁）；离线排队 UI 未提供逐条取消；
+OCR 模型下载离线排队仅策略层判定（UI 入口未接）；`QNetworkInformation` 在不同 Qt/Windows 版本的行为需真机回归。

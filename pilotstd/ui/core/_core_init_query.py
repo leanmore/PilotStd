@@ -49,4 +49,5 @@ def init_query_subsystem(core) -> None:
         force_finish_progress=core._force_finish_progress,
         suppress_dialogs=core._suppress_dialogs,
         project_mark_dirty=core._project_mark_dirty,
+        network_state=getattr(core, "_network_state", None),
     )

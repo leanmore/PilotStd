@@ -72,10 +72,23 @@ class AnnounceUIHandler:
 
     def on_check_announcements(self) -> None:
         """手动检查标准公告更新（工具菜单触发）。"""
+        if self._offline_skipped():
+            return
         if not self.check_guard():
             return
         worker = self.run_dialog()
         self.show_result(worker)
+
+    def _offline_skipped(self) -> bool:
+        """B0.6：离线时跳过公告抓取并提示（离线不发起网络写入，延后到恢复后）。"""
+        from ....platform.network_state import get_network_state
+        from ....platform.offline_policy import Action, Decision, decide
+
+        decision, _reason = decide(Action.ANNOUNCE, get_network_state().snapshot())
+        if decision is not Decision.QUEUE:
+            return False
+        QMessageBox.information(self._parent, _("title_hint"), _("network.offline.announce_skip"))
+        return True
 
     def stop_workers(self) -> None:
         """停止正在运行的公告 Worker（先断信号再协作式停止，严禁 terminate）。

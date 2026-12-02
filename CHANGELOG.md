@@ -1,4 +1,60 @@
 # CHANGELOG
+## v0.252.0 (2026-12-02)
+
+Win 现代化 **B0.6 网络底座**：Win 便携版三态网络状态（在线/降级/离线）+ 离线只读降级策略 +
+Win retry drain + 查询 stale 缓存回退 + 统一网络错误分类 + V2 架构越界修复。依据
+`docs/plans/2026-12-01-win-network-foundation-design.md`（用户已批准）与
+`docs/plans/2026-12-02-architecture-layer-matrix.md` §四/§八（网络底座全部在 Desktop 层，Core 只留纯函数）；
+无 schema/迁移，不改 Web/docker，不引入 Web 后端健康检查（便携版无后端概念）。
+
+### Added
+- **feat(gui) Win 三态网络状态服务（P0）**：新增 `pilotstd/platform/network_state.py`——
+  `online/degraded/offline` 状态机 + 订阅广播 + 站点失败反馈（`notify_site_result`，TTL 600s 衰减）；
+  探测源 `QNetworkInformation`（Qt 6.4+）优先、socket 连接降级，可注入 probe/clock；
+  系统断网立即 `offline`，仅站点失败 `degraded`，恢复先 `degraded(recovering)` 连续成功 2 次回 `online`；
+  测试环境恒在线探测（不发起真实网络）。新增 `platform/offline_policy.py` 纯函数
+  `decide(action, snapshot, has_cache, use_cache)` → `allow/queue/read_cache_only/reject`
+  （query/download/announce/ocr_download 四动作 × 三态行为矩阵）。
+- **feat(gui) 离线下载本地排队（P0）**：新增 `platform/offline_queue.py`（data 目录 JSON，500 条 / 24h TTL、
+  原子写、坏文件容错、去重）与 `ui/core/handlers/download_offline.py` 协调器；离线点击下载只入队不发请求，
+  网络恢复自动继续。
+- **feat(gui) Win retry drain（P0）**：新增 `ui/runtime/retry_drain.py`——QTimer 60s 调
+  `mgr.download_engine.retry_pending()`（与 Docker 同源失败队列口径），离线暂停、恢复补一次 drain、
+  启动即在线时延迟首个 tick；fake timer 可单测。
+- **feat(query) stale 缓存回退（P1）**：`QueryResult` 增 `cache_state`（""/"hit"/"stale"）与 `cached_at`；
+  `BatchQueryStats` 增 `cache_hit`/`cache_stale`；`_single._step_stale_fallback` 在 v1 网络错误增量/
+  适配器异常/v2 全链失败时经新增 `query/engine/_stale_cache.py` 只读回退旧缓存并标注；`_report` 输出缓存来源汇总。
+  不改变既有 `use_cache`/`force_refresh` 语义（force_refresh 仍跳过请求前命中，失败后才回退）。
+- **feat(core) 统一网络错误分类（P1）**：新增 `pilotstd/core/network_errors.py`——异常/HTTP 状态码/文案 →
+  `timeout/connection/blocked/permission/not_found/server/unknown` + 可重试判定；`download_reason()`
+  单向映射下载链既有 `reason_code`，避免第二套落库口径（表驱动断言对齐）。
+- **feat(gui) 三态 UI 接线 + i18n 三语（P1）**：主窗口新增三态横幅（在线无横幅；降级黄条列失败站点/原因 +
+  手动重试；离线红条「离线模式（只读）」）、状态栏永久状态标签、网络恢复 Toast + 自动继续排队下载；
+  查询/下载/公告 handler 按 OfflinePolicy 接线（离线查询只读缓存、下载排队、公告跳过）；i18n 新增 30 键 × 3 语。
+
+### Fixed
+- **fix(query) V2 Core 反向依赖 Server 宿主（架构矩阵 V2）**：`query/defense_probe_report.py` 不再
+  `from docker.manager import get_manager`，改为 `manager_provider` 注入（默认 None → 离线安全跳过，
+  Docker 调用方仍可直接传 `notification_mgr`）；CLI/桌面导入不再依赖 docker。
+- **fix(gui) Win 失败下载永不重试（P0 行为缺口）**：Win 进程内 retry drain 消费失败队列（此前仅 Docker 调度器消费）。
+
+### Tests
+- 新增 8 个测试文件：`tests/unit/core/test_network_errors.py`、`tests/unit/platform/test_network_state.py`、
+  `test_offline_policy.py`、`test_offline_queue.py`、`tests/unit/ui/test_retry_drain.py`、
+  `tests/unit/query/test_stale_cache_engine.py`、`tests/unit/query/test_defense_probe_no_docker.py`、
+  `tests/gui/test_network_banner.py`。
+- 相关后端回归：`tests/test_engine_single.py`、`tests/query/`、`tests/test_defense_probe.py`、
+  `tests/unit/query/`、`tests/unit/manager/` 等 **733 passed**；`pytest tests/gui` 基线 **1191 passed** 不回归。
+
+### Docs
+- `docs/architecture/modules/core.md`（子模块数 159→160 + `network_errors.py`）、
+  `query.md`（stale 缓存回退口径）、`ui.md`（B0.6 网络底座接线）。
+- `docs/onboarding/08-known-boundaries.md`（Win 网络三态/离线只读边界）、
+  `26-fix-dossiers.md`（D-17 四缺口）、`27-implementation-log.md`（本批实施记录）、
+  `docs/testing/testing-baseline.md`（测试增量）。
+- `docs/plans/2026-12-01-win-network-foundation-design.md`（状态标记 + §十 实施回写/差异）、
+  `2026-12-01-win-crossplatform-alignment-whitepaper.md` §四（实施状态）。
+
 ## v0.251.0 (2026-12-02)
 
 Win **B0.5 架构底座**：把 Core / Server(Web) / Desktop(Win) 的边界从"约定"变成"依赖方向 + 门禁"。

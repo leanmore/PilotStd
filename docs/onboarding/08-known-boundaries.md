@@ -1068,8 +1068,9 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   写入必须临时文件 + `os.replace` 原子替换（并发读者只看到完整旧/新文件）。
 - **Qt 不在 Core**：`core/notification_aggregator.py` 不再 import PyQt6；Qt 定时/托盘桥在
   `platform/desktop_bridge.py`，通过 `set_post_to_main_thread()` 注入。
-- **边界门禁**：`scripts/check_arch_layers.py`（AST import 方向）；当前唯一基线豁免
-  `query/defense_probe_report.py → docker.manager`（V2，B0.6 修复后必须删除，失效即 FAIL）。
+- **边界门禁**：`scripts/check_arch_layers.py`（AST import 方向）；V2
+  （`query/defense_probe_report.py → docker.manager`）已由 B0.6 修复，**豁免已删除、基线为空**
+  （此后新越界直接 FAIL，失效即 FAIL）。
 - **仍存边界（本批未做，已登记）**：Core 内仍有其他宿主路径假设（如 `download/engine.py` 用
   `sys.executable`、`announcement/ocr/_local.py` 读 `/app/data`）未纳入本批范围，后续 B 战役按
   V3 同法收敛；`UPDATE_REPLACE` 的"UAC 提权可选路径"未实现，exe 目录不可写时只提示换目录。
@@ -1078,3 +1079,27 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   `tests/test_notification_aggregator_bridge.py`、`tests/test_main_boot_paths.py`、
   `tests/gui/test_single_instance.py`、`tests/gui/test_settings_data_dir_diag.py`、
   `tests/test_arch_layers_gate.py`。
+
+## Win 端网络三态 / 离线只读边界（2026-12-02，v0.252.0，Win B0.6）
+
+- **便携版无后端**：网络状态只回答「外网站点可达性/本地网络状态」，**不做 Web 后端健康检查**；
+  Win 单文件便携版没有安装目录/后端概念（见架构矩阵 §四）。
+- **三态语义**：系统探测失败 → `offline`（立即）；仅站点失败 → `degraded`（不判整机断网）；
+  恢复先 `degraded(recovering)`，连续探测成功 2 次才回 `online`（抗抖动）。探测不确定/失败时
+  **不阻断业务**（默认在线），CLI/测试环境使用恒在线探测源，不发起真实网络。
+- **离线为只读降级**：`offline` 时查询走缓存/文件索引（stale 回退结果标注「缓存，可能过期」+
+  `cached_at`），下载/公告/OCR 模型下载**排队不发起**；**离线不得发起任何网络写入**。
+- **离线排队是本地文件**：`get_data_dir()/offline_download_queue.json`（便携版 exe 同级 → APPDATA →
+  TEMP 解析结果；B0.5 `StoragePathsPort` 落地后替换获取函数即可），上限 500 条 / TTL 24h；
+  不做服务端队列、不依赖 Web。
+- **站点失败衰减**：失败站点 600s 无新失败自动衰减（避免一次偶发失败永久挂黄条）；
+  用户可点横幅「重试」手动清空失败集合。
+- **stale 缓存边界**：回退只读旧值、不写缓存、不改变 `cache.py` 命中语义；`force_refresh`
+  仍跳过请求前命中（失败后才回退），UI 必须展示 `cached_at`/「可能过期」；无旧值时不伪造。
+- **retry drain 只在 Win 进程内**：QTimer 60s、仅在线消费、与 Docker 同源失败队列口径
+  （`failure_queue`/`reason_code` 不另起一套）；离线/降级不消费。
+- **V2 架构越界已修**：`query/defense_probe_report.py` 不再 import `docker.manager`，改为
+  `manager_provider` 注入（默认 None → 离线安全跳过）。
+- **守护**：`tests/unit/platform/`、`tests/unit/ui/test_retry_drain.py`、
+  `tests/unit/query/test_stale_cache_engine.py`、`tests/unit/query/test_defense_probe_no_docker.py`、
+  `tests/gui/test_network_banner.py`。

@@ -76,6 +76,8 @@ DPAPI 密钥 + 本地 `audit_logs` + `_safe_dir` 回退 + QLockFile + 设置页�
 
 ## 四、维度 3：网络感知（P0，**与权限并列最高优先**）
 
+> **实施状态（v0.252.0，2026-12-02，Win B0.6）**：三态网络状态服务/离线策略/离线排队/Win retry drain/stale 缓存回退/统一错误分类/V2 越界修复已落地；差异与证据见 `docs/plans/2026-12-01-win-network-foundation-design.md` §十。
+
 ### 现状（已核验）
 - 下载引擎有重试：`pilotstd/download/engine.py:163-167`（`requests.Timeout/ConnectionError` → retry_count+1）、
   `:205-224` 指数退避 2s/4s；`failure_queue.py` 定义可重试 reason 与 `next_retry_at`；

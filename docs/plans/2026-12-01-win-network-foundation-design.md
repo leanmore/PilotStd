@@ -7,6 +7,8 @@
 > 本文中任何"安装目录/Program Files/管理员提权"假设一律作废；三层边界以
 > `docs/plans/2026-12-02-architecture-layer-matrix.md` 为准。
 
+> **状态：已实现（v0.252.0，2026-12-02，分支 `feat/win-b06-network`）**；实现差异见文末「十、实施回写」。
+>
 > 定位：白皮书 §四 的落地设计（类/接口/状态机/测试）。B0.5=权限底座，B0.6=网络底座，
 > 两者并行且都先评审再写代码。目标不是"给 Win 加个联网提示"，而是把
 > **在线/降级/离线三态 + 重试消费 + 缓存兜底 + 错误分类**做成本地引擎的正式底座。
@@ -141,3 +143,30 @@ QueryResult.cached_at: str = ""
 4. 便携版无后端概念：**不做 Web 后端健康检查**，网络状态只针对外网站点可达性/本地网络状态；确认？
 
 确认后 B0.6 与 B0.5 并行编码，B1 查询语义随后/并行。
+
+
+## 十、实施回写（2026-12-02，v0.252.0）
+
+**与设计一致**：三态/阈值/行为矩阵/离线排队上限 500+24h/retry drain 60s/不引入 Web 后端健康检查；
+stale 缓存回退返回旧值并标注 `cached_at`。
+
+**实现差异（有意）**
+
+| 设计 | 实现 | 原因 |
+|---|---|---|
+| `network_state.py` 首选 QNetworkInformation，不可用降级 socket | Qt 探测不可用/`PYTEST_RUNNING` 时使用注入的 socket 或恒在线探测源 | 便携版环境差异大；测试环境禁止真实网络，避免 GUI 用例变慢/受网络策略影响 |
+| `decide(action, snapshot)` | `decide(action, snapshot, has_cache, use_cache)` | 离线查询需区分「有缓存只读」/「无缓存拒绝」，且不改变既有 `use_cache` 开关语义 |
+| 下载排队「本地排队表可用 task_queue 或内存队列+JSON」 | 新增 `platform/offline_queue.py`（data 目录 JSON） | 不改 `task_queue` schema；便携版 data 目录可跟随 exe 移动 |
+| `offline_policy.py` / `retry_drain.py` 位置（platform / ui/runtime） | 同设计 | 架构矩阵 §四：网络底座全部在 Desktop 层 |
+| `defense_probe_report` 注入 `manager_provider` | 默认 None；Docker 调用方仍可直接传 `notification_mgr`（既有路径） | Core 不反向 import docker（V2） |
+| UI 恢复「5s 内消费积压」 | 网络恢复立即补一次 drain（1s 后）+ 11s 周期 tick 兜底 | Timer 60s 周期本身不保证 5s；恢复事件补触发 |
+| OCR 模型下载 | 仅策略层 `ocr_download → queue` + 单元测试 | UI 入口不在本批范围；避免扩大改动面 |
+
+**验收证据**
+
+- 三态/策略/排队：`tests/unit/platform/test_network_state.py`、`test_offline_policy.py`、`test_offline_queue.py`；
+- retry drain：`tests/unit/ui/test_retry_drain.py`（fake timer，不依赖事件循环）；
+- stale 缓存：`tests/unit/query/test_stale_cache_engine.py`；
+- 错误分类：`tests/unit/core/test_network_errors.py`（与 `download/failures` 表驱动对齐）；
+- V2：`tests/unit/query/test_defense_probe_no_docker.py`；
+- 桌面接线：`tests/gui/test_network_banner.py`；`pytest tests/gui` 基线 1191 + 新增不回归。
