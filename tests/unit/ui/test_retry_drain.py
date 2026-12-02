@@ -13,6 +13,10 @@ from typing import Any, Callable
 
 import pytest
 
+# 本测试依赖 PyQt6（retry_drain 基于 QTimer）；test-backend 作业不安装 GUI 依赖，
+# 必须在导入被测模块之前 importorskip，否则 CI 在 collection 阶段 ImportError（exit 2）。
+pytest.importorskip("PyQt6", reason="后端测试作业不含 GUI 依赖（PyQt6）")
+
 from pilotstd.platform.network_state import NetworkSnapshot, NetworkState
 from pilotstd.ui.runtime.retry_drain import (
     ONLINE_TRIGGER_DELAY_MS,
