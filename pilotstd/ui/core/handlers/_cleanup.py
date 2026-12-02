@@ -41,6 +41,35 @@ from .cleanup_flow_engine import CleanupFlowEngine
 
 logger = logging.getLogger(__name__)
 
+# 未识别项的路径字段候选（共享扫描结果从「纯路径字符串」升级为对象时兼容旧格式）
+_UNRECOGNIZED_PATH_KEYS = ("file_path", "path", "filename", "name")
+# 未识别项的原因字段候选：0.254 分类器可能给可读文案（reason_label/reason）或机器键
+_UNRECOGNIZED_REASON_KEYS = ("reason_label", "reason", "reason_key", "error", "message")
+# 原因列无数据时的占位符（不硬依赖 0.254 的失败原因字段）
+_UNRECOGNIZED_REASON_EMPTY = "-"
+
+
+def _unrecognized_path(entry: Any) -> str:
+    """从未识别项取文件路径：字符串原样，字典/对象按候选字段宽松读取。"""
+    if isinstance(entry, str):
+        return entry
+    for key in _UNRECOGNIZED_PATH_KEYS:
+        value = entry.get(key) if isinstance(entry, dict) else getattr(entry, key, None)
+        if isinstance(value, str) and value.strip():
+            return value
+    return ""
+
+
+def _unrecognized_reason(entry: Any) -> str:
+    """从未识别项取失败原因文案：字符串条目没有原因，返回空串交界面显示占位符。"""
+    if isinstance(entry, str):
+        return ""
+    for key in _UNRECOGNIZED_REASON_KEYS:
+        value = entry.get(key) if isinstance(entry, dict) else getattr(entry, key, None)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
 
 class FileMoveWorker(QThread):
     """后台线程：逐文件搬迁到标准库，通过信号通知进度。"""
@@ -218,22 +247,37 @@ class CleanupHandler:
     # ── 未识别文件处理 ───────────────────────────────────────
 
     def build_unrecognized_tree(self, root_dir: str) -> tuple[QTreeWidget, list[QTreeWidgetItem]]:
-        """构建未识别文件列表树（含复选框），按后缀分组，三列：文件名/源目录/目标目录。"""
+        """构建未识别文件列表树（含复选框），按后缀分组，四列：文件名/源目录/目标目录/原因。
+
+        原因列消费共享扫描结果里的失败原因（0.254 分类器）；若共享层暂未提供该字段
+        （条目仍是纯路径字符串、或对象没有原因），该列显示 `-`，**不在界面侧重造分类规则**。
+        """
         tree = QTreeWidget()
-        tree.setHeaderLabels([_("header_file_name"), _("header_source_dir"), _("header_target_dir")])
-        tree.setColumnWidth(0, 280)
-        tree.setColumnWidth(1, 320)
-        tree.setColumnWidth(2, 320)
+        tree.setHeaderLabels(
+            [_("header_file_name"), _("header_source_dir"), _("header_target_dir"), _("csv_header_reason")]
+        )
+        tree.setColumnWidth(0, 260)
+        tree.setColumnWidth(1, 280)
+        tree.setColumnWidth(2, 260)
+        tree.setColumnWidth(3, 200)
         checkboxes: list[QTreeWidgetItem] = []
         scan_root = self._get_scan_source_root()
 
-        # ：按后缀分组
+        # ：按后缀分组（分组仍交给纯逻辑引擎；先把条目归一为路径列表）
         files = self._get_unrecognized_files()
-        grouped = self._engine.build_unrecognized_tree(files)
+        path_reasons: dict[str, str] = {}
+        paths: list[str] = []
+        for entry in files:
+            path = _unrecognized_path(entry)
+            if not path:
+                continue
+            paths.append(path)
+            path_reasons.setdefault(path, _unrecognized_reason(entry))
+        grouped = self._engine.build_unrecognized_tree(paths)
 
         for suffix, suffix_files in sorted(grouped.items()):
             suffix_label = suffix if suffix else _("no_extension")
-            group = QTreeWidgetItem([f"{suffix_label} ({len(suffix_files)})", "", ""])
+            group = QTreeWidgetItem([f"{suffix_label} ({len(suffix_files)})", "", "", ""])
             tree.addTopLevelItem(group)
             for fpath in suffix_files:
                 try:
@@ -242,7 +286,8 @@ class CleanupHandler:
                     rel = os.path.basename(fpath)
                 src_dir = os.path.dirname(fpath)
                 tgt_dir = os.path.join(root_dir, os.path.dirname(rel))
-                item = QTreeWidgetItem([os.path.basename(fpath), src_dir, tgt_dir])
+                reason = path_reasons.get(fpath) or _UNRECOGNIZED_REASON_EMPTY
+                item = QTreeWidgetItem([os.path.basename(fpath), src_dir, tgt_dir, reason])
                 item.setCheckState(0, Qt.CheckState.Checked)
                 item.setData(0, 1, fpath)
                 group.addChild(item)
@@ -320,6 +365,7 @@ class CleanupHandler:
         btn_none = BaseButton(_("deselect_all"), kind="secondary")
         btn_ok = BaseButton(_("btn_ok"), kind="primary")
         btn_cancel = BaseButton(_("btn_cancel"), kind="ghost")
+
         def _set_all(state: Qt.CheckState) -> None:
             for cb in checkboxes:
                 cb.setCheckState(0, state)

@@ -229,6 +229,16 @@ class TestBuildResultCells:
         cells = engine.build_result_cells(result, parsed, "mock")
         assert cells[1] == (3, "备选名称")
 
+    def test_all_name_sources_empty_uses_i18n_fallback(self, engine):
+        """共享结果名/解析名/扫描原串都空时显示「（名称未获取）」，不留空白（B3）。"""
+        from pilotstd.i18n import _
+
+        parsed = _make_parsed()
+        parsed.std_name = ""
+        parsed.source_name = ""
+        cells = dict(engine.build_result_cells(_MockResult(standard_name=""), parsed, "mock"))
+        assert cells[3] == _("name_not_available")
+
     # ── B1：四分类工作状态 + 输入形态列（消费共享语义，不重新分类）──────
 
     def test_four_kind_work_status(self, engine):

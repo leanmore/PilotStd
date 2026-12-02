@@ -2360,6 +2360,37 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   行 tooltip 呈现（不新开窗口）；解析器容错是共享层变更，Web 扫描/公告附件同链路受益，
   语义不变仅扩大可识别文件名集合。
 
+### v0.256.0 Win B3 待确认消费 / 扫描原因 / 名称兜底（2026-12-02）
+
+- **依据**：`docs/plans/2026-12-01-win-web-alignment-assessment.md` §2.1/§2.4「同一层级消费」原则；
+  已查阅 `docs/onboarding/08-known-boundaries.md`、`26-fix-dossiers.md`、`27-implementation-log.md`、
+  `docs/architecture/modules/ui.md`、`docs/architecture/modules/query.md`（名称回退链/四分类契约）、
+  `pilotstd/manager/pending_service.py`（`get_pending_items` 行结构）。
+- **改动**（只改 `pilotstd/ui/`、i18n 三语、tests、docs、VERSION/CHANGELOG；不改共享 manager/API）：
+  1. **待确认清单消费**：新增 `pilotstd/ui/pending_list_panel.py`（统计 + 过滤 + 刷新 + 分页表格，
+     只读 `mgr.get_pending_items()`）；`pending_query_dialog.py` 嵌入该面板，未传 CSV 时用过滤后
+     待确认行经 `mgr.parse_standard_number` 生成二次查询目标；展示/刷新不触发核销。
+     `in_local_index`/`source_known`/`reason_key` 字段用字典/属性双读取，暂缺按未知降级。
+  2. **扫描原因列**：`_cleanup.build_unrecognized_tree` 增加「原因」列，消费共享扫描结果里的
+     `reason_label`/`reason`/`reason_key`；无字段显示 `-`，不重造分类规则；分组/收集行为不变。
+  3. **名称兜底**：`QueryFlowEngine.build_result_cells` 名称列全空时显示三语「（名称未获取）」；
+     待确认列表名称列同口径。
+  4. **有效性通知 level**：补测试锁定托盘桥与 `NotifyService.show_event` 的 warning/info 分流，
+     不覆盖共享 level。
+- **测试**：新增 `tests/gui/test_pending_list_panel.py`（18 例：字段降级/名称兜底/来源/徽标/过滤/
+  分页/811 行渲染耗时/刷新/对话框不自动核销/查询目标生成）、`tests/gui/test_cleanup_reason_column.py`
+  （4 例：四列表头/原因展示/`-` 占位/分组与收集保持）；扩展
+  `tests/gui/test_query_flow_engine.py`（名称全空兜底）、`tests/gui/test_notify_show_event.py`（3 例
+  level 分流）、`tests/gui/test_tray_event_bridge.py`（1 例非节流按 level 分流）。
+  全量 `pytest tests/gui -q` 结果见本条提交的门禁记录。
+- **门禁**：`bash scripts/check_all.sh --fast --guards --local` 与 `--ci`；ruff/mypy/G-010/G-013/
+  G-031/G-047/G-052/G-055 同批核对（详细输出见 CHANGELOG Tests/Docs）。
+- **回滚**：删除 `pending_list_panel.py` 并把 `pending_query_dialog.py` 还原为单信息栏即可；无 schema/
+  迁移、无共享 manager/API 变更。
+- **遗留/风险**：`in_local_index`/`source_known`/`reason_key` 依赖 0.255 lane，扫描原因依赖 0.254 lane；
+  字段未合入期间按未知降级（原因列显示 `-`），合入后自动生效。分页每页 100 行、811 行首页渲染约
+  66 ms；更大规模（万级）需共享 API 分页（NEW-26 已登记）。
+
 ## 2026-12-02 Web 通知颗粒度修复（fix(notification)/fix(scan)，v0.254.0，分支 `fix/web-notification-granularity`）
 
 生产反馈的两条 Web 通知（有效性报告"有没有问题"、扫描"无法识别"原因可疑）定位为 3+1 个缺陷，

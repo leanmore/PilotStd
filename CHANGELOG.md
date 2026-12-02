@@ -1,4 +1,46 @@
 # CHANGELOG
+## v0.256.0 (2026-12-02)
+
+Win 现代化 **B3 待确认消费 / 扫描原因 / 名称兜底**：Win 只消费共享 0.255 的 pending 计算字段与
+0.254 的扫描失败原因分类器，不重造数据/分类；无 schema/迁移，不改共享 manager/API/docker/web。
+
+### Added
+- **feat(gui) 待确认清单消费面板（P0）**：新增 `pilotstd/ui/pending_list_panel.py`（独立子组件，
+  G-010）——只读 `manager.get_pending_items()` 行，四列「标准号/名称/来源/标记」；顶部统计
+  「待确认 N 条 · 当前显示 M 条」；按标记过滤（全部/本地已有/文件缺失）；刷新按钮重新拉取
+  （不重开对话框）；分页每页 100 行（811 行实测首页渲染约 66 ms，不在 UI 线程一次性建全量控件）。
+  `pending_query_dialog.py` 嵌入该面板：未传 CSV 解析列表时，用当前过滤后的待确认行经
+  `mgr.parse_standard_number` 生成二次查询目标；查询成功仍按既有逻辑 `resolve_pending(confirmed)`，
+  展示/过滤/刷新不触发任何核销（「本地已有」行不会被自动批量 resolve，防误核销）。
+- **feat(gui) 待确认行标记与降级**：`in_local_index=true` → 「本地已有」，`reason_key=file_missing`
+  → 「文件缺失」，`source_known=false` → 「未知来源」；名称优先共享行内 `standard_name`/`std_name`/
+  `found_name`，空时三语「（名称未获取）」。计算字段暂缺（0.255 未合入）时按未知降级：
+  不误报「本地已有/文件缺失」，来源按原值或「未知来源」展示。
+- **feat(gui) 未识别文件树「原因」列**：`_cleanup.build_unrecognized_tree` 三列扩四列，消费共享
+  扫描结果原因字段（`reason_label`/`reason`/`reason_key` 优先文案、机器键其次）；字段暂缺
+  （0.254 未合入）显示 `-`，Win 不以文件名/扩展名自行推断原因；按后缀分组与「收集未识别文件」
+  行为不变。
+- **feat(gui) 名称兜底统一**：`QueryFlowEngine.build_result_cells` 名称列优先共享结果名，回退解析名/
+  扫描原串，全空显示三语「（名称未获取）」而非空白。
+- **test(gui) 有效性通知 level 展示锁定**：托盘桥与 `NotifyService.show_event` 按 level 分流
+  （`warning`/`error` → Warning 图标立即发射，info → 信息样式），补 4 例测试；不覆盖共享 level。
+- i18n 三语新增 20 键（名称兜底/待确认过滤与标记/分页/刷新/tooltip）。
+
+### Tests
+- 新增 `tests/gui/test_pending_list_panel.py`（18 例：字典/对象行读取、字段暂缺降级、名称兜底、
+  来源未知、本地已有/文件缺失标记、过滤、分页、811 行渲染耗时、刷新重拉、对话框不自动核销、
+  查询目标生成、查询命中只核销命中行）。
+- 新增 `tests/gui/test_cleanup_reason_column.py`（4 例：四列表头、原因消费、`-` 占位、
+  分组与收集行为保持）。
+- 扩展 `tests/gui/test_query_flow_engine.py`（名称全空兜底）、`tests/gui/test_notify_show_event.py`
+  （3 例）、`tests/gui/test_tray_event_bridge.py`（1 例）。
+- 全量 `pytest tests/gui -q` 与后端相关回归结果见本提交门禁记录。
+
+### Docs
+- `docs/architecture/modules/ui.md` 增 B3 节；`docs/onboarding/08-known-boundaries.md` 增
+  「待确认消费/扫描原因/名称兜底」边界（依赖 0.254/0.255、字段暂缺降级、禁止自动核销）；
+  `docs/onboarding/27-implementation-log.md` 增 v0.256.0 条目。
+
 ## v0.255.0 (2026-12-02)
 
 待确认数据关联 / Web「抓取待处理」卡片：读侧富化（本地索引已有同号文件 / 来源未知）+

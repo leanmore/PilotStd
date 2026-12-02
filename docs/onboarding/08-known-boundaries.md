@@ -1150,3 +1150,22 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   `test_aggregate_search_dialog.py`、`test_aggregate_search_semantics.py`、
   `test_aggregate_entry_closure.py`。
 
+
+## Win 端待确认消费/扫描原因/名称兜底边界（2026-12-02，v0.256.0，Win B3）
+
+- **计算字段是消费、不是同源**：Win 待确认列表面板（`pilotstd/ui/pending_list_panel.py`）只读
+  `manager.get_pending_items()` 行；`in_local_index` / `source_known` / `reason_key` 由共享
+  0.255 lane 追加到 pending 数据。这些字段暂缺时按「未知」降级（不显示「本地已有」/「文件缺失」，
+  来源按原值或「未知来源」展示），**Win 不自行计算是否在本地索引、也不重造失败原因分类器**。
+- **不自动核销**：待确认列表只做展示/过滤/刷新；「本地已有」行不得因展示动作被批量
+  `resolve_pending`，核销仍只发生在二次查询命中后的既有逻辑（`confirmed`）。
+- **扫描失败原因依赖 0.254**：未识别树的「原因」列读取共享扫描结果里的原因字段（可读文案优先，
+  机器键其次）；0.254 未合入时条目仍是纯路径字符串，该列显示 `-`，Win 侧不以文件名/扩展名
+  自行推断原因（避免第二套分类规则）。
+- **名称兜底是展示层**：名称优先级为共享结果名（`standard_name`）→ 解析名（`std_name`）→
+  扫描原串（`source_name`）→「（名称未获取）」；名称来源以 manager/共享结果为准，Win 不反查名称。
+- **有效性通知 level 不降级**：Win 托盘桥按 `level` 分流（`warning`/`error` → `show_warning`，
+  其余 `show_event`），有效性批量报告的 info/warning 语义由共享构建器决定，Win 只展示。
+- **守护**：`tests/gui/test_pending_list_panel.py`、`tests/gui/test_cleanup_reason_column.py`、
+  `tests/gui/test_query_flow_engine.py`（名称兜底）、`tests/gui/test_notify_show_event.py` /
+  `test_tray_event_bridge.py`（level 分流）。

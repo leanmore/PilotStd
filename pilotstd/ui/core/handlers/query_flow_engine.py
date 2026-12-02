@@ -101,7 +101,8 @@ class QueryFlowEngine:
         """将 QueryResult + ParsedStdInfo 转换为表格单元格列表 [(col, text), ...]。
 
         字段映射：
-          col1 → 工作状态（四分类文案）, col3 → 标准名称（名称缺失时回显扫描原串）,
+          col1 → 工作状态（四分类文案）, col3 → 标准名称（优先共享结果名，其次解析名/扫描原串，
+          全空时显示「（名称未获取）」而不是空白）,
           col4 → 生效状态, col5 → 替代标准, col6 → 发布日期, col7 → 实施日期,
           col8 → 归口单位, col9 → 采标标记, col10 → 输入形态（B1 新增）
 
@@ -109,9 +110,10 @@ class QueryFlowEngine:
         `parsed.source_name` 是扫描解析时保留的原文件名/原串（B1 输入容错），
         网站未返回名称时用它回显，避免行看起来“没有名称”。
         """
+        name = result.standard_name or parsed.std_name or getattr(parsed, "source_name", "") or tr("name_not_available")
         return [
             (1, work_status_text(result, source_label)),
-            (3, result.standard_name or parsed.std_name or getattr(parsed, "source_name", "")),
+            (3, name),
             (4, result.status),
             (5, result.replaces if result.replaces != _WEBSITE_NO_CATEGORY else ""),
             (6, result.publish_date if result.publish_date != _WEBSITE_NO_CATEGORY else ""),
