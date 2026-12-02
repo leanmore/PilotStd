@@ -79,6 +79,7 @@ class MainWindowCore:
         navigate_to_cb: Callable[[str], None] | None = None,
         get_work_state_cb: Callable[[], dict] | None = None,
         set_unrecognized_files_cb: Callable[[list[str]], None] | None = None,
+        network_state: Any = None,
     ) -> None:
         self._mgr, self._config, self._pause_event = mgr, config, pause_event
         self._parent, self._work_table = parent_widget, work_table
@@ -109,6 +110,8 @@ class MainWindowCore:
         self._navigate_to_cb, self._get_work_state_cb = navigate_to_cb, get_work_state_cb
         self._set_unrecognized_files_cb = set_unrecognized_files_cb
         self._stop_workers_cb, self._on_auto_save_cb = stop_workers_cb, on_auto_save_cb
+        # B0.6 网络底座：状态服务注入 query/download handler（离线策略/站点反馈共用一份状态）
+        self._network_state = network_state
         self._init_all_handlers()
 
     def _init_all_handlers(self) -> None:
@@ -166,6 +169,7 @@ class MainWindowCore:
             suppress_dialogs=self._suppress_dialogs,
             add_table_row=self._add_table_row,
             find_row_by_seq=self._find_row_by_seq,
+            network_state=self._network_state,
         )
 
     # __归档—归档

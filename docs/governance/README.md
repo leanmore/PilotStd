@@ -291,7 +291,8 @@ A: `--required-only` 参数仅检查 `required` 级别能力。CI 也仅对 `req
 
 新增 `scripts/check_arch_layers.py`：AST 检查 Core / Desktop(UI+platform) / Server(docker)
 的 import 方向，Core 反向依赖 Qt/FastAPI/docker/UI/platform 即阻断；基线豁免失效也 FAIL
-（强制修复后清空）。当前唯一豁免为 `query/defense_probe_report.py → docker.manager`（V2，
-B0.6 改注入后删除）。登记于 `gates.md` G-057 行与版本历史 v2.69；受控测试
+（强制修复后清空）。B0.5 落地时唯一豁免为 `query/defense_probe_report.py → docker.manager`（V2，
+该豁免已于 v0.252.0 / B0.6 改 `manager_provider` 注入后删除，现基线为空）。登记于
+`gates.md` G-057 行与版本历史 v2.69；受控测试
 `tests/test_arch_layers_gate.py`。同批 B0.5 落地 StoragePathsPort / AuditPort / Qt 桥迁出 /
 DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条目。

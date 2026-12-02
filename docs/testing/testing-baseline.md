@@ -323,3 +323,16 @@
 > `tests/test_notification_core.py`、`tests/test_notification_query_level_text.py`、
 > `tests/unit/core/notification/test_message_builders_snapshot.py` 的既有陈旧断言
 > （有失败仍断言 info / 标题未参数化）。测试文件数变化幅度较大，按 CI 严格模式要求在此登记。
+
+
+> **2026-12-02 增量（Win B0.6 网络底座，feat(gui)，v0.252.0）**：新增 **8 个测试文件**——
+> `tests/unit/core/test_network_errors.py`（错误分类表 + 与下载链 reason 口径对齐）、
+> `tests/unit/platform/test_network_state.py`（三态状态机/探测/站点反馈/TTL/订阅/单例）、
+> `tests/unit/platform/test_offline_policy.py`（行为矩阵 + 未知输入保守处理）、
+> `tests/unit/platform/test_offline_queue.py`（入队/去重/上限/TTL/坏文件/不可写路径）、
+> `tests/unit/ui/test_retry_drain.py`（fake timer：启动延迟/离线暂停/恢复补触发/异常兜底/重入）、
+> `tests/unit/query/test_stale_cache_engine.py`（在线命中/失败回退/过期标注/force_refresh/无缓存）、
+> `tests/unit/query/test_defense_probe_no_docker.py`（AST 无 docker import + provider 注入）、
+> `tests/gui/test_network_banner.py`（三态横幅/状态栏/重试/离线排队/恢复）。
+> 既有 `tests/query/engine/test_single_v2_route.py`、`tests/test_engine_single.py`、
+> `tests/test_defense_probe.py` 全绿；`pytest tests/gui` 基线 **1191 passed** 不回归。

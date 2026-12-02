@@ -23,10 +23,12 @@ from ....manager.facade._receipts import (
     DOWNLOAD_SKIPPED_EXISTS,
     DOWNLOAD_SUCCESS,
 )
+from ....platform.offline_policy import Decision
 from ...qt_lifecycle import stop_worker_gracefully
 from ...workers import DownloadWorker, RowUpdate
 from ..event_bus import EventBus
 from .download_flow_engine import DownloadFlowEngine
+from .download_offline import OfflineDownloadCoordinator
 
 logger = logging.getLogger(__name__)
 
@@ -55,9 +57,16 @@ class DownloadUIHandler:
         suppress_dialogs: Callable[[], bool],
         add_table_row: Callable[..., None],
         find_row_by_seq: Callable[[int], int],
+        network_state: Any = None,
+        offline_queue: Any = None,
     ) -> None:
         self._mgr = mgr
         self._config = config
+        self._offline = OfflineDownloadCoordinator(
+            network_state=network_state,
+            offline_queue=offline_queue,
+            status_cb=status_callback,
+        )
         self._pause_event = pause_event
         self._parent = parent_widget
         self._work_table = work_table
@@ -77,12 +86,25 @@ class DownloadUIHandler:
     # ── 公开方法 ─────────────────────────────────────────────
 
     def on_download(self) -> None:
-        """下载处理：前置检查 → 表格准备 → Worker 启动。"""
+        """下载处理：离线策略前置（离线排队不发起）→ 前置检查 → 表格准备 → Worker 启动。"""
+        decision, _reason = self._offline.decide()
+        if decision is Decision.QUEUE:
+            ok, download_list = self.prepare_download()
+            if not ok:
+                return
+            self._offline.enqueue([p for p in (download_list or []) if p is not None])
+            return
+        if decision is Decision.REJECT:
+            self._status_cb(_("network.offline.import_rejected"))
+            return
         # 第一步：前置检查和准备下载列表
         ok, download_list = self.prepare_download()
         if not ok:
             return
+        self._start_download_worker(download_list)
 
+    def _start_download_worker(self, download_list: Any) -> None:
+        """按给定任务列表启动下载 Worker（正常下载与离线排队恢复共用）。"""
         to_download = [(i, p) for i, p in enumerate(download_list)]
         total = len(to_download)
         # 筛选发布不满阈值的标准，加入等待队列
@@ -124,8 +146,27 @@ class DownloadUIHandler:
         self._download_worker.error.connect(lambda msg: self._publish_event("download.error", {"error": msg}))
         self._download_worker.start()
 
+    # ── B0.6 网络底座：离线排队 / 恢复（策略与持久化在 download_offline.py）──
+
+    def has_offline_queue(self) -> bool:
+        """离线排队表是否非空（网络恢复时是否需要继续）。"""
+        return self._offline.has_queue()
+
+    def resume_offline_queue(self) -> int:
+        """网络恢复：取出离线排队任务继续下载，返回恢复任务数（0=无排队）。"""
+        items = self._offline.release()
+        if not items:
+            return 0
+        self._start_download_worker(items)
+        return len(items)
+
     def on_import_download(self) -> None:
         """从文件导入标准号列表并直接下载。"""
+        # B0.6：离线不发起任何网络写入（导入下载是批量网络动作），明确提示而不是静默失败
+        decision, _reason = self._offline.decide()
+        if decision is not Decision.ALLOW:
+            self._status_cb(_("network.offline.import_rejected"))
+            return
         path, _filter = QFileDialog.getOpenFileName(
             self._parent,
             _("dialog_select_file"),

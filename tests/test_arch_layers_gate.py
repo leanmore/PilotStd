@@ -2,7 +2,7 @@
 """`scripts/check_arch_layers.py`（架构层边界门禁，B0.5 V6）的受控测试。
 
 覆盖：
-1. **正例**：真实仓库扫描通过（仅剩已登记的 V2 基线豁免），且仓库本身无未豁免越界；
+1. **正例**：真实仓库扫描通过（V2 修复后基线已清空），且仓库本身无未豁免越界；
 2. **判别力**：Core/UI/platform 各自的禁止项都能被识别，`docker → pilotstd` 允许；
 3. **相对导入**：Core 内 `from ...platform import` 也能被识别（不能靠绝对导入绕过）；
 4. **基线**：已登记豁免不再出现时判 FAIL（修复后必须清空基线），未登记违规直接 FAIL。
@@ -35,16 +35,15 @@ def _write(root: Path, rel: str, text: str) -> Path:
 
 
 class TestRepoPasses:
-    """真实仓库：B0.5 修复后只允许 V2 单条基线，禁止出现未豁免越界。"""
+    """真实仓库：B0.6 修复 V2 后基线已清空，禁止出现任何未豁免越界。"""
 
     def test_repo_scan_has_no_unexempted_violation(self):
         gate = _load_gate()
         violations = gate.scan(ROOT)
         active, exempted, stale = gate._split_baseline(violations)
         assert active == [], [v.render() for v in active]
-        # V2（query → docker.manager）由 B0.6 修复；当前应恰好命中一条基线
-        assert len(exempted) == 1
-        assert "defense_probe_report.py" in exempted[0].path
+        # V2（query → docker.manager）已由 B0.6 改 manager_provider 注入修复；基线必须为空
+        assert exempted == []
         assert stale == []
 
     def test_main_exit_code_zero(self):

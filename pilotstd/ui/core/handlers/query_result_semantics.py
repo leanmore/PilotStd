@@ -32,6 +32,7 @@ from pilotstd.core.query_input import (
 )
 from pilotstd.i18n import _ as tr
 from pilotstd.query.models import (
+    CACHE_STATE_STALE,
     RESULT_KIND_MATCHED,
     RESULT_KIND_NOT_FOUND,
     RESULT_KIND_SITE_FAILED,
@@ -126,10 +127,14 @@ def work_status_text(result: Any, source: str = "") -> str:
     """工作状态列文本：命中沿用「已查询(站点)」，其余三类直接显示分类名。
 
     分类名全部来自共享四分类 + i18n，不在 UI 侧根据“有没有名称/错误”自行判断。
+    B0.6：`cache_state="stale"`（网络失败回退旧缓存）在状态后追加"缓存，可能过期"标注。
     """
     kind = result_kind(result)
     if kind == RESULT_KIND_MATCHED:
-        return tr("query.result.work_status.matched").format(source=source or source_label(result))
+        text = tr("query.result.work_status.matched").format(source=source or source_label(result))
+        if getattr(result, "cache_state", "") == CACHE_STATE_STALE:
+            text += tr("query.result.cache.stale_suffix")
+        return text
     return result_kind_label(result)
 
 
@@ -152,7 +157,7 @@ def guidance_text(result: Any) -> str:
 
 
 def build_cell_tooltip(result: Any) -> str:
-    """结果行 tooltip：分类 + 输入形态 + 原始输入（+ 站点失败原因/名称搜索引导）。"""
+    """结果行 tooltip：分类 + 输入形态 + 原始输入（+ 站点失败原因/名称搜索引导/缓存时间）。"""
     kind = result_kind(result)
     lines = [tr("query.result.tooltip.kind").format(kind=result_kind_label(result))]
     input_label = input_kind_label(result)
@@ -161,6 +166,11 @@ def build_cell_tooltip(result: Any) -> str:
     raw = raw_input_text(result)
     if raw:
         lines.append(tr("query.result.tooltip.raw_input").format(text=raw))
+    if getattr(result, "cache_state", "") == CACHE_STATE_STALE:
+        lines.append(tr("query.result.tooltip.cache_stale"))
+        cached_at = getattr(result, "cached_at", "")
+        if isinstance(cached_at, str) and cached_at:
+            lines.append(tr("query.result.tooltip.cached_at").format(time=cached_at))
     if kind == RESULT_KIND_SITE_FAILED:
         reason = failure_reason(result)
         if reason:

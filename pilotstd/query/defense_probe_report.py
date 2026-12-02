@@ -70,9 +70,7 @@ def save_baseline(rows: list[Any], checked_at: str, path: Path | str | None = No
     target = Path(path) if path is not None else baseline_path()
     payload = {
         "updated_at": checked_at,
-        "sites": {
-            row.site: {"error_class": row.error_class, "count": row.count, "ok": row.ok} for row in rows
-        },
+        "sites": {row.site: {"error_class": row.error_class, "count": row.count, "ok": row.ok} for row in rows},
     }
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -171,25 +169,37 @@ def _notify_on_ok(cfg: Any) -> bool:
     return value
 
 
-def _resolve_notification_mgr(notification_mgr: Any) -> Any:
-    """惰性解析通知管理器（Docker 环境）；导入失败返回 None（离线脚本场景）。"""
+def _resolve_notification_mgr(notification_mgr: Any, manager_provider: Any = None) -> Any:
+    """解析通知管理器；**不再反向 import `docker.manager`**（V2 架构越界修复）。
+
+    依赖方向修正（架构矩阵 §六 V2）：`pilotstd/query/` 属 Core，不得 `import docker.*`
+    （Server 宿主）；服务端把"取管理器"的能力作为 `manager_provider` 注入，
+    桌面端/CLI 不注入即为离线场景（返回 None，只记日志，不阻断巡检与落盘）。
+
+    Args:
+        notification_mgr: 调用方直接传入的通知管理器（优先级最高，既有行为不变）。
+        manager_provider: 可调用对象，返回带 `notification_mgr` 属性的管理器；
+            Docker 侧传 `lambda: get_manager()`，Core 自身不认识 docker。
+    """
     if notification_mgr is not None:
         return notification_mgr
-    try:
-        from docker.manager import get_manager
-
-        return get_manager().notification_mgr
-    except Exception:  # noqa: BLE001 - 离线/桌面端没有 docker 管理器属正常路径
-        logger.info("defense_probe: notification manager unavailable")
+    if manager_provider is None:
+        logger.info("defense_probe: notification manager unavailable (no provider)")
         return None
+    try:
+        manager = manager_provider()
+    except Exception:  # noqa: BLE001 - 管理器不可用属正常离线路径，巡检结果仍要返回
+        logger.warning("defense_probe: manager provider failed")
+        return None
+    return getattr(manager, "notification_mgr", None)
 
 
-def _notify(report: dict[str, Any], notification_mgr: Any, cfg: Any) -> None:
+def _notify(report: dict[str, Any], notification_mgr: Any, cfg: Any, manager_provider: Any = None) -> None:
     """按告警策略发通知：异常发告警；`notify_on_ok` 打开时正常也发 1 条汇总。"""
     alerts = report.get("alerts", [])
     if not alerts and not _notify_on_ok(cfg):
         return
-    mgr = _resolve_notification_mgr(notification_mgr)
+    mgr = _resolve_notification_mgr(notification_mgr, manager_provider)
     if mgr is None:
         logger.warning("defense_probe: notification skipped, manager unavailable")
         return
@@ -197,8 +207,19 @@ def _notify(report: dict[str, Any], notification_mgr: Any, cfg: Any) -> None:
     mgr.send_event("defense_probe_alert", _alert_payload(report), bypass_aggregation=True)
 
 
-def run_probe_and_notify(notification_mgr: Any = None, cfg: Any = None) -> dict[str, Any]:
-    """调度器入口：巡检 + 异常告警；整个流程兜底，绝不向调度器抛异常。"""
+def run_probe_and_notify(
+    notification_mgr: Any = None,
+    cfg: Any = None,
+    manager_provider: Any = None,
+) -> dict[str, Any]:
+    """调度器入口：巡检 + 异常告警；整个流程兜底，绝不向调度器抛异常。
+
+    Args:
+        notification_mgr: 调用方直接传入的通知管理器（Docker 调度器既有传法）。
+        cfg: 配置对象（读 `notify_on_ok` 等开关）。
+        manager_provider: 注入的管理器提供者（Docker 侧传 `lambda: get_manager()`）；
+            Core 不 import docker，未注入时视为离线场景（不阻断巡检）。
+    """
     from .defense_probe import run_probe
 
     report: dict[str, Any] = {}
@@ -208,7 +229,7 @@ def run_probe_and_notify(notification_mgr: Any = None, cfg: Any = None) -> dict[
         logger.exception("defense_probe: probe run failed")
         return report
     try:
-        _notify(report, notification_mgr, cfg)
+        _notify(report, notification_mgr, cfg, manager_provider)
     except Exception:  # noqa: BLE001 - 通知失败不得影响报告落盘与返回
         logger.exception("defense_probe: notify failed")
     return report

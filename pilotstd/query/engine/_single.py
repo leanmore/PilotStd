@@ -11,9 +11,17 @@ import os
 import time
 from typing import TYPE_CHECKING, Any, Optional, cast
 
-from ..models import RESULT_KIND_NOT_FOUND, RESULT_KIND_SITE_FAILED, QueryResult
+from ...core import network_errors
+from ..models import (
+    CACHE_STATE_HIT,
+    RESULT_KIND_NOT_FOUND,
+    RESULT_KIND_SITE_FAILED,
+    QueryResult,
+)
+from ..network import get_monitor
 from ..routing.router_v2 import AllRoutesExhaustedException, get_routing_service, is_v2_enabled
 from ..routing.router_v2_metrics import build_decision, record_decision, record_v1_brief, record_v2_skip
+from ._stale_cache import ANNOUNCEMENT_CACHE_TABLE, fetch_stale_result
 
 if TYPE_CHECKING:
     from ..adapters.base import BaseAdapter
@@ -53,8 +61,51 @@ class SingleQueryHandler:
                 cached = cache.get(target, adapter.site_name)
             if cached:
                 logger.debug("查询 [%s] 缓存命中 @%s", target, cached.source_site)
+                # B0.6：标注缓存来源，供 UI/统计区分"实时查询/缓存命中/过期回退"
+                cached.cache_state = CACHE_STATE_HIT
                 return cast("QueryResult | None", cached)
         return None
+
+    def _step_stale_fallback(
+        self,
+        target: str,
+        adapters: list["BaseAdapter"],
+        cache: Any,
+        preferred_site: str | None = None,
+    ) -> QueryResult | None:
+        """Step 3.5（B0.6）：在线查询失败后回退旧缓存，标注 `cache_state=stale` + `cached_at`。
+
+        只在 `use_cache` 开启时生效；`force_refresh` 不影响本步（用户要求刷新但网络失败时，
+        返回旧值并明确标注"可能过期"比直接报错更有用）。返回 None 表示无旧值可回退。
+        """
+        if cache is None or not self._core.use_cache:
+            return None
+        if preferred_site:
+            sites = [preferred_site]
+        else:
+            sites = [adapter.site_name for adapter in adapters]
+        for site in sites:
+            result = fetch_stale_result(cache, target, site)
+            if result is not None:
+                logger.info(
+                    "查询 [%s] 网络失败，回退旧缓存 @%s（cached_at=%s）",  # i18n-allow: 内部运维日志
+                    target,
+                    site,
+                    result.cached_at,
+                )
+                return result
+        if preferred_site:
+            return None
+        result = fetch_stale_result(cache, target, "", ANNOUNCEMENT_CACHE_TABLE)
+        if result is not None:
+            if not result.source_site:
+                result.source_site = "announcement"
+            logger.info(
+                "查询 [%s] 网络失败，回退公告缓存（cached_at=%s）",  # i18n-allow: 内部运维日志
+                target,
+                result.cached_at,
+            )
+        return result
 
     def _step_get_priority_chain(
         self,
@@ -207,22 +258,14 @@ class SingleQueryHandler:
                 record_v2_skip(target, "cache_hit", getattr(cached, "source_site", None))
             return cached
 
-        # v2 灰度分支：RouteChain 链式降级（未指定站点时启用）
+        # B0.6：记录查询前的网络异常计数，用于判定"本次失败是否网络故障"（决定是否回退旧缓存）
+        network_errors_before = get_monitor().total_errors
+
+        # v2 灰度分支：RouteChain 链式降级（未指定站点时启用；全链失败先回退旧缓存）
         if is_v2_enabled() and preferred_site:
             record_v2_skip(target, "preferred_site", preferred_site)
         if is_v2_enabled() and not preferred_site:
-            try:
-                return self._query_one_v2(
-                    target, logical_code, number, year, std_name, part, num_prefix, num_suffix
-                )
-            except AllRoutesExhaustedException as exc:
-                logger.info("查询 [%s] ✗%s", target, exc)
-                return QueryResult(
-                    standard_number=target,
-                    error_message=str(exc),
-                    source_site="",
-                    result_kind=RESULT_KIND_SITE_FAILED,
-                )
+            return self._query_one_v2_safe(target, logical_code, number, year, std_name, part, num_prefix, num_suffix)
 
         # v1 精简对比日志计时（用于 4.4 回归对比）
         _v1_t0 = time.time()
@@ -238,25 +281,36 @@ class SingleQueryHandler:
         logger.debug("查询 [%s] 路由=%s", target, "→".join(priority) if priority else "(全部冷却)")
 
         # 步骤3:逐适配器查询（含运行时冷却检查）
-        result, tried, quota_exhausted = self._step_query_adapters(
-            target=target,
-            logical_code=logical_code,
-            number=number,
-            year=year,
-            std_name=std_name,
-            part=part,
-            num_prefix=num_prefix,
-            priority=priority,
-            adapter_map=self._core.adapter_map,
-            quota=self._core.quota,
-            cache=self._core.cache,
-            rotator=self._core.rotator,  # ✅ #46 P0: 运行时冷却检查
-            metrics=getattr(self._core, "metrics", None),
-            num_suffix=num_suffix,
-        )
+        try:
+            result, tried, quota_exhausted = self._step_query_adapters(
+                target=target,
+                logical_code=logical_code,
+                number=number,
+                year=year,
+                std_name=std_name,
+                part=part,
+                num_prefix=num_prefix,
+                priority=priority,
+                adapter_map=self._core.adapter_map,
+                quota=self._core.quota,
+                cache=self._core.cache,
+                rotator=self._core.rotator,  # ✅ #46 P0: 运行时冷却检查
+                metrics=getattr(self._core, "metrics", None),
+                num_suffix=num_suffix,
+            )
+        except Exception as exc:
+            # 适配器抛异常 = 站点不可用：先尝试旧缓存兜底，无缓存才按既有行为上抛
+            return self._fallback_or_raise(target, exc)
         if result is not None:
             record_v1_brief(target, getattr(result, "source_site", None), (time.time() - _v1_t0) * 1000)
             return result
+
+        # 步骤3.5:网络故障 → 回退旧缓存（B0.6 stale-while-error）
+        if get_monitor().total_errors > network_errors_before:
+            stale = self._step_stale_fallback(target, self._core.adapters, self._core.cache)
+            if stale is not None:
+                record_v1_brief(target, stale.source_site, (time.time() - _v1_t0) * 1000)
+                return stale
 
         # 步骤4:配额耗尽兜底
         if quota_exhausted:
@@ -268,6 +322,41 @@ class SingleQueryHandler:
         logger.info("查询 [%s] ✗ tried=%s", target, "→".join(tried))
         record_v1_brief(target, None, (time.time() - _v1_t0) * 1000)
         return self._step_not_found(target, tried)
+
+    def _fallback_or_raise(self, target: str, exc: Exception) -> QueryResult:
+        """适配器异常（站点不可用）：有旧缓存返回 stale，否则按既有行为上抛。"""
+        stale = self._step_stale_fallback(target, self._core.adapters, self._core.cache)
+        if stale is not None:
+            # i18n-allow: 内部运维日志
+            logger.info("查询 [%s] 适配器异常(%s)，已回退旧缓存", target, network_errors.classify(exc=exc))
+            return stale
+        raise exc
+
+    def _query_one_v2_safe(
+        self,
+        target: str,
+        logical_code: str,
+        number: int,
+        year: int,
+        std_name: str,
+        part: int | None,
+        num_prefix: str,
+        num_suffix: str = "",
+    ) -> QueryResult:
+        """v2 路径包装：全链失败时先回退旧缓存，再返回站点失败（B0.6 stale 兜底）。"""
+        try:
+            return self._query_one_v2(target, logical_code, number, year, std_name, part, num_prefix, num_suffix)
+        except AllRoutesExhaustedException as exc:
+            logger.info("查询 [%s] ✗%s", target, exc)
+            stale = self._step_stale_fallback(target, self._core.adapters, self._core.cache)
+            if stale is not None:
+                return stale
+            return QueryResult(
+                standard_number=target,
+                error_message=str(exc),
+                source_site="",
+                result_kind=RESULT_KIND_SITE_FAILED,
+            )
 
     def _query_one_v2(
         self,

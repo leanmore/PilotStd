@@ -435,3 +435,28 @@ Win 是**单文件便携版**：无安装目录、无 UAC 前置、不写注册�
 
 **自更新零提权**：`ui/workers/update_download.py` 在 exe 目录写探测通过后用普通 `open` 启动替换脚本（此前固定 `runas` 提权）；目录不可写时提示换到可写目录（UAC 仅为可选的极端路径）。
 
+
+## Win B0.6 网络底座接线（2026-12-02，v0.252.0）
+
+三态网络状态与离线只读降级（设计：`docs/plans/2026-12-01-win-network-foundation-design.md`；
+架构依据：`docs/plans/2026-12-02-architecture-layer-matrix.md` §四/§八——网络底座全部在 Desktop 层）。
+
+**新增模块（Desktop）**
+
+| 文件 | 职责 |
+|---|---|
+| `pilotstd/platform/network_state.py` | `online/degraded/offline` 三态状态机 + 订阅广播；探测源 Qt `QNetworkInformation` 优先、socket 降级（可注入 probe/clock）；`notify_site_result()` 站点失败反馈（TTL 600s 衰减） |
+| `pilotstd/platform/offline_policy.py` | 纯函数 `decide(action, snapshot, has_cache, use_cache)` → `allow/queue/read_cache_only/reject`；动作 query/download/announce/ocr_download |
+| `pilotstd/platform/offline_queue.py` | 离线下载排队 JSON 持久化（data 目录，500 条上限 / 24h TTL、原子写、坏文件容错） |
+| `pilotstd/ui/runtime/retry_drain.py` | Win retry drain：QTimer 60s → `mgr.download_engine.retry_pending()`；离线暂停、恢复补一次、启动延迟首个 tick（fake timer 可单测） |
+| `pilotstd/ui/widgets/network_banner.py` | 三态横幅控件（黄条列失败站点/原因 + 重试；红条「离线模式（只读）」） |
+| `pilotstd/ui/main_window/parts/_network_ops.py` | 主窗口接线：横幅/状态栏永久标签/5s 周期探测/恢复 Toast/离线排队继续 |
+| `pilotstd/ui/core/handlers/download_offline.py` | 下载离线协调器（策略 + 排队 + 恢复），从 `_download.py` 拆出守 G-010 |
+
+**接线点**：`MainWindow.__init__` → `_setup_network()`（启动后延迟 1.5s 首次探测，避免占启动）；
+`_init_manager()` → `_start_retry_drain()`；`QueryUIHandler.on_query()` 按策略离线只读/拒绝，
+逐条结果上报 `notify_site_result`；`DownloadUIHandler.on_download()` 离线排队、恢复后
+`resume_offline_queue()` 继续；公告检查离线跳过。Core 只提供纯函数（错误分类/策略/缓存回退），
+**不 import Qt/docker**。
+
+> 守护：`tests/gui/test_network_banner.py`、`tests/unit/platform/`、`tests/unit/ui/test_retry_drain.py`。
