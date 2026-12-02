@@ -40,6 +40,9 @@
 | 29 | **投递失败 `error_msg` 含渠道凭据明文**（`notification_log.error_msg` 现存 `https://api.telegram.org/bot<token>/...`、webhook URL `key=`/`corpsecret=` 片段） | 已修复（2026-12-01，v0.242.0） | 落库/正文/应用日志出口统一经 `_redact.redact_secrets` 掩码 bot token / webhook key / corpsecret / access_token / Authorization；主机名/HTTP 码保留可排障；**已泄漏 token 需轮换（安全处置，用户决定时机）**；边界见文末「通知错误文本脱敏边界」 |
 | 30 | **通知 `level` 未落库 / 有失败仍发 info / 标题无对象** | 已修复（2026-12-01，v0.242.0） | v79 给 `notification_log` 加 `level` 列并落真实业务级别；`archive_complete`/`normalize_complete`/`announcement_fetch_complete` 按失败语义升 warning/error（全失败 error）；标题带数量/对象。**历史 level 为迁移保守回填值，不可用于统计断言** |
 | 31 | **历史通知数据口径不可回溯**（`level` 回填、`body` 空/含标题、`event_type` 类别化、`error_msg` 含凭据、`failed_items` 恒 unknown） | 已收口（2026-12-01，v0.245.0，C-01）：**不回填**，只声明口径 + API 只读 `level=` 筛选 | 历史 vs 新数据分界按**版本**（`level` v0.242/v79、`body` 非空 v0.232、正文契约 v0.240、真实 `event_type` v0.237、失败分类 v0.243、脱敏 v0.242）；字段级可信度矩阵 + 只读 SQL 示例见 [30 天证据附录 §11](../ops/2026-12-01-production-notification-30d-evidence.md)；历史行禁止导出 `error_msg`、不可按真实级别/失败类型统计 |
+| 32 | **有效性报告重复 + 级别误报 + 快照语义混乱**（`validity_batch_report` 中间进度与终态同事件聚合，`aggregated_count=2` body 两份；正常"未知→现行"被标 ⚠️ 警告） | 已修复（2026-12-02，v0.254.0） | 删除"每 10 条变更"中间报告，一轮 1 条终态报告；级别按 N-02（无失败 info / 部分失败 warning / 全失败 error），`changed` 不再触发 warning；文案改"本轮"口径；`change_detail` 按标准号去重。见 #9 详述 |
+| 33 | **扫描"无法识别"原因一律误报"文件格式无法识别"**（生产 804 文件/29 未识别中 PDF/DOC/DOCX 实为标准号识别失败） | 已修复（2026-12-02，v0.254.0） | 新增 `scan/filename_classifier.py` 纯函数：格式不支持 / 公告·文号 / 非标准资料 / 缺年份 / 标准号无法识别；`_scan.py` 两条路径共用，`failed_files` 仍只保留 path/reason。见 scan.md 同名章节 |
+| 34 | **有效性变更明细缺标准名称**（`standard_validity` 无名称列；`_std_name` 只查公告表；L2 查询名被丢弃） | 已修复（2026-12-02，v0.254.0，迁移 v82） | 名称回退链 announcement → file_index → download_queue → standards → 本轮 L2；全空展示"（名称未获取）"；`standard_validity.std_name` 增列并四源保守回填（只填空不覆盖）；`check_standard()` L1/L2/L3 回传名称，`update_status()` 补写 |
 
 ---
 
@@ -382,6 +385,25 @@ body-fallback 渠道读 `msg.body` ⇒ 用户只看到标题。
   空正文显示 `—`）；详情弹窗仍展示完整正文。
 - 契约：`tests/test_notification_granularity.py`、`tests/test_notification_body_granularity.py`、
   `web/src/views/NotificationLogsView.test.ts`。
+
+**已改（2026-12-02，v0.254.0 · 有效性/扫描通知颗粒度 + 名称缺口，边界 #32~#34）**
+
+生产复核了两条用户质疑的 Web 通知，定位为三个真实缺陷（证据 `notification_log` id=5368/5370
+与 scan_complete 804/757/29）：
+
+- **有效性报告重复**：`_validity_pipeline._apply_validity_result` 每累计 10 条变更就发一次
+  `validity_batch_report`，与轮次终态报告**同 event_type**，聚合器拼接两条 body
+  （`aggregated_count=2`）→ 后一份重复前一份全部变更。已**删除中间进度通知**，一轮只发 1 条；
+  进度由系统日志（每批 info）+ 任务中心承担（长检查的可观测替代，见 `27` 遗留风险）。
+- **级别误报**：旧实现 `level = warning if (changed>0 or failed>0)`，把"未知→现行/即将实施"的
+  正常状态变化标成 ⚠️ 警告。按 N-02 失败语义改为：`failed==0 → info`、部分失败 `warning`、
+  全部失败 `error`；标题按失败数参数化，无失败使用中性标题；`changed` 不参与级别判定。
+- **快照语义**：文案由"检查总数"改为"本轮检查/本轮变更"，避免把轮次数字误读为库内快照总量。
+- **明细去重与名称**：`change_detail` 按标准号去重并保留顺序；名称回退链见 #34。
+- **扫描原因**：`scan_complete` 的 `failed_files[].reason` 不再一律"文件格式无法识别"，
+  按 `scan/filename_classifier.py` 分类（详见 `docs/architecture/modules/scan.md`）。
+- 契约：`tests/test_validity_notification_granularity.py`、`tests/test_scan_failure_classifier.py`、
+  `tests/test_migrate_v82_validity_std_name.py`。
 
 ---
 

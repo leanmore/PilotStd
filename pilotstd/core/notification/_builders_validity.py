@@ -129,17 +129,48 @@ def _build_standard_first_registered_message(data: dict) -> NotificationMessage:
 # ── 批量检查/公告事件 ──
 
 
+def _dedupe_change_details(change_detail: list[dict]) -> list[dict]:
+    """按标准号去重变更明细，保留首次出现顺序（幂等）。
+
+    为什么构建器也要去重：上游一轮检查理论上每个标准号只记录一次，但历史/并发/重放
+    数据仍可能让同一标准出现两次；通知是最终展示层，**同一标准一行**是用户可读契约。
+    """
+    seen: set[str] = set()
+    deduped: list[dict] = []
+    for item in change_detail:
+        standard = str(item.get("standard", "") or "")
+        if standard and standard in seen:
+            continue
+        if standard:
+            seen.add(standard)
+        deduped.append(item)
+    return deduped
+
+
+def _detail_label(item: dict) -> str:
+    """明细行前缀：`标准号 名称`；名称缺失时追加显式兜底文案，**不得只给裸编号**。"""
+    line = str(item.get("standard", "") or "")
+    name = str(item.get("name", "") or "")
+    line += f" {name}" if name else t("notification.validity.validity_batch_report.body.name_missing")
+    return line
+
+
 def _build_validity_batch_report_message(data: dict) -> NotificationMessage:
     """原 Mixin 方法，现为模块级纯函数。
 
-    模板：检查总数 → 变更/失败统计 → 变更详情 → 失败详情（逐行 "• 标准号 名称 — 原因"）。
+    模板：本轮检查数 → 本轮变更/失败统计 → 变更详情 → 失败详情（逐行 "• 标准号 名称 — 原因"）。
     适配器状态行按 I-01 结论暂不展示（正确数据源为 adapter_mgr.get_all_status()，
     键名 adapter_status，模板不含该行）。
+
+    级别遵循 N-02 失败语义（2026-12-02 **本轮**修订）：`failed==0 → info`、部分失败
+    `→ warning`、全部失败 `→ error`；**`changed>0` 不再升级为 warning**（"有变更"是正常
+    结果，不是失败；生产 id=5368/5370 把正常状态变化误标 ⚠️ 警告即此缺陷）。
+    变更明细按标准号去重并保留顺序，防止重复检查/重复记录导致同一标准出现两行。
     """
-    count = data.get("count", 0)
-    changed = data.get("changed", 0)
-    failed = data.get("failed", 0)
-    # 中间进度通知：无实际数据时不显示统计
+    count = data.get("count", 0) or 0
+    changed = data.get("changed", 0) or 0
+    failed = data.get("failed", 0) or 0
+    # 中间进度通知已删除（本函数保留兼容分支：无实际数据时显示"开始"）
     if count == 0 and changed == 0 and failed == 0:
         return NotificationMessage(
             title=t("notification.validity.validity_batch_report.title.start"),
@@ -154,15 +185,13 @@ def _build_validity_batch_report_message(data: dict) -> NotificationMessage:
             text=t("notification.validity.validity_batch_report.body.changed_failed").format(c=changed, f=failed)
         ),
     ]
-    change_detail = data.get("change_detail") or []
+    raw_change_detail = data.get("change_detail") or []
+    change_detail = _dedupe_change_details(raw_change_detail)
     if change_detail:
         blocks.append(TextBlock(text=t("notification.validity.validity_batch_report.body.change_header")))
         lines = []
         for cd in change_detail:
-            line = cd.get("standard", "")
-            name = cd.get("name", "")
-            if name:
-                line += f" {name}"
+            line = _detail_label(cd)
             reason = cd.get("reason", "")
             if reason:
                 line += t("notification.validity.validity_batch_report.body.change_reason").format(r=reason)
@@ -179,19 +208,22 @@ def _build_validity_batch_report_message(data: dict) -> NotificationMessage:
         blocks.append(TextBlock(text=t("notification.validity.validity_batch_report.body.failed_header")))
         lines = []
         for fd in failed_detail:
-            line = fd.get("standard", "")
-            name = fd.get("name", "")
-            if name:
-                line += f" {name}"
+            line = _detail_label(fd)
             error = (fd.get("error") or "")[:100]
             if error:
                 line += t("notification.validity.validity_batch_report.body.failed_error").format(e=error)
             lines.append(t("notification.validity.validity_batch_report.body.item").format(s=line))
         blocks.append(TextBlock(text="\n".join(lines)))
-    # 有变更或失败时升级为
-    level = "warning" if (changed > 0 or failed > 0) else "info"
+    # N-02 失败语义：全失败为错误级 / 部分失败为警告级 / 无失败为信息级（变更数不参与级别判定）
+    all_failed = count > 0 and failed >= count and changed == 0
+    level = "error" if all_failed else ("warning" if failed > 0 else "info")
+    title_key = (
+        "notification.validity.validity_batch_report.title.failed"
+        if failed > 0
+        else "notification.validity.validity_batch_report.title"
+    )
     return NotificationMessage(
-        title=t("notification.validity.validity_batch_report.title"),
+        title=t(title_key).format(failed=failed),
         blocks=blocks,
         level=level,
         event_type="validity_batch_report",

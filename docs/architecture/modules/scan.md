@@ -126,3 +126,22 @@ pilotstd/scan/
   （与 Web 扫描端点「不写 file_index」口径一致）；
 - **回归**：`tests/gui/test_scan_input_tolerance_and_state.py`（混输单文件扫描 + 扫描后
   file_index 无记录）、`tests/unit/scan/parser/test_tolerant_input.py`。
+
+## 未识别文件原因分类（2026-12-02，v0.254.0，Defect-2）
+
+新增 `pilotstd/scan/filename_classifier.py`（**纯函数，无 IO/DB**）：扫描"未识别文件"的原因
+不再是 UI/manager 里硬编码的"文件格式无法识别"，而是按以下顺序给出稳定原因码并映射三语文案：
+
+1. 扩展名不在 `scan.extensions` → `unsupported_extension`（文件格式不支持）；
+2. 含公告/文号特征（`〔2024〕`、`第N号`、公告/通知/指导意见/办法）→ `announcement_document`；
+3. 含资料词（对照表/手册/目录/资料/汇编/指南）且无「代号+编号」→ `non_standard_material`；
+4. 含「代号+编号」但缺 4 位年份（`TSG 21 固定式压力容器…`）→ `missing_year`；
+5. 其余 → `unrecognized_standard_number`（标准号无法识别，**不再冒充格式问题**）。
+
+`pilotstd/manager/facade/_scan.py` 的 `scan_directory` / `scan_directory_stream` 通过
+`ScanHandler._failed_files_with_reasons()` 共用本分类器；`failed_files` 仍只保留
+`{path, reason}` 契约。生产取证（804 文件 / 757 成功 / 29 无法识别）中 PDF/DOC/DOCX 的
+"文件格式无法识别"即此前的误报。
+
+**回归**：`tests/test_scan_failure_classifier.py`（生产 10 文件表驱动 + 两条扫描路径集成）。
+

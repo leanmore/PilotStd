@@ -14,6 +14,10 @@ from pilotstd.core.validity_checker import (
     _sample_due_standards,
     run_validity_check,
 )
+from pilotstd.core.validity_checker_support import (
+    name_says_abolished,
+    read_cached_announcement_status,
+)
 
 # ════════════════════════════════════════════════════════════════════
 # 辅助：构造带 __getitem__ 的 mock fetchone/fetchall 返回值
@@ -60,12 +64,13 @@ class TestInitAndEnsureColumn(unittest.TestCase):
     """覆盖 __init__ 中的 _ensure_last_changed_at_column 三种分支。"""
 
     def test_table_exists_with_column(self):
-        """表已存在且已有 last_changed_at 列 → 不执行 ALTER。"""
+        """表已存在且已有 last_changed_at / std_name 列 → 不执行 ALTER。"""
         mock_db = MagicMock()
         mock_db.fetchall.return_value = _rows(
             {"name": "id"},
             {"name": "standard_number"},
             {"name": "last_changed_at"},
+            {"name": "std_name"},
         )
         checker = ValidityChecker(mock_db)
         mock_db.fetchall.assert_called_once()
@@ -73,7 +78,7 @@ class TestInitAndEnsureColumn(unittest.TestCase):
         self.assertIsNotNone(checker)
 
     def test_table_exists_without_column(self):
-        """表已存在但缺少 last_changed_at 列 → 执行 ALTER TABLE + UPDATE。"""
+        """表已存在但缺少 last_changed_at / std_name 列 → 幂等 ALTER（+ last_changed_at 回填）。"""
         mock_db = MagicMock()
         mock_db.fetchall.return_value = _rows(
             {"name": "id"},
@@ -81,11 +86,14 @@ class TestInitAndEnsureColumn(unittest.TestCase):
         )
         checker = ValidityChecker(mock_db)
         mock_db.fetchall.assert_called_once()
-        self.assertEqual(mock_db.execute.call_count, 2)
+        # 3 条：ALTER last_changed_at、UPDATE 回填、ALTER std_name（v82 兜底）
+        self.assertEqual(mock_db.execute.call_count, 3)
         first_sql = mock_db.execute.call_args_list[0][0][0]
         self.assertIn("ALTER TABLE", first_sql)
         second_sql = mock_db.execute.call_args_list[1][0][0]
         self.assertIn("UPDATE", second_sql)
+        third_sql = mock_db.execute.call_args_list[2][0][0]
+        self.assertIn("std_name", third_sql)
         self.assertIsNotNone(checker)
 
     def test_pragma_raises_exception(self):
@@ -612,36 +620,34 @@ class TestStatusHelpers(unittest.TestCase):
         self.checker = ValidityChecker.__new__(ValidityChecker)
 
     def test_name_fei_zhi(self):
-        self.assertTrue(self.checker._name_says_abolished("关于废止某某标准"))
+        self.assertTrue(name_says_abolished("关于废止某某标准"))
 
     def test_name_zuo_fei(self):
-        self.assertTrue(self.checker._name_says_abolished("某某标准 已作废"))
+        self.assertTrue(name_says_abolished("某某标准 已作废"))
 
     def test_name_bei_dai_ti(self):
-        self.assertTrue(self.checker._name_says_abolished("被代替 GB/T 12345"))
+        self.assertTrue(name_says_abolished("被代替 GB/T 12345"))
 
     def test_name_english_keywords(self):
         for name in ("Standard (abolished)", "Withdrawn standard", "OBSOLETE STANDARD"):
-            self.assertTrue(self.checker._name_says_abolished(name), name)
+            self.assertTrue(name_says_abolished(name), name)
 
     def test_normal_name_is_not_abolished(self):
-        self.assertFalse(self.checker._name_says_abolished("国家标准"))
-        self.assertFalse(self.checker._name_says_abolished(""))
-        self.assertFalse(self.checker._name_says_abolished(None))
+        self.assertFalse(name_says_abolished("国家标准"))
+        self.assertFalse(name_says_abolished(""))
+        self.assertFalse(name_says_abolished(None))
 
     def test_cached_status_reads_json(self):
         db = _MakeDB()
         db.rows["announcement_match"] = _row(
             result_json=json.dumps({"status": Status.SUPERSEDED.value})
         )
-        checker = ValidityChecker(db)
-        self.assertEqual(checker._cached_announcement_status("GB/T 1"), Status.SUPERSEDED.value)
+        self.assertEqual(read_cached_announcement_status(db, "GB/T 1"), Status.SUPERSEDED.value)
 
     def test_cached_status_invalid_json_returns_empty(self):
         db = _MakeDB()
         db.rows["announcement_match"] = _row(result_json="{not-json")
-        checker = ValidityChecker(db)
-        self.assertEqual(checker._cached_announcement_status("GB/T 1"), "")
+        self.assertEqual(read_cached_announcement_status(db, "GB/T 1"), "")
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -775,8 +781,12 @@ class TestProcessValidityBatch(unittest.TestCase):
             {"standard_number": "GB/T 1", "error": "boom"},
         )
 
-    def test_batch_notification_at_10_changes(self):
-        """每累计 10 条变更 → 发送 validity_batch_report，数字为真实进度（P1-02）。"""
+    def test_no_intermediate_batch_report(self):
+        """每累计 10 条变更**不得**再发中间 validity_batch_report（Defect-1）。
+
+        生产 id=5368/5370：中间进度与最终报告同为 `validity_batch_report`，聚合后 body
+        拼接出两份报告、后一份重复前一份全部变更。进度可观测性改由系统日志承担。
+        """
         mock_checker = MagicMock()
         mock_checker.check_standard.return_value = {
             "status": Status.WITHDRAWN_NORMALIZED.value,
@@ -785,14 +795,13 @@ class TestProcessValidityBatch(unittest.TestCase):
         self.mock_db.fetchone.return_value = _row(status=Status.ACTIVE.value)
 
         candidates = [f"GB/T {i}" for i in range(12)]
-        _process_validity_batch(candidates, mock_checker, self.mock_db, self.mock_notif, 50, 0)
+        _, _, _, change_detail = _process_validity_batch(
+            candidates, mock_checker, self.mock_db, self.mock_notif, 50, 0
+        )
+        # 中间阶段只允许逐条失败通知（validity_standard_failed），不得有批次报告
         batch_calls = [c for c in self.mock_notif.send_event.call_args_list if c[0][0] == "validity_batch_report"]
-        self.assertGreaterEqual(len(batch_calls), 1)
-        payload = batch_calls[0][0][1]
-        self.assertEqual(payload["count"], 10)
-        self.assertEqual(payload["changed"], 10)
-        self.assertEqual(payload["failed"], 0)
-        self.assertEqual(len(payload["change_detail"]), 10)
+        self.assertEqual(batch_calls, [], "中间进度不应发送 validity_batch_report")
+        self.assertEqual(len(change_detail), 12)
 
     def test_no_notification_mgr(self):
         mock_checker = MagicMock()

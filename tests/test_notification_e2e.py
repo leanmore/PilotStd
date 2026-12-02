@@ -219,7 +219,15 @@ TRIGGER_KEYS: dict[str, set[str]] = {
         "new_standard_name",
     },
     "standard_first_registered": {"standard_number", "standards", "name", "detail_url", "elapsed_ms"},
-    "validity_batch_report": {"count", "changed", "failed", "adapters", "change_detail", "adapter_status"},
+    "validity_batch_report": {
+        "count",
+        "changed",
+        "failed",
+        "adapters",
+        "change_detail",
+        "failed_detail",
+        "adapter_status",
+    },
     "validity_round_summary": {
         "total_checks",
         "total_changes",

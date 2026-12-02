@@ -1,7 +1,7 @@
 # 18 · 全表 Schema 与迁移清单
 
 > 来源：`C:\Temp\pilotstd_live_logs\prebatch.bak` 的 `sqlite_master` / `PRAGMA table_info`，2026-11-07 只读实测。
-> 当前 schema **v81**；迁移可解析业务表 **47 张**；SQLite 实测业务表 **49 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **37 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
+> 当前 schema **v82**；迁移可解析业务表 **47 张**；SQLite 实测业务表 **49 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **38 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
 
 ## 一、表清单（历史快照 41 个表，非现行；当前口径见上文）
 
@@ -38,7 +38,7 @@
 | 29 | `query_metrics` | id:INTEGER<br>batch_id:TEXT<br>metric_key:TEXT<br>metric_value:INTEGER<br>recorded_at:TEXT |
 | 30 | `scheduler_lock` | id:INTEGER<br>pid:INTEGER<br>started_at:TEXT<br>heartbeat_at:TEXT |
 | 31 | `standard_info_cache` | id:INTEGER<br>standard_number:TEXT<br>source_site:TEXT<br>result_json:TEXT<br>cached_at:TEXT<br>source:TEXT<br>status_history:TEXT<br>source_version:TEXT<br>data_state:TEXT<br>last_accessed_at:TEXT |
-| 32 | `standard_validity` | id:INTEGER<br>standard_number:TEXT<br>status:TEXT<br>last_checked_at:TEXT<br>next_check_at:TEXT<br>last_status:TEXT<br>last_status_updated_at:TEXT<br>check_count:INTEGER<br>created_at:TEXT<br>updated_at:TEXT<br>source_version:TEXT<br>data_state:TEXT<br>last_accessed_at:TEXT<br>last_changed_at:TEXT |
+| 32 | `standard_validity` | id:INTEGER<br>standard_number:TEXT<br>status:TEXT<br>last_checked_at:TEXT<br>next_check_at:TEXT<br>last_status:TEXT<br>last_status_updated_at:TEXT<br>check_count:INTEGER<br>created_at:TEXT<br>updated_at:TEXT<br>source_version:TEXT<br>data_state:TEXT<br>last_accessed_at:TEXT<br>last_changed_at:TEXT<br>std_name:TEXT |
 | 33 | `standards` | id:INTEGER<br>sha256:TEXT<br>code:TEXT<br>name:TEXT<br>size:INTEGER<br>scan_status:TEXT<br>local_path:TEXT<br>created_at:DATETIME<br>updated_at:DATETIME |
 | 34 | `task_execution_history` | id:INTEGER<br>task_name:TEXT<br>status:TEXT<br>error_message:TEXT<br>started_at:TEXT<br>finished_at:TEXT<br>duration_ms:INTEGER<br>created_at:TEXT |
 | 35 | `task_queue` | id:INTEGER<br>task_id:TEXT<br>task_type:TEXT<br>status:TEXT<br>total_items:INTEGER<br>completed_items:INTEGER<br>failed_items:INTEGER<br>created_at:TEXT<br>updated_at:TEXT<br>result_json:TEXT<br>error_log:TEXT<br>retry_count:INTEGER<br>max_retries:INTEGER<br>timeout_seconds:INTEGER<br>started_at:TEXT<br>finished_at:TEXT<br>priority:INTEGER<br>queue_name:TEXT |
@@ -65,7 +65,7 @@
 
 > 裁决：P2-01 选 B——**不删列**，只标 deprecated；删列需 v77 迁移 + 维护窗口，未来确认“永久废弃”再评估。
 
-## 二、迁移模块（36 个文件 / 80 个版本）
+## 二、迁移模块（38 个文件 / 81 个版本）
 
 | # | 文件 | 注册版本 | 说明 |
 |---|---|---|---|
@@ -106,12 +106,13 @@
 | 35 | `_migrate_v79_notification_log_level.py` | 79 | v79：notification_log 补 `level` 列（TEXT NOT NULL DEFAULT 'info'）+ 历史行保守回填（N-01 通知业务级别落库）。 |
 | 36 | `_migrate_v80_pipeline_items.py` | 80 | v80：建 `pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（stage/stage_started_at/stage_finished_at）并按 status 回填。 |
 | 37 | `_migrate_v81_task_chain_metrics.py` | 81 | v81：`task_execution_history` 放宽 status CHECK（partial/failed）并补 reason_code/summary/四计数；`pipeline_runs` 补 stage_metrics/outcome/finished_at/trigger（历史行保持 NULL/空，不伪造）。 |
+| 38 | `_migrate_v82_validity_std_name.py` | 82 | v82：`standard_validity` 增 `std_name TEXT NOT NULL DEFAULT ''` + 从 announcement_record/file_index/download_queue/standards 保守回填（只填空、不覆盖非空；幂等）。 |
 
 ## 三、迁移链要点
 
 - `_schema_version` 记录 `version` + `checksum`；迁移函数源码受 P-106 约束，不可改已执行迁移。
 - 迁移文件不是“一版一个文件”：`_migrate_v16_v49.py` 一个文件注册了多个版本；按版本号看，不按文件数看。
-- 最近八项：v74 validity 畸形键修复；v75 选中文件检查队列；v76 检查病历；v77 下载能力三表；v78 任务执行可观测性；v79 通知日志 level 列（N-01）；v80 管道逐条状态子表 + 收藏链阶段列；v81 任务链路指标（执行历史维度 + 管道阶段指标）。
+- 最近九项：v74 validity 畸形键修复；v75 选中文件检查队列；v76 检查病历；v77 下载能力三表；v78 任务执行可观测性；v79 通知日志 level 列（N-01）；v80 管道逐条状态子表 + 收藏链阶段列；v81 任务链路指标（执行历史维度 + 管道阶段指标）；v82 `standard_validity.std_name` + 四源保守回填（有效性通知名称缺口）。
 - 新增迁移必须带幂等/断言/回滚说明；生产执行前先 dry-run + 备份。
 
 ## 四、与文档的关系

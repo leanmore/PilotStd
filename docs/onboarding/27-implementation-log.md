@@ -2360,6 +2360,50 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   行 tooltip 呈现（不新开窗口）；解析器容错是共享层变更，Web 扫描/公告附件同链路受益，
   语义不变仅扩大可识别文件名集合。
 
+## 2026-12-02 Web 通知颗粒度修复（fix(notification)/fix(scan)，v0.254.0，分支 `fix/web-notification-granularity`）
+
+生产反馈的两条 Web 通知（有效性报告"有没有问题"、扫描"无法识别"原因可疑）定位为 3+1 个缺陷，
+同批收敛（通知级别语义 N-02、schema v82、名称缺口）：
+
+1. **有效性批量报告重复 + 级别误报 + 快照语义（Defect-1）**
+   - 根因：`_validity_pipeline._apply_validity_result` 每累计 10 条变更发一次
+     `validity_batch_report`；与 `run_validity_check` 的终态报告**同 event_type**，聚合器
+     `_send_merged` 拼接两条 body（生产 id=5368/5370 `aggregated_count=2`，后一份重复前一份
+     全部变更明细）。
+   - 修法：删除中间进度通知（一轮只发 1 条终态报告）；长检查进度改为每批 info 系统日志
+     （任务中心/日志是唯一过程可观测出口）。
+   - 级别：`failed==0 → info`、部分失败 `warning`、全部失败 `error`（N-02）；`changed>0`
+     不再升级警告；标题按失败数参数化，无失败用中性标题；文案改"本轮检查/本轮变更"。
+   - `change_detail` 按标准号去重并保留顺序（pipeline + builder 双保险，防重复检查/重放）。
+2. **扫描"无法识别"原因误报（Defect-2）**
+   - 根因：`manager/facade/_scan.py` 两条路径把 `failed_files[].reason` 硬编码为
+     "文件格式无法识别"（生产 804/757/29 中 PDF/DOC/DOCX 实为标准号识别失败）。
+   - 修法：新增 `pilotstd/scan/filename_classifier.py` 纯函数（格式不支持 / 公告·文号 /
+     非标准资料 / 缺年份 / 标准号无法识别）；`ScanHandler._failed_files_with_reasons()` 两条
+     扫描路径共用，`failed_files` 仍只保留 `{path, reason}`；去重文件不再误入失败列表。
+3. **变更明细缺名称（Defect-3/4A）**
+   - 根因：`_std_name` 只查 `announcement_record`；L2 查询结果名称被丢弃；`standard_validity`
+     无名称列。
+   - 修法：名称回退链 `announcement_record → file_index → download_queue → standards →
+     本轮 L2 结果`；构建器名称缺失时显示 i18n"（名称未获取）"；`check_standard()` L1/L2/L3
+     回传名称，`update_status()` 补写 `standard_validity.std_name`。
+4. **名称持久化（Defect-4B，迁移 v82）**
+   - `_migrate_v82_validity_std_name.py`：`standard_validity` 增
+     `std_name TEXT NOT NULL DEFAULT ''` + 四源保守回填（**只填空、不覆盖已有非空、幂等**）；
+     `CURRENT_SCHEMA_VERSION` 81 → 82。
+   - 观测：本轮汇总日志带 `name_missing` 计数；不新增 API。
+- **测试**：新增 `tests/test_validity_notification_granularity.py`（级别矩阵/去重/名称兜底/
+  聚合 body 不重复/单轮单条）、`tests/test_scan_failure_classifier.py`（生产 10 文件表驱动 +
+  两条扫描路径）、`tests/test_migrate_v82_validity_std_name.py`（列/四源回填/不覆盖/幂等）；
+  更新 `tests/test_validity_checker_full.py`（中间进度不发送）、构建器快照与 e2e 触发键。
+- **门禁**：ruff/mypy + `check_all.sh --fast --guards --local` / `--ci` 全绿（G-010/G-012/
+  G-013/G-031 双映射/G-047/G-048/G-052）。
+- **遗留/风险**：①中间进度通知删除后，长有效性检查的过程可观测性只剩系统日志（每批一条）
+  与任务中心，Web 通知侧不再有过程消息——若需要 UI 进度，应在任务中心补（不开新 event）；
+  ②名称回退链对每条变更做最多 4 次查询（仅变更条目、非全量），极端大批量变更时仍有
+  线性查询成本；③生产 146 行四源全空的标准仍显示"（名称未获取）"，需人工补名或后续数据修复；
+  ④扫描分类只依据文件名（不读内容），"标准号无法识别"仍是兜底桶。
+
 ### v0.253.0 Win B2 聚合搜索窗口 + 名称入口闭环（2026-12-02）
 
 - **依据**：`docs/plans/2026-12-02-architecture-layer-matrix.md`（三层边界：Core 不反向依赖宿主、

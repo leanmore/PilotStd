@@ -38,6 +38,7 @@ class TestValidityChecker(unittest.TestCase):
     next_check_at TEXT,
     last_status TEXT,
     last_status_updated_at TEXT,
+    std_name TEXT NOT NULL DEFAULT '',
     check_count INTEGER DEFAULT 0,
     created_at TEXT DEFAULT 'CURRENT_TIMESTAMP',
     updated_at TEXT DEFAULT 'CURRENT_TIMESTAMP',

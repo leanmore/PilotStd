@@ -2,7 +2,6 @@
 # 标准时效性检查模块 — 跟踪标准现行/废止状态变更
 # 1:本地公告缓存表2:网络适配器查询3:历史状态对比
 
-import json
 import logging
 import random
 from datetime import datetime, timedelta, timezone
@@ -10,6 +9,7 @@ from typing import Any, Optional
 
 from pilotstd.core.time_utils import iso_now
 
+from . import validity_checker_support as _vcs
 from .db import Database
 from .status import ABOLISHED_STATUSES_WITH_EXPIRED, Status, normalize_status
 
@@ -29,19 +29,10 @@ class ValidityChecker:
 
     def __init__(self, db: Database):
         self._db = db
-        self._ensure_last_changed_at_column()
-
-    def _ensure_last_changed_at_column(self) -> None:
-        """确保 standard_validity 表存在 last_changed_at 字段（首次启动自动迁移）。"""
         try:
-            cols = self._db.fetchall("PRAGMA table_info(standard_validity)")
-            col_names = [c["name"] for c in cols]
-            if "last_changed_at" not in col_names:
-                self._db.execute("ALTER TABLE standard_validity ADD COLUMN last_changed_at TEXT")
-                self._db.execute("UPDATE standard_validity SET last_changed_at = updated_at")
-                logger.info("standard_validity 表已添加 last_changed_at 字段并回填")
-        except Exception as e:
-            logger.warning("last_changed_at 迁移跳过: %s", e)
+            _vcs.ensure_standard_validity_columns(db)
+        except Exception as e:  # noqa: BLE001 — 列探测失败不得阻断检查器可用性
+            logger.warning("last_changed_at/std_name 列兼容检查跳过: %s", e)
 
     # ── 注册新标准 ──────────────────────────────────────────────
 
@@ -112,10 +103,14 @@ class ValidityChecker:
         new_standard_name: str = "",
         new_standard_implementation_date: str = "",
         evidence: str = "L3",
+        standard_name: str = "",
     ) -> None:
         """更新标准时效性状态，设置下次检查时间=now + total_weeks*7 天。
         状态变更时同步更新 last_changed_at，未变化时仅更新 updated_at。
         evidence 标记结论来源（L1/L2/L3），决定是否允许搬文件等副作用。
+        `standard_name` 非空时补写 `standard_validity.std_name`（v82 新增列）：
+        **只填空、不覆盖已有非空**——名称是展示元信息，旧名可能是人工修正过的，
+        新查询名不保证更优（口径由 `tests/test_migrate_v82_validity_std_name.py` 锁定）。
         """
         now = datetime.now(timezone.utc)
         now_iso = now.isoformat()
@@ -130,7 +125,7 @@ class ValidityChecker:
         status_changed = bool(row and row["status"] != new_status)
         # 并行期：被代替标准在新标准实施日前仍可用，先只标记/通知，不搬文件。
         # 并行期结束后即使 status 没再变化，也要允许补搬（所以不要求 status_changed）。
-        parallel = self._parallel_period_active(new_standard, new_standard_implementation_date)
+        parallel = _vcs.parallel_period_active(new_standard, new_standard_implementation_date, logger)
         should_move = (
             bool(row)
             and new_status in ABOLISHED_STATUSES_WITH_EXPIRED
@@ -151,8 +146,10 @@ class ValidityChecker:
             except Exception as e:
                 logger.warning("过期移出通知发送失败: %s, error=%s", standard_number, e)  # i18n-allow: 内部日志
         if not row:
-            self._insert_first_observation(standard_number, new_status, now_iso, next_check)
+            self._insert_first_observation(standard_number, new_status, now_iso, next_check, standard_name)
             return
+        # 名称补写（不覆盖已有非空）：即便状态未变，也能在首次拿到名称后落库。
+        _vcs.write_std_name(self._db, standard_number, standard_name)
         if not status_changed:
             # 历史遗留行：last_status 为空时补写当前状态（一次性回填，之后不再改动）
             self._db.execute(
@@ -169,7 +166,13 @@ class ValidityChecker:
             (new_status, now_iso, next_check, row["status"], now_iso, now_iso, now_iso, standard_number),
         )
         self._notify_status_changed(
-            notification_mgr, standard_number, new_status, row["status"], new_standard, new_standard_name
+            notification_mgr,
+            standard_number,
+            new_status,
+            row["status"],
+            new_standard,
+            new_standard_name,
+            resolved_name=standard_name,
         )
         if new_status in ABOLISHED_STATUSES_WITH_EXPIRED and not should_move:
             reason = "parallel period" if parallel else "evidence/auto_move_expired disabled"
@@ -181,27 +184,32 @@ class ValidityChecker:
                 standard_number,
             )
 
-
-    def _insert_first_observation(self, standard_number: str, new_status: str, now_iso: str, next_check: str) -> None:
+    def _insert_first_observation(
+        self,
+        standard_number: str,
+        new_status: str,
+        now_iso: str,
+        next_check: str,
+        standard_name: str = "",
+    ) -> None:
         """首次观测入库：`last_status` 一并初始化为本次状态（U-1 根因：否则该列恒空）。"""
         self._db.execute(
             f"INSERT INTO {_TABLE} (standard_number, status, last_status, last_status_updated_at, "
-            "last_checked_at, next_check_at, last_changed_at, check_count, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
-            (standard_number, new_status, new_status, now_iso, now_iso, next_check, now_iso, now_iso, now_iso),
+            "last_checked_at, next_check_at, last_changed_at, check_count, created_at, updated_at, std_name) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)",
+            (
+                standard_number,
+                new_status,
+                new_status,
+                now_iso,
+                now_iso,
+                next_check,
+                now_iso,
+                now_iso,
+                now_iso,
+                standard_name,
+            ),
         )
-
-    @staticmethod
-    def _parallel_period_active(new_standard: str, implementation_date: str) -> bool:
-        """新标准实施日前视为并行期；缺日期/解析失败时不阻塞搬移。"""
-        if not new_standard or not implementation_date:
-            return False
-        try:
-            impl = datetime.fromisoformat(str(implementation_date)[:10]).date()
-        except (ValueError, TypeError) as exc:
-            logger.warning("parallel period date invalid: %s (%s)", implementation_date, exc)
-            return False
-        return impl > datetime.now(timezone.utc).date()
 
     def _move_files_before_abandon(self, standard_number: str, new_status: str) -> bool:
         """搬文件成功返回 True；失败返回 False（调用方放弃写废止状态）。"""
@@ -229,21 +237,19 @@ class ValidityChecker:
         old_status: str,
         new_standard: str,
         new_standard_name: str,
+        resolved_name: str = "",
     ) -> None:
-        """发送状态变更通知（废止并入本事件，用 is_expired 区分）。"""
+        """发送状态变更通知（废止并入本事件，用 is_expired 区分）。
+
+        `resolved_name` 为本轮回退链解析名（Defect-3/4A）：非空即用，避免"单条变更通知
+        也只有裸标准号"；为空时再查公告记录（保持旧行为）。
+        """
         if not notification_mgr:
             return
         try:
-            standard_name = ""
-            try:
-                name_row = self._db.fetchone(
-                    "SELECT std_name FROM announcement_record WHERE standard_number=? LIMIT 1",
-                    (standard_number,),
-                )
-                if name_row and "std_name" in name_row.keys():
-                    standard_name = str(name_row["std_name"] or "")
-            except (KeyError, IndexError, TypeError):
-                standard_name = ""
+            standard_name = str(resolved_name or "") or _vcs.lookup_announcement_name(
+                self._db, standard_number, logger
+            )
             payload = {
                 "standard_number": standard_number,
                 "old_status": old_status,
@@ -439,131 +445,115 @@ class ValidityChecker:
         L2 — 查适配器实时查询（需传 query_engine）
         L3 — 对比历史状态记录
 
-        返回: {"status": str, "previous": str|None} 或 None（查询失败）
+        返回: {"status": str, "previous": str|None, "standard_name"?: str} 或 None（查询失败）。
+        名称字段（2026-12-02 名称缺口修复）在 L1/L2/L3 命中时均回传，供通知展示。
         """
-        # ──1:公告缓存表（只信“否定”，不信“肯定”，且不阻断 L2）──
+        l1_result = self._check_l1(standard_number)
+        if l1_result is not None:
+            return l1_result
+        if query_engine:
+            l2_result = self._check_l2(standard_number, query_engine)
+            if l2_result is not None:
+                return l2_result
+        return self._check_l3(standard_number)
+
+    def _check_l1(self, standard_number: str) -> Optional[dict[str, Optional[str]]]:
+        """L1：公告缓存（只信"否定"，不信"肯定"，且不阻断 L2）。"""
         try:
-            # 1a. 优先读 `matcher` 已算好的结构化状态（被代替/现行/即将实施）
-            cached = normalize_status(self._cached_announcement_status(standard_number))
-            if cached in ABOLISHED_STATUSES_WITH_EXPIRED:
-                info: dict[str, Optional[str]] = {
-                    "status": cached,
-                    "previous": None,
-                    "evidence": "L1",
-                }
-                info.update(self._replacement_info(standard_number))
-                return info
-            # 1b. 名称关键词只作为“废止”的正证据；不再把“公告里出现过”当成现行证据，
-            #     否则适配器（L2）永远看不到真实状态（2026-11-04 实测：适配器调用 0 次）。
+            # 公告名称一次取出：既用于"废止"关键词判定，也回传给调用方（名称缺口修复）
             row = self._db.fetchone(
                 # i18n-allow: SQL 里匹配中文关键词“修改单”
                 "SELECT std_name FROM announcement_record"
                 " WHERE standard_number=? AND COALESCE(std_name,'') NOT LIKE '%修改单%' LIMIT 1",
                 (standard_number,),
             )
-            if row and self._name_says_abolished(str(row.get("std_name") or "")):
+            cached_name = str(_vcs.row_get(row, "std_name") or "") if row else ""
+            # 1a. 优先读 `matcher` 已算好的结构化状态（被代替/现行/即将实施）
+            cached = normalize_status(_vcs.read_cached_announcement_status(self._db, standard_number, logger))
+            if cached in ABOLISHED_STATUSES_WITH_EXPIRED:
+                info: dict[str, Optional[str]] = {
+                    "status": cached,
+                    "previous": None,
+                    "evidence": "L1",
+                }
+                if cached_name:
+                    info["standard_name"] = cached_name
+                info.update(self._replacement_info(standard_number))
+                return info
+            # 1b. 名称关键词只作为"废止"的正证据；不再把"公告里出现过"当成现行证据，
+            #     否则适配器（L2）永远看不到真实状态（2026-11-04 实测：适配器调用 0 次）。
+            if cached_name and _vcs.name_says_abolished(cached_name):
                 info = {
                     "status": Status.WITHDRAWN_NORMALIZED.value,
                     "previous": None,
                     "evidence": "L1",
+                    "standard_name": cached_name,
                 }
                 info.update(self._replacement_info(standard_number))
                 return info
         except Exception:
             logger.exception("查询公告缓存失败: %s", standard_number)  # i18n-allow: 内部日志
+        return None
 
-        # ──2:适配器实时查询──
-        if query_engine:
-            try:
-                from ..core.std_utils import parse_std_number
+    def _check_l2(
+        self, standard_number: str, query_engine: Any
+    ) -> Optional[dict[str, Optional[str]]]:
+        """L2：适配器实时查询；失败返回明确 `query_failed`（不回落到 L3 冒充正常）。"""
+        try:
+            from ..core.std_utils import parse_std_number
 
-                parsed = parse_std_number(standard_number)
-                if parsed:
-                    results = query_engine.query_standards(
-                        [(parsed["code"], parsed["number"], parsed.get("year", 0), "", None, "")]
-                    )
-                    if results and results[0].is_found():
-                        info = {
-                            "status": results[0].status or Status.ACTIVE.value,
-                            "previous": None,
-                            "evidence": "L2",
-                        }
-                        info.update(self._replacement_info(standard_number))
-                        return info
-            except Exception as e:
-                # 在线查询失败：明确标本轮失败，保留旧状态并等下轮重试；
-                # 不再静默回落到 L3 冒充“本轮检查正常”。
-                logger.warning("online validity query failed for %s: %s", standard_number, e)
-                return {
-                    "status": "",
-                    "previous": None,
-                    "evidence": "L2",
-                    "query_failed": str(e),
-                }
+            parsed = parse_std_number(standard_number)
+            if parsed:
+                results = query_engine.query_standards(
+                    [(parsed["code"], parsed["number"], parsed.get("year", 0), "", None, "")]
+                )
+                if results and results[0].is_found():
+                    info: dict[str, Optional[str]] = {
+                        "status": results[0].status or Status.ACTIVE.value,
+                        "previous": None,
+                        "evidence": "L2",
+                    }
+                    # 名称缺口修复（Defect-4）：L2 命中结果自带标准名称，此前被丢弃。
+                    l2_name = str(getattr(results[0], "standard_name", "") or "").strip()
+                    if l2_name:
+                        info["standard_name"] = l2_name
+                    info.update(self._replacement_info(standard_number))
+                    return info
+        except Exception as e:
+            # 在线查询失败：明确标本轮失败，保留旧状态并等下轮重试。
+            logger.warning("online validity query failed for %s: %s", standard_number, e)
+            return {
+                "status": "",
+                "previous": None,
+                "evidence": "L2",
+                "query_failed": str(e),
+            }
+        return None
 
-        # ──3:历史状态对比──
+    def _check_l3(self, standard_number: str) -> Optional[dict[str, Optional[str]]]:
+        """L3：历史状态对比（v82 起名称列可用，历史行可能为空）。"""
         row = self._db.fetchone(
-            f"SELECT status, last_status FROM {_TABLE} WHERE standard_number=?",
+            f"SELECT status, last_status, std_name FROM {_TABLE} WHERE standard_number=?",
             (standard_number,),
         )
-        if row:
-            info = {
-                "status": row["status"],
-                "previous": row["last_status"],
-                "evidence": "L3",
-            }
-            info.update(self._replacement_info(standard_number))
-            return info
-
-        return None
+        if not row:
+            return None
+        info: dict[str, Optional[str]] = {
+            "status": row["status"],
+            "previous": row["last_status"],
+            "evidence": "L3",
+        }
+        l3_name = str(_vcs.row_get(row, "std_name") or "").strip()
+        if l3_name:
+            info["standard_name"] = l3_name
+        info.update(self._replacement_info(standard_number))
+        return info
 
     def _replacement_info(self, standard_number: str) -> dict[str, str]:
         """查替代标准（实现见 validity_replacement.replacement_info）。"""
         from .validity_replacement import replacement_info
 
         return replacement_info(self._db, standard_number)
-
-    def _cached_announcement_status(self, standard_number: str) -> str:
-        """读 `announcement_match.result_json.status`（matcher 计算的结构化状态）。
-
-        这是公告侧唯一的权威状态来源；`announcement_record` 没有公告类型/状态列，
-        只靠名称关键词无法判断“废止”（2026-11-04 审计结论）。
-        """
-        row = None
-        try:
-            row = self._db.fetchone(
-                "SELECT result_json FROM announcement_match"
-                " WHERE standard_number=? ORDER BY cached_at DESC LIMIT 1",
-                (standard_number,),
-            )
-        except Exception as exc:  # noqa: BLE001 — 读缓存失败按“无状态”处理，但必须留痕
-            logger.warning("read announcement_match status failed: %s (%s)", standard_number, exc)
-        if not row or not row.get("result_json"):
-            return ""
-        data: dict[str, Any] = {}
-        try:
-            loaded = json.loads(row["result_json"])
-            if isinstance(loaded, dict):
-                data = loaded
-        except (TypeError, ValueError) as exc:
-            logger.warning("invalid announcement_match json: %s (%s)", standard_number, exc)
-        return str(data.get("status") or "")
-
-    @staticmethod
-    def _name_says_abolished(std_name: str) -> bool:
-        """名称里出现废止类词才算“废止”的正证据（保守判定，避免误杀）。"""
-        name_lower = (std_name or "").lower()
-        return any(
-            keyword in name_lower
-            for keyword in (
-                Status.WITHDRAWN.value,
-                Status.VOIDED.value,
-                Status.SUPERSEDED.value,
-                "abolished",
-                "withdrawn",
-                "obsolete",
-            )
-        )
 
     # ── 统计 ──────────────────────────────────────────────────
 

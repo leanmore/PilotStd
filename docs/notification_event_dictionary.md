@@ -37,7 +37,7 @@
 | `standard_status_changed` | 标准状态发生变更（如现行→废止） | info/warning/error | 聚合 | `{"standard_number": "str [必填]", "old_status": "str [必填]", "new_status": "str [必填]", "is_expired": "bool [可选]", "changed_at": "str [可选]"}` | is_expired=True 时标题升级为 error |
 | `standard_expired` | 标准确认废止（与 status_changed 同时触发） | error | 聚合 | `{"standard_number": "str [必填]", "old_status": "str [必填]", "new_status": "str [必填]"}` | 与 standard_status_changed 同时触发 |
 | `standard_first_registered` | 新标准首次入库登记 | info | 聚合 | `{"standard_number": "str [必填]", "name": "str [可选]", "standards": "list [条件: 批量登记时]", "elapsed_ms": "int [可选]"}` | 支持单条/批量两种模式 |
-| `validity_batch_report` | 批量有效性检查进度/完成 | info/warning | 聚合 | `{"count": "int [必填]", "changed": "int [必填]", "failed": "int [必填]", "adapter_status": "str [可选]"}` | 检查过程中每 10 条发送一次进度 |
+| `validity_batch_report` | 一轮有效性检查的终态报告（2026-12-02 起一轮 1 条） | info/warning/error | 聚合 | `{"count": "int [必填]", "changed": "int [必填]", "failed": "int [必填]", "change_detail": "list [可选]", "failed_detail": "list [可选]", "adapter_status": "str [可选]"}` | 级别按失败数（N-02）：无失败 info / 部分失败 warning / 全部失败 error；中间"每 10 条进度"已删除 |
 | `validity_round_summary` | 单轮有效性检查汇总 | info | 聚合 | `{"round": "int [可选]", "total_checks": "int [必填]", "total_changes": "int [必填]", "total_failures": "int [必填]", "change_list": "list[str] [可选]"}` | 每轮检查完成时发送 |
 | `validity_standard_failed` | 单条标准有效性检查异常 | error | 聚合 | `{"standard_number": "str [必填]", "error": "str [必填]"}` | 适配器查询失败/超时 |
 | `validity_system_failed` | 有效性检查系统级异常 | error | bypass | `{"error": "str [必填]", "context": "str [可选]"}` | 数据库断开等致命异常 |
