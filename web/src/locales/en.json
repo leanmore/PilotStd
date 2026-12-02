@@ -759,7 +759,10 @@
     "pending": {
       "total": "{n} items pending",
       "all_done": "All handled",
-      "more": "{n} more..."
+      "more": "{n} more...",
+      "source_unknown": "Unknown source",
+      "local_exists": "Already local",
+      "refresh_failed": "Refresh failed; showing previous data"
     },
     "placeholder": {
       "title": "Card",

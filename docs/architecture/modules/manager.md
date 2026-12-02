@@ -609,3 +609,37 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
 
 **回归**：`tests/test_scan_failure_classifier.py`、`tests/unit/manager/facade/test_scan_handler.py`。
 
+
+## 待确认行的读侧富化与只读统计（0.255.0，生产 434/811 漂移）
+
+**背景**：生产只读 1467 行 `pending_lookup`（811 pending / 656 resolved），其中 688/811
+`source_site` 为空、434/811 在 `file_index` 已有同号文件。卡片前端曾把空来源兜底成 `STD`，
+且看不到「本地已有」；`/api/pending` 返回全部 811 行而卡片只显示 6 条。分析与策略见
+[docs/ops/2026-12-02-pending-linkage-analysis.md](../../ops/2026-12-02-pending-linkage-analysis.md)。
+
+**读侧计算字段契约**（`PendingService.get_pending_items()` 返回行新增键；**不落库、不改数据、
+不自动 resolve**）：
+
+| 字段 | 类型 | 含义 | 实现/判据 |
+|------|------|------|-----------|
+| `in_local_index` | bool | 该标准号在 `file_index` 是否已有文件 | 归一化代号 + 编号键空间命中；**复用** `monitor/reconcile_checks.py::_index_match_keys`（索引键空间）与 `_announce_match_key`（单行键），与 `data_reconcile` 组 4 / `matcher._find_in_file_index` 同口径；**不做** `LIKE` 前缀粗匹配 |
+| `source_known` | bool | `source_site` 非空即来源已知 | 空串表示「未知来源」；文案由各端本地化（manager 只给机器值，不返回中文 `source_label`） |
+| `reason_key` | str | `reason` 的机器键归一 | `file_missing` / `no_file` / `archive_conflict` 原样保留；否则 `in_local_index=True` 时补 `already_local`，其余返回原值；**原 `reason` 列不变** |
+| `age_days` | int | 距 `created_at` 天数 | ISO 8601 解析，空值/坏值 0 |
+
+- 实现位置：`pending_service.py::enrich_pending_items()`（就地补充）+ `derive_reason_key()`
+  （纯函数）+ `_index_standard_keys()`（索引键空间，读失败留 warning 并降级为空集合，
+  不因展示辅助让列表 500）。
+- **无 N+1**：索引键空间**一次批量**读取，N 条 pending 只产生 1 次 `file_index` 查询
+  （`tests/test_pending_enrich.py::test_index_keys_read_once_not_per_row`）。
+- **只读统计**：`summarize_pending(items)` 返回 `total / in_local_index / source_unknown /
+  file_missing`；接口 `GET /api/pending/stats`（admin 只读）直接透出这四个计数，供卡片副标题
+  与运维排查。
+- **接口兼容扩展**（`docker/api/pending.py`）：`GET /api/pending?limit=N` 只裁剪 `items`
+  （`0`=全部，旧调用行为不变），响应新增 `total`（始终是全表 pending 数）；名称回退链
+  `fetch_resolved_names()` 只对**返回行**批量查询（limit 生效时不再为全表取名称）。
+- **不自动核销 434 行**：同号文件可能属于被代替版本/分部标准/inbox 待确认副本，
+  自动改 `status=resolved` 会丢待办；批量标记/核销策略（B/C）待独立维护 op 审批。
+- 回归：`tests/test_pending_enrich.py`（富化字段/判据/只读/无 N+1/stats 权限）、
+  `tests/test_pending_resolved_name.py`（`total` 兼容），前端
+  `web/src/components/dashboard/widgets/PendingItemsCard.test.ts`（14 例）。

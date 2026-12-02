@@ -4,7 +4,7 @@
 import json
 import logging
 import os
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from pilotstd.core.file_index import _is_mass_delete_anomaly
@@ -61,6 +61,122 @@ def mark_missing_files(db: Any, limit: int = 0, protect: bool = True) -> dict[st
             db.execute("UPDATE pending_lookup SET reason = 'file_missing' WHERE id = ?", (r["id"],))
             stats["updated"] += 1
     return stats
+
+
+# ── 待确认行富化（只读计算字段，不落库、不改任何业务数据）───────────────
+#
+# 背景（2026-12-02 生产 1467 行取证）：`pending_lookup` 只存写入时刻的过程字段，
+# 卡片无法回答两件事——「来源站点未知」与「本地索引其实已有同号文件」。这里在**读侧**
+# 补机器可判定的计算字段（不新增表/列、不自动 resolve），供 Web 卡片与运维统计共用：
+#   - `in_local_index`：该标准号在 `file_index` 是否已有文件；
+#   - `source_known`：`source_site` 非空即来源已知；空串表示「未知来源」（文案由各端本地化）；
+#   - `reason_key`：既有 `reason` 的机器键归一；`already_local` 只在 `in_local_index=True`
+#     且无显式业务原因（`file_missing` / `archive_conflict` / `no_file`）时补充；
+#   - `age_days`：距 `created_at` 的天数（解析失败按 0 处理，不抛错）。
+#
+# 判据复用：`in_local_index` 的键空间与 `data_reconcile` 组 4 完全同口径——直接调用
+# `monitor.reconcile_checks._index_match_keys()` 与 `_announce_match_key()`（即
+# `matcher._find_in_file_index` 写入 `matched` 时的「代号归一 + 编号」判据），
+# **不另造第二套归一化规则**，也避免 `LIKE 'GB/T 1234%'` 这类前缀粗匹配把
+# `GB/T 12340`、`GB/T 1234.1` 误判成同号文件。
+# 批次化：索引键空间**一次**读出后全内存比对（每行不再回查 DB，无 N+1）。
+
+# 显式业务原因键：有它们时优先保留，不被 `already_local` 覆盖（不破坏原有语义）
+_EXPLICIT_REASON_KEYS = frozenset({"file_missing", "no_file", "archive_conflict"})
+
+
+def _index_standard_keys(db: Any) -> set[tuple[str, int]]:
+    """`file_index` 的标准号键空间（复用 `data_reconcile` 的既有构造）。
+
+    只读；索引不可读时降级为空集合并留 warning——富化字段是展示辅助，
+    不应让待确认列表整体 500。
+    """
+    from pilotstd.monitor.reconcile_checks import _index_match_keys
+
+    try:
+        return _index_match_keys(db)
+    except Exception as exc:  # noqa: BLE001 - 只读展示辅助，失败降级
+        logger.warning(
+            "pending 富化：file_index 判据读取失败，in_local_index 降级为 False: %s",  # i18n-allow: 内部运维日志
+            exc,
+        )
+        return set()
+
+
+def derive_reason_key(reason: Any, in_local_index: bool) -> str:
+    """把 `pending_lookup.reason` 归一成机器键（纯函数，不改原 `reason` 列）。"""
+    base = str(reason or "").strip()
+    if base in _EXPLICIT_REASON_KEYS:
+        return base
+    if in_local_index:
+        return "already_local"
+    return base
+
+
+def _age_days(created_at: Any, now: datetime | None = None) -> int:
+    """`created_at`（ISO 8601，可带偏移）距今天数；空值/坏值返回 0。"""
+    text = str(created_at or "").strip()
+    if not text:
+        return 0
+    try:
+        created = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        # 坏时间戳按 0 处理（不抛错），但必须留痕——否则数据质量问题会被吞掉
+        logger.warning(
+            "pending 富化：created_at 解析失败，age_days 记 0: %r (%s)",  # i18n-allow: 内部运维日志
+            text,
+            exc,
+        )
+        return 0
+    ref = now or datetime.now(timezone.utc)
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=ref.tzinfo)
+    return max(0, (ref - created).days)
+
+
+def enrich_pending_items(rows: list[dict[str, Any]], db: Any) -> list[dict[str, Any]]:
+    """就地补充待确认行的只读计算字段（不落库、不改 `status` / `reason`）。"""
+    if not rows:
+        return rows
+    from pilotstd.core.std_utils import parse_std_number
+    from pilotstd.monitor.reconcile_checks import _announce_match_key
+
+    index_keys = _index_standard_keys(db)
+    now = datetime.now(timezone.utc)
+    for row in rows:
+        parsed = parse_std_number(str(row.get("standard_number") or ""))
+        key = _announce_match_key(parsed) if parsed else None
+        in_local = key is not None and key in index_keys
+        source_site = str(row.get("source_site") or "").strip()
+        row["in_local_index"] = in_local
+        row["source_known"] = bool(source_site)
+        row["reason_key"] = derive_reason_key(row.get("reason"), in_local)
+        row["age_days"] = _age_days(row.get("created_at"), now)
+    return rows
+
+
+def summarize_pending(items: list[dict[str, Any]]) -> dict[str, int]:
+    """待确认清单只读统计（`GET /api/pending/stats`；不落库、不改数据）。"""
+    total = len(items)
+    in_local_index = 0
+    source_unknown = 0
+    file_missing = 0
+    for item in items:
+        if item.get("in_local_index"):
+            in_local_index += 1
+        known = item.get("source_known")
+        if known is None:
+            known = bool(str(item.get("source_site") or "").strip())
+        if not known:
+            source_unknown += 1
+        if str(item.get("reason_key") or item.get("reason") or "") == "file_missing":
+            file_missing += 1
+    return {
+        "total": total,
+        "in_local_index": in_local_index,
+        "source_unknown": source_unknown,
+        "file_missing": file_missing,
+    }
 
 
 class PendingService:
@@ -186,10 +302,15 @@ class PendingService:
             )
 
     def get_pending_items(self) -> list[dict[str, Any]]:
-        """获取所有待确认项。"""
-        return self._db.fetchall(  # type: ignore[no-any-return]
+        """获取所有待确认项，并补充只读计算字段（见 `enrich_pending_items`）。
+
+        计算字段**不落库**：`in_local_index` / `source_known` / `reason_key` / `age_days`；
+        索引键空间一次批量读取（无 N+1）。
+        """
+        rows: list[dict[str, Any]] = self._db.fetchall(
             "SELECT * FROM pending_lookup WHERE status='pending' ORDER BY created_at"
         )
+        return enrich_pending_items(rows, self._db)
 
     # ── 下载等待队列 ───────────────────────────────────────────
 

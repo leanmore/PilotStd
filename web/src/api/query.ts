@@ -18,7 +18,7 @@ export const getQueryResults = (
   options?: { routeTag?: RouteTag },
 ): Promise<AxiosResponse<QueryResultsResponse>> => http.get<QueryResultsResponse>('/query/results', options)
 
-export const getPendingItems = async (): Promise<{ items: PendingItem[] }> =>
+export const getPendingItems = async (): Promise<{ items: PendingItem[]; total?: number }> =>
   (await http.get('/pending')).data
 
 export const postRequery = async (numbers: string[], site?: string): Promise<{ results: QueryResponse['results'] }> =>

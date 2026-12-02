@@ -82,13 +82,40 @@ class PendingRequeryResponse(BaseModel):
 
 
 class PendingListResponse(BaseModel):
-    """待确认列表响应：数据表原始行原样透传（列集随迁移演进）。"""
+    """待确认列表响应：数据表原始行原样透传（列集随迁移演进）。
+
+    0.255.0 起兼容扩展 `total`（pending 总数）：旧调用不传 `limit` 时 `items` 仍为全量，
+    `total == len(items)`；卡片传 `limit=6` 时 `items` 仅前 N 条，`total` 仍是全表 pending 数，
+    避免前端「只显示 6 条却把总数算成 6」。行内另有只读计算字段（`in_local_index` /
+    `source_known` / `reason_key` / `age_days`，见 `pending_service.enrich_pending_items`）。
+    """
 
     items: list[dict[str, Any]]
+    total: int = 0
+
+
+class PendingStatsResponse(BaseModel):
+    """待确认清单只读统计（`GET /api/pending/stats`）：总数 / 本地已有 / 未知来源 / 文件缺失。"""
+
+    total: int
+    in_local_index: int
+    source_unknown: int
+    file_missing: int
 
 
 @router.get("/api/pending", response_model=PendingListResponse)
-def get_pending(db: Database = Depends(get_db), mgr=Depends(get_manager_dep)):
+def get_pending(
+    limit: int = Query(
+        0,
+        ge=0,
+        description=(
+            "Return at most N pending rows (0 = all, backward compatible). "
+            "`total` always reports the full pending count."
+        ),
+    ),
+    db: Database = Depends(get_db),
+    mgr=Depends(get_manager_dep),
+):
     """获取所有待确认项（来自 pending_lookup 表；名称统一为「最高可得阶段名」）。
 
     为什么在接口层取回退链：本表行内只有 ①`std_name`（解析名）与 ②`found_name`（查询名）；
@@ -98,8 +125,15 @@ def get_pending(db: Database = Depends(get_db), mgr=Depends(get_manager_dep)):
 
     为什么还要保留行内回退：批量映射只覆盖"公告表中查得到"的标准号；查不到的号必须沿用
     行内 ②/① ⇒ 展示名**绝不返回 None/空串**（前端名称列不空白的最后防线）。
+
+    0.255.0：`limit` 只影响 `items` 条数（卡片 `?limit=6`），`total` 始终是 pending 总数；
+    名称回退链只对**返回行**批量查询（limit 生效时不再为全表取名称）。
     """
-    items = mgr.get_pending_items()
+    all_items = mgr.get_pending_items()
+    total = len(all_items)
+    # 直接调用（非 FastAPI 请求）时 `limit` 可能是 `Query` 默认对象 ⇒ 回退为 0（全部）
+    effective_limit = limit if isinstance(limit, int) else 0
+    items = all_items[:effective_limit] if effective_limit else all_items
     numbers = [str(item.get("standard_number") or "") for item in items]
     resolved = fetch_resolved_names(db, numbers)  # 一次批量（内部已降级，不抛）
     for item in items:
@@ -109,7 +143,22 @@ def get_pending(db: Database = Depends(get_db), mgr=Depends(get_manager_dep)):
             item.get("found_name"), item.get("std_name")
         )
         item.pop("std_name", None)  # D8：对外不再暴露旧键
-    return {"items": items}
+    return {"items": items, "total": total}
+
+
+@router.get("/api/pending/stats", response_model=PendingStatsResponse)
+@require_role("admin")
+def get_pending_stats(request: Request, mgr=Depends(get_manager_dep)) -> PendingStatsResponse:
+    """待确认清单只读统计（admin 只读；不落库、不改任何 pending 行）。
+
+    回答「811 条 pending 里有多少条本地索引已有同号文件 / 来源未知 / 文件缺失」——
+    供首页卡片副标题与运维排查使用。为什么不直接 resolve 这些行：见
+    `docs/ops/2026-12-02-pending-linkage-analysis.md` §4.3「三种候选策略」。
+    """
+    from pilotstd.manager.pending_service import summarize_pending
+
+    stats = summarize_pending(mgr.get_pending_items())
+    return PendingStatsResponse(**stats)
 
 
 @router.post("/api/pending/requery", response_model=PendingRequeryResponse)

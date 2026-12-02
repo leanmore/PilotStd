@@ -1,4 +1,52 @@
 # CHANGELOG
+## v0.255.0 (2026-12-02)
+
+待确认数据关联 / Web「抓取待处理」卡片：读侧富化（本地索引已有同号文件 / 来源未知）+
+`GET /api/pending` 的 `limit`/`total` 兼容扩展 + `GET /api/pending/stats` 只读统计 +
+卡片 30s 活数据/点击导航 + 生产 434/811 漂移的只读分析与处置策略。**无 schema/迁移、
+不自动改数据、不自动核销**（批量核销策略待独立维护 op 审批）。
+
+### Added
+- **feat(pending) 待确认行读侧富化（manager，零落库）**：
+  `pilotstd/manager/pending_service.py::get_pending_items()` 返回行新增计算字段
+  `in_local_index`（标准号在 `file_index` 是否已有同号文件；复用 `monitor/reconcile_checks.py`
+  的归一化代号+编号键空间，与 `data_reconcile` 组 4 / matcher 写 `matched` 同口径，
+  不做 `LIKE` 前缀粗匹配，索引键空间一次批量读取、无 N+1）、`source_known`
+  （`source_site` 非空；空串=未知来源，文案由各端本地化）、`reason_key`
+  （`file_missing`/`no_file`/`archive_conflict` 保留；否则有索引时补 `already_local`；
+  不覆盖原 `reason` 列）、`age_days`（距 `created_at` 天数）。新增纯函数
+  `derive_reason_key()` / `summarize_pending()`、`enrich_pending_items()`；
+  索引读失败降级为 `False` 并留 warning（展示辅助不让列表 500）。
+- **feat(api) `GET /api/pending` 兼容扩展**：新增 `limit`（默认 0=全部，卡片传 6）与响应
+  `total`（始终是全表 pending 数）；旧调用不传 `limit` 行为不变；名称回退链只对返回行批量查询。
+- **feat(api) `GET /api/pending/stats`（admin 只读）**：返回
+  `total / in_local_index / source_unknown / file_missing` 四计数，供卡片副标题与运维排查；
+  只读、不落库、不改任何 pending 行。
+- **feat(web) 抓取待处理卡片修复**：`?limit=6` + `total`；来源未知显示三语「未知来源」
+  （不再兜底 `STD`）；`in_local_index=true` 显示「本地已有」徽标（DS success 令牌）；
+  行可点击/回车跳 `/pending`；30s 轮询（`document.visibilityState='hidden'` 暂停、回前台
+  立即刷新、卸载清理）；轮询失败保留上次数据 + 顶部提示（首次失败才整卡错误态 + 重试）；
+  旧后端忽略 `limit` 时前端再按 6 条兜底。
+
+### Tests
+- 新增 `tests/test_pending_enrich.py`（21 例）：`in_local_index` 同号/前缀不同编号/代号不同、
+  裸代号 vs 斜杠变体、`source_known`、`reason_key` 不被破坏、`age_days`、只读（status/reason
+  不变）、索引键空间只查 1 次（无 N+1）、索引读失败降级、`summarize_pending` 计数、
+  `?limit`/`total` 兼容、`/api/pending/stats` admin 通过 + 普通用户 403。
+- 扩展 `tests/test_pending_resolved_name.py`（响应新增 `total`）。
+- 重写 `web/src/components/dashboard/widgets/PendingItemsCard.test.ts`（14 例：limit+total、
+  未知来源、本地已有、点击/回车导航、30s 轮询、可见性暂停/恢复、卸载清理、失败保留旧数据）。
+
+### Docs
+- 新增 `docs/ops/2026-12-02-pending-linkage-analysis.md`：生产取证、数据关系图（写入/核销/
+  关联表）、434 漂移分类与可复现 SQL、三种候选策略（展示标记 / 批量标记 `already_local` /
+  人工确认）与风险推荐、卡片改前/改后、遗留风险。
+- 新增 `docs/plans/2026-12-02-pending-linkage-lane-analysis.md`（任务包分析：归属/类别/
+  改动面/串并行/验收/门禁预检）。
+- 更新 `docs/architecture/modules/manager.md`（读侧富化字段契约与只读统计）、`docs/index.md`
+  索引；G-052 数字声明随新增 1 条路由同步（`docs/onboarding/{03,19,20}`）。
+- 数据安全：`pending_lookup` 零写入；不新增表/列；434 行**不自动 resolve**。
+
 ## v0.254.0 (2026-12-02)
 
 Web 通知颗粒度修复（分支 `fix/web-notification-granularity`，基于 origin/main=0.250.0）。

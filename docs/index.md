@@ -109,3 +109,13 @@ B0~B5 批次拆分与"不做/暂缓"边界。
 
 | [plans/2026-12-01-win-network-foundation-design.md](plans/2026-12-01-win-network-foundation-design.md) | Win 网络底座设计（B0.6）：三态状态机/离线策略/retry drain/stale 缓存/错误分类 + 验收与拍板点 | Win 现代化 / 网络底座 |
 | [plans/2026-12-02-architecture-layer-matrix.md](plans/2026-12-02-architecture-layer-matrix.md) | **架构矩阵**：Core Engine / Server Host / Desktop Host 三层边界、零跨宿主 import、端口契约、便携版路径策略、现存越界与门禁草案 | 顶层设计 / 所有端开发 |
+
+## 待确认数据关联与 Web 卡片（2026-12-02）
+
+待确认清单（`pending_lookup`）的进入/核销链路、`file_index` 同号判据、生产 811 pending
+（688 未知来源 / 434 本地已有）取证与漂移处置策略；Web「抓取待处理」卡片行为变更。
+
+| 文档 | 内容 | 适用场景 |
+|---|---|---|
+| [ops/2026-12-02-pending-linkage-analysis.md](ops/2026-12-02-pending-linkage-analysis.md) | 数据关系图（写入/核销/关联表）、读侧富化字段契约、434 漂移分类与可复现 SQL、三种候选策略（展示标记 / 批量标记 / 人工确认）与推荐、卡片改前/改后、遗留风险（批量核销待批） | 待确认清单排查 / 卡片口径 / 数据治理排期 |
+| [plans/2026-12-02-pending-linkage-lane-analysis.md](plans/2026-12-02-pending-linkage-lane-analysis.md) | 本批任务包分析：问题归属、类别聚合、改动面/依赖、串并行、验收判据、门禁预检（G-010/012/013/031/047/052/055） | 评审 / 复盘 / 后续批次排期 |

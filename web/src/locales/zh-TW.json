@@ -759,7 +759,10 @@
     "pending": {
       "total": "{n} 項待處理",
       "all_done": "全部處理完畢",
-      "more": "還有 {n} 項..."
+      "more": "還有 {n} 項...",
+      "source_unknown": "未知來源",
+      "local_exists": "本地已有",
+      "refresh_failed": "重新整理失敗，顯示上次資料"
     },
     "placeholder": {
       "title": "卡片",
