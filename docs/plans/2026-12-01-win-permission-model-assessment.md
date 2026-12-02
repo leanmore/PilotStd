@@ -1,5 +1,12 @@
 # Win 端权限模型与安全审计评估（2026-12-01）
 
+
+> **架构更正（2026-12-02，重要）**：Win 端是**单文件便携版（Portable Exe）**，没有安装目录、无需 UAC/管理员、
+> 不写注册表/服务；用户可放在任意有读写权限的目录运行。路径解析必须为
+> `exe 同级 → %APPDATA%/PilotStd → %TEMP%/PilotStd` 逐级静默探测，全部失败才弹窗拦截并退出。
+> 本文中任何"安装目录/Program Files/管理员提权"假设一律作废；三层边界以
+> `docs/plans/2026-12-02-architecture-layer-matrix.md` 为准。
+
 > 定位：`docs/plans/2026-12-01-win-web-alignment-assessment.md` 的**权限轴补充**。
 > 原四轴（核心能力/状态映射/UI-UX/可观测）未单列"权限与安全审计"，本报告补齐，
 > 并作为 Win 现代化 **B0 热修 / B1 查询语义**之前的硬前提。

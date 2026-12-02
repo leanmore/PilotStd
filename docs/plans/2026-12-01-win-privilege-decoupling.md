@@ -1,5 +1,12 @@
 # Win 端本地权限与 Web 端鉴权解耦方案（B0.5 设计，2026-12-01）
 
+
+> **架构更正（2026-12-02，重要）**：Win 端是**单文件便携版（Portable Exe）**，没有安装目录、无需 UAC/管理员、
+> 不写注册表/服务；用户可放在任意有读写权限的目录运行。路径解析必须为
+> `exe 同级 → %APPDATA%/PilotStd → %TEMP%/PilotStd` 逐级静默探测，全部失败才弹窗拦截并退出。
+> 本文中任何"安装目录/Program Files/管理员提权"假设一律作废；三层边界以
+> `docs/plans/2026-12-02-architecture-layer-matrix.md` 为准。
+
 > 用户要求：B0.5 在写代码前先出方案确认——Win 端调用共享后端（维护框架/敏感配置/清理）
 > 时如何"合法通关"、如何按 Windows 方式管理本地数据与凭据、如何留痕而不依赖 Web 的
 > Cookie/CSRF/JWT。**核心结论：两端不是"同一套鉴权改一改"，而是两套权限范式在同一个
@@ -55,12 +62,12 @@
    - 不引入密码/令牌；身份即当前登录用户，符合桌面单机模型；
    - `privilege` 仅用于**提示与危险操作开关**（非管理员时禁用"数据修复/恢复备份/替换程序"等），
      不作为共享核心的硬拦截（共享核心不感知角色，避免与 Web RBAC 耦合）。
-2. **DesktopOps 薄封装**（`pilotstd/monitor/desktop_ops.py`）：
+2. **DesktopOps 薄封装**（`pilotstd/monitor/desktop_ops.py`，Core 侧保持无鉴权）：
    - `dry_run(op_id, mgr)` → `maintenance_ops.dry_run(op_id, db_path)`；
    - `apply(op_id, plan_token, mgr, confirmed)` → 注入 `backup_fn=mgr.db.backup`、
      `audit_resource="desktop://maintenance/<op>"`、
      `audit_extra={"actor": op.actor, "actor_source": "windows_account", "actor_privilege": op.privilege}`；
-   - 危险操作要求 UI 二次确认（`confirmed=True` 才调用），失败错误码与 Web 一致（plan_stale/backup_failed…）；
+   - 危险操作要求 UI 二次确认（`confirmed=True` 才调用）+ 自动备份 + 本地审计；便携版无 UAC 前置；失败错误码与 Web 一致；
    - **不新增 HTTP 端点**，不在 Win 内起本地服务。
 3. **"合法通关"定义**：Win 调用共享核心 = 进程内合法（代码即权限）；Web 的 `require_role`
    只约束网络入口。若未来 Win 需要远程操作服务端，则 Win 作为普通客户端登录（JWT+CSRF），
@@ -72,7 +79,7 @@
 |---|---|
 | config/data/logs | 冻结模式：先试 `exe_dir/{config,data,logs}` 写探测 → 不可写回退 `%APPDATA%/PilotStd/...` → 再失败回退 `%TEMP%/PilotStd`；**回退链自身必须每级 try**（现状 PATHS-1/2/3 缺口） |
 | 库根（`storage.root_dir`） | 用户选择；切换/启动/危险操作前做"存在 + 可写"探测；不可写 → 只读横幅 + 禁用写入操作；网络盘/OneDrive 同步目录给提示 |
-| Program Files 安装 | 所有可写数据不得写 exe_dir（自动回退 APPDATA）；更新替换 exe 走既有 UAC（`Start-Process -Verb RunAs`） |
+| 便携版（无安装目录） | exe 同级可写→便携模式（数据在 exe 同级）；不可写→静默回退 `%APPDATA%/PilotStd`；再不可写→`%TEMP%/PilotStd`；**全部失败弹窗拦截并优雅退出**；不写注册表/不装服务 |
 | 备份目录 | `data/backups`（随 data 目录解析）；退出自动备份失败 → 告警 + 本地审计，不静默 |
 | 单实例 | `QLockFile(<data_dir>/pilotstd.lock)`：第二个实例激活已有窗口后退出，避免同库并发 |
 
@@ -122,7 +129,7 @@
 
 ## 九、待用户确认
 
-1. 危险操作在 Win 端是否要求"仅本地管理员可用"（本方案默认：数据修复/恢复备份/替换程序仅管理员，
-   其余文件操作沿用 Windows ACL）？
+1. 便携版为单用户模型：当前 Windows 用户即操作者，**不再做"仅管理员"限制**；危险操作统一"二次确认 +
+   自动备份 + 本地审计"。是否认可？
 2. DPAPI 实现允许 `ctypes` 直调 `crypt32.dll`（不新增 pywin32 依赖）吗？
 3. 确认后 B0.5 与 B1 并行开工；B0（5 个功能热修）已按批准启动。

@@ -1,5 +1,12 @@
 # Win 网络底座设计（B0.6，待拍板，2026-12-01）
 
+
+> **架构更正（2026-12-02，重要）**：Win 端是**单文件便携版（Portable Exe）**，没有安装目录、无需 UAC/管理员、
+> 不写注册表/服务；用户可放在任意有读写权限的目录运行。路径解析必须为
+> `exe 同级 → %APPDATA%/PilotStd → %TEMP%/PilotStd` 逐级静默探测，全部失败才弹窗拦截并退出。
+> 本文中任何"安装目录/Program Files/管理员提权"假设一律作废；三层边界以
+> `docs/plans/2026-12-02-architecture-layer-matrix.md` 为准。
+
 > 定位：白皮书 §四 的落地设计（类/接口/状态机/测试）。B0.5=权限底座，B0.6=网络底座，
 > 两者并行且都先评审再写代码。目标不是"给 Win 加个联网提示"，而是把
 > **在线/降级/离线三态 + 重试消费 + 缓存兜底 + 错误分类**做成本地引擎的正式底座。
@@ -95,7 +102,7 @@ QueryResult.cached_at: str = ""
 |---|---|---|
 | `pilotstd/platform/network_state.py` | 新增 | 状态服务 + 探测 + 事件 |
 | `pilotstd/platform/offline_policy.py` | 新增 | 行为决策（纯函数，易测） |
-| `pilotstd/ui/runtime/retry_drain.py` | 新增 | Win 端 retry drain QTimer |
+| `pilotstd/ui/runtime/retry_drain.py` | 新增 | Win 端 retry drain QTimer（在线才消费；数据目录用便携版解析后的实际 data 目录） |
 | `pilotstd/query/engine/_single.py` / `_report.py` | 修改 | stale cache 回退 + `cache_state/cached_at` |
 | `pilotstd/download/engine.py` | 小改 | 失败时 `network_state.notify_site_result()`；在线时才写可重试 |
 | `pilotstd/ui/main_window`（状态栏/横幅） | 修改 | 三态横幅 + 手动重试入口 |
@@ -116,7 +123,8 @@ QueryResult.cached_at: str = ""
 
 - **对齐**：失败原因码/可重试判定/积压窗口与 Docker 同源（共享 `failure_queue` 模块，不复制）；
 - **不混用**：Win 无 HTTP 后端依赖（不调 Web API 做网络状态）；远端后端健康检查仅在"未来 Win 作为 Web 客户端"时启用，本批不做；
-- **不做**：不实现 Web 的聚合投递/审计；不把服务端 retry drain 搬到 Win 之外再反向调用。
+- **不做**：不实现 Web 的聚合投递/审计；不把服务端 retry drain 搬到 Win 之外再反向调用；
+- **便携版**：不假设安装目录；retry 队列/状态持久化使用 `exe→APPDATA→TEMP` 解析后的 data 目录。
 
 ## 八、风险与回滚
 
@@ -130,6 +138,6 @@ QueryResult.cached_at: str = ""
 1. 三态定义（online/degraded/offline）与行为矩阵（§四）是否认可？
 2. Win retry drain 用 QTimer 60s（与 Web 同频）可以吗？
 3. 离线排队上限 500 + 24h TTL 是否可接受？
-4. 是否同意"Win 不依赖 Web 后端健康检查，保持本地引擎"（未来接 API 再启用）？
+4. 便携版无后端概念：**不做 Web 后端健康检查**，网络状态只针对外网站点可达性/本地网络状态；确认？
 
 确认后 B0.6 与 B0.5 并行编码，B1 查询语义随后/并行。
