@@ -114,5 +114,6 @@ class TestGetPendingNameSource:
     def test_empty_list_passthrough(self):
         with patch("docker.api.pending.fetch_resolved_names", return_value={}) as mocked:
             out = get_pending(db=SimpleNamespace(), mgr=_Mgr([]))
-        assert out == {"items": []}
+        # 0.255.0 起响应额外带 `total`（pending 总数）；空列表时 total=0
+        assert out == {"items": [], "total": 0}
         assert mocked.call_count == 1  # 空列表也走同一条批量路径（内部立即返回 {}）

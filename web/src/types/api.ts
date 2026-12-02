@@ -302,6 +302,13 @@ export interface NormalizeResult {
 
 // ── 待确认 ────────────────────────────────────────────
 
+/**
+ * 待确认行（`GET /api/pending` 的 items 元素）。
+ *
+ * `in_local_index` / `source_known` / `reason_key` / `age_days` 是 0.255.0 起后端
+ * **读侧计算字段**（不落库）：`source_known=false` ⇒ 前端显示「未知来源」（不要在 UI 里
+ * 用 `source_site || 'STD'` 兜底）；`in_local_index=true` ⇒ 展示「本地已有」徽标。
+ */
 export interface PendingItem {
   id: number
   standard_number: string
@@ -309,6 +316,14 @@ export interface PendingItem {
   status: string
   source_site: string
   file_path: string
+  /** 来源站点是否已知（后端按 `source_site` 是否为空计算；旧后端缺省） */
+  source_known?: boolean
+  /** 该标准号在 `file_index` 是否已有同号文件（与 data_reconcile 同口径） */
+  in_local_index?: boolean
+  /** 归一后的原因机器键：file_missing / archive_conflict / already_local / 阶段键 */
+  reason_key?: string
+  /** 距写入 pending 的天数（解析失败为 0） */
+  age_days?: number
 }
 
 // ── 统计 ──────────────────────────────────────────────
