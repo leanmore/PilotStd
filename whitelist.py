@@ -27,3 +27,9 @@ tz  # unused variable (tests/test_notification_stage2b_enable_grey.py:542)
 
 # ── pytest fixture 参数（用于 autouse 环境清理，函数体不引用） ──
 clean_secret_env  # unused variable (tests/test_secrets_governance.py 各用例)
+
+# ── pytest fixture 参数（建表/重定向审计库，用例只依赖副作用、不读返回值） ──
+# 2026-12-02（v0.256.0 CI 修复）：B0.5 新增 tests/test_audit_actor.py 的 audit_db fixture
+#   在 7 个用例里只作副作用（建 schema + monkeypatch get_db_path），函数体不引用返回值；
+#   vulture 以 100% 置信度报 unused variable。按本文件既有机制精确豁免，不改测试语义。
+audit_db  # unused variable (tests/test_audit_actor.py 各用例)
