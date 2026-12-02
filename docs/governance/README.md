@@ -297,3 +297,4 @@ A: `--required-only` 参数仅检查 `required` 级别能力。CI 也仅对 `req
 `tests/test_arch_layers_gate.py`。同批 B0.5 落地 StoragePathsPort / AuditPort / Qt 桥迁出 /
 DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条目。
 - 2026-12-03：gates.md 登记 G-050 debug 档基线经审计 +1（有效性名称查询 fail-soft）与 security-scan B324 修复（单实例锁 sha256）；G-031 三级联动同批更新本 README。
+- 2026-12-03：G-050 基线 _meta 口径拆分同步（triaged_allowlist 139→140），gates.md 同批登记。
