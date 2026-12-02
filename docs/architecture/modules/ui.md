@@ -545,3 +545,7 @@ Win 是**单文件便携版**：无安装目录、无 UAC 前置、不写注册�
 - 托盘桥（`_ui_setup_ops._TrayEventBridge`）与 `NotifyService.show_event` 已按 `level` 分流：
   `warning`/`error` 走 `show_warning`（Warning 图标、立即发射），其余走信息样式；
   本 lane 只补测试锁定，不覆盖/降级共享 level。
+
+## 合并后 lint 修复（2026-12-03，v0.256.0）
+
+- `ui/widgets/network_banner.py::message` 显式 `str()` 收敛 `QLabel.text()` 的 Any 返回，修复 CI mypy `no-any-return`；无行为变更。

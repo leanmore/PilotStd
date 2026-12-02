@@ -1589,3 +1589,7 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 迁移链；表/列均 `IF NOT EXISTS`/`PRAGMA` 判定后补，重复执行零副作用（
 `tests/test_pipeline_items_store.py` 锁幂等）。后续任务链路指标整合时该迁移内容不变，
 新迁移顺延为 v81（见上「迁移 v81」）。
+
+## 合并后 lint 修复（2026-12-03，v0.256.0）
+
+- `core/config/dpapi.py`：`ctypes.WinError` 仅 Windows 存在，新增 `_win_error()` 用 `getattr` 兜底（Linux/CI 回退 `OSError`），修复 CI mypy `attr-defined`；不改变 DPAPI 行为。
