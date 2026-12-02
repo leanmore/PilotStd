@@ -165,6 +165,12 @@ def _setup_menu(self) -> None:
     rule_action = tool_menu.addAction(_("query_rules"), self._on_rule_query)
     rule_action.setToolTip("管理查询/下载网站适配规则，支持 JSON 导入导出")
     tool_menu.addAction(_("task_center"), self._on_task_center)
+    # B2：聚合搜索入口（管理器就绪后按 query.aggregate.enabled 启用；见 _apply_aggregate_entry_state）
+    self._aggregate_action = tool_menu.addAction(
+        _("menu_aggregate_search"), lambda: self._on_aggregate_search()
+    )
+    self._aggregate_action.setToolTip(_("toolbar_aggregate_tooltip"))
+    self._aggregate_action.setEnabled(False)
     tool_menu.addSeparator()
     tool_menu.addAction(_("cleanup_empty_dirs"), self._on_cleanup_empty_dirs)
     tool_menu.addAction(_("collect_unrecognized"), self._on_collect_unrecognized)
@@ -225,6 +231,13 @@ def _setup_toolbar(self) -> None:
     self.btn_announce.setToolTip("抓取国家标准/行业标准/地方标准公告，检测本地标准变更")
     self.btn_announce.clicked.connect(self._on_check_announcements)
     self.toolbar.addWidget(self.btn_announce)
+    # B2：聚合搜索入口（只读跨站检索；关闭配置时置灰，见 _apply_aggregate_entry_state）
+    self.btn_aggregate = BaseButton(_("toolbar_aggregate"), kind="secondary")
+    self.btn_aggregate.setIcon(style.standardIcon(style.StandardPixmap.SP_FileDialogContentsView))
+    self.btn_aggregate.setToolTip(_("toolbar_aggregate_tooltip"))
+    self.btn_aggregate.clicked.connect(lambda: self._on_aggregate_search())
+    self.btn_aggregate.setEnabled(False)  # 管理器就绪前禁用（_init_manager 统一开闸）
+    self.toolbar.addWidget(self.btn_aggregate)
     self.toolbar.addSeparator()
     self.btn_pause = BaseButton(_("toolbar_pause"), kind="secondary")
     self.btn_pause.setIcon(style.standardIcon(style.StandardPixmap.SP_MediaPause))

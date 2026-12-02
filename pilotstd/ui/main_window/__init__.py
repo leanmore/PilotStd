@@ -90,6 +90,10 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _update_button_states,
         get_pipeline_stats,
     )
+    from .parts._aggregate_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）
+        _apply_aggregate_entry_state,
+        _on_aggregate_search,
+    )
     from .parts._delegate_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）
         _on_check_announcements,
         _on_cleanup_empty_dirs,
@@ -360,6 +364,7 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
             on_raw_progress=self._progress_pipeline.push,
             run_scan_cb=self._run_scan,
             run_query_cb=self._on_query,
+            open_aggregate_cb=self._on_aggregate_search,
             get_selected_path_cb=self._get_selected_path,
             get_scan_source_root_cb=lambda: self._scan_source_root,
             get_unrecognized_files_cb=lambda: self._unrecognized_files,

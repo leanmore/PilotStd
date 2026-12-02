@@ -40,6 +40,19 @@
 > `pytest tests/gui` 全量 **1191 passed**（基线 1161，净 +30 例：4 个新文件 34 例中含 7 例
 > 后端解析器用例，不计入 GUI 套件）；相关后端（manager/query-input/parser/scan）全绿。
 
+> **2026-12-02 增量（Win B2 聚合搜索窗口 + 名称入口闭环，v0.253.0）**：新增 **5 个测试文件 /
+> 61 例**——`tests/gui/test_aggregate_factory.py`（13 例：便携 config 路径优先级/全部缺失
+> 降级/fake 引擎装配真实 `AggregationService`/`max_sites` 配置读取/不 import docker/入口三语键）、
+> `tests/gui/test_aggregate_worker.py`（5 例：结果与异常信号/停止后结果丢弃/线程边界/类型契约）、
+> `tests/gui/test_aggregate_search_dialog.py`（13 例：七列结果表/站点明细/可下载能力列/
+> 三态空结果/部分失败提示/禁用不发起/预填自动检索/`max_sites` 配置/错误态/搜索中关窗）、
+> `tests/gui/test_aggregate_search_semantics.py`（21 例：`rank_reason` 三语化/未知键回显/
+> 空态归因/能力文案/三语键齐备）、`tests/gui/test_aggregate_entry_closure.py`（9 例：
+> 工具栏+菜单入口/配置置灰/入口转发/预填/管理器未就绪保护/B1 名称回调接线/占位回退）；
+> 另更新 `test_query_result_semantics.py`、`test_query_four_kinds_ui.py`（占位 → 真实
+> 「按名称搜索」按钮）、`test_settings_resilience.py`（设置关闭后刷新聚合入口状态）。
+> `pytest tests/gui` 全量 **1252 passed**（基线 1191，净 +61 例）。
+
 > **2026-12-02 增量（Win B0.5 架构底座，v0.251.0）**：新增 **9 个测试文件 / 69 例**——
 > GUI 侧 9 例：`tests/gui/test_single_instance.py`（8 例：data 目录 QLockFile 首/次实例、
 > 释放后可重取、stale 锁清理、activate 消息触发首实例回调、无 server 时发送失败）、

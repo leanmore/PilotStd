@@ -51,6 +51,7 @@ def _init_manager(self) -> None:
     self._mgr_ready = True
     self._wire_tray_event_sink()  # W2：按端分流（桌面→托盘）
     self._set_toolbar_enabled(True)
+    self._apply_aggregate_entry_state()  # B2：按 query.aggregate.enabled 决定入口可用性
     self._apply_announce_cache_mode()
     self.status_bar.showMessage(_("ready"), 2000)
     self._check_download_queue()
@@ -216,6 +217,7 @@ def _on_settings(self) -> None:
     self._apply_language()
     self._apply_theme()
     self._apply_icon()
+    self._apply_aggregate_entry_state()  # 设置里可能改了 query.aggregate.enabled
     self.status_changed.emit(_("settings_updated"))
 
 

@@ -460,3 +460,48 @@ Win 是**单文件便携版**：无安装目录、无 UAC 前置、不写注册�
 **不 import Qt/docker**。
 
 > 守护：`tests/gui/test_network_banner.py`、`tests/unit/platform/`、`tests/unit/ui/test_retry_drain.py`。
+
+### Win B2 聚合搜索窗口 + 名称入口闭环（2026-12-02，v0.253.0）
+
+> 依据：`docs/plans/2026-12-02-architecture-layer-matrix.md`（三层边界）、
+> `docs/plans/2026-12-01-win-web-alignment-assessment.md` §2.3/§九 B2、
+> 白皮书 §三/B2；Web 对照 `web/src/views/AggregateSearchView.vue` 等。
+
+**分层（Core 不反向依赖宿主）**
+
+- `pilotstd/platform/aggregate_factory.py`（Desktop）：从 manager 装配 Core
+  `AggregationService`（adapter_getter/site_order/routing/capability_resolver），与服务端
+  `docker/api/query_aggregate.py::_build_service` 字段口径一致但**不 import docker**；
+  `resolve_capabilities_path()` 便携顺序 `exe 同级 config → _MEIPASS/config → 源码树 config`，
+  找不到返回 None（回退站点顺序，聚合仍可用）。
+- `pilotstd/ui/workers/aggregate.py`：`AggregateWorker(QThread)` 承载一次 `search()`，
+  UI 线程零网络；协作式取消（停止后结果丢弃），关窗走 `stop_worker_gracefully`。
+- `pilotstd/ui/pages/aggregate_search.py`（Qt）+ `aggregate_search_semantics.py`（零 Qt）：
+  语义翻译与控件分离，未知机器键原样回显（前向兼容）。
+
+**窗口信息颗粒度（对齐 Web）**
+
+- 输入形态提示（共享 `detect_query_input`：number/keyword/mixed）+ `normalized_query` 回显；
+- 合并结果表：「标准号 / 名称 / 状态 / 置信度 / 来源站点 / 可下载能力 / 排序理由」；
+  能力列走下载层 `batch_resolve`（downloadable + download_type +
+  requires_hcno），失败降级为占位符「-」；`rank_reason` 按
+  `<status_key>[/<N>sites][/downloadable]` 三语化，排序分只进 tooltip；
+- 站点明细表：「站点 / 状态 / 命中数 / 耗时 / 失败分类 / 脱敏错误」（字段来自共享
+  `stats.sites_detail`）；
+- 空结果三态差异：`not_found_any`（未找到）、`all_sites_failed`（站点异常 + 逐站失败原因）、
+  候选站点为 0（配置/适配器问题）；`partial_sites_failed` 在结果上方提示「结果可能不完整」；
+- 搜索中显示已耗时并可取消；关闭窗口先停线程（迟到信号不碰已析构控件）。
+
+**入口与开关**
+
+- 工具栏「聚合搜索」按钮 + 工具菜单项；`query.aggregate.enabled=false` 时置灰并换提示
+  （对齐 Web 409 语义：Win 入口级直接不发起，窗口内另有 disabled 面板兜底）；
+  `max_sites`/`per_site_timeout`/`total_budget` 等仍由 Core 配置键驱动。
+- **B1 名称引导闭环**：查询汇总面板的未识别行由「后续版本提供」占位升级为逐条
+  「按名称搜索」按钮，点击把该条 `raw_input` 经
+  `QuerySummaryHandler → QueryUIHandler → MainWindowCore → MainWindow._on_aggregate_search`
+  传给聚合窗口并预填/自动检索（等价 Web `/aggregate?q=`）。
+- **守护**：`tests/gui/test_aggregate_factory.py`、`test_aggregate_worker.py`、
+  `test_aggregate_search_dialog.py`、`test_aggregate_search_semantics.py`、
+  `test_aggregate_entry_closure.py`、`test_query_four_kinds_ui.py`。
+

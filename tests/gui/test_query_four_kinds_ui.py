@@ -33,6 +33,7 @@ from pilotstd.query.models import (  # noqa: E402
 )
 from pilotstd.query.result_meta import GUIDANCE_KEY  # noqa: E402
 from pilotstd.ui.table_constants import COL_INPUT_KIND  # noqa: E402
+from pilotstd.ui.widgets.base_button import BaseButton  # noqa: E402
 from pilotstd.ui.workers._common import RowUpdate  # noqa: E402
 
 
@@ -157,7 +158,7 @@ def test_worker_result_ready_writes_four_kind_status(window, qtbot, monkeypatch)
 
 
 def test_summary_panel_lists_counts_failures_and_guidance(window, qtbot, monkeypatch):
-    """查询汇总：四类计数 + 站点失败原因单列 + 未识别名称引导 + B2 占位说明。"""
+    """查询汇总：四类计数 + 站点失败原因单列 + 未识别「按名称搜索」入口（B2 闭环）。"""
     results = _four_results()
     _prepare_rows(window, len(results))
     _install_fake_query_stream(window, monkeypatch, results)
@@ -175,6 +176,11 @@ def test_summary_panel_lists_counts_failures_and_guidance(window, qtbot, monkeyp
     assert result_summary.stats.not_found == 1
     assert result_summary.stats.unrecognized == 1
     assert result_summary.stats.failed == 1
+    # B2：名称入口按钮点击后交给宿主回调（测试替身，避免真的打开模态窗口）
+    opened: list[str] = []
+    monkeypatch.setattr(
+        summary, "_open_aggregate_cb", lambda raw: opened.append(raw), raising=False
+    )
 
     dlg = summary.build_summary_dialog(summary.build_buckets(), len(results), False, result_summary)
     try:
@@ -193,8 +199,12 @@ def test_summary_panel_lists_counts_failures_and_guidance(window, qtbot, monkeyp
         assert "气瓶安全技术规程" in unrecognized_list.item(0).text()
         assert "聚合页按名称搜索" in unrecognized_list.item(0).text()
 
-        placeholder = dlg.findChild(QLabel, "queryGuidancePlaceholder")
-        assert placeholder is not None
-        assert "后续版本" in placeholder.text()
+        # B1 的「后续版本提供」占位已被真实按钮替换
+        assert dlg.findChild(QLabel, "queryGuidancePlaceholder") is None
+        name_button = dlg.findChild(BaseButton, "queryNameSearchButton0")
+        assert name_button is not None
+        assert name_button.text() == tr("query.result.summary.name_search_button")
+        name_button.click()
+        assert opened == ["气瓶安全技术规程"]
     finally:
         dlg.deleteLater()
