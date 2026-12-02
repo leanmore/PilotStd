@@ -1,57 +1,36 @@
 # 模块：项目/核心/配置/脚本
-# 目录/路径相关函数—从配置脚本拆分
+# 目录/路径相关函数—从配置脚本拆分；路径策略已迁出为宿主端口（StoragePathsPort）
+"""路径访问入口：只从宿主端口读取解析结果，不再内置 frozen/APPDATA 分支。
+
+改造依据（docs/plans/2026-12-02-architecture-layer-matrix.md §六 V3）：
+Core 不再判断 `sys.frozen`/`sys.executable`/`APPDATA`；这些宿主策略由
+`pilotstd/platform/portable_paths.py`（桌面便携）或默认解析器（服务端/开发）提供，
+`main.py` 启动时通过 `host_paths.configure()` 注入。对外函数名与返回类型保持不变，
+避免破坏既有调用点与测试的 patch 目标。
+"""
 
 import logging
 import os
-import sys
 from typing import Any
 
-from ..frozen import is_frozen
+from .host_paths import current
 
 logger = logging.getLogger(__name__)
 
 
 def _get_config_dir() -> str:
-    """返回配置文件目录。"""
-    if is_frozen():
-        exe_dir = os.path.dirname(sys.executable)
-        cfg_dir = os.path.join(exe_dir, "config")
-        try:
-            os.makedirs(cfg_dir, exist_ok=True)
-            test = os.path.join(cfg_dir, ".write_test")
-            with open(test, "w") as f:
-                f.write("")
-            os.remove(test)
-            return cfg_dir
-        except OSError as e:
-            # 已知可忽略：冻结模式目录探测失败回退 appdata
-            logger.debug("frozen config dir probe failed, fallback to appdata: %s", e)
-        appdata = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "PilotStd")
-        os.makedirs(appdata, exist_ok=True)
-        return appdata
-    else:
-        return os.path.join(os.path.dirname(__file__), "..", "..", "..", "data")
+    """返回配置文件目录（宿主端口解析结果）。"""
+    return current().config_dir
 
 
 def get_data_dir() -> str:
-    """返回可写数据目录（数据库、缓存、下载文件等）。"""
-    if is_frozen():
-        exe_dir = os.path.dirname(sys.executable)
-        data_dir = os.path.join(exe_dir, "data")
-        try:
-            os.makedirs(data_dir, exist_ok=True)
-            return data_dir
-        except OSError:
-            # 已知可忽略：冻结模式数据目录探测失败回退 appdata
-            appdata = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "PilotStd")
-            os.makedirs(appdata, exist_ok=True)
-            return appdata
-    return os.path.join(os.path.dirname(__file__), "..", "..", "..", "data")
+    """返回可写数据目录（数据库、缓存、下载文件等；宿主端口解析结果）。"""
+    return current().data_dir
 
 
 def get_db_path() -> str:
-    """返回 SQLite 数据库完整路径。"""
-    return os.path.join(get_data_dir(), "pilotstd.db")
+    """返回 SQLite 数据库完整路径（data_dir/pilotstd.db）。"""
+    return os.path.join(current().data_dir, "pilotstd.db")
 
 
 def get_network_timeout(config: Any) -> int:

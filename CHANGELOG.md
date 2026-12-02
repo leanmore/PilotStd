@@ -1,4 +1,77 @@
 # CHANGELOG
+## v0.251.0 (2026-12-02)
+
+Win **B0.5 架构底座**：把 Core / Server(Web) / Desktop(Win) 的边界从"约定"变成"依赖方向 + 门禁"。
+依据 `docs/plans/2026-12-02-architecture-layer-matrix.md` §六（V1/V3/V4/V5/V6）、
+`2026-12-01-win-privilege-decoupling.md`、`2026-12-01-win-permission-model-assessment.md`：
+新增 StoragePathsPort（便携 exe 三级路径探测）、AuditPort（Desktop 注入 Windows 账户）、
+Qt 通知桥迁出 Core、DPAPI 保护 `.fernet_key`、data 目录单实例锁、只读数据目录诊断面板、
+`scripts/check_arch_layers.py` 边界门禁。无 schema/迁移；不改 Web/docker 行为、不改 `.github/`。
+
+### Added
+- **StoragePathsPort（V3）**：新增 `pilotstd/core/config/host_paths.py`（`PathSet` +
+  `StoragePathsResolver` 协议 + `configure()/current()/reset()`）与
+  `pilotstd/platform/portable_paths.py`（`exe 同级 → %APPDATA%/PilotStd → %TEMP%/PilotStd`
+  逐级 makedirs + 写探测，返回带 source=portable/appdata/temp 的 `PathSet`，全失败抛
+  `NoWritableDataDir`；`describe_paths()` 供设置页诊断）。
+- **AuditPort（V4）**：`pilotstd/core/audit.py` 增 `configure_actor_provider()`，`write_audit`
+  旧签名兼容并把本地 actor 字段合并进 `detail`（Web 不注入 → 行为不变）；新增
+  `pilotstd/platform/desktop_operator.py`（Windows 用户名/机器名/`IsUserAnAdmin` 档位）与
+  `pilotstd/platform/desktop_audit.py`（归档 `ARCHIVE_MOVE`、清理 `CLEAN_EMPTY_DIRS`、
+  退出备份 `BACKUP_CREATE(_FAILED)`、更新替换 `UPDATE_REPLACE`，resource=`desktop://...`）。
+- **通知 Qt 桥（V1/V5）**：新增 `pilotstd/platform/desktop_bridge.py`（QTimer 回主线程），
+  Core 聚合器新增 `set_post_to_main_thread()` 注入点；托盘初始化（`NotifyService.init`）与入口
+  都会安装，避免聚合器 flush 在 `threading.Timer` 线程直接操作 GUI（Qt 会 fail-fast）。
+- **DPAPI 凭据保护**：新增 `pilotstd/core/config/dpapi.py`（win32crypt 优先、ctypes 直调
+  `crypt32.dll` 兜底）；`.fernet_key` 在 Windows 上写 DPAPI 密文（前缀 `DPAPI1:`），读取顺序
+  DPAPI 密文 → 旧明文（成功一次自动升级并保留 `.fernet_key.bak`），解密失败显式报错不静默重建；
+  密钥文件用**临时文件 + `os.replace` 原子写**（避免并发读者读到半截密文触发"数据无效"）。
+- **单实例锁**：新增 `pilotstd/platform/single_instance.py`（`QLockFile` 放解析后的 data 目录 +
+  60s mtime stale 兜底；第二实例经 `QLocalSocket` 激活已有窗口后退出 0）。
+- **数据目录诊断**：新增 `pilotstd/ui/core/handlers/settings_diagnostics.py`，设置-存储页新增
+  只读面板（当前数据目录/DB/日志/备份、来源、可写性、磁盘空间、迁移说明）。
+- **边界门禁**：新增 `scripts/check_arch_layers.py`（Core 禁 PyQt6/PySide6/fastapi/starlette/
+  docker/pilotstd.ui/pilotstd.platform；ui/platform 禁 docker/fastapi/starlette；docker 可 import
+  pilotstd；基线豁免失效即 FAIL）。
+
+### Changed
+- `pilotstd/core/config/paths.py`、`pilotstd/core/logger.py` 改为只消费宿主路径端口，
+  删除 Core 内 frozen/APPDATA 分支；服务端不注入解析器，默认语义保持原非冻结分支
+  （容器 `/app/data` 卷行为不变）。
+- `main.py` 启动顺序调整：先解析路径（失败弹窗 + 退出码 1）→ 初始化日志 → 注入操作者身份 →
+  GUI 单实例锁；崩溃日志改写解析后的 `logs/crash_log.txt`（exe 目录只读也能落盘）。
+- `pilotstd/ui/main_window/parts/_run_main.py`：`run(guard=None)` 接受单实例守卫，首实例
+  启动激活监听；创建 QApplication 后安装 Qt 通知桥。
+- `pilotstd/ui/workers/update_download.py`：自更新去掉固定 `runas` 提权（exe 目录已写探测），
+  不可写时提示换到可写目录（便携版零 UAC 认知）。
+
+### Fixed
+- 便携 exe 在只读目录/无 APPDATA 权限时启动"静默半死"：现逐级回退，全失败明确弹窗并退出非 0。
+- Win 端危险操作无本地留痕（PERM-3）：归档/清理/退出备份/更新替换均写 `audit_logs`
+  （user_id=NULL，detail 带 actor/actor_source/actor_privilege）。
+- Win 端 `.fernet_key` 仅 chmod 0600（Windows 无效）：改用 DPAPI 绑定当前用户。
+- **DPAPI 密文随机"数据无效"（GUI 全量套件复现）**：`_read_key_file` 原对二进制密文做
+  `strip()`，而 DPAPI 密文末字节有约 1.2% 概率是空白字符，会截断密文导致
+  `CryptUnprotectData` 报数据无效（异常在 Qt 事件循环中触发 fail-fast）。现二进制密文原样读取、
+  仅旧明文分支 strip；密钥写入改为临时文件 + `os.replace` 原子替换。
+- 同库双开并发（PERM-4）：data 目录单实例锁，第二实例激活已有窗口后退出。
+
+### Tests
+- 新增：`tests/test_arch_layers_gate.py`、`tests/test_host_paths_port.py`、
+  `tests/test_portable_paths.py`、`tests/test_audit_actor.py`、`tests/test_dpapi_key.py`、
+  `tests/test_notification_aggregator_bridge.py`、`tests/test_main_boot_paths.py`、
+  `tests/gui/test_single_instance.py`、`tests/gui/test_settings_data_dir_diag.py`。
+- `pytest tests/gui -q` 基线 1191 不回归；`bash scripts/check_all.sh --fast --guards --local`
+  与 `--ci` 全绿；ruff/mypy 0 issue。
+
+### Docs
+- `docs/architecture/modules/core.md`（宿主端口与层边界章节 + 子模块数 161 + 新增文件说明）、
+  `docs/architecture/modules/ui.md`（桌面宿主底座接线表）。
+- `docs/onboarding/08-known-boundaries.md`（便携路径/审计/DPAPI/单实例边界）、
+  `docs/onboarding/27-implementation-log.md`（本批实施记录与回滚）。
+- `docs/plans/2026-12-01-win-permission-model-assessment.md`（缺陷清单回写状态）。
+- `docs/governance/gates.md` + `docs/governance/README.md`（登记新边界门禁）。
+
 ## v0.250.0 (2026-12-02)
 
 Win 现代化 **B1 查询语义对齐**：Win 消费共享查询四分类 + 输入容错接入解析链 + BUG-7 扫描期

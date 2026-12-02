@@ -2,26 +2,21 @@
 # 通知智能聚合器—适配层（内部委托新版）
 """桌面端通知聚合适配层（单例）：主题分组 + 熔断暂停（与 Web 端行为等价）。
 
-职责边界（三套通知聚合/去重机制之一，禁止越界）：
-- **本模块负责**：PyQt 桌面**托盘通知**的暂停/恢复决策、自动暂停触发（30 秒内累计
-  3 条警告/错误 → 暂停 5 分钟）、暂停状态持久化，以及把通知**桥接**给服务端聚合器。
-- **主题分组**：`_extract_topic(title, body)` 把标题映射为主题串（如 `scan`/`download`/
-  `archive`），作为 `target_id` 传入服务端聚合器——这是桌面链路的实体标识来源。
-- **本模块不负责**：实际的消息合并（委托 `notification/aggregate_buffer`）、
-  渠道适配与发送、静音时段判断。
-- **与 `notification/aggregate_buffer.NotificationAggregator` 的关系**：**独立链路、不共享状态**。
-  本模块服务 `platform/notify.py` 触发的桌面托盘通知；后者服务 `manager.send_event`
-  触发的服务端通知（Web / Webhook / 定时任务）。两者仅通过"持有实例并委托 `push()`"相连。
-
-内部持有新版 pilotstd.core.notification.aggregate_buffer.NotificationAggregator，
-should_show() 转为 push() 调用，_flush 逻辑由新版统一处理。
-对外 API 保持向后兼容。
+职责边界（架构矩阵 §六 V1/V5）：
+- **负责**：托盘通知的暂停/恢复决策、自动暂停触发（30 秒内 3 条警告/错误 → 暂停
+  5 分钟）、暂停状态持久化、把通知桥接给服务端聚合器（主题分组见 `topic_of`）。
+- **不负责**：Qt 对象/定时器（已迁到 `pilotstd/platform/desktop_bridge.py`，通过
+  `set_post_to_main_thread()` 注入；本模块不 import PyQt6 → 无头环境可运行）、
+  消息合并（`notification/aggregate_buffer`）、渠道发送、静音时段判断。
+- **与服务端聚合器的关系**：独立链路、不共享状态——本模块服务 `platform/notify.py`
+  的桌面托盘通知，后者服务 `manager.send_event` 的服务端通知，仅委托 `push()`。
 """
 
 import logging
 import re
 import secrets
 import time
+from collections.abc import Callable
 from typing import Any, cast
 
 from pilotstd.i18n import t
@@ -82,6 +77,8 @@ class NotificationAggregator:
         self._paused = False
         self._paused_until: float | None = None
         self._on_show: Any = None  # callback(title, body, level)
+        # 回到 GUI 主线程的调度回调（由 platform/desktop_bridge.py 注入；None=同步直调）
+        self._post_to_main_thread: Callable[[Callable[[], None]], None] | None = None
         # 从持久化配置恢复暂停状态（服务重启后保留）
         self._load_pause_state()
 
@@ -421,12 +418,7 @@ class NotificationAggregator:
     # ──新版聚合器回调→桥接到旧版__（线程安全）──
 
     def _on_new_flush(self, msg: Any, _channels: list[str]) -> None:
-        """新版聚合器合并后的回调。
-
-        msg: NotificationMessage（新版数据类）
-        1. 通过 format_for_desktop 剥离 Emoji + 截断长度
-        2. 优先通过 QTimer.singleShot 回到主线程
-        """
+        """新版聚合器合并后的回调：格式化后交给宿主展示（Qt 桥注入时回主线程，否则直调）。"""
         if self._check_pause_trigger(msg.level):
             return
 
@@ -437,20 +429,17 @@ class NotificationAggregator:
 
         safe_title, safe_body = format_for_desktop(msg.title, msg.body)
 
-        try:
-            from PyQt6.QtCore import QCoreApplication, QTimer
-
-            app = QCoreApplication.instance()
-            if app is not None:
-                QTimer.singleShot(0, lambda: self._on_show(safe_title, safe_body, msg.level))
-                return
-        except ImportError as e:
-            # 无 PyQt6（服务端/无头模式）时直接调用，属预期回退
-            logger.debug("PyQt6 unavailable for desktop toast, showing directly: %s", e)
-
-        self._on_show(safe_title, safe_body, msg.level)
+        if self._post_to_main_thread is not None:
+            self._post_to_main_thread(lambda: self._on_show(safe_title, safe_body, msg.level))
+        else:
+            self._on_show(safe_title, safe_body, msg.level)
 
     # ──公共接口──
+
+    def set_post_to_main_thread(self, handler: Callable[[Callable[[], None]], None] | None) -> None:
+        """注入"把回调调度到 GUI 主线程"的宿主实现（Qt 桥）；传 None 恢复同步直调。"""
+        self._post_to_main_thread = handler
+
 
     def should_show(
         self, level: str, title: str, body: str, on_show: Any = None, event_type: str = ""

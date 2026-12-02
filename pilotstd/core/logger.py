@@ -15,7 +15,7 @@ import threading
 from queue import Queue
 from typing import Optional
 
-from .frozen import is_frozen
+from .config.host_paths import current
 
 # 模块名缩写映射，便于日志筛选和阅读。
 # 未列出的模块自动使用.()[:6]作为标签（见_.()），
@@ -66,18 +66,11 @@ class _TagFormatter(logging.Formatter):
 
 
 def _get_log_dir() -> str:
-    """返回日志目录，开发环境用项目 logs/，打包后优先 exe 同级的 logs/。"""
-    if is_frozen():
-        exe_dir = os.path.dirname(sys.executable)
-        log_dir = os.path.join(exe_dir, "logs")
-        try:
-            os.makedirs(log_dir, exist_ok=True)
-            return log_dir
-        except OSError:
-            appdata = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "PilotStd", "logs")
-            os.makedirs(appdata, exist_ok=True)
-            return appdata
-    return os.path.join(os.path.dirname(__file__), "..", "..", "logs")
+    """返回日志目录：由宿主路径端口解析（桌面=便携探测，服务端=默认语义）。
+
+    便携版 exe 同级不可写时，解析器已回退到 %APPDATA%/%TEMP%，故此处不再二次兜底。
+    """
+    return current().log_dir
 
 
 class LoggerManager:

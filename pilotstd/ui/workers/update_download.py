@@ -10,6 +10,9 @@ from typing import Any
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
+from ...i18n import _
+from ...platform.desktop_audit import audit_update_replace
+
 logger = logging.getLogger(__name__)
 
 
@@ -53,7 +56,8 @@ class UpdateDownloadWorker(QThread):
                 f.write("")
             os.remove(test_file)
         except (PermissionError, OSError):
-            self.download_failed.emit("无法写入更新目录，请以管理员身份运行")
+            # 便携版不做"请以管理员身份运行"假设：提示换到可写目录（UAC 仅更新替换的可选路径）
+            self.download_failed.emit(_("update_dir_not_writable"))
             return
 
         bat_path = generate_update_script(dl_path, exe_dir)
@@ -62,10 +66,15 @@ class UpdateDownloadWorker(QThread):
         except Exception as e:
             self.download_failed.emit(f"启动更新脚本失败: {e}")
             return
+        # 本地审计（UPDATE_REPLACE；Web 无对应端点，服务端替换走镜像发布）
+        audit_update_replace(version=str(self._release.get("version") or ""), filename=filename)
         self.download_ready.emit(bat_path)
 
     def _execute_updater(self, bat_path: str) -> None:
         """执行更新脚本。平台相关逻辑，提取为独立方法以便测试 mock。
+
+        便携版原则（架构矩阵 §四.6）：exe 所在目录**已通过写探测**，替换不需要管理员；
+        因此用普通 `open` 启动批处理，零提权（仅 exe 目录不可写时才可能走 UAC 可选路径）。
 
         Raises:
             NotImplementedError: 非 Windows 平台暂不支持自更新。
@@ -73,7 +82,7 @@ class UpdateDownloadWorker(QThread):
         if sys.platform == "win32":
             import ctypes
             ctypes.windll.shell32.ShellExecuteW(
-                None, "runas", "cmd.exe", f'/c "{bat_path}"', None, 1,
+                None, "open", "cmd.exe", f'/c "{bat_path}"', None, 1,
             )
         else:
             raise NotImplementedError(

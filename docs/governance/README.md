@@ -286,3 +286,12 @@ A: `--required-only` 参数仅检查 `required` 级别能力。CI 也仅对 `req
 > `tests/test_ci_workflow_contract.py`；缓存键补齐与 CI 可观测性（阶段耗时 / 慢测试 top20）同步
 > 落地，教训见 `docs/ci-lessons.md`。详见 `gates.md` 执行入口「CI 测试分层」节。
 
+
+## 2026-12-02 G-057 架构层边界门禁（B0.5）
+
+新增 `scripts/check_arch_layers.py`：AST 检查 Core / Desktop(UI+platform) / Server(docker)
+的 import 方向，Core 反向依赖 Qt/FastAPI/docker/UI/platform 即阻断；基线豁免失效也 FAIL
+（强制修复后清空）。当前唯一豁免为 `query/defense_probe_report.py → docker.manager`（V2，
+B0.6 改注入后删除）。登记于 `gates.md` G-057 行与版本历史 v2.69；受控测试
+`tests/test_arch_layers_gate.py`。同批 B0.5 落地 StoragePathsPort / AuditPort / Qt 桥迁出 /
+DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条目。

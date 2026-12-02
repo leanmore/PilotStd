@@ -40,6 +40,21 @@
 > `pytest tests/gui` 全量 **1191 passed**（基线 1161，净 +30 例：4 个新文件 34 例中含 7 例
 > 后端解析器用例，不计入 GUI 套件）；相关后端（manager/query-input/parser/scan）全绿。
 
+> **2026-12-02 增量（Win B0.5 架构底座，v0.251.0）**：新增 **9 个测试文件 / 69 例**——
+> GUI 侧 9 例：`tests/gui/test_single_instance.py`（8 例：data 目录 QLockFile 首/次实例、
+> 释放后可重取、stale 锁清理、activate 消息触发首实例回调、无 server 时发送失败）、
+> `tests/gui/test_settings_data_dir_diag.py`（1 例：设置页数据目录诊断面板存在且字段齐全）。
+> 后端 58 例：`tests/test_arch_layers_gate.py`（11 例：仓库正例/各层禁止项/相对导入/基线棘轮）、
+> `tests/test_host_paths_port.py`（10 例：PathSet 契约/缓存/注入/重置/Core 消费面）、
+> `tests/test_portable_paths.py`（9 例：开发语义/三级探测/全失败 NoWritableDataDir/诊断数据）、
+> `tests/test_audit_actor.py`（8 例：actor 注入/显式字段优先/provider 异常不阻断/旧签名/身份探测）、
+> `tests/test_dpapi_key.py`（10 例：密文魔数/Windows roundtrip/ctypes 回退/新 key 存储/
+> 旧明文升级保留 .bak/模拟非 Windows 明文/解密失败显式报错）、
+> `tests/test_notification_aggregator_bridge.py`（7 例：Core 无 Qt import/未注入同步直调/注入延迟执行/
+> 桥安装与无事件循环回退）、`tests/test_main_boot_paths.py`（3 例：全失败弹窗返回 1/崩溃日志目录解析）。
+> `pytest tests/gui` 基线 1191 之上净增 9 例（新单实例/诊断面板用例）。
+> 相关后端门禁子集与 `tests/test_core_config.py`、`tests/unit/core/config` 全绿。
+
 > **2026-12-01 增量（颗粒度批次5收口，v0.245.0）**：后端新增 **4 个测试文件 / 24 例**——
 > `tests/test_granularity_batch5_closure.py`（10 例跨模块收口回归：输入形态矩阵/四分类/
 > body 契约+失败级别/逐条 partial/管道 partial+reason/聚合能力同源）、

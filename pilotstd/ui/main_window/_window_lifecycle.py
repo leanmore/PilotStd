@@ -11,6 +11,7 @@ from PyQt6.QtCore import QEvent
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 
 from ...i18n import _
+from ...platform.desktop_audit import audit_exit_backup
 from ..qt_lifecycle import stop_worker_gracefully
 
 if TYPE_CHECKING:
@@ -61,8 +62,10 @@ class _WindowLifecycleMixin(_MixinBase):
             try:
                 self._mgr.db.backup()
                 logger.info("数据库已备份")
+                audit_exit_backup(True)
             except Exception:
                 logger.debug("数据库备份跳过（DB未初始化或已关闭）")
+                audit_exit_backup(False)
             try:
                 self._mgr.shutdown()
             except Exception:

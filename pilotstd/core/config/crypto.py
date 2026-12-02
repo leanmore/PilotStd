@@ -2,7 +2,9 @@
 # 敏感字段加解密—从配置脚本拆分
 
 import hashlib
+import logging
 import os
+import tempfile
 from typing import Any
 
 # 敏感键判定统一由 `secrets.py`（密钥治理 SSOT）提供：2026-11-29 起补齐
@@ -11,12 +13,109 @@ from typing import Any
 from .secrets import is_secret_key as _is_sensitive
 
 
+def _write_bytes_atomic(path: str, data: bytes) -> None:
+    """原子写密钥文件：同目录临时文件 + `os.replace`（避免并发读到半截密文）。
+
+    测试/嵌入式场景可能同时有多个 ConfigManager 访问同一配置目录：若直接 `open(wb)`
+    先截断后写入，另一线程在窗口期读到半截 DPAPI 密文会报"数据无效"（实测在 GUI
+    测试中触发 Qt 事件循环异常）。`os.replace` 保证读者只看到完整旧文件或完整新文件。
+    """
+    directory = os.path.dirname(path) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix=".fernet_key.", dir=directory)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.remove(tmp_path)
+        except OSError as e:
+            # i18n-allow: 内部诊断日志（临时文件清理失败不改变主异常，留痕后继续抛原异常）
+            logging.getLogger(__name__).warning("临时密钥文件清理失败: %s (%s)", tmp_path, e)
+        raise
+
+
+def _read_key_file(key_path: str) -> bytes:
+    """读取 `.fernet_key` 原始字节（DPAPI 密文或旧明文，由调用方判定）。
+
+    **禁止对二进制密文做 strip**：DPAPI 密文的最后一个字节可能是空白字符
+    （0x09/0x0a/0x0d/0x20，概率约 1.2%），strip 会截断密文导致
+    `CryptUnprotectData` 报"数据无效"（实测在 GUI 全量套件中随机触发）。
+    旧明文 key 的尾部换行在 `_decode_key_material` 的明文分支单独处理。
+    """
+    with open(key_path, "rb") as f:
+        return f.read()
+
+
+def _decode_key_material(key_path: str, raw: bytes, logger: Any) -> bytes:
+    """把文件内容解为 Fernet key：DPAPI 密文 → 旧明文（并自动升级）。
+
+    读取顺序（权限评估 §五）：
+    1. DPAPI 密文（Windows 新格式）：解密失败 → 显式 RuntimeError（不静默清空/重生成）；
+    2. 旧明文 key：兼容读取一次，成功后**自动升级**为 DPAPI 密文并保留 `.bak` 供回滚。
+    """
+    from . import dpapi
+
+    if dpapi.is_encrypted(raw):
+        try:
+            key = dpapi.unprotect(raw)
+        except dpapi.DPAPIError as e:
+            raise RuntimeError(  # i18n-allow: 面向本机用户的密钥恢复指引，不做多语言
+                f"DPAPI 解密密钥文件失败: {key_path}（可能由其他 Windows 用户创建，"
+                "或系统凭据存储不可用）。请恢复原用户环境，或从备份恢复 .fernet_key；"
+                "禁止自动重建密钥（会永久损坏已加密凭据）"
+            ) from e
+        logger.info("已加载 DPAPI 保护的 Fernet Key: %s", key_path)  # i18n-allow: 内部诊断日志
+        return key
+
+    # 旧明文格式：只在 Windows 且 DPAPI 可用时自动升级；Linux/CI 保持原样
+    legacy = raw.strip()
+    if dpapi.is_supported() and legacy:
+        _upgrade_legacy_key(key_path, legacy, logger)
+    return legacy
+
+
+def _upgrade_legacy_key(key_path: str, raw: bytes, logger: Any) -> None:
+    """把旧明文 key 升级为 DPAPI 密文，保留 `.bak` 明文供回滚；失败不阻断启动。"""
+    from . import dpapi
+
+    backup_path = key_path + ".bak"
+    try:
+        if not os.path.exists(backup_path):
+            _write_bytes_atomic(backup_path, raw)
+            if os.name != "nt":
+                os.chmod(backup_path, 0o600)
+        protected = dpapi.protect(raw)
+        _write_bytes_atomic(key_path, protected)
+        # i18n-allow: 内部诊断日志（密钥只留路径与指纹，不含密钥本身）
+        logger.info("旧明文 Fernet Key 已升级为 DPAPI 密文: %s（备份: %s）", key_path, backup_path)
+    except (OSError, dpapi.DPAPIError) as e:
+        # 升级失败保留旧明文继续可用：功能优先，但必须警告（不得静默）
+        logger.warning("Fernet Key DPAPI 升级失败，继续使用明文 key: %s (%s)", key_path, e)  # i18n-allow: 内部诊断日志
+
+
+def _write_new_key(key_path: str, new_key: bytes, logger: Any) -> None:
+    """持久化新生成的 Fernet key：Windows 写 DPAPI 密文，其他平台明文 + 0600。"""
+    from . import dpapi
+
+    payload = new_key
+    if dpapi.is_supported():
+        try:
+            payload = dpapi.protect(new_key)
+        except dpapi.DPAPIError as e:
+            logger.warning("新 Fernet Key 的 DPAPI 加密失败，回退明文存储: %s", e)  # i18n-allow: 内部诊断日志
+    _write_bytes_atomic(key_path, payload)
+    # 权限位只对 `POSIX` 有意义；`Windows` 的访问控制由 `DPAPI` 保证（`chmod` 无效）
+    if os.name != "nt":
+        os.chmod(key_path, 0o600)
+
+
 def _get_fernet(config_dir: str) -> Any:
     """获取 Fernet 加密实例（挂载 config 目录场景专用）。
 
     设计原则：
     - 仅信任 {config_dir}/.fernet_key 文件，不依赖环境变量或 DB 存储
-    - 文件存在 → 直接使用
+    - 文件存在 → 直接用（Windows 分支为 DPAPI 密文，自动兼容旧明文并升级）
     - 文件缺失 + DB 有旧密文 → 显式报错（禁止静默生成新 Key）
     - 文件缺失 + DB 无旧密文 → 生成新 Key 并写入文件（首次初始化）
     """
@@ -31,14 +130,16 @@ def _get_fernet(config_dir: str) -> Any:
 
     key_path = os.path.join(config_dir, ".fernet_key")
 
-    # ===== 1. 优先读取密钥文件 =====
+    # ===== 1. 优先读取密钥文件（DPAPI 密文 / 旧明文）=====
     if os.path.exists(key_path):
         try:
-            with open(key_path, "rb") as f:
-                key = f.read().strip()
+            raw = _read_key_file(key_path)
+            key = _decode_key_material(key_path, raw, logger)
             if key:
-                logger.info("已加载 Fernet Key: %s", key_path)
                 return Fernet(key)
+        except RuntimeError:
+            # DPAPI 解密失败等"必须让用户处置"的错误：原样上抛，不静默重建
+            raise
         except Exception as e:
             logger.error("读取 Key 文件失败: %s", e)
             raise RuntimeError(f"Key 文件 {key_path} 读取失败，请检查权限或内容完整性") from e
@@ -79,14 +180,9 @@ def _get_fernet(config_dir: str) -> Any:
     # 确保 config 目录存在（兼容挂载目录首次为空的情况）
     os.makedirs(config_dir, exist_ok=True)
 
-    with open(key_path, "wb") as f:
-        f.write(new_key)
+    _write_new_key(key_path, new_key, logger)
 
-    # 设置文件权限为仅所有者可读写
-    if os.name != "nt":
-        os.chmod(key_path, 0o600)
-
-    logger.info("新 Key 已保存至 %s (权限 0600)", key_path)
+    logger.info("新 Key 已保存至 %s（POSIX 权限 0600；Windows 为 DPAPI 密文）", key_path)
     # 2026-10-17（体检 D-21）：**不要再把密钥本身打进日志**。原为
     # `logger.info("【重要】请立即备份此 Key: %s", new_key.decode())` ⇒ Fernet 主密钥会进入
     # `logs/` 与容器日志，能读日志者即可解密 config.json 里的全部敏感字段（凭据/令牌/密码）。

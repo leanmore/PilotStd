@@ -27,6 +27,7 @@ from ....core.settings_utils import sanitize_setting_value  # noqa: F401  # re-e
 from ....i18n import _, t
 from ._settings_io import SettingsConfigIO
 from ._settings_resilience import build_pages_safely, load_configs_safely
+from .settings_diagnostics import build_data_dir_diag_panel
 from .settings_io_flow_engine import ICON_OPTIONS
 
 
@@ -180,6 +181,8 @@ class SettingsHandler:
         dl_layout.addWidget(btn_dl_browse)
         form.addRow(_("download_dir_label"), dl_layout)
         layout.addWidget(gb)
+        # 数据目录诊断（便携版路径来源/可写性/磁盘/迁移说明，只读；B0.5 V3）
+        layout.addWidget(build_data_dir_diag_panel())
         layout.addStretch()
         self._add_page(_("storage_group"), w)
 
