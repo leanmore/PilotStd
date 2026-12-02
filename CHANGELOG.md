@@ -1,4 +1,46 @@
 # CHANGELOG
+## v0.257.0 (2026-12-03)
+
+有效性名称**静默 L2 回填**：生产 1196 行 `standard_validity` 中 146 行四源均无名称，既有检查轮次
+按比例抽样覆盖不到；新增 Core 回填器 + Docker 周期任务，走与 `_check_l2` 同口径的
+`query_engine.query_standards(...)` 自动补 `std_name`。只补名、不改状态、不发通知、失败静默降级
+（抓不到保留「（名称未获取）」）；无 schema/迁移（v82 已建列），不改 UI/Web/通知/查询聚合。
+
+### Added
+- **feat(core) 有效性名称静默回填器**：新增 `pilotstd/core/validity_name_backfill.py`——
+  `backfill_missing_names(db, query_engine=None, limit=50, timeout_seconds=900, batch_interval=0, dry_run=False)`
+  按 `last_checked_at ASC NULLS FIRST, created_at ASC` 取空名行 → `parse_std_number` 校验 →
+  `query_engine.query_standards([(code, number, year, "", None, "")])`（复用 L2 口径）取
+  `standard_name`（兼容 `found_name`）→ `write_std_name` 只填空；返回
+  `{checked, found, missing, failed, remaining, selected, timed_out, dry_run, samples, elapsed_ms, skipped}`。
+  单条解析/查询异常只计数降级、总预算超时即停、每轮仅一条 INFO 汇总；不发通知事件。
+- **feat(core) 调度入口与配置**：`run_scheduled_backfill(db, query_engine, config)` 按配置执行一轮
+  （关闭返回 `skipped="disabled"`、无引擎返回 `skipped="no_query_engine"`），`record_task_outcome(stats)`
+  供调度器写任务历史计数；新增配置默认值 `validity.name_backfill_enabled=True`、
+  `validity.name_backfill_limit=50`、`validity.name_backfill_interval_hours=6`（行间节流复用
+  `validity.batch_interval`）。
+- **feat(docker) 周期调度接线**：`docker/scheduler.py` 新增 `_backfill_validity_names`
+  （`observe_task_run("validity_name_backfill", trigger="cron")` 留痕，异常吞掉不外抛，避免
+  `_scheduler_error_listener` 发用户通知）；`start_scheduler` 启用时注册
+  `IntervalTrigger(hours=..., start_date=now+5min)`（启动错峰 5 分钟）。不改 Win 端调度。
+
+### Tests
+- 新增 `tests/unit/core/test_validity_name_backfill.py`（14 例：空名行选取/limit/`found_name` 回退/
+  查询失败/不可解析/dry_run/二次运行不重复处理/单条异常隔离/总预算超时/配置关闭/无引擎跳过/
+  无通知模块依赖）。
+- `tests/test_docker_scheduler.py` 新增 5 例：启用时注册任务 + 6h 间隔 + 5 分钟启动错峰、配置关闭不注册、
+  partial 计数留痕（`trigger=cron`）、disabled 记 skipped、异常静默不外抛。
+- 相关后端回归 + `bash scripts/check_all.sh --fast --guards --local`、`--ci` 全绿（见 27 日志）。
+
+### Docs
+- `docs/architecture/modules/core.md`：子模块数 164 → 165、架构树补模块行、
+  新增「有效性名称静默 L2 回填（2026-12-03，v0.257.0）」小节（策略/节流/预算/边界/调度接线）。
+- `docs/onboarding/08-known-boundaries.md`：新增「有效性名称静默回填边界」（只补名不改状态/不发通知/
+  失败保留占位/幂等只填空/与 Win 端关系）。
+- `docs/onboarding/27-implementation-log.md`：新增 v0.257.0 实施记录（改动/测试/回滚）。
+- `docs/onboarding/29-ops-troubleshooting-guide.md`：新增运维说明（日志关键字、剩余量 SQL、
+  dry-run 与真跑手动触发命令、关闭方式、预期残留量说明）。
+
 ## v0.256.0 (2026-12-02)
 
 Win 现代化 **B3 待确认消费 / 扫描原因 / 名称兜底**：Win 只消费共享 0.255 的 pending 计算字段与

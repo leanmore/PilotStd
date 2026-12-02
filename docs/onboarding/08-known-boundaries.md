@@ -1174,3 +1174,22 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 
 - `validity_checker_support._fetch_name` 单来源名称查询失败属**非致命富化降级**（继续回退下一来源，
   不阻断有效性判定），必须 `DEBUG` 且**不得**升 INFO/WARNING 刷屏；已登记 G-050 debug 档基线并附理由。
+
+## 有效性名称静默回填边界（2026-12-03，v0.257.0）
+
+- **只补名、不改状态**：`pilotstd/core/validity_name_backfill.py` 只写 `standard_validity.std_name`，
+  不改 `status` / `next_check_at` / `check_count`，不做「被替代标准入下载队列」等副作用；
+  回填成功/失败都**不影响**有效性判定与下一轮检查窗口。
+- **静默、不发通知**：回填器不 import 通知模块；Docker 调度任务用 `observe_task_run` 只写任务历史，
+  异常在任务内吞掉（不外抛给 `_scheduler_error_listener`），因此不会产生 `task_execution_failed` 通知。
+  成功/失败都只落系统日志，**唯一可见产物是名称列被补齐**。
+- **抓不到保留占位**：不可解析编号 / L2 查询无名称 / 查询异常均只计数降级，展示端继续显示
+  「（名称未获取）」；**不写空串覆盖、不伪造名称**。用户已拍板该残留无需人工兜底。
+- **失败保留占位 + 幂等**：`write_std_name` 只填 `COALESCE(std_name,'')=''` 的行，人工修正名称
+  不会被自动结果覆盖；写成功后该行自然从下一轮选取集合出队。
+- **配置**：`validity.name_backfill_enabled`（默认 True）/ `validity.name_backfill_limit`（默认 50 行/轮）/
+  `validity.name_backfill_interval_hours`（默认 6h）；行间节流复用 `validity.batch_interval`，
+  总预算 900s。关闭 = 调度器不注册该任务。
+- **与 Win 端的关系**：Win 无后台调度，本回填只在 Docker 调度器内周期执行；Win 只在读取/展示时
+  消费已补好的 `std_name`（仍按「名称未获取」降级），不在客户端另起名称抓取。
+

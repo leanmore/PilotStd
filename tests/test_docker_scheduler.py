@@ -3,13 +3,16 @@
 
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import unittest
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from docker.scheduler import (
+    _backfill_validity_names,
     _job_funcs,
     register_job_func,
     scheduler,
@@ -17,6 +20,7 @@ from docker.scheduler import (
     stop_scheduler,
     update_job,
 )
+from pilotstd.core.task_status import get_task_status
 
 
 class TestSchedulerModule(unittest.TestCase):
@@ -139,6 +143,106 @@ class TestSchedulerModule(unittest.TestCase):
         with patch("docker.scheduler.run_date_reminder", side_effect=Exception("SQL error")):
             with self.assertRaises(Exception):
                 _date_reminder_wrapper(notification_mgr=MagicMock())
+
+
+class TestNameBackfillJob(unittest.TestCase):
+    """v0.257.0 静默名称回填：调度注册 / 配置关闭跳过 / 任务历史留痕。"""
+
+    def setUp(self):
+        _job_funcs.clear()
+        if scheduler.running:
+            scheduler.pause()
+        for job in scheduler.get_jobs():
+            scheduler.remove_job(job.id)
+
+    def tearDown(self):
+        if scheduler.running:
+            scheduler.pause()
+        for job in scheduler.get_jobs():
+            scheduler.remove_job(job.id)
+        _job_funcs.clear()
+
+    def _cfg_stub(self, values):
+        cfg = MagicMock()
+        cfg.get.side_effect = lambda key, default=None: values.get(key, default)
+        return cfg
+
+    @patch("docker.scheduler._acquire_scheduler_lock", return_value=True)
+    @patch.object(scheduler, "start")
+    @patch("docker.scheduler.ConfigManager")
+    def test_registers_interval_job_when_enabled(self, mock_cfg, _mock_start, _mock_lock):
+        mock_cfg.return_value = self._cfg_stub(
+            {
+                "validity.name_backfill_enabled": True,
+                "validity.name_backfill_interval_hours": 6,
+            }
+        )
+        start_scheduler()
+        job = scheduler.get_job("validity_name_backfill")
+        self.assertIsNotNone(job, "开启时调度器必须注册名称回填任务")
+        self.assertEqual(int(job.trigger.interval.total_seconds()), 6 * 3600)
+        # 启动错峰：首轮至少延后约 5 分钟，避免与有效性/备份任务同时打网络
+        self.assertGreater(job.trigger.start_date.timestamp(), time.time() + 240)
+
+    @patch("docker.scheduler._acquire_scheduler_lock", return_value=True)
+    @patch.object(scheduler, "start")
+    @patch("docker.scheduler.ConfigManager")
+    def test_skips_job_when_disabled(self, mock_cfg, _mock_start, _mock_lock):
+        mock_cfg.return_value = self._cfg_stub({"validity.name_backfill_enabled": False})
+        start_scheduler()
+        self.assertIsNone(scheduler.get_job("validity_name_backfill"))
+
+    @patch("pilotstd.core.task_history.write_execution_record")
+    @patch("docker.scheduler._get_db")
+    @patch("pilotstd.core.validity_name_backfill.run_scheduled_backfill")
+    def test_job_records_counts_as_partial(self, mock_run, mock_db, mock_write):
+        mock_run.return_value = {
+            "checked": 5,
+            "found": 3,
+            "missing": 1,
+            "failed": 1,
+            "skipped": "",
+        }
+        with patch("docker.manager.get_manager", return_value=SimpleNamespace(query_engine=object())):
+            _backfill_validity_names()
+        status = get_task_status("validity_name_backfill")
+        self.assertEqual(status["last_run_status"], "partial")
+        self.assertEqual(
+            status["last_counts"],
+            {"processed": 5, "succeeded": 3, "failed": 1, "skipped": 1},
+        )
+        self.assertEqual(mock_write.call_args.kwargs["trigger"], "cron")
+
+    @patch("pilotstd.core.task_history.write_execution_record")
+    @patch("docker.scheduler._get_db")
+    @patch("pilotstd.core.validity_name_backfill.run_scheduled_backfill")
+    def test_job_marks_skipped_when_config_disabled(self, mock_run, mock_db, mock_write):
+        mock_run.return_value = {
+            "skipped": "disabled",
+            "checked": 0,
+            "found": 0,
+            "missing": 0,
+            "failed": 0,
+        }
+        with patch("docker.manager.get_manager", return_value=SimpleNamespace(query_engine=object())):
+            _backfill_validity_names()
+        status = get_task_status("validity_name_backfill")
+        self.assertEqual(status["last_run_status"], "skipped")
+
+    @patch("pilotstd.core.task_history.write_execution_record")
+    @patch("docker.scheduler._get_db")
+    def test_job_swallows_unexpected_exception(self, mock_db, mock_write):
+        """静默边界：异常不得冒泡到调度器错误监听器（那会发用户通知）。"""
+        with patch(
+            "pilotstd.core.validity_name_backfill.run_scheduled_backfill",
+            side_effect=RuntimeError("boom"),
+        ):
+            with patch(
+                "docker.manager.get_manager", return_value=SimpleNamespace(query_engine=object())
+            ):
+                _backfill_validity_names()
+        status = get_task_status("validity_name_backfill")
+        self.assertEqual(status["last_run_status"], "error")
 
 
 class TestSchedulerErrorListener(unittest.TestCase):

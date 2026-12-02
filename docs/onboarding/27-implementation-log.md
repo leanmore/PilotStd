@@ -5,6 +5,38 @@
 
 ---
 
+## 2026-12-03 有效性名称静默 L2 回填（v0.257.0）
+
+> 依据：生产实测 1196 行 `standard_validity` 中 146 行四源均无名称；用户拍板「自动 L2 轮询补齐，
+> 抓不到保留『（名称未获取）』，无需人工」。未建 PR、未合并；分支 `feat/validity-name-backfill`。
+> 未对生产库做任何写操作（本 lane 只写代码/测试/文档）。
+
+**新增（Core，无 Qt/无 FastAPI）**：`pilotstd/core/validity_name_backfill.py`
+
+- `backfill_missing_names(db, query_engine=None, limit=50, timeout_seconds=900, batch_interval=0, dry_run=False)`：
+  空名行 `ORDER BY last_checked_at ASC NULLS FIRST, created_at ASC LIMIT ?` 取批 → `parse_std_number`
+  校验 → `query_engine.query_standards([(code, number, year, "", None, "")])`（复用 `_check_l2` 口径）→
+  取 `standard_name`（兼容 `found_name`）→ 非空则 `write_std_name` 只填空；返回
+  `{checked, found, missing, failed, remaining, selected, timed_out, dry_run, samples, elapsed_ms, skipped}`。
+- `run_scheduled_backfill(...)`：按配置执行（关闭返回 `skipped="disabled"`，无引擎返回
+  `skipped="no_query_engine"`）；`record_task_outcome(stats)`：供调度器在 `observe_task_run` 内落任务历史计数。
+- 节流/预算：行间节流复用 `validity.batch_interval`；总预算 900s；单条异常只计数不中断；每轮仅一条 INFO 汇总。
+
+**配置（`pilotstd/core/config/defaults.py`）**：`validity.name_backfill_enabled=True` /
+`validity.name_backfill_limit=50` / `validity.name_backfill_interval_hours=6`；无新增迁移（v82 已建 `std_name`）。
+
+**调度接线（`docker/scheduler.py`）**：新增 `_backfill_validity_names`（`observe_task_run` 留痕、异常吞掉
+不外抛，保证不发通知）；`start_scheduler` 在启用时注册 `IntervalTrigger(hours=..., start_date=now+5min)`
+（启动错峰 5 分钟）。不改 Win 端调度。
+
+**测试**：新增 `tests/unit/core/test_validity_name_backfill.py`（14 例：选行/limit/`found_name` 回退/
+查询失败/不可解析/dry_run/二次运行出队/异常隔离/超时预算/配置关闭/无引擎）；`tests/test_docker_scheduler.py`
+新增 5 例（启用注册 + 6h 间隔 + 5 分钟错峰、关闭不注册、partial 计数留痕、disabled 记 skipped、
+异常静默不外抛）。
+
+**回滚**：删除 `pilotstd/core/validity_name_backfill.py` + 还原 `docker/scheduler.py` 两处 + 删除三个配置
+默认键即可；`standard_validity.std_name` 已有名称保留（回填只增不改），无需回滚数据。
+
 ## 2026-12-02 Win B0.6 网络底座（v0.252.0）
 
 > 依据：`docs/plans/2026-12-01-win-network-foundation-design.md`（用户已批准）、

@@ -195,3 +195,45 @@ curl -s -b cookies.txt -X POST -H "X-CSRF-Token: $CSRF" \
 | 飞书凭证 | 仅影响通知渠道 | 清空对应键并保存 |
 
 **禁止**：直接 `UPDATE` 生产库、`docker exec` 改容器内代码、为测试重启服务（除非在维护窗口内且已确认）。
+
+---
+
+## 五、有效性名称静默回填（v0.257.0 起）
+
+**背景**：`standard_validity.std_name` 为空的行（四源均无名称）由 Docker 调度器每 6h 静默跑一轮
+L2 实时查询补齐。只补名、不改状态、不发通知；抓不到保留「（名称未获取）」。
+
+**看是否在跑 / 结果如何**（日志关键字）：
+
+```bash
+docker logs <container> --since 24h | grep -E "有效性名称回填"
+# 正常一轮只有一条汇总：
+#   有效性名称回填完成: selected=50 checked=50 found=37 missing=11 failed=2 remaining=96 ...
+# 关闭/无 L2 引擎：
+#   有效性名称回填跳过: 无 L2 查询引擎，剩余空名 N 行
+# 单条失败（warning，带标准号）：
+#   名称回填: L2 查询失败 GB/T 1234-2020: ...
+```
+
+**任务历史**：任务名 `validity_name_backfill`（`task_execution_history`），计数
+`processed/succeeded/failed/skipped` 分别对应 `checked/found/failed/missing`；关闭配置时为 `skipped`。
+
+**剩余量**：
+
+```bash
+docker exec <container> sh -lc "sqlite3 -readonly /app/data/pilotstd.db \
+  \"SELECT COUNT(*) FROM standard_validity WHERE COALESCE(std_name,'')='';\""
+```
+
+**手动触发一轮**（先 dry-run 看命中率，再真跑；均在容器内只读/仅补名）：
+
+```bash
+# ① 只看命中率（不写库）
+docker exec <container> python -c "from docker.scheduler import _get_db; from docker.manager import get_manager; from pilotstd.core.validity_name_backfill import backfill_missing_names as b; m=get_manager(); print(b(_get_db(), query_engine=m.query_engine, limit=20, dry_run=True))"
+
+# ② 真跑一轮（写空名行，只填空不覆盖）
+docker exec <container> python -c "from docker.scheduler import _get_db; from docker.manager import get_manager; from pilotstd.core.validity_name_backfill import backfill_missing_names as b; m=get_manager(); print(b(_get_db(), query_engine=m.query_engine, limit=20))"
+```
+
+**关闭**：把 `validity.name_backfill_enabled` 置 `false`（调度器重启后不再注册；单轮手动触发仍可用）。
+**判断「查不到」不是故障**：不可解析编号/L2 无名称属预期残留，重试几轮仍为空即保留占位，无需人工补。
