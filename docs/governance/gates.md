@@ -1033,3 +1033,4 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 **2026-12-03 G-050 基线经审计 +1（debug 档）**：`pilotstd/core/validity_checker_support._fetch_name` 的单来源名称查询失败属**非致命富化降级**（继续回退下一来源，不阻断有效性判定），按 08 边界保持 DEBUG、不得升 INFO/WARNING 刷屏；已登记 `scripts/silent_errors_baseline.json` debug 65→66 并附理由，测试 `test_c2_log_levels` 锁定。
 
 **2026-12-03 security-scan B324（sha1）**：`pilotstd/platform/single_instance.py` 的锁名摘要由 `hashlib.sha1` 改 `sha256`（非安全用途，避免 Bandit B324 阻断；锁名长度不变/无持久化兼容要求）。
+> 2026-12-03：G-050 基线 _meta 口径拆分同步（	riaged_allowlist 139→140，随 debug 档 +1），与五档计数自洽。
