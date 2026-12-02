@@ -2521,3 +2521,13 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   当前未做单例互斥；③ 便携 exe 下 `site_capabilities.yaml` 优先 exe 同级 config，
   用户改坏 YAML 时回退无路由（服务仍可检索，仅少了路由链选站）。
 
+
+### v0.256.0 合并编排器严格化（2026-12-03）
+
+- 事故：六分支合并时 `ds_merge_queue.py` 在 check-runs 未创建（列表为空）时提前合并，叠加
+  GitHub `pull_request` CI 一度未触发 → 分支未经 main CI 绿即入 main，后续 push 连续红。
+- 修复：合并器 v2 强制「首轮延迟 90s + check-runs 非空 + 全部 completed + 无失败结论 + mergeable」，
+  不满足则非 0 退出；详细规则与教训见 `docs/ci-lessons.md` 同日节。
+- 过程修复：lint-fast（DPAPI `ctypes.WinError`/横幅 Any）→ test-backend collection（PyQt6 测试
+  `importorskip`）→ 凭证 `Fernet._signing_key` 公开 helper + 有效性测试联动 → Bandit B324
+  （单实例锁 sha256）→ G-050 `_meta` 口径自洽；最终 v0.256.0 push CI 全绿、tag/docker/exe 成功。

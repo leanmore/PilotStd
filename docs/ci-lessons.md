@@ -851,3 +851,28 @@ check-run 注解只有 `::error title=Pytest failure::<nodeid>`（例如
    被上传步骤判红：`Failed to CreateArtifact: Unable to make request: ECONNREFUSED`（run 46462265574）。
    「离线阻断只包住 pytest」是既有口径，新增任何需要外网/artifact 服务的步骤都要检查自己在不在
    窗口内；`tests/test_ci_workflow_contract.py` 已把「上传步骤索引 > Restore network 索引」钉成契约。
+
+## 2026-12-03 合并编排器「未绿先合」事故与严格化（Win 六分支合并链）
+
+### 现象
+Win 现代化 0.251~0.256 六分支合并期间，本地 `ds_merge_queue.py` 在 **check-runs 尚未创建**时
+就把 `bad/pending/cancelled` 三个列表都判为空、随即 merge；同时 GitHub 侧 `pull_request`
+事件 CI 一度未触发（PR #137/#138/#139 check-runs=0）。结果：六个合并实际**未经 main CI 绿**，
+随后 main push 连续红（lint-fast → test-backend collection → cryptography 私有属性 → Bandit），
+tag/镜像/exe 全部被跳过，直到逐个修复转绿才出 v0.256.0。
+
+### 根因
+合并脚本把「没有 check」当成「没有坏 check」；且 PR 事件 CI 缺失时没有显式告警。
+
+### 严格化规则（`C:\Temp\ds_merge_queue.py` v2，2026-12-03）
+1. **首轮延迟 90s**（`MERGE_INITIAL_DELAY`）给 check-runs 注册留时间；
+2. **check-runs 必须非空**（`MERGE_MIN_CHECKS`，默认 1）；为 0 视为「CI 未注册」，**拒绝合并**；
+3. 所有 check 必须 `status=completed`，且结论不属
+   `failure/cancelled/timed_out/action_required/startup_failure/stale`；
+4. PR `mergeable is True`；
+5. 超时/未满足 → **非 0 退出并列出未合并 PR**，绝不静默视为成功。
+
+### 流程教训
+- 「本地门禁绿」≠「可合并」：本地 `check_all` 是前置条件，**main 分支保护依赖的是 push CI**；
+- PR 事件 CI 缺失（0 check-runs）必须视为阻塞项，先查 Actions/工作流触发，而不是合并；
+- 合并后必须核对 main push CI 的 `version`/`docker`/`exe` 作业结论，标签才是发布证据。
