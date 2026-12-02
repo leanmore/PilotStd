@@ -253,3 +253,11 @@ class TestSetChannelMaskDefense(unittest.TestCase):
         self.assertIn("key=bot_token", log_text)
         # 脱敏：日志含 key 与长度，不含掩码原文（'***' 仅作为 key 名上下文出现于消息模板外）
         self.assertIn("value_len=3", log_text)
+
+
+def test_fernet_key_material_public_helper(tmp_path):
+    """凭证指纹改用公开 helper，不再依赖 cryptography 私有属性（CI rust Fernet 回归）。"""
+    from pilotstd.core.config.crypto import get_fernet_key_material
+
+    material = get_fernet_key_material(str(tmp_path))
+    assert isinstance(material, bytes) and len(material) == 44

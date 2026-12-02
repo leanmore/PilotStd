@@ -1169,3 +1169,8 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 - **守护**：`tests/gui/test_pending_list_panel.py`、`tests/gui/test_cleanup_reason_column.py`、
   `tests/gui/test_query_flow_engine.py`（名称兜底）、`tests/gui/test_notify_show_event.py` /
   `test_tray_event_bridge.py`（level 分流）。
+
+## 有效性名称查询 fail-soft 的日志级别（2026-12-03）
+
+- `validity_checker_support._fetch_name` 单来源名称查询失败属**非致命富化降级**（继续回退下一来源，
+  不阻断有效性判定），必须 `DEBUG` 且**不得**升 INFO/WARNING 刷屏；已登记 G-050 debug 档基线并附理由。

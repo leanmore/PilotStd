@@ -549,3 +549,5 @@ Win 是**单文件便携版**：无安装目录、无 UAC 前置、不写注册�
 ## 合并后 lint 修复（2026-12-03，v0.256.0）
 
 - `ui/widgets/network_banner.py::message` 显式 `str()` 收敛 `QLabel.text()` 的 Any 返回，修复 CI mypy `no-any-return`；无行为变更。
+
+- 2026-12-03：单实例锁名摘要 `sha1`→`sha256`（Bandit B324，非安全用途；锁名语义不变）。

@@ -1,18 +1,18 @@
 {
   "_meta": {
     "migration_frozen": 40,
-    "note": "基线即 allowlist：各档合计 = 被冻结的不可见失败点；修复 = 从基线移除该条（收紧），不存在第四档。2026-11-23 补 continue/break 两档（原门禁只认 pass/return，26 处 except: continue|break 从未受保护，见 06-full-inventory NEW-01）。 2026-11-25 收紧：移除本轮已消除的 10 条（continue 27→22、break 2→0、debug 69→65、return 47→46；pass 46 不变）。",
+    "note": "基线即 allowlist：各档合计 = 被冻结的不可见失败点；修复 = 从基线移除该条（收紧），不存在第四档。2026-11-23 补 continue/break 两档（原门禁只认 pass/return，26 处 except: continue|break 从未受保护，见 06-full-inventory NEW-01）。 2026-11-25 收紧：移除本轮已消除的 10 条（continue 27→22、break 2→0、debug 69→65、return 47→46；pass 46 不变）。 2026-12-03 经审计新增 1 条 debug 档：`validity_checker_support._fetch_name` 的单来源名称查询失败为**非致命富化降级**（继续下一来源，不阻断有效性判定），按既有边界（08「名称回退链」）必须 DEBUG 且不可升 INFO 刷屏；测试 `test_c2_log_levels` 锁定。",
     "review_due": "2027-02-14",
     "tiers": {
       "pass": 46,
       "return": 46,
       "continue": 22,
       "break": 0,
-      "debug": 65
+      "debug": 66
     },
-    "total": 179,
+    "total": 180,
     "triaged_allowlist": 139,
-    "updated_at": "2026-11-25"
+    "updated_at": "2026-12-03"
   },
   "pass": {
     "pilotstd/core/db/_migrate_v16_v49.py": 25,
@@ -129,6 +129,7 @@
     "pilotstd/ui/qt_lifecycle.py": 2,
     "pilotstd/ui/themes.py": 1,
     "pilotstd/ui/workers/_common.py": 2,
-    "pilotstd/wechat_ip/browser.py": 1
+    "pilotstd/wechat_ip/browser.py": 1,
+    "pilotstd/core/validity_checker_support.py": 1
   }
 }

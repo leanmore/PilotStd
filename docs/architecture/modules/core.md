@@ -1593,3 +1593,8 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 ## 合并后 lint 修复（2026-12-03，v0.256.0）
 
 - `core/config/dpapi.py`：`ctypes.WinError` 仅 Windows 存在，新增 `_win_error()` 用 `getattr` 兜底（Linux/CI 回退 `OSError`），修复 CI mypy `attr-defined`；不改变 DPAPI 行为。
+
+## 凭证密钥材料公开化 + 名称查询日志级别（2026-12-03，v0.256.0）
+
+- `core/config/crypto.py::get_fernet_key_material()`：公开返回 Fernet Key material（DPAPI 密文自动解密、首次初始化先走 `_get_fernet`）；凭证指纹不再读取 `cryptography` 私有属性 `_signing_key/_encryption_key`（新版 rust Fernet 无这些属性，CI 实证 AttributeError）；
+- `core/validity_checker_support._fetch_name` 查询失败日志保持 **DEBUG**（0.254 重构误升 INFO 会刷屏；测试契约 `test_c2_log_levels` 锁定）。
