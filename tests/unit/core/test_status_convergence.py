@@ -89,13 +89,14 @@ def test_all_status_values_are_reachable_from_enum():
 
 
 def test_validity_checker_status_output_matches_enum():
-    """`_name_says_abolished` 只产生枚举里的废止语义，不再凭空判“现行”。"""
-    from pilotstd.core.validity_checker import ValidityChecker
+    """名称废止判定只产生枚举里的废止语义，不再凭空判“现行”。
 
-    checker = ValidityChecker.__new__(ValidityChecker)
+    2026-12-02 名称回退链重构后实现位于 `validity_checker_support.name_says_abolished`。
+    """
+    from pilotstd.core.validity_checker_support import name_says_abolished
 
-    assert checker._name_says_abolished("关于废止 GB/T 1-2020 的公告") is True
-    assert checker._name_says_abolished("某标准") is False
+    assert name_says_abolished("关于废止 GB/T 1-2020 的公告") is True
+    assert name_says_abolished("某标准") is False
 
 
 @pytest.mark.parametrize("member", list(Status))

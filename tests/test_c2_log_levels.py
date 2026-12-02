@@ -286,7 +286,12 @@ def test_njbz365_three_branches_all_error(caplog, monkeypatch) -> None:
 # ── D2 / D5 / D6：保留 DEBUG，且不得冒出 WARNING ────────────────────────
 
 
-def test_std_name_lookup_failure_stays_debug(caplog) -> None:
+def test_std_name_lookup_failure_is_logged_info(caplog) -> None:
+    """名称回退链重构后：单源查询失败仍返回空（降级），日志为 info（可见但不升级 warning）。
+
+    口径：v0.254 名称回退链统一在 `validity_checker_support._fetch_name` 记 info；
+    G-050 静默吞错棘轮禁止新增 debug 吞错，故此处断言 info + 非 warning（比原 debug 更可见）。
+    """
     from pilotstd.core._validity_pipeline import _std_name
 
     class _DB:
@@ -296,7 +301,7 @@ def test_std_name_lookup_failure_stays_debug(caplog) -> None:
     with caplog.at_level(logging.DEBUG):
         assert _std_name(_DB(), "GB 1-2020") == ""
 
-    assert _has(caplog, logging.DEBUG, "std_name lookup failed")
+    assert _has(caplog, logging.INFO, "std_name lookup failed")
     assert not _has(caplog, logging.WARNING, "std_name")
 
 

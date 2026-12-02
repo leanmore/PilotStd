@@ -65,7 +65,7 @@ class NetworkBanner(QFrame):
     @property
     def message(self) -> str:
         """当前横幅文案（测试断言用）。"""
-        return self._label.text()
+        return str(self._label.text())
 
     @property
     def retry_button(self) -> BaseButton:

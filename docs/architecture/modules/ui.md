@@ -461,6 +461,10 @@ Win 是**单文件便携版**：无安装目录、无 UAC 前置、不写注册�
 
 > 守护：`tests/gui/test_network_banner.py`、`tests/unit/platform/`、`tests/unit/ui/test_retry_drain.py`。
 
+> **CI 补丁（2026-12-02，v0.256.0）**：`NetworkBanner.message` 改为 `return str(self._label.text())`。
+> CI `lint-fast`（G-038）只装 ruff/mypy、不装 PyQt6，stubs 缺失时 `QLabel.text()` 推断为 `Any`，
+> 新 mypy 会报 `no-any-return`；显式 `str()` 收敛不改变运行时行为，仅修复类型口径。
+
 ### Win B2 聚合搜索窗口 + 名称入口闭环（2026-12-02，v0.253.0）
 
 > 依据：`docs/plans/2026-12-02-architecture-layer-matrix.md`（三层边界）、

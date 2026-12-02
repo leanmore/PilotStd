@@ -10,6 +10,7 @@ import pytest
 
 from pilotstd.core.status import Status
 from pilotstd.core.validity_checker import ValidityChecker
+from pilotstd.core.validity_checker_support import name_says_abolished
 
 
 @pytest.fixture
@@ -30,25 +31,29 @@ def checker(db):
 # ════════════════════════════════════════════════════════════
 
 class TestStatusHelpers:
-    """L1 辅助：名称关键词只作为“废止”的正证据。"""
+    """L1 辅助：名称关键词只作为“废止”的正证据。
 
-    def test_abolished_keyword(self, checker):
-        assert checker._name_says_abolished("GB 1（废止）") is True
+    2026-12-02 名称回退链重构后，判定实现迁到 `validity_checker_support.name_says_abolished`；
+    本组测试改为直接测该唯一实现（口径不变）。
+    """
 
-    def test_withdrawn_keyword(self, checker):
-        assert checker._name_says_abolished("GB 2 Withdrawn") is True
+    def test_abolished_keyword(self):
+        assert name_says_abolished("GB 1（废止）") is True
 
-    def test_obsolete_keyword(self, checker):
-        assert checker._name_says_abolished("GB 3 Obsolete") is True
+    def test_withdrawn_keyword(self):
+        assert name_says_abolished("GB 2 Withdrawn") is True
 
-    def test_current_standard(self, checker):
-        assert checker._name_says_abolished("GB 4 现行标准") is False
+    def test_obsolete_keyword(self):
+        assert name_says_abolished("GB 3 Obsolete") is True
 
-    def test_empty_name(self, checker):
-        assert checker._name_says_abolished("") is False
+    def test_current_standard(self):
+        assert name_says_abolished("GB 4 现行标准") is False
 
-    def test_none_name(self, checker):
-        assert checker._name_says_abolished(None) is False
+    def test_empty_name(self):
+        assert name_says_abolished("") is False
+
+    def test_none_name(self):
+        assert name_says_abolished(None) is False
 
 
 # ════════════════════════════════════════════════════════════

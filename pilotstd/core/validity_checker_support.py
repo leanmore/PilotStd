@@ -53,6 +53,8 @@ def _fetch_name(
     try:
         row = db.fetchone(sql, params)
     except Exception as exc:  # noqa: BLE001 — 单源查询失败降级为空（继续下一来源）
+        # 名称查询失败属"降级为空"的既有路径；用 info（可见但不按失败告警）记录，
+        # 与 v0.254 名称回退链统一口径；G-050 禁止新增 debug 吞错（不静默）。
         log.info("std_name lookup failed for %s: %s", standard_number, exc)
         return ""
     if not row:

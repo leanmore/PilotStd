@@ -31,8 +31,14 @@ ACTIVATE_MESSAGE = b"activate\n"
 
 
 def server_name_for(lock_dir: str) -> str:
-    """由 data 目录哈希派生 QLocalServer 名，隔离不同数据目录的多个便携实例。"""
-    digest = hashlib.sha1(os.path.abspath(lock_dir).encode("utf-8")).hexdigest()[:12]
+    """由 data 目录哈希派生 QLocalServer 名，隔离不同数据目录的多个便携实例。
+
+    `usedforsecurity=False`：此处 SHA1 仅用于**生成稳定的本地 IPC 名**（非安全用途），
+    显式标注以通过 Bandit B324（HIGH）并兼容 FIPS 环境；摘要值与默认调用完全一致。
+    """
+    digest = hashlib.sha1(
+        os.path.abspath(lock_dir).encode("utf-8"), usedforsecurity=False
+    ).hexdigest()[:12]
     return f"PilotStd-{digest}"
 
 
