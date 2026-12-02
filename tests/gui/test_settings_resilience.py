@@ -71,6 +71,8 @@ def _stub_window() -> types.SimpleNamespace:
         _apply_language=_noop("lang"),
         _apply_theme=_noop("theme"),
         _apply_icon=_noop("icon"),
+        # B2：设置关闭后按 query.aggregate.enabled 刷新聚合入口可用性
+        _apply_aggregate_entry_state=_noop("aggregate_entry"),
         calls=calls,
     )
 
@@ -116,4 +118,4 @@ def test_on_settings_success_path_applies_theme(monkeypatch):
     _actions_ops._on_settings(win)
 
     assert executed == [True]
-    assert win.calls == ["lang", "theme", "icon", "emit"]
+    assert win.calls == ["lang", "theme", "icon", "aggregate_entry", "emit"]

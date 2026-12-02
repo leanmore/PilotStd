@@ -2360,41 +2360,57 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
   行 tooltip 呈现（不新开窗口）；解析器容错是共享层变更，Web 扫描/公告附件同链路受益，
   语义不变仅扩大可识别文件名集合。
 
+### v0.253.0 Win B2 聚合搜索窗口 + 名称入口闭环（2026-12-02）
 
-### v0.251.0 B0.5 架构底座（路径端口/审计端口/Qt 桥迁出/DPAPI/单实例/边界门禁，2026-12-02）
+- **依据**：`docs/plans/2026-12-02-architecture-layer-matrix.md`（三层边界：Core 不反向依赖宿主、
+  UI 只调 manager/宿主、Desktop 可 import Core）、`docs/plans/2026-12-01-win-web-alignment-
+  assessment.md` §2.3/§九 B2（聚合搜索零入口 P1）、白皮书 §三/B2；Web 参考
+  `web/src/views/AggregateSearchView.vue`、`AggregateEmptyState.vue`、`AggregateSitesStatus.vue`、
+  `AggregateRankReason.vue`、`docker/api/query_aggregate.py`；已查阅
+  `docs/onboarding/08-known-boundaries.md`、`26-fix-dossiers.md`、`docs/architecture/modules/ui.md`、
+  `pilotstd/query/aggregation.py`、`aggregation_input.py`、`aggregation_models.py`。
+- **改动**（只改 `pilotstd/ui/**`、`pilotstd/platform/aggregate_factory.py`（新）、
+  `desktop/PilotStd.spec`（仅 datas）、`tests/`、`docs/`、VERSION/CHANGELOG 与 i18n 三语；
+  **不改** Core 聚合语义 / `docker/` / `web/` / `.github/` / `pilotstd/core|config*` / `monitor/`）：
+  1. **Desktop 服务工厂**：新增 `pilotstd/platform/aggregate_factory.py`——
+     `build_aggregation_service(mgr)` 按管理器现状装配 Core `AggregationService`
+     （adapter_getter/site_order/routing/config/capability_resolver），与服务端
+     `_build_service` 字段口径一致但**不 import docker**；`resolve_capabilities_path()`
+     按便携顺序 `exe 同级 config → _MEIPASS/config → 源码树 config` 解析
+     `site_capabilities.yaml`，找不到返回 None（服务回退站点顺序，聚合仍可用）。
+     `desktop/PilotStd.spec` datas 增加 `../config/site_capabilities.yaml → config/`。
+  2. **异步 worker**：新增 `pilotstd/ui/workers/aggregate.py::AggregateWorker(QThread)`——
+     UI 线程零网络；`stop()` 协作式取消（停止后结果/异常一律丢弃、不发射信号），
+     窗口关闭走 `qt_lifecycle.stop_worker_gracefully` 先断信号再等线程（不 terminate）。
+  3. **聚合搜索窗口**：新增 `pilotstd/ui/pages/aggregate_search.py`（`BaseDialog` + `BaseInput/
+     BaseButton/BaseTable`，主题跟随 B0 能力）与纯语义层 `aggregate_search_semantics.py`
+     （零 Qt）：输入形态提示（共享 `detect_query_input`）+ normalized_query、合并结果表七列
+     （标准号/名称/状态/置信度/来源站/可下载能力/排序理由）、站点明细表（ok/命中数/耗时/
+     失败分类/脱敏错误）、空结果三态差异（not_found_any / all_sites_failed+失败原因 /
+     无可用站点）、`partial_sites_failed` 顶部提示、搜索中耗时刷新与取消按钮。
+     `rank_reason` 机器键按 `<status>[/Nsites][/downloadable]` 三语化，未知因子原样回显；
+     可下载能力走工厂 `build_capability_lookup`（`batch_resolve`，失败降级为占位符）。
+  4. **入口与配置开关**：工具栏「聚合搜索」按钮 + 工具菜单项；`query.aggregate.enabled=false`
+     时入口置灰/换提示（对齐 Web 409 语义，Win 直接不发起；窗口内亦有 disabled 面板兜底）。
+     `max_sites` 等仍由 Core 配置键驱动（服务内部读取）。
+  5. **B1 名称入口闭环**：未识别行的「后续版本提供」占位替换为**逐条「按名称搜索」按钮**；
+     点击把该条 `raw_input` 经 `QuerySummaryHandler → QueryUIHandler → MainWindowCore →
+     MainWindow._on_aggregate_search` 传给聚合窗口并预填/自动检索（等价 Web `/aggregate?q=`）；
+     回调缺失的独立使用场景保留可执行说明（不再承诺后续版本）。
+- **测试**：新增 `tests/gui/test_aggregate_factory.py`（13 例：便携路径优先级/全部缺失降级/
+  fake 引擎装配真实服务/`max_sites` 配置读取/不 import docker/入口三语键）、
+  `tests/gui/test_aggregate_worker.py`（5 例：结果/异常/停止丢弃/线程边界/类型契约）、
+  `tests/gui/test_aggregate_search_dialog.py`（13 例：七列表格/站点明细/能力列/三态空结果/
+  部分失败/禁用不发起/预填自动检索/`max_sites` 配置/错误态/搜索中关窗）、
+  `tests/gui/test_aggregate_search_semantics.py`（21 例：机器键三语化/未知键回显/空态归因/
+  三语键齐备）、`tests/gui/test_aggregate_entry_closure.py`（9 例：工具栏/菜单/配置置灰/
+  入口转发/预填/未就绪保护/B1 回调接线/占位回退）；
+  更新 `tests/gui/test_query_result_semantics.py`、`test_query_four_kinds_ui.py`
+  （占位断言 → 真实按钮 + 回调断言）与 `test_settings_resilience.py`（设置关闭后刷新入口状态）。
+- **门禁**：见本批 CHANGELOG 的 Tests/Docs 与 `check_all.sh --fast --guards --local` / `--ci`
+  结果；ruff/mypy/docs_drift/G-010/G-013/G-031/G-047/G-052/G-055 同批核对。
+- **遗留/风险**：① 取消是协作式的——不打断已进入 Core 的单站请求（总预算 12s 内自然结束），
+  窗口只保证「结果丢弃 + 不崩」；② 多个聚合窗口实例可同时打开（各自 QThread + 独立服务实例），
+  当前未做单例互斥；③ 便携 exe 下 `site_capabilities.yaml` 优先 exe 同级 config，
+  用户改坏 YAML 时回退无路由（服务仍可检索，仅少了路由链选站）。
 
-- **依据**：`docs/plans/2026-12-02-architecture-layer-matrix.md` §六（V1/V3/V4/V5/V6）、§七/§八；
-  `2026-12-01-win-privilege-decoupling.md` §四~§七；`2026-12-01-win-permission-model-assessment.md`
-  §六/§七；已查阅 `docs/onboarding/{08,26,27}.md`、`docs/architecture/modules/{core,ui}.md`。
-- **改动**（只改 `main.py`、`pilotstd/core/config*`、`core/audit.py`、
-  `core/notification_aggregator.py`（仅去 Qt 桥）、`pilotstd/platform/`、`pilotstd/ui/` 接线处、
-  `scripts/check_arch_layers.py`、tests/docs/VERSION/CHANGELOG/i18n；不改 docker/web/.github/
-  query/download/monitor）：
-  1. **StoragePathsPort（V3）**：新增 `core/config/host_paths.py`（PathSet + 协议 +
-     configure/current/reset）与 `platform/portable_paths.py`（三级写探测 + NoWritableDataDir +
-     describe_paths 诊断）；`core/config/paths.py`、`core/logger.py` 改为只读端口并删除
-     frozen/APPDATA 逻辑；`main.py` 启动解析、失败弹窗返回 1；崩溃日志改写解析后 logs 目录。
-  2. **AuditPort（V4）**：`core/audit.py` 增 `configure_actor_provider()`，`write_audit` 旧签名
-     兼容并合并 actor 字段；新增 `platform/desktop_operator.py` 与 `platform/desktop_audit.py`
-     （归档/清理/退出备份/更新替换四类本地审计）。
-  3. **Qt 桥迁出（V1/V5）**：`core/notification_aggregator.py` 删除 PyQt6 import，新增
-     `set_post_to_main_thread()`；新增 `platform/desktop_bridge.py` 并在 QApplication 创建后安装。
-  4. **DPAPI**：新增 `core/config/dpapi.py`；`core/config/crypto.py` Windows 分支保护
-     `.fernet_key`（DPAPI 密文，旧明文自动升级并留 `.bak`）；非 Windows 行为不变。
-     实测踩中并修复两处实现坑：① 二进制密文被 `strip()` 截断（末字节空白概率 ~1.2%）触发
-     `CryptUnprotectData` "数据无效"，异常在 Qt 事件循环内直接 fail-fast；② 密钥文件非原子写，
-     并发读者可能读到半截密文。现二进制原样读、写用临时文件 + `os.replace`。
-  5. **单实例**：新增 `platform/single_instance.py`；`main.py` GUI 路径在 data 目录加 `QLockFile`，
-     第二实例激活已有窗口后退出 0；`_run_main.run(guard)` 首实例启动激活监听。
-  6. **设置页诊断**：新增 `ui/core/handlers/settings_diagnostics.py`（只读面板：目录/来源/
-     可写性/磁盘/迁移说明），挂到存储设置页。
-  7. **边界门禁**：新增 `scripts/check_arch_layers.py` + `tests/test_arch_layers_gate.py`；
-     V1 修好后 Core 只剩 V2 一条基线（B0.6 处理）。
-  8. i18n 三语新增 25 键（数据目录诊断/全失败提示/更新目录不可写）；自更新去掉固定 `runas`
-     提权、目录不可写改为"换可写目录"提示（便携零 UAC 认知）。
-- **测试**：新增 9 个测试文件（清单见 08 同批「守护」）；`pytest tests/gui -q` 基线 1191
-  不回归；`bash scripts/check_all.sh --fast --guards --local` 与 `--ci` 全绿；ruff/mypy 0 issue。
-- **回滚**：本批纯增量/去耦，无 schema/迁移；DPAPI 升级保留 `.fernet_key.bak` 可回退旧明文；
-  若需临时关闭单实例锁：退出程序后删除 `data/pilotstd.lock`。
-- **遗留/风险**：见 08 同批「仍存边界」；DPAPI 绑定 Windows 用户，跨用户复制数据目录后需重新
-  配置凭据（错误提示已明确引导，不静默清空）。

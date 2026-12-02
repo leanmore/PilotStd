@@ -69,6 +69,7 @@ class QueryUIHandler:
         notify_worker_error: Callable[[str, str], None] | None = None,
         on_download_cb: Callable[[], None] | None = None,
         network_state: Any = None,
+        open_aggregate_cb: Callable[[str], None] | None = None,
     ) -> None:
         self._deps = deps
         self._config = config
@@ -84,6 +85,8 @@ class QueryUIHandler:
         self._project_mark_dirty = project_mark_dirty
         self._notify_worker_error = notify_worker_error
         self._on_download_cb = on_download_cb
+        # B2：名称引导闭环 → 宿主打开聚合搜索窗口并预填未识别原文
+        self._open_aggregate_cb = open_aggregate_cb
         self._query_worker: Any = None
         # 纯逻辑引擎
         self._engine = QueryFlowEngine(config)
@@ -100,6 +103,7 @@ class QueryUIHandler:
             on_download_cb=on_download_cb,
             export_pending_csv=self.export_pending_csv,
             write_pending_to_db=self.write_pending_to_db,
+            open_aggregate_cb=open_aggregate_cb,
         )
 
     def stop_workers(self) -> None:

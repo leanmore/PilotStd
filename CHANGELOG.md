@@ -1,4 +1,61 @@
 # CHANGELOG
+## v0.253.0 (2026-12-02)
+
+Win 现代化 **B2 聚合搜索窗口 + 名称查询入口闭环**：Win 端新增跨站聚合搜索窗口（异步检索、
+合并结果、站点明细、三态空结果、可下载能力/排序理由），并把 B1 未识别行的「按名称搜索」
+从「后续版本提供」占位升级为真实入口（预填原文打开窗口）。依据
+`docs/plans/2026-12-02-architecture-layer-matrix.md`（三层边界）与
+`docs/plans/2026-12-01-win-web-alignment-assessment.md` §2.3/§九 B2（P1：聚合搜索零入口）；
+无 schema/迁移，不改 Web/docker，不重写 Core 聚合分类/排序语义。
+
+### Added
+- **feat(gui) Win 聚合搜索窗口（P1）**：新增 `pilotstd/ui/pages/aggregate_search.py`
+  （`BaseDialog` + `BaseInput/BaseButton/BaseTable`，主题跟随 B0 能力）与零 Qt 语义层
+  `aggregate_search_semantics.py`：输入形态提示（共享 `detect_query_input`）+ 规范化查询回显、
+  合并结果表七列（标准号/名称/状态/置信度/来源站/可下载能力/排序理由）、站点明细表
+  （ok/命中数/耗时/失败分类/脱敏错误）、空结果三态差异（`not_found_any` /
+  `all_sites_failed` + 逐站失败原因 / 无可用站点）、`partial_sites_failed` 顶部提示、
+  搜索中耗时刷新与取消按钮。`rank_reason` 机器键三语化（未知因子原样回显），
+  可下载能力走共享 `batch_resolve`（downloadable + download_type + requires_hcno，失败降级 `-`）。
+- **feat(gui) 异步 worker**：新增 `pilotstd/ui/workers/aggregate.py::AggregateWorker(QThread)`，
+  UI 线程零网络；协作式取消（停止后结果丢弃），窗口关闭先断信号再等线程（不 terminate）。
+- **feat(gui) Desktop 服务工厂 + 便携 config 打包**：新增
+  `pilotstd/platform/aggregate_factory.py`——从 manager 装配 Core `AggregationService`
+  （adapter_getter/site_order/routing/capability_resolver，口径对齐服务端 `_build_service`
+  但**不 import docker**）；`site_capabilities.yaml` 按 `exe 同级 config → _MEIPASS/config →
+  源码树 config` 解析，找不到降级无路由；`desktop/PilotStd.spec` datas 增加
+  `../config/site_capabilities.yaml → config/`。
+- **feat(gui) 入口与开关**：工具栏「聚合搜索」+ 工具菜单项；`query.aggregate.enabled=false`
+  时入口置灰/换提示（对齐 Web 409 语义，Win 直接不发起，窗口内另有 disabled 面板兜底）；
+  `max_sites` 等仍由 Core 配置键驱动。
+- **feat(gui) B1 名称引导闭环**：未识别行占位替换为逐条「按名称搜索」按钮，点击把该条
+  `raw_input` 经 `QuerySummaryHandler → QueryUIHandler → MainWindowCore →
+  MainWindow._on_aggregate_search` 传给聚合窗口并预填/自动检索（等价 Web `/aggregate?q=`）。
+- i18n 三语新增 70 键（`aggregate_search.*` 全套 + 入口/禁用提示 + 名称搜索按钮），
+  回退占位文案改为可执行说明（不再承诺「后续版本」）。
+
+### Tests
+- 新增 `tests/gui/test_aggregate_factory.py`（13 例：便携路径优先级/全部缺失降级/fake 引擎
+  装配真实服务/配置读取/不 import docker/入口三语键）、`tests/gui/test_aggregate_worker.py`
+  （5 例：结果/异常/停止丢弃/线程边界/类型契约）、`tests/gui/test_aggregate_search_dialog.py`
+  （13 例：七列表格/站点明细/能力列/三态空结果/部分失败/禁用不发起/预填自动检索/max_sites
+  配置/错误态/搜索中关窗）、`tests/gui/test_aggregate_search_semantics.py`（21 例：机器键
+  三语化/未知键回显/空态归因/三语键齐备）、`tests/gui/test_aggregate_entry_closure.py`
+  （9 例：工具栏/菜单/配置置灰/入口转发/预填/未就绪保护/B1 回调接线/占位回退）。
+- 更新 `tests/gui/test_query_result_semantics.py`（占位断言改为「不再承诺后续版本」）、
+  `tests/gui/test_query_four_kinds_ui.py`（占位 → 真实「按名称搜索」按钮 + 回调断言）与
+  `tests/gui/test_settings_resilience.py`（设置关闭后刷新聚合入口状态）。
+- 全量 `pytest tests/gui` **1252 passed**（基线 1191，+61）；相关既有 GUI 用例全绿。
+
+### Docs
+- `docs/architecture/modules/ui.md`：新增「Win B2 聚合搜索窗口 + 名称入口闭环」小节
+  （分层/窗口颗粒度/入口开关/B1 闭环/守护用例）。
+- `docs/onboarding/08-known-boundaries.md`：新增「Win 端聚合搜索边界」（只读/宿主边界/
+  便携 config 路径/配置关闭语义/协作式取消/多实例/能力降级）。
+- `docs/onboarding/27-implementation-log.md`：本批实施记录、测试与门禁、遗留风险。
+- i18n：`pilotstd/i18n/{zh_CN,zh_TW,en}.json` 三语同批新增；VERSION/`pilotstd/__init__.py`
+  升到 0.253.0。
+
 ## v0.252.0 (2026-12-02)
 
 Win 现代化 **B0.6 网络底座**：Win 便携版三态网络状态（在线/降级/离线）+ 离线只读降级策略 +

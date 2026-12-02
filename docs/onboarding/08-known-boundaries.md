@@ -1103,3 +1103,28 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 - **守护**：`tests/unit/platform/`、`tests/unit/ui/test_retry_drain.py`、
   `tests/unit/query/test_stale_cache_engine.py`、`tests/unit/query/test_defense_probe_no_docker.py`、
   `tests/gui/test_network_banner.py`。
+
+## Win 端聚合搜索边界（2026-12-02，v0.253.0，Win B2）
+
+- **聚合只读**：聚合窗口只调用共享 `AggregationService.search()`，不写 DB/文件、不改站点状态；
+  检索/合并/排序/空结果归因的唯一事实源仍是 `pilotstd/query/aggregation.py`，
+  Desktop 只做装配（`platform/aggregate_factory.py`）与展示（`ui/pages/aggregate_search.py`），
+  **禁止在 UI 侧重写分类/排序/去重**。
+- **宿主边界**：`pilotstd/platform/aggregate_factory.py` 只 import Core，**不得 import docker/**
+  （两端外壳零 import）；服务端 `_build_service` 与本工厂各自构造、字段口径一致。
+- **便携 config 路径**：`site_capabilities.yaml` 解析顺序 `exe 同级 config → _MEIPASS/config →
+  源码树 config`，全部缺失时返回 None ⇒ 聚合降级为无路由（回退站点注册顺序），仍可检索；
+  **不假设安装目录/Program Files**。打包侧 `desktop/PilotStd.spec` 只把该 YAML 放进 `config/`。
+- **配置关闭语义**：`query.aggregate.enabled=false` 时 Win 入口置灰（对齐 Web 409），
+  窗口内也短路为 disabled 面板，**不发任何网络请求**；开启判断读统一配置键。
+- **取消语义（已知边界）**：取消是协作式的——不打断已进入 Core 的单站请求（总预算默认 12s
+  内自然结束），窗口保证「结果丢弃 + 不崩 + 线程不 terminate」。若未来需要"立即掐断网络"，
+  须在 Core 增加取消端口，不在 UI 层另造。
+- **多实例边界**：当前不限制同时打开多个聚合窗口（各自 QThread 与独立服务实例），
+  单用户桌面场景可接受；若后续要单例，须在窗口层加互斥而不是改 Core。
+- **能力展示降级**：`capability_service` 不可用/批量解析失败时结果表「可下载能力」列显示 `-`
+  （不谎报"不支持"），聚合主流程不受影响。
+- **守护**：`tests/gui/test_aggregate_factory.py`、`test_aggregate_worker.py`、
+  `test_aggregate_search_dialog.py`、`test_aggregate_search_semantics.py`、
+  `test_aggregate_entry_closure.py`。
+

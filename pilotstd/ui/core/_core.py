@@ -60,6 +60,7 @@ class MainWindowCore:
         on_raw_progress: Any = None,
         run_scan_cb: Any = None,
         run_query_cb: Any = None,
+        open_aggregate_cb: Any = None,
         get_selected_path_cb: Any = None,
         get_scan_source_root_cb: Any = None,
         get_unrecognized_files_cb: Callable[[], list[str]] | None = None,
@@ -95,6 +96,8 @@ class MainWindowCore:
         self._show_stage_dialog, self._stage_prereq_dialog = show_stage_dialog, stage_prereq_dialog
         # 工作流回调：扫描、查询、路径获取
         self._run_scan_cb, self._run_query_cb = run_scan_cb, run_query_cb
+        # B2：名称引导闭环 → 主窗口打开聚合搜索窗口（未识别原文预填）
+        self._open_aggregate_cb = open_aggregate_cb
         self._get_selected_path_cb = get_selected_path_cb
         self._get_scan_source_root_cb = get_scan_source_root_cb
         self._get_unrecognized_files_cb = get_unrecognized_files_cb

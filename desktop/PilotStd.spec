@@ -35,6 +35,9 @@ datas = [
     ("assets/icons", "assets/icons"),
     ("../data", "data"),
     ("../pilotstd/i18n", "pilotstd/i18n"),
+    # B2：聚合搜索路由能力模型（桌面聚合窗口只读消费；运行时优先 exe 同级 config/，
+    # 找不到再回退 _MEIPASS/config/，两者都没有则无路由降级，见 platform/aggregate_factory.py）
+    ("../config/site_capabilities.yaml", "config"),
     (qt_trans_dir, "qt_translations"),
 ]
 

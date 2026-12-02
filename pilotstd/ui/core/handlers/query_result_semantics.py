@@ -234,5 +234,5 @@ def guidance_lines(summary: QueryResultSummary) -> list[str]:
 
 
 def guidance_placeholder() -> str:
-    """「按名称搜索」入口占位说明（聚合搜索窗口属 B2，本批不新开窗口）。"""
+    """「按名称搜索」不可用时的回退说明（无宿主回调的独立使用场景；B2 起正常路径是按钮）。"""
     return tr("query.result.summary.aggregate_placeholder")

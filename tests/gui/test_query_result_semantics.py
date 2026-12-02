@@ -224,11 +224,11 @@ class TestDisplayHelpers:
         assert "气瓶安全技术规程" in lines[0]
         assert "聚合页按名称搜索" in lines[0]
 
-    def test_guidance_placeholder_mentions_later_release(self):
-        """B2 前只给占位说明：明确聚合搜索窗口后续版本提供，本版不打开新窗口。"""
+    def test_guidance_placeholder_is_actionable_not_deferred(self):
+        """B2 起回退说明不再承诺「后续版本」：名称入口已可用（按钮由宿主回调提供）。"""
         text = guidance_placeholder()
-        assert "聚合搜索窗口" in text
-        assert "后续版本" in text
+        assert "聚合搜索" in text
+        assert "后续版本" not in text
 
 
 class TestI18nCoverage:
@@ -252,6 +252,7 @@ class TestI18nCoverage:
             "query.result.summary.unrecognized_heading",
             "query.result.summary.unrecognized_item",
             "query.result.summary.aggregate_placeholder",
+            "query.result.summary.name_search_button",
             "col_input_kind",
         }
         missing = sorted(key for key in needed if key not in dictionary)

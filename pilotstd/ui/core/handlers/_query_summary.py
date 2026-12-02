@@ -75,6 +75,7 @@ class QuerySummaryHandler:
         on_download_cb: Callable[[], None] | None,
         export_pending_csv: Callable[[], str | None],
         write_pending_to_db: Callable[[list[Any]], None],
+        open_aggregate_cb: Callable[[str], None] | None = None,
     ) -> None:
         self._mgr = mgr
         self._parent = parent
@@ -87,6 +88,8 @@ class QuerySummaryHandler:
         self._on_download_cb = on_download_cb
         self._export_pending_csv_cb = export_pending_csv
         self._write_pending_to_db_cb = write_pending_to_db
+        # B2：名称引导闭环回调（MainWindow 打开聚合搜索窗口并预填原文）；None 时只给占位说明
+        self._open_aggregate_cb = open_aggregate_cb
         self._engine = QuerySummaryFlowEngine()
         # B1：本次查询的逐条结果（共享四分类来源）；仅由 `set_query_results` 写入
         self._results: list[Any] = []
@@ -108,6 +111,13 @@ class QuerySummaryHandler:
     def build_result_summary(self) -> QueryResultSummary:
         """按共享口径构建四分类汇总（计数 = `BatchQueryStats.from_results`）。"""
         return build_result_summary(self._results)
+
+    def open_name_search(self, raw_input: str) -> None:
+        """B2 名称入口闭环：把未识别原文交给宿主打开聚合搜索窗口（预填该项）。"""
+        text = str(raw_input or "").strip()
+        if not text or self._open_aggregate_cb is None:
+            return
+        self._open_aggregate_cb(text)
 
     # _—将解析结果按_分桶
     def build_buckets(self) -> dict[str, list[Any]]:
@@ -296,8 +306,10 @@ class QuerySummaryHandler:
         main_layout.addWidget(self._summary_total_label)
 
         if result_summary is not None:
-            # 四分类汇总（成功/未收录/未识别/站点失败 + 站点失败原因 + 名称搜索引导）
-            main_layout.addWidget(build_result_kind_panel(result_summary, dlg))
+            # 四分类汇总（成功/未收录/未识别/站点失败 + 站点失败原因 + 名称搜索入口）
+            main_layout.addWidget(
+                build_result_kind_panel(result_summary, dlg, on_name_search=self.open_name_search)
+            )
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
