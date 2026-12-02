@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 from pilotstd.core import validity_checker as vc_mod
 from pilotstd.core.validity_checker import ValidityChecker
+from pilotstd.core.validity_checker_support import parallel_period_active
 
 
 class _FakeDb:
@@ -239,10 +240,10 @@ def test_rollback_moves_logs_and_continues_on_oserror(tmp_path, monkeypatch) -> 
 
 def test_parallel_period_active_window() -> None:
     """实施日在未来 → True；已过 → False；非法日期 → False。"""
-    assert ValidityChecker._parallel_period_active("GB/T 1-2099", "2099-01-01") is True
-    assert ValidityChecker._parallel_period_active("GB/T 1-2000", "2000-01-01") is False
-    assert ValidityChecker._parallel_period_active("GB/T 1-2020", "not-a-date") is False
-    assert ValidityChecker._parallel_period_active("", "2099-01-01") is False
+    assert parallel_period_active("GB/T 1-2099", "2099-01-01") is True
+    assert parallel_period_active("GB/T 1-2000", "2000-01-01") is False
+    assert parallel_period_active("GB/T 1-2020", "not-a-date") is False
+    assert parallel_period_active("", "2099-01-01") is False
 
 
 # ── 10) 通知异常只 warning ─────────────────────────────────────────────

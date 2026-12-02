@@ -13,6 +13,7 @@ from pilotstd.core.time_utils import iso_now
 
 from . import validity_log
 from .status import Status
+from .validity_checker_support import lookup_local_std_name
 
 if TYPE_CHECKING:
     from .validity_checker import ValidityChecker  # 仅类型标注用，运行时延迟导入以避免循环引用
@@ -46,19 +47,37 @@ def _sample_due_standards(checker: ValidityChecker, check_ratio: int) -> tuple[l
 
 
 # ── 阶段2：逐条检查并更新状态 ──
-def _std_name(db: Any, std_no: str) -> str:
-    """查询标准名称（validity 详情列表补充信息；查不到返回空串）。"""
-    try:
-        row = db.fetchone(
-            "SELECT std_name FROM announcement_record WHERE standard_number = ?", (std_no,)
-        )
-        if row and isinstance(row["std_name"], str) and row["std_name"]:
-            return row["std_name"]
-    except Exception as e:
-        # 只用于详情列表的「名称」补充：查不到就显示标准号，有效性判定本身不受影响。
-        # 故保持 `debug` 级；若 DB 真故障，有效性流程自身会有更明显的失败。
-        logger.debug("std_name lookup failed for %s: %s", std_no, e)
+def _std_name(db: Any, std_no: str, result: dict | None = None) -> str:
+    """标准名称回退链（2026-12-02 名称缺口修复，只读、缺一继续回退）：
+    `announcement_record` → `file_index` → `download_queue` → `standards`（见
+    `validity_checker_support.lookup_local_std_name`，单一实现）→ 本轮 L2 检查结果名。
+    全空返回空串，由展示端追加"（名称未获取）"兜底文案——**绝不只给裸标准号**。
+
+    单条最多 4 次查询，但只在"确有变更"的少量条目上调用（非全量 N+1）；任何一步异常
+    都降级为"该步无数据"并记 debug，绝不阻断有效性判定本身。
+    """
+    name = lookup_local_std_name(db, std_no, logger)
+    if name:
+        return name
+    if result:
+        result_name = str(result.get("standard_name") or result.get("name") or "").strip()
+        if result_name:
+            return result_name
     return ""
+
+
+def _dedupe_change_detail(change_detail: list[dict]) -> list[dict]:
+    """按标准号去重变更明细（保留首次出现顺序）；空标准号原样保留。"""
+    seen: set[str] = set()
+    deduped: list[dict] = []
+    for item in change_detail:
+        standard = str(item.get("standard", "") or "")
+        if standard and standard in seen:
+            continue
+        if standard:
+            seen.add(standard)
+        deduped.append(item)
+    return deduped
 
 
 def _enqueue_gb_replacement(db: Any, new_standard: str, new_name: str) -> None:
@@ -94,20 +113,30 @@ def _record_change(
     result: dict,
     apply_side_effects: bool = False,
     old_status: str | None = None,
+    name: str | None = None,
 ) -> dict:
-    """记录一次状态变更；仅在证据充分（L2 且开关开启）时才把替代标准放入下载队列。"""
+    """记录一次状态变更；仅在证据充分（L2 且开关开启）时才把替代标准放入下载队列。
+
+    `name` 传入本轮已解析的名称（调用方避免重复查询）；缺省时按 `_std_name` 回退链解析。
+    `new_standard_name` 同样走回退链，避免"替代标准只有裸编号"。
+    """
+    resolved_name = _std_name(db, std_no, result) if name is None else name
+    new_standard = str(result.get("new_standard", "") or "")
+    new_standard_name = str(result.get("new_standard_name", "") or "") or (
+        _std_name(db, new_standard) if new_standard else ""
+    )
     detail = {
         "standard": std_no,
-        "name": _std_name(db, std_no),
+        "name": resolved_name,
         "reason": f"{old_status or Status.UNKNOWN.value} → {new_status}",
-        "new_standard": result.get("new_standard", ""),
-        "new_standard_name": result.get("new_standard_name", ""),
+        "new_standard": new_standard,
+        "new_standard_name": new_standard_name,
     }
     if apply_side_effects:
         _enqueue_gb_replacement(
             db,
-            str(result.get("new_standard", "") or ""),
-            str(result.get("new_standard_name", "") or ""),
+            new_standard,
+            new_standard_name,
         )
     return detail
 
@@ -166,13 +195,22 @@ def _process_validity_batch(
                 db,
                 notification_mgr,
                 change_detail,
-                checked_count=i + 1,
-                failed_count=len(failed_list),
             ):
                 changed_list.append(std_no)
                 changed += 1
         else:
             validity_log.record(db, std_no, error="no result")
+        # 原「每 10 条变更发一条中间 validity_batch_report」已删除（Defect-1：聚合后正文重复）。
+        # 长检查的可观测性由系统日志承担：每处理一批写一条信息级进度（不进通知渠道）。
+        processed = i + 1
+        if batch_size > 0 and processed % batch_size == 0 and processed < len(checked):
+            logger.info(
+                "时效性检查进度: %d/%d（累计变更 %d，累计失败 %d）",
+                processed,
+                len(checked),
+                changed,
+                len(failed_list),
+            )
         if i > 0 and i % batch_size == 0 and batch_interval > 0:
             _time.sleep(batch_interval)
     return changed, changed_list, failed_list, change_detail
@@ -185,14 +223,21 @@ def _apply_validity_result(
     db: Any,
     notification_mgr: Any,
     change_detail: list[dict],
-    checked_count: int = 0,
-    failed_count: int = 0,
 ) -> bool:
-    """把单条检查结果落库；状态确有变化时追加变更明细并每 10 条发一次批次报告。"""
+    """把单条检查结果落库；状态确有变化时追加变更明细。
+
+    2026-12-02（Defect-1）：**删除每 10 条变更的中间 `validity_batch_report` 通知**。
+    原因（生产 id=5368/5370）：中间进度与最终报告同 event_type，聚合后 body 拼接出两份
+    报告、后一份重复前一份全部变更明细。进度可观测性改由任务中心/系统日志承担
+    （`_process_validity_batch` 每批写一条 info 日志），通知只保留**每轮 1 条**终态报告。
+    """
     old_row = db.fetchone(f"SELECT status FROM {_TABLE} WHERE standard_number=?", (std_no,))
     old_status = old_row["status"] if old_row else None
     new_status = result["status"] or Status.ACTIVE.value
     evidence = str(result.get("evidence", "L3"))
+    # 名称回退链一次解析：既用于落库（v82 起 standard_validity.std_name），也用于变更明细，
+    # 避免同一标准在一条路径里查两次。
+    resolved_name = _std_name(db, std_no, result)
     checker.update_status(
         std_no,
         new_status,
@@ -201,26 +246,21 @@ def _apply_validity_result(
         str(result.get("new_standard_name", "") or ""),
         str(result.get("new_standard_implementation_date", "") or ""),
         evidence=evidence,
+        standard_name=resolved_name,
     )
     if not old_status or old_status == new_status:
         return False
     change_detail.append(
-        _record_change(db, std_no, new_status, result, checker.should_apply_side_effects(evidence), old_status)
+        _record_change(
+            db,
+            std_no,
+            new_status,
+            result,
+            checker.should_apply_side_effects(evidence),
+            old_status,
+            name=resolved_name,
+        )
     )
-    if len(change_detail) % 10 == 0 and notification_mgr:
-        try:
-            notification_mgr.send_event(
-                "validity_batch_report",
-                {
-                    "count": checked_count,
-                    "changed": len(change_detail),
-                    "failed": failed_count,
-                    "adapter_status": {},
-                    "change_detail": change_detail[-10:],
-                },
-            )
-        except Exception as e:
-            logger.warning("时效性批次报告通知发送失败: %s", e)
     return True
 
 
@@ -356,6 +396,8 @@ def run_validity_check(
             config, db, candidates, changed_list, failed_list, adapter_mgr, notification_mgr, update_counters
         )
 
+        change_detail = _dedupe_change_detail(change_detail)
+        name_missing = sum(1 for item in change_detail if not item.get("name"))
         if notification_mgr:
             try:
                 notification_mgr.send_event(
@@ -372,9 +414,21 @@ def run_validity_check(
             except Exception as e:
                 logger.warning("时效性批次报告通知发送失败: %s", e)
 
+        # 名称缺口观测（Defect-4B）：只写系统日志，不新增接口；任务历史继续用现有摘要字段。
         logger.info(
-            "时效性检查完成: checked=%d changed=%d failed=%d", len(candidates), len(changed_list), len(failed_list)
+            "时效性检查完成: checked=%d changed=%d failed=%d name_missing=%d",
+            len(candidates),
+            len(changed_list),
+            len(failed_list),
+            name_missing,
         )
+        if name_missing:
+            missing_standards = [item.get("standard", "") for item in change_detail if not item.get("name")]
+            logger.warning(
+                "时效性变更明细存在 %d 条名称缺失（展示为「名称未获取」）: %s",
+                name_missing,
+                ", ".join(str(s) for s in missing_standards[:10]),
+            )
         return {"ok": True, "checked": len(candidates), "changed": len(changed_list)}
     except Exception as e:
         logger.exception("时效性检查执行失败")

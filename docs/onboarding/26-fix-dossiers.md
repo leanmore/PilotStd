@@ -818,3 +818,34 @@ check-run 注解只有测试名（`::error title=Pytest failure::<nodeid>`），
 
 **遗留**：多实例并发写同一张离线排队文件（后续接入单实例锁/文件锁）；离线排队 UI 未提供逐条取消；
 OCR 模型下载离线排队仅策略层判定（UI 入口未接）；`QNetworkInformation` 在不同 Qt/Windows 版本的行为需真机回归。
+
+## D-18 Web 通知颗粒度：有效性报告重复/级别误报 + 扫描原因误报 + 名称缺口（v0.254.0，2026-12-02）
+
+**来源**：生产 Web 通知复核——`notification_log` id=5368/5370（`validity_batch_report`，
+`aggregated_count=2`，body 两段报告且后段重复前段）+ `scan_complete`（804 文件 / 757 成功 /
+29 无法识别，PDF/DOC/DOCX 全写"文件格式无法识别"）+ 用户指出变更明细只有裸标准号。
+**范围**：`pilotstd/core/_validity_pipeline.py`、`notification/_builders_validity.py`、
+`manager/facade/_scan.py`、新增 `scan/filename_classifier.py`、迁移 v82；不改 docker/web/
+platform/ui；无新 API。
+
+| # | 现象（用户可见） | 根因（证据） | 修法 |
+|---|---|---|---|
+| 1 | 一条有效性通知里出现两份报告：先"检查总数 28 / 变更 10"、后"检查总数 68 / 变更 18"，后段重复前段全部 10 条变更 | `_apply_validity_result` 每 10 条变更发一次 `validity_batch_report`；终态报告同 event_type → 聚合器 `_send_merged` 拼接两条 body（id=5368/5370 `aggregated_count=2`） | 删除中间进度通知，**一轮 1 条终态报告**；进度改每批 info 系统日志 + 任务中心；`change_detail` 按标准号去重并保留顺序（pipeline + builder 双保险） |
+| 2 | "未知 → 现行/即将实施"这类**正常变更**也显示 ⚠️ 警告；`failed=0` 仍有警告感 | 构建器 `level = warning if (changed>0 or failed>0)`——把"有变更"当失败，违背 N-02 | 级别：`failed==0 → info`、部分失败 `warning`、全部失败 `error`；`changed` 不参与；标题按失败数参数化（无失败中性标题）；`event_spec` levels 补 error |
+| 3 | 文案"检查总数：N"易被读成库内快照总量 | 中间进度与终态共用同一模板，`count` 含义随发送点变化 | 改"本轮检查：N 个标准 / 本轮变更：C 条，失败 F 条"，明确轮次口径 |
+| 4 | 扫描结果把 PDF/DOC/DOCX 的未识别原因全写成"文件格式无法识别" | `_scan.py:69/:158` 两处 `failed_files` 原因硬编码 | 新增 `scan/filename_classifier.py` 纯函数（格式不支持/公告·文号/非标准资料/缺年份/标准号无法识别）；两条扫描路径共用；`failed_files` 仍只保留 path/reason |
+| 5 | 变更明细 `GB 50517-2010 — 未知 → 现行` 只有裸标准号，无名称 | `_std_name` 只查 `announcement_record`；`check_standard()` L2 丢弃查询结果名；`standard_validity` 无名称列（生产 1196 行中 146 行四源无名称） | 名称回退链 announcement → file_index → download_queue → standards → 本轮 L2；构建器兜底"（名称未获取）"；`check_standard()` L1/L2/L3 回传名称；`update_status()` 补写 `std_name` |
+| 6 | 名称缺口会反复出现（每次都要查四张表） | `standard_validity` 是有效性域唯一状态表，却没有名称列 | 迁移 v82：增 `std_name TEXT NOT NULL DEFAULT ''` + 四源保守回填（只填空、不覆盖非空、幂等）；`CURRENT_SCHEMA_VERSION` 81→82 |
+
+**回归**：`tests/test_validity_notification_granularity.py`（级别矩阵/去重/名称兜底/聚合 body
+不重复/单轮单条）、`tests/test_scan_failure_classifier.py`（生产 10 文件表驱动 + 两条路径）、
+`tests/test_migrate_v82_validity_std_name.py`（列/四源回填/不覆盖/幂等）、
+`tests/test_validity_checker_full.py::test_no_intermediate_batch_report`。
+
+**回滚**：①通知侧改动可分别 revert（pipeline/builder 两文件）；②迁移 v82 只加列 + 保守回填，
+回滚需新增迁移（P-106 不改已执行迁移），旧代码不读该列不受影响；③分类器是新叶子模块，
+删除后恢复旧硬编码原因即可。
+
+**遗留**：见 `27-implementation-log.md` 本批"遗留/风险"（长检查过程可观测性、名称回退查询
+成本、146 行四源全空、分类只依据文件名）。
+

@@ -86,12 +86,12 @@ AND validity.auto_move_expired == true
 |---|---|
 | `standard_first_registered` | 归档后首次注册 |
 | `standard_status_changed` | 状态变化；废止/被代替都走它，`is_expired` 区分 |
-| `validity_batch_report` | 每批结束；`_apply_validity_result` 每 10 条变化还会发一次 |
+| `validity_batch_report` | 每轮检查结束（一轮 1 条；2026-12-02 起不再有"每 10 条变化"的中间进度） |
 | `validity_round_summary` | `checked_count >= 合法标准总数` 时 |
 | `validity_standard_failed` | 单条检查异常 |
 | `validity_system_failed` | 整轮异常 |
 
-> `validity_batch_report` 的“每 10 条变化”分支：2026-11-10 起 `count` 为已处理条数、`changed` 为累计变化数、`failed` 为累计失败数，与最终报告同口径（P1-02）。
+> `validity_batch_report` 级别遵循 N-02：`failed==0 → info`、部分失败 `warning`、全部失败 `error`；`changed>0` 不升级为警告（2026-12-02，v0.254.0）。中间进度通知已删除——长检查进度看系统日志/任务中心，避免与终态报告同 event_type 聚合后 body 重复。
 
 ---
 

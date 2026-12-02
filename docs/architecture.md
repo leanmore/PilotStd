@@ -356,3 +356,25 @@ PKCS#7 **按 32 字节块**填充、解密后校验 `receiveid`（企微为 corp
   （v81）是阶段操作计数。链路只读 API `GET /api/monitor/pipeline-runs[/{run_id}]` 同时消费两者
   （run 级 `items_summary` 复用 `PipelineItemStore.summary()`，阶段 `items` 由其 `by_status`
   经 `item_status.item_stage()` 折算），不另建逐条表。
+
+## 有效性/扫描通知颗粒度与名称缺口（2026-12-02，v0.254.0 / 迁移 v82）
+
+生产反馈的两条 Web 通知（有效性报告重复+级别误报、扫描"无法识别"原因全写"格式错误"）与
+变更明细缺名称，属同一批"通知颗粒度"缺陷，代码与 schema 同批收敛：
+
+- **`validity_batch_report` 一轮 1 条**：`_validity_pipeline` 删除"每 10 条变更"的中间进度通知，
+  仅保留终态报告。根因是中间与最终同 `event_type`，聚合器 `_send_merged` 拼接两条报告 → body
+  出现两份、后一份重复前一份全部变更（生产 `notification_log` id=5368/5370，`aggregated_count=2`）。
+  长检查的进度可观测性改由系统日志（每批一条 info）+ 任务中心承担。
+- **级别 N-02 收敛**：`failed==0 → info`、部分失败 `warning`、全部失败 `error`；`changed>0`
+  **不再**升级 warning（"有变更"是正常结果）。标题按失败数参数化（无失败用中性标题）。
+- **去重与名称兜底**：`change_detail` 按标准号去重并保留顺序；名称回退链
+  `announcement_record → file_index → download_queue → standards → 本轮 L2 结果`，全空展示
+  "（名称未获取）"，不再只给裸标准号。
+- **扫描原因分类**：新增 `pilotstd/scan/filename_classifier.py`（纯函数）——扩展名不支持 /
+  公告·文号 / 非标准资料 / 缺年份 / 标准号无法识别；`manager/facade/_scan.py` 两条扫描路径共用，
+  `failed_files` 仍只保留 `path/reason` 契约。
+- **迁移 v82**：`standard_validity` 增 `std_name TEXT NOT NULL DEFAULT ''` 并从上述四源保守回填
+  （只填空、不覆盖已有非空、幂等）；`check_standard()` 的 L1/L2/L3 分支回传名称，
+  `update_status()` 在名称非空时补写。生产 1196 行中 146 行四源全空，展示为"（名称未获取）"。
+

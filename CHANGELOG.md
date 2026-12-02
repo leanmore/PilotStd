@@ -1,4 +1,68 @@
 # CHANGELOG
+## v0.254.0 (2026-12-02)
+
+Web 通知颗粒度修复（分支 `fix/web-notification-granularity`，基于 origin/main=0.250.0）。
+生产反馈的两条 Web 通知定位为三类真实缺陷 + 一个数据模型缺口：有效性批量报告重复/级别误报/
+快照语义混乱、扫描"无法识别"原因一律误报"文件格式无法识别"、变更明细缺标准名称
+（`standard_validity` 无名称列）。同批收敛，含迁移 v82。
+
+### Fixed
+- **fix(notification) 有效性批量报告重复 + 级别误报 + 快照语义**（Defect-1）：
+  `pilotstd/core/_validity_pipeline.py` 删除"每累计 10 条变更"的中间 `validity_batch_report`
+  ——它与终态报告同 `event_type`，聚合后 body 拼接两份、后一份重复前一份全部变更明细
+  （生产 `notification_log` id=5368/5370，`aggregated_count=2`）。一轮只发 1 条终态报告；
+  进度可观测性改由每批 info 系统日志 + 任务中心承担。
+- **fix(notification) N-02 级别收敛**：`_builders_validity._build_validity_batch_report_message`
+  级别改为 `failed==0 → info`、部分失败 `warning`、全部失败 `error`；`changed>0` **不再**
+  升级为 warning（"未知→现行/即将实施"是正常结果）。标题按失败数参数化（无失败用中性标题），
+  `event_spec` 的 levels 补 `error`；`change_detail` 按标准号去重并保留顺序。
+- **fix(notification) 文案去快照歧义**："检查总数"改为"本轮检查：N 个标准 / 本轮变更：C 条，
+  失败 F 条"；变更/失败明细名称缺失时追加 i18n"（名称未获取）"，不再只给裸标准号。
+- **fix(scan) 未识别原因分类**（Defect-2）：新增 `pilotstd/scan/filename_classifier.py`（纯函数）
+  ——扩展名不支持 / 公告·文号 / 非标准资料 / 缺年份 / 标准号无法识别；
+  `manager/facade/_scan.py` 的 `scan_directory` 与 `scan_directory_stream` 共用
+  `ScanHandler._failed_files_with_reasons()`，不再硬编码"文件格式无法识别"；
+  `failed_files` 仍只保留 `{path, reason}` 契约；去重文件不再误入失败列表。
+- **fix(notification) 变更明细名称回退链**（Defect-3/4A）：`_std_name` 改为
+  `announcement_record → file_index → download_queue → standards → 本轮 L2 结果`；
+  `ValidityChecker.check_standard()` 的 L1/L2/L3 分支回传 `standard_name`；
+  `update_status()` 在名称非空时补写 `standard_validity.std_name`（只填空、不覆盖已有非空）。
+
+### Added
+- **迁移 v82**（Defect-4B）：`pilotstd/core/db/_migrate_v82_validity_std_name.py` ——
+  `standard_validity` 增 `std_name TEXT NOT NULL DEFAULT ''`，并从 `announcement_record` /
+  `file_index`（按逻辑代号/编号/年份匹配）/ `download_queue` / `standards` 保守回填；
+  **只填空、不覆盖已有非空、幂等**（重复执行 `backfilled=0`）。`CURRENT_SCHEMA_VERSION` 81 → 82。
+  生产 1196 行 `standard_validity` 中 146 行四源全空 → 展示"（名称未获取）"。
+- 名称缺口观测：本轮汇总日志带 `name_missing` 计数（不新增 API）。
+- i18n 三语新增 7 键：`notification.validity.validity_batch_report.title.failed` /
+  `body.name_missing` / 5 个 `notification.scan.scan_complete.reason.*`；更新标题与"本轮"文案。
+
+### Tests
+- 新增 `tests/test_validity_notification_granularity.py`：级别矩阵（无失败/部分失败/全失败/
+  零载荷）、标题无警告感、本轮口径、明细去重保序、名称兜底、聚合后 body 不重复
+  （复现 id=5368/5370 形态）、一轮只发 1 条且 payload 去重、名称回退链/L2 名称/落库不覆盖。
+- 新增 `tests/test_scan_failure_classifier.py`：生产 10 文件表驱动（6 个可解析 + 4 个按
+  缺年份/公告·文号/非标准资料分类）、格式不支持、兜底原因、两条扫描路径集成、
+  `failed_files` 契约。
+- 新增 `tests/test_migrate_v82_validity_std_name.py`：注册/schema 版本、全新库列存在、
+  四源回填（公告/下载队列/file_index）、不覆盖已有非空、幂等、四源全空保持空。
+- 更新 `tests/test_validity_checker_full.py`（中间进度不再发送）、
+  `tests/unit/core/notification/test_message_builders_snapshot.py`（本轮口径）、
+  `tests/test_notification_e2e.py`（触发键补 `failed_detail`）。
+
+### Docs
+- `docs/architecture.md`：新增"有效性/扫描通知颗粒度与名称缺口（v0.254.0 / v82）"。
+- `docs/architecture/modules/core.md`（子模块数 159→160、schema 81→82、有效性通知/名称缺口条目）、
+  `scan.md`（未识别原因分类章节）、`manager.md`（扫描分类器接入）。
+- `docs/onboarding/04-data-model.md`（`standard_validity.std_name` + v82）、
+  `18-schema-migrations.md`（schema v82 / 迁移模块 38 个 / v82 行）、
+  `08-known-boundaries.md`（边界 #32~#34 + #9 详述）、
+  `26-fix-dossiers.md`（D-17）、`27-implementation-log.md`（本批实施与遗留风险）。
+- `docs/onboarding/16-notification-matrix.md` / `17-validity-state-machine.md` /
+  `21-notification-builders.md`、`docs/notification_event_dictionary.md`：级别/载荷/中间进度
+  口径同步（`validity_batch_report` 一轮 1 条、levels 补 error、明细字段）。
+
 ## v0.253.0 (2026-12-02)
 
 Win 现代化 **B2 聚合搜索窗口 + 名称查询入口闭环**：Win 端新增跨站聚合搜索窗口（异步检索、

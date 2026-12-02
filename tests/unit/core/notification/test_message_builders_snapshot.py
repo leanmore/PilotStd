@@ -152,7 +152,7 @@ class TestValidityBuildersSnapshot:
         assert msg.level == "warning"
         assert msg.icon == "pi pi-chart-bar"
         assert any(
-            isinstance(b, TextBlock) and "检查总数：100" in b.text for b in msg.blocks
+            isinstance(b, TextBlock) and "本轮检查：100 个标准" in b.text for b in msg.blocks
         )
         assert any(
             isinstance(b, TextBlock) and "• GB/T 1-2024 标准一 — 已废止" in b.text for b in msg.blocks

@@ -41,6 +41,7 @@ erDiagram
         text next_check_at
         text last_status
         text last_changed_at
+        text std_name
         int check_count
     }
 
@@ -90,7 +91,8 @@ erDiagram
   - v78：`task_execution_history` 补 `started_at`/`trigger` 并允许 `skipped`（任务可观测性）；
   - v79：`notification_log` 补 `level` 列 + 历史行保守回填（N-01 通知业务级别落库）；
   - v80：建 `pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（逐条状态 D-01~D-06；本 lane 原编 v79，与 N-01 撞号后顺延）；
-  - v81：`task_execution_history` 放宽 status CHECK（`partial`/`failed`）并补 `reason_code`/`summary`/四计数；`pipeline_runs` 补 `stage_metrics`/`outcome`/`finished_at`/`trigger`（任务链路指标 T-01/T-02；本 lane 原编 v80，与主线 `pipeline_items` 撞号后顺延）。
+  - v81：`task_execution_history` 放宽 status CHECK（`partial`/`failed`）并补 `reason_code`/`summary`/四计数；`pipeline_runs` 补 `stage_metrics`/`outcome`/`finished_at`/`trigger`（任务链路指标 T-01/T-02；本 lane 原编 v80，与主线 `pipeline_items` 撞号后顺延）；
+  - v82：`standard_validity` 补 `std_name TEXT NOT NULL DEFAULT ''` + 四源保守回填（只填空、不覆盖非空；有效性通知名称缺口，2026-12-02）。
 
 **排查提示**：先看 `/api/health` 的 schema 版本；不要拿“本地迁移文件”推断线上已执行。迁移只在启动时跑，执行记录在 `_schema_version`。
 

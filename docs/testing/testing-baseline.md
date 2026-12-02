@@ -337,6 +337,17 @@
 > `tests/unit/core/notification/test_message_builders_snapshot.py` 的既有陈旧断言
 > （有失败仍断言 info / 标题未参数化）。测试文件数变化幅度较大，按 CI 严格模式要求在此登记。
 
+> **2026-12-02 增量（Web 通知颗粒度修复，fix(notification)/fix(scan)，v0.254.0）**：新增 **3 个测试文件**——
+> `tests/test_validity_notification_granularity.py`（Defect-1/3/4A：级别矩阵、标题、本轮口径、明细去重保序、
+> 名称兜底、聚合后 body 不重复、单轮单条、名称回退链/L2 名称/落库不覆盖）、
+> `tests/test_scan_failure_classifier.py`（Defect-2：生产 10 文件表驱动 + 格式不支持/兜底 + 两条扫描路径集成 +
+> `failed_files` 契约）、`tests/test_migrate_v82_validity_std_name.py`（v82：列/schema 版本/四源回填/不覆盖/幂等）。
+> 同批更新 `tests/test_validity_checker_full.py`（中间进度不再发送、列兼容断言、私有辅助移到
+> `validity_checker_support`）、`tests/core/test_validity_move_rollback.py`（并行期辅助新入口）、
+> `tests/test_notification_e2e.py`（触发键补 `failed_detail`）、
+> `tests/unit/core/notification/test_message_builders_snapshot.py`（本轮文案）。
+> 测试文件数变化幅度较大，按 CI 严格模式要求在此登记。
+
 
 > **2026-12-02 增量（Win B0.6 网络底座，feat(gui)，v0.252.0）**：新增 **8 个测试文件**——
 > `tests/unit/core/test_network_errors.py`（错误分类表 + 与下载链 reason 口径对齐）、

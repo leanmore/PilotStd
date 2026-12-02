@@ -45,9 +45,10 @@ EVENT_SPECS: tuple[EventSpec, ...] = (
     EventSpec(key="validity_batch_report", notify_event="batch_summary", content_type="list",
         task_kind="validity_check",
         builder_ref="pilotstd.core.notification._builders_validity:_build_validity_batch_report_message",
-        i18n_category="notification.validity", default_channels=("wechat",), levels=("info", "warning"),
+        i18n_category="notification.validity", default_channels=("wechat",), levels=("info", "warning", "error"),
         module_key="notification.module.validity", trigger_file="pilotstd/core/_validity_pipeline.py",
-        payload_keys=frozenset({"adapter_status", "changed", "count", "failed"}), security=False, branch_by=None,
+        payload_keys=frozenset({"adapter_status", "changed", "count", "failed", "change_detail", "failed_detail"}),
+        security=False, branch_by=None,
         subscribable=True, aggregation="aggregate",
 
         verify="manual", verify_reason="real_chain_only",

@@ -595,3 +595,17 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
 - 回归：`tests/unit/manager/facade/test_archive_receipt_contract.py`（真实 `OrganizerService`）、
   `tests/unit/manager/facade/test_download_handler.py`、`tests/gui/test_archive_receipt_ui.py`、
   `tests/gui/test_download_summary_three_states.py`。
+
+## 扫描未识别原因分类接入（2026-12-02，v0.254.0，Defect-2）
+
+`ScanHandler.scan_directory` 与 `scan_directory_stream` 两条路径此前各自把未识别文件的
+`reason` 硬编码为"文件格式无法识别"（生产 804 文件/29 未识别中 PDF/DOC/DOCX 实为标准号识别
+失败）。现统一经新增的 `ScanHandler._failed_files_with_reasons()` 调用
+`pilotstd/scan/filename_classifier.py`（纯函数，业务规则不在 manager 层实现）：
+
+- 原因分类：格式不支持 / 公告·文号 / 非标准资料 / 缺年份 / 标准号无法识别；
+- `failed_files` 只保留 `{path, reason}` 契约，`reason` 为三语 i18n 文案；
+- 去重文件不再误入 `failed_files`（按"是否解析成功"判定，而非"是否在去重后列表"）。
+
+**回归**：`tests/test_scan_failure_classifier.py`、`tests/unit/manager/facade/test_scan_handler.py`。
+

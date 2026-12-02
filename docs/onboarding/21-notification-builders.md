@@ -7,7 +7,7 @@
 |---|---|---|---|---|
 | 1 | `standard_status_changed` | `_build_standard_status_changed_message` | changed_at, is_expired, new_standard, new_standard_name, new_status, old_status, standard_name, standard_number | `pilotstd/core/validity_checker.py` |
 | 2 | `standard_first_registered` | `_build_standard_first_registered_message` | detail_url, elapsed_ms, name, standard_number, standards | `pilotstd/core/validity_checker.py` |
-| 3 | `validity_batch_report` | `_build_validity_batch_report_message` | adapter_status, changed, count, failed | `pilotstd/core/_validity_pipeline.py` |
+| 3 | `validity_batch_report` | `_build_validity_batch_report_message` | adapter_status, change_detail, changed, count, failed, failed_detail | `pilotstd/core/_validity_pipeline.py` |
 | 4 | `validity_round_summary` | `_build_validity_round_summary_message` | change_list, round, total_changes, total_checks, total_failures | `pilotstd/core/_validity_pipeline.py` |
 | 5 | `validity_standard_failed` | `_build_validity_standard_failed_message` | error, standard_name, standard_number | `pilotstd/core/_validity_pipeline.py` |
 | 6 | `validity_system_failed` | `_build_validity_system_failed_message` | error | `pilotstd/core/_validity_pipeline.py` |

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Optional
 from ...core.config import get_library_root
 from ...core.notification.context import NotificationContext
 from ...models import ParsedStdInfo
+from ...scan.filename_classifier import classify_reason_text
 
 if TYPE_CHECKING:
     from ._core import ManagerCore
@@ -28,6 +29,26 @@ class ScanHandler:
         """初始化扫描处理器，持有 ManagerCore 引用。"""
         self._core = core
 
+    def _failed_files_with_reasons(
+        self, files: list[Any], recognized_paths: set[str]
+    ) -> list[dict[str, str]]:
+        """未识别文件 → `[{path, reason}]`；原因走 `scan.filename_classifier`（两条扫描路径共用）。
+
+        Defect-2（生产 804 文件/29 未识别）：旧实现把两处 `failed_files` 的原因硬编码为
+        "文件格式无法识别"，而 PDF/DOC/DOCX 实际是**标准号识别失败**。原因分类是业务规则，
+        必须收敛到 `pilotstd/scan/` 的纯函数，manager 只负责调用与组装契约。
+        """
+        supported_exts = getattr(self._core.scanner, "supported_exts", None)
+        failed: list[dict[str, str]] = []
+        for file_info in files:
+            full_path = getattr(file_info, "full_path", "")
+            if not full_path or full_path in recognized_paths:
+                continue
+            failed.append(
+                {"path": full_path, "reason": classify_reason_text(full_path, supported_exts)}
+            )
+        return failed
+
     # 扫描_—扫描目录，识别文件名中的标准号
     def scan_directory(self, root_path: str, context: NotificationContext | None = None) -> list[ParsedStdInfo]:
         """扫描目录，识别文件名中的标准号。"""
@@ -38,11 +59,13 @@ class ScanHandler:
 
         parsed: list[ParsedStdInfo] = []
         seen_std_numbers = set()
+        recognized_paths: set[str] = set()
         dup_count = 0
 
         for f in result.files:
             info = self._core.parser.parse(f.filename)
             if info:
+                recognized_paths.add(getattr(f, "full_path", ""))
                 key = (info.logical_code, info.number, info.year, info.part)
                 if key not in seen_std_numbers:
                     seen_std_numbers.add(key)
@@ -64,12 +87,7 @@ class ScanHandler:
         self._core.parsed_results = parsed
         logger.info("扫描完成: %d/%d 识别成功", len(parsed), len(result.files))
         failed_count = len(result.files) - len(parsed) - dup_count
-        parsed_paths = {getattr(p, "source_path", "") for p in parsed}
-        failed_files = [
-            {"path": getattr(f, "full_path", ""), "reason": "文件格式无法识别"}
-            for f in result.files
-            if getattr(f, "full_path", "") and getattr(f, "full_path", "") not in parsed_paths
-        ]
+        failed_files = self._failed_files_with_reasons(result.files, recognized_paths)
 
         try:
             if self._core.notification_mgr:
@@ -115,6 +133,7 @@ class ScanHandler:
 
         parsed: list[ParsedStdInfo] = []
         seen_std_numbers = set()
+        recognized_paths: set[str] = set()
         dup_count = 0
         total = len(result.files)
         batch: list[tuple[int, ParsedStdInfo]] = []
@@ -122,6 +141,7 @@ class ScanHandler:
         for i, f in enumerate(result.files):
             info = self._core.parser.parse(f.filename)
             if info:
+                recognized_paths.add(getattr(f, "full_path", ""))
                 key = (info.logical_code, info.number, info.year, info.part)
                 if key not in seen_std_numbers:
                     seen_std_numbers.add(key)
@@ -153,12 +173,7 @@ class ScanHandler:
         self._core.parsed_results = parsed
         logger.info("扫描完成: %d/%d 识别成功", len(parsed), total)
         failed_count = total - len(parsed) - dup_count
-        parsed_paths = {getattr(p, "source_path", "") for p in parsed}
-        failed_files = [
-            {"path": getattr(f, "full_path", ""), "reason": "文件格式无法识别"}
-            for f in result.files
-            if getattr(f, "full_path", "") and getattr(f, "full_path", "") not in parsed_paths
-        ]
+        failed_files = self._failed_files_with_reasons(result.files, recognized_paths)
 
         try:
             if self._core.notification_mgr:

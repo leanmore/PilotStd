@@ -238,3 +238,8 @@ from ._migrate_v80_pipeline_items import (  # noqa: E402, F401
 from ._migrate_v81_task_chain_metrics import (  # noqa: E402, F401
     _migrate_v81_task_chain_metrics,
 )
+
+# 第八十二版：standard_validity 增 std_name 列 + 四源保守回填（有效性通知名称缺口修复）
+from ._migrate_v82_validity_std_name import (  # noqa: E402, F401
+    _migrate_v82_validity_std_name,
+)

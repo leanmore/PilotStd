@@ -7,7 +7,7 @@
 |---|---|---|---|---|---|---|---|
 | 1 | `standard_status_changed` | schedule_reminder | ✓ |  |  |  | info,warning,error |
 | 2 | `standard_first_registered` | task_result |  |  |  |  | info |
-| 3 | `validity_batch_report` | batch_summary | ✓ |  |  |  | info,warning |
+| 3 | `validity_batch_report` | batch_summary | ✓ |  |  |  | info,warning,error |
 | 4 | `validity_round_summary` | batch_summary | ✓ |  |  |  | info |
 | 5 | `validity_standard_failed` | anomaly_alert | ✓ |  |  |  | error |
 | 6 | `validity_system_failed` | anomaly_alert | ✓ |  |  |  | error |
