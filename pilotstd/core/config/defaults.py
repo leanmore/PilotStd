@@ -282,6 +282,13 @@ FACTORY_DEFAULTS = {
     "validity.check_ratio": 25,
     # L2 实时查询的受控并发（仅并发网络查询，DB 写入串行）
     "validity.l2_concurrency": 3,
+    # ── 有效性名称静默回填（2026-12-03，v0.257.0，用户已批准自动 L2 轮询）──
+    # 只补 `standard_validity.std_name`：不改状态、不发通知；抓不到保留「（名称未获取）」。
+    "validity.name_backfill_enabled": True,
+    # 每轮最多处理的空名行数（写成功即非空出队，下一轮继续）。
+    "validity.name_backfill_limit": 50,
+    # 调度间隔（小时）；Docker 调度器启动后错峰 5 分钟再排首轮。
+    "validity.name_backfill_interval_hours": 6,
     # 审计日志 / 管道运行记录保留天数（定时任务 retention_cleanup 使用）
     "audit.retention_days": 180,
     "pipeline.retention_days": 90,

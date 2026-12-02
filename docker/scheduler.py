@@ -4,7 +4,7 @@ import os
 import threading
 import time
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional, cast
 
 from apscheduler.events import EVENT_JOB_ERROR
@@ -334,6 +334,25 @@ def _drain_validity_queue():
 register_job_func("validity_queue_drain", _drain_validity_queue)
 
 
+def _backfill_validity_names() -> None:
+    """静默 L2 名称回填（默认每 6 小时）：只补 `std_name`，不改状态、不发通知。"""
+    from pilotstd.core.task_status import observe_task_run
+    from pilotstd.core.validity_name_backfill import record_task_outcome, run_scheduled_backfill
+
+    query_engine = None
+    try:
+        from .manager import get_manager
+
+        query_engine = get_manager().query_engine
+    except Exception:  # noqa: BLE001 — 依赖不可用时按无 L2 降级，仍记一次 skipped
+        logger.warning("名称回填: 取查询引擎失败，本轮无 L2", exc_info=True)  # i18n-allow: 内部运维日志
+    try:
+        with observe_task_run("validity_name_backfill", trigger="cron"):
+            record_task_outcome(run_scheduled_backfill(_get_db(), query_engine=query_engine))
+    except Exception:  # noqa: BLE001 — 静默边界：成败都不升级成通知
+        logger.warning("名称回填任务异常（已静默降级，下一轮继续）", exc_info=True)  # i18n-allow: 内部运维日志
+
+
 def _drain_download_retries():
     """消费下载失败重试队列：到期任务按 30s/2min/10min 退避重试（队列状态在 task_queue）。"""
     from pilotstd.download.failure_queue import drain_due_retries
@@ -430,6 +449,18 @@ def start_scheduler():
         id="adapter_health",
         replace_existing=True,
     )
+
+    # 有效性名称静默回填：默认每 6 小时；启动错峰 5 分钟，避开有效性与备份任务。
+    if cfg.get("validity.name_backfill_enabled", True):
+        scheduler.add_job(
+            _backfill_validity_names,
+            IntervalTrigger(
+                hours=max(1, int(cfg.get("validity.name_backfill_interval_hours", 6) or 6)),
+                start_date=datetime.now(timezone.utc) + timedelta(minutes=5),
+            ),
+            id="validity_name_backfill",
+            replace_existing=True,
+        )
 
     scheduler.start()
     _heartbeat_stop.clear()
