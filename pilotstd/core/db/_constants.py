@@ -8,7 +8,8 @@ from typing import Any, Callable
 # v80：pipeline_items 逐条状态子表 + favorite_downloads 阶段列（颗粒度批次3）
 # v81：任务链路指标（执行历史 partial/计数/原因码/摘要 + 管道 runs 阶段指标/outcome）
 # v82：standard_validity 增 std_name + 四源保守回填（有效性通知名称缺口修复）
-CURRENT_SCHEMA_VERSION = 82
+# v83：standard_validity 增 name_backfill_attempted_at（名称回填轮转，修复队头饥饿）
+CURRENT_SCHEMA_VERSION = 83
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

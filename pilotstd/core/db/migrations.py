@@ -243,3 +243,8 @@ from ._migrate_v81_task_chain_metrics import (  # noqa: E402, F401
 from ._migrate_v82_validity_std_name import (  # noqa: E402, F401
     _migrate_v82_validity_std_name,
 )
+
+# 第八十三版：standard_validity 增 name_backfill_attempted_at（名称回填轮转，修复队头饥饿）
+from ._migrate_v83_name_backfill_rotation import (  # noqa: E402, F401
+    _migrate_v83_name_backfill_rotation,
+)

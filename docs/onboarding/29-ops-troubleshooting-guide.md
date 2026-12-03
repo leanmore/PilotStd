@@ -198,42 +198,68 @@ curl -s -b cookies.txt -X POST -H "X-CSRF-Token: $CSRF" \
 
 ---
 
-## 五、有效性名称静默回填（v0.257.0 起）
+## 五、有效性名称静默回填（v0.257.0 起；v0.261.0 起轮转）
 
 **背景**：`standard_validity.std_name` 为空的行（四源均无名称）由 Docker 调度器每 6h 静默跑一轮
 L2 实时查询补齐。只补名、不改状态、不发通知；抓不到保留「（名称未获取）」。
+
+**轮转（v0.261.0 / 迁移 v83 起）**：历史缺陷是「只有查到名称才出队」——队头 50 条查不到名称
+的旧行每轮重复处理、耗时约 7 分钟，其余空名行永远轮不到。现在每行**尝试后即写
+`standard_validity.name_backfill_attempted_at`**，选行先取「从未尝试」的行，全部试过一轮后才
+按最久未尝试优先重试。预期 364 条按 50 条/6h ≈ **8 轮 ≈ 2 天**走完首轮循环。
 
 **看是否在跑 / 结果如何**（日志关键字）：
 
 ```bash
 docker logs <container> --since 24h | grep -E "有效性名称回填"
-# 正常一轮只有一条汇总：
-#   有效性名称回填完成: selected=50 checked=50 found=37 missing=11 failed=2 remaining=96 ...
+# 正常一轮只有一条汇总（v0.261.0 起带 attempted=）：
+#   有效性名称回填完成: selected=50 checked=50 attempted=50 found=37 missing=11 failed=2 remaining=96 ...
 # 关闭/无 L2 引擎：
 #   有效性名称回填跳过: 无 L2 查询引擎，剩余空名 N 行
 # 单条失败（warning，带标准号）：
 #   名称回填: L2 查询失败 GB/T 1234-2020: ...
 ```
 
-**任务历史**：任务名 `validity_name_backfill`（`task_execution_history`），计数
-`processed/succeeded/failed/skipped` 分别对应 `checked/found/failed/missing`；关闭配置时为 `skipped`。
-
-**剩余量**：
+**任务历史**（只读，看轮转是否真的换批）：
 
 ```bash
 docker exec <container> sh -lc "sqlite3 -readonly /app/data/pilotstd.db \
+  \"SELECT started_at, status, processed_count, succeeded_count, failed_count, skipped_count, summary
+      FROM task_execution_history WHERE task_name='validity_name_backfill'
+      ORDER BY id DESC LIMIT 6;\""
+```
+
+口径（v0.261.0 起）：`processed=checked`（本轮处理条数）、`succeeded=found`（补到名）、
+`failed=failed`（解析/查询异常，可触发 `partial`）、`skipped=missing`（L2 无名称）；
+**严格守恒**：`processed == succeeded + failed + skipped`（失败不再计入 skipped）；
+`summary` 形如「处理 50 条：补名 3 / 无名称 45 / 失败 2 / 剩余 364」。
+**判断轮转是否生效**：连续多轮 `succeeded_count=0` 但 `attempted` 正常推进、且每轮处理的标准号
+不同即正确；若每轮仍是同一批，说明代码/迁移未生效（检查 `/api/health` 的 `schema_version=83`）。
+
+**剩余量 / 轮转进度**：
+
+```bash
+# 仍无名称的总数（收敛分母）
+docker exec <container> sh -lc "sqlite3 -readonly /app/data/pilotstd.db \
   \"SELECT COUNT(*) FROM standard_validity WHERE COALESCE(std_name,'')='';\""
+# 从未尝试 / 已尝试（应随轮次推进，首轮循环内 never_attempted 持续下降）
+docker exec <container> sh -lc "sqlite3 -readonly /app/data/pilotstd.db \
+  \"SELECT SUM(name_backfill_attempted_at IS NULL) AS never_attempted,
+          SUM(name_backfill_attempted_at IS NOT NULL) AS attempted
+     FROM standard_validity WHERE COALESCE(std_name,'')='';\""
 ```
 
 **手动触发一轮**（先 dry-run 看命中率，再真跑；均在容器内只读/仅补名）：
 
 ```bash
-# ① 只看命中率（不写库）
+# ① 只看命中率（不写库，也不推进 attempted_at）
 docker exec <container> python -c "from docker.scheduler import _get_db; from docker.manager import get_manager; from pilotstd.core.validity_name_backfill import backfill_missing_names as b; m=get_manager(); print(b(_get_db(), query_engine=m.query_engine, limit=20, dry_run=True))"
 
-# ② 真跑一轮（写空名行，只填空不覆盖）
+# ② 真跑一轮（写空名行 + 推进 attempted_at，只填空不覆盖）
 docker exec <container> python -c "from docker.scheduler import _get_db; from docker.manager import get_manager; from pilotstd.core.validity_name_backfill import backfill_missing_names as b; m=get_manager(); print(b(_get_db(), query_engine=m.query_engine, limit=20))"
 ```
 
 **关闭**：把 `validity.name_backfill_enabled` 置 `false`（调度器重启后不再注册；单轮手动触发仍可用）。
-**判断「查不到」不是故障**：不可解析编号/L2 无名称属预期残留，重试几轮仍为空即保留占位，无需人工补。
+**判断「查不到」不是故障**：不可解析编号/L2 无名称属预期残留，循环一轮后进入重试轮仍为空即保留占位，
+无需人工补。
+**回滚**：回退代码即可（新列保留无害）；**不要删列**（SQLite 旧版本不支持 `DROP COLUMN`）。

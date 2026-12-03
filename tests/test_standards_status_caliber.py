@@ -89,6 +89,7 @@ def db() -> _FakeDB:
             last_status TEXT,
             last_status_updated_at TEXT,
             std_name TEXT NOT NULL DEFAULT '',
+            name_backfill_attempted_at TEXT,
             check_count INTEGER DEFAULT 0,
             created_at TEXT,
             updated_at TEXT,

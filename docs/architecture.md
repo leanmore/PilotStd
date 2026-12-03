@@ -378,3 +378,27 @@ PKCS#7 **按 32 字节块**填充、解密后校验 `receiveid`（企微为 corp
   （只填空、不覆盖已有非空、幂等）；`check_standard()` 的 L1/L2/L3 分支回传名称，
   `update_status()` 在名称非空时补写。生产 1196 行中 146 行四源全空，展示为"（名称未获取）"。
 
+## 有效性名称回填轮转（2026-12-03，v0.261.0 / 迁移 v83）
+
+生产 `task_execution_history` 中 `validity_name_backfill` 连续三轮（00:47 / 02:21 / 05:29 UTC）
+均为 `processed_count=50, succeeded_count=0, failed_count=0, skipped_count=50`、约 7 分钟/轮：
+选行只按 `last_checked_at ASC NULLS FIRST, created_at ASC`，而**只有查到名称才会让行出队**，
+队头 50 条（多为 2026-07 创建、`last_checked_at=NULL`）L2 查不到名称 ⇒ 每轮重复同一批，
+其余 364 条空名行永远轮不到（队头饥饿）。
+
+- **迁移 v83**：`standard_validity` 幂等增可空列 `name_backfill_attempted_at TEXT`
+  （无默认、不回填；NULL = 从未尝试），`CURRENT_SCHEMA_VERSION` 82→83；
+- **两阶段轮转**：首轮只取 `name_backfill_attempted_at IS NULL` 的空名行
+  （`last_checked_at/created_at` 升序）；全部行尝试过一轮后才按
+  `attempted_at ASC NULLS FIRST, last_checked_at ASC NULLS FIRST, created_at ASC` 进入重试轮；
+- **每条尝试推进**：found / missing / failed / 不可解析 / 空标准号都在本轮结束用一次
+  `executemany`（同一事务）写 `attempted_at=now`（只更新本批 selected id）；`dry_run` 不写
+  `std_name` 也不推进；超时未处理的行不推进（下一轮仍优先）；
+- **计数口径**：任务历史 `succeeded=found`、`failed=failed`、`skipped=missing`（严格守恒：
+  `processed == succeeded + failed + skipped`），
+  摘要为 i18n `task_run.summary.name_backfill`「处理 50 条：补名 X / 无名称 Y / 失败 Z / 剩余 N」；
+- **预期收敛**：生产 364 条空名行按 50 条/6h ≈ 8 轮 ≈ 2 天走完首轮循环后进入重试轮；
+- **回滚**：代码回退即可（保留新列无副作用）；不删列（SQLite 旧版本不支持 `DROP COLUMN`）。
+- 契约测试：`tests/test_migrate_v83_name_backfill_rotation.py`、
+  `tests/unit/core/test_validity_name_backfill_rotation.py`。
+

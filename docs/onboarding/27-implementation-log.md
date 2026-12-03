@@ -78,6 +78,53 @@
   `核心初始化失败，界面功能不可用: OperationalError: disk I/O error` + traceback（新兜底生效、
   不再静默）；清理数据目录后恢复。详见 `docs/ops/2026-12-03-win-onedir-packaging.md` §4.1。
 
+## 2026-12-03 有效性名称回填轮转（fix，v0.261.0，迁移 v83）
+
+> 依据：生产 `task_execution_history` 实证（v0.259.0 已部署）——`validity_name_backfill` 连续
+> 三轮（00:47 / 02:21 / 05:29 UTC）均为 `processed_count=50, succeeded_count=0,
+> failed_count=0, skipped_count=50`、`summary="处理 50 条，全部成功"`、约 7 分钟/轮；
+> `standard_validity` 现状 364 empty / 832 filled（生产只读确认）。本 lane 只写代码/测试/文档，
+> 未建 PR、未合并、**未对生产库做任何写操作**。分支 `fix/name-backfill-rotation`。
+
+**根因**：`pilotstd/core/validity_name_backfill.py` 选行只按
+`ORDER BY last_checked_at ASC NULLS FIRST, created_at ASC LIMIT 50`，而**只有查到名称才会让行
+出队**；队头 50 条（多为 2026-07 创建、`last_checked_at=NULL`）L2 查不到名称 ⇒ 每轮重复处理
+同一批，剩余 364 条空名行**永久队头饥饿**。
+
+**迁移 v83**：新增 `pilotstd/core/db/_migrate_v83_name_backfill_rotation.py`——幂等补
+`standard_validity.name_backfill_attempted_at TEXT`（可空、无默认、不回填；NULL=从未尝试）；
+`migrations.py` 注册、`_constants.CURRENT_SCHEMA_VERSION` 82→83。
+
+**轮转（`validity_name_backfill.py`）**：
+- 两阶段选行：① 首轮只取 `name_backfill_attempted_at IS NULL` 的空名行
+  （`last_checked_at ASC NULLS FIRST, created_at ASC`）；② 全部行都试过一轮后才按
+  `ORDER BY name_backfill_attempted_at ASC NULLS FIRST, last_checked_at ASC NULLS FIRST,
+  created_at ASC` 进入重试轮；
+- 每条尝试（found/missing/failed/不可解析/空标准号）在本轮结束用**一次 `executemany`**
+  （同一事务）推进本批 selected id 的 `attempted_at=now`；`dry_run` 不写 `std_name`、也不推进；
+  超时未处理行不推进；
+- 返回统计新增 `attempted`；补名仍走 `write_std_name`（只填空、不覆盖人工名）；
+- `record_task_outcome`：`succeeded=found`、`failed=failed`、`skipped=missing`（严格守恒
+  `processed == succeeded+failed+skipped`；`partial` 由框架按 `failed>0` 判定）；摘要改用
+  i18n 模板 `task_run.summary.name_backfill`「处理 50 条：补名 X / 无名称 Y / 失败 Z / 剩余 N」；
+- `pilotstd/core/task_status.py::mark_task_counts()` 新增可选 `summary` 参数（成功/部分成功时覆盖
+  自动摘要；跳过/异常仍用标准模板，不掩盖错误）；`pilotstd/i18n/*.json` 三语各新增 1 个键。
+
+**测试**：新增 `tests/test_migrate_v83_name_backfill_rotation.py`（6 例：注册/版本、列可空、
+幂等、旧库升级、表缺失、PRAGMA 失败）；新增
+`tests/unit/core/test_validity_name_backfill_rotation.py`（8 例真实 SQLite：120 条 50/50/20
+三轮不重复、循环后重试、未尝试优先、补名不覆盖、dry_run 不写、失败/不可解析/空号推进）；
+更新 `tests/unit/core/test_validity_name_backfill.py`（两阶段 SQL、attempted 推进、dry_run、
+摘要口径）、`tests/test_task_history_partial.py`（显式摘要覆盖/异常不掩盖）、
+`tests/test_docker_scheduler.py`（严格守恒计数口径）、
+`tests/test_migrations_latest_schema.py`（v83 列断言）。
+
+**预期**：364 条空名行按 50 条/6h ≈ 8 轮 ≈ 2 天走完首轮循环；补名比例待观察。
+
+**回滚**：回退本 lane 代码即恢复旧选行；`name_backfill_attempted_at` 列保留无害
+（NULL 等价「从未尝试」）。**不要删列**：SQLite 旧版本不支持 `DROP COLUMN`，删列需重建表且
+有数据风险；保留列 + 回退代码是唯一安全回滚方式。
+
 ---
 
 ## 2026-12-03 待确认安全子集核销 op（feat(maintenance)，v0.259.0）

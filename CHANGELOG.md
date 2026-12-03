@@ -1,4 +1,54 @@
 # CHANGELOG
+## v0.261.0 (2026-12-03)
+
+修复有效性名称回填的**队头饥饿**：v0.259.0 生产 `task_execution_history` 中
+`validity_name_backfill` 连续三轮（00:47 / 02:21 / 05:29 UTC）都是
+`processed_count=50, succeeded_count=0, failed_count=0, skipped_count=50`、
+`summary="处理 50 条，全部成功"`、约 7 分钟/轮——选行只按
+`last_checked_at ASC NULLS FIRST, created_at ASC LIMIT 50`，而**只有查到名称才会让行出队**，
+队头 50 条（多为 2026-07 创建、`last_checked_at=NULL`）L2 查不到名称 ⇒ 每轮重复同一批，
+生产 364 条空名行永远轮不到。修复后每行尝试后即推进轮转时间戳，按「未尝试优先 → 循环后
+最久未尝试优先重试」分批，364 条按 50 条/6h ≈ 8 轮 ≈ 2 天走完首轮循环。
+
+### Fixed
+- **fix(core) 名称回填轮转（迁移 v83）**：`standard_validity` 幂等增列
+  `name_backfill_attempted_at TEXT`（可空、无默认、不回填；`NULL`=从未尝试），
+  `CURRENT_SCHEMA_VERSION` 82→83；`pilotstd/core/db/_migrate_v83_name_backfill_rotation.py` 注册。
+- **fix(core) 两阶段选行 + 每条尝试推进**：`pilotstd/core/validity_name_backfill.py`
+  首轮只取从未尝试的空名行（`last_checked_at/created_at` 升序），全部行试过一轮后才按
+  `name_backfill_attempted_at ASC NULLS FIRST, last_checked_at ASC NULLS FIRST, created_at ASC`
+  重试；found / missing / failed / 不可解析 / 空标准号都在本轮结束用一次 `executemany`
+  （同一事务）写 `attempted_at=now`（只更新本批 selected id）；`dry_run` 不写 `std_name`
+  也不推进；超时未处理行不推进。补名仍走 `write_std_name`（只填空、不覆盖人工名）。
+- **fix(core) 任务历史计数/摘要口径**：`record_task_outcome` 改为
+  `succeeded=found`、`failed=failed`、`skipped=missing`（严格守恒：processed == succeeded+failed+skipped），
+  摘要用 i18n 新键 `task_run.summary.name_backfill`「处理 N 条：补名 X / 无名称 Y / 失败 Z / 剩余 R」；
+  `pilotstd/core/task_status.py::mark_task_counts()` 新增可选 `summary` 参数
+  （跳过/异常状态仍用标准模板，不被覆盖）；`pilotstd/i18n/{zh_CN,zh_TW,en}.json` 各新增 1 键。
+
+### Tests
+- 新增 `tests/test_migrate_v83_name_backfill_rotation.py`（6 例：注册/schema 版本、可空列、幂等、
+  旧库升级补列、表缺失、PRAGMA 失败降级）与
+  `tests/unit/core/test_validity_name_backfill_rotation.py`（8 例真实 SQLite：120 条空名行
+  50/50/20 三轮覆盖不重复、循环后重试、未尝试优先、补名不覆盖人工名、dry_run 不写、
+  失败/不可解析/空号推进 attempted_at）。
+- 更新 `tests/unit/core/test_validity_name_backfill.py`（两阶段选行 SQL、attempted 推进、
+  dry_run 零写、`record_task_outcome` 计数/摘要）、`tests/test_task_history_partial.py`
+  （显式摘要覆盖 + 异常不掩盖）、`tests/test_docker_scheduler.py`（严格守恒计数口径）、
+  `tests/test_migrations_latest_schema.py`（v83 列断言）。
+
+### Docs
+- `docs/architecture/modules/core.md`（轮转设计/迁移 v83/计数口径/回滚）、
+  `docs/architecture.md`、`docs/onboarding/04-data-model.md`、`docs/onboarding/08-known-boundaries.md`、
+  `docs/onboarding/18-schema-migrations.md`、`docs/onboarding/26-fix-dossiers.md`（D-19）、
+  `docs/onboarding/27-implementation-log.md`、`docs/onboarding/29-ops-troubleshooting-guide.md`、
+  `docs/ops/2026-12-03-name-backfill-rotation-runbook.md`、`docs/testing/testing-baseline.md`。
+
+### 回滚
+回退代码即恢复旧选行；`name_backfill_attempted_at` 列保留无害（NULL 等价「从未尝试」）。
+**不要删列**：SQLite 旧版本不支持 `DROP COLUMN`，删列需重建表且有数据风险；保留列 + 回退代码
+是唯一安全回滚方式。
+
 ## v0.260.1 (2026-12-03)
 
 ### Fixed

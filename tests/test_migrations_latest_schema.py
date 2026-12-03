@@ -78,6 +78,9 @@ def test_tables_introduced_after_v38_exist(fresh_db: Database, table: str) -> No
         ("notification_log", "failed_items"),
         ("announcement_record", "final_name"),
         ("notification_policy", "event_classes"),
+        # v82/v83：有效性名称列 + 名称回填轮转时间戳
+        ("standard_validity", "std_name"),
+        ("standard_validity", "name_backfill_attempted_at"),
     ],
 )
 def test_columns_introduced_after_v38_exist(fresh_db: Database, table: str, column: str) -> None:

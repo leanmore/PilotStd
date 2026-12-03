@@ -815,6 +815,7 @@
   "task_run.summary.failed": "處理 {processed} 條：失敗 {failed}",
   "task_run.summary.skipped": "本次執行被跳過：{reason}",
   "task_run.summary.error": "執行異常：{detail}",
+  "task_run.summary.name_backfill": "處理 {processed} 條：補名 {found} / 無名稱 {missing} / 失敗 {failed} / 剩餘 {remaining}",
   "task_hint_failed": "看明細裡的原因，必要時重試",
   "task_hint_cancelled": "已放棄，需要的話重新執行",
   "task_detail_summary": "{business} · {status} · {result} · {time}",

@@ -849,3 +849,30 @@ platform/ui；无新 API。
 **遗留**：见 `27-implementation-log.md` 本批"遗留/风险"（长检查过程可观测性、名称回退查询
 成本、146 行四源全空、分类只依据文件名）。
 
+## D-19 有效性名称回填「队头饥饿」（v0.261.0，2026-12-03，迁移 v83）
+
+**来源**：生产 `task_execution_history`（v0.259.0 已部署）——`validity_name_backfill` 连续三轮
+（00:47 / 02:21 / 05:29 UTC）`processed_count=50, succeeded_count=0, failed_count=0,
+skipped_count=50`、`summary="处理 50 条，全部成功"`、约 7 分钟/轮；`standard_validity` 现状
+364 empty / 832 filled（生产只读确认）。
+**范围**：`pilotstd/core/validity_name_backfill.py`、`pilotstd/core/task_status.py`（summary 参数）、
+`pilotstd/core/db/_migrate_v83_name_backfill_rotation.py`（新迁移）、`pilotstd/i18n/*.json`（1 键）；
+不改 docker/web/ platform/ui；无新 API。
+
+| # | 现象（用户可见） | 根因（证据） | 修法 |
+|---|---|---|---|
+| 1 | 名称回填每轮 7 分钟、任务历史连续多轮 `succeeded=0, skipped=50`，补名数长期不涨 | 选行 `ORDER BY last_checked_at NULLS FIRST, created_at ASC LIMIT 50`，且**只有查到名称才出队**；队头 50 条旧行 L2 无名称 → 每轮重复同一批（队头饥饿），其余 364 条空名行轮不到 | 迁移 v83 增 `name_backfill_attempted_at`；每条尝试（found/missing/failed/不可解析/空号）本轮结束批量推进；两阶段选行（未尝试优先 → 循环后 attempted_at 最久优先重试） |
+| 2 | 任务历史摘要「处理 50 条，全部成功」与实际「一条没补到」矛盾，无法据此判断效果 | `build_summary` 按 `failed==0` 落 success 模板；`skipped=missing` 但摘要不提补名数 | `mark_task_counts` 增可选 `summary`；回填器用 i18n 模板「处理 N 条：补名 X / 无名称 Y / 失败 Z / 剩余 R」；计数严格守恒（`skipped=missing`，失败单列） |
+| 3 | 失败/不可解析的行可能永远占队头 | 旧逻辑失败不写任何标记 | 失败/不可解析/空标准号同样推进 `attempted_at` |
+
+**回归**：`tests/test_migrate_v83_name_backfill_rotation.py`（注册/列可空/幂等/旧库升级/表缺失/
+PRAGMA 失败）、`tests/unit/core/test_validity_name_backfill_rotation.py`（120 条 50/50/20 三轮
+不重复、循环后重试、未尝试优先、补名不覆盖、dry_run 不写、失败推进）、
+`tests/unit/core/test_validity_name_backfill.py`（两阶段 SQL/摘要口径）、
+`tests/test_task_history_partial.py`（显式摘要覆盖/不掩盖异常）、
+`tests/test_docker_scheduler.py`（严格守恒计数口径）、`tests/test_migrations_latest_schema.py`。
+
+**回滚**：回退代码即可恢复旧选行；`name_backfill_attempted_at` 列保留无害（NULL 等价「从未尝试」）。
+**不要删列**：SQLite 旧版本不支持 `DROP COLUMN`，删列需重建表且有数据风险。回退后若需止血，
+把 `validity.name_backfill_enabled` 置 `false`。
+
