@@ -1045,3 +1045,4 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 （G-010/G-013/G-031/G-047/G-049 口径未改）；契约测试同步 `tests/test_desktop_packaging_contract.py`
 与 `tests/test_ci_workflow_contract.py` 第 9 节（onefile 发布 + onedir 仅调试 artifact）。
 > 2026-12-03：G-050 基线 _meta 口径拆分同步（	riaged_allowlist 139→140，随 debug 档 +1），与五档计数自洽。
+> 2026-12-03：`scripts/verify_win_bundle.py` 启动强制 stdout/stderr UTF-8（GitHub Windows runner cp1252 下打印中文 `[VERIFY]` 标签会 UnicodeEncodeError，导致 exe job 红）；CI exe job 增加 `PYTHONIOENCODING=utf-8`。

@@ -102,7 +102,17 @@ def check_bundle(
     return sorted(set(missing)), found_builders, len(module_names)
 
 
+def _force_utf8_stdio() -> None:
+    """把 stdout/stderr 强制为 UTF-8（Windows 控制台默认 cp1252，打印中文会 UnicodeEncodeError）。"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except Exception as exc:  # pragma: no cover - 非文本流/不可重配时告警继续
+            print(f"[VERIFY][WARN] 无法强制 UTF-8 输出: {exc}", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
+    _force_utf8_stdio()
     # 参数：产物路径（exe 或 onedir 目录）+ 期望构建器数（清单来自 pilotstd 模块）
     parser = argparse.ArgumentParser(description="校验 Win 打包产物 PYZ 的关键动态模块清单")
     parser.add_argument("artifact", type=Path, help="dist/PilotStd.exe 或 onedir 目录 dist/PilotStd")

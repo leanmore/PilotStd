@@ -305,3 +305,4 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
   exe），保留 `PilotStd-onedir-win64` artifact 排障；job id/needs/if 与 tag 逻辑不变。契约：
   `tests/test_desktop_packaging_contract.py`、`tests/test_ci_workflow_contract.py` 第 9 节；排障/回滚见
   `docs/ops/2026-12-03-win-onedir-packaging.md`。
+- 2026-12-03：erify_win_bundle.py 强制 UTF-8 输出（Windows cp1252 CI 红修复，v0.260.1），gates.md 同批登记。

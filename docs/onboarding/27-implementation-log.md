@@ -2732,3 +2732,9 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - UPX 关闭后 `dist/PilotStd/` 约 511 MB（zip 240 MB）；重新开启需评估 AV 误报。
 - exe 未签名；严格企业环境仍需 Authenticode 签名（建议后续项）。
 - 包内 `portable_paths.py` docstring 仍写「单文件便携版」（历史措辞，路径语义未变，本次不改）。
+
+### v0.260.1 Win 打包自证编码修复（2026-12-03）
+
+- 现象：v0.260.0 的 exe job 在 `verify_win_bundle.py` 步骤红（`UnicodeEncodeError: 'charmap' codec`），PYZ 校验实际已通过（14/14、1705 modules），仅中文打印失败；
+- 修复：`scripts/verify_win_bundle.py` 启动强制 stdout/stderr UTF-8；CI exe job 加 `PYTHONIOENCODING=utf-8`；补 cp1252 控制台回归测试；
+- 不改变构建器 14/14 / selfcheck / onefile+zip 逻辑。
