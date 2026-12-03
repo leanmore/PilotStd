@@ -360,3 +360,17 @@
 > `tests/gui/test_network_banner.py`（三态横幅/状态栏/重试/离线排队/恢复）。
 > 既有 `tests/query/engine/test_single_v2_route.py`、`tests/test_engine_single.py`、
 > `tests/test_defense_probe.py` 全绿；`pytest tests/gui` 基线 **1191 passed** 不回归。
+
+> **2026-12-03 增量（Win 启动崩溃根因修复，fix(packaging)，v0.260.0）**：新增 **5 个测试文件**——
+> `tests/test_notification_builder_registry.py`（14 模块稳定契约 / 47 条 builder_ref 0 missing /
+> 猴补 importlib 抛异常仍全解析 / 未知 ref 明确异常 / 单事件隔离）、
+> `tests/test_notification_builder_isolation.py`（manager `_init_event_builders` 坏 ref 只禁用该事件、
+> 不抛异常）、`tests/test_selfcheck.py`（Qt 初始化前返回 / 失败 exit 2 / JSON 报告 / 入口 plumbing）、
+> `tests/test_verify_win_bundle.py`（onefile 内嵌 PYZ 14/14 断言工具判定逻辑）、
+> `tests/gui/test_core_init_failure.py`（初始化失败弹窗+状态栏+工具栏提示+诊断路径、部分失败能力保留、
+> 真实 MainWindow 工具栏可用与 settings_manager 可 import）。
+> 同批更新 `tests/test_desktop_packaging_contract.py`（onefile 发布 / SPECPATH / collect 自证 /
+> 14 构建器构建期断言 / 关键动态模块清单）、`tests/test_ci_workflow_contract.py` 第 9 节
+> （`pip install -e .` / onefile 构建 / PYZ 断言 / selfcheck / zip 根目录单 exe / onedir 仅调试）、
+> `tests/test_event_spec.py`（注册表只允许函数级懒 import）。
+> 测试文件数变化幅度较大，按 CI 严格模式要求在此登记。

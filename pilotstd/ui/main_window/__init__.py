@@ -85,6 +85,7 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _on_task_center,
         _prompt_restart,
         _set_toolbar_enabled,
+        _show_diagnose_info,
         _switch_to_stage,
         _try_check_update_throttle,
         _update_button_states,

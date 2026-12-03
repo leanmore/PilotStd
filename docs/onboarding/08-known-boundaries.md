@@ -1193,27 +1193,35 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 - **与 Win 端的关系**：Win 无后台调度，本回填只在 Docker 调度器内周期执行；Win 只在读取/展示时
   消费已补好的 `std_name`（仍按「名称未获取」降级），不在客户端另起名称抓取。
 
-## Win 便携形态边界：onedir + zip（2026-12-03，v0.258.0）
+## Win 便携形态边界：onefile + zip（2026-12-03，v0.260.0；取代 v0.258.0 的 onedir）
 
-- **打包形态**：发布物是 `PilotStd-v<version>-win64.zip`，解压得到 `PilotStd/PilotStd.exe` +
-  `PilotStd/_internal/**`（PyInstaller onedir）。**不再是单文件 exe**（v0.257.1 及以前），因此
-  发布页/文档里"绿色单文件、双击即用"的旧描述按 zip 形态理解：**先解压、再双击
-  `PilotStd/PilotStd.exe`**，直接双击 zip 内层的 exe 不可靠（部分解压工具只在临时目录展开）。
+- **打包形态**：发布物是 `PilotStd-v<version>-win64.zip`，**zip 根目录只有一个
+  `PilotStd.exe`**（PyInstaller onefile）。解压后双击 exe 即可；启动时自解压到
+  `%TEMP%\_MEIxxxx`（onefile 固有代价：冷启动慢、AV 误报面比 onedir 大）。v0.258.0 的
+  onedir 形态只保留为 **CI 调试 artifact**（`PILOTSTD_ONEDIR=1` 构建），绝不进 Release。
 - **数据目录不在 zip 内**：`config/`、`data/`、`logs/` 由 `platform/portable_paths.py` 在首次
-  运行时解析到 **exe 同级**（即 `PilotStd/` 下）并创建；exe 目录不可写时逐级回退
-  `%APPDATA%/PilotStd` → `%TEMP%/PilotStd`（来源标记 portable/appdata/temp，设置页「数据目录
-  诊断」可见）。**升级 = 替换程序文件、保留 exe 同级数据目录**；不要整目录删除后重解压
-  （会丢本地数据/配置/日志，除非用户就是要重置）。
-- **包内自带数据 ≠ 用户数据**：`_internal/` 下是程序自带的只读资源（Qt 翻译、`pilotstd/i18n`、
-  `site_capabilities.yaml`、`topic_index_data.json` 等），用户数据仍只在 exe 同级数据目录；
-  两者不可混写（更新程序不覆盖用户数据，反之用户配置也不进包）。
-- **缺文件降级而非启动崩溃**：包内运行时数据字典（`topic_index_data.json` 等）缺失时，
-  `_topic_index._load` 退化为空表 + WARNING（主题分组落兜底），聚合器仍可 import，设置页/
-  启动链不崩；排障入口：`PilotStd/logs/app.log` 搜索「主题索引数据不可用」，
-  并核对 `PilotStd/_internal/pilotstd/core/topic_index_data.json` 是否存在。
-- **回滚**：确需回退 onefile 时按 `docs/ops/2026-12-03-win-onedir-packaging.md`「回滚到 onefile」
-  一节改 spec 与 CI（含静态契约测试同步），不要只改一处（spec 与上传文件名必须同批改，否则
-  Release 上传路径不存在直接红）。
+  运行时解析到 **exe 同级**并创建；exe 目录不可写时逐级回退 `%APPDATA%/PilotStd` →
+  `%TEMP%/PilotStd`（来源标记 portable/appdata/temp，设置页「数据目录诊断」可见）。
+  **升级 = 只替换 `PilotStd.exe`、保留 exe 同级数据目录**；整目录删除重解压等于重置。
+- **包内自带数据 ≠ 用户数据**：onefile 的自带只读资源在运行时 `%TEMP%\_MEIxxxx`（Qt 翻译、
+  `pilotstd/i18n`、`site_capabilities.yaml`、`topic_index_data.json` 等）；用户数据仍只在
+  exe 同级数据目录。两者不可混写。
+- **构建器注册表契约（v0.260.0）**：`event_spec_data.builder_ref` 是字符串，PyInstaller 静态
+  分析看不到；`pilotstd/core/notification/_builders_registry.py` 静态 import 全部 14 个
+  `_builders_*` 模块并提供 `resolve_builder()`。新增构建器必须同时登记
+  `pilotstd/platform/win_required_modules.py`，否则 spec 构建期断言 / `verify_win_bundle.py` PYZ 校验
+  会红。**不要再依赖 `collect_submodules` 兜底**（v0.259.0 崩溃根因：CI 未安装项目导致
+  collect 隔离子进程 import 失败、静默返回 []；详见 `docs/ci-lessons.md`）。
+- **产物级自证**：`scripts/verify_win_bundle.py dist/PilotStd.exe --expect-builders 14` 直接解析
+  产物内嵌 PYZ；`PilotStd.exe --selfcheck --report selfcheck.json` 在 Qt 初始化前做打包级冒烟
+  （14 构建器 / 4 个运行时数据文件 / `settings_manager`、`ctypes.wintypes` import）。CI 两道都跑。
+- **初始化失败可见边界**：单个通知构建器解析失败只会禁用该事件（`_disabled_event_builders`
+  + 日志），核心/工具栏/扫描仍可用；其余初始化异常由 `_init_manager` 兜底为
+  日志 + `QMessageBox.critical`（核心未初始化/原因/监控未启动）+ 状态栏常驻原因，
+  菜单「帮助 → 打开诊断信息」可打开 logs 目录并显示 `crash_log.txt` 路径（不依赖 manager）。
+  **绝不静默**：GUI 初始化失败不允许表现为「工具栏全灰但无提示」。
+- **回滚/变更纪律**：发布形态变更必须 spec + CI + 契约测试 + 本文档同批改（spec 与上传文件名
+  必须一致）；详见 `docs/ops/2026-12-03-win-onedir-packaging.md`。
 
 ## 待确认安全子集核销边界（2026-12-03，v0.259.0，op `pending_resolve_local`）
 

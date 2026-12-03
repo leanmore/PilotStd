@@ -147,9 +147,7 @@ def test_fast_tier_does_not_assert_coverage_threshold(workflow: dict) -> None:
     assert "--cov" not in fast_branch
     assert "--cov-fail-under" not in fast_branch
     # 覆盖率产物只在 full 层产出，GUI 合并作业按 job output 判断是否下载
-    assert _step(workflow, "test-backend", "Upload coverage data").get("if") == (
-        "steps.tier.outputs.tier == 'full'"
-    )
+    assert _step(workflow, "test-backend", "Upload coverage data").get("if") == ("steps.tier.outputs.tier == 'full'")
     assert workflow["jobs"]["test-backend"]["outputs"]["tier"] == "${{ steps.tier.outputs.tier }}"
     download = _step(workflow, "test-gui-coverage", "Download backend coverage")
     assert download.get("if") == "needs.test-backend.outputs.tier == 'full'"
@@ -160,9 +158,7 @@ def test_full_tier_collects_coverage_and_fast_skips_collection_step(workflow: di
     run = _code_only(_step(workflow, "test-backend", "Run backend tests")["run"])
     full_branch = run.split("else", 1)[1]
     assert "--cov=pilotstd" in full_branch and "--cov-report=xml" in full_branch
-    assert _step(workflow, "test-backend", "Backend test collection").get("if") == (
-        "steps.tier.outputs.tier == 'full'"
-    )
+    assert _step(workflow, "test-backend", "Backend test collection").get("if") == ("steps.tier.outputs.tier == 'full'")
 
 
 def test_tier_contract_step_exists(workflow: dict) -> None:
@@ -170,9 +166,7 @@ def test_tier_contract_step_exists(workflow: dict) -> None:
     check_index = _step_index(workflow, "test-backend", "Tier contract check")
     install_index = _step_index(workflow, "test-backend", "Install dependencies")
     assert check_index < install_index
-    assert "scripts/ci_test_tiers.py --check" in _step(
-        workflow, "test-backend", "Tier contract check"
-    )["run"]
+    assert "scripts/ci_test_tiers.py --check" in _step(workflow, "test-backend", "Tier contract check")["run"]
 
 
 # ────────────────────────────────────────────────────────────────
@@ -264,9 +258,7 @@ def test_docker_job_caches_pnpm_store(workflow: dict) -> None:
     """docker 作业的 `pnpm install` 也要吃 store 缓存（发布路径唯一的前端构建成本）。"""
     setup_node = _step(workflow, "docker", "Setup Node.js")
     assert setup_node["with"].get("cache") == "pnpm"
-    assert _step_index(workflow, "docker", "Install pnpm") < _step_index(
-        workflow, "docker", "Setup Node.js"
-    )
+    assert _step_index(workflow, "docker", "Install pnpm") < _step_index(workflow, "docker", "Setup Node.js")
 
 
 def test_backend_observability_wired(workflow: dict) -> None:
@@ -366,9 +358,7 @@ def test_render_summary_reports_budget(timing, tmp_path: Path) -> None:
     phase_file = tmp_path / "phases.tsv"
     timing.mark("job start", phase_file, now=0)
     timing.mark("pytest", phase_file, now=150)
-    text = timing.render_summary(
-        tier="fast", junit=junit, phases=timing.read_phases(phase_file), budget_seconds=360
-    )
+    text = timing.render_summary(tier="fast", junit=junit, phases=timing.read_phases(phase_file), budget_seconds=360)
     assert "fast 预算" in text
     assert "200.0s" in text
     assert "慢测试 top 20" in text
@@ -376,10 +366,9 @@ def test_render_summary_reports_budget(timing, tmp_path: Path) -> None:
 
 def test_render_summary_survives_missing_junit(timing, tmp_path: Path) -> None:
     """junit 缺失（collection/覆盖率阈值失败）时报告仍要能出，且不抛异常。"""
-    text = timing.render_summary(
-        tier="full", junit=tmp_path / "missing.xml", phases=[], budget_seconds=360
-    )
+    text = timing.render_summary(tier="full", junit=tmp_path / "missing.xml", phases=[], budget_seconds=360)
     assert "junit 报告不可读" in text
+
 
 def test_gui_coverage_threshold_is_tier_conditional() -> None:
     """fast 层没有后端 coverage 产物 → GUI 覆盖率不得按全量 51% 阈值判红。"""
@@ -387,9 +376,9 @@ def test_gui_coverage_threshold_is_tier_conditional() -> None:
 
     root = Path(__file__).resolve().parent.parent
     text = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    gui = text[text.find("test-gui-coverage:"):]
+    gui = text[text.find("test-gui-coverage:") :]
     gui = gui[: gui.find("e2e-coverage:")]
-    assert 'needs.test-backend.outputs.tier' in gui, "GUI 覆盖率必须按分层条件化"
+    assert "needs.test-backend.outputs.tier" in gui, "GUI 覆盖率必须按分层条件化"
     assert "--cov-fail-under=$COV_FAIL_UNDER" in gui
     assert "--fail-under=$COV_REPORT_FAIL" in gui
     assert "COV_FAIL_UNDER=51" in gui
@@ -432,45 +421,86 @@ def test_backend_summary_annotates_failure_message_with_location(workflow: dict)
 
 
 # ────────────────────────────────────────────────────────────────
-# 9. exe 发布形态：onedir + zip（2026-12-03，v0.258.0）
-#    onefile 每次启动自解压到 %TEMP%（慢/易被 AV 拦/数据在 _MEIPASS 难排查）→
-#    onedir 目录 + zip 分发。这里锁死「上传 zip 不上传单 exe」与「关键数据文件进包校验」，
-#    防止后续顺手退回 onefile 或把数据文件校验删掉。
+# 9. exe 发布形态：默认 onefile 发布 + onedir 调试（2026-12-03，v0.260.0）
+#    v0.259.0 Release exe 启动即 `ModuleNotFoundError: _builders_monitor`：CI 未
+#    `pip install -e .`（collect_submodules 隔离子进程 import 失败 → []）、spec 路径
+#    注入错目录、动态模块裸奔。这里锁死四道防线：
+#      ① 构建前 `pip install -e .`；② 构建期 spec 自证 + verify_win_bundle 产物 PYZ 断言；
+#      ③ 产物 --selfcheck（退出码 + JSON 报告）；④ 发布 zip 根目录只有一个 exe，
+#       onedir 仅作调试 artifact，绝不进 Release。
 # ────────────────────────────────────────────────────────────────
-def test_exe_build_and_package_are_onedir_zip(workflow: dict) -> None:
-    job = workflow["jobs"]["exe"]
-    # 分支保护/label 依赖：job id / needs / if 不变
-    assert job["needs"] == "version"
-    build = _step(workflow, "exe", "Build onedir with PyInstaller")
+def test_exe_job_installs_project_before_build(workflow: dict) -> None:
+    """CI exe job 必须 `pip install -e .`（collect_submodules 隔离子进程需要已安装的包）。"""
+    install = _step(workflow, "exe", "Install dependencies")
+    assert "pip install -e ." in install["run"]
+    assert "requirements-win.txt" in install["run"]
+    assert "pyinstaller" in install["run"]
+
+
+def test_exe_builds_onefile_and_verifies_pyz(workflow: dict) -> None:
+    """默认 onefile 构建 → 产物 PYZ 14/14 断言 → selfcheck；onedir 只是调试分支。"""
+    build = _step(workflow, "exe", "Build onefile with PyInstaller")
     assert "desktop/PilotStd.spec" in build["run"]
     assert "--noconfirm" in build["run"] and "--clean" in build["run"]
 
-    package = _step(workflow, "exe", "Package onedir zip")
+    verify = _step(workflow, "exe", "Verify onefile PYZ")
+    assert "scripts/verify_win_bundle.py" in verify["run"]
+    assert "dist/PilotStd.exe" in verify["run"], "必须对 **onefile exe** 做 PYZ 断言"
+    assert "--expect-builders 14" in verify["run"]
+
+    selfcheck = _step(workflow, "exe", "Run packaged selfcheck")
+    assert "--selfcheck" in selfcheck["run"] and "--report" in selfcheck["run"]
+    assert "selfcheck.json" in selfcheck["run"]
+    assert "ExitCode" in selfcheck["run"], "windowed exe 以退出码为判据"
+    assert "ConvertFrom-Json" in selfcheck["run"], "必须校验 JSON 报告 ok 字段"
+
+
+def test_exe_packages_onefile_zip_with_root_exe(workflow: dict) -> None:
+    """发布 zip 根目录只有一个 `PilotStd.exe`（用户要求单文件发布物）。"""
+    package = _step(workflow, "exe", "Package onefile zip")
     assert package.get("shell") == "pwsh", "Compress-Archive 必须在 PowerShell 步骤执行"
     run = package["run"]
     assert "Compress-Archive" in run
-    assert "PilotStd.exe" in run, "打包前必须校验 onedir 产物 exe 存在"
+    assert "PilotStd.exe" in run
     assert "PilotStd-v$version-win64.zip" in run, "发布包命名必须带版本号"
-    # 关键运行时数据文件存在性校验（缺了就是启动/聚合降级）
-    for rel in (
-        "_internal/pilotstd/core/topic_index_data.json",
-        "_internal/pilotstd/core/notification/user_moments_data.json",
-    ):
-        assert rel in run, f"打包步骤必须校验关键数据文件进包: {rel}"
+    assert "Get-Item $exe" in run, "必须校验 onefile 产物 exe 存在"
 
 
-def test_exe_release_uploads_zip_not_single_exe(workflow: dict) -> None:
+def test_exe_onedir_is_debug_artifact_only(workflow: dict) -> None:
+    """onedir 只由 PILOTSTD_ONEDIR=1 额外构建、上传调试 artifact，绝不进 Release。"""
+    debug_build = _step(workflow, "exe", "Build onedir debug with PyInstaller")
+    assert debug_build.get("env", {}).get("PILOTSTD_ONEDIR") == "1"
+    assert "--distpath dist-onedir" in debug_build["run"], "onedir 必须独立 dist 目录，不覆盖 onefile 产物"
+
+    debug_verify = _step(workflow, "exe", "Verify onedir PYZ")
+    assert "dist-onedir/PilotStd/PilotStd.exe" in debug_verify["run"]
+    assert "--expect-builders 14" in debug_verify["run"]
+
+    debug_artifact = _step(workflow, "exe", "Upload onedir debug artifact")
+    assert debug_artifact["with"]["name"] == "PilotStd-onedir-debug-win64"
+    assert debug_artifact["with"]["if-no-files-found"] == "error"
+
+    release = _step(workflow, "exe", "Upload zip to Release")
+    files = release["with"]["files"]
+    assert "dist-onedir" not in files, "onedir 调试产物不得进 Release"
+    assert "PilotStd-v${{ needs.version.outputs.version }}-win64.zip" in files
+
+
+def test_exe_release_uploads_onefile_zip_only(workflow: dict) -> None:
+    """Release 只传 onefile zip（内含单个 exe），说明文案按单文件口径。"""
     release = _step(workflow, "exe", "Upload zip to Release")
     assert release.get("if") == "needs.version.outputs.bumped == 'true'"
     files = release["with"]["files"]
     assert "PilotStd-v${{ needs.version.outputs.version }}-win64.zip" in files
-    assert "dist/PilotStd.exe" not in files, "不得再上传 onefile 单 exe"
-    assert "PilotStd/PilotStd.exe" in release["with"]["body"], "Release 说明必须写解压后运行路径"
-    assert "不在 zip 内" in release["with"]["body"], "必须说明数据目录不在 zip 内（升级不丢数据）"
+    assert "dist/PilotStd.exe" not in files, "发布物是 zip，不是裸 exe"
+    body = release["with"]["body"]
+    assert "onefile" in body and "PilotStd.exe" in body, "Release 说明必须写单文件 exe"
+    assert "不在 zip 内" in body, "必须说明数据目录不在 zip 内（升级不丢数据）"
+    assert "解压" in body
 
 
-def test_exe_zip_kept_as_troubleshooting_artifact(workflow: dict) -> None:
-    artifact = _step(workflow, "exe", "Upload onedir zip artifact")
-    assert artifact["with"]["name"] == "PilotStd-onedir-win64"
+def test_exe_onefile_zip_kept_as_troubleshooting_artifact(workflow: dict) -> None:
+    artifact = _step(workflow, "exe", "Upload onefile zip artifact")
+    assert artifact["with"]["name"] == "PilotStd-onefile-win64"
     assert "PilotStd-v${{ needs.version.outputs.version }}-win64.zip" in artifact["with"]["path"]
     assert artifact["with"]["if-no-files-found"] == "error", "zip 缺失必须显式失败，不能静默绿"

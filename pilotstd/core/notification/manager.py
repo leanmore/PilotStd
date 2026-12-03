@@ -21,7 +21,7 @@ from .channel import NotificationMessage
 from .channel_spec import CHANNEL_SPECS, channel_class
 from .context import NotificationContext
 from .delivery_health import NotificationDeliveryHealth
-from .event_spec import EVENT_SPECS
+from .event_spec import EVENT_SPECS, init_event_builders
 from .renderer_base import ensure_body
 
 logger = logging.getLogger(__name__)
@@ -32,6 +32,7 @@ def _log_trace_id() -> str:
     import secrets
 
     return secrets.token_hex(4)
+
 
 _CHANNEL_CLASSES: dict[str, Any] = {s.name: channel_class(s) for s in CHANNEL_SPECS}
 
@@ -50,9 +51,7 @@ def _resolve_default_user(db: Database, user_id: int) -> int:
     if user_id > 0:
         return user_id
     try:
-        row = db.fetchone(
-            "SELECT id FROM users WHERE role=? AND id > 0 ORDER BY id LIMIT 1", ("admin",)
-        )
+        row = db.fetchone("SELECT id FROM users WHERE role=? AND id > 0 ORDER BY id LIMIT 1", ("admin",))
         if row and int(row["id"]) > 0:
             return int(row["id"])
     except Exception as exc:  # noqa: BLE001 — 旧库/测试替身没有 users 表时回退
@@ -151,28 +150,16 @@ class NotificationManager:
         self.delivery_health: Optional[NotificationDeliveryHealth] = None
         # 告警投递中标志：断开"告警失败 → 再告警"的回环（见 _record_delivery）
         self._sending_delivery_alert = False
-        self._delivery_health_enabled = bool(
-            config.get("notification.delivery_health_enabled", True)
-        )
+        self._delivery_health_enabled = bool(config.get("notification.delivery_health_enabled", True))
         if self._delivery_health_enabled:
             self.delivery_health = NotificationDeliveryHealth(
-                rate_threshold=float(
-                    config.get("notification.delivery_health_rate_threshold", 0.5)
-                ),
+                rate_threshold=float(config.get("notification.delivery_health_rate_threshold", 0.5)),
                 min_samples=int(config.get("notification.delivery_health_min_samples", 10)),
-                consecutive_threshold=int(
-                    config.get("notification.delivery_health_consecutive_threshold", 5)
-                ),
-                window_seconds=float(
-                    config.get("notification.delivery_health_window_seconds", 3600)
-                ),
-                alert_cooldown_seconds=float(
-                    config.get("notification.delivery_health_alert_cooldown_seconds", 3600)
-                ),
+                consecutive_threshold=int(config.get("notification.delivery_health_consecutive_threshold", 5)),
+                window_seconds=float(config.get("notification.delivery_health_window_seconds", 3600)),
+                alert_cooldown_seconds=float(config.get("notification.delivery_health_alert_cooldown_seconds", 3600)),
                 # 2026-11-29 P1：告警后连续成功 N 次算恢复（默认 3，避免一次侥幸成功就报恢复）
-                recovery_success_threshold=int(
-                    config.get("notification.delivery_health_recovery_successes", 3)
-                ),
+                recovery_success_threshold=int(config.get("notification.delivery_health_recovery_successes", 3)),
             )
 
     @property
@@ -365,9 +352,7 @@ class NotificationManager:
             return False
         # 局部变量显式具体类型：`self._telegram_receiver` 是 Any，直接返回会让 mypy
         # 报 no-any-return（本项目禁止 `cast`/`type: ignore`，故用类型收窄收口）
-        receiver: TelegramReceiver = self._telegram_receiver or TelegramReceiver(
-            token, self._dispatch_telegram_update
-        )
+        receiver: TelegramReceiver = self._telegram_receiver or TelegramReceiver(token, self._dispatch_telegram_update)
         self._telegram_receiver = receiver
         return receiver.start()
 
@@ -410,10 +395,11 @@ class NotificationManager:
             return {}
 
     def _init_event_builders(self) -> None:
-        """初始化事件类型 → 消息构建函数的映射表。"""
-        # 注册表由**事件规格派生**（2026-10-03 派生批次）：键 → 构建器函数；
-        # 构建器位置以静态指针登记，此处经只读属性延迟解析（进程内模块首次加载后复用）。
-        self._EVENT_BUILDERS = {s.key: s.builder for s in EVENT_SPECS}
+        """初始化事件类型 → 消息构建函数的映射表（单事件失败只禁用该事件）。"""
+        # v0.260.0 Win 启动崩溃修复：原先一次性 dict 推导，任一条 `builder_ref` 解析失败都会
+        # 抛异常冒泡到 Qt 槽 → GUI 静默失效。现 per-event 隔离：失败事件记入
+        # `_disabled_event_builders` 后继续，通知模块部分不可用时核心/工具栏/扫描仍可启动。
+        self._EVENT_BUILDERS, self._disabled_event_builders = init_event_builders(EVENT_SPECS)
 
     def _build_message(self, event_type: str, data: dict) -> NotificationMessage:
         """根据事件类型查找构建器生成通知消息，找不到则用兜底构建器。
@@ -444,7 +430,6 @@ class NotificationManager:
     ) -> int | None:
         """写通知发送日志（委托 NotificationOps.log）；**返回新行 id**（阶段 3 · P5b 两阶段写依赖它）。"""
         return self.ops.log(event_type, channel, msg, status, error_msg, sent_at)
-
 
     # ── 测试发送 ──────────────────────────────────────────────
 

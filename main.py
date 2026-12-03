@@ -109,7 +109,27 @@ def _show_no_writable_dialog(technical: str) -> None:
         print(f"{title}: {body} ({technical}) [{e}]", file=sys.stderr)
 
 
+def _build_arg_parser() -> argparse.ArgumentParser:
+    """构造命令行参数解析器（GUI / CLI / 打包自检共用）。"""
+    parser = argparse.ArgumentParser(prog="pilotstd", description="PilotStd 标准文件管理工具")
+    parser.add_argument("--cli", action="store_true", help="命令行模式")
+    # v0.260.0：打包产物级冒烟（不启动 GUI，必须在 Qt 初始化与路径配置之前返回）
+    parser.add_argument("--selfcheck", action="store_true", help="打包产物自检（不启动 GUI）")
+    parser.add_argument("--report", default="", help="--selfcheck 的 JSON 报告输出路径")
+    return parser
+
+
 def main():
+    # ── 参数解析必须先于任何路径/日志/Qt 初始化 ──
+    # `--selfcheck` 必须在 Qt 初始化之前返回（不得 import/构造 QApplication），
+    # 也不得创建便携数据目录（只允许写 --report 指定文件）。
+    parser = _build_arg_parser()
+    args, remaining = parser.parse_known_args()
+    if args.selfcheck:
+        from pilotstd.core.selfcheck import run_selfcheck
+
+        return run_selfcheck(args.report or None)
+
     from pilotstd.platform.portable_paths import NoWritableDataDir, configure_portable_paths
 
     # ── 宿主机路径解析（`StoragePathsPort`，V3）──
@@ -146,10 +166,6 @@ def main():
         if _su.lower() == "admin":
             logger.critical("FATAL: SUPERUSER cannot be 'admin', please use a different username")
             sys.exit(1)
-
-    parser = argparse.ArgumentParser(prog="pilotstd", description="PilotStd 标准文件管理工具")
-    parser.add_argument("--cli", action="store_true", help="命令行模式")
-    args, remaining = parser.parse_known_args()
 
     if args.cli:
         # 将命令行参数传给子解析器，避免参数无法识别

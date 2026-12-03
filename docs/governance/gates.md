@@ -1034,4 +1034,14 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 **2026-12-03 G-050 基线经审计 +1（debug 档）**：`pilotstd/core/validity_checker_support._fetch_name` 的单来源名称查询失败属**非致命富化降级**（继续回退下一来源，不阻断有效性判定），按 08 边界保持 DEBUG、不得升 INFO/WARNING 刷屏；已登记 `scripts/silent_errors_baseline.json` debug 65→66 并附理由，测试 `test_c2_log_levels` 锁定。
 
 **2026-12-03 security-scan B324（sha1）**：`pilotstd/platform/single_instance.py` 的锁名摘要由 `hashlib.sha1` 改 `sha256`（非安全用途，避免 Bandit B324 阻断；锁名长度不变/无持久化兼容要求）。
+
+**v2.72（2026-12-03）Win 打包崩溃防线（v0.260.0）**：G-031 `scripts/` 同步登记——新增**非门禁**打包校验工具
+`scripts/verify_win_bundle.py`（解析 onefile exe 内嵌 CArchive → PYZ，断言 14/14 `_builders_*` +
+`pilotstd/platform/win_required_modules.py` 关键动态模块；缺失 exit 1），由 CI `exe` job 在构建后、本地
+打包后运行。同批新增构建期自证：`desktop/PilotStd.spec` 用 `SPECPATH` 定位 repo 根、`collect_submodules(pilotstd)`
+数量 0 或 <400 直接 `SystemExit`、从 `event_spec_data.py` 构建期解析 14 构建器并断言、并入
+`pilotstd/platform/win_required_modules.py` 显式清单；`main.py --selfcheck` 在 Qt 初始化前做打包产物冒烟
+（14 构建器/4 个数据文件/`settings_manager`/`ctypes.wintypes`，失败 exit 2）。门禁本体不变
+（G-010/G-013/G-031/G-047/G-049 口径未改）；契约测试同步 `tests/test_desktop_packaging_contract.py`
+与 `tests/test_ci_workflow_contract.py` 第 9 节（onefile 发布 + onedir 仅调试 artifact）。
 > 2026-12-03：G-050 基线 _meta 口径拆分同步（	riaged_allowlist 139→140，随 debug 档 +1），与五档计数自洽。

@@ -1,18 +1,22 @@
-"""Win 打包产物形态契约：onedir + zip + 关键运行时数据（2026-12-03，v0.258.0）。
+"""Win 打包产物形态契约（v0.260.0：默认 onefile 发布 + onedir 调试）。
 
-背景：v0.257.1 的 `--onefile` 发布包在用户机器上"启动慢 / 易被 AV 拦 / 运行时缺模块与
-数据文件"。本次改为 PyInstaller **onedir** + `Compress-Archive` 打 zip。onefile 与 onedir
-的 spec 结构差异（EXE 直接内嵌 binaries 还是交给 COLLECT）**没有运行时测试能发现**——
-只有真正构建/用户运行才会暴露，故这里做静态契约：
+背景：v0.259.0 Release exe 启动即 `ModuleNotFoundError: _builders_monitor`。根因在
+**打包环境/产物**，源码测试与旧契约测试都发现不了：
 
-1. spec 必须是 onedir 结构：`EXE(exclude_binaries=True)` + `COLLECT(exe, a.binaries, a.zipfiles, a.datas)`；
-2. 关键 hiddenimports 与运行时数据文件必须登记（否则 collect 静默漏掉时无人发现）；
-3. `event_spec` 的所有动态 `builder_ref` 模块必须真实存在于 `pilotstd/core/notification/`
-   （PyInstaller 静态分析看不到字符串引用，靠 `collect_submodules("pilotstd")` 兜底，
-   这里显式核对每个模块文件存在，防止将来新增 builder 但 spec 未覆盖）；
-4. CI exe 作业上传的是 zip、且包含数据文件存在性校验（见 `tests/test_ci_workflow_contract.py`）。
+1. CI exe job 未 `pip install -e .` → `collect_submodules("pilotstd")` 在隔离子进程
+   import 失败、静默返回 []；
+2. spec 用 `__file__`/cwd 拼 `..` 注入路径，CI 下插到 repo 父目录；
+3. PyInstaller 静态分析看不到 `builder_ref` 字符串目标。
 
-> 已查阅：`desktop/PilotStd.spec` 现状（onefile 时代）、`pilotstd/core/notification/event_spec_data.py`、
+本契约把修好的约束钉死：
+- spec 必须用 `SPECPATH` 定位 repo 根，并打印/校验 collect 数量（0 或 <400 → 构建失败）；
+- `pilotstd/platform/win_required_modules.py` 显式清单（14 构建器 + 设置页 + 任务链 + 渠道…）
+  必须并入 hiddenimports；
+- 默认产物是 onefile（EXE 内嵌 binaries/zipfiles/datas）；`PILOTSTD_ONEDIR=1` 才走
+  COLLECT 调试目录，绝不混用；
+- 关键运行时数据文件登记齐全（含 Qt 翻译 / i18n / site_capabilities）。
+
+> 已查阅：`desktop/PilotStd.spec`、`pilotstd/core/notification/event_spec_data.py`、
 > `docs/architecture/modules/ui.md`「桌面宿主底座」、`docs/ops/2026-12-03-win-onedir-packaging.md`。
 """
 
@@ -21,28 +25,18 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from pilotstd.platform.win_required_modules import REQUIRED_MODULES
+
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = ROOT / "desktop" / "PilotStd.spec"
+SPEC_TEXT = SPEC.read_text(encoding="utf-8")
 EVENT_SPEC_DATA = ROOT / "pilotstd" / "core" / "notification" / "event_spec_data.py"
 
-# v0.258.0 用户日志实测缺失/必须显式登记的两项
-REQUIRED_HIDDENIMPORTS = {
-    "pilotstd.core.notification._builders_defense",
-    "ctypes.wintypes",
-}
-
-# 运行时由模块级 import 读取的数据文件（漏打包 = 启动/聚合直接降级）
-REQUIRED_DATAS = {
-    "../pilotstd/core/topic_index_data.json",
-    "../pilotstd/core/notification/user_moments_data.json",
-    "../pilotstd/announcement/data/source_code_corrections.json",
-}
-
-BUILDER_MODULE_PREFIX = "pilotstd.core.notification."
+BUILDER_PREFIX = "pilotstd.core.notification._builders_"
 
 
 def _spec_tree() -> ast.Module:
-    return ast.parse(SPEC.read_text(encoding="utf-8"))
+    return ast.parse(SPEC_TEXT)
 
 
 def _call_names(tree: ast.Module) -> dict[str, list[ast.Call]]:
@@ -53,66 +47,121 @@ def _call_names(tree: ast.Module) -> dict[str, list[ast.Call]]:
     return calls
 
 
-def _assigned_strings(tree: ast.Module, name: str) -> set[str]:
-    """收集 `name = [...]` / `name += [...]` 列表字面量里的字符串元素。"""
-    found: set[str] = set()
-    for node in ast.walk(tree):
-        targets: list[ast.expr] = []
-        value: ast.expr | None = None
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.List):
-            targets, value = list(node.targets), node.value
-        elif isinstance(node, ast.AugAssign) and isinstance(node.value, ast.List):
-            targets, value = [node.target], node.value
-        if not any(isinstance(t, ast.Name) and t.id == name for t in targets):
-            continue
-        assert value is not None
-        for element in value.elts:
-            if isinstance(element, ast.Constant) and isinstance(element.value, str):
-                found.add(element.value)
-    return found
-
-
-def _datas_sources(tree: ast.Module) -> set[str]:
-    """收集 `datas` 列表字面量中每个 `(源路径, 目标目录)` 元组的源路径。"""
-    sources: set[str] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.List):
-            continue
-        if not any(isinstance(t, ast.Name) and t.id == "datas" for t in node.targets):
-            continue
-        for element in node.value.elts:
-            if isinstance(element, ast.Tuple) and element.elts:
-                first = element.elts[0]
-                if isinstance(first, ast.Constant) and isinstance(first.value, str):
-                    sources.add(first.value)
-    return sources
+def _required_modules() -> list[str]:
+    return list(REQUIRED_MODULES)
 
 
 # ════════════════════════════════════════════════════════════════
-# 1. onedir 结构
+# 1. 路径注入与 collect 自证（v0.259.0 崩溃根因 1/2）
 # ════════════════════════════════════════════════════════════════
 
 
-def test_exe_is_onedir_not_onefile():
-    """EXE 必须 `exclude_binaries=True` 且不再内嵌 `a.binaries`（onedir 的关键判据）。"""
+def test_spec_uses_specpath_not_cwd_parent_guess() -> None:
+    """repo 根必须由 PyInstaller 注入的 `SPECPATH` 推导；禁止 `__file__`/cwd 猜。"""
+    assert "SPECPATH" in SPEC_TEXT, "spec 必须用 PyInstaller 注入的 SPECPATH 定位 desktop/"
+    code = "\n".join(line.split("#", 1)[0] for line in SPEC_TEXT.splitlines())
+    assert "NameError" not in code, "不得再用 `except NameError: os.getcwd()` 兜底"
+    assert 'os.path.join(_spec_dir, "..")' not in code
+    assert "_PROJECT_ROOT = _SPEC_DIR.parent" in code
+
+
+def test_spec_prints_and_guards_collect_count() -> None:
+    """collect_submodules 数量必须打印且纳入构建期硬失败（0 或 <400 拒绝出包）。"""
+    assert 'collect_submodules("pilotstd")' in SPEC_TEXT
+    assert "[BUILD] collect_submodules(pilotstd)=" in SPEC_TEXT
+    assert "[BUILD] sys.path[:3]=" in SPEC_TEXT
+    assert "len(_collected_pilotstd) == 0" in SPEC_TEXT
+    assert "len(_collected_pilotstd) < 400" in SPEC_TEXT
+    assert SPEC_TEXT.count("SystemExit") >= 3, "构建期自证失败必须 SystemExit，不能只打印警告"
+
+
+def test_build_time_builder_ref_assertion() -> None:
+    """14 构建器 + builder_ref 模块必须在构建期解析并断言（缺一即失败）。"""
+    assert "_parse_builder_ref_modules" in SPEC_TEXT
+    assert "len(_BUILDER_MODULES_ON_DISK) != 14" in SPEC_TEXT
+    assert "builder_ref 模块不在显式清单中" in SPEC_TEXT
+    assert "[BUILD] builder_ref modules (" in SPEC_TEXT
+    assert "[BUILD] collected builder modules (" in SPEC_TEXT
+
+
+# ════════════════════════════════════════════════════════════════
+# 2. 关键动态模块清单（v0.259.0 缺 45 个动态模块的防线）
+# ════════════════════════════════════════════════════════════════
+
+
+def test_required_module_list_contains_14_builders_and_key_dynamic_modules() -> None:
+    modules = _required_modules()
+    builders = [m for m in modules if m.startswith(BUILDER_PREFIX) and not m.endswith("_builders_registry")]
+    assert len(builders) == 14, f"关键模块清单必须含 14 个构建器，实际 {len(builders)}"
+    for key_module in (
+        "pilotstd.manager.settings_manager",
+        "pilotstd.core.task_history",
+        "pilotstd.core.task_status",
+        "pilotstd.core.security",
+        "pilotstd.announcement.monitor",
+        "pilotstd.announcement.reconcile",
+        "pilotstd.monitor.data_reconcile",
+        "pilotstd.monitor.data_repair",
+        "pilotstd.core.notification.security_notifier",
+        "pilotstd.core.notification.progress_reporter",
+        "pilotstd.core.notification.user_moments",
+        "pilotstd.core.validity_name_backfill",
+        "pilotstd.core.notification.channels.dingtalk",
+    ):
+        assert key_module in modules, f"关键动态模块清单缺少: {key_module}"
+
+
+def test_required_modules_all_exist_on_disk() -> None:
+    for module in _required_modules():
+        rel = module.replace(".", "/")
+        assert (ROOT / f"{rel}.py").is_file() or (ROOT / rel / "__init__.py").is_file(), (
+            f"清单登记的模块不存在: {module}"
+        )
+
+
+def test_spec_merges_required_modules_into_hiddenimports() -> None:
+    """清单放 `pilotstd/platform/win_required_modules.py`（repo-compliance 白名单内，非 desktop/*.txt）。"""
+    assert "from pilotstd.platform.win_required_modules import REQUIRED_MODULES" in SPEC_TEXT
+    assert "_REQUIRED_MODULES" in SPEC_TEXT
+    assert "hiddenimports = list(dict.fromkeys(_collected_pilotstd + list(_REQUIRED_MODULES)))" in SPEC_TEXT
+    assert "desktop/win_required_modules.txt" not in SPEC_TEXT
+    assert not (ROOT / "desktop" / "win_required_modules.txt").exists()
+    assert "pilotstd.core.notification._builders_registry" in SPEC_TEXT
+    assert "ctypes.wintypes" in SPEC_TEXT
+    assert "win32crypt" in SPEC_TEXT
+
+
+# ════════════════════════════════════════════════════════════════
+# 3. 产物形态：默认 onefile；PILOTSTD_ONEDIR=1 才 onedir
+# ════════════════════════════════════════════════════════════════
+
+
+def test_default_release_mode_is_onefile() -> None:
+    """默认（不设环境变量）走 onefile：EXE 内嵌 binaries/zipfiles/datas，无 COLLECT。"""
+    assert 'os.environ.get("PILOTSTD_ONEDIR") == "1"' in SPEC_TEXT
     calls = _call_names(_spec_tree())
-    assert "COLLECT" in calls, "onedir spec 必须声明 COLLECT(a.binaries, a.zipfiles, a.datas)"
-    exe = calls["EXE"][0]
-    kwargs = {kw.arg: kw.value for kw in exe.keywords if kw.arg}
-    assert isinstance(kwargs.get("exclude_binaries"), ast.Constant)
+    exe_calls = calls["EXE"]
+    assert len(exe_calls) == 2, "spec 应有 onefile / onedir 两个 EXE 分支"
+
+    onefile_exe = [exe for exe in exe_calls if not any(kw.arg == "exclude_binaries" for kw in exe.keywords)]
+    assert len(onefile_exe) == 1, "必须存在 onefile EXE 分支（不设置 exclude_binaries）"
+    embedded = {
+        arg.attr
+        for arg in onefile_exe[0].args
+        if isinstance(arg, ast.Attribute) and isinstance(arg.value, ast.Name) and arg.value.id == "a"
+    }
+    assert {"binaries", "zipfiles", "datas"} <= embedded, "onefile EXE 必须内嵌 binaries/zipfiles/datas"
+
+
+def test_onedir_is_env_gated_debug_mode_only() -> None:
+    """onedir 分支必须由 PILOTSTD_ONEDIR=1 控制，且 COLLECT 收 binaries/zipfiles/datas。"""
+    calls = _call_names(_spec_tree())
+    onedir_exe = [exe for exe in calls["EXE"] if any(kw.arg == "exclude_binaries" for kw in exe.keywords)]
+    assert len(onedir_exe) == 1
+    kwargs = {kw.arg: kw.value for kw in onedir_exe[0].keywords if kw.arg}
+    assert isinstance(kwargs["exclude_binaries"], ast.Constant)
     assert kwargs["exclude_binaries"].value is True
 
-    embedded = [
-        arg.attr
-        for arg in exe.args
-        if isinstance(arg, ast.Attribute) and isinstance(arg.value, ast.Name) and arg.value.id == "a"
-    ]
-    assert "binaries" not in embedded, "onedir 的 EXE 不得内嵌 a.binaries（那是 onefile 形态）"
-
-
-def test_collect_collects_binaries_and_datas():
-    """COLLECT 必须收 binaries/zipfiles/datas，否则 dist/PilotStd/_internal 缺文件。"""
-    calls = _call_names(_spec_tree())
     collect = calls["COLLECT"][0]
     collected = {
         arg.attr
@@ -120,62 +169,46 @@ def test_collect_collects_binaries_and_datas():
         if isinstance(arg, ast.Attribute) and isinstance(arg.value, ast.Name) and arg.value.id == "a"
     }
     assert {"binaries", "zipfiles", "datas"} <= collected
-    kwargs = {kw.arg: kw.value for kw in collect.keywords if kw.arg}
-    assert kwargs.get("name") is not None
 
 
 # ════════════════════════════════════════════════════════════════
-# 2. 关键 hiddenimports / datas
+# 4. 运行时数据文件与 builder_ref 模块存在性
 # ════════════════════════════════════════════════════════════════
 
 
-def test_required_hiddenimports_declared():
-    tree = _spec_tree()
-    declared = _assigned_strings(tree, "hiddenimports")
-    missing = REQUIRED_HIDDENIMPORTS - declared
-    assert not missing, f"spec 缺少显式 hiddenimports: {sorted(missing)}"
+def test_required_runtime_datas_registered() -> None:
+    """关键运行时数据文件必须登记（绝对路径从 _PROJECT_ROOT/_SPEC_DIR 派生）。"""
+    for fragment in (
+        'pilotstd" / "i18n',
+        'config" / "site_capabilities.yaml',
+        'pilotstd" / "core" / "topic_index_data.json',
+        'pilotstd" / "core" / "notification" / "user_moments_data.json',
+        'pilotstd" / "announcement" / "data" / "source_code_corrections.json',
+        "qt_translations",
+    ):
+        assert fragment in SPEC_TEXT, f"spec datas 缺少: {fragment}"
+    for rel in (
+        "pilotstd/core/topic_index_data.json",
+        "pilotstd/core/notification/user_moments_data.json",
+        "pilotstd/announcement/data/source_code_corrections.json",
+        "config/site_capabilities.yaml",
+    ):
+        assert (ROOT / rel).is_file(), f"datas 声明的源文件不存在: {rel}"
 
 
-def test_required_runtime_datas_declared():
-    sources = _datas_sources(_spec_tree())
-    missing = REQUIRED_DATAS - sources
-    assert not missing, f"spec datas 缺少运行时数据文件: {sorted(missing)}"
-
-    for rel in REQUIRED_DATAS:
-        assert (SPEC.parent / rel).resolve().is_file(), f"datas 声明的源文件不存在: {rel}"
-
-
-def test_datas_do_not_ship_whole_pilotstd_tree():
-    """datas 里不得整目录打包 `../pilotstd` 根（会把源码/大文件全塞进包；按文件/子目录登记）。"""
-    sources = _datas_sources(_spec_tree())
-    assert "../pilotstd" not in sources
-    for src in sources:
-        if src.startswith("../pilotstd/"):
-            assert (SPEC.parent / src).exists(), f"datas 登记的源路径不存在: {src}"
-
-
-# ════════════════════════════════════════════════════════════════
-# 3. event_spec 动态 builder_ref 覆盖
-# ════════════════════════════════════════════════════════════════
-
-
-def test_every_builder_ref_module_exists_on_disk():
-    """所有 `builder_ref` 的模块部分必须真实存在（collect_submodules 才收得到）。"""
+def test_every_builder_ref_module_exists_on_disk_and_in_required_list() -> None:
+    """所有 `builder_ref` 模块真实存在，且都在显式清单里（否则构建期断言会失败）。"""
     tree = ast.parse(EVENT_SPEC_DATA.read_text(encoding="utf-8"))
-    modules: set[str] = set()
+    ref_modules: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             for kw in node.keywords:
                 if kw.arg == "builder_ref" and isinstance(kw.value, ast.Constant):
-                    module, _, _func = str(kw.value.value).partition(":")
-                    modules.add(module)
-    assert modules, "event_spec_data 未解析出 builder_ref"
-
-    for module in sorted(modules):
-        assert module.startswith(BUILDER_MODULE_PREFIX), f"builder_ref 模块越界: {module}"
+                    ref_modules.add(str(kw.value.value).partition(":")[0])
+    assert ref_modules, "event_spec_data 未解析出 builder_ref"
+    required = set(_required_modules())
+    for module in sorted(ref_modules):
         rel = module.replace(".", "/") + ".py"
-        assert (ROOT / rel).is_file(), f"builder_ref 指向不存在的模块文件: {module} ({rel})"
-
-    assert "pilotstd.core.notification._builders_defense" in modules, (
-        "_builders_defense 仍是动态 builder_ref 目标，spec 必须显式登记"
-    )
+        assert (ROOT / rel).is_file(), f"builder_ref 指向不存在模块: {module}"
+        assert module in required, f"builder_ref 模块未进显式清单: {module}"
+    assert f"{BUILDER_PREFIX}monitor" in ref_modules, "_builders_monitor 必须是动态 ref 目标"

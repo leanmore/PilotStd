@@ -5,6 +5,81 @@
 
 ---
 
+## 2026-12-03 Win 启动崩溃根因修复（fix，v0.260.0，阻塞性）
+
+> 依据：用户实测 v0.259.0 Release 包启动即
+> `ModuleNotFoundError: No module named 'pilotstd.core.notification._builders_monitor'`
+> （栈：`ui/core/handlers/_actions_ops.py::_init_manager → manager.py::_init_services →
+> manager.py::_init_event_builders → event_spec.py::builder_callable → importlib.import_module`），
+> 次生工具栏全失效、导入不自动扫描。本 lane 只写代码/测试/文档 + 本地实跑，未建 PR、未合并。
+
+### 根因（证据链）
+
+1. `event_spec_data.py` 47 条 `builder_ref` 字符串、14 个 `_builders_*` 模块；`event_spec`
+   按设计不静态 import 构建器 → PyInstaller 静态分析看不到这些模块。
+2. 用户直接扫描 v0.259.0 Release zip 内 `PilotStd.exe`（PYZ 内嵌名）：**13/14 构建器在，
+   唯独 `_builders_monitor` 缺失**；原因是 `_message_builders.py` 等静态 import 链带入了其余
+   13 个，而 `_builders_monitor` 只被 `event_spec_data.py:563` 字符串引用、无任何静态 import。
+3. `desktop/PilotStd.spec` 虽有 `collect_submodules("pilotstd")` + 手工 `_builders_defense`，
+   但 Release 产物证明 collect 在 CI **没有兜住**（本机 6.22.2 collect 返回 14 个；CI 产物的
+   PYZ 仍缺）。CI 侧复核：exe job 未 `pip install -e .`；`collect_submodules` 内部用
+   `isolated.Python()` 子进程扫描、不继承 spec 进程 sys.path → import 失败 → 默认
+   `on_error="warn once"` 返回 **[]**；spec 的 `except NameError: os.getcwd()` 路径注入在
+   CI 里拼到 repo 父目录（CI log「Module search paths」实证）。Release PYZ 468 个 pilotstd
+   模块 vs 本地正常 512 个，缺 45 个纯动态导入模块（不止 `_builders_monitor`）。
+4. `manager._init_event_builders` 一次性解析全部、无 per-builder 隔离；`_actions_ops._init_manager`
+   无 try/except，异常冒泡到 Qt 槽 → GUI 静默失效。
+
+### 修复
+
+- **静态注册表**：新增 `pilotstd/core/notification/_builders_registry.py`，静态 import 14 个
+  `_builders_*` 模块并构建 `builder_ref -> callable` 注册表；`event_spec.builder_callable()`
+  优先查表（importlib 仅兼容兜底），未知 ref 抛 `BuilderResolutionError`。新增
+  `iter_expected_builder_refs()` / `builder_module_names()` / `missing_builder_refs()` /
+  `assert_all_builders_resolvable()` / `init_event_builders()`。
+- **启动隔离**：`manager._init_event_builders` 改 per-event try/except，失败事件记入
+  `_disabled_event_builders` 并 `logger.error`，不抛异常；坏 ref 只禁用该事件。
+- **UI 可见降级**：`_actions_ops._init_manager` try/except 兜底 → 日志 + `QMessageBox.critical`
+  （标题「核心未初始化」+ 原因 + 「监控未启动」）+ 状态栏常驻原因 + 工具栏 tooltip 提示；
+  新增「帮助 → 打开诊断信息」（`_show_diagnose_info`）打开 logs 目录并显示 `crash_log.txt`
+  路径，不依赖 manager/通知模块。
+- **打包自证**：`desktop/PilotStd.spec` 默认 onefile 发布（zip 根目录仅 `PilotStd.exe`），
+  `PILOTSTD_ONEDIR=1` 才 onedir 调试；用 `SPECPATH` 定位 repo 根；从 `event_spec_data` 构建期
+  解析 14 构建器并断言；`pilotstd/platform/win_required_modules.py` 关键动态模块清单并入 hiddenimports；
+  collect 为 0 或 <400 → `SystemExit`。
+- **产物校验**：新增 `scripts/verify_win_bundle.py`（CArchiveReader → 内嵌 PYZ →
+  ZlibArchiveReader，onefile/onedir 同路径），`--expect-builders 14`，缺失 exit 1。
+- **`--selfcheck`**：`main.py --selfcheck [--report PATH]` 在 Qt 初始化前返回，验证 14 构建器 /
+  4 个运行时数据文件 / `settings_manager`、`ctypes.wintypes` import（`win32crypt` 可选 warning），
+  写 JSON 报告；失败 exit 2，不弹窗、不写业务数据。
+- **CI**：exe job 构建前 `pip install -e .`；onefile 构建 → PYZ 断言 → zip（根目录单 exe）→
+  `--selfcheck` 退出码/报告断言 → 上传 zip artifact；onedir 仅调试 artifact（`PILOTSTD_ONEDIR=1`，
+  独立 `dist-onedir/build-onedir`），不进 Release。
+
+### 回滚
+
+- 代码：`git revert <commit>`（注册表/管理器/UI/spec 同一提交，回滚后 v0.259.0 行为即恢复）。
+- 发布形态回滚：按 `docs/ops/2026-12-03-win-onedir-packaging.md`「回滚与变更纪律」同批改
+  spec + CI + 两个契约测试，不得只改一处。
+
+### 验证
+
+- 单测：`tests/test_notification_builder_registry.py`、`tests/test_notification_builder_isolation.py`、
+  `tests/gui/test_core_init_failure.py`、`tests/test_selfcheck.py`、`tests/test_verify_win_bundle.py`、
+  `tests/test_desktop_packaging_contract.py`、`tests/test_ci_workflow_contract.py`（均通过）。
+- 本地实跑（Python 3.14.2 / PyInstaller 6.22.2，Windows 11）：onefile 构建 160s → 构建日志
+  `collect_submodules(pilotstd)=513` / 14 构建器断言通过 → `verify_win_bundle.py` 对产物 PYZ
+  14/14（33/33 关键模块，PYZ 2308 模块）→ `--selfcheck` exit 0（`ok=true, frozen=true,
+  version=0.260.0, builders=14, missing=[], warnings=[]`）→ fresh 数据目录 GUI 冒烟 30s
+  进程存活、`logs/app.log` 出现 `PilotStd 启动完成` / DB 迁移 v80-v82 / `file_index 启动校验完成`
+  / `retry drain`，**无 crash_log、无 `_builders_` ModuleNotFoundError、无「核心初始化失败」**
+  → zip 根目录仅 `PilotStd.exe`（exe 240.0 MB / zip 238.8 MB，CRC 通过）。
+- 失败可见性反证：用被强杀进程留下的坏 DB 启动，日志出现
+  `核心初始化失败，界面功能不可用: OperationalError: disk I/O error` + traceback（新兜底生效、
+  不再静默）；清理数据目录后恢复。详见 `docs/ops/2026-12-03-win-onedir-packaging.md` §4.1。
+
+---
+
 ## 2026-12-03 待确认安全子集核销 op（feat(maintenance)，v0.259.0）
 
 > 依据：`docs/ops/2026-12-03-pending-drift-inventory.md`（811 pending / 719 本地已有 / 安全子集

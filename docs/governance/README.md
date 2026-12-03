@@ -55,6 +55,7 @@ c800523f (chore(gate): 收紧 G-010 警告档基线至实测（NEW-45 余项）)
 | `bash scripts/check_no_migrating.sh` | 检查登记簿是否有未解决的迁移项 | CI 自动运行（阻断合并） |
 | `python scripts/find_docs.py "<关键词>"` | 按关键词检索文档，返回相关文档与命中标题 | 任务开始/排查前 |
 | `python scripts/ops/backup_drill.py --dry-run` | 备份可恢复性演练离线校验（临时假备份，零网络、零生产库） | 部署后人工复核 / 变更演练逻辑后 |
+| `python scripts/verify_win_bundle.py dist/PilotStd.exe --expect-builders 14` | Win 打包产物 PYZ 校验：解析 onefile exe 内嵌 CArchive → PYZ，断言 14/14 构建器 + `pilotstd/platform/win_required_modules.py` 关键动态模块（非门禁，CI exe job + 本地打包后运行） | Win 打包后 / 发布前 |
 
 ## 核心工作流
 

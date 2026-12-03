@@ -166,9 +166,7 @@ def _setup_menu(self) -> None:
     rule_action.setToolTip("管理查询/下载网站适配规则，支持 JSON 导入导出")
     tool_menu.addAction(_("task_center"), self._on_task_center)
     # B2：聚合搜索入口（管理器就绪后按 query.aggregate.enabled 启用；见 _apply_aggregate_entry_state）
-    self._aggregate_action = tool_menu.addAction(
-        _("menu_aggregate_search"), lambda: self._on_aggregate_search()
-    )
+    self._aggregate_action = tool_menu.addAction(_("menu_aggregate_search"), lambda: self._on_aggregate_search())
     self._aggregate_action.setToolTip(_("toolbar_aggregate_tooltip"))
     self._aggregate_action.setEnabled(False)
     tool_menu.addSeparator()
@@ -182,6 +180,8 @@ def _setup_menu(self) -> None:
     settings_menu.addAction(_("preferences"), self._on_settings)
     help_menu = mb.addMenu(_("help"))
     help_menu.addAction(_("check_update"), self._on_check_update)
+    # v0.260.0：核心初始化失败时的诊断入口——不依赖 manager/通知模块，始终可用。
+    help_menu.addAction(_("menu_diag_info"), self._show_diagnose_info)
     help_menu.addAction(_("about"), self._on_about)
 
 

@@ -1,4 +1,55 @@
 # CHANGELOG
+## v0.260.0 (2026-12-03)
+
+Win 启动崩溃阻塞性修复：v0.259.0 Release exe 双击即 `ModuleNotFoundError:
+pilotstd.core.notification._builders_monitor`（栈：`_actions_ops._init_manager →
+StandardManager.__init__ → _init_event_builders → builder_callable → importlib.import_module`），
+次生工具栏全失效、导入不自动扫描。根因在**打包环境与产物**而非源码：CI exe job 未
+`pip install -e .`，`collect_submodules("pilotstd")` 在隔离子进程 import 失败静默返回 []；
+spec 用 `__file__`/cwd 拼 `..` 注入错目录；`event_spec_data` 的 47 条 `builder_ref` 是字符串，
+PyInstaller 静态分析看不到。v0.259 Release PYZ 仅 468 个 pilotstd 模块（本地正常 512），
+缺 45 个动态导入模块（14 构建器中缺 `_builders_monitor`，另有 settings_manager/task*/security/
+monitor/announcement 等）。
+
+### Fixed
+- **fix(notification) 构建器静态注册表**：新增 `_builders_registry.py` 静态 import 全部
+  14 个 `_builders_*` 模块并构建 `builder_ref -> callable` 注册表；`event_spec.builder_callable()`
+  优先查表、importlib 仅兼容兜底，未知 ref 抛 `BuilderResolutionError`（含 ref 原件）。
+  14 模块名单 / 47 ref 0 missing 由单测锁定。
+- **fix(notification) 启动初始化隔离**：`manager._init_event_builders` 改 per-event try/except，
+  坏 ref 只禁用该事件（记入 `_disabled_event_builders`）并继续，不再抛异常拖死 GUI。
+- **fix(ui) 核心初始化失败可见降级**：`_init_manager` 兜底异常 → 日志 + `QMessageBox.critical`
+  （核心未初始化/原因/监控未启动）+ 状态栏与工具栏可用性提示；新增「帮助 → 打开诊断信息」
+  入口（打开 logs 目录 + 显示 crash_log 路径），不依赖 manager/通知模块。
+- **fix(packaging) onefile 发布 + 构建期自证**：`desktop/PilotStd.spec` 默认 onefile（zip 根目录
+  仅 `PilotStd.exe`），`PILOTSTD_ONEDIR=1` 才构建 onedir 调试产物；用 `SPECPATH` 定位 repo 根；
+  从 event_spec_data 构建期解析 14 构建器并断言；并入 `pilotstd/platform/win_required_modules.py`
+  关键动态模块清单（14 构建器 + 设置页 + 任务链 + 渠道 + 监控…）；collect 数为 0 或 <400 直接
+  SystemExit。
+- **fix(ci) exe job 修环境 + 产物级校验**：构建前 `pip install -e .`；产物 `verify_win_bundle.py`
+  解析 onefile 内嵌 PYZ 断言 14/14 与关键模块清单；打包后跑
+  `PilotStd.exe --selfcheck --report dist/selfcheck.json` 并断言退出码/报告；zip 根目录单 exe
+  上传 Release；onedir 仅调试 artifact。
+- **fix(ci) `--selfcheck` 打包产物冒烟**：`main.py --selfcheck [--report PATH]` 在 Qt 初始化前
+  返回，断言 14/14 构建器、4 个运行时数据文件、settings_manager / ctypes.wintypes（win32crypt
+  可选 warning）；失败 exit 2 且写 JSON 报告；不弹窗、不写业务数据。
+
+### Tests
+- `tests/test_notification_builder_registry.py`（14 模块契约 / 47 ref / importlib 猴补 / 未知 ref）
+- `tests/test_notification_builder_isolation.py`（manager 单事件隔离）
+- `tests/gui/test_core_init_failure.py`（失败可见降级 / 部分失败能力保留 / 诊断路径）
+- `tests/test_selfcheck.py`（Qt 前返回 / 退出码 / 报告）
+- `tests/test_verify_win_bundle.py`（PYZ 断言工具）
+- `tests/test_desktop_packaging_contract.py` / `tests/test_ci_workflow_contract.py`（onefile 发布 +
+  构建期自证 + 关键动态模块清单契约）
+
+### Docs
+- `docs/ops/2026-12-03-win-onedir-packaging.md`：发布 = onefile+zip、onedir 仅调试；崩溃根因与实测
+- `docs/onboarding/08-known-boundaries.md`：发布形态 / 构建器注册表 / 初始化失败可见边界
+- `docs/onboarding/27-implementation-log.md`：崩溃根因 / 修复 / 实测
+- `docs/architecture/modules/ui.md`、`core.md`：初始化兜底 / 诊断入口 / 注册表模块
+- `docs/ci-lessons.md`：collect_submodules 不可靠教训
+
 ## v0.259.0 (2026-12-03)
 
 待确认「本地已有」**安全子集核销**维护 op：生产 811 行 pending 中 719 行 `in_local_index=true`，
