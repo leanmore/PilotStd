@@ -1534,54 +1534,76 @@ jobs:
         run: |
           pip install -r desktop/requirements-win.txt
           pip install pyinstaller
+          # v0.260.0：必须安装项目本身！collect_submodules("pilotstd") 在隔离子进程扫描，
+          # 不继承 spec 进程 sys.path；未安装时 CI 里 import 失败 → 静默返回 []（v0.259.0
+          # 产物缺 45 个动态模块、启动即崩的根因之一）。
+          pip install -e .
 
       - name: Create data directory if not exists
         run: |
           if not exist data mkdir data
         shell: cmd
 
-      - name: Build onedir with PyInstaller
+      # v0.260.0（2026-12-03）：Win 发布形态回到 **onefile 单文件 exe + zip**（用户明确要求），
+      # onedir 仅作 CI 调试 artifact。构建期三重自证见 desktop/PilotStd.spec 顶部注释：
+      #   ① `pip install -e .` + SPECPATH 路径注入，让 collect_submodules 真正生效
+      #      （v0.259.0 崩溃根因：CI 未安装项目，collect 隔离子进程 import 失败返回 []）；
+      #   ② pilotstd/platform/win_required_modules.py 显式清单并入 hiddenimports，缺模块构建期直接失败；
+      #   ③ scripts/verify_win_bundle.py 对**产物 PYZ**（onefile exe 内嵌）断言 14/14 构建器
+      #      + 关键动态模块清单。
+      - name: Build onefile with PyInstaller
         run: pyinstaller desktop/PilotStd.spec --noconfirm --clean
 
-      # 2026-12-03（v0.258.0）：onefile → **onedir + zip**。
-      # onefile 每次启动自解压到 %TEMP%\_MEIxxxx（Qt/onnxruntime 体积大 → 冷启动慢、
-      # 易被 AV 误拦，且数据文件在 _MEIPASS 内难以排查）。onedir 产物 `dist/PilotStd/`
-      # 明文落盘，启动只加载不解压。PowerShell 注意：Compress-Archive 传目录时会把
-      # "PilotStd" 作为 zip 根目录，用户解压后得到 `PilotStd/PilotStd.exe`（Release
-      # body 与 docs/ops 文档按此口径说明）。同时校验关键运行时数据文件确实进了包，
-      # 杜绝"exe 能起来但数据字典缺失"的静默降级。
-      - name: Package onedir zip
+      - name: Verify onefile PYZ (builders + required modules)
+        run: python scripts/verify_win_bundle.py dist/PilotStd.exe --expect-builders 14
+
+      # zip 根目录**只有 PilotStd.exe**（用户要求单文件发布物；数据目录首次运行在 exe 同级创建）。
+      - name: Package onefile zip
         shell: pwsh
         run: |
           $version = "${{ needs.version.outputs.version }}"
           if ([string]::IsNullOrWhiteSpace($version)) { throw "版本号为空，无法命名发布包" }
-          $appDir = Join-Path "dist" "PilotStd"
-          if (-not (Test-Path (Join-Path $appDir "PilotStd.exe"))) {
-            throw "onedir 构建缺少 $appDir/PilotStd.exe（spec 的 COLLECT 未生效？）"
-          }
-          $required = @(
-            "_internal/pilotstd/core/topic_index_data.json",
-            "_internal/pilotstd/core/notification/user_moments_data.json",
-            "_internal/pilotstd/announcement/data/source_code_corrections.json"
-          )
-          foreach ($rel in $required) {
-            $path = Join-Path $appDir $rel
-            if (-not (Test-Path $path)) { throw "onedir 产物缺少关键数据文件: $rel" }
-            Write-Host "OK $rel"
-          }
+          $exe = Join-Path "dist" "PilotStd.exe"
+          if (-not (Test-Path $exe)) { throw "onefile 构建缺少 dist/PilotStd.exe" }
           $zip = Join-Path "dist" "PilotStd-v$version-win64.zip"
           if (Test-Path $zip) { Remove-Item $zip -Force }
-          Compress-Archive -Path $appDir -DestinationPath $zip -CompressionLevel Optimal
+          Compress-Archive -Path $exe -DestinationPath $zip -CompressionLevel Optimal
           $zipItem = Get-Item $zip
-          $fileCount = (Get-ChildItem -Path $appDir -Recurse -File | Measure-Object).Count
-          Write-Host ("zip={0} size={1}MB files={2}" -f $zipItem.FullName, [math]::Round($zipItem.Length / 1MB, 1), $fileCount)
+          Write-Host ("zip={0} size={1}MB exe={2}MB" -f $zipItem.FullName, [math]::Round($zipItem.Length / 1MB, 1), [math]::Round((Get-Item $exe).Length / 1MB, 1))
 
-      # 保留 zip 作为 CI artifact 便于排障（不依赖 Release 是否创建；7 天留存与其它排障产物一致）。
-      - name: Upload onedir zip artifact
+      # 产物级冒烟：windowed exe 的 stdout 不可靠 → 以退出码 + JSON 报告为判据。
+      - name: Run packaged selfcheck
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath "dist\PilotStd.exe" -ArgumentList "--selfcheck","--report","dist\selfcheck.json" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "selfcheck 失败 exit=$($proc.ExitCode)" }
+          if (-not (Test-Path "dist\selfcheck.json")) { throw "selfcheck 未生成报告 dist/selfcheck.json" }
+          $report = Get-Content "dist\selfcheck.json" -Raw | ConvertFrom-Json
+          if (-not $report.ok) { throw "selfcheck 报告 ok=false" }
+          Write-Host ("selfcheck ok version={0} frozen={1} builders={2} checks={3}" -f $report.version, $report.frozen, $report.builder_modules.Count, $report.checks.Count)
+
+      - name: Upload onefile zip artifact
         uses: actions/upload-artifact@v6
         with:
-          name: PilotStd-onedir-win64
+          name: PilotStd-onefile-win64
           path: dist/PilotStd-v${{ needs.version.outputs.version }}-win64.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      # onedir 仅调试（PILOTSTD_ONEDIR=1），绝不进 Release：独立 dist/work 目录避免覆盖 onefile 产物。
+      - name: Build onedir debug with PyInstaller
+        env:
+          PILOTSTD_ONEDIR: "1"
+        run: pyinstaller desktop/PilotStd.spec --noconfirm --clean --distpath dist-onedir --workpath build-onedir
+
+      - name: Verify onedir PYZ (debug)
+        run: python scripts/verify_win_bundle.py dist-onedir/PilotStd/PilotStd.exe --expect-builders 14
+
+      - name: Upload onedir debug artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: PilotStd-onedir-debug-win64
+          path: dist-onedir/PilotStd/**
           if-no-files-found: error
           retention-days: 7
 
@@ -1597,13 +1619,13 @@ jobs:
             ## PilotStd v${{ needs.version.outputs.version }}
             > 提交: ${{ github.sha }}
 
-            PyInstaller **onedir** 编译的 Windows 便携版（zip 压缩包，免安装、便携）。
+            PyInstaller **onefile 单文件**编译的 Windows 便携版（zip 内只有一个 `PilotStd.exe`）。
 
             ### 使用方式
-            1. 下载并**完整解压** `PilotStd-v${{ needs.version.outputs.version }}-win64.zip`；
-            2. 双击 `PilotStd/PilotStd.exe` 运行（无需安装 Python）；
+            1. 下载并解压 `PilotStd-v${{ needs.version.outputs.version }}-win64.zip`（zip 根目录即 `PilotStd.exe`）；
+            2. 双击 `PilotStd.exe` 运行（无需安装 Python）；
             3. 数据目录（`config/`、`data/`、`logs/`）在 exe 同级、**不在 zip 内**，首次运行自动创建；
-               升级时替换程序文件即可保留数据（详见仓库 `docs/ops/2026-12-03-win-onedir-packaging.md`）。
+               升级时替换 exe 即可保留数据（详见仓库 `docs/ops/2026-12-03-win-onedir-packaging.md`）。
 
             ### 系统要求
             - Windows 10/11 64-bit

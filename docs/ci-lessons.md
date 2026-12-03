@@ -907,3 +907,61 @@ v0.257.1 的 `exe` 作业用 PyInstaller `--onefile`：用户机冷启动慢（�
 - 静态契约：`tests/test_ci_workflow_contract.py`（+3 例）、`tests/test_desktop_packaging_contract.py`
   （6 例）、`tests/unit/core/test_topic_index_fallback.py`（6 例）。
 - 运维手册：`docs/ops/2026-12-03-win-onedir-packaging.md`（zip 结构/排障/回滚 onefile）。
+
+> **v0.260.0 更新**：本节的"发布=onedir"已被用户新要求推翻——0.260.0 发布形态改回
+> **onefile + zip（zip 根目录仅 `PilotStd.exe`）**，onedir 仅作 CI 调试 artifact；
+> onefile/onedir 切换纪律与契约测试同步要求见下节「collect_submodules 不可靠」与
+> `docs/ops/2026-12-03-win-onedir-packaging.md`。
+
+## 2026-12-03 `collect_submodules` 不可靠：v0.259.0 Release 启动崩溃（v0.260.0 教训）
+
+### 事故
+v0.259.0 Release exe 用户双击即崩：`ModuleNotFoundError: pilotstd.core.notification.
+_builders_monitor`，次生工具栏全失效。源码测试、CI 全绿——**坏的是产物**。
+
+### 证据链（为什么 collect_submodules 没兜住）
+1. CI `exe` 作业只 `pip install -r desktop/requirements-win.txt` + `pip install pyinstaller`，
+   **没有 `pip install -e .`**（而 `test-backend` 等作业有）。
+2. spec 路径注入在 CI 无效：PyInstaller 6.22 的 `spec_namespace` 不含 `__file__`，旧写法
+   `except NameError: _spec_dir = os.getcwd()` 取到 repo 根，再 `join(..., "..")` → 插入
+   **repo 父目录**；CI log「Module search paths」= `['D:\a\PilotStd', ...,
+   'D:\a\PilotStd\PilotStd', 'D:\a\PilotStd']` 实证。
+3. `collect_submodules()` 内部用 `isolated.Python()` **子进程**扫描（PyInstaller
+   `utils/hooks` 源码），**不继承 spec 进程的 sys.path**；项目包未安装 → 子进程
+   `import pilotstd` 失败，默认 `on_error="warn once"` 降级为警告并返回 **[]**。
+   反证：dddocr 因 pip 安装过，collect 成功（CI log 有 ddddocr hidden import 分析）。
+4. 影响面：v0.259 Release PYZ 只有 **468** 个 pilotstd 模块（本地正常 **512**），缺 **45 个
+   纯动态导入模块**（不止 `_builders_monitor`）：`pilotstd.manager.settings_manager`（设置页）、
+   `pilotstd.core.task*`/`task_history`/`task_status`/`task_reason`、`pilotstd.monitor.data_repair`/
+   `data_reconcile`、`pilotstd.core.security`、`pilotstd.announcement.monitor`/`reconcile`、
+   `pilotstd.core.notification.security_notifier`/`progress_reporter`/`user_moments`、
+   `pilotstd.core.validity_name_backfill` 等。
+
+### 教训（可复用）
+1. **`collect_submodules` 不是契约**：它默认"警告并返回空表"，CI 里路径/安装一错就静默降级；
+   关键动态模块必须**显式清单 + 构建期断言 + 产物级校验**三保险（本次：
+   `pilotstd/platform/win_required_modules.py`、spec `SystemExit`、`scripts/verify_win_bundle.py` 解析
+   产物内嵌 PYZ）。
+2. **CI 构建环境要"与本地等价"**：隔离子进程会重新 import，项目未安装时 `sys.path` 注入
+   无效；exe job 必须 `pip install -e .`，并**打印 collect 数量**（本次 spec 打印
+   `[BUILD] collect_submodules(pilotstd)=N`，N<400 或 0 直接构建失败）。
+3. **spec 不要猜路径**：PyInstaller 的 spec 命名空间没有 `__file__`；repo 根应取
+   `os.path.dirname(SPECPATH)`（SPECPATH 指向 spec 所在目录）。
+4. **"源码单元测试全绿"不等于"发布物可用"**：打包形态/动态导入/数据文件必须有
+   **产物级冒烟**（本次 `PilotStd.exe --selfcheck --report dist/selfcheck.json`，CI 断言
+   退出码 + JSON 报告）。
+5. **静态 import 优于运行期 importlib 兜底**：`event_spec_data` 的 `builder_ref` 字符串目标
+   被收集进 `_builders_registry.py` 静态 import 链后，PyInstaller 静态分析即可见——这是
+   比"再补一条 hiddenimports"更根本的修复。
+
+### 落地
+- `desktop/PilotStd.spec`：SPECPATH + collect 数量硬门禁 + 14 构建器构建期断言 +
+  `pilotstd/platform/win_required_modules.py` 并入 hiddenimports；默认 onefile、`PILOTSTD_ONEDIR=1` 调试。
+- `.github/workflows/ci.yml`：exe job `pip install -e .`；onefile → PYZ 断言 → zip（根目录单 exe）
+  → `--selfcheck` → artifact；onedir 仅调试 artifact。
+- 源码：`notification/_builders_registry.py`、`event_spec.builder_callable()` 注册表优先、
+  `manager` per-event 隔离、`_actions_ops._init_manager` 可见降级 + 诊断入口、
+  `core/selfcheck.py`、`scripts/verify_win_bundle.py`。
+- 契约测试：`tests/test_notification_builder_registry.py`、`tests/test_selfcheck.py`、
+  `tests/test_verify_win_bundle.py`、`tests/test_desktop_packaging_contract.py`、
+  `tests/test_ci_workflow_contract.py`（第 9 节）。

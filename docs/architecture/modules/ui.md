@@ -36,7 +36,8 @@ MainWindow (QMainWindow)
 │   ├── ThemeHandler         — 主题/语言/图标
 │   └── UISetupHandler       — UI 组装
 └── parts/ (方法注入)
-    ├── _actions_ops.py      — 菜单动作；`_init_manager()` 是门面就绪点（W2 在此接托盘事件出口）
+    ├── _actions_ops.py      — 菜单动作；`_init_manager()` 是门面就绪点（W2 在此接托盘事件出口；
+    │                          v0.260.0 起初始化失败走可见降级 + 「帮助 → 打开诊断信息」入口）
     ├── _delegate_ops.py     — 业务委托
     ├── _table_ops.py        — 表格操作
     ├── _file_tree_ops.py    — 文件树操作
@@ -564,3 +565,28 @@ onefile 的 `%TEMP%\_MEIxxxx` 自解压），因此冷启动更快、杀软可�
 - `ui/widgets/network_banner.py::message` 显式 `str()` 收敛 `QLabel.text()` 的 Any 返回，修复 CI mypy `no-any-return`；无行为变更。
 
 - 2026-12-03：单实例锁名摘要 `sha1`→`sha256`（Bandit B324，非安全用途；锁名语义不变）。
+
+## 核心初始化失败可见降级 + 诊断入口（2026-12-03，v0.260.0）
+
+> 触发：v0.259.0 Release exe 启动即 `ModuleNotFoundError: _builders_monitor`；当时
+> `_init_manager` 无 try/except，异常冒泡到 Qt 槽 → **工具栏全灰但无任何提示**（GUI 静默半死），
+> 用户无法判断是缺模块还是设置问题。
+
+**`_actions_ops._init_manager` 契约（v0.260.0 起）**：
+
+- `_init_manager` **永不向上抛异常**：内部 `_init_manager_components` 的任意异常由
+  `_on_core_init_failed` 兜底；
+- 失败可见性四件套：① `logger.error("核心初始化失败…", exc_info=True)`；②
+  `QMessageBox.critical`（标题「核心未初始化」+ 异常原因 + 「核心组件与目录监控未启动
+  （监控未启动）」）；③ 状态栏常驻不可用原因；④ 工具栏按钮置灰且 tooltip 写明失败原因；
+- `_mgr_ready` 保持 False，`_core_init_failure_reason` 留痕；不静默、不假装就绪；
+- **通知模块与核心解耦**：单个通知构建器失败由 `NotificationManager._init_event_builders`
+  per-event 隔离（记入 `_disabled_event_builders`），不会走到本兜底；核心/工具栏/扫描仍可用；
+- **诊断入口**：菜单「帮助 → 打开诊断信息」（`_show_diagnose_info` → `_diagnose_paths`）
+  打开解析后的 logs 目录并用 `QMessageBox.information` 显示 `app.log` / `crash_log.txt` 路径；
+  该入口只依赖 `core/config/host_paths.current()`，**不依赖 manager/通知模块**，核心失败时仍可用。
+- 契约测试：`tests/gui/test_core_init_failure.py`（失败路径弹窗/状态栏/tooltip/监控未启动提示；
+  部分失败路径 manager 就绪与工具栏可用；诊断路径）；`tests/test_notification_builder_isolation.py`
+  （manager 单事件隔离）。
+- i18n：新增 `core_init_failed_title/body/status/tooltip/not_started`、`menu_diag_info`、
+  `diag_info_title/body` 三语键（`pilotstd/i18n/*.json`）。

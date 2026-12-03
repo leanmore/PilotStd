@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import time as _time
 
 from PyQt6.QtWidgets import QApplication, QMessageBox
@@ -41,11 +42,27 @@ def get_pipeline_stats(self) -> dict:
 
 
 def _init_manager(self) -> None:
-    """延迟初始化 StandardManager 并连接所有 UI 组件。"""
+    """延迟初始化 StandardManager 并连接所有 UI 组件。
+
+    v0.260.0 Win 启动崩溃修复：初始化失败必须**可见**（日志 + 弹窗 + 状态栏 +
+    工具栏提示 + 诊断入口），不再让异常冒泡到 Qt 槽导致整个 GUI 静默失效。
+    单个通知构建器失败由 `NotificationManager._init_event_builders` 内部隔离，
+    不会走到本兜底；本兜底覆盖其余任何初始化异常。
+    """
     if self._mgr_ready:
         return
+    try:
+        _init_manager_components(self)
+    except Exception as exc:  # noqa: BLE001 — UI 边界：任何初始化失败都必须可见、可诊断
+        _on_core_init_failed(self, exc)
+
+
+def _init_manager_components(self) -> None:
+    """真正执行初始化；失败冒泡给 `_init_manager` 统一做可见降级。"""
     from ....manager import StandardManager
 
+    self._core_ready = False
+    self._watch_started = False
     mgr = StandardManager(config=self._config)
     self._mgr = mgr
     self._mgr_ready = True
@@ -57,7 +74,9 @@ def _init_manager(self) -> None:
     self._check_download_queue()
     if self._config.get("watchdog.enabled", False):  # 可选：watchdog 启用时才启动目录监听
         mgr.start_watching()
+        self._watch_started = True
     self._init_core()
+    self._core_ready = True
     # B0.6：manager 就绪后启动 Win retry drain（在线才消费失败队列）并在在线时继续离线排队下载
     self._start_retry_drain()
     # 启动自检（仅在类型脚本__=1时执行）
@@ -65,6 +84,72 @@ def _init_manager(self) -> None:
 
     run_self_check(self)
     self._file_menu.setEnabled(True)
+
+
+def _on_core_init_failed(self, exc: BaseException) -> None:
+    """核心初始化失败的可见降级：日志 + 弹窗 + 状态栏 + 工具栏提示 + 诊断入口。"""
+    reason = f"{type(exc).__name__}: {exc}"
+    self._mgr_ready = False
+    self._core_init_failure_reason = reason
+    logger.error("核心初始化失败，界面功能不可用: %s", reason, exc_info=True)  # i18n-allow: 内部日志
+    self._set_toolbar_enabled(False)
+    tip = _("core_init_failed_tooltip").format(reason=reason)
+    for key in ActionsFlowEngine.get_toolbar_button_keys():
+        btn = getattr(self, key, None)
+        if btn is not None:
+            btn.setToolTip(tip)
+    status_bar = getattr(self, "status_bar", None)
+    not_started = "" if getattr(self, "_core_ready", False) else _("core_init_failed_not_started")
+    status_text = _("core_init_failed_status").format(reason=reason)
+    if not_started:
+        status_text = f"{status_text} {not_started}"
+    if status_bar is not None:
+        status_bar.showMessage(status_text)
+    message = _("core_init_failed_body").format(reason=reason)
+    if not_started:
+        message = f"{message}\n\n{not_started}"
+    try:
+        QMessageBox.critical(self, _("core_init_failed_title"), message)
+    except Exception:  # noqa: BLE001 — Qt 不可用属极端情况：至少日志/stderr 留痕，不吞掉
+        logger.exception("核心未初始化弹窗展示失败")  # i18n-allow: 内部日志
+
+
+# ── 诊断入口（核心未初始化时仍必须可用）──
+
+
+def _diagnose_paths(self) -> tuple[str, str]:
+    """返回 `(日志目录, crash_log 路径)`；解析失败回退系统临时目录（诊断入口不许再失败）。"""
+    import tempfile
+
+    try:
+        from ....core.config.host_paths import current
+
+        log_dir = str(current().log_dir)
+    except Exception:  # noqa: BLE001 — 诊断入口本身必须尽力给出可用路径
+        logger.exception("解析日志目录失败，回退系统临时目录")  # i18n-allow: 内部日志
+        log_dir = tempfile.gettempdir()
+    return log_dir, os.path.join(log_dir, "crash_log.txt")
+
+
+def _show_diagnose_info(self) -> None:
+    """帮助菜单「打开诊断信息」：打开日志目录并显示 app.log / crash_log 路径。"""
+    from PyQt6.QtCore import QUrl
+    from PyQt6.QtGui import QDesktopServices
+
+    log_dir, crash_log = _diagnose_paths(self)
+    try:
+        os.makedirs(log_dir, exist_ok=True)
+    except OSError:
+        logger.exception("创建日志目录失败: %s", log_dir)  # i18n-allow: 内部日志
+    try:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(log_dir))
+    except Exception:  # noqa: BLE001 — 打开文件管理器失败不应阻断路径提示
+        logger.exception("打开日志目录失败: %s", log_dir)  # i18n-allow: 内部日志
+    QMessageBox.information(
+        self,
+        _("diag_info_title"),
+        _("diag_info_body").format(log_dir=log_dir, crash_log=crash_log),
+    )
 
 
 # ── 工具栏状态控制 ──

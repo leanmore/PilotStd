@@ -1192,5 +1192,13 @@
   "pending_next_page": "下一页",
   "pending_tooltip_std_number": "标准号: {s}",
   "pending_tooltip_reason": "原因: {s}",
-  "pending_tooltip_source": "来源站点: {s}"
+  "pending_tooltip_source": "来源站点: {s}",
+  "core_init_failed_title": "核心未初始化",
+  "core_init_failed_body": "核心初始化失败：{reason}\n\n当前可用性：工具栏按钮已置灰，文件扫描不可用。\n请点击「帮助 → 打开诊断信息」查看日志目录与 crash_log 路径，或导出诊断报告后反馈。",
+  "core_init_failed_status": "核心未初始化：{reason}",
+  "core_init_failed_tooltip": "核心未初始化：{reason}（详见日志）",
+  "core_init_failed_not_started": "核心组件与目录监控未启动（监控未启动）。",
+  "menu_diag_info": "打开诊断信息",
+  "diag_info_title": "诊断信息",
+  "diag_info_body": "日志目录：{log_dir}\n崩溃日志：{crash_log}\n\n已在文件管理器中打开日志目录。"
 }

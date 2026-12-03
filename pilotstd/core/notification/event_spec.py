@@ -7,7 +7,9 @@
 1. **单向依赖**：只 import 标准库与 ``.events``（该模块零内部依赖、10 个消费方，
    不能被拖重）。**不 import 构建器实现模块**——构建器位置以 ``builder_ref``
    字符串登记、运行期由 ``builder_callable()`` 延迟解析，以免 ``mapping`` /
-   ``defaults`` 这类轻消费方在取规格时被动加载渲染链路。
+   ``defaults`` 这类轻消费方在取规格时被动加载渲染链路。v0.260.0 起解析主路径改为
+   ``_builders_registry`` 静态注册表（打包器能静态看到 14 个构建器模块），
+   importlib 仅作兼容兜底；本模块仍不静态 import 构建器实现。
 2. **静态字面量**：门禁以 ``ast.parse`` 读取本文件，不做运行期推导；每条声明的
    15 个字段一律写字面量。
 3. **15 字段**：``key`` / ``notify_event`` / ``content_type`` / ``task_kind`` /
@@ -35,7 +37,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from .events import ALL_EVENTS
 
@@ -55,6 +57,7 @@ __all__ = [
     "LEVEL_ORDER",
     "EventSpec",
     "builder_callable",
+    "init_event_builders",
     "spec_for",
 ]
 
@@ -99,11 +102,25 @@ class EventSpec:
 
 
 def builder_callable(spec: EventSpec) -> Callable[[dict[str, Any]], Any]:
-    """把静态指针解析为构建器函数；模块名或函数名有误时抛导入类异常。"""
-    import importlib
+    """把静态指针解析为构建器函数。
 
-    module_name, _, func_name = spec.builder_ref.partition(":")
-    resolved: Callable[[dict[str, Any]], Any] = getattr(importlib.import_module(module_name), func_name)
+    主路径是 ``_builders_registry`` 的**静态注册表**（打包后模块必然在 PYZ 内）；
+    未登记 ref 才回退 importlib（兼容兜底）。失败抛
+    ``_builders_registry.BuilderResolutionError``（含 ref 原值，日志可定位）。
+    """
+    from ._builders_registry import resolve_builder
+
+    resolved: Callable[[dict[str, Any]], Any] = resolve_builder(spec.builder_ref)
+    return resolved
+
+
+def init_event_builders(
+    specs: Iterable[EventSpec],
+) -> tuple[dict[str, Callable[[dict[str, Any]], Any]], dict[str, str]]:
+    """解析全部构建器，单个失败只禁用该事件（启动期隔离契约）。"""
+    from ._builders_registry import init_event_builders as _init
+
+    resolved: tuple[dict[str, Callable[[dict[str, Any]], Any]], dict[str, str]] = _init(specs)
     return resolved
 
 

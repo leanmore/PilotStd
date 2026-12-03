@@ -113,9 +113,7 @@ def _spec_calls() -> list[ast.Call]:
     """从 spec 源文件里取出全部 `EventSpec(...)` 调用节点。"""
     tree = ast.parse(_spec_source())
     return [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "EventSpec"
+        node for node in ast.walk(tree) if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "EventSpec"
     ]
 
 
@@ -235,9 +233,7 @@ class TestSpecSelfConsistency(unittest.TestCase):
         self.assertEqual(AGGREGATION_VALUES, ("aggregate", "bypass"))
         for spec in EVENT_SPECS:
             self.assertIn(spec.aggregation, AGGREGATION_VALUES, spec.key)
-        counts = {
-            value: sum(1 for s in EVENT_SPECS if s.aggregation == value) for value in AGGREGATION_VALUES
-        }
+        counts = {value: sum(1 for s in EVENT_SPECS if s.aggregation == value) for value in AGGREGATION_VALUES}
         # 47 事件：aggregate 43 + bypass 4（`notification_delivery_recovered` 与 `data_reconcile_alert` 均走 aggregate）
         self.assertEqual(counts, {"aggregate": 43, "bypass": 4})
 
@@ -333,9 +329,18 @@ class TestSpecStaticLiteralAST(unittest.TestCase):
         """AST 提取的键与标量元数据必须与运行期对象逐一相等（门禁可用性证明）。"""
         runtime = {s.key: s for s in EVENT_SPECS}
         scalars = (
-            "notify_event", "content_type", "task_kind", "builder_ref", "i18n_category",
-            "default_channels", "levels", "module_key", "trigger_file", "security",
-            "subscribable", "aggregation",
+            "notify_event",
+            "content_type",
+            "task_kind",
+            "builder_ref",
+            "i18n_category",
+            "default_channels",
+            "levels",
+            "module_key",
+            "trigger_file",
+            "security",
+            "subscribable",
+            "aggregation",
         )
         for call in _spec_calls():
             key = _static_value(_keyword(call, "key"))
@@ -439,21 +444,30 @@ class TestScopeOfThisSubStep(unittest.TestCase):
         # **主模块**仍只允许依赖事件注册表 ⇒ 两条断言一起把"零重依赖"钉得更紧（非放宽）。
         spec_tree = ast.parse(_spec_source())
         data_relative = {
-            node.module
-            for node in ast.walk(spec_tree)
-            if isinstance(node, ast.ImportFrom) and node.level > 0
+            node.module for node in ast.walk(spec_tree) if isinstance(node, ast.ImportFrom) and node.level > 0
         }
         self.assertEqual(data_relative, {"event_spec"}, "声明模块只允许依赖数据类模块")
 
         main_tree = ast.parse(MAIN_SPEC_FILE.read_text(encoding="utf-8"))
         main_relative = {
-            node.module
-            for node in ast.walk(main_tree)
-            if isinstance(node, ast.ImportFrom) and node.level > 0
+            node.module for node in ast.walk(main_tree) if isinstance(node, ast.ImportFrom) and node.level > 0
         }
         # 主模块需 import `events`（注册表）与 `event_spec_data`（声明，延迟导入）——后者是拆分新增的**同包**
-        # 轻依赖，仍不引入任何重依赖；故允许集合为 {events, event_spec_data}。
-        self.assertEqual(main_relative, {"events", "event_spec_data"}, "主模块不允许出现重依赖")
+        # 轻依赖，仍不引入任何重依赖；v0.260.0 起构建器解析改走 `_builders_registry` 静态注册表
+        # （让 PyInstaller 静态可见），但本模块**仍只在函数内懒 import** 它，模块级依赖不变。
+        self.assertEqual(
+            main_relative,
+            {"events", "event_spec_data", "_builders_registry"},
+            "主模块不允许出现重依赖",
+        )
+        module_level_relative = {
+            node.module for node in main_tree.body if isinstance(node, ast.ImportFrom) and node.level > 0
+        }
+        self.assertEqual(
+            module_level_relative,
+            {"events", "event_spec_data"},
+            "主模块**模块级**仍只允许轻依赖；_builders_registry 只能在函数内懒 import（打包可见性不靠导入期）",
+        )
 
     def test_only_landed_derivation_consumers_import_spec(self):
         """**接入白名单**：三处生产派生 + 一处契约派生。
@@ -491,6 +505,10 @@ class TestScopeOfThisSubStep(unittest.TestCase):
             # 2026-12-01 N-02：批量完成事件改为多级别后，用例需读取 `levels` 闭集断言
             # "3 个事件已声明 info/warning/error 全级别"（只读级别声明，不派生文案/渠道）。
             "tests/test_notification_level_matrix.py",
+            # v0.260.0：构建器静态注册表契约用例——校验 event_spec 的 47 条 builder_ref
+            # 全部可解析（只读声明，不派生文案/渠道）；注册表本身静态 import 构建器模块，
+            # 是打包可见性的刻意设计。
+            "tests/test_notification_builder_registry.py",
         }
         self_relative = SPEC_FILE.relative_to(ROOT).as_posix()
         this_file = Path(__file__).resolve().relative_to(ROOT).as_posix()
@@ -510,9 +528,7 @@ class TestScopeOfThisSubStep(unittest.TestCase):
                     if isinstance(node, ast.Import) and any(a.name.endswith("event_spec") for a in node.names):
                         offenders.append(rel)
         self.assertEqual(sorted(set(offenders)), [], f"出现计划外的规格消费方: {sorted(set(offenders))}")
-        landed = allowed & {
-            path.relative_to(ROOT).as_posix() for path in ROOT.rglob("*.py") if path.is_file()
-        }
+        landed = allowed & {path.relative_to(ROOT).as_posix() for path in ROOT.rglob("*.py") if path.is_file()}
         self.assertEqual(landed, allowed, "白名单里的消费方文件必须真实存在（防白名单失效）")
 
 
