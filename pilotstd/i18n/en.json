@@ -896,6 +896,7 @@
   "task_run.summary.failed": "Processed {processed}: {failed} failed",
   "task_run.summary.skipped": "Run skipped: {reason}",
   "task_run.summary.error": "Run failed: {detail}",
+  "task_run.summary.name_backfill": "Processed {processed}: {found} named / {missing} unnamed / {failed} failed / {remaining} remaining",
   "task_hint_failed": "Check the details; retry if needed",
   "task_hint_cancelled": "Abandoned; run it again if needed",
   "task_detail_summary": "{business} · {status} · {result} · {time}",

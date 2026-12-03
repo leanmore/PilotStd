@@ -43,6 +43,7 @@
 | 32 | **有效性报告重复 + 级别误报 + 快照语义混乱**（`validity_batch_report` 中间进度与终态同事件聚合，`aggregated_count=2` body 两份；正常"未知→现行"被标 ⚠️ 警告） | 已修复（2026-12-02，v0.254.0） | 删除"每 10 条变更"中间报告，一轮 1 条终态报告；级别按 N-02（无失败 info / 部分失败 warning / 全失败 error），`changed` 不再触发 warning；文案改"本轮"口径；`change_detail` 按标准号去重。见 #9 详述 |
 | 33 | **扫描"无法识别"原因一律误报"文件格式无法识别"**（生产 804 文件/29 未识别中 PDF/DOC/DOCX 实为标准号识别失败） | 已修复（2026-12-02，v0.254.0） | 新增 `scan/filename_classifier.py` 纯函数：格式不支持 / 公告·文号 / 非标准资料 / 缺年份 / 标准号无法识别；`_scan.py` 两条路径共用，`failed_files` 仍只保留 path/reason。见 scan.md 同名章节 |
 | 34 | **有效性变更明细缺标准名称**（`standard_validity` 无名称列；`_std_name` 只查公告表；L2 查询名被丢弃） | 已修复（2026-12-02，v0.254.0，迁移 v82） | 名称回退链 announcement → file_index → download_queue → standards → 本轮 L2；全空展示"（名称未获取）"；`standard_validity.std_name` 增列并四源保守回填（只填空不覆盖）；`check_standard()` L1/L2/L3 回传名称，`update_status()` 补写 |
+| 35 | **名称回填队头饥饿**（`validity_name_backfill` 连续三轮 `processed=50, succeeded=0, skipped=50`；同一批查不到名称的行每轮重复处理，364 条空名行永远轮不到） | 已修复（2026-12-03，v0.261.0，迁移 v83） | `standard_validity` 增 `name_backfill_attempted_at`；两阶段轮转（未尝试优先 → attempted_at 最久优先重试），每条尝试都推进；任务历史严格守恒口径 + 新摘要格式。见第 35 条详述 |
 
 ---
 
@@ -1194,6 +1195,31 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   消费已补好的 `std_name`（仍按「名称未获取」降级），不在客户端另起名称抓取。
 
 ## Win 便携形态边界：onefile + zip（2026-12-03，v0.260.0；取代 v0.258.0 的 onedir）
+
+## 有效性名称回填轮转边界（2026-12-03，v0.261.0，迁移 v83）
+
+**生产实证**：v0.259.0 连续三轮（00:47 / 02:21 / 05:29 UTC）`processed_count=50,
+succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条，全部成功"`、
+约 7 分钟/轮——同一批 50 条查不到名称的旧行每轮重复处理，其余 364 条空名行永远轮不到。
+
+- **轮转列**：`standard_validity.name_backfill_attempted_at TEXT`（v83，可空、无默认、不回填）；
+  `NULL` = 从未尝试。迁移只加列，不改数据、不回填。
+- **两阶段选行**：① 首轮只取从未尝试的空名行（一个循环内每行只试一次，避免重复查询）；
+  ② 全部行都尝试过一轮后，才按 `attempted_at` 最久优先重试（`NULLS FIRST` 兜底）。
+  **不允许**在还有未尝试行时提前重试旧行（否则又会出现「少数行反复占用批次」）。
+- **推进语义**：found / missing / failed / 不可解析 / 空标准号都算一次尝试，本轮结束用
+  **一次 `executemany`（同一事务）**写 `attempted_at=now`，且只更新本批 selected 的 id；
+  `dry_run` 不写 `std_name` 也不推进；总预算超时中断时，**未处理的行不推进**（下一轮仍优先）。
+- **收敛预期**：生产 364 条空名行按 50 条/6h ≈ 8 轮 ≈ **2 天**走完首轮循环，之后进入重试轮；
+  补名比例取决于 L2 命中率，属待观察项。
+- **任务历史口径**：`succeeded=found`、`failed=failed`、`skipped=missing`（严格守恒
+  `processed == succeeded+failed+skipped`；`partial` 由框架按 `failed>0` 判定）；
+  摘要 `处理 N 条：补名 X / 无名称 Y / 失败 Z / 剩余 R`。不要再用「全部成功」判断补名效果，
+  应看 `succeeded_count` 与摘要里的「补名」数。
+- **回滚**：只回退代码即可恢复旧选行；**不要删列**（SQLite 旧版本不支持 `DROP COLUMN`，
+  删列需重建表且有数据风险），保留列 + 回退代码是唯一安全回滚方式。
+
+## Win 便携形态边界：onedir + zip（2026-12-03，v0.258.0）
 
 - **打包形态**：发布物是 `PilotStd-v<version>-win64.zip`，**zip 根目录只有一个
   `PilotStd.exe`**（PyInstaller onefile）。解压后双击 exe 即可；启动时自解压到

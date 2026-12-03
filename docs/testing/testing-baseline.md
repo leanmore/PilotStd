@@ -348,6 +348,16 @@
 > `tests/unit/core/notification/test_message_builders_snapshot.py`（本轮文案）。
 > 测试文件数变化幅度较大，按 CI 严格模式要求在此登记。
 
+> **2026-12-03 增量（有效性名称回填轮转，fix，v0.261.0）**：新增 **2 个测试文件**——
+> `tests/test_migrate_v83_name_backfill_rotation.py`（v83：注册/schema 版本、`name_backfill_attempted_at`
+> 可空列、幂等、旧库升级补列、表缺失/PRAGMA 失败降级）、
+> `tests/unit/core/test_validity_name_backfill_rotation.py`（真实 SQLite：120 条空名行 50/50/20
+> 三轮覆盖不重复、循环后重试、未尝试优先、补名不覆盖人工名、dry_run 不写、失败/不可解析/空号
+> 推进 attempted_at）。同批更新 `tests/unit/core/test_validity_name_backfill.py`（两阶段选行 SQL、
+> attempted 推进、dry_run 零写、`record_task_outcome` 计数/摘要口径）、
+> `tests/test_task_history_partial.py`（`mark_task_counts(summary=...)` 覆盖与异常不掩盖）、
+> `tests/test_docker_scheduler.py`（严格守恒计数口径）、
+> `tests/test_migrations_latest_schema.py`（v83 列断言）。按 CI 严格模式要求在此登记。
 
 > **2026-12-02 增量（Win B0.6 网络底座，feat(gui)，v0.252.0）**：新增 **8 个测试文件**——
 > `tests/unit/core/test_network_errors.py`（错误分类表 + 与下载链 reason 口径对齐）、

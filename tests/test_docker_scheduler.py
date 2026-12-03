@@ -207,10 +207,12 @@ class TestNameBackfillJob(unittest.TestCase):
             _backfill_validity_names()
         status = get_task_status("validity_name_backfill")
         self.assertEqual(status["last_run_status"], "partial")
+        # v0.261.0 口径：succeeded=found、failed=failed、skipped=missing（严格守恒）
         self.assertEqual(
             status["last_counts"],
             {"processed": 5, "succeeded": 3, "failed": 1, "skipped": 1},
         )
+        self.assertIn("补名 3", status["last_summary"])
         self.assertEqual(mock_write.call_args.kwargs["trigger"], "cron")
 
     @patch("pilotstd.core.task_history.write_execution_record")

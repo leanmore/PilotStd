@@ -1,4 +1,4 @@
-# 模块：项目/核心—有效性标准名称静默回填（L2 实时查询补齐）
+# 模块：项目/核心—有效性标准名称静默回填（L2 实时查询 + 轮转补齐）
 """`standard_validity.std_name` 的静默 L2 名称回填器。
 
 背景（2026-12-03，生产实测）
@@ -7,22 +7,35 @@
 `download_queue` / `standards` 四源均无名称（v82 迁移只能补四源）。既有检查轮次按
 `validity.check_ratio` 抽样，这 146 行里很多不会进入检查窗口 ⇒ `std_name` 长期为空。
 
-本模块补最后一跳：按 `last_checked_at` 从旧到新取空名行，用与
+本模块补最后一跳：按「上次尝试时间」轮转取空名行，用与
 `ValidityChecker._check_l2` **同一口径**的 `query_engine.query_standards(...)` 实时查询，
 命中即调 `validity_checker_support.write_std_name()` 补写（只填空、不覆盖人工名称）。
+
+轮转（v83，2026-12-03 生产实证修复）
+----------------------------------
+v0.259.0 生产连续三轮 `processed_count=50, succeeded_count=0, failed_count=0,
+skipped_count=50`、`summary="处理 50 条，全部成功"`、约 7 分钟/轮——选行只按
+`last_checked_at ASC NULLS FIRST, created_at ASC`，而**只有查到名称才会让行出队**：
+队头 50 条（多为 2026-07 创建、`last_checked_at=NULL` 的旧行）L2 查不到名称 ⇒ 每轮重复
+处理同一批，364 条空名行被永久饿死。修复：v83 增 `name_backfill_attempted_at`，选行改为
+「从未尝试优先 → 按 attempted_at 最久优先重试」（`... ORDER BY name_backfill_attempted_at
+ASC NULLS FIRST, last_checked_at ASC NULLS FIRST, created_at ASC`），且**每条尝试后都推进**
+该时间戳（无论 found/missing/failed/不可解析），因此第二轮必然选到不同的下一批；一个完整
+循环（364 条按 50/轮 ≈ 8 轮 ≈ 2 天）走完后才进入重试轮。
 
 边界（用户已拍板：自动 L2 轮询补齐；抓不到保留「（名称未获取）」）
 -----------------------------------------------------------------
 - **只补名**：不改 `status` / `next_check_at` / 计数，不做替代标准入库等副作用；
 - **静默**：不发任何通知事件；失败只记系统日志并降级，展示端继续显示「（名称未获取）」；
 - **不中断**：单条解析/查询异常只计数，整体有总预算超时保护，剩余行下一轮继续；
-- **幂等**：写成功后 `std_name` 非空，下一轮自然从选取集合中出队。
+- **轮转幂等**：补名成功 → `std_name` 非空出队；查不到的行走队尾，循环一圈后再试。
 """
 
 from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 from .std_utils import parse_std_number
@@ -31,14 +44,25 @@ from .validity_checker_support import row_get, write_std_name
 logger = logging.getLogger(__name__)
 
 _TABLE = "standard_validity"
-# 选取空名行：最久未检查/从未检查优先；`created_at` 作稳定次序。
-# 写成功即非空出队；仍为空的行（不可解析/查询无名称）下一轮继续尝试。
-_SELECT_SQL = (
-    f"SELECT standard_number FROM {_TABLE}"
-    " WHERE COALESCE(std_name,'')=''"
+# 轮转选行分两阶段（v83，2026-12-03 生产实证修复）：
+# ① **首轮尝试**：只选 `name_backfill_attempted_at IS NULL` 的行（一个循环内不重复查询）；
+# ② **重试轮**：全部行都尝试过一轮后，按 attempted_at 最久优先重试（NULLS FIRST 兜底）。
+# 这样 364 条空名行先 50/轮各试一次（≈8 轮≈2 天），再进入重试循环，队头不再永久饥饿。
+_SELECT_FIRST_SQL = (
+    f"SELECT id, standard_number FROM {_TABLE}"
+    " WHERE COALESCE(std_name,'')='' AND name_backfill_attempted_at IS NULL"
     " ORDER BY last_checked_at ASC NULLS FIRST, created_at ASC"
     " LIMIT ?"
 )
+_SELECT_RETRY_SQL = (
+    f"SELECT id, standard_number FROM {_TABLE}"
+    " WHERE COALESCE(std_name,'')=''"
+    " ORDER BY name_backfill_attempted_at ASC NULLS FIRST,"
+    " last_checked_at ASC NULLS FIRST, created_at ASC"
+    " LIMIT ?"
+)
+# 每条尝试后推进轮转时间戳（按 id 精确更新本批 selected 行，不动其它行）。
+_ATTEMPTED_UPDATE_SQL = f"UPDATE {_TABLE} SET name_backfill_attempted_at=? WHERE id=?"
 _COUNT_EMPTY_SQL = f"SELECT COUNT(*) AS cnt FROM {_TABLE} WHERE COALESCE(std_name,'')=''"
 _DEFAULT_TIMEOUT_SECONDS = 900.0
 _MAX_SAMPLES = 10
@@ -93,6 +117,7 @@ def _new_stats(dry_run: bool, samples: list[dict[str, str]]) -> dict[str, Any]:
         "found": 0,
         "missing": 0,
         "failed": 0,
+        "attempted": 0,
         "remaining": None,
         "selected": 0,
         "timed_out": False,
@@ -158,13 +183,47 @@ def _apply_row_outcome(
     _append_sample(samples, standard_number, name, outcome)
 
 
+def _now_iso() -> str:
+    """当前 UTC 时间（ISO 8601 带时区偏移），写入 `name_backfill_attempted_at`。"""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _select_batch(db: Any, limit: int) -> list[dict[str, Any]]:
+    """选本轮批次：优先「从未尝试」的行；一个循环全部试过后才进入重试轮。"""
+    rows: list[dict[str, Any]] = db.fetchall(_SELECT_FIRST_SQL, (limit,))
+    if rows:
+        return rows
+    retry_rows: list[dict[str, Any]] = db.fetchall(_SELECT_RETRY_SQL, (limit,))
+    return retry_rows
+
+
+def _flush_attempts(db: Any, attempted_ids: list[int], dry_run: bool) -> int:
+    """批量推进本轮已尝试行的轮转时间戳（单次 `executemany` = 同一事务）。
+
+    - `dry_run=True` 或没有已尝试行 ⇒ 不写库、返回 0（dry-run 只读边界）；
+    - 只更新本批 selected 的 id，不动其它行（超时未处理的行保持 NULL，下一轮仍优先）；
+    - 写失败降级为 WARNING（下一轮会重复本轮批次，但不会把整轮结果丢弃）。
+    """
+    if dry_run or not attempted_ids:
+        return 0
+    attempted_at = _now_iso()
+    try:
+        db.executemany(_ATTEMPTED_UPDATE_SQL, [(attempted_at, row_id) for row_id in attempted_ids])
+    except Exception as exc:  # noqa: BLE001 — 轮转时间戳写失败不阻断已完成的补名
+        # i18n-allow: 内部日志
+        logger.warning("名称回填: 推进 name_backfill_attempted_at 失败（轮转可能退化）: %s", exc)
+        return 0
+    return len(attempted_ids)
+
+
 def _log_summary(stats: dict[str, Any], samples: list[dict[str, str]]) -> None:
-    """只打一条汇总（不逐条刷屏）：找到/缺失/失败/剩余 + 前几条样本。"""
+    """只打一条汇总（不逐条刷屏）：找到/缺失/失败/尝试/剩余 + 前几条样本。"""
     logger.info(  # i18n-allow: 内部日志
-        "有效性名称回填完成: selected=%d checked=%d found=%d missing=%d failed=%d"
+        "有效性名称回填完成: selected=%d checked=%d attempted=%d found=%d missing=%d failed=%d"
         " remaining=%s timed_out=%s dry_run=%s elapsed_ms=%d samples=%s",
         stats["selected"],
         stats["checked"],
+        stats["attempted"],
         stats["found"],
         stats["missing"],
         stats["failed"],
@@ -186,11 +245,15 @@ def backfill_missing_names(
 ) -> dict[str, Any]:
     """执行一轮静默名称回填，返回统计 `{checked, found, missing, failed, ...}`。
 
-    - 选行：空名行按 `last_checked_at` 升序（`NULLS FIRST`）取 `limit` 条，最多处理一轮；
+    - 选行：先取 `name_backfill_attempted_at IS NULL` 的空名行（按 `last_checked_at` /
+      `created_at` 升序，`NULLS FIRST`）；全部行都尝试过一轮后才按 `attempted_at` 最久优先
+      重试（`ORDER BY name_backfill_attempted_at ASC NULLS FIRST, last_checked_at ASC
+      NULLS FIRST, created_at ASC`）。每条尝试后推进 `attempted_at`，因此下一轮选不同批次；
     - 单条：`parse_std_number` 校验 → `query_engine.query_standards(...)` 取名称 →
       非空且非 `dry_run` 时 `write_std_name`（只填空白，不覆盖已有名称）；
-    - 预算：`timeout_seconds > 0` 时总耗时到达预算即停止，返回 `timed_out=True`；
-    - `dry_run=True` 仍会查询但不写库（供运维先看命中率）；
+    - 预算：`timeout_seconds > 0` 时总耗时到达预算即停止，返回 `timed_out=True`
+      （未处理的行**不推进** attempted_at，下一轮仍优先）；
+    - `dry_run=True` 仍会查询但不写库（既不写 `std_name` 也不推进 attempted_at）；
     - 不发通知、不改状态；`query_engine` 为空时直接返回 `skipped="no_query_engine"`。
     """
     started = time.monotonic()
@@ -198,40 +261,72 @@ def backfill_missing_names(
     stats = _new_stats(dry_run, samples)
     if query_engine is None:
         return _skip_without_engine(db, stats, started)
-    rows = db.fetchall(_SELECT_SQL, (max(0, int(limit)),))
+    rows = _select_batch(db, max(0, int(limit)))
     stats["selected"] = len(rows)
-    for row in rows:
-        if timeout_seconds > 0 and time.monotonic() - started >= timeout_seconds:
-            stats["timed_out"] = True
-            break
-        standard_number = str(row_get(row, "standard_number") or "").strip()
-        if not standard_number:
-            continue
-        stats["checked"] += 1
-        outcome, name = _backfill_one_row(db, query_engine, standard_number, dry_run)
-        _apply_row_outcome(stats, samples, standard_number, outcome, name)
-        _pause(batch_interval)
+    attempted_ids: list[int] = []
+    try:
+        for row in rows:
+            if timeout_seconds > 0 and time.monotonic() - started >= timeout_seconds:
+                stats["timed_out"] = True
+                break
+            row_id = row_get(row, "id")
+            if row_id is not None:
+                attempted_ids.append(int(row_id))
+            standard_number = str(row_get(row, "standard_number") or "").strip()
+            if not standard_number:
+                # 空标准号无法解析/查询，同样推进 attempted_at，避免永久占据队头
+                continue
+            stats["checked"] += 1
+            outcome, name = _backfill_one_row(db, query_engine, standard_number, dry_run)
+            _apply_row_outcome(stats, samples, standard_number, outcome, name)
+            _pause(batch_interval)
+    finally:
+        # 批量推进放在 finally：超时/异常中断时，已尝试的行也正常换批
+        stats["attempted"] = _flush_attempts(db, attempted_ids, dry_run)
     stats["remaining"] = _count_empty(db)
     stats["elapsed_ms"] = int((time.monotonic() - started) * 1000)
     _log_summary(stats, samples)
     return stats
 
 
+def _summary_text(stats: dict[str, Any]) -> str:
+    """生成任务历史的可读摘要（模板在三语词典 `task_run.summary.name_backfill`）。"""
+    from ..i18n import t
+
+    remaining = stats.get("remaining")
+    return t("task_run.summary.name_backfill").format(
+        processed=int(stats.get("checked", 0) or 0),
+        found=int(stats.get("found", 0) or 0),
+        missing=int(stats.get("missing", 0) or 0),
+        failed=int(stats.get("failed", 0) or 0),
+        remaining="-" if remaining is None else int(remaining),
+    )
+
+
 def record_task_outcome(stats: dict[str, Any]) -> None:
     """把一轮统计写入任务历史上下文（**只允许在 `observe_task_run` 块内调用**）。
 
-    调度器负责包裹观测上下文；本函数只做「跳过标记 + 计数」，避免把任务历史的
+    调度器负责包裹观测上下文；本函数只做「跳过标记 + 计数 + 摘要」，避免把任务历史的
     写入口径散落在调度器里。手动入口（运维直接调 `backfill_missing_names`）不经过这里。
+
+    计数口径（v0.261.0 起，消除「全部成功」误导）：
+    - `succeeded = found`（真正补到名称的行）；
+    - `failed = failed`（解析/查询异常行，框架据此判定 `partial`）；
+    - `skipped = missing`（L2 无名称）；**严格守恒**：`processed == succeeded + failed + skipped`，
+      与摘要「补名 X / 无名称 Y / 失败 Z / 剩余 N」一一对应。
     """
     from .task_status import mark_task_counts, mark_task_skipped
 
     if stats.get("skipped"):
         mark_task_skipped(str(stats.get("skipped")))
+    missing = int(stats.get("missing", 0) or 0)
+    failed = int(stats.get("failed", 0) or 0)
     mark_task_counts(
         processed=int(stats.get("checked", 0) or 0),
         succeeded=int(stats.get("found", 0) or 0),
-        failed=int(stats.get("failed", 0) or 0),
-        skipped=int(stats.get("missing", 0) or 0),
+        failed=failed,
+        skipped=missing,
+        summary=_summary_text(stats),
     )
 
 
@@ -252,6 +347,7 @@ def run_scheduled_backfill(db: Any = None, query_engine: Any = None, config: Any
             "found": 0,
             "missing": 0,
             "failed": 0,
+            "attempted": 0,
             "elapsed_ms": 0,
             "dry_run": False,
             "samples": [],

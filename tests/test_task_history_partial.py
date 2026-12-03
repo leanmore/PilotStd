@@ -200,6 +200,51 @@ class TestStatusMatrix:
         assert row["status"] == "partial"
         assert row["trigger"] == "manual"
 
+    def test_explicit_summary_overrides_auto_summary(self, db: Database) -> None:
+        """任务自带摘要口径（如名称回填「补名/无名称/失败/剩余」）时覆盖自动模板。"""
+        summary = "处理 50 条：补名 0 / 无名称 50 / 失败 0 / 剩余 364"
+
+        @capture_task_error("validity_name_backfill")
+        def job():
+            mark_task_counts(processed=50, succeeded=0, failed=0, skipped=50, summary=summary)
+
+        job()
+        row = _rows(db, "validity_name_backfill")[0]
+        assert row["summary"] == summary
+        assert row["status"] == "success"
+
+    def test_explicit_summary_does_not_leak_to_next_run(self, db: Database) -> None:
+        """显式摘要随观测上下文清空，不得串到同一线程的下一次任务。"""
+
+        @capture_task_error("name_backfill_second")
+        def job_with_summary():
+            mark_task_counts(processed=1, succeeded=1, summary="自定义摘要")
+
+        @capture_task_error("auto_scan")
+        def job_plain():
+            mark_task_counts(processed=2, succeeded=2)
+
+        job_with_summary()
+        job_plain()
+        assert _rows(db, "name_backfill_second")[0]["summary"] == "自定义摘要"
+        plain = _rows(db, "auto_scan")[0]
+        assert plain["summary"] != "自定义摘要"
+        assert plain["summary"].startswith("处理 2 条")  # i18n-allow: 摘要模板断言
+
+    def test_explicit_summary_does_not_mask_error(self, db: Database) -> None:
+        """显式摘要只在成功/部分成功采用：异常状态仍落标准错误摘要。"""
+
+        @capture_task_error("auto_backup")
+        def job():
+            mark_task_counts(processed=1, succeeded=1, summary="不应覆盖异常摘要")
+            raise RuntimeError("backup boom")
+
+        job()
+        row = _rows(db, "auto_backup")[0]
+        assert row["status"] == "error"
+        assert row["summary"] != "不应覆盖异常摘要"
+        assert row["summary"].startswith("执行异常")  # i18n-allow: 摘要模板断言
+
 
 # ── 原因分类 + 脱敏 ──────────────────────────────────────
 

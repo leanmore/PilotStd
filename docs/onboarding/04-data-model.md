@@ -42,6 +42,7 @@ erDiagram
         text last_status
         text last_changed_at
         text std_name
+        text name_backfill_attempted_at
         int check_count
     }
 
@@ -75,9 +76,9 @@ erDiagram
 
 ### 迁移链（2026-11-07 核实）
 
-- 当前 schema：**v81**（`pilotstd/core/db/_constants.py`）；
+- 当前 schema：**v83**（`pilotstd/core/db/_constants.py`）；
 - 迁移注册表：`MIGRATIONS: dict[int, Callable]`，启动时按版本执行；
-- 迁移模块：**37 个 `_migrate*.py`**，覆盖 v2→v81（v1 是初始 schema；另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）；
+- 迁移模块：**39 个 `_migrate*.py`**，覆盖 v2→v83（v1 是初始 schema；另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）；
 - 迁移源码受 P-106 约束：已执行迁移函数**不可改**，只能用新迁移修数据；
 - 最近迁移（v70 起）：
   - v70：`announcement_record.language`；
@@ -93,6 +94,7 @@ erDiagram
   - v80：建 `pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（逐条状态 D-01~D-06；本 lane 原编 v79，与 N-01 撞号后顺延）；
   - v81：`task_execution_history` 放宽 status CHECK（`partial`/`failed`）并补 `reason_code`/`summary`/四计数；`pipeline_runs` 补 `stage_metrics`/`outcome`/`finished_at`/`trigger`（任务链路指标 T-01/T-02；本 lane 原编 v80，与主线 `pipeline_items` 撞号后顺延）；
   - v82：`standard_validity` 补 `std_name TEXT NOT NULL DEFAULT ''` + 四源保守回填（只填空、不覆盖非空；有效性通知名称缺口，2026-12-02）。
+  - v83：`standard_validity` 补 `name_backfill_attempted_at TEXT`（可空、无默认、不回填）——名称回填轮转时间戳，修复「查不到名称的行每轮重复处理」的队头饥饿（2026-12-03）。
 
 **排查提示**：先看 `/api/health` 的 schema 版本；不要拿“本地迁移文件”推断线上已执行。迁移只在启动时跑，执行记录在 `_schema_version`。
 

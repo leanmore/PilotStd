@@ -40,6 +40,9 @@ _fail_var: ContextVar[Optional[str]] = ContextVar("task_fail_reason", default=No
 _partial_var: ContextVar[Optional[str]] = ContextVar("task_partial_reason", default=None)
 _counts_var: ContextVar[Optional[dict[str, int]]] = ContextVar("task_counts", default=None)
 _reason_var: ContextVar[Optional[str]] = ContextVar("task_reason_code", default=None)
+# 显式摘要覆盖（任务自带口径时用，如名称回填的「补名/无名称/失败/剩余」）；
+# 仅成功/部分成功状态采用，跳过/异常仍用 `build_summary` 的标准模板（不掩盖错误）。
+_summary_var: ContextVar[Optional[str]] = ContextVar("task_summary", default=None)
 
 # ── 内存缓存 ──────────────────────────────────────────────
 
@@ -131,12 +134,17 @@ def mark_task_counts(
     succeeded: Optional[int] = None,
     failed: Optional[int] = None,
     skipped: Optional[int] = None,
+    summary: Optional[str] = None,
 ) -> None:
     """回报本次执行的处理计数；有失败且有成功时装饰器自动落 `partial`。
 
     计数缺省项补 0，`processed` 缺省按其余三项之和推导（见 `task_reason.normalize_counts`）。
+    `summary` 可选：任务有专属口径时覆盖自动摘要（如名称回填的补名/无名称/失败/剩余）；
+    不传则行为与旧版完全一致（`build_summary` 按状态+计数生成）。
     """
     _counts_var.set(normalize_counts(processed, succeeded, failed, skipped))
+    if summary:
+        _summary_var.set(str(summary))
 
 
 # ── 内部助手 ──────────────────────────────────────────────
@@ -178,12 +186,15 @@ def _record(
     duration_ms = _elapsed_ms(began)
     counts = _counts_var.get()
     reason_code = _reason_var.get() or classify_failure(error_msg, status)
-    summary = build_summary(
-        status,
-        counts=counts,
-        error_message=error_msg,
-        skip_reason=error_msg if status == STATUS_SKIPPED else None,
-    )
+    summary = _summary_var.get()
+    if not summary or status in (STATUS_SKIPPED, STATUS_ERROR):
+        # 跳过/异常必须用标准模板，显式摘要不得掩盖真实错误
+        summary = build_summary(
+            status,
+            counts=counts,
+            error_message=error_msg,
+            skip_reason=error_msg if status == STATUS_SKIPPED else None,
+        )
     record_task_result(
         task_name,
         status,
@@ -254,12 +265,14 @@ def _push_observation_context() -> tuple[Any, ...]:
         _partial_var.set(None),
         _counts_var.set(None),
         _reason_var.set(None),
+        _summary_var.set(None),
     )
 
 
 def _pop_observation_context(tokens: tuple[Any, ...]) -> None:
     """退出观测作用域：按入栈逆序还原 ContextVar（嵌套安全）。"""
-    skip_token, fail_token, partial_token, counts_token, reason_token = tokens
+    skip_token, fail_token, partial_token, counts_token, reason_token, summary_token = tokens
+    _summary_var.reset(summary_token)
     _reason_var.reset(reason_token)
     _counts_var.reset(counts_token)
     _partial_var.reset(partial_token)

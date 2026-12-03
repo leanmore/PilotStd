@@ -1,5 +1,10 @@
 # tests/unit/core/test_validity_name_backfill.py
-"""有效性名称静默回填器单测（mock DB / mock 查询引擎，无网络、无真实库）。"""
+"""有效性名称静默回填器单测（mock DB / mock 查询引擎，无网络、无真实库）。
+
+v0.261.0 轮转修复后：选行 SQL 优先 `name_backfill_attempted_at`，每条尝试后批量推进；
+dry_run 既不写 `std_name` 也不推进 `attempted_at`。真实 SQLite 的轮转行为见
+`test_validity_name_backfill_rotation.py`。
+"""
 
 from __future__ import annotations
 
@@ -10,32 +15,49 @@ import pytest
 
 from pilotstd.core.validity_name_backfill import (
     backfill_missing_names,
+    record_task_outcome,
     run_scheduled_backfill,
 )
 
 
 class _FakeDB:
-    """最小 DB 替身：只实现回填器用到的选取/计数/写入三类调用。"""
+    """最小 DB 替身：只实现回填器用到的选取/计数/写名/推进轮转四类调用。"""
 
     def __init__(self, standard_numbers: list[str]) -> None:
-        self.names: dict[str, str] = {no: "" for no in standard_numbers}
+        self.rows: list[dict[str, Any]] = [
+            {"id": idx + 1, "standard_number": no, "std_name": "", "attempted_at": None}
+            for idx, no in enumerate(standard_numbers)
+        ]
         self.select_calls: list[tuple[str, tuple[Any, ...]]] = []
         self.updates: list[tuple[str, str]] = []
+        self.attempted: list[tuple[str, int]] = []
 
-    def fetchall(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, str]]:
+    def _row(self, standard_number: str) -> dict[str, Any]:
+        return next(row for row in self.rows if row["standard_number"] == standard_number)
+
+    def fetchall(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
         self.select_calls.append((sql, params))
         limit = int(params[0])
-        empty = [no for no, name in self.names.items() if not name]
-        return [{"standard_number": no} for no in empty[:limit]]
+        empty = [row for row in self.rows if not row["std_name"]]
+        # 两阶段选行替身：首轮只取 never-attempted，重试轮才取全部空名行
+        if "name_backfill_attempted_at IS NULL" in sql:
+            empty = [row for row in empty if row["attempted_at"] is None]
+        return [{"id": row["id"], "standard_number": row["standard_number"]} for row in empty[:limit]]
 
     def fetchone(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, int]:
         assert "COUNT(*)" in sql
-        return {"cnt": sum(1 for name in self.names.values() if not name)}
+        return {"cnt": sum(1 for row in self.rows if not row["std_name"])}
 
     def execute(self, sql: str, params: tuple[Any, ...] = ()) -> None:
         name, standard_number = str(params[0]), str(params[1])
         self.updates.append((standard_number, name))
-        self.names[standard_number] = name
+        self._row(standard_number)["std_name"] = name
+
+    def executemany(self, sql: str, seq: list[tuple[Any, ...]]) -> None:
+        assert "name_backfill_attempted_at" in sql
+        for attempted_at, row_id in seq:
+            self.attempted.append((str(attempted_at), int(row_id)))
+            next(row for row in self.rows if row["id"] == int(row_id))["attempted_at"] = attempted_at
 
 
 class _FakeQueryEngine:
@@ -82,16 +104,21 @@ def test_selects_empty_rows_with_limit_and_returns_stats() -> None:
     assert result["found"] == 1
     assert result["missing"] == 1
     assert result["failed"] == 0
+    assert result["attempted"] == 2
     assert result["remaining"] == 1
     assert result["dry_run"] is False
     assert result["elapsed_ms"] >= 0
     sql, params = db.select_calls[0]
-    assert "ORDER BY last_checked_at ASC NULLS FIRST" in sql
+    # 首轮只选从未尝试的行；重试轮才用 name_backfill_attempted_at 排序（见下个用例）
+    assert "name_backfill_attempted_at IS NULL" in sql
+    assert "last_checked_at ASC NULLS FIRST, created_at ASC" in sql
     assert "COALESCE(std_name,'')=''" in sql
     assert params == (10,)
-    assert db.names["GB/T 1234-2020"] == "标准甲"
-    assert db.names["GB 50017-2017"] == ""
+    assert db._row("GB/T 1234-2020")["std_name"] == "标准甲"
+    assert db._row("GB 50017-2017")["std_name"] == ""
     assert db.updates == [("GB/T 1234-2020", "标准甲")]
+    # 两条已尝试行都推进了轮转时间戳（含 missing 行）
+    assert [row_id for _ts, row_id in db.attempted] == [1, 2]
     assert [s["status"] for s in result["samples"]] == ["found", "missing"]
 
 
@@ -104,6 +131,7 @@ def test_limit_caps_selected_rows() -> None:
     assert result["selected"] == 2
     assert result["checked"] == 2
     assert len(engine.calls) == 2
+    assert result["attempted"] == 2
 
 
 def test_found_name_fallback_field_is_used() -> None:
@@ -130,6 +158,9 @@ def test_query_failure_counts_failed_without_write() -> None:
     assert result["found"] == 0
     assert db.updates == []
     assert result["samples"][0]["status"] == "query_failed"
+    # 失败也算一次尝试：推进 attempted_at，避免该行永久卡在队头
+    assert result["attempted"] == 1
+    assert db._row("GB/T 1234-2020")["attempted_at"] is not None
 
 
 def test_unparsable_number_counts_failed_without_query() -> None:
@@ -142,6 +173,8 @@ def test_unparsable_number_counts_failed_without_query() -> None:
     assert engine.calls == []
     assert db.updates == []
     assert result["samples"][0]["status"] == "unparsable"
+    assert result["attempted"] == 1
+    assert db._row(" 11120-2011")["attempted_at"] is not None
 
 
 def test_no_query_engine_skips_without_touching_rows() -> None:
@@ -163,8 +196,11 @@ def test_dry_run_queries_but_does_not_write() -> None:
 
     assert result["found"] == 1
     assert result["dry_run"] is True
+    assert result["attempted"] == 0, "dry_run 不得推进轮转时间戳"
     assert db.updates == []
-    assert db.names["GB/T 1234-2020"] == ""
+    assert db.attempted == []
+    assert db._row("GB/T 1234-2020")["std_name"] == ""
+    assert db._row("GB/T 1234-2020")["attempted_at"] is None
 
 
 def test_second_run_does_not_reprocess_filled_rows() -> None:
@@ -179,6 +215,10 @@ def test_second_run_does_not_reprocess_filled_rows() -> None:
     assert second["selected"] == 1, "已补名行必须从下一轮选取集合中出队"
     assert second["checked"] == 1
     assert len(db.updates) == 1
+    # 全部行尝试过一轮后进入重试轮：按 attempted_at 最久优先（NULLS FIRST 兜底）
+    retry_sql = db.select_calls[-1][0]
+    assert "ORDER BY name_backfill_attempted_at ASC NULLS FIRST," in retry_sql
+    assert "last_checked_at ASC NULLS FIRST, created_at ASC" in retry_sql
 
 
 def test_single_row_query_exception_does_not_abort_batch() -> None:
@@ -193,10 +233,10 @@ def test_single_row_query_exception_does_not_abort_batch() -> None:
 
 
 def test_total_timeout_stops_remaining_rows(monkeypatch: pytest.MonkeyPatch) -> None:
-    """总预算到达后停止处理，未处理行留待下一轮（返回 timed_out）。"""
+    """总预算到达后停止处理，未处理行留待下一轮（返回 timed_out，且不推进其 attempted_at）。"""
     db = _FakeDB(["GB/T 1-2020", "GB/T 2-2020"])
     engine = _FakeQueryEngine()
-    ticks = iter([0.0, 0.0, 100.0, 100.0])
+    ticks = iter([0.0, 0.0, 100.0, 100.0, 100.0])
 
     fake_time = types.SimpleNamespace(
         monotonic=lambda: next(ticks),
@@ -209,6 +249,7 @@ def test_total_timeout_stops_remaining_rows(monkeypatch: pytest.MonkeyPatch) -> 
     assert result["timed_out"] is True
     assert result["checked"] == 1, "预算耗尽后不得再处理后续行"
     assert len(engine.calls) == 1
+    assert result["attempted"] == 1, "只推进已尝试行，未处理行保持 NULL"
 
 
 def test_run_scheduled_backfill_disabled_returns_skipped() -> None:
@@ -218,6 +259,7 @@ def test_run_scheduled_backfill_disabled_returns_skipped() -> None:
 
     assert result["skipped"] == "disabled"
     assert result["checked"] == 0
+    assert result["attempted"] == 0
 
 
 def test_run_scheduled_backfill_reads_limit_from_config() -> None:
@@ -242,6 +284,63 @@ def test_run_scheduled_backfill_without_engine_skips() -> None:
     result = run_scheduled_backfill(db=None, query_engine=None, config=_FakeConfig({}))
 
     assert result["skipped"] == "no_query_engine"
+
+
+def test_record_task_outcome_maps_counts_and_summary(monkeypatch: pytest.MonkeyPatch) -> None:
+    """任务历史口径：succeeded=found、failed=failed、skipped=missing（严格守恒），摘要用新格式。"""
+    import pilotstd.core.task_status as task_status
+
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(task_status, "mark_task_counts", lambda **kwargs: captured.update(kwargs))
+    monkeypatch.setattr(task_status, "mark_task_skipped", lambda reason: captured.update(skip=reason))
+
+    stats = {
+        "checked": 50,
+        "found": 3,
+        "missing": 45,
+        "failed": 2,
+        "remaining": 364,
+        "skipped": "",
+    }
+    record_task_outcome(stats)
+
+    assert captured["processed"] == 50
+    assert captured["succeeded"] == 3
+    assert captured["failed"] == 2
+    assert captured["skipped"] == 45, "skipped 只含无名称，不含失败（严格守恒）"
+    assert captured["processed"] == captured["succeeded"] + captured["failed"] + captured["skipped"]
+    assert captured["summary"] == "处理 50 条：补名 3 / 无名称 45 / 失败 2 / 剩余 364"
+    assert "skip" not in captured
+
+
+def test_record_task_outcome_zero_found_is_conserved(monkeypatch: pytest.MonkeyPatch) -> None:
+    """生产主场景（50 条全部无名称）也必须守恒：0 + 0 + 50 = 50。"""
+    import pilotstd.core.task_status as task_status
+
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(task_status, "mark_task_counts", lambda **kwargs: captured.update(kwargs))
+    monkeypatch.setattr(task_status, "mark_task_skipped", lambda reason: captured.update(skip=reason))
+
+    record_task_outcome({"checked": 50, "found": 0, "missing": 50, "failed": 0, "remaining": 364})
+
+    assert captured["succeeded"] == 0
+    assert captured["failed"] == 0
+    assert captured["skipped"] == 50
+    assert captured["processed"] == 50
+    assert captured["summary"] == "处理 50 条：补名 0 / 无名称 50 / 失败 0 / 剩余 364"
+
+
+def test_record_task_outcome_keeps_skipped_reason_for_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    import pilotstd.core.task_status as task_status
+
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(task_status, "mark_task_counts", lambda **kwargs: captured.update(kwargs))
+    monkeypatch.setattr(task_status, "mark_task_skipped", lambda reason: captured.update(skip=reason))
+
+    record_task_outcome({"skipped": "disabled", "checked": 0, "found": 0, "missing": 0, "failed": 0})
+
+    assert captured["skip"] == "disabled"
+    assert captured["skipped"] == 0
 
 
 def test_module_has_no_notification_imports() -> None:

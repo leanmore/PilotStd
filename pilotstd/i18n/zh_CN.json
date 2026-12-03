@@ -900,6 +900,7 @@
   "task_run.summary.failed": "处理 {processed} 条：失败 {failed}",
   "task_run.summary.skipped": "本次执行被跳过：{reason}",
   "task_run.summary.error": "执行异常：{detail}",
+  "task_run.summary.name_backfill": "处理 {processed} 条：补名 {found} / 无名称 {missing} / 失败 {failed} / 剩余 {remaining}",
   "task_hint_failed": "看明细里的原因，必要时重试",
   "task_hint_cancelled": "已放弃，需要的话重新执行",
   "task_detail_summary": "{business} · {status} · {result} · {time}",
