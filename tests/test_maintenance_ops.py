@@ -170,7 +170,9 @@ def _build_93_sample(db: Database, tmp_path: Path) -> dict[str, Any]:
 # ── 注册表契约 ───────────────────────────────────────────────
 def test_registry_contains_only_batch_ops_with_contract_fields() -> None:
     ops = {op.op_id: op for op in maintenance_ops.list_ops()}
-    assert set(ops) == {"data_repair"}, "本批只暴露 data_repair，框架可扩展但不滥开"
+    assert set(ops) == {"data_repair", "pending_resolve_local"}, (
+        "注册表只暴露本批两个 op：data_repair（既有）+ pending_resolve_local（0.259.0 安全子集核销）"
+    )
     op = ops["data_repair"]
     assert op.mutates_db is True
     assert op.backup_required is True

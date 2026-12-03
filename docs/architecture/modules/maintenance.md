@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py` |
+| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py` |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
 | 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、离线薄壳 `scripts/ops/data_reconcile_repair.py` |
-| 状态 | 活跃（v0.236.0 首批） |
+| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`） |
 
 > **为什么存在**：0.234 的离线修复脚本只能在容器内执行（`python scripts/ops/data_reconcile_repair.py`）。
 > 运维方没有 NAS 的 Docker/SSH 通道时**无法 apply**，而生产已确认有 93 项可修漂移
@@ -34,8 +34,9 @@
 - `apply_fn(db_path, plan, timeout_seconds, user_id, audit_resource) -> dict`：
   单事务应用 + 同事务域审计，返回 `{applied_rows, audit_log_id}`。
 
-扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。**本批只注册
-`data_repair` 一个 op**——最小暴露面，框架可扩展。
+扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前注册两个 op：
+`data_repair`（0.236.0）与 `pending_resolve_local`（0.259.0，实现拆到
+`pilotstd/monitor/pending_resolve.py` 守 G-010）。框架与两个 op 相互独立，新增 op 不改既有 op 行为。
 
 ### 本批 op：data_repair
 
@@ -48,6 +49,66 @@
 3. `announcement_matched_without_file`：**只观察不修复**（需人工确认索引行为何消失）。
 
 硬约束：**不删除任何行、不改 `status`、不动 `file_index`**；只做"改指到已存在对象"。
+
+### v0.259.0 新 op：pending_resolve_local（待确认安全子集核销）
+
+生产实证（`docs/ops/2026-12-03-pending-drift-inventory.md`）：`pending_lookup` 811 行 pending
+中 719 行读侧 `in_local_index=true`，但**不能整批核销**——多数是「本地是旧版 / 待确认是新版」
+而非重复。本 op 只核销**安全子集**：`same_year_part_same` + `local_newer`，再排除
+`reason IN ('file_missing','archive_conflict')`（生产预期 **391** 条）。实现在
+`pilotstd/monitor/pending_resolve.py`（`data_repair` 的同构拆分：计划/应用/哈希/超时看门狗）。
+
+**契约字段**：`op_id=pending_resolve_local`、`mutates_db=true`、`backup_required=true`、
+`dry_run_supported=true`、`risk_level=medium`、`timeout_seconds=120`、
+`categories=("same_year_part_same","local_newer")`。
+
+**安全判据（不得第三套归一化）**：
+
+1. 标准号键 `(归一化代号, 编号)` 直接复用 `reconcile_checks._announce_match_key`
+   ——与 `matcher._find_in_file_index` 写 `matched`、读侧 `in_local_index` 同口径；
+2. 索引键空间/行级 `(year, part)` 复用 `reconcile_checks._index_year_parts`
+   （`_index_match_keys` 的同一实现底座；`part=-1` 表示无分部）；
+3. 分类按优先级（命中即停）：
+
+| 分类 | 条件 | 动作 |
+|------|------|------|
+| `unparsable` | 标准号不可解析 / 键非法 | 排除（计数） |
+| `no_index_match` | 索引无同键行（`in_local_index=false`） | 排除（计数） |
+| `pending_year_unknown` | 待确认年份缺失（解析 year=0） | 排除（计数） |
+| `same_year_part_same` | 索引存在同年**且同分部** | **候选核销** |
+| `same_year_diff_part` | 索引存在同年但分部不同 | 排除，留人工 |
+| `local_newer` | 无同年、索引最大年份 > 待确认年份 | **候选核销** |
+| `local_older_pending_newer` | 无同年、索引最大年份 < 待确认年份 | **绝不核销**（核销=新版永不下载） |
+| `index_year_unknown` | 匹配键存在但索引行年份全缺失 | 排除（计数） |
+
+4. 原因排除：`file_missing` / `archive_conflict` 不核销（本地索引"有"不代表真的已入库）；
+   空 `reason` 归一为 `pending` 可纳入。
+
+**dry-run 计划结构**（确定性，按 `standard_number, id` 排序）：
+
+- `items[]`：`standard_number` / `name`（行内 `found_name→std_name→final_name`，仅展示）/
+  `category` / `reason`（归一后）/ `source_site`——**不含路径**；
+- `counts`：`planned_items`、`planned_updates`（= planned_items，一行一次 UPDATE）、`checked`
+  （pending 总数）、`by_category`、`by_reason`、`excluded.{by_category, by_reason,
+  local_older_pending_newer}`（后者显式计数）；
+- `plan_hash`：只哈希 `(id, standard_number, category)` 排序后的 JSON（sha256），同一数据多次
+  dry-run 稳定；数据一变即失效（409 `plan_stale`）。
+
+**apply 语义（全有或全无）**：
+
+- 框架先重算计划比对 `plan_hash`；进入事务 `BEGIN IMMEDIATE` 后**再用同一 `build_plan` 重算**
+  比对一次（防 dry-run→备份→事务之间的 TOCTOU）；
+- 任一行不再是 `pending`、或计划集合/分类不一致 → `PlanStaleError`（409 `plan_stale`）整体回滚，
+  **不采用"跳过并计数"**（避免"部分核销"这种不可回滚的中间态）；
+- `UPDATE pending_lookup SET status='resolved_local_index', resolved_at=? WHERE id=? AND status='pending'`
+  （**新状态机字符串**；不删行、不改 `reason`、不覆盖 `archive_conflict`/`file_missing` 行）；
+- 域审计 `audit_logs`（action=`PENDING_RESOLVE_LOCAL`）与 UPDATE 同事务，detail 只放
+  `plan_hash` / `counts`（by_category 等），不落标准号清单或路径；
+- 返回 `applied_rows` + `audit_log_id`；应用后重新计划应为 0（幂等收敛）。
+
+**回滚**：行保留且状态是新字符串，一条 SQL 即可逆：
+`UPDATE pending_lookup SET status='pending', resolved_at='' WHERE status='resolved_local_index'`
+（维护窗口内单事务 + 审计；见运行手册 §5）。
 
 ## 二、安全包络（6 层）
 
@@ -145,8 +206,9 @@ POST /api/maintenance/ops/{op_id}/apply  {plan_token, confirm:true}
 ## 五、观测
 
 - **审计**（`audit_logs`）：`MAINTENANCE_OP_APPLY`（`outcome` = `applied` / `noop`）、
-  `MAINTENANCE_OP_APPLY_FAILED`（`error_code`）；域审计 `DATA_RECONCILE_REPAIR`
-  （detail 含完整计划，是回滚依据）。
+  `MAINTENANCE_OP_APPLY_FAILED`（`error_code`）；域审计按 op 区分——`data_repair` 为
+  `DATA_RECONCILE_REPAIR`（detail 含完整计划，是回滚依据），`pending_resolve_local` 为
+  `PENDING_RESOLVE_LOCAL`（detail 只含 `plan_hash` 与计数分类，不含标准号清单）。
 - **任务执行历史**（`task_execution_history`）：`maintenance_op_dry_run` /
   `maintenance_op_apply`，`trigger=manual`，status `success` / `error`，`error_message` 由
   `task_history` 统一截断到 1000 字符；`/monitor/tasks` 可见（任务名已登记三语映射）。
@@ -193,8 +255,10 @@ POST /api/maintenance/ops/{op_id}/apply  {plan_token, confirm:true}
    恢复；**先停写（维护窗口）**，再 `sqlite3 <db> ".restore '<backup>'"` 或停容器替换文件；
    WAL 模式下必须连 `-wal`/`-shm` 一起处理。逐步操作见
    `docs/ops/2026-11-30-maintenance-ops-runbook.md`。
-4. **只回退单行**：按域审计 detail 的 `plans[].updates[]`（`old`/`new`/`row_id`）逐条反向 UPDATE，
-   仍走单事务 + 审计。
+4. **只回退单行**：`data_repair` 按域审计 detail 的 `plans[].updates[]`（`old`/`new`/`row_id`）
+   逐条反向 UPDATE，仍走单事务 + 审计；`pending_resolve_local` 因保留原行，直接
+   `UPDATE pending_lookup SET status='pending', resolved_at='' WHERE id=?` 单行回滚（或按
+   `status='resolved_local_index'` 整批回滚）。
 
 ## 八、遗留风险与后续扩展点
 
@@ -206,6 +270,9 @@ POST /api/maintenance/ops/{op_id}/apply  {plan_token, confirm:true}
 | 备份文件**不自动清理** | 每次 apply 一个 `.bak`，与既有备份目录同策略 | 复用 `backup_retention` 清理规则（需评估是否纳入） |
 | dry-run 观察项依赖时间窗口 | `announcement_matched_without_file` 用 30 天窗口/5000 行上限，与周巡检同口径 | 保持同源，改口径时同批改两处 |
 | `data_repair` 的匹配规则仍是启发式 | 唯一候选才改指；无候选/多候选进 `unresolved` | 新类别按同一 contract 注册新 op，不动本 op |
+| `pending_resolve_local` 的分类依赖"索引年份/分部" | 索引行年份为空 → `index_year_unknown` 排除；分部号命名差异（`GB 4053.3` vs `GB 4053`）按不同分部处理（保守） | 若生产后续确认分部命名口径，改 `_classify_year_part` 并同批改文档 |
+| 核销后 pending 行保留在新状态 | 消费侧（`GET /api/pending`、Win/Web 卡片）只查 `status='pending'`，新状态自然不展示；**是否在维护页展示 `resolved_local_index` 属于后续 UI 需求** | 需要审计视图时经只读 API 暴露，不在本 op 内改 UI |
+| `local_newer` 仍是启发式（本地有更新版本 ≠ 待确认那版已入库） | 生产 11 条中 7 条进入安全子集；用户批准仅核销安全子集并抽样复核 | 后续可要求「另存原始 pending 快照」或人工抽查后再核销 |
 
 **后续候选 op**（不在本批）：`vacuum_db`（已有 `/api/monitor/db-health/vacuum`）、
 `backfill_missing_index`（需下载链配合，默认只观察）、`notification_log_purge`（已有 cron）。

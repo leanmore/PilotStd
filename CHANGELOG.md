@@ -1,4 +1,58 @@
 # CHANGELOG
+## v0.259.0 (2026-12-03)
+
+待确认「本地已有」**安全子集核销**维护 op：生产 811 行 pending 中 719 行 `in_local_index=true`，
+但多数是「本地是旧版 / 待确认是未下载的新版」，**不能整批核销**。新增受控维护 op
+`pending_resolve_local`，只把安全子集（`same_year_part_same` + `local_newer`，排除
+`file_missing`/`archive_conflict`，生产预期 **391** 条）从 `pending` 改为新状态
+`resolved_local_index`；不删行、不改 `reason`、可一条 SQL 回滚。API/前端零改动（通用端点自动暴露），
+不改 schema/迁移，不改既有 `data_repair` 行为。
+
+### Added
+- **feat(monitor) 待确认安全子集核销核心**：新增 `pilotstd/monitor/pending_resolve.py`——
+  `build_plan(conn)` 读取 `pending_lookup WHERE status='pending'` 与 `file_index(logical_code,number,
+  year,part)`，键判据复用 `reconcile_checks._announce_match_key`、行级年份/分部复用新增
+  `reconcile_checks._index_year_parts`（`_index_match_keys` 改为其同一实现底座，行为不变）。
+  分类优先级：`unparsable`/`no_index_match`/`pending_year_unknown`（排除）→
+  `same_year_part_same`（候选）/`same_year_diff_part`（排除）→ `local_newer`（候选）/
+  `local_older_pending_newer`（**绝不核销**）→ `index_year_unknown`（排除）；
+  再排除 `reason IN ('file_missing','archive_conflict')`（空 reason 归一 `pending` 可纳入）。
+  计划确定性（按 `standard_number,id` 排序），`plan_hash` 只哈希 `(id, standard_number, category)`；
+  `counts` 含 `planned_items/planned_updates/checked/by_category/by_reason/excluded.{by_category,
+  by_reason, local_older_pending_newer}`。
+- **feat(monitor) 单事务 apply（全有或全无）**：`BEGIN IMMEDIATE` 内用同一 `build_plan` 重算并
+  比对 `plan_hash`（防 dry-run→备份→事务的 TOCTOU），不一致 `PlanStaleError` 整体回滚；
+  `UPDATE pending_lookup SET status='resolved_local_index', resolved_at=? WHERE id=? AND
+  status='pending'`（逐行 `rowcount==1` 校验），域审计 `PENDING_RESOLVE_LOCAL` 与 UPDATE 同事务，
+  detail 只放 plan_hash/计数分类，不落标准号清单/路径。超时 120s（复用连接与进度看门狗）。
+- **feat(monitor) 注册维护操作**：`maintenance_ops.py` 注册 `pending_resolve_local`
+  （`mutates_db=True` / `backup_required=True` / `dry_run_supported=True` / `risk=medium` /
+  `timeout=120` / `categories=("same_year_part_same","local_newer")`）；实现拆模块守 G-010
+  （`maintenance_ops.py` 391→395 有效行）。`GET /api/maintenance/ops` 与 dry-run/apply 通用端点
+  自动暴露，无需改路由/前端。
+
+### Tests
+- 新增 `tests/test_pending_resolve_ops.py`（11 例）：注册可见性；6 类分类只选中安全子集；
+  `file_missing`/`archive_conflict` 原因排除；4 条 `local_older_pending_newer` 永不进计划且显式
+  计数；`plan_hash` 稳定 + items 排序 + 公开视图无路径；dry-run 只读；apply 只改计划内行并落
+  `resolved_local_index`/`resolved_at`；域审计（同事务、无业务明细）+ 包络审计；幂等收敛；
+  dry-run 后新候选 → 409 `plan_stale` 整体拒绝；事务内二次校验不一致 → 回滚（全有或全无）；
+  空计划不备份不审计。
+- `tests/test_maintenance_ops.py` 注册表快照更新为 `{data_repair, pending_resolve_local}`；
+  `tests/test_api_maintenance_ops.py` 新增 2 例（列表端点自动暴露 + 通用 dry-run 签发 `plan_token`）。
+- 相关后端回归 + `bash scripts/check_all.sh --fast --guards --local`、`--ci` 全绿；ruff/mypy 零错误。
+
+### Docs
+- `docs/architecture/modules/maintenance.md`：模块路径补 `pending_resolve.py`；新增
+  「v0.259.0 新 op：pending_resolve_local」契约/安全判据/分类表/计划结构/apply 语义/新状态
+  `resolved_local_index`；审计与回滚章节补新 action 与一条 SQL 回滚。
+- `docs/ops/2026-12-03-pending-resolve-local-runbook.md`（新）：dry-run 预期计数（391/分类/排除）、
+  apply（备份+审计）、状态分布与周巡检验证、错误码、回滚 SQL、安全注意事项。
+- `docs/onboarding/08-known-boundaries.md`：新增「待确认安全子集核销边界」（只核销安全子集、
+  4 条禁核销、不删行/不改 reason、可逆、新状态不展示属后续 UI 需求）。
+- `docs/onboarding/27-implementation-log.md`：新增 v0.259.0 实施记录（改动/测试/回滚）。
+- `docs/index.md`：登记新运行手册。
+
 ## v0.258.0 (2026-12-03)
 
 Win 发布包 **onefile → onedir + zip**：v0.257.1 用户反馈单文件版启动慢、易被 AV 拦截，且日志

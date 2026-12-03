@@ -120,3 +120,4 @@ B0~B5 批次拆分与"不做/暂缓"边界。
 | [ops/2026-12-02-pending-linkage-analysis.md](ops/2026-12-02-pending-linkage-analysis.md) | 数据关系图（写入/核销/关联表）、读侧富化字段契约、434 漂移分类与可复现 SQL、三种候选策略（展示标记 / 批量标记 / 人工确认）与推荐、卡片改前/改后、遗留风险（批量核销待批） | 待确认清单排查 / 卡片口径 / 数据治理排期 |
 | [plans/2026-12-02-pending-linkage-lane-analysis.md](plans/2026-12-02-pending-linkage-lane-analysis.md) | 本批任务包分析：问题归属、类别聚合、改动面/依赖、串并行、验收判据、门禁预检（G-010/012/013/031/047/052/055） | 评审 / 复盘 / 后续批次排期 |
 | [ops/2026-12-03-pending-drift-inventory.md](ops/2026-12-03-pending-drift-inventory.md) | 待确认「本地已有仍 pending」分类清单（v0.256 权威字段：719 漂移 / 安全子集 391；CSV 明细） | 数据核销审批 / 待确认治理 |
+| [ops/2026-12-03-pending-resolve-local-runbook.md](ops/2026-12-03-pending-resolve-local-runbook.md) | 维护 op pending_resolve_local 运行手册：契约/安全判据、dry-run 预期计数（391/分类/排除）、apply（备份+审计）、状态分布与周巡检验证、一条 SQL 回滚、错误码处置 | 生产 dry-run/apply 执行 / 回滚 / 交接 |

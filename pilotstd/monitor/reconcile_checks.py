@@ -229,16 +229,30 @@ def check_announce_unparsable(db: Any, settings: dict[str, Any], limit: int) -> 
     )
 
 
-def _index_match_keys(db: Any) -> set[tuple[str, int]]:
-    """索引匹配键空间：`{(归一化代号, 编号)}`（与 matcher 的 `_find_in_file_index` 同口径）。"""
-    rows = db.fetchall("SELECT logical_code, number FROM file_index")
-    keys: set[tuple[str, int]] = set()
+def _index_year_parts(db: Any) -> dict[tuple[str, int], list[tuple[int, int]]]:
+    """索引匹配键 → 该键在 `file_index` 的 `(year, part)` 列表（`part=-1` 表示无分部）。
+
+    与 `_index_match_keys` **同源同口径**：键仍由 `_norm_code` + `coerce_int` 构造
+    （即 matcher `_find_in_file_index` 写入 `matched` 的「归一化代号 + 编号」判据），
+    只是额外带回行级年份/分部——供待确认核销 op 判「同年/分部/新旧」。
+    **不改变组 4 的键空间语义**：`check_announce_missing_file` 仍只看键是否存在。
+    """
+    rows = db.fetchall("SELECT logical_code, number, year, part FROM file_index")
+    grouped: dict[tuple[str, int], list[tuple[int, int]]] = {}
     for row in rows:
         code = _norm_code(str(row.get("logical_code") or ""))
         number = coerce_int(row.get("number"), 0)
-        if code and number > 0:
-            keys.add((code, number))
-    return keys
+        if not code or number <= 0:
+            continue
+        year = coerce_int(row.get("year"), 0)
+        part = coerce_int(row.get("part"), -1)
+        grouped.setdefault((code, number), []).append((year, part))
+    return grouped
+
+
+def _index_match_keys(db: Any) -> set[tuple[str, int]]:
+    """索引匹配键空间：`{(归一化代号, 编号)}`（与 matcher 的 `_find_in_file_index` 同口径）。"""
+    return set(_index_year_parts(db))
 
 
 def check_announce_missing_file(db: Any, settings: dict[str, Any], limit: int) -> dict[str, Any]:
