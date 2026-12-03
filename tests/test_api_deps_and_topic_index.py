@@ -6,7 +6,7 @@
 |---|---|---|
 | `docker/api/notification_deps.py` | 通知接口公共依赖（用户校验 + mgr 获取） | **已删用户的 token 仍能读通知** |
 | `docker/api/announce_lookup.py` | 按标准号查公告缓存 | 命中/未命中字段混用，前端渲染错 |
-| `pilotstd/core/_topic_index.py` | 主题索引**数据字典**加载 | 数据缺失静默退化 → 主题分组全落兜底 |
+| `pilotstd/core/_topic_index.py` | 主题索引**数据字典**加载 | 数据缺失 → 主题分组落兜底（v0.258.0 起空表 + WARNING） |
 
 断言基于**实测数据**（先看 `topic_index_data.json` 实际条数再断言范围）。
 """
@@ -134,7 +134,7 @@ class TestTopicIndex:
     """主题索引数据（聚合器专用，非文案）。"""
 
     def test_data_loaded_at_import(self):
-        """模块导入即加载数据（缺文件会在导入时炸，不静默退化）。"""
+        """模块导入即加载数据（正常态非空；缺文件时的降级契约另见新测试文件）。"""
         from pilotstd.core import _topic_index as ti
 
         assert isinstance(ti._TOPIC_BY_EVENT, dict)
