@@ -965,3 +965,13 @@ _builders_monitor`，次生工具栏全失效。源码测试、CI 全绿——**
 - 契约测试：`tests/test_notification_builder_registry.py`、`tests/test_selfcheck.py`、
   `tests/test_verify_win_bundle.py`、`tests/test_desktop_packaging_contract.py`、
   `tests/test_ci_workflow_contract.py`（第 9 节）。
+
+## 2026-12-03 Windows runner 控制台编码导致打包自证假红（v0.260.1）
+
+- 现象：v0.260.0 的 exe job 在 python scripts/verify_win_bundle.py dist/PilotStd.exe --expect-builders 14
+  步骤红（UnicodeEncodeError: 'charmap' codec can't encode ...）；日志同时显示 PYZ 校验已完成
+  uilder modules (14/14)、PYZ modules=1705 —— **校验逻辑通过，仅中文 [VERIFY] 标签打印失败**。
+- 根因：GitHub Windows runner 的 Python stdout 默认 cp1252；脚本内中文标签无法编码。
+- 修复：erify_win_bundle.py 启动 _force_utf8_stdio() 强制 stdout/stderr UTF-8（不可重配时 WARN）；
+  CI exe job 增加 job 级 env: PYTHONIOENCODING: utf-8；补 cp1252 控制台回归测试。
+- 教训：交付脚本里的中文诊断输出必须先固定 UTF-8，再谈断言；CI 红不等于产物坏，先看校验是否已完成。

@@ -1513,6 +1513,8 @@ jobs:
     name: exe
     needs: version
     if: github.ref == 'refs/heads/main' && needs.version.result == 'success'
+    env:
+      PYTHONIOENCODING: utf-8
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:

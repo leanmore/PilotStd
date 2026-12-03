@@ -1,4 +1,9 @@
 # CHANGELOG
+## v0.260.1 (2026-12-03)
+
+### Fixed
+- Win 打包自证步骤在 GitHub Windows runner 上因控制台 cp1252 无法编码中文，`verify_win_bundle.py` 打印 `[VERIFY]` 中文标签时 `UnicodeEncodeError` → exe job 红；脚本启动强制 stdout/stderr UTF-8，并给 CI exe job 加 `PYTHONIOENCODING=utf-8`；补 cp1252 流回归测试。仅发布链路修复，构建器 14/14 与 selfcheck 逻辑不变。
+
 ## v0.260.0 (2026-12-03)
 
 Win 启动崩溃阻塞性修复：v0.259.0 Release exe 双击即 `ModuleNotFoundError:

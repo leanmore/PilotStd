@@ -85,3 +85,19 @@ def test_main_returns_two_when_artifact_unreadable(monkeypatch) -> None:
 
     monkeypatch.setattr(module, "read_pyz_module_names", _raise)
     assert module.main(["dist/PilotStd.exe"]) == 2
+
+
+def test_force_utf8_stdio_handles_cp1252_console(monkeypatch):
+    """Windows 控制台默认 cp1252 时，打印中文不得 UnicodeEncodeError（v0.260.1 CI 红回归）。"""
+    import io
+    import sys
+
+    from scripts.verify_win_bundle import _force_utf8_stdio
+
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252", errors="strict")
+    monkeypatch.setattr(sys, "stdout", stream)
+    _force_utf8_stdio()
+    print("[VERIFY][PASS] 关键模块存在")
+    stream.flush()
+    assert stream.encoding.lower() == "utf-8"
