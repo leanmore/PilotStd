@@ -422,7 +422,7 @@ PyInstaller 排除项模拟均无法复现，失败发生在用户运行环境�
 
 ## 桌面宿主底座（B0.5，2026-12-02）
 
-Win 是**单文件便携版**：无安装目录、无 UAC 前置、不写注册表/服务。以下接线均在 Desktop 宿主层，Core 保持纯净（见 `docs/architecture/modules/core.md`「宿主端口与层边界」）：
+Win 是**onedir 便携版（zip 分发，v0.258.0 起）**：解压即用、无安装目录、无 UAC 前置、不写注册表/服务。以下接线均在 Desktop 宿主层，Core 保持纯净（见 `docs/architecture/modules/core.md`「宿主端口与层边界」）：
 
 | 能力 | 文件 | 行为 |
 |---|---|---|
@@ -432,6 +432,19 @@ Win 是**单文件便携版**：无安装目录、无 UAC 前置、不写注册�
 | 危险操作审计 | `platform/desktop_audit.py` | 归档成功 `ARCHIVE_MOVE`、清理删除 `CLEAN_EMPTY_DIRS`、退出备份 `BACKUP_CREATE(_FAILED)`、更新替换 `UPDATE_REPLACE`；resource 统一 `desktop://...`，失败不阻断业务 |
 | 通知 Qt 桥 | `platform/desktop_bridge.py` | QTimer.singleShot 回主线程；入口在 QApplication 创建后安装，且 `NotifyService.init()`（托盘初始化）再兜底安装一次（覆盖测试/嵌入直接建窗路径）；无 Qt 环境同步直调 |
 | 数据目录诊断 | `ui/core/handlers/settings_diagnostics.py` | 设置-存储页新增**只读**面板：当前数据目录/DB/日志/备份、来源（portable/appdata/temp/dev）、可写性、磁盘空间、迁移说明；不是用户/角色页 |
+
+**打包形态（v0.258.0，onefile→onedir+zip）**：`desktop/PilotStd.spec` 由 onefile 改为 **onedir**
+（`EXE(..., exclude_binaries=True)` + `COLLECT(exe, a.binaries, a.zipfiles, a.datas)`）；CI 的 `exe`
+作业把 `dist/PilotStd/` 用 PowerShell `Compress-Archive` 打成
+`PilotStd-v<version>-win64.zip` 上传 Release，并保留同 zip 的 CI artifact 排障。用户解压后运行
+`PilotStd/PilotStd.exe`，二进制与数据文件**明文落在 `PilotStd/_internal/`**（启动只加载、不做
+onefile 的 `%TEMP%\_MEIxxxx` 自解压），因此冷启动更快、杀软可逐文件扫描、排障能直接看文件清单。
+**数据目录语义不变**：`config/`、`data/`、`logs/` 仍由 `platform/portable_paths.py` 解析到 **exe
+同级**（zip 内不含用户数据；exe 目录只读时回退 `%APPDATA%/PilotStd` → `%TEMP%/PilotStd`），升级
+只需替换程序文件、保留 exe 同级数据目录。打包关键项（漏了会在用户机上静默降级/启动失败）：
+`_internal/pilotstd/core/topic_index_data.json` 等 3 个运行时数据文件、`_builders_defense` 与
+`ctypes.wintypes` hiddenimports；静态契约 `tests/test_desktop_packaging_contract.py`，排障与
+回滚到 onefile 的步骤见 `docs/ops/2026-12-03-win-onedir-packaging.md`。
 
 **自更新零提权**：`ui/workers/update_download.py` 在 exe 目录写探测通过后用普通 `open` 启动替换脚本（此前固定 `runas` 提权）；目录不可写时提示换到可写目录（UAC 仅为可选的极端路径）。
 

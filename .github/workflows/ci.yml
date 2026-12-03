@@ -1540,22 +1540,70 @@ jobs:
           if not exist data mkdir data
         shell: cmd
 
-      - name: Build exe with PyInstaller
+      - name: Build onedir with PyInstaller
         run: pyinstaller desktop/PilotStd.spec --noconfirm --clean
 
-      - name: Upload exe to Release
+      # 2026-12-03（v0.258.0）：onefile → **onedir + zip**。
+      # onefile 每次启动自解压到 %TEMP%\_MEIxxxx（Qt/onnxruntime 体积大 → 冷启动慢、
+      # 易被 AV 误拦，且数据文件在 _MEIPASS 内难以排查）。onedir 产物 `dist/PilotStd/`
+      # 明文落盘，启动只加载不解压。PowerShell 注意：Compress-Archive 传目录时会把
+      # "PilotStd" 作为 zip 根目录，用户解压后得到 `PilotStd/PilotStd.exe`（Release
+      # body 与 docs/ops 文档按此口径说明）。同时校验关键运行时数据文件确实进了包，
+      # 杜绝"exe 能起来但数据字典缺失"的静默降级。
+      - name: Package onedir zip
+        shell: pwsh
+        run: |
+          $version = "${{ needs.version.outputs.version }}"
+          if ([string]::IsNullOrWhiteSpace($version)) { throw "版本号为空，无法命名发布包" }
+          $appDir = Join-Path "dist" "PilotStd"
+          if (-not (Test-Path (Join-Path $appDir "PilotStd.exe"))) {
+            throw "onedir 构建缺少 $appDir/PilotStd.exe（spec 的 COLLECT 未生效？）"
+          }
+          $required = @(
+            "_internal/pilotstd/core/topic_index_data.json",
+            "_internal/pilotstd/core/notification/user_moments_data.json",
+            "_internal/pilotstd/announcement/data/source_code_corrections.json"
+          )
+          foreach ($rel in $required) {
+            $path = Join-Path $appDir $rel
+            if (-not (Test-Path $path)) { throw "onedir 产物缺少关键数据文件: $rel" }
+            Write-Host "OK $rel"
+          }
+          $zip = Join-Path "dist" "PilotStd-v$version-win64.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path $appDir -DestinationPath $zip -CompressionLevel Optimal
+          $zipItem = Get-Item $zip
+          $fileCount = (Get-ChildItem -Path $appDir -Recurse -File | Measure-Object).Count
+          Write-Host ("zip={0} size={1}MB files={2}" -f $zipItem.FullName, [math]::Round($zipItem.Length / 1MB, 1), $fileCount)
+
+      # 保留 zip 作为 CI artifact 便于排障（不依赖 Release 是否创建；7 天留存与其它排障产物一致）。
+      - name: Upload onedir zip artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: PilotStd-onedir-win64
+          path: dist/PilotStd-v${{ needs.version.outputs.version }}-win64.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload zip to Release
         if: needs.version.outputs.bumped == 'true'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ needs.version.outputs.version }}
           name: PilotStd v${{ needs.version.outputs.version }}
           make_latest: true
-          files: dist/PilotStd.exe
+          files: dist/PilotStd-v${{ needs.version.outputs.version }}-win64.zip
           body: |
             ## PilotStd v${{ needs.version.outputs.version }}
             > 提交: ${{ github.sha }}
 
-            PyInstaller 编译的 Windows 单文件版本。
+            PyInstaller **onedir** 编译的 Windows 便携版（zip 压缩包，免安装、便携）。
+
+            ### 使用方式
+            1. 下载并**完整解压** `PilotStd-v${{ needs.version.outputs.version }}-win64.zip`；
+            2. 双击 `PilotStd/PilotStd.exe` 运行（无需安装 Python）；
+            3. 数据目录（`config/`、`data/`、`logs/`）在 exe 同级、**不在 zip 内**，首次运行自动创建；
+               升级时替换程序文件即可保留数据（详见仓库 `docs/ops/2026-12-03-win-onedir-packaging.md`）。
 
             ### 系统要求
             - Windows 10/11 64-bit

@@ -2531,3 +2531,86 @@ ailed 字段归一、终态词表（completed/cancelled/failed）、result_json 
 - 过程修复：lint-fast（DPAPI `ctypes.WinError`/横幅 Any）→ test-backend collection（PyQt6 测试
   `importorskip`）→ 凭证 `Fernet._signing_key` 公开 helper + 有效性测试联动 → Bandit B324
   （单实例锁 sha256）→ G-050 `_meta` 口径自洽；最终 v0.256.0 push CI 全绿、tag/docker/exe 成功。
+
+## 2026-12-03 Win 发布包 onefile→onedir+zip（chore(build)/fix(core)，v0.258.0，分支 `feat/win-onedir-packaging`）
+
+### 已查阅
+
+- `docs/architecture/modules/ui.md`「桌面宿主底座（B0.5）」：`portable_paths.py` 三级路径
+  `exe 同级 → %APPDATA%/PilotStd → %TEMP%/PilotStd`、单实例锁、自更新零提权；
+- `docs/architecture/modules/core.md`「主题分组 i18n 契约」：`_topic_index` / `_TOPIC_BY_EVENT`
+  被 `notification_aggregator` 模块级消费；
+- `docs/onboarding/08-known-boundaries.md`、`docs/reference/health-check.md`（排障口径）；
+- `docs/governance/gates.md`（`.github/workflows/` 变更须同批登记）。
+
+### 根因与目标
+
+v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解压到 `%TEMP%\_MEIxxxx` → 冷启动慢；
+② 单文件自解压+打包壳形态易被 AV 误拦；③ 数据文件混在 `_MEIPASS` 临时目录，用户日志出现
+"运行时缺模块/数据文件"。目标：onedir + zip、spec 补 hiddenimports/datas、`_topic_index` 加载
+失败降级不崩启动，CI 上传 zip 不再传单 exe。
+
+### 改动
+
+1. **`desktop/PilotStd.spec`**：onefile → onedir（`EXE(..., exclude_binaries=True)` +
+   `COLLECT(exe, a.binaries, a.zipfiles, a.datas)`）；`hiddenimports` 显式补
+   `pilotstd.core.notification._builders_defense` 与 `ctypes.wintypes`；`datas` 增
+   `pilotstd/core/topic_index_data.json`、`pilotstd/core/notification/user_moments_data.json`、
+   `pilotstd/announcement/data/source_code_corrections.json`（均为模块级 `Path(__file__)` 读取）；
+   UPX 关闭（两处 `upx=False`，AV 误报来源；zip 承担压缩）。
+2. **`pilotstd/core/_topic_index.py`**：`_load(path=None)` 对缺失/损坏/结构不符统一返回
+   `({}, ())` + WARNING（含路径与异常类型）；`_TOPIC_BY_EVENT`/`_LEGACY_TOPIC_KEYWORDS`
+   空值安全默认，数据正常时行为不变。
+3. **`.github/workflows/ci.yml` `exe` job**：构建步骤改 onedir；新增 `Package onedir zip`
+   （pwsh `Compress-Archive`，先校验 `PilotStd.exe` 与 3 个关键数据文件在 `_internal/` 下，
+   命名 `PilotStd-v<version>-win64.zip`）、`Upload onedir zip artifact`（7 天）；Release 只上传
+   zip，body 写明「完整解压后运行 `PilotStd/PilotStd.exe`」与「数据目录不在 zip 内」。
+   job id/needs/if 与 tag 逻辑不变。
+4. **测试**：新增 `tests/unit/core/test_topic_index_fallback.py`（6 例）、
+   `tests/test_desktop_packaging_contract.py`（6 例）、`tests/test_ci_workflow_contract.py` 第 9 节
+   （+3 例）；更新 `tests/test_api_deps_and_topic_index.py` 受影响的契约措辞。
+5. **文档**：`docs/architecture/modules/ui.md`（打包形态/便携运行）、`core.md`（降级契约）、
+   `docs/governance/gates.md` v2.71、`docs/ci-lessons.md` 同日节、
+   `docs/onboarding/08-known-boundaries.md` 便携形态边界、新增
+   `docs/ops/2026-12-03-win-onedir-packaging.md`（zip 结构/防 AV/回滚 onefile）。
+
+### 本地实测（Python 3.14.2 / PyInstaller 6.22.2 / Windows-11-10.0.26300）
+
+- 构建：`python -m PyInstaller desktop/PilotStd.spec --noconfirm --clean` → 日志
+  `176108 INFO: Build complete!`，耗时约 176s；`dist/PilotStd/` **1280 文件 / 510.9 MB**，
+  `PilotStd.exe` 16.7 MB（PYZ 内嵌）。
+- 关键文件：`_internal/pilotstd/core/topic_index_data.json`、
+  `_internal/pilotstd/core/notification/user_moments_data.json`、
+  `_internal/pilotstd/announcement/data/source_code_corrections.json`、`_internal/pilotstd/i18n/`、
+  `_internal/config/site_capabilities.yaml`、`_internal/qt_translations/` 均存在。
+- PYZ 覆盖：`build/PilotStd/PYZ-00.toc` 命中 `ctypes.wintypes` 与
+  `pilotstd.core.notification._builders_defense`；exe 二进制内可检索两项名称。
+- zip：`dist/PilotStd-v0.258.0-win64.zip` **240.4 MB / 1309 条目**（1280 文件），
+  `Compress-Archive Optimal` 47.7s；`zipfile.testzip()` 全量 CRC 通过（2.2s）；zip 内根目录
+  `PilotStd/`，`PilotStd/PilotStd.exe` 与上述关键文件均在。
+- 冒烟：`Start-Process dist\PilotStd\PilotStd.exe` 后 8s 进程存活（PID 2352）；
+  首次运行在 exe 同级创建 `config/ data/ logs/ downloads/`（便携模式生效）；`logs/app.log`
+  记录迁移 v80~v82、DPAPI Fernet Key 加载（`ctypes.wintypes` 路径实际被使用）、网络三态、
+  通知聚合续期、`file_index` 启动校验；无 `crash_log.txt`，日志无 `[W]/[E]`，
+  无「主题索引数据不可用」WARNING（数据文件加载正常）。
+
+### 测试 / 门禁
+
+- `python -m pytest tests/unit/core/test_topic_index_fallback.py tests/test_desktop_packaging_contract.py tests/test_ci_workflow_contract.py -q` → **43 passed**；
+  相关回归 `tests/test_event_spec.py`、`tests/test_notification_aggregator_topic_i18n.py`、
+  `tests/test_delivery_health.py`、`tests/test_api_deps_and_topic_index.py` 全通过（提交前同批跑）。
+- `python -m ruff check`（改动文件）全通过；`python -m mypy pilotstd/ docker/ --follow-imports=skip
+  --ignore-missing-imports` → `Success: no issues found in 581 source files`。
+- `bash scripts/check_all.sh --fast --guards --local` → **全绿**（34 PASS / 0 FAIL；G-010/G-012/
+  G-031/G-047/G-050/G-052/G-055 等；7 条为本地生成文件/G-032 既有警告）。
+- `bash scripts/check_all.sh --ci` → 见同批提交前实测（docs_sync strict + module_doc_mappings
+  strict 全绿）。
+- `python scripts/bump_version.py --check --base 0.257.1` → `[OK] VERSION=0.258.0 ...`。
+
+### 遗留风险
+
+- 本机 Python 3.14 构建通过，CI 用 3.12；发布物以 CI windows-latest 为准（spec 结构已静态
+  契约化，不替代 CI 实跑）。
+- UPX 关闭后 `dist/PilotStd/` 约 511 MB（zip 240 MB）；重新开启需评估 AV 误报。
+- exe 未签名；严格企业环境仍需 Authenticode 签名（建议后续项）。
+- 包内 `portable_paths.py` docstring 仍写「单文件便携版」（历史措辞，路径语义未变，本次不改）。

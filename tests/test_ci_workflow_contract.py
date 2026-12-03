@@ -429,3 +429,48 @@ def test_backend_summary_annotates_failure_message_with_location(workflow: dict)
     assert "format_annotation" in run
     assert "MAX_ANNOTATIONS = 20" in run, "注解必须限流（一次失败很多时不刷屏）"
     assert "RETRY_OUTCOME" in (summary.get("env") or {}), "摘要必须区分 flake 与真失败"
+
+
+# ────────────────────────────────────────────────────────────────
+# 9. exe 发布形态：onedir + zip（2026-12-03，v0.258.0）
+#    onefile 每次启动自解压到 %TEMP%（慢/易被 AV 拦/数据在 _MEIPASS 难排查）→
+#    onedir 目录 + zip 分发。这里锁死「上传 zip 不上传单 exe」与「关键数据文件进包校验」，
+#    防止后续顺手退回 onefile 或把数据文件校验删掉。
+# ────────────────────────────────────────────────────────────────
+def test_exe_build_and_package_are_onedir_zip(workflow: dict) -> None:
+    job = workflow["jobs"]["exe"]
+    # 分支保护/label 依赖：job id / needs / if 不变
+    assert job["needs"] == "version"
+    build = _step(workflow, "exe", "Build onedir with PyInstaller")
+    assert "desktop/PilotStd.spec" in build["run"]
+    assert "--noconfirm" in build["run"] and "--clean" in build["run"]
+
+    package = _step(workflow, "exe", "Package onedir zip")
+    assert package.get("shell") == "pwsh", "Compress-Archive 必须在 PowerShell 步骤执行"
+    run = package["run"]
+    assert "Compress-Archive" in run
+    assert "PilotStd.exe" in run, "打包前必须校验 onedir 产物 exe 存在"
+    assert "PilotStd-v$version-win64.zip" in run, "发布包命名必须带版本号"
+    # 关键运行时数据文件存在性校验（缺了就是启动/聚合降级）
+    for rel in (
+        "_internal/pilotstd/core/topic_index_data.json",
+        "_internal/pilotstd/core/notification/user_moments_data.json",
+    ):
+        assert rel in run, f"打包步骤必须校验关键数据文件进包: {rel}"
+
+
+def test_exe_release_uploads_zip_not_single_exe(workflow: dict) -> None:
+    release = _step(workflow, "exe", "Upload zip to Release")
+    assert release.get("if") == "needs.version.outputs.bumped == 'true'"
+    files = release["with"]["files"]
+    assert "PilotStd-v${{ needs.version.outputs.version }}-win64.zip" in files
+    assert "dist/PilotStd.exe" not in files, "不得再上传 onefile 单 exe"
+    assert "PilotStd/PilotStd.exe" in release["with"]["body"], "Release 说明必须写解压后运行路径"
+    assert "不在 zip 内" in release["with"]["body"], "必须说明数据目录不在 zip 内（升级不丢数据）"
+
+
+def test_exe_zip_kept_as_troubleshooting_artifact(workflow: dict) -> None:
+    artifact = _step(workflow, "exe", "Upload onedir zip artifact")
+    assert artifact["with"]["name"] == "PilotStd-onedir-win64"
+    assert "PilotStd-v${{ needs.version.outputs.version }}-win64.zip" in artifact["with"]["path"]
+    assert artifact["with"]["if-no-files-found"] == "error", "zip 缺失必须显式失败，不能静默绿"

@@ -1193,3 +1193,24 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 - **与 Win 端的关系**：Win 无后台调度，本回填只在 Docker 调度器内周期执行；Win 只在读取/展示时
   消费已补好的 `std_name`（仍按「名称未获取」降级），不在客户端另起名称抓取。
 
+## Win 便携形态边界：onedir + zip（2026-12-03，v0.258.0）
+
+- **打包形态**：发布物是 `PilotStd-v<version>-win64.zip`，解压得到 `PilotStd/PilotStd.exe` +
+  `PilotStd/_internal/**`（PyInstaller onedir）。**不再是单文件 exe**（v0.257.1 及以前），因此
+  发布页/文档里"绿色单文件、双击即用"的旧描述按 zip 形态理解：**先解压、再双击
+  `PilotStd/PilotStd.exe`**，直接双击 zip 内层的 exe 不可靠（部分解压工具只在临时目录展开）。
+- **数据目录不在 zip 内**：`config/`、`data/`、`logs/` 由 `platform/portable_paths.py` 在首次
+  运行时解析到 **exe 同级**（即 `PilotStd/` 下）并创建；exe 目录不可写时逐级回退
+  `%APPDATA%/PilotStd` → `%TEMP%/PilotStd`（来源标记 portable/appdata/temp，设置页「数据目录
+  诊断」可见）。**升级 = 替换程序文件、保留 exe 同级数据目录**；不要整目录删除后重解压
+  （会丢本地数据/配置/日志，除非用户就是要重置）。
+- **包内自带数据 ≠ 用户数据**：`_internal/` 下是程序自带的只读资源（Qt 翻译、`pilotstd/i18n`、
+  `site_capabilities.yaml`、`topic_index_data.json` 等），用户数据仍只在 exe 同级数据目录；
+  两者不可混写（更新程序不覆盖用户数据，反之用户配置也不进包）。
+- **缺文件降级而非启动崩溃**：包内运行时数据字典（`topic_index_data.json` 等）缺失时，
+  `_topic_index._load` 退化为空表 + WARNING（主题分组落兜底），聚合器仍可 import，设置页/
+  启动链不崩；排障入口：`PilotStd/logs/app.log` 搜索「主题索引数据不可用」，
+  并核对 `PilotStd/_internal/pilotstd/core/topic_index_data.json` 是否存在。
+- **回滚**：确需回退 onefile 时按 `docs/ops/2026-12-03-win-onedir-packaging.md`「回滚到 onefile」
+  一节改 spec 与 CI（含静态契约测试同步），不要只改一处（spec 与上传文件名必须同批改，否则
+  Release 上传路径不存在直接红）。
