@@ -876,3 +876,34 @@ tag/镜像/exe 全部被跳过，直到逐个修复转绿才出 v0.256.0。
 - 「本地门禁绿」≠「可合并」：本地 `check_all` 是前置条件，**main 分支保护依赖的是 push CI**；
 - PR 事件 CI 缺失（0 check-runs）必须视为阻塞项，先查 Actions/工作流触发，而不是合并；
 - 合并后必须核对 main push CI 的 `version`/`docker`/`exe` 作业结论，标签才是发布证据。
+
+## 2026-12-03 Win 发布包 onefile→onedir+zip（v0.258.0，exe 作业）
+
+### 背景与教训
+v0.257.1 的 `exe` 作业用 PyInstaller `--onefile`：用户机冷启动慢（每次自解压 Qt/onnxruntime
+到 `%TEMP%\_MEIxxxx`）、易被 AV 误拦，且日志显示运行时缺模块/数据文件（`_MEIPASS` 内数据难以
+核对）。改为 **onedir + zip** 后，三个可复用教训：
+
+1. **onefile/onedir 是 spec 结构差异，没有运行时测试能发现**：必须用静态契约锁住
+   `EXE(exclude_binaries=True)` + `COLLECT(a.binaries, a.zipfiles, a.datas)`（本次新增
+   `tests/test_desktop_packaging_contract.py`），否则一次"顺手改回"就让发布物形态静默变化。
+2. **"能打包"≠"数据文件进包"**：`collect_submodules` 只收 Python 模块，`Path(__file__)` 读取的
+   数据字典必须显式登记 `datas`；本次补了 `topic_index_data.json` 等 3 个运行时数据文件，并在
+   CI 打包步骤里**校验文件确实落到 `_internal/`**（缺了 → 步骤直接抛错，不留到用户日志）。
+3. **Release 上传路径必须与 spec 产物同批改**：`files:`/zip 文件名与 spec 输出目录名是同一份
+   契约；只改 spec 不改 CI 会让 `softprops/action-gh-release` 找不到文件而发布红。本次 zip
+   命名 `PilotStd-v<version>-win64.zip`，同 zip 另存 artifact 便于排障。
+4. **本地 PowerShell 管道会误报 exit code 1**：PyInstaller 正常日志写 stderr，经
+   `Tee-Object | Select-Object` 会被 PowerShell 当 `NativeCommandError`；构建成功的唯一判据是
+   日志末尾 `INFO: Build complete!` + 产物存在，不要因退出码误判（本次实测踩过）。
+
+### 落地
+- spec：onedir + `datas`（3 个运行时数据文件）+ `hiddenimports`（`_builders_defense`、
+  `ctypes.wintypes`）; UPX 关闭（AV 误报来源；zip 分发承担压缩）。
+- CI：`exe` 作业新增 `Package onedir zip`（pwsh `Compress-Archive`，含关键文件存在性校验）、
+  `Upload onedir zip artifact`（7 天）；Release 只传 zip，body 写明解压后运行
+  `PilotStd/PilotStd.exe` 与"数据目录不在 zip 内"。
+- 运行期兜底：`_topic_index` 数据不可用 → 空表 + WARNING（不再导入期抛异常带崩启动链）。
+- 静态契约：`tests/test_ci_workflow_contract.py`（+3 例）、`tests/test_desktop_packaging_contract.py`
+  （6 例）、`tests/unit/core/test_topic_index_fallback.py`（6 例）。
+- 运维手册：`docs/ops/2026-12-03-win-onedir-packaging.md`（zip 结构/排障/回滚 onefile）。

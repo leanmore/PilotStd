@@ -298,3 +298,9 @@ A: `--required-only` 参数仅检查 `required` 级别能力。CI 也仅对 `req
 DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条目。
 - 2026-12-03：gates.md 登记 G-050 debug 档基线经审计 +1（有效性名称查询 fail-soft）与 security-scan B324 修复（单实例锁 sha256）；G-031 三级联动同批更新本 README。
 - 2026-12-03：G-050 基线 _meta 口径拆分同步（triaged_allowlist 139→140），gates.md 同批登记。
+- 2026-12-03（gates.md v2.71）：CI `exe` 作业发布形态 onefile→onedir+zip（v0.258.0）——`desktop/PilotStd.spec`
+  改 onedir + `COLLECT`，补 hiddenimports（`_builders_defense`、`ctypes.wintypes`）与 3 个运行时数据文件
+  `datas`；CI 用 PowerShell `Compress-Archive` 打 `PilotStd-v<version>-win64.zip` 上传 Release（不再传单
+  exe），保留 `PilotStd-onedir-win64` artifact 排障；job id/needs/if 与 tag 逻辑不变。契约：
+  `tests/test_desktop_packaging_contract.py`、`tests/test_ci_workflow_contract.py` 第 9 节；排障/回滚见
+  `docs/ops/2026-12-03-win-onedir-packaging.md`。

@@ -1,4 +1,52 @@
 # CHANGELOG
+## v0.258.0 (2026-12-03)
+
+Win 发布包 **onefile → onedir + zip**：v0.257.1 用户反馈单文件版启动慢、易被 AV 拦截，且日志
+显示运行时缺模块/数据文件。改为 PyInstaller **onedir** 目录 + zip 分发（解压后运行
+`PilotStd/PilotStd.exe`，免安装便携），补齐 hiddenimports 与运行时数据文件；`_topic_index`
+加载失败不再抛异常（空表 + WARNING），避免数据文件缺失时设置页/启动链崩溃。
+
+### Changed
+- **chore(build) Win 打包形态 onefile→onedir+zip**（`desktop/PilotStd.spec`、`.github/workflows/ci.yml`
+  的 `exe` 作业）：onefile 每次启动自解压到 `%TEMP%\_MEIxxxx`（Qt/onnxruntime 体积大 → 冷启动慢、
+  易被 AV 误拦、数据文件在 `_MEIPASS` 内难排查）。现 `EXE(..., exclude_binaries=True)` +
+  `COLLECT(exe, a.binaries, a.zipfiles, a.datas)` 产出 `dist/PilotStd/`（`PilotStd.exe` +
+  `_internal/**` 明文落盘），CI 用 PowerShell `Compress-Archive` 打成
+  `PilotStd-v<version>-win64.zip` 上传 Release（不再上传单文件 exe），同 zip 保留
+  `PilotStd-onedir-win64` artifact 排障；打包步骤校验关键数据文件确实进 `_internal/`。
+  job id/needs/if 与 tag 逻辑不变。**UPX 关闭**（两处 `upx=False`）：压缩壳是 AV 误报常见来源，
+  zip 分发下体积收益有限（回滚方式见 ops 文档）。
+- **chore(build) spec 补齐运行时依赖**：`hiddenimports` 显式登记
+  `pilotstd.core.notification._builders_defense`（`event_spec` 的 `builder_ref` 字符串动态引用）
+  与 `ctypes.wintypes`（`core/config/dpapi.py` 的 Windows 凭据路径）；`datas` 增加 3 个模块级
+  import 读取的运行时数据文件 `pilotstd/core/topic_index_data.json`、
+  `pilotstd/core/notification/user_moments_data.json`、
+  `pilotstd/announcement/data/source_code_corrections.json`。
+
+### Fixed
+- **fix(core) 主题索引数据加载兜底**（`pilotstd/core/_topic_index.py`）：原实现数据文件缺失即抛错
+  （防静默退化），但该模块被 `core/notification_aggregator.py` 模块级 import，打包后数据文件缺失/
+  被杀软清理会在导入期把设置页、托盘、主窗口一起带崩。现 `_load(path=None)` 对文件缺失、JSON
+  损坏、结构不符统一降级为**空表 + WARNING**（含数据路径与异常类型），数据正常时行为不变。
+
+### Tests
+- 新增 `tests/unit/core/test_topic_index_fallback.py`（6 例：正常加载 / 文件缺失 / JSON 损坏 /
+  缺必需字段 / 模块级形态 / 数据不可读时 `notification_aggregator` 仍可 import——子进程实测）。
+- 新增 `tests/test_desktop_packaging_contract.py`（6 例：spec 必须 onedir 结构、关键 hiddenimports
+  与 datas 源存在、不得整目录打包 `../pilotstd`、event_spec 全部 `builder_ref` 模块文件存在）。
+- `tests/test_ci_workflow_contract.py` 新增 3 例：onedir 构建 + zip 打包步骤、Release 只上传 zip
+  且 body 写「解压后运行 `PilotStd/PilotStd.exe`」与「数据目录不在 zip 内」、artifact 校验。
+- 本地实跑 PyInstaller onedir 构建 + zip 内容核验 + exe 冒烟（详情见
+  `docs/ops/2026-12-03-win-onedir-packaging.md`、`docs/onboarding/27-implementation-log.md`）。
+
+### Docs
+- `docs/architecture/modules/ui.md`（打包形态/便携运行说明）、
+  `docs/architecture/modules/core.md`（主题索引降级契约）、
+  `docs/onboarding/08-known-boundaries.md`（便携形态边界）、
+  `docs/onboarding/27-implementation-log.md`（实施与证据）、
+  `docs/governance/gates.md`（CI exe 作业形态变更登记）、
+  新增 `docs/ops/2026-12-03-win-onedir-packaging.md`（zip 结构/防 AV/回滚 onefile）。
+
 ## v0.257.1 (2026-12-03)
 
 ### Fixed
