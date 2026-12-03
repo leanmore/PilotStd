@@ -1214,3 +1214,27 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
 - **回滚**：确需回退 onefile 时按 `docs/ops/2026-12-03-win-onedir-packaging.md`「回滚到 onefile」
   一节改 spec 与 CI（含静态契约测试同步），不要只改一处（spec 与上传文件名必须同批改，否则
   Release 上传路径不存在直接红）。
+
+## 待确认安全子集核销边界（2026-12-03，v0.259.0，op `pending_resolve_local`）
+
+- **只核销安全子集，不整批核销**：`same_year_part_same`（生产 469，排除原因后 384）+
+  `local_newer`（11，排除原因后 7）= 391 条；`same_year_diff_part`（235）留人工，
+  `local_older_pending_newer`（4 条）**绝对禁止核销**——核销等于"新版永不下载"。
+- **判据只有一套**：标准号键复用 `reconcile_checks._announce_match_key`，索引键/年份/分部复用
+  `reconcile_checks._index_year_parts`（`_index_match_keys` 的同一底座）；不得在 op 内另写
+  归一化或 `LIKE` 前缀匹配。
+- **不删行、不改 reason**：只把 `status` 从 `pending` 推进到新机器值 `resolved_local_index`
+  并写 `resolved_at`；`file_missing` / `archive_conflict` 行永不覆盖。因此可逆：
+  `UPDATE pending_lookup SET status='pending', resolved_at='' WHERE status='resolved_local_index'`
+  （维护窗口单事务 + 审计；不要用 DELETE 回滚）。
+- **dry-run 后数据变化 = 拒绝**：框架 `plan_hash` 校验 + 事务内二次重算（防 TOCTOU），
+  任一不一致 → 409 `plan_stale` 整体回滚（全有或全无，不留"核销一半"的中间态）。
+- **消费侧口径不变**：`GET /api/pending` 与 Win/Web 卡片只查 `status='pending'`，核销行自然
+  不再展示；**新状态是否在维护页/审计页展示属后续 UI 需求**，本 op 不改前端、不改 API 路由。
+- **仍是启发式**：`local_newer` 只说明"本地有更新版本"，不证明待确认那一版已入库；生产 apply
+  前应抽样复核。安全子集之外的分类不得为提高处理量而放宽。
+- **守护**：`tests/test_pending_resolve_ops.py`（分类/排除/哈希/apply/stale/审计）+
+  `tests/test_api_maintenance_ops.py`（通用端点自动暴露）+ `tests/test_maintenance_ops.py`
+  （注册表快照）；运行手册 `docs/ops/2026-12-03-pending-resolve-local-runbook.md`。
+
+

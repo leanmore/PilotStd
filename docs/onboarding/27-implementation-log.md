@@ -5,6 +5,49 @@
 
 ---
 
+## 2026-12-03 待确认安全子集核销 op（feat(maintenance)，v0.259.0）
+
+> 依据：`docs/ops/2026-12-03-pending-drift-inventory.md`（811 pending / 719 本地已有 / 安全子集
+> 469+11=480，排除 `file_missing`/`archive_conflict` 后 **391**）；用户批准流程为
+> **只做 dry-run + 等手动确认后才 apply**。本 lane 只写代码/测试/文档，未建 PR、未合并、
+> **未对生产库执行 dry-run/apply**。分支 `feat/pending-resolve-op`。
+
+**新增（Monitor，无 Qt/无 FastAPI）**：`pilotstd/monitor/pending_resolve.py`
+
+- `build_plan(conn)`：只读生成确定性计划（items 按 `standard_number,id` 排序）。分类按优先级：
+  `unparsable` → `no_index_match` → `pending_year_unknown` → `same_year_part_same`（候选）/
+  `same_year_diff_part`（排除）→ `local_newer`（候选）/ `local_older_pending_newer`（**绝不核销**）
+  → `index_year_unknown`（排除）；再排除 `reason IN ('file_missing','archive_conflict')`。
+  判据复用 `reconcile_checks._announce_match_key` 与新增 `_index_year_parts`
+  （`_index_match_keys` 改为其底座，行为不变）。
+- `counts`：`planned_items` / `planned_updates` / `checked` / `by_category` / `by_reason` /
+  `excluded.{by_category, by_reason, local_older_pending_newer}`（后者显式计数）。
+- `canonical_plan_hash`：只哈希 `(id, standard_number, category)` 排序 JSON；同一数据多次
+  dry-run 稳定，数据一变即 `plan_stale`。
+- `apply_plan`：`BEGIN IMMEDIATE` 内**用同一 `build_plan` 重算并比对哈希**（TOCTOU 二次校验），
+  不一致 `PlanStaleError` 整体回滚；`UPDATE pending_lookup SET status='resolved_local_index',
+  resolved_at=? WHERE id=? AND status='pending'`（一行一次，`rowcount==1` 校验），域审计
+  `PENDING_RESOLVE_LOCAL` 与 UPDATE 同事务，detail 仅 plan_hash/counts（不落标准号/路径）。
+- `data_repair` 的连接/超时看门狗/异常类型复用：`open_connection` / `install_deadline` /
+  `PlanTimeoutError`，超时预算 120s。
+- **注册（`maintenance_ops.py`，+4 有效行）**：契约 `op_id=pending_resolve_local`、
+  `mutates_db=True`、`backup_required=True`、`dry_run_supported=True`、`risk=medium`、
+  `timeout=120`、`categories=("same_year_part_same","local_newer")`；实现拆模块守 G-010
+  （`maintenance_ops.py` 391→395 有效行，仍在 400 警告线内）。API/前端零改动（通用端点自动暴露）。
+
+**测试**：新增 `tests/test_pending_resolve_ops.py`（11 例）——注册可见性、6 类分类选择/排除、
+原因排除、4 条 `local_older_pending_newer` 永不进计划且显式计数、plan_hash 稳定/items 排序/
+公开视图无路径、dry-run 只读、apply 只改计划内行（状态/行数/时间戳）、域+包络审计、幂等收敛、
+dry-run 后新候选 → `plan_stale`（整体拒绝）、事务内二次校验不一致 → 回滚、空计划不备份不审计。
+`tests/test_maintenance_ops.py` 注册表快照更新为两个 op；`tests/test_api_maintenance_ops.py`
+新增 2 例（列表端点自动暴露 + 通用 dry-run 签发 `plan_token`）。
+
+**回滚**：代码删除 `pending_resolve.py` + 还原 `maintenance_ops.py` 注册块；
+数据侧 `UPDATE pending_lookup SET status='pending', resolved_at='' WHERE status='resolved_local_index'`
+（一行 SQL，维护窗口单事务 + 审计）。本批未对生产执行，数据回滚仅在用户确认后由主线执行。
+
+---
+
 ## 2026-12-03 有效性名称静默 L2 回填（v0.257.0）
 
 > 依据：生产实测 1196 行 `standard_validity` 中 146 行四源均无名称；用户拍板「自动 L2 轮询补齐，

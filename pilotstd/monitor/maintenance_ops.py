@@ -453,12 +453,20 @@ DATA_REPAIR_OP = MaintenanceOp(
 )
 register_op(DATA_REPAIR_OP)
 
+# 0.259.0 新 op：待确认「本地已有」安全子集核销。实现拆到 `pending_resolve.py`（守 G-010）；
+# 必须在本模块契约（MaintenanceOp/RISK_*）定义完成后导入并注册，否则子模块无法取到框架类。
+from .pending_resolve import build_op as _build_pending_resolve_op  # noqa: E402
+
+PENDING_RESOLVE_LOCAL_OP = _build_pending_resolve_op(MaintenanceOp, RISK_MEDIUM)
+register_op(PENDING_RESOLVE_LOCAL_OP)
+
 
 __all__ = [
     "AUDIT_APPLY",
     "AUDIT_APPLY_FAILED",
     "DATA_REPAIR_OP",
     "MAX_PLAN_TOKENS",
+    "PENDING_RESOLVE_LOCAL_OP",
     "PLAN_TOKEN_TTL_SECONDS",
     "RISK_HIGH",
     "RISK_LOW",

@@ -178,6 +178,14 @@ class TestListOps:
         assert op["dry_run_supported"] is True
         assert op["risk_level"] in maintenance_ops.RISK_LEVELS
 
+    def test_admin_lists_pending_resolve_local(self, client: TestClient):
+        """0.259.0 新 op 走同一通用列表端点自动暴露（无需改路由）。"""
+        _login(client)
+        ops = {item["op_id"]: item for item in client.get("/api/maintenance/ops").json()["ops"]}
+        assert "pending_resolve_local" in ops
+        assert ops["pending_resolve_local"]["mutates_db"] is True
+        assert ops["pending_resolve_local"]["backup_required"] is True
+
     def test_non_admin_403(self, client: TestClient):
         _login(client, "user")
         assert client.get("/api/maintenance/ops").status_code == 403
@@ -210,6 +218,18 @@ class TestDryRun:
         r = client.post("/api/maintenance/ops/nope/dry-run")
         assert r.status_code == 404
         assert r.json()["detail"]["code"] == "op_not_found"
+
+    def test_pending_resolve_local_dry_run_returns_token(self, client: TestClient):
+        """新 op 无需改路由：通用 dry-run 端点直接签发 plan_token（空库计划为 0）。"""
+        _login(client)
+        _csrf(client)
+        r = client.post("/api/maintenance/ops/pending_resolve_local/dry-run")
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["op_id"] == "pending_resolve_local"
+        assert body["dry_run"] is True
+        assert body["plan_token"] and len(body["plan_hash"]) == 64
+        assert body["counts"]["planned_items"] == 0
 
     def test_non_admin_403(self, client: TestClient):
         _login(client, "user")
