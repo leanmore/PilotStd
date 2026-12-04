@@ -826,3 +826,33 @@ otify_on_ok 可开） |
 
 > 守护：`tests/unit/query/test_stale_cache_engine.py`（在线命中/失败回退/过期标注/force_refresh/
 > 无缓存保持/统计透出）。
+
+## 标准代号归一 + 有界重试 + 分部回退（2026-12-04，v0.265.0）
+
+背景：v0.262.0 名称回填 found=0 修复后生产剩余 75 条空名，其中部分是**标准体系别名**
+（`ANSI/API` = `API`、`NBSHT`↔`NB/SH/T`、`JBZQ`↔`JB/ZQ`）与**分部系列**（`GB/T 150-2024`
+可命中 `GB/T 150.1-2024`），不是「真没名称」。Web（服务端查询/聚合/待确认/通知名称）与
+Win（同一 `QueryEngine` + 本地回填/扫描）共享本层，改动只在 Core/Query，各端不必各写一份。
+
+**唯一归一层**：`pilotstd/core/std_code_alias.py`（纯数据+纯函数，零 Qt/docker/FastAPI）
+
+| 入口 | 变化 |
+|------|------|
+| `core.std_utils.parse_std_number` | 返回值**新增** `canonical_code`/`code_variants`/`alias_issue`；旧键与排序不变 |
+| `search_strategy.build_code_variants()`（`pilotstd/query/search_strategy.py`） | 在既有 ASME/API/DIN 变体后追加**别名变体**（原始→canonical→家族，去重保序） |
+| `search_strategy._code_match()` | 剥噪音后不等时再比 canonical 等价（`ANSI/API 610` 不再 mismatch，P-04 同类） |
+| `normalize_route_code()`（`engine/_constants.py`） | 路由前先归一代号（`ANSI/API 610` 走 `CODE_ROUTES["API"]` → api_webstore，不再落通用兜底） |
+| `_single._query_one()` | 首次 not_found（含 v2 全链无结果）后**有界重试**：别名代号 ≤2 + DB 已知分部 ≤2；网络故障不重试 |
+| `engine/_single_retry.py` | 重试实现：`[ALIAS_RETRY]`/`[PART_FALLBACK]` 日志留痕；`part_lookup` 由 manager facade 注入 |
+| `core.validity_checker_support` | `build_l2_query_item` 输出 canonical；新增 `build_l2_query_candidates`（原始优先→canonical→家族）、`query_l2_candidates`（查到即止）、`make_part_lookup` |
+| `core.validity_name_backfill` / `ValidityChecker._check_l2` | 名称回填/L2 校验走候选序列；**原始 `standard_number` 仍是 DB 键** |
+| `manager.scheduled_service.query_by_numbers` / `download_by_numbers` | 条目统一由 `build_l2_query_item` 构造 |
+| `scan/parser._post_process` | 双体系/缩写代号归一到 canonical（`ANSI API`→`API`、`NBSHT`→`NB/SH/T`），`raw_logical_code` 保留原写法；EN 采纳族保留原前缀 |
+
+**分部回退边界（受限）**：仅当「基号无 part 且首次 not_found」时，从 DB 已知分部
+（`file_index.part` / `standard_validity.standard_number` 的 `.N`）取候选，优先 `.1`、最多 2 个；
+**不得对任意基号盲拼 `.1`**。`part_lookup=None`（测试/未接线）时整段不启用。
+
+> 守护：`tests/unit/query/test_engine_alias_retry.py`、`tests/unit/query/test_search_strategy_alias_variants.py`、
+> `tests/unit/core/test_std_code_alias.py`、`tests/unit/core/test_l2_query_candidates.py`、
+> `tests/unit/scan/parser/test_alias_canonical.py`。

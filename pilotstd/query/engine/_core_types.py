@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 if TYPE_CHECKING:
     from ...scan.parser import StandardParser
@@ -36,6 +36,9 @@ class EngineCore:
     site_order: Optional[list[str]] = None
     parser: Optional[StandardParser] = None
     query_interval: Optional[tuple[float, float]] = None
+    # 分部回退数据源（唯一注入点）：`(canonical_code, number) -> 已知分部号列表`。
+    # 由 manager facade 用 DB（file_index/standard_validity）注入；None 表示不启用分部回退。
+    part_lookup: Optional[Callable[[str, int], list[int]]] = None
 
     # ---- 运行时状态 ----
     pause_event: Optional[Any] = None

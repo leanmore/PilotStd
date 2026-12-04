@@ -643,3 +643,18 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
 - 回归：`tests/test_pending_enrich.py`（富化字段/判据/只读/无 N+1/stats 权限）、
   `tests/test_pending_resolved_name.py`（`total` 兼容），前端
   `web/src/components/dashboard/widgets/PendingItemsCard.test.ts`（14 例）。
+
+## 查询/扫描接入标准代号归一层（2026-12-04，v0.265.0）
+
+共享 Core 的归一层 `pilotstd/core/std_code_alias.py` 在 manager 侧有 **3 个接线点**（Web 服务端与
+Win 共用同一 Manager/QueryEngine，无第二套实现）：
+
+| 接线点 | 变化 |
+|------|------|
+| `ScheduledService.query_by_numbers` / `download_by_numbers` | 引擎条目统一由 `core.validity_checker_support.build_l2_query_item(parsed)` 构造（`raw_code` 优先 + 7 元组 + **canonical 别名归一**）；原始输入仍作回显/DB 键，`items` 与 `inputs` 的下标对齐契约不变 |
+| `ManagerFacade._init_query_subsystem` | 新增 `part_lookup=make_part_lookup(db)` 注入 `QueryEngine`：分部回退数据源（`file_index`/`standard_validity` 已知分部）只在这一处接线；测试/未接线时 `None` ⇒ 分部回退整段不启用 |
+| `ScheduledService._index_one_file` | 扫描四要素匹配改用 `_scan_code_candidates(parsed)`（归一后 logical_code + `raw_logical_code` + canonical），兼容 `standards.code` 里的 `NBSHT`/`ANSI API` 存量键，避免别名归一后扫描静默 skip |
+
+- 无 schema 变更（保持 83）；无新配置键；不新增迁移。
+- 回归：`tests/unit/core/test_l2_query_candidates.py`、`tests/unit/scan/parser/test_alias_canonical.py`、
+  `tests/test_scan_failure_classifier.py`（扫描链路）。

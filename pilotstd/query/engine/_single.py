@@ -235,9 +235,29 @@ class SingleQueryHandler:
         preferred_site: str | None = None,
         num_suffix: str = "",
     ) -> QueryResult:
+        """单条查询公开入口：首次无结果时按别名代号/DB 已知分部有界重试（实现见 `_single_retry`）。"""
+        from ._single_retry import query_with_retry
+
+        return query_with_retry(
+            self, logical_code, number, year, std_name, part, force_refresh, num_prefix, preferred_site, num_suffix
+        )
+
+    def _query_one_core(
+        self,
+        logical_code: str,
+        number: int,
+        year: int,
+        std_name: str = "",
+        part: Optional[int] = None,
+        force_refresh: bool = False,
+        num_prefix: str = "",
+        preferred_site: str | None = None,
+        num_suffix: str = "",
+    ) -> QueryResult:
         """单条查询内核：缓存优先 + 适配器优先级链 + 配额感知。
 
-        内部编排 5 步搜索链路，每步已提取为独立可测方法。
+        内部编排 5 步搜索链路，每步已提取为独立可测方法。别名/分部重试由公开入口
+        `_query_one` 负责（本方法不自递归）。
         """
         # 批次10 B-12：target 与编号表示层同口径（BPVC 点号 / 类型词空格 / year=0 不追加 -0）
         from ..search_strategy import build_query_target

@@ -31,14 +31,21 @@ _ASME_SERIES_SUFFIXES = ("PTC", "CSD")
 
 
 def normalize_route_code(logical_code: str) -> str:
-    """路由用代号归一化：仅处理 ASME 系列词污染，其余代号原样返回。
+    """路由用代号归一化：别名（`ANSI/API`→`API` 等）与 ASME 系列词污染，其余原样返回。
 
+    别名归一放在最前：`ANSI/API 610` 必须走 `CODE_ROUTES["API"]`（api_webstore 主站），
+    否则会按国外通用兜底链查（P-04 同类：同一标准两套站点路由）。
     `ASMEPTC`/`ASMECSD`（历史脏代号）与 `ASME PTC`（带系列词的代号）统一归一为 `ASME`，
     使路由命中 `CODE_ROUTES["ASME"]`（asme 站点），而不是通用国外兜底链。
     """
     text = str(logical_code or "").strip()
     if not text:
         return ""
+    from ...core.std_code_alias import canonical_code
+
+    canonical = canonical_code(text)
+    if canonical and canonical != text:
+        return canonical
     tokens = text.split(" ")
     first = tokens[0].upper()
     if first == "ASME":

@@ -17,6 +17,27 @@ _EXCLUDED_PREFIXES = (".",)
 _EXCLUDED_SUFFIXES = (".tmp", ".partial")
 
 
+def _scan_code_candidates(parsed: Any) -> list[str]:
+    """扫描匹配用代号候选：归一后的 logical_code + 原始别名代号（保序去重）。
+
+    别名归一（v0.265.0）会把 `NBSHT`/`ANSI API` 解析成 `NB/SH/T`/`API`，但 `standards.code`
+    存的是**历史原始代号**；匹配时两种写法都要能对上，否则文件名解析成功却静默 skip。
+    """
+    from ..core.std_code_alias import canonical_code
+
+    codes: list[str] = []
+    for code in (
+        str(getattr(parsed, "logical_code", "") or ""),
+        str(getattr(parsed, "raw_logical_code", "") or ""),
+    ):
+        if code and code not in codes:
+            codes.append(code)
+    canonical = canonical_code(codes[0] if codes else "")
+    if canonical and canonical not in codes:
+        codes.append(canonical)
+    return codes or [""]
+
+
 class ScheduledService:
     """定时任务服务：提供扫描入库、版本更新检测、按号查询/下载等批量操作。
 
@@ -129,10 +150,14 @@ class ScheduledService:
             parsed.ext = ensure_dot_ext(parsed.ext)
 
             # 廉价排除：先用「`code` + `name` + `size`」查（不含 sha256）。
-            # 若三条都不命中，说明无论如何都不会匹配，**不必读全文算哈希**。
+            # 若都不命中，说明无论如何都不会匹配，**不必读全文算哈希**。
+            # v0.265.0：代号用候选集合（归一后 + 原始别名写法），兼容 `standards.code`
+            # 里既有的 `NBSHT`/`ANSI API` 存量键，避免别名归一后扫描匹配失效。
+            codes = _scan_code_candidates(parsed)
+            placeholders = ",".join("?" for _ in codes)
             candidates = self._file_index.db.fetchall(
-                "SELECT id, sha256 FROM standards WHERE code=? AND name=? AND size=?",
-                (parsed.logical_code, parsed.std_name or "", file_size),
+                f"SELECT id, sha256 FROM standards WHERE code IN ({placeholders}) AND name=? AND size=?",
+                (*codes, parsed.std_name or "", file_size),
             )  # type: ignore[union-attr]
             if not candidates:
                 logger.debug("3-element (code/name/size) miss, skip hashing: %s", file_path)
@@ -235,6 +260,7 @@ class ScheduledService:
         - 未识别行补 `guidance`/`guidance_url`（聚合页 `?q=` 深链，Q-07 名称搜索引导）。
         """
         from ..core.query_input import parse_query_input
+        from ..core.validity_checker_support import build_l2_query_item
         from ..i18n import t as _t
         from ..query.models import RESULT_KIND_SITE_FAILED, RESULT_KIND_UNRECOGNIZED, BatchQueryStats, QueryResult
         from ..query.result_meta import apply_guidance, apply_number_input_meta
@@ -246,19 +272,10 @@ class ScheduledService:
             parsed = query_input.parsed
             if parsed is None or not query_input.queryable:
                 continue
-            items.append(
-                (
-                    # 用 `raw_code`（`GB/T`、`DB35/T`）而不是去斜杠的 `code`：适配器按站点
-                    # 站点写法拼检索词，`GBT` 会与 `GB/T 12345-2024` 类结果不匹配。
-                    parsed.get("raw_code") or parsed["code"],
-                    parsed["number"],
-                    parsed.get("year", 0),
-                    "",
-                    parsed.get("part"),
-                    parsed.get("num_prefix", ""),
-                    parsed.get("num_suffix", ""),
-                )
-            )
+            # 条目构造走唯一实现（v0.265.0）：raw_code 优先 + 7 元组 + 别名归一到 canonical。
+            # 别名（`ANSI/API`→`API`、`NBSHT`→`NB/SH/T`）先归一再交给引擎，站点写法才能命中；
+            # 回显/DB 键仍用原始 `standard_number`（本函数不改写它）。
+            items.append(build_l2_query_item(parsed))
             item_indexes.append(idx)
 
         engine_results: list[Any] = []
@@ -310,6 +327,7 @@ class ScheduledService:
         （与 `query_by_numbers`/引擎解包口径一致，代号用 `raw_code` 保留 `GB/T` 斜杠）。
         """
         from ..core.std_utils import parse_std_number
+        from ..core.validity_checker_support import build_l2_query_item
 
         positions: list[int] = []
         items: list[tuple[Any, ...]] = []
@@ -318,17 +336,7 @@ class ScheduledService:
             if item is None:
                 continue
             positions.append(index)
-            items.append(
-                (
-                    item["raw_code"],
-                    item["number"],
-                    item.get("year", 0),
-                    "",
-                    item.get("part"),
-                    item.get("num_prefix", ""),
-                    item.get("num_suffix", ""),
-                )
-            )
+            items.append(build_l2_query_item(item))
         queried = self._query_engine.query_standards(items, use_parallel=True) if items else []
         # 结果按原下标回填：不可解析行占位 None，绝不把结果错配到别的标准号
         query_results: list[Any] = [None] * len(numbers)

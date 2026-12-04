@@ -504,10 +504,10 @@ class ValidityChecker:
 
             parsed = parse_std_number(standard_number)
             if parsed:
-                # 条目构造走唯一实现（v0.262.0）：logical_code 必须用 `raw_code`（`GB/T`/`DB35/T`）
-                # 而非去斜杠的 `code`，并带 part/num_prefix/num_suffix；否则适配器拼出的检索词
-                # 与站点写法不匹配，L2 命中率被系统性压低（同一根因见名称回填 found=0）。
-                results = query_engine.query_standards([_vcs.build_l2_query_item(parsed)])
+                # 条目构造走唯一实现（v0.262.0 raw_code + v0.265.0 别名归一）：
+                # 候选按「原始→canonical→家族」有界查询、查到即止；否则适配器检索词
+                # 与站点写法不匹配，L2 命中率被系统性压低（见名称回填 found=0）。
+                results = _vcs.query_l2_candidates(query_engine, parsed)
                 if results and results[0].is_found():
                     info: dict[str, Optional[str]] = {
                         "status": results[0].status or Status.ACTIVE.value,

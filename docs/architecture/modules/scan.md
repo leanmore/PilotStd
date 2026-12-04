@@ -145,3 +145,17 @@ pilotstd/scan/
 
 **回归**：`tests/test_scan_failure_classifier.py`（生产 10 文件表驱动 + 两条扫描路径集成）。
 
+## 扫描侧代号归一与存量键兼容（2026-12-04，v0.265.0）
+
+解析器（`pilotstd/scan/parser/`，见 `parser.md`「双体系/采纳族/团体缩写代号归一」）在
+`_post_process` 里把 `ANSI API`/`ANSI/API` → `API`、`NBSHT` → `NB/SH/T`、`JBZQ` → `JB/ZQ`、
+`TCCSAS` → `T/CCSAS`，并把原始代号写入 `raw_logical_code`、规范代号写入 `canonical_code`。
+
+扫描入库侧（`pilotstd/manager/scheduled_service.py`）为保证**存量 `standards.code` 仍能匹配**，
+`_index_one_file` 的四要素查询改用 `_scan_code_candidates(parsed)`：`logical_code`（归一后）+
+`raw_logical_code`（原始别名写法）+ `canonical_code` 三者去重后做 `code IN (...)`，避免
+「文件名解析成功但归一后代号与历史键不一致 → 静默 skip」。**不写 DB、不改 `standards.code`**。
+
+**回归**：`tests/unit/scan/parser/test_alias_canonical.py`（含 `_scan_code_candidates` 用例）、
+`tests/test_scanner.py`、`tests/test_scan_failure_classifier.py`。
+

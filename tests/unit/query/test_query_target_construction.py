@@ -106,8 +106,14 @@ class TestBpvcVariant:
         assert all("IX.9" not in v for v in variants), variants
 
     def test_api_and_din_variants_unchanged(self):
+        # v0.265.0：API 追加别名变体（ANSI/API、API STD），既有 API Std/Spec 变体保持不变。
         api = build_code_variants("API", 610, 2004)
-        assert api == ["API Std 610-2004", "API Spec 610-2004"]
+        assert api == [
+            "API Std 610-2004",
+            "API Spec 610-2004",
+            "ANSI/API 610-2004",
+            "API STD 610-2004",
+        ]
         din = build_code_variants("DIN", 1092, 2018)
         assert din == ["DIN EN 1092-2018"]
 

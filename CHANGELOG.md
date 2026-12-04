@@ -1,4 +1,42 @@
 # CHANGELOG
+## v0.265.0 (2026-12-04)
+
+### Added
+- **feat(core) 标准代号归一/别名层 + 分部回退（共享 Core，Web/Win 同受益）**：新增唯一归一层
+  `pilotstd/core/std_code_alias.py`（纯数据+纯函数）：`canonical_code` / `code_variants`
+  （原始写法永远第一、保序去重）/ `canonicalize_std_number` / `parser_code` / `alias_issue` /
+  `query_code_candidates` / `part_fallback_candidates`。别名表数据驱动：
+  - 双体系：`ANSI/API`、`ANSI API`、`API STD`、`API SPEC` → `API`；
+  - EN 采纳族：`BS EN`/`DIN EN`/`NF EN` 互为检索变体；`BS EN ISO`/`DIN EN ISO` → `EN ISO` + `ISO` 变体；
+  - 团体/行业缩写：`NBSHT ↔ NB/SH/T`、`JBZQ ↔ JB/ZQ`、`T/CCSAS ↔ TCCSAS`（`T/` 互转仅对已知团体代号启用）；
+  - 脏数据：`WORD` 等非法前缀标 `dirty_prefix`、**不猜标准号**；前导/多余空格、全角破折号归一留痕。
+- **feat(query) 接入共享查询链路**：`parse_std_number` 新增 `canonical_code`/`code_variants`/`alias_issue`
+  字段（旧键不变）；`search_strategy.build_code_variants` 追加别名变体、`_code_match` 按 canonical 等值；
+  `engine.normalize_route_code` 路由前归一（`ANSI/API 610` 走 api_webstore）；`_single._query_one`
+  首次 not_found（含 v2 全链无结果）后**有界重试**（别名代号 ≤2 + DB 已知分部 ≤2，网络故障不重试，
+  `[ALIAS_RETRY]`/`[PART_FALLBACK]` 留痕，实现 `engine/_single_retry.py`）。
+- **feat(core) 名称回填/L2 候选**：`build_l2_query_item` 输出 canonical；新增 `build_l2_query_candidates`
+  （原始→canonical→家族）、`query_l2_candidates`（查到即止）、`make_part_lookup`（仅从 DB 已知分部取候选）。
+  回填/`_check_l2`/`scheduled_service.query_by_numbers`/`download_by_numbers` 统一复用；原始
+  `standard_number` 仍是 DB 键。
+- **feat(scan) 解析器代号归一**：`ParsedStdInfo` 新增 `raw_logical_code`/`canonical_code`；
+  `_post_process` 把双体系/缩写代号归一到 canonical（`ANSI API`→`API`、`NBSHT`→`NB/SH/T`），
+  EN 采纳族保留原前缀；扫描匹配同时用归一后与原始代号匹配存量 `standards.code`。
+- **feat(web) 前端回落解析最小对齐**：`web/src/utils/standardParser.ts` 支持多段前缀与已知别名 canonical
+  （其余边界不变）。
+- **docs/ops 剩余 75 条 dry-run 报告**：`docs/ops/2026-12-05-std-code-normalization-remaining75.md`
+  （只读生产证据、分类、预期可恢复 4 条=分部系列、生产验证命令、剩余风险）。
+
+### Changed
+- `core/std_utils.parse_std_number` 返回值新增归一字段（旧键/排序不变）；`std_utils` 仍守 G-010 警告档。
+- `validity_checker_support.build_l2_query_item` 的 logical_code 由「raw_code 优先」升级为「canonical 优先」
+  （`GB/T`/`DB35/T` 等无别名代号行为不变，v0.262.0 found=0 修复不回退）。
+
+### Tests
+- 新增 `tests/unit/core/test_std_code_alias.py`、`tests/unit/query/test_search_strategy_alias_variants.py`、
+  `tests/unit/query/test_engine_alias_retry.py`、`tests/unit/core/test_l2_query_candidates.py`、
+  `tests/unit/scan/parser/test_alias_canonical.py`、`web/src/utils/standardParser.test.ts`（别名组）。
+
 ## v0.264.0 (2026-12-04)
 
 Win 便携版「路径 + 网络/时间配置 + 配置来源」三类硬编码收口（审计：

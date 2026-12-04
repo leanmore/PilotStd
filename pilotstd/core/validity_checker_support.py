@@ -22,8 +22,9 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
 from .status import Status
 from .std_utils import parse_std_number
@@ -61,14 +62,28 @@ def build_l2_query_item(parsed: dict[str, Any]) -> tuple[str, int, int, str, int
 
     契约：`(logical_code, number, year, "", part, num_prefix, num_suffix)`。
 
-    - `logical_code` 优先 `raw_code`（`GB/T`、`DB35/T`、`NB/T`），**不得**用去斜杠的 `code`
+    - `logical_code` 取**归一后**的 `canonical_code`（v0.265.0）：`ANSI/API`→`API`、
+      `NBSHT`→`NB/SH/T` 等别名先归一再交给引擎，站点写法才能真正命中；
+      原始写法保留在 `build_l2_query_candidates()` 的候选序列里（DB 键不改写）。
+    - 归一前必须先用 `raw_code`（`GB/T`、`DB35/T`），**不得**用去斜杠的 `code`
       （`GBT`）——适配器按站点写法拼检索词，`GBT 5293-1999` 匹配不到 `GB/T 5293-1999`；
       `raw_code` 缺失/为空时回退 `code`（兼容旧解析结果/测试替身）。
     - `part` 只透传真 int（缺失/非 int → `None`，对齐引擎 `Optional[int]`）。
     - `num_prefix` / `num_suffix` 原样透传：`TSG Z 001-2020` 的 `Z`、API 类型词等靠它拼检索词。
     """
+    raw_code = str(parsed.get("raw_code") or parsed.get("code") or "").strip()
+    from .std_code_alias import canonical_code
+
+    code = canonical_code(raw_code) or raw_code
+    return _query_item_for_code(parsed, code)
+
+
+def _query_item_for_code(
+    parsed: dict[str, Any], code: str
+) -> tuple[str, int, int, str, int | None, str, str]:
+    """按给定代号构造 7 元组条目（字段口径只在 `build_l2_query_item` 说明一次）。"""
     return (
-        str(parsed.get("raw_code") or parsed.get("code") or "").strip(),
+        code,
         int(parsed.get("number") or 0),
         int(parsed.get("year") or 0),
         "",
@@ -76,6 +91,120 @@ def build_l2_query_item(parsed: dict[str, Any]) -> tuple[str, int, int, str, int
         str(parsed.get("num_prefix") or ""),
         str(parsed.get("num_suffix") or ""),
     )
+
+
+def build_l2_query_candidates(
+    parsed: dict[str, Any], limit: int = 3
+) -> list[tuple[str, int, int, str, int | None, str, str]]:
+    """L2 查询候选序列：**原始写法优先** → canonical → 家族变体（保序、去重、最多 3 个）。
+
+    名称回填/L2 校验按此顺序查询、查到即止：DB 里已有名称的映射关系不变（原始
+    `standard_number` 仍是 DB 键），只是同一标准多给了几条站点可检索的等价写法。
+    """
+    from .std_code_alias import code_variants
+
+    raw_code = str(parsed.get("raw_code") or parsed.get("code") or "").strip()
+    codes = code_variants(raw_code)
+    if not codes:
+        return [_query_item_for_code(parsed, raw_code)]
+    if limit > 0:
+        codes = codes[:limit]
+    return [_query_item_for_code(parsed, code) for code in codes]
+
+
+def query_l2_candidates(query_engine: Any, parsed: dict[str, Any], limit: int = 3) -> list[Any]:
+    """按候选顺序调用引擎，**查到即止**；全部未命中返回空列表。
+
+    单次 `query_standards([item])` 本身已走单条查询的有界别名/分部重试（`_single_retry`），
+    这里多一层候选是给「原始写法与站点写法不同」的兜底，总量仍有界（≤3 次）。
+    """
+    for item in build_l2_query_candidates(parsed, limit=limit):
+        results = query_engine.query_standards([item])
+        if results and _result_found(results[0]):
+            return list(results)
+    return []
+
+
+def _result_found(result: Any) -> bool:
+    """结果是否命中：优先 `is_found()`；测试替身/dict 按名称字段降级判定。"""
+    checker = getattr(result, "is_found", None)
+    if callable(checker):
+        return bool(checker())
+    if isinstance(result, dict):
+        return any(str(result.get(key) or "").strip() for key in ("standard_name", "found_name", "name"))
+    return any(str(getattr(result, key, "") or "").strip() for key in ("standard_name", "found_name", "name"))
+
+
+def make_part_lookup(db: Any, max_parts: int = 2) -> Callable[[str, int], list[int]]:
+    """构造「DB 已知分部」查询器，供 `QueryEngine(part_lookup=...)` 注入。
+
+    来源：`file_index`（逻辑代号+编号+part）与 `standard_validity.standard_number`
+    （`CODE NUMBER.<part>-YEAR` 形态）。**只返回真实存在的分部**——回退逻辑不得盲拼
+    `.1`（用户边界：受限回退，避免对任意基号制造无效请求）。
+    """
+
+    def _lookup(code: str, number: int) -> list[int]:
+        from .std_code_alias import canonical_code, code_variants
+
+        if not code or not number:
+            return []
+        parts: list[int] = []
+        codes = list(code_variants(code))[:3] or [code]
+        if canonical_code(code) not in codes:
+            codes.append(canonical_code(code))
+        placeholders = ",".join("?" for _ in codes)
+        try:
+            rows = db.fetchall(
+                "SELECT DISTINCT part FROM file_index"
+                f" WHERE logical_code IN ({placeholders}) AND number=? AND part>=0",
+                (*codes, int(number)),
+            )
+        except Exception as exc:  # noqa: BLE001 — 旧库/测试替身缺表时只降级为"无已知分部"
+            # G-050：except 内不得只用 debug；缺表/DB 异常按 warning 留痕后降级。
+            logger.warning("part lookup file_index failed (code=%s number=%s): %s", code, number, exc)
+            rows = []
+        for row in rows or []:
+            _append_int_part(parts, row_get(row, "part"))
+        for variant in codes:
+            try:
+                prefix = f"{variant} {int(number)}."
+                rows = db.fetchall(
+                    "SELECT standard_number FROM standard_validity"
+                    " WHERE standard_number LIKE ? LIMIT 200",
+                    (prefix + "%",),
+                )
+            except Exception as exc:  # noqa: BLE001 — 同上：只影响分部回退，不影响主查询
+                logger.warning("part lookup standard_validity failed (prefix=%s): %s", prefix, exc)
+                rows = []
+            for row in rows or []:
+                _append_int_part(parts, _validity_part(row_get(row, "standard_number"), prefix))
+        return _order_parts(parts, max_parts)
+
+    return _lookup
+
+
+def _append_int_part(parts: list[int], value: Any) -> None:
+    """把合法的正 int 分部号追加到列表（去重；bool/非 int/≤0 忽略）。"""
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return
+    if value not in parts:
+        parts.append(value)
+
+
+def _validity_part(standard_number: Any, prefix: str) -> int | None:
+    """从 `CODE NUMBER.<part>-YEAR` 里取分部号；不是该形态返回 None。"""
+    text = str(standard_number or "")
+    if not text.startswith(prefix):
+        return None
+    match = re.match(r"\.(\d+)(?:-|$)", text[len(prefix) - 1 :])
+    return int(match.group(1)) if match else None
+
+
+def _order_parts(parts: list[int], max_parts: int) -> list[int]:
+    """受限排序：优先 `.1`，其余升序；最多返回 `max_parts` 个。"""
+    from .std_code_alias import part_fallback_candidates
+
+    return list(part_fallback_candidates(parts))[: max(0, int(max_parts))]
 
 
 def _as_part(part: Any) -> int | None:

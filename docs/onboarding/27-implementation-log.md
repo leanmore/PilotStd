@@ -5,6 +5,57 @@
 
 ---
 
+## 2026-12-04 标准代号归一/别名层 + 分部回退（feat，v0.265.0）
+
+> 依据：v0.262.0 名称回填 found=0 修复后生产剩余 **75 条空名**（只读拉取，未写库）；用户确认其中
+> 部分是标准体系别名/双体系（`ANSI API`=API、`BS EN`/`DIN EN`、`NBSHT`↔`NB/SH/T`、
+> `JBZQ`↔`JB/ZQ`、`T/CCSAS`↔`TCCSAS`）与分部系列（`GB/T 150-2024`→`GB/T 150.1-2024`），
+> 不是"真没名称"。本 lane 独立 worktree `C:\Temp\wt-norm`、分支 `feat/std-code-normalization`，
+> 只写代码/测试/文档；**未碰生产库、未建 PR、未合并**；无 schema 变更（保持 83）。
+
+### 根因（证据链）
+
+1. `core/std_utils.parse_std_number`（查询/回填主入口）只解析、不查 `code_mapping`、不做双体系别名
+   ⇒ `ANSI/API 610` / `NBSHT 137` / `JBZQ 4763` 以原样代号进检索，站点/路由识别不了（P-04 同类）；
+2. `query/search_strategy` 的代号比对剥噪音后仍与 canonical 不等（`ANSI/API` 按 `/` 拆 base 不匹配
+   `API`），找到结果也会判 mismatch；路由 `normalize_route_code` 不归一会把 `ANSI/API 610`
+   落到国外通用兜底链而不是 `api_webstore`；
+3. 名称回填/L2 只发**单一** raw_code 条目，没有"原始→canonical→家族"候选，也没有分部回退；
+4. `parse_std_number("BS EN 1092-1-2018")` 这类**多段前缀 + 连字符分部**返回 None（既有解析边界，
+   本轮不改；75 条里是点号分部写法 `1092.1`，可解析）。
+
+### 修复（唯一归一层 + 五个接入点）
+
+- **新增** `pilotstd/core/std_code_alias.py`（纯数据+纯函数，守 G-010 独立成模块）：
+  `canonical_code`/`code_variants`（原始永远第一、保序去重）/`canonicalize_std_number`/
+  `parser_code`/`alias_issue`/`query_code_candidates`/`part_fallback_candidates`；别名表数据驱动，
+  `T/` 互转仅对已知团体代号启用；`WORD` 等非法前缀标 `dirty_prefix` 不猜标准号。
+- **接入**：`std_utils.parse_std_number`（补归一字段，旧键不变）→ `search_strategy`
+  （`build_code_variants` 追加别名变体 + `_code_match` canonical 等值）→ `engine/_constants.normalize_route_code`
+  （路由前归一）→ `engine/_single` 有界重试（别名 ≤2 + DB 已知分部 ≤2，网络故障不重试；实现落
+  `engine/_single_retry.py`）→ `validity_checker_support`（`build_l2_query_item` canonical +
+  `build_l2_query_candidates`/`query_l2_candidates`/`make_part_lookup`）→ 回填/`_check_l2`/
+  `query_by_numbers`/`download_by_numbers` 复用候选 → `scan/parser._post_process`
+  （`logical_code` 归一、`raw_logical_code` 保留、EN 采纳族不改写）。
+- **前端最小对齐**：`web/src/utils/standardParser.ts` 支持多段前缀 + 已知别名 canonical（其余边界不变）。
+- **75 条分类 dry-run**：`docs/ops/2026-12-05-std-code-normalization-remaining75.md`
+  （只读生产 SQL/API 证据；预期可恢复 = 分部系列 4 条，别名类当前站点未收录、需部署后验证）。
+
+### 测试
+
+新增：`tests/unit/core/test_std_code_alias.py`、`tests/unit/query/test_search_strategy_alias_variants.py`、
+`tests/unit/query/test_engine_alias_retry.py`、`tests/unit/core/test_l2_query_candidates.py`、
+`tests/unit/scan/parser/test_alias_canonical.py`、`web/src/utils/standardParser.test.ts`（新增别名组）。
+回归：`test_std_utils`/`test_l2_query_item`/`test_validity_name_backfill`/`test_search_strategy_code_noise`/
+`test_parser`/`test_scanner`/`test_query`/`test_single_v2_route`/`test_stale_cache_engine` 全绿。
+
+### 回滚
+
+- 纯代码回退（无迁移/无数据修复）；`part_lookup` 不注入即关闭分部回退；别名表可按条目单独回退。
+- 观测：`[ALIAS_RETRY]`/`[PART_FALLBACK]` 日志按标准号 grep；回填任务历史仍 `succeeded=found`。
+
+---
+
 ## 2026-12-04 有效性名称回填 found=0 根因修复（fix，v0.262.0）
 
 > 依据：生产 v0.261.0（schema 83）实证——名称回填轮转已生效（`name_backfill_attempted_at` 已推进

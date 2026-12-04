@@ -329,7 +329,18 @@ class StandardParser:
         return "unknown"
 
     def _post_process(self, info: ParsedStdInfo) -> ParsedStdInfo:
-        """根据代号分类做定向后处理。"""
+        """根据代号分类做定向后处理，并把代号归一到 canonical（保留原始代号）。
+
+        v0.265.0 别名层：`ANSI API`/`ANSI/API` → `API`、`NBSHT` → `NB/SH/T`、
+        `JBZQ` → `JB/ZQ`、`TCCSAS` → `T/CCSAS`（见 `core/std_code_alias.parser_code`）。
+        采纳族（`BS EN`/`BS EN ISO` 等）保留原前缀，只把 canonical 写进新字段供检索。
+        原始代号写 `raw_logical_code`，源文件名仍在 `raw_filename`/`source_name`，展示不回退。
+        """
+        from ...core.std_code_alias import canonical_code, parser_code
+
+        if not info.raw_logical_code:
+            info.raw_logical_code = info.logical_code
+        info.canonical_code = canonical_code(info.logical_code)
         family = self._classify_code(info.logical_code)
         if family == "domestic":
             info.num_prefix = ""
@@ -340,6 +351,7 @@ class StandardParser:
             if not info.language:  # parse() 入口未识别到时再尝试
                 info.language = self._detect_language(info.raw_filename)
             _post_process_foreign(info)
+        info.logical_code = parser_code(info.logical_code)
         return info
 
 
