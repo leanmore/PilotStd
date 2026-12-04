@@ -1,117 +1,87 @@
 # 模块：项目//脚本
-# 四套主题样式表 + 标题栏深色/浅色自适应
-# 重构：提取公共模板+配色变量字典，减少重复代码
+"""四套主题样式表 + 标题栏深色/浅色自适应（Win 全局 QSS）。
+
+## 配色来源（v0.263.0 起：单一真源）
+
+`themes.py` 的 QSS 配色不再手写：`scripts/gen_win_tokens.py` 从 Web 真相源
+（`web/src/config/themes.ts` 四主题 + `web/src/styles/design-tokens.css` 尺度/字体族）
+按显式映射生成 `pilotstd/ui/tokens_generated.py` 的 `QSS_COLOR_SCHEMES`（4 主题 × 20 键）
+与 `QSS_FONTS`。本模块只保留 QSS 结构模板 + 主题应用逻辑，不得再出现色值/字体族字面量
+（`scripts/check_win_visual_literals.py` / G-058 门禁守护）。
+
+## 回滚开关（保留一版）
+
+设环境变量 `PILOTSTD_LEGACY_QSS=1` 时，配色改用 v0.262.0 的手写快照
+`pilotstd/ui/legacy_qss_colors.json`（视觉回归时无需回退代码）。手工验收与回滚步骤见
+`docs/ops/win-visual-regression-rollback.md`；按计划 0.264.0 删除该快照与分支。
+"""
 
 import ctypes
+import json
 import logging
+import os
+from pathlib import Path
 from typing import Any
+
+from .theme_state import THEME_KEY_TO_CONFIG, set_theme
+from .tokens_generated import (
+    QSS_COLOR_SCHEMES,
+    QSS_DARK_THEME_NAMES,
+    QSS_FONTS,
+)
 
 logger = logging.getLogger(__name__)
 
+#: 回滚开关：置 1 时使用 v0.262.0 手写配色快照（保留一版）
+LEGACY_QSS_ENV = "PILOTSTD_LEGACY_QSS"
+
 # ═══════════════════════════════════════════════════════════ 分隔
-# 配色方案字典（与端脚本保持一致的色值）
+# 配色方案（由脚本生成，键 = 配置页中文主题名；值 = QSS 模板占位符 → 颜色）
 # ═══════════════════════════════════════════════════════════ 分隔
 COLOR_SCHEMES: dict[str, dict[str, str]] = {
-    "经典白": {
-        "bg": "#f1f5f9",  # 降低亮度，更柔和
-        "surface": "#ffffff",
-        "surface_alt": "#f8fafc",
-        "text": "#475569",
-        "text_bright": "#334155",
-        "text_dim": "#94a3b8",
-        "text_heading": "#0f172a",
-        "border": "#e2e8f0",
-        "border_light": "#f1f5f9",
-        "primary": "#6366f1",
-        "primary_light": "#818cf8",
-        "primary_dark": "#4f46e5",
-        "primary_darker": "#4338ca",
-        "primary_bg": "rgba(99, 102, 241, 0.15)",
-        "primary_text": "#ffffff",
-        "disabled_bg": "#e2e8f0",
-        "disabled_text": "#94a3b8",
-        "gridline": "#f1f5f9",
-        "hover_bg": "#f8fafc",
-        "log_bg": "#f8fafc",
-    },
-    "暗夜黑": {
-        "bg": "#0f172a",
-        "surface": "#1e293b",
-        "surface_alt": "#334155",
-        "text": "#cbd5e1",
-        "text_bright": "#e2e8f0",
-        "text_dim": "#94a3b8",
-        "text_heading": "#f1f5f9",
-        "border": "#475569",
-        "border_light": "#334155",
-        "primary": "#6366f1",
-        "primary_light": "#818cf8",
-        "primary_dark": "#4f46e5",
-        "primary_darker": "#4338ca",
-        "primary_bg": "rgba(129, 140, 248, 0.2)",
-        "primary_text": "#ffffff",
-        "disabled_bg": "#475569",
-        "disabled_text": "#94a3b8",
-        "gridline": "#334155",
-        "hover_bg": "#334155",
-        "log_bg": "#0f172a",
-    },
-    "护眼绿": {
-        "bg": "#e8f5e9",  # 降低亮度，更柔和
-        "surface": "#f6fbf7",  # 从纯白改为极浅绿色，降低刺眼感
-        "surface_alt": "#dcfce7",
-        "text": "#166534",
-        "text_bright": "#15803d",
-        "text_dim": "#65a77d",
-        "text_heading": "#14532d",
-        "border": "#bbf7d0",
-        "border_light": "#dcfce7",
-        "primary": "#22c55e",
-        "primary_light": "#4ade80",
-        "primary_dark": "#16a34a",
-        "primary_darker": "#15803d",
-        "primary_bg": "rgba(34, 197, 94, 0.15)",
-        "primary_text": "#ffffff",
-        "disabled_bg": "#bbf7d0",
-        "disabled_text": "#86efac",
-        "gridline": "#dcfce7",
-        "hover_bg": "#e8f5e9",
-        "log_bg": "#e8f5e9",
-    },
-    "科技蓝": {
-        "bg": "#0c1222",
-        "surface": "#151e32",
-        "surface_alt": "#1e293b",
-        "text": "#cbd5e1",
-        "text_bright": "#e2e8f0",
-        "text_dim": "#94a3b8",
-        "text_heading": "#f1f5f9",
-        "border": "#1e293b",
-        "border_light": "#1e293b",
-        "primary": "#0ea5e9",
-        "primary_light": "#38bdf8",
-        "primary_dark": "#0284c7",
-        "primary_darker": "#0369a1",
-        "primary_bg": "rgba(14, 165, 233, 0.2)",
-        "primary_text": "#ffffff",
-        "disabled_bg": "#1e293b",
-        "disabled_text": "#475569",
-        "gridline": "#1e293b",
-        "hover_bg": "#1e293b",
-        "log_bg": "#0c1222",
-    },
+    config_name: QSS_COLOR_SCHEMES[web_key]
+    for web_key, config_name in THEME_KEY_TO_CONFIG.items()
 }
 
-# 暗色主题集合
-DARK_THEMES = {"暗夜黑", "科技蓝"}
+# 暗色主题集合（由 themes.ts 的 type 字段生成，再映射回配置中文名）
+DARK_THEMES = {THEME_KEY_TO_CONFIG[web_key] for web_key in QSS_DARK_THEME_NAMES}
+
+_LEGACY_PATH = Path(__file__).with_name("legacy_qss_colors.json")
+
+
+def _load_legacy_schemes() -> dict[str, dict[str, str]]:
+    """读取回滚快照（仅在开关打开时调用；文件缺失/损坏 → 回退生成值并留痕）。"""
+    try:
+        data = json.loads(_LEGACY_PATH.read_text(encoding="utf-8"))
+        schemes = data.get("schemes")
+    except (OSError, ValueError) as exc:
+        logger.warning("回滚配色快照不可用，回退生成配色: %s", exc)  # i18n-allow: 运维诊断日志
+        return COLOR_SCHEMES
+    if not isinstance(schemes, dict) or not schemes:
+        logger.warning("回滚配色快照为空，回退生成配色")  # i18n-allow: 运维诊断日志
+        return COLOR_SCHEMES
+    # 快照按 Web 主题键存（light/dark/green/blue）→ 映射回配置中文名，与生成配色同键空间
+    return {
+        THEME_KEY_TO_CONFIG[web_key]: dict(colors)
+        for web_key, colors in schemes.items()
+        if web_key in THEME_KEY_TO_CONFIG
+    }
+
+
+def active_color_schemes() -> dict[str, dict[str, str]]:
+    """当前生效的配色：默认取生成物；`PILOTSTD_LEGACY_QSS=1` 时取手写快照（回滚）。"""
+    if os.environ.get(LEGACY_QSS_ENV) == "1":
+        return _load_legacy_schemes()
+    return COLOR_SCHEMES
+
 
 # ═══════════════════════════════════════════════════════════ 分隔
-# 公共模板（结构样式，颜色通过变量注入）
+# 公共模板（结构样式，颜色/字体通过生成令牌注入；不得写死色值与字体族）
 # ═══════════════════════════════════════════════════════════ 分隔
 COMMON_QSS = """
 /* === 全局 === */
 QMainWindow {{ background-color: {bg}; }}
-QDialog, QWidget {{ background-color: {surface}; color: {text}; font-size: 10pt; }}
+QDialog, QWidget {{ background-color: {surface}; color: {text}; font-family: {font_family_base}; font-size: 10pt; }}
 /* 消除右下角滚动条交汇处像素方块 */
 QAbstractScrollArea::corner {{ background: transparent; }}
 
@@ -218,7 +188,7 @@ QTextEdit {{
     border: 1px solid {border};
     border-radius: 8px;
     color: {text};
-    font-family: 'JetBrains Mono', Consolas, "Microsoft YaHei", monospace;
+    font-family: {font_family_mono};
     font-size: 9pt;
     padding: 8px;
 }}
@@ -270,11 +240,11 @@ QTabBar::tab:selected {{ background: {bg}; color: {primary}; border-bottom: 2px 
 
 
 def generate_qss(theme_name: str) -> str:
-    """根据主题名称生成完整 QSS。"""
-    colors = COLOR_SCHEMES.get(theme_name)
+    """根据主题名称生成完整 QSS（配色/字体来自生成令牌，结构来自 COMMON_QSS）。"""
+    colors = active_color_schemes().get(theme_name)
     if not colors:
         return ""
-    return COMMON_QSS.format(**colors)
+    return COMMON_QSS.format(**colors, **QSS_FONTS)
 
 
 def _set_titlebar_dark_mode(hwnd: int, dark: bool) -> None:
@@ -296,8 +266,6 @@ def apply_theme(app: Any, theme_name: str) -> None:
     """应用主题样式表 + 标题栏明暗自适应。"""
     # BUG-2：把当前主题同步给进程级状态 —— `Base*` 控件构造时按它取令牌上色；
     # 已打开控件的重套由调用方 `_apply_theme` 调 `refresh_open_widgets()` 完成。
-    from .theme_state import set_theme
-
     set_theme(theme_name)
     qss = generate_qss(theme_name)
     if qss:

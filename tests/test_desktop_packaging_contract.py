@@ -23,6 +23,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 from pilotstd.platform.win_required_modules import REQUIRED_MODULES
@@ -212,3 +213,41 @@ def test_every_builder_ref_module_exists_on_disk_and_in_required_list() -> None:
         assert (ROOT / rel).is_file(), f"builder_ref 指向不存在模块: {module}"
         assert module in required, f"builder_ref 模块未进显式清单: {module}"
     assert f"{BUILDER_PREFIX}monitor" in ref_modules, "_builders_monitor 必须是动态 ref 目标"
+
+
+# ════════════════════════════════════════════════════════════════
+# 5. A4 系统级显示：Windows manifest（PerMonitorV2 DPI，v0.263.0）
+# ════════════════════════════════════════════════════════════════
+
+MANIFEST = ROOT / "desktop" / "PilotStd.manifest"
+
+
+def test_windows_manifest_declares_per_monitor_v2() -> None:
+    """manifest 必须存在并声明 PerMonitorV2（逐显示器 DPI），否则 Qt 走 per-system 近似。"""
+    assert MANIFEST.is_file(), "缺少 desktop/PilotStd.manifest（A4 DPI awareness）"
+    text = MANIFEST.read_text(encoding="utf-8")
+    assert re.search(r"<dpiAware[^>]*>true/pm</dpiAware>", text), "manifest 缺 dpiAware=true/pm"
+    assert re.search(r"<dpiAwareness[^>]*>PerMonitorV2</dpiAwareness>", text), "manifest 缺 PerMonitorV2"
+    assert "longPathAware" in text, "manifest 缺 longPathAware（便携深目录）"
+    assert 'requestedExecutionLevel level="asInvoker"' in text, "manifest 必须 asInvoker（不请求提权）"
+
+
+def test_spec_embeds_manifest_in_exe_and_bundle() -> None:
+    """spec 必须 `EXE(manifest=...)` 引用 manifest（自定义 manifest 会整体替换默认），且 datas 进包根。"""
+    assert "PerMonitorV2" in SPEC_TEXT, "spec 构建期必须断言 manifest 含 PerMonitorV2"
+    assert "_MANIFEST" in SPEC_TEXT
+    assert "manifest=str(_MANIFEST)" in SPEC_TEXT, "EXE 必须显式引用 manifest"
+    calls = _call_names(_spec_tree())
+    assert len(calls["EXE"]) == 2
+    for exe in calls["EXE"]:
+        # 两个 EXE 分支都通过 `**_exec_common` 带上 manifest
+        has_common = any(
+            kw.arg is None and isinstance(kw.value, ast.Name) and kw.value.id == "_exec_common"
+            for kw in exe.keywords
+        )
+        assert has_common, "EXE 分支缺少 **_exec_common（manifest 在其中）"
+    # datas：manifest 落包根（--selfcheck 从 bundle_root()/PilotStd.manifest 读回）
+    assert '(str(_SPEC_DIR / "PilotStd.manifest"), ".")' in SPEC_TEXT
+    # datas：视觉回滚快照落 pilotstd/ui/（PILOTSTD_LEGACY_QSS=1 时 themes.py 同级读取）
+    assert 'legacy_qss_colors.json"), "pilotstd/ui"' in SPEC_TEXT
+    assert (ROOT / "pilotstd" / "ui" / "legacy_qss_colors.json").is_file()

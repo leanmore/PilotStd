@@ -27,6 +27,7 @@ from ....core.settings_utils import sanitize_setting_value  # noqa: F401  # re-e
 from ....i18n import _, t
 from ._settings_io import SettingsConfigIO
 from ._settings_resilience import build_pages_safely, load_configs_safely
+from ._settings_styles import hint_qss, note_qss, pause_badge_qss
 from .settings_diagnostics import build_data_dir_diag_panel
 from .settings_io_flow_engine import ICON_OPTIONS
 
@@ -159,7 +160,7 @@ class SettingsHandler:
         root_layout.addWidget(btn_browse)
         form.addRow(_("storage_root"), root_layout)
         note = QLabel(_("storage_note"))
-        note.setStyleSheet("color: #888; font-size: 9pt;")
+        note.setStyleSheet(note_qss())
         form.addRow(note)
         self._expire_name = BaseInput()
         form.addRow(_("expire_folder"), self._expire_name)
@@ -292,7 +293,7 @@ class SettingsHandler:
             logging.getLogger(__name__).debug("read auto_pause_enabled failed: %s", e)
         self._auto_pause_cb.toggled.connect(self._on_auto_pause_toggled)
         hint = QLabel("连续 3 次警告/错误在 30 秒内自动暂停所有弹窗，5 分钟后自动恢复")
-        hint.setStyleSheet("color: #666; font-size: 11px;")
+        hint.setStyleSheet(hint_qss())
         hint.setWordWrap(True)
         form.addRow(self._auto_pause_cb)
         form.addRow(hint)
@@ -300,8 +301,7 @@ class SettingsHandler:
 
         self._pause_status_label = QLabel("")
         self._pause_status_label.setStyleSheet(
-            "color: #856404; background: #fff3cd; padding: 6px 10px; border-radius: 4px;"
-        )
+            pause_badge_qss())
         self._pause_status_label.setWordWrap(True)
         self._pause_status_label.hide()
         layout.addWidget(self._pause_status_label)

@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable
 from PyQt6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
 
 from ....i18n import _
+from ...theme_tokens import qss_color
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,9 @@ def make_error_page(message: str) -> QWidget:
     layout = QVBoxLayout(page)
     label = QLabel(message)
     label.setWordWrap(True)
-    label.setStyleSheet("color: #b00020;")
+    # 占位页是错误态：用语义 dangerText 令牌（随主题切换，禁止写死红值）
+    # 注意：本模块与 `_settings.py` 同属设置页边界，取色走 `theme_tokens` 而非手写 QSS
+    label.setStyleSheet(qss_color("dangerText"))
     layout.addWidget(label)
     layout.addStretch()
     return page

@@ -1028,9 +1028,15 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   的进程级当前主题（配置中文名 ↔ `tokens_generated` 令牌主题键唯一映射）；显式传
   `theme=` 仍可覆盖。主题切换时 `_apply_theme()` 调 `refresh_open_widgets()` 给**已打开**的
   `Base*` 重套样式，新控件构造即跟随。
-- **仍存在的第二份色值来源**：`pilotstd/ui/themes.py` 的 `COLOR_SCHEMES`（全局 QSS）尚未由
-  `tokens_generated.THEME_COLORS` 生成，两处色值仍有漂移（已登记，B5 战役才令牌化）。
-  因此**非 `Base*` 控件**（菜单/工具栏/原生 Qt 控件）只随全局 QSS 变化，属已知边界。
+- **第二份色值来源已关闭（v0.263.0，2026-12-04）**：`pilotstd/ui/themes.py` 的 `COLOR_SCHEMES`
+  现由 `scripts/gen_win_tokens.py` 从 Web 四主题令牌生成（`tokens_generated.QSS_COLOR_SCHEMES`，
+  4 主题 × 20 键），控件内联样式统一经 `pilotstd/ui/theme_tokens.py` 取语义令牌；
+  `pilotstd/ui/**` 与 `main.py` 不得再写 hex/rgba（G-058 门禁，A 必须为 0）。
+  **非 `Base*` 控件**（菜单/工具栏/原生 Qt 控件）仍只随全局 QSS 变化、`Base*` 由
+  `refresh_open_widgets()` 跟随（该边界不变）。
+- **回滚开关（保留一版）**：`PILOTSTD_LEGACY_QSS=1` 时用 `pilotstd/ui/legacy_qss_colors.json`
+  （v0.262.0 手写配色快照）替代生成配色；手工验收/回滚步骤见
+  `docs/ops/win-visual-regression-rollback.md`，计划 0.264.0 删除快照。
 - **不要**在控件里手写色值或主题白名单：主题键从 `theme_state.THEME_KEYS` 取、色值从
   `tokens_generated` 取（G-055）；新增主题需同时改 Web `themes.ts`、生成脚本与三处基线。
 - **守护**：`tests/gui/test_theme_follow.py`（构造跟随/切换后新控件跟随/旧控件重套/无字面色值）。
@@ -1294,3 +1300,20 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
      后台跑一轮（任务历史 `trigger=manual`）；进行中返回 `started=false / already_running`（不并发）。
      另可 `docker exec` 直调 `backfill_missing_names(..., dry_run=True)` 先看命中率。
 - **回滚**：回退代码即可；无数据修复、无迁移。任务历史仍按 v0.261.0 口径（`succeeded=found`）。
+
+## Win 端系统级显示边界（2026-12-04，v0.263.0，A4）
+
+- **DPI awareness 由 manifest 声明**：`desktop/PilotStd.manifest` 带
+  `dpiAware=true/pm` + `dpiAwareness=PerMonitorV2` + `longPathAware=true` + `asInvoker`；
+  spec 用 `EXE(manifest=...)` 显式引用（PyInstaller 自定义 manifest 会**整体替换**默认 manifest，
+  故 trustInfo/compatibility/windowsSettings 三段自持），manifest 同时进包根，`--selfcheck`
+  的 `manifest:dpi` 读回校验。**缺失或未声明 PerMonitorV2 时构建期 `SystemExit`，不允许出包**。
+- **深色标题栏**：`themes._set_titlebar_dark_mode` 调 DWM `DWMWA_USE_IMMERSIVE_DARK_MODE`，
+  暗色主题集合由 Web `type` 字段生成（`QSS_DARK_THEME_NAMES`）；DWM 不可用（非 Windows /
+  远程桌面会话限制）时降级为系统默认标题栏并记 debug，不阻断启动。
+- **高对比度是已知边界**：全局 QSS 强制主题色会覆盖 Windows「高对比度」配色方案，
+  系统高对比度下自定义主题不保证对比度（本批不做系统色接管）。125%/150% 缩放、
+  混合 DPI 多显示器、Windows 深色模式、高对比度四类场景的**手工验收清单**见
+  `docs/ops/win-visual-regression-rollback.md`；CI 只能验证 manifest 文本与产物内含，不能替代目视。
+- **视觉回归回滚**：`PILOTSTD_LEGACY_QSS=1` 启用 v0.262.0 手写配色快照（保留一版），
+  不改代码即可对比"生成配色 vs 旧配色"；计划 0.264.0 删除。

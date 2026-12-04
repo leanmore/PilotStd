@@ -10,7 +10,7 @@ from __future__ import annotations
 # ── 尺度令牌 ────────────────────────────────────────────
 # 来源：Web 端尺度令牌样式表的根选择器块
 # 键名规则：变量名去掉前导双横线后，连字符转下划线
-# 用途：Win 端 BaseButton 等控件的尺寸/圆角/字号，禁止手写数值
+# 用途：Win 端 BaseButton 等控件的尺寸/圆角/字号/字体栈，禁止手写数值
 TOKENS: dict[str, str] = {
     "btn_height_lg": "40px",
     "btn_height_md": "34px",
@@ -21,6 +21,8 @@ TOKENS: dict[str, str] = {
     "ds_radius_sm": "6px",
     "ds_radius_xl": "16px",
     "ds_radius_xs": "4px",
+    "font_family_base": "'Inter', system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif",
+    "font_family_mono": "'JetBrains Mono', ui-monospace, Consolas, 'Cascadia Mono', 'Microsoft YaHei', monospace",
     "font_size_10": "10px",
     "font_size_11": "11px",
     "font_size_12": "12px",
@@ -99,9 +101,12 @@ THEME_COLORS: dict[str, dict[str, str]] = {
         "disabledBg": "#1e293b",
         "disabledText": "#475569",
         "focusRing": "0 0 0 3px rgba(14, 165, 233, 0.3)",
+        "gridline": "#1e293b",
+        "hoverBg": "#1e293b",
         "info": "#60a5fa",
         "infoBg": "rgba(96, 165, 250, 0.15)",
         "infoText": "#60a5fa",
+        "logBg": "#0c1222",
         "mpCardBg": "rgba(21, 30, 50, 0.85)",
         "mpCardBorder": "1px solid rgba(255, 255, 255, 0.08)",
         "mpCardDarkBg": "rgba(15, 23, 42, 0.85)",
@@ -144,9 +149,12 @@ THEME_COLORS: dict[str, dict[str, str]] = {
         "disabledBg": "#475569",
         "disabledText": "#94a3b8",
         "focusRing": "0 0 0 3px rgba(129, 140, 248, 0.3)",
+        "gridline": "#334155",
+        "hoverBg": "#334155",
         "info": "#60a5fa",
         "infoBg": "rgba(96, 165, 250, 0.15)",
         "infoText": "#60a5fa",
+        "logBg": "#0f172a",
         "mpCardBg": "rgba(30, 41, 59, 0.85)",
         "mpCardBorder": "1px solid rgba(255, 255, 255, 0.08)",
         "mpCardDarkBg": "rgba(15, 23, 42, 0.85)",
@@ -189,9 +197,12 @@ THEME_COLORS: dict[str, dict[str, str]] = {
         "disabledBg": "#dcfce7",
         "disabledText": "#4d7c5f",
         "focusRing": "0 0 0 3px rgba(34, 197, 94, 0.25)",
+        "gridline": "#dcfce7",
+        "hoverBg": "#e8f5e9",
         "info": "#3b82f6",
         "infoBg": "rgba(59, 130, 246, 0.12)",
         "infoText": "#1e40af",
+        "logBg": "#e8f5e9",
         "mpCardBg": "rgba(246, 251, 247, 0.85)",
         "mpCardBorder": "1px solid rgba(0, 0, 0, 0.06)",
         "mpCardDarkBg": "rgba(15, 23, 42, 0.85)",
@@ -234,9 +245,12 @@ THEME_COLORS: dict[str, dict[str, str]] = {
         "disabledBg": "#e2e8f0",
         "disabledText": "#94a3b8",
         "focusRing": "0 0 0 3px rgba(99, 102, 241, 0.25)",
+        "gridline": "#f1f5f9",
+        "hoverBg": "#f8fafc",
         "info": "#3b82f6",
         "infoBg": "rgba(59, 130, 246, 0.12)",
         "infoText": "#1e40af",
+        "logBg": "#f8fafc",
         "mpCardBg": "rgba(255, 255, 255, 0.7)",
         "mpCardBorder": "1px solid rgba(0, 0, 0, 0.06)",
         "mpCardDarkBg": "rgba(15, 23, 42, 0.85)",
@@ -268,6 +282,115 @@ THEME_COLORS: dict[str, dict[str, str]] = {
         "warning": "#ad4f08",
         "warningBg": "rgba(173, 79, 8, 0.12)",
     },
+}
+
+
+# ── QSS 配色（Win 全局样式表键空间） ─────────────────────
+# 由 Web 主题令牌按 scripts/gen_win_tokens.py 的 QSS_KEY_TO_TOKEN 显式映射组装；
+# 键名 = pilotstd/ui/themes.py 的 COMMON_QSS 占位符（20 键/主题）；分组键 = Web 主题键，
+# 配置页中文主题名由 themes.py 用 theme_state.CONFIG_TO_THEME_KEY 映射（生成物语言中立）。
+# pilotstd/ui/themes.py 只消费本块，禁止再手写色值（G-058 门禁守护）。
+QSS_COLOR_SCHEMES: dict[str, dict[str, str]] = {
+    "blue": {
+        "bg": "#0c1222",
+        "border": "#334155",
+        "border_light": "#1e293b",
+        "disabled_bg": "#1e293b",
+        "disabled_text": "#475569",
+        "gridline": "#1e293b",
+        "hover_bg": "#1e293b",
+        "log_bg": "#0c1222",
+        "primary": "#0ea5e9",
+        "primary_bg": "rgba(14, 165, 233, 0.15)",
+        "primary_dark": "#0369a1",
+        "primary_darker": "#075985",
+        "primary_light": "#0284c7",
+        "primary_text": "#ffffff",
+        "surface": "#151e32",
+        "surface_alt": "#1e293b",
+        "text": "#cbd5e1",
+        "text_bright": "#e2e8f0",
+        "text_dim": "#a3afc2",
+        "text_heading": "#f1f5f9",
+    },
+    "dark": {
+        "bg": "#0f172a",
+        "border": "#475569",
+        "border_light": "#334155",
+        "disabled_bg": "#475569",
+        "disabled_text": "#94a3b8",
+        "gridline": "#334155",
+        "hover_bg": "#334155",
+        "log_bg": "#0f172a",
+        "primary": "#818cf8",
+        "primary_bg": "rgba(129, 140, 248, 0.15)",
+        "primary_dark": "#5b5ef0",
+        "primary_darker": "#4f46e5",
+        "primary_light": "#6366f1",
+        "primary_text": "#ffffff",
+        "surface": "#1e293b",
+        "surface_alt": "#334155",
+        "text": "#cbd5e1",
+        "text_bright": "#e2e8f0",
+        "text_dim": "#a3afc2",
+        "text_heading": "#f1f5f9",
+    },
+    "green": {
+        "bg": "#e8f5e9",
+        "border": "#bbf7d0",
+        "border_light": "#dcfce7",
+        "disabled_bg": "#dcfce7",
+        "disabled_text": "#4d7c5f",
+        "gridline": "#dcfce7",
+        "hover_bg": "#e8f5e9",
+        "log_bg": "#e8f5e9",
+        "primary": "#15803d",
+        "primary_bg": "rgba(34, 197, 94, 0.1)",
+        "primary_dark": "#15803d",
+        "primary_darker": "#166534",
+        "primary_light": "#166534",
+        "primary_text": "#ffffff",
+        "surface": "#f6fbf7",
+        "surface_alt": "#dcfce7",
+        "text": "#14532d",
+        "text_bright": "#064e3b",
+        "text_dim": "#445264",
+        "text_heading": "#052e16",
+    },
+    "light": {
+        "bg": "#f1f5f9",
+        "border": "#e2e8f0",
+        "border_light": "#f1f5f9",
+        "disabled_bg": "#e2e8f0",
+        "disabled_text": "#94a3b8",
+        "gridline": "#f1f5f9",
+        "hover_bg": "#f8fafc",
+        "log_bg": "#f8fafc",
+        "primary": "#5c5ef2",
+        "primary_bg": "rgba(99, 102, 241, 0.1)",
+        "primary_dark": "#4f46e5",
+        "primary_darker": "#4338ca",
+        "primary_light": "#4f46e5",
+        "primary_text": "#ffffff",
+        "surface": "#ffffff",
+        "surface_alt": "#f8fafc",
+        "text": "#475569",
+        "text_bright": "#334155",
+        "text_dim": "#445264",
+        "text_heading": "#0f172a",
+    },
+}
+
+# 暗色主题键（来源：themes.ts 的 type 字段，驱动标题栏深色模式）
+QSS_DARK_THEME_NAMES: tuple[str, ...] = (
+    "blue",
+    "dark",
+)
+
+# QSS 字体栈（来源：design-tokens.css 的 --font-family-base / --font-family-mono）
+QSS_FONTS: dict[str, str] = {
+    "font_family_base": "'Inter', system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif",
+    "font_family_mono": "'JetBrains Mono', ui-monospace, Consolas, 'Cascadia Mono', 'Microsoft YaHei', monospace",
 }
 
 

@@ -1,4 +1,4 @@
-﻿# 27 · 实施记录（本地代码，未部署）
+# 27 · 实施记录（本地代码，未部署）
 
 > 记录本轮已实际修改的代码、测试与回滚方式。  
 > 环境：本地开发/验证；**未改生产、未部署**。
@@ -2851,3 +2851,61 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 现象：v0.260.0 的 exe job 在 `verify_win_bundle.py` 步骤红（`UnicodeEncodeError: 'charmap' codec`），PYZ 校验实际已通过（14/14、1705 modules），仅中文打印失败；
 - 修复：`scripts/verify_win_bundle.py` 启动强制 stdout/stderr UTF-8；CI exe job 加 `PYTHONIOENCODING=utf-8`；补 cp1252 控制台回归测试；
 - 不改变构建器 14/14 / selfcheck / onefile+zip 逻辑。
+
+## 2026-12-04 Win 视觉令牌收口 A1~A4（`feat(ui)`，v0.263.0，分支 `feat/win-visual-tokens`）
+
+### 已查阅
+
+- `docs/onboarding/08-known-boundaries.md`（§Win 端主题传播边界 / §Win 端系统级显示边界）
+- `docs/onboarding/26-fix-dossiers.md`（D-21 本批 dossier）、`docs/reference/ui-system.md`（按钮/令牌规范）
+- `docs/architecture/modules/ui.md`（DS 阶段一~三、BUG-2 主题跟随）、`docs/governance/gates.md`（G-055/G-057 门禁形态）
+- Win 端硬编码数据审计（2026-12-04，A 类 P0 视觉令牌第二色源；审计件在独立分支，未随本批合并）
+
+### 改动
+
+1. **Web 真源**：`themes.ts` 四主题补 `gridline/hoverBg/logBg`（值与旧 Win QSS 逐键一致 ⇒
+   视觉零变化；`surface_alt` 与 `surfaceRaised` 四主题逐键相等，生成器直接映射、不新增令牌），
+   `applyThemeToDom` 接线 `--gridline/--hover-bg/--log-bg`；
+   `design-tokens.css` 新增 `--font-family-base/--font-family-mono`（并入 Windows 兜底族），
+   `style.css` 的 `--sans/--mono` 改别名（字体族字面量只保留一份）。
+2. **生成器**：`scripts/gen_win_tokens.py` 增 `QSS_KEY_TO_TOKEN`（20 键显式映射）、`QSS_FONT_TOKENS`、
+   主题 `type` 解析；输出 `QSS_COLOR_SCHEMES`（4 主题 × 20 键，**按 Web 主题键分组、语言中立**）、
+   `QSS_FONTS`、`QSS_DARK_THEME_NAMES`。映射键缺失 → 构建即失败（不允许退化近似）。
+3. **themes.py**：`COLOR_SCHEMES` 由 `QSS_COLOR_SCHEMES` + `theme_state.CONFIG_TO_THEME_KEY` 映射回
+   配置中文名（`THEME_KEY_TO_CONFIG` 逆映射），`DARK_THEMES` 同法生成；只保留 QSS 结构模板；
+   字体栈改占位符注入。新增回滚开关 `PILOTSTD_LEGACY_QSS=1` +
+   `pilotstd/ui/legacy_qss_colors.json`（v0.262.0 手写快照，保留一版）。
+4. **内联样式收口**：新增 `pilotstd/ui/theme_tokens.py`（Qt-free 取色入口）；替换 25 处字面量：
+   `query_flow_engine` 状态色（4 常量 → `_STATUS_TOKEN_MAP` 令牌名）、`_query`（状态前景 + 保存状态 3 处）、
+   `network_banner` 三态、`pending_query_dialog` 2 处、`_settings` 3 处（抽 `_settings_styles.py` 守 G-010）、
+   `_settings_resilience`、`pages/settings/_core`、`_ui_setup_ops` 状态栏、`main_window/__init__` 进度条。
+   `pilotstd/ui/__init__.py` 改 PEP 562 惰性导出（自检在 Qt 初始化前要 import 主题产物）。
+5. **A4 系统级显示**：新增 `desktop/PilotStd.manifest`（PerMonitorV2 + true/pm + longPathAware + asInvoker），
+   spec `EXE(manifest=...)` + 构建期断言 + manifest/回滚快照进 datas；`--selfcheck` 增
+   `theme:qss-keys/theme:qss-render/theme:dark-names/manifest:dpi` 四项（不 import Qt）。
+6. **门禁**：新增 `scripts/check_win_visual_literals.py`（G-058，AST 扫字符串常量，注释/docstring 不计，
+   允许清单仅 `tokens_generated.py`，不设基线），接入 `check_all.sh --fast`、CI `repo-compliance`、
+   `gates.md`（G-058 行 + 版本历史 v2.73）、`governance/README.md`（三级联动）。
+
+### 验证
+
+- `python scripts/gen_win_tokens.py --check` → PASS（72 尺度令牌 / 4 主题 / 4 套 QSS 配色 × 20 键）；
+  两次生成逐字节一致（测试断言）。
+- `python scripts/check_win_visual_literals.py` → PASS（pilotstd/ui + main.py A=0）。
+- `python -m pytest`：新增/更新 `tests/test_win_tokens_sync.py`（8）、`tests/test_win_theme_contrast.py`（20）、
+  `tests/test_check_win_visual_literals.py`（13）、`tests/test_selfcheck.py`（10）、
+  `tests/gui/test_themes.py`（22）、`tests/gui/test_network_banner.py`（9）、
+  `tests/gui/test_query_flow_engine.py`（61，含状态色主题跟随）；`tests/gui/test_theme_follow.py` 不回归。
+- 前端四件套：`pnpm run type-check` / `lint`（0 error）/ `test`（169 文件 1466 例全绿）/ `build` 全绿。
+- 对比度实测（四主题，文字对 surface，WCAG AA ≥4.5）：light `successText 7.5 / dangerText 7.2 /
+  infoText 7.6 / warnText 6.7`；dark `8.4 / 5.4 / 6.7 / 10.0`；green/blue 同量级（详见
+  `tests/test_win_theme_contrast.py` 逐项断言）。
+- 全量门禁：`bash scripts/check_all.sh --fast --guards --local`（见本批提交前实测记录）。
+
+### 遗留风险
+
+- manifest/PerMonitorV2 与高对比度只能手工验收（125%/150%/混合 DPI/深色模式/高对比度），
+  清单见 `docs/ops/2026-12-04-win-visual-regression-rollback.md` §二；CI 仅校验 manifest 文本与进包。
+- 回滚快照只覆盖全局 QSS 配色（不影响 `Base*`/内联语义色的新令牌）。
+- 本批未实测 PyInstaller 打包产物（本机不构建 exe）；manifest 进包与 `--selfcheck` 读回逻辑
+  由 spec 契约测试 + 源码态自检覆盖，CI `exe` 作业为准。

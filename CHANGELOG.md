@@ -1,4 +1,52 @@
 # CHANGELOG
+## v0.263.0 (2026-12-04)
+
+### Added
+- **feat(ui) Win 视觉令牌收口（A1~A4）**：Win 端视觉配色从「两套手写色值」收敛为
+  「Web 单一真源 → `scripts/gen_win_tokens.py` → `pilotstd/ui/tokens_generated.py` →
+  `themes.py` / `theme_tokens.py`」单链。
+  - Web 真源：`themes.ts` 四主题补 `gridline / hoverBg / logBg`（值与旧 Win QSS
+    逐键一致 ⇒ 视觉零变化；`surface_alt` 四主题与 `surfaceRaised` 逐键相等，直接映射不新增令牌）
+    并接线 `--gridline/--hover-bg/--log-bg`；
+    `design-tokens.css` 新增 `--font-family-base / --font-family-mono`（并入 Windows 兜底族），
+    `style.css` 的 `--sans/--mono` 改为别名（字体族字面量只保留一份）。
+  - 生成器：新增 `QSS_KEY_TO_TOKEN`（20 键显式映射，含 `primary_light→primaryHover`、
+    `primary_dark→primaryFill`、`primary_darker→primaryFillHover` 的梯度语义）与 `QSS_FONT_TOKENS`；
+    产物扩展 `QSS_COLOR_SCHEMES`（4 主题 × 20 键）/`QSS_FONTS`/`QSS_DARK_THEME_NAMES`；
+    映射键缺失即生成失败（不允许静默近似）。
+  - `pilotstd/ui/themes.py` 的 `COLOR_SCHEMES` 改为生成物（不再手写 76 hex / 4 rgba），
+    新增 **回滚开关** `PILOTSTD_LEGACY_QSS=1` + `pilotstd/ui/legacy_qss_colors.json`（v0.262.0 快照，保留一版）。
+  - 新增 `pilotstd/ui/theme_tokens.py`：控件内联样式唯一取色入口（Qt-free），
+    替换 25 处写死色值：状态色（`query_flow_engine`/`_query`）、网络三态横幅、待确认对话框、
+    设置页提示与暂停徽标、设置页导航边框、状态栏、进度条错误态（`main_window/__init__`）。
+  - 语义色口径：文字统一用 Web `successText/dangerText/infoText/warnText`（禁止用 fill 基色当文字），
+    填充/背景用 `*Bg`/`primaryFill`；补四主题对比度契约（文字对 surface ≥4.5:1，WCAG AA）。
+  - `pilotstd/ui/__init__.py` 改 PEP 562 惰性导出（自检需在 Qt 初始化前 import 主题产物）。
+- **feat(build) A4 系统级显示**：新增 `desktop/PilotStd.manifest`（`dpiAware=true/pm` +
+  `dpiAwareness=PerMonitorV2` + `longPathAware` + `asInvoker`），spec `EXE(manifest=...)` 显式引用、
+  构建期断言、manifest 与回滚快照进包；`PilotStd.exe --selfcheck` 新增
+  `theme:qss-keys / theme:qss-render / theme:dark-names / manifest:dpi` 四项检查（不 import Qt）。
+- **feat(gate) G-058 Win 视觉字面量门禁**：`scripts/check_win_visual_literals.py`（AST 扫
+  `pilotstd/ui/**` + `main.py` 字符串常量的 hex/rgba/hsl，注释与 docstring 不计；允许清单仅生成产物
+  `tokens_generated.py`，不设基线、A 必须为 0），接入 `check_all.sh --fast` 与 CI `repo-compliance`，
+  `gates.md` v2.73 / `governance/README.md` 三级联动。
+
+### Tests
+- 新增 `tests/test_win_theme_contrast.py`（四主题文字色/QSS 前景键 ≥4.5:1，20 例）、
+  `tests/test_check_win_visual_literals.py`（门禁 13 例：真实仓库 A=0 / 判别力 / 豁免 / 失败模式）。
+- 扩展 `tests/test_win_tokens_sync.py`（生成器幂等 + QSS 键空间 + 回滚快照）、
+  `tests/test_selfcheck.py`（主题/manifest 检查 5 例）、`tests/gui/test_themes.py`（生成链/回滚/无字面色值）、
+  `tests/gui/test_network_banner.py`（横幅主题跟随）、`tests/gui/test_query_flow_engine.py`
+  （状态色改为令牌名 + 主题跟随）；`tests/gui/test_theme_follow.py` 不回归。
+
+### Docs
+- `docs/architecture/modules/ui.md`（§Win 视觉令牌收口：生成链 / QSS 键空间映射表 / 语义色口径 /
+  字体族 / 回滚 / A4 边界）、`docs/architecture/modules/core.md`（selfcheck 增补）、
+  `docs/onboarding/08-known-boundaries.md`（第二色源关闭 + 系统级显示边界）、
+  `docs/onboarding/26-fix-dossiers.md`（D-21）、`27-implementation-log.md`（v0.263.0 节）、
+  `docs/ops/2026-12-04-win-visual-regression-rollback.md`（手工验收清单 / 回滚步骤）、
+  `docs/governance/gates.md` + `docs/governance/README.md`（G-058）。
+
 ## v0.262.0 (2026-12-04)
 
 修复有效性名称回填的 **found=0 根因**：v0.261.0 已部署（schema 83）后轮转生效

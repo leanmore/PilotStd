@@ -11,6 +11,13 @@ export interface ThemeConfig {
     bg: string
     surface: string
     surfaceRaised: string
+    // v0.263.0 跨端 QSS 键空间补齐：Win 全局 QSS（pilotstd/ui/themes.py）的 20 键里有 3 个
+    // 在 Web 端没有同名语义令牌，只能手写第二份色值。以下 3 键由生成器
+    // scripts/gen_win_tokens.py 消费（生成 QSS 配色），Web 侧只做单一真源声明、无消费者。
+    // （QSS 的 surface_alt 不新增令牌：四主题下与 surfaceRaised 逐键相等，生成器直接映射。）
+    gridline: string          // 表格网格线、树 item 分隔细线
+    hoverBg: string           // 树/表行 hover 背景
+    logBg: string             // 日志区（QTextEdit）背景
     border: string
     borderLight: string
     textDim: string
@@ -67,6 +74,10 @@ export const THEMES: Record<string, ThemeConfig> = {
       bg: '#f1f5f9',         // 降低亮度，从 #f8fafc 改为更柔和的灰蓝色
       surface: '#ffffff',
       surfaceRaised: '#f8fafc',
+      // v0.263.0：QSS 键空间三键（值与 Win 历史 QSS 逐键一致，Win 视觉零变化；Web 无消费者）
+      gridline: '#f1f5f9',
+      hoverBg: '#f8fafc',
+      logBg: '#f8fafc',
       border: '#e2e8f0',
       borderLight: '#f1f5f9',
       textDim: '#445264',       // fix(theme): --text-dim 重设计 v2（批次5-E组）——ΔL*(sec→dim)=10.3≥10、on bg #f1f5f9 ≈ 7.27:1 ✅（原 #5f6f82 梯度不足）
@@ -118,6 +129,9 @@ export const THEMES: Record<string, ThemeConfig> = {
       bg: '#0f172a',
       surface: '#1e293b',
       surfaceRaised: '#334155',
+      gridline: '#334155',
+      hoverBg: '#334155',
+      logBg: '#0f172a',
       border: '#475569',
       borderLight: '#334155',
       textDim: '#a3afc2',       // fix(theme): --text-dim 重设计（on surface-raised #334155 ≈ 4.65:1；原 #94a3b8 实测仅 4.04）
@@ -168,6 +182,9 @@ export const THEMES: Record<string, ThemeConfig> = {
       bg: '#e8f5e9',         // 降低亮度，从 #f0fdf4 改为更柔和的浅绿色
       surface: '#f6fbf7',    // 从纯白改为极浅的绿色，降低刺眼感
       surfaceRaised: '#dcfce7',
+      gridline: '#dcfce7',
+      hoverBg: '#e8f5e9',
+      logBg: '#e8f5e9',
       border: '#bbf7d0',
       borderLight: '#dcfce7',
       textDim: '#445264',       // fix(theme): --text-dim 重设计 v2（批次5-E组）——ΔL*(sec→dim)=11.9≥10、on bg #e8f5e9 ≈ 7.08:1 ✅（原 #5f6f82 与 textSecondary 亮度倒挂）
@@ -218,6 +235,9 @@ export const THEMES: Record<string, ThemeConfig> = {
       bg: '#0c1222',
       surface: '#151e32',
       surfaceRaised: '#1e293b',
+      gridline: '#1e293b',
+      hoverBg: '#1e293b',
+      logBg: '#0c1222',
       border: '#334155',
       borderLight: '#1e293b',
       textDim: '#a3afc2',       // fix(theme): --text-dim 重设计（on surface-raised ≈ 4.65:1）
@@ -283,6 +303,10 @@ export function applyThemeToDom(theme: ThemeConfig): void {
     '--bg': c.bg,
     '--surface': c.surface,
     '--surface-raised': c.surfaceRaised,
+    // v0.263.0：QSS 键空间三键（Win 生成器消费；Web 无 var 引用，注入只为「无死键」契约）
+    '--gridline': c.gridline,
+    '--hover-bg': c.hoverBg,
+    '--log-bg': c.logBg,
     '--border': c.border,
     '--border-light': c.borderLight,
     '--text-dim': c.textDim,

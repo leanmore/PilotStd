@@ -112,64 +112,116 @@ class TestValidateStandard:
 
 
 class TestDetermineStatusColor:
+    """状态着色：语义令牌名登记 + 当前主题解析（v0.263.0 视觉令牌收口）。
+
+    旧实现返回写死 hex（#008000/#0000ff/...），既不随主题切换，也与 Web 语义色漂移；
+    现返回「当前主题下 Web 语义令牌」的颜色（*Text 变体，对 surface ≥4.5:1）。
+    """
+
+    @staticmethod
+    def _expected(token: str, theme: str = "light") -> str:
+        from pilotstd.ui import tokens_generated as T
+
+        return T.color(theme, token)
+
     def test_current(self, engine):
-        assert engine.determine_status_color(Status.ACTIVE.value, True) == "#008000"
+        assert engine.determine_status_color(Status.ACTIVE.value, True) == self._expected("successText")
 
     def test_about_to_implement(self, engine):
-        assert engine.determine_status_color(Status.UPCOMING.value, True) == "#0000ff"
+        assert engine.determine_status_color(Status.UPCOMING.value, True) == self._expected("infoText")
 
     def test_abolished(self, engine):
-        assert engine.determine_status_color(Status.WITHDRAWN.value, True) == "#ff0000"
+        assert engine.determine_status_color(Status.WITHDRAWN.value, True) == self._expected("dangerText")
 
     def test_abolished_variant(self, engine):
-        assert engine.determine_status_color(Status.WITHDRAWN_NORMALIZED.value, True) == "#ff0000"
+        assert engine.determine_status_color(Status.WITHDRAWN_NORMALIZED.value, True) == self._expected(
+            "dangerText"
+        )
 
     def test_cancelled(self, engine):
-        assert engine.determine_status_color(Status.VOIDED.value, True) == "#ff0000"
+        assert engine.determine_status_color(Status.VOIDED.value, True) == self._expected("dangerText")
 
     def test_pending(self, engine):
-        assert engine.determine_status_color(Status.PENDING.value, True) == "#808000"
+        assert engine.determine_status_color(Status.PENDING.value, True) == self._expected("warnText")
 
     def test_unknown_status(self, engine):
         assert engine.determine_status_color("未知状态", True) == ""
 
     def test_current_not_downloadable(self, engine):
-        assert engine.determine_status_color(Status.ACTIVE.value, False) == "#808000"
+        assert engine.determine_status_color(Status.ACTIVE.value, False) == self._expected("warnText")
 
     def test_about_to_implement_not_downloadable(self, engine):
-        assert engine.determine_status_color(Status.UPCOMING.value, False) == "#808000"
+        assert engine.determine_status_color(Status.UPCOMING.value, False) == self._expected("warnText")
 
     def test_abolished_not_downloadable(self, engine):
         # 废止不受 is_downloadable 覆盖
-        assert engine.determine_status_color(Status.WITHDRAWN.value, False) == "#ff0000"
+        assert engine.determine_status_color(Status.WITHDRAWN.value, False) == self._expected("dangerText")
 
     def test_pending_not_downloadable(self, engine):
         # 待确认不受 is_downloadable 覆盖
-        assert engine.determine_status_color(Status.PENDING.value, False) == "#808000"
+        assert engine.determine_status_color(Status.PENDING.value, False) == self._expected("warnText")
+
+    def test_colors_follow_current_theme(self, engine):
+        """主题切换后状态色必须跟随（旧实现写死 hex，切主题不会变）。"""
+        from pilotstd.ui.theme_state import set_theme
+
+        set_theme("dark")
+        try:
+            dark = engine.determine_status_color(Status.ACTIVE.value, True)
+            assert dark == self._expected("successText", "dark")
+            set_theme("light")
+            light = engine.determine_status_color(Status.ACTIVE.value, True)
+            assert light == self._expected("successText", "light")
+            assert dark != light, "四主题 successText 应不同，状态色未跟随主题"
+        finally:
+            set_theme("light")
+
+    def test_colors_are_not_fill_base(self, engine):
+        """文字色必须是 *Text 变体，不能直接用 success/danger/info 填充基色。"""
+        from pilotstd.ui import tokens_generated as T
+
+        colors = T.THEME_COLORS["light"]
+        assert engine.determine_status_color(Status.ACTIVE.value, True) != colors["success"]
+        assert engine.determine_status_color(Status.WITHDRAWN.value, True) != colors["danger"]
+        assert engine.determine_status_color(Status.UPCOMING.value, True) != colors["info"]
 
     # ── BUG-3：被代替/过期两态 + 全枚举覆盖（表驱动）──────────────────
 
     def test_superseded_and_expired_are_danger(self, engine):
         """BUG-3：被代替/过期此前缺映射不着红，现与 Web 同口径（danger 红）。"""
         for status in (Status.SUPERSEDED.value, Status.EXPIRED.value):
-            assert engine.determine_status_color(status, True) == "#ff0000", status
+            assert engine.determine_status_color(status, True) == self._expected("dangerText"), status
             # 废止族不受"不可下载"覆盖（与既有 废止 行为一致）
-            assert engine.determine_status_color(status, False) == "#ff0000", status
+            assert engine.determine_status_color(status, False) == self._expected("dangerText"), status
 
     def test_every_status_enum_has_mapping(self):
         """表驱动：`Status` 枚举的每个取值都必须在着色映射里登记（不硬编码旧枚举）。"""
         from pilotstd.core.status import Status
-        from pilotstd.ui.core.handlers.query_flow_engine import _STATUS_COLOR_MAP
+        from pilotstd.ui.core.handlers.query_flow_engine import _STATUS_TOKEN_MAP
 
-        missing = [member.value for member in Status if member.value not in _STATUS_COLOR_MAP]
+        missing = [member.value for member in Status if member.value not in _STATUS_TOKEN_MAP]
         assert not missing, f"状态着色映射缺枚举值：{missing}"
 
     def test_unknown_maps_to_no_color(self):
         """未知态显式映射为空串（无特殊着色），而不是靠 dict 缺键兜底。"""
         from pilotstd.core.status import Status
-        from pilotstd.ui.core.handlers.query_flow_engine import _STATUS_COLOR_MAP
+        from pilotstd.ui.core.handlers.query_flow_engine import _STATUS_TOKEN_MAP
 
-        assert _STATUS_COLOR_MAP[Status.UNKNOWN.value] == ""
+        assert _STATUS_TOKEN_MAP[Status.UNKNOWN.value] == ""
+
+    def test_mapping_records_token_names_not_hex(self):
+        """映射表只登记语义令牌名（不写颜色），具体色值由 theme_tokens 按主题解析。"""
+        import re
+
+        from pilotstd.ui.core.handlers.query_flow_engine import _STATUS_TOKEN_MAP
+
+        for status, token in _STATUS_TOKEN_MAP.items():
+            if not token:
+                continue
+            assert not re.search(r"#[0-9a-fA-F]{3,8}", token), f"{status} 仍映射到 hex: {token}"
+            assert token in {
+                "successText", "infoText", "dangerText", "warnText",
+            }, f"{status} 映射了非文字语义令牌: {token}"
 
 
 # ════════════════════════════════════════════════════════════════

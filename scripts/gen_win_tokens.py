@@ -2,7 +2,7 @@
 """跨端设计令牌生成器：Web 真相源 → Win（PyQt）可用令牌模块。
 
 输入（只读）：
-  web/src/styles/design-tokens.css   尺度/圆角/字重/行高/尺寸
+  web/src/styles/design-tokens.css   尺度/圆角/字重/行高/尺寸/字体族
   web/src/config/themes.ts           四主题颜色（light/dark/green/blue）
 输出（只写）：
   pilotstd/ui/tokens_generated.py
@@ -11,6 +11,11 @@
   * 只读源文件，绝不回写；产物为纯数据，不 import Qt；
   * 确定性：两次生成逐字节一致（键排序固定）；
   * 源缺失/解析为空 → exit 1，绝不生成空文件。
+
+QSS 主题映射（v0.263.0）：`pilotstd/ui/themes.py` 的全局 QSS 过去手写 4 主题 × 20 键色值，
+与 Web 令牌双源漂移。本脚本按 `QSS_KEY_TO_TOKEN` 显式映射把 Web 主题色组装成
+`QSS_COLOR_SCHEMES`（键名 = QSS 模板占位符，主题名 = 配置中文名），themes.py 只消费生成物。
+映射表与依据见 docs/architecture/modules/ui.md「主题/QSS 生成链与 QSS 键空间」。
 
 用法：
   python scripts/gen_win_tokens.py            # 生成并写盘
@@ -38,6 +43,49 @@ _CSS_VAR = re.compile(r"^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);\s*$")
 # themes.ts 里 `colors: { ... }` 内的 `key: 'value',`
 _THEME_START = re.compile(r"^\s{2}(\w+):\s*\{\s*$")
 _COLOR_KEY = re.compile(r"^\s{6}([a-zA-Z][a-zA-Z0-9]*):\s*'([^']*)',")
+# 主题分类（`type: 'light' | 'dark'`，位于 colors 块之前；用于生成 DARK_THEMES）
+_THEME_TYPE = re.compile(r"^\s{4}type:\s*'([^']+)',")
+
+# ── Win 全局 QSS 键空间 → 跨端令牌（显式映射，禁止静默近似） ─────────────
+# 键 = `pilotstd/ui/themes.py` 的 COMMON_QSS 占位符；值 = themes.ts colors 的 camelCase 键。
+# 语义与取舍（为何 primary_light→primaryHover 等）见 docs/architecture/modules/ui.md。
+QSS_KEY_TO_TOKEN: dict[str, str] = {
+    "bg": "bg",
+    "surface": "surface",
+    # QSS `surface_alt`（表头:hover / 次级面）不新增 Web 令牌：四主题下其历史值与
+    # themes.ts `surfaceRaised` 逐键相等 ⇒ 直接映射（依据见 ui.md「QSS 键空间」表，
+    # 由 tests/test_win_tokens_sync.py 断言四主题相等）。
+    "surface_alt": "surfaceRaised",
+    "text": "text",
+    "text_bright": "textBright",
+    "text_dim": "textDim",
+    "text_heading": "textHeading",
+    "border": "border",
+    "border_light": "borderLight",
+    # 主色梯度：QSS 按钮用「0→1 渐变更亮」的三个停点，Web 令牌按语义拆成
+    # primary(强调文字) / primaryHover(更亮) / primaryFill(主按钮底) / primaryFillHover(更深)。
+    "primary": "primary",
+    "primary_light": "primaryHover",
+    "primary_dark": "primaryFill",
+    "primary_darker": "primaryFillHover",
+    "primary_bg": "primaryBg",
+    "primary_text": "textOnPrimary",
+    "disabled_bg": "disabledBg",
+    "disabled_text": "disabledText",
+    # 以下三键在 Web themes.ts 中为 v0.263.0 新增（原 Web 无同名令牌，曾是第二色源）
+    "gridline": "gridline",
+    "hover_bg": "hoverBg",
+    "log_bg": "logBg",
+}
+
+# QSS 模板占位符 → TOKENS 的 CSS 变量名（字体族随尺度令牌同源，不属颜色主题）
+QSS_FONT_TOKENS: dict[str, str] = {
+    "font_family_base": "--font-family-base",
+    "font_family_mono": "--font-family-mono",
+}
+
+#: QSS 键空间的固定基数（每主题必须恰好这么多键；themes.py 模板占位符同集）
+QSS_KEY_COUNT = 20
 
 
 def _fail(msg: str) -> None:
@@ -71,13 +119,14 @@ def parse_tokens_css() -> dict[str, str]:
     return dict(sorted(tokens.items()))
 
 
-def parse_themes() -> dict[str, dict[str, str]]:
-    """解析 themes.ts 的四个主题 colors 块。"""
+def parse_themes() -> tuple[dict[str, dict[str, str]], dict[str, str]]:
+    """解析 themes.ts 的四个主题 colors 块与主题分类（light/dark）。"""
     if not THEMES_TS.exists():
         _fail(f"主题源不存在: {THEMES_TS}")
     lines = THEMES_TS.read_text(encoding="utf-8").splitlines()
 
     themes: dict[str, dict[str, str]] = {}
+    types: dict[str, str] = {}
     current: str | None = None
     in_colors = False
     for line in lines:
@@ -85,6 +134,10 @@ def parse_themes() -> dict[str, dict[str, str]]:
         if m and m.group(1) in {"light", "dark", "green", "blue"}:
             current = m.group(1)
             continue
+        if current:
+            tm = _THEME_TYPE.match(line)
+            if tm:
+                types[current] = tm.group(1)
         if current and line.strip() == "colors: {":
             in_colors = True
             themes.setdefault(current, {})
@@ -99,13 +152,58 @@ def parse_themes() -> dict[str, dict[str, str]]:
                 themes[current][cm.group(1)] = cm.group(2)
     if len(themes) != 4:
         _fail(f"期望解析出 4 个主题，实际 {len(themes)}: {sorted(themes)}")
+    if set(types) != set(themes):
+        _fail(f"主题类型解析不完整：themes={sorted(themes)} types={sorted(types)}")
     for name, colors in themes.items():
         if len(colors) < 10:
             _fail(f"主题 {name} 颜色过少（{len(colors)}），疑似解析失败")
-    return {k: dict(sorted(v.items())) for k, v in sorted(themes.items())}
+    return (
+        {k: dict(sorted(v.items())) for k, v in sorted(themes.items())},
+        {k: types[k] for k in sorted(types)},
+    )
 
 
-def render(tokens: dict[str, str], themes: dict[str, dict[str, str]]) -> str:
+def build_qss_schemes(themes: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+    """把 Web 主题令牌按 `QSS_KEY_TO_TOKEN` 组装为 Win QSS 配色（主题键 = Web 主题键）。
+
+    产物用 **Web 主题键（light/dark/green/blue）** 分组、保持语言中立；配置页中文主题名
+    由 `themes.py` 用 `theme_state.CONFIG_TO_THEME_KEY` 映射（生成物不写死中文，避免 i18n 门禁误报）。
+    任何映射键在四主题缺失 → 直接失败：宁可构建红，不允许退化成空串/近似值。
+    """
+    if len(QSS_KEY_TO_TOKEN) != QSS_KEY_COUNT:
+        _fail(f"QSS 键映射应为 {QSS_KEY_COUNT} 键，实际 {len(QSS_KEY_TO_TOKEN)}")
+    schemes: dict[str, dict[str, str]] = {}
+    for web_key in sorted(themes):
+        colors = themes[web_key]
+        resolved: dict[str, str] = {}
+        for qss_key, token_key in sorted(QSS_KEY_TO_TOKEN.items()):
+            value = colors.get(token_key)
+            if not value:
+                _fail(f"主题 {web_key} 缺少 QSS 键 {qss_key} 所需令牌 {token_key}")
+            resolved[qss_key] = value
+        schemes[web_key] = resolved
+    return schemes
+
+
+def build_qss_fonts(tokens: dict[str, str]) -> dict[str, str]:
+    """从尺度令牌取 QSS 字体栈（字体族与颜色同属生成物，themes.py 不写 family 字面量）。"""
+    fonts: dict[str, str] = {}
+    for placeholder, css_name in sorted(QSS_FONT_TOKENS.items()):
+        value = tokens.get(css_name)
+        if not value:
+            _fail(f"QSS 字体占位符 {placeholder} 缺少尺度令牌 {css_name}")
+        fonts[placeholder] = value
+    return fonts
+
+
+
+def render(
+    tokens: dict[str, str],
+    themes: dict[str, dict[str, str]],
+    qss_schemes: dict[str, dict[str, str]],
+    qss_fonts: dict[str, str],
+    dark_names: list[str],
+) -> str:
     """生成 Python 模块文本（确定性输出）。"""
     out: list[str] = [
         '"""跨端设计令牌（自动生成，勿手改）。',
@@ -120,7 +218,7 @@ def render(tokens: dict[str, str], themes: dict[str, dict[str, str]]) -> str:
         "# ── 尺度令牌 ────────────────────────────────────────────",
         "# 来源：Web 端尺度令牌样式表的根选择器块",
         "# 键名规则：变量名去掉前导双横线后，连字符转下划线",
-        "# 用途：Win 端 BaseButton 等控件的尺寸/圆角/字号，禁止手写数值",
+        "# 用途：Win 端 BaseButton 等控件的尺寸/圆角/字号/字体栈，禁止手写数值",
         "TOKENS: dict[str, str] = {",
     ]
     for name, value in tokens.items():
@@ -137,6 +235,32 @@ def render(tokens: dict[str, str], themes: dict[str, dict[str, str]]) -> str:
         for key, value in colors.items():
             out.append(f'        "{key}": "{value}",')
         out.append("    },")
+    out.append("}")
+    out.append("")
+    out.append("")
+    out.append("# ── QSS 配色（Win 全局样式表键空间） ─────────────────────")
+    out.append("# 由 Web 主题令牌按 scripts/gen_win_tokens.py 的 QSS_KEY_TO_TOKEN 显式映射组装；")
+    out.append("# 键名 = pilotstd/ui/themes.py 的 COMMON_QSS 占位符（20 键/主题）；分组键 = Web 主题键，")
+    out.append("# 配置页中文主题名由 themes.py 用 theme_state.CONFIG_TO_THEME_KEY 映射（生成物语言中立）。")
+    out.append("# pilotstd/ui/themes.py 只消费本块，禁止再手写色值（G-058 门禁守护）。")
+    out.append("QSS_COLOR_SCHEMES: dict[str, dict[str, str]] = {")
+    for name, colors in qss_schemes.items():
+        out.append(f'    "{name}": {{')
+        for key, value in colors.items():
+            out.append(f'        "{key}": "{value}",')
+        out.append("    },")
+    out.append("}")
+    out.append("")
+    out.append("# 暗色主题键（来源：themes.ts 的 type 字段，驱动标题栏深色模式）")
+    out.append("QSS_DARK_THEME_NAMES: tuple[str, ...] = (")
+    for name in dark_names:
+        out.append(f'    "{name}",')
+    out.append(")")
+    out.append("")
+    out.append("# QSS 字体栈（来源：design-tokens.css 的 --font-family-base / --font-family-mono）")
+    out.append("QSS_FONTS: dict[str, str] = {")
+    for key, value in qss_fonts.items():
+        out.append(f'    "{key}": "{value}",')
     out.append("}")
     out.append("")
     out.append("")
@@ -163,20 +287,31 @@ def main() -> int:
     args = ap.parse_args()
 
     tokens = parse_tokens_css()
-    themes = parse_themes()
-    content = render(tokens, themes)
+    themes, types = parse_themes()
+    qss_schemes = build_qss_schemes(themes)
+    qss_fonts = build_qss_fonts(tokens)
+    dark_names = [key for key, kind in sorted(types.items()) if kind == "dark"]
+    if not dark_names:
+        _fail("未解析出任何暗色主题：themes.ts 的 type 字段异常")
+    content = render(tokens, themes, qss_schemes, qss_fonts, dark_names)
 
     if args.check:
         if not OUT_PY.exists():
             _fail(f"产物不存在: {OUT_PY}（先跑 python scripts/gen_win_tokens.py）")
         if OUT_PY.read_text(encoding="utf-8") != content:
             _fail("产物与源不一致：请运行 python scripts/gen_win_tokens.py 后提交")
-        print(f"[PASS] Win 端令牌与 Web 源一致（{len(tokens)} 个尺度令牌 / {len(themes)} 个主题）")
+        print(
+            f"[PASS] Win 端令牌与 Web 源一致（{len(tokens)} 个尺度令牌 / {len(themes)} 个主题 / "
+            f"{len(qss_schemes)} 套 QSS 配色 × {QSS_KEY_COUNT} 键）"
+        )
         return 0
 
     OUT_PY.parent.mkdir(parents=True, exist_ok=True)
     OUT_PY.write_text(content, encoding="utf-8", newline="\n")
-    print(f"[OK] 已生成 {OUT_PY.relative_to(ROOT)}：{len(tokens)} 尺度令牌 / {len(themes)} 主题")
+    print(
+        f"[OK] 已生成 {OUT_PY.relative_to(ROOT)}：{len(tokens)} 尺度令牌 / {len(themes)} 主题 / "
+        f"{len(qss_schemes)} 套 QSS 配色 × {QSS_KEY_COUNT} 键"
+    )
     return 0
 
 
