@@ -11,6 +11,16 @@
 `ValidityChecker._check_l2` **同一口径**的 `query_engine.query_standards(...)` 实时查询，
 命中即调 `validity_checker_support.write_std_name()` 补写（只填空、不覆盖人工名称）。
 
+入参口径（v0.262.0，2026-12-04 生产实证修复）
+-------------------------------------------
+v0.261.0 生产轮转已生效（`name_backfill_attempted_at` 正常推进、每轮换批），但连续多轮
+`found=0 / missing=50`。抽样验证：这些行的标准号经正常查询 API 都能拿到名称（如
+`GB/T 5293-1999`、`TSG Z 001-2020`），说明不是网络/站点问题，而是回填调用的**标准号编码传错**。
+根因：`_query_standard_name` 传 `parsed["code"]`（去斜杠 `GBT`/`NBT`）且只传 6 元组，
+适配器拼出的检索词 `GBT 5293-1999` 匹配不到站点上的 `GB/T 5293-1999`；TSG/DB 系列还丢
+`num_prefix`。现统一走 `validity_checker_support.build_l2_query_item()`（`raw_code` 优先 + 7 元组），
+与生产正常查询路径 `manager/scheduled_service.query_by_numbers` 同口径。
+
 轮转（v83，2026-12-03 生产实证修复）
 ----------------------------------
 v0.259.0 生产连续三轮 `processed_count=50, succeeded_count=0, failed_count=0,
@@ -39,7 +49,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .std_utils import parse_std_number
-from .validity_checker_support import row_get, write_std_name
+from .validity_checker_support import build_l2_query_item, row_get, write_std_name
 
 logger = logging.getLogger(__name__)
 
@@ -80,8 +90,14 @@ def _result_name(result: Any) -> str:
 
 
 def _query_standard_name(query_engine: Any, parsed: dict[str, Any]) -> str:
-    """按 `ValidityChecker._check_l2` 同款入参查一次名称；网络异常向上抛给调用方降级。"""
-    results = query_engine.query_standards([(parsed["code"], parsed["number"], parsed.get("year", 0), "", None, "")])
+    """按 L2 唯一入参口径查一次名称；网络异常向上抛给调用方降级。
+
+    v0.262.0 根因修复：条目必须由 `build_l2_query_item(parsed)` 构造——`logical_code` 用
+    `raw_code`（`GB/T`/`DB35/T`）而非去斜杠的 `code`，且带 `part/num_prefix/num_suffix` 的
+    7 元组。此前手写 `(parsed["code"], ..., None, "")` 会让适配器拼出 `GBT 5293-1999`
+    这类检索词，站点上只有 `GB/T 5293-1999` ⇒ 连续多轮 `found=0 / missing=50`。
+    """
+    results = query_engine.query_standards([build_l2_query_item(parsed)])
     if not results:
         return ""
     return _result_name(results[0])

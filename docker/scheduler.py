@@ -334,8 +334,12 @@ def _drain_validity_queue():
 register_job_func("validity_queue_drain", _drain_validity_queue)
 
 
-def _backfill_validity_names() -> None:
-    """静默 L2 名称回填（默认每 6 小时）：只补 `std_name`，不改状态、不发通知。"""
+def _backfill_validity_names(trigger: str = "cron") -> None:
+    """静默 L2 名称回填（默认每 6 小时）：只补 `std_name`，不改状态、不发通知。
+
+    `trigger` 仅用于任务历史标注（`cron` / `manual`）：手动入口
+    `docker/name_backfill_trigger.py` 复用本函数，避免两套选行/补名口径漂移。
+    """
     from pilotstd.core.task_status import observe_task_run
     from pilotstd.core.validity_name_backfill import record_task_outcome, run_scheduled_backfill
 
@@ -347,7 +351,7 @@ def _backfill_validity_names() -> None:
     except Exception:  # noqa: BLE001 — 依赖不可用时按无 L2 降级，仍记一次 skipped
         logger.warning("名称回填: 取查询引擎失败，本轮无 L2", exc_info=True)  # i18n-allow: 内部运维日志
     try:
-        with observe_task_run("validity_name_backfill", trigger="cron"):
+        with observe_task_run("validity_name_backfill", trigger=trigger):
             record_task_outcome(run_scheduled_backfill(_get_db(), query_engine=query_engine))
     except Exception:  # noqa: BLE001 — 静默边界：成败都不升级成通知
         logger.warning("名称回填任务异常（已静默降级，下一轮继续）", exc_info=True)  # i18n-allow: 内部运维日志

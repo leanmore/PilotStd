@@ -44,6 +44,7 @@
 | 33 | **扫描"无法识别"原因一律误报"文件格式无法识别"**（生产 804 文件/29 未识别中 PDF/DOC/DOCX 实为标准号识别失败） | 已修复（2026-12-02，v0.254.0） | 新增 `scan/filename_classifier.py` 纯函数：格式不支持 / 公告·文号 / 非标准资料 / 缺年份 / 标准号无法识别；`_scan.py` 两条路径共用，`failed_files` 仍只保留 path/reason。见 scan.md 同名章节 |
 | 34 | **有效性变更明细缺标准名称**（`standard_validity` 无名称列；`_std_name` 只查公告表；L2 查询名被丢弃） | 已修复（2026-12-02，v0.254.0，迁移 v82） | 名称回退链 announcement → file_index → download_queue → standards → 本轮 L2；全空展示"（名称未获取）"；`standard_validity.std_name` 增列并四源保守回填（只填空不覆盖）；`check_standard()` L1/L2/L3 回传名称，`update_status()` 补写 |
 | 35 | **名称回填队头饥饿**（`validity_name_backfill` 连续三轮 `processed=50, succeeded=0, skipped=50`；同一批查不到名称的行每轮重复处理，364 条空名行永远轮不到） | 已修复（2026-12-03，v0.261.0，迁移 v83） | `standard_validity` 增 `name_backfill_attempted_at`；两阶段轮转（未尝试优先 → attempted_at 最久优先重试），每条尝试都推进；任务历史严格守恒口径 + 新摘要格式。见第 35 条详述 |
+| 36 | **名称回填 found=0 / `missing=50`**（v0.261.0 轮转已生效、每轮换批，但连续多轮补名 0；364 条空名不降） | 已修复（2026-12-04，v0.262.0） | 根因是 L2 入参编码：传去斜杠 `code`（`GBT`）+ 6 元组 ⇒ 检索词 `GBT 5293-1999` 匹配不到 `GB/T 5293-1999`。抽 `build_l2_query_item()`（`raw_code` 优先 + 7 元组），回填与 `_check_l2` 共用；**新增运维即时触发 API**。见第 36 条详述 |
 
 ---
 
@@ -1272,3 +1273,24 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
   （注册表快照）；运行手册 `docs/ops/2026-12-03-pending-resolve-local-runbook.md`。
 
 
+
+## 名称回填 found=0 边界（2026-12-04，v0.262.0）
+
+**生产实证**：v0.261.0 已部署（schema 83），`name_backfill_attempted_at` 正常推进、每轮换批，
+但 `validity_name_backfill` 连续多轮 `found=0 / missing=50`，364 条空名不降。抽样验证这些行
+（`GB/T 5293-1999`、`GB/T 3104-1982`、`GB/T 50392-2016`、`GB/T 7724-2008`、`TSG Z 001-2020` 等）
+通过正常查询 API 都能拿到名称（matched）⇒ 不是网络/站点问题。
+
+- **根因边界**：调用 `query_engine.query_standards()` 时 logical_code **必须**用
+  `parse_std_number` 的 `raw_code`（`GB/T`、`DB35/T`），**禁止**用去斜杠的 `code`（`GBT`）——
+  适配器按站点写法拼检索词，`GBT 5293-1999` 与 `GB/T 5293-1999` 不匹配；且必须传 **7 元组**
+  `(raw_code, number, year, "", part, num_prefix, num_suffix)`，否则 `TSG Z 001-2020` 丢 `Z`。
+- **唯一实现**：`pilotstd/core/validity_checker_support.build_l2_query_item(parsed)`；新增调用点
+  必须复用它，不要再手写元组（本次同一缺陷存在于回填与 `_check_l2` 两处）。
+- **修复范围**：`_query_standard_name` + `ValidityChecker._check_l2`；无 schema 变更（保持 83）。
+- **运维验证方式（二选一）**：
+  1. **下一轮（≤6h）**：任务历史 `succeeded_count>0`（=found）、摘要「补名」数上升、剩余空名下降；
+  2. **立即触发**：`POST /api/validity/name-backfill/run`（admin + CSRF）→ `{"started": true}`，
+     后台跑一轮（任务历史 `trigger=manual`）；进行中返回 `started=false / already_running`（不并发）。
+     另可 `docker exec` 直调 `backfill_missing_names(..., dry_run=True)` 先看命中率。
+- **回滚**：回退代码即可；无数据修复、无迁移。任务历史仍按 v0.261.0 口径（`succeeded=found`）。

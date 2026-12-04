@@ -1,5 +1,5 @@
-# 模块：项目/核心/有效性检查辅助（名称回退链 + 旧库列兼容）
-"""有效性检查的 DB 辅助：标准名称回退链与 `standard_validity` 列兼容探测。
+# 模块：项目/核心/有效性检查辅助（名称回退链 + L2 查询入参 + 旧库列兼容）
+"""有效性检查辅助：标准名称回退链、L2 查询条目构造（唯一实现）与 `standard_validity` 列兼容探测。
 
 ## 为什么单独成模块
 `validity_checker.py` 已顶到 G-010 的 500 有效行硬上限；名称解析（四源回退链）与
@@ -10,6 +10,12 @@
 `announcement_record.std_name` → `file_index.std_name`（按逻辑代号/编号/年份/分册匹配）
 → `download_queue.standard_name` → `standards.name`（按逻辑代号唯一匹配）。
 本轮 L2 查询结果名由调用方在链尾自行追加（它不在 DB 里）。
+
+## L2 查询条目（2026-12-04 名称回填 found=0 根因修复，单一实现）
+`build_l2_query_item()` 是 `query_engine.query_standards()` 入参的唯一构造点：
+`logical_code` 必须用 `raw_code`（`GB/T`、`DB35/T`）而不是去斜杠的 `code`（`GBT`），
+且必须传 7 元组 `(code, number, year, "", part, num_prefix, num_suffix)`。
+详见该函数 docstring 与 `tests/unit/core/test_l2_query_item.py`。
 """
 
 from __future__ import annotations
@@ -40,6 +46,43 @@ def row_get(row: Any, key: str, default: Any = None) -> Any:
         return row[key]
     except (KeyError, IndexError, TypeError):
         return default
+
+
+# L2 查询引擎条目契约（7 元组）：
+# `(logical_code, number, year, std_name, part, num_prefix, num_suffix)`。
+# 2026-12-04（v0.262.0）名称回填 found=0 根因：`_check_l2` 与 `_query_standard_name` 都传了
+# 归一化去斜杠的 `code`（`GBT`/`NBT`）且只传 6 元组，适配器按站点写法拼出的检索词
+# `GBT 5293-1999` 匹配不到 `GB/T 5293-1999`；`TSG Z 001-2020` 这类还会丢 `num_prefix`。
+# 生产正常查询路径 `manager/scheduled_service.query_by_numbers` 的注释/实现明确必须用
+# `parsed.get("raw_code") or parsed["code"]` + 7 元组——本函数是该口径的唯一实现。
+
+def build_l2_query_item(parsed: dict[str, Any]) -> tuple[str, int, int, str, int | None, str, str]:
+    """把 `parse_std_number` 结果构造为 `query_engine.query_standards` 条目（唯一实现）。
+
+    契约：`(logical_code, number, year, "", part, num_prefix, num_suffix)`。
+
+    - `logical_code` 优先 `raw_code`（`GB/T`、`DB35/T`、`NB/T`），**不得**用去斜杠的 `code`
+      （`GBT`）——适配器按站点写法拼检索词，`GBT 5293-1999` 匹配不到 `GB/T 5293-1999`；
+      `raw_code` 缺失/为空时回退 `code`（兼容旧解析结果/测试替身）。
+    - `part` 只透传真 int（缺失/非 int → `None`，对齐引擎 `Optional[int]`）。
+    - `num_prefix` / `num_suffix` 原样透传：`TSG Z 001-2020` 的 `Z`、API 类型词等靠它拼检索词。
+    """
+    return (
+        str(parsed.get("raw_code") or parsed.get("code") or "").strip(),
+        int(parsed.get("number") or 0),
+        int(parsed.get("year") or 0),
+        "",
+        _as_part(parsed.get("part")),
+        str(parsed.get("num_prefix") or ""),
+        str(parsed.get("num_suffix") or ""),
+    )
+
+
+def _as_part(part: Any) -> int | None:
+    """分册号归一：只有真正的 int 才透传（`bool` 是 int 子类，需排除）。"""
+    if isinstance(part, bool) or not isinstance(part, int):
+        return None
+    return part
 
 
 def _fetch_name(

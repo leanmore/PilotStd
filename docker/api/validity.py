@@ -107,6 +107,13 @@ class ValidityEnqueueResponse(BaseModel):
     error: str = ""
 
 
+class ValidityNameBackfillRunResponse(BaseModel):
+    """手动触发名称回填的结果：是否已在后台启动与跳过原因（进行中不带排队）。"""
+
+    started: bool
+    reason: str
+
+
 @router.get("/api/validity/config", response_model=ValidityConfigResponse)
 def get_validity_config(mgr=Depends(get_manager_dep)):
     """读取时效性检查配置，未设置时返回默认值。
@@ -301,3 +308,17 @@ def enqueue_validity_check(request: Request, body: dict, mgr=Depends(get_manager
     except Exception as e:
         logger.exception("时效性检查入队失败")
         return JSONResponse({"error": f"入队失败: {e}"}, status_code=500)
+
+
+@router.post("/api/validity/name-backfill/run", response_model=ValidityNameBackfillRunResponse)
+@require_role("admin")
+def run_name_backfill_now(request: Request):
+    """立即触发一轮名称回填（后台单飞）——运维不必等默认 6 小时的下一个调度轮。
+
+    与定时任务 `validity_name_backfill` 同一执行口径（`docker.scheduler._backfill_validity_names`），
+    结果写任务历史（`trigger=manual`），不阻塞 HTTP 响应；已有一轮在跑时返回
+    `{"started": false, "reason": "already_running"}`，不并发、不排队。
+    """
+    from docker.name_backfill_trigger import trigger_name_backfill_now
+
+    return trigger_name_backfill_now()
