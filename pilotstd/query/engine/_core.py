@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 if TYPE_CHECKING:
     from ...scan.parser import StandardParser
@@ -36,6 +36,7 @@ class QueryEngineCore:
         parser: Optional["StandardParser"] = None,
         site_order: Optional[list[str]] = None,
         query_interval: Optional[tuple[float, float]] = None,
+        part_lookup: Optional[Callable[[str, int], list[int]]] = None,
     ) -> None:
         """初始化 EngineCore 容器。"""
         adapter_map = {a.site_name: a for a in adapters}
@@ -56,6 +57,7 @@ class QueryEngineCore:
             csres_processed=0,
             csres_total=0,
             overflow_item_count=0,
+            part_lookup=part_lookup,
         )
 
     # =====属性代理（供访问）=====
@@ -99,6 +101,10 @@ class QueryEngineCore:
     @property
     def query_interval(self):
         return self._core.query_interval
+
+    @property
+    def part_lookup(self):
+        return self._core.part_lookup
 
     @property
     def pause_event(self):

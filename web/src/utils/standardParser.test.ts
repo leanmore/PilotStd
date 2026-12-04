@@ -39,6 +39,25 @@ describe('parseStandardNumber 合法标准号', () => {
   })
 })
 
+describe('parseStandardNumber 与后端别名层最小对齐（v0.265.0）', () => {
+  it('双体系署名归一到 API（ANSI/API / ANSI API / API STD）', () => {
+    expect(parseStandardNumber('ANSI/API 610-2004')).toEqual({ logical_code: 'API', number: 610, year: 2004 })
+    expect(parseStandardNumber('ANSI API 610-2004')).toEqual({ logical_code: 'API', number: 610, year: 2004 })
+    expect(parseStandardNumber('API STD 610-2004')).toEqual({ logical_code: 'API', number: 610, year: 2004 })
+  })
+
+  it('团体/行业缩写归一到 canonical 代号（NBSHT / JBZQ / TCCSAS）', () => {
+    expect(parseStandardNumber('NBSHT 137-2013')).toEqual({ logical_code: 'NB/SH/T', number: 137, year: 2013 })
+    expect(parseStandardNumber('JBZQ 4001-2010')).toEqual({ logical_code: 'JB/ZQ', number: 4001, year: 2010 })
+    expect(parseStandardNumber('TCCSAS 15-2022')).toEqual({ logical_code: 'T/CCSAS', number: 15, year: 2022 })
+  })
+
+  it('多段前缀（EN 采纳族）能解析且保留前缀；点号分部号仍按 parseInt 截断', () => {
+    expect(parseStandardNumber('BS EN 1092.1-2018')).toEqual({ logical_code: 'BS EN', number: 1092, year: 2018 })
+    expect(parseStandardNumber('DIN EN 1092.1-2018')).toEqual({ logical_code: 'DIN EN', number: 1092, year: 2018 })
+  })
+})
+
 describe('parseStandardNumber 非法 / 不支持输入的兜底', () => {
   it('空值（空串 / null / undefined）返回 null', () => {
     expect(parseStandardNumber('')).toBeNull()

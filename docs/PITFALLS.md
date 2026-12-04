@@ -148,6 +148,23 @@ git show <commit> -- pilotstd/core/db/_migrate_vN_*.py
 - 顺序号仍严格判等（`API STD 609` 依旧 mismatch）；
 - 回归用例：`tests/unit/query/test_search_strategy_code_noise.py`（3 例）。
 
+### v0.265.0 补充：剥噪音不够，还要「归一后等值」
+
+剥后缀只能处理 `APISTD` 这类**拼接污染**；站点还会返回合法但不同的署名写法
+（`ANSI/API 610`、`API 610`、`NBSHT 137` vs `NB/SH/T 137`）。这些在 `_is_code_variant`
+里同样判不等（`ANSI/API` 按 `/` 拆成 base `ANSI` ≠ `API`），仍会 mismatch。
+
+修复分三层（唯一归一层 `core/std_code_alias.py`）：
+
+1. `_code_match()`：剥噪音后不等时，再比 `canonical_code(result_raw) == canonical_code(local)`；
+2. `build_code_variants()`：在既有变体后追加别名变体（`ANSI/API` → `API 610-2004`），
+   共享给 Web 批量/Win 单条/名称回填的适配器检索；
+3. 路由 `normalize_route_code()` 先归一代号：`ANSI/API 610` 必须走 `CODE_ROUTES["API"]`
+   （api_webstore），否则会落到国外通用兜底链——「能查到但走错站点」是同一类坑。
+
+回归用例：`tests/unit/query/test_search_strategy_alias_variants.py`。
+**新增等价写法时先改归一层，不要在 compare 里逐条 if。**
+
 ### 可复用模式
 
 **「代号归一化」应当发生在等值判断之前**；凡是 early-return 的分支，先确认它没有吞掉本可回退的路径。

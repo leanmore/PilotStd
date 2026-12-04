@@ -394,3 +394,15 @@
 > DB35/T 与 TSG Z 前缀、对照 `GBT` 必 missing 的 found=1 用例）。现有 `_check_l2` / 有效性检查 /
 > 回填测试不回归。
 
+
+> **2026-12-04 增量（标准代号归一/别名层 + 分部回退，feat(core)，v0.265.0）**：新增 **5 个后端测试文件 / 约 50 例**——
+> `tests/unit/core/test_std_code_alias.py`（别名表/变体顺序/大小写/空白/全角/脏前缀/分部候选）、
+> `tests/unit/query/test_search_strategy_alias_variants.py`（变体追加 + canonical 等值匹配 + GB/T 回归）、
+> `tests/unit/query/test_engine_alias_retry.py`（单条 not_found 后别名 ≤2 + 分部 ≤2、网络故障不重试、v2 site_failed 保守分支）、
+> `tests/unit/core/test_l2_query_candidates.py`（L2 候选顺序/查到即止/`make_part_lookup`/回填候选顺序）、
+> `tests/unit/scan/parser/test_alias_canonical.py`（解析器代号归一 + 扫描匹配候选）。
+> 同批扩写 `tests/unit/query/test_query_target_construction.py`（API 别名变体 2 例）与
+> `web/src/utils/standardParser.test.ts`（多段前缀/已知别名 canonical 4 例）。
+> 相关后端子集（std_utils/l2/backfill/search_strategy/single_v2/stale_cache/query/parser/scanner）全绿；
+> 前端四件套（type-check/lint/test 1469/build）全绿；全量后端仅剩 3 个与本批无关的既有环境失败
+> （2 个 `*test_ui*` 被官方 glob 排除、1 个 FastAPI 路由环境差异，已在 origin/main worktree 复现）。

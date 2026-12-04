@@ -190,6 +190,10 @@ class BaseFacade:
         qi_cfg = self._core.cfg.get("query.query_interval", None)
         query_interval = tuple(qi_cfg) if qi_cfg and len(qi_cfg) == 2 else None
 
+        # 分部回退数据源（v0.265.0）：DB 已知分部注入引擎，仅在「基号无 part 且查询
+        # not_found」时启用（受限回退，不得盲拼 `.1`）。Web/Win 共用同一 QueryEngine。
+        from ...core.validity_checker_support import make_part_lookup
+
         self._core.query_engine = QueryEngine(
             adapters,
             self._core.cache,
@@ -198,6 +202,7 @@ class BaseFacade:
             quota_tracker=self._core.quota_tracker,
             query_interval=query_interval,
             parser=self._core.parser,
+            part_lookup=make_part_lookup(self._core.db),
         )
 
     def _init_download(self, download_adapters: Optional[List[BaseDownloadAdapter]]) -> None:

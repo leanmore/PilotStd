@@ -49,7 +49,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .std_utils import parse_std_number
-from .validity_checker_support import build_l2_query_item, row_get, write_std_name
+from .validity_checker_support import query_l2_candidates, row_get, write_std_name
 
 logger = logging.getLogger(__name__)
 
@@ -96,8 +96,12 @@ def _query_standard_name(query_engine: Any, parsed: dict[str, Any]) -> str:
     `raw_code`（`GB/T`/`DB35/T`）而非去斜杠的 `code`，且带 `part/num_prefix/num_suffix` 的
     7 元组。此前手写 `(parsed["code"], ..., None, "")` 会让适配器拼出 `GBT 5293-1999`
     这类检索词，站点上只有 `GB/T 5293-1999` ⇒ 连续多轮 `found=0 / missing=50`。
+
+    v0.265.0 别名归一：改走 `query_l2_candidates()`——先原始写法、再 canonical、再家族变体，
+    **查到即止**（总量 ≤3 次）；站点若收录别名写法即可命中（生产 dry-run 显示部分别名行
+    站点仍未收录，属覆盖问题，见 75 条报告）。
     """
-    results = query_engine.query_standards([build_l2_query_item(parsed)])
+    results = query_l2_candidates(query_engine, parsed)
     if not results:
         return ""
     return _result_name(results[0])

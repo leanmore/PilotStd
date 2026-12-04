@@ -60,6 +60,7 @@ class QueryEngine(QueryEngineCore):
         site_order: Optional[list[str]] = None,
         query_interval: Optional[tuple[float, float]] = None,
         quota_tracker: Optional["DailyQuotaTracker"] = None,
+        part_lookup: Optional[Any] = None,
     ) -> None:
         # 1.初始化基类（创建_核心容器）
         super().__init__(
@@ -71,6 +72,7 @@ class QueryEngine(QueryEngineCore):
             parser=parser,
             site_order=site_order,
             query_interval=query_interval,
+            part_lookup=part_lookup,
         )
         self.quota_tracker = quota_tracker
 

@@ -1300,6 +1300,31 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
      后台跑一轮（任务历史 `trigger=manual`）；进行中返回 `started=false / already_running`（不并发）。
      另可 `docker exec` 直调 `backfill_missing_names(..., dry_run=True)` 先看命中率。
 - **回滚**：回退代码即可；无数据修复、无迁移。任务历史仍按 v0.261.0 口径（`succeeded=found`）。
+- **v0.265.0 追加**：L2 名称回填改走 `query_l2_candidates()`（原始写法 → canonical → 家族，
+  查到即止，≤3 次）；`build_l2_query_item` 的 logical_code 已是 canonical（`ANSI/API`→`API`），
+  `GB/T`/`DB35/T` 等无别名代号行为不变。见下节「标准代号归一/别名边界」。
+
+## 标准代号归一/别名边界（2026-12-04，v0.265.0）
+
+**唯一归一层**：`pilotstd/core/std_code_alias.py`（纯数据+纯函数）；`parse_std_number` 结果新增
+`canonical_code`/`code_variants`/`alias_issue`（旧键不变）。查询/回填/扫描三链路共用。
+
+- **能归一**：双体系 `ANSI/API`/`ANSI API`/`API STD`/`API SPEC` → `API`；EN 采纳族
+  `BS EN`/`DIN EN` 互为检索变体、`BS EN ISO`/`DIN EN ISO` → `EN ISO`（+`ISO` 变体）；
+  `NBSHT`↔`NB/SH/T`、`JBZQ`↔`JB/ZQ`、`TCCSAS`↔`T/CCSAS`。
+- **原始值保留**：`code_variants()` 原始写法永远第一；`standard_validity.standard_number`
+  **仍是 DB 键**，归一不改写；解析器把原始代号留在 `raw_logical_code`，源文件名留在
+  `raw_filename`/`source_name`。
+- **不猜的边界**：`WORD ` 等非法前缀只标 `alias_issue="dirty_prefix"`，**不猜标准号**
+  （交数据清洗）；`T/` 与无斜杠互转只对已知团体代号启用；未知代号只做大小写/空白归一。
+- **分部回退受限**：仅「基号无 part 且首次 not_found」时，从 DB 已知分部
+  （`file_index`/`standard_validity`）取 `.1` 或首获分部，最多 2 次；**不得对任意基号盲拼**；
+  `part_lookup=None` 时整段不启用。
+- **请求放大边界**：单条查询别名 ≤2 + 分部 ≤2；网络故障（monitor 计数增长）不重试；
+  日志 `[ALIAS_RETRY]`/`[PART_FALLBACK]` 留痕。
+- **仍救不了的**（需专门站点/能力书，不是代号问题）：`HG/T 20570`/`20646` 系列等站点未收录、
+  `WORD`/前导空格脏键、无同名标准可命中的团标（如 `T/CED 41002-2012`）。分类与预期可恢复数见
+  `docs/ops/2026-12-05-std-code-normalization-remaining75.md`。
 
 ## Win 端系统级显示边界（2026-12-04，v0.263.0，A4）
 

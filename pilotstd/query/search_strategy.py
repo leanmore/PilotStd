@@ -43,7 +43,24 @@ def build_code_variants(
         year_suffix = f"-{year}" if year else ""
         variants.append(f"DIN EN {number}{year_suffix}")
 
+    # 别名变体（双体系/采纳族/团体缩写）：原始→canonical→家族，最多 3 个代号；
+    # 与上面 ASME/API/DIN 变体同口径，只把「代号」换成归一后的站点常见检索写法。
+    # 目的是共享查询链路（Web 批量 / Win 单条 / 名称回填）都能按别名命中，见 PITFALLS P-04。
+    from ..core.std_code_alias import query_code_candidates
+
+    for alias_code in query_code_candidates(logical_code, limit=3)[1:]:
+        alias_term = _format_alias_term(alias_code, number, year, part)
+        if alias_term and alias_term not in variants:
+            variants.append(alias_term)
+
     return variants
+
+
+def _format_alias_term(alias_code: str, number: int, year: int, part: int | None) -> str:
+    """别名代号的检索词（不带类型词前缀：`API STD 610` 的规范检索写法是 `API 610`）。"""
+    from ..core.std_number_format import format_standard_number
+
+    return format_standard_number(alias_code, number, part, year)
 
 
 def build_query_target(
@@ -99,6 +116,22 @@ def _strip_code_noise(code: str) -> str:
     return c
 
 
+def _code_match(parsed: dict[str, Any], local_code_clean: str, local_code: str) -> bool:
+    """代号比对：剥噪音后缀后相等，或**归一后**相等（`ANSI/API`↔`API`、`NBSHT`↔`NB/SH/T`）。
+
+    别名归一是 P-04 的补丁：站点把同一标准写成 `ANSI/API 610` / `API STD 610` 时，
+    旧实现剥完噪音仍与本地 `API` 不等 → 整个结果被判 mismatch。归一后两者等价。
+    """
+    if _strip_code_noise(parsed.get("code", "")) == _strip_code_noise(local_code_clean):
+        return True
+    result_raw = str(parsed.get("raw_code") or parsed.get("code") or "")
+    if not result_raw:
+        return False
+    from ..core.std_code_alias import canonical_code
+
+    return canonical_code(result_raw) == canonical_code(local_code)
+
+
 def _is_code_variant(code1: str, code2: str) -> bool:
     """两个代号是否为变体关系（如 GB ↔ GB/T）。
 
@@ -145,7 +178,7 @@ def _exact_parse_match(
     parsed = _parse_result_number(result_number_str)
     if not parsed:
         return None
-    code_match = _strip_code_noise(parsed.get("code", "")) == _strip_code_noise(local_code_clean)
+    code_match = _code_match(parsed, local_code_clean, local_code)
     num_exact = parsed.get("number") == local_number
     result_part = parsed.get("part")
     if local_part is not None and result_part is not None:

@@ -137,3 +137,25 @@ StandardParser (入口)
 - **回归**：`tests/unit/scan/parser/test_tolerant_input.py`（混输/噪声前缀/纯编号/
   编号后名称/纯名称保持 None）、`tests/gui/test_scan_input_tolerance_and_state.py`
   （单文件扫描 + 待确认 CSV 两条 Win 入口）。
+
+## 双体系 / 采纳族 / 团体缩写代号归一（2026-12-04，v0.265.0）
+
+依据：`docs/reference/附录一 标准代号完整清单.md` §5.2「双体系/采纳族/团体标准归一表」；
+唯一归一层 `pilotstd/core/std_code_alias.py`；`ParsedStdInfo` 新增 `raw_logical_code` 与
+`canonical_code` 两个字段（旧字段语义不变）。
+
+- **入库代号归一**：`_post_process()` 末尾把 `logical_code` 交给 `parser_code()`：
+  `ANSI API`/`ANSI/API` → `API`、`NBSHT` → `NB/SH/T`、`JBZQ` → `JB/ZQ`、`TCCSAS` → `T/CCSAS`；
+- **原始值保留**：归一前代号写 `raw_logical_code`（如 `NBSHT`），源文件名仍在
+  `raw_filename`/`source_name`；展示/回显出原始写法，DB 键不追溯改写；
+- **EN 采纳族保留前缀**：`BS EN` / `BS EN ISO` 是合法独立写法（也是既有 DB 键），
+  `logical_code` 不改写，只把规范形写进 `canonical_code`（`BS EN ISO` → `EN ISO`）；
+  检索时由 `code_variants()` 的家族变体覆盖 `EN`/`ISO` 写法；
+- **扫描匹配兼容存量键**：`manager/scheduled_service._scan_code_candidates()` 同时用
+  「归一后代号 + 原始代号」匹配 `standards.code`，避免归一后 `NBSHT`→`NB/SH/T`
+  导致既有行四要素匹配不上（文件静默 skip）；
+- **不做的事**：`WORD` 等非法前缀不猜标准号（`alias_issue="dirty_prefix"`，交数据清洗）；
+  不把任意 `TXXX` 与 `T/XXX` 互转（仅已知团体代号）。
+
+**回归锚点**：`tests/unit/scan/parser/test_alias_canonical.py`、`tests/test_scanner.py`、
+`tests/unit/scan/parser/test_foreign_snapshot.py`。

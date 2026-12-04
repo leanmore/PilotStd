@@ -16,6 +16,8 @@ class ParsedStdInfo:
     number: int  # 顺序号（纯数字部分，int 类型保持现有语义）
     year: int  # 四位年份
     raw_number: str = ""  # 原始数字字符串（保留前导零，如 "01"，仅用于展示/文件名）
+    raw_logical_code: str = ""  # 归一前的原始代号（`ANSI API`/`NBSHT`；展示/回查用）
+    canonical_code: str = ""  # 标准代号规范写法（见 core/std_code_alias.py；空=无别名）
     num_prefix: str = ""  # 编号字母前缀（如 ASME B16.5 中的 "B"，API RP 中的 "RP"）
     num_suffix: str = ""  # 编号字母后缀（如 API 6D 中的 "D"）
     part: Optional[int] = None  # 部分号
