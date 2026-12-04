@@ -23,6 +23,7 @@ import pytest
 
 from pilotstd.core.status import Status
 from pilotstd.query.models import QueryResult
+from pilotstd.ui.theme_tokens import token_color
 
 
 @pytest.fixture(autouse=True)
@@ -134,20 +135,24 @@ def test_query_result_fields_and_coloring_e2e(window, test_data_dir, qtbot):
             assert name_cell is not None, f"行 {row}: col3 标准名称不应为 None"
             assert name_cell.text(), f"行 {row}: 标准名称不应为空"
 
-            # ── 验证状态着色（hex 值比较，避免 GlobalColor 枚举 vs QColor 对象比较陷阱）──
+            # ── 验证状态着色（v0.263.0：按当前主题的语义令牌值比较，不写死 hex）──
             color = effect_cell.foreground().color()
             if effect in (Status.ACTIVE.value,):
-                # 现行通常为绿色，但若 is_adopted=True（不可下载）会被覆盖为 darkYellow
-                assert color.name() in ("#008000", "#808000"), (
-                    f"行 {row}: 现行状态应为绿色或darkYellow(采标覆盖), 实际 effect='{effect}' color={color.name()}"
+                # 现行通常为 successText，但若不可下载会被覆盖为 warnText（采标覆盖）
+                assert color.name() in (token_color("successText"), token_color("warnText")), (
+                    f"行 {row}: 现行状态应为 successText 或 warnText(采标覆盖), "
+                    f"实际 effect='{effect}' color={color.name()}"
                 )
             elif effect == Status.UPCOMING.value:
-                # 即将实施本应为蓝色，但 handler 中 is_downloadable=False 会覆盖为 darkYellow
-                assert color.name() in ("#0000ff", "#808000"), (
-                    f"行 {row}: 即将实施应为蓝色或darkYellow(不可下载覆盖), 实际 effect='{effect}' color={color.name()}"
+                # 即将实施本应为 infoText，但 handler 中 is_downloadable=False 会覆盖为 warnText
+                assert color.name() in (token_color("infoText"), token_color("warnText")), (
+                    f"行 {row}: 即将实施应为 infoText 或 warnText(不可下载覆盖), "
+                    f"实际 effect='{effect}' color={color.name()}"
                 )
             elif effect in (Status.WITHDRAWN.value, Status.WITHDRAWN_NORMALIZED.value, Status.VOIDED.value):
-                assert color.name() == "#ff0000", f"行 {row}: 废止状态应为红色, 实际 effect='{effect}'"
+                assert color.name() == token_color("dangerText"), (
+                    f"行 {row}: 废止状态应为 dangerText, 实际 effect='{effect}' color={color.name()}"
+                )
 
             # 其余字段至少可读（mock 数据可能为空，不崩溃即可）
             _ = replaces_cell.text() if replaces_cell else ""
@@ -209,9 +214,11 @@ def test_on_query_result_ready_direct(window, qtbot):
         # col9: is_adopted=False → 文本为空（on_query_result_ready 的 if text 会跳过空字符串）
         assert table.item(0, 9).text() == "", "col9 采标列应为空（非采标标准）"
 
-        # ── 状态着色验证 ──
+        # ── 状态着色验证（v0.263.0：语义令牌 successText）──
         status_item = table.item(0, 4)
-        assert status_item.foreground().color().name() == "#008000", "现行状态应为绿色(darkGreen)"
+        assert status_item.foreground().color().name() == token_color("successText"), (
+            "现行状态应为 successText"
+        )
 
         # ── 废止状态着色验证 ──
         mock_result2 = QueryResult(
@@ -229,7 +236,9 @@ def test_on_query_result_ready_direct(window, qtbot):
             match_status="exact",
         )
         handler.on_query_result_ready(0, mock_result2)
-        assert table.item(0, 4).foreground().color().name() == "#ff0000", "废止状态应为红色"
+        assert table.item(0, 4).foreground().color().name() == token_color("dangerText"), (
+            "废止状态应为 dangerText"
+        )
 
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)

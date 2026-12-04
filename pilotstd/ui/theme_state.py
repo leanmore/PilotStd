@@ -13,11 +13,12 @@
 故把「当前主题」收敛到本叶子模块：`themes.apply_theme()` 与 `MainWindow.__init__` 写入，
 控件构造时读取。配置中文名 → `tokens_generated` 主题键的映射也只在此处登记一份。
 
-## 与全局 QSS 的关系（本批的取舍）
+## 与全局 QSS 的关系
 
-`themes.py` 的 `COLOR_SCHEMES` 仍是全局 QSS 的第二份色值来源（B5 才令牌化，本批不动）。
-本模块只负责"控件级主题"：主题切换时 `refresh_open_widgets()` 把**已打开**的 `Base*`
-控件重套一遍样式，避免"窗口变深色、按钮/表格还是浅色"（BUG-2 的复现现象）。
+v0.263.0 起 `themes.py` 的 `COLOR_SCHEMES` 已由 `scripts/gen_win_tokens.py` 从 Web 主题令牌生成
+（`tokens_generated.QSS_COLOR_SCHEMES`，不再手写第二色值源）；本模块仍只负责"控件级主题"：
+主题切换时 `refresh_open_widgets()` 把**已打开**的 `Base*` 控件重套一遍样式，避免"窗口变深色、
+按钮/表格还是浅色"（BUG-2 的复现现象）。内联样式的取色统一走 `theme_tokens`（Qt-free）。
 """
 
 from __future__ import annotations
@@ -40,6 +41,9 @@ CONFIG_TO_THEME_KEY: dict[str, str] = {
 
 #: 令牌产物支持的主题键（以生成物为准，不在控件里再手写一份白名单）
 THEME_KEYS: tuple[str, ...] = tuple(T.THEME_COLORS)
+
+#: 令牌主题键 → 配置中文名（`CONFIG_TO_THEME_KEY` 的逆映射；QSS 配色按配置名分组时用）
+THEME_KEY_TO_CONFIG: dict[str, str] = {web: config for config, web in CONFIG_TO_THEME_KEY.items()}
 
 DEFAULT_THEME_KEY = "light"
 
@@ -118,6 +122,7 @@ def refresh_open_widgets(theme: str | None = None) -> int:
 
 __all__ = [
     "CONFIG_TO_THEME_KEY",
+    "THEME_KEY_TO_CONFIG",
     "THEME_KEYS",
     "DEFAULT_THEME_KEY",
     "resolve_theme",

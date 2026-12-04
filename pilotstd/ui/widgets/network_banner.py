@@ -15,19 +15,28 @@ from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from ...i18n import _
+from ..theme_tokens import qss_color, token_color
 from .base_button import BaseButton
 
-# 横幅配色（与 DS 语义色同族：warn=琥珀 / danger=红；Win 端既有内联样式无令牌化要求）
-_LEVEL_STYLES: dict[str, str] = {
-    "degraded": (
-        "QFrame#networkBanner { background-color: #fef3c7; border-bottom: 1px solid #f59e0b; }"
-        "QFrame#networkBanner QLabel { color: #92400e; }"
-    ),
-    "offline": (
-        "QFrame#networkBanner { background-color: #fee2e2; border-bottom: 1px solid #ef4444; }"
-        "QFrame#networkBanner QLabel { color: #7f1d1d; }"
-    ),
+# 横幅配色：只用语义令牌（文字色 = *Text 变体，底色 = *Bg，描边 = 语义基色），
+# 随当前主题切换；不得写死色值（G-058 门禁）。语义：degraded=warn / offline=danger。
+_LEVEL_TOKENS: dict[str, tuple[str, str, str]] = {
+    "degraded": ("warnText", "warningBg", "warning"),
+    "offline": ("dangerText", "dangerBg", "danger"),
 }
+
+
+def _level_style(level: str) -> str:
+    """按语义令牌生成横幅 QSS（文字/底色/下边框三件套均来自令牌）。"""
+    tokens = _LEVEL_TOKENS.get(level)
+    if not tokens:
+        return ""
+    text_token, bg_token, border_token = tokens
+    return (
+        f"QFrame#networkBanner {{ background-color: {token_color(bg_token)}; "
+        f"border-bottom: 1px solid {token_color(border_token)}; }}"
+        f"QFrame#networkBanner QLabel {{ {qss_color(text_token)} }}"
+    )
 
 
 class NetworkBanner(QFrame):
@@ -53,7 +62,7 @@ class NetworkBanner(QFrame):
 
     def show_state(self, level: str, message: str, retry_visible: bool = True) -> None:
         """按状态级别展示横幅：`degraded` 黄条 / `offline` 红条。"""
-        self.setStyleSheet(_LEVEL_STYLES.get(level, ""))
+        self.setStyleSheet(_level_style(level))
         self._label.setText(message)
         self._retry_button.setVisible(retry_visible)
         self.setVisible(True)

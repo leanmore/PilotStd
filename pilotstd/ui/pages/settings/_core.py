@@ -6,6 +6,7 @@ from typing import Any
 from PyQt6.QtWidgets import QHBoxLayout, QListWidget, QListWidgetItem, QStackedWidget, QWidget
 
 from ...core.handlers._settings import SettingsHandler
+from ...theme_tokens import token_color
 
 
 class SettingsPage(QWidget):
@@ -24,7 +25,9 @@ class SettingsPage(QWidget):
         self._nav = QListWidget()
         self._nav.setFixedWidth(120)
         self._nav.setSpacing(0)
-        self._nav.setStyleSheet("QListWidget { border: none; border-right: 1px solid #ddd; }")
+        self._nav.setStyleSheet(
+            f"QListWidget {{ border: none; border-right: 1px solid {token_color('border')}; }}"
+        )
 
         # ── 右侧堆叠 ──
         self._stack = QStackedWidget()

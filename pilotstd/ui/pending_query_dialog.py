@@ -25,6 +25,7 @@ from pilotstd.ui.widgets.base_dialog import BaseDialog
 from ..i18n import _
 from .pending_list_panel import PendingListPanel, display_name, standard_number
 from .qt_lifecycle import stop_worker_gracefully
+from .theme_tokens import qss_foreground
 from .workers import QueryWorker
 
 logger = logging.getLogger(__name__)
@@ -149,7 +150,7 @@ class PendingQueryDialog(BaseDialog):
             rb = QRadioButton(label)
             self._radio_group[name] = rb
             cd_label = QLabel("")
-            cd_label.setStyleSheet("color: #999; font-size: 9pt;")
+            cd_label.setStyleSheet(qss_foreground("textDim", "font-size: 9pt;"))
             self._cooldown_labels[name] = cd_label
             item_layout.addWidget(rb)
             item_layout.addStretch()
@@ -163,7 +164,7 @@ class PendingQueryDialog(BaseDialog):
         item_layout = QHBoxLayout()
         rb = QRadioButton(_("pq_local_db_label"))
         tip = QLabel(_("pq_cached_label"))
-        tip.setStyleSheet("color: #2a7d2a; font-size: 9pt;")
+        tip.setStyleSheet(qss_foreground("successText", "font-size: 9pt;"))
         self._radio_group[self.LOCAL_DB_KEY] = rb
         self._cooldown_labels[self.LOCAL_DB_KEY] = QLabel("")
         item_layout.addWidget(rb)

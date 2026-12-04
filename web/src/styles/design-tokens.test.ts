@@ -294,8 +294,23 @@ describe('design-tokens.css 的边界（Q1 锁定）', () => {
       '--input-height-lg', '--input-height-md', '--input-height-sm',
       // 模块一：多行输入的最小高度下限（刻意不套 --input-height-*，防被"统一"成固定高度）
       '--input-textarea-min-height',
+      // v0.263.0：跨端字体族（Win QSS 字体栈由生成器读本组；style.css 只做别名）
+      '--font-family-base', '--font-family-mono',
     ]) {
       expect(css).toContain(`${name}:`)
     }
+  })
+
+  // v0.263.0：字体族单一来源（跨端令牌收口）。Win 端 QSS 字体栈此前写死在
+  // pilotstd/ui/themes.py，与 Web 无共同来源；现收敛到本文件的 --font-family-*，
+  // style.css 的 --sans/--mono 必须只是别名，禁止再出现第二份字体族字面量。
+  it('字体族只有一份字面量，style.css 的 --sans/--mono 是指向它的别名', () => {
+    expect(css).toMatch(/--font-family-base:\s*'Inter'/)
+    expect(css).toMatch(/--font-family-mono:\s*'JetBrains Mono'/)
+    const styleCss = readFileSync(resolve(SRC, 'style.css'), 'utf8')
+    expect(styleCss).toMatch(/--sans:\s*var\(--font-family-base\)/)
+    expect(styleCss).toMatch(/--mono:\s*var\(--font-family-mono\)/)
+    // 反例守卫：别名行之外不得写死字体族（`--sans: '...` / `--mono: '...`）
+    expect(styleCss.match(/--(?:sans|mono):\s*'/g) ?? []).toEqual([])
   })
 })

@@ -140,3 +140,45 @@ def test_banner_message_is_str(qapp):
     banner.show_state("degraded", "部分站点不可用", retry_visible=False)
     assert isinstance(banner.message, str)
     banner.deleteLater()
+
+
+def test_banner_uses_semantic_tokens_and_follows_theme(qapp):
+    """v0.263.0：横幅三态配色来自语义令牌（文字 *Text / 底色 *Bg / 描边基色），随主题切换。
+
+    旧实现写死 #fef3c7/#f59e0b/#92400e/#fee2e2/#ef4444/#7f1d1d，切主题不变且与 Web 漂移。
+    """
+    from pilotstd.ui import tokens_generated as T
+    from pilotstd.ui.theme_state import set_theme
+    from pilotstd.ui.widgets.network_banner import NetworkBanner
+
+    banner = NetworkBanner()
+    set_theme("light")
+    try:
+        banner.show_state("degraded", "deg")
+        light_qss = banner.styleSheet()
+        assert T.color("light", "warnText") in light_qss
+        assert T.color("light", "warningBg") in light_qss
+        assert T.color("light", "warning") in light_qss
+        assert "#fef3c7" not in light_qss, "仍有旧写死琥珀底色"
+
+        set_theme("dark")
+        banner.show_state("offline", "off")
+        dark_qss = banner.styleSheet()
+        assert T.color("dark", "dangerText") in dark_qss
+        assert T.color("dark", "dangerBg") in dark_qss
+        assert T.color("dark", "surface") not in dark_qss  # 未误把 surface 当横幅色
+    finally:
+        set_theme("light")
+        banner.deleteLater()
+
+
+def test_banner_unknown_level_has_empty_style(qapp):
+    """未知级别不着色（与线上一致：不抛异常、不写死兜底色）。"""
+    from pilotstd.ui.widgets.network_banner import NetworkBanner
+
+    banner = NetworkBanner()
+    try:
+        banner.show_state("weird", "x")
+        assert banner.styleSheet() == ""
+    finally:
+        banner.deleteLater()

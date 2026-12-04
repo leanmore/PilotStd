@@ -975,3 +975,19 @@ _builders_monitor`，次生工具栏全失效。源码测试、CI 全绿——**
 - 修复：erify_win_bundle.py 启动 _force_utf8_stdio() 强制 stdout/stderr UTF-8（不可重配时 WARN）；
   CI exe job 增加 job 级 env: PYTHONIOENCODING: utf-8；补 cp1252 控制台回归测试。
 - 教训：交付脚本里的中文诊断输出必须先固定 UTF-8，再谈断言；CI 红不等于产物坏，先看校验是否已完成。
+
+## 2026-12-04 新增 CI 门禁步骤必须先过 docs_sync_check（G-058 接入教训）
+
+- 现象：v0.263.0 视觉令牌收口把 G-058（scripts/check_win_visual_literals.py）接入
+  .github/workflows/ci.yml 的 
+epo-compliance 作业，本地 check_all.sh --fast --guards --local
+  全绿，但 check_all.sh --ci 的 docs_sync_check --strict-block 判红：
+  「CI/CD 工作流变更 ⇒ docs/ci-lessons.md 未同批更新」。
+- 根因：docs_sync_check 有独立触发规则（.github/workflows/ 变更 → docs/ci-lessons.md），
+  与 G-031 的「scripts/ → gates.md」是**两套映射**；只改 gates.md/README 不够。
+- 做法：任何 CI workflow 变更都同批写 docs/ci-lessons.md（哪怕只是一行登记），
+  并跑 ash scripts/check_all.sh --ci 复刻严格模式——--fast/--local 不覆盖该规则。
+- 顺带：G-058 门禁的接入点选 
+epo-compliance（纯静态 AST，无需前端/后端依赖），
+  与 G-055/G-047 的分类口径一致——「扫哪端代码就挂哪端的作业」，避免跨作业重复安装。
+

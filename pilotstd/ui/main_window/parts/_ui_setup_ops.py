@@ -29,6 +29,7 @@ from pilotstd.ui.widgets.base_table import BaseTable
 
 from ....i18n import _
 from ...table_constants import WORK_COLUMN_KEYS, WORK_COLUMNS
+from ...theme_tokens import token_color
 
 logger = logging.getLogger("pilotstd.ui")
 
@@ -372,7 +373,7 @@ def _setup_central(self) -> None:
 def _setup_status_bar(self) -> None:
     """构建底部状态栏。"""
     self.status_bar = QStatusBar()
-    self.status_bar.setStyleSheet("font-size: 10pt; color: #dcdcdc;")
+    self.status_bar.setStyleSheet(f"font-size: 10pt; color: {token_color('textDim')};")
     self.status_bar.showMessage(_("ready"))
     self.setStatusBar(self.status_bar)
 

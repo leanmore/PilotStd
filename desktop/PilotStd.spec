@@ -168,6 +168,11 @@ datas = [
         str(_PROJECT_ROOT / "pilotstd" / "announcement" / "data" / "source_code_corrections.json"),
         "pilotstd/announcement/data",
     ),
+    # v0.263.0（A4）：Windows manifest 进包根，供 `--selfcheck` 读回校验 PerMonitorV2 DPI
+    # （构建期缺失/未声明 DPI 已在下方 `_MANIFEST` 断言中 SystemExit）。
+    (str(_SPEC_DIR / "PilotStd.manifest"), "."),
+    # v0.263.0：QSS 配色回滚快照（PILOTSTD_LEGACY_QSS=1 时 themes.py 按模块同级读取）。
+    (str(_PROJECT_ROOT / "pilotstd" / "ui" / "legacy_qss_colors.json"), "pilotstd/ui"),
 ]
 # data/ 首次运行数据目录：CI 会预创建；本地缺失时跳过（不因空目录阻塞构建），存在则带上。
 if (_PROJECT_ROOT / "data").is_dir():
@@ -229,6 +234,14 @@ a = Analysis(
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 # UPX 关闭：UPX 压缩壳是 AV 误报的常见来源；zip 分发下压缩收益由 zip 承担。
+# v0.263.0（A4 系统级显示）：自定义 manifest 声明 PerMonitorV2 DPI awareness。
+# 缺失即构建失败（不允许产出无 DPI 声明的发布包）；`--selfcheck` 会在包内读回校验。
+_MANIFEST = _SPEC_DIR / "PilotStd.manifest"
+if not _MANIFEST.is_file():
+    raise SystemExit(f"[BUILD][FATAL] Windows manifest 缺失，无法声明 PerMonitorV2 DPI: {_MANIFEST}")
+if "PerMonitorV2" not in _MANIFEST.read_text(encoding="utf-8"):
+    raise SystemExit(f"[BUILD][FATAL] manifest 未声明 PerMonitorV2 DPI: {_MANIFEST}")
+print(f"[BUILD] windows manifest: {_MANIFEST.name} (PerMonitorV2 DPI)")
 _exec_common = dict(
     name="PilotStd",
     debug=False,
@@ -237,6 +250,7 @@ _exec_common = dict(
     upx=False,
     console=False,
     disable_windowed_traceback=False,
+    manifest=str(_MANIFEST),
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,

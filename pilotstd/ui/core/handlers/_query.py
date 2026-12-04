@@ -12,7 +12,7 @@ import csv
 import logging
 from typing import TYPE_CHECKING, Any, Callable
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QFileDialog,
     QLabel,
@@ -32,6 +32,7 @@ from ....query.models import RESULT_KIND_MATCHED, RESULT_KIND_SITE_FAILED
 from ...pending_query_dialog import PendingQueryDialog
 from ...qt_lifecycle import is_qt_alive, stop_worker_gracefully
 from ...table_constants import COL_INPUT_KIND
+from ...theme_tokens import qss_foreground
 from ...widgets.base_dialog import BaseDialog
 from ..event_bus import EventBus
 from ._query_summary import QuerySummaryHandler
@@ -40,14 +41,6 @@ from .query_flow_engine import QueryFlowEngine
 from .query_result_semantics import build_cell_tooltip, result_kind
 
 logger = logging.getLogger(__name__)
-
-# →界面框架.映射（引擎返回字符串，负责转换为界面框架枚举着色）
-_STATUS_HEX_TO_QT: dict[str, Qt.GlobalColor] = {
-    "#008000": Qt.GlobalColor.darkGreen,
-    "#0000ff": Qt.GlobalColor.blue,
-    "#ff0000": Qt.GlobalColor.red,
-    "#808000": Qt.GlobalColor.darkYellow,
-}
 
 
 class QueryUIHandler:
@@ -282,16 +275,15 @@ class QueryUIHandler:
             if item is not None:
                 item.setToolTip(tooltip)
 
-        # 纯逻辑：确定状态颜色→负责界面框架着色
+        # 纯逻辑：确定状态颜色→负责界面框架着色（引擎返回当前主题语义色 hex）
         status_item = wt.item(row, 4)
         if status_item:
             color_hex = self._engine.determine_status_color(result.status, result.is_downloadable)
-            qt_color = _STATUS_HEX_TO_QT.get(color_hex)
-            if qt_color is not None:
-                status_item.setForeground(qt_color)
+            if color_hex and QColor(color_hex).isValid():
+                status_item.setForeground(QColor(color_hex))
             elif color_hex:
-                logger.warning(
-                    "未知状态颜色: status=%s is_downloadable=%s hex=%s",
+                logger.warning(  # i18n-allow: 内部诊断日志
+                    "状态色令牌非法: status=%s is_downloadable=%s hex=%s",
                     result.status,
                     result.is_downloadable,
                     color_hex,
@@ -314,7 +306,7 @@ class QueryUIHandler:
         if not rows:
             if save_status is not None:
                 save_status.setText(tr("msg_no_pending_items"))
-                save_status.setStyleSheet("color: #e74c3c; font-size: 9pt;")
+                save_status.setStyleSheet(qss_foreground("dangerText", "font-size: 9pt;"))
             return None
 
         from pilotstd.core.export_utils import generate_export_batch_timestamp, get_export_filename
@@ -337,12 +329,12 @@ class QueryUIHandler:
                     writer.writerow(self._engine.build_pending_csv_row(row))
             if save_status is not None:
                 save_status.setText(f"已保存: {get_export_filename(tr('export_pending_list'), ts)}")
-                save_status.setStyleSheet("color: #2a7d2a; font-size: 9pt;")
+                save_status.setStyleSheet(qss_foreground("successText", "font-size: 9pt;"))
             return str(path)
         except OSError as e:
             if save_status is not None:
                 save_status.setText(f"保存失败: {e}")
-                save_status.setStyleSheet("color: #e74c3c; font-size: 9pt;")
+                save_status.setStyleSheet(qss_foreground("dangerText", "font-size: 9pt;"))
             return None
 
     # _归档:此方法未被用户界面调用，实际待确认查询由/_查询_脚本处理

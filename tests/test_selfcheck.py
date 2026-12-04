@@ -17,7 +17,7 @@ from pilotstd.core import selfcheck
 
 
 def test_collect_selfcheck_results_passes_in_repo() -> None:
-    """源码态：数据文件/14 构建器/关键 import 全部通过。"""
+    """源码态：数据文件/14 构建器/关键 import/主题产物/DPI manifest 全部通过。"""
     report = selfcheck.collect_selfcheck_results()
     assert report["ok"] is True
     assert len(report["builder_modules"]) == 14
@@ -26,6 +26,50 @@ def test_collect_selfcheck_results_passes_in_repo() -> None:
     assert "builders:refs" in names
     assert "import:pilotstd.manager.settings_manager" in names
     assert "import:ctypes.wintypes" in names
+
+
+def test_selfcheck_covers_theme_artifacts_and_manifest() -> None:
+    """v0.263.0 增补项：主题/QSS 生成产物 + Windows manifest DPI 必须被自检覆盖。"""
+    report = selfcheck.collect_selfcheck_results()
+    checks = {check["name"]: check for check in report["checks"]}
+    for name in ("theme:qss-keys", "theme:qss-render", "theme:dark-names", "manifest:dpi"):
+        assert name in checks, f"自检缺少 {name}"
+        assert checks[name]["ok"], f"{name} 未通过: {checks[name]['detail']}"
+    assert "PerMonitorV2" in checks["manifest:dpi"]["detail"]
+
+
+def test_check_manifest_detects_per_monitor_v2(tmp_path: Path) -> None:
+    """manifest 检查：有 PerMonitorV2 声明 → 通过；缺失/未声明 → 失败。"""
+    (tmp_path / "PilotStd.manifest").write_text(
+        '<assembly><application><windowsSettings>'
+        '<dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>'
+        '<dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>'
+        "</windowsSettings></application></assembly>",
+        encoding="utf-8",
+    )
+    [check] = selfcheck._check_manifest(tmp_path)
+    assert check["ok"] is True, check["detail"]
+
+    (tmp_path / "PilotStd.manifest").write_text("<assembly/>", encoding="utf-8")
+    [check] = selfcheck._check_manifest(tmp_path)
+    assert check["ok"] is False
+    assert "PerMonitorV2" in check["detail"]
+
+
+def test_check_manifest_missing_fails(tmp_path: Path) -> None:
+    """包内没有 manifest → 自检失败（不允许产出无 DPI 声明的发布包）。"""
+    [check] = selfcheck._check_manifest(tmp_path)
+    assert check["ok"] is False
+    assert "未找到 manifest" in check["detail"]
+
+
+def test_check_theme_artifacts_consistent() -> None:
+    """主题产物检查：4 主题 × 20 键、模板占位符全覆盖、四主题 QSS 可渲染。"""
+    checks, _warnings = selfcheck._check_theme_artifacts()
+    by_name = {check["name"]: check for check in checks}
+    assert by_name["theme:qss-keys"]["ok"], by_name["theme:qss-keys"]["detail"]
+    assert by_name["theme:qss-render"]["ok"], by_name["theme:qss-render"]["detail"]
+    assert by_name["theme:dark-names"]["ok"], by_name["theme:dark-names"]["detail"]
 
 
 def test_run_selfcheck_writes_json_report(tmp_path: Path) -> None:

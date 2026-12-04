@@ -1670,3 +1670,27 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 **测试**：`tests/unit/core/test_l2_query_item.py`（helper 契约 + `_check_l2` 捕获入参：`("GB/T", 5293, 1999, "", None, "", "")`、TSG Z 前缀、DB35/T、raw_code 缺失/为空回退）；`tests/unit/core/test_validity_name_backfill.py`（回填 found=1 且 `write_std_name` 被调用；对照修复前 `GBT` 必 missing）；`tests/test_docker_name_backfill_trigger.py` 与 `tests/test_api_validity_name_backfill_run.py`（单飞/权限/CSRF）。
 
 **回滚**：回退代码即可；**无 schema 变更**（schema 保持 83），无需数据修复。
+
+## 打包自检增补：主题/QSS 生成产物 + Windows manifest（2026-12-04，v0.263.0）
+
+**背景**：v0.263.0 Win 视觉令牌收口（见 `ui.md` §Win 视觉令牌收口）把全局 QSS 配色改为生成产物，
+并把 DPI awareness 交给 `desktop/PilotStd.manifest`。两者都是"源码测试绿、打包产物可能坏"的
+典型对象（生成产物漏打包/过期、manifest 未进包），故纳入 `PilotStd.exe --selfcheck`（仍不 import Qt）。
+
+**`core/selfcheck.py` 增补两项检查（Qt 初始化前返回）**：
+
+- `theme:qss-keys` / `theme:qss-render` / `theme:dark-names`：import `pilotstd.ui.tokens_generated`
+  与 `pilotstd.ui.themes`（`pilotstd/ui/__init__.py` 已改 PEP 562 惰性导出，不会拉起 PyQt6），
+  断言 4 主题 × 20 键 QSS 配色、模板占位符全部可填、四主题 `generate_qss()` 非空且无残留占位符、
+  暗色主题名非空；回滚快照 `pilotstd/ui/legacy_qss_colors.json` 缺失只记 warning（不影响发布）；
+- `manifest:dpi`：从包根（冻结态 `_MEIPASS/PilotStd.manifest`；源码态 `desktop/PilotStd.manifest`）
+  读回 manifest，正则断言 `dpiAware=true/pm` 与 `dpiAwareness=PerMonitorV2`；
+  缺失/未声明即自检失败（exit 2），不允许产出无 DPI 声明的发布包。
+
+**构建期双保险**：`desktop/PilotStd.spec` 在 datas 前断言 manifest 存在且含 `PerMonitorV2`
+（缺失 `SystemExit`），`EXE(manifest=...)` 显式引用，manifest 与回滚快照作为 datas 进包。
+
+**测试**：`tests/test_selfcheck.py`（+5 例：报告含四项检查、manifest 正/反例、主题产物自洽、
+仍不 import PyQt6）；`tests/test_desktop_packaging_contract.py` 同批补 manifest/datas 契约。
+
+**回滚**：回退 `selfcheck.py` 与 spec/manifest 即可；不涉及数据与 schema。

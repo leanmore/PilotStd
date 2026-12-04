@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<!-- PilotStd Win 桌面宿主 manifest（A4 系统级显示，v0.263.0）
+     作用：
+       1. 声明 PerMonitorV2 DPI awareness —— 125%/150%/多显示器混合缩放时由系统按显示器
+          给每块屏独立的 devicePixelRatio，Qt6 据此重建布局（此前无 manifest，Qt 走
+          per-system 近似，跨屏拖动会糊/错位）；
+       2. 声明 Windows 10/11 兼容性（supportedOS），让 DWM 深色标题栏 API 生效；
+       3. requestedExecutionLevel=asInvoker：不请求提权（便携版零安装约定，UAC 弹窗即失败）。
+     约束：PyInstaller `EXE(manifest=...)` 会**整体替换**默认 manifest，故此处自带
+     trustInfo / compatibility / windowsSettings 三段；改本文件必须同步
+     `pilotstd/core/selfcheck.py` 的 MANIFEST_REQUIRED 与 `scripts/verify_win_bundle` 契约测试。
+     高对比度边界：QSS 强制主题色会覆盖 Windows 高对比度配色，属已知边界，见
+     docs/ops/win-visual-regression-rollback.md 的手工验收清单。 -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity
+    type="win32"
+    name="PilotStd.Desktop"
+    version="1.0.0.0"
+    processorArchitecture="*"
+  />
+  <description>PilotStd</description>
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <!-- Windows 10 / 11 -->
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}" />
+      <!-- Windows 8.1 / 8 / 7（保留最小兼容声明） -->
+      <supportedOS Id="{1f676c76-80e1-4239-95bb-83d0f6d0da78}" />
+      <supportedOS Id="{4a2f28e3-53b9-4441-ba9c-d69d4a4a6e38}" />
+      <supportedOS Id="{35138b9a-5d96-4fbd-8e2d-a2440225f93a}" />
+    </application>
+  </compatibility>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <!-- 2005 约定：true/pm = per-monitor（旧系统兜底） -->
+      <dpiAware xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">true/pm</dpiAware>
+      <!-- 2016 约定：Win10 1703+ 逐显示器 v2（跨屏拖动优先级高于 dpiAware） -->
+      <dpiAwareness xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">PerMonitorV2</dpiAwareness>
+      <!-- 长路径 >260 字符（便携路径/深目录场景） -->
+      <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
+    </windowsSettings>
+  </application>
+</assembly>

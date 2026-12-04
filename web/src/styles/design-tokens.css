@@ -88,6 +88,18 @@
   --line-height-loose: 1.8;
 
   /* ═══════════════════════════════════════════
+     字体族 — 跨端排版基座（主题无关，故收敛到本尺度层）
+     ═══════════════════════════════════════════
+     单一数据源：style.css 的 --sans / --mono 自本组令牌别名引用，Win 端 QSS 字体栈由
+     scripts/gen_win_tokens.py 读取本组生成 `font_family_base` / `font_family_mono`。
+     末尾保留 Windows 兜底族（Consolas / Cascadia Mono / Microsoft YaHei）：Web 端
+     ui-monospace / system-ui 先解析，永远不会走到兜底（零视觉变化）；Win 端无
+     ui-monospace，靠兜底保证等宽与中文渲染（历史 QSS 即 'JetBrains Mono', Consolas,
+     "Microsoft YaHei", monospace，此处把该 Win 栈并入跨端单一来源）。 */
+  --font-family-base: 'Inter', system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --font-family-mono: 'JetBrains Mono', ui-monospace, Consolas, 'Cascadia Mono', 'Microsoft YaHei', monospace;
+
+  /* ═══════════════════════════════════════════
      字重 — 实测 5 档
      ═══════════════════════════════════════════ */
   --font-weight-regular: 400;

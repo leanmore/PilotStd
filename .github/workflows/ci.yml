@@ -1287,6 +1287,13 @@ jobs:
       - name: G-050 — 静默吞错棘轮
         run: python scripts/check_g_050_silent_errors.py
 
+      # G-058（2026-12-04 视觉令牌收口 A1~A3）：Win 端视觉字面量门禁。
+      # `pilotstd/ui/**` 与 `main.py` 不得再写死 hex/rgba（配色只走
+      # Web 源 → gen_win_tokens → tokens_generated → themes/theme_tokens 单链；
+      # 允许清单只有生成产物 tokens_generated.py）。不设基线：A 类必须为 0。
+      - name: G-058 — Win 视觉字面量门禁（hex/rgba 归零）
+        run: python scripts/check_win_visual_literals.py
+
       # 治理文档增量检查（原独立 governance-check.yml，2026-10-18 合并）：
       # 独立 workflow 只在 docs/governance/** 触发，而本仓直推 main 为主，
       # 检查状态容易被忽略；且脚本固定 HEAD~1..HEAD，多提交/PR 会只查最后一笔。

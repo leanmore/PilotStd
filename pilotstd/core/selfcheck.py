@@ -18,6 +18,15 @@ v0.259.0 源码测试全绿、CI 全绿，但 Release exe 启动即
 - **必须在 Qt 初始化之前返回**：不 import/构造 `QApplication`，不弹窗；
 - **不写业务数据**：只允许写 `--report` 指定路径（CI 用 `dist/selfcheck.json`）；
 - 失败退出码 **2**（`main.py` 直接 return 给 `sys.exit`），成功 0。
+
+## v0.263.0 增补：主题/QSS 生成产物 + Windows manifest
+
+- `theme:generated`：`pilotstd.ui.tokens_generated` 的 QSS 配色/字体与 `pilotstd.ui.themes`
+  的模板必须自洽（4 主题 × 20 键、模板占位符全覆盖、QSS 无残留占位符）——防止打包漏带/
+  产物过期（`pilotstd/ui/__init__.py` 已改惰性导入，故本检查不会拉起 PyQt6）；
+- `manifest:dpi`：包内 `PilotStd.manifest` 必须声明 PerMonitorV2 DPI awareness（A4 系统级显示；
+  源码态读 `desktop/PilotStd.manifest`，冻结态读 `_MEIPASS/PilotStd.manifest`）；
+- 回滚快照 `pilotstd/ui/legacy_qss_colors.json` 缺失只记 warning（不影响正常发布）。
 """
 
 from __future__ import annotations
@@ -25,6 +34,7 @@ from __future__ import annotations
 import importlib
 import json
 import platform
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -38,6 +48,18 @@ BUNDLE_ROOT_FILES: tuple[str, ...] = (
     "pilotstd/announcement/data/source_code_corrections.json",
     "config/site_capabilities.yaml",
 )
+
+# Windows manifest（A4：DPI awareness）。打包时 datas 放到包根；源码态在 desktop/ 下。
+MANIFEST_CANDIDATES: tuple[str, ...] = ("PilotStd.manifest", "desktop/PilotStd.manifest")
+# PerMonitorV2 双声明：`dpiAware`（系统级兜底 true/pm）+ `dpiAwareness`（Win10+ 逐显示器 v2）。
+# 用正则容忍元素上的 xmlns 属性（两段声明分属 2005/2016 两套命名空间，必须写在元素上）。
+MANIFEST_REQUIRED: tuple[str, ...] = (
+    r"<dpiAware[^>]*>true/pm</dpiAware>",
+    r"<dpiAwareness[^>]*>PerMonitorV2</dpiAwareness>",
+)
+
+# 回滚快照（保留一版；缺失只 warning）
+LEGACY_QSS_SNAPSHOT = "pilotstd/ui/legacy_qss_colors.json"
 
 # 关键 import 检查：设置页模块缺失 = 用户「设置打不开」；wintypes 缺失 = DPAPI 凭据链路异常。
 REQUIRED_IMPORTS: tuple[str, ...] = (
@@ -141,6 +163,105 @@ def _check_imports() -> tuple[list[dict[str, Any]], list[str]]:
     return checks, warnings
 
 
+# QSS 模板占位符（`{name}`）；QSS 自身的块括号是 `{{`/`}}`，用零宽断言排除
+_QSS_PLACEHOLDER = re.compile(r"(?<!\{)\{([a-z_]+)\}(?!\})")
+
+
+def _check_theme_artifacts() -> tuple[list[dict[str, Any]], list[str]]:
+    """主题/QSS 生成产物自洽检查（纯数据，不 import PyQt6）。
+
+    断言四件事：① 生成物含 4 主题 × 20 键的 QSS 配色；② QSS 模板占位符全部能由
+    配色+字体填满；③ 四主题 `generate_qss()` 均非空且无残留 `{占位符}`；④ 暗色主题集合非空。
+    """
+    checks: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    try:
+        tokens = importlib.import_module("pilotstd.ui.tokens_generated")
+        themes = importlib.import_module("pilotstd.ui.themes")
+    except Exception as exc:  # noqa: BLE001 — 自检边界：产物缺失/损坏转检查项
+        # i18n-allow: 自检报告细节（面向日志/CI，不进 UI）
+        detail = f"import 失败: {exc}"
+        checks.append({"name": "theme:generated", "ok": False, "detail": detail})
+        return checks, warnings
+
+    schemes: dict[str, dict[str, str]] = getattr(tokens, "QSS_COLOR_SCHEMES", {})
+    fonts: dict[str, str] = getattr(tokens, "QSS_FONTS", {})
+    placeholders = set(_QSS_PLACEHOLDER.findall(getattr(themes, "COMMON_QSS", "")))
+    scheme_keys = set(next(iter(schemes.values()), {}))
+    key_counts = {len(colors) for colors in schemes.values()}
+    missing = sorted(placeholders - scheme_keys - set(fonts))
+    checks.append(
+        {
+            "name": "theme:qss-keys",
+            "ok": len(schemes) == 4 and key_counts == {20} and bool(placeholders) and not missing,
+            "detail": (
+                f"{len(schemes)} 主题 / 键数 {sorted(key_counts)} / "  # i18n-allow: 自检报告细节
+                f"模板占位符 {len(placeholders)} / 缺键 {missing}"  # i18n-allow: 自检报告细节
+            ),
+        }
+    )
+
+    render_errors: list[str] = []
+    # generate_qss 的入参是「配置页中文主题名」，故按 themes.COLOR_SCHEMES 的键遍历
+    for name in getattr(themes, "COLOR_SCHEMES", schemes):
+        qss = themes.generate_qss(name)
+        if not qss:
+            render_errors.append(f"{name}:空")  # i18n-allow: 自检报告细节
+        elif _QSS_PLACEHOLDER.search(qss):
+            render_errors.append(f"{name}:残留占位符")  # i18n-allow: 自检报告细节
+    # i18n-allow: 自检报告细节（面向日志/CI，不进 UI）
+    render_detail = f"失败 {render_errors}"
+    checks.append(
+        {"name": "theme:qss-render", "ok": not render_errors, "detail": render_detail}
+    )
+    dark_names = list(getattr(tokens, "QSS_DARK_THEME_NAMES", ()))
+    checks.append(
+        {
+            "name": "theme:dark-names",
+            "ok": bool(dark_names) and set(dark_names) <= set(schemes),
+            "detail": f"{dark_names}",
+        }
+    )
+
+    legacy_path = Path(__file__).resolve().parents[1] / "ui" / "legacy_qss_colors.json"
+    if not legacy_path.is_file():
+        warnings.append(  # i18n-allow: 自检报告警告（面向日志/CI，不进 UI）
+            f"回滚配色快照缺失（仅影响视觉回滚）: {legacy_path}"
+        )
+    return checks, warnings
+
+
+def _check_manifest(root: Path) -> list[dict[str, Any]]:
+    """A4：包内 Windows manifest 必须声明 PerMonitorV2 DPI awareness。"""
+    for rel in MANIFEST_CANDIDATES:
+        path = root / rel
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            # i18n-allow: 自检报告细节（面向日志/CI，不进 UI）
+            return [{"name": "manifest:dpi", "ok": False, "detail": f"读取失败: {exc}"}]
+        missing = [snippet for snippet in MANIFEST_REQUIRED if not re.search(snippet, text)]
+        if missing:
+            return [
+                {
+                    "name": "manifest:dpi",
+                    "ok": False,
+                    "detail": f"{rel} 缺少 DPI 声明: {missing}",  # i18n-allow: 自检报告细节
+                }
+            ]
+        # i18n-allow: 自检报告细节（面向日志/CI，不进 UI）
+        return [{"name": "manifest:dpi", "ok": True, "detail": f"{rel} PerMonitorV2 已声明"}]
+    return [
+        {
+            "name": "manifest:dpi",
+            "ok": False,
+            "detail": f"包内未找到 manifest（候选 {MANIFEST_CANDIDATES}）",  # i18n-allow: 自检报告细节
+        }
+    ]
+
+
 def collect_selfcheck_results() -> dict[str, Any]:
     """执行全部自检项并返回结构化报告（不写文件、不碰 Qt）。"""
     from pilotstd import __version__
@@ -151,11 +272,16 @@ def collect_selfcheck_results() -> dict[str, Any]:
     data_checks, data_warnings = _check_data_files(root)
     builder_checks, builder_summary = _check_builders()
     import_checks, import_warnings = _check_imports()
+    theme_checks, theme_warnings = _check_theme_artifacts()
+    manifest_checks = _check_manifest(root)
     checks.extend(data_checks)
     checks.extend(builder_checks)
     checks.extend(import_checks)
+    checks.extend(theme_checks)
+    checks.extend(manifest_checks)
     warnings.extend(data_warnings)
     warnings.extend(import_warnings)
+    warnings.extend(theme_warnings)
     ok = all(check["ok"] for check in checks)
     return {
         "schema": SELFCHECK_SCHEMA_VERSION,

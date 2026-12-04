@@ -31,6 +31,7 @@ from ... import core
 from ...i18n import _
 from ..core.unified_progress import UnifiedProgressPipeline
 from ..table_constants import WORK_COLUMN_KEYS, WORK_COLUMNS
+from ..theme_tokens import token_color
 from ._window_lifecycle import _WindowLifecycleMixin
 from .parts._run_main import run as run
 
@@ -377,7 +378,9 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
             set_progress_format=lambda v: self.progress_bar.setFormat(v),
             set_progress_bar_visible=lambda v: self.progress_bar.setVisible(v),
             show_auto_error_style=lambda: (
-                self.progress_bar.setStyleSheet("QProgressBar::chunk { background-color: #ef4444; }"),
+                self.progress_bar.setStyleSheet(
+                    f"QProgressBar::chunk {{ background-color: {token_color('danger')}; }}"
+                ),
                 self.progress_bar.setFormat(_("auto_run_failed")),
                 self.progress_bar.setValue(100),
             ),

@@ -341,6 +341,7 @@ PyInstaller 排除项模拟均无法复现，失败发生在用户运行环境�
     重套样式（最小可行方案，见 08 边界）。
 - **取舍**：本批不迁移 `themes.py COLOR_SCHEMES`（全局 QSS 第二份色值来源，B5 才令牌化）；
   已打开的非 `Base*` 控件只随全局 QSS 变化，`Base*` 由 `refresh_open_widgets()` 保证跟随。
+  **（已被 v0.263.0「主题/QSS 生成链收口」关闭：见文末 §Win 视觉令牌收口）**
 - **守护**：`tests/gui/test_theme_follow.py`（21 例）。
 
 ### BUG-3 状态着色单一映射
@@ -590,3 +591,113 @@ onefile 的 `%TEMP%\_MEIxxxx` 自解压），因此冷启动更快、杀软可�
   （manager 单事件隔离）。
 - i18n：新增 `core_init_failed_title/body/status/tooltip/not_started`、`menu_diag_info`、
   `diag_info_title/body` 三语键（`pilotstd/i18n/*.json`）。
+
+## Win 视觉令牌收口（2026-12-04，v0.263.0，A1~A4）
+
+> 背景：审计件显示 Win 端存在**两个视觉第二色源**——`pilotstd/ui/themes.py` 手写全局 QSS
+> 配色（4 主题 × 20 键、76 hex / 4 rgba）与约 22 处控件内联写死色值；且 QSS 20 键与
+> Web 生成的 `THEME_COLORS`（43 键/主题）只有 5 键重名，四主题实测 5 处漂移。本批把 Win 视觉
+> 收敛为「Web 单一真源 → 生成器 → Win 生成产物」单链，并补系统级显示（DPI manifest）与门禁。
+
+### 主题/QSS 生成链（唯一取色路径）
+
+```
+web/src/config/themes.ts（四主题颜色）+ web/src/styles/design-tokens.css（尺度/字体族）
+        │  scripts/gen_win_tokens.py（只读 Web 源，显式 QSS_KEY_TO_TOKEN 映射）
+        ▼
+pilotstd/ui/tokens_generated.py（TOKENS / THEME_COLORS / QSS_COLOR_SCHEMES / QSS_FONTS / QSS_DARK_THEME_NAMES）
+        ├── themes.py        全局 QSS 模板 + 主题应用（COMMON_QSS 占位符由生成值填充）
+        └── theme_tokens.py  控件内联样式取色（token_color / qss_color / qss_foreground / qss_badge）
+```
+
+- `themes.py` 只保留 QSS **结构模板**与 `apply_theme`/标题栏逻辑；`COLOR_SCHEMES` 直接引用
+  生成物 `QSS_COLOR_SCHEMES`（`is` 同一对象），`DARK_THEMES` 由 Web `type` 字段生成；
+- `--check` 在 `check_all.sh --fast` 与 CI `repo-compliance` 两处校验；
+  生成器确定性由 `tests/test_win_tokens_sync.py::TestGeneratorDeterminism` 锁死
+  （两次渲染逐字节一致 + 与入库产物一致）；
+- `pilotstd/ui/__init__.py` 改为 PEP 562 惰性导出（`MainWindow`/`run`/`WelcomeDialog` 取用时才 import
+  PyQt6）：`--selfcheck` 必须在 Qt 初始化前返回，却又要 import `tokens_generated`/`themes` 做产物校验。
+
+### QSS 键空间映射（20 键，禁止静默近似）
+
+| QSS 键（themes.py 占位符） | 令牌（themes.ts colors） | 语义 / 依据 |
+|---|---|---|
+| `bg` | `bg` | 画布/表底/输入底 |
+| `surface` | `surface` | 卡片/菜单/弹窗面 |
+| `surface_alt` | `surfaceRaised` | 抬高面 hover；**四主题历史值与 `surfaceRaised` 逐键相等**，故直接映射不新增令牌（相等性由测试锁定） |
+| `text` | `text` | 正文 |
+| `text_bright` | `textBright` | 次级标题 |
+| `text_dim` | `textDim` | 极次要/占位/表头 |
+| `text_heading` | `textHeading` | 标题 |
+| `border` | `border` | 主描边 |
+| `border_light` | `borderLight` | 弱描边 |
+| `primary` | `primary` | 强调文字/选中字色 |
+| `primary_light` | `primaryHover` | 按钮渐变亮端（Web 同名语义：更亮的强调色） |
+| `primary_dark` | `primaryFill` | 按钮 hover 渐变暗端（主按钮底） |
+| `primary_darker` | `primaryFillHover` | 按钮按下渐变暗端 |
+| `primary_bg` | `primaryBg` | 选中/树 item 底色 |
+| `primary_text` | `textOnPrimary` | 主色底上的字色 |
+| `disabled_bg` | `disabledBg` | 禁用底 |
+| `disabled_text` | `disabledText` | 禁用字 |
+| `gridline` | `gridline`（**v0.263.0 新增**） | 表格网格/树分隔线 |
+| `hover_bg` | `hoverBg`（**v0.263.0 新增**） | 树/表行 hover 底 |
+| `log_bg` | `logBg`（**v0.263.0 新增**） | 日志区底 |
+
+- **为何只为 3 个键新增 Web 令牌而不是近似映射**：`gridline/hoverBg/logBg` 在旧
+  `themes.ts` 不存在；若拿 `borderLight/surfaceRaised/bg` 近似，green/blue 主题下有键值不等
+  （如 green 的 `hover_bg=#e8f5e9` 而 `surfaceRaised=#dcfce7`）。故按历史 QSS 实测值补进四主题
+  （值与旧 QSS 逐键一致 ⇒ 本批这 3 键视觉零变化），并在 Web 侧接线 `--gridline/--hover-bg/
+  --log-bg`（`applyThemeToDom`，无死键），由 `design-tokens.test.ts` 的 D2 契约守护。
+  `surface_alt` 是例外：四主题下与 `surfaceRaised` **逐键相等**（light `#f8fafc` / dark
+  `#334155` / green `#dcfce7` / blue `#1e293b`），新增同名令牌只会制造重复键，故直接映射，
+  相等性由 `tests/test_win_tokens_sync.py` 四主题断言锁定（文档+测试双重依据，非近似）。
+- **`primary_light/dark/darker` 的梯度方向**：QSS 按钮是「亮→暗」渐变，Web 令牌族按语义拆分；
+  映射方向由 `tests/test_win_theme_contrast.py` 的对比度断言兜底（白字对 `primaryFill*` ≥4.5:1）。
+
+### 语义色：文字变体 vs 填充基色（不得混用）
+
+- 文字/前景统一用 Web 的 `successText / dangerText / infoText / warnText`（四主题均有值），
+  **禁止**把 `success/danger/info/warning`（fill 基色）当文字色——白底对比度会从 4.0 掉到
+  3.76 / 2.28；填充/背景用 `*Bg` 与 `primaryFill`；语义基色只做描边/填充。
+- 状态着色（`query_flow_engine._STATUS_TOKEN_MAP`）只登记**令牌名**，具体 hex 由
+  `theme_tokens.token_color()` 按当前主题解析（旧实现写死 `#008000/#ff0000/...`，切主题不变）。
+- 对比度契约：四主题逐项断言 `*Text` / 文字梯度 / QSS 前景键对 `surface` ≥ **4.5:1**
+  （`tests/test_win_theme_contrast.py`，20 例）；Web 侧同口径契约在
+  `web/src/config/theme-spec.test.ts`。
+
+### 字体族：跨端单一来源
+
+- `design-tokens.css` 新增 `--font-family-base` / `--font-family-mono`（字面量只此一份，
+  末尾并入 Windows 兜底族 Consolas / Cascadia Mono / Microsoft YaHei，保证 Win 无 `ui-monospace`
+  时中文与等宽仍正确）；`style.css` 的 `--sans/--mono` 改为别名引用；
+- 生成器输出 `TOKENS.font_family_*` 与 `QSS_FONTS`，`themes.py` 的 `QDialog,QWidget` 与
+  `QTextEdit` 字体栈全部来自生成令牌（旧 QSS 写死 `'JetBrains Mono', Consolas, "Microsoft YaHei", monospace`）。
+
+### 回滚（保留一版）
+
+- `PILOTSTD_LEGACY_QSS=1` 时 `themes.py` 用 `pilotstd/ui/legacy_qss_colors.json`（v0.262.0 手写
+  配色快照，打包进 `pilotstd/ui/`）替代生成配色，用于视觉回归时**不改代码即可回退**；
+  手工验收清单/回滚步骤见 `docs/ops/win-visual-regression-rollback.md`。计划 0.264.0 删除快照。
+
+### 系统级显示（A4：DPI / 深色标题栏 / 高对比度）
+
+- 新增 `desktop/PilotStd.manifest`：`dpiAware=true/pm` + `dpiAwareness=PerMonitorV2` +
+  `longPathAware=true` + `asInvoker`；spec `EXE(manifest=...)` 显式引用（PyInstaller 的自定义
+  manifest 会**整体替换**默认 manifest，故三段自持），manifest 同时作为 datas 进包根，
+  `--selfcheck` 的 `manifest:dpi` 读回校验（`tests/test_selfcheck.py` 覆盖）。
+- 深色标题栏：`themes._set_titlebar_dark_mode` 走 DWM `DWMWA_USE_IMMERSIVE_DARK_MODE`，暗色主题
+  （`QSS_DARK_THEME_NAMES`，由 Web `type` 生成）自动开启；DWM 不可用时降级为系统默认并记 debug。
+- **已知边界（手工验收）**：QSS 强制主题色会覆盖 Windows「高对比度」配色方案；高对比度下
+  自定义主题的对比度不受系统保障。125%/150% 缩放、混合 DPI 多显示器、系统深色模式、
+  高对比度四类场景的验收清单与回滚见 `docs/ops/win-visual-regression-rollback.md`。
+
+### 门禁与守护
+
+- 新增 **G-058 Win 视觉字面量门禁**（`scripts/check_win_visual_literals.py`）：扫描
+  `pilotstd/ui/**` + `main.py` 字符串常量中的 hex/rgb(a)/hsl(a)，忽略注释/docstring；
+  允许清单只有生成产物 `tokens_generated.py`，**不设基线**（A 必须为 0）；接入
+  `check_all.sh --fast`、CI `repo-compliance`，登记 `gates.md` / `governance/README.md` 三级联动；
+- 受控测试 `tests/test_check_win_visual_literals.py`（13 例：真实仓库 A=0 / 判别力 / 豁免 / 失败模式）；
+- 主题/QSS/回滚测试：`tests/gui/test_themes.py`（22 例）、`tests/gui/test_network_banner.py`（主题跟随）、
+  `tests/gui/test_query_flow_engine.py`（状态色主题跟随）、`tests/test_win_tokens_sync.py`（生成链幂等）、
+  `tests/test_win_theme_contrast.py`（对比度 20 例）。

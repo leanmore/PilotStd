@@ -905,3 +905,38 @@ PRAGMA 失败）、`tests/unit/core/test_validity_name_backfill_rotation.py`（1
 `tests/test_api_validity_name_backfill_run.py`（admin/CSRF/401/403/进行中 started=false）。
 
 **回滚**：回退代码即可（无 schema 变更、无数据修复）；手动触发 API 一并消失，定时任务恢复旧行为。
+
+## D-21 Win 视觉令牌第二色源（主题/QSS 漂移 + 内联硬编码色，v0.263.0，2026-12-04）
+
+**来源**：Win 端硬编码数据审计（2026-12-04，A 类 P0 视觉令牌第二色源；审计件在独立分支，
+未随本批合并）。
+`pilotstd/ui/themes.py` 手写全局 QSS 配色（4 主题 × 20 键、76 hex / 4 rgba），与 Web 生成的
+`THEME_COLORS`（43 键/主题）仅 5 键重名、四主题实测 5 处漂移；另有约 22 处控件内联写死色值
+（`query_flow_engine` 状态色 `#008000/#0000ff/#ff0000/#808000`、网络横幅、设置页提示、
+待确认对话框、状态栏、进度条等）。用户可感知：改主题后状态色/横幅/提示不跟随，且与 Web 端不一致。
+**范围**：`scripts/gen_win_tokens.py`、`pilotstd/ui/tokens_generated.py`、`pilotstd/ui/themes.py`、
+新增 `pilotstd/ui/theme_tokens.py`、`pilotstd/ui/__init__.py`、`pilotstd/core/selfcheck.py`、
+`desktop/PilotStd.spec` + 新增 `desktop/PilotStd.manifest`、约 10 个 UI 文件内联样式、
+`web/src/config/themes.ts` / `styles/design-tokens.css` / `style.css`、新增 G-058 门禁。无 schema 变更。
+
+| # | 现象（用户可见） | 根因（证据） | 修法 |
+|---|---|---|---|
+| 1 | 切主题后菜单/工具栏变、状态色/横幅/提示不变 | 全局 QSS 与控件内联样式各写死一份色值；内联样式优先级更高且不随主题 | 新增 `theme_tokens.token_color/qss_color/qss_foreground/qss_badge`，全部内联样式改为按当前主题取语义令牌 |
+| 2 | 同一主题 Web 与 Win 主色/边框不一致（经典白 `#6366f1` vs `#5c5ef2` 等 5 处） | `themes.py COLOR_SCHEMES` 是手写第二色源，与 `themes.ts` 漂移 | 生成器按 `QSS_KEY_TO_TOKEN` 从 Web 主题令牌生成 `QSS_COLOR_SCHEMES`（4×20），`themes.py` 只保留 QSS 结构模板 |
+| 3 | 状态色红/绿刺眼、白底对比度不足 | 用了 Web `success/danger/info`（fill 基色）当文字色（白底对比度 3.76/2.28） | 状态着色改用 `successText/dangerText/infoText/warnText`；补四主题对比度契约（文字对 surface ≥4.5:1） |
+| 4 | 改 Web 主题后 Win 无感；QSS 字体栈与 Web 无共同来源 | QSS 20 键有 3 键（gridline/hoverBg/logBg）Web 无同名令牌（surface_alt 与 surfaceRaised 四主题逐键相等）；字体族写死在 `themes.py` | Web 四主题补 3 键（值与旧 QSS 逐键一致 ⇒ 视觉零变化），surface_alt 直接映射 surfaceRaised；`design-tokens.css` 补 `--font-family-*`（`style.css --sans/--mono` 改别名），生成器输出 `QSS_FONTS` |
+| 5 | 125%/150% 缩放与混合 DPI 下界面糊/错位 | 仓库无 Windows manifest ⇒ Qt 走 per-system DPI 近似 | 新增 `desktop/PilotStd.manifest`（PerMonitorV2 + true/pm + longPathAware）+ spec `EXE(manifest=...)`；manifest 进包、`--selfcheck` 读回校验 |
+| 6 | 改完下一个人又把 hex 写回来 | 无 Win 侧视觉字面量门禁（G-055 只扫 web/src） | 新增 G-058（AST 扫 `pilotstd/ui` + `main.py` 字符串常量；允许清单仅生成产物；不设基线 A=0），接入 `check_all --fast` / CI / gates.md / README |
+
+**同类复核**：全仓 `pilotstd/ui/**` + `main.py` 的 hex/rgba 命中已从 25 处字面量降到 **0**
+（G-058 实测），生成模块 `tokens_generated.py` 为唯一允许项；`Base*` 控件原本已令牌化，未回退。
+
+**回归**：`tests/test_win_tokens_sync.py`（生成幂等/QSS 键空间/回滚快照）、
+`tests/test_win_theme_contrast.py`（四主题文字色 ≥4.5:1，20 例）、
+`tests/gui/test_themes.py`（生成链/回滚开关/模板无字面色值）、`tests/gui/test_theme_follow.py`（不回归）、
+`tests/gui/test_network_banner.py`（横幅主题跟随）、`tests/gui/test_query_flow_engine.py`（状态色主题跟随）、
+`tests/test_check_win_visual_literals.py`（门禁 13 例）、`tests/test_selfcheck.py`（自检 5 例）。
+
+**回滚**：① 配色：`PILOTSTD_LEGACY_QSS=1` 用 v0.262.0 手写快照（保留一版，0.264.0 删）；
+② 整批：revert 提交并重跑 `gen_win_tokens.py --check`；③ 系统级显示：仅应急回滚 manifest
+（同时回滚 selfcheck 检查）。详见 `docs/ops/2026-12-04-win-visual-regression-rollback.md`。

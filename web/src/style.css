@@ -17,6 +17,15 @@
   --border: #e2e8f0;
   --border-light: #f1f5f9;
 
+  /* 跨端 QSS 键空间补齐（2026-12-04，v0.263.0）：Win 全局 QSS 的 gridline / hover_bg / log_bg
+     在 Web 端没有同名语义令牌，导致 themes.py 只能手写第二份色值。这里把三个语义补进四主题
+     令牌源（值与 Win 历史 QSS 逐键一致 ⇒ 本批 Win 视觉零变化），由 scripts/gen_win_tokens.py
+     按 camelCase 生成 QSS 配色。Web 端暂无消费者（不新增 var 引用，D1 无影响）。
+     注：QSS 的 surface_alt 不新增令牌——四主题下与 surfaceRaised 逐键相等，直接映射（见 ui.md）。 */
+  --gridline: #f1f5f9;
+  --hover-bg: #f8fafc;
+  --log-bg: #f8fafc;
+
   /* 文字层级 */
   /* fix(theme): --text-dim 重设计 v2（批次5-E组）——语义梯度 ΔL*(sec→dim)≥10 且 on --bg ≥4.5:1
      原 #5f6f82(L*=46.2) 与 --text-secondary #5b6b80(L*=44.7) 亮度差仅 1.5 不满足梯度；
@@ -129,9 +138,10 @@
   --ds-shadow-inset: inset 0 2px 4px rgba(0, 0, 0, 0.05);
 
 
-  /* 字体 */
-  --sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* 字体：单一数据源在 styles/design-tokens.css 的 --font-family-base / --font-family-mono
+     （Win 端 QSS 字体栈由生成器读同一组令牌；此处保留 --sans/--mono 别名供存量引用与向后兼容） */
+  --sans: var(--font-family-base);
+  --mono: var(--font-family-mono);
 
   /* 过渡 */
   --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);

@@ -18,33 +18,31 @@ from pilotstd.core.status import Status
 from ....i18n import _ as tr
 from ....models import ParsedStdInfo
 from ...table_constants import COL_INPUT_KIND
+from ...theme_tokens import token_color
 from .query_result_semantics import input_kind_label, work_status_text
 
 logger = logging.getLogger(__name__)
 
 # ──状态→颜色映射（DS 语义色；键全部来自 `Status` 枚举，禁止硬编码旧枚举）──
 # 与 Web `web/src/utils/stdStatus.ts` 的严重度分级同口径：
-#   现行→`success` / 即将实施→`info` / 废止族(含被代替/过期)→`danger` / 待确认→`warn` / 未知→无特殊色
-# 颜色值沿用 Win 端既有 DS 语义色（历史表格前景色，未新增视觉字面量）：
-_COLOR_SUCCESS = "#008000"  # DS `success`（现行）
-_COLOR_INFO = "#0000ff"  # DS `info`（即将实施）
-_COLOR_DANGER = "#ff0000"  # DS `danger`（废止族：废止/已废止/被代替/作废/过期）
-_COLOR_WARN = "#808000"  # DS `warn`（待确认 / 不可下载覆盖）
-
-_STATUS_COLOR_MAP: dict[str, str] = {
-    Status.ACTIVE.value: _COLOR_SUCCESS,
-    Status.UPCOMING.value: _COLOR_INFO,
-    Status.WITHDRAWN.value: _COLOR_DANGER,
-    Status.WITHDRAWN_NORMALIZED.value: _COLOR_DANGER,
+#   现行→`successText` / 即将实施→`infoText` / 废止族(含被代替/过期)→`dangerText` /
+#   待确认→`warnText` / 未知→无特殊色。
+# 只登记「语义令牌名」，具体色值按当前主题由 `theme_tokens.token_color()` 解析（主题感知）；
+# 文字统一用 Web 的 `*Text` 变体（对 surface ≥4.5:1），不用 success/danger/info 等填充基色。
+_STATUS_TOKEN_MAP: dict[str, str] = {
+    Status.ACTIVE.value: "successText",
+    Status.UPCOMING.value: "infoText",
+    Status.WITHDRAWN.value: "dangerText",
+    Status.WITHDRAWN_NORMALIZED.value: "dangerText",
     # BUG-3：被代替/过期此前缺映射 ⇒ 这两类行不着红（Web 端同为 `danger`）
-    Status.SUPERSEDED.value: _COLOR_DANGER,
-    Status.VOIDED.value: _COLOR_DANGER,
-    Status.EXPIRED.value: _COLOR_DANGER,
-    Status.PENDING.value: _COLOR_WARN,
+    Status.SUPERSEDED.value: "dangerText",
+    Status.VOIDED.value: "dangerText",
+    Status.EXPIRED.value: "dangerText",
+    Status.PENDING.value: "warnText",
     # 未知态不着色（与改造前一致：表格默认前景色即"次要"层级）
     Status.UNKNOWN.value: "",
 }
-_FALLBACK_COLOR = _COLOR_WARN  # `darkYellow`（不可下载覆盖）
+_FALLBACK_TOKEN = "warnText"  # 旧 `darkYellow`（不可下载覆盖）→ Web `warnText`
 # 「废止族」在不可下载时也保持 `danger` 红（被代替/过期的真实查询结果通常不可下载，
 # 若被 `warn` 覆盖就仍看不出"这不现行"——BUG-3 的复现正是这两态）。
 # 待确认仍按既有口径排除覆盖（NON_OVERRIDABLE_STATUSES 已含）。
@@ -78,15 +76,16 @@ class QueryFlowEngine:
 
     @staticmethod
     def determine_status_color(status: str, is_downloadable: bool) -> str:
-        """根据生效状态和可下载性返回十六进制颜色代码（`Status` 枚举为唯一键来源）。
+        """根据生效状态和可下载性返回**当前主题**下的十六进制前景色（`Status` 枚举为唯一键来源）。
 
-        规则：现行 → 深绿、即将实施 → 蓝、废止/已废止/作废/被代替/过期 → 红、
-        待确认 → 暗黄、未知 → 无着色；不可下载且非废止族/待确认 → 暗黄覆盖。
+        规则：现行 → successText、即将实施 → infoText、废止/已废止/作废/被代替/过期 → dangerText、
+        待确认 → warnText、未知 → 无着色；不可下载且非废止族/待确认 → warnText 覆盖。
+        色值按当前主题解析（`theme_tokens.token_color`），主题切换后新绘制的行即跟随。
         """
-        color = _STATUS_COLOR_MAP.get(status, "")
+        token_name = _STATUS_TOKEN_MAP.get(status, "")
         if not is_downloadable and status not in _EXCLUDED_FROM_OVERRIDE:
-            color = _FALLBACK_COLOR
-        return color
+            token_name = _FALLBACK_TOKEN
+        return token_color(token_name) if token_name else ""
 
     # ═══════════════════════════════════════════════════════════ 分隔
     # 数据转换

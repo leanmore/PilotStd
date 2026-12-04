@@ -6,9 +6,14 @@ import os
 import tempfile
 from unittest.mock import MagicMock, patch
 
-from PyQt6.QtCore import Qt
-
 from pilotstd.core.status import Status
+from pilotstd.ui.theme_tokens import token_color
+
+
+def _status_color(window, row: int = 0) -> str:
+    """表格「生效状态」列当前前景色（hex 字符串），与语义令牌值比较。"""
+    color = window.work_table.item(row, 4).foreground().color()
+    return color.name()
 
 # ═══════════════════════════════════════════════════════════
 # _on_query_result_ready 覆盖 25-51
@@ -82,7 +87,7 @@ def test_on_query_result_ready_website_no_category(window, qtbot):
 
 
 def test_on_query_result_ready_status_colors(window, qtbot):
-    """覆盖 42-51：不同状态应设置不同前景色，非可下载标准黄色。"""
+    """覆盖 42-51：不同状态应设置不同前景色（v0.263.0 起按语义令牌断言）。"""
     window._clear_table()
     parsed = MagicMock()
     parsed.std_name = "测试"
@@ -92,7 +97,7 @@ def test_on_query_result_ready_status_colors(window, qtbot):
 
     window._add_table_row(RowUpdate(seq=1, parsed=parsed, work_status="扫描完成", total=1))
 
-    # 测试 "现行" → darkGreen
+    # 测试 "现行" → successText
     mock_result = MagicMock()
     mock_result.standard_name = "标"
     mock_result.source_site = "s"
@@ -105,32 +110,32 @@ def test_on_query_result_ready_status_colors(window, qtbot):
     mock_result.is_downloadable = True
     mock_result.result_kind = "matched"
     window._on_query_result_ready(0, mock_result)
-    assert window.work_table.item(0, 4).foreground().color() == Qt.GlobalColor.darkGreen
+    assert _status_color(window) == token_color("successText")
 
-    # 测试 "废止" → red
+    # 测试 "废止" → dangerText
     mock_result.status = Status.WITHDRAWN.value
     mock_result.replaces = ""
     window._on_query_result_ready(0, mock_result)
-    assert window.work_table.item(0, 4).foreground().color() == Qt.GlobalColor.red
+    assert _status_color(window) == token_color("dangerText")
 
-    # 测试 "即将实施" → blue
+    # 测试 "即将实施" → infoText
     mock_result.status = Status.UPCOMING.value
     mock_result.replaces = ""
     window._on_query_result_ready(0, mock_result)
-    assert window.work_table.item(0, 4).foreground().color() == Qt.GlobalColor.blue
+    assert _status_color(window) == token_color("infoText")
 
-    # 测试 "待确认" → darkYellow
+    # 测试 "待确认" → warnText
     mock_result.status = Status.PENDING.value
     mock_result.replaces = ""
     window._on_query_result_ready(0, mock_result)
-    assert window.work_table.item(0, 4).foreground().color() == Qt.GlobalColor.darkYellow
+    assert _status_color(window) == token_color("warnText")
 
-    # 测试非可下载且非终止状态 → darkYellow（覆盖 50-51）
+    # 测试非可下载且非终止状态 → warnText（覆盖 50-51）
     mock_result.status = Status.ACTIVE.value
     mock_result.is_downloadable = False
     mock_result.replaces = ""
     window._on_query_result_ready(0, mock_result)
-    assert window.work_table.item(0, 4).foreground().color() == Qt.GlobalColor.darkYellow
+    assert _status_color(window) == token_color("warnText")
 
 
 # ═══════════════════════════════════════════════════════════

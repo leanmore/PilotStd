@@ -170,6 +170,16 @@ run_fast() {
         log_fail "G-055 设计令牌门禁"
     fi
 
+    # G-058: Win 视觉字面量门禁（pilotstd/ui + main.py 不得写死 hex/rgba/rgb/hsl）
+    # 起因（2026-12-04 视觉令牌收口 A1~A3）：themes.py 手写 QSS 配色与约 22 处控件内联色值
+    # 已收敛到「Web 源 → gen_win_tokens → tokens_generated → themes/theme_tokens」单链；
+    # 允许清单只有生成产物 tokens_generated.py（颜色字面量是它的正当内容），不设基线、A=0。
+    if python scripts/check_win_visual_literals.py; then
+        log_pass "G-058 Win 视觉字面量门禁"
+    else
+        log_fail "G-058 Win 视觉字面量门禁"
+    fi
+
     # 跨端令牌一致性（DS 阶段一）：Win 端产物必须与 Web 源同步。
     # 生成脚本只读 Web 源、只写产物；此处只做「是否已同步」的校验，不改文件。
     if python scripts/gen_win_tokens.py --check; then
