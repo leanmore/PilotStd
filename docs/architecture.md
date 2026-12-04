@@ -420,3 +420,20 @@ v0.261.0 已部署（schema 83）后，名称回填轮转生效但连续多轮 `
   （任务历史 `trigger=manual`）；或等下一轮 6h，判据 `succeeded_count>0` / 摘要「补名」数上升。
 - 契约测试：`tests/unit/core/test_l2_query_item.py`、
   `tests/unit/core/test_validity_name_backfill.py`、`tests/test_api_validity_name_backfill_run.py`。
+
+## Win 便携运行时配置来源（2026-12-04，v0.264.0）
+
+桌面便携版（onefile）没有安装目录/Web 后端，运行时配置全部来自**解析后的宿主目录**
+（`pilotstd/platform/portable_paths.py`，`StoragePathsPort`）：
+
+| 事实 | 口径 |
+|---|---|
+| 数据/配置/日志目录 | `exe 同级/{config,data,logs}`；exe 同级不可写时逐级回退 `%APPDATA%/PilotStd` → `%TEMP%/PilotStd`（`PathSet.source` = portable/appdata/temp） |
+| 下载目录 | `data_dir/downloads`（启动预创建，失败只 WARNING 不阻断）；**不写 exe 目录** |
+| `.env` | 从 `PathSet.config_dir/.env` 加载（`main.py::_bootstrap_paths_and_env`），**路径解析之后**、日志/配置/`SUPERUSER` 之前；系统环境变量优先级最高；onefile 的 `_MEIPASS` 旧位置不再读取 |
+| 网络探测 | `network.probe_targets` / `network.probe_timeout_seconds` / `network.probe_interval_seconds`（默认 `223.5.5.5:443`、`1.1.1.1:443` / 1.5s / 5s）；企业网封端口时改成内网可达 `host:port` |
+| 自更新 | 仍写 exe 目录（属更新机制约束，Authenticode 签名验证为后续 P3），文档不把它当数据目录 |
+
+排障手册：`docs/ops/2026-12-04-win-portable-config-runbook.md`；边界：
+`docs/onboarding/08-known-boundaries.md`；模块接线：`docs/architecture/modules/ui.md`、
+`docs/architecture/modules/core.md`。

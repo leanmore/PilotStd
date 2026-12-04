@@ -18,14 +18,20 @@ from __future__ import annotations
 import logging
 from typing import Any, Callable, Protocol
 
+from ..timing import (
+    ONLINE_TRIGGER_DELAY_MS as ONLINE_TRIGGER_DELAY_MS,
+)
+from ..timing import (
+    RETRY_DRAIN_INTERVAL_MS as RETRY_DRAIN_INTERVAL_MS,
+)
+from ..timing import (
+    STARTUP_FIRST_TICK_DELAY_MS as STARTUP_FIRST_TICK_DELAY_MS,
+)
+
 logger = logging.getLogger(__name__)
 
-# 与 Docker 调度器同频（60s）；仅作文档/测试锚点，不参与调度判定。
-RETRY_DRAIN_INTERVAL_MS = 60_000
-# 启动即在线时首个 tick 的延迟（避免占启动）
-STARTUP_FIRST_TICK_DELAY_MS = 5_000
-# 网络恢复后补一次 drain 的延迟（design §四「5s 内消费积压」）
-ONLINE_TRIGGER_DELAY_MS = 1_000
+# 定时节奏常量已集中到 `pilotstd/ui/timing.py`（2026-12-04，v0.264.0）；
+# 此处显式再导出，保持既有 import 路径（测试/文档引用）可用。
 
 
 class DrainTimer(Protocol):

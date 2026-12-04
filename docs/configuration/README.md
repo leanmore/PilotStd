@@ -1,6 +1,6 @@
 # 系统配置说明
 
-> 最后更新：2026-11-29（密钥治理：来源优先级 / 加密落盘 / 掩码回显）
+> 最后更新：2026-12-04（Win 便携收口：网络探测目标/超时/间隔可配 + `.env` 来源）
 
 ## config.json 完整 Schema [src: `pilotstd/core/config/defaults.py:6-108`]
 
@@ -31,6 +31,15 @@
 | `query.use_cache` | bool | true | 启用查询结果缓存 |
 | `network.proxy` | string | `""` | HTTP 代理地址 |
 | `network.timeout` | int | 30 | 网络请求超时(秒) |
+| `network.probe_targets` | list | `["223.5.5.5:443","1.1.1.1:443"]` | 桌面端网络三态 TCP 探测目标；每项 `"host:port"` 或 `{"host","port"}`，任一连通即在线（2026-12-04） |
+| `network.probe_timeout_seconds` | float | 1.5 | 单目标连接超时(秒)；非法/<=0 回退默认（2026-12-04） |
+| `network.probe_interval_seconds` | float | 5.0 | 后台探测间隔(秒)；非法/<=0 回退默认、低于 1s 夹紧（2026-12-04） |
+
+> **企业网封闭探测端口**：默认目标 `223.5.5.5:443` / `1.1.1.1:443` 若被防火墙拦截，桌面端
+> 会误判离线（横幅「离线模式（只读）」）。把 `network.probe_targets` 改成内网可达的
+> `"host:port"`（如 `"10.1.2.3:8080"`）即可恢复准确探测，无需改代码；解析/回退见
+> `pilotstd/platform/network_probe_config.py`，排障见
+> `docs/ops/2026-12-04-win-portable-config-runbook.md`。服务端（Docker）不读取这三个键。
 
 ### 公告配置
 
@@ -118,6 +127,14 @@ interval_days = (total_weeks * 7) / execution_count
 | `PILOTSTD_QUERY_ANNOUNCEMENT_API_KEY` | 对端公告缓存 API 密钥 | 否 | 空 | 同上 |
 | `PILOTSTD_WECHAT_IP_ENCRYPT_SECRET` / `PILOTSTD_WECHAT_IP_COOKIECLOUD_KEY` / `PILOTSTD_WECHAT_IP_COOKIECLOUD_PASSWORD` | 可信 IP 相关密钥 | 否 | 空 | 同上 |
 | `PILOTSTD_<CHANNEL>_<FIELD>` | 通知渠道凭据（如 `PILOTSTD_TELEGRAM_BOT_TOKEN`、`PILOTSTD_WECHAT_WEBHOOK_URL`） | 否 | 空 | 同上 |
+
+> **Windows 便携版 `.env` 来源（2026-12-04，v0.264.0）**：桌面端启动时先解析便携目录
+> （`exe 同级 → %APPDATA%/PilotStd → %TEMP%/PilotStd`），再从**解析出的 config 目录**加载
+> `.env`（便携态即 `exe 同级/config/.env`，回退态即回退根目录 `.env`）。优先级
+> **系统环境变量 > `.env`**（`load_dotenv(override=False)`）；文件不存在静默、读取失败
+> WARNING 不阻断启动。onefile 的 `_MEIPASS`/exe 同级旧位置**不再读取**（旧实现
+> `load_dotenv(os.path.dirname(__file__)/.env)` 在 onefile 下恒读 `_MEIPASS`，见
+> `08-known-boundaries`）。开发环境保留仓库根 `.env` 回退。
 
 > **密钥治理（2026-11-29）**：密钥类配置的**唯一优先级**是
 > `环境变量 > config.json（Fernet 密文） > 旧明文 config.json（兼容读取）`。

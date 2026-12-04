@@ -121,3 +121,13 @@ B0~B5 批次拆分与"不做/暂缓"边界。
 | [plans/2026-12-02-pending-linkage-lane-analysis.md](plans/2026-12-02-pending-linkage-lane-analysis.md) | 本批任务包分析：问题归属、类别聚合、改动面/依赖、串并行、验收判据、门禁预检（G-010/012/013/031/047/052/055） | 评审 / 复盘 / 后续批次排期 |
 | [ops/2026-12-03-pending-drift-inventory.md](ops/2026-12-03-pending-drift-inventory.md) | 待确认「本地已有仍 pending」分类清单（v0.256 权威字段：719 漂移 / 安全子集 391；CSV 明细） | 数据核销审批 / 待确认治理 |
 | [ops/2026-12-03-pending-resolve-local-runbook.md](ops/2026-12-03-pending-resolve-local-runbook.md) | 维护 op pending_resolve_local 运行手册：契约/安全判据、dry-run 预期计数（391/分类/排除）、apply（备份+审计）、状态分布与周巡检验证、一条 SQL 回滚、错误码处置 | 生产 dry-run/apply 执行 / 回滚 / 交接 |
+
+## Win 便携配置收口（2026-12-04，v0.264.0）
+
+便携版数据目录/下载目录、网络探测目标与超时、`.env` 来源三类硬编码收口；含企业网封端口
+误判离线的可配置解与排障手册。
+
+| 文档 | 内容 | 适用场景 |
+|---|---|---|
+| [ops/2026-12-04-win-portable-config-runbook.md](ops/2026-12-04-win-portable-config-runbook.md) | 便携配置运行手册：数据/下载目录定位与排障、网络探测目标/超时/周期改法与验证、环境文件来源与优先级、自更新边界、一键回归 | 现场排障 / 企业网配置 / 升级迁移 |
+| [plans/2026-12-04-win-portable-config-analysis.md](plans/2026-12-04-win-portable-config-analysis.md) | 本批任务包分析：问题归属、类别聚合（同类复核范围）、改动面/依赖、串并行、验收判据、门禁预检 | 评审 / 复盘 / 后续批次排期 |

@@ -701,3 +701,58 @@ pilotstd/ui/tokens_generated.py（TOKENS / THEME_COLORS / QSS_COLOR_SCHEMES / QS
 - 主题/QSS/回滚测试：`tests/gui/test_themes.py`（22 例）、`tests/gui/test_network_banner.py`（主题跟随）、
   `tests/gui/test_query_flow_engine.py`（状态色主题跟随）、`tests/test_win_tokens_sync.py`（生成链幂等）、
   `tests/test_win_theme_contrast.py`（对比度 20 例）。
+
+## Win 便携路径 / 网络探测配置收口（2026-12-04，v0.264.0，B 战役）
+
+> 审计：`docs/plans/2026-12-04-win-hardcoded-data-analysis.md`；分析：
+> `docs/plans/2026-12-04-win-portable-config-analysis.md`。发布形态为 **onefile**
+> （v0.260.0 起；本文上节 v0.258.0 的 onedir 描述仅作历史背景，见 `08` 的「onefile + zip」条目）。
+
+**1) 下载目录便携化（`main_window/parts/_run_main.py::_ensure_downloads_dir`）**
+
+- 旧实现预创建 `os.path.dirname(sys.executable)/downloads`：onefile 下即用户放 exe 的目录，
+  U 盘/只读目录 `PermissionError` 会让启动链多一个未捕获异常面，且与 `StoragePathsPort`
+  的数据目录语义分叉（exe 同级只读时数据已回退 `%APPDATA%`/`%TEMP%`，下载目录却留在原地）。
+- 现契约：**`core/config/host_paths.current().data_dir`/`downloads`**（唯一口径）。
+  创建失败 `logger.warning` 后继续启动（下载链路按需再建）；未注入解析器时：非冻结按默认
+  语义（仓库/容器 `data/`）创建，**冻结态**（默认语义会落到只读/临时的 `_MEIPASS`）记
+  WARNING 并放弃预创建；**任何情况都不写 exe 目录**。
+- 守护：`tests/gui/test_run_main.py::TestEnsureDownloadsDir`（注入临时 PathSet + 伪造
+  `sys.executable` 指向只读目录；`makedirs` 抛 `PermissionError` 只 WARNING；未注入降级）。
+
+**2) 网络探测参数配置化（`platform/network_probe_config.py` + `platform/network_state.py`）**
+
+- 配置键：`network.probe_targets`（`"host:port"` 或 `{host,port}` 列表）、
+  `network.probe_timeout_seconds`、`network.probe_interval_seconds`；默认值与改造前硬编码
+  逐字一致（`223.5.5.5:443`/`1.1.1.1:443`、1.5s、5.0s），**不配配置时行为不变**。
+- 解析/回退集中在 `pilotstd/platform/network_probe_config.py`（纯函数、零 Qt/零 IO）：
+  非法/空 → 默认值 + WARNING；间隔低于 1s 夹紧（防高频探测）。`network_state` 只消费
+  `ProbeSettings`；`get_network_state(probe_settings=...)` 只在**首次创建**生效（UI 在
+  `_setup_network` 先建，早于查询/下载 handler）。单独成模块同时守住 G-010 警告档。
+- `_network_ops._setup_network()` 用 `probe_settings_from_config(self._config)` 读取三键，
+  QTimer 周期取 `interval_seconds`；启动首探延迟改引用 `pilotstd/ui/timing.py` 的
+  `FIRST_NETWORK_PROBE_DELAY_MS`（原先的模块私有 `_FIRST_PROBE_DELAY_MS` 删除）。
+- `pilotstd/ui/timing.py` 集中 UI 生命周期节奏常量：`FIRST_NETWORK_PROBE_DELAY_MS=1500`、
+  `RETRY_DRAIN_INTERVAL_MS=60000`、`STARTUP_FIRST_TICK_DELAY_MS=5000`、
+  `ONLINE_TRIGGER_DELAY_MS=1000`（`retry_drain.py` 显式再导出，旧 import 路径不变）。
+  **取舍**：探测本身的参数（目标/超时/周期）是用户可配项；UI 启动让路/失败队列节奏
+  属内部调度，不暴露成配置面。
+- 守护：`tests/unit/platform/test_network_probe_config.py`（解析/回退/默认值不变）、
+  `tests/unit/platform/test_network_state.py`（settings 注入/单例首次生效）、
+  `tests/gui/test_network_banner.py`（首探延迟常量、QTimer 周期跟配置）。
+
+**3) `.env` 来源（`main.py`，与 B0.5 路径端口联动）**
+
+- 模块级 `load_dotenv(os.path.dirname(__file__)/.env)` 删除（onefile 下 `__file__` 在
+  `_MEIPASS`，exe 同级 `.env` 永不生效）。现顺序：`configure_portable_paths()` →
+  `_load_env_file(path_set.config_dir)` → 日志/配置/`SUPERUSER` 初始化。
+- 便携 `config_dir` = `exe 同级/config`（回退根为 `%APPDATA%`/`%TEMP%` 的 `PilotStd`），
+  故 `.env` 放 **config 目录**（`exe同级/config/.env`）。`load_dotenv(override=False)`：
+  **系统环境变量 > `.env`**；文件缺失静默、读取失败 WARNING 不阻断启动。
+- 开发环境（`source == "dev"`）保留仓库根 `.env` 回退（改造前位置），便携态**不回退**
+  （绝不再读 `_MEIPASS`/exe 同级旧位置）。
+- 守护：`tests/test_main_boot_paths.py::TestEnvLoading`。
+
+**4) 本次不改造的边界**：`ui/workers/update_download.py` 仍写 exe 目录——自更新必须替换
+exe 本身，写入位置受更新机制约束（不可写时已有提示换目录）；Authenticode 签名验证为后续
+P3。`SUPERUSER` 默认值 `superadmin` 语义未改。

@@ -240,3 +240,46 @@ class TestProbes:
         assert ns.get_network_state() is fake
         ns.set_network_state(None)
         assert ns.get_network_state() is not fake
+
+    def test_socket_probe_defaults_match_legacy_hardcoding(self) -> None:
+        """默认探测目标/超时与改造前硬编码逐字一致（不配置时行为不变）。"""
+        probe = ns.SocketNetworkProbe()
+        assert probe._targets == (("223.5.5.5", 443), ("1.1.1.1", 443))
+        assert probe._timeout == 1.5
+
+    def test_default_probe_uses_injected_settings(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """`default_probe(settings)` 把目标/超时透传给 socket 降级探测。"""
+        from pilotstd.platform.network_probe_config import ProbeSettings
+
+        monkeypatch.setattr(ns, "is_test_environment", lambda: False)
+        settings = ProbeSettings(targets=(("10.0.0.9", 8443),), timeout_seconds=0.7, interval_seconds=9.0)
+        probe = ns.default_probe(settings)
+        assert isinstance(probe, ns.QtNetworkProbe)
+        fallback = probe._fallback
+        assert isinstance(fallback, ns.SocketNetworkProbe)
+        assert fallback._targets == (("10.0.0.9", 8443),)
+        assert fallback._timeout == 0.7
+
+    def test_service_stores_probe_settings(self) -> None:
+        """服务创建时快照探测参数，供 UI 决定周期（interval）与诊断展示。"""
+        from pilotstd.platform.network_probe_config import ProbeSettings
+
+        settings = ProbeSettings(targets=(("h", 1),), timeout_seconds=0.5, interval_seconds=8.0)
+        service = ns.NetworkStateService(probe=_FakeProbe(), clock=_FakeClock(), probe_settings=settings)
+        assert service.probe_settings is settings
+        assert service.probe_settings.interval_seconds == 8.0
+
+    def test_singleton_uses_settings_only_on_first_creation(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """`get_network_state(settings)` 只在首次创建生效（后续调用不热替换）。"""
+        from pilotstd.platform.network_probe_config import ProbeSettings
+
+        monkeypatch.setattr(ns, "_default_service", None)
+        settings = ProbeSettings(targets=(("first", 1),), timeout_seconds=1.0, interval_seconds=7.0)
+        service = ns.get_network_state(probe_settings=settings)
+        assert service.probe_settings is settings
+        # 已有实例时再传不同参数不替换（UI/handler 共享同一份状态）
+        other = ProbeSettings(targets=(("second", 2),), interval_seconds=99.0)
+        assert ns.get_network_state(probe_settings=other) is service
+        assert service.probe_settings.targets == (("first", 1),)
+        ns.set_network_state(None)
+

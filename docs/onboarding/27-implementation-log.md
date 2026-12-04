@@ -2909,3 +2909,76 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 回滚快照只覆盖全局 QSS 配色（不影响 `Base*`/内联语义色的新令牌）。
 - 本批未实测 PyInstaller 打包产物（本机不构建 exe）；manifest 进包与 `--selfcheck` 读回逻辑
   由 spec 契约测试 + 源码态自检覆盖，CI `exe` 作业为准。
+
+## 2026-12-04 Win 便携路径 + 网络/时间配置收口（fix/feat(ui/platform/core)，v0.264.0，分支 `feat/win-portable-config`）
+
+### 已查阅
+
+- `docs/plans/2026-12-04-win-hardcoded-data-analysis.md`（审计：硬编码数据/网络路径清单）
+- `docs/plans/2026-12-02-architecture-layer-matrix.md` §二/§四/§六（StoragePathsPort 与层边界）
+- `docs/onboarding/08-known-boundaries.md`「Win 便携版路径/审计/凭据底座」「Win 端网络三态」
+- `docs/architecture/modules/ui.md`「桌面宿主底座（B0.5）」「Win B0.6 网络底座接线」
+- 门禁：`scripts/check_g_010_code_size.py`、`check_g_031_docs_sync.py`、`g010_warn_baseline.json`
+
+### 根因与目标
+
+1. `_run_main.py` 启动预创建下载目录写 `dirname(sys.executable)/downloads`：onefile 下是用户
+   放 exe 的目录（U 盘/只读 `PermissionError` 风险），且不经过 `StoragePathsPort`——exe 同级
+   只读时数据目录已回退 `%APPDATA%`/`%TEMP%`，下载目录却留在原地，语义分叉。
+2. `network_state.py` 探测目标/端口/timeout/间隔全是硬编码；企业网封 `223.5.5.5:443`/
+   `1.1.1.1:443` 时误判离线且用户无法配置；UI 首探延迟/retry drain 周期散落魔数。
+3. `main.py` 模块级 `load_dotenv(dirname(__file__)/.env)`：onefile 下 `__file__` 在 `_MEIPASS`，
+   exe 同级 `.env` 永不生效，便携配置来源不明确。
+
+### 改动
+
+- **下载目录便携化**：`pilotstd/ui/main_window/parts/_run_main.py` 新增
+  `_ensure_downloads_dir()` → `host_paths.current().data_dir/downloads`；失败
+  `logger.warning` 后继续（不阻断启动）；删除写 exe 目录的旧分支。`run()` 仍在冻结态预创建。
+- **网络探测配置化**：新增 `pilotstd/platform/network_probe_config.py`（`ProbeSettings` +
+  `parse_probe_targets` / `parse_probe_timeout` / `parse_probe_interval` /
+  `probe_settings_from_config`；非法/空回退默认 + WARNING、目标去重保序、间隔 <1s 夹紧）。
+  `network_state.py` 只消费 `ProbeSettings`：`SocketNetworkProbe` 默认参数改常量、
+  `default_probe(settings)`、`NetworkStateService(probe_settings=...)` + `probe_settings` 属性、
+  `get_network_state(probe_settings=...)` 仅首次创建生效；单独成模块同时守 G-010 警告档。
+  `defaults.py::FACTORY_DEFAULTS` 增 `network.probe_targets` / `network.probe_timeout_seconds` /
+  `network.probe_interval_seconds`（默认值与旧硬编码逐字一致）。
+- **UI 常量化**：新增 `pilotstd/ui/timing.py`（首探延迟 1500ms、retry drain 60s、启动首 tick 5s、
+  恢复补 drain 1s）；`_network_ops._setup_network()` 用 `probe_settings_from_config(self._config)`
+  取周期，首探引用 `FIRST_NETWORK_PROBE_DELAY_MS`；`retry_drain.py` 改为显式再导出。
+- **`.env` 规则**：`main.py` 删模块级 `load_dotenv`；新增 `_load_env_file(config_dir)` +
+  `_bootstrap_paths_and_env()`（`configure_portable_paths()` → 从 `path_set.config_dir` 加载 →
+  返回 PathSet）；开发态（source=dev）回退仓库根 `.env`，便携态不回退；`override=False`
+  保证系统环境变量优先；缺失静默、读取失败 WARNING。
+- **文档**：`architecture/modules/ui.md`、`architecture/modules/core.md`、`docs/architecture.md`、
+  `docs/configuration/README.md`、`08`、`27`、`docs/index.md`，新增运行手册
+  `docs/ops/2026-12-04-win-portable-config-runbook.md`。
+
+### 测试 / 门禁
+
+- 新增 `tests/unit/platform/test_network_probe_config.py`（19 例：默认值不变/三种写法/去重/
+  非法与空回退 WARNING/超时与间隔/夹紧/配置读取异常）。
+- 追加 `tests/unit/platform/test_network_state.py`（默认探测参数不变、settings 注入、
+  单例首次创建生效）；`tests/gui/test_run_main.py`（只读 exe 模拟、`PermissionError` 只 WARNING、
+  未注入降级、冻结态未注入跳过且 WARNING）；`tests/gui/test_network_banner.py`（首探延迟常量、
+  QTimer 周期跟配置）；
+  `tests/test_main_boot_paths.py::TestEnvLoading`（解析 config 目录加载、`_MEIPASS` 不读取、
+  系统环境变量优先、缺失静默、dev 回退、便携态不回退）。
+- 门禁：G-010（`network_state.py` 不进入 >400 警告档）、G-013（fix 带测试）、G-029（改
+  `pilotstd/ui/` 同批改 `tests/gui/`）、G-031（ui.md/core.md 同批）、G-047（无新增硬编码中文
+  字符串）、G-052（配置键真实存在 + 文档引用）、G-050（新增 except 均留 WARNING）、
+  `check_all --fast --ci`、ruff/mypy、相关回归。
+
+### 遗留风险
+
+- exe 未签名：严格企业环境仍需 Authenticode 签名（后续 P3）；更新器写 exe 目录属更新机制
+  约束，本批不改造。
+- 历史下载件可能残留在旧 `exe 同级/downloads`，本批不自动迁移（运行手册给出手工迁移口径）。
+- 探测参数运行期不热更新（需重启）；`SUPERUSER` 默认值 `superadmin` 语义未改。
+
+### 回滚
+
+- 代码回退：`_run_main.py`（下载目录）/ `network_state.py` + 新增 `network_probe_config.py` +
+  `defaults.py`（探测参数）/ `main.py`（`.env`）/ `timing.py` + `_network_ops.py` +
+  `retry_drain.py`（常量）；**无 schema 变更、无数据迁移**，回退后旧配置键残留在
+  `config.json` 也不被读取（未知键忽略）。

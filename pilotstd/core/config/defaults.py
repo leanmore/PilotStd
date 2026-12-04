@@ -110,6 +110,13 @@ FACTORY_DEFAULTS = {
     "network.proxy": "",
     "network.ua_rotation": True,
     "network.timeout": 30,
+    # ── 网络探测参数（Win 便携 B 战役收口，2026-12-04，v0.264.0）──
+    # 便携版无 Web 后端，网络三态靠 TCP 探测默认外网目标；企业网封闭这些端口时会误判离线，
+    # 用户可改成内网可达目标（"host:port" 字符串或 {"host","port"} 对象）。
+    # 解析/非法回退统一在 `pilotstd/platform/network_probe_config.py`（非法/空 → 默认 + WARNING）。
+    "network.probe_targets": ["223.5.5.5:443", "1.1.1.1:443"],
+    "network.probe_timeout_seconds": 1.5,
+    "network.probe_interval_seconds": 5.0,
     "query.site_order": [],
     "query.use_cache": True,
     "query.use_announcement_match": False,

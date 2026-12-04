@@ -6,7 +6,12 @@
 - 状态栏永久标签 + 中央区顶部横幅展示 online/degraded/offline；
 - 离线横幅「离线模式（只读）」+ 手动重试按钮；
 - 网络恢复：横幅消失 + 一条 Toast + 继续离线排队下载 + 补一次 retry drain；
-- 周期探测由 `QTimer` 驱动（5s），启动后延迟首次探测，避免占用启动阶段。
+- 周期探测由 `QTimer` 驱动（默认 5s，`network.probe_interval_seconds` 可配），启动后延迟
+  首次探测（`pilotstd/ui/timing.py::FIRST_NETWORK_PROBE_DELAY_MS`），避免占用启动阶段。
+
+探测参数来源（2026-12-04，v0.264.0）：`probe_settings_from_config(self._config)` 读取
+`network.probe_targets` / `network.probe_timeout_seconds` / `network.probe_interval_seconds`，
+非法/空配置回退默认并 WARNING（解析在 `pilotstd/platform/network_probe_config.py`）。
 
 线程约束：`NetworkStateService` 的订阅回调可能在工作线程触发（查询结果回调），
 本模块统一经 `MainWindow.network_state_changed` 信号切回主线程后再碰 Qt 控件。
@@ -21,14 +26,13 @@ from PyQt6.QtWidgets import QApplication, QDockWidget, QLabel, QWidget
 
 from ....core import network_errors
 from ....i18n import _
-from ....platform.network_state import DEFAULT_PROBE_INTERVAL_SECONDS, get_network_state
+from ....platform.network_probe_config import probe_settings_from_config
+from ....platform.network_state import get_network_state
 from ....platform.notify import NotifyService
+from ...timing import FIRST_NETWORK_PROBE_DELAY_MS
 from ...widgets.network_banner import NetworkBanner
 
 logger = logging.getLogger("pilotstd.ui")
-
-# 启动后首次探测延迟（毫秒）：避免与扫描/缓存预热抢启动阶段
-_FIRST_PROBE_DELAY_MS = 1500
 
 
 # ── 初始化：横幅 / 状态栏 / 周期探测 ────────────────────────
@@ -36,7 +40,9 @@ _FIRST_PROBE_DELAY_MS = 1500
 
 def _setup_network(self) -> None:
     """初始化网络状态服务、三态横幅、状态栏标签与周期探测。"""
-    service = get_network_state()
+    # 探测参数：配置键优先，非法/空回退默认（解析函数内部 WARNING）；服务只在首次创建时取值
+    probe_settings = probe_settings_from_config(getattr(self, "_config", None))
+    service = get_network_state(probe_settings=probe_settings)
     self._network_state = service
     self._network_banner = NetworkBanner(self)
     self._network_status_label = QLabel(_("network.state.online"))
@@ -58,14 +64,14 @@ def _setup_network(self) -> None:
     self._network_unsubscribe = service.subscribe(self._on_network_changed)
     self._network_probe_timer = QTimer(self)
     self._network_probe_timer.timeout.connect(service.probe_now)
-    self._network_probe_timer.start(int(DEFAULT_PROBE_INTERVAL_SECONDS * 1000))
+    self._network_probe_timer.start(int(probe_settings.interval_seconds * 1000))
     self._last_network_state = str(service.snapshot().state.value)
     self._apply_network_snapshot(service.snapshot())
     app = QApplication.instance()
     if app is not None:
         app.aboutToQuit.connect(self._shutdown_network)
     # 启动阶段只做一次延迟探测：不阻塞首帧（联网探测有超时上限）
-    QTimer.singleShot(_FIRST_PROBE_DELAY_MS, service.probe_now)
+    QTimer.singleShot(FIRST_NETWORK_PROBE_DELAY_MS, service.probe_now)
 
 
 def _start_retry_drain(self) -> None:

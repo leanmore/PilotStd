@@ -1694,3 +1694,22 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 仍不 import PyQt6）；`tests/test_desktop_packaging_contract.py` 同批补 manifest/datas 契约。
 
 **回滚**：回退 `selfcheck.py` 与 spec/manifest 即可；不涉及数据与 schema。
+
+## 网络探测配置键（2026-12-04，v0.264.0，Win 便携 B 战役）
+
+`FACTORY_DEFAULTS` 新增三个 JSON 配置键（`pilotstd/core/config/defaults.py`），供桌面端网络
+三态探测使用；**服务端不读取**（容器有 Web 后端，不需要 socket 探测）：
+
+| 配置键 | 默认值 | 说明 |
+|---|---|---|
+| `network.probe_targets` | `["223.5.5.5:443", "1.1.1.1:443"]` | TCP 探测目标列表；每项 `"host:port"` 或 `{"host","port"}`；任一连通即在线 |
+| `network.probe_timeout_seconds` | `1.5` | 单目标连接超时（秒）；非法/<=0 回退默认 |
+| `network.probe_interval_seconds` | `5.0` | 后台探测间隔（秒）；非法/<=0 回退默认，低于 1s 夹紧 |
+
+- **默认值 = 改造前硬编码逐字一致**，不配配置时行为不变（`SocketNetworkProbe` 旧参数
+  `("223.5.5.5",443)/("1.1.1.1",443)`、`timeout=1.5`、`DEFAULT_PROBE_INTERVAL_SECONDS=5.0`）。
+- 解析/回退/去重在 `pilotstd/platform/network_probe_config.py`（Desktop 层纯函数；
+  Core 只登记默认值，不做探测）。非法/空配置回退默认并 WARNING，**不让网络底座静默失效**。
+- 为什么放 Core 的 `FACTORY_DEFAULTS`：`ConfigManager` 是唯一读写入口，且 G-052 文档漂移
+  门禁以它作配置键事实源；新增键必须同时登记在此，否则文档引用会被判"配置键不存在"。
+- 守护：`tests/unit/platform/test_network_probe_config.py`、`tests/test_core.py::TestConfigDefaults`。

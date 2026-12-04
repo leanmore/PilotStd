@@ -17,6 +17,10 @@ Win 是**单文件便携版**：没有安装目录、没有 Web 后端。本模�
 探测失败**不阻断业务**（默认按在线处理），只有明确"探测失败"才切离线。
 可注入 `probe` 便于单测（Linux CI offscreen 无需真实网络）。
 
+探测参数（目标/超时/间隔）由 `pilotstd/platform/network_probe_config.py` 解析成
+`ProbeSettings` 后注入（2026-12-04，v0.264.0）：默认值与改造前硬编码逐字一致；企业网
+封闭默认 443 目标时可通过配置键改成内网可达目标，不再需要改代码。
+
 线程模型：服务为纯 Python 对象（**零 Qt 依赖**），可在工作线程被 `notify_site_result`，
 订阅回调按调用方线程执行；Qt UI 侧需自行经信号切回主线程。
 """
@@ -33,6 +37,15 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Callable, Protocol
 
+from pilotstd.platform.network_probe_config import (
+    DEFAULT_PROBE_INTERVAL_SECONDS as DEFAULT_PROBE_INTERVAL_SECONDS,
+)
+from pilotstd.platform.network_probe_config import (
+    DEFAULT_PROBE_TARGETS,
+    DEFAULT_PROBE_TIMEOUT_SECONDS,
+    ProbeSettings,
+)
+
 logger = logging.getLogger(__name__)
 
 # 状态原因码（稳定机器键，UI 负责翻译）
@@ -46,8 +59,8 @@ REASON_UNKNOWN = "unknown"
 SITE_FAILURE_TTL_SECONDS = 600.0
 # 系统探测恢复所需的连续成功次数（design §二「连续成功 ≥M」）。
 RECOVERY_SUCCESS_THRESHOLD = 2
-# 后台探测间隔（秒）：由宿主 UI 定时器驱动 `probe_now()`。
-DEFAULT_PROBE_INTERVAL_SECONDS = 5.0
+# 探测目标/超时/间隔常量与解析在 `network_probe_config.py`；本模块再导出
+# `DEFAULT_PROBE_INTERVAL_SECONDS` 保持旧 import 路径可用（UI 已改读 `probe_settings_from_config`）。
 
 
 class NetworkState(str, Enum):
@@ -107,14 +120,15 @@ class AssumedOnlineProbe:
 class SocketNetworkProbe:
     """socket 连接探测（降级方案）：任意外网地址 TCP 连通即视为在线。
 
+    `targets`/`timeout` 来自 `ProbeSettings`（默认值 = 改造前硬编码）；
     `connect` 可注入（单测传替身），默认 `socket.create_connection`；
     超时很短，避免拖慢 UI 线程。
     """
 
     def __init__(
         self,
-        targets: tuple[tuple[str, int], ...] = (("223.5.5.5", 443), ("1.1.1.1", 443)),
-        timeout: float = 1.5,
+        targets: tuple[tuple[str, int], ...] = DEFAULT_PROBE_TARGETS,
+        timeout: float = DEFAULT_PROBE_TIMEOUT_SECONDS,
         connect: Callable[..., Any] | None = None,
     ) -> None:
         self._targets = targets
@@ -198,11 +212,17 @@ def is_test_environment() -> bool:
     return os.environ.get("PILOTSTD_TEST_MODE") == "1" or os.environ.get("PYTEST_RUNNING") == "1"
 
 
-def default_probe() -> NetworkProbe:
-    """默认探测源：测试环境直接乐观在线；否则 Qt 优先、socket 降级。"""
+def default_probe(settings: ProbeSettings | None = None) -> NetworkProbe:
+    """默认探测源：测试环境直接乐观在线；否则 Qt 优先、socket 降级。
+
+    `settings` 来自 `network_probe_config.probe_settings_from_config()`；缺省用默认值
+    （与改造前硬编码一致），测试环境不构造 socket 探测（不碰真实网络）。
+    """
     if is_test_environment():
         return AssumedOnlineProbe()
-    return QtNetworkProbe(fallback=SocketNetworkProbe())
+    effective = settings or ProbeSettings()
+    fallback = SocketNetworkProbe(targets=effective.targets, timeout=effective.timeout_seconds)
+    return QtNetworkProbe(fallback=fallback)
 
 
 class NetworkStateService:
@@ -214,8 +234,10 @@ class NetworkStateService:
         clock: Callable[[], float] | None = None,
         recovery_success_threshold: int = RECOVERY_SUCCESS_THRESHOLD,
         site_failure_ttl: float = SITE_FAILURE_TTL_SECONDS,
+        probe_settings: ProbeSettings | None = None,
     ) -> None:
-        self._probe = probe or default_probe()
+        self._probe_settings = probe_settings or ProbeSettings()
+        self._probe = probe or default_probe(self._probe_settings)
         self._clock = clock or time.time
         self._recovery_threshold = max(1, int(recovery_success_threshold))
         self._site_failure_ttl = float(site_failure_ttl)
@@ -232,6 +254,11 @@ class NetworkStateService:
         self._failed: dict[str, tuple[str, float]] = {}
 
     # ── 只读查询 ─────────────────────────────────────────────
+
+    @property
+    def probe_settings(self) -> ProbeSettings:
+        """当前探测参数快照（诊断/测试用；服务创建后不热更新，改配置需重启）。"""
+        return self._probe_settings
 
     def snapshot(self) -> NetworkSnapshot:
         """返回当前快照（含过期站点失败衰减，不触发广播）。"""
@@ -410,12 +437,17 @@ _default_service: NetworkStateService | None = None
 _default_lock = threading.Lock()
 
 
-def get_network_state() -> NetworkStateService:
-    """返回进程级网络状态服务（惰性创建，UI 与 handler 共享同一份状态）。"""
+def get_network_state(probe_settings: ProbeSettings | None = None) -> NetworkStateService:
+    """返回进程级网络状态服务（惰性创建，UI 与 handler 共享同一份状态）。
+
+    `probe_settings` 只在**首次创建**时生效：桌面入口在 `MainWindow._setup_network()`
+    先创建（早于查询/下载 handler），因此配置键生效；之后其它调用方无需再传
+    （重复传参不会热替换服务）。
+    """
     global _default_service
     with _default_lock:
         if _default_service is None:
-            _default_service = NetworkStateService()
+            _default_service = NetworkStateService(probe_settings=probe_settings)
         return _default_service
 
 
