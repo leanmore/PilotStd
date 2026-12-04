@@ -1,4 +1,8 @@
-"""适配器健康检查：每小时对 21 个适配器发一条固定探针查询，记录 found/no_result/error。
+"""适配器健康检查：每小时对固定探针站点发一条查询，记录 found/no_result/error。
+
+覆盖口径：24 个生产适配器（`ALL_ADAPTERS`）中，`PROBES`（10 站已校准探针）+
+`PROBE_PENDING`（11 站待自动生成探针）合计 21 站；`cqis`/`api_webstore`/`asme`
+（2026-11-24 新增）尚未纳入固定探针，依赖 `discover_probes()` 动态补充。
 
 结果同时写结构化日志与 `/app/data/health_probe.json`（最后一次结果），供 API 查看。
 """

@@ -180,6 +180,25 @@ run_fast() {
         log_fail "G-058 Win 视觉字面量门禁"
     fi
 
+    # G-059: 站点能力书一致性（config/site_capabilities.yaml v3 ↔ ALL_ADAPTERS ↔ BaseAdapter）
+    # 起因（2026-12-04，v0.266.0 能力书 v3）：能力书是 Web 路由/聚合与 Win 聚合窗口共用的事实源，
+    # 但 24 个生产适配器与能力书无任何门禁核对；v3 要求 schema 3.0、24/24 站点、v3 必填字段
+    # 齐全（值可为 unknown，不许缺省）、supports_replaces_detail 逐站等于类属性。
+    if python scripts/check_site_capabilities.py; then
+        log_pass "G-059 站点能力书一致性"
+    else
+        log_fail "G-059 站点能力书一致性"
+    fi
+
+    # G-060: 适配器能力矩阵文档与能力书同步（文档由 YAML 生成，不一致即红）
+    # 起因：docs/reference/adapter-capabilities.md 由 gen_adapter_capability_doc.py 生成；
+    # 手工维护必然漂移（历史教训：实现摘要写 21 站、实际 24 站）。--check 逐字节比较。
+    if python scripts/gen_adapter_capability_doc.py --check; then
+        log_pass "G-060 能力矩阵文档与能力书同步"
+    else
+        log_fail "G-060 能力矩阵文档与能力书同步"
+    fi
+
     # 跨端令牌一致性（DS 阶段一）：Win 端产物必须与 Web 源同步。
     # 生成脚本只读 Web 源、只写产物；此处只做「是否已同步」的校验，不改文件。
     if python scripts/gen_win_tokens.py --check; then

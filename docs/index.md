@@ -26,6 +26,7 @@
 | `pre-commit-checklist.md` | 提交前自检命令清单 | 提交代码前 |
 | `health-check.md` | `/api/health` 状态码（200/207/500）、磁盘/调度器心跳/数据库读写指标 | 涉及健康检查/部署排障 |
 | `adapter-development.md` | 适配器开发指南、站点架构差异表 | 开发新适配器时 |
+| [adapter-capabilities.md](reference/adapter-capabilities.md) | 24 站能力矩阵（由 config/site_capabilities.yaml 生成：查询模式/支持体系/下载/替代补查/认证/限流/超时/测量状态） | 查站点能力 / 改能力书 / 新适配器登记 |
 
 ## 架构文档
 

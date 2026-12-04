@@ -1,4 +1,57 @@
 # CHANGELOG
+## v0.266.0 (2026-12-04)
+
+### Added
+- **feat(config) 查询适配器能力书 v3（schema 3.0，向后兼容）**：`config/site_capabilities.yaml`
+  从 v2（4 个能力字段、无门禁核对）升级为覆盖 24 个生产适配器的完整能力书：
+  - `capabilities` 新增 `query_modes`（number/name/aggregate）、`supports_replaces_detail`
+    （逐站取自 `BaseAdapter` 类属性）、`supports_download`、`supported_code_systems`、
+    `auth`、`name_search`；
+  - `constraints` 新增 `rate_limit`（最小间隔/日限/单轮上限/冷却，来自 `site_config` 画像）、
+    `concurrency`、`timeout_seconds`（适配器请求超时）、`anti_crawl`；
+  - `status` 新增 `measurement_status`、`measured_at`、`sample_size`（`measured` 必须有日期与样本量）。
+  - **v3 必填字段不许缺省**；代码/文档无法确认的能力值写 `unknown` 并在 notes 标「待实测」；
+    v2 旧字段值零改动，旧读取方（`router_v2.load_capabilities`、`platform/aggregate_factory`、
+    `docker/api/query_aggregate`、Win 聚合窗口打包）只读旧字段仍工作。
+- **feat(gate) G-059 站点能力书一致性**：`scripts/check_site_capabilities.py` —— schema 3.x、
+  站点集 == `ALL_ADAPTERS`（24/24）、v3 必填字段齐全、`supports_replaces_detail` 逐站等于
+  适配器类属性、枚举/类型/`supported_code_systems` 覆盖、`measured` 三要素一致；
+  **纯 AST 静态读取源码（registry.py 字典字面量 + adapter 类定义 + base.py 默认值），
+  不 import 任何 pilotstd/adapter/网络库**；接入 `check_all.sh --fast` 与 CI `repo-compliance`。
+- **feat(gate) G-060 能力矩阵文档同步**：`scripts/gen_adapter_capability_doc.py` 由能力书写出
+  `docs/reference/adapter-capabilities.md`（24 行矩阵 + unknown 分布/名称检索差距统计 + 备注表），
+  `--check` 逐字节校验（文档禁止手改）；接入 `--fast` 与 CI。
+- **docs(reference) 能力矩阵单一来源**：新增 `docs/reference/adapter-capabilities.md`（生成物）；
+  `docs/reference/adapter-development.md` 新增第 5 步 + §5.1 能力书登记；
+  `docs/architecture/modules/query.md` 适配器计数 22→25、补 `api_webstore`/`asme`/`cqis` 三行并
+  按实测重算行数、新增「站点能力书 v3」节；`docs/reference/implementation-digest.md`
+  「21 个生产站点」→ 24（引用生成矩阵）；`docs/onboarding/08` 新增「站点能力书边界」；
+  `docs/onboarding/15` 标注为历史快照。
+- **feat(ops) 24 适配器能力实测计划（非门禁）**：新增 `scripts/ops/measure_adapter_capabilities.py`
+  （默认离线打印 24 站 × 3 已知标准号 + 1 名称查询计划，`--live` 人工执行）与
+  `docs/plans/2026-12-04-adapter-capability-measurement.md`（样本表/判据/回填流程）；
+  本批不联网、不打生产。
+
+### Fixed
+- **fix(gate) G-059 改为纯 AST 静态读取（PR #155 `repo-compliance` 假红）**：初版门禁直接
+  `from pilotstd.query.adapters.registry import ALL_ADAPTERS`，而 CI `repo-compliance` 作业
+  不装 httpx/requests → `[FAIL] 适配器注册表导入失败: No module named 'httpx'`（exit 2），
+  「环境缺依赖」被误判成「能力书不一致」。改为 AST 解析 `ALL_ADAPTERS` 字典字面量、
+  各 adapter 模块类定义与 `base.py` 默认值（依赖仅标准库 + PyYAML）；静态解析失败
+  （文件缺失/非字面量/类找不到/键重复）仍 exit 2 逐条打印、不静默放行。G-060 生成器
+  复核确认无 adapter import。教训见 `docs/ci-lessons.md`。
+
+### Tests
+- 新增 `tests/test_check_site_capabilities.py`（36 例：真实能力书通过 + 缺站点/多站点/缺字段/
+  类属性不一致/schema 错/枚举错/测量一致性/exit 2 + 临时源码树 AST 解析 6 例 +
+  「子进程阻断 httpx/requests/pilotstd 后仍 exit 0」与「源码无 heavy import」回归）、
+  `tests/test_check_adapter_capability_doc.py`
+  （11 例：同步/幂等/漂移/文档缺失/exit 2）、`tests/test_adapter_capabilities_v3_compat.py`
+  （17 例：旧字段值不变/路由链不变/剥离 v3 字段的 v2 快照可加载/Win `aggregate_factory` 与
+  docker 聚合端点装配正常）。
+- 旧读取方既有回归全绿：`tests/test_router_v2.py`、`tests/test_router_province.py`、
+  `tests/test_adapter_site_conformance.py`、`tests/gui/test_aggregate_factory.py`。
+
 ## v0.265.0 (2026-12-04)
 
 ### Added

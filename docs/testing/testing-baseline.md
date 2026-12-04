@@ -406,3 +406,5 @@
 > 相关后端子集（std_utils/l2/backfill/search_strategy/single_v2/stale_cache/query/parser/scanner）全绿；
 > 前端四件套（type-check/lint/test 1469/build）全绿；全量后端仅剩 3 个与本批无关的既有环境失败
 > （2 个 `*test_ui*` 被官方 glob 排除、1 个 FastAPI 路由环境差异，已在 origin/main worktree 复现）。
+
+> **v0.266.0 适配器能力书 v3（2026-12-04）**：新增 3 个测试文件（`test_check_site_capabilities.py` / `test_check_adapter_capability_doc.py` / `test_adapter_capabilities_v3_compat.py`，共 54 例），测试文件数变化幅度较大，按 CI 严格模式要求在此登记。

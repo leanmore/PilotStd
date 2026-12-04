@@ -1294,6 +1294,15 @@ jobs:
       - name: G-058 — Win 视觉字面量门禁（hex/rgba 归零）
         run: python scripts/check_win_visual_literals.py
 
+      # G-059 / G-060（2026-12-04 能力书 v3）：站点能力书是 Web 路由/聚合与 Win 聚合窗口的
+      # 共用事实源。G-059 校验 24/24 站点与注册表一致 + v3 必填字段齐全 + supports_replaces_detail
+      # 逐站等于 BaseAdapter 类属性；G-060 校验生成矩阵文档与 YAML 逐字节一致（文档不许手改）。
+      - name: G-059 — 站点能力书一致性（24/24 ↔ ALL_ADAPTERS）
+        run: python scripts/check_site_capabilities.py
+
+      - name: G-060 — 能力矩阵文档与能力书同步
+        run: python scripts/gen_adapter_capability_doc.py --check
+
       # 治理文档增量检查（原独立 governance-check.yml，2026-10-18 合并）：
       # 独立 workflow 只在 docs/governance/** 触发，而本仓直推 main 为主，
       # 检查状态容易被忽略；且脚本固定 HEAD~1..HEAD，多提交/PR 会只查最后一笔。
