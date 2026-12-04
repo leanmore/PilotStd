@@ -95,7 +95,7 @@ class _FakeConfig:
 
 def test_selects_empty_rows_with_limit_and_returns_stats() -> None:
     db = _FakeDB(["GB/T 1234-2020", "GB 50017-2017"])
-    engine = _FakeQueryEngine({("GBT", 1234, 2020): "标准甲"})
+    engine = _FakeQueryEngine({("GB/T", 1234, 2020): "标准甲"})
 
     result = backfill_missing_names(db, query_engine=engine, limit=10, batch_interval=0)
 
@@ -117,9 +117,48 @@ def test_selects_empty_rows_with_limit_and_returns_stats() -> None:
     assert db._row("GB/T 1234-2020")["std_name"] == "标准甲"
     assert db._row("GB 50017-2017")["std_name"] == ""
     assert db.updates == [("GB/T 1234-2020", "标准甲")]
+    # v0.262.0：引擎条目用 raw_code + 7 元组（code 会被适配器拼成 `GBT 1234-2020` 而查不到）
+    assert engine.calls[0] == [("GB/T", 1234, 2020, "", None, "", "")]
     # 两条已尝试行都推进了轮转时间戳（含 missing 行）
     assert [row_id for _ts, row_id in db.attempted] == [1, 2]
     assert [s["status"] for s in result["samples"]] == ["found", "missing"]
+
+
+def test_l2_query_item_keeps_raw_code_for_db_and_tsg() -> None:
+    """DB35/T 保留地方标准 raw_code；TSG Z 系列保留 num_prefix（否则检索词丢 Z）。"""
+    db = _FakeDB(["DB35/T 500-2020", "TSG Z 001-2020"])
+    engine = _FakeQueryEngine(
+        {
+            ("DB35/T", 500, 2020): "地方标准",
+            ("TSG", 1, 2020): "特种设备安全技术规程",
+        }
+    )
+
+    result = backfill_missing_names(db, query_engine=engine, limit=5, batch_interval=0)
+
+    assert result["found"] == 2
+    assert engine.calls[0] == [("DB35/T", 500, 2020, "", None, "", "")]
+    assert engine.calls[1] == [("TSG", 1, 2020, "", None, "Z", "")]
+    assert sorted(db.updates) == [("DB35/T 500-2020", "地方标准"), ("TSG Z 001-2020", "特种设备安全技术规程")]
+
+
+def test_regression_normalized_code_would_miss_but_raw_code_found() -> None:
+    """对照修复前：同一引擎下 `GBT` 检索词查不到、`GB/T` 能查到 ⇒ 修复前必然 found=0。
+
+    生产站点按 `GB/T` 写法返回结果；夹具只认 raw_code，等价于生产「拼接 `GBT` 不命中」。
+    本用例同时断言回填最终 found=1 且 `write_std_name` 被调用（DB 替身的 execute 记录）。
+    """
+    db = _FakeDB(["GB/T 5293-1999"])
+    engine = _FakeQueryEngine({("GB/T", 5293, 1999): "焊接材料"})
+
+    # 修复前实现（去斜杠 code + 6 元组）的等价调用：无命中
+    assert engine.query_standards([("GBT", 5293, 1999, "", None, "")]) == []
+
+    result = backfill_missing_names(db, query_engine=engine, limit=5, batch_interval=0)
+
+    assert result["found"] == 1, "raw_code 修复后必须命中（修复前应为 missing=1）"
+    assert result["missing"] == 0
+    assert db.updates == [("GB/T 5293-1999", "焊接材料")]
 
 
 def test_limit_caps_selected_rows() -> None:
@@ -190,7 +229,7 @@ def test_no_query_engine_skips_without_touching_rows() -> None:
 
 def test_dry_run_queries_but_does_not_write() -> None:
     db = _FakeDB(["GB/T 1234-2020"])
-    engine = _FakeQueryEngine({("GBT", 1234, 2020): "标准甲"})
+    engine = _FakeQueryEngine({("GB/T", 1234, 2020): "标准甲"})
 
     result = backfill_missing_names(db, query_engine=engine, limit=5, batch_interval=0, dry_run=True)
 
@@ -205,7 +244,7 @@ def test_dry_run_queries_but_does_not_write() -> None:
 
 def test_second_run_does_not_reprocess_filled_rows() -> None:
     db = _FakeDB(["GB/T 1234-2020", "GB 50017-2017"])
-    engine = _FakeQueryEngine({("GBT", 1234, 2020): "标准甲"})
+    engine = _FakeQueryEngine({("GB/T", 1234, 2020): "标准甲"})
 
     first = backfill_missing_names(db, query_engine=engine, limit=5, batch_interval=0)
     second = backfill_missing_names(db, query_engine=engine, limit=5, batch_interval=0)
@@ -223,7 +262,7 @@ def test_second_run_does_not_reprocess_filled_rows() -> None:
 
 def test_single_row_query_exception_does_not_abort_batch() -> None:
     db = _FakeDB(["GB/T 1234-2020", "GB/T 5678-2020"])
-    engine = _FakeQueryEngine({("GBT", 5678, 2020): "标准乙"}, fail_numbers={1234})
+    engine = _FakeQueryEngine({("GB/T", 5678, 2020): "标准乙"}, fail_numbers={1234})
 
     result = backfill_missing_names(db, query_engine=engine, limit=5, batch_interval=0)
 

@@ -384,3 +384,13 @@
 > （`pip install -e .` / onefile 构建 / PYZ 断言 / selfcheck / zip 根目录单 exe / onedir 仅调试）、
 > `tests/test_event_spec.py`（注册表只允许函数级懒 import）。
 > 测试文件数变化幅度较大，按 CI 严格模式要求在此登记。
+
+> **2026-12-04 增量（有效性名称回填 found=0 根因修复，fix(core)，v0.262.0）**：新增 **3 个测试文件 / 23 例**——
+> `tests/unit/core/test_l2_query_item.py`（14 例：L2 条目 helper 契约 + `_check_l2` mock 捕获入参）、
+> `tests/test_docker_name_backfill_trigger.py`（4 例：手动触发委托 `trigger="manual"` / 单飞 /
+> 异常释放锁 / 空闲判据）、`tests/test_api_validity_name_backfill_run.py`（5 例：admin+CSRF /
+> 非 admin 403 / 缺 CSRF 403 / 无 token 401 / 进行中 `started=false`）。
+> 同批扩写 `tests/unit/core/test_validity_name_backfill.py`（fake 引擎改按 raw_code 命中 +2 例回归：
+> DB35/T 与 TSG Z 前缀、对照 `GBT` 必 missing 的 found=1 用例）。现有 `_check_l2` / 有效性检查 /
+> 回填测试不回归。
+

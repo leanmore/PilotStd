@@ -445,7 +445,7 @@ pilotstd/core/
 │   ├── cache_manager.py       # 版本驱动失效策略缓存
 │   ├── task_history.py / task_status.py
 │   ├── validity_checker.py / _validity_pipeline.py
-│   ├── validity_name_backfill.py  # 静默 L2 名称回填：空名行两阶段轮转取批（v83 未尝试优先 → attempted_at 最久优先重试）→ `query_engine.query_standards` 命中即 `write_std_name`，每条尝试推进 `name_backfill_attempted_at`（只补名，不改状态/不发通知，2026-12-03 v0.261.0 轮转修复）
+│   ├── validity_name_backfill.py  # 静默 L2 名称回填：空名行两阶段轮转取批（v83 未尝试优先 → attempted_at 最久优先重试）→ `query_engine.query_standards` 命中即 `write_std_name`，每条尝试推进 `name_backfill_attempted_at`（只补名，不改状态/不发通知，2026-12-03 v0.261.0 轮转修复）；**v0.262.0 起 L2 条目统一走 `validity_checker_support.build_l2_query_item()`（`raw_code` 优先 + 7 元组，修 found=0）**
 │   ├── file_index.py / _file_index_query.py  # 本地索引与查询；**批次三 B3-d**：缓存命中后**展示名** `std_name` 按回退链 ③决策→②查询→①解析 重算（**纯内存、不回查 DB、无 N+1**），`found_name` 保持「②查询名」语义不变（D5）；**B3-e**：`get_full_info()` 的返回字典显式带入 `final_name`（上游提供时③优先，缺列时 `None` 不影响），并由 `tests/test_file_index_resolved_name.py` 锁定接线
 │   ├── name_resolution.py     # 标准名称「最高可得阶段」回退链：③决策名 `final_name` → ②查询名（standard_info_cache.result_json 的 `standard_name`）→ ①解析名 `std_name`；**对外边界统一全写 `standard_name`，DB 存储列名不动**（2026-10-05 名称解析统一批次一；承接 2026-06-20「名称决策」专项的 `source_name`/`normalized_name`/`final_name` 语义）；**批次三 B3-a 增批量入口 `fetch_resolved_names()`**（固定两次数据查询 + 内存映射 + 超 900 号自动分块，供收藏列表/导出等接口避免 N+1）
 │   ├── file_utils.py / download_utils.py / export_utils.py
@@ -1656,3 +1656,17 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 
 **回滚**：代码回退即可恢复旧选行（新列保留无害、`NULL` 等价「从未尝试」）。**不要删列**：SQLite 旧版本不支持 `DROP COLUMN`，删列需重建表且有数据风险；保留列 + 回退代码是唯一安全回滚方式。
 
+
+## L2 查询入参口径修复（名称回填 found=0，2026-12-04，v0.262.0）
+
+**生产实证（v0.261.0 已部署，schema 83）**：轮转已生效（`name_backfill_attempted_at` 每轮推进、批次变化），但 `validity_name_backfill` 连续多轮 `found=0 / missing=50`，364 条空名不降。抽样验证这些行经**正常查询 API 都能拿到名称**（`GB/T 5293-1999` / `GB/T 3104-1982` / `GB/T 50392-2016` / `GB/T 7724-2008` 等）⇒ 不是网络/站点问题，而是回填调用的**标准号编码传错**。
+
+**根因（代码级）**：`validity_name_backfill._query_standard_name` 与 `ValidityChecker._check_l2` 都传入 `parsed["code"]`（归一化去斜杠值 `GBT`/`NBT`）且只传 6 元组。适配器按 logical_code 拼检索词 ⇒ `GBT 5293-1999` 匹配不到站点上的 `GB/T 5293-1999`；`TSG Z 001-2020` 还会丢 `num_prefix=Z`。对照生产正常查询路径 `manager/scheduled_service.query_by_numbers` 的注释与实现：必须用 `parsed.get("raw_code") or parsed["code"]` 作 logical_code，并传 7 元组 `(raw_code, number, year, "", part, num_prefix, num_suffix)`。
+
+**修复（单一实现）**：`validity_checker_support.build_l2_query_item(parsed)` 成为 `query_engine.query_standards()` 入参的唯一构造点——`raw_code` 优先、缺失/为空回退 `code`；`part` 只透传真 int；`num_prefix`/`num_suffix` 原样透传。`_query_standard_name` 与 `_check_l2` 均改用它，避免两处再次漂移。
+
+**运维即时验证（不必等 6h）**：`POST /api/validity/name-backfill/run`（admin + CSRF）后台单飞跑一轮：`{"started": true, "reason": ""}` 表示已启动；进行中返回 `started=false / reason=already_running`（不并发、不排队）。任务历史 `trigger=manual`，结果看 `succeeded_count`（=found）与摘要「补名」数。也可等下一轮 6h 调度。
+
+**测试**：`tests/unit/core/test_l2_query_item.py`（helper 契约 + `_check_l2` 捕获入参：`("GB/T", 5293, 1999, "", None, "", "")`、TSG Z 前缀、DB35/T、raw_code 缺失/为空回退）；`tests/unit/core/test_validity_name_backfill.py`（回填 found=1 且 `write_std_name` 被调用；对照修复前 `GBT` 必 missing）；`tests/test_docker_name_backfill_trigger.py` 与 `tests/test_api_validity_name_backfill_run.py`（单飞/权限/CSRF）。
+
+**回滚**：回退代码即可；**无 schema 变更**（schema 保持 83），无需数据修复。

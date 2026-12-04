@@ -402,3 +402,21 @@ PKCS#7 **按 32 字节块**填充、解密后校验 `receiveid`（企微为 corp
 - 契约测试：`tests/test_migrate_v83_name_backfill_rotation.py`、
   `tests/unit/core/test_validity_name_backfill_rotation.py`。
 
+
+## 有效性 L2 查询入参口径（名称回填 found=0 修复，2026-12-04，v0.262.0）
+
+v0.261.0 已部署（schema 83）后，名称回填轮转生效但连续多轮 `found=0 / missing=50`：
+`_query_standard_name` 与 `ValidityChecker._check_l2` 传给引擎的 logical_code 是去斜杠的
+`parsed["code"]`（`GBT`/`NBT`）且只有 6 元组，适配器拼出的 `GBT 5293-1999` 匹配不到
+站点写法 `GB/T 5293-1999`；`TSG Z 001-2020` 还丢 `num_prefix`。
+
+- **单一实现**：`validity_checker_support.build_l2_query_item(parsed)` →
+  `(raw_code, number, year, "", part, num_prefix, num_suffix)`；`raw_code` 缺失/为空回退
+  `code`，`part` 只透传真 int，`num_prefix/num_suffix` 原样透传。
+- **调用点**：`validity_name_backfill._query_standard_name` 与 `ValidityChecker._check_l2`
+  都用它，口径对齐生产正常查询 `manager/scheduled_service.query_by_numbers`。
+- **影响面**：名称回填补名（found）与有效性 L2 命中率（状态判定证据）同时受益；不改 schema。
+- **运维验证**：`POST /api/validity/name-backfill/run`（admin + CSRF）后台单飞立即跑一轮
+  （任务历史 `trigger=manual`）；或等下一轮 6h，判据 `succeeded_count>0` / 摘要「补名」数上升。
+- 契约测试：`tests/unit/core/test_l2_query_item.py`、
+  `tests/unit/core/test_validity_name_backfill.py`、`tests/test_api_validity_name_backfill_run.py`。

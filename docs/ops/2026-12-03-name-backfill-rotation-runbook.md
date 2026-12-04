@@ -1,8 +1,32 @@
 # 有效性名称回填轮转上线与运维（v0.261.0 / 迁移 v83）
 
-> 状态：**代码待发布**（本地分支 `fix/name-backfill-rotation`，未建 PR、未合并、未部署）。
-> 依据：生产 `task_execution_history` 实证 2026-12-03（v0.259.0）。
+> 状态：v0.261.0 轮转修复已发布；**v0.262.0 found=0 根因修复在本分支（未建 PR/未合并/未部署）**。
+> 依据：生产 `task_execution_history` 实证 2026-12-03（v0.259.0）与 2026-12-04（v0.261.0 轮转生效但 found=0）。
 > 相关：实施记录 `../onboarding/27-implementation-log.md`、排障手册 `../onboarding/29-ops-troubleshooting-guide.md` §五。
+
+
+### v0.262.0 追加：found=0 根因修复（2026-12-04）
+
+**生产实证（v0.261.0，schema 83）**：轮转已生效（`name_backfill_attempted_at` 推进 150 行、每轮换批），
+但 `validity_name_backfill` 连续多轮 `found=0 / missing=50`。抽样标准号经正常查询 API 均可 matched
+⇒ 不是网络/站点问题，是回填的**标准号编码传错**：传 `parsed["code"]`（去斜杠 `GBT`）+ 6 元组，
+适配器拼 `GBT 5293-1999` 匹配不到站点 `GB/T 5293-1999`。
+
+**修复**：`validity_checker_support.build_l2_query_item(parsed)` 统一构造 7 元组
+`(raw_code, number, year, "", part, num_prefix, num_suffix)`（`raw_code` 优先、缺失回退 `code`），
+`_query_standard_name` 与 `ValidityChecker._check_l2` 共用；无 schema 变更（保持 83）。
+详见 `../onboarding/26-fix-dossiers.md` D-20 / `../onboarding/27-implementation-log.md` v0.262.0 节。
+
+**验证方式（二选一）**：
+
+1. **立即触发（推荐，不必等 6h）**：
+   `curl -X POST http://<host>:9028/api/validity/name-backfill/run`（带 admin 会话 cookie 与
+   `X-CSRF-Token` 请求头）→ `{"started": true, "reason": ""}` 表示后台已启动；随后看任务历史
+   `task_name='validity_name_backfill' AND trigger='manual'` 的 `succeeded_count`（=found）与摘要；
+   若上一轮仍在跑返回 `{"started": false, "reason": "already_running"}`（不并发）。
+2. **等下一轮（≤6h）**：任务历史 `succeeded_count>0`、摘要「补名」数上升、`remaining` 不再卡在 364。
+
+> 修复判据不是「轮转变快」，而是**补名数恢复 >0**：`succeeded_count=found`，`skipped_count=missing`。
 
 ## 1. 修复的问题
 

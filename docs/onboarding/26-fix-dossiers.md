@@ -876,3 +876,32 @@ PRAGMA 失败）、`tests/unit/core/test_validity_name_backfill_rotation.py`（1
 **不要删列**：SQLite 旧版本不支持 `DROP COLUMN`，删列需重建表且有数据风险。回退后若需止血，
 把 `validity.name_backfill_enabled` 置 `false`。
 
+
+## D-20 名称回填 found=0（L2 入参编码错误，v0.262.0，2026-12-04）
+
+**来源**：生产 v0.261.0（schema 83）`task_execution_history` 实证——轮转已生效
+（`name_backfill_attempted_at` 已推进 150 行、每轮换批），但连续多轮 `found=0 / missing=50`，
+364 条空名不降。抽样：`GB/T 5293-1999`、`GB/T 3104-1982`、`GB/T 50392-2016`、`GB/T 7724-2008`
+经正常查询 API 都能拿到名称 ⇒ 排除网络/站点。
+**范围**：`pilotstd/core/validity_checker_support.py`（公共 helper）、
+`pilotstd/core/validity_name_backfill.py`、`pilotstd/core/validity_checker.py`；
+`docker/name_backfill_trigger.py`（新模块，手动触发）、`docker/scheduler.py`（`trigger` 参数透传）、
+`docker/api/validity.py`（`POST /api/validity/name-backfill/run`）。无 schema 变更。
+
+| # | 现象（用户可见） | 根因（证据） | 修法 |
+|---|---|---|---|
+| 1 | 回填连续多轮 `found=0 / missing=50`，空名数不降 | `_query_standard_name` 传 `parsed["code"]`（`GBT`）+ 6 元组；适配器拼 `GBT 5293-1999` 匹配不到站点 `GB/T 5293-1999`。对照 `manager/scheduled_service.query_by_numbers` 注释/实现：必须 `raw_code` + 7 元组 | 抽 `build_l2_query_item(parsed)`（`raw_code` 优先、缺失回退 `code`；7 元组带 part/prefix/suffix）；回填改用它 |
+| 2 | 有效性 L2 校验命中率被同一编码缺陷压低（状态判定证据变少） | `ValidityChecker._check_l2` 同款 `parsed["code"]` + 6 元组（同类缺陷） | `_check_l2` 改用同一 helper（同类复核） |
+| 3 | 部署后要等 6h 才能验证 found 是否恢复 | 只有定时任务入口 | 新增 `docker/name_backfill_trigger.py`（后台单飞）+ `POST /api/validity/name-backfill/run`（admin + CSRF，进行中 `started=false`）；台账触发方式记 `manual` |
+
+**同类复核**：全仓 `query_standards([(` 手写元组点——`manager/scheduled_service.query_by_numbers`
+（生产正常查询，已是 raw_code + 7 元组）、`validity_checker._check_l2`、`validity_name_backfill._query_standard_name`；
+其余适配器 `query_standards(standard_number: str)` 是站点级实现，不涉及该元组口径。修复后 core 内
+不再有手写 6 元组调用点。
+
+**回归**：`tests/unit/core/test_l2_query_item.py`（helper 契约 + `_check_l2` 捕获入参）、
+`tests/unit/core/test_validity_name_backfill.py`（raw_code 命中 found=1；对照 `GBT` 必 missing）、
+`tests/test_docker_name_backfill_trigger.py`（单飞/异常释放锁）、
+`tests/test_api_validity_name_backfill_run.py`（admin/CSRF/401/403/进行中 started=false）。
+
+**回滚**：回退代码即可（无 schema 变更、无数据修复）；手动触发 API 一并消失，定时任务恢复旧行为。

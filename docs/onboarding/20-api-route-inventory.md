@@ -1,6 +1,6 @@
 # 20 · API 路由全量清单
 
-> 来源：`docker/api/` 扫描，2026-11-07；路由清单为旧快照（新增端点未逐条回填）。当前两个自动校验口径：G-052 **153 个唯一 `/api` 路径**；`audit_api_matrix` **170 个 route×method 对**；本文旧快照（含非 `/api`/方法对，不参与门禁）。按模块排序。
+> 来源：`docker/api/` 扫描，2026-11-07；路由清单为旧快照（新增端点未逐条回填）。当前两个自动校验口径：G-052 **154 个唯一 `/api` 路径**；`audit_api_matrix` **171 个 route×method 对**；本文旧快照（含非 `/api`/方法对，不参与门禁）。按模块排序。
 
 | # | 模块 | 方法 | 路径 |
 |---|---|---|---|
@@ -132,12 +132,13 @@
 | 126 | `validity.py` | POST | `/api/validity/run` |
 | 127 | `validity.py` | GET | `/api/validity/history` |
 | 128 | `validity.py` | POST | `/api/validity/enqueue` |
-| 129 | `wechat_ip.py` | GET | `/api/wechat-ip/config` |
-| 130 | `wechat_ip.py` | PUT | `/api/wechat-ip/config` |
-| 131 | `wechat_ip.py` | POST | `/api/wechat-ip/check` |
-| 132 | `wechat_ip.py` | GET | `/api/wechat-ip/status` |
-| 133 | `tasks.py` | POST | `/api/tasks/runs/{run_id}/stop` |
-| 134 | `tasks.py` | POST | `/api/tasks/runs/{run_id}/resume` |
+| 129 | `validity.py` | POST | `/api/validity/name-backfill/run` |
+| 130 | `wechat_ip.py` | GET | `/api/wechat-ip/config` |
+| 131 | `wechat_ip.py` | PUT | `/api/wechat-ip/config` |
+| 132 | `wechat_ip.py` | POST | `/api/wechat-ip/check` |
+| 133 | `wechat_ip.py` | GET | `/api/wechat-ip/status` |
+| 134 | `tasks.py` | POST | `/api/tasks/runs/{run_id}/stop` |
+| 135 | `tasks.py` | POST | `/api/tasks/runs/{run_id}/resume` |
 
 ## 说明
 

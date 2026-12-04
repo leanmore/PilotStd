@@ -1,4 +1,62 @@
 # CHANGELOG
+## v0.262.0 (2026-12-04)
+
+修复有效性名称回填的 **found=0 根因**：v0.261.0 已部署（schema 83）后轮转生效
+（`name_backfill_attempted_at` 正常推进、每轮换批），但 `validity_name_backfill` 连续多轮
+`found=0 / missing=50`，364 条空名不降。抽样验证 `GB/T 5293-1999`、`GB/T 3104-1982`、
+`GB/T 50392-2016`、`GB/T 7724-2008` 等标准号**经正常查询 API 都能拿到名称**，
+说明不是网络/站点问题，而是回填调用 `query_engine.query_standards()` 时**标准号编码传错**：
+传了 `parse_std_number` 归一化去斜杠的 `code`（`GBT`/`NBT`）且只有 6 元组，适配器拼出的
+检索词 `GBT 5293-1999` 匹配不到站点上的 `GB/T 5293-1999`；`TSG Z 001-2020` 还会丢
+`num_prefix=Z`。生产正常查询路径 `manager/scheduled_service.query_by_numbers` 的注释与实现
+早已明确必须用 `parsed.get("raw_code") or parsed["code"]` 作 logical_code 并传 7 元组。
+
+### Fixed
+- **fix(core) L2 查询入参唯一实现**：新增
+  `pilotstd/core/validity_checker_support.build_l2_query_item(parsed)` →
+  `(logical_code, number, year, "", part, num_prefix, num_suffix)`；`raw_code` 优先、
+  缺失/为空回退 `code`；`part` 只透传真 int；`num_prefix/num_suffix` 原样透传。
+- **fix(core) 名称回填改用 raw_code + 7 元组**：
+  `pilotstd/core/validity_name_backfill._query_standard_name` 改调 helper，
+  不再手写 `(parsed["code"], ..., None, "")`；`GB/T`/`DB35/T` 保留斜杠、TSG 系列保留前缀。
+- **fix(core) 有效性 L2 校验同款修复（同类复核）**：
+  `pilotstd/core/validity_checker.ValidityChecker._check_l2` 改用同一 helper，
+  避免有效性状态判定侧的 L2 命中率被同一编码缺陷压低。
+- **feat(docker) 运维即时验证入口**：新增 `docker/name_backfill_trigger.py`
+  （后台线程 + 进程内单飞锁；进行中返回 `{"started": false, "reason": "already_running"}`，
+  不并发不排队；异常只记日志）；`docker/scheduler.py::_backfill_validity_names` 增 `trigger`
+  参数（默认 `cron`，手动入口传 `manual`，任务历史可区分）；
+  `docker/api/validity.py` 新增 `POST /api/validity/name-backfill/run`
+  （admin + CSRF + `response_model`），部署后不必等默认 6h 下一轮。
+
+### Tests
+- 新增 `tests/unit/core/test_l2_query_item.py`（14 例）：helper 契约（`GB/T`/`GB/T 1.1`/
+  `DB35/T`/`TSG Z`/无斜杠代号/`raw_code` 缺失、空、None/part 非 int）+ `_check_l2` mock
+  捕获入参 `("GB/T", 5293, 1999, "", None, "", "")` 等 + L2 名称回传不回归。
+- 更新 `tests/unit/core/test_validity_name_backfill.py`：fake 查询引擎按 raw_code 命中；
+  新增 DB35/T 与 TSG Z 前缀用例、以及「对照修复前 `GBT` 必 missing」回归用例（found=1 且
+  `write_std_name` 被调用）。
+- 新增 `tests/test_docker_name_backfill_trigger.py`（4 例：委托 `trigger="manual"`、单飞
+  `already_running`、后台异常吞掉且释放锁、空闲判据）与
+  `tests/test_api_validity_name_backfill_run.py`（5 例：admin 触发、非 admin 403、缺 CSRF 403、
+  无 token 401、进行中 `started=false`）。
+- 现有 `_check_l2` / 有效性检查 / 回填测试不回归（`tests/test_validity_checker*.py`、
+  `tests/test_validity_l1_l2.py`、`tests/unit/core/test_validity_checker.py` 等全绿）。
+
+### Docs
+- `docs/architecture/modules/core.md`（L2 入参口径修复 + 模块树标注）、`docs/architecture.md`；
+  `docs/onboarding/08-known-boundaries.md`（边界 36 + 详述）、`26-fix-dossiers.md`（D-20）、
+  `27-implementation-log.md`（v0.262.0 节）、`29-ops-troubleshooting-guide.md` §五、
+  `docs/ops/2026-12-03-name-backfill-rotation-runbook.md`（found=0 根因与验证方式）。
+- API 清单同步：`20-api-route-inventory.md`（新行）、`03-architecture.md` / `19-web-win-inventory.md`
+  计数 153→154、route×method 170→171（G-052 docs drift）。
+- `VERSION` / `pilotstd/__init__.py`：0.261.0 → 0.262.0；**无 schema 变更**（保持 83）。
+
+### Rollback
+- 回退代码即可：无 schema 变更、无数据修复；回退后回填恢复旧入参（found=0 旧行为），数据不损坏。
+- 止血可置 `validity.name_backfill_enabled=false`（不影响有效性检查与已补名称）。
+- 部署验证判据：任务历史 `succeeded_count>0`（=found）或手动触发后摘要「补名」数上升、`remaining` 下降。
+
 ## v0.261.0 (2026-12-03)
 
 修复有效性名称回填的**队头饥饿**：v0.259.0 生产 `task_execution_history` 中

@@ -203,6 +203,12 @@ curl -s -b cookies.txt -X POST -H "X-CSRF-Token: $CSRF" \
 **背景**：`standard_validity.std_name` 为空的行（四源均无名称）由 Docker 调度器每 6h 静默跑一轮
 L2 实时查询补齐。只补名、不改状态、不发通知；抓不到保留「（名称未获取）」。
 
+**found=0 根因（v0.262.0 起已修）**：v0.261.0 轮转生效后若仍连续多轮「补名 0 / 无名称 50」，
+先怀疑 **L2 入参编码**：`_query_standard_name`/`_check_l2` 必须传 `raw_code`（`GB/T`）而非去斜杠
+`code`（`GBT`），且必须 7 元组（带 `part/num_prefix/num_suffix`）；`GBT 5293-1999` 匹配不到站点
+`GB/T 5293-1999`，`TSG Z 001-2020` 还会丢 `Z`。判据：同一标准号经正常查询 API matched 但回填 missing
+⇒ 是编码口径问题。详见 `08-known-boundaries.md` 第 36 条。
+
 **轮转（v0.261.0 / 迁移 v83 起）**：历史缺陷是「只有查到名称才出队」——队头 50 条查不到名称
 的旧行每轮重复处理、耗时约 7 分钟，其余空名行永远轮不到。现在每行**尝试后即写
 `standard_validity.name_backfill_attempted_at`**，选行先取「从未尝试」的行，全部试过一轮后才
@@ -249,13 +255,21 @@ docker exec <container> sh -lc "sqlite3 -readonly /app/data/pilotstd.db \
      FROM standard_validity WHERE COALESCE(std_name,'')='';\""
 ```
 
-**手动触发一轮**（先 dry-run 看命中率，再真跑；均在容器内只读/仅补名）：
+**手动触发一轮**（v0.262.0 起优先用 API，立即在后台跑一轮、不必等 6h；均在容器内只读/仅补名）：
 
 ```bash
-# ① 只看命中率（不写库，也不推进 attempted_at）
+# ① API（admin 会话 cookie + X-CSRF-Token）：返回 {"started": true, "reason": ""}
+curl -X POST http://<host>:9028/api/validity/name-backfill/run \
+  -H "Cookie: token=<jwt>; csrf_token=<csrf>" -H "X-CSRF-Token: <csrf>"
+# 已有一轮在跑：{"started": false, "reason": "already_running"}（单飞，不并发不排队）
+# 结果看任务历史 trigger='manual' 的 succeeded_count（=found）与摘要「补名」数
+```
+
+```bash
+# ② 容器内直调 dry-run：只看命中率（不写库，也不推进 attempted_at）
 docker exec <container> python -c "from docker.scheduler import _get_db; from docker.manager import get_manager; from pilotstd.core.validity_name_backfill import backfill_missing_names as b; m=get_manager(); print(b(_get_db(), query_engine=m.query_engine, limit=20, dry_run=True))"
 
-# ② 真跑一轮（写空名行 + 推进 attempted_at，只填空不覆盖）
+# ③ 容器内真跑一轮（写空名行 + 推进 attempted_at，只填空不覆盖）
 docker exec <container> python -c "from docker.scheduler import _get_db; from docker.manager import get_manager; from pilotstd.core.validity_name_backfill import backfill_missing_names as b; m=get_manager(); print(b(_get_db(), query_engine=m.query_engine, limit=20))"
 ```
 
