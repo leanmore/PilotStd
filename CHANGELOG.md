@@ -1,4 +1,50 @@
 # CHANGELOG
+## v0.264.0 (2026-12-04)
+
+Win 便携版「路径 + 网络/时间配置 + 配置来源」三类硬编码收口（审计：
+`docs/plans/2026-12-04-win-hardcoded-data-analysis.md`）。不改造更新器、不改 `SUPERUSER`
+默认值语义、不碰主题/令牌/Web 前端。
+
+### Fixed
+- **fix(ui) 启动下载目录写进 exe 目录**：`pilotstd/ui/main_window/parts/_run_main.py`
+  预创建目录由 `os.path.dirname(sys.executable)/downloads` 改为
+  `host_paths.current().data_dir/downloads`（`StoragePathsPort` 唯一口径）；onefile 下
+  exe 放在 U 盘/只读目录不再 `PermissionError`，且与数据目录回退语义一致；创建失败只
+  `logger.warning` 并继续启动。新增 `_ensure_downloads_dir()` 契约测试（只读 exe 模拟 /
+  `makedirs` 抛 `PermissionError` / 未注入路径端口降级）。
+- **fix(core) 网络探测参数硬编码**：新增 `pilotstd/platform/network_probe_config.py`
+  （`ProbeSettings` + 目标/超时/间隔解析，非法/空回退默认并 WARNING、目标去重、间隔
+  低于 1s 夹紧）；`FACTORY_DEFAULTS` 新增 `network.probe_targets` /
+  `network.probe_timeout_seconds` / `network.probe_interval_seconds`，**默认值与改造前
+  硬编码逐字一致**（`223.5.5.5:443`、`1.1.1.1:443`、1.5s、5.0s）。企业网封闭 443 时
+  用户改内网可达 `host:port` 即可恢复准确探测。
+- **fix(ui) UI 首探/retry drain 魔数**：新增 `pilotstd/ui/timing.py` 集中
+  `FIRST_NETWORK_PROBE_DELAY_MS` / `RETRY_DRAIN_INTERVAL_MS` 等；`_network_ops` 周期探测
+  间隔改跟 `network.probe_interval_seconds`，`retry_drain` 常量为显式再导出。
+- **fix(platform) onefile 下 `.env` 不生效**：`main.py` 删除模块级
+  `load_dotenv(dirname(__file__)/.env)`（onefile 下 `__file__` 在 `_MEIPASS`），改为
+  `_bootstrap_paths_and_env()`：路径解析后从 `path_set.config_dir/.env` 加载
+  （便携态 `exe 同级/config/.env`）；系统环境变量优先级最高；缺失静默、读取失败 WARNING；
+  开发态保留仓库根 `.env` 回退，便携态不再读 `_MEIPASS`/exe 同级旧位置。
+
+### Docs
+- `docs/architecture/modules/ui.md`（下载目录/探测配置/`.env` 接线）、
+  `docs/architecture/modules/core.md`（新增配置键）、`docs/architecture.md`（便携运行时
+  配置来源）、`docs/configuration/README.md`（探测键 + `.env` 来源）、
+  `docs/onboarding/08-known-boundaries.md`、`27-implementation-log.md`、`docs/index.md`；
+  新增运行手册 `docs/ops/2026-12-04-win-portable-config-runbook.md`（企业网误判离线排查、
+  改探测目标/超时、`.env` 优先级、回滚）。
+
+### Tests
+- 新增 `tests/unit/platform/test_network_probe_config.py`（19 例）。
+- 追加 `tests/unit/platform/test_network_state.py`、`tests/gui/test_run_main.py`、
+  `tests/gui/test_network_banner.py`、`tests/test_main_boot_paths.py::TestEnvLoading`。
+
+### Boundaries
+- 自更新仍写 exe 目录（属更新机制约束，Authenticode 签名验证为后续 P3）；
+- 历史下载件可能残留在旧 `exe 同级/downloads`，不自动迁移（运行手册给出手工口径）；
+- 探测参数运行期不热更新（改配置需重启）。
+
 ## v0.263.0 (2026-12-04)
 
 ### Added

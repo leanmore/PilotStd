@@ -182,3 +182,20 @@ def test_banner_unknown_level_has_empty_style(qapp):
         assert banner.styleSheet() == ""
     finally:
         banner.deleteLater()
+
+def test_first_probe_delay_uses_central_constant() -> None:
+    """首探延迟引用 `pilotstd/ui/timing.py` 常量，不再散落魔数（2026-12-04 收口）。"""
+    from pilotstd.ui import timing
+    from pilotstd.ui.main_window.parts import _network_ops
+
+    assert _network_ops.FIRST_NETWORK_PROBE_DELAY_MS == timing.FIRST_NETWORK_PROBE_DELAY_MS
+    assert not hasattr(_network_ops, "_FIRST_PROBE_DELAY_MS")
+
+
+def test_probe_timer_interval_follows_config(window) -> None:
+    """周期探测间隔来自 `network.probe_interval_seconds`（默认 5s）。"""
+    from pilotstd.platform.network_probe_config import probe_settings_from_config
+
+    settings = probe_settings_from_config(window._config)
+    assert settings.interval_seconds == 5.0
+    assert window._network_probe_timer.interval() == int(settings.interval_seconds * 1000)

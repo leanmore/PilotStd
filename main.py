@@ -24,8 +24,49 @@ if not getattr(sys, "frozen", False):
         # NEW-14：`faulthandler` 是开发期诊断特性，失败不致命，但要留痕
         print(f"[warn] faulthandler 启用失败: {e}", file=sys.stderr)
 
-# 加载环境配置文件（优先级：系统环境变量 > 配置文件）
-load_dotenv(os.path.join(os.path.dirname(__file__) or ".", ".env"))
+# 环境配置文件由 `_bootstrap_paths_and_env()` 在路径解析之后加载：
+# 便携版从**解析后的 config 目录**读 `.env`（exe 同级/config/.env 或 data/config/.env），
+# onefile 下 `__file__` 位于 `_MEIPASS`，不能再从那里读；系统环境变量优先级始终最高。
+
+# 仓库根（开发环境 legacy `.env` 回退用；打包后无意义）
+_REPO_ROOT = os.path.dirname(os.path.abspath(__file__)) or "."
+_ENV_FILE_NAME = ".env"
+
+
+def _load_env_file(config_dir: str) -> bool:
+    """从给定目录加载 `.env`（不存在静默跳过；读取失败 WARNING 后继续）。
+
+    优先级契约：`load_dotenv(override=False)` ⇒ **已存在的系统环境变量 > .env**，
+    与改造前模块级 `load_dotenv` 的优先级一致（只换目录来源，不换覆盖语义）。
+    """
+    env_path = os.path.join(config_dir, _ENV_FILE_NAME)
+    if not os.path.isfile(env_path):
+        return False
+    try:
+        load_dotenv(env_path, override=False)
+        return True
+    except Exception as e:  # noqa: BLE001 - 配置加载失败不得阻断启动（缺键在读取侧有默认）
+        print(f"[warn] load env file failed: {env_path}: {e}", file=sys.stderr)
+        return False
+
+
+def _bootstrap_paths_and_env():
+    """解析便携路径（`StoragePathsPort`）后从解析出的 config 目录加载 `.env`。
+
+    顺序不可交换：`.env` 的目录取决于路径解析结果（exe 同级/config 或回退的
+    %APPDATA%/%TEMP%）；先解析再读环境文件，才能让便携配置在 SUPERUSER/日志/
+    配置初始化之前生效。
+
+    开发环境（`source == "dev"`）额外回退到仓库根 `.env`：改造前模块级
+    `load_dotenv(dirname(__file__)/.env)` 读的就是仓库根，保留该行为避免开发者
+    本机环境变量来源突变；**打包态不做任何回退**（onefile 的 `_MEIPASS` 绝不读取）。
+    """
+    from pilotstd.platform.portable_paths import SOURCE_DEV, configure_portable_paths
+
+    path_set = configure_portable_paths()
+    if not _load_env_file(path_set.config_dir) and path_set.source == SOURCE_DEV:
+        _load_env_file(_REPO_ROOT)
+    return path_set
 
 
 def _crash_log_path() -> str:
@@ -130,12 +171,13 @@ def main():
 
         return run_selfcheck(args.report or None)
 
-    from pilotstd.platform.portable_paths import NoWritableDataDir, configure_portable_paths
+    from pilotstd.platform.portable_paths import NoWritableDataDir
 
     # ── 宿主机路径解析（`StoragePathsPort`，V3）──
-    # 必须在日志/配置初始化之前：便携 `exe` 的目录探测结果决定 `config`/`data`/`logs` 位置。
+    # 必须在日志/配置初始化之前：便携 `exe` 的目录探测结果决定 `config`/`data`/`logs` 位置；
+    # `.env` 紧随其后从解析出的 config 目录加载（系统环境变量优先级更高）。
     try:
-        path_set = configure_portable_paths()
+        path_set = _bootstrap_paths_and_env()
     except NoWritableDataDir as e:
         _show_no_writable_dialog(str(e))
         return 1

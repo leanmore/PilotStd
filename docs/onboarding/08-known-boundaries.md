@@ -1317,3 +1317,38 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
   `docs/ops/win-visual-regression-rollback.md`；CI 只能验证 manifest 文本与产物内含，不能替代目视。
 - **视觉回归回滚**：`PILOTSTD_LEGACY_QSS=1` 启用 v0.262.0 手写配色快照（保留一版），
   不改代码即可对比"生成配色 vs 旧配色"；计划 0.264.0 删除。
+
+## Win 便携路径 / 网络探测 / `.env` 来源边界（2026-12-04，v0.264.0，B 战役收口）
+
+> 审计：`docs/plans/2026-12-04-win-hardcoded-data-analysis.md`；运行手册：
+> `docs/ops/2026-12-04-win-portable-config-runbook.md`。
+
+- **下载目录只认 data 目录**：启动预创建 `<data_dir>/downloads`（`StoragePathsPort` 解析结果），
+  **禁止**再写 `os.path.dirname(sys.executable)/downloads`（onefile 下是用户放 exe 的目录，
+  U 盘/只读会 `PermissionError`，且与数据目录回退语义分叉）。创建失败只 WARNING、启动继续；
+  冻结态若未注入解析器（默认语义会落到 `_MEIPASS`）明确 WARNING 并放弃预创建。
+  隐藏风险：v0.263.0 及更早版本可能把下载件留在 `exe 同级/downloads`，升级后需人工迁移
+  （本批不自动搬）。
+- **网络探测参数可配、默认不变**：`network.probe_targets`（默认 `223.5.5.5:443`/`1.1.1.1:443`）、
+  `network.probe_timeout_seconds`（1.5）、`network.probe_interval_seconds`（5.0，低于 1s 夹紧）。
+  **非法/空配置回退默认并 WARNING**；企业网封 443 时改探测目标是唯一正确解法（堵端口
+  ⇒ 误判 `offline`，不是“软件坏了”）。服务端不读取这三键。
+- **改探测参数需重启**：网络服务在 `MainWindow._setup_network()` 首次创建时快照配置，
+  运行期不热更新（避免探测参数抖动）；横幅「重试」只清站点失败集合 + 立即探测一次。
+- **`.env` 来源 = 解析后的 config 目录**：便携态 `exe 同级/config/.env`；优先级
+  **系统环境变量 > `.env`**；文件缺失静默、读取失败 WARNING 不阻断。onefile 的
+  `_MEIPASS`/exe 同级旧位置**不再读取**（历史实现 `load_dotenv(dirname(__file__)/.env)`
+  在 onefile 下恒指向 `_MEIPASS`，exe 同级 `.env` 永不生效）。开发态保留仓库根 `.env` 回退。
+- **UI 节奏常量不再散落**：`pilotstd/ui/timing.py` 集中首探延迟/retry drain 周期等
+  （`FIRST_NETWORK_PROBE_DELAY_MS=1500`、`RETRY_DRAIN_INTERVAL_MS=60000`）；探测本身
+  （目标/超时/周期）是用户配置项，UI 启动让路属内部调度，不暴露成配置。
+- **自更新仍写 exe 目录（明确不改）**：`ui/workers/update_download.py` 替换 exe 本身，
+  写入位置受更新机制约束；目录不可写已有「换可写目录」提示，Authenticode 签名验证为后续 P3。
+  `SUPERUSER` 默认 `superadmin`（server 模式）语义本批未改。
+- **同类复核（`pilotstd/ui/**` 内 `sys.executable|__file__|_MEIPASS`）**：数据路径仅
+  `_run_main.py` 1 处（已修）；资源路径 `_theme_ops.py` 2 处（assets，允许 `_MEIPASS`）；
+  更新器 `update_download.py` 1 处（属更新机制，文档标注）；其余命中为 `frozenset`/
+  `is_frozen()` 判定，不涉及路径推导。
+- **守护**：`tests/gui/test_run_main.py::TestEnsureDownloadsDir`、
+  `tests/unit/platform/test_network_probe_config.py`、`tests/unit/platform/test_network_state.py`、
+  `tests/gui/test_network_banner.py`、`tests/test_main_boot_paths.py::TestEnvLoading`。

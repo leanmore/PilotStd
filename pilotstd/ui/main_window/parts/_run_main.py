@@ -9,6 +9,49 @@ import sys
 from PyQt6.QtCore import QMessageLogContext, QTimer, QtMsgType, qInstallMessageHandler
 from PyQt6.QtWidgets import QApplication
 
+logger = logging.getLogger(__name__)
+
+# 数据目录下的下载目录名（唯一口径：`data_dir/downloads`）
+DOWNLOAD_DIR_NAME = "downloads"
+
+
+def _ensure_downloads_dir() -> str | None:
+    """预创建下载目录：解析后的**数据目录**下 `downloads/`，绝不写 exe 目录。
+
+    背景（2026-12-04，v0.264.0）：旧实现写 `os.path.dirname(sys.executable)/downloads`
+    ——onefile 下这是用户放 exe 的目录，U 盘/只读目录会 `PermissionError`，且与
+    `StoragePathsPort` 的数据目录语义不一致（exe 同级数据目录只读时会回退到
+    `%APPDATA%`/`%TEMP%`，下载目录却仍留在原 exe 目录）。
+
+    契约：
+    - 路径 = `pilotstd.core.config.host_paths.current().data_dir`/`downloads`；
+    - 创建失败**只记 WARNING 并继续**（下载引擎会按需再建；启动不得被目录权限阻断）；
+    - 未注入解析器：非冻结（开发）按默认语义（仓库 `data/`）创建；**冻结态未注入**则
+      WARNING 并放弃预创建（默认语义会落到只读/临时的 `_MEIPASS`，不写包内目录）。
+
+    Returns
+    -------
+    str | None
+        创建成功返回目录路径；失败返回 None（调用方无需处理）。
+    """
+    from pilotstd.core.config import host_paths
+    from pilotstd.core.frozen import is_frozen
+
+    if is_frozen() and not host_paths.is_configured():
+        # 冻结态未注入解析器：默认语义会落到 `_MEIPASS`（只读/临时包内）而不是用户数据区，
+        # 明确 WARNING 并放弃预创建（下载引擎会按需在真实数据目录创建）。
+        logger.warning("host paths not configured in frozen app; skip downloads dir pre-create")
+        return None
+    try:
+        data_dir = host_paths.current().data_dir
+        dl_dir = os.path.join(data_dir, DOWNLOAD_DIR_NAME)
+        os.makedirs(dl_dir, exist_ok=True)
+        return dl_dir
+    except OSError as exc:
+        # 目录创建失败不阻断启动：下载链路自身会给出可见失败原因
+        logger.warning("pre-create downloads dir failed (startup continues): %s", exc)
+        return None
+
 
 def run(guard: object = None) -> None:
     """启动 GUI 应用。
@@ -53,10 +96,9 @@ def run(guard: object = None) -> None:
     cfg = ConfigManager()
     prj = ProjectManager()
 
-    # 模式下预创建下载目录
+    # 模式下预创建下载目录（解析后的 data 目录；失败只 WARNING，不阻断启动）
     if is_frozen():
-        dl_dir = os.path.join(os.path.dirname(sys.executable), "downloads")
-        os.makedirs(dl_dir, exist_ok=True)
+        _ensure_downloads_dir()
 
     window = MainWindow(cfg, prj)
     window._apply_theme()
