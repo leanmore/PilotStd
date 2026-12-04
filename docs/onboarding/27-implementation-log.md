@@ -3033,3 +3033,73 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
   `defaults.py`（探测参数）/ `main.py`（`.env`）/ `timing.py` + `_network_ops.py` +
   `retry_drain.py`（常量）；**无 schema 变更、无数据迁移**，回退后旧配置键残留在
   `config.json` 也不被读取（未知键忽略）。
+
+## 2026-12-04 查询适配器能力书 v3（`feat(config)`，v0.266.0，分支 `feat/adapter-capability-book-v3`）
+
+### 已查阅
+
+- `docs/onboarding/08-known-boundaries.md`（能力书边界：本批新增 §站点能力书边界）、
+  `docs/onboarding/15-query-adapter-matrix.md`（旧画像矩阵，明确降级为历史快照）、
+  `docs/governance/gates.md`（G-058 门禁形态 / 三级联动）、
+  `docs/reference/adapter-development.md`、`docs/architecture/modules/query.md`
+- 代码取证：`pilotstd/query/adapters/registry.py`（24 站）、`base.py`（supports_replaces_detail）、
+  `site_config/_profiles.py|_sites.py`（配额/限流）、各适配器源码（认证/超时/下载/名称检索）、
+  `pilotstd/download/capability_service.py`（下载出口只有 openstd）、
+  `pilotstd/query/aggregation.py`（聚合 keyword_sites 白名单）、
+  `pilotstd/query/routing/router_v2.py`（L3 仅全综合站）、
+  `pilotstd/platform/aggregate_factory.py` + `docker/api/query_aggregate.py`（两个读取方）
+
+### 改动
+
+1. **能力书 schema 3.0**（`config/site_capabilities.yaml`）：24 站全部扩展到 v3 必填字段——
+   `capabilities.query_modes`（number/name/aggregate）、`supports_replaces_detail`（逐站取自
+   `ALL_ADAPTERS` 类属性）、`supports_download`、`supported_code_systems`、`auth`、`name_search`；
+   `constraints.rate_limit`（来自 site_config 画像：间隔/日限/单轮上限/冷却）、`concurrency`、
+   `timeout_seconds`（适配器请求超时）、`anti_crawl`；`status.measurement_status/measured_at/sample_size`。
+   所有未实测值写 `unknown`（`measured_at=null`/`sample_size=0`），notes 加「待实测」标记。
+   **v2 旧字段原值零改动**（分类/类型/行业/可靠性/province/batch_limit/hit_rate 逐项校验）。
+2. **门禁 G-059**：`scripts/check_site_capabilities.py` —— schema 3.x、站点集 == `ALL_ADAPTERS`
+   （24/24，缺/多/重复/未知均阻断）、v3 必填字段齐全、`supports_replaces_detail` 逐站等于
+   适配器类属性、枚举/类型/`supported_code_systems` 覆盖、`measured` 三要素一致；
+   接入 `check_all.sh --fast` 与 CI `repo-compliance`。**实现为纯 AST 静态读取**（不 import
+   pilotstd/adapter/网络库；PR #155 `repo-compliance` 无 httpx 假红后修复，gates.md v2.75）。
+3. **门禁 G-060 + 文档单一来源**：`scripts/gen_adapter_capability_doc.py` 从 YAML 生成
+   `docs/reference/adapter-capabilities.md`（24 行矩阵 + unknown 分布/名称检索差距统计 + 备注表），
+   `--check` 逐字节校验（禁止手改）；接入 `--fast` 与 CI。
+4. **实测计划（非门禁）**：`scripts/ops/measure_adapter_capabilities.py`（默认离线打印
+   24 站 × 3 号码 + 1 名称计划；`--live` 人工执行）+ `docs/plans/2026-12-04-adapter-capability-measurement.md`
+   （样本表/判据/回填流程）；本批**未联网执行**。
+5. **文档同批**：`docs/reference/implementation-digest.md`「21 个生产站点」→ 24（引用生成矩阵）；
+   `docs/architecture/modules/query.md` 适配器计数 22→25（补 api_webstore/asme/cqis 三行、按实测
+   重算行数）+ 新增「站点能力书 v3」节；`docs/reference/adapter-development.md` 新增第 5 步与
+   §5.1 能力书登记；`docs/onboarding/08` 新增能力书边界；`docs/onboarding/15` 标注为历史快照；
+   `pilotstd/query/health_probe.py` docstring 21→21/24 口径；`gates.md`/`governance/README.md`
+   三级联动登记 G-059/G-060。
+6. **版本**：VERSION / `pilotstd/__init__.py` / CHANGELOG → **0.266.0**。
+
+### 验证
+
+- `python scripts/check_site_capabilities.py` → PASS（24/24 站对齐，schema 3.0；AST 静态读取）。
+- `python scripts/gen_adapter_capability_doc.py --check` → PASS（逐字节一致；两次生成一致）。
+- 无依赖回归：`python -c "import sys,runpy;sys.modules['httpx']=None;sys.modules['requests']=None;`
+  `sys.modules['pilotstd']=None;runpy.run_path('scripts/check_site_capabilities.py',run_name='__main__')"`
+  → exit 0 + `[PASS] ...（AST 静态读取）`；G-060 同法 exit 0（复刻 `repo-compliance` 无 httpx 环境）。
+- 新增测试：`tests/test_check_site_capabilities.py`（36 例：正例 + 缺/多站点/缺字段/类属性不一致/
+  schema 错/枚举错/测量一致性/exit 2 + 临时源码树 AST 解析 6 例 + 阻断 httpx/requests/pilotstd
+  后仍 exit 0 与「源码无 heavy import」回归）、`tests/test_check_adapter_capability_doc.py`
+  （11 例：同步/幂等/漂移/缺失/exit 2）、`tests/test_adapter_capabilities_v3_compat.py`（17 例：
+  旧字段值不变、路由链不变、剥离 v3 字段的 v2 快照可加载、Win aggregate_factory 与
+  docker 聚合端点装配正常）。
+- 既有旧读取方回归：`tests/test_router_v2.py`、`tests/test_router_province.py`、
+  `tests/test_adapter_site_conformance.py`、`tests/gui/test_aggregate_factory.py` 全绿（69 例）。
+- 全量门禁：`bash scripts/check_all.sh --fast --guards --local`（见提交前实测记录）；
+  后端相关测试 + ruff/mypy 见同批输出。
+
+### 遗留风险
+
+- 21/24 站 `anti_crawl`、14/24 站 `supports_download`、全部 `measurement_status` 仍为 `unknown`：
+  只能实测回填，计划已出但本批不联网；`rate_limit` 是画像值不是实测 QPS。
+- 名称查询路由缺口（18 站适配器支持 vs 仅 njbz365 可达）只登记不改路由，属后续路由改进项。
+- `health_probe.py` 固定探针仍只覆盖 21/24 站（cqis/api_webstore/asme 未纳入），本批只修正
+  docstring 口径，未改探针清单。
+- 能力书 712 行（v2 386 行）：字段显式化必然变长；生成文档把人工阅读面收敛到 91 行矩阵。

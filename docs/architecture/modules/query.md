@@ -5,9 +5,9 @@
 | 模块路径 | `pilotstd/query/adapters/` |
 | G-031 映射 | `pilotstd/query/adapters/` |
 | 核心类 | `BaseAdapter` (ABC) |
-| 适配器数 | 22（21 生产 + 1 Mock），非空行合计 **3,256** |
-| 文件数 | 27 个 `.py`（22 个适配器 + 5 个基础设施文件，后者非空行 619） |
-| 总行数 | **3,875** 非空行（= 3,256 + 619；2026-10-25 实测） |
+| 适配器数 | 25（24 生产 + 1 Mock），非空行合计 **3,990** |
+| 文件数 | 30 个 `.py`（25 个适配器 + 5 个基础设施文件，后者非空行 648） |
+| 总行数 | **4,638** 非空行（= 3,990 + 648；2026-12-04 实测） |
 | 状态 | 活跃 |
 
 > **2026-11-14（A-33）**：`pilotstd/query/__init__.py` 删除 20 个 `_get_*_adapter` 懒加载函数——生产 0 调用、唯一消费者是测试自锁，且会绕过 `adapters/registry.py` 单一真相源。**适配器类统一从 `pilotstd/query/adapters/registry.py` 的 `ALL_ADAPTERS` 获取**，不要在本包再加同类 getter（`tests/test_query_init.py` 只保留顶层导出契约）。
@@ -25,33 +25,37 @@
 
 | 适配器 | 类名 | 站点 | 非空行 |
 |--------|------|------|--------|
-| 安徽标准 | `AhbzAdapter` | bzxx.ahbz.org.cn | 157 |
-| 工程建设 | `CCSNAdapter` | www.ccsn.org.cn | 182 |
-| 标准资源网 | `CsresAdapter` | www.csres.com | 255 |
+| 安徽标准 | `AhbzAdapter` | bzxx.ahbz.org.cn | 160 |
+| API Webstore | `ApiWebstoreAdapter` | apiwebstore.org（Coveo POST） | 253 |
+| ASME 商品目录 | `AsmeAdapter` | www.asme.org/api/products | 173 |
+| 工程建设 | `CCSNAdapter` | www.ccsn.org.cn | 194 |
+| 重庆标准 | `CqisAdapter` | db.cqis.cn（仅 HTTP） | 142 |
+| 标准资源网 | `CsresAdapter` | www.csres.com | 262 |
 | 中国标准服务网 | `CSSNAdapter` | www.cssn.net.cn | 116 |
 | 电标备案 | `DbbaAdapter` | dbba.sacinfo.org.cn | 100 |
-| 能源 | `EnergyAdapter` | 114.251.111.103:18080 | 159 |
-| 工标库 | `GongBiaoKuAdapter` | www.gongbiaoku.com | 136 |
-| 河北标准 | `HbbaAdapter` | hbba.sacinfo.org.cn | 165 |
-| 国际标准（经 SAMR） | `IsoGovAdapter` | std.samr.gov.cn | 113 |
-| 计量 | `JJGAdapter` | jjg.spc.org.cn | 128 |
-| 交通 | `JTSTAdapter` | jtst.mot.gov.cn | 149 |
-| 生态环境 | `MEEAdapter` | www.mee.gov.cn | 152 |
-| 工信 | `MIITAdapter` | std.miit.gov.cn | 123 |
+| 能源 | `EnergyAdapter` | 114.251.111.103:18080 | 171 |
+| 工标库 | `GongBiaoKuAdapter` | www.gongbiaoku.com | 137 |
+| 河北标准 | `HbbaAdapter` | hbba.sacinfo.org.cn | 172 |
+| 国际标准（经 SAMR） | `IsoGovAdapter` | std.samr.gov.cn | 116 |
+| 计量 | `JJGAdapter` | jjg.spc.org.cn | 136 |
+| 交通 | `JTSTAdapter` | jtst.mot.gov.cn | 154 |
+| 生态环境 | `MEEAdapter` | www.mee.gov.cn | 157 |
+| 工信 | `MIITAdapter` | std.miit.gov.cn | 126 |
 | Mock | `MockQueryAdapter` | —（mock/测试专用） | 96 |
-| 文物 | `NCHAAdapter` | bz.ncha.gov.cn:9005 | 150 |
-| 南京标准 | `Njbz365Adapter` | www.njbz365.cn | 149 |
-| 自然资源 | `NRSISAdapter` | www.nrsis.org.cn | 188 |
-| 食品安全国标 | `SPPTAdapter` | sppt.cfsa.net.cn:8086 | 113 |
-| 食品安全地标 | `SPPTLocalAdapter` | sppt.cfsa.net.cn:8087 | 146 |
-| 国家标准 | `StdGovAdapter` | std.samr.gov.cn | 194 |
+| 文物 | `NCHAAdapter` | bz.ncha.gov.cn:9005 | 155 |
+| 南京标准 | `Njbz365Adapter` | www.njbz365.cn | 156 |
+| 自然资源 | `NRSISAdapter` | www.nrsis.org.cn | 197 |
+| 食品安全国标 | `SPPTAdapter` | sppt.cfsa.net.cn:8086 | 121 |
+| 食品安全地标 | `SPPTLocalAdapter` | sppt.cfsa.net.cn:8087 | 152 |
+| 国家标准 | `StdGovAdapter` | std.samr.gov.cn | 204 |
 | 铁路 | `TDPressAdapter` | biaozhun.tdpress.com | 121 |
-| 团体标准 | `TTBZAdapter` | www.ttbz.org.cn | 164 |
+| 团体标准 | `TTBZAdapter` | www.ttbz.org.cn | 219 |
 
-> **行数口径**：非空行（`sum(1 for l in text.splitlines() if l.strip())`）。22 个适配器合计 **3,256**；
-> 5 个基础设施文件（`base` 235、`registry` 68、`_njbz365_session_manager` 240、`_shared_ssl` 31、`__init__` 45）合计 **619**；
-> 目录总计 **3,875** 非空行 / 27 个 `.py`。**2026-10-25（A-14）重算**；顺带修正 `IsoGovAdapter` 站点
-> （旧表误写 iso.org，实际经 std.samr.gov.cn 搜索）。
+> **行数口径**：非空行（`sum(1 for l in text.splitlines() if l.strip())`）。24 个生产适配器合计 **3,894**
+> （另 Mock 96，适配器合计 3,990）；5 个基础设施文件（`base` 247、`registry` 74、
+> `_njbz365_session_manager` 245、`_shared_ssl` 31、`__init__` 51）合计 **648**；
+> 目录总计 **4,638** 非空行 / 30 个 `.py`。**2026-12-04（能力书 v3 lane）重算**，同批修正
+> 「21 站/22 适配器」的旧计数并补 `api_webstore`/`asme`/`cqis` 三行。
 
 > **重算命令**（复算请用同一口径；Git Bash 或 WSL）：
 
@@ -205,7 +209,8 @@ BaseAdapter (ABC)
 
 ## 适配器健康检查（2026-11-17）
 
-- pilotstd/query/health_probe.py：21 站固定探针，站点级适配器走 query_standards，
+- pilotstd/query/health_probe.py：21/24 站固定探针（`cqis`/`api_webstore`/`asme` 三个新站未纳入
+  固定探针，见 `PROBES`/`PROBE_PENDING`），站点级适配器走 query_standards，
   搜索引擎型走 query_with_strategy（与主链同入口）；三态 found/no_result/error + 耗时，
   写结构化日志与 /app/data/health_probe.json。
 - POST /api/adapters/health/run（admin）手动触发；dapter_health 每小时调度。
@@ -856,3 +861,27 @@ Win（同一 `QueryEngine` + 本地回填/扫描）共享本层，改动只在 C
 > 守护：`tests/unit/query/test_engine_alias_retry.py`、`tests/unit/query/test_search_strategy_alias_variants.py`、
 > `tests/unit/core/test_std_code_alias.py`、`tests/unit/core/test_l2_query_candidates.py`、
 > `tests/unit/scan/parser/test_alias_canonical.py`。
+
+## 站点能力书 v3 与能力矩阵（2026-12-04，v0.266.0）
+
+`config/site_capabilities.yaml` 是 v2 路由与聚合搜索的能力事实源，2026-12-04 升 **schema 3.0**：
+
+- **新增字段**（v3 必填，值可 `unknown` 但不许缺省）：`capabilities.query_modes`（number/name/aggregate）、
+  `supports_replaces_detail`、`supports_download`、`supported_code_systems`、`auth`、`name_search`；
+  `constraints.rate_limit`/`concurrency`/`timeout_seconds`/`anti_crawl`；
+  `status.measurement_status`/`measured_at`/`sample_size`。字段逐项语义见 YAML 顶部注释。
+- **向后兼容**：`load_capabilities()` 只读 v2 旧字段（`.get` 容错），路由/配额/聚合行为不变；
+  回归见 `tests/test_adapter_capabilities_v3_compat.py`（17 例，含 Win `aggregate_factory`、
+  `docker/api/query_aggregate` 两个读取方）。
+- **生成矩阵**：24 行能力矩阵由 YAML 生成 → `docs/reference/adapter-capabilities.md`
+  （`scripts/gen_adapter_capability_doc.py`；禁止手改，`--check` 逐字节校验）。
+- **门禁**：G-059 `scripts/check_site_capabilities.py`（站集 24/24 == `ALL_ADAPTERS`、
+  v3 必填字段、`supports_replaces_detail` 逐站等于 `BaseAdapter` 类属性）+
+  G-060 文档同步（均在 `check_all.sh --fast` 与 CI `repo-compliance`）。
+- **v3 暴露的路由缺口**：18 个适配器接受名称/关键词输入（`name_search=true`），但 v2 路由
+  `query_modes.name` 只对「全综合」站（`njbz365`）可达；聚合关键词查询另受
+  `query.aggregate.keyword_sites` 白名单（6 站）约束。该缺口是后续路由改进的输入，
+  当前**不改变** v2 路由行为。
+- **实测计划**：`unknown` 项的测量口径/样本/回填流程见
+  `docs/plans/2026-12-04-adapter-capability-measurement.md`（非门禁工具
+  `scripts/ops/measure_adapter_capabilities.py` 默认零网络）。

@@ -63,9 +63,9 @@
 - 常见：UTF-8（多数）、GBK（老旧政府站）
 - 不要假设 UTF-8
 
-### 5. 新增适配器标准流程（4 步，FIX-20260724-002 生效）
+### 5. 新增适配器标准流程（5 步，FIX-20260724-002 + 能力书 v3）
 
-新增一个查询适配器只需以下 4 步。**系统自动识别，无需修改任何硬编码列表或前端代码。**
+新增一个查询适配器只需以下步骤。**系统自动识别，无需修改任何硬编码列表或前端代码。**
 
 ```
 1. 创建 pilotstd/query/adapters/new_site.py
@@ -84,9 +84,42 @@
    - tests/test_new_site.py（≥7 用例）
    - tests/fixtures/new_site_sample.json
    - scripts/smoke_test_new_site.py
+
+5. 登记能力书 + 生成矩阵 + 过门禁（v3 必填，2026-12-04 起）
+   - pilotstd/query/adapters/registry.py::ALL_ADAPTERS 增加条目（适配器单一事实源）
+   - config/site_capabilities.yaml 增加 site_id 条目：v3 字段逐项填（见 YAML 顶部注释），
+     代码/文档无法确认的能力值一律写 unknown（**v3 必填字段不许缺省**）
+   - capabilities.supports_replaces_detail 必须等于适配器类属性（G-059 逐站校验）
+   - python scripts/check_site_capabilities.py      # G-059：24/24 站集 + 字段 + 类属性一致
+   - python scripts/gen_adapter_capability_doc.py   # G-060：生成 docs/reference/adapter-capabilities.md
 ```
 
 **不再需要**：修改 `docker/api/adapter.py`、前端 `fullName()`、`_ALL_ADAPTER_NAMES`、`target_names` 或任何其他硬编码列表。`/api/adapter/status` 自动纳入新适配器，首页集群卡片自动显示其中文名。
+
+### 5.1 能力书 v3（站点能力单一事实源，2026-12-04 起）
+
+站点能力不写在适配器里，也不写在文档里，全部登记到 `config/site_capabilities.yaml`（schema 3.0）：
+
+| 关注点 | 位置（YAML） | 说明 |
+|---|---|---|
+| 路由前缀/领域/国际 | `capabilities.supported_types/industries/is_international` | v2 旧字段，路由/配额只读这些 |
+| 查询入口 | `capabilities.query_modes` + `name_search` | `query_modes` 是**端到端可达**（路由/聚合）；`name_search` 是**适配器接受名称输入**的代码事实，两者可以不同 |
+| 替代关系补查 | `capabilities.supports_replaces_detail` | 必须等于 `BaseAdapter` 类属性（G-059 逐站断言） |
+| 下载 | `capabilities.supports_download` | `unknown`=适配器未显式声明；下载出口只有 GB→openstd |
+| 站体系/认证 | `capabilities.supported_code_systems` / `auth` | 体系由 `supported_types` 归一化（G-059 校验覆盖）；认证 none/cookie/token/cookie+token/unknown |
+| 限流/超时/反爬 | `constraints.rate_limit` / `timeout_seconds` / `anti_crawl` | 限流取自 `site_config` 画像；反爬 `unknown` 表示未实测 |
+| 实测状态 | `status.measurement_status/measured_at/sample_size` | 未测必须 `unknown`/`null`/`0`，禁止编造命中率 |
+
+- **允许 `unknown`**：它表示「代码/文档无法确认」，不是错误；但字段必须存在（v3 必填）。
+  未知项靠实测回填，计划见 `docs/plans/2026-12-04-adapter-capability-measurement.md`。
+- **生成物**：`docs/reference/adapter-capabilities.md`（24 行矩阵 + 统计口径）由 YAML 生成，
+  禁止手改；改完 YAML 跑 `python scripts/gen_adapter_capability_doc.py`。
+- **门禁**：`python scripts/check_site_capabilities.py`（G-059）与
+  `python scripts/gen_adapter_capability_doc.py --check`（G-060），均已进
+  `scripts/check_all.sh --fast` 与 CI `repo-compliance`。
+- **消费方**：Web 路由/聚合与 Win 聚合窗口共用同一份 YAML；旧读取方只读 v2 旧字段，
+  v3 新字段对旧读取方无影响（回归见 `tests/test_adapter_capabilities_v3_compat.py`）。
+
 
 ### 6. 新适配器检查清单（Task 0 侦查）
 

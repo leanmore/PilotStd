@@ -1377,3 +1377,26 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
 - **守护**：`tests/gui/test_run_main.py::TestEnsureDownloadsDir`、
   `tests/unit/platform/test_network_probe_config.py`、`tests/unit/platform/test_network_state.py`、
   `tests/gui/test_network_banner.py`、`tests/test_main_boot_paths.py::TestEnvLoading`。
+
+## 站点能力书边界（2026-12-04，v0.266.0，能力书 v3）
+
+- **`unknown` 不是错误，缺省才是错误**：`config/site_capabilities.yaml` 升 schema 3.0 后，
+  v3 必填字段必须存在；代码/文档无法确认的能力值一律写 `unknown`（如 `anti_crawl`、
+  `supports_download`、`measurement_status`），**不允许省略字段**——`unknown`（未确认）与
+  缺省（忘了写）必须在数据上可区分。G-059 门禁按此口径校验。
+- **测量口径**：`status.measurement_status` 三态 `measured/declared/unknown`——
+  `measured` 必须有 `measured_at` + `sample_size>0`（G-059 强校验），`historical_hit_rate`
+  当前 24 站全为 0.0 且 `measurement_status=unknown`（从未实测，不是「命中率 0%」）；
+  实测方法与回填流程见 `docs/plans/2026-12-04-adapter-capability-measurement.md`。
+- **能力 ≠ 可达**：`capabilities.name_search`（适配器接受名称/关键词输入，18/24 为 true）与
+  `capabilities.query_modes.name`（名称查询经 v2 路由端到端可达，仅 `njbz365` 为 true）是
+  两个口径。17 个适配器"能力存在但名称查询不可达"是 v2 路由的已知缺口，能力书如实记录，
+  当前**不改路由行为**；聚合关键词查询另受 `query.aggregate.keyword_sites` 白名单约束。
+- **下载边界**：`supports_download` 描述适配器是否声明可下载（`is_downloadable`），
+  但下载链真实出口只有 `openstd_download`（GB 家族；按标准号判定，与来源站无关）；
+  `unknown` = 适配器未显式声明（`QueryResult` 默认 True 但未验证）。
+- **单一事实源**：能力书是 YAML，`docs/reference/adapter-capabilities.md` 由它生成（禁止手改）。
+  Web（路由/聚合）与 Win（聚合窗口打包）读同一份文件；旧读取方只读 v2 旧字段，
+  v3 新字段对旧读取方无影响。
+- **实测边界**：本批只在 lane 内做代码/文档取证，**未联网实测**；`rate_limit` 来自
+  `site_config` 画像（不是实测 QPS），`timeout_seconds` 是代码中的请求超时（不是实测 P90）。

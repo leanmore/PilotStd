@@ -991,3 +991,47 @@ epo-compliance 作业，本地 check_all.sh --fast --guards --local
 epo-compliance（纯静态 AST，无需前端/后端依赖），
   与 G-055/G-047 的分类口径一致——「扫哪端代码就挂哪端的作业」，避免跨作业重复安装。
 
+## 2026-12-04 能力书 v3 门禁接入 repo-compliance（G-059/G-060，两套 docs 映射必须同时满足）
+
+- 背景：v0.266.0 能力书 v3 新增两个**纯静态**门禁——G-059
+  `scripts/check_site_capabilities.py`（YAML ↔ `ALL_ADAPTERS` ↔ `BaseAdapter` 类属性）、
+  G-060 `scripts/gen_adapter_capability_doc.py --check`（生成文档逐字节一致）。两者不联网、
+  不写生产数据，接入 `.github/workflows/ci.yml` 的 `repo-compliance`（与 G-058 同一作业）。
+- 现象：本地 `bash scripts/check_all.sh --fast --guards --local` 全绿，但
+  `bash scripts/check_all.sh --ci` 判红：workflow 变更要求 `docs/ci-lessons.md` 同批更新。
+- 根因（与上一条同源）：`scripts/` 变更走 **G-031 映射**（→ `docs/governance/gates.md`），
+  `.github/workflows/` 变更走 **docs_sync_check 规则**（→ `docs/ci-lessons.md`），
+  两套规则独立；只更新 gates.md/README 不够。
+- 做法：本次在提交阶段补本节并重跑
+  `DOCS_SYNC_RANGE=origin/main..HEAD bash scripts/check_all.sh --ci` 复刻严格模式通过；
+  以后「新增门禁 = 脚本 + gates.md + governance/README + 若动 CI 则 ci-lessons」四件套。
+- 口径补充：G-059 允许 `unknown`（未确认）但**禁止字段缺省**；G-060 文档禁止手改——
+  改 YAML 后必须重跑生成器，否则 CI 红。两条都写进
+  `docs/reference/adapter-development.md` §5.1，避免下一个人手改生成文档。
+
+## 2026-12-04 门禁脚本禁止 import 适配器/网络库（PR #155 repo-compliance 无 httpx 假红）
+
+- 现象：PR #155 的 `repo-compliance` 红，G-059 步骤输出
+  `[FAIL] 适配器注册表导入失败: No module named 'httpx'`（exit 2）。本地全绿，CI 必红。
+- 根因：`scripts/check_site_capabilities.py` 初版用
+  `from pilotstd.query.adapters.registry import ALL_ADAPTERS` 取站点集，而 `repo-compliance`
+  作业**只装门禁所需的最小依赖**（无 httpx/requests）。导入失败被脚本当成「无法判定」exit 2，
+  门禁把「环境缺依赖」误报成「能力书不一致」。
+- 做法（门禁设计口径）：**静态门禁只读源码 AST，不 import 被测业务包**。
+  G-059 改为解析 `registry.py` 的 `ALL_ADAPTERS` 字典字面量（site_id → 类名）+ 各 adapter
+  模块类定义的 `supports_replaces_detail` + `base.py` 的 `BaseAdapter` 默认值；依赖仅标准库
+  与 PyYAML。静态解析失败（文件缺失/非字面量/类找不到/键重复）仍 exit 2 且逐条打印，
+  **不静默放行**。
+- 回归（防止再犯）：`tests/test_check_site_capabilities.py` 新增
+  ① 源码正则断言无 `import pilotstd/httpx/requests`；
+  ② 子进程 `sys.modules['httpx']=None; sys.modules['requests']=None; sys.modules['pilotstd']=None`
+  后 `runpy` 执行门禁仍 exit 0；③ 临时源码树 6 例（字典字面量/基类默认/类缺失/键重复/
+  非字面量/文件缺失）。
+- 手工复验命令（本地）：
+  `python -c "import sys,runpy;sys.modules['httpx']=None;sys.modules['requests']=None;sys.modules['pilotstd']=None;runpy.run_path('scripts/check_site_capabilities.py',run_name='__main__')"`
+  → `[PASS] ...（AST 静态读取）`；G-060 生成器本来就只依赖 `yaml`，同法复验通过。
+- 通用判据：**门禁脚本运行环境 ≠ 应用运行环境**。凡挂 `repo-compliance` 的检查，只能依赖
+  Python 标准库与 CI 该作业已装的最小依赖；需要业务事实时用 AST/文本快照，不用 import。
+
+
+

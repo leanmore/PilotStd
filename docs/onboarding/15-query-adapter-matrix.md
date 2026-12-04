@@ -1,5 +1,10 @@
 # 15 · 查询适配器逐站矩阵（24 站）
 
+> **本文件是历史快照（2026-11-24 画像），不再是权威矩阵。** 站点能力的单一事实源是
+> `config/site_capabilities.yaml`（schema 3.0），人工阅读矩阵见由它生成的
+> `docs/reference/adapter-capabilities.md`（`scripts/gen_adapter_capability_doc.py`，禁止手改；
+> G-059/G-060 门禁守护）。下文保留作「请求模式/坑」与历史画像参考。
+
 > 来源：`pilotstd/query/adapters/registry.py` + `site_config/_profiles.py` + `site_config/_sites.py`，2026-11-24 实测（新增 cqis / api_webstore / asme）。
 > 仅列“站点能力/配额/路由画像”，不复制每个适配器的解析代码；逐站解析细节仍是待补项。
 
