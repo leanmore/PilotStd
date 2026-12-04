@@ -132,3 +132,11 @@ B0~B5 批次拆分与"不做/暂缓"边界。
 |---|---|---|
 | [ops/2026-12-04-win-portable-config-runbook.md](ops/2026-12-04-win-portable-config-runbook.md) | 便携配置运行手册：数据/下载目录定位与排障、网络探测目标/超时/周期改法与验证、环境文件来源与优先级、自更新边界、一键回归 | 现场排障 / 企业网配置 / 升级迁移 |
 | [plans/2026-12-04-win-portable-config-analysis.md](plans/2026-12-04-win-portable-config-analysis.md) | 本批任务包分析：问题归属、类别聚合（同类复核范围）、改动面/依赖、串并行、验收判据、门禁预检 | 评审 / 复盘 / 后续批次排期 |
+
+## Win 端硬编码数据审计（2026-12-04）
+
+对 pilotstd/ui/**、pilotstd/platform/**、main.py、desktop/spec 的硬编码数据（视觉令牌第二色源、便携路径、i18n 漏网文案、默认值第二真相源、业务 URL/常量的、布局 magic number、打包清单）做审计与分类，给出优先级、文件:行证据、并行/串行拆分与门禁预检。
+
+| 文档 | 内容 | 适用场景 |
+|---|---|---|
+| [plans/2026-12-04-win-hardcoded-data-analysis.md](plans/2026-12-04-win-hardcoded-data-analysis.md) | 6 类硬编码清单（实测计数/位置/sample）、Web↔Win 语义色漂移对照、5 条修复 lane 与依赖图、验收与 G-010/013/031/047/055 预检 | Win B5 视觉收口 / i18n / 便携路径 / 默认值治理 |
