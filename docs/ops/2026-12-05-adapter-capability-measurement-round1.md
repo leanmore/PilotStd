@@ -1,7 +1,9 @@
 # 24 站点能力实测：试点与第一轮（2026-12-05）
 
 > 依据 `docs/onboarding/32-execution-authority.md`：实测/试点/报告入库属「自主」；能力书回填属「判据放行」，需 exact/semi/miss + 三类失败 + **至少两轮且间隔 ≥6h**，本报告=第一轮，不满足回填判据。
-> 数据文件：`C:/Temp/adapter_capability_full_round1_2026-12-05.json`（96 条明细，含 term/kind/ok/count/elapsed_ms/first_number/error）。
+> 产物（只追加不覆盖命名）：
+> - 试点：`C:/Temp/adapter_capability_pilot_r1_20261205-154848.json`
+> - 第一轮：**无原始 15:54 JSON**（曾被诊断重放覆盖，已改名）→ `C:/Temp/replay_adapter_capability_full_r1_20261205-161710.json`；该文件只证明 16:17 诊断重放，**不是首轮同源原始证据**。
 
 ## 一、试点（6 站 ×3 标准号，串行）
 
@@ -11,6 +13,8 @@
 - 结论：未触发限流信号，按计划进入全量第一轮。
 
 ## 二、第一轮（24 站 ×4 = 96 次；结束 2026-12-05 15:54 +08）
+
+> **基线口径**：以下 exact/semi/miss、站点明细、最大耗时均来自**首轮 stdout（15:54）**；当前 JSON 是 16:17 诊断重放，只用于 exit 1 排查，不参与首轮表。第二轮 diff 以本表为基线，不与 replay 混用。
 
 - **96/96 脚本执行完成，脚本异常 0；网络/站点失败 5 站**（`api_webstore`、`ncha`、`jjg`、`asme`、`ccsn`）；空结果 31 条、非空 65 条；0 反爬信号；
 - 按查询口径：
