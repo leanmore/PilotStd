@@ -6,8 +6,6 @@
 
 from typing import Any
 
-from PyQt6.QtCore import QStandardPaths
-
 from ....i18n import _
 from .settings_io_flow_engine import LANG_CODES, OCR_CREDENTIAL_FIELDS, SettingsConfigIOEngine
 
@@ -164,7 +162,9 @@ class SettingsConfigIO:
         if not all([h._root_dir, h._expire_name, h._auto_clean_cb]):
             return
 
-        default_root = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+        # 默认值全部来自核心 FACTORY_DEFAULTS（派生见 settings_io_flow_engine.DEFAULT_*）；
+        # 设置页不再用 QStandardPaths 文档目录作第二默认值（Win P1-D，v0.269.0）。
+        default_root = self._engine.DEFAULT_LIBRARY["storage.root_dir"]
         raw = {
             "storage.root_dir": self._config.get("storage.root_dir", default_root),
             "storage.expire_folder": self._config.get(
@@ -196,13 +196,15 @@ class SettingsConfigIO:
             "scan.exclude_patterns", self._engine.DEFAULT_LIBRARY["scan.exclude_patterns"]
         )
 
-        # ._用运行时默认值覆盖静态默认值
-        overrides = {"storage.root_dir": default_root}
-        result = self._engine.deserialize_library(raw, overrides)
+        # 默认值（含 root_dir 运行时兜底）统一取核心派生值；不再注入第二默认值
+        result = self._engine.deserialize_library(raw)
 
         h._root_dir.setText(result["storage.root_dir"])
         h._expire_name.setText(result["storage.expire_folder"])
-        h._downloads_dir.setText(result["storage.downloads_dir"])
+        # 核心默认 storage.downloads_dir=None（可空）→ 文本框显示空串，保存时回写 None；
+        # 脏数据（非字符串）按「未设置」展示，避免 setText 类型异常。
+        downloads_dir = result["storage.downloads_dir"]
+        h._downloads_dir.setText(downloads_dir if isinstance(downloads_dir, str) else "")
         h._auto_clean_cb.setChecked(result["organize.auto_clean_source"])
         if h._mirror_skipped_cb:
             h._mirror_skipped_cb.setChecked(result["storage.mirror_skipped_dirs"])
@@ -224,15 +226,16 @@ class SettingsConfigIO:
         h = self._h
         data: dict[str, Any] = {}
 
-        default_root = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
         if h._root_dir:
-            data["storage.root_dir"] = h._root_dir.text().strip() or default_root
+            # 空串 = 未设置 → 回退核心出厂默认（不再是文档目录）
+            data["storage.root_dir"] = h._root_dir.text().strip() or self._engine.DEFAULT_LIBRARY["storage.root_dir"]
         if h._expire_name:
             data["storage.expire_folder"] = (
                 h._expire_name.text().strip() or self._engine.DEFAULT_LIBRARY["storage.expire_folder"]
             )
         if h._downloads_dir:
-            data["storage.downloads_dir"] = h._downloads_dir.text().strip()
+            # 核心默认 None；文本框清空 = 未设置，回写 None（与核心默认同语义）
+            data["storage.downloads_dir"] = h._downloads_dir.text().strip() or None
         if h._auto_clean_cb:
             data["organize.auto_clean_source"] = h._auto_clean_cb.isChecked()
         if h._mirror_skipped_cb:

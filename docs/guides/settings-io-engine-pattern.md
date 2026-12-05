@@ -44,14 +44,19 @@
 │  DEFAULT_LIBRARY      serialize_library()                │
 │  DEFAULT_ADVANCED     deserialize_library()     ...      │
 │                                                          │
-│  职责：默认值管理 + 类型校验 + 缺失键回填 + 脏数据仲裁      │
+│  职责：默认值回填 + 类型校验 + 脏数据仲裁                   │
+│  （DEFAULT_* 由 settings_defaults.py 从核心 FACTORY_DEFAULTS │
+│   派生，禁止手写默认值字面量——见 §6.3 与 6.5）              │
 └──────────────────────────────────────────────────────────┘
 ```
 
 **核心原则：**
 - **Engine 零 Qt 依赖**：禁止任何 PyQt6 import
-- **默认值集中管理**：所有配置项的默认值统一定义在 Engine 类常量中，Handler 禁止硬编码
+- **默认值集中在核心**：`settings_defaults.py` 只声明设置页键集，值一律从核心
+  `pilotstd/core/config/defaults.py::FACTORY_DEFAULTS` 派生（2026-12-05 P1-D 收口，
+  旧版"Engine 类常量手写默认值"已废止）
 - **类型安全**：Engine 对每个键做 `type(val) is type(default_val)` 检查，类型不匹配时回退默认值
+  （`default_val is None` 表示可空键，不参与类型约束）
 - **对称结构**：load 和 save 方法按配置组成对组织，`load_all_configs`/`save_all_configs` 作为编排入口
 
 ---
@@ -60,17 +65,17 @@
 
 ### 3.1 Engine 层（`settings_io_flow_engine.py`）
 
+> **2026-12-05（P1-D，v0.269.0）更新**：`DEFAULT_*` 不再手写，改由
+> `pilotstd/ui/core/handlers/settings_defaults.py` 的 30 键子集从核心
+> `FACTORY_DEFAULTS` 深拷贝派生（缺键/类型异常导入期显式失败）。下面示例保留旧写法仅作
+> 结构示意，**新代码不得照抄手写默认值**。
+
 ```python
 class SettingsConfigIOEngine:
     """设置配置的纯逻辑序列化/反序列化。"""
 
-    # 默认值常量（配置项唯一真相源）
-    DEFAULT_GENERAL: dict[str, Any] = {
-        "appearance.language": "zh_CN",
-        "appearance.skip_welcome": False,
-        "appearance.hyphen_style": True,
-        "appearance.column_visibility": [True] * 9,
-    }
+    # 默认值常量：派生自核心 FACTORY_DEFAULTS（settings_defaults.py），禁止手写字面量
+    DEFAULT_GENERAL: dict[str, Any] = derive_group_defaults("general", DEFAULT_KEYS["general"])
     # ... DEFAULT_APPEARANCE, DEFAULT_LIBRARY, DEFAULT_ADVANCED
 
     @staticmethod
@@ -83,7 +88,7 @@ class SettingsConfigIOEngine:
             if key in data:
                 val = data[key]
                 default_val = defaults[key]
-                if type(val) is type(default_val):  # 严格类型检查
+                if default_val is None or type(val) is type(default_val):  # None = 可空不约束
                     result[key] = val
         return result
 
@@ -98,7 +103,7 @@ class SettingsConfigIOEngine:
         if isinstance(default, dict):
             for k in base:
                 if k in default:
-                    base[k] = default[k]  # 运行时默认值覆盖静态默认值
+                    base[k] = default[k]  # 运行时覆盖（仅特殊场景，设置页已不再使用）
         return SettingsConfigIOEngine._fill_missing(data, base)
 ```
 
@@ -107,8 +112,9 @@ class SettingsConfigIOEngine:
 | 决策 | 理由 |
 |------|------|
 | 使用完整 config key（如 `storage.root_dir`）作为 dict key | Handler 可直接迭代 `result.items()` 写入 config，无需二次映射 |
-| deserialize 支持二级默认值（静态 + 运行时覆盖） | 像 `root_dir` 的默认值依赖 `QStandardPaths`，只能在运行时分发 |
-| `type(val) is type(default_val)` 严格匹配 | `bool` 和 `int` 在 Python 中 `isinstance(True, int)` 为 True，用 `is` 区分 |
+| 默认值从核心 `FACTORY_DEFAULTS` 派生 | 核心是出厂默认唯一真相源；UI 手写默认值曾是第二真相源并已实测 3 键漂移 |
+| deserialize 保留二级默认值（静态 + 运行时覆盖）参数 | 兼容既有调用；设置页已不再注入运行时默认（`QStandardPaths` 文档目录第二默认值已删除） |
+| `type(val) is type(default_val)` 严格匹配（None 默认除外） | `bool` 和 `int` 在 Python 中 `isinstance(True, int)` 为 True，用 `is` 区分；`None` 表示可空键 |
 | 额外 key 自动过滤 | Engine 只认 DEFAULT 中声明的 key，Handler 传入的未知 key 被忽略 |
 
 ### 3.2 Handler 层（`_settings_io.py`）薄包装
@@ -184,8 +190,8 @@ def _save_general(self) -> None:
 | 维度 | P5-1 PersistenceEngine | P5-2 SettingsConfigIOEngine |
 |------|----------------------|---------------------------|
 | 数据粒度 | 单项数据（窗口几何、分栏尺寸） | 分组字典（30 个配置项分 4 组） |
-| 默认值策略 | 每个方法独立传入 default 参数 | 类常量集中管理 + 运行时覆盖 |
-| 类型安全 | 简单的 isinstance 检查 | `type(val) is type(default_val)` 严格匹配 |
+| 默认值策略 | 每个方法独立传入 default 参数 | 核心 `FACTORY_DEFAULTS` 派生（`settings_defaults.py`）+ 兼容的运行时覆盖参数 |
+| 类型安全 | 简单的 isinstance 检查 | `type(val) is type(default_val)` 严格匹配（None 默认除外） |
 | 方法数量 | 4 对（8 方法） | 4 对（8 方法 + 1 内部辅助） |
 | 编排层 | 无（Handler 直接暴露 8 方法） | `load_all_configs`/`save_all_configs` 编排 4 对 |
 
@@ -201,9 +207,18 @@ OCR 密钥在加载时不写入文本框（只显示"已保存"/提示 placehold
 
 `announcement.enabled` 和 `query.use_announcement_match` 互斥的仲裁逻辑（两者不能同时为 True）保留在 Handler 中，因为需要操作 Qt 控件的 `blockSignals` 和 `setEnabled` 状态。
 
-### 6.3 运行时默认值
+### 6.3 运行时默认值（2026-12-05 已废止文档目录口径）
 
-`storage.root_dir` 的默认值依赖 `QStandardPaths.writableLocation()`，无法静态定义。解决方案是 Engine 的 `DEFAULT_LIBRARY` 中设为空字符串，Handler 通过 `deserialize_library(raw, {"storage.root_dir": computed_path})` 在运行时注入。
+旧实现把 `storage.root_dir` 的默认值设为空串，再由 Handler 用
+`QStandardPaths.writableLocation()`（用户文档目录）在运行时注入，形成**第二默认值**——
+与核心 `FACTORY_DEFAULTS["storage.root_dir"] == ~/标准` 不一致，用户清空/未设置后保存会把
+非核心默认写回配置（反向覆盖）。
+
+现口径（P1-D，v0.269.0）：Engine 的 `DEFAULT_LIBRARY["storage.root_dir"]` 直接派生自核心
+`~/标准`；Handler 的加载兜底与"清空后保存"兜底都取 `self._engine.DEFAULT_LIBRARY`，
+**不再注入** `QStandardPaths` 默认值（`deserialize_*` 的 `default` 运行时覆盖参数保留，
+仅为兼容，设置页已不使用）。设置页占位符文案仍写"默认为当前用户文档目录"，
+属未改的产品文案，边界见 `docs/onboarding/08-known-boundaries.md`。
 
 ### 6.4 空列表 vs None
 
@@ -213,6 +228,12 @@ visible = result["appearance.column_visibility"]
 if not visible:
     visible = self._engine.DEFAULT_GENERAL["appearance.column_visibility"]
 ```
+
+### 6.5 可空默认值（`None`）
+
+核心把"未设置"表达为 `None`（如 `storage.downloads_dir`）。`_fill_missing` 对
+`default_val is None` 的键**不做类型约束、保留数据原值**；否则用户显式设置的路径会被
+静默替换成 `None`。UI 文本框用空串展示"未设置"，保存时空串回写 `None`。
 
 ---
 
@@ -234,11 +255,11 @@ if not visible:
 ## 8. 检查清单（重构前自检）
 
 - [ ] Engine 文件零 `from PyQt6` / `import PyQt6`
-- [ ] 所有默认值定义为 Engine 类常量（`DEFAULT_*`）
+- [ ] 所有默认值从核心 `FACTORY_DEFAULTS` 派生（键集在 `settings_defaults.py`），Engine 不手写默认值字面量
 - [ ] Handler 中无硬编码默认值，统一通过 `self._engine.DEFAULT_*` 引用
 - [ ] 所有 Engine 方法为 `@staticmethod`
-- [ ] deserialize 方法支持运行时默认值覆盖（`default` 参数）
-- [ ] `_fill_missing` 做严格类型检查（`type(val) is type(default_val)`）
+- [ ] deserialize 方法保留运行时默认值覆盖参数（`default`，兼容用；设置页不再注入第二默认值）
+- [ ] `_fill_missing` 做严格类型检查（`type(val) is type(default_val)`；`None` 默认可空不约束）
 - [ ] 额外 key 自动过滤，不在 DEFAULT 中的 key 不输出
 - [ ] load/save 方法成对组织，`load_all_configs`/`save_all_configs` 作为编排入口
 - [ ] 已写纯 Python 单元测试，覆盖率 ≥ 95%

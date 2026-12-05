@@ -1,4 +1,42 @@
 # CHANGELOG
+## v0.269.0 (2026-12-05)
+
+### Changed
+- **feat(ui) 设置默认值单源（Win P1-D）**：设置页 `SettingsConfigIOEngine.DEFAULT_*` 不再手写，
+  改由新增 `pilotstd/ui/core/handlers/settings_defaults.py` 的 **30 键子集**从核心
+  `pilotstd/core/config/defaults.py::FACTORY_DEFAULTS` **深拷贝派生**（公开属性名/类型不变，
+  调用方零改动）。缺键 `KeyError` / 默认值类型异常 `TypeError` / 重复键 `ValueError`
+  **导入期显式失败**，不静默回退；`settings_io_flow_engine.py` 仍零 Qt 依赖，依赖方向
+  保持 `ui → core` 单向（核心不 import UI）。
+- **修复 3 处默认值漂移**：`storage.root_dir` `""` → `~/标准`（expanduser）、
+  `storage.downloads_dir` `""` → `None`（可空）、`scan.skip_folders` 1 项 → 核心 6 项。
+  `query.announcement_url` 收回单一来源：设置页输入框占位符引用
+  `DEFAULT_ADVANCED["query.announcement_url"]`，UI 侧不再出现该 URL 字面量。
+- **设置页 load/save 行为收敛（`_settings_io.py`）**：删除 `QStandardPaths` 文档目录这个
+  第二默认值（`storage.root_dir` 的加载兜底与"清空后保存"兜底都取核心派生值，文件不再
+  import PyQt）；`storage.downloads_dir` 按核心 `None` 语义处理（空串展示、保存回写 `None`、
+  脏数据不抛 `setText`）；`_fill_missing` 将 `None` 默认值视为"可空且不约束类型"并保留原值，
+  避免用户显式下载路径被静默替换成 `None`。
+- **边界（不改产品文案）**：`storage.root_dir` 占位符仍写"默认为当前用户文档目录"，
+  与核心 `~/标准` 语义冲突；`settings_schema.py` 的 Web 动态表单 `SCHEMA.default` 是第三套
+  默认值，均只记录不擅自改（i18n 已收口，改文案/核心 schema 需另批）。
+
+### Tests
+- 新增 `tests/gui/test_settings_defaults_single_source.py`（22 例）：UI 30 键 ⊆ 核心且逐键
+  深比较/类型一致、3 漂移定点回归、派生缺键/类型/重复键显式失败、可变默认值深拷贝、
+  engine 与派生层零 Qt import、core 不反向 import UI、可空默认值语义、设置页
+  "未改保存不回写核心默认值"、下载目录自定义值 load/save 往返、公告 URL 占位符单源。
+- 更新 `tests/gui/test_settings_io_flow_engine.py`：类型回退期望值同步核心默认（6 项
+  `scan.skip_folders`）。既有 settings 页面 load/save 测试不回归。
+
+### Docs
+- `docs/architecture/modules/ui.md` 新增「设置默认值单源」节（派生层/3 漂移/行为收敛/边界/守护）；
+- `docs/onboarding/08-known-boundaries.md` 新增「设置默认值单源边界」（root_dir 占位符文案冲突、
+  downloads_dir 可空语义、schema 第三套默认值、示例提示 ≠ 默认值）；
+- `docs/guides/settings-io-engine-pattern.md` 同步范式（默认值派生、`None` 语义、§6.3 废止
+  QStandardPaths 口径、自检清单）；
+- `docs/onboarding/27-implementation-log.md` 记录本批实现、验证与回滚。
+
 ## v0.268.0 (2026-12-05)
 
 ### Added

@@ -199,7 +199,10 @@ class TestDeserializeLibrary:
 
     def test_type_mismatch_list_vs_str(self, engine):
         result = engine.deserialize_library({"scan.skip_folders": "not_a_list"})
-        assert result["scan.skip_folders"] == ["过期作废"]
+        # 默认值派生自核心 FACTORY_DEFAULTS（6 项），不再回退到手写单元素列表（P1-D）
+        from pilotstd.core.config.defaults import FACTORY_DEFAULTS
+
+        assert result["scan.skip_folders"] == FACTORY_DEFAULTS["scan.skip_folders"]
 
     def test_type_mismatch_bool_vs_str(self, engine):
         result = engine.deserialize_library({"organize.auto_clean_source": "yes"})

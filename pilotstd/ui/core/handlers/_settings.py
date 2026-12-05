@@ -36,7 +36,7 @@ from ._settings_ocr import (
 from ._settings_resilience import build_pages_safely, load_configs_safely
 from ._settings_styles import hint_qss, note_qss, pause_badge_qss
 from .settings_diagnostics import build_data_dir_diag_panel
-from .settings_io_flow_engine import ICON_OPTIONS, THEME_OPTIONS
+from .settings_io_flow_engine import ICON_OPTIONS, THEME_OPTIONS, SettingsConfigIOEngine
 
 
 class SettingsHandler:
@@ -220,7 +220,8 @@ class SettingsHandler:
         self._announce_cache_cb.toggled.connect(self._on_announce_cache_toggled)
         query_form.addRow(self._announce_cache_cb)
         self._announce_url_edit = BaseInput()
-        self._announce_url_edit.setPlaceholderText("http://localhost:9028")
+        # 占位符取核心默认（单一来源，禁止在 UI 复制默认 URL；Win P1-D，v0.269.0）
+        self._announce_url_edit.setPlaceholderText(SettingsConfigIOEngine.DEFAULT_ADVANCED["query.announcement_url"])
         self._announce_url_edit.textChanged.connect(self._on_announce_url_changed)
         query_form.addRow(_("settings.network.announce_url_label"), self._announce_url_edit)
         self._announce_api_key_edit = BaseInput(password=True)
