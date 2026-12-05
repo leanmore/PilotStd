@@ -169,7 +169,12 @@ def test_limit_caps_selected_rows() -> None:
 
     assert result["selected"] == 2
     assert result["checked"] == 2
-    assert len(engine.calls) == 2
+    # 每行 2 次调用：基号候选 + v0.267.0 的 `.1` 有界分部候选（下方单独断言）
+    assert len(engine.calls) == 4
+    base_calls = [call for call in engine.calls if call[0][4] is None]
+    part_calls = [call for call in engine.calls if call[0][4] == 1]
+    assert len(base_calls) == 2, "基号查询每行一次"
+    assert len(part_calls) == 2, "每个未命中行只试一个 `.1` 分部候选"
     assert result["attempted"] == 2
 
 
@@ -287,7 +292,8 @@ def test_total_timeout_stops_remaining_rows(monkeypatch: pytest.MonkeyPatch) -> 
 
     assert result["timed_out"] is True
     assert result["checked"] == 1, "预算耗尽后不得再处理后续行"
-    assert len(engine.calls) == 1
+    # 1 行 = 基号候选 1 次 + `.1` 有界分部候选 1 次（v0.267.0）；不处理第 2 行
+    assert len(engine.calls) == 2
     assert result["attempted"] == 1, "只推进已尝试行，未处理行保持 NULL"
 
 

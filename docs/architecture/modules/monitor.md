@@ -21,10 +21,11 @@
 | `data_repair.py` | 数据完整性漂移修复核心（干跑计划 + 单事务应用 + 同事务域审计；0.236.0 从离线脚本抽出） |
 | `data_repair_match.py` | 修复候选匹配（索引/存活公告行唯一候选判定；0.236.0 为守 G-010 从 `data_repair.py` 拆出） |
 | `maintenance_ops.py` | 受控维护操作框架（op 注册表 + 干跑计划令牌 + 单飞锁 + 自动备份 + 审计 + 观测；0.236.0 首批 `data_repair`） |
+| `validity_dirty_cleanup.py` | `standard_validity` 已知损坏模式清洗 op（plan/apply + 域审计 + 幂等；0.267.0） |
 | `db_health.py` | SQLite 体积/留存体检与手动 `VACUUM` 守卫（不进 cron） |
 
-> 执行历史的**写入链路**在 `pilotstd/core/task_status.py` / `task_history.py`，
-> 本模块只负责「读历史 → 算健康度」，不修改任务执行状态。
+> 执行历史的**写入链路**在 `pilotstd/core/task_status.py` / `task_history.py` /
+> `task_history_fallback.py`，本模块只负责「读历史 → 算健康度」，不修改任务执行状态。
 
 ## 数据完整性周巡检（2026-11-29 起，v0.234.0 口径修正）
 
@@ -80,6 +81,15 @@
 历史行（v81 之前）新列保持 NULL：只可展示"跑没跑/耗时"，**不可用于成功率/原因分布统计**；
 读取历史失败行时按错误文案做只读原因回放（不写库）。对外展示的 `error_summary` 一律脱敏
 （复用通知模块 `redact_message`），落库保留原始报文供排障。
+
+**写库可靠性（0.267.0，手动触发丢失 manual 行修复）**：`task_history._get_db()` 改为进程级按库
+路径缓存 `Database`（不再每次写库新建实例跑 pragma/迁移 checksum）；`write_execution_record()`
+写失败时降级链为「**全新独立 sqlite3 连接直写** → **补偿 spool**
+`<data_dir>/task_history_spool.jsonl`（JSONL+fsync）→ `ERROR` 留痕」，返回是否落库；
+`task_status._record()` 对未落库记 `NOT persisted` ERROR 并在内存缓存标 `history_write_ok=false`；
+`flush_execution_record_spool()` 在下一次成功写入/手动入口把 spool 补写回库；
+`observe_task_run(..., db=...)` 可显式注入可用连接。**手动触发不再出现「执行成功但历史无行」**，
+cron 行为不变；缺失记录可从 spool 文件人工追溯/补写。
 
 ### 停滞判定（`task_health.py`）
 

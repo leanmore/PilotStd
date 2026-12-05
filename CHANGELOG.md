@@ -1,4 +1,50 @@
 # CHANGELOG
+## v0.267.0 (2026-12-05)
+
+### Added
+- **feat(core) 分部系列族名回填（迁移 v84，名称语义正确性）**：生产空名里 `GB/T 713-2023` /
+  `GB/T 985-2008` 等属「多部分体系」，而 `file_index` 无分部分行导致 v0.265 的 DB 已知分部回退
+  不触发。按用户拍板实现**有界语义候选**：仅对「基号无 part + 语义白名单代号族（GB/T、HG/T 等）」
+  试**唯一** `.1` 候选（不盲拼任意 part 数量）；命中后从返回名称剥离尾部「第N部分…」得到**族名**
+  写入 `std_name`，并写 `std_name_source='sub_part_inferred'`（可追溯/可回滚），**绝不**把
+  「第1部分…」名称直接写到基号行（避免错误语义传进聚合/通知/导出）。候选未命中记
+  `reason_code=index_missing_part`、命中但族名不可推导记 `sub_part_name_unresolvable`，两者都进
+  回填 stats 与任务摘要（不静默）。新增模块 `pilotstd/core/validity_part_family.py`；
+  迁移 v84 幂等增可空列 `standard_validity.std_name_source`（不回填历史行）；
+  `write_std_name(..., source=...)` 仍「只填空、不覆盖人工/已有」，缺省 source 走改造前 SQL。
+  回滚：`UPDATE standard_validity SET std_name='',std_name_source='' WHERE std_name_source='sub_part_inferred';`
+- **feat(monitor) 标准有效性脏数据清洗维护 op（`standard_validity_dirty_cleanup`）**：识别已知
+  损坏模式（前后空白 / `WORD ` 非法前缀 / 代号缺失且仅数字段），plan 列出目标行 `id/原值/模式/动作`
+  并统计 `scanned/clean/by_pattern`（正常标准号零命中）；apply 走受控框架（plan_hash 二次校验 +
+  自动备份 + 域审计 `STANDARD_VALIDITY_DIRTY_CLEANUP` 与 DELETE 同事务 + 幂等收敛），动作只
+  **删除该无意义 validity 行**（不猜标准号、不改其他行）。复用既有
+  `POST /api/maintenance/ops/{op_id}/dry-run|apply`，**不新增路由**、不自动 apply。
+  生产 3 条目标：`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`（dry-run 供批准后执行）。
+
+### Fixed
+- **fix(core,docker) 手动触发名称回填不落 `task_execution_history`（可观测性缺陷）**：生产
+  v0.266.0 部署后 4 次 `POST /api/validity/name-backfill/run` 均 `started=true` 且空名下降
+  （29→16→13→12），但历史无 manual 行（cron 行正常）。现修复写库可靠性：`task_history` 复用
+  进程级 Database 缓存（不再每次写都新建 `Database` 跑 pragma/迁移校验）；写失败依次降级为
+  **全新独立连接直写** → **补偿 spool**（`<data_dir>/task_history_spool.jsonl`）+ **ERROR 留痕**
+  （`task_status._record` 不再 `logger.exception` 静默吞掉），下次成功写入/手动入口自动补写；
+  `observe_task_run` 新增 `db` 显式注入；手动入口在调度器导入/调用失败时同步补一条
+  `trigger=manual` 的 error 行。新增模块 `pilotstd/core/task_history_fallback.py`。
+- **fix(docs) schema 84 联动**：`docs/architecture/modules/core.md` 子模块数 169→172、Schema 版本
+  v84；`18-schema-migrations` 迁移模块 39→40、v84 行；`04-data-model` / `architecture.md` schema 84；
+  新增运行手册 `docs/ops/2026-12-05-name-backfill-ops-runbook.md`（A/B/C 的 dry-run/apply/回滚）。
+
+### Tests
+- 新增 `tests/test_manual_backfill_history.py`（8 例：真实后台线程 manual 行 / cron+manual 同口径
+  / spool+直连兜底 / 线程内失败非静默 / 调度器异常与导入失败兜底行 / API 读取）。
+- 新增 `tests/unit/core/test_validity_part_family.py`（32 例：族名剥离含多语/无后缀、`.1` 语义门、
+  真实 SQLite 写族名+标记、不可推导不写、原因码进摘要、dry-run 不写、不覆盖人工名称）。
+- 新增 `tests/test_migrate_v84_std_name_source.py`（6 例：注册/可空/幂等/旧库升级/表缺失/PRAGMA 失败）。
+- 新增 `tests/test_validity_dirty_cleanup_ops.py`（23 例：三类模式只命中 3 条真实脏值、正常号零命中、
+  apply 只删计划行、备份/审计、幂等、plan_stale、事务内冲突回滚、注册可见性）。
+- 更新 `tests/test_maintenance_ops.py`（op 集合）与 `tests/unit/core/test_validity_name_backfill.py`
+  （`.1` 有界候选的调用次数，行为性新增）。
+
 ## v0.266.0 (2026-12-04)
 
 ### Added

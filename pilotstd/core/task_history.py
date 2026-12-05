@@ -38,19 +38,84 @@ _RUN_COLUMNS = (
 
 # 测试注入：允许外部设置数据库实例覆盖（仅用于测试）
 _db_override: Optional[Database] = None
+# 进程级 Database 缓存（按库路径）：避免每次写执行历史都新建 Database
+# （v0.267.0：`Database.__init__` 会跑 pragma + 迁移 checksum + 新连接，后台线程/网络卷上
+#  这条初始化路径比复用实例脆弱；缓存后写入只新建线程本地连接）。
+# 测试通过 `_set_db_override()` 切换/恢复，切换时清空并关闭缓存实例。
+_db_cache: dict[str, Database] = {}
+_db_cache_lock = threading.Lock()
 
 
 def _set_db_override(db: Optional[Database]) -> None:
-    """设置 DB 覆盖实例（仅测试使用）。传 None 恢复默认。"""
+    """设置 DB 覆盖实例（仅测试使用）。传 None 恢复默认（同时清空连接缓存）。"""
     global _db_override
-    _db_override = db
+    with _db_cache_lock:
+        for cached in _db_cache.values():
+            try:
+                cached.close_all()
+            except Exception as exc:  # noqa: BLE001 — 测试清理失败不影响用例语义
+                logger.warning("close cached db failed: %s", exc)
+        _db_cache.clear()
+        _db_override = db
 
 
 def _get_db() -> Database:
-    """返回 DB 实例：优先使用测试覆盖，否则创建默认连接。"""
+    """返回 DB 实例：优先测试覆盖，否则按路径缓存默认连接（线程安全）。"""
     if _db_override is not None:
         return _db_override
-    return Database(get_db_path())
+    path = get_db_path()
+    with _db_cache_lock:
+        db = _db_cache.get(path)
+        if db is None:
+            db = Database(path)
+            _db_cache[path] = db
+    return db
+
+
+def reset_db_cache() -> None:
+    """清空进程级 Database 缓存（测试/长期运行内存收口用）。"""
+    with _db_cache_lock:
+        for cached in _db_cache.values():
+            try:
+                cached.close_all()
+            except Exception as exc:  # noqa: BLE001 — 缓存收口失败只留痕
+                logger.warning("close cached db failed: %s", exc)
+        _db_cache.clear()
+
+
+def _build_record(
+    task_name: str,
+    status: str,
+    error_message: Optional[str],
+    duration_ms: Optional[int],
+    started_at: Optional[str],
+    trigger: str,
+    reason_code: Optional[str],
+    summary: Optional[str],
+    counts: Optional[dict[str, Any]],
+) -> dict[str, Any]:
+    """把一次执行结果归一为 13 列记录（与 `task_execution_history` 列一一对应）。"""
+    trigger_norm = (trigger or "cron").strip().lower()[:_TRIGGER_MAX_LEN] or "cron"
+    if error_message is not None:
+        error_message = str(error_message)[:_MAX_ERROR_LEN]
+    reason_norm = (str(reason_code).strip()[:_REASON_MAX_LEN] or None) if reason_code else None
+    summary_norm = (str(summary).strip()[:_MAX_SUMMARY_LEN] or None) if summary else None
+    processed, succeeded, failed, skipped = _count_columns(counts)
+    return {
+        "task_name": task_name,
+        "status": status,
+        "error_message": error_message,
+        "started_at": started_at,
+        "finished_at": datetime.now(timezone.utc).isoformat(),
+        "duration_ms": duration_ms,
+        "trigger": trigger_norm,
+        "reason_code": reason_norm,
+        "summary": summary_norm,
+        "processed_count": processed,
+        "succeeded_count": succeeded,
+        "failed_count": failed,
+        "skipped_count": skipped,
+    }
 
 
 def write_execution_record(
@@ -64,7 +129,8 @@ def write_execution_record(
     reason_code: Optional[str] = None,
     summary: Optional[str] = None,
     counts: Optional[dict[str, Any]] = None,
-) -> None:
+    db: Optional[Database] = None,
+) -> bool:
     """写入执行记录到 DB，同步更新 Phase1 内存缓存，触发清理。
 
     此函数被 task_status.capture_task_error / observe_task_run 调用。
@@ -74,51 +140,47 @@ def write_execution_record(
     批次4新增维度：`reason_code`（稳定机器键）、`summary`（可读摘要）、`counts`
     （processed/succeeded/failed/skipped）。旧调用方不传时四列写 NULL——**不伪造 0**，
     读取端据此区分「历史不可统计」与「确实 0 条」。
+
+    v0.267.0 写库失败兜底（**不再静默**）：正常连接失败 → 全新独立连接直写 →
+    补偿 spool + ERROR。返回 `True` 表示记录已落库（含直连兜底成功），`False` 表示只进了
+    spool（调用方据此记 ERROR/暴露失败）。`db` 可选：调用方已有可用连接时传入可减少
+    新建连接（名称回填后台线程用）。
     """
-    db = _get_db()
-    finished_at = datetime.now(timezone.utc).isoformat()
-    trigger_norm = (trigger or "cron").strip().lower()[:_TRIGGER_MAX_LEN] or "cron"
-    if error_message is not None:
-        error_message = str(error_message)[:_MAX_ERROR_LEN]
-    reason_norm = (str(reason_code).strip()[:_REASON_MAX_LEN] or None) if reason_code else None
-    summary_norm = (str(summary).strip()[:_MAX_SUMMARY_LEN] or None) if summary else None
-    count_values = _count_columns(counts)
-
-    try:
-        db.execute(
-            "INSERT INTO task_execution_history"
-            " (task_name, status, error_message, started_at, finished_at, duration_ms, trigger,"
-            "  reason_code, summary, processed_count, succeeded_count, failed_count, skipped_count)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                task_name,
-                status,
-                error_message,
-                started_at,
-                finished_at,
-                duration_ms,
-                trigger_norm,
-                reason_norm,
-                summary_norm,
-                *count_values,
-            ),
-        )
-    except Exception:
-        logger.exception("写入 task_execution_history 失败: %s", task_name)
-        return
-
-    # 同步更新阶段1内存缓存（保持向前兼容）
-    record_task_result(
+    record = _build_record(
         task_name,
         status,
         error_message,
-        reason_code=reason_norm,
-        summary=summary_norm,
+        duration_ms,
+        started_at,
+        trigger,
+        reason_code,
+        summary,
+        counts,
+    )
+    from .task_history_fallback import persist_execution_record
+
+    target = db
+    if target is None:
+        try:
+            target = _get_db()
+        except Exception as exc:  # noqa: BLE001 — 打不开库时继续走兜底链，不向上抛
+            logger.warning("open database for execution record failed: %s", exc)
+    persisted = persist_execution_record(record, db=target, db_path=get_db_path())
+
+    # 同步更新阶段1内存缓存（保持向前兼容；写库失败也更新，保证 API 可见最近状态）
+    record_task_result(
+        task_name,
+        status,
+        record.get("error_message"),
+        reason_code=record.get("reason_code"),
+        summary=record.get("summary"),
         counts=counts,
     )
 
-    # 节流清理
-    _cleanup_if_needed(db)
+    # 节流清理（仅在正常连接可用时执行；兜底路径跳过，避免反复失败）
+    if persisted and target is not None:
+        _cleanup_if_needed(target)
+    return persisted
 
 
 def _count_columns(counts: Optional[dict[str, Any]]) -> tuple[Optional[int], ...]:

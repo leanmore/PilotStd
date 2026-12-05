@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py` |
+| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py` |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
 | 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、离线薄壳 `scripts/ops/data_reconcile_repair.py` |
-| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`） |
+| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`） |
 
 > **为什么存在**：0.234 的离线修复脚本只能在容器内执行（`python scripts/ops/data_reconcile_repair.py`）。
 > 运维方没有 NAS 的 Docker/SSH 通道时**无法 apply**，而生产已确认有 93 项可修漂移
@@ -34,9 +34,11 @@
 - `apply_fn(db_path, plan, timeout_seconds, user_id, audit_resource) -> dict`：
   单事务应用 + 同事务域审计，返回 `{applied_rows, audit_log_id}`。
 
-扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前注册两个 op：
-`data_repair`（0.236.0）与 `pending_resolve_local`（0.259.0，实现拆到
-`pilotstd/monitor/pending_resolve.py` 守 G-010）。框架与两个 op 相互独立，新增 op 不改既有 op 行为。
+扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前注册三个 op：
+`data_repair`（0.236.0）、`pending_resolve_local`（0.259.0，实现拆到
+`pilotstd/monitor/pending_resolve.py` 守 G-010）与 `standard_validity_dirty_cleanup`
+（0.267.0，实现拆到 `pilotstd/monitor/validity_dirty_cleanup.py`）。框架与各 op 相互独立，
+新增 op 不改既有 op 行为。
 
 ### 本批 op：data_repair
 
@@ -110,6 +112,37 @@
 `UPDATE pending_lookup SET status='pending', resolved_at='' WHERE status='resolved_local_index'`
 （维护窗口内单事务 + 审计；见运行手册 §5）。
 
+### v0.267.0 新 op：standard_validity_dirty_cleanup（标准有效性脏数据清洗）
+
+生产空名 12 条中 3 条是**无意义脏记录**（不是「站点未收录」的标准号），用户拍板：**不猜标准号、
+不改其他行**，动作只有「删除该 `standard_validity` 行」。实现在
+`pilotstd/monitor/validity_dirty_cleanup.py`（与 `pending_resolve` 同构：计划/应用/哈希/看门狗）。
+
+**契约字段**：`op_id=standard_validity_dirty_cleanup`、`mutates_db=true`、`backup_required=true`、
+`dry_run_supported=true`、`risk_level=medium`、`timeout_seconds=120`、`categories=PATTERNS`。
+
+**已知损坏模式（命中即候选；正常标准号必带字母，不命中）**：
+
+| 模式 | 判据 | 生产样本 |
+|------|------|----------|
+| `dirty_whitespace` | 原值有前导/尾随空白 | `" 19001-2020"` |
+| `dirty_word_prefix` | 去空白后以 `WORD ` 开头（文件名文档属性词，不是代号） | `WORD 3503-2017` |
+| `dirty_missing_code_only_digits` | 去空白后仅数字段（无任何代号） | `19001-2020` |
+
+**dry-run 计划结构**（确定性，按 `id` 排序）：`items[]` = `id` / `standard_number`（原值原样）/
+`pattern` / `action=delete_row`；`counts` = `planned_deletes`、`planned_updates`（=planned_deletes，
+框架据此判收敛）、`scanned`、`clean`（正常行计数，证明不误伤）、`by_pattern`；`plan_hash` 只哈希
+`(id, standard_number, action)`。
+
+**apply 语义（全有或全无）**：框架重算计划比对 `plan_hash` → 事务 `BEGIN IMMEDIATE` 内**再重算**
+一次（TOCTOU 双保险）→ 逐行 `DELETE standard_validity WHERE id=? AND standard_number=?` 且
+`rowcount==1`，否则 `PlanStaleError` 整体回滚；域审计 `STANDARD_VALIDITY_DIRTY_CLEANUP` 与 DELETE
+同事务；apply 前由框架 `Database.backup()` 自动备份；应用后重新计划为 0（幂等收敛）。
+
+**回滚**：用响应 `backup_file` 从 apply 前自动备份恢复（停服替换库文件，框架既有流程）；
+域审计 detail 只存 `plan_hash`/`counts`，不含行明细。**不自动 apply**：先 dry-run，用户批准后再带
+`plan_token` + `confirm=true` 执行（运行手册 `docs/ops/2026-12-05-name-backfill-ops-runbook.md`）。
+
 ## 二、安全包络（6 层）
 
 | # | 层 | 实现 | 失败语义 |
@@ -119,7 +152,7 @@
 | 3 | 执行前重算计划 | apply 用当前库**重新生成计划**并与令牌里的 `plan_hash` 比对；不一致即数据已变 | 409 `plan_stale`（要求重新 dry-run） |
 | 4 | 单飞锁 | 同一 `op_id` 同时只允许一个 apply（进程内 `threading.Lock`，非阻塞获取） | 409 `op_locked` |
 | 5 | apply 前自动备份 | `backup_required` 的 op 先 `Database.backup()` 到 `<data>/backups/pilotstd_maintenance_<op>_<ts>.bak`，失败即中止 | 500 `backup_failed` / `backup_unavailable` |
-| 6 | 审计 + 观测 | 包络审计 `MAINTENANCE_OP_APPLY` / `_FAILED`；域审计 `DATA_RECONCILE_REPAIR`（**与 UPDATE 同一事务**）；`task_execution_history` 落 `maintenance_op_dry_run` / `maintenance_op_apply`（`trigger=manual`） | — |
+| 6 | 审计 + 观测 | 包络审计 `MAINTENANCE_OP_APPLY` / `_FAILED`；域审计按 op（`DATA_RECONCILE_REPAIR` / `PENDING_RESOLVE_LOCAL` / `STANDARD_VALIDITY_DIRTY_CLEANUP`，均**与写操作同一事务**）；`task_execution_history` 落 `maintenance_op_dry_run` / `maintenance_op_apply`（`trigger=manual`） | — |
 
 **审计 detail 只放元信息**：`op_id` / `plan_hash` / `before` / `after` 计数 / `applied_rows` /
 `duration_ms` / `backup_file` / `from_ip` / `outcome`；**不放**计划明细（路径清单属业务数据）。
@@ -208,7 +241,9 @@ POST /api/maintenance/ops/{op_id}/apply  {plan_token, confirm:true}
 - **审计**（`audit_logs`）：`MAINTENANCE_OP_APPLY`（`outcome` = `applied` / `noop`）、
   `MAINTENANCE_OP_APPLY_FAILED`（`error_code`）；域审计按 op 区分——`data_repair` 为
   `DATA_RECONCILE_REPAIR`（detail 含完整计划，是回滚依据），`pending_resolve_local` 为
-  `PENDING_RESOLVE_LOCAL`（detail 只含 `plan_hash` 与计数分类，不含标准号清单）。
+  `PENDING_RESOLVE_LOCAL`（detail 只含 `plan_hash` 与计数分类，不含标准号清单），
+  `standard_validity_dirty_cleanup` 为 `STANDARD_VALIDITY_DIRTY_CLEANUP`（detail 只含
+  `plan_hash` 与计数，不含行明细）。
 - **任务执行历史**（`task_execution_history`）：`maintenance_op_dry_run` /
   `maintenance_op_apply`，`trigger=manual`，status `success` / `error`，`error_message` 由
   `task_history` 统一截断到 1000 字符；`/monitor/tasks` 可见（任务名已登记三语映射）。

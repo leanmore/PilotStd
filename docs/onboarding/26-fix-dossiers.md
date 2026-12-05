@@ -940,3 +940,67 @@ PRAGMA 失败）、`tests/unit/core/test_validity_name_backfill_rotation.py`（1
 **回滚**：① 配色：`PILOTSTD_LEGACY_QSS=1` 用 v0.262.0 手写快照（保留一版，0.264.0 删）；
 ② 整批：revert 提交并重跑 `gen_win_tokens.py --check`；③ 系统级显示：仅应急回滚 manifest
 （同时回滚 selfcheck 检查）。详见 `docs/ops/2026-12-04-win-visual-regression-rollback.md`。
+
+## D-22 手动触发名称回填不落任务历史（v0.267.0，2026-12-05）
+
+**来源**：生产 v0.266.0（schema 83）12-05 06:44 本地快照——触发前
+`task_execution_history` 最大 id=151500（cron partial）；06:40:21 起 4 次
+`POST /api/validity/name-backfill/run` 均返回 `{"started": true}`，06:40–06:52 空名计数
+29→16→13→12（说明确实跑了），但再次查询**最大 id 仍是 151500，没有任何 manual 行**；
+同时段 app.log 只有「名称回填手动触发已启动」、无异常日志。已知 manual 行在 12-04（v0.262.0）
+曾正常写入。证据等级中高：NAS 06:55 后不可达，06:42 之后日志缺失。
+
+**根因**：
+1. `pilotstd/core/task_status.py::_record()` 对 `task_history.write_execution_record()` 的异常
+   只 `logger.exception` **静默吞掉**——没有重试、没有补偿、失败不可见；
+2. `pilotstd/core/task_history.py::_get_db()` **每次写库新建 `Database`**（`__init__` 跑
+   `PRAGMA journal_mode` + 迁移 checksum 校验 + 新开连接），后台线程/网络卷（WAL/锁抖动）上
+   比调度器复用的长连接脆弱——与「同一轮 `write_std_name` 用长连接成功、历史行缺失」一致；
+3. 手动入口 `_run_once()` 的 `from .scheduler import ...` 在 try 之外，导入失败时线程直接退出，
+   同样无任何 manual 记录。
+
+**范围**：`pilotstd/core/task_status.py`（显式 db + 失败 ERROR）、`pilotstd/core/task_history.py`
+（Database 缓存 + 返回是否落库 + 兜底链接线）、新增 `pilotstd/core/task_history_fallback.py`
+（独立连接直写 + spool + 补写）、`docker/name_backfill_trigger.py`（导入/调用失败同步兜底行）。
+无 schema 变更。
+
+| # | 现象（用户可见） | 根因（证据） | 修法 |
+|---|---|---|---|
+| 1 | 手动回填跑成功但任务历史查不到 manual 行 | 写库异常被 `logger.exception` 吞掉；每次写库新建 Database 的初始化路径在后台线程更脆弱 | 兜底链：Database 缓存 → 独立连接直写 → spool + ERROR；`write_execution_record` 返回是否落库 |
+| 2 | 失败后完全没有痕迹，无法排障 | 无 spool/无 ERROR、内存缓存也不标记 | ERROR 留痕 + `<data_dir>/task_history_spool.jsonl` 可追溯/补写；缓存标 `history_write_ok=false` |
+| 3 | 导入失败时「started=true 却永远无行」 | 导入在 try 之外、线程顶层无兜底 | `_run_once` 导入/调用失败同步补 `trigger=manual` error 行 |
+
+**同类复核**：`capture_task_error` / `observe_task_error`（全部 cron 任务）与 maintenance op
+dry-run/apply、backup_drill 手动入口都走同一 `_record`/`write_execution_record` 入口，
+本次在唯一入口修复 → 类内全覆盖；cron 行为不回归（测试断言 `trigger=cron`、计数口径不变）。
+
+**回归**：`tests/test_manual_backfill_history.py`（8 例：真实后台线程 manual 行 / cron+manual
+同口径 / spool 与直连兜底 / 线程内失败非静默 / 调度器异常与导入失败兜底行 / API 读取）。
+
+**回滚**：回退三个 core 文件 + `docker/name_backfill_trigger.py`；spool 文件只含待补写执行历史行，
+可人工删除；无数据/迁移影响。
+
+## D-23 分部族名回填 + 脏数据清洗（v0.267.0，2026-12-05，迁移 v84）
+
+**来源**：用户拍板三件事（不写「第1部分…」到基号行 / 手动触发必须落历史 / 3 条脏数据先 dry-run）；
+生产剩余空名 12 条中 `GB/T 713-2023`、`GB/T 713-2025`、`GB/T 985-2008` 属分部类（`file_index` 无
+分部分行 ⇒ v0.265 DB 已知分部回退不触发），另有 3 条无意义脏记录。
+
+**B 分部族名回填**：新增 `pilotstd/core/validity_part_family.py` + 迁移 v84
+`standard_validity.std_name_source TEXT`（可空/不回填）。仅「基号无 part + 语义白名单代号族」试
+唯一 `.1` 候选；命中后剥离名称尾部「第N部分…」得族名，写 `std_name` +
+`std_name_source='sub_part_inferred'`；推不出族名不写（`sub_part_name_unresolvable`）、候选未命中
+记 `index_missing_part`，两者进 stats 与任务摘要。回滚 SQL 见 `core.md` 与运行手册。
+
+**C 脏数据清洗**：新增维护 op `standard_validity_dirty_cleanup`
+（`pilotstd/monitor/validity_dirty_cleanup.py`）：plan 识别前后空白 / `WORD ` 非法前缀 / 代号缺失
+仅数字，列出 `id/原值/模式/动作`；apply 只删计划行、自动备份、审计
+`STANDARD_VALIDITY_DIRTY_CLEANUP` 与 DELETE 同事务、幂等；**不自动 apply**，dry-run 待用户批准。
+
+**回归**：`tests/unit/core/test_validity_part_family.py`（32 例）、
+`tests/test_migrate_v84_std_name_source.py`（6 例）、
+`tests/test_validity_dirty_cleanup_ops.py`（23 例）、
+`tests/unit/core/test_validity_name_backfill.py`（19 例，含 `.1` 有界候选调用次数）。
+
+**回滚**：B 回退代码 + `UPDATE standard_validity SET std_name='',std_name_source='' WHERE
+std_name_source='sub_part_inferred'`；C 用 apply 响应 `backup_file` 恢复备份。

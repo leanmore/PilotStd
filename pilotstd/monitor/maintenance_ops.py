@@ -460,6 +460,13 @@ from .pending_resolve import build_op as _build_pending_resolve_op  # noqa: E402
 PENDING_RESOLVE_LOCAL_OP = _build_pending_resolve_op(MaintenanceOp, RISK_MEDIUM)
 register_op(PENDING_RESOLVE_LOCAL_OP)
 
+# 0.267.0 新 op：standard_validity 已知损坏模式清洗（plan/apply；动作=删除无意义脏行）。
+# 实现拆到 `validity_dirty_cleanup.py`（守 G-010）；同一框架注册，复用通用 ops 端点。
+from .validity_dirty_cleanup import build_op as _build_validity_dirty_cleanup_op  # noqa: E402
+
+STANDARD_VALIDITY_DIRTY_CLEANUP_OP = _build_validity_dirty_cleanup_op(MaintenanceOp, RISK_MEDIUM)
+register_op(STANDARD_VALIDITY_DIRTY_CLEANUP_OP)
+
 
 __all__ = [
     "AUDIT_APPLY",
@@ -471,6 +478,7 @@ __all__ = [
     "RISK_HIGH",
     "RISK_LOW",
     "RISK_MEDIUM",
+    "STANDARD_VALIDITY_DIRTY_CLEANUP_OP",
     "TASK_APPLY",
     "TASK_DRY_RUN",
     "MaintenanceError",

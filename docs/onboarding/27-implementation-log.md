@@ -5,6 +5,46 @@
 
 ---
 
+## 2026-12-05 名称回填运维收口（fix/feat，v0.267.0，迁移 v84）
+
+> 范围：用户拍板三件事（A 手动触发任务历史、B 分部族名回填、C 脏数据清洗），不扩；
+> 工作目录独立 worktree `C:\Temp\wt-0267`（分支 `fix/name-backfill-ops-final`，基于
+> origin/main 0.266.0 / `d8ce4c9e`）。分析与门禁预检：`docs/plans/2026-12-05-name-backfill-ops-final-analysis.md`。
+
+### A. 手动触发任务历史（fix）
+- 证据：生产 v0.266.0 部署后 4 次 `POST /api/validity/name-backfill/run` 均 `started=true`、
+  空名下降（29→16→13→12），但 `task_execution_history` 无 manual 行（cron 行正常）；
+  证据等级中高（NAS 06:55 断、06:42 后日志缺失）。
+- 根因：`task_status._record()` 静默吞写库异常；`task_history._get_db()` 每次写库新建 `Database`
+  （pragma + 迁移 checksum），后台线程/网络卷上更脆弱；手动入口导入在 try 外。
+- 修复：`task_history` 进程级 Database 缓存；`write_execution_record()` 返回是否落库，失败链
+  「独立连接直写 → 补偿 spool + ERROR」；`_record()` 失败记 ERROR 并在缓存标
+  `history_write_ok=false`；`flush_execution_record_spool()` 自动补写；`observe_task_run(..., db=...)`；
+  手动入口导入/调用失败同步补 manual error 行。新增 `pilotstd/core/task_history_fallback.py`。
+
+### B. 分部族名回填（feat，迁移 v84）
+- 迁移 v84：`standard_validity` 幂等增可空 `std_name_source TEXT`（不回填历史行）。
+- 新增 `pilotstd/core/validity_part_family.py`：语义白名单（GB/GB/T/GB/Z/HG/T/SH/T/JB/T/SY/T/
+  NB/SH/T/YB/T/AQ/T）+ 基号无 part 才试**唯一** `.1`；族名剥离（第1部分/第N部分/中英混排/
+  尾部仅「第N部分」/英文 Part N），推不出不写；`index_missing_part` / `sub_part_name_unresolvable`
+  进 stats 与任务摘要（i18n 新增 `task_run.summary.name_backfill_reasons`）。
+- `write_std_name(..., source=...)` 只填空并写来源标记；缺省 source 走改造前 SQL（零行为变化）。
+- 回滚 SQL：`UPDATE standard_validity SET std_name='',std_name_source='' WHERE std_name_source='sub_part_inferred';`
+
+### C. 脏数据清洗（feat）
+- 新增 `pilotstd/monitor/validity_dirty_cleanup.py`，注册 op `standard_validity_dirty_cleanup`：
+  plan 识别已知损坏模式（前后空白 / `WORD ` 前缀 / 代号缺失仅数字）并列 `id/原值/模式/动作`；
+  apply 重算计划比对 plan_hash（事务内二次校验）→ 只 DELETE 计划行 → 域审计
+  `STANDARD_VALIDITY_DIRTY_CLEANUP` 同事务；自动备份由框架 `backup_required` 提供；幂等收敛。
+- 生产 3 条目标（dry-run 待批准，**未 apply**）：`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`。
+
+### 测试/门禁
+- 新增 4 个测试文件（A 8 例 / B 32+6 例 / C 23 例）；更新维护 op 集合与回填单测（`.1` 候选次数）。
+- 版本 0.267.0（VERSION / `pilotstd/__init__.py` / CHANGELOG）；schema 83→84；
+  文档：`architecture.md`、`core.md`、`maintenance.md`、`monitor.md`、`08/26/27`、`18/04`、
+  runbook `docs/ops/2026-12-05-name-backfill-ops-runbook.md`、capabilities registry 重生成。
+- 回滚：A 回退代码（spool 可删）；B 代码 + 上述 UPDATE；C 用 `backup_file` 恢复。
+
 ## 2026-12-04 标准代号归一/别名层 + 分部回退（feat，v0.265.0）
 
 > 依据：v0.262.0 名称回填 found=0 修复后生产剩余 **75 条空名**（只读拉取，未写库）；用户确认其中

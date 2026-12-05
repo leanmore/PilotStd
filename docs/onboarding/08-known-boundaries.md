@@ -45,6 +45,9 @@
 | 34 | **有效性变更明细缺标准名称**（`standard_validity` 无名称列；`_std_name` 只查公告表；L2 查询名被丢弃） | 已修复（2026-12-02，v0.254.0，迁移 v82） | 名称回退链 announcement → file_index → download_queue → standards → 本轮 L2；全空展示"（名称未获取）"；`standard_validity.std_name` 增列并四源保守回填（只填空不覆盖）；`check_standard()` L1/L2/L3 回传名称，`update_status()` 补写 |
 | 35 | **名称回填队头饥饿**（`validity_name_backfill` 连续三轮 `processed=50, succeeded=0, skipped=50`；同一批查不到名称的行每轮重复处理，364 条空名行永远轮不到） | 已修复（2026-12-03，v0.261.0，迁移 v83） | `standard_validity` 增 `name_backfill_attempted_at`；两阶段轮转（未尝试优先 → attempted_at 最久优先重试），每条尝试都推进；任务历史严格守恒口径 + 新摘要格式。见第 35 条详述 |
 | 36 | **名称回填 found=0 / `missing=50`**（v0.261.0 轮转已生效、每轮换批，但连续多轮补名 0；364 条空名不降） | 已修复（2026-12-04，v0.262.0） | 根因是 L2 入参编码：传去斜杠 `code`（`GBT`）+ 6 元组 ⇒ 检索词 `GBT 5293-1999` 匹配不到 `GB/T 5293-1999`。抽 `build_l2_query_item()`（`raw_code` 优先 + 7 元组），回填与 `_check_l2` 共用；**新增运维即时触发 API**。见第 36 条详述 |
+| 37 | **手动触发名称回填「跑了但历史无 manual 行」**（v0.266.0 部署后 4 次触发均 `started=true`、空名下降，但 `task_execution_history` 无 manual 行） | 已修复（2026-12-05，v0.267.0） | 写库失败兜底链：Database 缓存 → 独立连接直写 → 补偿 spool + ERROR（不再静默吞异常）；手动入口导入/调用失败也补 manual error 行。见下文「手动触发任务历史边界」 |
+| 38 | **分部系列名称语义**（`GB/T 713-2023` 等基号查不到名称；禁止把 `GB/T 713.1` 的「第1部分…」名称写到基号行） | 已收口（2026-12-05，v0.267.0，迁移 v84） | 只允许有界 `.1` 语义候选 + 族名剥离 + `std_name_source='sub_part_inferred'` 标记；推不出族名不写并记 `sub_part_name_unresolvable`/`index_missing_part`。见下文「分部族名回填边界」 |
+| 39 | **`standard_validity` 3 条无意义脏记录**（`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`） | 已提供受控清洗 op（2026-12-05，v0.267.0）；**dry-run 待用户批准，未 apply** | `standard_validity_dirty_cleanup` 维护 op：plan 列 `id/原值/模式/动作`，apply 只删计划行 + 自动备份 + 审计 + 单事务；不猜标准号。见维护操作模块文档与运行手册 |
 
 ---
 
@@ -1400,3 +1403,52 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
   v3 新字段对旧读取方无影响。
 - **实测边界**：本批只在 lane 内做代码/文档取证，**未联网实测**；`rate_limit` 来自
   `site_config` 画像（不是实测 QPS），`timeout_seconds` 是代码中的请求超时（不是实测 P90）。
+
+## 手动触发任务历史边界（2026-12-05，v0.267.0）
+
+**生产实证（证据等级中高）**：v0.266.0 部署后 4 次 `POST /api/validity/name-backfill/run` 均
+`started=true`，空名 29→16→13→12，但 `task_execution_history` 的 `validity_name_backfill`
+没有 manual 行（`ORDERY BY id DESC` 最大 id 未变），同期 cron 行正常；NAS 06:55 后不可达导致
+06:42 之后日志缺失，无法进一步定位到具体 SQL 异常。
+
+- **根因链**：`task_status._record()` 对 `write_execution_record()` 异常只 `logger.exception`
+  静默吞掉（无重试/补偿/失败可见）；`task_history._get_db()` 每次写库新建 `Database`
+  （pragma + 迁移 checksum + 新连接），后台线程/网络卷上比调度器复用的长连接脆弱。
+- **不可再犯**：手动/一次性任务成功后必须能在 `task_execution_history` 按 `trigger='manual'`
+  查到；写库彻底失败必须有 ERROR 日志 + 可从 `<data_dir>/task_history_spool.jsonl` 追溯/补写，
+  **不得静默丢行**。
+- **修复契约**：`write_execution_record()` 返回是否落库；失败依次「独立连接直写 → spool」；
+  `_record()` 失败记 ERROR 且内存缓存 `history_write_ok=false`；`flush_execution_record_spool()`
+  自动补写；手动入口在调度器导入/调用失败时同步补 `trigger=manual` error 行。
+- **验证**：真实后台线程测试（`tests/test_manual_backfill_history.py`）断言 manual 行存在、
+  counts/summary 与 cron 同口径；注入写库失败断言 spool + ERROR + 补写回库。
+- **回滚**：回退 `task_status.py` / `task_history.py` / `task_history_fallback.py` 即可；
+  spool 文件可人工删除（只含待补写的执行历史行，不是业务数据）。
+
+## 分部族名回填边界（2026-12-05，v0.267.0，迁移 v84）
+
+- **语义红线（用户拍板）**：**禁止**把分部标准（如 `GB/T 713.1-2023`）的「第1部分…」名称直接
+  写到基号行（`GB/T 713-2023`）——错误语义会传播到聚合/通知/导出。只允许写**族名**
+  （剥离尾部 `第N部分…` 后缀）+ `std_name_source='sub_part_inferred'` 标记。
+- **有界候选**：只有「基号无 part + 语义白名单代号族（GB/GB/T/GB/Z/HG/T/SH/T/JB/T/SY/T/
+  NB/SH/T/YB/T/AQ/T）+ 编号/年份为正」才试**唯一** `.1`（`PART_FAMILY_PART=1`）；不试
+  `.2/.3/...`，不盲拼任意基号；非白名单代号（如 ISO/Q 企业标准）连请求都不发。
+- **失败不静默**：候选未命中 ⇒ `reason_code=index_missing_part`；命中但名称无「第N部分…」
+  后缀 ⇒ `sub_part_name_unresolvable`（不写）；两者进回填 stats（`reason_codes`）与任务摘要。
+- **不覆盖人工**：`write_std_name(..., source=...)` 仍只填 `std_name` 为空的行；人工/已有名称
+  原样保留（`std_name_source` 也不改）。
+- **回滚**：`UPDATE standard_validity SET std_name='',std_name_source='' WHERE std_name_source='sub_part_inferred';`
+  （v84 列可空；只回滚本机制写入的族名，不动其它来源）。
+- **仍可能补不到的**：站点未收录年/分部（如 `GB/T 713-2025` 的 `.1` 未收录、`HG/T 20646/21559`
+  系列站点未收录）——这是站点覆盖问题，不是代号/语义问题。
+
+## 标准有效性脏数据清洗边界（2026-12-05，v0.267.0）
+
+- **只删无意义脏行**：`standard_validity_dirty_cleanup` 的 action 只有 `delete_row`——
+  `" 19001-2020"`（前后空白/缺代号）、`WORD 3503-2017`、`WORD 3543-2017`（非法前缀）这类
+  记录**不是标准号**，不猜、不改其他行、不动 `file_index`/公告/下载/标准表。
+- **必须先 dry-run**：op 不自动执行；plan 返回 `id/原值/模式/动作` 与 `scanned/clean/by_pattern`
+  （正常标准号不命中是“不误伤”的证据），apply 必须带 `plan_token` + `confirm=true`，
+  自动备份 + 域审计 `STANDARD_VALIDITY_DIRTY_CLEANUP` 与 DELETE 同事务。
+- **幂等/回滚**：删除后再次 dry-run 计划为空；回滚用 apply 响应的 `backup_file` 恢复备份。
+- **运行手册**：`docs/ops/2026-12-05-name-backfill-ops-runbook.md`。

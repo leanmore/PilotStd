@@ -138,12 +138,16 @@ def test_never_attempted_rows_win_even_if_created_later(db: Database) -> None:
     first = backfill_missing_names(db, query_engine=engine, limit=2, batch_interval=0)
 
     assert first["selected"] == 1, "一个循环内只处理从未尝试的行（不提前重试旧行）"
-    assert engine.numbers == ["3"], f"实际查询顺序: {engine.numbers}"
+    # 每行 2 次查询：基号 1 次 + v0.267.0 有界 `.1` 分部候选 1 次（按编号记录，故重复）
+    assert set(engine.numbers) == {"3"}, f"实际查询顺序: {engine.numbers}"
+    assert len(engine.numbers) == 2, f"未尝试行只处理一次（含 `.1` 候选）: {engine.numbers}"
 
     # 全部行都尝试过之后才进入重试轮：按 attempted_at 最久优先（旧行 1 → 2）
     retry = backfill_missing_names(db, query_engine=engine, limit=2, batch_interval=0)
     assert retry["selected"] == 2
-    assert engine.numbers == ["3", "1", "2"], f"实际查询顺序: {engine.numbers}"
+    # 过滤掉每行的 `.1` 候选调用后，基号查询顺序应为 3 → 1 → 2
+    base_numbers = engine.numbers[::2]
+    assert base_numbers == ["3", "1", "2"], f"实际基号查询顺序: {base_numbers}"
 
 
 def test_found_name_written_without_overwriting_existing(db: Database) -> None:

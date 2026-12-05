@@ -248,3 +248,8 @@ from ._migrate_v82_validity_std_name import (  # noqa: E402, F401
 from ._migrate_v83_name_backfill_rotation import (  # noqa: E402, F401
     _migrate_v83_name_backfill_rotation,
 )
+
+# 第八十四版：standard_validity 增 std_name_source（分部族名来源标记，可追溯/可回滚，0.267.0）
+from ._migrate_v84_validity_std_name_source import (  # noqa: E402, F401
+    _migrate_v84_validity_std_name_source,
+)
