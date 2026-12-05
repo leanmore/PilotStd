@@ -60,10 +60,10 @@ class TestConstants:
         assert QuerySummaryFlowEngine.ACTION_TO_BUCKET["download"] == "download"
         assert QuerySummaryFlowEngine.ACTION_TO_BUCKET["pending"] == "pending"
 
-    def test_status_label_map(self):
-        assert QuerySummaryFlowEngine.STATUS_LABEL_MAP["chain_exhausted"]
-        assert QuerySummaryFlowEngine.STATUS_LABEL_MAP["name_conflict"]
-        assert "unknown_key" not in QuerySummaryFlowEngine.STATUS_LABEL_MAP
+    def test_status_label_keys(self):
+        assert QuerySummaryFlowEngine.STATUS_LABEL_KEYS["chain_exhausted"].startswith("summary.reason.")
+        assert QuerySummaryFlowEngine.STATUS_LABEL_KEYS["name_conflict"].startswith("summary.reason.")
+        assert "unknown_key" not in QuerySummaryFlowEngine.STATUS_LABEL_KEYS
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -177,8 +177,10 @@ class TestGetPendingReason:
         assert engine.get_pending_reason(123) == ""  # type: ignore[arg-type]
 
     def test_all_keys_have_labels(self, engine):
-        for key in engine.STATUS_LABEL_MAP:
+        for key in engine.STATUS_LABEL_KEYS:
             assert engine.get_pending_reason(key), f"缺少: {key}"
+            # 返回值必须是翻译后的描述，而不是原始 i18n 键名
+            assert not engine.get_pending_reason(key).startswith("summary.")
 
 
 # ═══════════════════════════════════════════════════════════════════

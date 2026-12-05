@@ -1,4 +1,36 @@
 # CHANGELOG
+## v0.268.0 (2026-12-05)
+
+### Added
+- **feat(i18n) Win UI i18n 收口（P1-C）**：`pilotstd/ui/**` 全部 **UI 可见文案**迁三语键，
+  新增 **136 键**（`settings.*` / `toolbar.*` / `menu.*` / `table.*` / `dialog.*` / `status.*` /
+  `summary.*` / `export.*` / `worker.*` / `welcome.html`），`zh_CN`/`zh_TW`/`en` 键集完全一致。
+  覆盖设置页占位符/复选框/表单标签、菜单与工具栏 `setToolTip`、对话框标题/按钮/文件过滤器、
+  状态栏与任务中心状态、查询汇总分栏与原因描述、导出清单/文件夹树/诊断报告、工作线程错误提示、
+  待确认重试与站点不可用提示、欢迎页 HTML；f-string 统一改 `_("key").format(...)` 命名占位符。
+  `_settings.py` 拆出 `_settings_ocr.py`（OCR 分页/模型状态），有效代码行压回 G-010 警告档基线以下。
+- **feat(gate) G-061 Win UI i18n 文案门禁**：`scripts/check_win_ui_i18n_literals.py`（AST）扫描
+  `pilotstd/ui/**/*.py` 中**未被 `_()/tr()` 包裹**的中文字符串；排除 docstring/属性 docstring、
+  `logger.*` 等日志调用实参、`# i18n-allow` 行；整文件豁免仅 4 个非 UI 模块
+  （`_self_check.py` / `table_constants.py` / `themes.py` / `download_flow_engine.py`，
+  理由见 `scripts/win_ui_i18n_baseline.json`）。违规 exit 1，扫描根缺失/基线不可解析/语法错误 exit 2。
+  接入 `check_all.sh --fast` 与 CI `repo-compliance`，三级联动 `gates.md`（G-061 行 + v2.76）与
+  `docs/governance/README.md`。
+
+### Tests
+- `tests/test_check_win_ui_i18n_literals.py`（17 例：正向/负向/判别力/日志与 docstring 不误报/
+  `_()` 包裹豁免/语法错误与缺根 exit 2/真实仓库 0 违规/扫描面非空）。
+- `tests/unit/test_i18n_completeness.py` 增 3 例：三语键集**完全一致**、无空值键、
+  P1-C 静态 + 动态查表键（`THEME_OPTIONS`/`ICON_OPTIONS`/`STATUS_LABEL_KEYS`）三语齐备。
+- 更新 `tests/gui/test_settings_io_flow_engine.py`（`ICON_OPTIONS` 键改 `settings.icon.*`）与
+  `tests/gui/test_query_summary_flow_engine.py`（`STATUS_LABEL_MAP` → `STATUS_LABEL_KEYS`）。
+
+### Docs
+- `docs/architecture/modules/ui.md` §i18n 约定增补 P1-C 收口口径与 G-061；
+- `docs/onboarding/08-known-boundaries.md` 新增「Win UI i18n 边界」（日志不转 / 数据键不动 /
+  主题配置值 vs 显示名 / CLI 不在范围）；
+- `docs/onboarding/27-implementation-log.md` 记本批实现、验证与回滚。
+
 ## v0.267.0 (2026-12-05)
 
 ### Added

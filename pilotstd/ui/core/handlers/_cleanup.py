@@ -151,7 +151,7 @@ class CleanupHandler:
 
         Handler 负责文件系统遍历构建 dir_tree，Engine 负责纯内存分析。
         """
-        expire_folder = self._config.get("storage.expire_folder", "过期作废")
+        expire_folder = self._config.get("storage.expire_folder", "过期作废")  # i18n-allow: 业务目录名（数据值）
 
         # 文件系统遍历→构建_（的/职责）
         dir_tree: dict[str, list[str]] = {}
@@ -223,7 +223,7 @@ class CleanupHandler:
                     QMessageBox.warning(
                         self._parent,
                         _("dialog_cleanup_title"),
-                        f"删除失败: {name}\n{e}\n\n请检查是否有文件正在被其他程序占用。",
+                        _("archive.delete_failed").format(name=name, error=e),
                     )
 
         # 本地审计（与 Web CLEAN_EMPTY_DIRS 同名；actor 由 Desktop 注入的 provider 合并）

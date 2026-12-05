@@ -13,6 +13,7 @@ from pilotstd.core.status import Status
 
 from ...core.file_utils import make_standard_filename
 from ...core.notification.context import NotificationContext
+from ...i18n import _ as tr
 from ...organizer.industry_lookup import get_folder_name
 from ..errors import format_ui_error
 from ._common import (
@@ -75,7 +76,12 @@ class ArchiveWorker(QThread):
             _disk_root = self.library_root if os.path.exists(self.library_root) else os.path.dirname(self.library_root)
             _, _, free = shutil.disk_usage(_disk_root)
             if total_size > free * 0.9:
-                self.error.emit(f"磁盘空间不足: 需要 {total_size / 1024 / 1024:.0f}MB, 剩余 {free / 1024 / 1024:.0f}MB")
+                self.error.emit(
+                    tr("worker.disk_space_low").format(
+                        need=f"{total_size / 1024 / 1024:.0f}",
+                        free=f"{free / 1024 / 1024:.0f}",
+                    )
+                )
                 return  # 提前返回，finally 保证 finished_signal 发射
 
             batch: list[tuple[Any, ...]] = []
@@ -101,7 +107,7 @@ class ArchiveWorker(QThread):
                 self.progress.emit(_pct(cur, total))
                 now = _time.monotonic()
                 if now - _last_log >= 15:
-                    _log_progress(logger, "归档", cur, total, _t_start)
+                    _log_progress(logger, "归档", cur, total, _t_start)  # i18n-allow: 进度日志标签
                     _last_log = now
 
             logger.info("[ArchiveWorker] about to call archive_standards")
@@ -151,5 +157,5 @@ class ArchiveWorker(QThread):
             Status.SUPERSEDED.value,
             Status.EXPIRED.value,
         ):
-            target_dir = os.path.join(target_dir, "过期作废")
+            target_dir = os.path.join(target_dir, "过期作废")  # i18n-allow: 业务目录名（数据值）
         return os.path.join(target_dir, name)

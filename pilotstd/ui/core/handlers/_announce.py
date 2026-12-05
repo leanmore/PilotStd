@@ -121,7 +121,7 @@ class AnnounceUIHandler:
             QMessageBox.information(
                 self._parent,
                 _("toolbar_announce"),
-                "当前已启用 Web 端公告缓存模式，本地公告检查功能已禁用。",
+                _("archive.web_cache_enabled"),
             )
             return False
         return True
@@ -172,7 +172,7 @@ class AnnounceUIHandler:
         """Worker 异常时弹出本地通知。"""
         from ....platform.notify import NotifyService
 
-        NotifyService.get().show("工作线程异常", f"announce: {msg}", duration=5000)
+        NotifyService.get().show(_("notify.worker_error"), f"announce: {msg}", duration=5000)
 
     def show_result(self, worker: AnnounceWorker) -> None:
         """弹窗展示公告检查结果。"""

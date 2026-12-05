@@ -121,7 +121,7 @@ class DownloadUIHandler:
 
         def on_worker_progress(pct: int) -> None:
             """更新状态栏文字和进度条。"""
-            self._status_cb(f"下载进度: {pct}%")
+            self._status_cb(_("status.download_progress").format(percent=pct))
             self._progress_cb(pct)
 
         self._download_worker.progress.connect(on_worker_progress)
@@ -315,7 +315,8 @@ class DownloadUIHandler:
         """表格重置 + 预填充下载列表。"""
         self._work_table.setRowCount(0)
         for i, p in enumerate(download_list):
-            self._add_table_row(RowUpdate(seq=i + 1, parsed=p, work_status="待下载", total=total))
+            pending_status = _("table.work_status.pending_download")
+            self._add_table_row(RowUpdate(seq=i + 1, parsed=p, work_status=pending_status, total=total))
 
     def update_download_row(self, idx: int, status: str) -> None:
         """更新单行下载状态。"""
@@ -352,10 +353,10 @@ class DownloadUIHandler:
         success_count = counts["success"]
         failed_count = counts["failed"]
 
-        self._status_cb(f"下载完成: {success_count}/{total} 成功")
+        self._status_cb(_("status.download_complete").format(success=success_count, total=total))
         self._project_mark_dirty()
         # 任务中心的"跳过"= 总数 - 成功 - 失败，由 TaskInfo 派生（too_new/未排队同属"未下载"）。
-        self._register_task("下载", total, success_count, failed_count)
+        self._register_task(_("task_download"), total, success_count, failed_count)
         self._notify_download_outcome(success_count, failed_count, total)
 
         if not self._suppress_dialogs():
@@ -461,11 +462,11 @@ class DownloadUIHandler:
 
     def on_download_error(self, msg: str) -> None:
         """下载错误回调。"""
-        self._status_cb(f"下载失败: {msg}")
+        self._status_cb(_("status.download_failed").format(error=msg))
         logger.error(msg)
         from ....platform.notify import NotifyService
 
-        NotifyService.get().show("下载异常", f"download: {msg}", duration=5000)
+        NotifyService.get().show(_("notify.download_error"), f"download: {msg}", duration=5000)
 
     # ── 事件发布 ─────────────────────────────────────────────
 

@@ -229,7 +229,7 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         set_theme_from_config(config)
         self._current_project_path: Optional[str] = None
 
-        self.setWindowTitle("PilotStd — 标准文件管理工具")
+        self.setWindowTitle(_("app.title"))
         self._paused: bool = False  # 暂停状态（须在 _setup_log_handler 之前初始化）
         self._pause_event = threading.Event()  # 暂停事件，供 Worker 检查
         self._pause_event.set()  # 初始状态：未暂停，Event 须为 signaled

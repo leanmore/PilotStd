@@ -52,7 +52,7 @@ class ArchiveFlowEngine:
         sample_lines = [f"  {n} → {d}" for n, d in conflicts[:5]]
         sample = "\n".join(sample_lines)
         if count > 5:
-            sample += f"\n  ... 等共 {count} 个"
+            sample += _("common.more_files").format(count=count)
         return _("msg_file_overwrite").format(count=count, sample=sample)
 
     # ═══════════════════════════════════════════════════════════ 分隔

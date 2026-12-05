@@ -318,10 +318,13 @@ class TestRoundtrip:
 
 class TestModuleConstants:
     def test_icon_options_has_four_entries(self):
+        from pilotstd.i18n import _
         from pilotstd.ui.core.handlers.settings_io_flow_engine import ICON_OPTIONS
 
         assert len(ICON_OPTIONS) == 4
-        assert ICON_OPTIONS["默认"] == "default"
+        # i18n 收口：显示名走 settings.icon.* 键，内部键保持英文数据值
+        assert ICON_OPTIONS["settings.icon.default"] == "default"
+        assert _("settings.icon.default") == "默认"
 
     def test_lang_codes_order(self):
         from pilotstd.ui.core.handlers.settings_io_flow_engine import LANG_CODES

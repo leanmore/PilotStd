@@ -114,12 +114,12 @@ def _register_task(self, label: str, total: int, completed: int, failed: int = 0
         # 2026-12-01 Win B0 / BUG-4：归档路径传 `label=「保存」`，缺键会落成 `SCAN`（显示「扫描」），
         # 故补 `保存 → TaskType.ARCHIVE`，与「规范化 → ORGANIZE」区分开。
         type_map = {
-            "扫描": TaskType.SCAN,
-            "查询": TaskType.QUERY,
-            "下载": TaskType.DOWNLOAD,
-            "规范化": TaskType.ORGANIZE,
-            "保存": TaskType.ARCHIVE,  # i18n-allow: 内部动作标签（映射键，非直出文案）
-            "过期处理": TaskType.EXPIRE,
+            _("task_scan"): TaskType.SCAN,
+            _("task_query"): TaskType.QUERY,
+            _("task_download"): TaskType.DOWNLOAD,
+            _("task_normalize"): TaskType.ORGANIZE,
+            _("task_save"): TaskType.ARCHIVE,
+            _("task_expire"): TaskType.EXPIRE,
         }
         task = self._mgr.task_queue.enqueue(type_map.get(label, TaskType.SCAN), total_items=total)
         self._mgr.task_queue.update_progress(task, completed=completed, failed=failed)

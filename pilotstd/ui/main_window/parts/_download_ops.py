@@ -21,7 +21,7 @@ def _check_download_queue(self) -> None:
     nums = [d["standard_number"] for d in due[:5]]
     msg = _("download_queue_ready").format(len(due)) + "\n" + "\n".join(nums)
     if len(due) > 5:
-        msg += f"\n... 等共 {len(due)} 条"
+        msg += _("common.more_count").format(count=len(due))
     msg += "\n" + _("download_queue_confirm")
     reply = QMessageBox.question(self, _("download_queue_title"), msg)
     if reply == QMessageBox.StandardButton.Yes:
