@@ -344,8 +344,9 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 - **G-060** `scripts/gen_adapter_capability_doc.py --check`：`docs/reference/adapter-capabilities.md`
   由 YAML 生成（24 行矩阵 + 统计口径 + 备注），与 YAML 逐字节不一致即失败（禁止手改文档）。
 - **实测计划**（非门禁）：`scripts/ops/measure_adapter_capabilities.py` 默认离线打印
-  24 站 ×（3 号码 + 1 名称）计划，`--live` 人工执行；口径与回填流程见
-  `docs/plans/2026-12-04-adapter-capability-measurement.md`。
+  24 站 ×（3 号码 + 1 名称）计划，`--live` 人工执行；产物命名固定
+  `<name>_<run_id>_<YYYYMMDD-HHMMSS>.json`、**只追加不覆盖**，诊断重放用 `replay_` 前缀；
+  口径与回填流程见 `docs/plans/2026-12-04-adapter-capability-measurement.md`。
 - 三级联动：`scripts/` 变更 → `gates.md`（G-059/G-060 行 + 版本历史 v2.74/v2.75）→ 本 README（本节）；
 - 接入点：`check_all.sh --fast`、CI `repo-compliance`；
 - 受控测试：`tests/test_check_site_capabilities.py`（36 例，含「阻断 httpx/requests/pilotstd 后

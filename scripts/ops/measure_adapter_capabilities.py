@@ -43,6 +43,7 @@ import argparse
 import json
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -103,6 +104,22 @@ SAMPLES: dict[str, dict[str, Any]] = {
 
 #: 每条查询要记录的结果字段（回填能力书时逐项对齐）
 RESULT_FIELDS = ("term", "kind", "ok", "count", "elapsed_ms", "first_number", "error")
+
+
+def artifact_path(stem: str, run_id: str, directory: Path = Path("C:/Temp")) -> Path:
+    """按 `<name>_<run_id>_<YYYYMMDD-HHMMSS>.json` 生成**只追加不覆盖**的产物路径。
+
+    同一秒内重复运行追加 `-2`/`-3`；已存在文件绝不覆盖。
+    """
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    directory = Path(directory)
+    base = f"{stem}_{run_id}_{timestamp}"
+    path = directory / f"{base}.json"
+    suffix = 2
+    while path.exists():
+        path = directory / f"{base}-{suffix}.json"
+        suffix += 1
+    return path
 
 #: 反爬/限流信号词（异常文本命中即提示人工确认 anti_crawl）
 ANTI_CRAWL_HINTS = ("403", "429", "captcha", "验证码", "forbidden", "too many requests")
@@ -193,7 +210,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="适配器能力实测（默认零网络，--live 人工联网）")
     parser.add_argument("--live", action="store_true", help="真实联网执行（人工维护窗口内使用）")
     parser.add_argument("--sites", default="all", help="逗号分隔站点名，默认 all")
-    parser.add_argument("--json", default=str(Path("C:/Temp/adapter_capability_measure.json")), help="结果 JSON 路径")
+    parser.add_argument("--run-id", default="r1", help="产物 run_id（默认 r1）")
+    parser.add_argument(
+        "--diagnostic",
+        action="store_true",
+        help="诊断重放：产物前缀 replay_，不得用正式 run 文件名",
+    )
+    parser.add_argument(
+        "--json",
+        default=None,
+        help="显式结果路径（仅调试；必须不存在，绝不覆盖）；默认按规范产物名生成",
+    )
     args = parser.parse_args(argv)
 
     if args.sites.strip().lower() == "all":
@@ -208,7 +235,16 @@ def main(argv: list[str] | None = None) -> int:
     if not args.live:
         print_plan()
         return 0
-    return run_live(sites, Path(args.json))
+
+    if args.json:
+        json_path = Path(args.json)
+        if json_path.exists():
+            print(f"[FAIL] 结果文件已存在，拒绝覆盖（只追加不覆盖）: {json_path}", file=sys.stderr)
+            return 2
+    else:
+        stem = "replay_adapter_capability" if args.diagnostic else "adapter_capability"
+        json_path = artifact_path(stem, args.run_id)
+    return run_live(sites, json_path)
 
 
 if __name__ == "__main__":
