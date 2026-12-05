@@ -181,8 +181,9 @@ def _record(
     error_msg: Optional[str],
     began: float,
     started_at: str,
+    db: Optional[Any] = None,
 ) -> None:
-    """更新内存缓存并写执行历史；写库失败只留痕，不拖垮任务本身。"""
+    """更新内存缓存并写执行历史；写库失败走兜底链并**非静默**留痕，不拖垮任务本身。"""
     duration_ms = _elapsed_ms(began)
     counts = _counts_var.get()
     reason_code = _reason_var.get() or classify_failure(error_msg, status)
@@ -203,22 +204,36 @@ def _record(
         summary=summary,
         counts=counts,
     )
+    persisted = False
     try:
         from .task_history import write_execution_record
 
-        write_execution_record(
+        persisted = bool(
+            write_execution_record(
+                task_name,
+                status,
+                error_msg,
+                duration_ms,
+                started_at=started_at,
+                trigger=get_task_trigger(),
+                reason_code=reason_code or None,
+                summary=summary,
+                counts=counts,
+                db=db,
+            )
+        )
+    except Exception as exc:  # noqa: BLE001 — 历史写失败不得拖垮任务，但必须 ERROR 留痕
+        logger.error("write execution record raised for %s: %s", task_name, exc, exc_info=True)
+    if not persisted:
+        # 非静默：即使已进补偿 spool，也要在进程日志里留下明确失败信号
+        logger.error(
+            "task execution history NOT persisted in db (spool fallback used): task=%s status=%s",
             task_name,
             status,
-            error_msg,
-            duration_ms,
-            started_at=started_at,
-            trigger=get_task_trigger(),
-            reason_code=reason_code or None,
-            summary=summary,
-            counts=counts,
         )
-    except Exception:
-        logger.exception("Failed to write execution record for %s", task_name)
+        cached = get_task_status(task_name)
+        if cached is not None:
+            cached["history_write_ok"] = False
 
 
 def _notify_failure(task_name: str, exc: Exception) -> None:
@@ -242,10 +257,11 @@ def _handle_failure(
     began: float,
     started_at: str,
     notify: bool,
+    db: Optional[Any] = None,
 ) -> None:
     """记录异常执行（failed + 错误摘要），可选上报通知。"""
     logger.exception("Task %s failed: %s", task_name, exc)
-    _record(task_name, STATUS_ERROR, str(exc), began, started_at)
+    _record(task_name, STATUS_ERROR, str(exc), began, started_at, db=db)
     if notify:
         _notify_failure(task_name, exc)
 
@@ -328,12 +344,18 @@ def observe_task_error(task_name: str):
 
 
 @contextmanager
-def observe_task_run(task_name: str, trigger: str = TRIGGER_MANUAL) -> Iterator[None]:
+def observe_task_run(
+    task_name: str, trigger: str = TRIGGER_MANUAL, db: Optional[Any] = None
+) -> Iterator[None]:
     """手动触发路径的轻量记录：包住业务调用，成功/异常都落库并更新内存缓存。
 
     用于 API 立即执行类端点（如手动备份演练）：这些入口不走 APScheduler 装饰器，
     但同样需要出现在任务执行历史里，且触发方式标成 `manual`。
     块内可调用 `mark_task_skipped` / `mark_task_failed` 标记业务失败（不抛异常的场景）。
+
+    `db`（v0.267.0）：调用方已有**可用数据库连接**时传入，执行历史直接复用该连接写库，
+    避免后台线程里新建 `Database`（pragma/迁移校验/新连接）这条更脆弱的路径；不传则
+    由 `task_history` 走默认连接 + 直连/spool 兜底链。
     """
     started_at = _now_iso()
     began = time.monotonic()
@@ -343,11 +365,11 @@ def observe_task_run(task_name: str, trigger: str = TRIGGER_MANUAL) -> Iterator[
         try:
             yield
         except Exception as exc:
-            _handle_failure(task_name, exc, began, started_at, notify=False)
+            _handle_failure(task_name, exc, began, started_at, notify=False, db=db)
             raise
         else:
             status, message = _resolve_outcome()
-            _record(task_name, status, message, began, started_at)
+            _record(task_name, status, message, began, started_at, db=db)
     finally:
         _pop_observation_context(tokens)
         _trigger_var.reset(trigger_token)

@@ -437,3 +437,42 @@ v0.261.0 已部署（schema 83）后，名称回填轮转生效但连续多轮 `
 排障手册：`docs/ops/2026-12-04-win-portable-config-runbook.md`；边界：
 `docs/onboarding/08-known-boundaries.md`；模块接线：`docs/architecture/modules/ui.md`、
 `docs/architecture/modules/core.md`。
+
+## 名称回填运维收口（2026-12-05，v0.267.0 / 迁移 v84）
+
+三件事（用户拍板，范围不扩）：手动触发任务历史落库、分部族名回填（不依赖 `file_index`）、
+`standard_validity` 脏数据清洗维护 op。
+
+### 1. 手动触发任务历史（可观测性缺陷）
+生产 v0.266.0 部署后 4 次 `POST /api/validity/name-backfill/run` 均 `started=true` 且空名下降
+（29→16→13→12），但 `task_execution_history` 无 manual 行（cron 行正常）。根因：
+`task_status._record()` 把写库异常 `logger.exception` 静默吞掉；且 `task_history._get_db()`
+每次写库都新建 `Database`（pragma + 迁移 checksum + 新连接）。
+
+修复（唯一写入口）：`task_history` 进程级按路径缓存 Database；写失败降级链
+「正常连接 → 全新独立 sqlite3 连接直写 → 补偿 spool `<data_dir>/task_history_spool.jsonl` +
+ERROR」，`write_execution_record()` 返回是否落库；`_record()` 对失败记 ERROR 并在内存缓存标
+`history_write_ok=false`；`flush_execution_record_spool()` 在下一次成功写入/手动入口补写。
+`observe_task_run(..., db=...)` 支持显式连接；手动入口在调度器导入/调用失败时同步补
+`trigger=manual` error 行。**cron 行为不回归**。
+
+### 2. 分部族名回填（迁移 v84）
+生产 `file_index` 无 `GB/T 713`/`GB/T 985` 分部分行 ⇒ v0.265 的「DB 已知分部」回退不触发。
+按用户边界：**不写「第1部分…」名称到基号行**；只允许有界语义候选 + 族名 + 来源标记：
+- 仅「基号无 part + 语义白名单代号族（GB/T、HG/T 等）」试**唯一** `.1` 候选（不盲拼任意 part）；
+- 命中后剥离名称尾部「第N部分…」得族名写入 `std_name`，同时 `std_name_source='sub_part_inferred'`
+  （v84 可空列）；推不出族名 → 不写（`reason=sub_part_name_unresolvable`）；候选未命中 →
+  `reason_code=index_missing_part`，两者进回填 stats 与任务摘要（不静默）；
+- 回滚：`UPDATE standard_validity SET std_name='',std_name_source='' WHERE std_name_source='sub_part_inferred';`。
+
+### 3. 脏数据清洗维护 op
+`standard_validity_dirty_cleanup`（框架注册，复用 `POST /api/maintenance/ops/{op_id}/dry-run|apply`，
+**无新路由**）：plan 识别已知损坏模式（前后空白 / `WORD ` 非法前缀 / 代号缺失仅数字）并列出
+`id/原值/模式/动作`；apply 只删计划行、自动备份、域审计 `STANDARD_VALIDITY_DIRTY_CLEANUP` 与
+DELETE 同事务、幂等收敛；**不自动 apply**，dry-run 供用户批准。生产目标 3 条：
+`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`。
+
+运行手册：`docs/ops/2026-12-05-name-backfill-ops-runbook.md`；模块文档：
+`docs/architecture/modules/core.md`（A/B、迁移 v84）、`docs/architecture/modules/maintenance.md`（C）、
+`docs/architecture/modules/monitor.md`（任务可观测性兜底链）；边界：`docs/onboarding/08-known-boundaries.md`；
+dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding/27-implementation-log.md`。

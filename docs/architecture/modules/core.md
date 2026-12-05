@@ -5,8 +5,8 @@
 | 模块路径 | `pilotstd/core/` |
 | G-031 映射 | `pilotstd/core/`（2026-09-25 落地：`DOC_SYNC_MAP` 已含该条，改任何 core 文件都会要求同步本文件） |
 | 核心类 | `Database` / `ConfigManager` / `CacheManager` / `NotificationManager` |
-| 子模块数 | 169 个 `.py`（2026-12-04 标准代号归一/别名层 v0.265.0 新增 `std_code_alias.py`（双体系 `ANSI/API`→`API`、EN 采纳族检索变体、`NBSHT`/`JBZQ`/`TCCSAS` 缩写归一、脏前缀标记；查询/回填/扫描共用，为守 G-010 独立成模块）；2026-12-03 Win 启动崩溃修复新增 `notification/_builders_registry.py`（14 构建器静态注册表，打包可见性固化）与 `selfcheck.py`（`PilotStd.exe --selfcheck` 打包产物自检）；2026-12-03 有效性名称静默回填新增 `validity_name_backfill.py`（空名行按 `last_checked_at` 取批 → L2 实时查询 → 只补 `std_name`，见下文「有效性名称静默 L2 回填」）；2026-12-02 有效性/扫描通知颗粒度修复 v0.254.0 新增 `db/_migrate_v82_validity_std_name.py`（`standard_validity` 名称列 + 四源回填）与 `validity_checker_support.py`（名称回退链/列兼容辅助，从 `validity_checker.py` 拆出守 G-010）；2026-12-02 架构底座 B0.5 新增 `config/host_paths.py`（宿主路径端口 StoragePathsPort：PathSet/Resolver/configure/current）与 `config/dpapi.py`（Windows DPAPI 凭据保护：win32crypt 优先、ctypes 直调 crypt32 兜底）；2026-12-02 B0.6 网络底座新增 `network_errors.py`（网络错误分类纯函数：异常/状态码/文案 → `timeout/connection/blocked/permission/not_found/server/unknown` + 可重试判定，经 `download_reason()` 单向对齐下载链既有 `reason_code`）；2026-12-01 通知微修 v0.246.0 新增 `notification/_builders_auto_backup.py`（`auto_backup` 三态级别构建器，从 `_builders_system.py` 拆出守 G-049）；2026-12-01 整合：任务链路指标 v81 新增 `task_reason.py`（失败原因分类/摘要/脱敏）与 `db/_migrate_v81_task_chain_metrics.py`（执行历史维度 + 管道阶段指标；原 lane 编号 v80 与主线 pipeline_items 撞号后顺延）；2026-12-01 逐条状态 v80 新增 `db/_migrate_v80_pipeline_items.py`（逐条状态子表 + 收藏链阶段列，原 lane v79 与通知硬化撞号后顺延）；2026-12-01 通知硬化 v79 新增 `db/_migrate_v79_notification_log_level.py`（通知日志 level 列）与 `notification/_builders_announce.py`（公告构建器拆出守 G-010）；2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-12-03**；顶层 = 3 个包 config / db / notification + 27 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
-| Schema 版本 | `CURRENT_SCHEMA_VERSION = 82`（`db/_constants.py`；v82＝`standard_validity` 增 `std_name` + 四源保守回填（有效性通知名称缺口，2026-12-02）；v81＝任务链路指标（`task_execution_history` 增 `partial`/`reason_code`/`summary`/四计数；`pipeline_runs` 增 `stage_metrics`/`outcome`/`finished_at`/`trigger`；v80 的 `pipeline_items` 逐条状态继续复用、不另建表）；v80＝`pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（逐条状态 D-01~D-06）；v79＝`notification_log` 补 `level` 列 + 历史行保守回填（N-01，写入端落真实业务级别）；v78＝`task_execution_history` 补 `started_at`/`trigger` 并放宽 `status` 允许 `skipped`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
+| 子模块数 | 172 个 `.py`（2026-12-05 名称回填运维收口 v0.267.0 新增 `validity_part_family.py`（分部族名推导 + 有界 `.1` 语义候选）、`task_history_fallback.py`（执行历史写库失败兜底链：直连/spool）与 `db/_migrate_v84_validity_std_name_source.py`（`std_name_source` 来源标记）；2026-12-04 标准代号归一/别名层 v0.265.0 新增 `std_code_alias.py`（双体系 `ANSI/API`→`API`、EN 采纳族检索变体、`NBSHT`/`JBZQ`/`TCCSAS` 缩写归一、脏前缀标记；查询/回填/扫描共用，为守 G-010 独立成模块）；2026-12-03 Win 启动崩溃修复新增 `notification/_builders_registry.py`（14 构建器静态注册表，打包可见性固化）与 `selfcheck.py`（`PilotStd.exe --selfcheck` 打包产物自检）；2026-12-03 有效性名称静默回填新增 `validity_name_backfill.py`（空名行按 `last_checked_at` 取批 → L2 实时查询 → 只补 `std_name`，见下文「有效性名称静默 L2 回填」）；2026-12-02 有效性/扫描通知颗粒度修复 v0.254.0 新增 `db/_migrate_v82_validity_std_name.py`（`standard_validity` 名称列 + 四源回填）与 `validity_checker_support.py`（名称回退链/列兼容辅助，从 `validity_checker.py` 拆出守 G-010）；2026-12-02 架构底座 B0.5 新增 `config/host_paths.py`（宿主路径端口 StoragePathsPort：PathSet/Resolver/configure/current）与 `config/dpapi.py`（Windows DPAPI 凭据保护：win32crypt 优先、ctypes 直调 crypt32 兜底）；2026-12-02 B0.6 网络底座新增 `network_errors.py`（网络错误分类纯函数：异常/状态码/文案 → `timeout/connection/blocked/permission/not_found/server/unknown` + 可重试判定，经 `download_reason()` 单向对齐下载链既有 `reason_code`）；2026-12-01 通知微修 v0.246.0 新增 `notification/_builders_auto_backup.py`（`auto_backup` 三态级别构建器，从 `_builders_system.py` 拆出守 G-049）；2026-12-01 整合：任务链路指标 v81 新增 `task_reason.py`（失败原因分类/摘要/脱敏）与 `db/_migrate_v81_task_chain_metrics.py`（执行历史维度 + 管道阶段指标；原 lane 编号 v80 与主线 pipeline_items 撞号后顺延）；2026-12-01 逐条状态 v80 新增 `db/_migrate_v80_pipeline_items.py`（逐条状态子表 + 收藏链阶段列，原 lane v79 与通知硬化撞号后顺延）；2026-12-01 通知硬化 v79 新增 `db/_migrate_v79_notification_log_level.py`（通知日志 level 列）与 `notification/_builders_announce.py`（公告构建器拆出守 G-010）；2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-12-03**；顶层 = 3 个包 config / db / notification + 27 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+| Schema 版本 | `CURRENT_SCHEMA_VERSION = 84`（`db/_constants.py`；v84＝`standard_validity` 增 `std_name_source TEXT`（名称来源标记：分部族名可追溯/可回滚，2026-12-05）；v83＝`standard_validity` 增 `name_backfill_attempted_at TEXT`（名称回填轮转，修复队头饥饿，2026-12-03）；v82＝`standard_validity` 增 `std_name` + 四源保守回填（有效性通知名称缺口，2026-12-02）；v81＝任务链路指标（`task_execution_history` 增 `partial`/`reason_code`/`summary`/四计数；`pipeline_runs` 增 `stage_metrics`/`outcome`/`finished_at`/`trigger`；v80 的 `pipeline_items` 逐条状态继续复用、不另建表）；v80＝`pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（逐条状态 D-01~D-06）；v79＝`notification_log` 补 `level` 列 + 历史行保守回填（N-01，写入端落真实业务级别）；v78＝`task_execution_history` 补 `started_at`/`trigger` 并放宽 `status` 允许 `skipped`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
 
 | 子模块数 | 166 个 `.py`（2026-12-03 名称回填轮转 v0.261.0 新增 `db/_migrate_v83_name_backfill_rotation.py`（`standard_validity.name_backfill_attempted_at` 轮转列，修复队头饥饿）；2026-12-03 有效性名称静默回填新增 `validity_name_backfill.py`（空名行按 `last_checked_at` 取批 → L2 实时查询 → 只补 `std_name`，见下文「有效性名称静默 L2 回填」）；2026-12-02 有效性/扫描通知颗粒度修复 v0.254.0 新增 `db/_migrate_v82_validity_std_name.py`（`standard_validity` 名称列 + 四源回填）与 `validity_checker_support.py`（名称回退链/列兼容辅助，从 `validity_checker.py` 拆出守 G-010）；2026-12-02 架构底座 B0.5 新增 `config/host_paths.py`（宿主路径端口 StoragePathsPort：PathSet/Resolver/configure/current）与 `config/dpapi.py`（Windows DPAPI 凭据保护：win32crypt 优先、ctypes 直调 crypt32 兜底）；2026-12-02 B0.6 网络底座新增 `network_errors.py`（网络错误分类纯函数：异常/状态码/文案 → `timeout/connection/blocked/permission/not_found/server/unknown` + 可重试判定，经 `download_reason()` 单向对齐下载链既有 `reason_code`）；2026-12-01 通知微修 v0.246.0 新增 `notification/_builders_auto_backup.py`（`auto_backup` 三态级别构建器，从 `_builders_system.py` 拆出守 G-049）；2026-12-01 整合：任务链路指标 v81 新增 `task_reason.py`（失败原因分类/摘要/脱敏）与 `db/_migrate_v81_task_chain_metrics.py`（执行历史维度 + 管道阶段指标；原 lane 编号 v80 与主线 pipeline_items 撞号后顺延）；2026-12-01 逐条状态 v80 新增 `db/_migrate_v80_pipeline_items.py`（逐条状态子表 + 收藏链阶段列，原 lane v79 与通知硬化撞号后顺延）；2026-12-01 通知硬化 v79 新增 `db/_migrate_v79_notification_log_level.py`（通知日志 level 列）与 `notification/_builders_announce.py`（公告构建器拆出守 G-010）；2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-12-03**；顶层 = 3 个包 config / db / notification + 26 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
 | Schema 版本 | `CURRENT_SCHEMA_VERSION = 83`（`db/_constants.py`；v83＝`standard_validity` 增 `name_backfill_attempted_at TEXT`（名称回填轮转，修复队头饥饿，2026-12-03）；v82＝`standard_validity` 增 `std_name` + 四源保守回填（有效性通知名称缺口，2026-12-02）；v81＝任务链路指标（`task_execution_history` 增 `partial`/`reason_code`/`summary`/四计数；`pipeline_runs` 增 `stage_metrics`/`outcome`/`finished_at`/`trigger`；v80 的 `pipeline_items` 逐条状态继续复用、不另建表）；v80＝`pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（逐条状态 D-01~D-06）；v79＝`notification_log` 补 `level` 列 + 历史行保守回填（N-01，写入端落真实业务级别）；v78＝`task_execution_history` 补 `started_at`/`trigger` 并放宽 `status` 允许 `skipped`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
@@ -38,7 +38,7 @@ pilotstd/core/
 │   ├── migrations.py          # 迁移注册表（装饰器 migration(N) 注册，按版本顺序执行）
 │   ├── _constants.py          # CURRENT_SCHEMA_VERSION + MIGRATIONS 字典
 │   ├── _migration_checksum.py # 迁移校验和（防篡改/防回潮；三级：通过/自愈/阻断）
-│   └── _migrate_*.py          # v2~v83 各版本迁移实现（大版本拆分独立文件，控 G-010）
+│   └── _migrate_*.py          # v2~v84 各版本迁移实现（大版本拆分独立文件，控 G-010）
 │                              # 分段文件：_migrate_v2_v15 / _v16_v49 / _v31_plus /
 │                              # _v37_plus / _v44 / _v50 ~ _v60（最新 v60 删 user_favorites 死列）
 │
@@ -444,8 +444,10 @@ pilotstd/core/
 │   │                          #   Web 保持 user_id/ContextVar 不变；`write_audit` 旧签名兼容
 │   ├── cache_manager.py       # 版本驱动失效策略缓存
 │   ├── task_history.py / task_status.py
+│   ├── task_history_fallback.py  # **执行历史写库失败兜底链（v0.267.0）**：正常连接 → 全新独立 sqlite3 连接直写 → 补偿 spool（`<data_dir>/task_history_spool.jsonl`）+ ERROR；`flush_execution_record_spool()` 补写回库（`write_execution_record` 返回是否落库）
 │   ├── validity_checker.py / _validity_pipeline.py
-│   ├── validity_name_backfill.py  # 静默 L2 名称回填：空名行两阶段轮转取批（v83 未尝试优先 → attempted_at 最久优先重试）→ `query_engine.query_standards` 命中即 `write_std_name`，每条尝试推进 `name_backfill_attempted_at`（只补名，不改状态/不发通知，2026-12-03 v0.261.0 轮转修复）；**v0.262.0 起 L2 条目统一走 `validity_checker_support.build_l2_query_item()`（`raw_code` 优先 + 7 元组，修 found=0）**
+│   ├── validity_name_backfill.py  # 静默 L2 名称回填：空名行两阶段轮转取批（v83 未尝试优先 → attempted_at 最久优先重试）→ `query_engine.query_standards` 命中即 `write_std_name`，每条尝试推进 `name_backfill_attempted_at`；**v0.267.0 起基号 not_found 再走一次有界 `.1` 分部候选，命中写族名 + `std_name_source='sub_part_inferred'`**
+│   ├── validity_part_family.py  # **分部族名推导 + 有界 `.1` 语义候选（v0.267.0）**：语义白名单代号族才试唯一 `.1`（不盲拼任意 part）；命中后剥离尾部「第N部分…」得族名，推不出则不写（`sub_part_name_unresolvable`），未命中记 `index_missing_part`（只补名，不改状态/不发通知，2026-12-03 v0.261.0 轮转修复）；**v0.262.0 起 L2 条目统一走 `validity_checker_support.build_l2_query_item()`（`raw_code` 优先 + 7 元组，修 found=0）**
 │   ├── file_index.py / _file_index_query.py  # 本地索引与查询；**批次三 B3-d**：缓存命中后**展示名** `std_name` 按回退链 ③决策→②查询→①解析 重算（**纯内存、不回查 DB、无 N+1**），`found_name` 保持「②查询名」语义不变（D5）；**B3-e**：`get_full_info()` 的返回字典显式带入 `final_name`（上游提供时③优先，缺列时 `None` 不影响），并由 `tests/test_file_index_resolved_name.py` 锁定接线
 │   ├── name_resolution.py     # 标准名称「最高可得阶段」回退链：③决策名 `final_name` → ②查询名（standard_info_cache.result_json 的 `standard_name`）→ ①解析名 `std_name`；**对外边界统一全写 `standard_name`，DB 存储列名不动**（2026-10-05 名称解析统一批次一；承接 2026-06-20「名称决策」专项的 `source_name`/`normalized_name`/`final_name` 语义）；**批次三 B3-a 增批量入口 `fetch_resolved_names()`**（固定两次数据查询 + 内存映射 + 超 900 号自动分块，供收藏列表/导出等接口避免 N+1）
 │   ├── file_utils.py / download_utils.py / export_utils.py
@@ -1714,3 +1716,45 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 - 为什么放 Core 的 `FACTORY_DEFAULTS`：`ConfigManager` 是唯一读写入口，且 G-052 文档漂移
   门禁以它作配置键事实源；新增键必须同时登记在此，否则文档引用会被判"配置键不存在"。
 - 守护：`tests/unit/platform/test_network_probe_config.py`、`tests/test_core.py::TestConfigDefaults`。
+
+## 名称回填运维收口（2026-12-05，v0.267.0，迁移 v84）
+
+### A. 手动触发任务历史（可观测性缺陷修复）
+生产 v0.266.0 部署后 4 次 `POST /api/validity/name-backfill/run` 均 `started=true` 且空名下降
+（29→16→13→12），但 `task_execution_history` 无 manual 行（cron 行正常；证据等级中高——NAS
+06:55 后不可达，06:42 后日志缺失）。根因链：`task_status._record()` 把 `write_execution_record()`
+异常 **`logger.exception` 静默吞掉**（无重试/补偿/失败可见），且 `task_history._get_db()`
+**每次写库都新建 `Database`**（pragma + 迁移 checksum + 新连接，后台线程/网络卷上更脆弱）。
+
+修复（唯一写入口，类内全覆盖）：
+- `task_history._get_db()` 改为**进程级按库路径缓存** Database（线程本地连接仍每线程新建）；
+- 写失败兜底链：正常连接 → **全新独立 sqlite3 连接直写**（绕开 `Database.__init__`）→
+  **补偿 spool** `<data_dir>/task_history_spool.jsonl`（JSONL + fsync）→ `ERROR` 留痕；
+  `write_execution_record()` 返回是否落库（`False` 时 `_record` 记 `NOT persisted` ERROR 并在
+  内存缓存标 `history_write_ok=false`）；下次成功写入/手动入口自动 `flush_execution_record_spool()` 补写；
+- `observe_task_run(..., db=...)` 支持显式注入可用连接；手动入口在调度器导入/调用失败时
+  同步补一条 `trigger=manual` 的 error 行（不再「返回 started=true 却查不到任何记录」）；
+- cron 行为不回归（`trigger=cron`、counts/summary 同口径，`tests/test_manual_backfill_history.py` 锁定）。
+
+### B. 分部族名回填（迁移 v84）
+`GB/T 713-2023`/`GB/T 985-2008` 属多部分体系，生产 `file_index` 无分部分行导致 DB 已知分部
+回退不触发。按用户拍板（**不写「第1部分…」到基号行**）：
+- `validity_part_family.build_part_series_candidate()`：仅「基号无 part + 语义白名单代号族
+  （GB/GB/T/GB/Z/HG/T/SH/T/JB/T/SY/T/NB/SH/T/YB/T/AQ/T）」生成**唯一** `.1` 候选；不盲拼任意 part；
+- `infer_part_family_name()`：候选命中后 `derive_part_family_name()` 剥离尾部
+  `第[一二三四五六七八九十百0-9]+部分[：:、\s].*$`（及英文 `Part N` 变体）得**族名**；
+  命中但无后缀 ⇒ `sub_part_name_unresolvable`（不写）；候选未命中 ⇒ `index_missing_part`；
+  两者进回填 stats（`reason_codes`）与任务摘要（i18n `task_run.summary.name_backfill_reasons`），不静默；
+- `write_std_name(..., source='sub_part_inferred')` 写 `std_name_source`（**只填空，不覆盖人工/已有**）；
+  缺省 source 走改造前 SQL（零行为变化）；
+- 回滚：`UPDATE standard_validity SET std_name='',std_name_source='' WHERE std_name_source='sub_part_inferred';`
+- 守护：`tests/unit/core/test_validity_part_family.py`（32 例）、
+  `tests/test_migrate_v84_std_name_source.py`（6 例）、`tests/unit/core/test_validity_name_backfill.py`（19 例）。
+
+### C. 脏数据清洗（维护 op，不自动执行）
+`standard_validity` 3 条无意义脏记录（`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`）
+由维护 op `standard_validity_dirty_cleanup` 清洗：plan 识别已知模式（前后空白 / `WORD ` 前缀 /
+代号缺失仅数字）并列出 `id/原值/模式/动作`，apply 只删计划行、自动备份、审计
+`STANDARD_VALIDITY_DIRTY_CLEANUP` 与 DELETE 同事务、幂等收敛。实现见
+`pilotstd/monitor/validity_dirty_cleanup.py` 与 `docs/architecture/modules/maintenance.md`；
+运行手册 `docs/ops/2026-12-05-name-backfill-ops-runbook.md`。

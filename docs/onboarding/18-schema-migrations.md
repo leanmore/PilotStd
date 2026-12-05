@@ -1,7 +1,7 @@
 # 18 · 全表 Schema 与迁移清单
 
 > 来源：`C:\Temp\pilotstd_live_logs\prebatch.bak` 的 `sqlite_master` / `PRAGMA table_info`，2026-11-07 只读实测。
-> 当前 schema **v83**；迁移可解析业务表 **47 张**；SQLite 实测业务表 **49 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **39 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
+> 当前 schema **v84**；迁移可解析业务表 **47 张**；SQLite 实测业务表 **49 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **40 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
 
 ## 一、表清单（历史快照 41 个表，非现行；当前口径见上文）
 
@@ -108,12 +108,13 @@
 | 37 | `_migrate_v81_task_chain_metrics.py` | 81 | v81：`task_execution_history` 放宽 status CHECK（partial/failed）并补 reason_code/summary/四计数；`pipeline_runs` 补 stage_metrics/outcome/finished_at/trigger（历史行保持 NULL/空，不伪造）。 |
 | 38 | `_migrate_v82_validity_std_name.py` | 82 | v82：`standard_validity` 增 `std_name TEXT NOT NULL DEFAULT ''` + 从 announcement_record/file_index/download_queue/standards 保守回填（只填空、不覆盖非空；幂等）。 |
 | 39 | `_migrate_v83_name_backfill_rotation.py` | 83 | v83：`standard_validity` 幂等增 `name_backfill_attempted_at TEXT`（可空、无默认、不回填）——名称回填轮转，修复「查不到名称的行每轮重复处理」的队头饥饿。 |
+| 40 | `_migrate_v84_validity_std_name_source.py` | 84 | v84：`standard_validity` 幂等增 `std_name_source TEXT`（可空、无默认、不回填历史行）——名称来源标记（分部族名 `sub_part_inferred` 可追溯/可回滚，0.267.0）。 |
 
 ## 三、迁移链要点
 
 - `_schema_version` 记录 `version` + `checksum`；迁移函数源码受 P-106 约束，不可改已执行迁移。
 - 迁移文件不是“一版一个文件”：`_migrate_v16_v49.py` 一个文件注册了多个版本；按版本号看，不按文件数看。
-- 最近十项：v74 validity 畸形键修复；v75 选中文件检查队列；v76 检查病历；v77 下载能力三表；v78 任务执行可观测性；v79 通知日志 level 列（N-01）；v80 管道逐条状态子表 + 收藏链阶段列；v81 任务链路指标（执行历史维度 + 管道阶段指标）；v82 `standard_validity.std_name` + 四源保守回填（有效性通知名称缺口）；v83 `standard_validity.name_backfill_attempted_at`（名称回填轮转，修复队头饥饿）。
+- 最近十项：v75 选中文件检查队列；v76 检查病历；v77 下载能力三表；v78 任务执行可观测性；v79 通知日志 level 列（N-01）；v80 管道逐条状态子表 + 收藏链阶段列；v81 任务链路指标（执行历史维度 + 管道阶段指标）；v82 `standard_validity.std_name` + 四源保守回填（有效性通知名称缺口）；v83 `standard_validity.name_backfill_attempted_at`（名称回填轮转，修复队头饥饿）；v84 `standard_validity.std_name_source`（分部族名来源标记，可追溯/可回滚，0.267.0）。
 - 新增迁移必须带幂等/断言/回滚说明；生产执行前先 dry-run + 备份。
 
 ## 四、与文档的关系

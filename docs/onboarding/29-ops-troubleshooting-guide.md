@@ -240,7 +240,8 @@ docker exec <container> sh -lc "sqlite3 -readonly /app/data/pilotstd.db \
 **严格守恒**：`processed == succeeded + failed + skipped`（失败不再计入 skipped）；
 `summary` 形如「处理 50 条：补名 3 / 无名称 45 / 失败 2 / 剩余 364」。
 **判断轮转是否生效**：连续多轮 `succeeded_count=0` 但 `attempted` 正常推进、且每轮处理的标准号
-不同即正确；若每轮仍是同一批，说明代码/迁移未生效（检查 `/api/health` 的 `schema_version=83`）。
+不同即正确；若每轮仍是同一批，说明代码/迁移未生效（检查 `/api/health` 的 `schema_version`
+——0.267.0 起应为 **84**；历史版本 0.261.0~0.266.0 为 83）。
 
 **剩余量 / 轮转进度**：
 
@@ -263,6 +264,8 @@ curl -X POST http://<host>:9028/api/validity/name-backfill/run \
   -H "Cookie: token=<jwt>; csrf_token=<csrf>" -H "X-CSRF-Token: <csrf>"
 # 已有一轮在跑：{"started": false, "reason": "already_running"}（单飞，不并发不排队）
 # 结果看任务历史 trigger='manual' 的 succeeded_count（=found）与摘要「补名」数
+# v0.267.0：manual 行必落库；若写库失败，日志有 ERROR 且 <data_dir>/task_history_spool.jsonl
+# 可追溯/自动补写（不再出现「执行成功但历史无行」，详见 docs/ops/2026-12-05-name-backfill-ops-runbook.md）
 ```
 
 ```bash

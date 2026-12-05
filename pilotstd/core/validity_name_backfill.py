@@ -50,8 +50,21 @@ from typing import Any
 
 from .std_utils import parse_std_number
 from .validity_checker_support import query_l2_candidates, row_get, write_std_name
+from .validity_part_family import (
+    REASON_INDEX_MISSING_PART,
+    REASON_NOT_PART_SERIES,
+    REASON_SUB_PART_NAME_UNRESOLVABLE,
+    STD_NAME_SOURCE_SUB_PART_INFERRED,
+    infer_part_family_name,
+)
 
 logger = logging.getLogger(__name__)
+
+# 分部族名回填结果（v0.267.0）：命中 `.1` 且族名可推导 → 写族名 + 来源标记；
+# 命中但名称无「第N部分…」后缀 → 不写（sub_part_name_unresolvable）；候选未命中 →
+# index_missing_part。三者都必须进 stats/日志（用户要求：不静默失败）。
+_OUTCOME_FOUND_PART_INFERRED = "found_part_inferred"
+_PART_REASON_OUTCOMES = (REASON_INDEX_MISSING_PART, REASON_SUB_PART_NAME_UNRESOLVABLE)
 
 _TABLE = "standard_validity"
 # 轮转选行分两阶段（v83，2026-12-03 生产实证修复）：
@@ -145,6 +158,9 @@ def _new_stats(dry_run: bool, samples: list[dict[str, str]]) -> dict[str, Any]:
         "samples": samples,
         "elapsed_ms": 0,
         "skipped": "",
+        # v0.267.0 分部族名回填：命中并写族名数 + 按原因码计数的可见统计
+        "part_inferred": 0,
+        "reason_codes": {},
     }
 
 
@@ -159,11 +175,45 @@ def _skip_without_engine(db: Any, stats: dict[str, Any], started: float) -> dict
     return stats
 
 
+def _backfill_part_family(
+    db: Any, query_engine: Any, standard_number: str, parsed: dict[str, Any], dry_run: bool
+) -> tuple[str, str]:
+    """基号查不到名称后的**有界**分部候选（仅 `.1`）：命中写族名 + 来源标记。
+
+    返回 `(结果类别, 名称)`：
+    - `found_part_inferred`：`.1` 命中且族名可推导，已写族名（dry_run 不写）；
+    - `missing`：非分部语义白名单（不发请求、不记原因），或候选未命中；
+    - `index_missing_part`：分部语义候选未命中（原因码进 stats/日志，不静默）；
+    - `sub_part_name_unresolvable`：候选命中但名称无「第N部分…」后缀 ⇒ **不写**；
+    - `query_failed`：候选查询异常（按失败计数，与本行其它查询异常同口径）。
+    """
+    try:
+        family, _matched, reason = infer_part_family_name(query_engine, parsed)
+    except Exception as exc:  # noqa: BLE001 — 单条候选查询异常只降级本行
+        # i18n-allow: 内部日志
+        logger.warning("名称回填: 分部候选查询失败 %s: %s", standard_number, exc)
+        return "query_failed", ""
+    if reason == REASON_NOT_PART_SERIES:
+        return "missing", ""
+    if reason:
+        return reason, ""
+    if not dry_run:
+        write_std_name(
+            db,
+            standard_number,
+            family,
+            source=STD_NAME_SOURCE_SUB_PART_INFERRED,
+        )
+    return _OUTCOME_FOUND_PART_INFERRED, family
+
+
 def _backfill_one_row(db: Any, query_engine: Any, standard_number: str, dry_run: bool) -> tuple[str, str]:
     """处理单条空名行，返回 `(结果类别, 名称)`；名称仅在命中时非空。
 
-    结果类别：`found`（命中并补写）/`missing`（查询无名称）/`unparsable`（编号不可解析）/
-    `parse_failed`、`query_failed`（解析/查询异常）。单条异常只降级为本行失败，绝不向上抛。
+    结果类别：`found`（命中并补写）/`found_part_inferred`（`.1` 候选命中后写族名）/
+    `missing`（查询无名称）/`index_missing_part`、`sub_part_name_unresolvable`（分部候选
+    未命中/族名不可推导）/`unparsable`（编号不可解析）/`parse_failed`、`query_failed`
+    （解析/查询异常）。单条异常只降级为本行失败，绝不向上抛。
     """
     try:
         parsed = parse_std_number(standard_number)
@@ -180,7 +230,7 @@ def _backfill_one_row(db: Any, query_engine: Any, standard_number: str, dry_run:
         logger.warning("名称回填: L2 查询失败 %s: %s", standard_number, exc)
         return "query_failed", ""
     if not name:
-        return "missing", ""
+        return _backfill_part_family(db, query_engine, standard_number, parsed, dry_run)
     if not dry_run:
         write_std_name(db, standard_number, name)
     return "found", name
@@ -193,14 +243,29 @@ def _apply_row_outcome(
     outcome: str,
     name: str,
 ) -> None:
-    """把单条结果计入统计与样本（`found`/`missing`，其余类别按失败计）。"""
-    if outcome == "found":
+    """把单条结果计入统计与样本。
+
+    守恒口径（与 `record_task_outcome` 一致）：`checked == found + missing + failed`；
+    `found` 含 `found_part_inferred`（写族名也是补名成功）；分部候选未命中/族名不可推导
+    计入 `missing` + 原因码计数（**不静默**，task summary 与日志可见）。
+    """
+    reason_codes: dict[str, int] = stats["reason_codes"]
+    if outcome in ("found", _OUTCOME_FOUND_PART_INFERRED):
         stats["found"] += 1
+        if outcome == _OUTCOME_FOUND_PART_INFERRED:
+            stats["part_inferred"] += 1
+        sample_status = "found"
     elif outcome == "missing":
         stats["missing"] += 1
+        sample_status = "missing"
+    elif outcome in _PART_REASON_OUTCOMES:
+        stats["missing"] += 1
+        reason_codes[outcome] = reason_codes.get(outcome, 0) + 1
+        sample_status = "missing"
     else:
         stats["failed"] += 1
-    _append_sample(samples, standard_number, name, outcome)
+        sample_status = outcome
+    _append_sample(samples, standard_number, name, sample_status)
 
 
 def _now_iso() -> str:
@@ -237,16 +302,18 @@ def _flush_attempts(db: Any, attempted_ids: list[int], dry_run: bool) -> int:
 
 
 def _log_summary(stats: dict[str, Any], samples: list[dict[str, str]]) -> None:
-    """只打一条汇总（不逐条刷屏）：找到/缺失/失败/尝试/剩余 + 前几条样本。"""
+    """只打一条汇总（不逐条刷屏）：找到/缺失/失败/尝试/剩余/分部族名 + 前几条样本。"""
     logger.info(  # i18n-allow: 内部日志
         "有效性名称回填完成: selected=%d checked=%d attempted=%d found=%d missing=%d failed=%d"
-        " remaining=%s timed_out=%s dry_run=%s elapsed_ms=%d samples=%s",
+        " part_inferred=%d reason_codes=%s remaining=%s timed_out=%s dry_run=%s elapsed_ms=%d samples=%s",
         stats["selected"],
         stats["checked"],
         stats["attempted"],
         stats["found"],
         stats["missing"],
         stats["failed"],
+        stats.get("part_inferred", 0),
+        stats.get("reason_codes") or {},
         stats["remaining"],
         stats["timed_out"],
         stats["dry_run"],
@@ -310,17 +377,28 @@ def backfill_missing_names(
 
 
 def _summary_text(stats: dict[str, Any]) -> str:
-    """生成任务历史的可读摘要（模板在三语词典 `task_run.summary.name_backfill`）。"""
+    """生成任务历史的可读摘要（模板在三语词典 `task_run.summary.name_backfill`）。
+
+    v0.267.0：分部候选未命中/族名不可推导时追加原因条款（`index_missing_part` /
+    `sub_part_name_unresolvable`），保证「候选失败不静默」在任务历史里可见。
+    """
     from ..i18n import t
 
     remaining = stats.get("remaining")
-    return t("task_run.summary.name_backfill").format(
+    summary = t("task_run.summary.name_backfill").format(
         processed=int(stats.get("checked", 0) or 0),
         found=int(stats.get("found", 0) or 0),
         missing=int(stats.get("missing", 0) or 0),
         failed=int(stats.get("failed", 0) or 0),
         remaining="-" if remaining is None else int(remaining),
     )
+    reason_codes = stats.get("reason_codes") or {}
+    if reason_codes:
+        summary += t("task_run.summary.name_backfill_reasons").format(
+            index_missing_part=int(reason_codes.get(REASON_INDEX_MISSING_PART, 0) or 0),
+            sub_part_name_unresolvable=int(reason_codes.get(REASON_SUB_PART_NAME_UNRESOLVABLE, 0) or 0),
+        )
+    return summary
 
 
 def record_task_outcome(stats: dict[str, Any]) -> None:
@@ -329,10 +407,11 @@ def record_task_outcome(stats: dict[str, Any]) -> None:
     调度器负责包裹观测上下文；本函数只做「跳过标记 + 计数 + 摘要」，避免把任务历史的
     写入口径散落在调度器里。手动入口（运维直接调 `backfill_missing_names`）不经过这里。
 
-    计数口径（v0.261.0 起，消除「全部成功」误导）：
-    - `succeeded = found`（真正补到名称的行）；
+    计数口径（v0.261.0 起，消除「全部成功」误导；v0.267.0 起含分部族名回填）：
+    - `succeeded = found`（真正补到名称的行，**含** `.1` 候选命中后写族名的行）；
     - `failed = failed`（解析/查询异常行，框架据此判定 `partial`）；
-    - `skipped = missing`（L2 无名称）；**严格守恒**：`processed == succeeded + failed + skipped`，
+    - `skipped = missing`（L2 无名称；含分部候选未命中/族名不可推导，原因码进摘要）；
+    - **严格守恒**：`processed == succeeded + failed + skipped`，
       与摘要「补名 X / 无名称 Y / 失败 Z / 剩余 N」一一对应。
     """
     from .task_status import mark_task_counts, mark_task_skipped
@@ -372,6 +451,8 @@ def run_scheduled_backfill(db: Any = None, query_engine: Any = None, config: Any
             "dry_run": False,
             "samples": [],
             "remaining": None,
+            "part_inferred": 0,
+            "reason_codes": {},
         }
     limit = max(1, int(cfg.get("validity.name_backfill_limit", 50) or 50))
     batch_interval = float(cfg.get("validity.batch_interval", 5) or 0)

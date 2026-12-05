@@ -316,16 +316,28 @@ def ensure_standard_validity_columns(db: Any) -> None:
         logger.info("standard_validity 表已添加 std_name 字段（v82 兜底）")  # i18n-allow: 内部日志
 
 
-def write_std_name(db: Any, standard_number: str, standard_name: str) -> None:
-    """空名补写（**不覆盖已有非空**）；名称是展示元信息，写入失败只记警告日志。"""
+def write_std_name(db: Any, standard_number: str, standard_name: str, *, source: str = "") -> None:
+    """空名补写（**不覆盖已有非空**）；名称是展示元信息，写入失败只记警告日志。
+
+    `source`（v0.267.0 / 迁移 v84）：名称来源标记，写入 `std_name_source` 列；缺省空串时
+    走**与改造前逐字一致**的 SQL（不新增列依赖，兼容旧库/测试替身）。分部族名回填传
+    `sub_part_inferred`，用于追溯与一键回滚（见 `validity_part_family` 模块 docstring）。
+    """
     # 只填空：已有非空名称可能是人工修正，优先级高于自动解析。
     if not standard_name:
         return
     try:
-        db.execute(
-            f"UPDATE {_TABLE} SET std_name=? WHERE standard_number=? AND COALESCE(std_name,'')=''",
-            (standard_name, standard_number),
-        )
+        if source:
+            db.execute(
+                f"UPDATE {_TABLE} SET std_name=?, std_name_source=?"
+                " WHERE standard_number=? AND COALESCE(std_name,'')=''",
+                (standard_name, str(source), standard_number),
+            )
+        else:
+            db.execute(
+                f"UPDATE {_TABLE} SET std_name=? WHERE standard_number=? AND COALESCE(std_name,'')=''",
+                (standard_name, standard_number),
+            )
     except Exception as exc:  # noqa: BLE001 — 名称写入失败不得阻断状态写入
         # i18n-allow: 内部日志
         logger.warning("standard_validity std_name 写入失败: %s, error=%s", standard_number, exc)

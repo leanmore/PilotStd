@@ -408,3 +408,17 @@
 > （2 个 `*test_ui*` 被官方 glob 排除、1 个 FastAPI 路由环境差异，已在 origin/main worktree 复现）。
 
 > **v0.266.0 适配器能力书 v3（2026-12-04）**：新增 3 个测试文件（`test_check_site_capabilities.py` / `test_check_adapter_capability_doc.py` / `test_adapter_capabilities_v3_compat.py`，共 54 例），测试文件数变化幅度较大，按 CI 严格模式要求在此登记。
+
+> **2026-12-05 增量（名称回填运维收口，fix/feat，v0.267.0，迁移 v84）**：新增 **4 个测试文件 / 约 69 例**——
+> `tests/test_manual_backfill_history.py`（8 例：真实后台线程落 `trigger=manual` 行 / cron+manual
+> counts 与 summary 同口径 / 写库失败「独立连接 → spool → ERROR」兜底与补写回库 / 线程内失败非静默
+> 且缓存标 `history_write_ok=false` / 调度器异常与导入失败补 manual error 行 / API 读取口径）、
+> `tests/unit/core/test_validity_part_family.py`（32 例：族名剥离含中英混排与无后缀、`.1` 语义门、
+> 命中写族名+`sub_part_inferred`、不可推导不写、`index_missing_part` 进摘要、dry-run 不写、
+> 不覆盖人工名称、缺省 source 走旧 SQL）、
+> `tests/test_migrate_v84_std_name_source.py`（6 例：注册/可空/幂等/旧库升级/表缺失/PRAGMA 失败）、
+> `tests/test_validity_dirty_cleanup_ops.py`（23 例：三类模式只命中 3 条真实脏值、正常标准号零命中、
+> apply 只删计划行、自动备份/同事务审计、幂等、plan_stale、事务内冲突回滚、注册可见性）。
+> 同批更新 `tests/test_maintenance_ops.py`（op 集合增 `standard_validity_dirty_cleanup`）与
+> `tests/unit/core/test_validity_name_backfill.py`（`.1` 有界候选使每行多一次候选查询，调用次数断言
+> 随行为更新；为设计性新增，非回归）。
