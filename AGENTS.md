@@ -43,16 +43,16 @@
 | 改 DB/schema | `docs/architecture.md` + 迁移与回滚 |
 | 改中文文案 | i18n 或 `# i18n-allow`（G-047）；新视觉字面量走 G-055 基线 |
 | 发版 | 版本三处一致、tag 是 main 祖先、Release 页可见 |
-| Win 打包 | spec hiddenimports + `verify_win_bundle.py` 产物校验 |
+| Win 打包 | spec hiddenimports + `scripts/verify_win_bundle.py` 产物校验 |
 | 生产数据修复 | dry-run → plan_token → 备份 → 审计 → 单事务 |
-| 文档引用 API | 路径必须真实存在（`test_check_docs_drift.py` 校验 dead_api） |
+| 文档引用 API | 路径必须真实存在（`tests/test_check_docs_drift.py` 校验 dead_api） |
 
 ## L3 参考（需要时查）
 
 - 排期模型：`docs/onboarding/31-scheduling-model.md`
 - 按问题查文档：`docs/onboarding/00-how-to-use.md`
 - 边界 / dossier / 实施记录：`docs/onboarding/08-known-boundaries.md` / `26-fix-dossiers.md` / `27-implementation-log.md`
-- 编码规范 / 提交前清单 / CI 教训：`docs/reference/coding-standards.md` / `pre-commit-checklist.md` / `docs/ci-lessons.md`
+- 编码规范 / 提交前清单 / CI 教训：`docs/reference/coding-standards.md` / `docs/reference/pre-commit-checklist.md` / `docs/ci-lessons.md`
 - 门禁细节：`docs/governance/gates.md`
 - 环境四档：开发（本地 + Mock）/ 验证（本地 + Vite + 局域网 Docker）/ 复现（旧 commit + 同 Docker）/ 生产（只读；写要窗口）
 
