@@ -4,9 +4,12 @@
 抽取：
   - FastAPI 路由（docker/auth.py + docker/api/*.py）
   - 迁移中的表名（pilotstd/core/db/_migrate_*.py 的 CREATE TABLE）
-  - 配置键与默认值（pilotstd.core.config.defaults.FACTORY_DEFAULTS）
-  - 事件类型（pilotstd.core.notification.events.ALL_EVENTS）
-  - 标准状态枚举（pilotstd.core.status.Status）
+  - 配置键与默认值（AST 读 pilotstd/core/config/defaults.py 的 FACTORY_DEFAULTS 键）
+  - 事件类型（AST 读 pilotstd/core/notification/events.py 的 ALL_EVENTS）
+  - 标准状态枚举（AST 读 pilotstd/core/status.py 的 Status 成员值）
+
+G-062（2026-12）：本门禁**不得运行期 import 被测业务代码**——以上事实全部静态解析源码；
+G-062 门禁会机械校验本脚本不含 `import pilotstd...` / `import docker...`。
 
 比对 docs/**/*.md：
   - 文档里写了但代码不存在的 `/api/...` 路径（废接口/死链）
@@ -22,7 +25,6 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import re
 import sys
@@ -31,6 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from scripts import _docs_drift_facts  # noqa: E402
 from scripts.audit_api_matrix import _public_prefixes, normalize_backend, parse_backend  # noqa: E402
 
 DOCS = ROOT / "docs"
@@ -118,47 +121,6 @@ COUNT_CLAIMS: tuple[dict, ...] = (
 )
 
 
-def _i18n_keys() -> set[str]:
-    """收集三语 JSON 的全部叶子键，用于把“文案键”与“配置键”区分开。"""
-    keys: set[str] = set()
-    for path in (ROOT / "pilotstd" / "i18n").glob("*.json"):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as e:
-            print(f"[WARN] i18n 文件读取失败，跳过该文件: {path}: {e}", file=sys.stderr)
-            continue
-        stack = [(None, data)]
-        while stack:
-            prefix, node = stack.pop()
-            if isinstance(node, dict):
-                for k, v in node.items():
-                    stack.append(((prefix + "." if prefix else "") + k, v))
-            elif prefix:
-                keys.add(prefix)
-    return keys
-
-
-def _monitor_default_keys() -> set[str]:
-    """从 `pilotstd/monitor/config.py::DEFAULTS` 静态提取 DB 侧配置键（`monitor.*`）。
-
-    文件监控配置存在数据库 `cache_config` 表，不在 `ConfigManager` 的 JSON 配置里；
-    若只把 `FACTORY_DEFAULTS` 当事实源，一旦 `monitor` 命名空间被登记，
-    历史文档里的 `monitor.*` 会被误报为"未知配置键"（2026-11-29 实测 7 处）。
-    用 AST 读取而非 import：该包入口会拉起 watchdog 调度链路，门禁不应依赖运行时组件。
-    """
-    config_py = ROOT / "pilotstd" / "monitor" / "config.py"
-    try:
-        tree = ast.parse(config_py.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError) as e:
-        print(f"[WARN] monitor 配置默认值读取失败，跳过该来源: {e}", file=sys.stderr)
-        return set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "DEFAULTS" for t in node.targets):
-            value = ast.literal_eval(node.value)
-            return {f"monitor.{key}" for key in value}
-    return set()
-
-
 def load_facts() -> dict:
     """从代码抽取路由、表名、配置键、事件与状态枚举（唯一事实源）。"""
     routes = parse_backend(_public_prefixes())
@@ -170,29 +132,15 @@ def load_facts() -> dict:
         for match in re.finditer(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[\"']?(\w+)", text, re.I):
             tables.add(match.group(1).lower())
 
-    from pilotstd.core.config.defaults import FACTORY_DEFAULTS
-
-    config_keys = {str(k) for k in FACTORY_DEFAULTS}
-    try:
-        from pilotstd.core.config.scope import SYSTEM_KEYS, SYSTEM_PREFIXES, USER_KEYS, USER_PREFIXES
-
-        config_keys |= set(SYSTEM_KEYS) | set(USER_KEYS)
-        config_keys |= {f"{p}x" for p in SYSTEM_PREFIXES + USER_PREFIXES}
-    except (ImportError, AttributeError) as e:
-        # 可选依赖不可用时少收一批配置键 → 留痕，否则漂移会静默少报
-        print(f"[WARN] 配置键来源不可用，跳过该检查项: {e}", file=sys.stderr)
+    # G-062：以下三类事实一律 AST 静态读取，不 import pilotstd（门禁不得运行期 import 被测代码）
+    config_keys = _docs_drift_facts.config_keys(ROOT)
     # 文件监控配置（DB 侧）也属"真实存在的配置键"，与 JSON 配置同口径参与漂移比对
-    config_keys |= _monitor_default_keys()
+    config_keys |= _docs_drift_facts.monitor_default_keys(ROOT)
     config_namespaces = {k.split(".", 1)[0] for k in config_keys if "." in k}
 
-    from pilotstd.core.notification.events import ALL_EVENTS
-
-    event_keys = {e.key for e in ALL_EVENTS}
-
-    from pilotstd.core.status import Status
-
-    statuses = {s.value for s in Status}
-    i18n_keys = _i18n_keys()
+    event_keys = _docs_drift_facts.event_keys(ROOT)
+    statuses = _docs_drift_facts.status_values(ROOT)
+    i18n_keys = _docs_drift_facts.i18n_keys(ROOT)
     # P2-07 数字声明的代码事实：路由模块数、迁移模块数、`route`×`method` 对数
     api_dir = ROOT / "docker" / "api"
     router_modules = sum(

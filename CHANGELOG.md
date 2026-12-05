@@ -1,4 +1,45 @@
 # CHANGELOG
+## v0.270.0 (2026-12-05)
+
+### Added
+- **feat(gate) 门禁只读源码硬规则 G-062（0.270.0）**：新增 scripts/check_gate_ast_only.py
+  （纯标准库 AST），扫描 scripts/check_*.py（含 scripts/ops/check_*.py）的
+  import pilotstd…/rom pilotstd…/import docker…/rom docker…（模块级/函数级/try 内）
+  与 importlib.import_module/__import__/
+unpy.run_*/exec/eval 间接加载（保守判定：
+  仅「实参全是字符串字面量且不含 pilotstd/docker」放行）。违规 exit 1、扫描根缺失或门禁脚本
+  语法错误 exit 2；接入 check_all.sh --fast 与 CI 
+epo-compliance。**例外清单为空**：
+  确需运行期 import 被测代码的检查器不是门禁，不得命名 check_*.py。
+- **5 个历史违规门禁改为 AST/文本解析**（检查项/输出/exit code 不回归，门禁本体零业务 import）：
+  check_docs_drift.py（配置键/事件/状态 AST 读，
+otification.rules.* 由 EVENT_SPECS 复算）、
+  check_g_012_sql_schema.py + check_schema_consistency.py（新增 scripts/_schema_static.py：
+  AST 解释迁移 DDL → 内存 sqlite3 回放，移除 Database import 与临时库迁移）、
+  check_g_025_adapters.py（ADAPTER_TYPE_MAP + DISPLAY_NAME 静态读，解除 PYTHONPATH 前置）、
+  check_channel_schema_parity.py（CHANNEL_SPECS/manager._CHANNEL_CLASSES 派生结构/渠道类
+  get_config_schema() 静态互证，消除 i18n 	 依赖）。新增工具模块 scripts/_gate_ast_read.py、
+  scripts/_docs_drift_facts.py。
+
+### Changed
+- **门禁依赖边界规矩化**：docs/governance/gates.md 新增「门禁依赖边界（G-062 硬规则）」
+  （规则定义 / 机械校验方式 / 受控自测 / 例外审批 / 两次事故背景），G-062 总览行 + 版本历史 v2.77；
+  docs/governance/README.md 新增本节；docs/onboarding/08-known-boundaries.md 登记边界；
+  docs/onboarding/27-implementation-log.md 记录实现/验证/回滚；docs/ci-lessons.md 记教训。
+
+### Tests
+- 新增 	ests/test_check_gate_ast_only.py（18 例：真实仓库 0 违规、构造 import pilotstd…
+  门禁被判 exit 1、干净纯 AST 门禁 exit 0、importlib.import_module("pilotstd…") 违规、
+  变量实参保守违规、语法错误 exit 2、普通 generator 不误报、scripts/ops/ 同样扫描、
+  5 个改造门禁逐个静态复核）。
+- 新增 	ests/test_gate_ast_refactors.py（14 例）：以真实迁移链/运行期常量为 oracle 锁改造等价性
+  （静态 schema 45 表 / 451 列与真库全等、G-052 三类事实源相等、G-025 适配器集合相等），并在
+  硬阻断 pilotstd/docker import 的子进程里验证 5 个门禁仍 exit 0。
+- 更新 	ests/test_check_channel_schema_parity.py：改为静态 API 注入式，保留原 3 类判别力（现 7 例）。
+
+### Docs
+- 门禁依赖边界全文见 docs/governance/gates.md「门禁依赖边界（G-062 硬规则）」。
+
 ## v0.269.0 (2026-12-05)
 
 ### Changed

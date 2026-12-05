@@ -45,17 +45,18 @@ def test_i18n_python_warns_on_read_failure(capsys) -> None:
     assert "[WARN]" in capsys.readouterr().err
 
 
-def test_docs_drift_warns_when_optional_import_fails(monkeypatch, capsys) -> None:
-    """配置键来源 import 失败 → 仍返回 facts，但必须有 [WARN]。"""
+def test_docs_drift_loads_facts_without_importing_business_modules(monkeypatch) -> None:
+    """G-062：配置键来源改 AST 静态读取；阻断业务 import 后仍须返回 facts。"""
     mod = _load("check_docs_drift_t", "check_docs_drift.py")
     real_import = builtins.__import__
 
     def fake_import(name, *args, **kwargs):
-        if name == "pilotstd.core.config.scope":
-            raise ImportError("simulated missing dependency")
+        if name in ("pilotstd", "docker") or name.startswith(("pilotstd.", "docker.")):
+            raise ImportError(f"G-062: 门禁不得 import 业务代码: {name}")
         return real_import(name, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "__import__", fake_import)
     facts = mod.load_facts()
     assert isinstance(facts, dict)
-    assert "[WARN]" in capsys.readouterr().err
+    assert facts["config_keys"], "AST 静态读取应仍能得到配置键"
+    assert facts["events"], "AST 静态读取应仍能得到事件键"

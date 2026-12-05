@@ -5,7 +5,56 @@
 
 ---
 
-## 2026-12-05 设置默认值单源（feat/refactor，v0.269.0，Win P1-D）
+## 2026-12-05 门禁 AST/文本解析规矩化（feat(gate)，v0.270.0，G-062）
+
+> 依据：同类病第二次——G-059 能力书门禁 import 适配器缺 `httpx`（PR #155）、i18n 完整性测试
+> import UI 缺 `PyQt6`（PR #159），病根是**门禁在运行期 import 被测业务代码**。
+> lane 独立 worktree `C:\Temp\wt-gateast`、分支 `feat/gate-ast-only-rule`
+> （基于 origin/main 0.269.0 `5e56cb59`）。本批只做门禁依赖边界，不碰业务逻辑/UI。
+
+- **新增 G-062** `scripts/check_gate_ast_only.py`（纯标准库 AST）：
+  - 扫描集合 `scripts/check_*.py` + `scripts/ops/check_*.py`（若存在）；
+  - 违规：任意位置 `import pilotstd…`/`from pilotstd…`/`import docker…`/`from docker…`；
+    `importlib.import_module`/`__import__`/`runpy.run_*`/`exec`/`eval` 间接加载业务代码
+    （保守判定：仅「实参全是字符串字面量且不含 pilotstd/docker」放行）；
+  - exit：0 通过 / 1 违规（逐条 `文件:行: 原因`）/ 2 扫描根缺失或门禁脚本语法错误；
+  - 接入 `check_all.sh --fast` 与 CI `repo-compliance`；`gates.md` 新增「门禁依赖边界
+    （G-062 硬规则）」（规则/校验/自测/例外审批/事故背景），`docs/governance/README.md` 三级联动。
+- **改造 5 个历史违规门禁**（检查项/输出/exit code 不回归；门禁本体零业务 import）：
+  | 门禁 | 旧实现 | 新实现 | 改造前 → 后输出 |
+  |---|---|---|---|
+  | `check_docs_drift.py` | import `FACTORY_DEFAULTS`/`scope`/`ALL_EVENTS`/`Status` | AST 读 `defaults.py`（含 `EVENT_SPECS` 派生 `notification.rules.*` 复算）、`scope.py`、`events.py`、`status.py`（`scripts/_docs_drift_facts.py`） | 路由 154 / 表 47 / 配置键 178 / 事件 47 / 违规 0，**逐项一致** |
+  | `check_g_012_sql_schema.py` | `from pilotstd.core.db import Database` + 临时库跑迁移链 | `scripts/_schema_static.py`：AST 解释迁移 DDL → 内存 sqlite3 回放（版本序、f-string/`.format()`/for 展开/辅助函数内联） | `表: 45, 列: 451`；`SQL 字符串: 91`；`0 处不一致`，**逐行一致** |
+  | `check_schema_consistency.py` | 同上 | 同上（共享 `build_schema`） | `生产表: 45, 列: 451`；`扫描测试文件: 846`；`0 处不一致`，**逐行一致** |
+  | `check_g_025_adapters.py` | import `ADAPTER_TYPE_MAP` + `importlib.import_module(f"pilotstd.query.adapters.{name}")` | AST 读 `search_strategy.py` 字典字面量 + 各适配器模块 `DISPLAY_NAME` | 24 查询适配器 + 3 公告适配器 PASS；裸跑不再需要 `PYTHONPATH` |
+  | `check_channel_schema_parity.py` | import `channel_spec`/`manager`/`i18n`，实例化渠道类调 `get_config_schema()` | AST 读 `CHANNEL_SPECS`、校验 `manager._CHANNEL_CLASSES` 仍由 spec 派生、渠道类 `name` 属性 + `get_config_schema()` 返回形态（`legacy_schema(...)` 派生或字面量字典逐键比对 required/secret） | `[PASS] 4 个渠道 ... 一致` |
+- **等价性证据（可重复执行）**：
+  - `python -m pytest tests/test_gate_ast_refactors.py -q` → 14 passed：
+    静态 schema 与真实迁移链 oracle **逐表逐列全等（45 表 / 451 列）**；G-052 三类事实源与运行期常量相等；
+    G-025 适配器集合与运行期 `ADAPTER_TYPE_MAP` 派生集合相等；5 个门禁在「硬阻断 `pilotstd`/`docker`
+    import」的子进程里仍 exit 0（与 G-059 的 httpx 假红反向验证同法）。
+  - 改造前后输出：分别用 origin/main 原脚本与新脚本跑同一仓库，5 个门禁退出码均 0、检查结论与统计数字一致
+    （docs_drift 四类计数、G-012/Schema 表列数与 SQL 条数、G-025 适配器数、渠道 4 项）。
+- **测试**：`tests/test_check_gate_ast_only.py`（18 例：真实仓库 0 违规 / 构造 `import pilotstd…`
+  判 exit 1 / 干净纯 AST 门禁 exit 0 / `importlib.import_module("pilotstd…")` 违规 / 变量实参保守违规 /
+  语法错误 exit 2 / 普通 generator 不误报 / `scripts/ops/` 同样扫描 / 5 个改造门禁逐个静态复核）；
+  `tests/test_gate_ast_refactors.py`（14 例）；`tests/test_check_channel_schema_parity.py` 改为静态 API 注入式并保留原 3 类判别力（现 7 例）。
+  合计新增/改写 **39 例**。
+- **例外清单**：空。确需运行期 import 被测代码的检查器**不是门禁**，不得命名 `check_*.py`、
+  不得接入 `check_all.sh`/CI 门禁入口（规则与审批见 `gates.md`「门禁依赖边界」）。
+- **回滚**：`git revert <本批 commit>`（改动仅新增 5 个文件 + 清 5 个门禁的 import + check_all/ci 两处接线 +
+  文档/版本号）；业务代码零改动，回滚后 0.269.0 的所有门禁行为恢复（G-062 步骤随之消失）。
+- **验证**：`python scripts/check_gate_ast_only.py`（57 门禁 0 违规）、
+  `pytest tests/test_check_gate_ast_only.py tests/test_gate_ast_refactors.py tests/test_check_docs_drift.py
+  tests/test_check_channel_schema_parity.py`（45 passed）、`bash scripts/check_all.sh --fast --guards --local`
+  见 27 交付记录；CI `repo-compliance` 新增 G-062 步骤；`ruff` 全绿；G-010/G-050 无新增（G-010 把
+  docs_drift 压回 ≤400 有效行，G-050 未新增静默吞错）；`bump_version --check` 见提交说明。
+- **已知边界**：G-062 只扫 `check_*.py`（按规则定义），门禁引用的 `scripts/_*.py` 工具模块不在扫描集合内
+  ——本批新增的 `_gate_ast_read.py`/`_schema_static.py`/`_docs_drift_facts.py` 均只依赖标准库与本目录工具，
+  由受控测试「阻断业务 import 后 exit 0」反向覆盖。
+
+---
+
 
 > 依据：2026-12-04 Win 硬编码审计 `docs/plans/2026-12-04-win-hardcoded-data-analysis.md` §三-D；
 > lane 独立 worktree `C:\Temp\wt-defaults`、分支 `feat/win-settings-defaults-single-source`

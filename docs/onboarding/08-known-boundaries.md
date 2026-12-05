@@ -1503,3 +1503,27 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
   依赖方向/设置页未改保存不回写核心默认）；`tests/gui/test_settings_io_flow_engine.py`
   既有用例期望值同步核心默认。
 
+
+## 门禁依赖边界（2026-12-05，v0.270.0 G-062）
+
+- **硬规则**：门禁脚本（`scripts/check_*.py`，含 `scripts/ops/check_*.py`）**不得在运行期
+  import 被测业务代码**（`pilotstd.*` / `docker.*`），也不得用 `importlib.import_module` /
+  `__import__` / `runpy.run_*` / `exec` / `eval` 间接加载。门禁一律 AST/文本解析；
+  允许标准库/工具库（`ast`/`json`/`re`/`pathlib`/`sqlite3` 只读 schema 或内存 DDL 回放/`yaml`）。
+  机械判定：`scripts/check_gate_ast_only.py`（G-062，`check_all.sh --fast` + CI `repo-compliance`）；
+  违规 exit 1、扫描根缺失/门禁脚本语法错误 exit 2；**例外清单为空**。
+- **为什么**：同类病已发生两次——G-059 能力书门禁 import 适配器缺 `httpx`（PR #155 假红）、
+  i18n 完整性测试 import UI 缺 `PyQt6`（PR #159 假红）。病根是「门禁把被测代码的依赖环境
+  变成自己的前置条件」，在 CI 精简作业里表现为与本检查无关的假红。
+- **本批改造的 5 个门禁**（改造前后检查语义/exit code 不变）：
+  `check_docs_drift.py`（配置键/事件/状态 AST 读，`notification.rules.*` 由 `EVENT_SPECS` 复算）、
+  `check_g_012_sql_schema.py` + `check_schema_consistency.py`（`scripts/_schema_static.py`
+  静态复算迁移链 → 内存 sqlite3 回放；45 表/451 列与真库逐列一致，临时库与 `Database` import 全部移除）、
+  `check_g_025_adapters.py`（`ADAPTER_TYPE_MAP` + `DISPLAY_NAME` 静态读，不再需要 `PYTHONPATH`）、
+  `check_channel_schema_parity.py`（`CHANNEL_SPECS` / `manager._CHANNEL_CLASSES` 派生结构 /
+  渠道类 `get_config_schema()` 返回形态静态互证，`pilotstd.i18n.t` 依赖消除）。
+- **边界（有意不做的）**：`scripts/gen_*.py` / `scripts/ops/*`（非门禁）不在 G-062 强制范围；
+  一旦其接入门禁入口，按门禁口径要求。门禁引用的 `scripts/_*.py` 工具模块同样只依赖标准库与本目录工具。
+- **守护**：`tests/test_check_gate_ast_only.py`（18 例）+ `tests/test_gate_ast_refactors.py`
+  （14 例：真库 oracle 等价 + 硬阻断 `pilotstd`/`docker` import 的子进程仍 exit 0）。
+- 规则全文与例外审批：`docs/governance/gates.md`「门禁依赖边界（G-062 硬规则）」。
