@@ -1,4 +1,22 @@
 # CHANGELOG
+## v0.270.1 (2026-12-05)
+
+### Added
+- **AGENTS 分级重构（98 行）**：L0-0 元规则 / L0 红线 / L1 流程 / L2 场景 / L3 参考 +
+  「附：文档生命周期」；裸文件路径补全（G-032 中 AGENTS 相关告警 0）。
+- **执行授权三档**：`docs/onboarding/32-execution-authority.md` 落库（自主 / 判据放行 / 必须签字 +
+  自证五段），AGENTS L3 增指针。
+- **v0.259/v0.266 PYZ 实测报告**：TOC/PYZ 计数、512 基数来源、45/46 口径脚注、13→14 builders、
+  45 缺失模块逐条对照；确认 v0.266 的 14 builders/33 required 模块可用。
+- **24 站点能力实测试点与第一轮**：6 站试点 + 24 站 96 次（exact 43 / semi 11 / miss 18；
+  名称有结果 11/无 13；0 反爬）；失败分类与基线口径入报告。
+
+### Fixed
+- **能力实测产物只追加不覆盖**：`<name>_<run_id>_<YYYYMMDD-HHMMSS>.json`；`--diagnostic` 用
+  `replay_` 前缀，已存在文件拒绝覆盖；新增 3 例测试；`gates.md`/README 三级联动。
+- **G-032 AGENTS 裸路径**：`verify_win_bundle.py` / `pre-commit-checklist.md` /
+  `test_check_docs_drift.py` 补全为真实路径。
+
 ## v0.270.0 (2026-12-05)
 
 ### Added
