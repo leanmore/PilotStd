@@ -115,6 +115,40 @@ def test_all_dictionary_values_are_non_empty() -> None:
         assert not empty, f"{lang} 有 {len(empty)} 个空值键：{empty[:20]}"
 
 
+def _module_dict_keys(path: str, var_name: str) -> list[str]:
+    """AST 读取模块级 `var_name = {...}` 的键（不 import 模块，避免后端 CI 缺 PyQt6）。"""
+    tree = ast.parse(open(path, encoding="utf-8").read())
+    for node in tree.body:
+        targets = []
+        if isinstance(node, ast.Assign):
+            targets = [t for t in node.targets if isinstance(t, ast.Name)]
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            targets = [node.target]
+        if any(t.id == var_name for t in targets) and isinstance(node.value, ast.Dict):
+            return [k.value for k in node.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+    raise AssertionError(f"未找到模块级字典 {var_name}: {path}")
+
+
+def _class_dict_values(path: str, class_name: str, attr_name: str) -> list[str]:
+    """AST 读取类属性 `attr_name = {...}` 的 values（不 import 模块）。"""
+    tree = ast.parse(open(path, encoding="utf-8").read())
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == class_name:
+            for item in node.body:
+                targets = []
+                if isinstance(item, ast.Assign):
+                    targets = [t for t in item.targets if isinstance(t, ast.Name)]
+                elif isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
+                    targets = [item.target]
+                if any(t.id == attr_name for t in targets) and isinstance(item.value, ast.Dict):
+                    return [
+                        v.value
+                        for v in item.value.values
+                        if isinstance(v, ast.Constant) and isinstance(v.value, str)
+                    ]
+    raise AssertionError(f"未找到类属性字典 {class_name}.{attr_name}: {path}")
+
+
 def test_win_ui_cleanup_keys_present_in_all_languages() -> None:
     """P1-C 新增/动态消费的 UI 键三语齐备（防回归到显示原始键名）。
 
@@ -135,10 +169,15 @@ def test_win_ui_cleanup_keys_present_in_all_languages() -> None:
         "welcome.html",
         "summary.section_title",
     ]
-    from pilotstd.ui.core.handlers.query_summary_flow_engine import QuerySummaryFlowEngine
-    from pilotstd.ui.core.handlers.settings_io_flow_engine import ICON_OPTIONS, THEME_OPTIONS
-
-    dynamic_keys = list(THEME_OPTIONS) + list(ICON_OPTIONS) + list(QuerySummaryFlowEngine.STATUS_LABEL_KEYS.values())
+    handlers_dir = os.path.join(REPO_ROOT, "pilotstd", "ui", "core", "handlers")
+    theme_keys = _module_dict_keys(os.path.join(handlers_dir, "settings_io_flow_engine.py"), "THEME_OPTIONS")
+    icon_keys = _module_dict_keys(os.path.join(handlers_dir, "settings_io_flow_engine.py"), "ICON_OPTIONS")
+    status_keys = _class_dict_values(
+        os.path.join(handlers_dir, "query_summary_flow_engine.py"),
+        "QuerySummaryFlowEngine",
+        "STATUS_LABEL_KEYS",
+    )
+    dynamic_keys = theme_keys + icon_keys + status_keys
     required = static_keys + dynamic_keys
     for lang in LANGS:
         dictionary = _load_map(lang)
