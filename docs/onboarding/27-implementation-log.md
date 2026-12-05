@@ -5,6 +5,49 @@
 
 ---
 
+## 2026-12-05 设置默认值单源（feat/refactor，v0.269.0，Win P1-D）
+
+> 依据：2026-12-04 Win 硬编码审计 `docs/plans/2026-12-04-win-hardcoded-data-analysis.md` §三-D；
+> lane 独立 worktree `C:\Temp\wt-defaults`、分支 `feat/win-settings-defaults-single-source`
+> （基于 origin/main 0.268.0 `6aad42d4`）。只做设置默认值第二真相源，不碰 i18n/视觉/查询/业务 URL。
+
+- **问题**：`settings_io_flow_engine.py` 手写 `DEFAULT_GENERAL/APPEARANCE/LIBRARY/ADVANCED`
+  共 30 键，与核心 `FACTORY_DEFAULTS` 全部重叠且 **3 键值漂移**（`storage.root_dir`
+  `~/标准` vs `""`、`storage.downloads_dir` `None` vs `""`、`scan.skip_folders` 6 项 vs 1 项）；
+  `query.announcement_url` 默认在核心、UI 常量、输入框占位符各写一次；设置页缺键回填会
+  用 UI 旧默认值写盘，反向覆盖核心值。
+- **改动**：
+  - 新增 `pilotstd/ui/core/handlers/settings_defaults.py`：30 键 4 组子集 + `derive_group_defaults()`
+    从 `pilotstd.core.config.defaults.FACTORY_DEFAULTS` **深拷贝**派生；缺键 `KeyError`、
+    默认值类型异常 `TypeError`、重复键 `ValueError`（导入期显式失败，不静默回退）。
+  - `settings_io_flow_engine.py`：删除全部手写默认值字面量，`DEFAULT_*` 改由派生层生成；
+    公开属性名/类型不变（`dict[str, Any]`），零 Qt 依赖保持；删除约 80 行手写常量。
+  - `_settings_io.py`：`storage.root_dir` 删除 `QStandardPaths` 文档目录第二默认（加载兜底与
+    清空保存兜底都取核心派生值，文件不再 import PyQt）；`storage.downloads_dir` 按核心
+    `None` 语义处理（空串展示 / 保存回写 `None`，脏数据不抛 `setText`）；移除
+    `deserialize_library` 的 root_dir 运行时 overrides。
+  - `settings_io_flow_engine._fill_missing`：`None` 默认值改为"可空不约束类型，保留原值"
+    （否则显式下载路径会被静默替换成 `None`）；非 None 默认值类型匹配规则不变。
+  - `_settings.py`：公告服务地址占位符改为引用 `DEFAULT_ADVANCED["query.announcement_url"]`
+    （UI 侧不再复制 `http://localhost:9028`；产品文案未改，i18n 未动）。
+- **边界**：`storage.root_dir` 占位符"默认为当前用户文档目录"与核心 `~/标准` 语义冲突，
+  本批**只记录**（08「设置默认值单源边界」），改文案需另批；`settings_schema.py` 的
+  Web 动态表单 `SCHEMA.default` 是第三套默认值，不在本批（不改核心 schema）。
+- **测试**：新增 `tests/gui/test_settings_defaults_single_source.py`（22 例：30 键 ⊆ 核心 +
+  深比较/类型一致、3 漂移定点、缺键/类型/重复显式失败、深拷贝、engine+派生层零 Qt、
+  core 不反向 import UI、可空默认值、设置页"未改保存不回写核心默认"/下载目录往返/占位符）；
+  更新 `tests/gui/test_settings_io_flow_engine.py` 类型回退期望为 `FACTORY_DEFAULTS` 值。
+  既有 settings 页面 load/save 测试（announce/dialog/resilience/diag/ocr/event-handlers/
+  e2e_consistency）不回归。
+- **门禁**：`--fast --ci`、G-038（ruff+mypy）、G-010（`_settings.py` 有效行不增长）、
+  G-047/G-061（UI 不再新增中文/删除既有 i18n-allow 字面量）、G-015、G-052 docs drift 0 违规、
+  G-031（ui.md 同批）。
+- **回滚**：`git revert <commit>`（纯 UI 默认值派生 + 测试 + 文档；无 schema/数据迁移/API/
+  视觉令牌变更）。若只回滚运行时行为，也可把 `_settings_io.py` 的 root_dir/downloads_dir
+  两处改为旧 `QStandardPaths`/`""` 口径，但会恢复"反向覆盖核心值"缺陷。
+
+---
+
 ## 2026-12-05 名称回填运维收口（fix/feat，v0.267.0，迁移 v84）
 
 > 范围：用户拍板三件事（A 手动触发任务历史、B 分部族名回填、C 脏数据清洗），不扩；

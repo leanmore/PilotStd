@@ -1474,3 +1474,32 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
   整文件豁免仅 4 个非 UI 模块（`_self_check.py` 开发自检、`table_constants.py` 数据键、
   `themes.py` QSS、`download_flow_engine.py` 阶段 2 纯逻辑，理由在
   `scripts/win_ui_i18n_baseline.json`）。**新增 UI 文案必须三语同步**，否则门禁 exit 1。
+
+## 设置默认值单源边界（2026-12-05，v0.269.0，Win P1-D）
+
+- **单源口径**：设置页默认值只认核心 `pilotstd/core/config/defaults.py::FACTORY_DEFAULTS`；
+  UI 侧 30 键子集定义在 `pilotstd/ui/core/handlers/settings_defaults.py`，
+  `SettingsConfigIOEngine.DEFAULT_*` 由它派生（键集/公开属性不变）。UI 文件不得再手写默认值
+  字面量；核心缺键/类型异常在导入期显式失败。
+- **`storage.root_dir` 展示文案 vs 核心默认（未改文案）**：核心默认 `~/标准`；设置页占位符
+  `settings.storage.root_placeholder`（三语键）仍写"默认为当前用户文档目录"，
+  `docs/guides/用户帮助文档.md` 也仍写"用户文档目录"。本批只把**默认值**收回核心
+  （加载/清空保存的兜底均取 `~/标准`，不再用 `QStandardPaths` 文档目录），
+  **占位符与帮助文案未改**——i18n 已收口，改产品文案需另批，故"提示"与"实际默认"暂不一致。
+- **`storage.downloads_dir` 可空语义**：核心默认 `None` = 未设置；设置页文本框用空串展示，
+  保存时空串回写 `None`（不写 `""`）。下游消费方必须按"`None` 或空串 = 未设置"处理
+  （Docker `GET /api/settings` 对未设置值仍返回 `null`，这是改造前就存在的口径）。
+- **`_fill_missing` 的 None 特例只服务设置页 4 组**：`defaults[key] is None` 视为"不约束类型"
+  并保留数据原值（否则用户显式路径会被替换成 `None`）；非 None 默认值仍走严格
+  `type(val) is type(default_val)`。`validity.first_execution` 等其它核心 None 默认键
+  不在设置页 30 键内，不走本路径。
+- **第三套默认值未收口**：`pilotstd/core/config/settings_schema.py` 的 `SCHEMA[].default`
+  是 Web 动态表单的字段默认（`storage.root_dir=""`、`storage.downloads_dir=""`、
+  `scan.skip_folders=[]`），与核心出厂默认并不一致；本批不涉及 Web/核心 schema（不改核心默认值，
+  不在范围），若后续统一应由 schema 侧派生或另立 lane。
+- **示例提示 ≠ 默认值**：`network.proxy` 占位符 `http://127.0.0.1:8080` 只是格式示例，
+  核心默认是 `""`（直连）；业务 URL/端口配置化属 P1-E lane，本批不碰。
+- **守护**：`tests/gui/test_settings_defaults_single_source.py`（单源/漂移/派生失败/零 Qt/
+  依赖方向/设置页未改保存不回写核心默认）；`tests/gui/test_settings_io_flow_engine.py`
+  既有用例期望值同步核心默认。
+

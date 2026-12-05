@@ -3,6 +3,10 @@
 
 将 SettingsConfigIO 中的键值映射与默认值回填逻辑提取为纯静态方法，
 Handler 仅负责 Qt 控件 ↔ dict 的数据搬运。
+
+默认值唯一真相源是核心 `pilotstd/core/config/defaults.py::FACTORY_DEFAULTS`：
+本模块的 ``DEFAULT_*`` 由 `settings_defaults.py` 的 30 键子集**派生**（深拷贝），
+不再手写默认值字面量（Win P1-D，v0.269.0）。
 """
 
 from __future__ import annotations
@@ -11,11 +15,12 @@ import logging
 from typing import Any
 
 from ....i18n import _
+from .settings_defaults import DEFAULT_KEYS, derive_group_defaults
 
 logger = logging.getLogger(__name__)
 
 # ═══════════════════════════════════════════════════════════════ 分隔
-# 常量（层的唯一真相源）
+# 常量（选项映射 / 语言代码；配置默认值见 settings_defaults.py 派生层）
 # ═══════════════════════════════════════════════════════════════ 分隔
 
 # 图标主题选项映射（i18n 键 → 内部键；显示名经 `_()` 翻译，中文名仍作兼容输入）
@@ -51,62 +56,24 @@ OCR_CREDENTIAL_FIELDS: list[tuple[str, str, str]] = [
 class SettingsConfigIOEngine:
     """设置配置的纯逻辑序列化/反序列化。
 
-    所有类常量 DEFAULT_* 为对应配置组的默认值字典。
+    所有类常量 DEFAULT_* 为对应配置组的默认值字典，**派生自核心 FACTORY_DEFAULTS**
+    （唯一真相源，见 settings_defaults.py）。
     serialize_* / deserialize_* 均为无状态静态方法。
     """
 
     # ═══════════════════════════════════════════════════════════════ 分隔
-    # 默认值常量（配置项唯一真相源）
+    # 默认值常量：**派生**自核心 `FACTORY_DEFAULTS`（唯一真相源，见 settings_defaults.py）
+    # 本类不再手写默认值字面量；核心缺键/类型异常会在此导入期显式失败。
+    # 公开属性名与类型（dict[str, Any]）保持不变，调用方零改动。
     # ═══════════════════════════════════════════════════════════════ 分隔
 
-    DEFAULT_GENERAL: dict[str, Any] = {
-        "appearance.language": "zh_CN",
-        "appearance.skip_welcome": False,
-        "appearance.hyphen_style": True,
-        "appearance.column_visibility": [True] * 9,
-    }
+    DEFAULT_GENERAL: dict[str, Any] = derive_group_defaults("general", DEFAULT_KEYS["general"])
 
-    DEFAULT_APPEARANCE: dict[str, Any] = {
-        "appearance.theme": "经典白",  # i18n-allow: 主题配置值（数据键，显示名见 THEME_OPTIONS）
-        "appearance.icon_theme": "default",
-    }
+    DEFAULT_APPEARANCE: dict[str, Any] = derive_group_defaults("appearance", DEFAULT_KEYS["appearance"])
 
-    DEFAULT_LIBRARY: dict[str, Any] = {
-        "storage.root_dir": "",
-        "storage.expire_folder": "过期作废",  # i18n-allow: 业务目录名（数据值）
-        "storage.downloads_dir": "",
-        "organize.auto_clean_source": False,
-        "storage.mirror_skipped_dirs": True,
-        "storage.mirror_fallback": True,
-        "watchdog.enabled": False,
-        "file.clear_readonly": True,
-        "scan.skip_folders": ["过期作废"],  # i18n-allow: 业务目录名（数据值）
-        "scan.extensions": [".pdf", ".doc", ".docx", ".txt"],
-        # i18n-allow: 业务过滤关键词（数据值，非 UI 文案）
-        "scan.exclude_patterns": [
-            "征求意见稿",  # i18n-allow: 业务过滤关键词（数据值）
-            "培训课件",  # i18n-allow: 业务过滤关键词（数据值）
-            "建设项目过程资料及交工资料标准",  # i18n-allow: 业务过滤关键词（数据值）
-            "吊车性能",  # i18n-allow: 业务过滤关键词（数据值）
-            "标准图集",  # i18n-allow: 业务过滤关键词（数据值）
-        ],
-    }
+    DEFAULT_LIBRARY: dict[str, Any] = derive_group_defaults("library", DEFAULT_KEYS["library"])
 
-    DEFAULT_ADVANCED: dict[str, Any] = {
-        "network.proxy": "",
-        "network.ua_rotation": True,
-        "announcement.enabled": False,
-        "query.use_cache": True,
-        "query.use_announcement_match": False,
-        "query.announcement_url": "http://localhost:9028",
-        "query.announcement_api_key": "",
-        "ocr.baidu_api_key": "",
-        "ocr.baidu_secret_key": "",
-        "ocr.tencent_secret_id": "",
-        "ocr.tencent_secret_key": "",
-        "ocr.aliyun_access_key_id": "",
-        "ocr.aliyun_access_key_secret": "",
-    }
+    DEFAULT_ADVANCED: dict[str, Any] = derive_group_defaults("advanced", DEFAULT_KEYS["advanced"])
 
     # ═══════════════════════════════════════════════════════════════ 分隔
     # 内部辅助
@@ -117,6 +84,10 @@ class SettingsConfigIOEngine:
         """用 defaults 填充 data 中缺失或类型错误的键，返回新 dict。
 
         data 中存在的键优先使用，缺失或类型不匹配时回退到 defaults。
+
+        特例：``defaults[key] is None`` 表示该键**可空且不约束类型**
+        （如核心 ``storage.downloads_dir=None``），此时保留 data 中的原值——
+        否则用户显式设置的路径会被静默替换成 None。
         """
         result = dict(defaults)
         if not isinstance(data, dict):
@@ -125,8 +96,8 @@ class SettingsConfigIOEngine:
             if key in data:
                 val = data[key]
                 default_val = defaults[key]
-                # 类型一致性检查：类型不同时回退默认值
-                if type(val) is type(default_val):
+                # 类型一致性检查：类型不同时回退默认值；None 默认值不参与类型约束
+                if default_val is None or type(val) is type(default_val):
                     result[key] = val
                 elif default_val is not None:
                     result[key] = default_val

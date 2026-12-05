@@ -760,3 +760,58 @@ pilotstd/ui/tokens_generated.py（TOKENS / THEME_COLORS / QSS_COLOR_SCHEMES / QS
 **4) 本次不改造的边界**：`ui/workers/update_download.py` 仍写 exe 目录——自更新必须替换
 exe 本身，写入位置受更新机制约束（不可写时已有提示换目录）；Authenticode 签名验证为后续
 P3。`SUPERUSER` 默认值 `superadmin` 语义未改。
+
+## 设置默认值单源（2026-12-05，v0.269.0，Win P1-D）
+
+> 依据：`docs/plans/2026-12-04-win-hardcoded-data-analysis.md` §三-D（默认值第二真相源）；
+> lane 独立 worktree `C:\Temp\wt-defaults`、分支 `feat/win-settings-defaults-single-source`。
+> 只做设置页默认值单源，不碰 i18n / 视觉令牌 / 查询 / 业务 URL。
+
+**1) 唯一真相源与派生层**
+
+- 出厂默认值唯一真相源仍是核心 `pilotstd/core/config/defaults.py::FACTORY_DEFAULTS`
+  （本批**未改核心默认值**）。
+- 新增派生层 `pilotstd/ui/core/handlers/settings_defaults.py`：声明设置页关心的
+  **30 个配置键**（4 组：general 4 / appearance 2 / library 11 / advanced 13，与旧
+  `DEFAULT_*` 键集逐字一致），`derive_group_defaults()` 从 `FACTORY_DEFAULTS` 取值并
+  **深拷贝**。缺失键 → `KeyError`、默认值类型异常（非 JSON 可承载）→ `TypeError`、
+  同组/跨组重复键 → `ValueError`，**导入期显式失败**，不静默回退到手写值。
+- `SettingsConfigIOEngine.DEFAULT_GENERAL/APPEARANCE/LIBRARY/ADVANCED` 改为调用派生层生成；
+  **公开属性名与类型（`dict[str, Any]`）不变**，调用方与既有测试零改动。
+  `settings_io_flow_engine.py` 仍零 Qt 依赖；依赖方向保持 `ui → core` 单向
+  （核心不得 import UI，守护见测试 `test_core_defaults_does_not_import_ui`）。
+
+**2) 3 处历史漂移修复（UI 默认值 → 核心默认值）**
+
+| 键 | 旧 UI 手写值 | 现派生值（核心） |
+|---|---|---|
+| `storage.root_dir` | `""` | `os.path.expanduser("~/标准")` |
+| `storage.downloads_dir` | `""` | `None`（可空） |
+| `scan.skip_folders` | `["过期作废"]` | 6 项（过期作废/征求意见稿/培训课件/建设项目过程资料及交工资料标准/吊车性能/标准图集） |
+
+`query.announcement_url` 默认 `http://localhost:9028` 也收回单一来源：设置页输入框占位符
+改为引用 `SettingsConfigIOEngine.DEFAULT_ADVANCED["query.announcement_url"]`，
+UI 侧不再出现该 URL 字面量。
+
+**3) 设置页 load/save 行为收敛（`_settings_io.py`）**
+
+- `storage.root_dir`：删除 `QStandardPaths` 文档目录这个**第二默认值**（加载兜底与
+  "清空后保存"的兜底都改取核心派生值），避免用户清空/未设置时反向写入非核心默认。
+- `storage.downloads_dir`：核心默认 `None` 表示"未设置"；设置页文本框用空串呈现，
+  保存时空串回写 `None`（不再写 `""`）。脏数据（非字符串）按未设置展示，不抛 `setText` 类型异常。
+- `_fill_missing`：`defaults[key] is None` 视为**可空且不约束类型**，保留数据原值——
+  修复"用户显式设置的下载路径被静默替换成 None"的隐患；类型严格匹配规则对非 None 默认值不变。
+
+**4) 边界（不改产品文案）**
+
+`storage.root_dir` 的占位符 `settings.storage.root_placeholder` 仍写"默认为当前用户文档目录"，
+与核心默认 `~/标准` 语义冲突；i18n 已收口，改文案需另批，边界见
+`docs/onboarding/08-known-boundaries.md` 的「设置默认值单源边界」。
+
+**5) 守护测试**
+
+- `tests/gui/test_settings_defaults_single_source.py`：30 键 ⊆ 核心 + 逐键深比较/类型一致、
+  3 漂移定点、派生失败三态（缺键/重复/类型）、深拷贝、engine 与派生层零 Qt、
+  core 不反向 import UI、可空默认值语义、设置页"未改保存不回写核心默认"与下载目录往返。
+- `tests/gui/test_settings_io_flow_engine.py`：既有 8 方法 + 类型回退用例，期望值改为核心默认值。
+
