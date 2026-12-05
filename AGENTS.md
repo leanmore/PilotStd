@@ -50,6 +50,7 @@
 ## L3 参考（需要时查）
 
 - 排期模型：`docs/onboarding/31-scheduling-model.md`
+- 执行授权（三档）：`docs/onboarding/32-execution-authority.md`
 - 按问题查文档：`docs/onboarding/00-how-to-use.md`
 - 边界 / dossier / 实施记录：`docs/onboarding/08-known-boundaries.md` / `26-fix-dossiers.md` / `27-implementation-log.md`
 - 编码规范 / 提交前清单 / CI 教训：`docs/reference/coding-standards.md` / `docs/reference/pre-commit-checklist.md` / `docs/ci-lessons.md`
