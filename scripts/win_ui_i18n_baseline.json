@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "description": "G-061 Win UI i18n 文案门禁整文件豁免清单；仅限‘整文件非 UI 文案’的数据/诊断模块，必须逐项写明理由。UI 文案本身不得进入本清单（应走 _()/tr() 三语键），日志标签等逐行例外请用 `# i18n-allow`。",
+  "exempt_files": {
+    "pilotstd/ui/core/_self_check.py": "开发自检（dev-only）控制台打印，非 UI 文案；不面向终端用户",
+    "pilotstd/ui/table_constants.py": "WORK_COLUMNS 中文列名是行字典/导出数据键（数据键迁移另立项），显示侧已走 WORK_COLUMN_KEYS + _()",
+    "pilotstd/ui/themes.py": "QSS 结构模板内 CSS 注释（视觉令牌 lane 域，非 UI 文案）",
+    "pilotstd/ui/core/handlers/download_flow_engine.py": "阶段 2 预抽取纯逻辑（待后续集成），非 UI 文案；返回结构由调用方决定是否展示"
+  }
+}

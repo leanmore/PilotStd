@@ -144,7 +144,7 @@ class QuerySummaryHandler:
         layout.setSpacing(4)
 
         title_row = QHBoxLayout()
-        title_label = QLabel(f"{icon} {tr(title_key)}    [ {count} 条 ]")
+        title_label = QLabel(tr("summary.section_title").format(icon=icon, title=tr(title_key), count=count))
         font = title_label.font()
         font.setBold(True)
         title_label.setFont(font)
@@ -201,20 +201,20 @@ class QuerySummaryHandler:
             writer = csv.writer(f)
             writer.writerow(
                 [
-                    "标准号",
-                    "标准名称",
-                    "状态",
-                    "生效状态",
-                    "替代标准",
-                    "发布日期",
-                    "实施日期",
-                    "发布部门",
-                    "采标",
-                    "文件路径",
+                    tr("export.csv.std_number"),
+                    tr("col_std_name"),
+                    tr("export.csv.status"),
+                    tr("col_effect_status"),
+                    tr("col_replaces"),
+                    tr("col_publish_date"),
+                    tr("col_impl_date"),
+                    tr("col_responsible_dept"),
+                    tr("col_adopted"),
+                    tr("export.csv.file_path"),
                 ]
             )
             for item in items:
-                adopted = "是" if getattr(item, "is_adopted", False) else "否"
+                adopted = tr("btn_yes") if getattr(item, "is_adopted", False) else tr("btn_no")
                 writer.writerow(
                     [
                         self._engine.safe_str(item.get_full_number()),
@@ -307,9 +307,7 @@ class QuerySummaryHandler:
 
         if result_summary is not None:
             # 四分类汇总（成功/未收录/未识别/站点失败 + 站点失败原因 + 名称搜索入口）
-            main_layout.addWidget(
-                build_result_kind_panel(result_summary, dlg, on_name_search=self.open_name_search)
-            )
+            main_layout.addWidget(build_result_kind_panel(result_summary, dlg, on_name_search=self.open_name_search))
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -372,7 +370,7 @@ class QuerySummaryHandler:
         self._status_cb(tr("query_complete").format(total))
         if self._project_mark_dirty is not None:
             self._project_mark_dirty()
-        self._register_task("查询", total, total)
+        self._register_task(tr("task_query"), total, total)
 
         from ....platform.notify import NotifyService
 

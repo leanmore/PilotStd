@@ -133,7 +133,9 @@ class SettingsConfigIO:
         }
         result = self._engine.deserialize_appearance(raw)
 
-        h._theme_combo.setCurrentText(result["appearance.theme"])
+        theme_index = h._theme_combo.findData(result["appearance.theme"])
+        if theme_index >= 0:
+            h._theme_combo.setCurrentIndex(theme_index)
         icon_display = self._engine.get_icon_display_name(result["appearance.icon_theme"])
         h._icon_combo.setCurrentText(icon_display)
 
@@ -142,9 +144,11 @@ class SettingsConfigIO:
         h = self._h
         data: dict[str, Any] = {}
         if h._theme_combo:
-            data["appearance.theme"] = h._theme_combo.currentText()
+            data["appearance.theme"] = h._theme_combo.currentData() or h._theme_combo.currentText()
         if h._icon_combo:
-            data["appearance.icon_theme"] = self._engine.get_icon_internal_key(h._icon_combo.currentText())
+            data["appearance.icon_theme"] = h._icon_combo.currentData() or self._engine.get_icon_internal_key(
+                h._icon_combo.currentText()
+            )
 
         result = self._engine.serialize_appearance(data)
         for key, value in result.items():
@@ -344,7 +348,7 @@ class SettingsConfigIO:
         ):
             for attr, key, hint in OCR_CREDENTIAL_FIELDS:
                 widget = getattr(h, attr)
-                widget.setPlaceholderText("已保存" if self._config.get(key, "") else hint)
+                widget.setPlaceholderText(_("settings.ocr.saved") if self._config.get(key, "") else _(hint))
 
     def _save_advanced(self) -> None:
         """保存高级设置：网络代理、OCR 密钥、缓存、公告。"""
@@ -386,17 +390,17 @@ class SettingsConfigIO:
             data["ocr.aliyun_access_key_id"] = h._ocr_access_key_id.text().strip()
             data["ocr.aliyun_access_key_secret"] = h._ocr_access_key_secret.text().strip()
 
-            for attr, hint in [
-                ("_ocr_api_key", "已保存"),
-                ("_ocr_secret_key", "已保存"),
-                ("_ocr_secret_id", "已保存"),
-                ("_ocr_tencent_secret_key", "已保存"),
-                ("_ocr_access_key_id", "已保存"),
-                ("_ocr_access_key_secret", "已保存"),
+            for attr, _hint in [
+                ("_ocr_api_key", "settings.ocr.saved"),
+                ("_ocr_secret_key", "settings.ocr.saved"),
+                ("_ocr_secret_id", "settings.ocr.saved"),
+                ("_ocr_tencent_secret_key", "settings.ocr.saved"),
+                ("_ocr_access_key_id", "settings.ocr.saved"),
+                ("_ocr_access_key_secret", "settings.ocr.saved"),
             ]:
                 w = getattr(h, attr)
                 w.clear()
-                w.setPlaceholderText(hint)
+                w.setPlaceholderText(_(_hint))
 
         result = self._engine.serialize_advanced(data)
         for key, value in result.items():

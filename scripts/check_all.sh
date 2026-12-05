@@ -199,6 +199,16 @@ run_fast() {
         log_fail "G-060 能力矩阵文档与能力书同步"
     fi
 
+    # G-061: Win UI i18n 文案门禁（pilotstd/ui/** 不得残留未翻译中文文案，UI 层收紧为 0）
+    # 起因（2026-12-04 硬编码审计 §三-C）：72 处 UI 上下文中文串未走 _()/tr()，zh_TW/en 下仍显示
+    # 简体中文；G-047 的 UI 文案埋在全库大基线里无法逐项收紧。AST 判定，排除 docstring/日志/
+    # # i18n-allow/_() 包裹；整文件豁免仅 4 个非 UI 模块（scripts/win_ui_i18n_baseline.json 附理由）。
+    if python scripts/check_win_ui_i18n_literals.py; then
+        log_pass "G-061 Win UI i18n 文案门禁"
+    else
+        log_fail "G-061 Win UI i18n 文案门禁"
+    fi
+
     # 跨端令牌一致性（DS 阶段一）：Win 端产物必须与 Web 源同步。
     # 生成脚本只读 Web 源、只写产物；此处只做「是否已同步」的校验，不改文件。
     if python scripts/gen_win_tokens.py --check; then

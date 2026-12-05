@@ -87,3 +87,62 @@ def test_zh_tw_has_no_missing_keys_vs_zh_cn() -> None:
     zh_tw = _load("zh_TW.json")
     missing = sorted(zh_cn - zh_tw)
     assert not missing, f"zh_TW 缺 {len(missing)} 个键：{missing[:20]}"
+
+
+# ═══════════════════════════════════════════════════════════════════
+# Win UI i18n 收口（0.268.0，P1-C）
+# ═══════════════════════════════════════════════════════════════════
+
+
+def _load_map(lang: str) -> dict[str, str]:
+    with open(os.path.join(I18N_DIR, lang), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def test_three_languages_have_identical_key_sets() -> None:
+    """三语键集必须完全一致（不只是 zh_TW ⊆ zh_CN，en 也不得漏/多）。"""
+    zh_cn = _load("zh_CN.json")
+    zh_tw = _load("zh_TW.json")
+    en = _load("en.json")
+    assert zh_cn == zh_tw, f"zh_TW 与 zh_CN 键集不一致：{sorted(zh_cn ^ zh_tw)[:20]}"
+    assert zh_cn == en, f"en 与 zh_CN 键集不一致：{sorted(zh_cn ^ en)[:20]}"
+
+
+def test_all_dictionary_values_are_non_empty() -> None:
+    """空值等同用户看到空白（i18n 键存在但没文案），按缺失处理。"""
+    for lang in LANGS:
+        empty = sorted(k for k, v in _load_map(lang).items() if not str(v).strip())
+        assert not empty, f"{lang} 有 {len(empty)} 个空值键：{empty[:20]}"
+
+
+def test_win_ui_cleanup_keys_present_in_all_languages() -> None:
+    """P1-C 新增/动态消费的 UI 键三语齐备（防回归到显示原始键名）。
+
+    覆盖三类：① 配置页/工具栏/对话框静态键；② 经 `_(THEME_OPTIONS 键)` 等
+    **动态查表**消费的键（静态 AST 扫描看不到）；③ 查询汇总原因映射键。
+    """
+    static_keys = [
+        "settings.storage.root_placeholder",
+        "settings.network.announce_cache_enabled",
+        "settings.notification.auto_pause_hint",
+        "settings.notification.resume_now",
+        "settings.ocr.provider_label",
+        "settings.ocr.model_download",
+        "menu.tip.import_file",
+        "toolbar.tip.query",
+        "table.tip.remove_selected",
+        "dialog.source_folder",
+        "welcome.html",
+        "summary.section_title",
+    ]
+    from pilotstd.ui.core.handlers.query_summary_flow_engine import QuerySummaryFlowEngine
+    from pilotstd.ui.core.handlers.settings_io_flow_engine import ICON_OPTIONS, THEME_OPTIONS
+
+    dynamic_keys = list(THEME_OPTIONS) + list(ICON_OPTIONS) + list(QuerySummaryFlowEngine.STATUS_LABEL_KEYS.values())
+    required = static_keys + dynamic_keys
+    for lang in LANGS:
+        dictionary = _load_map(lang)
+        missing = [k for k in required if k not in dictionary]
+        assert not missing, f"{lang} 缺 {len(missing)} 个 P1-C 键：{missing[:10]}"
+        values = [dictionary[k] for k in required]
+        assert all(str(v).strip() for v in values), f"{lang} 存在空值键"

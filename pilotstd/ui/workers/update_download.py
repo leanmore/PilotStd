@@ -33,7 +33,7 @@ class UpdateDownloadWorker(QThread):
 
         download_url = self._release["download_url"]
         filename = self._release["filename"]
-        self.progress_msg.emit(f"正在下载 {filename} ...")
+        self.progress_msg.emit(_("worker.update_downloading").format(name=filename))
 
         dl_path = os.path.join(os.environ.get("TEMP", os.path.expanduser("~")), filename)
         sha256_expected = extract_sha256_from_body(self._release["body"])
@@ -41,7 +41,7 @@ class UpdateDownloadWorker(QThread):
         try:
             ok = download_update(download_url, dl_path, sha256_expected)
             if not ok:
-                self.download_failed.emit("下载或校验失败")
+                self.download_failed.emit(_("worker.update_download_failed"))
                 return
         except Exception as e:
             self.download_failed.emit(str(e))
@@ -64,7 +64,7 @@ class UpdateDownloadWorker(QThread):
         try:
             self._execute_updater(bat_path)
         except Exception as e:
-            self.download_failed.emit(f"启动更新脚本失败: {e}")
+            self.download_failed.emit(_("worker.update_start_failed").format(error=e))
             return
         # 本地审计（UPDATE_REPLACE；Web 无对应端点，服务端替换走镜像发布）
         audit_update_replace(version=str(self._release.get("version") or ""), filename=filename)
@@ -81,10 +81,14 @@ class UpdateDownloadWorker(QThread):
         """
         if sys.platform == "win32":
             import ctypes
+
             ctypes.windll.shell32.ShellExecuteW(
-                None, "open", "cmd.exe", f'/c "{bat_path}"', None, 1,
+                None,
+                "open",
+                "cmd.exe",
+                f'/c "{bat_path}"',
+                None,
+                1,
             )
         else:
-            raise NotImplementedError(
-                f"自更新脚本执行在当前平台 ({sys.platform}) 尚未实现"
-            )
+            raise NotImplementedError(_("worker.update_not_supported").format(platform=sys.platform))

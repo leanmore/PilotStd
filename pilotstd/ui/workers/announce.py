@@ -9,6 +9,7 @@ from typing import Any
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
+from ...i18n import _
 from ..errors import format_ui_error
 from ._common import WorkerAborted, check_stop, wait_pause_or_abort
 
@@ -55,7 +56,7 @@ class AnnounceWorker(QThread):
                 """单个适配器完成时记录结果或错误。"""
                 check_stop(self)  # #17a：适配器之间也设检查点（单适配器超时 15s 为最坏窗口）
                 if result is None:
-                    self._failures.append({"type": std_type, "error": "无响应"})
+                    self._failures.append({"type": std_type, "error": _("worker.no_response")})
                 elif "error" in result:
                     self._error = result["error"]
                     self._failures.append({"type": std_type, "error": result["error"]})

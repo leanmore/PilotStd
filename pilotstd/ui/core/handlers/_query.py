@@ -201,7 +201,7 @@ class QueryUIHandler:
         for row in range(wt.rowCount()):
             item = wt.item(row, 1)
             if item:
-                item.setText("查询中...")
+                item.setText(tr("query_in_progress"))
 
         def on_progress(current: int) -> None:
             """查询进度回调：更新进度条百分比。"""
@@ -224,7 +224,7 @@ class QueryUIHandler:
         def on_query_error(msg: str) -> None:
             """查询错误回调：更新状态栏 + 记录日志 + 本地通知 + 发布事件。"""
             if self._status_changed:
-                self._status_changed(f"查询失败: {msg}")
+                self._status_changed(tr("status.query_failed").format(error=msg))
             logger.error("查询线程异常: %s", msg)
             if self._notify_worker_error:
                 self._notify_worker_error("query", msg)
@@ -328,12 +328,14 @@ class QueryUIHandler:
                 for row in rows:
                     writer.writerow(self._engine.build_pending_csv_row(row))
             if save_status is not None:
-                save_status.setText(f"已保存: {get_export_filename(tr('export_pending_list'), ts)}")
+                save_status.setText(
+                    tr("status.saved_path").format(path=get_export_filename(tr("export_pending_list"), ts))
+                )
                 save_status.setStyleSheet(qss_foreground("successText", "font-size: 9pt;"))
             return str(path)
         except OSError as e:
             if save_status is not None:
-                save_status.setText(f"保存失败: {e}")
+                save_status.setText(tr("status.save_failed").format(error=e))
                 save_status.setStyleSheet(qss_foreground("dangerText", "font-size: 9pt;"))
             return None
 
@@ -388,8 +390,8 @@ class QueryUIHandler:
             msg += f"，{tr('msg_csv_unrecognized').format(count=len(failed_names))}:\n"
             msg += "\n".join(failed_names[:5])
             if len(failed_names) > 5:
-                msg += f"\n... 等共 {len(failed_names)} 条"
-        msg += "\n\n是否继续？"
+                msg += tr("common.more_count").format(count=len(failed_names))
+        msg += tr("common.confirm_continue")
         if not self._deps.dialog.question_dlg(tr("title_pending_query"), msg):
             if self._status_changed:
                 self._status_changed(tr("status_pending_cancelled"))
@@ -419,7 +421,7 @@ class QueryUIHandler:
                 {
                     "seq": self._deps.table.get_work_table().rowCount() + 1,
                     "parsed": p,
-                    "work_status": "已查询",
+                    "work_status": tr("table.work_status.queried"),
                     "total": len(self._parsed_results),
                 }
             )
@@ -427,7 +429,7 @@ class QueryUIHandler:
         total = len(self._parsed_results)
         found = sum(1 for p in self._parsed_results if p.found_name)
         if self._status_changed:
-            self._status_changed(f"待确认查询完成: {found}/{total}")
+            self._status_changed(tr("status.pending_query_complete").format(found=found, total=total))
         self.show_query_summary()
 
     def write_pending_to_db(self, pending_items: list[Any]) -> None:

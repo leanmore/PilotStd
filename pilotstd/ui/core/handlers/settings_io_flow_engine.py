@@ -10,31 +10,41 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from ....i18n import _
+
 logger = logging.getLogger(__name__)
 
 # ═══════════════════════════════════════════════════════════════ 分隔
 # 常量（层的唯一真相源）
 # ═══════════════════════════════════════════════════════════════ 分隔
 
-# 图标主题选项映射（显示名 → 内部键）
+# 图标主题选项映射（i18n 键 → 内部键；显示名经 `_()` 翻译，中文名仍作兼容输入）
 ICON_OPTIONS: dict[str, str] = {
-    "默认": "default",
-    "指南针": "compass_book",
-    "放大镜": "magnifier_check",
-    "灯塔": "lighthouse_folder",
+    "settings.icon.default": "default",
+    "settings.icon.compass": "compass_book",
+    "settings.icon.magnifier": "magnifier_check",
+    "settings.icon.lighthouse": "lighthouse_folder",
+}
+
+# 主题配置值（数据键，不入 i18n；显示名经 `_()` 翻译，保存仍写中文配置值）
+THEME_OPTIONS: dict[str, str] = {
+    "settings.theme.light": "经典白",  # i18n-allow: 主题配置值（数据键）
+    "settings.theme.dark": "暗夜黑",  # i18n-allow: 主题配置值（数据键）
+    "settings.theme.green": "护眼绿",  # i18n-allow: 主题配置值（数据键）
+    "settings.theme.blue": "科技蓝",  # i18n-allow: 主题配置值（数据键）
 }
 
 # 语言代码列表，按索引对应
 LANG_CODES: list[str] = ["zh_CN", "zh_TW", "en"]
 
-# 文字识别凭证字段定义：(属性名,配置键,占位提示)
+# 文字识别凭证字段定义：(属性名, 配置键, 占位提示 i18n 键)
 OCR_CREDENTIAL_FIELDS: list[tuple[str, str, str]] = [
-    ("_ocr_api_key", "ocr.baidu_api_key", "百度云 API Key"),
-    ("_ocr_secret_key", "ocr.baidu_secret_key", "百度云 Secret Key"),
-    ("_ocr_secret_id", "ocr.tencent_secret_id", "腾讯云 Secret ID"),
-    ("_ocr_tencent_secret_key", "ocr.tencent_secret_key", "腾讯云 Secret Key"),
-    ("_ocr_access_key_id", "ocr.aliyun_access_key_id", "阿里云 Access Key ID"),
-    ("_ocr_access_key_secret", "ocr.aliyun_access_key_secret", "阿里云 Access Key Secret"),
+    ("_ocr_api_key", "ocr.baidu_api_key", "ocr_baidu_api_key"),
+    ("_ocr_secret_key", "ocr.baidu_secret_key", "ocr_baidu_secret_key"),
+    ("_ocr_secret_id", "ocr.tencent_secret_id", "ocr_tencent_secret_id"),
+    ("_ocr_tencent_secret_key", "ocr.tencent_secret_key", "ocr_tencent_secret_key"),
+    ("_ocr_access_key_id", "ocr.aliyun_access_key_id", "ocr_aliyun_access_key_id"),
+    ("_ocr_access_key_secret", "ocr.aliyun_access_key_secret", "ocr_aliyun_access_key_secret"),
 ]
 
 
@@ -57,27 +67,28 @@ class SettingsConfigIOEngine:
     }
 
     DEFAULT_APPEARANCE: dict[str, Any] = {
-        "appearance.theme": "经典白",
+        "appearance.theme": "经典白",  # i18n-allow: 主题配置值（数据键，显示名见 THEME_OPTIONS）
         "appearance.icon_theme": "default",
     }
 
     DEFAULT_LIBRARY: dict[str, Any] = {
         "storage.root_dir": "",
-        "storage.expire_folder": "过期作废",
+        "storage.expire_folder": "过期作废",  # i18n-allow: 业务目录名（数据值）
         "storage.downloads_dir": "",
         "organize.auto_clean_source": False,
         "storage.mirror_skipped_dirs": True,
         "storage.mirror_fallback": True,
         "watchdog.enabled": False,
         "file.clear_readonly": True,
-        "scan.skip_folders": ["过期作废"],
+        "scan.skip_folders": ["过期作废"],  # i18n-allow: 业务目录名（数据值）
         "scan.extensions": [".pdf", ".doc", ".docx", ".txt"],
+        # i18n-allow: 业务过滤关键词（数据值，非 UI 文案）
         "scan.exclude_patterns": [
-            "征求意见稿",
-            "培训课件",
-            "建设项目过程资料及交工资料标准",
-            "吊车性能",
-            "标准图集",
+            "征求意见稿",  # i18n-allow: 业务过滤关键词（数据值）
+            "培训课件",  # i18n-allow: 业务过滤关键词（数据值）
+            "建设项目过程资料及交工资料标准",  # i18n-allow: 业务过滤关键词（数据值）
+            "吊车性能",  # i18n-allow: 业务过滤关键词（数据值）
+            "标准图集",  # i18n-allow: 业务过滤关键词（数据值）
         ],
     }
 
@@ -204,13 +215,16 @@ class SettingsConfigIOEngine:
     @staticmethod
     def get_icon_internal_key(display_name: str) -> str:
         """显示名 → 内部键，未匹配返回 'default'。"""
-        return ICON_OPTIONS.get(display_name, "default")
+        for label_key, internal in ICON_OPTIONS.items():
+            if display_name == _(label_key) or display_name == label_key:
+                return internal
+        return "default"
 
     @staticmethod
     def get_icon_display_name(internal_key: str) -> str:
-        """内部键 → 显示名，未匹配返回 '默认'。"""
+        """内部键 → 显示名（按当前语言），未匹配返回默认主题显示名。"""
         reverse = {v: k for k, v in ICON_OPTIONS.items()}
-        return reverse.get(internal_key, "默认")
+        return _(reverse.get(internal_key, "settings.icon.default"))
 
     # ═══════════════════════════════════════════════════════════════ 分隔
     # 语言代码

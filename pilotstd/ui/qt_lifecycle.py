@@ -47,7 +47,7 @@ def _describe_orphans() -> str:
     """列出滞留线程的类名与已滞留秒数，便于定位卡死点。"""
     now = time.monotonic()
     parts = [f"{type(w).__name__}({now - _ORPHAN_SINCE.get(id(w), now):.0f}s)" for w in _ORPHANED_WORKERS]
-    return ", ".join(parts) or "无"
+    return ", ".join(parts) or "无"  # i18n-allow: 诊断输出（非 UI 文案）
 
 
 def _sip_isdeleted() -> Any:

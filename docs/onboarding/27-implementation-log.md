@@ -45,6 +45,35 @@
   runbook `docs/ops/2026-12-05-name-backfill-ops-runbook.md`、capabilities registry 重生成。
 - 回滚：A 回退代码（spool 可删）；B 代码 + 上述 UPDATE；C 用 `backup_file` 恢复。
 
+## 2026-12-05 Win UI i18n 收口（feat，v0.268.0，P1-C）
+
+> 依据：2026-12-04 Win 硬编码审计 `docs/plans/2026-12-04-win-hardcoded-data-analysis.md` §三-C
+> （72 处 UI 上下文中文串未走 i18n）；lane 独立 worktree `C:\Temp\wt-i18n2`、分支
+> `feat/win-i18n-cleanup-v2`，只做 i18n，不碰视觉令牌 / core 查询 / 标准号归一。
+
+- **改动**：新增 **136 个三语键**（`settings.*` / `toolbar.*` / `menu.*` / `table.*` / `dialog.*` /
+  `status.*` / `summary.*` / `export.*` / `worker.*` 等），三语键集完全一致；
+  `pilotstd/ui/**` 41 个文件 + `pilotstd/i18n/{zh_CN,zh_TW,en}.json`。f-string 统一改
+  `_("key").format(...)`（命名占位符）。从 `_settings.py` 拆出 `_settings_ocr.py`
+  （OCR 分页/模型状态），把该文件有效代码行压回 G-010 警告档基线以下。
+- **未转（边界）**：日志类中文（逐行 `# i18n-allow`）、`WORK_COLUMNS` 中文数据键、
+  主题/图标配置数据值、`_self_check.py`/`download_flow_engine.py`（阶段 2）非 UI 模块、
+  CLI/`main.py` 控制台文案（见 `08` 新增「Win UI i18n 边界」）。
+- **门禁**：新增 **G-061** `scripts/check_win_ui_i18n_literals.py`（AST；排除 docstring/日志/
+  `i18n-allow`/`_()` 包裹；整文件豁免 4 个非 UI 模块，见 `scripts/win_ui_i18n_baseline.json`），
+  接入 `check_all.sh --fast` 与 CI `repo-compliance`；三级联动 gates.md（G-061 行 + v2.76）/
+  `docs/governance/README.md`。
+- **测试**：`tests/test_check_win_ui_i18n_literals.py`（17 例：正向/反向/判别力/exit 2/真实仓库 0 违规）；
+  `tests/unit/test_i18n_completeness.py` 增 3 例（三语键集完全一致、无空值、动态消费键齐备）；
+  更新 `tests/gui/test_settings_io_flow_engine.py`（ICON_OPTIONS 改 i18n 键）与
+  `tests/gui/test_query_summary_flow_engine.py`（`STATUS_LABEL_MAP` → `STATUS_LABEL_KEYS`）。
+- **验证**：`scripts/check_win_ui_i18n_literals.py` 真实仓库 0 违规；G-010/G-040/G-047 绿；
+  `ruff check` 全绿；GUI offline 串行测试待本 lane 收口时按报告记录。
+- **回滚**：`git revert <commit>` 即可（纯文案/键 + 新门禁文件；无 schema、无数据迁移、
+  无 API、无视觉令牌变更）。i18n JSON 为新增键，回滚不影响既有键。
+
+---
+
 ## 2026-12-04 标准代号归一/别名层 + 分部回退（feat，v0.265.0）
 
 > 依据：v0.262.0 名称回填 found=0 修复后生产剩余 **75 条空名**（只读拉取，未写库）；用户确认其中

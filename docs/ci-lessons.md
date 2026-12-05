@@ -1033,5 +1033,22 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 - 通用判据：**门禁脚本运行环境 ≠ 应用运行环境**。凡挂 `repo-compliance` 的检查，只能依赖
   Python 标准库与 CI 该作业已装的最小依赖；需要业务事实时用 AST/文本快照，不用 import。
 
+## 2026-12-05 G-061 接入 repo-compliance：UI i18n 门禁必须 AST + 豁免日志/docstring
 
-
+- 现象（可预防）：G-061（`scripts/check_win_ui_i18n_literals.py`）首次接入 CI 时，若用
+  行级正则扫 `pilotstd/ui/**` 的中文，会命中 **docstring/注释**（G-012 强制中文）与
+  **logger 日志文案**（08 边界保留中文）→ 门禁把项目规范判成违规（自我否证），
+  只能靠海量 `# i18n-allow` 淹没。
+- 做法（门禁设计口径）：
+  ① **AST 口径**：只看 `ast.Constant(str)` 含 CJK，且**未被 `_()/tr()/t()/gettext()` 包裹**；
+  ② 排除 docstring 与属性 docstring（裸字符串表达式）；
+  ③ 排除日志调用实参（`logger.*` / `log.*` / `logr.*` 等 logging 方法）；
+  ④ 行内 `# i18n-allow: 理由`（本行/上一行）用于业务数据键、进度日志标签等逐行例外；
+  ⑤ 整文件豁免仅 4 个**非 UI** 模块（`scripts/win_ui_i18n_baseline.json` 附理由），
+     不设逐行基线——UI 层必须 0 违规，新增 UI 文案必须三语同步。
+- 联动四件套（与 G-059/G-060 同批教训一致）：新增门禁 = 脚本 + `gates.md`（G-061 行 +
+  版本历史 v2.76）+ `docs/governance/README.md` + **若动 `.github/workflows/` 则
+  `docs/ci-lessons.md`**（本段）。只更新前两者时，`check_all.sh --ci` 的 docs_sync_check
+  严格模式会红（触发规则：CI/CD 工作流变更）。
+- 回归：`tests/test_check_win_ui_i18n_literals.py`（17 例）锁定「日志/docstring/`_()` 包裹不误报」
+  与「真实仓库 0 违规」；三语键集一致性由 `tests/unit/test_i18n_completeness.py` 守护。

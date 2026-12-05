@@ -12,7 +12,7 @@ from pathlib import Path
 # ── 常量 ──────────────────────────────────────────────────────
 DEFAULT_EXCLUDE_PATTERNS: list[str] = [".DS_Store", "Thumbs.db"]
 """默认排除的文件名模式（系统垃圾文件），不视为有效子项。"""
-DEFAULT_EXPIRE_FOLDER = "过期作废"
+DEFAULT_EXPIRE_FOLDER = "过期作废"  # i18n-allow: 业务目录名（数据值）
 MAX_DEPTH = 1000
 
 

@@ -273,7 +273,7 @@ class PendingQueryDialog(BaseDialog):
                 QMessageBox.warning(
                     self,
                     _("title_hint"),
-                    f"「{num}」已查询 3 次仍无匹配，请手动搜索确认。",
+                    _("pending_query.retry_exhausted").format(number=num),
                 )
                 return
             count = self._mgr.get_requery_count(num)
@@ -281,7 +281,7 @@ class PendingQueryDialog(BaseDialog):
                 reply = QMessageBox.question(
                     self,
                     _("title_hint"),
-                    f"「{num}」已查询 {count} 次仍无匹配，是否继续？",
+                    _("pending_query.retry_confirm").format(number=num, count=count),
                 )
                 if reply != QMessageBox.StandardButton.Yes:
                     return
@@ -324,7 +324,11 @@ class PendingQueryDialog(BaseDialog):
         # 验证所选站点适配器存在
         adapter = self._mgr.query_engine.get_adapter(self._selected_site)
         if not adapter:
-            QMessageBox.critical(self, _("title_error"), f"查询站点不可用: {self._selected_site}")
+            QMessageBox.critical(
+                self,
+                _("title_error"),
+                _("pending_query.site_unavailable").format(error=self._selected_site),
+            )
             self.reject()
             return
 

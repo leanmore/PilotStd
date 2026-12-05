@@ -180,11 +180,11 @@ class AutoUIHandler:
     def _on_auto_stage_changed(self, stage: str, current: int, total: int) -> None:
         """阶段切换 → 更新按钮状态和进度条，同步发布事件。"""
         stage_labels = {
-            "scan": "扫描中...",
-            "query": "查询中...",
-            "download": "下载中...",
-            "archive": "归档中...",
-            "done": "自动运行完成",
+            "scan": _("stage.scanning"),
+            "query": _("query_in_progress"),
+            "download": _("download_in_progress"),
+            "archive": _("stage.archiving"),
+            "done": _("auto_run_complete"),
         }
         self._status_cb(stage_labels.get(stage, stage))
         self._force_finish_progress()
@@ -281,7 +281,7 @@ class AutoUIHandler:
                     else:
                         f.write(_("auto_run_manual_txt_header"))
                         f.write("\n".join(manual_all))
-                self._status_cb(f"已导出: {path}")
+                self._status_cb(_("status.exported").format(path=path))
             except OSError as e:
                 logger.error("导出汇总失败: %s", e)
 

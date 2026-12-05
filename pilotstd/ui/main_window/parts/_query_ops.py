@@ -86,8 +86,8 @@ def _do_pending_query(self) -> None:
     if failed_names:
         msg += f"，{_('msg_csv_unrecognized').format(count=len(failed_names))}:\n" + "\n".join(failed_names[:5])
         if len(failed_names) > 5:
-            msg += f"\n... 等共 {len(failed_names)} 条"
-    msg += "\n\n是否继续？"
+            msg += _("common.more_count").format(count=len(failed_names))
+    msg += _("common.confirm_continue")
     reply = self._question_dlg(_("title_pending_query"), msg)
     if reply != QMessageBox.StandardButton.Yes:
         self.status_changed.emit(_("status_pending_cancelled"))
@@ -111,13 +111,13 @@ def _do_pending_query(self) -> None:
             RowUpdate(
                 seq=self.work_table.rowCount() + 1,
                 parsed=p,
-                work_status="已查询",
+                work_status=_("table.work_status.queried"),
                 total=len(self._parsed_results),
             )
         )
     total = len(self._parsed_results)
     found = sum(1 for p in self._parsed_results if p.found_name)
-    self.status_changed.emit(f"待确认查询完成: {found}/{total}")
+    self.status_changed.emit(_("status.pending_query_complete").format(found=found, total=total))
     self._show_query_summary()
     self._update_button_states()
 

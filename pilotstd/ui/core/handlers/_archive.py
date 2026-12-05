@@ -107,7 +107,7 @@ class ArchiveUIHandler:
         """Worker 异常时弹出本地通知。"""
         from ....platform.notify import NotifyService
 
-        NotifyService.get().show("工作线程异常", f"{worker_name}: {error_msg}", duration=5000)
+        NotifyService.get().show(_("notify.worker_error"), f"{worker_name}: {error_msg}", duration=5000)
 
     def on_normalize(self) -> None:
         """规范化：标准名称缺失补全 → 冲突处理 → 后台计算规范文件名。"""
@@ -123,7 +123,7 @@ class ArchiveUIHandler:
         # 纯逻辑：查找缺失名称
         missing = self._engine.find_missing_names(self._parsed_results)
         if missing:
-            more = f"\n... 还有 {len(missing) - 5} 条" if len(missing) > 5 else ""
+            more = _("common.more_items").format(count=len(missing) - 5) if len(missing) > 5 else ""
             reply = self._question_dlg(
                 _("title_missing_name"),
                 _("msg_missing_name").format(count=len(missing), list="\n".join(missing[:5]), more=more),
@@ -170,7 +170,7 @@ class ArchiveUIHandler:
             self._force_finish_progress()
             count = len(self._parsed_results)
             self._status_cb(_("normalize_complete").format(count))
-            self._register_task("规范化", count, count)
+            self._register_task(_("task_normalize"), count, count)
             self._publish_event("archive.finished", {"count": count})
             if not self._suppress_dialogs():
                 self._show_stage_dialog(
@@ -189,7 +189,7 @@ class ArchiveUIHandler:
                 RowUpdate(
                     seq=self._work_table.rowCount() + 1,
                     parsed=parsed,
-                    work_status="已规范化",
+                    work_status=_("work_status_normalized"),
                     std_name_override=name,
                     total=len(self._parsed_results),
                 )
@@ -278,7 +278,7 @@ class ArchiveUIHandler:
         # 纯逻辑：三态统计（回执文本单一来源见 manager/facade/_receipts.py）
         saved, failed, skipped = self._engine.count_archive_results(self._archive_results)
         self._status_cb(_("save_complete").format(saved, skipped))
-        self._register_task("保存", len(self._archive_results), saved, failed)
+        self._register_task(_("task_save"), len(self._archive_results), saved, failed)
         # 本地审计（与 Web ARCHIVE_MOVE 同名；actor 由 Desktop 注入的 provider 合并）
         audit_archive_success(saved=saved, failed=failed, skipped=skipped)
 
@@ -308,16 +308,16 @@ class ArchiveUIHandler:
         """源文件夹中过期作废目录合并到标准库（委托 manager）。"""
         merged = self._mgr.merge_expire_from_source(root_dir, self._parsed_results)
         if merged:
-            self._status_cb(f"源过期目录合并: {merged} 个文件")
+            self._status_cb(_("status.source_expire_merged").format(count=merged))
 
     def _show_name_conflict_dialog(self, conflicts: list[Any]) -> list[Any]:
         """名称冲突弹窗：逐条让用户选择。返回用户已确认的条目列表。"""
         resolved: list[Any] = []
         for p in conflicts[:10]:
-            src = getattr(p, "source_name", "") or "（无）"
-            qry = getattr(p, "found_name", "") or "（无）"
+            src = getattr(p, "source_name", "") or _("common.none")
+            qry = getattr(p, "found_name", "") or _("common.none")
             full_num = p.get_full_number()
-            msg = f"标准号: {full_num}\n\n源文件名称: {src}\n网站查询名称: {qry}\n\n请选择归档使用的名称:"
+            msg = _("archive.conflict_prompt").format(number=full_num, source=src, query=qry)
             dlg = QMessageBox(self._parent)
             dlg.setWindowTitle(_("title_name_conflict"))
             dlg.setText(msg)

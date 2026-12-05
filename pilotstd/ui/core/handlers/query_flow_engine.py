@@ -49,7 +49,7 @@ _FALLBACK_TOKEN = "warnText"  # 旧 `darkYellow`（不可下载覆盖）→ Web 
 _EXCLUDED_FROM_OVERRIDE = status_dict.NON_OVERRIDABLE_STATUSES | frozenset(
     {Status.SUPERSEDED.value, Status.EXPIRED.value}
 )
-_WEBSITE_NO_CATEGORY = "网站无此分类"
+_WEBSITE_NO_CATEGORY = "网站无此分类"  # i18n-allow: 站点返回值（数据常量，非 UI 文案）
 
 
 class QueryFlowEngine:
@@ -118,7 +118,7 @@ class QueryFlowEngine:
             (6, result.publish_date if result.publish_date != _WEBSITE_NO_CATEGORY else ""),
             (7, result.implementation_date if result.implementation_date != _WEBSITE_NO_CATEGORY else ""),
             (8, result.responsible_dept if result.responsible_dept != _WEBSITE_NO_CATEGORY else ""),
-            (9, "采标" if result.is_adopted else ""),
+            (9, tr("col_adopted") if result.is_adopted else ""),
             (COL_INPUT_KIND, input_kind_label(result)),
         ]
 

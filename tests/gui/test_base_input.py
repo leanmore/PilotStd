@@ -282,7 +282,8 @@ class TestWinInputUnification:
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[2]
-        settings_src = (root / "pilotstd" / "ui" / "core" / "handlers" / "_settings.py").read_text(encoding="utf-8")
+        handlers_dir = root / "pilotstd" / "ui" / "core" / "handlers"
+        settings_src = "\n".join(f.read_text(encoding="utf-8") for f in sorted(handlers_dir.glob("_settings*.py")))
         rules_src = (root / "pilotstd" / "ui" / "pages" / "rules_page.py").read_text(encoding="utf-8")
 
         # 密码框：走 BaseInput(password=True)，不再手工 setEchoMode
@@ -291,8 +292,9 @@ class TestWinInputUnification:
         # `placeholder` 原样保留
         assert 'setPlaceholderText("http://127.0.0.1:8080")' in settings_src
         assert 'setPlaceholderText(_("placeholder_xpath"))' in rules_src
-        # 下拉选项与 setCurrentText 逻辑保留
-        assert 'self._theme_combo.addItems(["经典白", "暗夜黑", "护眼绿", "科技蓝"])' in settings_src
+        # 下拉选项与 setCurrentText 逻辑保留（i18n 后显示名走 `_(theme_key)`，数据值保留）
+        assert "for theme_key, theme_value in THEME_OPTIONS.items():" in settings_src
+        assert "self._theme_combo.addItem(_(theme_key), theme_value)" in settings_src
         assert 'self.type_combo.setCurrentText(self._rule["type"])' in rules_src
         # 信号连接保留
         assert "self._announce_url_edit.textChanged.connect(self._on_announce_url_changed)" in settings_src

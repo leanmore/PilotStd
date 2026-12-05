@@ -137,6 +137,10 @@ UI 层的状态判定与展示不再硬编码中文：`main_window/parts/_query_
 
 - UI 运行期文案一律走 `_()`（`pilotstd/i18n/{zh_CN,en,zh_TW}.json`），**不再接受"行内中文拼接 + `i18n-allow` 豁免"**；新增文案必须在三语文件同时加键，`check_i18n_key_count` 会比对键数一致。
 - 2026-11-14（C-6 遗留）：pending 弹窗里"另有 N 条因发布日期格式异常，未加入等待队列"从行内拼接迁到 `download_skipped_bad_date`（`{count}` 占位），`pilotstd/ui/core/handlers/_download.py` 里对应的豁免注释已删除。这是该约定的第一个样板：**数字用占位符，不用 f-string 拼中文**。
+- **2026-12-05 P1-C 收口（v0.268.0）**：`pilotstd/ui/**` 全部 UI 可见文案改走三语键（设置页占位符/复选框/表单标签、菜单与工具栏 `setToolTip`、对话框标题与按钮、状态栏/任务中心/汇总分栏、导出清单与诊断报告、工作线程错误提示、欢迎页 HTML）。f-string 一律改为 `_("key").format(...)`（命名占位符，如 `{count}`/`{path}`）。
+  - 新增门禁 **G-061** `scripts/check_win_ui_i18n_literals.py`：AST 扫描 `pilotstd/ui/**/*.py` 中未被 `_()`/`tr()` 包裹的中文字符串；排除 docstring/属性 docstring、`logger.*` 等日志调用实参、`# i18n-allow` 行；整文件豁免仅 4 个非 UI 模块（`_self_check.py` 开发自检、`table_constants.py` 数据键、`themes.py` QSS、`download_flow_engine.py` 阶段 2 纯逻辑，理由见 `scripts/win_ui_i18n_baseline.json`）。接入 `check_all.sh --fast` 与 CI `repo-compliance`。
+  - **半数据边界**：①`table_constants.WORK_COLUMNS` 的 10 个中文列名仍作**行字典/导出数据键**（`main_window/parts/_table_io.py`），显示侧统一走 `WORK_COLUMN_KEYS` + `_()`，数据键迁移另立项；②`appearance.theme` / `appearance.icon_theme` 的配置值仍是中文/英文**数据值**，显示名经 `settings_io_flow_engine.THEME_OPTIONS`/`ICON_OPTIONS` 的 i18n 键翻译，保存仍写数据值（主题令牌 lane 不改）；③ 日志类中文按 `docs/onboarding/08-known-boundaries.md` 保留，逐行 `# i18n-allow`。
+  - 受控测试：`tests/test_check_win_ui_i18n_literals.py`（17 例，含日志/docstring/`_()` 不误报、语法错误/缺根 exit 2、真实仓库 0 违规）；三语完整性 `tests/unit/test_i18n_completeness.py`（键集完全一致 + 动态消费键齐备）。
 
 ## 工作流
 
