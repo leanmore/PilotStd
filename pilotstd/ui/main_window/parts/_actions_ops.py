@@ -213,7 +213,7 @@ def _on_cancel(self) -> None:
     self._pause_event.set()
     self.btn_pause.setText(_("toolbar_pause"))
     s = self.style()
-    assert s is not None, "style() 不应为 None"
+    assert s is not None, _("action.assert.style")
     self.btn_pause.setIcon(s.standardIcon(s.StandardPixmap.SP_MediaPause))
     self.btn_query.setEnabled(True)
     self.btn_download.setEnabled(True)
@@ -230,7 +230,7 @@ def _on_pause_toggle(self) -> None:
     """切换暂停状态：暂停时清除 Event 停止 Worker，继续时设置 Event 恢复。"""
     self._paused = not self._paused
     s = self.style()
-    assert s is not None, "style() 不应为 None"
+    assert s is not None, _("action.assert.style")
     if self._paused:
         self.btn_pause.setText(_("toolbar_continue"))
         self.btn_pause.setIcon(s.standardIcon(s.StandardPixmap.SP_MediaPlay))
@@ -251,7 +251,7 @@ def _on_rule_query(self) -> None:
     from ...dialogs import ConfigPageDialog
     from ...pages.rules_page import RulesPage
 
-    dlg = ConfigPageDialog(RulesPage(self._config), "网站规则配置（查询/下载）", self)
+    dlg = ConfigPageDialog(RulesPage(self._config), _("menu.rules_dialog_title"), self)
     dlg.exec()
 
 
@@ -347,7 +347,9 @@ def _download_update_file(self, release: dict) -> None:
     self._update_worker = worker
     worker.progress_msg.connect(lambda msg: self.status_changed.emit(msg))
     worker.download_ready.connect(self._prompt_restart)
-    worker.download_failed.connect(lambda err: self.status_changed.emit(f"更新下载失败: {err}"))
+    worker.download_failed.connect(
+        lambda err: self.status_changed.emit(_("status.update_download_failed").format(error=err))
+    )
     worker.finished.connect(worker.deleteLater)
     worker.finished.connect(lambda: setattr(self, "_update_worker", None))
     worker.start()
@@ -388,7 +390,7 @@ def _on_check_update(self) -> None:
     try:
         release = check_latest_version()
         if not release:
-            raise RuntimeError("无法获取最新版本信息")
+            raise RuntimeError(_("action.update.no_release"))
         if not self._confirm_update_available(current, release):
             return
         if not ActionsFlowEngine.is_frozen():

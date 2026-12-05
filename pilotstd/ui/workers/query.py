@@ -88,7 +88,7 @@ class QueryWorker(QThread):
                 self.progress.emit(percent)
                 now = _time.monotonic()
                 if now - _last_log >= 15:
-                    _log_progress(logger, "查询", current, total, _t_start)
+                    _log_progress(logger, "查询", current, total, _t_start)  # i18n-allow: 进度日志标签
                     _last_log = now
 
             if self._pause_event is not None:

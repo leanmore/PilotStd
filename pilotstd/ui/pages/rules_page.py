@@ -202,19 +202,20 @@ class RulesPage(QWidget):
         """将内置规则模板复制到用户规则列表（不重复添加）。"""
         builtins = [
             {
-                "name": "工标网",
-                "type": "查询",
+                "name": "工标网",  # i18n-allow: 站点名（业务数据）
+                "type": "查询",  # i18n-allow: 规则类型（业务数据）
                 "url": "https://www.csres.com/s.jsp?keyword=%s",
             },
+            # i18n-allow: 站点名/规则类型（业务数据）
             {"name": "南京标准网", "type": "查询", "url": "https://www.njbz365.cn/"},
             {
-                "name": "全国标准信息公共服务平台(G)",
-                "type": "查询",
+                "name": "全国标准信息公共服务平台(G)",  # i18n-allow: 站点名（业务数据）
+                "type": "查询",  # i18n-allow: 规则类型（业务数据）
                 "url": "https://openstd.samr.gov.cn/bzgk/std/std_list?p.p1=0&p.p2=%s",
             },
             {
-                "name": "openstd 下载",
-                "type": "下载",
+                "name": "openstd 下载",  # i18n-allow: 站点名（业务数据）
+                "type": "下载",  # i18n-allow: 规则类型（业务数据）
                 "url": "https://openstd.samr.gov.cn/bzgk/gb/showGb?type=online&hcno=%s",
             },
         ]

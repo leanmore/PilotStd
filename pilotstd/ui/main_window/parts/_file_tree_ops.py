@@ -174,7 +174,7 @@ def _populate_children(self, parent_item: QTreeWidgetItem) -> None:
             except Exception:
                 logger.debug("跳过无法展示的条目: %s", entry.name)
         if truncated:
-            hint = QTreeWidgetItem([f"... 还有 {total - added} 项，请使用搜索定位"])
+            hint = QTreeWidgetItem([_("table.more_items_hint").format(count=total - added)])
             hint.setFlags(hint.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             parent_item.addChild(hint)
     finally:
@@ -209,10 +209,10 @@ def _on_file_tree_context_menu(self, pos: Any) -> None:
     menu = QMenu(self)
     import_action = menu.addAction(f"\U0001f4c2 {_('context_import')}")
     assert import_action is not None
-    import_action.setToolTip(f"将 '{os.path.basename(path)}' 导入工作区并自动扫描")
+    import_action.setToolTip(_("file_tree.import_tooltip").format(name=os.path.basename(path)))
     chosen = menu.exec(self.file_tree.viewport().mapToGlobal(pos))
     if chosen == import_action:
-        self.status_changed.emit(f"导入工作区: {path}")
+        self.status_changed.emit(_("status.import_workspace").format(path=path))
         self._run_scan(path)
 
 

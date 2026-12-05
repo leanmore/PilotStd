@@ -1303,6 +1303,12 @@ jobs:
       - name: G-060 — 能力矩阵文档与能力书同步
         run: python scripts/gen_adapter_capability_doc.py --check
 
+      # G-061（2026-12-05 P1-C i18n 收口）：pilotstd/ui/** 的 UI 可见文案必须走
+      # _()/tr() 三语键。AST 判定，排除 docstring/日志实参/# i18n-allow/_() 包裹；
+      # 整文件豁免仅 4 个非 UI 模块（scripts/win_ui_i18n_baseline.json 附理由）。
+      - name: G-061 — Win UI i18n 文案门禁（UI 层 0 违规）
+        run: python scripts/check_win_ui_i18n_literals.py
+
       # 治理文档增量检查（原独立 governance-check.yml，2026-10-18 合并）：
       # 独立 workflow 只在 docs/governance/** 触发，而本仓直推 main 为主，
       # 检查状态容易被忽略；且脚本固定 HEAD~1..HEAD，多提交/PR 会只查最后一笔。

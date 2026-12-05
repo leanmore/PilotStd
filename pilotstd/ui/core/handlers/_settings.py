@@ -26,10 +26,17 @@ from pilotstd.ui.widgets.base_input import BaseInput, BaseSelect
 from ....core.settings_utils import sanitize_setting_value  # noqa: F401  # re-exported for backward compat
 from ....i18n import _, t
 from ._settings_io import SettingsConfigIO
+from ._settings_ocr import (
+    build_ocr_page,
+    download_local_ocr_model,
+    on_ocr_model_download_failed,
+    on_ocr_model_downloaded,
+    refresh_ocr_model_status,
+)
 from ._settings_resilience import build_pages_safely, load_configs_safely
 from ._settings_styles import hint_qss, note_qss, pause_badge_qss
 from .settings_diagnostics import build_data_dir_diag_panel
-from .settings_io_flow_engine import ICON_OPTIONS
+from .settings_io_flow_engine import ICON_OPTIONS, THEME_OPTIONS
 
 
 class SettingsHandler:
@@ -131,7 +138,9 @@ class SettingsHandler:
 
             state = NotificationAggregator().get_pause_state()
             if state["is_paused"]:
-                self._pause_status_label.setText(f"通知已暂停，剩余 {state['remaining_seconds']} 秒后自动恢复")
+                self._pause_status_label.setText(
+                    _("settings.notification.pause_remaining").format(seconds=state["remaining_seconds"])
+                )
                 self._pause_status_label.show()
                 self._resume_btn.show()
             else:
@@ -152,7 +161,7 @@ class SettingsHandler:
         gb = QGroupBox(_("storage_group"))
         form = QFormLayout(gb)
         self._root_dir = BaseInput()
-        self._root_dir.setPlaceholderText("默认为当前用户文档目录")
+        self._root_dir.setPlaceholderText(_("settings.storage.root_placeholder"))
         root_layout = QHBoxLayout()
         root_layout.addWidget(self._root_dir)
         btn_browse = BaseButton(_("btn_browse"), kind="secondary")
@@ -207,17 +216,17 @@ class SettingsHandler:
         query_form = QFormLayout(query_gb)
         self._cache_cb = QCheckBox(_("query_cache"))
         query_form.addRow(self._cache_cb)
-        self._announce_cache_cb = QCheckBox("启用 Web 端公告缓存")
+        self._announce_cache_cb = QCheckBox(_("settings.network.announce_cache_enabled"))
         self._announce_cache_cb.toggled.connect(self._on_announce_cache_toggled)
         query_form.addRow(self._announce_cache_cb)
         self._announce_url_edit = BaseInput()
         self._announce_url_edit.setPlaceholderText("http://localhost:9028")
         self._announce_url_edit.textChanged.connect(self._on_announce_url_changed)
-        query_form.addRow("Web 端公告服务地址", self._announce_url_edit)
+        query_form.addRow(_("settings.network.announce_url_label"), self._announce_url_edit)
         self._announce_api_key_edit = BaseInput(password=True)
-        self._announce_api_key_edit.setPlaceholderText("API Key（用于 Web 端认证）")
+        self._announce_api_key_edit.setPlaceholderText(_("settings.network.announce_api_key_placeholder"))
         self._announce_api_key_edit.textChanged.connect(self._on_announce_api_key_changed)
-        query_form.addRow("Web 端 API Key", self._announce_api_key_edit)
+        query_form.addRow(_("settings.network.announce_api_key_label"), self._announce_api_key_edit)
         layout.addWidget(query_gb)
         layout.addStretch()
         self._add_page(_("network_group"), w)
@@ -229,10 +238,12 @@ class SettingsHandler:
         gb = QGroupBox(_("ui_group"))
         form = QFormLayout(gb)
         self._theme_combo = BaseSelect()
-        self._theme_combo.addItems(["经典白", "暗夜黑", "护眼绿", "科技蓝"])
+        for theme_key, theme_value in THEME_OPTIONS.items():
+            self._theme_combo.addItem(_(theme_key), theme_value)
         form.addRow(_("theme_label"), self._theme_combo)
         self._icon_combo = BaseSelect()
-        self._icon_combo.addItems(list(ICON_OPTIONS.keys()))
+        for icon_key, icon_value in ICON_OPTIONS.items():
+            self._icon_combo.addItem(_(icon_key), icon_value)
         form.addRow(_("icon_label"), self._icon_combo)
         self._lang_combo = BaseSelect()
         self._lang_combo.addItems([_("lang_zh_CN"), _("lang_zh_TW"), _("lang_en")])
@@ -250,13 +261,13 @@ class SettingsHandler:
         gb = QGroupBox(_("scan_group"))
         form = QFormLayout(gb)
         self._skip_folders = BaseInput()
-        self._skip_folders.setPlaceholderText("用逗号分隔，如: 过期作废,备份")
+        self._skip_folders.setPlaceholderText(_("settings.scan.skip_folders_placeholder"))
         form.addRow(_("skip_folders"), self._skip_folders)
         self._scan_extensions = BaseInput()
-        self._scan_extensions.setPlaceholderText("用逗号分隔，如: .pdf,.doc,.txt")
+        self._scan_extensions.setPlaceholderText(_("settings.scan.extensions_placeholder"))
         form.addRow(_("scan_extensions"), self._scan_extensions)
         self._skip_file_keywords = BaseInput()
-        self._skip_file_keywords.setPlaceholderText("用逗号分隔，如: 征求意见稿,培训课件,标准图集")
+        self._skip_file_keywords.setPlaceholderText(_("settings.scan.skip_keywords_placeholder"))
         form.addRow(_("scan_skip_keywords"), self._skip_file_keywords)
         layout.addWidget(gb)
         layout.addStretch()
@@ -280,9 +291,9 @@ class SettingsHandler:
         """构建通知设置页：通知智能聚合、自动暂停、立即恢复。"""
         w = QWidget()
         layout = QVBoxLayout(w)
-        gb = QGroupBox("通知智能聚合")
+        gb = QGroupBox(_("settings.notification.group"))
         form = QFormLayout(gb)
-        self._auto_pause_cb = QCheckBox("启用自动暂停")
+        self._auto_pause_cb = QCheckBox(_("settings.notification.auto_pause"))
         self._auto_pause_cb.setChecked(True)
         from pilotstd.core.notification_aggregator import NotificationAggregator
 
@@ -292,7 +303,7 @@ class SettingsHandler:
         except Exception as e:
             logging.getLogger(__name__).debug("read auto_pause_enabled failed: %s", e)
         self._auto_pause_cb.toggled.connect(self._on_auto_pause_toggled)
-        hint = QLabel("连续 3 次警告/错误在 30 秒内自动暂停所有弹窗，5 分钟后自动恢复")
+        hint = QLabel(_("settings.notification.auto_pause_hint"))
         hint.setStyleSheet(hint_qss())
         hint.setWordWrap(True)
         form.addRow(self._auto_pause_cb)
@@ -300,13 +311,12 @@ class SettingsHandler:
         layout.addWidget(gb)
 
         self._pause_status_label = QLabel("")
-        self._pause_status_label.setStyleSheet(
-            pause_badge_qss())
+        self._pause_status_label.setStyleSheet(pause_badge_qss())
         self._pause_status_label.setWordWrap(True)
         self._pause_status_label.hide()
         layout.addWidget(self._pause_status_label)
 
-        self._resume_btn = BaseButton("立即恢复通知", kind="primary")
+        self._resume_btn = BaseButton(_("settings.notification.resume_now"), kind="primary")
         self._resume_btn.clicked.connect(self._resume_notifications)
         self._resume_btn.hide()
         layout.addWidget(self._resume_btn)
@@ -314,107 +324,37 @@ class SettingsHandler:
         self._add_page(t("gui.settings.notification"), w)
 
     def _build_ocr_page(self) -> None:
-        """构建 OCR 设置页：百度云/腾讯云/阿里云 OCR 凭证配置。"""
-        w = QWidget()
-        layout = QVBoxLayout(w)
-        gb = QGroupBox(_("ocr_group"))
-        form = QFormLayout(gb)
-        self._ocr_provider_combo = BaseSelect()
-        self._ocr_provider_combo.addItem("云端优先", "")
-        self._ocr_provider_combo.addItem("本地（CPU）优先", "local")
-        form.addRow("识别方式", self._ocr_provider_combo)
-        self._ocr_model_status = QLabel("检查本地 OCR 模型…")
-        self._ocr_model_status.setWordWrap(True)
-        self._ocr_download_btn = BaseButton("下载本地 OCR 模型", kind="primary")  # i18n-allow: 旧文案
-        self._ocr_download_btn.clicked.connect(self._download_local_ocr_model)
-        local_row = QWidget()
-        local_layout = QHBoxLayout(local_row)
-        local_layout.setContentsMargins(0, 0, 0, 0)
-        local_layout.addWidget(self._ocr_model_status, 1)
-        local_layout.addWidget(self._ocr_download_btn)
-        form.addRow("本地模型", local_row)  # i18n-allow: 旧基线文案，迁 i18n 另排期
-        self._ocr_api_key = BaseInput(password=True)
-        self._ocr_api_key.setPlaceholderText("百度云 API Key")  # i18n-allow
-        form.addRow(_("ocr_baidu_api_key"), self._ocr_api_key)
-        self._ocr_secret_key = BaseInput(password=True)
-        self._ocr_secret_key.setPlaceholderText("百度云 Secret Key")  # i18n-allow
-        form.addRow(_("ocr_baidu_secret_key"), self._ocr_secret_key)
-        self._ocr_secret_id = BaseInput(password=True)
-        self._ocr_secret_id.setPlaceholderText("腾讯云 Secret ID")  # i18n-allow
-        form.addRow(_("ocr_tencent_secret_id"), self._ocr_secret_id)
-        self._ocr_tencent_secret_key = BaseInput(password=True)
-        self._ocr_tencent_secret_key.setPlaceholderText("腾讯云 Secret Key")  # i18n-allow
-        form.addRow(_("ocr_tencent_secret_key"), self._ocr_tencent_secret_key)
-        self._ocr_access_key_id = BaseInput(password=True)
-        self._ocr_access_key_id.setPlaceholderText("阿里云 Access Key ID")  # i18n-allow
-        form.addRow(_("ocr_aliyun_access_key_id"), self._ocr_access_key_id)
-        self._ocr_access_key_secret = BaseInput(password=True)
-        self._ocr_access_key_secret.setPlaceholderText("阿里云 Access Key Secret")  # i18n-allow
-        form.addRow(_("ocr_aliyun_access_key_secret"), self._ocr_access_key_secret)
-        note = QLabel(_("ocr_note"))
-        note.setWordWrap(True)
-        form.addRow(note)
-        layout.addWidget(gb)
-        layout.addStretch()
-        self._add_page(_("ocr_group"), w)
-        self._refresh_ocr_model_status()
+        """构建 OCR 设置页（实现在 `_settings_ocr.py`，控制单文件规模）。"""
+        build_ocr_page(self)
 
     def _refresh_ocr_model_status(self) -> None:
         """显示本地模型是否已安装；不触发网络。"""
-        if self._ocr_model_status is None or self._ocr_download_btn is None:
-            return
-        try:
-            from pilotstd.announcement.ocr._model_manager import is_installed, target_dir
-
-            installed = is_installed()
-            self._ocr_model_status.setText(
-                f"已安装：{target_dir()}" if installed else f"未安装：{target_dir()}"  # i18n-allow
-            )
-            self._ocr_download_btn.setEnabled(not installed)
-        except Exception as exc:
-            self._ocr_model_status.setText(f"模型状态检查失败：{exc}")  # i18n-allow
+        refresh_ocr_model_status(self)
 
     def _download_local_ocr_model(self) -> None:
         """后台下载模型；按钮期间禁用，结果回写状态。"""
-        if self._ocr_download_btn is None or self._ocr_model_status is None:
-            return
-        # 下载 12MB 模型不能阻塞设置对话框，交给 QThread
-        from ._ocr_download import OcrModelDownloadWorker
+        download_local_ocr_model(self)
 
-        self._ocr_download_btn.setEnabled(False)
-        self._ocr_model_status.setText("正在下载本地 OCR 模型…")  # i18n-allow
-        worker = OcrModelDownloadWorker()
-        self._ocr_download_worker = worker
-        worker.progress.connect(self._ocr_model_status.setText)
-        worker.download_done.connect(self._on_ocr_model_downloaded)
-        worker.download_failed.connect(self._on_ocr_model_download_failed)
-        worker.start()
+    def _on_ocr_model_downloaded(self, path: str) -> None:
+        on_ocr_model_downloaded(self, path)
+
+    def _on_ocr_model_download_failed(self, error: str) -> None:
+        on_ocr_model_download_failed(self, error)
 
     def has_running_workers(self) -> bool:
         """是否有后台下载线程仍在运行（设置对话框关闭前检查）。"""
-        w = self._ocr_download_worker
-        return bool(w is not None and w.isRunning())
+        worker = self._ocr_download_worker
+        return bool(worker is not None and worker.isRunning())
 
     def stop_workers(self) -> None:
         """请求停止 OCR 模型下载线程并等待（下载函数无中断点，最多等 3s）。"""
-        w = self._ocr_download_worker
-        if w is None:
+        worker = self._ocr_download_worker
+        if worker is None:
             return
-        if w.isRunning():
-            w.requestInterruption()
-            w.wait(3000)
+        if worker.isRunning():
+            worker.requestInterruption()
+            worker.wait(3000)
         self._ocr_download_worker = None
-
-    def _on_ocr_model_downloaded(self, path: str) -> None:
-        if self._ocr_model_status is not None:
-            self._ocr_model_status.setText(f"已安装：{path}")  # i18n-allow
-        self._refresh_ocr_model_status()
-
-    def _on_ocr_model_download_failed(self, error: str) -> None:
-        if self._ocr_model_status is not None:
-            self._ocr_model_status.setText(f"下载失败：{error}")  # i18n-allow
-        if self._ocr_download_btn is not None:
-            self._ocr_download_btn.setEnabled(True)
 
     def _build_columns_page(self) -> None:
         """构建列显示设置页：勾选显示/隐藏工作表的哪些列。"""

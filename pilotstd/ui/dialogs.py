@@ -36,40 +36,40 @@ class ExportFileListDialog(BaseDialog):
 
     def __init__(self, parent: Any, source_path: str) -> None:
         super().__init__(parent)
-        self.setWindowTitle("导出文件列表")
+        self.setWindowTitle(_("dialog_export_list"))
         self.source_path = source_path
         self.include_path = False
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(f"源文件夹: {source_path}"))
+        layout.addWidget(QLabel(_("dialog.source_folder").format(path=source_path)))
 
         self.include_cb = QCheckBox(_("cb_include_path"))
         layout.addWidget(self.include_cb)
 
         btn_layout = QHBoxLayout()
-        btn_change = BaseButton("更改文件夹", kind="secondary")
+        btn_change = BaseButton(_("dialog.change_folder"), kind="secondary")
         btn_change.clicked.connect(self._change_folder)
         btn_layout.addWidget(btn_change)
         btn_layout.addStretch()
 
-        btn_ok = BaseButton("确定", kind="primary")
+        btn_ok = BaseButton(_("btn_ok"), kind="primary")
         btn_ok.clicked.connect(self._on_accept)
         btn_layout.addWidget(btn_ok)
-        btn_cancel = BaseButton("取消", kind="ghost")
+        btn_cancel = BaseButton(_("btn_cancel"), kind="ghost")
         btn_cancel.clicked.connect(self.reject)
         btn_layout.addWidget(btn_cancel)
         layout.addLayout(btn_layout)
 
     def _change_folder(self) -> None:
         """选择源文件夹并刷新界面提示。"""
-        path = QFileDialog.getExistingDirectory(None, "选择文件夹")
+        path = QFileDialog.getExistingDirectory(None, _("dialog_select_folder"))
         if path:
             self.source_path = path
             layout = self.layout()
             item = layout.itemAt(0) if layout is not None else None
             widget = item.widget() if item is not None else None
             if isinstance(widget, QLabel):
-                widget.setText(f"源文件夹: {path}")
+                widget.setText(_("dialog.source_folder").format(path=path))
 
     def _on_accept(self) -> None:
         self.include_path = self.include_cb.isChecked()

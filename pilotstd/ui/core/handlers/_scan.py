@@ -133,7 +133,7 @@ class ScanUIHandler:
         from ....core.file_utils import hash_file_content
 
         filename = os.path.basename(file_path)
-        self._status_cb(f"扫描文件: {filename}")
+        self._status_cb(_("status.scanning_file").format(name=filename))
         self._scan_source_root = os.path.dirname(os.path.abspath(file_path))
         self._unrecognized_files.clear()
 
@@ -168,22 +168,22 @@ class ScanUIHandler:
                 RowUpdate(
                     seq=self._work_table.rowCount() + 1,
                     parsed=parsed,
-                    work_status="已扫描",
+                    work_status=_("work_status_scanned"),
                     total=len(self._parsed_results),
                 )
             )
             self._status_cb(_("status_scan_single_ok"))
-            self._register_task("扫描", 1, 1, 0)
+            self._register_task(_("task_scan"), 1, 1, 0)
             # BUG-7（B1）：扫描期**不写** file_index。旧实现此处直接写 `status=现行`，
             # 但此时尚未查询有效性 = 伪造事实；file_index 的单一写点归归档器
             # （查询/归档结果到达后按真实状态写入，见 B0 的 BUG-6 收口）。
         else:
-            self._status_cb(f"无法识别标准号: {filename}")
+            self._status_cb(_("status.unrecognized_std").format(name=filename))
             self._unrecognized_files.append(file_path)
 
     def _scan_directory(self, dir_path: str) -> None:
         """后台线程扫描目录。"""
-        self._status_cb(f"扫描中: {dir_path}")
+        self._status_cb(_("status.scanning_dir").format(path=dir_path))
         self._scan_source_root = os.path.abspath(dir_path)
         self._unrecognized_files.clear()
         self.reset_progress_bar()
@@ -203,7 +203,8 @@ class ScanUIHandler:
             Qt.ConnectionType.QueuedConnection,
         )
         self._scan_worker.error.connect(  # type: ignore[call-arg]
-            lambda msg: self._status_cb(f"扫描失败: {msg}"), Qt.ConnectionType.QueuedConnection
+            lambda msg: self._status_cb(_("status.scan_failed").format(error=msg)),
+            Qt.ConnectionType.QueuedConnection,
         )
         self._scan_worker.error.connect(  # type: ignore[call-arg]
             lambda msg: self._publish_event("scan.error", {"error": msg}),
@@ -221,7 +222,7 @@ class ScanUIHandler:
                     RowUpdate(
                         seq=seq,
                         parsed=parsed,
-                        work_status="已扫描",
+                        work_status=_("work_status_scanned"),
                         total=0,
                     )
                 )
@@ -235,8 +236,8 @@ class ScanUIHandler:
         if self._scan_worker:
             self._unrecognized_files.extend(self._scan_worker.unrecognized)
         total = success + failed
-        self._status_cb(f"扫描完成: {total} 个文件, {success} 个识别成功, {failed} 个无法识别")
-        self._register_task("扫描", total, success, failed)
+        self._status_cb(_("status.scan_complete").format(total=total, success=success, failed=failed))
+        self._register_task(_("task_scan"), total, success, failed)
         self._project_mark_dirty()
 
         if failed > 0 and not self._suppress_dialogs():

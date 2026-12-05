@@ -1452,3 +1452,25 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
   自动备份 + 域审计 `STANDARD_VALIDITY_DIRTY_CLEANUP` 与 DELETE 同事务。
 - **幂等/回滚**：删除后再次 dry-run 计划为空；回滚用 apply 响应的 `backup_file` 恢复备份。
 - **运行手册**：`docs/ops/2026-12-05-name-backfill-ops-runbook.md`。
+
+## Win UI i18n 边界（2026-12-05，v0.268.0，P1-C）
+
+- **只转「UI 可见文案」**：设置页占位符/复选框/表单标签、菜单与工具栏 `setToolTip`、对话框标题与按钮、
+  状态栏/任务中心/汇总分栏、导出清单与诊断报告、工作线程错误提示、欢迎页 HTML 全部走
+  `pilotstd/i18n/{zh_CN,zh_TW,en}.json` 三语键；f-string 改 `_("key").format(...)`。
+- **日志类不转**：`logger.*` / `log.*` 等日志实参、进度日志标签仍保留中文，按既有
+  「日志不 i18n」边界逐行加 `# i18n-allow: 理由`（G-047 只拦新增；G-061 显式排除日志调用实参）。
+- **数据键不动**：`pilotstd/ui/table_constants.py` 的 `WORK_COLUMNS` 10 个中文列名仍是
+  行字典/导出/会话持久化的**数据键**（`row_data[WORK_COLUMNS[c]]`），显示侧已统一走
+  `WORK_COLUMN_KEYS` + `_()`；**数据键英文化迁移另立项**（会牵动导出/会话兼容，不在本批）。
+- **配置值 ≠ 显示名**：`appearance.theme` 仍是中文数据值（经典白/暗夜黑/护眼绿/科技蓝），
+  `appearance.icon_theme` 仍是英文内部键；设置页显示名经
+  `settings_io_flow_engine.THEME_OPTIONS` / `ICON_OPTIONS` 的 i18n 键翻译，保存回写数据值。
+  视觉令牌/QSS/字体属另一 lane，本批不改。
+- **CLI / `main.py` 不在本批范围**：`pilotstd/cli/**` 与 `main.py` 的 argparse/控制台输出按既有
+  CLI 用户通道保留中文（tests/cli 断言 stdout），仅 `pilotstd/ui/**` 纳入 G-061。
+- **门禁 G-061**（`scripts/check_win_ui_i18n_literals.py`）：AST 扫描 `pilotstd/ui/**`，
+  排除 docstring/属性 docstring、日志调用实参、`# i18n-allow` 行、`_()/tr()` 包裹；
+  整文件豁免仅 4 个非 UI 模块（`_self_check.py` 开发自检、`table_constants.py` 数据键、
+  `themes.py` QSS、`download_flow_engine.py` 阶段 2 纯逻辑，理由在
+  `scripts/win_ui_i18n_baseline.json`）。**新增 UI 文案必须三语同步**，否则门禁 exit 1。

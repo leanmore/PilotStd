@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from ....i18n import _
+
 
 class QuerySummaryFlowEngine:
     """查询汇总的纯逻辑处理：分桶、原因映射、安全字符串、统计。"""
@@ -16,14 +18,14 @@ class QuerySummaryFlowEngine:
     # 类常量
     # ═══════════════════════════════════════════════════════════════ 分隔
 
-    STATUS_LABEL_MAP: dict[str, str] = {
-        "chain_exhausted": "所有适配器已尝试",
-        "match_not_exact": "匹配不精确",
-        "name_conflict": "名称冲突",
-        "source_path_empty": "源路径为空",
-        "replacement_manual": "需手动替换",
-        "user_retained": "用户保留",
-        "version_mismatch": "版本不匹配",
+    STATUS_LABEL_KEYS: dict[str, str] = {
+        "chain_exhausted": "summary.reason.chain_exhausted",
+        "match_not_exact": "summary.reason.match_not_exact",
+        "name_conflict": "summary.reason.name_conflict",
+        "source_path_empty": "summary.reason.source_path_empty",
+        "replacement_manual": "summary.reason.replacement_manual",
+        "user_retained": "summary.reason.user_retained",
+        "version_mismatch": "summary.reason.version_mismatch",
     }
     """stage_status / match_status → 中文描述。"""
 
@@ -89,7 +91,8 @@ class QuerySummaryFlowEngine:
         """
         if not isinstance(status, str):
             return ""
-        return QuerySummaryFlowEngine.STATUS_LABEL_MAP.get(status, "")
+        label_key = QuerySummaryFlowEngine.STATUS_LABEL_KEYS.get(status, "")
+        return _(label_key) if label_key else ""
 
     # ═══════════════════════════════════════════════════════════════ 分隔
     # 安全字符串转换
@@ -127,4 +130,4 @@ class QuerySummaryFlowEngine:
         archive = len(buckets.get("organize", []))
         pending = len(buckets.get("pending", []))
         expire = len(buckets.get("expire", []))
-        return f"总计 {total} 条，归档 {archive} 条，待确认 {pending} 条，过期 {expire} 条"
+        return _("summary.total").format(total=total, archive=archive, pending=pending, expire=expire)

@@ -72,7 +72,7 @@ class _WindowLifecycleMixin(_MixinBase):
                 logger.debug("管理器关闭跳过")
         self._tray.hide()
         app = QApplication.instance()
-        assert app is not None, "QApplication 未初始化"
+        assert app is not None, _("action.assert.app_init")
         app.quit()
 
     # ================================================================ 分隔

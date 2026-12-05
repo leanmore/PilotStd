@@ -59,7 +59,7 @@ class ScanWorker(QThread):
                     self.progress.emit(cur, total)
                     _last_signal = now
                 if now - _last_log >= 15:
-                    _log_progress(logger, "扫描", cur, total, _t_start)
+                    _log_progress(logger, "扫描", cur, total, _t_start)  # i18n-allow: 进度日志标签
                     _last_log = now
 
             parsed = self._mgr.scan_stream(

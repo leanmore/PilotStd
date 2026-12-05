@@ -64,7 +64,6 @@ def wait_pause_or_abort(pause_event: Any, worker: Any) -> None:
         check_stop(worker)
 
 
-
 # ── 进度计算 ──
 
 
@@ -82,6 +81,7 @@ def _log_progress(logr: Any, label: str, current: int, total: int, t_start: floa
     """输出阶段性进度日志（供各 Worker 在循环中调用）。"""
     elapsed = _time.monotonic() - t_start
     pct_val = int(current / total * 100) if total > 0 else 0
+    # i18n-allow: 进度日志格式（非 UI 文案）
     logr.info("%s: %d/%d (%d%%) 已耗时 %.0f秒", label, current, total, pct_val, elapsed)
 
 

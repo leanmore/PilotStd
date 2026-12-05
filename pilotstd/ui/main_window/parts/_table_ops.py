@@ -111,23 +111,23 @@ def _on_work_table_context_menu(self, pos: Any) -> None:
     """构建工作区表格右键菜单：复制、离线查看、添加文件/文件夹、删除行。"""
     menu = QMenu(self)
     copy_action = _add_action(menu, f"\U0001f4cb {_('copy')}")
-    copy_action.setToolTip("复制选中单元格内容至剪贴板")
+    copy_action.setToolTip(_("table.tip.copy"))
     copy_action.triggered.connect(self._copy_selected_cells)
     menu.addSeparator()
     offline_action = _add_action(menu, f"\U0001f50d {_('offline_view')}")
-    offline_action.setToolTip("从本地索引和缓存查看标准完整信息（无需联网）")
+    offline_action.setToolTip(_("table.tip.offline_view"))
     offline_action.triggered.connect(self._on_offline_view)
     if not self.work_table.selectedItems():
         offline_action.setEnabled(False)
     add_file = _add_action(menu, f"\U0001f4c4 {_('add_file')}")
-    add_file.setToolTip("选择一个标准文件加入工作区")
+    add_file.setToolTip(_("table.tip.add_file"))
     add_folder = _add_action(menu, f"\U0001f4c1 {_('add_folder')}")
-    add_folder.setToolTip("选择一个文件夹加入工作区")
+    add_folder.setToolTip(_("table.tip.add_folder"))
     menu.addSeparator()
     remove_selected = _add_action(menu, f"\U0001f5d1 {_('remove_selected')}")
-    remove_selected.setToolTip("从工作区表格中移除选中的行（不删除物理文件）")
+    remove_selected.setToolTip(_("table.tip.remove_selected"))
     remove_all = _add_action(menu, f"\U0001f9f9 {_('remove_all')}")
-    remove_all.setToolTip("清空工作区表格（不删除物理文件）")
+    remove_all.setToolTip(_("table.tip.remove_all"))
     if self.work_table.rowCount() == 0:
         remove_selected.setEnabled(False)
         remove_all.setEnabled(False)
@@ -135,9 +135,7 @@ def _on_work_table_context_menu(self, pos: Any) -> None:
         remove_selected.setEnabled(False)
     chosen = menu.exec(self.work_table.viewport().mapToGlobal(pos))
     if chosen == add_file:
-        path, _filter = QFileDialog.getOpenFileName(
-            self, _("dialog_select_file"), "", "标准文件 (*.pdf *.doc *.docx *.txt);;所有文件 (*)"
-        )
+        path, _filter = QFileDialog.getOpenFileName(self, _("dialog_select_file"), "", _("file_filter_std"))
         if path:
             self._menu_selected_path = path
             self._run_scan(path)
@@ -212,7 +210,7 @@ def _remove_selected_rows(self) -> None:
         if r < len(self._parsed_results):
             del self._parsed_results[r]
         removed += 1
-    self.status_changed.emit(f"已移除 {removed} 行")
+    self.status_changed.emit(_("table.removed_rows").format(count=removed))
 
 
 # ── 添加表格行 ──
@@ -246,13 +244,13 @@ def _add_table_row(self, update: RowUpdate) -> None:
         QTableWidgetItem(update.publish_date),
         QTableWidgetItem(update.implement_date),
         QTableWidgetItem(update.responsible_dept),
-        QTableWidgetItem("采标" if update.is_adopted else ""),
+        QTableWidgetItem(_("col_adopted") if update.is_adopted else ""),
         # B1 输入形态列：初始为空，查询结果到达时由 QueryUIHandler 写入
         QTableWidgetItem(""),
     ]
     for c, item in enumerate(items):
         item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-        if c == 9 and update.is_adopted and item.text() == "采标":
+        if c == 9 and update.is_adopted and item.text() == _("col_adopted"):
             item.setForeground(Qt.GlobalColor.darkMagenta)
         self.work_table.setItem(row, c, item)
 
