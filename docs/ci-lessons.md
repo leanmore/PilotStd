@@ -1052,3 +1052,26 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
   严格模式会红（触发规则：CI/CD 工作流变更）。
 - 回归：`tests/test_check_win_ui_i18n_literals.py`（17 例）锁定「日志/docstring/`_()` 包裹不误报」
   与「真实仓库 0 违规」；三语键集一致性由 `tests/unit/test_i18n_completeness.py` 守护。
+
+## 2026-12-05 G-062 接入 repo-compliance：门禁不得运行期 import 被测业务代码
+
+- 现象（已发生两次，同病根）：① G-059 能力书门禁 `from pilotstd.query.adapters.registry import ALL_ADAPTERS`，
+  而 `repo-compliance` 作业不装 httpx/requests → `No module named 'httpx'`（PR #155 假红）；
+  ② i18n 完整性测试 import UI 常量 → 后端 `test-backend` 作业缺 PyQt6（PR #159 假红）。
+  两次都是「环境缺依赖」被错误放大成「检查失败」，与门禁要检查的业务事实无关。
+- 判据（门禁设计口径）：**门禁 = 源码静态检查器**，被测代码的依赖环境不是门禁的前置条件。
+  需要业务事实时用 `ast.parse` 读源码（先例：G-059 registry/adapter、G-052 defaults/events、
+  G-012 迁移 DDL、G-025 适配器 `DISPLAY_NAME`、渠道 spec 声明），需要 schema 时用
+  `sqlite3` 内存库回放静态提取的 DDL，而不是 `import Database` 建临时库。
+- 做法：新增 **G-062** `scripts/check_gate_ast_only.py` 把规则机械化（扫 `scripts/check_*.py`
+  的 `import pilotstd/docker` 与 `importlib/__import__/runpy/exec/eval` 间接加载；违规 exit 1、
+  无法解析 exit 2）；同批把 5 个历史违规门禁改为 AST/文本解析。**不装依赖、不加例外清单**：
+  确需运行期 import 的检查器不是门禁，不得命名 `check_*.py`、不得接入门禁入口。
+- 联动四件套：新增门禁 = 脚本 + `gates.md`（G-062 行 + 版本历史 v2.77 + 「门禁依赖边界」硬规则）
+  + `docs/governance/README.md` + **`.github/workflows/ci.yml` 变更 ⇒ `docs/ci-lessons.md`（本段）**；
+  漏掉后者时 `check_all.sh --ci` 的 docs_sync_check 严格模式会红。
+- 验证（可重复）：`tests/test_gate_ast_refactors.py` 的「硬阻断 `pilotstd`/`docker` import 的子进程
+  仍 exit 0」是这类假红的**反向回归测试**（G-059 首次采用，本批扩到 5 个门禁）；
+  静态迁移链 schema 与真库 oracle 逐表逐列全等（45 表 / 451 列）。
+- 教训：凡是门禁脚本出现 `from pilotstd...` / `importlib.import_module("pilotstd...")`，
+  不是「加个依赖就好」，而是**门禁设计错了**——改静态读取，不改 CI 环境。

@@ -1,58 +1,33 @@
 #!/usr/bin/env python3
 """Schema 一致性检查：扫描 tests/ 中的 CREATE TABLE 语句，与迁移链对照。
 
-通过真实 Database 运行迁移链获取生产 Schema，然后扫描 tests/ 目录下
-所有 .py 文件中的 CREATE TABLE 语句，对比列定义是否一致。
+通过**静态复算迁移链**获取生产 Schema（G-062：门禁不得运行期 import 被测业务代码，
+因此不 import `pilotstd.core.db.Database`，改由 `scripts/_schema_static.py` AST 解释 DDL），
+然后扫描 tests/ 目录下所有 .py 文件中的 CREATE TABLE 语句，对比列定义是否一致。
 
 不一致类型：
 - EXTRA: 测试表有生产表没有的列
 - MISSING: 生产表有测试表没有的列
 
 阻断模式：MISSING > 0 时 sys.exit(1)，阻断提交和 CI。
+等价性：`tests/test_gate_ast_refactors.py` 以真实迁移链为 oracle 锁定静态结果一致。
 """
 
-import os
 import re
-import shutil
 import sys
-import tempfile
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from scripts._schema_static import build_schema  # noqa: E402
 
 
-def _build_reference_schema() -> dict[str, dict[str, str]]:
-    """通过真实 Database 运行迁移链，返回 {table: {col: type}} 字典。"""
-    if "SUPERUSER" not in os.environ:
-        os.environ["SUPERUSER"] = "schema_checker"
-    if "ADMIN_PASSWORD" not in os.environ:
-        os.environ["ADMIN_PASSWORD"] = "schema_check_temp"
+def _build_reference_schema() -> dict[str, set[str]]:
+    """静态复算迁移链的参考 schema，返回 {table: {column, ...}}（不 import `Database`）。"""
+    return build_schema(ROOT)
 
-    sys.path.insert(0, str(ROOT))
-    from pilotstd.core.db import Database
-
-    tmpdir = tempfile.mkdtemp(prefix="schema_ref_")
-    db_path = os.path.join(tmpdir, "ref.db")
-
-    try:
-        db = Database(db_path)
-        conn = db._get_conn()
-
-        rows = conn.execute(
-            "SELECT name FROM sqlite_master "
-            "WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != '_schema_version'"
-        ).fetchall()
-
-        schema: dict[str, dict[str, str]] = {}
-        for (table_name,) in rows:
-            cols = conn.execute(f"PRAGMA table_info({table_name})").fetchall()
-            schema[table_name] = {col[1]: col[2] for col in cols}
-
-        db.close()
-        return schema
-    finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 def _extract_create_tables(filepath: Path) -> list[tuple[int, str, dict[str, str]]]:
@@ -110,7 +85,7 @@ def _extract_create_tables(filepath: Path) -> list[tuple[int, str, dict[str, str
     return results
 
 
-def _check_file(filepath: Path, ref_schema: dict[str, dict[str, str]]) -> list[tuple[int, str, str, str]]:
+def _check_file(filepath: Path, ref_schema: dict[str, set[str]]) -> list[tuple[int, str, str, str]]:
     """检查单个测试文件，返回不一致列表 [(行号, 表名, 类型, 详情)]。"""
     issues: list[tuple[int, str, str, str]] = []
     tables = _extract_create_tables(filepath)

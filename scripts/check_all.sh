@@ -209,6 +209,16 @@ run_fast() {
         log_fail "G-061 Win UI i18n 文案门禁"
     fi
 
+    # G-062: 门禁只读源码硬规则——门禁脚本不得运行期 import 被测业务代码（pilotstd/docker）
+    # 起因（2026-12 第二次同类病）：G-059 import 适配器缺 httpx、i18n 测试 import UI 缺 PyQt6，
+    # 都让与业务无关的门禁作业假红。规矩：门禁一律 AST/文本解析；本门禁机械校验
+    # scripts/check_*.py（含 scripts/ops/check_*.py）零业务 import、零 importlib/exec 间接加载。
+    if python scripts/check_gate_ast_only.py; then
+        log_pass "G-062 门禁只读源码（禁止运行期 import 被测代码）"
+    else
+        log_fail "G-062 门禁只读源码（禁止运行期 import 被测代码）"
+    fi
+
     # 跨端令牌一致性（DS 阶段一）：Win 端产物必须与 Web 源同步。
     # 生成脚本只读 Web 源、只写产物；此处只做「是否已同步」的校验，不改文件。
     if python scripts/gen_win_tokens.py --check; then

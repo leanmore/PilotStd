@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """门禁零一二：查询与表结构一致性检查。
 
-通过迁移链构建生产数据结构，扫描派森文件中的查询字符串，
-提取插入/更新/查询中的列名并与数据结构对照。
+通过**静态复算迁移链**构建生产数据结构（G-062：门禁不得运行期 import 被测业务代码，
+因此不 import `pilotstd.core.db.Database`，改由 `scripts/_schema_static.py` AST 解释 DDL），
+再扫描派森文件中的查询字符串，提取插入/更新/查询中的列名并与数据结构对照。
 格式化字符串动态片段和查询星号跳过。
+
+等价性：`tests/test_gate_ast_refactors.py` 以真实迁移链（测试侧）为 oracle，逐表逐列
+锁定静态复算结果与真库完全一致。
 """
 
-import os
-import shutil
 import sys
-import tempfile
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
 # 门禁零一二豁免：含连接且用表别名的查询字符串，
 # 列名到表归属在静态分析层面不可判定，人工审核确认无误后豁免
@@ -26,9 +28,9 @@ SCAN_DIRS = [
     ROOT / "pilotstd" / "tasks",
 ]
 
-
 # SQL 文本解析层拆到 scripts/_sql_schema_parser.py（G-010 规模控制，2026-09-26）
-from _sql_schema_parser import (  # noqa: E402
+from scripts._schema_static import build_schema  # noqa: E402
+from scripts._sql_schema_parser import (  # noqa: E402
     _extract_insert_cols,
     _extract_select_cols,
     _extract_update_cols,
@@ -37,42 +39,8 @@ from _sql_schema_parser import (  # noqa: E402
 
 
 def _build_schema() -> dict[str, set[str]]:
-    """通过真实数据库运行迁移链，构建表名的列集合字典。"""
-    if "SUPERUSER" not in os.environ:
-        os.environ["SUPERUSER"] = "g012_schema_checker"
-    if "ADMIN_PASSWORD" not in os.environ:
-        os.environ["ADMIN_PASSWORD"] = "g012_temp_password_42"
-
-    sys.path.insert(0, str(ROOT))
-
-    from pilotstd.core.db import Database
-
-    tmpdir = tempfile.mkdtemp(prefix="g012_schema_")
-    db_path = os.path.join(tmpdir, "schema.db")
-
-    try:
-        db = Database(db_path)
-        conn = db._get_conn()
-
-        rows = conn.execute(
-            "SELECT name FROM sqlite_master "
-            "WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != '_schema_version'"
-        ).fetchall()
-
-        schema: dict[str, set[str]] = {}
-        for (table_name,) in rows:
-            cols = conn.execute(f"PRAGMA table_info({table_name})").fetchall()
-            schema[table_name] = {col[1] for col in cols}
-
-        db.close()
-        return schema
-    finally:
-        shutil.rmtree(tmpdir, ignore_errors=True)
-        # 清理系统路径
-        if str(ROOT) in sys.path:
-            sys.path.remove(str(ROOT))
-
-
+    """静态复算迁移链的最终表结构（不 import `Database`，G-062）。"""
+    return build_schema(ROOT)
 
 
 def _check_file(file_path: Path, schema: dict[str, set[str]], rel_path: Path) -> list[tuple[int, str, str, str]]:
@@ -193,3 +161,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

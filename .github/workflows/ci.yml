@@ -1309,6 +1309,14 @@ jobs:
       - name: G-061 — Win UI i18n 文案门禁（UI 层 0 违规）
         run: python scripts/check_win_ui_i18n_literals.py
 
+      # G-062（2026-12 门禁规矩化）：门禁脚本不得在运行期 import 被测业务代码。
+      # 起因：G-059 能力书门禁 import 适配器缺 httpx、i18n 完整性测试 import UI 缺 PyQt6，
+      # 两次都把「环境缺依赖」放大成「门禁失败」。规矩：门禁一律 AST/文本解析；
+      # 本步骤机械扫描 scripts/check_*.py（含 scripts/ops/check_*.py）零 pilotstd/docker
+      # import、零 importlib/exec 间接加载。违规 exit 1，无法解析 exit 2。
+      - name: G-062 — 门禁只读源码（禁止运行期 import 被测业务代码）
+        run: python scripts/check_gate_ast_only.py
+
       # 治理文档增量检查（原独立 governance-check.yml，2026-10-18 合并）：
       # 独立 workflow 只在 docs/governance/** 触发，而本仓直推 main 为主，
       # 检查状态容易被忽略；且脚本固定 HEAD~1..HEAD，多提交/PR 会只查最后一笔。

@@ -17,11 +17,11 @@
 | G-009 | CHANGELOG 版本一致性 | `CHANGELOG.md` 版本与 `pilotstd/__init__.py` 的 `__version__` 一致 | 不一致 | `scripts/check_changelog_version.py` | ✅ 已部署（CI `test-backend` 步骤 `G-009 — Check CHANGELOG version consistency`） |
 | G-010 | 代码规模控制 | 文件有效代码行≤500行（>400警告）、函数≤80行；>500行阻断时须提供拆分证据 | 文件>500行/函数>80行（拆分证据不足亦阻断） | `scripts/check_g_010_code_size.py` | ✅ 已部署 |
 | G-011 | 动态属性完整性 | `self.xxx` 的引用必须有对应的定义或声明（`_done`/`_msg` 后缀识别） | 断裂引用 | `scripts/check_g_011_attr_integrity.py` | ✅ 已部署（`--fast` + CI `test-backend`） |
-| G-012 | SQL 列引用 + 注释规范 | ① SQL 字符串里的列必须存在于库（schema/迁移构建后比对）；② 注释密度与注释语言（`[LANG]` 仅警告不阻断；语言按**词**判定：工具指令/反引号/文件名/代码标识符豁免，只拦英文普通词） | ① SQL 引用不存在的列；② 注释密度阻断项 | `scripts/check_g_012_sql_schema.py`、`scripts/check_g_012_comment_density.py` | ✅ 已部署（`--fast` + 2026-10-17 补入 CI `repo-compliance`；⚠️ CI 原有的 `check_schema_consistency.py` 是**另一个脚本**，不可混同） |
+| G-012 | SQL 列引用 + 注释规范 | ① SQL 字符串里的列必须存在于库（**静态复算**迁移链 schema 后比对；G-062 整改后不再 import `Database`，也不建临时库跑迁移）；② 注释密度与注释语言（`[LANG]` 仅警告不阻断；语言按**词**判定：工具指令/反引号/文件名/代码标识符豁免，只拦英文普通词） | ① SQL 引用不存在的列；② 注释密度阻断项 | `scripts/check_g_012_sql_schema.py`、`scripts/check_g_012_comment_density.py` | ✅ 已部署（`--fast` + 2026-10-17 补入 CI `repo-compliance`；2026-12-05 G-062 改静态 schema，输出与真库逐表逐列一致；⚠️ CI 原有的 `check_schema_consistency.py` 是**另一个脚本**，不可混同） |
 | G-013 | 测试联动（变更伴随测试） | 业务目录（`pilotstd/` 下 manager/organizer/download/query/tasks/monitor/wechat_ip/announcement/core/i18n）的公开/高风险私有 API 变更必须带测试变更；**测试变更**含 `tests/**` 与 `web/src/**/*.test.ts`（2026-10-29 B5/A-19） | `[TEST-BLOCK]` 高风险变更无测试 | `scripts/check_g_013_test_coverage.py` | ✅ 已部署（2026-10-17 接入 `.husky/pre-commit`；只挂本地——判据依赖暂存区）。**v2.05**：规则 0（`fix` 必须带测试）改由 `.husky/commit-msg` 用 `--commit-msg-file "$1"` 执行，pre-commit 传 `--no-commit-msg`；**v2.06**：`is_business_file()` 修正——原按 git 路径第一段匹配，而路径是 `pilotstd/manager/...` ⇒ **`pilotstd/` 下所有业务代码从未被检查过**；同时补 `docker`/`scan` 两个目录，测试判据统一为"tests/ 下任一测试变更"（精确映射实测 0/16、文件名启发式 3/16，都会常红）；**v2.27**：变更文件范围不可知时 exit 2（而非静默 PASS）；干净仓库（git 正常返回空）仍 PASS；**v2.28**：新增 `--range BASE...HEAD`（CI 用 `before..sha`，PR 回退 `origin/<base>...HEAD`）并接入 `repo-compliance`，`--no-verify`/直推 main 时不再失守 | **2026-11-21 豁免**：提交信息命中 `\b(fix|bugfix|hotfix|bug)\b` 且**全部改动位于 `docs/` 或 `*.md`**（且改动非空）时，规则 0 放行；含任一代码/脚本/配置路径不豁免。实现 `is_docs_only()`，10 例回归。 |
 | G-015 | 相对导入检查 | 所有 import 正确 | 违规 | `scripts/check_g_015_relative_imports.py` | ✅ 已部署 |
 | G-018 | UI 敏感字段保护 | 密钥/令牌类字段在 UI 层必须掩码（Password 组件 / `type=password`） | 命中未掩码字段 | `scripts/check_ui_sensitive_fields.py` | ✅ 已部署（CI `test-frontend` 步骤 `G-018 — Check UI sensitive fields protection`） |
-| G-025 | 适配器列表一致性 | 查询适配器与公告适配器必须可导入且定义 `DISPLAY_NAME`，与列表登记一致 | 缺失/不可导入 | `scripts/check_g_025_adapters.py` | ✅ 已部署（CI `test-backend`；需 `pilotstd` 可导入，本地裸跑须置 `PYTHONPATH`） |
+| G-025 | 适配器列表一致性 | 查询适配器与公告适配器必须存在且定义 `DISPLAY_NAME`，与列表登记一致（**纯 AST 静态读取** `ADAPTER_TYPE_MAP` 与各适配器模块的 `DISPLAY_NAME`，不 import 适配器；G-062 整改后不再需要 `PYTHONPATH`） | 缺失/模块不可解析/缺 `DISPLAY_NAME` | `scripts/check_g_025_adapters.py` | ✅ 已部署（CI `test-backend`；2026-12-05 G-062 改为纯 AST） |
 | G-026 | Docker 挂载黑名单 | `docker-compose.yml` 的挂载不得包含黑名单路径 | 命中黑名单路径 | `scripts/check_g_026_docker_mounts.py` | ✅ 已部署（CI `repo-compliance`） |
 | G-027 | Vue 组件 `defineOptions` 检查 | `web/src/{components,views}` 下所有 `<script setup>` 组件必须声明 `defineOptions` | 缺失 | `scripts/check_g_027_define_options.py` | ✅ 已部署（CI + 本地 `--fast`） |
 | G-029 | UI 测试联动检查 | `pilotstd/ui/` 变更 → GUI 测试同步更新 | 未同步；显式范围 0 文件 | `scripts/check_g_029_test_coverage.py` | ✅ 已部署（v2.06 修：范围改读 `G029_RANGE`，0 文件不再静默 PASS；映射收敛为 UI） |
@@ -47,7 +47,7 @@
 | G-049 | 通知模块防膨胀门禁 | `pilotstd/core/notification/`：`manager.py` **≤340**、`aggregate_buffer.py` **≤400**、`_builders_batch.py` **≤380**、`callback_service.py` / `_builders_system.py` / `_manager_ops.py` **≤350**、`renderer.py` **≤300**（有效代码行，口径与 G-010 一致；静态规格数据表 `*_data.py` 不纳入） | 任一文件有效行超上限（输出文件/当前值/上限） | `scripts/check_g_049_manager_size.py` | ✅ 已部署（A-2，2026-10-18 扩展） |
 | G-050 | 静默吞错棘轮 | 三类失败不可见：`except: pass`、`except → return 空/False/None`、`except` 内 `logger.debug`（`pilotstd/`+`docker/`，排除 templates） | 任一文件任一类别计数 > 基线 | `scripts/check_g_050_silent_errors.py` | ✅ 已部署（v2.07；基线 `scripts/silent_errors_baseline.json`） |
 | G-051 | API 权限矩阵 | 写操作路由必须有显式 `@require_role("admin")`（或用户白名单/公开白名单），前端 `http.*` 调用必须能匹配到后端路由 | 任一缺口（`--check`） | `scripts/audit_api_matrix.py` | ✅ 已部署（2026-11-05） |
-| G-052 | 文档漂移 | `docs/` 中出现的 `/api/...` 必须是真实路由，配置键必须在 defaults/scope，表名必须在迁移中（归档/ADR/债务台账豁免）；**P2-07（2026-11-13）**：另校验 `COUNT_CLAIMS` 里 6 处写死的数字（router 模块/唯一 API 路径/route×method/表数/迁移模块数），声明缺失也阻断 | 任一不存在或数字不符（`check_docs_drift.py`） | `scripts/check_docs_drift.py` | ✅ 已部署（2026-11-05；数字校验 2026-11-13） |
+| G-052 | 文档漂移 | `docs/` 中出现的 `/api/...` 必须是真实路由，配置键必须在 defaults/scope，表名必须在迁移中（归档/ADR/债务台账豁免）；**P2-07（2026-11-13）**：另校验 `COUNT_CLAIMS` 里 6 处写死的数字（router 模块/唯一 API 路径/route×method/表数/迁移模块数），声明缺失也阻断。**G-062 整改（2026-12-05）**：配置键/事件/状态枚举改为 AST 静态读取（不 import `pilotstd`），`notification.rules.*` 订阅键由 `EVENT_SPECS` 声明复算 | 任一不存在或数字不符（`check_docs_drift.py`） | `scripts/check_docs_drift.py` | ✅ 已部署（2026-11-05；数字校验 2026-11-13；AST 静态读取 2026-12-05） |
 | G-053 | backend 测试 GUI import 守卫 | `tests/test_*.py` 的**模块级** import 不得出现 `pilotstd.ui` / `PyQt6`（`tests/gui/` 与 backend CI 已忽略文件除外） | 任一命中（`check_backend_test_imports.py`） | `scripts/check_backend_test_imports.py` | ✅ 已部署（2026-11-10，U37） |
 | G-055 | 设计令牌门禁（棘轮） | `web/src/**/*.{vue,css}` 内**不得新增**可映射到已定义令牌的硬编码视觉样式（颜色 / 字号 / 间距 / 圆角 / 高度 / 行高 / 字重），内联 `style` 同样适用；存量按基线 `scripts/design_token_baseline.json` 放行（只含 C 类分组、B 类 TODO 项与 2 条内联白名单），**A 类必须为 0** | A 类出现；或 B/C 类**超出基线次数**（`check_design_tokens.py`） | `scripts/check_design_tokens.py`（`check_all.sh --fast` + CI `test-frontend`） | ✅ 已部署（2026-11-21；基线 611 条目 / 18 组 / A 0 · B 115 · C 628） |
 | G-055（基线） | **2026-11-21 基线收敛**：A-51 消除 3 条后 `B 115→113`、`C 628→627`；P5-1（`--text-on-primary`）后 `B 113→107`，当前口径 `A=0 / B=156 / C=629`；删除 `inline-whitelist` 整组与 C 类 `PendingView.vue width 20px`；`check_design_tokens.py` 复跑 A=0 / B=113 / C=627 / D=0、`[STALE]` 0 条 | 基线为人工维护，禁止脚本自动更新 |
@@ -58,9 +58,72 @@
 | G-059 | 站点能力书一致性 | `config/site_capabilities.yaml` 必须：① `schema_version` 为 3.x；② 站点集 == `ALL_ADAPTERS`（24/24，缺/多/重复/未知均阻断）；③ 每站点 v3 必填字段齐全（classification / capabilities / constraints / status，值可为 `unknown`，**不许缺省**；`status.measured_at` 未测为 null）；④ `capabilities.supports_replaces_detail` 逐站等于适配器类属性；⑤ 枚举/类型合法且 `supported_code_systems` 覆盖 `supported_types` 归一化结果；⑥ `measurement_status=measured` 时必须有 `measured_at` 且 `sample_size>0`。**读取方式：纯 AST 静态解析 registry.py/各 adapter 源码，不 import 任何 pilotstd/adapter/网络库**（`repo-compliance` 作业无 httpx，import 会导致假红） | 任一违规（`check_site_capabilities.py` exit 1）；能力书缺失/无法解析/源码静态解析失败 exit 2 | `scripts/check_site_capabilities.py`（`check_all.sh --fast` + CI `repo-compliance`） | ✅ 已部署（2026-12-04，v0.266.0 能力书 v3；PR #155 修复 import 依赖后为纯 AST；受控测试 `tests/test_check_site_capabilities.py` 36 例，含「阻断 httpx/requests/pilotstd 后仍 exit 0」回归） |
 | G-060 | 能力矩阵文档同步 | `docs/reference/adapter-capabilities.md` 必须与 `config/site_capabilities.yaml` **逐字节一致**（由生成器产出，禁止手改；24 行矩阵 + 统计口径 + 备注表） | 文档缺失或内容漂移（`gen_adapter_capability_doc.py --check` exit 1）；能力书缺失/无法解析 exit 2 | `scripts/gen_adapter_capability_doc.py --check`（`check_all.sh --fast` + CI `repo-compliance`） | ✅ 已部署（2026-12-04，v0.266.0；受控测试 `tests/test_check_adapter_capability_doc.py` 11 例） |
 | G-061 | Win UI i18n 文案门禁 | `pilotstd/ui/**/*.py` 字符串字面量**不得残留未翻译的中文 UI 文案**（UI 可见文案须走 `_()/tr()` 三语键）：排除 docstring/属性 docstring、`logger.*` 等日志调用实参、`# i18n-allow` 行、被 `_()/tr()/t()/gettext()` 包裹的字符串；整文件豁免仅 4 个**非 UI** 模块（`_self_check.py` 开发自检 / `table_constants.py` 数据键 / `themes.py` QSS / `download_flow_engine.py` 阶段 2 纯逻辑，理由见 `scripts/win_ui_i18n_baseline.json`）。UI 文案三语必须同步（zh_CN/zh_TW/en 键集一致） | 任一未翻译 UI 中文文案（`check_win_ui_i18n_literals.py` exit 1）；扫描根缺失/基线不可解析/待扫文件语法错误 exit 2 | `scripts/check_win_ui_i18n_literals.py`（`check_all.sh --fast` + CI `repo-compliance`） | ✅ 已部署（2026-12-05，v0.268.0 P1-C 收口；真实仓库 0 违规；受控测试 `tests/test_check_win_ui_i18n_literals.py` 17 例） |
+| G-062 | 门禁只读源码硬规则 | **门禁脚本不得在运行期 import 被测业务代码**：`scripts/check_*.py`（含 `scripts/ops/check_*.py`）出现模块级/函数级 `import pilotstd…`/`from pilotstd…`/`import docker…`/`from docker…` 即违规；`importlib.import_module` / `__import__` / `runpy.run_*` / `exec` / `eval` 间接加载业务代码亦违规（仅「明显常量且非业务路径」放行）。门禁一律 AST/文本解析（标准库/工具库 import 不受限） | 任一违规（exit 1）；扫描根缺 `scripts/`/门禁脚本语法错误（exit 2） | `scripts/check_gate_ast_only.py`（`check_all.sh --fast` + CI `repo-compliance`） | ✅ 已部署（2026-12-05，v0.270.0；真实仓库 **57** 个门禁脚本 0 违规；受控测试 `tests/test_check_gate_ast_only.py` 18 例 + 5 门禁改造等价性 `tests/test_gate_ast_refactors.py` 14 例） |
 
 > G-051 在 CI 的 `repo-compliance` 作业中执行：`python scripts/audit_api_matrix.py --check`（写端点缺显式 admin 或前端死调用即失败）。
 | repo-compliance | 入仓合规检查 | 五条入仓标准 | 违规 | `.github/scripts/check-repo-compliance.sh` | ✅ 已部署 |
+
+---
+
+## 门禁依赖边界（G-062 硬规则，2026-12-05 起）
+
+> 本节是**不可协商**规则：门禁/门禁测试与「被测业务代码的依赖环境」解耦。违反即 G-062 阻断。
+
+### 规则定义
+
+1. **门禁一律 AST/文本解析**：`scripts/check_*.py`（门禁脚本，含 `scripts/ops/check_*.py`）
+   **不得在运行期 import 被测业务代码**——`import pilotstd…`、`from pilotstd…`、
+   `import docker…`、`from docker…` 一律违规，**模块级/函数级/try 内都不行**
+   （不允许用 `try: import … except ImportError` 把依赖缺失伪装成「可降级」）。
+2. **禁止间接加载**：`importlib.import_module(...)`、`__import__(...)`、`runpy.run_path/run_module(...)`、
+   `exec(...)`、`eval(...)` 若加载业务代码即违规。判定口径（保守）：
+   - 实参全是**字符串字面量常量**且拼接后不含 `pilotstd`/`docker` → 放行（明显常量非业务路径）；
+   - 变量 / f-string / 表达式 / 无实参 / 常量含业务路径 → **违规**（无法静态判定即判违规）。
+   `ast.literal_eval(...)` / `json.loads(...)` 不是 import 机制，不误报。
+3. **允许**：`from __future__`、标准库与工具库（`ast` / `json` / `re` / `pathlib` /
+   `sqlite3` 只读 schema 或内存 DDL 回放 / `yaml` 等）。需要业务事实时静态解析源码
+   （先例：G-059 读 `registry.py`/adapter 源码、G-052 读 `defaults.py`/`events.py`、
+   G-012 静态复算迁移链 DDL）。
+4. **不装依赖**：门禁作业（CI `repo-compliance`）**不为其被测代码装运行期依赖**；
+   需要新依赖才能跑的门禁视为设计错误，改静态解析，不改 CI 环境。
+
+### 校验方式（机械，无例外清单）
+
+```bash
+python scripts/check_gate_ast_only.py    # 0=通过；1=违规；2=扫描根缺失/门禁脚本语法错误
+```
+
+接入 `check_all.sh --fast` 与 CI `repo-compliance`。输出逐条 `文件:行: 原因`。
+门禁脚本自身语法错误 → exit 2（不允许「解析不了就放行」的假绿）。
+
+### 自测（受控）
+
+`tests/test_check_gate_ast_only.py`（18 例）覆盖：真实仓库 0 违规、构造 `import pilotstd…`
+门禁被判 exit 1、干净纯 AST 门禁 exit 0、`importlib.import_module("pilotstd…")` 违规、
+语法错误 exit 2、普通 generator（非 `check_*.py`）不被扫描/不误报、`scripts/ops/` 同样扫描。
+`tests/test_gate_ast_refactors.py`（14 例）锁 5 个历史违规门禁的改造等价性：以真库/运行期
+常量为 oracle，并做「硬阻断 `pilotstd`/`docker` import 的子进程仍 exit 0」反向验证。
+
+### 例外审批
+
+**当前例外清单为空。** 确需运行期 import 被测代码的检查器**不是门禁**：不得命名
+`check_*.py`、不得接入 `check_all.sh`/CI 门禁入口。若确需例外：先改本节与 G-062 规则
+（说明理由、范围、失效日期），同 PR 增加受控测试，经评审后合入；**禁止**
+`# noqa`/`skip`/`continue-on-error`/环境变量开关式的临时绕过。
+
+### 事故背景（为什么规矩化）
+
+- **第一次**（G-059，2026-12-04）：能力书门禁 `from pilotstd.query.adapters.registry import ALL_ADAPTERS`，
+  CI `repo-compliance` 作业无 `httpx` → `No module named 'httpx'`，把「环境缺依赖」误判成
+  「能力书不一致」（PR #155 假红）。已改纯 AST（v2.75）。
+- **第二次**（2026-12-05）：i18n 完整性测试 import UI 常量 → 后端 CI 缺 `PyQt6` 假红（PR #159 已改 AST）。
+- **同批清账**：G-012/G-025/G-052/`check_schema_consistency`/`check_channel_schema_parity`
+  共 5 个门禁仍在运行期 import `pilotstd`（含 `Database`/`ADAPTER_TYPE_MAP`/`channel_spec`），
+  本批全部改为 AST/文本解析（v2.77 记录）。
+
+> **对 `scripts/` 的连带要求**：门禁引用的 `scripts/_*.py` 工具模块同样只能依赖标准库/
+> 工具库与本目录工具（如 `_gate_ast_read.py`/`_schema_static.py`/`_docs_drift_facts.py`）；
+> `gen_*.py`/`ops/*` 等非门禁脚本不在 G-062 强制范围，但一旦接入门禁入口即按门禁口径要求。
 
 ---
 
@@ -759,12 +822,36 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 **受控测试**：`tests/test_check_design_tokens.py`（9 例：新增 hex / 新增固定像素 / 新增内联 height / 基线内 B / 基线内 C / 白名单需占名额 / 超次数 / 过期只提示且不改文件 / CLI 退出码）。**真实仓库三次反证**：新增 `#123456`、新增 `font-size: 15px`、新增内联 `height: 21px` 均 exit 1；还原后 exit 0。
 
+### G-062：门禁只读源码硬规则
+
+- **检查内容**：`scripts/check_*.py`（含 `scripts/ops/check_*.py`）不得在运行期 import
+  被测业务代码（`pilotstd.*`/`docker.*`），也不得用 `importlib`/`__import__`/`runpy`/`exec`/`eval`
+  间接加载；规则与例外审批见上文「门禁依赖边界（G-062 硬规则）」。
+- **执行方式**：`python scripts/check_gate_ast_only.py`（`check_all.sh --fast` + CI `repo-compliance`）。
+- **退出码**：0=全部只读源码；1=有违规（逐条 `文件:行: 原因`）；2=扫描根缺 `scripts/` 或门禁脚本语法错误。
+- **判定实现**：`ast.parse` 全部门禁脚本 → 遍历 `Import`/`ImportFrom` 判业务包根；
+  遍历 `Call` 还原点分调用路径判间接加载，实参常量性用 `ast.Constant` 判定（保守：不可静态判定即违规）。
+- **同批改造的 5 个门禁**（2026-12-05，v0.270.0）：
+  | 门禁 | 旧运行期 import | 新静态读取方式 |
+  |---|---|---|
+  | `check_docs_drift.py` | `FACTORY_DEFAULTS` / `scope` 常量 / `ALL_EVENTS` / `Status` | AST 读 `defaults.py`（含 `EVENT_SPECS` 派生订阅键）、`scope.py`、`events.py`、`status.py` |
+  | `check_g_012_sql_schema.py` | `from pilotstd.core.db import Database`（临时库跑迁移） | `scripts/_schema_static.py` AST 解释迁移 DDL → 内存 sqlite3 回放 |
+  | `check_schema_consistency.py` | 同上 | 同上（共享 `_schema_static.build_schema`） |
+  | `check_g_025_adapters.py` | `from pilotstd.query.search_strategy import ADAPTER_TYPE_MAP` + `importlib` | AST 读 `search_strategy.py` 字典字面量 + 各适配器模块 `DISPLAY_NAME` |
+  | `check_channel_schema_parity.py` | `channel_spec`/`manager`/`i18n` import + 渠道类实例化 | AST 读 `CHANNEL_SPECS` 声明、`manager._CHANNEL_CLASSES` 派生结构、渠道类 `name` 属性与 `get_config_schema()` 返回形态 |
+- **等价性证据**：`tests/test_gate_ast_refactors.py` 用真实迁移链（测试侧允许 import）作 oracle
+  逐表逐列比对静态 schema（45 表 / 451 列全等）；返回「硬阻断 `pilotstd`/`docker` import 的子进程」中
+  5 个门禁仍 exit 0；G-052 三类事实源与运行期常量严格相等。改造前后门禁输出对比见
+  `docs/onboarding/27-implementation-log.md` 对应批次。
+- **受控测试**：`tests/test_check_gate_ast_only.py`（18 例）+ `tests/test_gate_ast_refactors.py`（14 例）。
+
 ---
 
 ## 版本历史
 
 | 版本 | 日期 | 变更说明 |
 |------|------|---------|
+| v2.77 | 2026-12-05 | **新增 G-062「门禁只读源码」硬规则 + 5 个门禁 AST 化（v0.270.0）**。背景：同类病第二次——G-059 import 适配器缺 `httpx`（PR #155）、i18n 完整性测试 import UI 缺 `PyQt6`（PR #159），病根都是**门禁在运行期 import 被测业务代码**。本批规矩化：① `scripts/check_gate_ast_only.py` 机械扫描 `scripts/check_*.py`（含 `scripts/ops/check_*.py`）的 `import pilotstd/docker` 与 `importlib/__import__/runpy/exec/eval` 间接加载（保守判违规；明显常量非业务路径放行），违规 exit 1、扫描根/语法错误 exit 2；② 5 个历史违规门禁全部 AST/文本化——`check_docs_drift.py`（配置键/事件/状态 AST 读，含 `EVENT_SPECS` 派生 `notification.rules.*` 复算）、`check_g_012_sql_schema.py` + `check_schema_consistency.py`（新增 `scripts/_schema_static.py`：AST 解释迁移 DDL → 内存 sqlite3 回放，零 `Database` import，45 表/451 列与真库逐列一致）、`check_g_025_adapters.py`（`ADAPTER_TYPE_MAP` + `DISPLAY_NAME` 静态读，解除 PYTHONPATH 前置）、`check_channel_schema_parity.py`（`CHANNEL_SPECS`/`manager._CHANNEL_CLASSES` 派生结构/渠道类 `get_config_schema()` 静态互证，i18n `t` 依赖消除）。新增 `scripts/_gate_ast_read.py` / `_docs_drift_facts.py` 工具模块；接入 `check_all.sh --fast` 与 CI `repo-compliance`；文档新增「门禁依赖边界（G-062 硬规则）」（定义/校验/自测/例外审批）；受控测试 `tests/test_check_gate_ast_only.py`（18 例）+ `tests/test_gate_ast_refactors.py`（14 例，含真库 oracle 与「阻断业务 import 后仍 exit 0」反向验证）；例外清单为空。边界见 `docs/onboarding/08`「门禁依赖边界」；实现记录 `docs/onboarding/27`；CI 教训 `docs/ci-lessons.md`。 |
 | v2.76 | 2026-12-05 | **新增 G-061 Win UI i18n 文案门禁（v0.268.0 P1-C 收口）**：`scripts/check_win_ui_i18n_literals.py` 用 AST 扫描 `pilotstd/ui/**/*.py` 中**未被 `_()/tr()` 包裹的中文字符串**，排除 docstring/属性 docstring（G-012 强制中文）、`logger.*` 等日志调用实参（日志按 08 边界保留）、`# i18n-allow` 行；整文件豁免仅 4 个非 UI 模块（`_self_check.py`/`table_constants.py`/`themes.py`/`download_flow_engine.py`，理由在 `scripts/win_ui_i18n_baseline.json`）。同批把 `pilotstd/ui/**` UI 可见文案全部迁三语键（新增 136 键，`settings.*`/`toolbar.*`/`menu.*`/`table.*`/`dialog.*`/`status.*`/`summary.*`/`export.*`/`worker.*`），f-string 改 `.format()`；`_settings.py` 拆出 `_settings_ocr.py` 压回 G-010 警告档基线。接入 `check_all.sh --fast` 与 CI `repo-compliance`；受控测试 `tests/test_check_win_ui_i18n_literals.py`（17 例）、三语完整性 `tests/unit/test_i18n_completeness.py`（+3 例）。边界见 `docs/onboarding/08-known-boundaries.md`「Win UI i18n 边界」；实现记录 `docs/onboarding/27`。 |
 | v2.75 | 2026-12-04 | **G-059 改为纯 AST 静态读取（PR #155 `repo-compliance` 假红修复）**：初版 `scripts/check_site_capabilities.py` 直接 `from pilotstd.query.adapters.registry import ALL_ADAPTERS`，而 CI `repo-compliance` 作业不装 httpx/requests → `[FAIL] 适配器注册表导入失败: No module named 'httpx'`（exit 2），门禁把「环境缺依赖」误判成「能力书不一致」。修复：registry.py 的 `ALL_ADAPTERS` 字典字面量 + 各 adapter 模块类定义的 `supports_replaces_detail` + base.py 默认值全部 AST 静态读取，脚本零 `pilotstd`/adapter/网络库 import（依赖仅标准库 + PyYAML）；静态解析失败（文件缺失/非字面量/类找不到/键重复）→ exit 2 并逐条打印，不静默放行。G-060 生成器本就只依赖 yaml，复核确认无 adapter import。测试新增「子进程阻断 httpx/requests/pilotstd 后 exit 0」+「源码无 heavy import」+ 临时源码树 6 例（26 → 36 例）；教训登记 `docs/ci-lessons.md`。 |
 | v2.74 | 2026-12-04 | **新增 G-059 站点能力书一致性 + G-060 能力矩阵文档同步（v0.266.0 能力书 v3）**：`config/site_capabilities.yaml` 升 schema 3.0（`query_modes`/`supports_replaces_detail`/`supports_download`/`supported_code_systems`/`auth`/`name_search` + `rate_limit`/`concurrency`/`timeout_seconds`/`anti_crawl` + `measurement_status`/`measured_at`/`sample_size`），旧读取方（`router_v2.load_capabilities`、`platform/aggregate_factory`、`docker/api/query_aggregate`）只读 v2 旧字段仍工作。G-059 `scripts/check_site_capabilities.py`：schema 3.x、24/24 站点集、v3 必填字段齐全（值可 unknown 不许缺省）、`supports_replaces_detail` 逐站等于 `BaseAdapter` 类属性、枚举/类型/一致性校验；G-060 `scripts/gen_adapter_capability_doc.py --check`：`docs/reference/adapter-capabilities.md` 由 YAML 生成并逐字节校验。同批：实现摘要「21 个生产站点」→ 24、`query.md` 适配器计数与能力矩阵入口、`adapter-development.md` 能力书流程、`docs/onboarding/08` 能力书边界、实测计划 `docs/plans/2026-12-04-adapter-capability-measurement.md` + 非门禁实测脚本 `scripts/ops/measure_adapter_capabilities.py`。受控测试：`tests/test_check_site_capabilities.py`（26 例）、`tests/test_check_adapter_capability_doc.py`（11 例）、`tests/test_adapter_capabilities_v3_compat.py`（17 例）。 |
