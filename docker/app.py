@@ -290,6 +290,23 @@ def _shutdown_cleanup(_cron_mgr) -> None:
         logger.warning("task scheduler stop failed: %s", e, exc_info=True)
 
 
+def _register_file_maintenance_ops() -> None:
+    """注册文件型维护操作（能力书回写）；失败只 logger.error，**不 fail-fast**（决策 2026-12-06）。
+
+    为什么不在 `docker/api/maintenance.py` 导入期注册：路由模块会被测试/工具链单独 import，
+    导入期注册会污染「未启动 lifespan 时注册表只有原 3 个 op」的既有契约。这里幂等：
+    `ensure_registered()` 已注册时直接返回，重复调用无副作用。
+    """
+    try:
+        from pilotstd.monitor.capability_book_apply import ensure_registered
+
+        ensure_registered()
+        logger.info("capability_book_apply maintenance op registered")
+    except Exception:
+        # 注册失败不阻断启动：op 列表少一项可观测，服务其余功能照常
+        logger.error("capability_book_apply registration failed (continuing startup)", exc_info=True)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期：延迟初始化业务模块 → 注册定时任务 → 启动调度器 → 关闭时停止。"""
@@ -306,6 +323,9 @@ async def lifespan(app: FastAPI):
     from pilotstd.core.logger import LoggerManager
 
     LoggerManager(level=logging.INFO)
+
+    # 文件型维护 op（能力书回写）：日志已初始化后注册，失败只记 error 不阻断启动
+    _register_file_maintenance_ops()
 
     # 启动会话清理后台线程
     from .auth import _start_session_cleanup

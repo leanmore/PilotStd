@@ -28,6 +28,21 @@
 
 PilotStd 三端（CLI / WinUI / Docker）共享的基础设施层：数据库封装与迁移、配置持久化、缓存、通知分发、安全（密钥/密码哈希/路径防护）与通用工具。被 `pilotstd/manager/`、`pilotstd/query/`、`docker/` 等上层模块统一引用，是引擎的"地基"。
 
+## 跨模块：能力书热加载与配额对齐（2026-12-06，v0.271.0 能力书回写 P0）
+
+> 本模块**不含**能力书逻辑；此处只登记「由 Core 设施承载」的横切事实，避免 `08`/`27` 与
+> `query.md` 的口径在 Core 文档里断链（任务包 E 要求）。
+
+- **写回**：能力书 `config/site_capabilities.yaml` 的受控写回是文件型维护 op
+  `pilotstd/monitor/capability_book_apply.py`（YAML round-trip + 文件备份 + 原子替换 + 审计），
+  详见 `monitor.md` / `maintenance.md`；
+- **热加载 + 配额**：`RoutingService` 单例按 `(path, mtime_ns, size)` 失效重建、
+  `QuotaManager` 按站点集保留已用计数，实现在 `pilotstd/query/routing/service_cache.py`，
+  详见 `query.md`「能力书热加载与配额对齐」；
+- **复用的 Core 设施**：任务执行历史 `core/task_status.py`（`observe_task_run`）、
+  审计 `core/audit.py`（`CAPABILITY_BOOK_APPLY` 由 op 写 `audit_logs`）、数据库封装 `core/db`；
+  **不新增 core 模块**（G-048 子模块数不变，仍 173）。
+
 ## 架构
 
 ```

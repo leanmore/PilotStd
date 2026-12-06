@@ -1,4 +1,43 @@
 # CHANGELOG
+## v0.271.0 (2026-12-06)
+
+### Added
+- **能力书回写 P0：文件型维护 op `capability_book_apply`**（`pilotstd/monitor/capability_book_apply.py`，
+  `mutates_db=false` 写文件）：dry-run 只读生成 `plan_hash`/`plan_token`/站点级
+  `sites_changed`/`sites_unchanged`/`unstable`/`missing`/`unknown`/`diff`（before-after）；
+  apply 时重算计划比对哈希 → 文件备份 `site_capabilities.yaml.bak.<YYYYMMDDHHMMSS>` →
+  ruamel round-trip 原子写（保注释/顺序/行尾，头标记幂等）→ 强制热加载 → 域审计
+  `CAPABILITY_BOOK_APPLY`；写盘/reload 失败自动恢复 `.bak` 并返回 5xx。复用框架
+  单飞锁/一次性令牌/任务执行历史原语，**框架 `maintenance_ops.py` 一行未改**。
+- **实测输入契约 + 两轮聚合**（`pilotstd/monitor/capability_measurement.py`）：`rounds=[id1,id2]`
+  限定 `<data_dir>/capability_measurements/<run_id>.json`（**数据卷，不放 config/**）；结构校验、
+  两轮顺序与 ≥6h 间隔校验；站点级聚合唯一实现（都 exact→exact 稳定；一 exact 一 semi/都 semi→
+  semi 不稳定；任一 miss→miss 不稳定；任一缺失不写该站），保留 round1/round2 原始值、不改路由字段/
+  站点集。目录契约见 `docs/ops/capability-measurements.md`（仓库不提交生产原始数据）。
+- **YAML 写层**（`pilotstd/monitor/capability_book_writer.py`）：lazy import `ruamel.yaml`
+  （Docker-only 依赖 `>=0.18,<0.19`；Win 继续 PyYAML 不打包）、round-trip 基线实测逐字节一致、
+  `.tmp`+`os.replace` 原子写、`copy2` 备份/恢复。
+- **路由服务 mtime 热加载 + Quota 对齐**（`pilotstd/query/routing/service_cache.py`，
+  `router_v2.py` 只再导出守 G-010）：单例缓存键 `(realpath, mtime_ns, size)`，键变锁内重建、
+  未变复用；重建失败保留旧对象 + ERROR；`QuotaManager` 按站点集对齐（存量保留已用/新站 0/
+  删站清理）；`reload_routing_service(force=True)` 供 op apply 后确定性重建。
+- **lifespan 注册**：`docker/app.py` 幂等调用 `ensure_registered()`（失败 logger.error 继续
+  启动，不 fail-fast）；不启动 lifespan 时注册表仍只有原 3 个 op。
+
+### Changed
+- **维护操作通用端点**（`docker/api/maintenance.py`）按 `mutates_db` 分流文件型 op：dry-run
+  可选 body `{"rounds": [...]}`；响应新增 `sites_changed`/`sites_unchanged`/`unstable`/
+  `missing`/`unknown`/`rounds`/`diff` 与 `applied`/`backup_path`/`audit_id`/`reloaded`
+  （DB op 字段默认值，既有契约不变）。
+- **文档**：`maintenance.md`（文件型 op 契约/备份/审计/回滚/错误码、文件型 op 不触发 DB 备份）、
+  `query.md`（单例 mtime 与 Quota 对齐）、`core.md`（跨模块登记）、`monitor.md`、
+  `08`（config 挂载卷/热加载边界/手工同步路径停用）、`27` 实施记录、`testing-baseline` 增量；
+  retro 设计稿 `docs/plans/2026-12-06-capability-book-writeback-design.md`（含四个决策/实现差异）；
+  capabilities 矩阵随新模块重生成。
+- **测试**：新增 4 个测试文件 / 94 例（op/写层/输入契约/热加载），覆盖 dry-run 只读、
+  apply 备份+审计+热加载+任务历史、令牌一次性/伪造/计划漂移/并发单飞 409、写失败与 reload
+  失败自动回滚、真实基线 24 站点逐字节 round-trip、聚合 6 组合、Quota 对齐、API admin+CSRF。
+
 ## v0.270.3 (2026-12-06)
 
 ### Added

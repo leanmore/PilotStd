@@ -15,6 +15,18 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-06 增量（能力书回写 P0，v0.271.0）**：新增 **4 个测试文件 / 94 例**——
+> `tests/test_capability_book_apply.py`（31 例：文件型维护 op 注册/不注册 lifespan、dry-run
+> 只读与 diff、apply 文件备份+域审计+热加载+任务历史、令牌一次性/伪造/计划漂移/单飞 409、
+> 写失败与 reload 失败自动回滚、API admin+CSRF+新响应字段）、
+> `tests/test_capability_book_writer.py`（15 例：真实基线 24 站点逐字节 round-trip/注释顺序/
+> 头标记幂等/原子写失败不留 `.tmp`/备份逐字节恢复/ruamel lazy import 边界）、
+> `tests/test_capability_measurement.py`（34 例：两轮聚合 6 组合/缺失站点不写/两轮顺序与
+> ≥6h 间隔校验/实测 JSON 结构校验/时间字段优先级与文件名兜底）、
+> `tests/test_routing_service_cache.py`（13 例：能力书 mtime 重建与未变不重建、force reload、
+> 重建失败回退旧对象+ERROR、QuotaManager 站点集对齐、并发重建只构建一次、聚合读取方新鲜度、
+> 线程安全配额消费）。均为临时文件 + 隔离 DB，零网络、零生产写入；回归 205 例既有相关套件。
+
 > **2026-12-01 增量（Win B0 热修，v0.249.0）**：新增 **4 个测试文件 / 32 例**——
 > GUI 侧 28 例：`tests/gui/test_theme_follow.py`（21 例：主题键映射/控件构造跟随/显式覆盖/
 > 切换后新控件与旧控件重套/无字面色值）、`tests/gui/test_archive_receipt_ui.py`（4 例：归档三态统计/

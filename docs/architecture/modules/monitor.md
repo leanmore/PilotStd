@@ -21,6 +21,7 @@
 | `data_repair.py` | 数据完整性漂移修复核心（干跑计划 + 单事务应用 + 同事务域审计；0.236.0 从离线脚本抽出） |
 | `data_repair_match.py` | 修复候选匹配（索引/存活公告行唯一候选判定；0.236.0 为守 G-010 从 `data_repair.py` 拆出） |
 | `maintenance_ops.py` | 受控维护操作框架（op 注册表 + 干跑计划令牌 + 单飞锁 + 自动备份 + 审计 + 观测；0.236.0 首批 `data_repair`） |
+| `capability_book_apply.py` | **文件型**维护 op：两轮实测聚合 → 能力书 YAML 受控回写（dry-run diff + 文件备份 + 原子写 + 热加载 + 回滚；0.271.0；写层/输入层拆到 `capability_book_writer.py`/`capability_measurement.py` 守 G-010） |
 | `validity_dirty_cleanup.py` | `standard_validity` 已知损坏模式清洗 op（plan/apply + 域审计 + 幂等；0.267.0） |
 | `db_health.py` | SQLite 体积/留存体检与手动 `VACUUM` 守卫（不进 cron） |
 
@@ -59,6 +60,9 @@
   维护操作」卡片；
 - 完整契约/流程/回滚手册：`docs/architecture/modules/maintenance.md`、
   `docs/ops/2026-11-30-maintenance-ops-runbook.md`。
+- **0.271.0 文件型 op**：`capability_book_apply`（能力书受控回写）只在 `docker/app.py` 的
+  lifespan 注册（失败 logger.error 继续启动、幂等）；框架 DB 备份不适用，op 内做 YAML 文件
+  备份/原子写/热加载/失败回滚；详见 `maintenance.md` v0.271.0 节。
 
 ## 任务可观测性
 

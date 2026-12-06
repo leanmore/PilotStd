@@ -240,7 +240,10 @@ class MaintenancePlanItem(BaseModel):
 
 
 class MaintenanceDryRunResponse(BaseModel):
-    """`POST /api/maintenance/ops/{op_id}/dry-run` 的响应（含一次性 plan_token）。"""
+    """`POST /api/maintenance/ops/{op_id}/dry-run` 的响应（含一次性 plan_token）。
+
+    文件型 op（`mutates_db=false`，如能力书回写）额外返回站点级 diff；DB op 这些字段保持默认。
+    """
 
     op_id: str
     dry_run: bool = True
@@ -254,6 +257,21 @@ class MaintenanceDryRunResponse(BaseModel):
     unresolved_truncated: bool = False
     observed: dict[str, Any] = Field(default_factory=dict)
     duration_ms: int = 0
+    # 文件型 op 专用（能力书回写）：站点/字段 before-after、不稳定站点、缺失站点明细
+    sites_changed: int = 0
+    sites_unchanged: int = 0
+    unstable: list[str] = Field(default_factory=list)
+    missing: list[str] = Field(default_factory=list)
+    unknown: list[str] = Field(default_factory=list)
+    rounds: list[str] = Field(default_factory=list)
+    diff: list[dict[str, Any]] = Field(default_factory=list)
+    diff_truncated: bool = False
+
+
+class MaintenanceDryRunRequest(BaseModel):
+    """dry-run 可选请求体：文件型 op 用它传 `rounds`（DB op 忽略；缺省保持旧行为）。"""
+
+    rounds: list[str] = Field(default_factory=list)
 
 
 class MaintenanceApplyRequest(BaseModel):
@@ -264,7 +282,10 @@ class MaintenanceApplyRequest(BaseModel):
 
 
 class MaintenanceApplyResponse(BaseModel):
-    """`POST /api/maintenance/ops/{op_id}/apply` 的响应（before/after 计数）。"""
+    """`POST /api/maintenance/ops/{op_id}/apply` 的响应（before/after 计数）。
+
+    文件型 op 额外返回 `applied`/`backup_path`/`audit_id`/`reloaded`（框架 DB op 保持默认）。
+    """
 
     op_id: str
     plan_hash: str
@@ -275,6 +296,11 @@ class MaintenanceApplyResponse(BaseModel):
     audit_log_id: int = 0
     backup_file: str = ""
     duration_ms: int = 0
+    # 文件型 op 专用（能力书回写）：是否落盘 / 文件备份路径 / op 域审计 id / 热加载结果
+    applied: bool = False
+    backup_path: str = ""
+    audit_id: int = 0
+    reloaded: bool = False
 
 
 def _http_error(exc: maintenance_ops.MaintenanceError) -> HTTPException:
@@ -306,10 +332,29 @@ def list_maintenance_ops(request: Request):
 # dry-run：只读计划 + 签发令牌；不写库，故不写审计（任务执行历史由框架记录）
 @router.post("/api/maintenance/ops/{op_id}/dry-run", response_model=MaintenanceDryRunResponse)
 @require_role("admin")
-def dry_run_maintenance_op(op_id: str, request: Request, mgr=Depends(get_manager_dep)):
-    """生成维护操作计划并签发一次性 `plan_token`（**仅管理员**，只读）。"""
+def dry_run_maintenance_op(
+    op_id: str,
+    request: Request,
+    body: MaintenanceDryRunRequest | None = None,
+    mgr=Depends(get_manager_dep),
+):
+    """生成维护操作计划并签发一次性 `plan_token`（**仅管理员**，只读）。
+
+    文件型 op（`mutates_db=false`）走 op 自己的只读 dry-run：必须带 `{"rounds":[id1,id2]}`，
+    返回站点/字段 diff；DB op 保持既有框架路径（忽略可选请求体）。
+    """
     try:
-        payload = maintenance_ops.dry_run(op_id, mgr.db.path)
+        op = maintenance_ops.get_op(op_id)
+        if op.mutates_db:
+            payload = maintenance_ops.dry_run(op_id, mgr.db.path)
+        else:
+            from pilotstd.monitor import capability_book_apply
+
+            if op_id != capability_book_apply.OP_ID:
+                raise maintenance_ops.MaintenanceError(
+                    "dry_run_unsupported", 422, f"file op dry-run not wired: {op_id}"
+                )
+            payload = capability_book_apply.dry_run_op(list(body.rounds) if body else [])
     except maintenance_ops.MaintenanceError as exc:
         raise _http_error(exc) from exc
     return MaintenanceDryRunResponse.model_validate(payload)
@@ -328,6 +373,7 @@ def apply_maintenance_op(
 
     必须携带 `dry-run` 返回的 `plan_token`；`confirm` 不为 true 时 422 拒绝。
     令牌过期/已用/计划漂移/单飞锁冲突 → 409；未知 op → 404。
+    文件型 op（`mutates_db=false`）走 op 内 apply：文件备份 + 原子写 + 热加载 + 失败回滚。
     """
     if not body.confirm:
         raise HTTPException(
@@ -341,15 +387,27 @@ def apply_maintenance_op(
     actor_id = audit_actor_id()
     db_path = mgr.db.path
     try:
-        payload = maintenance_ops.apply(
-            op_id,
-            body.plan_token,
-            db_path,
-            backup_fn=lambda: mgr.db.backup(_maintenance_backup_path(db_path, op_id)),
-            user_id=actor_id,
-            audit_resource=f"POST /api/maintenance/ops/{op_id}/apply",
-            audit_extra={"from_ip": client_ip(request)},
-        )
+        op = maintenance_ops.get_op(op_id)
+        if op.mutates_db:
+            payload = maintenance_ops.apply(
+                op_id,
+                body.plan_token,
+                db_path,
+                backup_fn=lambda: mgr.db.backup(_maintenance_backup_path(db_path, op_id)),
+                user_id=actor_id,
+                audit_resource=f"POST /api/maintenance/ops/{op_id}/apply",
+                audit_extra={"from_ip": client_ip(request)},
+            )
+        else:
+            from pilotstd.monitor import capability_book_apply
+
+            if op_id != capability_book_apply.OP_ID:
+                raise maintenance_ops.MaintenanceError("apply_not_supported", 422, f"file op apply not wired: {op_id}")
+            payload = capability_book_apply.apply_op(
+                body.plan_token,
+                user_id=actor_id,
+                from_ip=client_ip(request),
+            )
     except maintenance_ops.MaintenanceError as exc:
         raise _http_error(exc) from exc
     return MaintenanceApplyResponse.model_validate(payload)

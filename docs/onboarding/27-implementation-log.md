@@ -5,6 +5,65 @@
 
 ---
 
+## 2026-12-06 能力书回写 P0（feat(core)，文件型维护 op + 热加载，0.271.0）
+
+> 依据：设计稿 `docs/plans/2026-12-06-capability-book-writeback-design.md`（**本分支未提交该稿**，
+> 实现按主控任务包契约 + `docs/plans/2026-12-06-capability-book-writeback-analysis.md`（同在
+> `docs/capability-book-p0-analysis` 分支）执行）。基线 `origin/main=92a40b74`（能力书两轮实测
+> 基线，VERSION 0.270.3）。lane 独立 worktree `C:\Temp\wt-capbook-p0`、分支
+> `feat/capability-book-writeback-p0`；**未 push、未部署**。
+
+- **文件型 op `capability_book_apply`**（`pilotstd/monitor/capability_book_apply.py`，
+  `mutates_db=false`）：两轮实测 JSON → 聚合 → dry-run diff/plan_token → apply 时重算计划比对
+  `plan_hash` → 文件备份 → ruamel round-trip 原子写回 → 强制热加载 → 域审计
+  `CAPABILITY_BOOK_APPLY`；写盘/reload 失败自动恢复 `.bak` 并返回 5xx。**框架
+  `maintenance_ops.py` 一行未改**：复用其单飞锁/一次性令牌/任务历史原语，文件备份/写回/审计
+  全在 op 内；`docker/api/maintenance.py` 通用端点按 `mutates_db` 分流（dry-run 可选 body
+  `rounds`，响应新增站点级 diff / applied / backup_path / audit_id / reloaded 字段）。
+- **输入/写层拆分**（守 G-010）：`capability_measurement.py` 定义实测 JSON 契约、两轮顺序
+  与 ≥6h 间隔校验、站点级聚合（`aggregate_status` 唯一实现：都 exact→exact 稳定；一 exact
+  一 semi/都 semi→semi 不稳定；任一 miss→miss 不稳定；缺失不写）；`capability_book_writer.py`
+  做 ruamel round-trip（`preserve_quotes/allow_unicode/width=4096/indent(2,4,2)`，基线实测
+  `load→dump` 逐字节一致）、头标记幂等、`.tmp`+`os.replace` 原子写、`copy2` 备份与恢复。
+- **热加载**（`pilotstd/query/routing/service_cache.py`，`router_v2.py` 只再导出守 G-010）：
+  单例缓存键 `(realpath, mtime_ns, size)`；键变锁内重建、未变复用；重建失败保留旧对象 +
+  `logger.error`（同失败键只重试一次）；`QuotaManager` 按站点集对齐（存量保留已用、新站 0、
+  删站清理）；`reload_routing_service(force=True)` 供 op apply 后确定性重建。
+- **注册**：`docker/app.py` lifespan 调 `capability_book_apply.ensure_registered()`（幂等，
+  失败 `logger.error` 后继续启动，不 fail-fast）；不启动 lifespan 的测试仍只有原 3 个 op。
+- **依赖**：`docker/requirements-docker.txt` 锁 `ruamel.yaml>=0.18,<0.19`（Docker-only，
+  op/写层内 lazy import，Win 继续 PyYAML 不打包）；实测输入目录在**数据卷**
+  `data/capability_measurements/`（Docker `/app/data/...`；**不放 config/**），仓库只提交说明文档，
+  生产原始数据不入库。
+- **不自动 apply / 不改路由字段与站点集 / 不改 Win 打包 / 不新增迁移**；手工同步路径
+  （容器内手改 YAML、`scripts/backfill_capabilities.py`）在 08 标停用。
+
+### 验证
+
+- 新增测试：`tests/test_capability_book_apply.py`（31 例：注册/不注册 lifespan、dry-run 只读、
+  apply 备份+审计+热加载+任务历史、令牌一次性/伪造/计划漂移/单飞 409、写失败与 reload 失败
+  自动回滚、API admin+CSRF+新响应字段）；`tests/test_capability_book_writer.py`（15 例：真实
+  基线 24 站点逐字节 round-trip/注释顺序/标记幂等/原子写失败无 `.tmp`/备份逐字节恢复）；
+  `tests/test_capability_measurement.py`（34 例：聚合 6 组合/缺失不写/顺序与 ≥6h 间隔/结构校验/
+  时间字段优先级与文件名兜底）；`tests/test_routing_service_cache.py`（13 例：mtime 重建与
+  未变不重建/force reload/失败回退旧对象+ERROR/Quota 对齐/并发只构建一次/聚合读取方新鲜度）。
+- 回归：维护 op 框架/API、路由 v2/省份、能力书 v3 兼容、G-059/G-060 测试、pending/validity op
+  全绿（205 passed；`test_check_site_capabilities.py::TestNoHeavyImports` 1 例为 Windows 控制台
+  GBK 编码导致的**既有环境失败**，在 pristine `D:\PilotStd` 同样复现，非本批引入）。
+- 门禁：G-010（新模块 ≤400 有效行、`router_v2` 394）、G-011/G-012/G-015/G-048/G-050、
+  i18n（标记行 `# i18n-allow`）、ruff/mypy（本批文件无新增错误）、G-059/G-060 逐字节；
+  `bump_version --check`（VERSION 0.271.0 + CHANGELOG 顶部条目 + `__init__.py` 一致）。
+
+### 残留风险
+
+- 热加载/令牌/单飞锁均为**进程内**状态：单容器部署足够，多副本/多 worker 各进程独立（写回
+  对其它进程下一次 stat 生效；令牌/锁跨进程不生效，框架既有遗留风险，契约不变）。
+- 实测文件由实测 lane 投放（本批不联网取证）；`sample_size` 缺省按 `exact+semi+miss` 推导，
+  若生产实测文件带显式 `sample_size` 以文件为准。
+- 本分支未含设计稿（见上），若主控补设计稿需核对「rounds 语义/响应字段」与本实现假设一致。
+
+---
+
 ## 2026-12-06 周期任务单飞锁（feat(core)，0.270.1 基线，主线整合时统一 bump 0.270.3）
 
 > 依据：生产实证 cron 与 manual 重叠执行（12-04 三轮 149776/149783/149794 交叠；
