@@ -1735,6 +1735,10 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 - `observe_task_run(..., db=...)` 支持显式注入可用连接；手动入口在调度器导入/调用失败时
   同步补一条 `trigger=manual` 的 error 行（不再「返回 started=true 却查不到任何记录」）；
 - cron 行为不回归（`trigger=cron`、counts/summary 同口径，`tests/test_manual_backfill_history.py` 锁定）。
+- **2026-12-06 复核（重要）**：生产最终 `task_execution_history` 中 manual 行**存在**
+  （151827/151841/151852 等），当时“无 manual 行”是读取时机过早/观测未看到后续行；
+  **根因未证实**，本节的缓存/兜底链修复按**防御性保留**，不得当作已证实根因引用
+  （边界见 `docs/onboarding/08-known-boundaries.md` 同条、dossier D-22）。
 
 ### B. 分部族名回填（迁移 v84）
 `GB/T 713-2023`/`GB/T 985-2008` 属多部分体系，生产 `file_index` 无分部分行导致 DB 已知分部
@@ -1758,3 +1762,15 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
 `STANDARD_VALIDITY_DIRTY_CLEANUP` 与 DELETE 同事务、幂等收敛。实现见
 `pilotstd/monitor/validity_dirty_cleanup.py` 与 `docs/architecture/modules/maintenance.md`；
 运行手册 `docs/ops/2026-12-05-name-backfill-ops-runbook.md`。
+
+### D. 失败原因观测（2026-12-06，v0.270.2 修复）
+生产 12 条空名中 **id=536 `" 19001-2020"`**（前导空格、代号缺失）经 `parse_std_number` 返回
+`None` ⇒ 回填 outcome `unparsable` ⇒ `failed=1`；旧任务模板在 `status=error` 时覆盖业务摘要，
+导致历史只显示“执行异常：-”，没有失败原因。修复：
+- stats 新增 `failed_reasons`（unparsable/parse_failed/query_failed 计数）；
+- 任务摘要追加 i18n `task_run.summary.name_backfill_failed_reasons`（如 `unparsable=1`）；
+- `task_status._record`：`status=error` 且 **有 error_msg（异常）** 时仍用标准错误模板；
+  error 且无 error_msg（纯计数失败）时保留业务摘要，避免观测缺口；
+- 不可解析行同时 logger.warning 带标准号；守护：`tests/unit/core/test_validity_name_backfill.py`
+  新增 `test_summary_includes_failed_reasons`。
+- 2026-12-06 apply 脏数据清洗后 id=536 已删除，该 `failed=1` 随之消失。

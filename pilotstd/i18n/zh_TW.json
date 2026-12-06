@@ -817,6 +817,7 @@
   "task_run.summary.error": "執行異常：{detail}",
   "task_run.summary.name_backfill": "處理 {processed} 條：補名 {found} / 無名稱 {missing} / 失敗 {failed} / 剩餘 {remaining}",
   "task_run.summary.name_backfill_reasons": "；分部候選未命中 {index_missing_part}（index_missing_part）/ 族名無法推導 {sub_part_name_unresolvable}（sub_part_name_unresolvable）",
+  "task_run.summary.name_backfill_failed_reasons": "；失敗原因 {reasons}",
   "task_hint_failed": "看明細裡的原因，必要時重試",
   "task_hint_cancelled": "已放棄，需要的話重新執行",
   "task_detail_summary": "{business} · {status} · {result} · {time}",

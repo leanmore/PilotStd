@@ -14,6 +14,9 @@ from typing import Any
 import pytest
 
 from pilotstd.core.validity_name_backfill import (
+    _apply_row_outcome,
+    _new_stats,
+    _summary_text,
     backfill_missing_names,
     record_task_outcome,
     run_scheduled_backfill,
@@ -356,6 +359,18 @@ def test_record_task_outcome_maps_counts_and_summary(monkeypatch: pytest.MonkeyP
     assert captured["processed"] == captured["succeeded"] + captured["failed"] + captured["skipped"]
     assert captured["summary"] == "处理 50 条：补名 3 / 无名称 45 / 失败 2 / 剩余 364"
     assert "skip" not in captured
+
+
+def test_summary_includes_failed_reasons() -> None:
+    """生产故障观测缺口：failed>0 时摘要必须带失败原因（如 unparsable）。"""
+    stats = _new_stats(False, [])
+    _apply_row_outcome(stats, [], " 19001-2020", "unparsable", "")
+    assert stats["failed"] == 1
+    assert stats["failed_reasons"] == {"unparsable": 1}
+    stats["remaining"] = 9
+    text = _summary_text(stats)
+    assert "失败原因" in text
+    assert "unparsable=1" in text
 
 
 def test_record_task_outcome_zero_found_is_conserved(monkeypatch: pytest.MonkeyPatch) -> None:

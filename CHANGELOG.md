@@ -1,4 +1,21 @@
 # CHANGELOG
+## v0.270.2 (2026-12-06)
+
+### Fixed
+- **名称回填失败原因可观测**：`failed_reasons`（`unparsable`/`parse_failed`/`query_failed`）进任务摘要；
+  `status=error` 且**有 error_msg** 时仍用标准错误模板，error 且无 error_msg（纯计数失败）时保留业务摘要；
+  不可解析行 warning 带标准号。修复生产 12 条空名中 `id=536 " 19001-2020"` 每轮 `failed=1` 但 history
+  没有失败原因的观测缺口；新增测试。
+- **v0.267 manual 历史根因复核**：最终历史中 manual 行实际存在（151827/151841/151852），此前“无 manual 行”
+  为读取时机问题；**根因未证实**，缓存/兜底链修复按防御性保留，08/26/core 同批标注。
+
+### Changed
+- **生产脏数据清洗 apply**（已签字）：`standard_validity` 删除 3 条脏行，1196→1193；自动备份
+  `/app/data/backups/pilotstd_maintenance_standard_validity_dirty_cleanup_20261206_093735.bak`，
+  audit_log_id=12668；复验 planned_deletes=0、三 id 查无。
+- **NAS 恢复验证报告**：名称回填逐轮序列、remain 口径（全表空名，不含 skipped；并发重叠时 filled 不可
+  直接与 remain 相减）、GB/T 713.7 / D-03 / T-01 / T-02 观察项。
+
 ## v0.270.1 (2026-12-05)
 
 ### Added
