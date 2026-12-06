@@ -13,30 +13,30 @@
 
 | 站点 | 分类 | 查询模式 | 支持体系 | 下载 | 替代补查 | 认证 | 限流 | 批量 | 超时 | 可靠性 | 测量状态 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| hbba | 综合 / 国内综合 | 号+聚合 | 行业标准 | 是 | 是 | none | 0.5/800/400/900 | 50 | 15s | unknown | unknown |
-| api_webstore | 特色 / 按标准类型区分 | 号+聚合 | API | 否 | 否 | token | 0.5/300/50/1 | 50 | 20s | medium | unknown |
-| asme | 特色 / 按标准类型区分 | 号+聚合 | ASME | 否 | 否 | none | 0.5/300/50/1 | 50 | 20s | medium | unknown |
-| ahbz | 综合 / 国内综合 | 号+聚合 | GB / DB | 是 | 否 | none | 0.5/800/200/300 | 50 | 15s | unknown | unknown |
-| gongbiaoku | 综合 / 国内综合 | 号+聚合 | —（未声明） | unknown | 否 | none | 0.5/500/50/600 | 50 | 15s | medium | unknown |
-| njbz365 | 综合 / 全综合 | 号+名+聚合 | —（未声明） | 是 | 是 | cookie+token | 3.0/800/200/600 | 20 | 30s | unknown | unknown |
-| std_gov | 特色 / 按标准类型区分 | 号+聚合 | GB | 是 | 否 | none | 0.3/800/400/300 | 100 | 15s | unknown | unknown |
-| csres | 特色 / 按标准类型区分 | 号+聚合 | GB | 是 | 是 | none | 2.0/200/50/600 | 10 | 15s | unknown | unknown |
-| cssn | 特色 / 按标准类型区分 | 号+聚合 | GB | unknown | 否 | none | 0.3/1000/100/1 | 80 | 15s | unknown | unknown |
-| jjg | 特色 / 按标准类型区分 | 号+聚合 | JJG / JJF | unknown | 否 | none | 0.3/1000/100/1 | 80 | 15s | unknown | unknown |
-| dbba | 特色 / 按标准类型区分 | 号+聚合 | DB | 否 | 否 | none | 0.5/800/200/600 | 50 | 15s | unknown | unknown |
-| ttbz | 特色 / 按标准类型区分 | 号+聚合 | T/ | unknown | 否 | cookie | 0.5/400/100/1 | 50 | 15s | unknown | unknown |
-| cqis | 特色 / 按标准类型区分 | 号+聚合 | DB | 否 | 否 | none | 0.5/500/50/1 | 50 | 15s | medium | unknown |
-| iso_gov | 特色 / 按标准类型区分 | 号+聚合 | ISO / IEC / IEEE | 是 | 否 | none | 0.5/800/200/600 | 50 | 15s | unknown | unknown |
-| miit | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/300/50/2 | 50 | 15s | unknown | unknown |
-| jtst | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/500/50/2 | 50 | 15s | unknown | unknown |
-| mee | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/500/50/2 | 50 | 15s | unknown | unknown |
-| nrsis | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/300/30/3 | 50 | 15s | unknown | unknown |
-| sppt | 特色 / 按领域区分 | 号+聚合 | GB | unknown | 否 | none | 0.5/500/50/2 | 50 | 15s | unknown | unknown |
-| sppt_local | 特色 / 按领域区分 | 号+聚合 | DB | unknown | 否 | none | 0.5/300/30/3 | 50 | 15s | unknown | unknown |
-| tdpress | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/500/50/1 | 50 | 15s | unknown | unknown |
-| ncha | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/500/50/1 | 50 | 15s | unknown | unknown |
-| energy | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/100/30/2 | 50 | 15s | unknown | unknown |
-| ccsn | 特色 / 按领域区分 | 号+聚合 | CECS | unknown | 否 | none | 1.0/500/50/3 | 15 | 15s | unknown | unknown |
+| hbba | 综合 / 国内综合 | 号+聚合 | 行业标准 | 是 | 是 | none | 0.5/800/400/900 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| api_webstore | 特色 / 按标准类型区分 | 号+聚合 | API | 否 | 否 | token | 0.5/300/50/1 | 50 | 20s | medium | measured @2026-12-06 (n=8) |
+| asme | 特色 / 按标准类型区分 | 号+聚合 | ASME | 否 | 否 | none | 0.5/300/50/1 | 50 | 20s | medium | measured @2026-12-06 (n=8) |
+| ahbz | 综合 / 国内综合 | 号+聚合 | GB / DB | 是 | 否 | none | 0.5/800/200/300 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| gongbiaoku | 综合 / 国内综合 | 号+聚合 | —（未声明） | unknown | 否 | none | 0.5/500/50/600 | 50 | 15s | medium | measured @2026-12-06 (n=8) |
+| njbz365 | 综合 / 全综合 | 号+名+聚合 | —（未声明） | 是 | 是 | cookie+token | 3.0/800/200/600 | 20 | 30s | unknown | measured @2026-12-06 (n=8) |
+| std_gov | 特色 / 按标准类型区分 | 号+聚合 | GB | 是 | 否 | none | 0.3/800/400/300 | 100 | 15s | unknown | measured @2026-12-06 (n=8) |
+| csres | 特色 / 按标准类型区分 | 号+聚合 | GB | 是 | 是 | none | 2.0/200/50/600 | 10 | 15s | unknown | measured @2026-12-06 (n=8) |
+| cssn | 特色 / 按标准类型区分 | 号+聚合 | GB | unknown | 否 | none | 0.3/1000/100/1 | 80 | 15s | unknown | measured @2026-12-06 (n=8) |
+| jjg | 特色 / 按标准类型区分 | 号+聚合 | JJG / JJF | unknown | 否 | none | 0.3/1000/100/1 | 80 | 15s | unknown | measured @2026-12-06 (n=8) |
+| dbba | 特色 / 按标准类型区分 | 号+聚合 | DB | 否 | 否 | none | 0.5/800/200/600 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| ttbz | 特色 / 按标准类型区分 | 号+聚合 | T/ | unknown | 否 | cookie | 0.5/400/100/1 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| cqis | 特色 / 按标准类型区分 | 号+聚合 | DB | 否 | 否 | none | 0.5/500/50/1 | 50 | 15s | medium | measured @2026-12-06 (n=8) |
+| iso_gov | 特色 / 按标准类型区分 | 号+聚合 | ISO / IEC / IEEE | 是 | 否 | none | 0.5/800/200/600 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| miit | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/300/50/2 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| jtst | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/500/50/2 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| mee | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/500/50/2 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| nrsis | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/300/30/3 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| sppt | 特色 / 按领域区分 | 号+聚合 | GB | unknown | 否 | none | 0.5/500/50/2 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| sppt_local | 特色 / 按领域区分 | 号+聚合 | DB | unknown | 否 | none | 0.5/300/30/3 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| tdpress | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/500/50/1 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| ncha | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/500/50/1 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| energy | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/100/30/2 | 50 | 15s | unknown | measured @2026-12-06 (n=8) |
+| ccsn | 特色 / 按领域区分 | 号+聚合 | CECS | unknown | 否 | none | 1.0/500/50/3 | 15 | 15s | unknown | measured @2026-12-06 (n=8) |
 
 ## 统计与口径
 
@@ -46,7 +46,7 @@
 - 下载出口：openstd_download（仅 GB 家族 → openstd；按标准号判定，与来源站无关）。
 - `anti_crawl=unknown`：**21**/24（代码可见的前置门槛只有 session/token/cookie 三类，其余站点未实测）。
 - `concurrency=unknown`：**24**/24（站点级并发未建模；聚合并发由 `query.aggregate.max_concurrency` 全局控制）。
-- `measurement_status=unknown`：**24**/24（命中率/样本量均未实测，`historical_hit_rate` 全为 0.0）。
+- `measurement_status=unknown`：**0**/24（命中率/样本量均未实测，`historical_hit_rate` 全为 0.0）。
 - 支持替代补查（`supports_replaces_detail=true`，逐站等于 `BaseAdapter` 类属性）：**3** 站（hbba, njbz365, csres）。
 - **名称检索能力 vs 路由可达**：适配器接受名称/关键词输入的有 18 站（hbba, api_webstore, gongbiaoku, njbz365, std_gov, csres, cssn, jjg, dbba, jtst, mee, nrsis, sppt, sppt_local, tdpress, ncha, energy, ccsn），但 v2 路由仅“全综合”站（`query_modes.name=true`）可达：njbz365；其余 **17** 站属于「能力存在但名称查询不可达」，是能力书 v3 暴露的路由缺口（聚合关键词查询另见下条）。
 - 聚合关键词白名单（`query.aggregate.keyword_sites` 默认值）：std_gov, csres, cssn, dbba, gongbiaoku, ahbz；号码查询的聚合候选走 v2 路由链。

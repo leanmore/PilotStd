@@ -1556,3 +1556,24 @@ remaining 都=9，而实际空名只从 12→9。
 - **守护**：`tests/test_check_gate_ast_only.py`（18 例）+ `tests/test_gate_ast_refactors.py`
   （14 例：真库 oracle 等价 + 硬阻断 `pilotstd`/`docker` import 的子进程仍 exit 0）。
 - 规则全文与例外审批：`docs/governance/gates.md`「门禁依赖边界（G-062 硬规则）」。
+
+## config/ 挂载卷边界（2026-12-06）
+
+**发版部署不会更新 `./config` 下的任何文件**；能力书回填要生效，必须动 NAS 上的挂载卷。
+新版本只解决 Win 端（能力书打进 exe）；两者不能互相替代。
+
+- `./config:/app/config` 是挂载卷（`docker-compose.yml`），镜像内 `config/` 被宿主目录遮蔽；
+- entrypoint 只在文件缺失时播种（`docker/entrypoint.sh`：`[ ! -f /app/config/site_capabilities.yaml ]`，
+  注释“不覆盖用户已修改的”），已有文件永不更新；
+- 镜像只放 defaults（`docker/Dockerfile`：`COPY config/site_capabilities.yaml /app/config-defaults/`），
+  只服务全新部署；
+- 运行时读挂载路径：`aggregate_factory.py:39`、`router_v2.py:503` → `/app/config/site_capabilities.yaml`；
+- Win 读 `_MEIPASS`，exe 同级优先（`aggregate_factory._frozen_capabilities_candidates()`），
+  需换 exe 或用户手动放同级文件；
+- 影响 `config/` 下所有文件：`site_capabilities.yaml`（只作 defaults）、`config.json`（运行时配置，仅卷里有）、
+  `docker_creds.json`（凭证，仓库仅占位）——发版均不更新。
+
+**能力书回填生效流程**：两轮实测判据 → 聚合规则（保留 round1/round2，标 unstable）→ 生成 YAML →
+本地 G-059/G-060 校验 → 提交 PR → **备份 NAS 卷文件（记录 sha256 前后值）→ 覆盖 → 重启容器** →
+验证 `measurement_status/measured_at` 更新 + 抽样 2 条查询选站行为未变。回滚恢复 `.bak` + 重启即可，
+不需要回镜像；反过来说，发版但不同步 NAS 时生产不会生效（最常见误判）。

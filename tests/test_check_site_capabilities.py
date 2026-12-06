@@ -238,6 +238,7 @@ class TestMeasurementConsistency:
         status = _site(data, "std_gov")["status"]
         status["measurement_status"] = "measured"
         status["sample_size"] = 8
+        status["measured_at"] = None
         errors = _validate(data)
         assert any("measured_at 为空" in e for e in errors), errors
 
