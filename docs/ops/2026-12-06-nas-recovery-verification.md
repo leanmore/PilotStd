@@ -1,7 +1,7 @@
 # NAS 恢复后验证：名称回填序列 / 观察项 / 脏数据 dry-run（2026-12-06）
 
 > 环境：生产 `v0.270.1`（health version `031d49e0`，`schema_version=84`，status ok）。
-> 只读验证；未触发生产写操作（apply 待主控签字）。
+> 任务 3/6 为只读；任务 4 已获主控签字后执行 apply（备份 + 审计 + 单事务）；代码修复未 push。
 
 ## 一、名称回填逐轮时间序列（自 v0.262 部署起）
 
@@ -38,7 +38,7 @@
 - 结论：364 → **12** 已完成；12 条为长期 `failed=1`（每轮 1 条失败、11 skipped），**未再下降**；
 - **勘误**：此前“manual 触发未落 task_execution_history”的结论不成立——最终历史中 manual 行存在
   （如 151827/151841/151852），当时是读取时机过早/未看到后续行；v0.267 的防御性修复仍保留，但根因证据降级。
-- 当前空名：12/1196；pending 421；近 24h notification_log 无记录（`[]`）。
+- 当前空名：**6/1193**（apply 前 12/1196）；pending 421；近 24h notification_log 无记录（`[]`）。
 
 ## 二、观察项
 
@@ -66,16 +66,45 @@
 - 最新 auto run（12-01）stage_metrics 完整（全 0 计数）；
 - 结论：stage_metrics 生产覆盖**已观察**；auto 入口最近一次为空输入，未观察到非空 auto 阶段数据。
 
-## 三、脏数据清洗 fresh dry-run（未 apply）
+## 三、脏数据清洗 apply（2026-12-06 09:37，已签字执行）
 
-- op：`standard_validity_dirty_cleanup`；`dry_run=true`；
-- `plan_hash=0019cc20364394396ffac3cf4432c4a01f1e625d783d9d5c34e4309920e57662`；
-- counts：`planned_deletes=3`、`scanned=1196`、`clean=1193`、`dirty_whitespace=1`、`dirty_word_prefix=2`；
-- 生产 fresh 引用计数：`favorite_downloads` / `announcement_record` / `file_index` 的 standard_validity.id=536/1626/1627 引用均为 **0**（三表无 validity FK 列；按标准号字符串也为 0）；
-- 三行确认：536=`" 19001-2020"`、1626=`WORD 3503-2017`、1627=`WORD 3543-2017`；
-- **待主控签字后 apply**：备份 + 审计 + 单事务删除；本次未 apply。
+- 重新 dry-run：`plan_hash=0019cc20364394396ffac3cf4432c4a01f1e625d783d9d5c34e4309920e57662`（与批准值一致）；
+  `planned_deletes=3`、`scanned=1196`、`clean=1193`；token 有效 600s；
+- apply：`applied_rows=3`、`already_clean=false`、`duration_ms=1343`；
+  - **backup_file**：`/app/data/backups/pilotstd_maintenance_standard_validity_dirty_cleanup_20261206_093735.bak`
+  - **audit_log_id**：`12668`
+- apply 后复验：
+  - 再次 dry-run：`planned_deletes=0`、`scanned=1193`、`clean=1193`（幂等收敛）；
+  - `standard_validity` 总数 1196→**1193**；id 536/1626/1627 查询 **0 行**；
+  - 空名行 12→**6**（3 条脏数据被删；另 3 条此前已由回填补到名称）。
 
-## 四、未验证项
+## 四、名称回填 1 条失败：根因与修复
+
+- 失败行是 **id=536 `" 19001-2020"`**（前导空格、代号缺失）：`parse_std_number` 返回 `None`
+  ⇒ outcome `unparsable` ⇒ `failed=1`；**不是异常，没有异常栈**；
+- 旧任务状态为 `error` 是因为 `derive_status(failed>0, succeeded=0)` 判 error，且
+  `task_status._record` 在 error 时用标准错误模板覆盖业务摘要 ⇒ 历史只剩“执行异常：-”；
+  这就是观测缺口，不是另一个异常；
+- 修复（本地分支 `fix/backfill-failure-reason`，未 push）：
+  - stats 新增 `failed_reasons`；任务摘要追加失败原因（如 `unparsable=1`）；
+  - error 且**有 error_msg** 时仍用标准错误模板；error 且**无 error_msg**（纯计数失败）保留业务摘要；
+  - 不可解析行 logger.warning 带标准号；新增测试；
+- apply 后 id=536 已删除，该 `failed=1` 应消失。
+
+## 五、时间序列 `remaining` 口径与不自洽解释
+
+- `remaining` = **当前 `standard_validity` 全表空名行数**
+  （`SELECT COUNT(*) ... WHERE COALESCE(std_name,'')=''`），不是“本批剩余”，也**不含 skipped**；
+- `filled` = 本轮 `found`（含分部族名写入）。二者本应满足
+  `remaining_new = remaining_old - filled`，仅当**没有并发写名/无重复处理**；
+- 20:04/20:07/20:09 三轮**重叠执行**：149776 运行 12:04:37–12:09:41，
+  149783 起 12:07:23、止 12:12:14，149794 起 12:09:57、止 12:15:09；
+  后两轮会重复找到前一轮已写入的名称，`filled` 仍计数，但空名不再下降 ⇒
+  20:07 `filled=48` 而 remain 只降 24，20:09 `filled=47` 降 26；
+- 结论：口径可复核，但**并发回填时 filled 与 remaining 不可直接相减**；
+  建议后续给名称回填补全局单飞（cron/manual 共用一把锁）。
+
+## 六、未验证项
 - GB/T 713.7-2023 文件是否在盘（索引缺失，未做文件系统扫描）；
 - 12 条持续 `failed=1` 的具体失败行与异常文本（历史 summary 无 error_message，需专门抓取/复现）；
 - T-02 非空 auto run 阶段数据；

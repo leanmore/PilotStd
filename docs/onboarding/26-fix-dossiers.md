@@ -943,6 +943,10 @@ PRAGMA 失败）、`tests/unit/core/test_validity_name_backfill_rotation.py`（1
 
 ## D-22 手动触发名称回填不落任务历史（v0.267.0，2026-12-05）
 
+> **2026-12-06 复核（重要）**：生产最终历史中 manual 行**存在**（151827/151841/151852 等），
+> 当时查不到是读取时机过早/观测未覆盖后续行；**根因未证实**。本 dossier 的缓存/兜底链修复
+> 按**防御性保留**，不得再作为“已证实根因”引用；边界见 `08-known-boundaries.md` 同条。
+
 **来源**：生产 v0.266.0（schema 83）12-05 06:44 本地快照——触发前
 `task_execution_history` 最大 id=151500（cron partial）；06:40:21 起 4 次
 `POST /api/validity/name-backfill/run` 均返回 `{"started": true}`，06:40–06:52 空名计数

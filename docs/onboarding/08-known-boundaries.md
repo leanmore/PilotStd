@@ -45,7 +45,7 @@
 | 34 | **有效性变更明细缺标准名称**（`standard_validity` 无名称列；`_std_name` 只查公告表；L2 查询名被丢弃） | 已修复（2026-12-02，v0.254.0，迁移 v82） | 名称回退链 announcement → file_index → download_queue → standards → 本轮 L2；全空展示"（名称未获取）"；`standard_validity.std_name` 增列并四源保守回填（只填空不覆盖）；`check_standard()` L1/L2/L3 回传名称，`update_status()` 补写 |
 | 35 | **名称回填队头饥饿**（`validity_name_backfill` 连续三轮 `processed=50, succeeded=0, skipped=50`；同一批查不到名称的行每轮重复处理，364 条空名行永远轮不到） | 已修复（2026-12-03，v0.261.0，迁移 v83） | `standard_validity` 增 `name_backfill_attempted_at`；两阶段轮转（未尝试优先 → attempted_at 最久优先重试），每条尝试都推进；任务历史严格守恒口径 + 新摘要格式。见第 35 条详述 |
 | 36 | **名称回填 found=0 / `missing=50`**（v0.261.0 轮转已生效、每轮换批，但连续多轮补名 0；364 条空名不降） | 已修复（2026-12-04，v0.262.0） | 根因是 L2 入参编码：传去斜杠 `code`（`GBT`）+ 6 元组 ⇒ 检索词 `GBT 5293-1999` 匹配不到 `GB/T 5293-1999`。抽 `build_l2_query_item()`（`raw_code` 优先 + 7 元组），回填与 `_check_l2` 共用；**新增运维即时触发 API**。见第 36 条详述 |
-| 37 | **手动触发名称回填「跑了但历史无 manual 行」**（v0.266.0 部署后 4 次触发均 `started=true`、空名下降，但 `task_execution_history` 无 manual 行） | 已修复（2026-12-05，v0.267.0） | 写库失败兜底链：Database 缓存 → 独立连接直写 → 补偿 spool + ERROR（不再静默吞异常）；手动入口导入/调用失败也补 manual error 行。见下文「手动触发任务历史边界」 |
+| 37 | **手动触发名称回填「跑了但历史无 manual 行」**（v0.266.0 部署后 4 次触发均 `started=true`、空名下降，但 `task_execution_history` 无 manual 行） | **防御性保留（2026-12-06 复核：manual 行实际存在，根因未证实；不是已修缺陷）** | 写库失败兜底链：Database 缓存 → 独立连接直写 → 补偿 spool + ERROR（不再静默吞异常）；手动入口导入/调用失败也补 manual error 行。见下文「手动触发任务历史边界」 |
 | 38 | **分部系列名称语义**（`GB/T 713-2023` 等基号查不到名称；禁止把 `GB/T 713.1` 的「第1部分…」名称写到基号行） | 已收口（2026-12-05，v0.267.0，迁移 v84） | 只允许有界 `.1` 语义候选 + 族名剥离 + `std_name_source='sub_part_inferred'` 标记；推不出族名不写并记 `sub_part_name_unresolvable`/`index_missing_part`。见下文「分部族名回填边界」 |
 | 39 | **`standard_validity` 3 条无意义脏记录**（`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`） | 已提供受控清洗 op（2026-12-05，v0.267.0）；**dry-run 待用户批准，未 apply** | `standard_validity_dirty_cleanup` 维护 op：plan 列 `id/原值/模式/动作`，apply 只删计划行 + 自动备份 + 审计 + 单事务；不猜标准号。见维护操作模块文档与运行手册 |
 
@@ -1405,6 +1405,10 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
   `site_config` 画像（不是实测 QPS），`timeout_seconds` 是代码中的请求超时（不是实测 P90）。
 
 ## 手动触发任务历史边界（2026-12-05，v0.267.0）
+
+> **2026-12-06 复核（重要）**：生产最终 `task_execution_history` 中 manual 行**存在**
+> （151827/151841/151852 等）；当时“没有 manual 行”是读取时机过早/未看到后续行，
+> **根因未证实**。下述缓存/兜底链修复按**防御性保留**，不得当作已证实根因引用。
 
 **生产实证（证据等级中高）**：v0.266.0 部署后 4 次 `POST /api/validity/name-backfill/run` 均
 `started=true`，空名 29→16→13→12，但 `task_execution_history` 的 `validity_name_backfill`
