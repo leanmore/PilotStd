@@ -180,10 +180,14 @@ def _start_all_schedulers(_cron_mgr) -> None:
     _progress_reporter = TaskProgressReporter(
         send_event=lambda event, data: _cron_mgr.notification_mgr.send_event(event, data),
         task_rows=lambda: (
-            _cron_mgr.task_queue.get_all(status_filter="running") if getattr(_cron_mgr, "task_queue", None) else []
+            _cron_mgr.task_queue.get_all(status_filter="running")
+            if getattr(_cron_mgr, "task_queue", None)
+            else []
         ),
         pipeline_rows=lambda: (
-            _cron_mgr.pipeline_store.list_running() if getattr(_cron_mgr, "pipeline_store", None) else []
+            _cron_mgr.pipeline_store.list_running()
+            if getattr(_cron_mgr, "pipeline_store", None)
+            else []
         ),
         interval_seconds=_progress_interval * 60,
     )
