@@ -13,7 +13,7 @@ apply 路径以「写库 + `Database.backup()`」为前提（`mutates_db=False` 
 执行契约（设计稿 P0）
 --------------------
 - **输入**：`rounds=[id1,id2]`，两个实测 JSON 标识，限定
-  `<config_dir>/capability_measurements/<run_id>.json`；两轮顺序/间隔（≥6h）/结构校验见
+  `<data_dir>/capability_measurements/<run_id>.json`；两轮顺序/间隔（≥6h）/结构校验见
   `capability_measurement.py`；
 - **聚合**：两轮都 exact → exact/稳定；一 exact 一 semi（或都 semi）→ semi/不稳定；
   任一 miss → miss/不稳定；任一缺失该站 → **不写该站**；只写 `status.*` 测量字段

@@ -36,7 +36,7 @@ from pilotstd.core.audit import get_db_path
 from pilotstd.core.db import Database
 from pilotstd.monitor import capability_book_apply as op
 from pilotstd.monitor import capability_book_writer as writer
-from pilotstd.monitor import maintenance_ops
+from pilotstd.monitor import capability_measurement, maintenance_ops
 from pilotstd.query.routing import service_cache
 
 ORIGINAL_OPS = {"data_repair", "pending_resolve_local", "standard_validity_dirty_cleanup"}
@@ -81,9 +81,9 @@ sites:
 """
 
 
-def _write_measurements(config_dir: Path) -> None:
+def _write_measurements(data_dir: Path) -> None:
     """写两轮实测：alpha 变 semi/不稳定、gamma 不变、beta 只在一轮、delta 不在能力书。"""
-    directory = config_dir / "capability_measurements"
+    directory = data_dir / "capability_measurements"
     directory.mkdir(parents=True, exist_ok=True)
     round1 = {
         "run_id": "round-a",
@@ -127,7 +127,10 @@ def book(tmp_path: Path, monkeypatch) -> Path:
     config_dir.mkdir()
     yaml_path = config_dir / "site_capabilities.yaml"
     yaml_path.write_text(FIXTURE_YAML, encoding="utf-8", newline="")
-    _write_measurements(config_dir)
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    monkeypatch.setattr(capability_measurement, "get_data_dir", lambda: str(data_dir))
+    _write_measurements(data_dir)
     monkeypatch.setattr(op, "_resolve_yaml_path", lambda path=None: str(yaml_path))
     return yaml_path
 
@@ -219,7 +222,7 @@ class TestDryRun:
         yaml_mtime = registered.stat().st_mtime_ns
         measurements_before = {
             path.name: (path.read_bytes(), path.stat().st_mtime_ns)
-            for path in (config_dir / "capability_measurements").glob("*.json")
+            for path in (config_dir.parent / "data" / "capability_measurements").glob("*.json")
         }
         result = op.dry_run_op(_round_ids())
         assert result["op_id"] == op.OP_ID
@@ -242,7 +245,7 @@ class TestDryRun:
         # 只读：YAML/实测文件逐字节与 mtime 均不变
         assert registered.read_bytes() == yaml_before
         assert registered.stat().st_mtime_ns == yaml_mtime
-        for path in (config_dir / "capability_measurements").glob("*.json"):
+        for path in (config_dir.parent / "data" / "capability_measurements").glob("*.json"):
             data, mtime = measurements_before[path.name]
             assert path.read_bytes() == data
             assert path.stat().st_mtime_ns == mtime
@@ -269,7 +272,7 @@ class TestDryRun:
         assert error.status_code == 422
 
     def test_dry_run_interval_too_short(self, registered: Path) -> None:
-        measurements = registered.parent / "capability_measurements"
+        measurements = registered.parent.parent / "data" / "capability_measurements"
         payload = json.loads((measurements / "round-b.json").read_text(encoding="utf-8"))
         payload["finished_at"] = "2026-12-05T07:00:00+00:00"  # 距 r1 仅 1h
         (measurements / "round-b.json").write_text(json.dumps(payload), encoding="utf-8")
@@ -374,7 +377,7 @@ class TestApply:
     def test_apply_plan_stale_after_measurement_changed(self, registered: Path) -> None:
         original = registered.read_bytes()
         token = op.dry_run_op(_round_ids())["plan_token"]
-        measurements = registered.parent / "capability_measurements"
+        measurements = registered.parent.parent / "data" / "capability_measurements"
         payload = json.loads((measurements / "round-b.json").read_text(encoding="utf-8"))
         payload["sites"]["alpha"] = {"exact": 0, "semi": 0, "miss": 1}
         (measurements / "round-b.json").write_text(json.dumps(payload), encoding="utf-8")
@@ -548,6 +551,32 @@ class TestApi:
         _login(client)
         response = client.post("/api/maintenance/ops/capability_book_apply/dry-run", json={"rounds": _round_ids()})
         assert response.status_code == 403
+
+    def test_unknown_file_op_rejected_422(self, client: TestClient) -> None:
+        """未知的 `mutates_db=false` op 必须显式 422，不得静默走 DB/文件路径。"""
+        dummy = maintenance_ops.MaintenanceOp(
+            op_id="dummy_file_op",
+            risk_level=maintenance_ops.RISK_LOW,
+            mutates_db=False,
+            backup_required=False,
+            dry_run_supported=True,
+            timeout_seconds=30,
+        )
+        maintenance_ops.register_op(dummy)
+        try:
+            _login(client)
+            _csrf(client)
+            dry = client.post("/api/maintenance/ops/dummy_file_op/dry-run", json={"rounds": []})
+            assert dry.status_code == 422
+            assert dry.json()["detail"]["code"] == "dry_run_unsupported"
+            applied = client.post(
+                "/api/maintenance/ops/dummy_file_op/apply",
+                json={"plan_token": "x", "confirm": True},
+            )
+            assert applied.status_code == 422
+            assert applied.json()["detail"]["code"] == "apply_not_supported"
+        finally:
+            maintenance_ops.unregister_op("dummy_file_op")
 
     def test_unknown_op_404(self, client: TestClient) -> None:
         _login(client)

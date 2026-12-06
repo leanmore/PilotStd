@@ -161,15 +161,15 @@
 `apply_op`），DB op 路径不变。
 
 **契约字段**：`op_id=capability_book_apply`、`mutates_db=false`（写文件）、
-`backup_required=false`（框架 DB 备份不适用，op 内做文件备份）、`dry_run_supported=true`、
-`risk_level=medium`、`timeout_seconds=300`、
+`backup_required=false`（**文件型 op 不触发 DB 备份**；op 内做 YAML 文件备份）、
+`dry_run_supported=true`、`risk_level=medium`、`timeout_seconds=300`、
 `categories=("measurement_round1","measurement_round2","measurement_aggregate")`。
 
 **输入契约（`rounds`）**：`rounds=[id1, id2]` = 两个实测 JSON 标识，限定
-`<config_dir>/capability_measurements/<run_id>.json`（`<config_dir>` = 能力书所在目录，
-Docker 为 `/app/config/`）。文件结构/时间字段/两轮顺序与 ≥6h 间隔校验见
-`pilotstd/monitor/capability_measurement.py` 模块文档与
-`config/capability_measurements/README.md`；仓库不提交生产原始数据。
+`<data_dir>/capability_measurements/<run_id>.json`（`<data_dir>` = 数据卷，Docker 为 `/app/data`；
+**不放 `config/`**：config 是权威配置/人工可改，实测 JSON 是运行时数据）。文件结构/时间字段/
+两轮顺序与 ≥6h 间隔校验见 `pilotstd/monitor/capability_measurement.py` 模块文档与
+`docs/ops/capability-measurements.md`；仓库不提交生产原始数据。
 
 **聚合规则（唯一实现 `aggregate_status`）**：两轮都 exact → exact/稳定；一 exact 一 semi
 （或都 semi）→ semi/不稳定；任一 miss → miss/不稳定；任一轮缺失该站 → **不写该站**。

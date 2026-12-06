@@ -1,12 +1,13 @@
 # 模块：项目/监控/能力书两轮实测输入契约（文件型维护 op 的输入层）
 """能力书回写 P0 的**实测输入契约 + 两轮聚合规则**（纯文件/纯函数，零 DB、零网络）。
 
-输入口径（2026-12-06 与主控确认；仓库不提交生产原始数据）
+输入口径（2026-12-06 主控确认；仓库不提交生产原始数据）
 ------------------------------------------------------------
 `rounds` = 两个 **measurement JSON 文件标识**，限定目录
-`<config_dir>/capability_measurements/<run_id>.json`（`<config_dir>` = 能力书 YAML 所在目录，
-默认 `config/`）。标识写法 `<run_id>` 或 `<run_id>.json`；不接受 `..`/路径分隔符（防越界读）。
-仓库只提交该目录的 README 与测试夹具，生产原始文件由实测 lane 投放到挂载卷。
+`<data_dir>/capability_measurements/<run_id>.json`（`<data_dir>` = 数据卷，Docker 为 `/app/data`）；
+**不在 config/ 下**（config 是权威配置/人工可改，实测 JSON 属运行时数据）。
+标识写法 `<run_id>` 或 `<run_id>.json`；不接受 `..`/路径分隔符（防越界读）。
+仓库只提交说明文档与测试夹具，生产原始文件由实测 lane 投放到数据卷。
 
 单轮文件结构（结构校验失败 → op 层 422 `measurement_invalid`）::
 
@@ -55,7 +56,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-#: 实测文件目录名（能力书同级的挂载卷目录；仓库只放 README）
+from pilotstd.core.config import get_data_dir
+
+#: 实测文件目录名（数据卷挂载目录；仓库只放说明文档）
 MEASUREMENTS_DIRNAME = "capability_measurements"
 #: 两轮最小间隔（秒）：6 小时——同日连测无法覆盖站点波动，用户明确要求
 ROUND_MIN_INTERVAL_SECONDS = 6 * 60 * 60
@@ -103,9 +106,13 @@ class AggregationResult:
     missing: list[str] = field(default_factory=list)
 
 
-def measurements_dir(config_yaml_path: str) -> Path:
-    """返回能力书同级的 `capability_measurements/` 目录（不创建）。"""
-    return Path(config_yaml_path).resolve().parent / MEASUREMENTS_DIRNAME
+def measurements_dir(config_yaml_path: str | None = None) -> Path:
+    """返回**数据卷**下的 `capability_measurements/` 目录（不创建）。
+
+    路径固定为 `<data_dir>/capability_measurements`；`config_yaml_path` 仅为兼容旧调用保留，
+    不参与定位——实测文件属运行时数据，禁止放 `config/`（主控 2026-12-06 决策）。
+    """
+    return Path(get_data_dir()).resolve() / MEASUREMENTS_DIRNAME
 
 
 def normalize_round_identifiers(rounds: Any) -> tuple[str, str]:

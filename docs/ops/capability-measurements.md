@@ -4,8 +4,9 @@
 由 `rounds=[id1, id2]` 引用，按两轮聚合规则生成 `config/site_capabilities.yaml` 的
 `status.measurement_*` 写回候选（先 dry-run 人工批准，再 apply）。
 
-> **仓库不提交生产原始数据**：本目录只保留本 README 与测试夹具（测试用临时目录）。
-> 生产文件由实测 lane 投放到挂载卷的同一路径（Docker 为 `/app/config/capability_measurements/`）。
+> **仓库不提交生产原始数据**：本目录只保留说明文档与测试夹具（测试用临时目录）。
+> 生产文件由实测 lane 投放到**数据卷**：Docker 为 `/app/data/capability_measurements/<run_id>.json`
+> （`data/` 挂载卷；**不放 `config/`**，config 是权威配置/人工可改，measurement JSON 是运行时数据）。
 
 ## 文件命名与定位
 

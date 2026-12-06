@@ -32,8 +32,9 @@
 - **注册**：`docker/app.py` lifespan 调 `capability_book_apply.ensure_registered()`（幂等，
   失败 `logger.error` 后继续启动，不 fail-fast）；不启动 lifespan 的测试仍只有原 3 个 op。
 - **依赖**：`docker/requirements-docker.txt` 锁 `ruamel.yaml>=0.18,<0.19`（Docker-only，
-  op/写层内 lazy import，Win 继续 PyYAML 不打包）；实测输入目录
-  `config/capability_measurements/` 只提交 README（生产原始数据不入库）。
+  op/写层内 lazy import，Win 继续 PyYAML 不打包）；实测输入目录在**数据卷**
+  `data/capability_measurements/`（Docker `/app/data/...`；**不放 config/**），仓库只提交说明文档，
+  生产原始数据不入库。
 - **不自动 apply / 不改路由字段与站点集 / 不改 Win 打包 / 不新增迁移**；手工同步路径
   （容器内手改 YAML、`scripts/backfill_capabilities.py`）在 08 标停用。
 

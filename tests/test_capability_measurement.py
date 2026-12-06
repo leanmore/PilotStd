@@ -17,6 +17,13 @@ import pytest
 from pilotstd.monitor import capability_measurement as measurement
 
 
+@pytest.fixture(autouse=True)
+def _use_data_dir(tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    data.mkdir()
+    monkeypatch.setattr(measurement, "get_data_dir", lambda: str(data))
+
+
 def _config(tmp_path: Path) -> Path:
     """返回一个临时能力书路径（测量文件目录与其同级）。"""
     return tmp_path / "config" / "site_capabilities.yaml"

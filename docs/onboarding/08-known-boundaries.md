@@ -1437,9 +1437,9 @@ remaining 都=9，而实际空名只从 12→9。
   旧手工路径在 P0 **标停用**：手工 `cp`（无备份/审计/回滚）与
   `scripts/backfill_capabilities.py`（只改 2 个 status 字段、PyYAML dump 丢注释）不再作为
   能力书更新方式；Win 便携包的能力书仍随发版携带。
-- **实测输入目录**：`<config>/capability_measurements/<run_id>.json`（与能力书同挂载卷）；
-  仓库只提交该目录 README 与测试夹具，生产原始数据不入库。结构与两轮聚合规则见
-  `config/capability_measurements/README.md`。
+- **实测输入目录**：`<data>/capability_measurements/<run_id>.json`（数据卷，Docker `/app/data/`；
+  **不放 `config/`**：config 是权威配置/人工可改，实测 JSON 是运行时数据）；仓库只提交说明文档
+  与测试夹具，生产原始数据不入库。结构与两轮聚合规则见 `docs/ops/capability-measurements.md`。
 - **热加载是进程内行为**：查询引擎 `RoutingService` 单例按 `(path, mtime_ns, size)` 失效重建，
   op apply 后**无需重启容器**即生效；但多副本/多 worker 部署时各进程有各自缓存（写回对其它
   进程在下次 stat 时生效）。聚合服务端与 Win 聚合工厂每次新建 `RoutingService`，天然读最新
