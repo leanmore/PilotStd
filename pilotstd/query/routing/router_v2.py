@@ -17,6 +17,15 @@ from typing import Optional
 
 import yaml  # type: ignore[import-untyped]  # PyYAML 无类型存根，项目未引入 types-PyYAML
 
+# 单例/热加载实现拆到 `service_cache.py`（2026-12-06，守 G-010）；这里以别名再导出公开入口，
+# 既有调用方（查询引擎/脚本/测试）`from ...router_v2 import get_routing_service` 保持不变。
+from . import service_cache
+
+get_routing_service = service_cache.get_routing_service
+reload_if_changed = service_cache.reload_if_changed
+reload_routing_service = service_cache.reload_routing_service
+reset_routing_service = service_cache.reset_routing_service
+
 # ── 数据结构 ──────────────────────────────────────────────
 
 
@@ -292,9 +301,7 @@ class QuotaManager:
     def all_exhausted(self) -> bool:
         """所有站点配额是否都已耗尽（用于区分“空链”是配额问题还是确实无路由）。"""
         with self._lock:
-            return all(
-                self._used[s.site_id] >= s.constraints.batch_limit for s in self._capabilities.values()
-            )
+            return all(self._used[s.site_id] >= s.constraints.batch_limit for s in self._capabilities.values())
 
     def _filter_by_layer(self, layer: str) -> list[SiteCapability]:
         """按层级过滤站点，返回保持 YAML 原始顺序的站点列表。"""
@@ -327,9 +334,7 @@ class RouterEngine:
         self._capabilities: dict[str, SiteCapability] = {s.site_id: s for s in capabilities}
         self.quota = quota
         # 所有站点声明过的标准类型（决定基码回退是否启用，见 `_type_matches`）
-        self._declared_types: set[str] = {
-            t for cap in capabilities for t in cap.capabilities.supported_types
-        }
+        self._declared_types: set[str] = {t for cap in capabilities for t in cap.capabilities.supported_types}
         self._declared_types = {str(t).upper() for t in self._declared_types}
 
     def route(self, intent: QueryIntent) -> RouteChain:
@@ -397,9 +402,7 @@ class RouterEngine:
         query_province = province_of_query(intent.raw_query)
         province_note = ""
         if query_province:
-            matched = [
-                s for s in matched if not s.capabilities.province or s.capabilities.province == query_province
-            ]
+            matched = [s for s in matched if not s.capabilities.province or s.capabilities.province == query_province]
             matched.sort(
                 key=lambda s: (0 if s.capabilities.province == query_province else 1, -s.status.historical_hit_rate)
             )
@@ -540,19 +543,3 @@ class RoutingService:
     def consume_quota(self, site_id: str) -> bool:
         """供执行器在发起请求前扣减配额。"""
         return self.quota.consume(site_id)
-
-
-# 全局单例 + 初始化锁：批量任务的所有 Worker 必须共享同一实例，
-# 避免每个 Worker 内部重新加载 YAML 与配额状态。
-_ROUTING_SERVICE_SINGLETON: RoutingService | None = None
-_ROUTING_SERVICE_LOCK = threading.Lock()
-
-
-def get_routing_service(capabilities_path: str | None = None) -> RoutingService:
-    """返回全局单例 RoutingService（双重检查锁，线程安全惰性初始化）。"""
-    global _ROUTING_SERVICE_SINGLETON
-    if _ROUTING_SERVICE_SINGLETON is None:
-        with _ROUTING_SERVICE_LOCK:
-            if _ROUTING_SERVICE_SINGLETON is None:
-                _ROUTING_SERVICE_SINGLETON = RoutingService(capabilities_path or default_capabilities_path())
-    return _ROUTING_SERVICE_SINGLETON

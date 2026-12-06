@@ -885,3 +885,30 @@ Win（同一 `QueryEngine` + 本地回填/扫描）共享本层，改动只在 C
 - **实测计划**：`unknown` 项的测量口径/样本/回填流程见
   `docs/plans/2026-12-04-adapter-capability-measurement.md`（非门禁工具
   `scripts/ops/measure_adapter_capabilities.py` 默认零网络）。
+
+## 能力书热加载与配额对齐（2026-12-06，v0.271.0 能力书回写 P0）
+
+能力书从「手写 SSOT + 重启生效」升级为「维护 op 受控写回 + **免重启生效**」：
+
+- **实现拆到 `pilotstd/query/routing/service_cache.py`**（守 G-010：`router_v2.py` 有效代码行
+  ≤400，只再导出 `get_routing_service`/`reload_*`/`reset_routing_service` 保持既有导入路径）；
+- **单例缓存键** `(realpath, st_mtime_ns, st_size)`：`get_routing_service()` 每次 stat 一次
+  （µs 级），键变即锁内重建；键不变返回同一实例（配额计数连续）；
+- **重建失败保留旧对象** + `logger.error`（能力书临时写坏时查询不中断；同一失败键只重试一次，
+  避免每查询刷日志）；**首次构建失败**仍抛异常（与改造前一致）；
+- **QuotaManager 状态按站点集对齐**：重建时复用旧实例 `_used` —— 仍存在站点保留已用计数、
+  YAML 新增站点初始 0、删除站点清理；显式切换能力书路径时不继承旧配额；
+- **强制重建入口** `reload_routing_service(path, force=True)` 供维护 op apply 后调用
+  （失败必须抛出，op 据此回滚文件；`reload_if_changed()` 返回是否重建）；
+- **读取方分两类**：查询引擎 4 处 `get_routing_service()`（`_routing`/`_single`/
+  `_mini_bucket`/`_overflow`）走单例热加载；服务端聚合 `docker/api/query_aggregate.py` 与
+  Win `pilotstd/platform/aggregate_factory.py` **每次新建** `RoutingService`（天然看到最新文件，
+  不做缓存）；
+- **边界**：热加载是**进程内**行为——单容器部署即生效；多副本/多 worker 各进程各自缓存，
+  写回只对执行 apply 的进程立即生效（其余进程下次 stat 时重建）；Win 端不跑维护 op，
+  能力书随发版更新；
+- **测试隔离**：`reset_routing_service()` 仅测试用（清进程级单例/缓存键/失败标记）。
+
+回归：`tests/test_routing_service_cache.py`（mtime 重建/未变不重建、失败回退、配额对齐、
+并发重建只构建一次、聚合读取方新鲜度、线程安全配额消费）。
+

@@ -1429,6 +1429,29 @@ remaining 都=9，而实际空名只从 12→9。
 - **实测边界**：本批只在 lane 内做代码/文档取证，**未联网实测**；`rate_limit` 来自
   `site_config` 画像（不是实测 QPS），`timeout_seconds` 是代码中的请求超时（不是实测 P90）。
 
+## 能力书回写与热加载边界（2026-12-06，v0.271.0，P0）
+
+- **能力书在挂载卷，不在镜像里**：`docker-compose.yml` 把 `./config:/app/config` 挂进容器，
+  镜像内 `config/` 只是构建快照。**手工 `docker exec` 改容器内 YAML 会随容器重建丢失**，
+  且属红线「不改容器」范畴 ⇒ 能力书变更只走受控维护 op（dry-run → 人工批准 → apply）。
+  旧手工路径在 P0 **标停用**：手工 `cp`（无备份/审计/回滚）与
+  `scripts/backfill_capabilities.py`（只改 2 个 status 字段、PyYAML dump 丢注释）不再作为
+  能力书更新方式；Win 便携包的能力书仍随发版携带。
+- **实测输入目录**：`<config>/capability_measurements/<run_id>.json`（与能力书同挂载卷）；
+  仓库只提交该目录 README 与测试夹具，生产原始数据不入库。结构与两轮聚合规则见
+  `config/capability_measurements/README.md`。
+- **热加载是进程内行为**：查询引擎 `RoutingService` 单例按 `(path, mtime_ns, size)` 失效重建，
+  op apply 后**无需重启容器**即生效；但多副本/多 worker 部署时各进程有各自缓存（写回对其它
+  进程在下次 stat 时生效）。聚合服务端与 Win 聚合工厂每次新建 `RoutingService`，天然读最新
+  文件；Win 端不跑维护 op，能力书随发版更新。
+- **失败边界**：op 内先文件备份（`site_capabilities.yaml.bak.<YYYYMMDDHHMMSS>`）→ ruamel
+  round-trip 写 `.tmp` → `os.replace` → 强制热加载；写盘/热加载失败自动恢复 `.bak` 并返回
+  5xx。人工回滚 = 用响应 `backup_path` 覆盖 YAML（无需重启）。审计动作
+  `CAPABILITY_BOOK_APPLY` / `_FAILED`。
+- **注册与依赖边界**：文件型 op 只在 Docker `lifespan` 注册（不启动 lifespan 的测试/工具链
+  仍看到原 3 个 op），注册失败只 `logger.error` 不阻断启动；`ruamel.yaml` 是 **Docker-only**
+  依赖（`docker/requirements-docker.txt` 锁 `>=0.18,<0.19`），Win 继续 PyYAML 只读、不打包。
+
 ## 手动触发任务历史边界（2026-12-05，v0.267.0）
 
 > **2026-12-06 复核（重要）**：生产最终 `task_execution_history` 中 manual 行**存在**
