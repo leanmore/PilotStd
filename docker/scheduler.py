@@ -334,25 +334,30 @@ def _drain_validity_queue():
 register_job_func("validity_queue_drain", _drain_validity_queue)
 
 
-def _backfill_validity_names(trigger: str = "cron") -> None:
+def _backfill_validity_names(trigger: str = "cron", *, lock_held: bool = False) -> None:
     """静默 L2 名称回填（默认每 6 小时）：只补 `std_name`，不改状态、不发通知。
 
     `trigger` 仅用于任务历史标注（`cron` / `manual`）：手动入口
     `docker/name_backfill_trigger.py` 复用本函数，避免两套选行/补名口径漂移。
     """
-    from pilotstd.core.task_status import observe_task_run
+    from pilotstd.core.task_status import TASK_VALIDITY_NAME_BACKFILL, try_observe_task_run
     from pilotstd.core.validity_name_backfill import record_task_outcome, run_scheduled_backfill
 
-    query_engine = None
-    try:
-        from .manager import get_manager
+    # lock_held：手动触发线程已持有同一把单飞锁（cron 与 manual 必须互斥），此处不再二次获取；
+    # cron 路径拿不到锁时由 try_observe_task_run 落 skipped=locked 历史，且不执行本轮。
+    def _run_round() -> None:
+        # 执行一轮回填并把统计写入任务历史（只在持锁分支内被调用，不并发写）
+        query_engine = None
+        try:
+            from .manager import get_manager
 
-        query_engine = get_manager().query_engine
-    except Exception:  # noqa: BLE001 — 依赖不可用时按无 L2 降级，仍记一次 skipped
-        logger.warning("名称回填: 取查询引擎失败，本轮无 L2", exc_info=True)  # i18n-allow: 内部运维日志
+            query_engine = get_manager().query_engine
+        except Exception:  # noqa: BLE001 — 依赖不可用时按无 L2 降级，仍记一次 skipped
+            logger.warning("名称回填: 取查询引擎失败，本轮无 L2", exc_info=True)  # i18n-allow: 内部运维日志
+        record_task_outcome(run_scheduled_backfill(_get_db(), query_engine=query_engine))
+
     try:
-        with observe_task_run("validity_name_backfill", trigger=trigger):
-            record_task_outcome(run_scheduled_backfill(_get_db(), query_engine=query_engine))
+        try_observe_task_run(TASK_VALIDITY_NAME_BACKFILL, _run_round, trigger=trigger, lock_held=lock_held)
     except Exception:  # noqa: BLE001 — 静默边界：成败都不升级成通知
         logger.warning("名称回填任务异常（已静默降级，下一轮继续）", exc_info=True)  # i18n-allow: 内部运维日志
 

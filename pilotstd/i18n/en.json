@@ -895,6 +895,7 @@
   "task_run.summary.partial": "Processed {processed}: {succeeded} succeeded, {failed} failed, {skipped} skipped",
   "task_run.summary.failed": "Processed {processed}: {failed} failed",
   "task_run.summary.skipped": "Run skipped: {reason}",
+  "task_run.summary.locked": "Another run of the same task is in progress; skipped (locked)",
   "task_run.summary.error": "Run failed: {detail}",
   "task_run.summary.name_backfill": "Processed {processed}: {found} named / {missing} unnamed / {failed} failed / {remaining} remaining",
   "task_run.summary.name_backfill_reasons": "; part-series candidate missing {index_missing_part} (index_missing_part) / family name unresolved {sub_part_name_unresolvable} (sub_part_name_unresolvable)",

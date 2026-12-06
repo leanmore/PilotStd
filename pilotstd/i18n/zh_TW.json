@@ -814,6 +814,7 @@
   "task_run.summary.partial": "處理 {processed} 條：成功 {succeeded}，失敗 {failed}，跳過 {skipped}",
   "task_run.summary.failed": "處理 {processed} 條：失敗 {failed}",
   "task_run.summary.skipped": "本次執行被跳過：{reason}",
+  "task_run.summary.locked": "已有同任務在執行，本次跳過（locked）",
   "task_run.summary.error": "執行異常：{detail}",
   "task_run.summary.name_backfill": "處理 {processed} 條：補名 {found} / 無名稱 {missing} / 失敗 {failed} / 剩餘 {remaining}",
   "task_run.summary.name_backfill_reasons": "；分部候選未命中 {index_missing_part}（index_missing_part）/ 族名無法推導 {sub_part_name_unresolvable}（sub_part_name_unresolvable）",

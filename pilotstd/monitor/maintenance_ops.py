@@ -260,7 +260,10 @@ def dry_run(op_id: str, db_path: str) -> dict[str, Any]:
         raise MaintenanceError("database_unavailable", 500, "db path is empty")
     began = time.monotonic()
     try:
-        with observe_task_run(TASK_DRY_RUN, trigger="manual"):
+        # 维护 op 的互斥由 op 级锁承担（apply 见 `_acquire_op_lock`）；dry-run 只读。
+        # 2026-12-06：显式关闭 `observe_task_run` 的全局任务单飞锁，避免同一任务名被
+        # 二次加锁（不同 op 的 dry-run 允许并行，语义与改造前一致）。
+        with observe_task_run(TASK_DRY_RUN, trigger="manual", single_flight=False):
             plan = op.plan_fn(db_path=db_path, timeout_seconds=op.timeout_seconds)
     except MaintenanceError:
         raise
@@ -361,7 +364,9 @@ def apply(
     try:
         record = _pop_token(record)
         try:
-            with observe_task_run(TASK_APPLY, trigger="manual"):
+            # 单飞由本模块 op 级锁 `_acquire_op_lock` 保证（不同 op 可并行）；此处显式关闭
+            # `observe_task_run` 的全局任务单飞锁，不重复实现同一语义（2026-12-06）。
+            with observe_task_run(TASK_APPLY, trigger="manual", single_flight=False):
                 result = _execute_apply(op, record, db_path, backup_fn, user_id, audit_resource)
         except Exception as exc:  # noqa: BLE001 - 框架边界：审计后统一转受控错误
             elapsed_ms = int((time.monotonic() - began) * 1000)

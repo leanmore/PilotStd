@@ -1392,6 +1392,7 @@
       "timeout": "執行逾時",
       "data_missing": "資料缺失",
       "permission": "權限不足",
+      "locked": "同任務執行中（本次跳過）",
       "unknown": "未知原因"
     },
     "outcome": {

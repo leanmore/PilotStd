@@ -899,6 +899,7 @@
   "task_run.summary.partial": "处理 {processed} 条：成功 {succeeded}，失败 {failed}，跳过 {skipped}",
   "task_run.summary.failed": "处理 {processed} 条：失败 {failed}",
   "task_run.summary.skipped": "本次执行被跳过：{reason}",
+  "task_run.summary.locked": "已有同任务在运行，本次跳过（locked）",
   "task_run.summary.error": "执行异常：{detail}",
   "task_run.summary.name_backfill": "处理 {processed} 条：补名 {found} / 无名称 {missing} / 失败 {failed} / 剩余 {remaining}",
   "task_run.summary.name_backfill_reasons": "；分部候选未命中 {index_missing_part}（index_missing_part）/ 族名不可推导 {sub_part_name_unresolvable}（sub_part_name_unresolvable）",

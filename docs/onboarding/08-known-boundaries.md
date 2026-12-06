@@ -1307,6 +1307,31 @@ succeeded_count=0, failed_count=0, skipped_count=50`、`summary="处理 50 条�
   查到即止，≤3 次）；`build_l2_query_item` 的 logical_code 已是 canonical（`ANSI/API`→`API`），
   `GB/T`/`DB35/T` 等无别名代号行为不变。见下节「标准代号归一/别名边界」。
 
+## 并发回填边界（周期任务单飞锁，2026-12-06）
+
+**生产实证**：名称回填 `validity_name_backfill` 的 cron 与手动触发会**重叠执行**——12-04 三轮
+任务历史（149776 12:04:37–12:09:41、149783 12:07:23–12:12:14、149794 12:09:57–12:15:09）
+时间交叠；12-06 09:31 cron（157041）与 09:32 manual（157045）也交叠：两轮分别 found=3 / found=2、
+remaining 都=9，而实际空名只从 12→9。
+
+- **`filled` 与 `remaining` 不是同一轮的两个可加减量（口径边界）**：`found` 是「本轮查到并写入
+  名称」的行数（重叠轮次可能**重复写同一批空名行**），`remaining` 是**本轮结束时**库里仍空名的
+  快照。因此 `12 - found(cron) - found(manual) ≠ remaining`（实测 12→9，两轮 found 合计 5，
+  差额 3 正是被两轮重复处理的部分）。判断收敛只能看 `remaining` 的下降趋势/相邻轮差值，
+  **不要拿 found 与 remaining 做减法对账**；任务历史里出现交叠轮次时，`found` 合计会系统性偏大。
+- **修复**：新增 `pilotstd/core/task_single_flight.py` 进程级单飞锁（粒度=task_name，非阻塞），
+  接入统一任务入口 `capture_task_error` / `observe_task_run` / `try_observe_task_run`；名称回填的
+  cron 与 manual 抢**同一把锁**，后到轮落 `status=skipped / reason_code=locked` 历史后**不执行任务体**
+  （详见 `docs/architecture/modules/core.md`「周期任务单飞锁」）。
+- **manual 被拒语义**：请求线程 `acquire` 失败（cron 或上一轮 manual 在跑）时返回
+  `{"started": false, "reason": "already_running"}`，**不执行、不排队、不新增执行历史行**——
+  该轮从未启动，抢先轮自己的历史行已能解释空名变化，双记录只会让统计更难对账。
+- **互斥范围**：只保证**单进程内**互斥（当前部署为单容器单进程调度器，与维护 op 的 op 级锁同一
+  边界）；多副本/多 worker 部署需换 DB 或文件级锁，本模块不提供跨进程语义。
+- **锁不是「永不并发」的证明**：进程重启、被 kill 后内核回收锁；两个副本仍可能并发。
+  验收「没有重复写」要看任务历史里是否仍有交叠轮次，而不是只看 `remaining` 下降。
+- **门槛**：`tests/unit/core/test_task_single_flight.py`、`tests/test_task_single_flight_runs.py`。
+
 ## 标准代号归一/别名边界（2026-12-04，v0.265.0）
 
 **唯一归一层**：`pilotstd/core/std_code_alias.py`（纯数据+纯函数）；`parse_std_number` 结果新增

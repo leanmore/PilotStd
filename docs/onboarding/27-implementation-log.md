@@ -5,6 +5,63 @@
 
 ---
 
+## 2026-12-06 周期任务单飞锁（feat(core)，0.270.1 基线，主线整合时统一 bump 0.270.3）
+
+> 依据：生产实证 cron 与 manual 重叠执行（12-04 三轮 149776/149783/149794 交叠；
+> 12-06 09:31 cron 157041 与 09:32 manual 157045 交叠，两轮 found=3/2、remaining 都=9，
+> 实际空名 12→9）。维护 op 有单飞锁，**周期任务没有**——缺失不是巧合。
+> lane 独立 worktree `C:\Temp\wt-lock`、分支 `feat/task-single-flight`（基线含 `bcb65b27`）。
+
+- **新增 `pilotstd/core/task_single_flight.py`**（纯 Python，无 Qt/docker 依赖）：
+  进程级 `dict[task_name, threading.Lock]`（线程安全注册，注册表守卫锁只保护 dict）、
+  `acquire()` non-blocking / `release()` / `is_running()` / `single_flight()` 上下文管理器；
+  锁粒度=task_name、不同任务互不阻塞、非重入、跨线程 release 有意允许（手动触发交接）；
+  未获取即释放抛 `RuntimeError` 不静默；只保证单进程互斥（多副本需 DB/文件锁，已知边界）。
+- **接入统一任务入口**（同一把锁、逐任务 key）：
+  - `task_status.capture_task_error`：先 acquire，失败 ⇒ 落 `skipped / reason_code=locked`
+    历史并**直接返回**（任务体不执行），finally release；`observe_task_error`（validity_check /
+    auto_backup / adapter_health）自动继承，**所有被包裹的周期任务零改动获得锁**；
+  - `task_status.observe_task_run` 新增 `single_flight=True`：失败 ⇒ 先落 locked 历史，
+    再在 **yield 之前**抛 `TaskSkippedLocked`（with 块不执行，避免"yield 后 return 假装跳过"）；
+  - 新增 `task_status.try_observe_task_run(task_name, body, *, trigger, db, lock_held)`
+    **可跳过任务体**的回调式入口：拿不到锁返回 `(False, None)`、body 不执行；body 异常按
+    observe 语义落 error 后原样抛出；`lock_held=True` 供已持锁线程交接（不二次获取/不释放）。
+- **名称回填（cron + manual 互斥，重点）**：
+  - `docker/scheduler._backfill_validity_names(trigger, *, lock_held=False)` 内部改走
+    `try_observe_task_run`；选行/补名/任务历史口径不变（仍只有一次历史写入）；
+  - `docker/name_backfill_trigger.py` 删除自建 `_BACKFILL_LOCK`，统一到全局锁
+    `TASK_VALIDITY_NAME_BACKFILL`：请求线程 acquire 失败返回 `started=false / already_running`
+    （**不新增执行记录**，二选一已写清）；成功后后台线程 `lock_held=True` 转交并 finally release；
+    `is_running()` 改读全局锁（既有 API/测试契约保持）；
+  - cron 撞上 manual 在跑：cron 轮落 `skipped=locked` 历史（trigger=cron，任务历史可见），
+    回填体不执行；manual 撞 cron：返回 started=false 不落行。两条路径都**不并发写**。
+- **同类入口核查**：`capture_task_error` 包裹的全部周期任务自动逐任务加锁（不同任务互不阻塞）；
+  `docker/api/maintenance.py` 手动备份演练改 `try_observe_task_run`（cron `backup_drill` 在跑时
+  落 skipped=locked 并返回 HTTP 409）；`pilotstd/monitor/maintenance_ops.py` **已有 op 级单飞锁**
+  （`_acquire_op_lock`，不同 op 可并行），显式 `single_flight=False`，不重复实现。
+- **任务历史口径**：locked 行为 `status=skipped`、`reason_code=locked`、`summary` 用专用三语
+  模板 `task_run.summary.locked`（zh_CN「已有同任务在运行，本次跳过（locked）」/zh_TW/en），
+  四计数保持 NULL（未处理任何条目，不伪造 0）；前端 `monitor_tasks.run_reason.locked` 三语
+  供 `/monitor/tasks` 的 `reason_key` 展示。**无 schema 变更**（`skipped` v78 已允许、
+  `reason_code` v81 已有列），回滚只回退代码。
+- **`filled` / `remaining` 口径影响**：两轮交叠时 `found` 会重复计同一批空名行、`remaining`
+  是轮末快照 ⇒ **不能做减法对账**（实测 12→9 而 found 合计 5）；单飞后交叠轮次不再执行，
+  `found` 不再重复计，`remaining` 的下降只来自实际补名。边界写进
+  `docs/onboarding/08-known-boundaries.md`「并发回填边界」。
+- **测试**：`tests/unit/core/test_task_single_flight.py`（9 例：按任务粒度互斥/并发唯一赢家/
+  不同任务不互斥/同线程二次获取失败/跨线程释放/上下文异常释放/误用放大/空名拒绝）、
+  `tests/test_task_single_flight_runs.py`（11 例：并发 cron 一轮 success 一轮 skipped=locked 且
+  任务体只执行一次/不同任务并行/异常后锁释放可再执行/try_observe 跳过不执行 body 且落 locked/
+  observe locked 前抛异常/真实线程 cron↔manual 双向互斥/manual+cron 各一条不双写/三语摘要与
+  前端 reason key）；`tests/test_docker_name_backfill_trigger.py` 同步 `lock_held=True` 交接断言。
+- **验证**：相关 pytest（单飞/任务历史/手动回填/维护 op）、ruff/mypy、
+  `bash scripts/check_all.sh --fast --guards --local`（见本 lane 交付报告）。
+- **回滚**：回退 `task_single_flight.py`、`task_status.py` 的锁接入、`task_reason.py` 的 locked
+  模板与 i18n 三键、`docker/scheduler.py` / `docker/name_backfill_trigger.py` /
+  `docker/api/maintenance.py` 的入口改动；无 schema/数据变更。
+
+---
+
 ## 2026-12-05 门禁 AST/文本解析规矩化（feat(gate)，v0.270.0，G-062）
 
 > 依据：同类病第二次——G-059 能力书门禁 import 适配器缺 `httpx`（PR #155）、i18n 完整性测试

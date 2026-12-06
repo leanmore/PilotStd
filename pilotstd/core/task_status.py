@@ -7,9 +7,11 @@ import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
-from typing import Any, Iterator, Optional
+from typing import Any, Callable, Iterator, Optional
 
+from . import task_single_flight
 from .task_reason import (
+    REASON_LOCKED,
     build_summary,
     classify_failure,
     counts_from_result,
@@ -31,6 +33,9 @@ STATUS_PARTIAL = "partial"
 TRIGGER_CRON = "cron"
 TRIGGER_MANUAL = "manual"
 TRIGGER_STARTUP = "startup"
+
+# 已知任务名单一来源：cron 观测入口与手动触发入口共用，避免两处字符串漂移导致锁失效。
+TASK_VALIDITY_NAME_BACKFILL = "validity_name_backfill"
 
 # ── 上下文标记（线程/异步安全）─────────────────────────────
 # 定时任务由不同线程执行，用 ContextVar 而不是模块全局变量，避免并发时串味。
@@ -297,12 +302,90 @@ def _pop_observation_context(tokens: tuple[Any, ...]) -> None:
     _skip_var.reset(skip_token)
 
 
+# ── 单飞锁跳过（统一入口共用）─────────────────────────────
+
+
+class TaskSkippedLocked(RuntimeError):
+    """同一任务已有执行者：本次未执行（已落 `skipped / reason_code=locked` 历史）。
+
+    由 `observe_task_run(..., single_flight=True)` 在**进入 with 之前**抛出，
+    保证任务体不执行；需要「跳过而不抛」的调用方改用 `try_observe_task_run()`。
+    """
+
+    def __init__(self, task_name: str) -> None:
+        super().__init__(f"task already running, skipped (locked): {task_name}")
+        self.task_name = task_name
+
+
+def _record_locked_skip(
+    task_name: str,
+    *,
+    trigger: Optional[str] = None,
+    db: Optional[Any] = None,
+) -> None:
+    """落一条 `skipped / reason_code=locked` 执行历史（**不执行任务体**）。
+
+    `trigger` 不传时沿用当前执行上下文（cron 入口默认 cron）；手动入口显式传 manual。
+    记录走与正常执行相同的 `_record`，计数保持 NULL（本轮未处理任何条目，不伪造 0）。
+    """
+    started_at = _now_iso()
+    began = time.monotonic()
+    tokens = _push_observation_context()
+    trigger_token = None
+    if trigger:
+        trigger_token = _trigger_var.set((trigger or TRIGGER_CRON).strip().lower() or TRIGGER_CRON)
+    try:
+        _skip_var.set(REASON_LOCKED)
+        _reason_var.set(REASON_LOCKED)
+        _record(task_name, STATUS_SKIPPED, REASON_LOCKED, began, started_at, db=db)
+    finally:
+        if trigger_token is not None:
+            _trigger_var.reset(trigger_token)
+        _pop_observation_context(tokens)
+
+
+def _execute_captured(
+    task_name: str,
+    func: Callable[..., Any],
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+    *,
+    notify: bool,
+    reraise: bool,
+) -> Any:
+    """执行任务体并记录本次运行（调用方已持有该任务单飞锁）。"""
+    started_at = _now_iso()
+    began = time.monotonic()
+    tokens = _push_observation_context()
+    try:
+        try:
+            result = func(*args, **kwargs)
+        except Exception as exc:
+            _handle_failure(task_name, exc, began, started_at, notify)
+            if reraise:
+                raise
+            return None
+        # 统一产出计数：任务返回计数 dict（扫描/下载/归档等）时自动摘取，
+        # 有失败且有成功即落 partial；显式 mark_task_counts 优先。
+        if _counts_var.get() is None:
+            auto_counts = counts_from_result(result)
+            if auto_counts:
+                _counts_var.set(auto_counts)
+        status, message = _resolve_outcome()
+        _record(task_name, status, message, began, started_at)
+        return result
+    finally:
+        _pop_observation_context(tokens)
+
+
 def capture_task_error(task_name: str, notify: bool = True, reraise: bool = False):
-    """定时任务执行记录装饰器：内存缓存 + DB 持久化 + 异常上报。
+    """定时任务执行记录装饰器：内存缓存 + DB 持久化 + 异常上报 + **进程级单飞**。
 
     - `notify=False`：不重复发送失败通知（任务自身已有通知链路）；
     - `reraise=True`：记录后原样抛出（保留既有异常链路），默认吞掉异常保证线程不退出；
-    - 默认参数保持旧调用方式 `capture_task_error(job_id)` 兼容。
+    - 默认参数保持旧调用方式 `capture_task_error(job_id)` 兼容；
+    - **单飞**：同一 `task_name` 已有执行者时，后到者落一条 `skipped / reason_code=locked`
+      历史并**不执行任务体**（关键：APScheduler 周期任务与手动入口共用同一把锁）。
     """
 
     def decorator(func):
@@ -310,29 +393,15 @@ def capture_task_error(task_name: str, notify: bool = True, reraise: bool = Fals
 
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
-            """执行任务并记录本次运行（成功 / 部分成功 / 异常 / 跳过）。"""
-            started_at = _now_iso()
-            began = time.monotonic()
-            tokens = _push_observation_context()
+            """执行任务并记录本次运行（成功 / 部分成功 / 异常 / 跳过 / locked）。"""
+            if not task_single_flight.acquire(task_name):
+                logger.info("task %s is already running, skip this run (locked)", task_name)
+                _record_locked_skip(task_name)
+                return None
             try:
-                try:
-                    result = func(*args, **kwargs)
-                except Exception as exc:
-                    _handle_failure(task_name, exc, began, started_at, notify)
-                    if reraise:
-                        raise
-                    return None
-                # 统一产出计数：任务返回计数 dict（扫描/下载/归档等）时自动摘取，
-                # 有失败且有成功即落 partial；显式 mark_task_counts 优先。
-                if _counts_var.get() is None:
-                    auto_counts = counts_from_result(result)
-                    if auto_counts:
-                        _counts_var.set(auto_counts)
-                status, message = _resolve_outcome()
-                _record(task_name, status, message, began, started_at)
-                return result
+                return _execute_captured(task_name, func, args, kwargs, notify=notify, reraise=reraise)
             finally:
-                _pop_observation_context(tokens)
+                task_single_flight.release(task_name)
 
         return wrapper
 
@@ -346,7 +415,11 @@ def observe_task_error(task_name: str):
 
 @contextmanager
 def observe_task_run(
-    task_name: str, trigger: str = TRIGGER_MANUAL, db: Optional[Any] = None
+    task_name: str,
+    trigger: str = TRIGGER_MANUAL,
+    db: Optional[Any] = None,
+    *,
+    single_flight: bool = True,
 ) -> Iterator[None]:
     """手动触发路径的轻量记录：包住业务调用，成功/异常都落库并更新内存缓存。
 
@@ -357,7 +430,21 @@ def observe_task_run(
     `db`（v0.267.0）：调用方已有**可用数据库连接**时传入，执行历史直接复用该连接写库，
     避免后台线程里新建 `Database`（pragma/迁移校验/新连接）这条更脆弱的路径；不传则
     由 `task_history` 走默认连接 + 直连/spool 兜底链。
+
+    `single_flight`（2026-12-06）：默认 `True` ⇒ 与 cron 装饰器**共用同一把进程级单飞锁**；
+    拿不到锁时先落一条 `skipped / reason_code=locked` 历史，再抛 `TaskSkippedLocked`
+    （**在 yield 之前**，因此 with 块内的任务体不会执行）。需要"跳过但不抛异常"时用
+    `try_observe_task_run()`；调用方已自行持有该任务锁（如手动触发线程）时传
+    `single_flight=False`，避免非重入锁被二次获取而误判 locked；维护 op 已有 op 级锁，
+    同样传 `False`（不重复实现）。
     """
+    acquired = False
+    if single_flight:
+        if not task_single_flight.acquire(task_name):
+            logger.info("task %s is already running, skip this manual run (locked)", task_name)
+            _record_locked_skip(task_name, trigger=trigger, db=db)
+            raise TaskSkippedLocked(task_name)
+        acquired = True
     started_at = _now_iso()
     began = time.monotonic()
     trigger_token = _trigger_var.set((trigger or TRIGGER_MANUAL).strip().lower() or TRIGGER_MANUAL)
@@ -374,3 +461,38 @@ def observe_task_run(
     finally:
         _pop_observation_context(tokens)
         _trigger_var.reset(trigger_token)
+        if acquired:
+            task_single_flight.release(task_name)
+
+
+def try_observe_task_run(
+    task_name: str,
+    body: Callable[[], Any],
+    *,
+    trigger: str = TRIGGER_MANUAL,
+    db: Optional[Any] = None,
+    lock_held: bool = False,
+) -> tuple[bool, Any]:
+    """**可跳过任务体**的手动/统一入口：单飞获取锁 → 执行 body → 落执行历史。
+
+    与 `observe_task_run` 共用观测/落库逻辑，但以「回调」而不是 `with` 块表达任务体，
+    因此拿不到锁时可以**真的不执行 body**（contextmanager 的 with 块无法在 yield 前跳过）。
+
+    返回 `(ran, result)`：
+    - `ran=True`：已执行 body 并落入本次执行历史（异常按 observe 语义记录后原样抛出）；
+    - `ran=False`：同一任务已有执行者，已落 `skipped / reason_code=locked` 历史，
+      body **未执行**、`result is None`。
+
+    `lock_held=True` 表示**调用方已持有同一任务锁**（如手动触发线程先 `acquire` 再交接给
+    本入口），此时不再二次获取、也不释放，交由持有方 finally 释放。
+    """
+    if not lock_held and not task_single_flight.acquire(task_name):
+        logger.info("task %s is already running, skip manual run (locked)", task_name)
+        _record_locked_skip(task_name, trigger=trigger, db=db)
+        return False, None
+    try:
+        with observe_task_run(task_name, trigger=trigger, db=db, single_flight=False):
+            return True, body()
+    finally:
+        if not lock_held:
+            task_single_flight.release(task_name)
