@@ -34,13 +34,17 @@ def test_idle_by_default() -> None:
 
 
 def test_trigger_delegates_to_scheduler_with_manual_trigger() -> None:
-    """执行口径复用定时任务函数（不另写一套选行/补名），任务历史标 manual。"""
+    """执行口径复用定时任务函数（不另写一套选行/补名），任务历史标 manual。
+
+    `lock_held=True`（2026-12-06 单飞统一）：全局锁已在请求线程获取，调度入口只做观测，
+    不再二次获取同一把非重入锁（避免误落 skipped=locked）。
+    """
     with patch("docker.scheduler._backfill_validity_names") as job:
         result = trigger_mod.trigger_name_backfill_now()
         assert result == {"started": True, "reason": ""}
         _wait_idle()
 
-    job.assert_called_once_with(trigger="manual")
+    job.assert_called_once_with(trigger="manual", lock_held=True)
 
 
 def test_second_trigger_while_running_returns_started_false() -> None:

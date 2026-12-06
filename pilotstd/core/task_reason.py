@@ -30,6 +30,11 @@ REASON_DATA_MISSING = "data_missing"
 REASON_PERMISSION = "permission"
 REASON_UNKNOWN = "unknown"
 
+# 跳过原因码（**不是失败码**，不进 `ALL_REASON_CODES`）：同一任务已有执行者时，
+# 后到者跳过并落 `status=skipped`；`reason_code/skip reason` 固定为 `locked`，
+# 任务历史与摘要据此区分「任务出错」和「本轮被人/定时器抢先」。
+REASON_LOCKED = "locked"
+
 ALL_REASON_CODES: tuple[str, ...] = (
     REASON_NETWORK,
     REASON_AUTH,
@@ -47,6 +52,7 @@ _SUMMARY_SUCCESS = "task_run.summary.success"
 _SUMMARY_PARTIAL = "task_run.summary.partial"
 _SUMMARY_FAILED = "task_run.summary.failed"
 _SUMMARY_SKIPPED = "task_run.summary.skipped"
+_SUMMARY_LOCKED = "task_run.summary.locked"
 _SUMMARY_ERROR = "task_run.summary.error"
 
 # 关键词规则：顺序有意义（先判超时这类最具体的瞬时故障，再判网络/权限/鉴权，
@@ -173,8 +179,11 @@ def classify_failure(message: Optional[str], status: Optional[str]) -> str:
 
 
 def reason_message_key(reason_code: Optional[str]) -> str:
-    """reason_code → 前端三语 message_key（未知码回退 unknown 的 key）。"""
-    code = reason_code if reason_code in ALL_REASON_CODES else REASON_UNKNOWN
+    """reason_code → 前端三语 message_key（跳过码 locked 有专用键；未知码回退 unknown 的 key）。"""
+    code = str(reason_code or "").strip()
+    if code == REASON_LOCKED:
+        return f"{_REASON_MESSAGE_KEY_PREFIX}{REASON_LOCKED}"
+    code = code if code in ALL_REASON_CODES else REASON_UNKNOWN
     return f"{_REASON_MESSAGE_KEY_PREFIX}{code}"
 
 
@@ -297,6 +306,9 @@ def build_summary(
 ) -> Optional[str]:
     """生成可读摘要（后端三语模板）；没有可用信息时返回 None（不写空串）。"""
     if status == "skipped":
+        if (skip_reason or "").strip() == REASON_LOCKED:
+            # 单飞锁跳过是固定语义（不是业务跳过原因）：用专用模板，避免被误读成任务自身出错
+            return t(_SUMMARY_LOCKED)
         detail = redact_error(skip_reason)
         return t(_SUMMARY_SKIPPED).format(reason=detail) if detail else t(_SUMMARY_SKIPPED).format(reason="-")
     if status in {"error", "failed"}:

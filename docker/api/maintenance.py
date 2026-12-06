@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field, ValidationError
 from pilotstd.core.audit import get_current_user_id as audit_actor_id
 from pilotstd.core.audit import write_audit
 from pilotstd.core.notification.security_notifier import client_ip
-from pilotstd.core.task_status import mark_task_failed, observe_task_run
+from pilotstd.core.task_status import mark_task_failed, try_observe_task_run
 from pilotstd.manager.backup_drill import default_report_path, read_last_report, run_backup_drill
 from pilotstd.monitor import maintenance_ops
 
@@ -156,18 +156,27 @@ def run_backup_drill_now(request: Request, mgr=Depends(get_manager_dep)):
     actor_id = audit_actor_id()
     from_ip = client_ip(request)
     db_path = mgr.db.path
+    notification_mgr = resolve_notification_mgr(mgr)
+
+    def _run_drill() -> dict[str, Any]:
+        """演练本体：结果落盘 + 失败标记（任务历史由 try_observe_task_run 统一包裹）。"""
+        report = run_backup_drill(
+            db_path,
+            notification_mgr=notification_mgr,
+            report_path=default_report_path(db_path),
+            trigger="manual",
+        )
+        if not report.get("ok"):
+            # 演练返回失败（未抛异常）时落库 `error`，而不是伪装成成功
+            mark_task_failed(str(report.get("reason") or "backup drill failed"))
+        return report
+
+    report: dict[str, Any] = {}
     try:
-        # 手动触发同样进入任务执行历史（`trigger=manual`），失败也要留痕
-        with observe_task_run("backup_drill", trigger="manual"):
-            report = run_backup_drill(
-                db_path,
-                notification_mgr=resolve_notification_mgr(mgr),
-                report_path=default_report_path(db_path),
-                trigger="manual",
-            )
-            if not report.get("ok"):
-                # 演练返回失败（未抛异常）时落库 `error`，而不是伪装成成功
-                mark_task_failed(str(report.get("reason") or "backup drill failed"))
+        # 手动触发同样进入任务执行历史（`trigger=manual`），失败也要留痕；
+        # 2026-12-06：与 cron 的 `backup_drill` 共用进程级单飞锁，cron 正在跑时本轮跳过落
+        # skipped=locked 历史（不并发恢复备份），端点返回 409。
+        ran, report = try_observe_task_run("backup_drill", _run_drill, trigger="manual")
     except Exception as e:
         logger.exception("备份演练手动触发失败")  # i18n-allow: 内部运维日志
         write_audit(
@@ -177,6 +186,8 @@ def run_backup_drill_now(request: Request, mgr=Depends(get_manager_dep)):
             user_id=actor_id,
         )
         raise HTTPException(500, "备份演练执行失败") from e  # i18n-allow: 内部错误详情
+    if not ran:
+        raise HTTPException(409, "备份演练已在进行中，本次跳过")  # i18n-allow: 内部错误详情
     # 成功也留痕：手动重活需可追溯谁在何时触发、结论如何
     write_audit(
         action="BACKUP_DRILL_RUN",

@@ -422,3 +422,15 @@
 > 同批更新 `tests/test_maintenance_ops.py`（op 集合增 `standard_validity_dirty_cleanup`）与
 > `tests/unit/core/test_validity_name_backfill.py`（`.1` 有界候选使每行多一次候选查询，调用次数断言
 > 随行为更新；为设计性新增，非回归）。
+
+> **2026-12-06 增量（周期任务单飞锁，feat(core)，0.270.1 基线）**：新增 **2 个测试文件 / 20 例**——
+> `tests/unit/core/test_task_single_flight.py`（9 例：按 task_name 粒度互斥、不同任务互不阻塞、
+> 同线程二次获取失败、并发抢锁恰好一个赢家、跨线程 release 交接、上下文异常释放、未获取即释放
+> 抛错、空任务名拒绝）、`tests/test_task_single_flight_runs.py`（11 例：并发 cron 一轮 success
+> 一轮 skipped=locked 且任务体只执行一次、不同任务并行、异常后锁释放可再执行、try_observe
+> 跳过不执行 body 且落 locked、observe 在 yield 前抛 `TaskSkippedLocked`、真实线程
+> cron↔manual 双向互斥、manual+cron 各一条不双写、三语 `task_run.summary.locked`、前端
+> `monitor_tasks.run_reason.locked`）。同批更新 `tests/test_docker_name_backfill_trigger.py`
+> （手动触发委托断言补 `lock_held=True` 交接契约）。相关既有回归
+> `tests/test_manual_backfill_history.py` / `tests/unit/core/test_validity_name_backfill.py` /
+> `tests/test_monitor_task_runs.py` / `tests/test_task_history_partial.py` / 维护 op 套件全绿。

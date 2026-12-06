@@ -1392,6 +1392,7 @@
       "timeout": "Timed out",
       "data_missing": "Missing data",
       "permission": "Permission denied",
+      "locked": "Same task already running (skipped)",
       "unknown": "Unknown reason"
     },
     "outcome": {

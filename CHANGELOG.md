@@ -1,4 +1,15 @@
 # CHANGELOG
+## v0.270.3 (2026-12-06)
+
+### Added
+- **周期任务单飞锁**：新增 `pilotstd/core/task_single_flight.py`（进程级、按 task_name 非阻塞锁）；
+  APScheduler `capture_task_error` 与手动 `observe_task_run` / `try_observe_task_run` 共用；
+  重叠时后到者落 `status=skipped / reason_code=locked`（三语摘要），任务体不执行；
+  名称回填 cron/manual 统一到全局锁，manual 撞 cron 返回 `started=false/already_running` 且不新增记录；
+  手动备份演练跨线程交接同一锁。仅单进程互斥（多副本仍需 DB/文件锁，08 已注明）。
+### Fixed
+- 解决名称回填 cron/manual 重叠执行导致的重复写名与 `filled`/`remaining` 不可复核问题。
+
 ## v0.270.2 (2026-12-06)
 
 ### Fixed

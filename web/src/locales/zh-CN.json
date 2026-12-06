@@ -1392,6 +1392,7 @@
       "timeout": "执行超时",
       "data_missing": "数据缺失",
       "permission": "权限不足",
+      "locked": "同任务运行中（本次跳过）",
       "unknown": "未知原因"
     },
     "outcome": {
