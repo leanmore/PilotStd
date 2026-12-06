@@ -32,6 +32,9 @@
 #   status.measurement_status            命中率测量状态（measured/declared/unknown）
 #   status.measured_at                   最近实测日期（YYYY-MM-DD，未测为 null）
 #   status.sample_size                   实测样本量（未测为 0）
+#   status.measurement_round1            第一轮原始实测（exact/semi/miss/名称命中；来源 2026-12-05 报告表）
+#   status.measurement_round2            第二轮原始实测（来源 adapter_capability_full_r2_20261206-093041.json）
+#   status.measurement_aggregate         按规则合并（status=exact/semi/miss + unstable；site 级保守口径）
 #   notes                                特殊说明/风险标记
 schema_version: "3.0"
 sites:
@@ -58,9 +61,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "检索 key 为全文检索关键词（同时可用于名称）；被代替关系可从详情页补查；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: api_webstore
@@ -86,9 +92,12 @@ sites:
       anti_crawl: token
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 0, semi: 0, miss: 3, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 1, semi: 2, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: miss, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "Coveo POST 检索需公开 token；无实施/代替字段；索引仅最新版；401 时自动从公开 bundle 刷新 token；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: asme
@@ -114,9 +123,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 0, semi: 0, miss: 3, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 1, semi: 2, miss: 0, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: miss, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "无 status/实施/代替字段，status 按年份推断；designator 需归一化；检索按 fullDesignator 精确过滤，不支持名称检索；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: ahbz
@@ -142,9 +154,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "搜索先按标准号识别类型（名称查询会在类型识别阶段返回空）；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: gongbiaoku
@@ -170,9 +185,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "⚠️ 搜索可靠性存疑：ISO关键词被模糊匹配为无关国标，建议排查搜索逻辑。排查结论（2026-08-17）：根因类型B——数据源不支持国际标准（后端无ISO/IEC数据），模糊匹配兜底返回无关国标，非适配器代码Bug；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: njbz365
@@ -198,9 +216,12 @@ sites:
       anti_crawl: session
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 2, semi: 1, miss: 0, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 2, semi: 1, miss: 0, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: semi, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "认证=访客 JWT + CSRF cookie + 请求签名（MD5）；v2 是唯一名称查询路由可达站；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: std_gov
@@ -226,9 +247,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "国标专用平台（覆盖全领域国标）；GB 全文下载唯一出口 openstd（下载链按标准号判，与来源站无关）；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: csres
@@ -254,9 +278,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 2, semi: 1, miss: 0, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 2, semi: 1, miss: 0, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: semi, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "国标专用平台（覆盖全领域国标）；被代替关系可从详情页补查；HTTPS 被拒（仅 HTTP）；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: cssn
@@ -282,9 +309,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 1, semi: 2, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 1, semi: 2, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: semi, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "国标专用平台（覆盖全领域国标）；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: jjg
@@ -310,9 +340,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 0, semi: 0, miss: 3, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 0, semi: 0, miss: 3, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: miss, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: dbba
@@ -338,9 +371,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "地方标准 DB 无法通过 openstd 下载；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: ttbz
@@ -366,9 +402,12 @@ sites:
       anti_crawl: cookie
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 1, semi: 2, miss: 0, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 1, semi: 1, miss: 1, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: miss, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "认证=先 GET 首页取 JSESSIONID，否则接口 403；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: cqis
@@ -397,9 +436,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 2, semi: 0, miss: 1, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 2, semi: 0, miss: 1, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: miss, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "仅 HTTP；响应 total 不可靠，以 rows 为准；重庆 DB50 权威且含全文 PDF；检索按 FinishCode（标准号）过滤，不支持名称检索；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: iso_gov
@@ -425,9 +467,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 1, semi: 2, miss: 0, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 1, semi: 2, miss: 0, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: semi, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "检索要求输入含 ISO/IEC，纯名称输入直接返回空；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: miit
@@ -453,9 +498,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 1, semi: 0, miss: 2, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 1, semi: 0, miss: 2, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: miss, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "检索参数仅 standardNum（拼写 stadardNum），不支持名称检索；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: jtst
@@ -481,9 +529,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: mee
@@ -509,9 +560,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: nrsis
@@ -537,9 +591,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "指数退避重试（MAX_RETRIES）；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: sppt
@@ -565,9 +622,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "自签名 SSL；混合公告/标准，需过滤；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: sppt_local
@@ -593,9 +653,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 0, semi: 3, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 0, semi: 3, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: semi, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "分页被服务端忽略，仅首页 ≤6 条；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: tdpress
@@ -621,9 +684,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: ncha
@@ -649,9 +715,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 0, semi: 0, miss: 3, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 0, semi: 0, miss: 3, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: miss, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: energy
@@ -678,9 +747,12 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 3, semi: 0, miss: 0, name_hit: 1, name_miss: 0, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: exact, unstable: false}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "纯 IP + 自签名证书（IP 变更风险高）；【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
 
   - site_id: ccsn
@@ -706,7 +778,10 @@ sites:
       anti_crawl: unknown
     status:
       historical_hit_rate: 0.0
-      measurement_status: unknown
-      measured_at: null
-      sample_size: 0
+      measurement_round1: {exact: 0, semi: 0, miss: 3, name_hit: 0, name_miss: 1, source: "report-2026-12-05-1554"}
+      measurement_round2: {exact: 0, semi: 0, miss: 3, name_hit: 0, name_miss: 1, source: "adapter_capability_full_r2_20261206-093041.json"}
+      measurement_aggregate: {status: miss, unstable: true}
+      measurement_status: measured
+      measured_at: "2026-12-06"
+      sample_size: 8
     notes: "【待实测】unknown 项见 docs/plans/2026-12-04-adapter-capability-measurement.md"
