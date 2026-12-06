@@ -188,8 +188,9 @@ def _record(
     counts = _counts_var.get()
     reason_code = _reason_var.get() or classify_failure(error_msg, status)
     summary = _summary_var.get()
-    if not summary or status in (STATUS_SKIPPED, STATUS_ERROR):
-        # 跳过/异常必须用标准模板，显式摘要不得掩盖真实错误
+    if not summary or status == STATUS_SKIPPED or (status == STATUS_ERROR and error_msg):
+        # 跳过必须用标准模板；异常 error（有 error_msg）不得被自定义摘要掩盖；
+        # 业务失败（error_msg 为空、仅计数失败）保留业务侧摘要，便于落失败原因。
         summary = build_summary(
             status,
             counts=counts,

@@ -161,6 +161,8 @@ def _new_stats(dry_run: bool, samples: list[dict[str, str]]) -> dict[str, Any]:
         # v0.267.0 分部族名回填：命中并写族名数 + 按原因码计数的可见统计
         "part_inferred": 0,
         "reason_codes": {},
+        # v0.270.2（2026-12-06）：失败结果类别计数，保证任务摘要/历史可见失败原因
+        "failed_reasons": {},
     }
 
 
@@ -222,6 +224,8 @@ def _backfill_one_row(db: Any, query_engine: Any, standard_number: str, dry_run:
         logger.warning("名称回填: 标准号解析异常 %s: %s", standard_number, exc)
         return "parse_failed", ""
     if not parsed:
+        # i18n-allow: 内部日志
+        logger.warning("名称回填: 标准号不可解析，计入失败并留原因: %s", standard_number)
         return "unparsable", ""
     try:
         name = _query_standard_name(query_engine, parsed)
@@ -264,6 +268,8 @@ def _apply_row_outcome(
         sample_status = "missing"
     else:
         stats["failed"] += 1
+        failed_reasons = stats.setdefault("failed_reasons", {})
+        failed_reasons[outcome] = failed_reasons.get(outcome, 0) + 1
         sample_status = outcome
     _append_sample(samples, standard_number, name, sample_status)
 
@@ -398,6 +404,10 @@ def _summary_text(stats: dict[str, Any]) -> str:
             index_missing_part=int(reason_codes.get(REASON_INDEX_MISSING_PART, 0) or 0),
             sub_part_name_unresolvable=int(reason_codes.get(REASON_SUB_PART_NAME_UNRESOLVABLE, 0) or 0),
         )
+    failed_reasons = stats.get("failed_reasons") or {}
+    if failed_reasons:
+        reasons = ", ".join(f"{key}={value}" for key, value in sorted(failed_reasons.items()))
+        summary += t("task_run.summary.name_backfill_failed_reasons").format(reasons=reasons)
     return summary
 
 
