@@ -16,7 +16,7 @@
 | 1 | 下一轮测量全链路 | 完成 | `scripts/ops/run_capability_measurement_round.py`：raw/`--live`→转换→upload→dry-run→`--apply --confirm` 才写→health 版本核对；默认绝不 apply |
 | 1a | 测量脚本原生时间戳 | 完成 | artifact 顶层 `started_at/finished_at`；converter 优先原生，仅历史回退 filename+elapsed |
 | 1b | 自动写回审批三档 | 完成 | 默认 dry-run；`--apply` 缺 `--confirm` exit 2；`--apply --confirm` 才用 op token |
-| 2 | 能力书 30 天陈旧告警 | 完成 | `/api/health.capability_book.measured_at/age_days/stale`；`stale=true` → **207/degraded** |
+| 2 | 能力书 30 天陈旧告警 | 完成 | `/api/health` 的 `capability_book.measured_at/age_days/stale`；`stale=true` → **207/degraded** |
 | 3 | 备份保留最近 5 份 | 完成 | DB `BACKUP_KEEP=5`；能力书 `.bak` bootstrap + op apply 后**立即**裁剪；迁移快照不删 |
 | 4 | GB/T 713.7-2023 去向 | 完成（在盘） | `Y:\standards\GBT 713.7-2023 …pdf` 1,547,184B / SHA256 `F1D6B7BC…`；`file_index` 无行（未索引） |
 | 5 | Win 主题令牌 | 完成 | 生成器 legacy 回滚受控校验；`COLOR_SCHEMES` 为生成物派生 |
