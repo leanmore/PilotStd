@@ -89,6 +89,77 @@
   `bash scripts/check_all.sh --fast --ci`、`--local --guards`、`--deep` 均 EXIT=0（详见交付报告）。
 - **回滚**：本批纯代码/文档增量，回退分支即可；能力书/DB 数据零改动（`config/site_capabilities.yaml`
   与 `pilotstd/data/capability_measurements/` 未改），无数据回滚需求。
+
+## 2026-12-07 Win 下一批未结事项 #5~#9（feat(win)，未发布 lane）
+
+> 依据：`docs/plans/2026-12-07-open-items-ledger.md` §B（#5~#9）与 F.5/F.6；任务包分析
+> `docs/plans/2026-12-07-win-open-items-analysis.md`。lane `win-modern`，worktree
+> `C:\Temp\wt-win-modern`，基线 `origin/main=914b3f4c`（v0.272.0）。
+> **未 push、未部署生产、未改 `VERSION`、未改 `desktop/PilotStd.spec` 打包结构。**
+
+- **#5 Win 主题令牌（复核 + legacy 受控）**：v0.263.0 起 `themes.COLOR_SCHEMES` 已是
+  `tokens_generated.QSS_COLOR_SCHEMES` 的派生映射（`is` 同一对象），5 处历史色值漂移已清零
+  （本次复核：`gen_win_tokens.py --check` PASS、G-058 A=0、`tests/test_win_tokens_sync.py` 断言
+  `COLOR_SCHEMES == 生成映射`）。本批补 ledger F.5：`scripts/gen_win_tokens.py --check` 增验
+  legacy 回滚快照（4 主题 × 20 键 / `_meta.version=0.262.0` / `PILOTSTD_LEGACY_QSS` 在案 /
+  色值形态 / `schemes` 规范化 sha256 固定指纹 / 必须不同于生成配色）；默认路径只用生成物，
+  `PILOTSTD_LEGACY_QSS=1` 才进受控回滚；测试含篡改判别力（改任一色值 → 指纹校验红）。
+- **#8 语义色漂移 + 布局尺寸**：四主题 × 20 键**逐键**断言等于 Web `themes.ts` 令牌
+  （`tests/test_win_tokens_sync.py::TestQssPerKeyMapping`）；`themes.COMMON_QSS` 的
+  padding/radius/spacing 从手写 px 收敛到生成 `TOKENS`（`themes.QSS_DIMS`，令牌缺失导入期显式失败），
+  仅 0/0.5/5px 与 9pt/10pt 字号保留为结构模板常量；**改前/改后四主题渲染 QSS 逐字节相同**
+  （零视觉变化实测：`经典白/暗夜黑/护眼绿/科技蓝` 4 份 sha256 一致）；`--selfcheck` 新增
+  `theme:qss-dims`（尺寸逐项=生成令牌、无未令牌化 px）。
+- **#6 路由日志路径**：`pilotstd/query/routing/router_v2_metrics.py` 的模块级 `_LOG_PATH`
+  （程序目录）改为 `log_path()`：写盘时从 `host_paths.current().log_dir` 派生
+  `router_v2_decisions.jsonl`（桌面入口注入便携结果；开发态仍是仓库根 `logs/`）；
+  新增 `flush_pending()`；写入失败仍只 debug（不阻断查询，D-8 口径不变）。新增
+  `tests/test_router_v2_log_path.py`：开发态路径 / 注入数据目录 / 冻结+exe 同级只读回退
+  `%APPDATA%/PilotStd/logs` 真实落盘且程序目录零日志 / 入口注入晚于 import 仍生效。
+- **#7 Win 能力书启动比对（与 Docker 同规则）**：新增
+  `pilotstd/core/capability_book_version.py`（`YYYYMMDD.N` 解析/格式化唯一实现）与
+  `pilotstd/platform/capability_book_bootstrap.py`（exe 同级用户书 = 卷，`_MEIPASS/config/`
+  包内书 = 镜像）：用户缺失+包内合法→播种；包内版本更新→备份 `.bak.<YYYYMMDDHHMMSS>`+原子覆盖；
+  包内<=用户→保留；同版本异 hash / 任一侧版本非法→ERROR 保留用户；旧书无版本按 0/旧处理；
+  **唯一拒绝启动**=用户缺失+包内非法；只读 U 盘播种/备份 IO 失败只 ERROR 继续启动。
+  `main.py` 在 logger 之后、CLI/GUI 分支之前接线；比对成功后经
+  `service_cache.set_capabilities_path_override()` 让查询路由读用户书（卷优先语义；Core 不 import
+  platform）；`--selfcheck` 新增 `capability_book:version`。新增
+  `tests/test_win_capability_book_bootstrap.py`：Win 场景矩阵 8 例 + 失败/IO 用例、
+  **Docker/Win 跨实现矩阵**（动作/最终文件/备份数逐项一致 + fatal 条件一致）、版本契约对拍、
+  冻结路径/只读降级、路由 override、main 集成。
+- **#9 Win 文件监听落盘自动归档**：`FileWatchHandler` 新增可注入 `archive_callback` + 去抖 timer
+  （默认 2s；删除/移动/`stop()` 取消未到期 timer；回调异常只 WARNING 不打断监听；不可解析文件也回调
+  以便逐条记录原因）；门面 `BaseFacade.start_watching` 注入
+  `OrganizeHandler.archive_watched_file`（新 `facade/_watch_archive.py`：目标==源 / 目标已存在
+  同内容 ⇒ 已归档跳过（环终止），否则既有 `archive_standards([parsed], notify=False)`，
+  失败按 `outcome/reason_code/reason` 分级落日志）；`OrganizerCore.target_path()` 与 organizer
+  共用同一 `FileMover` 路径实现；新增配置键 `watchdog.auto_archive`（`FACTORY_DEFAULTS` 默认 true，
+  false 退回只索引）。新增 `tests/unit/manager/facade/test_watch_archive.py`（9 例）+
+  `tests/test_scan_watcher.py`（自动归档 9 例）+ 门面/Handler 接线断言。
+- **门禁**：`ruff check pilotstd/ docker/ tests/ scripts/` 零错误；`check_g_038_legacy_errors.py`
+  （Ruff+Mypy 全量）通过；`gen_win_tokens.py --check`、G-058 A=0、`--selfcheck` 全绿。
+  文档回写：`08`/`27`/`03`/`06`/`ui.md`/`scan.md`/`manager.md`/`core.md`/`query.md`/
+  `gates.md`(G-058 行 + 版本历史 v2.79)/`governance/README.md`/视觉回滚 ops。
+- **回滚**：本批 commit 可整体 `git revert`；无 schema/迁移/打包结构变更，新增配置键向后兼容
+  （旧 config.json 无 `watchdog.auto_archive` 时取默认 true；如要退回旧行为设 false）。
+- **验证（2026-12-07 本地，worktree `C:\Temp\wt-win-modern`）**：
+  - 定向套件全绿：`tests/test_win_tokens_sync.py`（17）、`tests/gui/test_themes.py`（29）、
+    `tests/test_router_v2_log_path.py`（4）、`tests/test_win_capability_book_bootstrap.py`（35）、
+    `tests/test_scan_watcher.py`（31）、`tests/unit/manager/facade/test_watch_archive.py`（9）、
+    `tests/unit/manager/facade/test_scan_handler.py`（30）、`tests/test_selfcheck.py`（14）；
+  - GUI 全量（offscreen + pytest-qt，`-n auto`，独占跑）：**1350 passed**（8m09s）；
+  - 非 GUI 全量（`-n auto -p no:pytest-qt`）：**9424 passed / 21 skipped / 19 failed**；19 failed 与
+    clean baseline worktree（`914b3f4c`）**同集合同报错**（本机 venv 缺 `ruamel.yaml`/GUI 依赖等
+    既有环境问题，非本批改动面）；本批 0 新增失败。`test_ci_failed_nodes` 并发满载下超时一次，
+    单跑 18 passed（flaky/资源争用）。
+  - 门禁：`bash scripts/check_all.sh --fast --ci` **57 PASS / 0 FAIL（exit 0）**；
+    `ruff check pilotstd/ docker/ tests/ scripts/` 全绿；`scripts/check_g_038_legacy_errors.py`
+    （Ruff+Mypy 全量）全绿；G-031/G-013/mixin/G-010/G-011/G-015/G-047/G-048/G-050/G-058、
+    `python scripts/gen_win_tokens.py --check` 全绿；`python main.py --selfcheck` 源码态全绿
+    （含新增 `capability_book:version`、`theme:qss-dims`）。
+  - 零视觉变化实测：4 主题 `generate_qss()` 改前/改后 sha256 一致
+    （`0820bcb6db6f0f3a` / `691225262c65f959` / `1fab520843a3f661` / `fcd1cebe19ee98c8`）。
 ---
 
 ## 2026-12-07 配置与数据进生产（feat(docker)，能力书版本号 + 测量 JSON 随镜像 + upload，0.272.0）

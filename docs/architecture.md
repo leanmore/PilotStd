@@ -476,3 +476,28 @@ DELETE 同事务、幂等收敛；**不自动 apply**，dry-run 供用户批准�
 `docs/architecture/modules/core.md`（A/B、迁移 v84）、`docs/architecture/modules/maintenance.md`（C）、
 `docs/architecture/modules/monitor.md`（任务可观测性兜底链）；边界：`docs/onboarding/08-known-boundaries.md`；
 dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding/27-implementation-log.md`。
+
+## Win 宿主层新增模块与 Handler 接线（2026-12-07，#6/#7/#9）
+
+> Handler 组合模式不变（无新 Mixin、无 MRO 变化），只新增**方法级接线**与宿主层模块；原则仍是
+> 「Core 不感知宿主细节、Desktop 宿主注入」。
+
+- **能力书版本契约（Core 叶子）**：`pilotstd/core/capability_book_version.py` 是 `book_version`
+  `YYYYMMDD.N` 的唯一解析/格式化实现，供 Win 启动比对与打包自检共用；Docker 侧因「启动脚本
+  禁 import pilotstd」保留独立实现（双实现契约由跨实现矩阵测试锁定，见 08/V-21）。
+- **Win 能力书启动比对（Desktop 宿主层）**：`pilotstd/platform/capability_book_bootstrap.py`
+  在 `main.py` 路径解析与 logger 之后、CLI/GUI 分支之前执行：exe 同级用户书（卷）vs
+  `_MEIPASS/config/` 包内书（镜像），按 Docker 同规则播种/备份覆盖/冲突保留/唯一 fail-fast；
+  比对成功后经 `pilotstd/query/routing/service_cache.set_capabilities_path_override()` 把查询路由
+  读侧指向用户书（Core 只接收注入值，反向依赖被 G-057 层边界禁止）。
+- **能力书路径解析注入点**：`service_cache._resolve_path()` 优先级 = 显式入参 > 宿主注入 >
+  `router_v2.default_capabilities_path()`；注入不清空已建单例，下次 `get_routing_service()`
+  按新路径/缓存键重建（热加载语义不变）。
+- **文件监听落盘归档（Handler 接线）**：`BaseFacade.start_watching()` 由「直接绑定
+  `ScanHandler.start_watching`」改为门面方法，注入 `OrganizeHandler.archive_watched_file` 作为
+  `FileWatcher` 的归档回调；`OrganizeHandler` 新增 `target_path()`（委托 `OrganizerCore.target_path()`，
+  与 organizer 同一 `FileMover` 实现）与 `archive_watched_file()`（2 行委托到新
+  `facade/_watch_archive.py`，主体逻辑独立成文件守 G-010）。归档仍走既有
+  `archive_standards()`，不新增第二套归档算法。
+- **配置单源**：`watchdog.auto_archive`（`pilotstd/core/config/defaults.py::FACTORY_DEFAULTS`）。
+- 模块文档：`docs/architecture/modules/{core,manager,query,scan,ui}.md`；边界与回滚：08/27。

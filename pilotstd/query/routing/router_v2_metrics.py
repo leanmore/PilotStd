@@ -14,8 +14,25 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-# 日志目录与文件（项目根 logs/）
-_LOG_PATH = Path(__file__).resolve().parent.parent.parent.parent / "logs" / "router_v2_decisions.jsonl"
+#: 埋点文件名（目录由宿主路径端口派生，见 `log_path()`）
+LOG_FILENAME = "router_v2_decisions.jsonl"
+
+
+def log_path() -> Path:
+    """返回埋点 JSONL 的落盘路径：**宿主注入的 logs 目录**（冻结态=数据目录）。
+
+    2026-12-07（#6）：旧实现是模块级常量
+    `Path(__file__).../logs/router_v2_decisions.jsonl` ⇒ 便携 exe 下写**程序目录**
+    （U 盘/只读目录直接失败，且日志落在会被覆盖/无法审计的位置）。改为每次写盘时
+    从 `host_paths.current().log_dir` 派生：
+    - 桌面入口 `configure_portable_paths()` 注入 exe 同级 logs/ 或 `%APPDATA%`/`%TEMP%` 回退；
+    - 开发/服务端未注入时 `host_paths` 默认=仓库根 `logs/`，源码树开发模式不变；
+    - **不得在 import 期缓存**：注入发生在入口初始化，可能晚于本模块首次 import。
+    """
+    # 惰性导入：避免 core.config 包初始化与 query 模块在 import 期形成环
+    from pilotstd.core.config.host_paths import current
+
+    return Path(current().log_dir) / LOG_FILENAME
 
 # 异步缓冲队列：主线程 put，后台线程批量 flush，避免阻塞查询
 _queue: "queue.Queue[str]" = queue.Queue()
@@ -35,16 +52,30 @@ def _start_writer() -> None:
 
 
 def _write_loop() -> None:
-    """后台消费队列，逐行写 JSONL。"""
+    """后台消费队列，逐行写 JSONL（目录在每次写盘时派生，见 `log_path()`）。"""
     while True:
         line = _queue.get()
         try:
-            _LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-            with _LOG_PATH.open("a", encoding="utf-8") as f:
+            path = log_path()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("a", encoding="utf-8") as f:
                 f.write(line + "\n")
         except Exception as e:
             # 埋点失败不阻断主链路，但静默会让"没有决策日志"无法归因
             logger.debug("router metrics write failed: %s", e)
+        finally:
+            _queue.task_done()
+
+
+def flush_pending(timeout_seconds: float = 2.0) -> bool:
+    """等待队列中的埋点写完（退出/测试前用；返回是否在超时内排空）。"""
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        # unfinished_tasks = 已入队但未 task_done（含正在写盘的一条）
+        if _queue.unfinished_tasks == 0:
+            return True
+        time.sleep(0.01)
+    return False
 
 
 def record_decision(payload: dict) -> None:

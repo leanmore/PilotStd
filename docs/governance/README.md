@@ -413,3 +413,26 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
   schema（45 表 / 451 列全等）」，并在硬阻断 `pilotstd`/`docker` import 的子进程里验证 5 个门禁
   仍 exit 0；`tests/test_check_gate_ast_only.py`（18 例）覆盖真实仓库 0 违规、构造 `import pilotstd…`
   门禁被判 exit 1、`importlib.import_module("pilotstd…")` 违规、语法错误 exit 2、非门禁脚本不误报。
+
+## 2026-12-07 Win 未结事项 #5~#9（未发布 lane；G-058 扩展 + 实现契约）
+
+> 本批不改门禁编号，只扩 G-058 的生成器校验与自检项；三级联动：`scripts/gen_win_tokens.py`
+> 变更 → `gates.md`（G-058 行 + 版本历史 v2.79）→ 本 README（本节）。
+
+- **legacy QSS 回滚快照受控化（G-058/#5）**：`scripts/gen_win_tokens.py --check` 除产物一致性外，
+  增验 `pilotstd/ui/legacy_qss_colors.json`——4 主题 × 20 键完备、`_meta.version=0.262.0`、
+  `_meta.switch` 含 `PILOTSTD_LEGACY_QSS`、色值形态合法、`schemes` 规范化 sha256 等于脚本内固定
+  指纹、且**不得等于生成配色**。⇒ 回滚可回退，但改快照必须显式改指纹（受控变更），
+  不是第二份色值真相；默认路径只用生成物（`themes.active_color_schemes() is COLOR_SCHEMES`）。
+- **布局尺寸令牌化（#8）**：`themes.QSS_DIMS` 从生成 `TOKENS`（Web `design-tokens.css` 同源）取值，
+  `COMMON_QSS` 的 padding/radius/spacing 改占位符；仅 0/0.5/5px 与 9pt/10pt 保留结构常量；
+  改前/改后四主题渲染 QSS 逐字节相同。`--selfcheck` 新增 `theme:qss-dims`（尺寸逐项 = 生成令牌、
+  无未令牌化 px）与 `capability_book:version`（包内能力书 `book_version`，#7）。
+- **受控测试**：`tests/test_win_tokens_sync.py`（逐键映射 + legacy 受控 6 例）、
+  `tests/gui/test_themes.py`（布局令牌 4 例）、`tests/test_win_capability_book_bootstrap.py`
+  （Win 场景矩阵 + Docker/Win 跨实现矩阵 + 冻结路径/fail-fast）、`tests/test_router_v2_log_path.py`
+  （数据目录派生/只读 exe 回退）、`tests/test_scan_watcher.py` + `tests/unit/manager/facade/test_watch_archive.py`
+  （落盘自动归档/环终止/逐条 reason）。
+- **边界登记**：`docs/onboarding/08-known-boundaries.md`（路由日志路径 / 主题回滚受控 /
+  能力书 Win 比对 / watcher 自动归档）；实现记录 `docs/onboarding/27`；
+  模块文档 `ui.md`/`scan.md`/`manager.md`/`core.md`/`query.md` 同批回写。

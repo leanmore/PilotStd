@@ -247,14 +247,23 @@ class ScanHandler:
                     logger.warning("扫描失败通知发送失败: %s", e2)
             return {"indexed": 0, "skipped": 0, "failed": 1}
 
-    def start_watching(self, root_paths: Optional[list[str]] = None) -> None:
-        """启动增量文件监控。需安装 watchdog 包。"""
+    def start_watching(self, root_paths: Optional[list[str]] = None, archive_callback: Any = None) -> None:
+        """启动增量文件监控。需安装 watchdog 包。
+
+        `archive_callback`（#9，2026-12-07）：文件落盘去抖后调用的归档入口；由门面注入
+        `OrganizeHandler.archive_watched_file`（走既有 `archive_standards`），None 时只索引。
+        """
         try:
             if self._core._file_watcher is None:
                 paths = root_paths or [get_library_root(self._core.cfg)]
                 from ...scan.watcher import FileWatcher
 
-                self._core._file_watcher = FileWatcher(self._core.file_index, self._core.parser, self._core.cfg)
+                self._core._file_watcher = FileWatcher(
+                    self._core.file_index,
+                    self._core.parser,
+                    self._core.cfg,
+                    archive_callback=archive_callback,
+                )
                 self._core._file_watcher.start(paths)  # type: ignore[attr-defined]
                 logger.info("增量文件监控已启动: %s", paths)
         except ImportError:

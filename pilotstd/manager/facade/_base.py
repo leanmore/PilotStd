@@ -293,6 +293,18 @@ class BaseFacade:
             self._core.cfg, self._core.db, user_id=self._facade_user_id
         )
 
+    def start_watching(self, root_paths: Optional[List[str]] = None) -> None:
+        """启动增量文件监控（#9：落盘后自动归档，不再只更新索引）。
+
+        归档回调注入 `OrganizeHandler.archive_watched_file`（内部走既有
+        `archive_standards()` 单文件入口，不新写归档算法）；`watchdog.auto_archive=false`
+        时 `FileWatcher` 自行退回「只索引」旧行为。
+        """
+        self._scan_handler.start_watching(
+            root_paths,
+            archive_callback=self._organize_handler.archive_watched_file,
+        )
+
     def _bind_methods(self) -> None:
         """将 Handler 方法绑定到 self，保持对外 API 不变。"""
         # ---- 扫描处理器 ----
@@ -300,7 +312,7 @@ class BaseFacade:
         self.scan_directory_stream = self._scan_handler.scan_directory_stream
         self.scan_stream = self._scan_handler.scan_stream
         self.scan_and_index = self._scan_handler.scan_and_index
-        self.start_watching = self._scan_handler.start_watching
+        # start_watching 由本类方法实现（#9：需注入归档回调，见 `BaseFacade.start_watching`）
         self.stop_watching = self._scan_handler.stop_watching
 
         # ---- 查询处理器 ----

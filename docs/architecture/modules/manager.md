@@ -672,3 +672,30 @@ Win 共用同一 Manager/QueryEngine，无第二套实现）：
 - 无 schema 变更（保持 83）；无新配置键；不新增迁移。
 - 回归：`tests/unit/core/test_l2_query_candidates.py`、`tests/unit/scan/parser/test_alias_canonical.py`、
   `tests/test_scan_failure_classifier.py`（扫描链路）。
+
+## Win 文件监听落盘自动归档（2026-12-07，#9）
+
+**背景**：`pilotstd/scan/watcher.py` 过去只写 `file_index`（08 #3）；Win 门面 `start_watching()`
+没有归档出口。本批给监听链补上归档接线，**不新写归档/搬移/去重算法**——全部复用
+`archive_standards()`（CLI/Web/Win 的统一归档入口）。
+
+**接线**
+
+- `BaseFacade.start_watching(root_paths=None)`（`facade/_base.py`）：不再直接绑
+  `ScanHandler.start_watching`，改为门面方法，注入 `OrganizeHandler.archive_watched_file` 作为
+  watcher 的 `archive_callback`；`ScanHandler.start_watching(..., archive_callback=None)` 透传给
+  `FileWatcher`。
+- `OrganizeHandler.target_path(parsed)`：委托 `OrganizerCore.target_path()`（`organizer.py`）——
+  与 `organize()` 同一个 `FileMover.normalize_filename()`，供 watcher 环终止判据使用。
+- `OrganizeHandler.archive_watched_file(path)`：2 行委托到
+  `pilotstd/manager/facade/_watch_archive.py::archive_watched_file()`（主体放新文件守 G-010）：
+  解析文件名 → 目标路径 == 源路径 / 目标已存在同内容 ⇒ 视为已归档跳过（防止「归档 move 事件 →
+  再归档」环）→ 否则 `archive_standards([parsed], notify=False)`（单文件不刷批次通知）→
+  逐条按 `outcome` 分级记日志：`moved/word_mirrored` INFO 成功、`dedup_skipped` 等 INFO 跳过、
+  其余（含 `failed` + `reason_code`）WARNING，**不静默**。
+- 开关：`watchdog.auto_archive`（`FACTORY_DEFAULTS` 默认 true）；false 时 `FileWatcher` 不注入回调，
+  退回「只更新索引」。
+
+**回归**：`tests/unit/manager/facade/test_watch_archive.py`（环终止/notify=False/逐条 reason/异常降级）、
+`tests/unit/manager/facade/test_scan_handler.py`（回调透传 + 门面注入）、`tests/test_scan_watcher.py`
+（去抖/异常隔离/取消）。

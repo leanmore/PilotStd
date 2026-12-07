@@ -159,3 +159,26 @@ pilotstd/scan/
 **回归**：`tests/unit/scan/parser/test_alias_canonical.py`（含 `_scan_code_candidates` 用例）、
 `tests/test_scanner.py`、`tests/test_scan_failure_classifier.py`。
 
+## watcher 落盘自动归档（2026-12-07，#9）
+
+**背景**：`watcher.py` 过去只把新文件 `file_index.upsert()`（08 #3「Win watcher 只更新索引」）。
+本批让 Win 文件监听在文件**落盘稳定后自动归档**，复用门面既有归档入口（不新写搬移/去重算法）。
+
+**实现**
+
+- `FileWatchHandler(..., archive_callback: Callable[[str], Any] | None = None,
+  archive_delay_seconds: float = 2.0)`：`_handle_new_or_modified()` 先索引，再 `_schedule_archive()`
+  （`threading.Timer` 去抖，同路径后到事件覆盖前一个 timer）；`on_deleted`/`on_moved` 取消旧路径 timer；
+  `FileWatcher.stop()` 调 `cancel_pending_archives()`，进程退出不再触发归档。
+- 回调在 watchdog 线程执行：**失败只记 WARNING 不抛出**（不打断监听）；文件在去抖窗口内消失则跳过。
+- 不可解析文件也回调（由归档侧逐条记录 `unparsed_filename` 原因，不静默丢文件）。
+- 开关：`watchdog.auto_archive`（默认 true；false 时 `FileWatcher` 不注入回调 = 只索引旧行为），
+  配置键在 `pilotstd/core/config/defaults.py::FACTORY_DEFAULTS` 单源。
+- 归档主体在 `pilotstd/manager/facade/_watch_archive.py`（见 `manager.md`）：环终止判据
+  （目标路径 == 源路径 / 目标已存在同内容）依赖 `OrganizerCore.target_path()` 与 organizer
+  同一 `FileMover.normalize_filename()` 实现，避免「归档 move → 事件 → 再归档」环。
+
+**回归**：`tests/test_scan_watcher.py`（自动归档 6 例：触发一次/去抖/异常隔离/删除取消/不可解析仍回调/无回调
+只索引 + FileWatcher 注入/开关/stop 取消）、`tests/unit/manager/facade/test_watch_archive.py`（9 例）、
+`tests/unit/manager/facade/test_scan_handler.py`（回调透传/门面注入）。
+

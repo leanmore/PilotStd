@@ -273,6 +273,19 @@ class OrganizeHandler:
 
         return OrganizerService._is_word_or_template(src_path)
 
+    def target_path(self, parsed: ParsedStdInfo) -> str:
+        """归档目标路径（与 organizer 同一 `FileMover` 实现；#9 环终止判据用）。"""
+        return self._core.organizer_svc.target_path(parsed)  # type: ignore[no-any-return]
+
+    def archive_watched_file(self, path: str) -> dict[str, Any]:
+        """文件监听落盘后的单文件自动归档（#9）。
+
+        主体逻辑在 `_watch_archive`（守 G-010），此处只做委托与依赖注入。
+        """
+        from ._watch_archive import archive_watched_file
+
+        return archive_watched_file(self, path)
+
     def organize_skipped_dirs(self, skipped_dirs: list[str], source_root: Optional[str] = None) -> dict[str, Any]:
         """将扫描时跳过的目录原封不动镜像到新库（委托 OrganizerService）。"""
         return self._core.organizer_svc.organize_skipped_dirs(skipped_dirs, source_root)  # type: ignore[no-any-return]

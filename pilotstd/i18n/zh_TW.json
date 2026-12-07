@@ -1055,6 +1055,8 @@
   "notification.system.auto_backup.warning.slow": "備份耗時異常（超過 5 分鐘）",
   "storage.no_writable.title": "無法建立資料目錄",
   "storage.no_writable.body": "程式無法在下列位置建立可寫入的資料目錄：\n1. exe 同層目錄\n2. %APPDATA%\\PilotStd\n3. %TEMP%\\PilotStd\n請將程式移至有寫入權限的目錄後重試（可攜版無需安裝、無需管理員權限）。",
+  "capability_book.fatal.title": "能力書檔案無法使用",
+  "capability_book.fatal.body": "程式內建的能力書（config/site_capabilities.yaml）缺少或無法解析，且沒有可用的使用者能力書。請重新解壓縮或重新安裝可攜包後再試。",
   "storage_diag_group": "資料目錄診斷（唯讀）",
   "storage_diag_data_dir": "目前資料目錄：",
   "storage_diag_db_path": "資料庫檔案：",

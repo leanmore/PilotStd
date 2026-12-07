@@ -351,6 +351,15 @@ class TestStartWatching:
         assert mock_core._file_watcher is mock_watcher
         mock_watcher.start.assert_called_once_with(["/watch/path"])
 
+    def test_passes_archive_callback_to_watcher(self, handler, mock_core):
+        """#9：start_watching 把归档回调传给 FileWatcher（落盘自动归档接线）。"""
+        archive_cb = MagicMock()
+
+        with patch("pilotstd.scan.watcher.FileWatcher") as MockWatcher:
+            handler.start_watching(["/watch/path"], archive_callback=archive_cb)
+
+        assert MockWatcher.call_args.kwargs["archive_callback"] is archive_cb
+
     def test_watcher_already_exists_noop(self, handler, mock_core):
         """watcher 已存在 → 不重复创建。"""
         mock_core._file_watcher = MagicMock()
@@ -424,3 +433,27 @@ class TestScanStream:
 
         handler.scan_stream("/root", on_progress=on_progress, on_batch=on_batch)
         # 验证委托调用成功（不抛异常）
+
+# ════════════════════════════════════════════════════════════
+# #9: BaseFacade.start_watching 注入归档回调（不新增 manager 级测试文件）
+# ════════════════════════════════════════════════════════════
+
+
+class TestFacadeStartWatchingWiring:
+    def test_facade_injects_organize_archive_callback(self):
+        """门面 start_watching 把 OrganizeHandler.archive_watched_file 传给 ScanHandler。"""
+        from types import SimpleNamespace
+
+        from pilotstd.manager.facade._base import BaseFacade
+
+        facade = object.__new__(BaseFacade)
+        scan_handler = MagicMock()
+        organize_handler = SimpleNamespace(archive_watched_file=MagicMock())
+        facade._scan_handler = scan_handler
+        facade._organize_handler = organize_handler
+
+        BaseFacade.start_watching(facade, ["/lib"])
+
+        scan_handler.start_watching.assert_called_once_with(
+            ["/lib"], archive_callback=organize_handler.archive_watched_file
+        )

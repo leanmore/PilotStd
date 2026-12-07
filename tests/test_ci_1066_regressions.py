@@ -17,10 +17,9 @@ from unittest.mock import MagicMock
 def test_watcher_oserror_does_not_raise_unbound(monkeypatch, caplog) -> None:
     from pilotstd.scan.watcher import FileWatchHandler
 
-    handler = object.__new__(FileWatchHandler)
+    # 用正式构造函数（含 #9 归档去抖字段）；只把解析器/索引换成替身
+    handler = FileWatchHandler(file_index=MagicMock(), parser=MagicMock())
     handler._should_skip = lambda path: False
-    handler._parser = MagicMock()
-    handler._file_index = MagicMock()
 
     def broken_hash(path: str) -> str:
         raise OSError("permission denied")

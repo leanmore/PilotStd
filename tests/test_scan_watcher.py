@@ -1,13 +1,29 @@
 # tests/test_scan_watcher.py
-"""pilotstd/scan/watcher.py 单元测试 — 覆盖文件事件处理和监控器生命周期。"""
+"""pilotstd/scan/watcher.py 单元测试 — 覆盖文件事件处理和监控器生命周期。
 
+2026-12-07（#9）：补「落盘后自动归档」契约——去抖、回调异常隔离、删除/停止取消 timer、
+`watchdog.auto_archive` 开关退回只索引。
+"""
+
+import logging
 import os
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from pilotstd.core.status import Status
 from pilotstd.scan.watcher import FileWatcher, FileWatchHandler
+
+
+def _wait_until(predicate, timeout: float = 3.0) -> bool:
+    """轮询等待条件成立（timer 线程异步，禁止固定 sleep 断言）。"""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.01)
+    return predicate()
 
 
 class TestFileWatchHandler:
@@ -239,3 +255,220 @@ class TestFileWatcher:
             MagicMockObserver.return_value = mock_obs
             watcher.start([str(root)])
             assert watcher.is_running is True
+
+
+# ════════════════════════════════════════════════════════════
+# #9：落盘后自动归档（可注入回调 + 去抖 + 失败不打断监听）
+# ════════════════════════════════════════════════════════════
+
+
+class TestWatcherAutoArchive:
+    """FileWatchHandler 的自动归档回调契约。"""
+
+    @pytest.fixture
+    def parsed(self):
+        parsed = MagicMock()
+        parsed.logical_code = "GB"
+        parsed.number = 12345
+        parsed.year = 2020
+        parsed.part = None
+        parsed.std_name = "测试标准"
+        parsed.effect_status = Status.ACTIVE.value
+        parsed.raw_number = "12345"
+        return parsed
+
+    @pytest.fixture
+    def handler_with_archive(self, parsed):
+        parser = MagicMock()
+        parser.parse.return_value = parsed
+        calls: list[str] = []
+
+        def callback(path: str) -> None:
+            calls.append(path)
+
+        handler = FileWatchHandler(
+            file_index=MagicMock(),
+            parser=parser,
+            patterns=["*.pdf"],
+            skip_dir_patterns=["过期作废"],
+            archive_callback=callback,
+            archive_delay_seconds=0.01,
+        )
+        handler.archive_calls = calls  # type: ignore[attr-defined]  # 测试观测点
+        return handler
+
+    def test_created_file_triggers_archive_once(self, handler_with_archive, tmp_path):
+        """文件创建 → 索引更新 + 去抖后调用一次归档回调。"""
+        target = tmp_path / "GB_T_12345-2020.pdf"
+        target.write_text("content")
+        event = MagicMock()
+        event.src_path = str(target)
+
+        handler_with_archive.on_created(event)
+
+        assert handler_with_archive._file_index.upsert.called
+        assert _wait_until(lambda: len(handler_with_archive.archive_calls) == 1)  # type: ignore[attr-defined]
+        assert handler_with_archive.archive_calls == [str(target)]  # type: ignore[attr-defined]
+
+    def test_burst_events_are_debounced(self, handler_with_archive, tmp_path):
+        """created+modified 连发只归档一次（同路径 timer 被后一个事件覆盖）。"""
+        target = tmp_path / "GB_T_12345-2020.pdf"
+        target.write_text("content")
+        event = MagicMock()
+        event.src_path = str(target)
+
+        handler_with_archive.on_created(event)
+        handler_with_archive.on_modified(event)
+        handler_with_archive.on_modified(event)
+
+        assert _wait_until(lambda: len(handler_with_archive.archive_calls) == 1)  # type: ignore[attr-defined]
+        time.sleep(0.1)
+        assert len(handler_with_archive.archive_calls) == 1  # type: ignore[attr-defined]
+
+    def test_callback_exception_does_not_break_watcher(self, parsed, tmp_path, caplog):
+        """归档回调抛异常 → 只记 WARNING，不抛给 watchdog 线程。"""
+        parser = MagicMock()
+        parser.parse.return_value = parsed
+
+        def _boom(path: str) -> None:
+            raise RuntimeError("archive boom")
+
+        handler = FileWatchHandler(
+            file_index=MagicMock(),
+            parser=parser,
+            patterns=["*.pdf"],
+            archive_callback=_boom,
+            archive_delay_seconds=0.01,
+        )
+        target = tmp_path / "GB_T_12345-2020.pdf"
+        target.write_text("content")
+        event = MagicMock()
+        event.src_path = str(target)
+
+        with caplog.at_level(logging.WARNING, logger="pilotstd.scan.watcher"):
+            handler.on_created(event)
+            assert _wait_until(lambda: "自动归档回调失败" in caplog.text)
+
+    def test_deleted_file_cancels_pending_archive(self, handler_with_archive, tmp_path):
+        """删除事件应取消未到期的归档 timer（不归档已消失文件）。"""
+        target = tmp_path / "GB_T_12345-2020.pdf"
+        target.write_text("content")
+        created = MagicMock()
+        created.src_path = str(target)
+        handler_with_archive._archive_delay = 0.3  # 拉长窗口确保删除先到
+        handler_with_archive.on_created(created)
+
+        deleted = MagicMock()
+        deleted.src_path = str(target)
+        handler_with_archive.on_deleted(deleted)
+
+        time.sleep(0.5)
+        assert handler_with_archive.archive_calls == []  # type: ignore[attr-defined]
+
+    def test_unparsed_file_still_notifies_archive_entry(self, tmp_path):
+        """不可解析文件也调归档入口：由归档侧逐条记录原因（不静默丢文件）。"""
+        parser = MagicMock()
+        parser.parse.return_value = None
+        calls: list[str] = []
+        handler = FileWatchHandler(
+            file_index=MagicMock(),
+            parser=parser,
+            patterns=["*.pdf"],
+            archive_callback=calls.append,
+            archive_delay_seconds=0.01,
+        )
+        target = tmp_path / "random.pdf"
+        target.write_text("content")
+        event = MagicMock()
+        event.src_path = str(target)
+
+        handler.on_created(event)
+        assert _wait_until(lambda: calls == [str(target)])
+
+    def test_no_callback_keeps_index_only_behavior(self, parsed, tmp_path):
+        """未注入回调（watchdog.auto_archive=false / 旧调用）→ 只索引、不起 timer。"""
+        parser = MagicMock()
+        parser.parse.return_value = parsed
+        handler = FileWatchHandler(file_index=MagicMock(), parser=parser, patterns=["*.pdf"])
+        target = tmp_path / "GB_T_12345-2020.pdf"
+        target.write_text("content")
+        event = MagicMock()
+        event.src_path = str(target)
+
+        handler.on_created(event)
+
+        assert handler._file_index.upsert.called
+        assert handler._archive_timers == {}
+
+
+class TestFileWatcherArchiveWiring:
+    """FileWatcher：回调注入 / 开关 / stop 取消。"""
+
+    @pytest.fixture
+    def mock_config(self):
+        def _get(key, default=None):
+            return {
+                "scan.extensions": [".pdf"],
+                "scan.skip_folders": ["过期作废"],
+                "scan.exclude_patterns": [],
+                "watchdog.auto_archive": True,
+            }.get(key, default)
+
+        cfg = MagicMock()
+        cfg.get.side_effect = _get
+        return cfg
+
+    def test_callback_passed_to_handler(self, mock_config):
+        """注入的归档回调传到 FileWatchHandler。"""
+        callback = MagicMock()
+        watcher = FileWatcher(
+            file_index=MagicMock(),
+            parser=MagicMock(),
+            config_manager=mock_config,
+            archive_callback=callback,
+            archive_delay_seconds=0.01,
+        )
+        with patch("pilotstd.scan.watcher.Observer") as MockObserver:
+            MockObserver.return_value = MagicMock()
+            watcher.start([str(os.getcwd())])
+        assert watcher._handler is not None
+        assert watcher._handler._archive_callback is callback
+        watcher.stop()
+
+    def test_auto_archive_false_disables_callback(self):
+        """`watchdog.auto_archive=false` → 退回只索引（handler 不持有回调）。"""
+        cfg = MagicMock()
+        cfg.get.side_effect = lambda key, default=None: (
+            False if key == "watchdog.auto_archive" else {"scan.extensions": [".pdf"]}.get(key, default)
+        )
+        watcher = FileWatcher(
+            file_index=MagicMock(),
+            parser=MagicMock(),
+            config_manager=cfg,
+            archive_callback=MagicMock(),
+            archive_delay_seconds=0.01,
+        )
+        with patch("pilotstd.scan.watcher.Observer") as MockObserver:
+            MockObserver.return_value = MagicMock()
+            watcher.start([str(os.getcwd())])
+        assert watcher._handler is not None
+        assert watcher._handler._archive_callback is None
+        watcher.stop()
+
+    def test_stop_cancels_pending_archives(self, mock_config):
+        """stop 应取消未到期 timer（进程退出不再触发归档）。"""
+        watcher = FileWatcher(
+            file_index=MagicMock(),
+            parser=MagicMock(),
+            config_manager=mock_config,
+            archive_callback=MagicMock(),
+            archive_delay_seconds=0.3,
+        )
+        with patch("pilotstd.scan.watcher.Observer") as MockObserver:
+            MockObserver.return_value = MagicMock()
+            watcher.start([str(os.getcwd())])
+        assert watcher._handler is not None
+        watcher._handler._schedule_archive("not-exists.pdf")
+        assert watcher._handler._archive_timers
+        watcher.stop()
+        assert watcher._handler._archive_timers == {}
