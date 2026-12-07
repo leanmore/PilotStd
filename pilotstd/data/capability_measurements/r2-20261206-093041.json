@@ -1,0 +1,225 @@
+{
+  "run_id": "r2-20261206-093041",
+  "started_at": "2026-12-06T09:30:41+08:00",
+  "finished_at": "2026-12-06T09:33:33.688000+08:00",
+  "inferred": true,
+  "timestamp_source": "artifact-filename adapter_capability_full_r2_20261206-093041.json；finished_at = started_at + sum(elapsed_ms)=172688ms（串行实测）",
+  "sites": {
+    "hbba": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "api_webstore": {
+      "exact": 1,
+      "semi": 2,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "asme": {
+      "exact": 1,
+      "semi": 2,
+      "miss": 0,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "ahbz": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "gongbiaoku": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "njbz365": {
+      "exact": 2,
+      "semi": 1,
+      "miss": 0,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "std_gov": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "csres": {
+      "exact": 2,
+      "semi": 1,
+      "miss": 0,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "cssn": {
+      "exact": 1,
+      "semi": 2,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "jjg": {
+      "exact": 0,
+      "semi": 0,
+      "miss": 3,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "dbba": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "ttbz": {
+      "exact": 1,
+      "semi": 1,
+      "miss": 1,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "cqis": {
+      "exact": 2,
+      "semi": 0,
+      "miss": 1,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "iso_gov": {
+      "exact": 1,
+      "semi": 2,
+      "miss": 0,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "miit": {
+      "exact": 1,
+      "semi": 0,
+      "miss": 2,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "jtst": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "mee": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "nrsis": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "sppt": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "sppt_local": {
+      "exact": 0,
+      "semi": 3,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "tdpress": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "ncha": {
+      "exact": 0,
+      "semi": 0,
+      "miss": 3,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "energy": {
+      "exact": 3,
+      "semi": 0,
+      "miss": 0,
+      "name_hit": 1,
+      "name_miss": 0,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    },
+    "ccsn": {
+      "exact": 0,
+      "semi": 0,
+      "miss": 3,
+      "name_hit": 0,
+      "name_miss": 1,
+      "sample_size": 4,
+      "measured_at": "2026-12-06"
+    }
+  }
+}
