@@ -1,5 +1,9 @@
 # PilotStd 治理文档中心
 
+> **2026-12-07（#11，未发版）**：G-060 生成的能力矩阵文档同步第 2 个下载出口——`openstd_download`（GB）
+> 之外新增 `cqis_download`（重庆 DB50 地方标准全文 PDF），`DOWNLOAD_OUTLET` 文案由「仅 GB」更正为两出口。
+> 详见 [gates.md](gates.md) v2.79。
+>
 > **2026-12-07 v0.272.0**：G-059 增 `book_version` + `measurement_a/b` 校验（旧 `measurement_round1/2` 视为未迁移），
 > G-060 生成文档同步版本号/a-b 口径；测量块校验拆出 `scripts/site_capability_measurement_check.py` 守 G-010。
 > 详见 [gates.md](gates.md) v2.78。

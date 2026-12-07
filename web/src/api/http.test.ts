@@ -17,6 +17,8 @@ import {
   removeRequest,
   cancelByRouteTag,
   cancelAllRequests,
+  resolveApiBaseUrl,
+  withAppBase,
 } from './http'
 
 /** 构造可观测的 AbortController 替身 */
@@ -136,5 +138,26 @@ describe('http 请求池：全局降级池', () => {
 
     expect(c2.aborted).toBe(true)
     expect(c1.aborted).toBe(true) // 第一轮已被取消
+  })
+})
+
+// #10 反代子路径：API 基址必须跟随应用基址，否则子路径部署下请求落到站点根（404）
+describe('http 基址：反代子路径部署', () => {
+  it.each([
+    ['/', '/api'],
+    ['', '/api'],
+    ['/pilotstd/', '/pilotstd/api'],
+    ['/pilotstd', '/pilotstd/api'],
+    ['/a/b/', '/a/b/api'],
+  ])('应用基址 %s → API 基址 %s', (appBase, expected) => {
+    expect(resolveApiBaseUrl(appBase)).toBe(expected)
+  })
+
+  it('withAppBase 只改写站内绝对路径，外部/空值原样返回', () => {
+    // 默认构建（BASE_URL=/）等价于原样返回
+    expect(withAppBase('/api/backgrounds/a.png')).toBe('/api/backgrounds/a.png')
+    expect(withAppBase('https://cdn.example.com/a.png')).toBe('https://cdn.example.com/a.png')
+    expect(withAppBase('')).toBe('')
+    expect(withAppBase('//cdn.example.com/a.png')).toBe('//cdn.example.com/a.png')
   })
 })

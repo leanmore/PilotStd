@@ -15,6 +15,7 @@ from pilotstd.core.status import Status
 from ..models import QueryResult
 from ..search_strategy import (
     _parse_result_number,
+    is_adopted,
     map_status,
     match_result,
 )
@@ -149,6 +150,7 @@ class CqisAdapter(BaseAdapter):
             name,
             code,
         )
+        adopted = is_adopted(name)
 
         return QueryResult(
             standard_number=code,
@@ -161,6 +163,8 @@ class CqisAdapter(BaseAdapter):
             source_site=self.site_name,
             hcno=str(rec.get("BZProjectPublicId") or ""),
             replaces=replaces,
-            # `DB` 标准不走 `openstd` 下载链（本平台提供站内 `PDF`，另行处理）
-            is_downloadable=False,
+            is_adopted=adopted,
+            # 2026-12-07 #11：本平台提供站内全文 PDF，下载侧已有 `cqis_download` 适配器
+            # （`pilotstd/download/adapters/cqis_download.py`）⇒ 与 openstd/GB 同口径按采标判定。
+            is_downloadable=not adopted,
         )

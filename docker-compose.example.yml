@@ -53,3 +53,7 @@ services:
       timeout: 30s
       retries: 3
       start_period: 40s
+
+# 反代子路径部署（2026-12-07 #10）：反代剥前缀并注入 X-Forwarded-Prefix 时无需设置；
+# 反代无法注入该头时取消注释并填子路径（如 /pilotstd）；根路径部署保持不设置。
+#      - PILOTSTD_ROOT_PATH=/pilotstd

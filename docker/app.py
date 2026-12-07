@@ -65,7 +65,12 @@ from .api.validity import router as validity_router
 from .api.wechat_ip import router as wechat_ip_router
 from .auth import AuthMiddleware
 from .auth import router as auth_router
-from .middleware import RequestSizeLimitMiddleware, SecurityHeadersMiddleware
+from .middleware import (
+    ForwardedPrefixMiddleware,
+    RequestSizeLimitMiddleware,
+    SecurityHeadersMiddleware,
+    root_path_from_env,
+)
 from .scheduler import _backup_database, _run_backup_drill, register_job_func, start_scheduler, stop_scheduler
 
 logger = logging.getLogger(__name__)
@@ -384,7 +389,7 @@ class HealthResponse(BaseModel):
     version: str
 
 
-app = FastAPI(title="PilotStd API", version=_app_version, lifespan=lifespan)
+app = FastAPI(title="PilotStd API", version=_app_version, lifespan=lifespan, root_path=root_path_from_env())
 
 
 @app.exception_handler(Exception)
@@ -395,10 +400,12 @@ async def global_exception_handler(request: Request, exc: Exception):
     return JSONResponse({"error": "服务器内部错误", "detail": str(exc)}, status_code=500)  # i18n-allow: 内部 API 错误
 
 
-# 中间件注册顺序：安全头 → 请求体限制 → 鉴权
+# 中间件注册顺序：安全头 → 请求体限制 → 鉴权 → 反代前缀
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestSizeLimitMiddleware)
 app.add_middleware(AuthMiddleware)
+# #10：最后注册 = 最外层，保证先于鉴权/路由把 `scope["root_path"]` 设好（只影响 URL 生成）
+app.add_middleware(ForwardedPrefixMiddleware)
 
 # ── 鉴权与用户 ──
 app.include_router(auth_router)

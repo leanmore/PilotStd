@@ -161,7 +161,9 @@ export async function prepareRoute(meta: Record<string, unknown>, store: {
   return hasRouteAccess(meta.permission, store.role)
 }
 
-const router = createRouter({ history: createWebHistory(), routes })
+// #10 反代子路径部署：路由基址跟随 Vite `base`（默认 `/`，与改造前等价）。
+// 子路径构建时浏览器 URL 为 `/pilotstd/task`，history base `/pilotstd/` 会剥掉它再匹配 `/task`。
+const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes })
 
 router.beforeEach(async (to, from, next) => {
   // 仅跨路由（path 变化）时取消离开路由的请求；同路由 Tab 切换（query 变化、path 不变）

@@ -4,6 +4,9 @@ import { resolve } from 'path'
 import { visualizer } from 'rollup-plugin-visualizer'
 
 export default defineConfig({
+  // #10 反代子路径部署：构建期由 VITE_BASE_PATH 注入应用基址（默认 `/`，与改造前一致）。
+  // 例：VITE_BASE_PATH=/pilotstd/ pnpm build ⇒ index.html 资源、路由、API 前缀全部带 /pilotstd。
+  base: process.env.VITE_BASE_PATH || '/',
   plugins: [
     vue(),
     // visualizer 仅在本地开发时启用，CI 环境跳过（open: true 在 CI 无意义）

@@ -5,6 +5,51 @@
 
 ---
 
+## 2026-12-07 后端未结事项 #4/#10/#11（feat/open-items-backend，未发版）
+
+> 依据：`docs/plans/2026-12-07-open-items-ledger.md` §B（#4/#10/#11 + §F.7）；任务包分析
+> `docs/plans/2026-12-07-backend-open-items-analysis.md`。独立 worktree `C:\Temp\wt-backend-gaps`、
+> 分支 `feat/open-items-backend`，基线 `origin/main=914b3f4c`（0.272.0）。**未 push、未部署、
+> 未写生产库、未改 schema/VERSION**。生产只读：`/api/health` = `914b3f4c…`、schema 84、status ok。
+
+- **#4 GB/T 713.7-2023 文件去向（只读取证，结论=在盘）**：NAS 库共享盘
+  `Y:\standards\GBT 713.7-2023 承压设备用钢板和钢带 第7部分-不锈钢和耐热钢.pdf`
+  （1,547,184 B，SHA256 `F1D6B7BC…FFB8A`）；映射由 `file_index` 已知行
+  `/standards/GB 国家标准/过期作废/GB 713-2014 …pdf` 在 `Y:\standards\…` 逐字命中 +
+  `Y:\standards\.recycle\expired_orphans\20261201_*`（归档对账产物）共同确认。
+  `file_index` 无该号行、`download_queue` 0 行、`announcement_record` 3 行（沿用
+  `docs/ops/2026-12-06-nas-recovery-verification.md` 的只读 SQL 证据）。判读：文件在盘但
+  落在库根未归档/未索引；移动+重扫需写窗口，本批不做。
+- **#10 反代子路径（docker + web）**：后端 `docker/middleware.py` 新增
+  `normalize_prefix()`/`root_path_from_env()`/`ForwardedPrefixMiddleware`（白名单化
+  `X-Forwarded-Prefix`，只写 `scope["root_path"]`，取第一个、拒协议/查询串/`..`/空段）；
+  `docker/app.py` 注册中间件（最外层）并 `FastAPI(root_path=PILOTSTD_ROOT_PATH)`；
+  `docker/api/auto.py` 抽 `_resolve_source_root()` 并注明"URL 前缀 ≠ 容器目录"。
+  Web：`vite.config.ts` 加 `base: VITE_BASE_PATH||'/'`、`http.ts` 由
+  `import.meta.env.BASE_URL` 派生 `baseURL` + `withAppBase()`、`router.ts` 用
+  `createWebHistory(import.meta.env.BASE_URL)`、`LoginView` 背景图 URL 补基址。
+  默认 `/` 构建行为不变；子路径部署需反代剥前缀 + 注入 `X-Forwarded-Prefix`（文档见 08）。
+  测试：`tests/test_reverse_proxy_subpath.py`（24 例）、`web/src/api/http.test.ts` 基址推导。
+- **#11 非 GB 下载出口（cqis / DB50）**：新增
+  `pilotstd/download/adapters/cqis_download.py`（检索 `GetDB50ShareList` → 按
+  `Project_FinishCODE` 精确匹配 → 取 `AttachmentUrl` PDF；失败文案对齐 `failures.py` 分类）；
+  `capability_service.py` 新增 `CQIS_DOWNLOAD_SITE` + `CODE_TO_DOWNLOAD_SITE`
+  （DB50/DB50/T → cqis_download，**代码兜底，不改 schema/迁移 v77**，表命中优先）；
+  `manager/facade/_base.py` 默认装配两适配器（各自独立 session，防 Origin/Referer 串站）；
+  `query/adapters/cqis.py` 的 `is_downloadable` 改为 `not adopted`、
+  `config/site_capabilities.yaml` cqis `supports_download: true` 并重生成
+  `docs/reference/adapter-capabilities.md`；`gen_adapter_capability_doc.py` 的下载出口文案
+  同步两出口（gates v2.79）。
+  真实联网验证（2026-12-07）：`DB50/T 950-2026` → **218,475 B / `%PDF-1.7`**（保存名
+  `DB50T 950-2026 荣昌卤鹅加工技术规范.pdf`）、`DB50/T 950-2019` → 703,796 B；
+  `AQ/T 9007-2019` 仍 `no_adapter`（能力边界未放开）。测试：
+  `tests/download/adapters/test_cqis_download.py`（24 例）+ 引擎路由/能力判定用例 +
+  `tests/test_cqis.py` 断言同步。
+- **回滚**：#10 删中间件注册/恢复 `http.ts` baseURL；#11 从 `_base.py` 默认列表移除
+  `CqisDownloadAdapter` 并回退 capability 映射（能力表与 schema 未变，无数据回滚）。
+
+---
+
 ## 2026-12-07 配置与数据进生产（feat(docker)，能力书版本号 + 测量 JSON 随镜像 + upload，0.272.0）
 
 > 依据：`docs/plans/2026-12-07-config-data-production-analysis.md`（主控任务包）；基线

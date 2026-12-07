@@ -325,6 +325,12 @@ BaseAdapter (ABC)
 **回归锚点**：`tests/test_cqis.py`（12 例，全部基于 `tests/fixtures/cqis_sample.json` 的真实响应）；
 真实冒烟 `scripts/smoke_test_cqis.py`（本地可跑，CI 不跑）。
 
+**2026-12-07 #11 变更（下载侧联动）**：`_parse_result` 的 `is_downloadable` 由恒 `False`
+改为 `not is_adopted`（同时补 `is_adopted=is_adopted(BZName)`）——重庆平台确有全文 PDF，
+下载侧新增 `pilotstd/download/adapters/cqis_download.py`（DB50/DB50/T 出口），
+能力书 `supports_download` 同步 `true`（G-059/G-060 同批）。查询行为（检索/字段/路由）未变，
+只有结果行的"可下载"声明与真实能力对齐；`tests/test_cqis.py` 断言同批更新。
+
 ## 新增 API Webstore 适配器 `api_webstore`（2026-11-24，P2 批次 A2）
 
 **站点**：`https://www.apiwebstore.org/`（美国石油学会标准在线商店）。

@@ -12,6 +12,7 @@ from ...core.file_index import FileIndexRepository
 from ...core.notification import NotificationManager
 from ...core.validity_checker import ValidityChecker
 from ...download.adapters.base import BaseDownloadAdapter
+from ...download.adapters.cqis_download import CqisDownloadAdapter
 from ...download.adapters.openstd_download import OpenstdDownloadAdapter
 from ...download.engine import DownloadEngine
 from ...download.session import SessionManager
@@ -217,7 +218,14 @@ class BaseFacade:
             min_delay=float(cfg.get("download.min_delay", 1.0)),
             max_delay=float(cfg.get("download.max_delay", 3.0)),
         )
-        dl_adapter = download_adapters or [OpenstdDownloadAdapter(self._core.session_mgr.create_session())]
+        # 默认下载出口（2026-12-07 #11）：GB 全文走 openstd；DB50 地方标准全文走重庆 cqis
+        # （首个非国标出口）。能力判定仍由 `capability_service` 决定用哪个，这里只装配实例。
+        # ⚠️ 两个适配器各用独立会话：它们会往 session.headers 写各自站点的 Origin/Referer，
+        # 共用会把 A 站的头带给 B 站（openstd 对 Referer/Origin 敏感）。
+        dl_adapter = download_adapters or [
+            OpenstdDownloadAdapter(self._core.session_mgr.create_session()),
+            CqisDownloadAdapter(self._core.session_mgr.create_session()),
+        ]
         save_root = get_library_root(cfg)
         self._core.task_queue = TaskQueue(self._core.db)
         self._core.download_engine = DownloadEngine(

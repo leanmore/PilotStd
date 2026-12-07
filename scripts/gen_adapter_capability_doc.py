@@ -54,8 +54,12 @@ AUTO_MARKER = (
 #: 聚合关键词候选白名单（代码事实：pilotstd/query/aggregation.py 的 `query.aggregate.keyword_sites` 默认值）
 KEYWORD_AGGREGATE_SITES = ("std_gov", "csres", "cssn", "dbba", "gongbiaoku", "ahbz")
 
-#: 下载出口（代码事实：pilotstd/download/capability_service.py 的 QUERY_TO_DOWNLOAD_SITE）
-DOWNLOAD_OUTLET = "openstd_download（仅 GB 家族 → openstd；按标准号判定，与来源站无关）"
+#: 下载出口（代码事实：pilotstd/download/capability_service.py 的 QUERY_TO_DOWNLOAD_SITE +
+#: CODE_TO_DOWNLOAD_SITE；2026-12-07 #11 新增第 2 出口 cqis_download）
+DOWNLOAD_OUTLET = (
+    "openstd_download（GB 家族 → openstd）与 cqis_download（重庆 DB50 地方标准 → 重庆平台全文 PDF）；"
+    "按标准号/代号判定，与来源站无关"
+)
 
 #: 矩阵列（顺序即渲染顺序；(`header`, `getter`)）
 COLUMNS: tuple[tuple[str, str], ...] = (

@@ -55,7 +55,8 @@ class TestCqisParseResult(unittest.TestCase):
         self.assertEqual(result.hcno, "dba6c814-91c0-483d-a691-2f08a3029833")
         self.assertEqual(result.responsible_dept, "重庆市市场监督管理局")
         self.assertEqual(result.source_site, "cqis")
-        self.assertFalse(result.is_downloadable)
+        # 2026-12-07 #11：下载侧已有 cqis_download（DB50 全文 PDF）⇒ 非采标即可下载
+        self.assertTrue(result.is_downloadable)
 
     def test_parse_result_withdrawn(self):
         """废止状态正确映射（fixture 第 2 条）。"""
