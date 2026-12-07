@@ -76,3 +76,20 @@
   `file_missing=77`、`archive_conflict=9`（合计 421）；
 - 结论：**当前没有安全子集可核销**，按“说明保留理由”结案；未 apply、未写库。
 - 证据文件：`C:\Temp\pending_safe_dryrun.json`（本机只读产物）。
+
+## I. 完成登记（2026-12-07，0.273.0 集成分支）
+
+| # | 状态 | 证据 |
+|---|---|---|
+| 1 / 1a / 1b | 完成 | `scripts/ops/run_capability_measurement_round.py`（默认 dry-run、`--apply --confirm` 才写、health 版本核对）；测量脚本 artifact 原生 `started_at/finished_at`，converter 优先原生；测试 12+5+27 例 |
+| 2 | 完成 | `/api/health.capability_book.stale/age_days/measured_at`；旧 `book_version` 触发 **207/degraded**；30 天口径写入 docs/ops + health-check |
+| 3 | 完成 | DB `BACKUP_KEEP=5`；能力书 `.bak` 由 bootstrap 留 5 份；第 6 个删最旧、迁移快照不删；测试 16+33 例 |
+| 4 | 完成（只读取证） | `Y:\standards\GBT 713.7-2023 …pdf` 1,547,184B / SHA256 `F1D6B7BC…`，在盘、未入 `file_index`；写窗口移动+重扫为后续运维动作（不阻塞本项“三选一”验收） |
+| 5 / 8 | 完成 | 主题生成器 legacy 回滚受控校验；四主题×20 键逐键=Web 令牌；布局尺寸走生成 `QSS_DIMS`；测试 17+29 例 |
+| 6 | 完成 | 路由日志由 `host_paths.log_dir` 派生；只读 U 盘回退 `%APPDATA%`；4 例 |
+| 7 | 完成 | Win 能力书版本比对与 Docker 同规则；跨实现矩阵 35 例 |
+| 9 | 完成 | 文件监听落盘自动归档 + 去抖/环终止/逐条 reason；watchdog.auto_archive；31+9 例 |
+| 10 | 完成 | 反代子路径 `X-Forwarded-Prefix`/`PILOTSTD_ROOT_PATH` + Web `VITE_BASE_PATH`；24 例 + 子路径构建 |
+| 11 | 完成 | `cqis_download`（DB50）真实下载 `DB50/T 950-2026` 218,475B/%PDF；24 例 + 引擎回归 |
+| 12 | 完成（说明保留） | 上述 H 节 |
+| 13-16 | 触发即做（未触发） | 触发条件与判据见 D 节；不造数据，出现即做并贴证 |
