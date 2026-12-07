@@ -109,3 +109,6 @@ Win lane GUI **1350 passed**。生产未写、未 push、未部署。
 - **#15 cron↔cron**：未触发；最近 `skipped` 仍为 2026-12-06 单飞锁 manual/cron 场景
   （id=157463，`reason_code=locked`），无 cron↔cron 自然重叠。
 - **#16 多副本锁**：未触发；当前单容器，无跨进程锁需求。
+
+触发时只读取证命令与完成判据见 `docs/ops/2026-12-07-open-items-trigger-runbook.md`；
+每次触发后把时间/命令/结果补进本节，不把观测写成修复。
