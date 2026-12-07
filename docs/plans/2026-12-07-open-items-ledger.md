@@ -31,7 +31,7 @@
 
 | # | 事项 | 谁 | 时机 | 怎么算完 |
 |---|---|---|---|---|
-| 12 | 待确认 421 条要不要继续清 | **用户拍板** | 拍完即做 | 清完 pending 归零，或保留并说明理由；不得“先放着” |
+| 12 | 待确认 421 条要不要继续清 | **用户拍板：只清安全子集** | 已拍板（2026-12-07） | 用户已选安全子集；`pending_resolve_local` dry-run 实测 **0 条可清**，421 条分解见 H 节；按“说明保留理由”结案，不 apply |
 
 ## D. 触发即做（不提前造数据）
 
@@ -65,3 +65,14 @@
 ## G. 执行顺序
 
 本批（#1/#1a/#1b/#2/#3）串行一个 lane；#12 等用户拍板；#4-#11 下一批按 Win/后端分组并行；#13-#16 触发即做并留证。
+
+## H. #12 结案证据（2026-12-07）
+
+用户拍板：只清安全子集。生产 `pending_resolve_local` dry-run（只读）：
+
+- `pending_lookup`：pending **421**、resolved 656、resolved_local_index 390；
+- dry-run：`checked=421`、`planned_items=0`、`planned_updates=0`；
+- 排除分类：`no_index_match=92`、`same_year_diff_part=239`、`local_older_pending_newer=4`、
+  `file_missing=77`、`archive_conflict=9`（合计 421）；
+- 结论：**当前没有安全子集可核销**，按“说明保留理由”结案；未 apply、未写库。
+- 证据文件：`C:\Temp\pending_safe_dryrun.json`（本机只读产物）。
