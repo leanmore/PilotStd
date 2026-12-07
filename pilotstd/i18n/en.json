@@ -1055,6 +1055,8 @@
   "notification.system.auto_backup.warning.slow": "Backup took unusually long (over 5 minutes)",
   "storage.no_writable.title": "Cannot create data directory",
   "storage.no_writable.body": "The application cannot create a writable data directory in any of:\n1. the folder containing the exe\n2. %APPDATA%\\PilotStd\n3. %TEMP%\\PilotStd\nMove the executable to a writable folder and try again (portable build: no installation or administrator rights required).",
+  "capability_book.fatal.title": "Capability book unavailable",
+  "capability_book.fatal.body": "The bundled capability book (config/site_capabilities.yaml) is missing or unreadable, and no usable user capability book was found. Please re-extract or reinstall the portable package and try again.",
   "storage_diag_group": "Data Directory Diagnostics (read-only)",
   "storage_diag_data_dir": "Current data directory:",
   "storage_diag_db_path": "Database file:",

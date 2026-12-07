@@ -122,3 +122,47 @@ def test_main_entry_selfcheck_returns_2_on_failure(monkeypatch, tmp_path: Path) 
     monkeypatch.setattr("sys.argv", ["main.py", "--selfcheck", "--report", str(tmp_path / "r.json")])
     monkeypatch.setattr(selfcheck, "run_selfcheck", lambda report_path: 2)
     assert entry.main() == 2
+
+
+# ── #7（2026-12-07）：能力书 book_version 自检（Win 启动比对的包内一侧） ──
+
+
+def _write_book(root: Path, version: str | None) -> Path:
+    path = root / "config" / "site_capabilities.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = ['schema_version: "3.0"']
+    if version is not None:
+        lines.append(f'book_version: "{version}"')
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def test_capability_book_version_check_passes(tmp_path: Path) -> None:
+    """合法 book_version → 自检项通过且显示版本。"""
+    _write_book(tmp_path, "20261207.1")
+    checks = selfcheck._check_capability_book_version(tmp_path)
+    assert checks[0]["name"] == "capability_book:version"
+    assert checks[0]["ok"] is True
+    assert "20261207.1" in checks[0]["detail"]
+
+
+def test_capability_book_version_check_missing_file(tmp_path: Path) -> None:
+    """包内能力书缺失 → 自检失败（打包产物损坏必须在发布前红）。"""
+    checks = selfcheck._check_capability_book_version(tmp_path)
+    assert checks[0]["ok"] is False
+
+
+def test_capability_book_version_check_invalid_version(tmp_path: Path) -> None:
+    """book_version 缺失/非法 → 自检失败。"""
+    _write_book(tmp_path, None)
+    assert selfcheck._check_capability_book_version(tmp_path)[0]["ok"] is False
+    _write_book(tmp_path, "2026-12-07")
+    assert selfcheck._check_capability_book_version(tmp_path)[0]["ok"] is False
+
+
+def test_selfcheck_covers_capability_book_version() -> None:
+    """源码态自检报告必须包含能力书版本项且通过（repo config 带合法 book_version）。"""
+    report = selfcheck.collect_selfcheck_results()
+    checks = {check["name"]: check for check in report["checks"]}
+    assert "capability_book:version" in checks
+    assert checks["capability_book:version"]["ok"], checks["capability_book:version"]["detail"]

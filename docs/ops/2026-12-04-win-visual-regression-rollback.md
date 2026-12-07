@@ -92,8 +92,12 @@ Start-Process "dist\PilotStd.exe"
 ```
 
 - 快照：`pilotstd/ui/legacy_qss_colors.json`（4 主题 × 20 键，打包进 `pilotstd/ui/`）；
+- **受控校验（2026-12-07 起）**：`python scripts/gen_win_tokens.py --check` 会校验快照的
+  主题/键空间/`_meta.version=0.262.0`/回滚开关名/色值形态，并比对 `schemes` 规范化 sha256 与
+  脚本内固定指纹（`LEGACY_SNAPSHOT_SCHEMES_SHA256`）；快照若被改而指纹未同步、或快照等于生成配色，
+  都会判红 ⇒ 回滚路径是**受控变更**，不是第二份色值真相。需要更新快照时必须显式改指纹并附原因。
 - 限制：只回滚**全局 QSS** 配色；`Base*` 控件与内联语义色仍走新令牌（它们本就是与 Web 对齐的目标）；
-- 计划：0.264.0 删除快照与 `themes.py` 的 `PILOTSTD_LEGACY_QSS` 分支（删除后 G-058 仍应绿）。
+  `QSS_DIMS`（布局尺寸）也走生成令牌，回滚开关不影响布局尺寸（2026-12-07 #8）。
 
 ### B. 代码回滚（整批撤销）
 

@@ -192,6 +192,9 @@ FACTORY_DEFAULTS = {
     "ocr.aliyun_access_key_secret": "",
     "file.clear_readonly": True,
     "watchdog.enabled": False,
+    # #9（2026-12-07）：Win 文件监听发现新文件后是否自动归档（走既有 archive_standards）。
+    # false = 保留旧行为「只更新 file_index」，便于排障/只想索引的场景。
+    "watchdog.auto_archive": True,
     "notification.enabled": False,
     # 站内页面**对外基址**（公网域名或内网可达域名），供通知里的"查看详情/打开日志"入口使用。
     # 留空 ⇒ 通知里**不生成任何链接**，改为纯文本提示（"请前往 Web 端查看"）；

@@ -25,6 +25,8 @@ QSS 主题映射（v0.263.0）：`pilotstd/ui/themes.py` 的全局 QSS 过去手
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -86,6 +88,18 @@ QSS_FONT_TOKENS: dict[str, str] = {
 
 #: QSS 键空间的固定基数（每主题必须恰好这么多键；themes.py 模板占位符同集）
 QSS_KEY_COUNT = 20
+
+# ── legacy 回滚快照（#5 / ledger F.5：受控路径，不得成为第二真相） ──────────
+#: v0.262.0 手写 QSS 配色快照（仅 `PILOTSTD_LEGACY_QSS=1` 视觉回滚时生效）
+LEGACY_SNAPSHOT = ROOT / "pilotstd" / "ui" / "legacy_qss_colors.json"
+#: 快照允许的版本（必须与 `_meta.version` 一致；改快照版本需显式改此常量）
+LEGACY_SNAPSHOT_VERSION = "0.262.0"
+#: 回滚开关名（`_meta.switch` 必须提到它，避免快照被误当作正常运行路径）
+LEGACY_SWITCH_ENV = "PILOTSTD_LEGACY_QSS"
+#: 快照 `schemes` 的规范化 JSON sha256：改快照必须显式改本指纹（受控变更）
+LEGACY_SNAPSHOT_SCHEMES_SHA256 = "2e0ee349f71c8bdcb3db1a0d263c3e2c7a6fe7751855fe5bfcff10e520b080ec"
+#: 合法色值形态（hex 3/6/8 位或 rgb(a)/hsl(a) 函数）
+LEGACY_COLOR_RE = re.compile(r"^(#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)|hsla?\([^)]*\))$")
 
 
 def _fail(msg: str) -> None:
@@ -196,6 +210,83 @@ def build_qss_fonts(tokens: dict[str, str]) -> dict[str, str]:
     return fonts
 
 
+# ── legacy 回滚快照校验（受控路径） ─────────────────────────────────────
+
+
+def _canonical_schemes_hash(schemes: dict[str, dict[str, str]]) -> str:
+    """`schemes` 的规范化 JSON sha256（键排序 + 紧凑分隔符；跨平台/跨次确定）。"""
+    payload = json.dumps(schemes, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def validate_legacy_snapshot(
+    path: Path, generated_schemes: dict[str, dict[str, str]]
+) -> list[str]:
+    """校验 legacy QSS 回滚快照；返回错误列表（空 = 通过）。
+
+    判据（ledger F.5「legacy QSS 回滚路径也要纳入生成器校验」）：
+    1. 文件存在且 JSON 可解析，`_meta` / `schemes` 结构正确；
+    2. `_meta.version` == 固定快照版本；`_meta.switch` 提到回滚环境变量（只能受控启用）；
+    3. `schemes` 恰好 4 个 Web 主题 × QSS 20 键（与生成配色同键空间，缺键会让回滚半生效）；
+    4. 每个色值形态合法（hex / rgb(a) / hsl(a)）；
+    5. `schemes` 规范化 sha256 == 脚本内固定指纹（改快照必须显式改指纹 = 受控变更）；
+    6. **快照不得等于生成配色**（否则回滚无意义，说明有人在“同步”第二真相）。
+    """
+    errors: list[str] = []
+    if not path.is_file():
+        return [f"回滚快照不存在: {path}"]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"回滚快照无法解析: {exc}"]
+    if not isinstance(data, dict):
+        return ["回滚快照根节点必须是对象"]
+
+    meta = data.get("_meta")
+    if not isinstance(meta, dict):
+        errors.append("回滚快照缺少 _meta 对象")
+    else:
+        if meta.get("version") != LEGACY_SNAPSHOT_VERSION:
+            errors.append(
+                f"快照版本应为 {LEGACY_SNAPSHOT_VERSION}，实际 {meta.get('version')!r}"
+            )
+        switch = str(meta.get("switch", ""))
+        if LEGACY_SWITCH_ENV not in switch:
+            errors.append(f"_meta.switch 必须说明回滚开关 {LEGACY_SWITCH_ENV}")
+
+    schemes = data.get("schemes")
+    if not isinstance(schemes, dict):
+        return errors + ["回滚快照缺少 schemes 对象"]
+    expected_themes = set(generated_schemes)
+    if set(schemes) != expected_themes:
+        errors.append(f"快照主题集应为 {sorted(expected_themes)}，实际 {sorted(schemes)}")
+    expected_keys = set(QSS_KEY_TO_TOKEN)
+    for theme, colors in schemes.items():
+        if not isinstance(colors, dict):
+            errors.append(f"快照 {theme} 值必须是对象")
+            continue
+        missing = expected_keys - set(colors)
+        extra = set(colors) - expected_keys
+        if missing:
+            errors.append(f"快照 {theme} 缺键: {sorted(missing)}")
+        if extra:
+            errors.append(f"快照 {theme} 多出未知键: {sorted(extra)}")
+        for key, value in colors.items():
+            if not isinstance(value, str) or not LEGACY_COLOR_RE.match(value):
+                errors.append(f"快照 {theme}.{key} 色值非法: {value!r}")
+
+    if not errors:
+        actual_hash = _canonical_schemes_hash(schemes)
+        if actual_hash != LEGACY_SNAPSHOT_SCHEMES_SHA256:
+            errors.append(
+                "回滚快照指纹不匹配（改快照必须显式更新 gen_win_tokens.LEGACY_SNAPSHOT_SCHEMES_SHA256）: "
+                f"actual={actual_hash}"
+            )
+        if schemes == generated_schemes:
+            errors.append("回滚快照与生成配色完全相同：回滚失去意义，快照不得成为第二真相")
+    return errors
+
+
 
 def render(
     tokens: dict[str, str],
@@ -293,6 +384,12 @@ def main() -> int:
     dark_names = [key for key, kind in sorted(types.items()) if kind == "dark"]
     if not dark_names:
         _fail("未解析出任何暗色主题：themes.ts 的 type 字段异常")
+
+    # #5 / ledger F.5：legacy 回滚快照纳入生成器校验（可回滚，但不得成为第二真相）
+    legacy_errors = validate_legacy_snapshot(LEGACY_SNAPSHOT, qss_schemes)
+    if legacy_errors:
+        _fail("legacy QSS 回滚快照校验失败:\n  - " + "\n  - ".join(legacy_errors))
+
     content = render(tokens, themes, qss_schemes, qss_fonts, dark_names)
 
     if args.check:
@@ -302,7 +399,7 @@ def main() -> int:
             _fail("产物与源不一致：请运行 python scripts/gen_win_tokens.py 后提交")
         print(
             f"[PASS] Win 端令牌与 Web 源一致（{len(tokens)} 个尺度令牌 / {len(themes)} 个主题 / "
-            f"{len(qss_schemes)} 套 QSS 配色 × {QSS_KEY_COUNT} 键）"
+            f"{len(qss_schemes)} 套 QSS 配色 × {QSS_KEY_COUNT} 键；legacy 回滚快照受控校验通过）"
         )
         return 0
 

@@ -11,7 +11,7 @@
 |---|---|---|---|
 | 1 | Web 五段式下载件不进入归档 | 已修复（v0.171.0 部署） | 前端把下载成功项加入归档 items；后端重复策略待确认 |
 | 2 | Docker monitor 只 scan + archive | 已修复（触发主链） | 去抖/锁 + auto_run；空目录清理保留 |
-| 3 | Win watcher 只更新索引 | 设计边界 | 不会自动归档 |
+| 3 | Win watcher 落盘自动归档 | 已修复（2026-12-07） | 去抖后走既有 `archive_standards`；`watchdog.auto_archive=false` 退回只索引 |
 | 4 | `standard_validity` 不是归档第一权威 | 设计边界 | 与 `file_index`/Query 可能不一致 |
 | 5 | `standard_validity` 存在畸形键 | 历史数据缺陷 | 按表查询/搬移会漏 |
 | 6 | Word 重解析使用空 scan.code_mapping | 实现缺陷 | TSG 等进入 `T 未知行业(T)` |
@@ -123,19 +123,26 @@
 
 ---
 
-### 3. Win watcher：只更新索引
+### 3. Win watcher：落盘后自动归档（2026-12-07 起；旧行为=只更新索引）
 
 **证据**
 
 - `pilotstd/ui/main_window/parts/_actions_ops.py`：`watchdog.enabled` 才 `mgr.start_watching()`；
-- `pilotstd/scan/watcher.py::FileWatchHandler._handle_new_or_modified()`：哈希 → 解析 → `file_index.upsert()`；
-- 不归档、不查询、不下载；
-- `watchdog.enabled` 默认 false。
+- `pilotstd/scan/watcher.py::FileWatchHandler._handle_new_or_modified()`：哈希 → 解析 →
+  `file_index.upsert()` → **去抖 timer（默认 2s）** → 门面注入的 `archive_callback`；
+- 归档回调 = `pilotstd/manager/facade/_watch_archive.py::archive_watched_file()`：解析标准号 →
+  计算目标路径（环终止：目标==源 / 目标已存在同内容 → 跳过）→ 既有归档入口
+  `archive_standards([parsed], notify=False)`；失败/跳过逐条按 `outcome/reason_code/reason` 记日志；
+- 开关：`watchdog.enabled`（默认 false，是否启动监听）与 `watchdog.auto_archive`（默认 true，
+  false 时退回“只更新索引”旧行为）；新增配置键在 `pilotstd/core/config/defaults.py::FACTORY_DEFAULTS` 单源；
+- 归档移动本身会再发 watchdog 事件：目标路径等于源路径时**不再归档**（环终止判据由
+  `OrganizerCore.target_path()` 与 organizer 同一 `FileMover` 实现提供）。
 
 **影响**
 
-- 开启后只是“索引更新”，不是“自动整理”；
-- 不要把 Win watcher 与 Docker monitor 混为一谈。
+- 开启后是“落盘即整理”（单文件归档不刷批次通知）；批量/手动归档仍走 UI 的 ArchiveWorker；
+- 不要把 Win watcher 与 Docker monitor 混为一谈：Docker monitor 触发整条 `auto_run`（含查询/下载），
+  Win watcher 只触发**归档**这一步（不会发起网络查询）。
 
 ---
 
@@ -1037,12 +1044,33 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   `pilotstd/ui/**` 与 `main.py` 不得再写 hex/rgba（G-058 门禁，A 必须为 0）。
   **非 `Base*` 控件**（菜单/工具栏/原生 Qt 控件）仍只随全局 QSS 变化、`Base*` 由
   `refresh_open_widgets()` 跟随（该边界不变）。
-- **回滚开关（保留一版）**：`PILOTSTD_LEGACY_QSS=1` 时用 `pilotstd/ui/legacy_qss_colors.json`
-  （v0.262.0 手写配色快照）替代生成配色；手工验收/回滚步骤见
-  `docs/ops/win-visual-regression-rollback.md`，计划 0.264.0 删除快照。
+- **回滚开关（保留一版，受控路径）**：`PILOTSTD_LEGACY_QSS=1` 时用
+  `pilotstd/ui/legacy_qss_colors.json`（v0.262.0 手写配色快照）替代生成配色；手工验收/回滚步骤见
+  `docs/ops/win-visual-regression-rollback.md`。**2026-12-07 起快照纳入生成器校验**
+  （`scripts/gen_win_tokens.py --check`）：4 主题 × 20 键完备、`_meta.version=0.262.0`、
+  开关名在案、色值形态合法、`schemes` 规范化 sha256 等于脚本内固定指纹、且**不得等于生成配色**；
+  改快照必须显式改指纹（受控变更）⇒ 回滚可回退，但不是第二份色值真相。
+- **布局尺寸（2026-12-07，#8）**：`COMMON_QSS` 的 padding/radius/spacing 改为 `QSS_DIMS`
+  占位符（值取自生成 `TOKENS`=Web design-tokens 同源）；仅 0/0.5/5px 与 9pt/10pt 字号
+  无等价 Web 令牌，保留为结构模板常量（`tests/gui/test_themes.py` 允许清单 +
+  `--selfcheck` 的 `theme:qss-dims` 检查）。机械收敛前后四主题渲染 QSS 逐字节相同（零视觉变化）。
 - **不要**在控件里手写色值或主题白名单：主题键从 `theme_state.THEME_KEYS` 取、色值从
   `tokens_generated` 取（G-055）；新增主题需同时改 Web `themes.ts`、生成脚本与三处基线。
 - **守护**：`tests/gui/test_theme_follow.py`（构造跟随/切换后新控件跟随/旧控件重套/无字面色值）。
+
+## Win 路由决策日志路径边界（2026-12-07，#6）
+
+- **旧行为（已修复）**：`pilotstd/query/routing/router_v2_metrics.py` 的 `_LOG_PATH` 是模块级常量
+  `Path(__file__).../logs/router_v2_decisions.jsonl` ⇒ 便携 exe 下写**程序目录**（exe 同级）；
+  U 盘/Program Files 只读时直接写失败，且埋点落在会被覆盖/无法审计的位置。
+- **现行为**：`log_path()` 在**每次写盘时**从宿主路径端口派生
+  `host_paths.current().log_dir / router_v2_decisions.jsonl`；桌面入口
+  `main._bootstrap_paths_and_env()` 注入便携解析结果（exe 同级可写 → 否则 `%APPDATA%/PilotStd` →
+  `%TEMP%/PilotStd`），开发/服务端未注入时仍是仓库根 `logs/`（源码树开发模式不变）。
+- **为什么不能 import 期缓存**：`configure_portable_paths()` 可能晚于本模块首次 import；写盘时解析才对。
+- **写入语义不变**：异步 daemon 队列 + 失败只 debug（不阻断查询；D-8 已评审保留）；
+  新增 `flush_pending()` 供退出/测试前排空。
+- **不要**再给任何模块级日志路径写 `Path(__file__)`：全仓 `logs/` 写入点已收敛到本项（ledger F.6 复查结论）。
 
 ## Win 端逐条回执与下载统计边界（2026-12-01，v0.249.0，Win B0 / BUG-1、BUG-5）
 
@@ -1483,8 +1511,17 @@ remaining 都=9，而实际空名只从 12→9。
 - **测量字段名不再暗示先后**：`status.measurement_a`/`measurement_b` = 按 `finished_at` 排序的
   较早/较晚两轮（每块带 `run_id`/`started_at`/`finished_at`/`inferred` + 计数）；旧字段
   `measurement_round1/2` 已迁移并废弃（G-059 拒绝旧名）。
-- **Win 边界**：本批只做 Docker；`desktop/PilotStd.spec` 与 Win 打包**未改**，Win 能力书仍随
-  exe 发布（不参与启动比对/测量播种）。
+- **Win 边界（2026-12-07 更新）**：`desktop/PilotStd.spec` 与打包结构**未改**（能力书 datas 原已存在）。
+  Win 启动比对已落地（`pilotstd/platform/capability_book_bootstrap.py`，规则与 Docker
+  `bootstrap_capabilities.py` 逐条一致）：exe 同级**用户书** = 卷，`_MEIPASS/config/` 包内书 = 镜像；
+  用户缺失+包内合法→播种；包内版本更新→备份 `.bak.<YYYYMMDDHHMMSS>` + 原子覆盖；包内<=用户→保留；
+  同版本异 hash / 任一侧版本非法→ERROR 保留用户；旧用户书无版本按 0/旧处理；**唯一拒绝启动** =
+  用户缺失+包内非法；只读 U 盘播种/备份 IO 失败只 ERROR 继续启动。
+  比对成功后 `main.py` 把查询路由能力书路径 override 到用户书（Docker「卷优先」语义；桌面聚合搜索
+  本就 exe 同级优先）；`--selfcheck` 新增 `capability_book:version` 校验包内 `book_version`。
+  **双实现边界**：Docker 脚本禁 import pilotstd、Win 禁 import docker，故存在两份实现；
+  `tests/test_win_capability_book_bootstrap.py` 的跨实现矩阵测试锁同规则（改一侧必须同步另一侧）。
+  Win 不参与实测 JSON 播种（测量证据仅服务端）。
 
 ## 手动触发任务历史边界（2026-12-05，v0.267.0）
 

@@ -1,19 +1,26 @@
 # 模块：项目//脚本
 """四套主题样式表 + 标题栏深色/浅色自适应（Win 全局 QSS）。
 
-## 配色来源（v0.263.0 起：单一真源）
+## 配色 / 字体 / 布局尺寸来源（v0.263.0 起：单一真源；2026-12-07 #5/#8 补齐）
 
-`themes.py` 的 QSS 配色不再手写：`scripts/gen_win_tokens.py` 从 Web 真相源
+`themes.py` 的 QSS 不再手写视觉值：`scripts/gen_win_tokens.py` 从 Web 真相源
 （`web/src/config/themes.ts` 四主题 + `web/src/styles/design-tokens.css` 尺度/字体族）
-按显式映射生成 `pilotstd/ui/tokens_generated.py` 的 `QSS_COLOR_SCHEMES`（4 主题 × 20 键）
-与 `QSS_FONTS`。本模块只保留 QSS 结构模板 + 主题应用逻辑，不得再出现色值/字体族字面量
-（`scripts/check_win_visual_literals.py` / G-058 门禁守护）。
+按显式映射生成 `pilotstd/ui/tokens_generated.py` 的 `QSS_COLOR_SCHEMES`（4 主题 × 20 键）、
+`QSS_FONTS` 与尺度 `TOKENS`。本模块只保留 QSS 结构模板 + 主题应用逻辑：
 
-## 回滚开关（保留一版）
+- 配色/字体族：`QSS_COLOR_SCHEMES` / `QSS_FONTS` 占位符，不得出现色值/字体族字面量
+  （`scripts/check_win_visual_literals.py` / G-058 门禁守护）；
+- 布局尺寸（padding/radius/spacing）：`QSS_DIMS`，取自生成 `TOKENS`（Web design-tokens 同源），
+  仅 0/0.5/5px 与 9pt/10pt 字号因无等价 Web 令牌保留为结构模板常量；
+- 语义色（状态/横幅/徽标）：控件经 `theme_tokens` 按主题取 `THEME_COLORS`，不写 hex。
+
+## 回滚开关（保留一版，受控路径）
 
 设环境变量 `PILOTSTD_LEGACY_QSS=1` 时，配色改用 v0.262.0 的手写快照
-`pilotstd/ui/legacy_qss_colors.json`（视觉回归时无需回退代码）。手工验收与回滚步骤见
-`docs/ops/win-visual-regression-rollback.md`；按计划 0.264.0 删除该快照与分支。
+`pilotstd/ui/legacy_qss_colors.json`（视觉回归时无需回退代码）。该快照的形态/键空间/
+固定指纹由 `scripts/gen_win_tokens.py --check` 校验（改快照必须显式改指纹 ⇒ 受控变更，
+不是第二份色值真相）。手工验收与回滚步骤见
+`docs/ops/win-visual-regression-rollback.md`。
 """
 
 import ctypes
@@ -28,6 +35,7 @@ from .tokens_generated import (
     QSS_COLOR_SCHEMES,
     QSS_DARK_THEME_NAMES,
     QSS_FONTS,
+    TOKENS,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,6 +53,42 @@ COLOR_SCHEMES: dict[str, dict[str, str]] = {
 
 # 暗色主题集合（由 themes.ts 的 type 字段生成，再映射回配置中文名）
 DARK_THEMES = {THEME_KEY_TO_CONFIG[web_key] for web_key in QSS_DARK_THEME_NAMES}
+
+#: QSS 结构模板用到的**布局尺寸令牌**（值由生成器从 Web design-tokens.css 产出）。
+#: 只列数值可逐项对应的 px 令牌；0/0.5/5px 与 9pt/10pt 字号无等价 Web 令牌，
+#: 属结构模板受控常量（见 ui.md「QSS 布局尺寸」）。
+QSS_DIM_TOKEN_NAMES: tuple[str, ...] = (
+    "space_1",
+    "space_2",
+    "space_3",
+    "space_4",
+    "space_6",
+    "space_8",
+    "space_10",
+    "space_12",
+    "space_14",
+    "space_18",
+    "space_20",
+    "space_24",
+    "space_40",
+    "ds_radius_xs",
+    "ds_radius_sm",
+    "ds_radius_md",
+)
+
+
+def _build_qss_dims() -> dict[str, str]:
+    """从生成令牌取 QSS 布局尺寸；令牌缺失时**导入期显式失败**（不静默回退字面量）。"""
+    missing = [name for name in QSS_DIM_TOKEN_NAMES if not TOKENS.get(name)]
+    if missing:
+        raise RuntimeError(
+            f"QSS 布局尺寸令牌缺失: {missing}（重跑 python scripts/gen_win_tokens.py）"
+        )
+    return {name: TOKENS[name] for name in QSS_DIM_TOKEN_NAMES}
+
+
+#: QSS 模板布局尺寸占位符 → 值（单一来源 = 生成 TOKENS）
+QSS_DIMS: dict[str, str] = _build_qss_dims()
 
 _LEGACY_PATH = Path(__file__).with_name("legacy_qss_colors.json")
 
@@ -76,7 +120,7 @@ def active_color_schemes() -> dict[str, dict[str, str]]:
 
 
 # ═══════════════════════════════════════════════════════════ 分隔
-# 公共模板（结构样式，颜色/字体通过生成令牌注入；不得写死色值与字体族）
+# 公共模板（结构样式，颜色/字体/布局尺寸通过生成令牌注入；不得写死色值与字体族）
 # ═══════════════════════════════════════════════════════════ 分隔
 COMMON_QSS = """
 /* === 全局 === */
@@ -86,14 +130,14 @@ QDialog, QWidget {{ background-color: {surface}; color: {text}; font-family: {fo
 QAbstractScrollArea::corner {{ background: transparent; }}
 
 /* === 菜单栏 === */
-QMenuBar {{ background-color: {surface}; color: {text_bright}; border-bottom: 1px solid {border}; }}
+QMenuBar {{ background-color: {surface}; color: {text_bright}; border-bottom: {space_1} solid {border}; }}
 QMenuBar::item:selected {{
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {primary_light}, stop:1 {primary});
     color: {primary_text};
-    border-radius: 4px;
+    border-radius: {ds_radius_xs};
 }}
-QMenu {{ background-color: {surface}; color: {text_bright}; border: 1px solid {border}; border-radius: 8px; }}
-QMenu::item {{ text-align: left; padding: 8px 24px; border-radius: 4px; margin: 2px 4px; }}
+QMenu {{ background-color: {surface}; color: {text_bright}; border: {space_1} solid {border}; border-radius: {ds_radius_md}; }}
+QMenu::item {{ text-align: left; padding: {space_8} {space_24}; border-radius: {ds_radius_xs}; margin: {space_2} {space_4}; }}
 QMenu::item:selected {{
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {primary_light}, stop:1 {primary});
     color: {primary_text};
@@ -102,9 +146,9 @@ QMenu::item:selected {{
 /* === 工具栏 === */
 QToolBar {{
     background-color: {surface};
-    border-bottom: 1px solid {border};
-    spacing: 8px;
-    padding: 6px 8px;
+    border-bottom: {space_1} solid {border};
+    spacing: {space_8};
+    padding: {space_6} {space_8};
 }}
 
 /* === 按钮（主色） === */
@@ -112,8 +156,8 @@ QPushButton {{
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {primary_light}, stop:1 {primary});
     color: {primary_text};
     border: none;
-    padding: 8px 18px;
-    border-radius: 6px;
+    padding: {space_8} {space_18};
+    border-radius: {ds_radius_sm};
     font-weight: 500;
 }}
 QPushButton:hover {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {primary}, stop:1 {primary_dark}); }}
@@ -124,9 +168,9 @@ QPushButton:disabled {{ background: {disabled_bg}; color: {disabled_text}; }}
 
 /* === 输入框 === */
 QLineEdit {{
-    border: 1px solid {border};
-    border-radius: 6px;
-    padding: 8px 12px;
+    border: {space_1} solid {border};
+    border-radius: {ds_radius_sm};
+    padding: {space_8} {space_12};
     background-color: {bg};
     color: {text};
 }}
@@ -135,31 +179,31 @@ QLineEdit:focus {{ border-color: {primary}; background: {surface}; }}
 /* === 文件树 === */
 QTreeWidget {{
     background-color: {surface};
-    border: 1px solid {border};
-    border-radius: 8px;
+    border: {space_1} solid {border};
+    border-radius: {ds_radius_md};
     color: {text};
     outline: 0;
 }}
-QTreeWidget::item {{ padding: 6px 8px; border-bottom: 1px solid {gridline}; }}
-QTreeWidget::item:selected {{ background: {primary_bg}; color: {primary}; border-radius: 4px; }}
-QTreeWidget::item:hover {{ background-color: {hover_bg}; border-radius: 4px; }}
+QTreeWidget::item {{ padding: {space_6} {space_8}; border-bottom: {space_1} solid {gridline}; }}
+QTreeWidget::item:selected {{ background: {primary_bg}; color: {primary}; border-radius: {ds_radius_xs}; }}
+QTreeWidget::item:hover {{ background-color: {hover_bg}; border-radius: {ds_radius_xs}; }}
 
 /* === 工作表 === */
 QTableWidget {{
     background-color: {bg};
     alternate-background-color: {surface};
     gridline-color: {gridline};
-    border: 1px solid {border};
-    border-radius: 8px;
+    border: {space_1} solid {border};
+    border-radius: {ds_radius_md};
     selection-background-color: {primary_bg};
     selection-color: {text_bright};
 }}
 QHeaderView::section {{
     background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {surface}, stop:1 {bg});
     color: {text_dim};
-    padding: 10px 8px;
+    padding: {space_10} {space_8};
     border: none;
-    border-right: 1px solid {border};
+    border-right: {space_1} solid {border};
     font-weight: 600;
     font-size: 9pt;
     text-transform: uppercase;
@@ -169,13 +213,13 @@ QHeaderView::section:hover {{ background: {surface_alt}; }}
 
 /* === 进度条 === */
 QProgressBar {{
-    border: 1px solid {border};
-    border-radius: 6px;
+    border: {space_1} solid {border};
+    border-radius: {ds_radius_sm};
     text-align: center;
     background-color: {surface};
     color: {text_dim};
     font-size: 10pt;
-    height: 24px;
+    height: {space_24};
 }}
 QProgressBar::chunk {{
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {primary_light}, stop:1 {primary});
@@ -185,40 +229,40 @@ QProgressBar::chunk {{
 /* === 日志区 === */
 QTextEdit {{
     background-color: {log_bg};
-    border: 1px solid {border};
-    border-radius: 8px;
+    border: {space_1} solid {border};
+    border-radius: {ds_radius_md};
     color: {text};
     font-family: {font_family_mono};
     font-size: 9pt;
-    padding: 8px;
+    padding: {space_8};
 }}
 
 /* === 状态栏 === */
-QStatusBar {{ background-color: {surface}; color: {text_dim}; font-size: 10pt; border-top: 1px solid {border}; }}
+QStatusBar {{ background-color: {surface}; color: {text_dim}; font-size: 10pt; border-top: {space_1} solid {border}; }}
 
 /* === Splitter === */
-QSplitter::handle {{ background-color: {border}; width: 3px; border-radius: 2px; }}
+QSplitter::handle {{ background-color: {border}; width: {space_3}; border-radius: {space_2}; }}
 
 /* === 分组框 === */
 QGroupBox {{
     font-weight: bold;
-    border: 1px solid {border};
-    border-radius: 8px;
-    margin-top: 10px;
-    padding-top: 18px;
+    border: {space_1} solid {border};
+    border-radius: {ds_radius_md};
+    margin-top: {space_10};
+    padding-top: {space_18};
     background: {surface};
 }}
-QGroupBox::title {{ subcontrol-origin: margin; left: 14px; padding: 0 8px; color: {text_dim}; }}
+QGroupBox::title {{ subcontrol-origin: margin; left: {space_14}; padding: 0 {space_8}; color: {text_dim}; }}
 
 /* === 滚动条（垂直） === */
-QScrollBar:vertical {{ background: {bg}; width: 10px; border-radius: 5px; }}
-QScrollBar::handle:vertical {{ background: {border}; border-radius: 5px; min-height: 40px; }}
+QScrollBar:vertical {{ background: {bg}; width: {space_10}; border-radius: 5px; }}
+QScrollBar::handle:vertical {{ background: {border}; border-radius: 5px; min-height: {space_40}; }}
 QScrollBar::handle:vertical:hover {{ background: {text_dim}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0px; }}
 
 /* === 滚动条（水平） === */
-QScrollBar:horizontal {{ background: {bg}; height: 10px; border-radius: 5px; }}
-QScrollBar::handle:horizontal {{ background: {border}; border-radius: 5px; min-width: 40px; }}
+QScrollBar:horizontal {{ background: {bg}; height: {space_10}; border-radius: 5px; }}
+QScrollBar::handle:horizontal {{ background: {border}; border-radius: 5px; min-width: {space_40}; }}
 QScrollBar::handle:horizontal:hover {{ background: {text_dim}; }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0px; }}
 
@@ -226,25 +270,25 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0px; 
 QAbstractScrollArea::corner {{ background: transparent; border: none; width: 0px; height: 0px; }}
 
 /* === 标签页 === */
-QTabWidget::pane {{ border: 1px solid {border}; border-radius: 8px; background: {bg}; }}
+QTabWidget::pane {{ border: {space_1} solid {border}; border-radius: {ds_radius_md}; background: {bg}; }}
 QTabBar::tab {{
     background: {surface};
-    padding: 10px 20px;
-    border: 1px solid {border};
+    padding: {space_10} {space_20};
+    border: {space_1} solid {border};
     border-bottom: none;
-    border-radius: 6px 6px 0 0;
-    margin-right: 2px;
+    border-radius: {ds_radius_sm} {ds_radius_sm} 0 0;
+    margin-right: {space_2};
 }}
-QTabBar::tab:selected {{ background: {bg}; color: {primary}; border-bottom: 2px solid {primary}; }}
+QTabBar::tab:selected {{ background: {bg}; color: {primary}; border-bottom: {space_2} solid {primary}; }}
 """
 
 
 def generate_qss(theme_name: str) -> str:
-    """根据主题名称生成完整 QSS（配色/字体来自生成令牌，结构来自 COMMON_QSS）。"""
+    """根据主题名称生成完整 QSS（配色/字体/布局尺寸来自生成令牌，结构来自 COMMON_QSS）。"""
     colors = active_color_schemes().get(theme_name)
     if not colors:
         return ""
-    return COMMON_QSS.format(**colors, **QSS_FONTS)
+    return COMMON_QSS.format(**colors, **QSS_FONTS, **QSS_DIMS)
 
 
 def _set_titlebar_dark_mode(hwnd: int, dark: bool) -> None:

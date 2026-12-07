@@ -95,8 +95,9 @@ flowchart TB
 
 Win 桌面如果开启 `watchdog.enabled`，启动的是 `pilotstd/scan/watcher.py::FileWatcher`：
 
-- 只做哈希/解析/`file_index.upsert`；
-- 不归档、不查询、不下载；
+- 先做哈希/解析/`file_index.upsert`，落盘去抖（默认 2s）后自动归档（2026-12-07 起）：
+  回调门面既有 `archive_standards` 单文件入口；`watchdog.auto_archive=false` 退回只索引；
+- 不查询、不下载（与 Docker monitor 的 `auto_run` 整链不同）；
 - 与 Docker 的 `pilotstd/monitor` 不是同一个东西。
 
 ---

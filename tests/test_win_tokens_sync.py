@@ -146,3 +146,117 @@ class TestGeneratedQssMapping:
         assert set(schemes) == QSS_THEME_KEYS
         for name, colors in schemes.items():
             assert set(colors) == QSS_COLOR_KEYS, f"{name} 回滚快照键空间不完整"
+
+
+# ── #5/#8（2026-12-07）：四主题逐键映射 + legacy 回滚受控路径 ──────────
+
+
+def _load_schemes() -> tuple[Any, dict[str, dict[str, str]], dict[str, dict[str, str]]]:
+    """返回 (生成器模块, 主题令牌, 生成 QSS 配色)。"""
+    gen = _load_generator()
+    themes, _types = gen.parse_themes()
+    return gen, themes, gen.build_qss_schemes(themes)
+
+
+class TestQssPerKeyMapping:
+    """四主题 × 20 键逐项等于 Web 令牌（#8「四主题色值与 Web 令牌一致」的显式断言）。"""
+
+    def test_every_qss_key_maps_to_exact_web_token(self) -> None:
+        gen, themes, schemes = _load_schemes()
+        assert len(gen.QSS_KEY_TO_TOKEN) == 20
+        for theme in QSS_THEME_KEYS:
+            assert set(schemes[theme]) == QSS_COLOR_KEYS
+            for qss_key, token_key in gen.QSS_KEY_TO_TOKEN.items():
+                assert schemes[theme][qss_key] == themes[theme][token_key], (
+                    f"{theme}.{qss_key} 应等于 Web 令牌 {token_key}={themes[theme][token_key]!r}，"
+                    f"实际 {schemes[theme][qss_key]!r}"
+                )
+
+    def test_committed_product_matches_fresh_mapping(self) -> None:
+        """入库产物与「按 Web 源现算的映射」逐键一致（防手改生成物）。"""
+        _gen, _themes, schemes = _load_schemes()
+        T = _load_tokens_module()
+        assert T.QSS_COLOR_SCHEMES == schemes
+
+
+class TestLegacyRollbackControlled:
+    """legacy QSS 回滚快照：可回滚，但纳入生成器校验、不得成为第二真相（ledger F.5）。"""
+
+    def test_snapshot_passes_generator_validation(self) -> None:
+        gen, _themes, schemes = _load_schemes()
+        errors = gen.validate_legacy_snapshot(gen.LEGACY_SNAPSHOT, schemes)
+        assert errors == [], f"回滚快照校验失败: {errors}"
+
+    def test_snapshot_keeps_known_old_drift_values(self) -> None:
+        """快照必须是 v0.262.0 旧手写值（与生成值不同），否则回滚无意义。"""
+        import json
+
+        gen, _themes, schemes = _load_schemes()
+        legacy = json.loads(gen.LEGACY_SNAPSHOT.read_text(encoding="utf-8"))["schemes"]
+        # 经典白 primary：旧手写 #6366f1 vs 生成值 = Web primary（#5c5ef2）
+        assert legacy["light"]["primary"] == "#6366f1"
+        assert schemes["light"]["primary"] != legacy["light"]["primary"]
+        # 护眼绿禁用底：旧手写 #bbf7d0 vs 生成 disabledBg（#dcfce7）
+        assert legacy["green"]["disabled_bg"] == "#bbf7d0"
+        assert schemes["green"]["disabled_bg"] != legacy["green"]["disabled_bg"]
+
+    def test_snapshot_version_and_switch_are_declared(self) -> None:
+        import json
+
+        gen, _themes, schemes = _load_schemes()
+        data = json.loads(gen.LEGACY_SNAPSHOT.read_text(encoding="utf-8"))
+        assert data["_meta"]["version"] == gen.LEGACY_SNAPSHOT_VERSION
+        assert gen.LEGACY_SWITCH_ENV in data["_meta"]["switch"]
+        assert schemes != data["schemes"], "快照与生成配色相同：回滚失去意义"
+
+    def test_tampered_snapshot_is_rejected(self, tmp_path: Path) -> None:
+        """篡改任一色值 → 指纹校验失败（改快照必须显式改脚本指纹=受控变更）。"""
+        import json
+
+        gen, _themes, schemes = _load_schemes()
+        data = json.loads(gen.LEGACY_SNAPSHOT.read_text(encoding="utf-8"))
+        data["schemes"]["light"]["bg"] = "#123456"
+        tampered = tmp_path / "legacy_qss_colors.json"
+        tampered.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+        errors = gen.validate_legacy_snapshot(tampered, schemes)
+        assert any("指纹不匹配" in error for error in errors), errors
+
+    def test_missing_key_and_bad_version_are_rejected(self, tmp_path: Path) -> None:
+        """缺键/版本非法/色值非法 → 逐条报错（判别力，不只查指纹）。"""
+        import json
+
+        gen, _themes, schemes = _load_schemes()
+        data = json.loads(gen.LEGACY_SNAPSHOT.read_text(encoding="utf-8"))
+        del data["schemes"]["dark"]["primary"]
+        data["_meta"]["version"] = "0.999.0"
+        data["schemes"]["green"]["text"] = "not-a-color"
+        broken = tmp_path / "broken_legacy.json"
+        broken.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+        errors = gen.validate_legacy_snapshot(broken, schemes)
+        joined = "\n".join(errors)
+        assert "缺键" in joined, joined
+        assert "快照版本应为" in joined, joined
+        assert "色值非法" in joined, joined
+
+    def test_snapshot_equal_to_generated_is_rejected(self, tmp_path: Path) -> None:
+        """快照若被“同步”为生成配色 → 判红（回滚路径不得成为第二真相）。"""
+        import hashlib
+        import json
+
+        gen, _themes, schemes = _load_schemes()
+        payload = json.dumps(schemes, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        generated_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        gen.LEGACY_SNAPSHOT_SCHEMES_SHA256 = generated_hash  # 模拟“有人把指纹也同步了”
+        try:
+            data = json.loads(gen.LEGACY_SNAPSHOT.read_text(encoding="utf-8"))
+            data["schemes"] = schemes
+            copy = tmp_path / "synced_legacy.json"
+            copy.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            errors = gen.validate_legacy_snapshot(copy, schemes)
+        finally:
+            gen.LEGACY_SNAPSHOT_SCHEMES_SHA256 = (
+                "2e0ee349f71c8bdcb3db1a0d263c3e2c7a6fe7751855fe5bfcff10e520b080ec"
+            )
+        assert any("完全相同" in error for error in errors), errors

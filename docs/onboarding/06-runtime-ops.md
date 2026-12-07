@@ -123,9 +123,10 @@ notification / Telegram / wechat
 
 `watchdog.enabled` 默认 false。开启后：
 
-- `FileWatcher` 只更新 `file_index`；
-- **不归档、不查询、不下载**；
-- 与 Docker 的 `monitor._on_file` 不是同一个东西；
+- `FileWatcher` 先更新 `file_index`，落盘去抖（默认 2s）后**自动归档**（2026-12-07 起，走门面既有
+  `archive_standards` 单文件入口；`watchdog.auto_archive=false` 退回只更新索引）；
+- **不查询、不下载**；
+- 与 Docker 的 `monitor._on_file` 不是同一个东西：Docker 触发 `auto_run` 整链（扫描→查询→下载→归档）；
 - Docker monitor 启动时会补扫 `/inbox` 存量（启动补扫开关默认开（历史键，现由监控配置内部管理），按目录分批、watermark 防重复）；**Win watcher 没有补扫**，存量靠手动 scan。
 
 ---
