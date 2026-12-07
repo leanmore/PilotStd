@@ -5,7 +5,7 @@ import logging
 import os
 import re
 import shutil
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import yaml  # type: ignore[import-untyped]  # PyYAML 无类型存根，项目未引入 types-PyYAML
@@ -31,6 +31,10 @@ _PRIVATE_NETWORKS = [
 
 DISK_THRESHOLD_MB = 500.0
 SCHEDULER_TIMEOUT_SECONDS = 180.0
+#: 能力书陈旧阈值（天）：30 = 主控 2026-12-07 拍板；依据与口径见
+#: `docs/ops/capability-measurements.md`「能力书陈旧告警」——能力书是路由事实源，
+#: 月度未刷新「版本/测量证据」即可能反爬/命中率漂移。
+CAPABILITY_STALE_DAYS = 30
 
 
 def _is_private_ip(ip_str: str) -> bool | None:
@@ -149,34 +153,106 @@ def _is_valid_book_version(raw: str) -> bool:
     return int(match.group(2)) >= 1
 
 
-def _read_book_version(path: Path) -> tuple[bool, object]:
-    """读取能力书顶层 `book_version`：返回 (文件可解析为映射, 原始值)。"""
+def _read_capability_book_payload(path: Path) -> tuple[bool, dict | None]:
+    """读取能力书 YAML：返回 (文件可解析为映射, payload)；失败返回 (False, None)。"""
     try:
         payload = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return False, None
     if not isinstance(payload, dict):
         return False, None
-    return True, payload.get("book_version")
+    return True, payload
+
+
+def _parse_measured_date(value: object) -> date | None:
+    """把 `status.measured_at` 解析为日期（兼容 YAML 原生 date/datetime 与 ISO 字符串）。"""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value.strip()[:10])
+        except ValueError:
+            # i18n-allow: 内部运维日志；非法测量日期不参与陈旧判定，不阻断健康检查
+            logger.info("能力书 measured_at 非法（忽略该站点）: %r", value)
+    return None
+
+
+def _latest_measured_at(payload: dict) -> str | None:
+    """能力书 `sites[].status.measured_at` 中**最新**的 ISO 日期；无合法值返回 None。"""
+    latest: date | None = None
+    sites = payload.get("sites")
+    if not isinstance(sites, list):
+        return None
+    for entry in sites:
+        if not isinstance(entry, dict):
+            continue
+        status = entry.get("status")
+        if not isinstance(status, dict):
+            continue
+        parsed = _parse_measured_date(status.get("measured_at"))
+        if parsed is not None and (latest is None or parsed > latest):
+            latest = parsed
+    return latest.isoformat() if latest is not None else None
+
+
+def _book_version_date(raw: object) -> date | None:
+    """从 `book_version`（`YYYYMMDD.N`）取日期；格式/日期非法返回 None。"""
+    if not isinstance(raw, str):
+        return None
+    match = _BOOK_VERSION_RE.match(raw.strip())
+    if not match:
+        return None
+    try:
+        return date(int(match.group(1)[:4]), int(match.group(1)[4:6]), int(match.group(1)[6:]))
+    except ValueError:
+        # i18n-allow: 内部运维日志；非法日期按缺失处理（不猜、不阻断健康检查）
+        logger.warning("能力书 book_version 日期非法（按缺失处理）: %s", raw)
+        return None
+
+
+def _stale_annotation(payload: dict, book_version: object) -> dict:
+    """能力书陈旧标注（只读）: `measured_at`/`age_days`/`stale`。
+
+    口径（`docs/ops/capability-measurements.md` 写死）：取「`book_version` 日期」与
+    「`sites[].status.measured_at` 最新日期」中**较旧者**为参照；`age_days` 为今天减参照
+    （未来日期钳到 0）；`stale = age_days > CAPABILITY_STALE_DAYS`。两者都取不到 →
+    `stale=null`（不可判定，不伪装成 false）。
+    """
+    measured_at = _latest_measured_at(payload)
+    measured_day = date.fromisoformat(measured_at) if measured_at is not None else None
+    candidates = [day for day in (_book_version_date(book_version), measured_day) if day is not None]
+    if not candidates:
+        return {"measured_at": measured_at, "age_days": None, "stale": None}
+    age_days = max(0, (date.today() - min(candidates)).days)
+    return {"measured_at": measured_at, "age_days": age_days, "stale": age_days > CAPABILITY_STALE_DAYS}
 
 
 def _check_capability_book() -> dict:
-    """读能力书版本（卷优先、镜像回退；只读；任何异常都不抛给健康检查调用方）。"""
+    """读能力书版本/陈旧度（卷优先、镜像回退；只读；任何异常都不抛给健康检查调用方）。"""
     volume, image = _capability_book_paths()
     for source, path in (("volume", volume), ("image", image)):
         if not path.is_file():
             continue
-        parsed, raw = _read_book_version(path)
-        if not parsed:
+        parsed, payload = _read_capability_book_payload(path)
+        if not parsed or payload is None:
             continue  # 文件在但无法解析：尝试下一来源，不因坏文件让健康检查 500
-        if isinstance(raw, str):
-            return {"version": raw, "source": source, "valid": _is_valid_book_version(raw)}
-        return {"version": None, "source": source, "valid": False}
+        raw = payload.get("book_version")
+        version = raw if isinstance(raw, str) else None
+        return {
+            "version": version,
+            "source": source,
+            "valid": _is_valid_book_version(version) if version is not None else False,
+            **_stale_annotation(payload, version),
+        }
     # 两处都不可解析：仍如实标注「找到了哪个来源的文件」，不误报 none
+    empty = {"measured_at": None, "age_days": None, "stale": None}
     for source, path in (("volume", volume), ("image", image)):
         if path.is_file():
-            return {"version": None, "source": source, "valid": False}
-    return {"version": None, "source": "none", "valid": False}
+            return {"version": None, "source": source, "valid": False, **empty}
+    return {"version": None, "source": "none", "valid": False, **empty}
+
 
 
 class HealthServices(BaseModel):
@@ -211,16 +287,24 @@ class HealthDatabase(BaseModel):
 
 
 class HealthCapabilityBook(BaseModel):
-    """能力书只读字段：文件版本与来源（不写库、不阻塞健康检查）。
+    """能力书只读字段：版本/来源/陈旧告警（不写库、不阻塞健康检查）。
 
     `source`：`volume`（挂载卷 `/app/config/`）、`image`（镜像 defaults
     `/app/config-defaults/`）、`none`（两处都没有）。`version` 为原始
     `book_version` 字符串（缺失/非字符串为 null）；`valid` 标注格式/日期是否合法。
+
+    陈旧告警（2026-12-07 起，只读）：`measured_at` = `sites[].status.measured_at` 最新日期；
+    `age_days` = 今天减「`book_version` 日期与 `measured_at` 中较旧者」的天数；
+    `stale = age_days > 30`（阈值常量 `CAPABILITY_STALE_DAYS`）。两者都取不到 →
+    `stale/age_days` 为 null（不可判定）。不改变 HTTP 状态码。
     """
 
     version: str | None = None
     source: str = "none"
     valid: bool = False
+    measured_at: str | None = None
+    age_days: int | None = None
+    stale: bool | None = None
 
 
 class HealthChecks(BaseModel):
@@ -250,6 +334,8 @@ def health_check(request: Request):
     状态码：200=ok，207=degraded（磁盘/心跳异常但服务可用），500=down（数据库不可读写）。
     能力书字段（v0.272.0）：`{"version": str|null, "source": "volume"|"image"|"none", "valid": bool}`，
     读卷优先、卷无则镜像；版本非法如实标注，读取失败不阻塞健康检查。
+    能力书陈旧告警（2026-12-07 起，只读附加）：`measured_at`/`age_days`/`stale`，
+    30 天阈值与「较旧者」口径见 `docs/ops/capability-measurements.md`；**不改变状态码**。
     """
     from ..manager import get_manager
 

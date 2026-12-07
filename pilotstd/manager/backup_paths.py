@@ -19,8 +19,8 @@ BACKUP_SUFFIX = ".bak"
 SCHEDULED_PREFIX = "pilotstd_"
 # 迁移前安全副本前缀：由迁移流程主动生成，**不是**定时备份，不参与保留裁剪
 MIGRATION_PREFIX = "pre_migration_"
-# 定时备份保留数量（历史策略：最近 4 个）
-BACKUP_KEEP = 4
+# 定时备份保留数量（2026-12-07 起：最近 5 个；第 6 个出现时删 mtime 最旧的那个）
+BACKUP_KEEP = 5
 
 
 def get_backup_dir(db_path: str) -> str:

@@ -5,6 +5,50 @@
 
 ---
 
+## 2026-12-07 本批未结事项（测量全链路 / 能力书陈旧 / 备份保留；本地代码，未发版）
+
+> 依据：`docs/plans/2026-12-07-ops-hardening-analysis.md`（六项任务包分析）；lane 独立 worktree
+> `C:\Temp\wt-ops-hardening`、分支 `feat/open-items-ops`；基线 `origin/main=914b3f4c`（0.272.0）。
+> **未 push、未写生产、未重启服务、未改 `VERSION`/schema/Win**；临时文件全部在 `%TEMP%`。
+
+- **#1a 测量脚本原生时间戳（P1 闭环）**：`scripts/ops/measure_adapter_capabilities.py::run_live`
+  在 `try/finally` 里把 `started_at`/`finished_at`（ISO 8601 +08:00）写进 artifact **顶层**，
+  返回/输出路径不变、中途失败也尽量落盘；`scripts/ops/convert_capability_measurements.py`
+  新增 `METADATA_KEYS`/`site_items()`，把顶层元数据键排除在「24 站点」计数之外，并优先原样
+  使用原生时间戳（`inferred=false`），只有历史 artifact 才回退「文件名 + `elapsed_ms` 求和」。
+  原先「P1 待办」口径已在 `docs/ops/capability-measurements.md` 改为**已闭环**。
+- **#1/#1b 全链路 runner**：新增 `scripts/ops/run_capability_measurement_round.py`（测量/`--raw`
+  →转换→upload→dry-run→显式 apply→health 核对）。审批三档写死：默认只 dry-run；
+  `--apply` 缺 `--confirm` → exit 2；`--apply --confirm` 才复用 op 的 `plan_token`。admin 凭证只从
+  `PILOTSTD_ADMIN_USER`/`PILOTSTD_ADMIN_PASSWORD` 读取且不回显；apply 后以
+  `/api/health.capability_book.version` **变化**为写回证据（apply 响应模型不含版本前后值）。
+  受控测试用临时 FastAPI 应用 + 临时能力书/数据卷/产物目录，覆盖 no-change / changes /
+  upload conflict / apply 后 `book_version` 递增且 health 可查 / 凭证不出现在输出。
+- **#2 能力书 30 天陈旧告警**：`docker/api/health.py` 的 `capability_book` 增只读
+  `measured_at`/`age_days`/`stale`；参照 = `book_version` 日期与 `status.measured_at` 最新日期
+  中**较旧者**；`stale = age_days > CAPABILITY_STALE_DAYS(30)`；两者都缺 → `null`（不可判定）；
+  **不改变 HTTP 状态码**。通知事件按 `D-45` + G-045 四件套裁定**本批不新增**（health 高频
+  读路径不得发事件）。造 `book_version: "20200101.1"` 的临时能力书可触发 `stale=true`。
+- **#3 备份只留最近 5 份**：`pilotstd/manager/backup_paths.py` 的 `BACKUP_KEEP` 4→**5**
+  （第 6 个出现时删 mtime 最旧；`pre_migration_*` 迁移快照不参与——既有回归继续锁定）；
+  `docker/bootstrap_capabilities.py` 新增 `_prune_capability_backups`（只匹配
+  `<卷文件名>.bak.*`，按 mtime 倒序留 5，其他文件一律不删；目录缺失/不可读只 warning），
+  在每次成功生成能力书备份后调用；op apply 的同命名 `.bak` 下一次容器启动时纳入同一裁剪。
+  `docker/scheduler.py` docstring 同步。
+- **文档**：`docs/ops/capability-measurements.md`（一条命令/T0-T2 三档/陈旧口径/备份保留）、
+  `docs/reference/health-check.md`（新字段表）、`docs/architecture/modules/manager.md`（保留 5）、
+  `docs/architecture/modules/maintenance.md`（原「备份不自动清理」决策行同批改判 + 入口/状态）、
+  `docs/governance/gates.md` v2.79 + `docs/governance/README.md`（G-031 三级联动）、
+  `docs/onboarding/08-known-boundaries.md`（新边界节）。
+- **测试（本机实测）**：相关 14 个套件 **270 passed**（runner 12 / measure artifact 5 /
+  converter 27 / backup retention 16 / bootstrap 33 / health cache 15 / capability book 回归等）；
+  `python -m ruff check pilotstd/ docker/ tests/ scripts/` 与 `mypy pilotstd/ docker/` 全绿；
+  `bash scripts/check_all.sh --fast --ci`、`--local --guards`、`--deep` 均 EXIT=0（详见交付报告）。
+- **回滚**：本批纯代码/文档增量，回退分支即可；能力书/DB 数据零改动（`config/site_capabilities.yaml`
+  与 `pilotstd/data/capability_measurements/` 未改），无数据回滚需求。
+
+---
+
 ## 2026-12-07 配置与数据进生产（feat(docker)，能力书版本号 + 测量 JSON 随镜像 + upload，0.272.0）
 
 > 依据：`docs/plans/2026-12-07-config-data-production-analysis.md`（主控任务包）；基线

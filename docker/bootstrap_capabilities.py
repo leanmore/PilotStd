@@ -23,6 +23,12 @@
 
 非上述条件（如播种时 IO/权限失败）只记 ERROR 继续启动，不扩大 fail-fast 范围。
 
+基础策略见上表。**备份保留（2026-12-07 起）**：每次因「镜像更新」生成备份后，同目录只保留
+最近 `CAPABILITY_BACKUP_KEEP=5` 份 `<卷文件>.bak.*`（按 mtime 倒序；第 6 个出现时删最旧）。
+只匹配 `<卷文件>.bak.` 前缀——迁移快照、未知文件、`.tmp` 一律不删；目录缺失/不可读只记
+warning 不抛。op apply 产生的同命名备份在下一次容器启动时纳入同一裁剪（bootstrap 是能力书
+备份的**唯一 prune 点**，不在 apply 路径里做，避免两套规则）。
+
 ## 实测 JSON 策略
 
 镜像源 `/app/pilotstd/data/capability_measurements/*.json` → 卷目标
@@ -76,6 +82,8 @@ BOOK_VERSION_RE = re.compile(r"^(\d{8})\.(\d+)$")
 MEASUREMENT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.json$")
 #: 备份后缀：`<name>.bak.<YYYYMMDDHHMMSS>`
 BACKUP_SUFFIX = ".bak."
+#: 能力书备份保留数量（2026-12-07 起：最近 5 份；与 DB 定时备份 BACKUP_KEEP 独立同值）
+CAPABILITY_BACKUP_KEEP = 5
 FILE_MODE = 0o644
 DIR_MODE = 0o755
 
@@ -150,6 +158,52 @@ def _make_backup(path: Path) -> Path:
             shutil.copy2(path, target)
             return target
     raise OSError(f"cannot find free backup name for {path.name}")
+
+
+def _prune_capability_backups(volume: Path, keep: int = CAPABILITY_BACKUP_KEEP) -> list[str]:
+    """只保留最近 `keep` 份能力书备份（同目录，按 mtime 倒序），返回被删文件名。
+
+    三点约定（与 DB 备份保留同口径）：
+    1. 只匹配 `<卷文件>.bak.*`——迁移快照/未知文件/`.tmp` 一律不删（不猜、不扩大删除面）；
+    2. 排序依据 `mtime`（时间语义），不依赖文件名字典序；
+    3. 目录缺失/不可读/单文件删除失败只记 warning 并返回已删列表（不抛、不阻断启动）。
+
+    调用点只在 bootstrap **成功生成备份之后**：能力书 `.bak` 的三处生产点
+    （bootstrap 覆盖、op apply、一次性 backfill 脚本）命名一致，统一由本函数裁剪。
+    """
+    prefix = volume.name + BACKUP_SUFFIX
+    directory = volume.parent
+    try:
+        names = [name for name in os.listdir(directory) if name.startswith(prefix)]
+    except OSError as exc:
+        # i18n-allow: 容器启动/运维日志（非 UI 文案），日志即运维证据
+        logger.warning("能力书备份目录不可读，跳过保留裁剪: %s (%s)", directory, exc)
+        return []
+    names.sort(key=lambda name: _backup_mtime(directory, name), reverse=True)
+    removed: list[str] = []
+    for name in names[keep:]:
+        try:
+            os.remove(directory / name)
+        except FileNotFoundError:
+            # i18n-allow: 容器启动/运维日志（非 UI 文案），日志即运维证据
+            logger.info("待清理能力书备份已不存在（并发删除？）: %s", name)
+            continue
+        except OSError as exc:
+            # i18n-allow: 容器启动/运维日志（非 UI 文案），日志即运维证据
+            logger.warning("删除旧能力书备份失败（磁盘可能只增不减）: %s (%s)", name, exc)
+            continue
+        removed.append(name)
+        # i18n-allow: 容器启动/运维日志（非 UI 文案），日志即运维证据
+        logger.info("已清理旧能力书备份: %s", name)
+    return removed
+
+
+def _backup_mtime(directory: Path, name: str) -> float:
+    """取备份文件 mtime；取不到时返回 0（视为最旧，优先被裁剪）。"""
+    try:
+        return (directory / name).stat().st_mtime
+    except OSError:
+        return 0.0
 
 
 def _copy_atomic(source: Path, target: Path) -> None:
@@ -247,6 +301,7 @@ def bootstrap_capabilities(image_path: str | Path, volume_path: str | Path) -> s
     # i18n-allow: 容器启动/运维日志与 CLI help（非 UI 文案），日志即运维证据
     old_label = format_book_version(volume_version) if volume_version is not None else "无版本(按旧)"
     backup = _make_backup(volume)
+    pruned = _prune_capability_backups(volume)
     _copy_atomic(image, volume)
     logger.info(
         # i18n-allow: 容器启动/运维日志与 CLI help（非 UI 文案），日志即运维证据
@@ -255,6 +310,14 @@ def bootstrap_capabilities(image_path: str | Path, volume_path: str | Path) -> s
         format_book_version(image_version),
         backup.name,
     )
+    if pruned:
+        logger.info(
+            # i18n-allow: 容器启动/运维日志与 CLI help（非 UI 文案），日志即运维证据
+            "能力书备份已裁剪 %d 份（只保留最近 %d 份）: %s",
+            len(pruned),
+            CAPABILITY_BACKUP_KEEP,
+            ", ".join(pruned),
+        )
     return "updated"
 
 

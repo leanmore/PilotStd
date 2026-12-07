@@ -11,6 +11,20 @@
 - `--live`：逐站调用 `adapter._search_candidates()` 发 4 条查询，记录命中/耗时/异常，
   结果写 JSON。**由人工在维护窗口执行**，本仓库不把它接入任何自动化流水线。
 
+## 运行时间（2026-12-07 起：artifact 自带，不再靠文件名推算）
+
+`--live` 产物 JSON **顶层**写 `started_at`/`finished_at`（ISO 8601，本机 +08:00），站点行
+（`site -> rows`）原样保留：
+
+```json
+{"started_at": "2026-12-07T12:10:24+08:00", "finished_at": "2026-12-07T12:12:13+08:00",
+ "hbba": [{"term": "...", "kind": "number1", "ok": true, "count": 1, "elapsed_ms": 2481}, ...]}
+```
+
+`try/finally` 保证**中途失败也尽量落盘**（已有站点行 + 时间戳照写，异常继续向上抛）。
+转换脚本（`convert_capability_measurements.py`）优先原样使用这两个字段（`inferred=false`），
+只有缺字段的旧 artifact 才回退 `artifact-filename+elapsed_ms` 推导。
+
 ## 样本口径（单一事实源：本文件 `SAMPLES`）
 
 每条样本都标注来源，避免「编造标准号」：
@@ -43,12 +57,15 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+
+#: 本机实测时区（Asia/Shanghai）；artifact 顶层时间戳带 +08:00 偏移，转换脚本原样信任
+LOCAL_TZ = timezone(timedelta(hours=8))
 
 #: 24 站点 ×（3 个已知标准号 + 1 个名称查询）；`source` 标注样本出处（见模块 docstring 口径）
 SAMPLES: dict[str, dict[str, Any]] = {
@@ -172,36 +189,53 @@ def _build_adapters(sites: list[str]) -> dict[str, Any]:
 
 
 def run_live(sites: list[str], json_path: Path) -> int:
-    """真实联网跑 4 条查询/站，打印结果并写 JSON（人工执行，非自动化门禁）。"""
-    adapters = _build_adapters(sites)
+    """真实联网跑 4 条查询/站，打印结果并写 JSON（人工执行，非自动化门禁）。
+
+    产物顶层写 `started_at`/`finished_at`（ISO 8601 带 +08:00）；**失败也尽量写**：
+    循环在 `try/finally` 内，中途抛异常时仍把已测站点行与时间戳落盘，再把异常向上抛
+    （测量失败本身是待回填的实测数据，不能因崩溃丢证据）。
+    """
+    started_at = datetime.now(LOCAL_TZ)
     results: dict[str, list[dict[str, Any]]] = {}
-    for site in sites:
-        adapter = adapters.get(site)
-        if adapter is None:
-            continue
-        sample = SAMPLES.get(site, {"numbers": [], "name": ""})
-        terms = [(f"number{i}", t) for i, t in enumerate(sample["numbers"], start=1)]
-        terms.append(("name", sample["name"]))
-        results[site] = []
-        for kind, term in terms:
-            started = time.monotonic()
-            record: dict[str, Any] = {"term": term, "kind": kind, "ok": False, "count": 0}
-            try:
-                rows = adapter._search_candidates(term) or []
-                record.update(ok=True, count=len(rows))
-                record["first_number"] = getattr(rows[0], "standard_number", "") if rows else ""
-            except Exception as exc:  # noqa: BLE001 - 单条失败即实测记录
-                record["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
-                record["anti_crawl_hint"] = _hint_anti_crawl(record["error"])
-            record["elapsed_ms"] = int((time.monotonic() - started) * 1000)
-            results[site].append(record)
-            tail = record.get("first_number") or record.get("error", "")
-            print(
-                f"| {site} | {kind} | `{term}` | {'OK' if record['ok'] else 'FAIL'} | "
-                f"{record['count']} | {record['elapsed_ms']} | {tail} |"
-            )
-    json_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\n[OK] 实测结果写入: {json_path}（字段：{', '.join(RESULT_FIELDS)}）")
+    try:
+        adapters = _build_adapters(sites)
+        for site in sites:
+            adapter = adapters.get(site)
+            if adapter is None:
+                continue
+            sample = SAMPLES.get(site, {"numbers": [], "name": ""})
+            terms = [(f"number{i}", t) for i, t in enumerate(sample["numbers"], start=1)]
+            terms.append(("name", sample["name"]))
+            results[site] = []
+            for kind, term in terms:
+                started = time.monotonic()
+                record: dict[str, Any] = {"term": term, "kind": kind, "ok": False, "count": 0}
+                try:
+                    rows = adapter._search_candidates(term) or []
+                    record.update(ok=True, count=len(rows))
+                    record["first_number"] = getattr(rows[0], "standard_number", "") if rows else ""
+                except Exception as exc:  # noqa: BLE001 - 单条失败即实测记录
+                    record["error"] = f"{type(exc).__name__}: {str(exc)[:120]}"
+                    record["anti_crawl_hint"] = _hint_anti_crawl(record["error"])
+                record["elapsed_ms"] = int((time.monotonic() - started) * 1000)
+                results[site].append(record)
+                tail = record.get("first_number") or record.get("error", "")
+                print(
+                    f"| {site} | {kind} | `{term}` | {'OK' if record['ok'] else 'FAIL'} | "
+                    f"{record['count']} | {record['elapsed_ms']} | {tail} |"
+                )
+    finally:
+        finished_at = datetime.now(LOCAL_TZ)
+        payload: dict[str, Any] = {
+            "started_at": started_at.isoformat(),
+            "finished_at": finished_at.isoformat(),
+        }
+        payload.update(results)
+        json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(
+            f"\n[OK] 实测结果写入: {json_path}"
+            f"（顶层 started_at/finished_at + 站点行；字段：{', '.join(RESULT_FIELDS)}）"
+        )
     return 0
 
 
