@@ -193,6 +193,41 @@ class TestValidation:
             _convert(_raw(rows=rows))
 
 
+class TestArtifactMetadata:
+    """v0.272.x：实测 artifact 顶层自带时间戳/元数据键——不得被当成站点计数。"""
+
+    def test_native_timestamps_are_preferred_over_filename(self, tmp_path: Path) -> None:
+        raw = _raw()
+        raw["started_at"] = "2026-12-07T12:10:24+08:00"
+        raw["finished_at"] = "2026-12-07T12:12:13.445000+08:00"
+        started, finished, inferred, source = CONV.resolve_timestamps(raw, tmp_path / "x_20200101-000000.json", None)
+        assert inferred is False and source == "raw"
+        assert started.isoformat() == "2026-12-07T12:10:24+08:00"
+        assert finished.isoformat() == "2026-12-07T12:12:13.445000+08:00"
+
+    def test_metadata_keys_are_not_sites(self) -> None:
+        raw = _raw()
+        raw["started_at"] = STARTED.isoformat()
+        raw["finished_at"] = FINISHED.isoformat()
+        raw["run_id"] = "r-test"
+        payload = _convert(raw)
+        assert len(payload["sites"]) == 24
+        assert payload["sites"]["s00"]["exact"] == 3
+
+    def test_metadata_only_does_not_count_as_site(self) -> None:
+        raw = _raw(sites=23)
+        raw["started_at"] = STARTED.isoformat()
+        raw["finished_at"] = FINISHED.isoformat()
+        with pytest.raises(CONV.ConversionError):
+            _convert(raw)  # 仍是 23 站，元数据键不补足站点数
+
+    def test_elapsed_sum_ignores_metadata(self) -> None:
+        raw = _raw()
+        raw["started_at"] = STARTED.isoformat()
+        raw["finished_at"] = FINISHED.isoformat()
+        assert CONV.total_elapsed_ms(raw) == ROWS_ELAPSED_MS * 96
+
+
 class TestCli:
     def _write_raw(self, tmp_path: Path, name: str = "raw_20261207-121024.json") -> Path:
         path = tmp_path / name

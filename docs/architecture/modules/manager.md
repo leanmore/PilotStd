@@ -496,6 +496,13 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
 `data/` 生产库、不删除备份**。回归：`tests/test_backup_drill.py`、`tests/test_api_backup_drill.py`、
 `tests/ops/test_backup_drill_script.py`。
 
+**备份保留策略（2026-12-07 起）**：定时/手动 DB 备份保留数量由 4 调整为 **`BACKUP_KEEP=5`**
+（`pilotstd/manager/backup_paths.py` 唯一常量；第 6 个出现时删 mtime 最旧，`pre_migration_*`
+迁移快照不参与裁剪；判据仍是 mtime 而非文件名字典序）。能力书 `.bak` 同批纳入最近 5 份，
+裁剪点在 `docker/bootstrap_capabilities.py::_prune_capability_backups`（见
+`docs/ops/capability-measurements.md`「能力书备份保留」）。回归：`tests/test_backup_retention.py`
+（默认 5 / 第 6 个删最旧 / 迁移快照存活）、`tests/test_bootstrap_capabilities.py::TestCapabilityBackupRetention`。
+
 ## 查询输入容错与四分类通知（0.240.0，fix/query-input-classification）
 
 - `scheduled_service.py::query_by_numbers`（`POST /api/query` / 收藏下载共用）：

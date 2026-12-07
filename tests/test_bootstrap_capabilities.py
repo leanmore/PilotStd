@@ -3,7 +3,8 @@
 
 覆盖：book_version 解析、卷缺失播种、唯一 fail-fast（卷缺失+镜像非法）、镜像更新→备份+覆盖、
 镜像 ≤ 卷不动、同版本 hash 不同/版本非法 → ERROR 继续用卷、旧卷无版本按 0 处理、
-实测 JSON 只补不覆盖（同 hash 跳过 / 不同 hash 保留卷）、文件权限、CLI 退出码。
+实测 JSON 只补不覆盖（同 hash 跳过 / 不同 hash 保留卷）、文件权限、CLI 退出码、
+**能力书 `.bak` 保留最近 5 份**（第 6 个删最旧；迁移快照/未知文件不删；无备份不报错）。
 全部临时目录，零 Docker 依赖。
 """
 
@@ -21,6 +22,14 @@ from docker import bootstrap_capabilities as boot
 def _write_yaml(path: Path, text: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
+    return path
+
+
+def _touch_backup(directory: Path, name: str, mtime: float) -> Path:
+    """造一个能力书备份文件并指定 mtime（保留裁剪按 mtime 排序，不靠文件名）。"""
+    path = directory / name
+    path.write_bytes(b"old-capability-book")
+    os.utime(path, (mtime, mtime))
     return path
 
 
@@ -228,3 +237,54 @@ class TestCli:
         )
         assert code == 0
         assert not (tmp_path / "absent-volume").exists()
+
+
+class TestCapabilityBackupRetention:
+    """能力书 `.bak` 保留最近 5 份（2026-12-07 起；第 6 个出现时删 mtime 最旧）。"""
+
+    BASE = 1000.0
+
+    def _update(self, tmp_path: Path, existing: int, extra_files: dict[str, float] | None = None) -> Path:
+        """造 `existing` 个旧备份（mtime 递增）+ 可选额外文件，触发一次镜像更新。"""
+        config = tmp_path / "config"
+        config.mkdir()
+        volume = _write_yaml(config / "site_capabilities.yaml", _book("20261201.1"))
+        for index in range(existing):
+            _touch_backup(config, f"site_capabilities.yaml.bak.2026010{index + 1}000000", self.BASE + index)
+        for name, mtime in (extra_files or {}).items():
+            _touch_backup(config, name, mtime)
+        image = _write_yaml(tmp_path / "image.yaml", _book("20261207.2"))
+        assert boot.bootstrap_capabilities(image, volume) == "updated"
+        return config
+
+    @staticmethod
+    def _book_backups(config: Path) -> list[str]:
+        return sorted(path.name for path in config.glob("site_capabilities.yaml.bak.*"))
+
+    def test_sixth_backup_removes_oldest_keeps_five(self, tmp_path: Path) -> None:
+        config = self._update(tmp_path, existing=5)
+        left = self._book_backups(config)
+        assert len(left) == 5, f"应只保留 5 份，实际 {left}"
+        assert "site_capabilities.yaml.bak.20260101000000" not in left, "mtime 最旧的应被删"
+        assert boot.CAPABILITY_BACKUP_KEEP == 5
+
+    def test_fewer_than_keep_deletes_nothing(self, tmp_path: Path) -> None:
+        config = self._update(tmp_path, existing=4)
+        left = self._book_backups(config)
+        assert len(left) == 5, "4 个旧备份 + 新备份 = 5 个，不应删除"
+        assert "site_capabilities.yaml.bak.20260101000000" in left
+
+    def test_migration_snapshot_and_unknown_files_never_deleted(self, tmp_path: Path) -> None:
+        config = self._update(
+            tmp_path,
+            existing=5,
+            extra_files={"pre_migration_v55_to_v57.bak": self.BASE - 100, "notes.txt": self.BASE - 100},
+        )
+        names = {path.name for path in config.iterdir()}
+        assert "pre_migration_v55_to_v57.bak" in names, "迁移快照不得被能力书备份裁剪删除"
+        assert "notes.txt" in names, "未知文件不得被删除"
+        assert len(self._book_backups(config)) == 5
+
+    def test_missing_directory_is_safe(self, tmp_path: Path) -> None:
+        target = tmp_path / "absent" / "site_capabilities.yaml"
+        assert boot._prune_capability_backups(target) == []

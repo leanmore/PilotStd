@@ -82,9 +82,8 @@ def _add_cron_job(job_id: str, cron_expr: str):
 
 
 def _backup_database(notification_mgr=None):
-    """每周自动备份数据库，保留最近 4 个**定时**备份（迁移快照不受影响）。
-
-    见 `_prune_old_backups` 的 docstring：原保留逻辑会删掉刚创建的备份。
+    """每周自动备份数据库，保留最近 `backup_paths.BACKUP_KEEP`（5）个**定时**备份（迁移快照不受影响；
+    第 6 个出现时删 mtime 最旧）。见 `backup_paths.prune_old_backups`：原保留逻辑会删掉刚创建的备份。
     """
     from pilotstd.manager.backup_paths import get_backup_dir, prune_old_backups
 

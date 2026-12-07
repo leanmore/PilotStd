@@ -11,6 +11,9 @@
 
 ## 时间戳口径（主控 2026-12-07 定；**禁止使用文件 mtime**）
 
+0. **P1 已闭环（2026-12-07）**：`measure_adapter_capabilities.py --live` 从本轮起把
+   `started_at`/`finished_at` 直接写进 artifact 顶层（失败也尽量写），因此新数据走第 1 条、
+   `inferred=false`；第 2 条只服务**历史 artifact**（无时间字段）。
 1. raw 自带 `started_at`/`finished_at`（ISO 8601，带时区）→ 原样使用，`inferred=false`；
 2. raw 缺时间字段 → 用 **DSH 运行记录**推导，`inferred=true`，`timestamp_source` 写明来源：
    - `started_at` 取 artifact 文件名里的启动时间（如 `..._20261207-121024.json` →
@@ -22,9 +25,16 @@
 ## 输入（DSH raw）
 
 ```json
-{"hbba": [{"term": "JB/T 13964-2020", "kind": "number1", "ok": true, "count": 1,
+{"started_at": "2026-12-07T12:10:24+08:00",
+ "finished_at": "2026-12-07T12:12:13.445000+08:00",
+ "hbba": [{"term": "JB/T 13964-2020", "kind": "number1", "ok": true, "count": 1,
            "first_number": "JB/T 13964-2020", "elapsed_ms": 2481}, ...]}
 ```
+
+顶层 `started_at`/`finished_at`/`inferred`/`timestamp_source`/`run_id`/`generated_at` 是
+**元数据键**（v0.272.0 早期 artifact 只有 `site -> rows`，两者都要能读）：站点计数只统计
+其余键，元数据键**不得**当成站点。原生时间戳优先（见上），元数据键的存在/缺省不改变
+站点数校验（仍要求恰好 24 站）。
 
 ## 输出（程序契约，落 `pilotstd/data/capability_measurements/<run_id>.json`）
 
@@ -87,6 +97,9 @@ NUMBER_KINDS = ("number1", "number2", "number3")
 NAME_KIND = "name"
 ALL_KINDS = (*NUMBER_KINDS, NAME_KIND)
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+#: artifact 顶层**元数据键**（不是站点）：实测脚本 v2 起自带时间戳；旧 artifact 没有这些键。
+#: 站点数校验与逐站分类都只看 `site_items()` 的结果，元数据键不得混入站点计数。
+METADATA_KEYS = frozenset({"started_at", "finished_at", "generated_at", "inferred", "timestamp_source", "run_id"})
 #: artifact 文件名里的启动时间：`..._20261207-121024.json`
 _ARTIFACT_TS_RE = re.compile(r"(?<!\d)(\d{8})-(\d{6})(?!\d)")
 _NON_ALNUM_RE = re.compile(r"[^0-9A-Za-z]+")
@@ -101,6 +114,16 @@ class ConversionError(ValueError):
 def normalize_number(value: Any) -> str:
     """标准号归一化：大写 + 去除非 ASCII 字母/数字（容忍采集产生的替换字符/标点差异）。"""
     return _NON_ALNUM_RE.sub("", str(value or "").upper())
+
+
+def site_items(raw: Any) -> list[tuple[str, Any]]:
+    """返回 `(站点标识, 行列表)` 列表，跳过顶层**元数据键**（时间戳等不是站点）。
+
+    对根节点非映射返回空列表（由 `convert()` 统一报 `ConversionError`，不在此抛）。
+    """
+    if not isinstance(raw, dict):
+        return []
+    return [(str(key), value) for key, value in raw.items() if key not in METADATA_KEYS]
 
 
 def parse_iso(value: Any, label: str, *, source: str = "input") -> datetime:
@@ -133,7 +156,7 @@ def started_at_from_filename(path: Path) -> datetime | None:
 def total_elapsed_ms(raw: dict[str, Any]) -> int:
     """raw 各行 `elapsed_ms` 求和（串行探测耗时；缺失按 0，非法值报错）。"""
     total = 0
-    for site_id, rows in raw.items():
+    for site_id, rows in site_items(raw):
         if not isinstance(rows, list):
             continue  # 行结构由 convert() 统一报错
         for index, row in enumerate(rows):
@@ -224,13 +247,14 @@ def convert(
     """DSH raw（site → rows）→ 程序契约 payload；校验站点数/行数/行类型。"""
     if not isinstance(raw, dict):
         raise ConversionError("输入 JSON 根节点必须是映射（site -> rows）")
-    if len(raw) != EXPECTED_SITES:
-        raise ConversionError(f"站点数 {len(raw)} != {EXPECTED_SITES}（实测未覆盖全部生产适配器）")
+    entries = site_items(raw)
+    if len(entries) != EXPECTED_SITES:
+        raise ConversionError(f"站点数 {len(entries)} != {EXPECTED_SITES}（实测未覆盖全部生产适配器）")
     if finished_at < started_at:
         raise ConversionError(f"finished_at {finished_at.isoformat()} 早于 started_at {started_at.isoformat()}")
     warn: list[str] = []
     sites: dict[str, dict[str, Any]] = {}
-    for site_id, rows in raw.items():
+    for site_id, rows in entries:
         if not isinstance(site_id, str) or not site_id:
             raise ConversionError(f"非法站点标识: {site_id!r}")
         if not isinstance(rows, list) or len(rows) != ROWS_PER_SITE:

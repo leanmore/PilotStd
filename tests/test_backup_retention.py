@@ -29,7 +29,7 @@ for old in all_backups[4:]:
 1. **刚创建的备份必须存活**（核心）；
 2. 只对定时备份（`pilotstd_*.bak`）做数量裁剪，**迁移快照不被删**；
 3. 排序按 **mtime**，不再依赖文件名字典序；
-4. 只保留最近 `keep`（默认 4）个定时备份。
+4. 只保留最近 `keep`（默认 **5**；2026-12-07 起由 4 调整，第 6 个出现时删最旧）个定时备份。
 """
 
 from __future__ import annotations
@@ -168,9 +168,24 @@ class TestBackupRetention(unittest.TestCase):
         prune_old_backups(str(self.dir), keep=4)
         self.assertTrue((self.dir / "readme.txt").exists(), "非 .bak 文件不应被删")
 
-    def test_keep_constant_is_four(self):
-        """保留数量契约：4（与 docstring 一致）。"""
-        self.assertEqual(BACKUP_KEEP, 4)
+    def test_keep_constant_is_five(self):
+        """保留数量契约：5（2026-12-07 起；第 6 个出现时删最旧）。"""
+        self.assertEqual(BACKUP_KEEP, 5)
+
+    def test_sixth_backup_removes_oldest_keeps_five(self):
+        """默认保留 5：已有 5 个 → 第 6 个出现时删 mtime 最旧，其余 5 个（含最新）存活。"""
+        existing = [f"pilotstd_2026010{i}_030000.bak" for i in range(1, 6)]
+        for i, nm in enumerate(existing):
+            _touch(self.dir, nm, self.base + i)
+        newest = _touch(self.dir, "pilotstd_20261207_030000.bak", self.base + 100)
+
+        removed = prune_old_backups(str(self.dir))
+
+        self.assertEqual(removed, [existing[0]], "只应删 mtime 最旧的那 1 个")
+        left = self._names()
+        self.assertIn(newest.name, left)
+        self.assertNotIn(existing[0], left)
+        self.assertEqual(len([n for n in left if n.startswith("pilotstd_")]), 5)
 
     def test_migration_prefix_constant(self):
         self.assertEqual(MIGRATION_PREFIX, "pre_migration_")
@@ -205,7 +220,7 @@ class TestBackupNotificationOrder(unittest.TestCase):
         backup_dir = Path(tmp.name) / "backups"
         backup_dir.mkdir()
 
-        # 先放若干"旧的定时备份"，使清理必然触发
+        # 先放 5 个"旧的定时备份"（+新建备份 = 第 6 个），使清理必然触发
         for i in range(existing_scheduled):
             _touch(backup_dir, f"pilotstd_2026010{i + 1}_030000.bak", self.base + i)
         # 再放迁移快照（旧缺陷会把它们当"最新"保留，从而删掉定时备份）
@@ -235,7 +250,7 @@ class TestBackupNotificationOrder(unittest.TestCase):
 
     def test_notification_size_is_positive(self):
         """★ 通知里的 size_mb 必须 > 0（即取值时文件还在）。"""
-        payload = self._run_backup(existing_scheduled=4)
+        payload = self._run_backup(existing_scheduled=5)
         self.assertTrue(payload["success"])
         self.assertGreater(payload["size_mb"], 0, "size_mb 为 0 说明取值时文件已不存在（顺序缺陷）")
 
@@ -246,7 +261,7 @@ class TestBackupNotificationOrder(unittest.TestCase):
 
     def test_notification_backup_path_still_exists(self):
         """通知里给出的备份路径，在通知发出时**必须仍然存在**。"""
-        payload = self._run_backup(existing_scheduled=4)
+        payload = self._run_backup(existing_scheduled=5)
         self.assertTrue(
             Path(payload["backup_path"]).exists(),
             f"通知指向的备份已被删除: {payload['backup_path']}",

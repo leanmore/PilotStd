@@ -1636,7 +1636,7 @@ remaining 都=9，而实际空名只从 12→9。
 - 影响 `config/` 下其它文件：`config.json`（运行时配置，仅卷里有）、`docker_creds.json`
   （凭证，仓库仅占位）——发版均不更新。
 
-**能力书回填生效流程**：两轮实测判据（时间戳 inferred 口径见 `docs/ops/capability-measurements.md`）
+**能力书回填生效流程**：两轮实测判据（时间戳口径见 `docs/ops/capability-measurements.md`）
 → 聚合规则（按 `finished_at` 写 `measurement_a/b` + aggregate，标 unstable）→ 生成 YAML →
 本地 G-059/G-060 校验 → 提交 PR → **备份 NAS 卷文件（记录 sha256 前后值）→ 覆盖 → 重启容器**
 （或直接走 upload + `capability_book_apply` 受控 op）→ 验证 `measurement_status/measured_at` +
@@ -1736,3 +1736,25 @@ location /pilotstd/ {
 
 **后续（需写窗口，本批不做）**：把该文件移入规范归档目录并重扫索引（受控操作）；
 在此之前它无法通过标准状态/检索入口命中。**不要**手工插 `file_index` 行——以重扫为唯一口径。
+
+## 测量/能力书/备份保留边界（2026-12-07）
+
+- **测量 artifact 原生时间戳**：`measure_adapter_capabilities.py --live` 产物顶层自带
+  `started_at`/`finished_at`（ISO 8601 +08:00，失败也尽量写）；转换优先原生
+  （`inferred=false`），仅历史 artifact 走「文件名 + elapsed_ms」推导。**禁止**用文件 mtime。
+- **全链路 runner 边界**：`scripts/ops/run_capability_measurement_round.py` 默认**只 dry-run、
+  绝不 apply**；`--apply` 不带 `--confirm` → exit 2（人工确认档）；`--apply --confirm` 才复用
+  op 的一次性 `plan_token`。写回后的唯一证据是 `GET /api/health.capability_book.version` 变化
+  （apply 响应模型不含版本前后值），不一致即链路失败。admin 凭证只读环境变量、不回显。
+- **陈旧告警边界**：`capability_book.measured_at/age_days/stale` 为**只读**标注，30 天阈值；
+  参照取「`book_version` 日期」与「`status.measured_at` 最新日期」中**较旧者**；两者都缺 →
+  `stale=null`（不可判定）。**不改变状态码**、不写库。通知事件**本批不新增**（`D-45` + G-045
+  四件套约束；health 高频调用不得发事件），外部监控轮询 health 字段即可。
+- **备份保留边界**：DB 定时/手动备份与能力书 `.bak` 统一**最近 5 份**（第 6 个出现时删 mtime
+  最旧）。迁移快照 `pre_migration_*`、未知文件、`.tmp` **一律不删**；少于 6 份/目录缺失 →
+  零删除零报错。能力书裁剪点唯一 = 容器启动 `bootstrap_capabilities.py`（op apply 的 `.bak`
+  下一次启动时一并裁剪）；**不要在 apply 路径里另做保留**。
+- **契约与测试**：`docs/ops/capability-measurements.md`（一条命令/三档/陈旧/保留）、
+  `tests/test_run_capability_measurement_round.py`、`tests/test_measure_adapter_capabilities_artifact.py`、
+  `tests/test_convert_capability_measurements.py`、`tests/test_api_health_cache_endpoints.py`、
+  `tests/test_backup_retention.py`、`tests/test_bootstrap_capabilities.py`。

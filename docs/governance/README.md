@@ -7,6 +7,11 @@
 > **2026-12-07 v0.272.0**：G-059 增 `book_version` + `measurement_a/b` 校验（旧 `measurement_round1/2` 视为未迁移），
 > G-060 生成文档同步版本号/a-b 口径；测量块校验拆出 `scripts/site_capability_measurement_check.py` 守 G-010。
 > 详见 [gates.md](gates.md) v2.78。
+>
+> **2026-12-07 未结事项批（未发版）**：测量 artifact 原生 `started_at`/`finished_at` + 转换优先原生；
+> 新增全链路 runner `scripts/ops/run_capability_measurement_round.py`（默认只 dry-run，`--apply` 必须
+> `--confirm`）；`/api/health` 增只读能力书陈旧字段（30 天）；DB 与能力书备份统一保留最近 5 份。
+> 详见 [gates.md](gates.md) v2.79 与 `docs/ops/capability-measurements.md`。
 
 ## 文档索引
 
