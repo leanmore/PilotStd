@@ -105,7 +105,7 @@
 | 路由前缀/领域/国际 | `capabilities.supported_types/industries/is_international` | v2 旧字段，路由/配额只读这些 |
 | 查询入口 | `capabilities.query_modes` + `name_search` | `query_modes` 是**端到端可达**（路由/聚合）；`name_search` 是**适配器接受名称输入**的代码事实，两者可以不同 |
 | 替代关系补查 | `capabilities.supports_replaces_detail` | 必须等于 `BaseAdapter` 类属性（G-059 逐站断言） |
-| 下载 | `capabilities.supports_download` | `unknown`=适配器未显式声明；下载出口只有 GB→openstd |
+| 下载 | `capabilities.supports_download` | `unknown`=适配器未显式声明；2026-12-07 #11 起下载出口有两处：GB→`openstd_download`、重庆 DB50/DB50/T→`cqis_download`（其余非 GB 仍无出口） |
 | 站体系/认证 | `capabilities.supported_code_systems` / `auth` | 体系由 `supported_types` 归一化（G-059 校验覆盖）；认证 none/cookie/token/cookie+token/unknown |
 | 限流/超时/反爬 | `constraints.rate_limit` / `timeout_seconds` / `anti_crawl` | 限流取自 `site_config` 画像；反爬 `unknown` 表示未实测 |
 | 实测状态 | `status.measurement_status/measured_at/sample_size` | 未测必须 `unknown`/`null`/`0`，禁止编造命中率 |

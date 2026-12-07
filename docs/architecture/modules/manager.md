@@ -82,6 +82,13 @@ StandardManager (BaseFacade)
 - **公告抓取回看（2026-11-07；2026-11-10 U38 补强）**：`AnnounceService.check_announcements` 读取 `announcement.lookback_days`（默认 7），从 checkpoint 向前多回看；定时入口用 `_missed_gap_hours` 检测超过 `announcement.missed_after_hours`（默认 36）的漏跑，**并按实际 gap 向上取整扩大 lookback**（覆盖版本更新/停机超过 7 天），再写入完成通知。
 - **可信 IP 自动更新（2026-11-10 U39）**：升级 CloakBrowser 0.7.2 + 钉 Playwright 1.64.1；`WechatIPUpdater.close()` 同时 stop Playwright driver；Docker 预装 Playwright Chromium（`/ms-playwright`）供回退路径使用；构建期 `RUN python -c "from cloakbrowser import launch, launch_persistent_context"` fail-fast。
 - **下载任务持久化（2026-11-07）**：`DownloadEngine` 把任务状态写入 `task_queue`（task_type=download）；启动补跑未完成任务，`retry_count >= max_retries` 停止。
+- **默认下载出口装配（2026-12-07 #11）**：`BaseFacade._init_download` 的默认适配器列表由
+  「仅 openstd」变为 `[OpenstdDownloadAdapter, CqisDownloadAdapter]`（GB 全文 + 重庆 DB50 全文），
+  两者各用 `SessionManager.create_session()` 的**独立 session**——适配器会往 session.headers 写
+  各自站点的 `Origin`/`Referer`，共用会把 A 站的头带给 B 站（openstd 对 Referer/Origin 敏感）。
+  路由仍由 `capability_service.resolve` 决定（DB50 → `cqis_download`，其余非 GB 不变）；
+  调用方显式传入 `download_adapters` 时仍完全覆盖默认装配。回归：
+  `tests/test_download_engine_capability.py`、`tests/download/adapters/test_cqis_download.py`。
 - **归档预览名与冲突（2026-11-07）**：`FileMover.normalize_filename` 优先使用 `ParsedStdInfo.final_name`；`OrganizerCore` 对同名不同内容写入 `pending_lookup`（reason=archive_conflict），不覆盖、不自动改名。
 - **auto_run 报告（2026-11-07）**：`_auto_run_impl` 增加 `organize_failed`，monitor 据此把主链归档失败计入 `failed`，不再把“解析到但搬不动”记成成功。
 - **自动管道链路指标（2026-12-01，0.244.0 T-02）**：`auto_run` / `auto_run_stream` 经

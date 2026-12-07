@@ -27,10 +27,24 @@ logger = logging.getLogger(__name__)
 # 当前唯一可下载出口（GB 全文）；与 engine 的 `_OPENSTD_SITE_NAME` 同值。
 OPENSTD_DOWNLOAD_SITE = "openstd_download"
 
+# 第 2 个下载出口（2026-12-07，#11）：重庆 DB50 地方标准全文 PDF（`sacinfo` 系平台只有题录）。
+# 站点实现见 `pilotstd/download/adapters/cqis_download.py`；`site_name` 必须与常量一致。
+CQIS_DOWNLOAD_SITE = "cqis_download"
+
 # 查询站 → 下载站映射（唯一真相源：engine 的 `_QUERY_TO_DOWNLOAD_SITE` 再导出本表）。
 # ⚠️ 不要为「覆盖所有查询站」而补全：只有 openstd 能下载，补全会把国外标准也路由过去，
 # 破坏「非国标应返回清晰错误而非缺 hcno」契约（docs/reference/download-pipeline.md §7.1）。
 QUERY_TO_DOWNLOAD_SITE: dict[str, str] = {"std_gov": OPENSTD_DOWNLOAD_SITE}
+
+# 标准代号族 → 下载站（**代码兜底**，2026-12-07 #11）：非 GB 出口按标准性质路由，
+# **不看查询站点**——DB50 的权威全文只在重庆平台，无论哪条查询链答出来都能下。
+# ⚠️ 为什么不写进能力表 seed（迁移 v77）：迁移源码受 P-106 校验和约束不可改、本批不改 schema；
+# 表命中仍然优先（`resolve` 先查 `site_download_capability`），后续能力表维护批次补齐新出口行后，
+# 本映射只作表缺失/未命中时的安全网（与既有 `_fallback` 同一定位）。
+CODE_TO_DOWNLOAD_SITE: dict[str, str] = {
+    "DB50": CQIS_DOWNLOAD_SITE,
+    "DB50/T": CQIS_DOWNLOAD_SITE,
+}
 
 # 下载类型键（与 download_type.type_key 一致）
 TYPE_FULL_TEXT = "full_text"
@@ -168,22 +182,41 @@ def _fallback(std_type: str) -> Capability:
     return Capability(False, TYPE_UNSUPPORTED, "", REASON_NO_ADAPTER, False, "fallback")
 
 
-def _resolve_site(std_type: str, source_site: str) -> str:
-    """决定本次判定要查哪个下载站：GB 固定 openstd（按标准性质）；其余看来源站映射。"""
+def _raw_code(number: str) -> str:
+    """取标准代号（`GB/T`、`DB50/T` 等，保留斜杠）；解析不出返回空串。"""
+    parsed = parse_std_number(number or "")
+    return str(parsed.get("raw_code") or "") if parsed else ""
+
+
+def _resolve_site(std_type: str, source_site: str, raw_code: str) -> str:
+    """决定本次判定要查哪个下载站。
+
+    - GB 家族固定 openstd（按标准性质，不看来源站）；
+    - 已接出口的非国标族（`CODE_TO_DOWNLOAD_SITE`）按代号路由（同样不看来源站）；
+    - 其余非国标只看查询站映射（当前唯一一条 `std_gov→openstd`，用于"该站答出的非国标
+      也不该误路由到 openstd"的既有收口：表里非国标行是 unsupported）。
+    """
     if std_type == STD_TYPE_GB:
         return OPENSTD_DOWNLOAD_SITE
+    code_site = CODE_TO_DOWNLOAD_SITE.get((raw_code or "").strip().upper())
+    if code_site:
+        return code_site
     return QUERY_TO_DOWNLOAD_SITE.get((source_site or "").strip(), "")
 
 
 def resolve(number: str, source_site: str = "", db: Any = None) -> Capability:
     """解析单条标准的下载能力；`db` 为空或表不可用时按代码规则兜底。"""
     std_type = _std_type(number)
-    site_key = _resolve_site(std_type, source_site)
+    raw_code = _raw_code(number)
+    site_key = _resolve_site(std_type, source_site, raw_code)
     if site_key and db is not None:
         matrix = _load_matrix(db)
         row = (matrix or {}).get(site_key, {}).get(std_type)
         if row:
             return _cap_from_row(row, site_key)
+    # 能力表未命中：非 GB 且代号已接出口 → 代码兜底为可下载（不改映射/不猜站点）
+    if std_type != STD_TYPE_GB and CODE_TO_DOWNLOAD_SITE.get(raw_code.strip().upper()) == site_key:
+        return Capability(True, TYPE_FULL_TEXT, site_key, REASON_FULL_TEXT, False, "fallback")
     return _fallback(std_type)
 
 

@@ -3,7 +3,32 @@ import axios, { type AxiosError } from 'axios'
 import type { RouteTag } from '../types/route-tag'
 import { i18n } from '@/i18n'
 
-const http = axios.create({ baseURL: '/api', withCredentials: true })
+/**
+ * 应用基址（Vite `base`，构建期注入）。默认 `/`；反代子路径构建为 `/pilotstd/`（#10）。
+ * 统一去掉尾部斜杠，避免拼出 `//api`。
+ */
+const APP_BASE = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '')
+
+/**
+ * 由应用基址推导 API 根：`/` → `/api`，`/pilotstd/` → `/pilotstd/api`。
+ *
+ * 反代子路径部署时浏览器实际请求 `/pilotstd/api/...`，由反代剥掉 `/pilotstd` 后转发；
+ * 若这里仍写死 `/api`，请求会落到站点根路径（反代 location 之外）⇒ 404，这就是 #10 的根因。
+ */
+export function resolveApiBaseUrl(appBase: string): string {
+  return `${(appBase || '/').replace(/\/+$/, '')}/api`
+}
+
+/**
+ * 把后端返回的站内绝对路径（如 `/api/backgrounds/x.png`）补上应用基址。
+ * 后端只知道容器内路径，不知道反代前缀；前缀归一化必须在前端做。
+ */
+export function withAppBase(url: string): string {
+  if (!url || !url.startsWith('/') || url.startsWith('//')) return url
+  return `${APP_BASE}${url}`
+}
+
+const http = axios.create({ baseURL: resolveApiBaseUrl(import.meta.env.BASE_URL), withCredentials: true })
 
 // ── 类型扩展：skipGlobalAuthRedirect + routeTag ──
 declare module 'axios' {

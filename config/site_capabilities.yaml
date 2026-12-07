@@ -433,7 +433,9 @@ sites:
       query_modes: {number: true, name: false, aggregate: true}
       name_search: false
       supports_replaces_detail: false
-      supports_download: false
+      # 2026-12-07 #11：下载侧新增 cqis_download（DB50 全文 PDF），与适配器
+      # `is_downloadable=not adopted` 同口径；此前 false 是「无下载适配器」时代的值。
+      supports_download: true
       supported_code_systems: [DB]
       auth: none
     constraints:

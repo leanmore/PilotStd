@@ -21,8 +21,8 @@
 | 10 | DB 写存在 SELECT+INSERT 竞争 | 已修复（2026-11-07） | file_index 原子 UPSERT；validity 首次登记 INSERT OR IGNORE |
 | 11 | monitor 懒加载 manager 无锁 | 已修（2026-11-11） | `get_scheduler()` / `docker.manager.get_manager()` 单例加锁 + `_mgr_lock` 双检；100 线程/`threading.Timer` 测试只 1 个 manager |
 | 12 | `validity_check_queue` 表不存在 | 已修复（v75） | 队列建表 + 60s 消费；见 #12 详述 |
-| 13 | `/api/auto` 未传 `root_path` | 已修复（2026-11-10，P2-09） | `storage.inbox_dir`（默认 `/inbox`）传入；`test_api_scheduler_export_auto.py` 断言 |
-| 14 | 下载只有 `openstd_download`；非 GB 无适配器，采标 GB 受版权限制 | 设计边界 + 能力缺口 | 非 GB/采标 GB 无法自动下载 |
+| 13 | `/api/auto` 未传 `root_path`（原缺陷，P2-09 已修） | 已修复（2026-11-10）；**2026-12-07 #10 补反代子路径** | `storage.inbox_dir`（默认 `/inbox`）传入；#10 追加 `X-Forwarded-Prefix`/`PILOTSTD_ROOT_PATH` → `scope["root_path"]`（只影响 URL，不进文件路径）与 Web `VITE_BASE_PATH`；见文末「反代子路径部署边界」 |
+| 14 | 下载侧长期只有 `openstd_download`：非 GB 无适配器，采标 GB 受版权限制 | **2026-12-07 #11 起有第 2 出口**（重庆 DB50）；其余非 GB 仍无适配器 | GB → openstd；DB50/DB50/T → `cqis_download`（重庆平台全文 PDF）；采标 GB 仍按版权跳过；其它非 GB（AQ/HG/ASME…）仍"无下载适配器" |
 | 15 | Web TaskView 没有“停止”按钮 | 已修复（Web B；Win A 不变） | `/task` 停止按钮；阶段间协作式停止 |
 | 16 | 通知重试覆盖不均：钉钉企业卡片/飞书应用消息单次请求 | 已修复（2026-11-07） | 两条路径接入 `_with_retry`；429/5xx 退避重试 |
 | 17 | 通知未读数与列表口径不一致 | 已修复（v0.171.0 + 管理员系统通知） | 普通用户按自身；管理员默认含系统通知；all=true 才是全部用户 |
@@ -48,6 +48,9 @@
 | 37 | **手动触发名称回填「跑了但历史无 manual 行」**（v0.266.0 部署后 4 次触发均 `started=true`、空名下降，但 `task_execution_history` 无 manual 行） | **防御性保留（2026-12-06 复核：manual 行实际存在，根因未证实；不是已修缺陷）** | 写库失败兜底链：Database 缓存 → 独立连接直写 → 补偿 spool + ERROR（不再静默吞异常）；手动入口导入/调用失败也补 manual error 行。见下文「手动触发任务历史边界」 |
 | 38 | **分部系列名称语义**（`GB/T 713-2023` 等基号查不到名称；禁止把 `GB/T 713.1` 的「第1部分…」名称写到基号行） | 已收口（2026-12-05，v0.267.0，迁移 v84） | 只允许有界 `.1` 语义候选 + 族名剥离 + `std_name_source='sub_part_inferred'` 标记；推不出族名不写并记 `sub_part_name_unresolvable`/`index_missing_part`。见下文「分部族名回填边界」 |
 | 39 | **`standard_validity` 3 条无意义脏记录**（`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`） | 已提供受控清洗 op（2026-12-05，v0.267.0）；**dry-run 待用户批准，未 apply** | `standard_validity_dirty_cleanup` 维护 op：plan 列 `id/原值/模式/动作`，apply 只删计划行 + 自动备份 + 审计 + 单事务；不猜标准号。见维护操作模块文档与运行手册 |
+| 40 | **反代/子路径部署时 API/静态资源/路由基址错误**（`baseURL:'/api'` 写死、FastAPI 无 `root_path`） | 已修复（2026-12-07，#10，未发版） | Web 由 `VITE_BASE_PATH` 构建基址 + `import.meta.env.BASE_URL` 派生 API/路由；后端读 `X-Forwarded-Prefix`/`PILOTSTD_ROOT_PATH` 写 `scope["root_path"]`（只影响 URL 生成）；`/api/auto` 的源目录仍是容器路径 `/inbox`。见文末「反代子路径部署边界」 |
+| 41 | **非 GB 标准无下载出口**（`DB50` 地方标准全文 PDF） | 已落地 1 个真实可复现出口（2026-12-07，#11，未发版） | `pilotstd/download/adapters/cqis_download.py`：DB50/DB50/T → 重庆平台 `AttachmentUrl` PDF；能力判定走 `CODE_TO_DOWNLOAD_SITE` 代码兜底（能力表 seed 未新增行，schema 不变）。见文末「非 GB 下载出口边界」 |
+| 42 | **`GB/T 713.7-2023` 文件去向未知**（`file_index` 无行） | **已确认在盘**（2026-12-07，#4，只读） | NAS 库共享盘 `Y:\standards\GBT 713.7-2023 …不锈钢和耐热钢.pdf`，1,547,184 B、`%PDF`；`file_index` 无行属索引缺口（文件在库根，未归档/未索引）。见文末「GB/T 713.7-2023 文件去向」 |
 
 ---
 
@@ -1639,3 +1642,97 @@ remaining 都=9，而实际空名只从 12→9。
 （或直接走 upload + `capability_book_apply` 受控 op）→ 验证 `measurement_status/measured_at` +
 `/api/health` 的 `capability_book.version/source` + 抽样 2 条查询选站行为未变。回滚恢复 `.bak`
 + 重启即可，不需要回镜像；发版但卷未更新时生产不会生效（最常见误判）。
+
+## 反代子路径部署边界（2026-12-07，#10）
+
+**问题**：应用只能根路径部署。`web/src/api/http.ts` 把 `baseURL` 写死 `/api`，
+`web/src/router.ts` 用 `createWebHistory()` 无 base；后端 `FastAPI(...)` 未设 `root_path`、
+不读 `X-Forwarded-Prefix`。挂在 `https://host/pilotstd/` 时：浏览器请求 `/api/*` 与 `/assets/*`
+落到站点根（反代 location 之外）⇒ 404；FastAPI 生成的 OpenAPI/重定向也是根路径形态。
+
+**修复（两层坐标系严格分开）**：
+
+| 层 | 机制 | 说明 |
+|---|---|---|
+| 浏览器/URL | 构建期 `VITE_BASE_PATH`（默认 `/`） → Vite `base` | `VITE_BASE_PATH=/pilotstd/ pnpm build`；`index.html` 资源、`import.meta.env.BASE_URL` 全部带前缀 |
+| 浏览器/API | `resolveApiBaseUrl(import.meta.env.BASE_URL)` | `/` → `/api`；`/pilotstd/` → `/pilotstd/api` |
+| 浏览器/路由 | `createWebHistory(import.meta.env.BASE_URL)` | `/pilotstd/` 下 `/pilotstd/task` 剥基址后匹配 `/task` |
+| 后端 URL | `X-Forwarded-Prefix` 请求头（或部署级 `PILOTSTD_ROOT_PATH`） → `scope["root_path"]` | 只影响 `url_for`/OpenAPI `servers`/重定向；**不重写 `scope["path"]`**（路由仍是 `/api/*`） |
+| 后端文件路径 | `storage.inbox_dir`（`/inbox` 等容器绝对路径） | **永远不拼 URL 前缀**；`/api/auto` 的 `auto_run(root_path)` 用容器路径 |
+
+**反代必须这样做**（前缀由反代剥掉再转发；应用侧路由表不含前缀）：
+
+```nginx
+location /pilotstd/ {
+    proxy_pass http://192.168.1.18:9028/;          # 末尾斜杠 = 剥掉 /pilotstd/
+    proxy_set_header X-Forwarded-Prefix /pilotstd; # 应用据此生成对外链接
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+- 若反代无法注入该头，容器环境变量 `PILOTSTD_ROOT_PATH=/pilotstd` 等价（同样只影响 URL）；
+- 反代**不要**保留前缀直接转发 `/pilotstd/api/...`（应用只认 `/api/*`，会 404）；
+- `X-Forwarded-Prefix` 属不可信输入：`docker/middleware.py::normalize_prefix` 只接受
+  `/段(/段)*` ASCII 形态，拒绝协议/查询串/片段/空段/`..`，多级代理取第一个。
+
+**验证**：`tests/test_reverse_proxy_subpath.py`（24 例：前缀白名单/中间件只改 URL/
+`/api/auto` 收到 `/inbox`/真实 app root_path 接线）；Web `http.test.ts` 的基址推导。
+命令：`python -m pytest tests/test_reverse_proxy_subpath.py -q`；子路径构建后检查
+`web/dist/index.html` 的资源前缀（`VITE_BASE_PATH=/pilotstd/ pnpm build`）。
+
+---
+
+## 非 GB 下载出口边界（2026-12-07，#11）
+
+**现状**：下载侧原来只有 `openstd_download`（GB 全文）。本批新增第 2 出口
+`cqis_download`（重庆标准信息平台，**DB50/DB50/T 地方标准全文 PDF**，官方免费、无需登录），
+其余非 GB（AQ/HG/SH/ASME…）仍"无下载适配器"——不要据此以为所有行标都能下。
+
+**链路（2026-12-07 真实联网实测，代码见适配器模块 docstring）**：
+
+1. `POST http://db.cqis.cn/LocalStandard/GetDB50ShareList`，
+   form `queryJson={"FinishCode":"<标准号>",...}` + `page=1&rows=20`；
+2. 响应 `rows[]` 逐行匹配 `Project_FinishCODE`（归一化后精确相等，不能取首行）；
+3. `GET {BASE}{AttachmentUrl}` → 全文 PDF；`DB50/T 950-2026` 实测 **218,475 B / `%PDF-1.7`**。
+
+**路由与能力判定（schema 不变）**：
+
+- `_find_adapter` 第 2 步走 `capability_service.resolve`：`CODE_TO_DOWNLOAD_SITE`
+  把 `DB50`/`DB50/T` 映射到 `cqis_download`（**按标准代号，与来源站无关**：
+  无论查询落在 cqis/dbba/std_gov 或手工无 source_site 都能下）；
+- 能力表（迁移 v77）seed 冻结为「openstd/GB」，本批**不升级 schema、不改迁移**；
+  表未命中时由代码兜底返回 `full_text`，表将来补齐新出口行后自动让位（表命中优先）；
+- GB 仍强制 openstd；采标 GB 仍按 `ADOPTED_SKIP_MESSAGE` 跳过；其它非 GB 仍
+  `no_adapter_for_std_type`。
+- 失败分类复用 `pilotstd/download/failures.py`：未收录/无附件→`not_found`（终态），
+  请求失败→`network`（可重试），其余→`other`；重试队列/审计/API 契约全部复用现有实现。
+
+**验证**：
+
+- 离线：`python -m pytest tests/download/adapters/test_cqis_download.py
+  tests/test_download_engine_capability.py tests/test_cqis.py -q`；
+- 真实联网（可复现，非 CI）：用 `CqisDownloadAdapter()` 对 `DB50/T 950-2026` 调
+  `download()`，断言返回字节 >100KB 且以 `%PDF` 开头；
+- GB/openstd 零回归：`tests/download/adapters/test_openstd_download.py` 全绿。
+
+---
+
+## GB/T 713.7-2023 文件去向（2026-12-07，#4，只读）
+
+**结论：在盘**。证据链（全部只读，未写生产库/未改文件）：
+
+| 证据 | 内容 |
+|---|---|
+| 磁盘（NAS 库共享盘） | `Y:\standards\GBT 713.7-2023 承压设备用钢板和钢带 第7部分-不锈钢和耐热钢.pdf`，**1,547,184 B**，SHA256 `F1D6B7BC…FFB8A`；同目录 713.1~713.6/713.8 齐全 |
+| 映射校验 | `file_index` 已知行 `/standards/GB 国家标准/过期作废/GB 713-2014 …pdf` 在 `Y:\standards\GB 国家标准\过期作废\` **逐字存在**；`Y:\standards\.recycle\expired_orphans\20261201_*` 与归档对账产物同名 ⇒ `Y:\standards` 即容器 `/standards` |
+| `file_index`（既有只读 SQL，2026-12-06） | **无 `GB/T 713.7-2023` 行**；仅有 `GB 713-2014`（id=3599，过期作废目录） |
+| `download_queue`（既有只读 SQL，2026-12-06） | 该标准号 **0 行**（本机从未下载过它） |
+| `announcement_record`（既有只读 SQL，2026-12-06） | 3 行：id=1887951 `matched=1`（2023-08-06，`stale`）、id=2232731/2232778 `matched=0`（2026-07-31，重复/解析异常） |
+
+**判读**：文件真实存在于标准库共享盘，但**不在 `file_index`**——它落在库根目录
+（`/standards/` 根，不在 `GB 国家标准/` 归档子目录），属"文件在盘但未索引"，
+不是"文件丢失"。检索/状态页按 DB 查不到它属预期。
+
+**后续（需写窗口，本批不做）**：把该文件移入规范归档目录并重扫索引（受控操作）；
+在此之前它无法通过标准状态/检索入口命中。**不要**手工插 `file_index` 行——以重扫为唯一口径。

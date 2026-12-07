@@ -26,7 +26,7 @@
 | jjg | 特色 / 按标准类型区分 | 号+聚合 | JJG / JJF | unknown | 否 | none | 0.3/1000/100/1 | 80 | 15s | unknown | measured @2026-12-07 (n=4) |
 | dbba | 特色 / 按标准类型区分 | 号+聚合 | DB | 否 | 否 | none | 0.5/800/200/600 | 50 | 15s | unknown | measured @2026-12-07 (n=4) |
 | ttbz | 特色 / 按标准类型区分 | 号+聚合 | T/ | unknown | 否 | cookie | 0.5/400/100/1 | 50 | 15s | unknown | measured @2026-12-07 (n=4) |
-| cqis | 特色 / 按标准类型区分 | 号+聚合 | DB | 否 | 否 | none | 0.5/500/50/1 | 50 | 15s | medium | measured @2026-12-07 (n=4) |
+| cqis | 特色 / 按标准类型区分 | 号+聚合 | DB | 是 | 否 | none | 0.5/500/50/1 | 50 | 15s | medium | measured @2026-12-07 (n=4) |
 | iso_gov | 特色 / 按标准类型区分 | 号+聚合 | ISO / IEC / IEEE | 是 | 否 | none | 0.5/800/200/600 | 50 | 15s | unknown | measured @2026-12-07 (n=4) |
 | miit | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/300/50/2 | 50 | 15s | unknown | measured @2026-12-07 (n=4) |
 | jtst | 特色 / 按领域区分 | 号+聚合 | 行业标准 | unknown | 否 | none | 0.5/500/50/2 | 50 | 15s | unknown | measured @2026-12-07 (n=4) |
@@ -43,8 +43,8 @@
 
 - 站点总数：**24**（== `pilotstd/query/adapters/registry.py::ALL_ADAPTERS`）；schema_version：**3.0**；book_version：**20261207.1**（能力书文件版本；容器启动按它与镜像 `/app/config-defaults/` 比较，回写 op apply 后自动递增）。
 - `search_reliability=unknown`：**20**/24（评级权重硬编码在路由代码，不随 YAML 漂移）。
-- `supports_download=unknown`：**14**/24（适配器未显式声明；`QueryResult` 默认 True 但未验证）。声明可下载 6 站（hbba, ahbz, njbz365, std_gov, csres, iso_gov），显式不可下载 4 站（api_webstore, asme, dbba, cqis）。
-- 下载出口：openstd_download（仅 GB 家族 → openstd；按标准号判定，与来源站无关）。
+- `supports_download=unknown`：**14**/24（适配器未显式声明；`QueryResult` 默认 True 但未验证）。声明可下载 7 站（hbba, ahbz, njbz365, std_gov, csres, cqis, iso_gov），显式不可下载 3 站（api_webstore, asme, dbba）。
+- 下载出口：openstd_download（GB 家族 → openstd）与 cqis_download（重庆 DB50 地方标准 → 重庆平台全文 PDF）；按标准号/代号判定，与来源站无关。
 - `anti_crawl=unknown`：**21**/24（代码可见的前置门槛只有 session/token/cookie 三类，其余站点未实测）。
 - `concurrency=unknown`：**24**/24（站点级并发未建模；聚合并发由 `query.aggregate.max_concurrency` 全局控制）。
 - `measurement_status=unknown`：**0**/24（命中率/样本量均未实测，`historical_hit_rate` 全为 0.0）。
