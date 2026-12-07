@@ -229,6 +229,42 @@ def backup(path: str | Path) -> str:
     return str(target)
 
 
+#: 能力书备份保留数量（与 DB 定时备份同值：最近 5 份）
+BACKUP_KEEP = 5
+
+
+def prune_backups(path: str | Path, keep: int = BACKUP_KEEP) -> list[str]:
+    """只保留目标 YAML 最近 `keep` 份 `.bak.`，删除更旧的同名备份，返回删除文件名。"""
+    source = Path(path)
+    prefix = source.name + BACKUP_SUFFIX
+    try:
+        candidates = [p for p in source.parent.iterdir() if p.name.startswith(prefix) and p.is_file()]
+    except OSError as exc:
+        logger.warning("capability backup dir unreadable, skip prune: %s (%s)", source.parent, exc)
+        return []
+    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    removed: list[str] = []
+    for old in candidates[keep:]:
+        try:
+            old.unlink()
+        except FileNotFoundError:
+            logger.info("capability backup already removed: %s", old.name)
+        except OSError as exc:
+            logger.warning("capability backup prune failed: %s (%s)", old.name, exc)
+        removed.append(old.name)
+    return removed
+
+
+def backup_and_prune(path: str | Path, keep: int = BACKUP_KEEP) -> str:
+    """备份并立即裁剪（op apply 用；备份失败抛错，裁剪失败只记 warning 不阻断）。"""
+    target = backup(path)
+    try:
+        prune_backups(path, keep=keep)
+    except Exception:  # noqa: BLE001 - 清理失败不影响备份正确性
+        logger.warning("capability backup prune failed after backup", exc_info=True)
+    return target
+
+
 def restore(path: str | Path, backup_path: str | Path) -> None:
     """用备份字节原子恢复目标文件（apply/reload 失败的回滚入口）。"""
     try:
@@ -242,6 +278,8 @@ def restore(path: str | Path, backup_path: str | Path) -> None:
 
 
 __all__ = [
+    "BACKUP_KEEP",
+    "backup_and_prune",
     "BACKUP_SUFFIX",
     "MARKER_LINE",
     "WriterError",

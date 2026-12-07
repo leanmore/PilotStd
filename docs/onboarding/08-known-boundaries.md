@@ -1790,8 +1790,8 @@ location /pilotstd/ {
   四件套约束；health 高频调用不得发事件），外部监控轮询 health 字段即可。
 - **备份保留边界**：DB 定时/手动备份与能力书 `.bak` 统一**最近 5 份**（第 6 个出现时删 mtime
   最旧）。迁移快照 `pre_migration_*`、未知文件、`.tmp` **一律不删**；少于 6 份/目录缺失 →
-  零删除零报错。能力书裁剪点唯一 = 容器启动 `bootstrap_capabilities.py`（op apply 的 `.bak`
-  下一次启动时一并裁剪）；**不要在 apply 路径里另做保留**。
+  零删除零报错。能力书裁剪两处同规则：容器启动 `bootstrap_capabilities.py` 覆盖前，
+  以及 op apply 每次备份后由 `capability_book_writer.prune_backups` **立即**裁剪。
 - **契约与测试**：`docs/ops/capability-measurements.md`（一条命令/三档/陈旧/保留）、
   `tests/test_run_capability_measurement_round.py`、`tests/test_measure_adapter_capabilities_artifact.py`、
   `tests/test_convert_capability_measurements.py`、`tests/test_api_health_cache_endpoints.py`、

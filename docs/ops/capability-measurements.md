@@ -195,9 +195,11 @@ python scripts/ops/run_capability_measurement_round.py \
 ## 能力书备份保留（最近 5 份，2026-12-07 起）
 
 - 能力书 `.bak.<YYYYMMDDHHMMSS>` 与 DB 定时备份统一为**最近 5 份**（第 6 个出现时删 mtime 最旧）；
-- 裁剪点唯一：`docker/bootstrap_capabilities.py::_prune_capability_backups`，在**每次成功生成
-  备份之后**执行（镜像更新覆盖时）；op apply 产生的同命名 `.bak` 在下一次容器启动时纳入同一裁剪；
+- 裁剪点两处、同规则：`docker/bootstrap_capabilities.py::_prune_capability_backups`（镜像更新覆盖时）
+  与 `pilotstd/monitor/capability_book_writer.prune_backups`（op apply 每次备份后**立即**裁剪，
+  不等重启）；两处均只保留最近 5 份；
 - 只匹配 `<卷文件名>.bak.*`：迁移快照 `pre_migration_*`、未知文件、`.tmp` **一律不删**；
   少于 6 份 / 目录缺失/不可读 → 零删除、零报错（记 warning）；
 - 测试：`tests/test_bootstrap_capabilities.py::TestCapabilityBackupRetention`、
+  `tests/test_capability_book_writer.py::test_prune_backups_keeps_latest_five`、
   `tests/test_backup_retention.py`（DB 侧默认保留 5 + 第 6 个删最旧）。

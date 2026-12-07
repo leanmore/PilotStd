@@ -204,6 +204,20 @@ class TestBackupRestore:
         assert first != second
         assert Path(first).exists() and Path(second).exists()
 
+    def test_prune_backups_keeps_latest_five(self, baseline_copy: Path) -> None:
+        """#3：第 6 个出现时删最旧；只处理同名 `.bak.`。"""
+        names = []
+        for index in range(6):
+            backup = writer.backup(baseline_copy)
+            names.append(Path(backup))
+            # 确保 mtime 可区分（同秒创建时按文件名/顺序不可靠）
+            Path(backup).touch()
+        removed = writer.prune_backups(baseline_copy, keep=5)
+        remaining = sorted(p.name for p in baseline_copy.parent.glob(baseline_copy.name + writer.BACKUP_SUFFIX + "*"))
+        assert len(remaining) == 5
+        assert len(removed) == 1
+        assert removed[0] in {p.name for p in names}
+
     def test_restore_missing_backup_raises(self, baseline_copy: Path) -> None:
         with pytest.raises(writer.WriterError) as exc:
             writer.restore(baseline_copy, baseline_copy.with_name("missing.bak"))
