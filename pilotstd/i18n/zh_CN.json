@@ -1055,6 +1055,8 @@
   "notification.system.auto_backup.warning.slow": "备份耗时异常（超过 5 分钟）",
   "storage.no_writable.title": "无法创建数据目录",
   "storage.no_writable.body": "程序无法在以下位置创建可写的数据目录：\n1. exe 同级目录\n2. %APPDATA%\\PilotStd\n3. %TEMP%\\PilotStd\n请将程序移动到有写入权限的目录后重试（便携版无需安装、无需管理员权限）。",
+  "capability_book.fatal.title": "能力书文件不可用",
+  "capability_book.fatal.body": "程序内置的能力书（config/site_capabilities.yaml）缺失或无法解析，且没有可用的用户能力书。请重新解压或重新安装便携包后重试。",
   "storage_diag_group": "数据目录诊断（只读）",
   "storage_diag_data_dir": "当前数据目录：",
   "storage_diag_db_path": "数据库文件：",

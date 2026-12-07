@@ -4,8 +4,8 @@
 |------|-----|
 | 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
-| 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、`docker/api/maintenance_upload.py`（`/api/maintenance/uploads/{run_id}`）、离线薄壳 `scripts/ops/data_reconcile_repair.py` |
-| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口） |
+| 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、`docker/api/maintenance_upload.py`（`/api/maintenance/uploads/{run_id}`）、离线薄壳 `scripts/ops/data_reconcile_repair.py`、全链路 runner `scripts/ops/run_capability_measurement_round.py`（测量→转换→upload→dry-run→显式 apply） |
+| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；2026-12-07 全链路 runner + 能力书备份保留 5 份） |
 
 > **为什么存在**：0.234 的离线修复脚本只能在容器内执行（`python scripts/ops/data_reconcile_repair.py`）。
 > 运维方没有 NAS 的 Docker/SSH 通道时**无法 apply**，而生产已确认有 93 项可修漂移
@@ -429,7 +429,7 @@ DB op 契约不变）。
 | 令牌/单飞锁是**进程内**状态 | 单容器部署足够；多副本/多 worker 时令牌可能落到另一进程 → 409 `plan_token_invalid`；锁不跨进程 | 需要时改为 DB 表或文件锁（`<data>/maintenance/`），契约不变 |
 | 进程重启丢失令牌 | dry-run 后重启 → apply 409，重新 dry-run 即可 | 同上，可与持久化令牌一起做 |
 | `timeout_seconds` 只约束 SQL | Python 侧纯计算（名称归一）不受进度处理器约束 | 大库匹配可加游标分页或预算检查 |
-| 备份文件**不自动清理** | 每次 apply 一个 `.bak`，与既有备份目录同策略 | 复用 `backup_retention` 清理规则（需评估是否纳入） |
+| 备份文件保留（2026-12-07 起已纳入） | 能力书 `<config>/site_capabilities.yaml.bak.*` 与 DB 定时备份统一**最近 5 份**：DB 由 `backup_paths.prune_old_backups`（`BACKUP_KEEP=5`，mtime 倒序、迁移快照豁免）；能力书由 `docker/bootstrap_capabilities.py::_prune_capability_backups` 在每次成功备份后裁剪（只匹配 `<卷名>.bak.*`，未知文件/迁移快照不删） | op apply 产生的 `.bak` 在下一次容器启动时纳入同一裁剪；**apply 路径不各自实现保留**（唯一 prune 点 = bootstrap），避免两套规则 |
 | dry-run 观察项依赖时间窗口 | `announcement_matched_without_file` 用 30 天窗口/5000 行上限，与周巡检同口径 | 保持同源，改口径时同批改两处 |
 | `data_repair` 的匹配规则仍是启发式 | 唯一候选才改指；无候选/多候选进 `unresolved` | 新类别按同一 contract 注册新 op，不动本 op |
 | `pending_resolve_local` 的分类依赖"索引年份/分部" | 索引行年份为空 → `index_year_unknown` 排除；分部号命名差异（`GB 4053.3` vs `GB 4053`）按不同分部处理（保守） | 若生产后续确认分部命名口径，改 `_classify_year_part` 并同批改文档 |

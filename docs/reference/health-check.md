@@ -25,7 +25,8 @@
     "scheduler": {"heartbeat_at": "2026-11-06T19:29:55+08:00", "age_seconds": 5.0, "ok": true},
     "database_rw": {"read": true, "write": true}
   },
-  "capability_book": {"version": "20261207.1", "source": "volume", "valid": true}
+  "capability_book": {"version": "20261207.1", "source": "volume", "valid": true,
+                      "measured_at": "2026-12-07", "age_days": 0, "stale": false}
 }
 ```
 
@@ -40,6 +41,9 @@
 | `services.monitor_service/parser` | 管理器初始化状态 | 仅展示，不改变状态码 |
 | `schema_version` | `Database.schema_version`（`_schema_version` 表） | 仅展示，用于确认迁移是否执行；读取失败时返回 0 |
 | `capability_book.version` | 能力书顶层 `book_version`（v0.272.0+） | 只读；**读卷优先、卷无则镜像**（`source=volume/image/none`）；`valid=false` 表示格式/日期非法（如实标注、不阻塞健康检查） |
+| `capability_book.measured_at` | 能力书 `sites[].status.measured_at` 中最新日期（2026-12-07+） | 只读；无合法值 → `null` |
+| `capability_book.age_days` | 今天 − `book_version` 日期与 `measured_at` 中**较旧者** | 只读；两者都缺失 → `null`；未来日期钳到 0 |
+| `capability_book.stale` | `age_days > 30`（常量 `CAPABILITY_STALE_DAYS`，2026-12-07+） | `stale=true` 时整体返回 **207/degraded**（告警信号；Docker healthcheck 仍可用）；`null` = 不可判定（不伪装成 false）。依据/口径见 `docs/ops/capability-measurements.md`「能力书陈旧告警」 |
 
 `timestamp` 为带时区偏移的 ISO 8601（由 `pilotstd.core.time_utils.iso_now()` 生成）。
 

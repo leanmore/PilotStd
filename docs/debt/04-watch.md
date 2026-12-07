@@ -46,3 +46,9 @@
 | ③ docs_sync 误报计数 | **计数未回写、条件已满足** ⇒ 见 V-1 | main 上自 2026-09-27 起 176 次 push 运行 |
 | ④ Phase 4 配置审计 / deep-gate 是否纳入 push | **Phase 4 全库无完成记录 ⇒ 视为未启动**；故"再评估"前置未完成、**未到期** | `docs/technical-debt.md` §0.4 原文仅两处提及 Phase 4，无完成记录 |
 
+## 2026-12-07 新增观察项（Win #5~#9 lane）
+
+| 编号 | 观察点 | 状态 | 触发条件 | 复核方式 |
+|---|---|---|---|---|
+| **V-21** | **Win/Docker 能力书启动比对为双实现**：Docker `bootstrap_capabilities.py` 禁 import pilotstd（启动早期），Win `platform/capability_book_bootstrap.py` 禁 import docker（两端外壳零 import）；两侧规则同契约、由 `tests/test_win_capability_book_bootstrap.py` 跨实现矩阵测试锁定 | 观察中（2026-12-07） | 任一侧改比对规则/备份/版本语义 | 跑跨实现矩阵；同时改另一侧实现或矩阵测试并说明原因；规则文本见 `docs/onboarding/08-known-boundaries.md`「能力书版本/启动覆盖」 |
+| **V-22** | **legacy QSS 回滚快照仍保留一版**（`pilotstd/ui/legacy_qss_colors.json`，v0.262.0 手写配色） | 观察中（2026-12-07） | 下次 Win 视觉回归不再需要回退 / 计划删除快照 | 删除快照与 `themes.py` 回滚分支后跑 G-058 + `gen_win_tokens.py --check` 仍应绿；当前快照已纳入固定指纹受控校验（改快照须显式改指纹） |

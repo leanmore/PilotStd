@@ -118,11 +118,11 @@ class TestGenerateQss:
         assert "{surface}" not in qss
 
     def test_common_qss_template_has_all_placeholders(self) -> None:
-        """COMMON_QSS 模板中的占位符与 COLOR_SCHEMES 键 + QSS_FONTS 匹配。"""
+        """COMMON_QSS 模板中的占位符与 COLOR_SCHEMES 键 + QSS_FONTS + QSS_DIMS 匹配。"""
         placeholders = set(re.findall(r"\{(\w+)\}", COMMON_QSS))
         sample = COLOR_SCHEMES["经典白"]
         for ph in placeholders:
-            assert ph in sample or ph in T.QSS_FONTS, f"占位符 {ph} 找不到取值"
+            assert ph in sample or ph in T.QSS_FONTS or ph in themes_module.QSS_DIMS, f"占位符 {ph} 找不到取值"
 
     def test_common_qss_has_no_color_literals(self) -> None:
         """全局 QSS 模板本身不得写死色值（配色只能来自生成令牌）。"""
@@ -251,3 +251,39 @@ class TestApplyTheme:
         with patch("pilotstd.ui.themes._set_titlebar_dark_mode") as mock_set:
             apply_theme(app, "经典白")
             mock_set.assert_called_once_with(12345, False)
+
+
+# ════════════════════════════════════════════════════════════
+# #8（2026-12-07）：QSS 布局尺寸走生成令牌（视觉零变化的机械收敛）
+# ════════════════════════════════════════════════════════════
+
+
+class TestQssLayoutDims:
+    """COMMON_QSS 的 padding/radius/spacing 取自生成 TOKENS，而非手写字面量。"""
+
+    #: 无等价 Web 令牌、明确保留在结构模板里的 px 值（0 清除边距 / 0.5 字距 / 5 进度条圆角）
+    ALLOWED_LITERAL_PX = {"0px", "0.5px", "5px"}
+
+    def test_layout_px_literals_are_allowlisted(self) -> None:
+        """模板里只允许 0/0.5/5px 字面量；其余 px 必须走 QSS_DIMS 令牌占位符。"""
+        literals = set(re.findall(r"\d+(?:\.\d+)?px", COMMON_QSS))
+        assert literals <= self.ALLOWED_LITERAL_PX, f"未令牌化的布局 px: {sorted(literals - self.ALLOWED_LITERAL_PX)}"
+
+    def test_qss_dims_come_from_generated_tokens(self) -> None:
+        """QSS_DIMS 的每个值都逐字等于生成产物 TOKENS（单一来源，不手写）。"""
+        assert themes_module.QSS_DIMS, "QSS_DIMS 不应为空"
+        for name, value in themes_module.QSS_DIMS.items():
+            assert value == T.TOKENS[name], f"QSS_DIMS[{name}]={value!r} 与 TOKENS[{name}]={T.TOKENS[name]!r} 不一致"
+
+    def test_generated_qss_contains_token_layout_values(self) -> None:
+        """实际渲染的 QSS 使用令牌值（padding/圆角），且不残留模板占位符。"""
+        qss = generate_qss("经典白")
+        assert "padding: {space_8}" not in qss
+        assert f"padding: {T.TOKENS['space_8']} {T.TOKENS['space_18']}" in qss  # QPushButton
+        assert f"border-radius: {T.TOKENS['ds_radius_md']}" in qss
+
+    def test_qss_dims_are_numeric_px_tokens(self) -> None:
+        """尺寸令牌必须是 `Npx` 形态（防止有人把颜色/字体令牌混进来）。"""
+        for name, value in themes_module.QSS_DIMS.items():
+            assert value.endswith("px"), (name, value)
+            float(value[:-2])  # 非数值直接抛 ValueError

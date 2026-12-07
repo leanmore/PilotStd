@@ -11,7 +11,7 @@
 |---|---|---|---|
 | 1 | Web 五段式下载件不进入归档 | 已修复（v0.171.0 部署） | 前端把下载成功项加入归档 items；后端重复策略待确认 |
 | 2 | Docker monitor 只 scan + archive | 已修复（触发主链） | 去抖/锁 + auto_run；空目录清理保留 |
-| 3 | Win watcher 只更新索引 | 设计边界 | 不会自动归档 |
+| 3 | Win watcher 落盘自动归档 | 已修复（2026-12-07） | 去抖后走既有 `archive_standards`；`watchdog.auto_archive=false` 退回只索引 |
 | 4 | `standard_validity` 不是归档第一权威 | 设计边界 | 与 `file_index`/Query 可能不一致 |
 | 5 | `standard_validity` 存在畸形键 | 历史数据缺陷 | 按表查询/搬移会漏 |
 | 6 | Word 重解析使用空 scan.code_mapping | 实现缺陷 | TSG 等进入 `T 未知行业(T)` |
@@ -21,8 +21,8 @@
 | 10 | DB 写存在 SELECT+INSERT 竞争 | 已修复（2026-11-07） | file_index 原子 UPSERT；validity 首次登记 INSERT OR IGNORE |
 | 11 | monitor 懒加载 manager 无锁 | 已修（2026-11-11） | `get_scheduler()` / `docker.manager.get_manager()` 单例加锁 + `_mgr_lock` 双检；100 线程/`threading.Timer` 测试只 1 个 manager |
 | 12 | `validity_check_queue` 表不存在 | 已修复（v75） | 队列建表 + 60s 消费；见 #12 详述 |
-| 13 | `/api/auto` 未传 `root_path` | 已修复（2026-11-10，P2-09） | `storage.inbox_dir`（默认 `/inbox`）传入；`test_api_scheduler_export_auto.py` 断言 |
-| 14 | 下载只有 `openstd_download`；非 GB 无适配器，采标 GB 受版权限制 | 设计边界 + 能力缺口 | 非 GB/采标 GB 无法自动下载 |
+| 13 | `/api/auto` 未传 `root_path`（原缺陷，P2-09 已修） | 已修复（2026-11-10）；**2026-12-07 #10 补反代子路径** | `storage.inbox_dir`（默认 `/inbox`）传入；#10 追加 `X-Forwarded-Prefix`/`PILOTSTD_ROOT_PATH` → `scope["root_path"]`（只影响 URL，不进文件路径）与 Web `VITE_BASE_PATH`；见文末「反代子路径部署边界」 |
+| 14 | 下载侧长期只有 `openstd_download`：非 GB 无适配器，采标 GB 受版权限制 | **2026-12-07 #11 起有第 2 出口**（重庆 DB50）；其余非 GB 仍无适配器 | GB → openstd；DB50/DB50/T → `cqis_download`（重庆平台全文 PDF）；采标 GB 仍按版权跳过；其它非 GB（AQ/HG/ASME…）仍"无下载适配器" |
 | 15 | Web TaskView 没有“停止”按钮 | 已修复（Web B；Win A 不变） | `/task` 停止按钮；阶段间协作式停止 |
 | 16 | 通知重试覆盖不均：钉钉企业卡片/飞书应用消息单次请求 | 已修复（2026-11-07） | 两条路径接入 `_with_retry`；429/5xx 退避重试 |
 | 17 | 通知未读数与列表口径不一致 | 已修复（v0.171.0 + 管理员系统通知） | 普通用户按自身；管理员默认含系统通知；all=true 才是全部用户 |
@@ -48,6 +48,9 @@
 | 37 | **手动触发名称回填「跑了但历史无 manual 行」**（v0.266.0 部署后 4 次触发均 `started=true`、空名下降，但 `task_execution_history` 无 manual 行） | **防御性保留（2026-12-06 复核：manual 行实际存在，根因未证实；不是已修缺陷）** | 写库失败兜底链：Database 缓存 → 独立连接直写 → 补偿 spool + ERROR（不再静默吞异常）；手动入口导入/调用失败也补 manual error 行。见下文「手动触发任务历史边界」 |
 | 38 | **分部系列名称语义**（`GB/T 713-2023` 等基号查不到名称；禁止把 `GB/T 713.1` 的「第1部分…」名称写到基号行） | 已收口（2026-12-05，v0.267.0，迁移 v84） | 只允许有界 `.1` 语义候选 + 族名剥离 + `std_name_source='sub_part_inferred'` 标记；推不出族名不写并记 `sub_part_name_unresolvable`/`index_missing_part`。见下文「分部族名回填边界」 |
 | 39 | **`standard_validity` 3 条无意义脏记录**（`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`） | 已提供受控清洗 op（2026-12-05，v0.267.0）；**dry-run 待用户批准，未 apply** | `standard_validity_dirty_cleanup` 维护 op：plan 列 `id/原值/模式/动作`，apply 只删计划行 + 自动备份 + 审计 + 单事务；不猜标准号。见维护操作模块文档与运行手册 |
+| 40 | **反代/子路径部署时 API/静态资源/路由基址错误**（`baseURL:'/api'` 写死、FastAPI 无 `root_path`） | 已修复（2026-12-07，#10，未发版） | Web 由 `VITE_BASE_PATH` 构建基址 + `import.meta.env.BASE_URL` 派生 API/路由；后端读 `X-Forwarded-Prefix`/`PILOTSTD_ROOT_PATH` 写 `scope["root_path"]`（只影响 URL 生成）；`/api/auto` 的源目录仍是容器路径 `/inbox`。见文末「反代子路径部署边界」 |
+| 41 | **非 GB 标准无下载出口**（`DB50` 地方标准全文 PDF） | 已落地 1 个真实可复现出口（2026-12-07，#11，未发版） | `pilotstd/download/adapters/cqis_download.py`：DB50/DB50/T → 重庆平台 `AttachmentUrl` PDF；能力判定走 `CODE_TO_DOWNLOAD_SITE` 代码兜底（能力表 seed 未新增行，schema 不变）。见文末「非 GB 下载出口边界」 |
+| 42 | **`GB/T 713.7-2023` 文件去向未知**（`file_index` 无行） | **已确认在盘**（2026-12-07，#4，只读） | NAS 库共享盘 `Y:\standards\GBT 713.7-2023 …不锈钢和耐热钢.pdf`，1,547,184 B、`%PDF`；`file_index` 无行属索引缺口（文件在库根，未归档/未索引）。见文末「GB/T 713.7-2023 文件去向」 |
 
 ---
 
@@ -123,19 +126,26 @@
 
 ---
 
-### 3. Win watcher：只更新索引
+### 3. Win watcher：落盘后自动归档（2026-12-07 起；旧行为=只更新索引）
 
 **证据**
 
 - `pilotstd/ui/main_window/parts/_actions_ops.py`：`watchdog.enabled` 才 `mgr.start_watching()`；
-- `pilotstd/scan/watcher.py::FileWatchHandler._handle_new_or_modified()`：哈希 → 解析 → `file_index.upsert()`；
-- 不归档、不查询、不下载；
-- `watchdog.enabled` 默认 false。
+- `pilotstd/scan/watcher.py::FileWatchHandler._handle_new_or_modified()`：哈希 → 解析 →
+  `file_index.upsert()` → **去抖 timer（默认 2s）** → 门面注入的 `archive_callback`；
+- 归档回调 = `pilotstd/manager/facade/_watch_archive.py::archive_watched_file()`：解析标准号 →
+  计算目标路径（环终止：目标==源 / 目标已存在同内容 → 跳过）→ 既有归档入口
+  `archive_standards([parsed], notify=False)`；失败/跳过逐条按 `outcome/reason_code/reason` 记日志；
+- 开关：`watchdog.enabled`（默认 false，是否启动监听）与 `watchdog.auto_archive`（默认 true，
+  false 时退回“只更新索引”旧行为）；新增配置键在 `pilotstd/core/config/defaults.py::FACTORY_DEFAULTS` 单源；
+- 归档移动本身会再发 watchdog 事件：目标路径等于源路径时**不再归档**（环终止判据由
+  `OrganizerCore.target_path()` 与 organizer 同一 `FileMover` 实现提供）。
 
 **影响**
 
-- 开启后只是“索引更新”，不是“自动整理”；
-- 不要把 Win watcher 与 Docker monitor 混为一谈。
+- 开启后是“落盘即整理”（单文件归档不刷批次通知）；批量/手动归档仍走 UI 的 ArchiveWorker；
+- 不要把 Win watcher 与 Docker monitor 混为一谈：Docker monitor 触发整条 `auto_run`（含查询/下载），
+  Win watcher 只触发**归档**这一步（不会发起网络查询）。
 
 ---
 
@@ -1037,12 +1047,33 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   `pilotstd/ui/**` 与 `main.py` 不得再写 hex/rgba（G-058 门禁，A 必须为 0）。
   **非 `Base*` 控件**（菜单/工具栏/原生 Qt 控件）仍只随全局 QSS 变化、`Base*` 由
   `refresh_open_widgets()` 跟随（该边界不变）。
-- **回滚开关（保留一版）**：`PILOTSTD_LEGACY_QSS=1` 时用 `pilotstd/ui/legacy_qss_colors.json`
-  （v0.262.0 手写配色快照）替代生成配色；手工验收/回滚步骤见
-  `docs/ops/win-visual-regression-rollback.md`，计划 0.264.0 删除快照。
+- **回滚开关（保留一版，受控路径）**：`PILOTSTD_LEGACY_QSS=1` 时用
+  `pilotstd/ui/legacy_qss_colors.json`（v0.262.0 手写配色快照）替代生成配色；手工验收/回滚步骤见
+  `docs/ops/win-visual-regression-rollback.md`。**2026-12-07 起快照纳入生成器校验**
+  （`scripts/gen_win_tokens.py --check`）：4 主题 × 20 键完备、`_meta.version=0.262.0`、
+  开关名在案、色值形态合法、`schemes` 规范化 sha256 等于脚本内固定指纹、且**不得等于生成配色**；
+  改快照必须显式改指纹（受控变更）⇒ 回滚可回退，但不是第二份色值真相。
+- **布局尺寸（2026-12-07，#8）**：`COMMON_QSS` 的 padding/radius/spacing 改为 `QSS_DIMS`
+  占位符（值取自生成 `TOKENS`=Web design-tokens 同源）；仅 0/0.5/5px 与 9pt/10pt 字号
+  无等价 Web 令牌，保留为结构模板常量（`tests/gui/test_themes.py` 允许清单 +
+  `--selfcheck` 的 `theme:qss-dims` 检查）。机械收敛前后四主题渲染 QSS 逐字节相同（零视觉变化）。
 - **不要**在控件里手写色值或主题白名单：主题键从 `theme_state.THEME_KEYS` 取、色值从
   `tokens_generated` 取（G-055）；新增主题需同时改 Web `themes.ts`、生成脚本与三处基线。
 - **守护**：`tests/gui/test_theme_follow.py`（构造跟随/切换后新控件跟随/旧控件重套/无字面色值）。
+
+## Win 路由决策日志路径边界（2026-12-07，#6）
+
+- **旧行为（已修复）**：`pilotstd/query/routing/router_v2_metrics.py` 的 `_LOG_PATH` 是模块级常量
+  `Path(__file__).../logs/router_v2_decisions.jsonl` ⇒ 便携 exe 下写**程序目录**（exe 同级）；
+  U 盘/Program Files 只读时直接写失败，且埋点落在会被覆盖/无法审计的位置。
+- **现行为**：`log_path()` 在**每次写盘时**从宿主路径端口派生
+  `host_paths.current().log_dir / router_v2_decisions.jsonl`；桌面入口
+  `main._bootstrap_paths_and_env()` 注入便携解析结果（exe 同级可写 → 否则 `%APPDATA%/PilotStd` →
+  `%TEMP%/PilotStd`），开发/服务端未注入时仍是仓库根 `logs/`（源码树开发模式不变）。
+- **为什么不能 import 期缓存**：`configure_portable_paths()` 可能晚于本模块首次 import；写盘时解析才对。
+- **写入语义不变**：异步 daemon 队列 + 失败只 debug（不阻断查询；D-8 已评审保留）；
+  新增 `flush_pending()` 供退出/测试前排空。
+- **不要**再给任何模块级日志路径写 `Path(__file__)`：全仓 `logs/` 写入点已收敛到本项（ledger F.6 复查结论）。
 
 ## Win 端逐条回执与下载统计边界（2026-12-01，v0.249.0，Win B0 / BUG-1、BUG-5）
 
@@ -1483,8 +1514,17 @@ remaining 都=9，而实际空名只从 12→9。
 - **测量字段名不再暗示先后**：`status.measurement_a`/`measurement_b` = 按 `finished_at` 排序的
   较早/较晚两轮（每块带 `run_id`/`started_at`/`finished_at`/`inferred` + 计数）；旧字段
   `measurement_round1/2` 已迁移并废弃（G-059 拒绝旧名）。
-- **Win 边界**：本批只做 Docker；`desktop/PilotStd.spec` 与 Win 打包**未改**，Win 能力书仍随
-  exe 发布（不参与启动比对/测量播种）。
+- **Win 边界（2026-12-07 更新）**：`desktop/PilotStd.spec` 与打包结构**未改**（能力书 datas 原已存在）。
+  Win 启动比对已落地（`pilotstd/platform/capability_book_bootstrap.py`，规则与 Docker
+  `bootstrap_capabilities.py` 逐条一致）：exe 同级**用户书** = 卷，`_MEIPASS/config/` 包内书 = 镜像；
+  用户缺失+包内合法→播种；包内版本更新→备份 `.bak.<YYYYMMDDHHMMSS>` + 原子覆盖；包内<=用户→保留；
+  同版本异 hash / 任一侧版本非法→ERROR 保留用户；旧用户书无版本按 0/旧处理；**唯一拒绝启动** =
+  用户缺失+包内非法；只读 U 盘播种/备份 IO 失败只 ERROR 继续启动。
+  比对成功后 `main.py` 把查询路由能力书路径 override 到用户书（Docker「卷优先」语义；桌面聚合搜索
+  本就 exe 同级优先）；`--selfcheck` 新增 `capability_book:version` 校验包内 `book_version`。
+  **双实现边界**：Docker 脚本禁 import pilotstd、Win 禁 import docker，故存在两份实现；
+  `tests/test_win_capability_book_bootstrap.py` 的跨实现矩阵测试锁同规则（改一侧必须同步另一侧）。
+  Win 不参与实测 JSON 播种（测量证据仅服务端）。
 
 ## 手动触发任务历史边界（2026-12-05，v0.267.0）
 
@@ -1633,9 +1673,126 @@ remaining 都=9，而实际空名只从 12→9。
 - 影响 `config/` 下其它文件：`config.json`（运行时配置，仅卷里有）、`docker_creds.json`
   （凭证，仓库仅占位）——发版均不更新。
 
-**能力书回填生效流程**：两轮实测判据（时间戳 inferred 口径见 `docs/ops/capability-measurements.md`）
+**能力书回填生效流程**：两轮实测判据（时间戳口径见 `docs/ops/capability-measurements.md`）
 → 聚合规则（按 `finished_at` 写 `measurement_a/b` + aggregate，标 unstable）→ 生成 YAML →
 本地 G-059/G-060 校验 → 提交 PR → **备份 NAS 卷文件（记录 sha256 前后值）→ 覆盖 → 重启容器**
 （或直接走 upload + `capability_book_apply` 受控 op）→ 验证 `measurement_status/measured_at` +
 `/api/health` 的 `capability_book.version/source` + 抽样 2 条查询选站行为未变。回滚恢复 `.bak`
 + 重启即可，不需要回镜像；发版但卷未更新时生产不会生效（最常见误判）。
+
+## 反代子路径部署边界（2026-12-07，#10）
+
+**问题**：应用只能根路径部署。`web/src/api/http.ts` 把 `baseURL` 写死 `/api`，
+`web/src/router.ts` 用 `createWebHistory()` 无 base；后端 `FastAPI(...)` 未设 `root_path`、
+不读 `X-Forwarded-Prefix`。挂在 `https://host/pilotstd/` 时：浏览器请求 `/api/*` 与 `/assets/*`
+落到站点根（反代 location 之外）⇒ 404；FastAPI 生成的 OpenAPI/重定向也是根路径形态。
+
+**修复（两层坐标系严格分开）**：
+
+| 层 | 机制 | 说明 |
+|---|---|---|
+| 浏览器/URL | 构建期 `VITE_BASE_PATH`（默认 `/`） → Vite `base` | `VITE_BASE_PATH=/pilotstd/ pnpm build`；`index.html` 资源、`import.meta.env.BASE_URL` 全部带前缀 |
+| 浏览器/API | `resolveApiBaseUrl(import.meta.env.BASE_URL)` | `/` → `/api`；`/pilotstd/` → `/pilotstd/api` |
+| 浏览器/路由 | `createWebHistory(import.meta.env.BASE_URL)` | `/pilotstd/` 下 `/pilotstd/task` 剥基址后匹配 `/task` |
+| 后端 URL | `X-Forwarded-Prefix` 请求头（或部署级 `PILOTSTD_ROOT_PATH`） → `scope["root_path"]` | 只影响 `url_for`/OpenAPI `servers`/重定向；**不重写 `scope["path"]`**（路由仍是 `/api/*`） |
+| 后端文件路径 | `storage.inbox_dir`（`/inbox` 等容器绝对路径） | **永远不拼 URL 前缀**；`/api/auto` 的 `auto_run(root_path)` 用容器路径 |
+
+**反代必须这样做**（前缀由反代剥掉再转发；应用侧路由表不含前缀）：
+
+```nginx
+location /pilotstd/ {
+    proxy_pass http://192.168.1.18:9028/;          # 末尾斜杠 = 剥掉 /pilotstd/
+    proxy_set_header X-Forwarded-Prefix /pilotstd; # 应用据此生成对外链接
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+- 若反代无法注入该头，容器环境变量 `PILOTSTD_ROOT_PATH=/pilotstd` 等价（同样只影响 URL）；
+- 反代**不要**保留前缀直接转发 `/pilotstd/api/...`（应用只认 `/api/*`，会 404）；
+- `X-Forwarded-Prefix` 属不可信输入：`docker/middleware.py::normalize_prefix` 只接受
+  `/段(/段)*` ASCII 形态，拒绝协议/查询串/片段/空段/`..`，多级代理取第一个。
+
+**验证**：`tests/test_reverse_proxy_subpath.py`（24 例：前缀白名单/中间件只改 URL/
+`/api/auto` 收到 `/inbox`/真实 app root_path 接线）；Web `http.test.ts` 的基址推导。
+命令：`python -m pytest tests/test_reverse_proxy_subpath.py -q`；子路径构建后检查
+`web/dist/index.html` 的资源前缀（`VITE_BASE_PATH=/pilotstd/ pnpm build`）。
+
+---
+
+## 非 GB 下载出口边界（2026-12-07，#11）
+
+**现状**：下载侧原来只有 `openstd_download`（GB 全文）。本批新增第 2 出口
+`cqis_download`（重庆标准信息平台，**DB50/DB50/T 地方标准全文 PDF**，官方免费、无需登录），
+其余非 GB（AQ/HG/SH/ASME…）仍"无下载适配器"——不要据此以为所有行标都能下。
+
+**链路（2026-12-07 真实联网实测，代码见适配器模块 docstring）**：
+
+1. `POST http://db.cqis.cn/LocalStandard/GetDB50ShareList`，
+   form `queryJson={"FinishCode":"<标准号>",...}` + `page=1&rows=20`；
+2. 响应 `rows[]` 逐行匹配 `Project_FinishCODE`（归一化后精确相等，不能取首行）；
+3. `GET {BASE}{AttachmentUrl}` → 全文 PDF；`DB50/T 950-2026` 实测 **218,475 B / `%PDF-1.7`**。
+
+**路由与能力判定（schema 不变）**：
+
+- `_find_adapter` 第 2 步走 `capability_service.resolve`：`CODE_TO_DOWNLOAD_SITE`
+  把 `DB50`/`DB50/T` 映射到 `cqis_download`（**按标准代号，与来源站无关**：
+  无论查询落在 cqis/dbba/std_gov 或手工无 source_site 都能下）；
+- 能力表（迁移 v77）seed 冻结为「openstd/GB」，本批**不升级 schema、不改迁移**；
+  表未命中时由代码兜底返回 `full_text`，表将来补齐新出口行后自动让位（表命中优先）；
+- GB 仍强制 openstd；采标 GB 仍按 `ADOPTED_SKIP_MESSAGE` 跳过；其它非 GB 仍
+  `no_adapter_for_std_type`。
+- 失败分类复用 `pilotstd/download/failures.py`：未收录/无附件→`not_found`（终态），
+  请求失败→`network`（可重试），其余→`other`；重试队列/审计/API 契约全部复用现有实现。
+
+**验证**：
+
+- 离线：`python -m pytest tests/download/adapters/test_cqis_download.py
+  tests/test_download_engine_capability.py tests/test_cqis.py -q`；
+- 真实联网（可复现，非 CI）：用 `CqisDownloadAdapter()` 对 `DB50/T 950-2026` 调
+  `download()`，断言返回字节 >100KB 且以 `%PDF` 开头；
+- GB/openstd 零回归：`tests/download/adapters/test_openstd_download.py` 全绿。
+
+---
+
+## GB/T 713.7-2023 文件去向（2026-12-07，#4，只读）
+
+**结论：在盘**。证据链（全部只读，未写生产库/未改文件）：
+
+| 证据 | 内容 |
+|---|---|
+| 磁盘（NAS 库共享盘） | `Y:\standards\GBT 713.7-2023 承压设备用钢板和钢带 第7部分-不锈钢和耐热钢.pdf`，**1,547,184 B**，SHA256 `F1D6B7BC…FFB8A`；同目录 713.1~713.6/713.8 齐全 |
+| 映射校验 | `file_index` 已知行 `/standards/GB 国家标准/过期作废/GB 713-2014 …pdf` 在 `Y:\standards\GB 国家标准\过期作废\` **逐字存在**；`Y:\standards\.recycle\expired_orphans\20261201_*` 与归档对账产物同名 ⇒ `Y:\standards` 即容器 `/standards` |
+| `file_index`（既有只读 SQL，2026-12-06） | **无 `GB/T 713.7-2023` 行**；仅有 `GB 713-2014`（id=3599，过期作废目录） |
+| `download_queue`（既有只读 SQL，2026-12-06） | 该标准号 **0 行**（本机从未下载过它） |
+| `announcement_record`（既有只读 SQL，2026-12-06） | 3 行：id=1887951 `matched=1`（2023-08-06，`stale`）、id=2232731/2232778 `matched=0`（2026-07-31，重复/解析异常） |
+
+**判读**：文件真实存在于标准库共享盘，但**不在 `file_index`**——它落在库根目录
+（`/standards/` 根，不在 `GB 国家标准/` 归档子目录），属"文件在盘但未索引"，
+不是"文件丢失"。检索/状态页按 DB 查不到它属预期。
+
+**后续（需写窗口，本批不做）**：把该文件移入规范归档目录并重扫索引（受控操作）；
+在此之前它无法通过标准状态/检索入口命中。**不要**手工插 `file_index` 行——以重扫为唯一口径。
+
+## 测量/能力书/备份保留边界（2026-12-07）
+
+- **测量 artifact 原生时间戳**：`measure_adapter_capabilities.py --live` 产物顶层自带
+  `started_at`/`finished_at`（ISO 8601 +08:00，失败也尽量写）；转换优先原生
+  （`inferred=false`），仅历史 artifact 走「文件名 + elapsed_ms」推导。**禁止**用文件 mtime。
+- **全链路 runner 边界**：`scripts/ops/run_capability_measurement_round.py` 默认**只 dry-run、
+  绝不 apply**；`--apply` 不带 `--confirm` → exit 2（人工确认档）；`--apply --confirm` 才复用
+  op 的一次性 `plan_token`。写回后的唯一证据是 `GET /api/health（capability_book.version）` 变化
+  （apply 响应模型不含版本前后值），不一致即链路失败。admin 凭证只读环境变量、不回显。
+- **陈旧告警边界**：`capability_book.measured_at/age_days/stale` 为**只读**标注，30 天阈值；
+  参照取「`book_version` 日期」与「`status.measured_at` 最新日期」中**较旧者**；两者都缺 →
+  `stale=null`（不可判定）。`stale=true` 时 `/api/health` 返回 **207/degraded** 作为告警信号
+  （Docker healthcheck 仍 <400）；不写库。通知事件**本批不新增**（`D-45` + G-045
+  四件套约束；health 高频调用不得发事件），外部监控轮询 health 字段即可。
+- **备份保留边界**：DB 定时/手动备份与能力书 `.bak` 统一**最近 5 份**（第 6 个出现时删 mtime
+  最旧）。迁移快照 `pre_migration_*`、未知文件、`.tmp` **一律不删**；少于 6 份/目录缺失 →
+  零删除零报错。能力书裁剪两处同规则：容器启动 `bootstrap_capabilities.py` 覆盖前，
+  以及 op apply 每次备份后由 `capability_book_writer.prune_backups` **立即**裁剪。
+- **契约与测试**：`docs/ops/capability-measurements.md`（一条命令/三档/陈旧/保留）、
+  `tests/test_run_capability_measurement_round.py`、`tests/test_measure_adapter_capabilities_artifact.py`、
+  `tests/test_convert_capability_measurements.py`、`tests/test_api_health_cache_endpoints.py`、
+  `tests/test_backup_retention.py`、`tests/test_bootstrap_capabilities.py`。

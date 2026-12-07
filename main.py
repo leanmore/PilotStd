@@ -150,6 +150,60 @@ def _show_no_writable_dialog(technical: str) -> None:
         print(f"{title}: {body} ({technical}) [{e}]", file=sys.stderr)
 
 
+def _show_capability_book_fatal_dialog(technical: str) -> None:
+    """#7 唯一 fail-fast：用户能力书缺失且包内能力书也不可用 → 弹窗提示后退出。"""
+    from pilotstd.i18n import _ as _i18n
+
+    title = _i18n("capability_book.fatal.title")
+    body = _i18n("capability_book.fatal.body")
+    try:
+        from PyQt6.QtWidgets import QApplication, QMessageBox
+
+        app = QApplication.instance()
+        if app is None:
+            app = QApplication(sys.argv)
+        _ = app  # 保持 QApplication 存活直到弹窗返回
+        QMessageBox.critical(None, title, f"{body}\n\n{technical}")
+    except Exception as e:
+        # 打包环境 Qt 不可用属极端情况：至少把原因写到 stderr（不吞掉）
+        print(f"{title}: {body} ({technical}) [{e}]", file=sys.stderr)
+
+
+def _bootstrap_capability_book(logger) -> bool:
+    """#7：能力书启动比对（exe 同级用户书 vs 包内 `_MEIPASS` 书，规则同 Docker）。
+
+    返回 False 表示唯一 fail-fast 条件成立（调用方以退出码 1 退出）；其它 IO 失败只
+    ERROR 日志并继续启动（只读 U 盘场景）。开发态不执行（保持源码树 `config/` 语义）。
+    比对成功且用户书可用时，把查询路由的读侧 override 到用户书（Docker「卷优先」语义）。
+    """
+    from pilotstd.platform.capability_book_bootstrap import (
+        CapabilityBookBootstrapFatalError,
+        bootstrap_win_capability_book,
+    )
+
+    try:
+        report = bootstrap_win_capability_book()
+    except CapabilityBookBootstrapFatalError as e:
+        logger.critical("能力书启动校验失败（唯一拒绝启动条件）: %s", e)
+        _show_capability_book_fatal_dialog(str(e))
+        return False
+    action = str(report.get("action", ""))
+    if action != "skipped":
+        logger.info(
+            "能力书启动比对: action=%s image=%s user=%s user_valid=%s",
+            action,
+            report.get("image_version", ""),
+            report.get("user_version", ""),
+            report.get("user_valid", False),
+        )
+    # 读侧：用户书存在且版本合法 → 查询路由读用户书（包内/源码树路径为回退）
+    if report.get("user_valid") and report.get("user_path"):
+        from pilotstd.query.routing.service_cache import set_capabilities_path_override
+
+        set_capabilities_path_override(str(report["user_path"]))
+    return True
+
+
 def _build_arg_parser() -> argparse.ArgumentParser:
     """构造命令行参数解析器（GUI / CLI / 打包自检共用）。"""
     parser = argparse.ArgumentParser(prog="pilotstd", description="PilotStd 标准文件管理工具")
@@ -185,6 +239,11 @@ def main():
     from pilotstd.core.logger import LoggerManager
 
     logger = LoggerManager.get_logger("PilotStd")
+
+    # ── #7：能力书启动比对（exe 同级用户书 vs 包内书；规则同 Docker）──
+    # 必须在 GUI/CLI 分支之前：查询路由与聚合搜索都要读比对后的用户书。
+    if not _bootstrap_capability_book(logger):
+        return 1
 
     # ── 本地操作者身份注入（`AuditPort`，V4）：Win=`Windows` 账户，无 Cookie/RBAC ──
     from pilotstd.platform.desktop_operator import install_actor_provider

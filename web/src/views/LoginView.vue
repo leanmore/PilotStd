@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { login, getLoginBackground } from '@/api'
-import { notifyAuthChanged } from '@/api/http'
+import { notifyAuthChanged, withAppBase } from '@/api/http'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 
@@ -28,10 +28,12 @@ async function loadBackground() {
     const { url } = await getLoginBackground()
     // file:// 为桌面端本地文件路径，浏览器无法加载，跳过
     if (!url || url.startsWith('file://')) return
+    // #10：后端只返回站内绝对路径（如 /api/backgrounds/x.png），反代子路径部署需补应用基址
+    const resolved = withAppBase(url)
     const img = new Image()
-    img.onload = () => { bgUrl.value = url }
-    img.onerror = () => console.warn('登录页背景图加载失败，使用默认背景', url) // i18n-allow: 开发者日志：背景图加载失败后回退默认背景
-    img.src = url
+    img.onload = () => { bgUrl.value = resolved }
+    img.onerror = () => console.warn('登录页背景图加载失败，使用默认背景', resolved) // i18n-allow: 开发者日志：背景图加载失败后回退默认背景
+    img.src = resolved
   } catch (err) {
     console.warn('登录页背景图 URL 获取失败，使用默认背景', err) // i18n-allow: 开发者日志：背景图 URL 获取失败后回退默认背景
   }

@@ -82,6 +82,13 @@ StandardManager (BaseFacade)
 - **公告抓取回看（2026-11-07；2026-11-10 U38 补强）**：`AnnounceService.check_announcements` 读取 `announcement.lookback_days`（默认 7），从 checkpoint 向前多回看；定时入口用 `_missed_gap_hours` 检测超过 `announcement.missed_after_hours`（默认 36）的漏跑，**并按实际 gap 向上取整扩大 lookback**（覆盖版本更新/停机超过 7 天），再写入完成通知。
 - **可信 IP 自动更新（2026-11-10 U39）**：升级 CloakBrowser 0.7.2 + 钉 Playwright 1.64.1；`WechatIPUpdater.close()` 同时 stop Playwright driver；Docker 预装 Playwright Chromium（`/ms-playwright`）供回退路径使用；构建期 `RUN python -c "from cloakbrowser import launch, launch_persistent_context"` fail-fast。
 - **下载任务持久化（2026-11-07）**：`DownloadEngine` 把任务状态写入 `task_queue`（task_type=download）；启动补跑未完成任务，`retry_count >= max_retries` 停止。
+- **默认下载出口装配（2026-12-07 #11）**：`BaseFacade._init_download` 的默认适配器列表由
+  「仅 openstd」变为 `[OpenstdDownloadAdapter, CqisDownloadAdapter]`（GB 全文 + 重庆 DB50 全文），
+  两者各用 `SessionManager.create_session()` 的**独立 session**——适配器会往 session.headers 写
+  各自站点的 `Origin`/`Referer`，共用会把 A 站的头带给 B 站（openstd 对 Referer/Origin 敏感）。
+  路由仍由 `capability_service.resolve` 决定（DB50 → `cqis_download`，其余非 GB 不变）；
+  调用方显式传入 `download_adapters` 时仍完全覆盖默认装配。回归：
+  `tests/test_download_engine_capability.py`、`tests/download/adapters/test_cqis_download.py`。
 - **归档预览名与冲突（2026-11-07）**：`FileMover.normalize_filename` 优先使用 `ParsedStdInfo.final_name`；`OrganizerCore` 对同名不同内容写入 `pending_lookup`（reason=archive_conflict），不覆盖、不自动改名。
 - **auto_run 报告（2026-11-07）**：`_auto_run_impl` 增加 `organize_failed`，monitor 据此把主链归档失败计入 `failed`，不再把“解析到但搬不动”记成成功。
 - **自动管道链路指标（2026-12-01，0.244.0 T-02）**：`auto_run` / `auto_run_stream` 经
@@ -489,6 +496,13 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
 `data/` 生产库、不删除备份**。回归：`tests/test_backup_drill.py`、`tests/test_api_backup_drill.py`、
 `tests/ops/test_backup_drill_script.py`。
 
+**备份保留策略（2026-12-07 起）**：定时/手动 DB 备份保留数量由 4 调整为 **`BACKUP_KEEP=5`**
+（`pilotstd/manager/backup_paths.py` 唯一常量；第 6 个出现时删 mtime 最旧，`pre_migration_*`
+迁移快照不参与裁剪；判据仍是 mtime 而非文件名字典序）。能力书 `.bak` 同批纳入最近 5 份，
+裁剪点在 `docker/bootstrap_capabilities.py::_prune_capability_backups`（见
+`docs/ops/capability-measurements.md`「能力书备份保留」）。回归：`tests/test_backup_retention.py`
+（默认 5 / 第 6 个删最旧 / 迁移快照存活）、`tests/test_bootstrap_capabilities.py::TestCapabilityBackupRetention`。
+
 ## 查询输入容错与四分类通知（0.240.0，fix/query-input-classification）
 
 - `scheduled_service.py::query_by_numbers`（`POST /api/query` / 收藏下载共用）：
@@ -658,3 +672,30 @@ Win 共用同一 Manager/QueryEngine，无第二套实现）：
 - 无 schema 变更（保持 83）；无新配置键；不新增迁移。
 - 回归：`tests/unit/core/test_l2_query_candidates.py`、`tests/unit/scan/parser/test_alias_canonical.py`、
   `tests/test_scan_failure_classifier.py`（扫描链路）。
+
+## Win 文件监听落盘自动归档（2026-12-07，#9）
+
+**背景**：`pilotstd/scan/watcher.py` 过去只写 `file_index`（08 #3）；Win 门面 `start_watching()`
+没有归档出口。本批给监听链补上归档接线，**不新写归档/搬移/去重算法**——全部复用
+`archive_standards()`（CLI/Web/Win 的统一归档入口）。
+
+**接线**
+
+- `BaseFacade.start_watching(root_paths=None)`（`facade/_base.py`）：不再直接绑
+  `ScanHandler.start_watching`，改为门面方法，注入 `OrganizeHandler.archive_watched_file` 作为
+  watcher 的 `archive_callback`；`ScanHandler.start_watching(..., archive_callback=None)` 透传给
+  `FileWatcher`。
+- `OrganizeHandler.target_path(parsed)`：委托 `OrganizerCore.target_path()`（`organizer.py`）——
+  与 `organize()` 同一个 `FileMover.normalize_filename()`，供 watcher 环终止判据使用。
+- `OrganizeHandler.archive_watched_file(path)`：2 行委托到
+  `pilotstd/manager/facade/_watch_archive.py::archive_watched_file()`（主体放新文件守 G-010）：
+  解析文件名 → 目标路径 == 源路径 / 目标已存在同内容 ⇒ 视为已归档跳过（防止「归档 move 事件 →
+  再归档」环）→ 否则 `archive_standards([parsed], notify=False)`（单文件不刷批次通知）→
+  逐条按 `outcome` 分级记日志：`moved/word_mirrored` INFO 成功、`dedup_skipped` 等 INFO 跳过、
+  其余（含 `failed` + `reason_code`）WARNING，**不静默**。
+- 开关：`watchdog.auto_archive`（`FACTORY_DEFAULTS` 默认 true）；false 时 `FileWatcher` 不注入回调，
+  退回「只更新索引」。
+
+**回归**：`tests/unit/manager/facade/test_watch_archive.py`（环终止/notify=False/逐条 reason/异常降级）、
+`tests/unit/manager/facade/test_scan_handler.py`（回调透传 + 门面注入）、`tests/test_scan_watcher.py`
+（去抖/异常隔离/取消）。

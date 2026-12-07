@@ -1,4 +1,4 @@
-# 下载流程（openstd 国家标准全文公开系统）
+# 下载流程（openstd GB 全文 + cqis 重庆 DB50 全文）
 
 > 本文是 `pilotstd/download/adapters/openstd_download.py` 的"文字映射"：描述**当前代码实际执行的下载链路**、两个历史事故点、以及守护这条链路的防回归测试。
 > **2026-10-05（通知聚合 B1 · E1/E2）批次键**：**一次批量下载 = 一个批次**。`batch_download()` 现在通过
@@ -545,6 +545,12 @@ ASME（`ASME B16.5-2020`）、BPVC 等编号 **38/40 解析不出** → 解析�
 | `GB`（GB / GB/T / GB/Z） | 可下载 | `full_text` | 1 | `openstd_download` |
 | `industry`（HJ/SH/NB/JJG/AQ…）、`db`、`group`、`iso_iec`、`foreign`（ASME/API/ISO…）、`sample`（GSB）、`enterprise`、`unknown` | 不可下载 | `unsupported` | 0 | — |
 
+> **2026-12-07 #11 增补（代码兜底，未改 seed/未升级 schema）**：`DB50`/`DB50/T`
+> （重庆地方标准）由 `capability_service.CODE_TO_DOWNLOAD_SITE` 映射到第 2 下载出口
+> `cqis_download`（`full_text`，`requires_hcno=0`）。迁移 v77 的 seed 仍是本表（openstd/GB），
+> 表命中优先于代码映射；后续能力表维护批次补齐 `download_site`/`site_download_capability`
+> 行后，本节映射只作表缺失/未命中时的安全网（详见第十二节）。
+
 查询站→下载站映射仍只有一条 `std_gov → openstd_download`（唯一真相源
 `capability_service.QUERY_TO_DOWNLOAD_SITE`）；迁移文件保存该映射的**快照**，由
 `tests/test_download_capability_migration.py` 断言与 engine 现值一致（防 seed 与代码漂移）。
@@ -554,9 +560,10 @@ ASME（`ASME B16.5-2020`）、BPVC 等编号 **38/40 解析不出** → 解析�
 | 输入 | 表命中 | 结果 |
 |---|---|---|
 | GB 家族（任意 `source_site`） | `(openstd_download, GB)` | `downloadable=True, type=full_text, adapter=openstd_download, requires_hcno=True` |
+| `DB50` / `DB50/T`（任意 `source_site`，含空） | 表未命中 → `CODE_TO_DOWNLOAD_SITE` 代码兜底 | `downloadable=True, type=full_text, adapter=cqis_download, requires_hcno=False`（#11） |
 | 非国标 | `(openstd_download, <分类>)`，或站点未映射 | `downloadable=False, type=unsupported, adapter=""` |
 | 解析不出的标准号 | — | `unsupported`（不猜、不路由） |
-| 表缺失 / 查询异常 / 未命中 | — | **代码兜底**：GB→openstd 全文；其余无适配器（与旧 `engine` 分支等价） |
+| 表缺失 / 查询异常 / 未命中 | — | **代码兜底**：GB→openstd 全文；DB50→cqis 全文；其余无适配器（与旧 `engine` 分支等价） |
 
 - 进程内缓存整张矩阵（TTL 60s、按 DB 路径分键、加锁）；未来 admin 写能力后调用
   `invalidate_cache()` 立即失效（本批无写端点）。
@@ -892,3 +899,73 @@ conflict_pending / skipped_no_source / skipped_pending`；`status` 是前端徽�
   （删除接口已备 `delete_run_items`，本版未接定时任务）。
 - 迁移号 **v80**（本 lane 原编 v79；整合到 0.242.0 主线时 N-01 通知级别落库已占 v79，故顺延）：
   `CURRENT_SCHEMA_VERSION` 79→80，文件名/函数名/注册键同步。
+
+---
+
+## 十二、第 2 下载出口：重庆 DB50（`cqis_download`，2026-12-07 #11）
+
+> 背景：`docs/plans/2026-12-07-open-items-ledger.md` #11「非 GB 标准无下载适配器」。
+> 本批落地**首个非 GB 下载出口**：重庆标准信息平台（`db.cqis.cn`）的 DB50 / DB50/T
+> 地方标准全文 PDF（官方免费、无需登录/验证码/付费）。其余非 GB（AQ/HG/SH/ASME…）
+> 仍无适配器——**不要**把本节当成"非 GB 全能下"。
+
+### 12.1 代码与注册点
+
+| 项 | 位置 |
+|---|---|
+| 适配器 | `pilotstd/download/adapters/cqis_download.py::CqisDownloadAdapter`（`site_name="cqis_download"`） |
+| 导出/装配 | `pilotstd/download/adapters/__init__.py`、`pilotstd/download/__init__.py`、`pilotstd/manager/facade/_base.py::_init_download`（默认两适配器，各自独立 session） |
+| 能力路由 | `pilotstd/download/capability_service.py`：`CQIS_DOWNLOAD_SITE` + `CODE_TO_DOWNLOAD_SITE`（`DB50`/`DB50/T` → `cqis_download`） |
+| 查询侧联动 | `pilotstd/query/adapters/cqis.py`：`is_downloadable=not adopted`（此前恒 False） |
+| 能力书 | `config/site_capabilities.yaml` cqis `supports_download: true`；`docs/reference/adapter-capabilities.md` 由 G-060 生成 |
+
+### 12.2 下载链路（2026-12-07 真实联网逐跳确认）
+
+```
+task ──► [1] POST {BASE}/LocalStandard/GetDB50ShareList
+              form: queryJson={"FinishCode": <标准号>, ...} + page=1 + rows=20
+      ──► [2] rows[] 按 Project_FinishCODE 归一化精确匹配（不能取首行/别的版本）
+      ──► [3] GET {BASE}{AttachmentUrl}（站内相对路径，含中文/空格）
+      ──► [4] 校验 %PDF 文件头（或 >1000B 且非 html）→ 返回 bytes
+```
+
+- `BASE_URL = "http://db.cqis.cn"`（站点仅 HTTP）；
+- 实测：`DB50/T 950-2026` → **218,475 B、`%PDF-1.7`**；`DB50/T 950-2019` → 703,796 B；
+- **下载侧自证**：标识/附件地址由适配器自己重查列表接口获得，不依赖 `QueryResult` 字段
+  （与 openstd 的 hcno 自解析同款思路，避免上游字段漂移导致下错文件）。
+
+### 12.3 路由与能力判定（不改 schema）
+
+- `engine._find_adapter` 第 2 步 `capability_service.resolve(number, source_site, db)`：
+  - GB → openstd（表命中）；
+  - `DB50`/`DB50/T` → `cqis_download`（**按标准代号，与来源站无关**：cqis/dbba/std_gov
+    甚至手工无 `source_site` 都能路由）；
+  - 其余非国标 → `unsupported`（`no_adapter`，与既有边界一致）。
+- **迁移 v77 不可改**（P-106 校验和）+ 本批不改 schema ⇒ 能力表 seed 仍只有
+  `openstd_download`；新出口走 `_fallback` 的代码映射，表命中优先（未来补表行后自动让位）。
+- `_no_adapter_message` 对其它非国标仍是「非国标标准（代号=…），无下载适配器」，未改文案。
+
+### 12.4 失败分类（复用 §十）
+
+| 现场 | `task.error_message` 关键词 | reason_code | 可重试 |
+|---|---|---|---|
+| 检索/附件网络异常 | 请求失败/超时 | `network` | ✅ |
+| 检索 HTTP 非 200 / JSON 损坏 | HTTP xxx / 解析失败 | `other` | ✅ |
+| 未收录/未匹配 | 未匹配 | `not_found` | ❌ |
+| 行存在但无附件 / 空内容 | 暂无全文 | `not_found` | ❌ |
+| 非 PDF 内容 | 非 PDF | `other` | ✅ |
+
+重试队列、`/api/download/failures`、审计、`pipeline_items` 逐条状态全部复用既有实现，
+本批**未新增**任何 API/表/队列。
+
+### 12.5 回归与边界
+
+- 离线：`tests/download/adapters/test_cqis_download.py`（24 例：路由/行匹配/失败分类/
+  内容校验/文件名头）、`tests/test_download_engine_capability.py`（DB50 路由 + 能力判定 +
+  能力边界）、`tests/test_cqis.py`（`is_downloadable` 同步）。
+- **不破 GB 链**：`tests/download/adapters/test_openstd_download.py` 全绿；`std_gov`+非国标
+  仍 `unsupported`（`test_mapped_query_site_no_longer_misroutes_non_gb`）。
+- **能力书/文档门禁**：G-059/G-060 同批；`gen_adapter_capability_doc.py` 的
+  `DOWNLOAD_OUTLET` 文案同步两出口（`docs/governance/gates.md` v2.79）。
+- **站点风险**：纯 HTTP（无 TLS，与查询适配器同源结论）；平台接口字段/路径改版会让本适配器
+  以 `other` 失败（日志含"站点可能改版"），届时按 §十二 链路重新侦察，禁止凭记忆改端点。

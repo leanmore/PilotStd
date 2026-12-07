@@ -5,7 +5,7 @@
 import logging
 import os
 import time
-from typing import Any
+from typing import Any, cast
 
 from pilotstd.core.status import Status, normalize_status_for_write
 
@@ -58,6 +58,14 @@ class OrganizerCore:
         self._file_mover = file_mover
         self._std_parser = StandardParser(self._cfg.get("scan.code_mapping", {}))
         self._skipped_source_files: set[str] = set()
+
+    def target_path(self, parsed: Any) -> str:
+        """返回单个条目的归档目标路径（不移动、无副作用）。
+
+        与 `organize()` 使用**同一个** `FileMover.normalize_filename`，供 Win 文件监听
+        判断「文件是否已在归档目标位置」（#9 环终止判据；2026-12-07）。
+        """
+        return cast("str", self._file_mover.normalize_filename(parsed))
 
     # 归类—主入口，遍历_逐条归档，每50条输出进度
     def organize(

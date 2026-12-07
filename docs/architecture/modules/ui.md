@@ -815,3 +815,37 @@ UI 侧不再出现该 URL 字面量。
   core 不反向 import UI、可空默认值语义、设置页"未改保存不回写核心默认"与下载目录往返。
 - `tests/gui/test_settings_io_flow_engine.py`：既有 8 方法 + 类型回退用例，期望值改为核心默认值。
 
+## 主题/布局令牌补齐（2026-12-07，#5/#8）
+
+> 背景：ledger #5（`COLOR_SCHEMES` 手写那套）、#8（语义色漂移 + 布局尺寸）。**复核结论**：
+> v0.263.0 已把 `themes.COLOR_SCHEMES` 收为 `tokens_generated.QSS_COLOR_SCHEMES` 派生
+> （4 主题 × 20 键，5 处历史漂移清零，G-058 A=0）；本批补 ledger F.5 的口径与布局尺寸。
+
+**1) 四主题逐键 = Web 令牌（#8 显式断言）**
+
+`tests/test_win_tokens_sync.py::TestQssPerKeyMapping` 用生成器 `QSS_KEY_TO_TOKEN` 做
+**4 主题 × 20 键**逐键断言：`QSS_COLOR_SCHEMES[theme][qss_key] == THEME_COLORS[theme][token_key]`，
+并断言入库产物 == 按 Web 源现算映射（防手改生成物）。语义色仍只登记令牌名
+（`query_flow_engine._STATUS_TOKEN_MAP` → `theme_tokens.token_color`），不写 hex。
+
+**2) QSS 布局尺寸走生成令牌（#8）**
+
+- `COMMON_QSS` 的 padding/radius/spacing 字面量改为 `{space_*}` / `{ds_radius_*}` 占位符；
+  `themes.QSS_DIMS` 从生成 `TOKENS`（Web `design-tokens.css` 同源）取值，令牌缺失时**导入期
+  显式失败**（`_build_qss_dims`），不回退字面量；
+- 仅 `0px` / `0.5px` / `5px` 与 `9pt` / `10pt` 字号无等价 Web 令牌，保留为结构模板常量
+  （`tests/gui/test_themes.py::TestQssLayoutDims` 允许清单；`--selfcheck` 的 `theme:qss-dims` 同判据）；
+- **视觉零变化**：改前/改后四主题 `generate_qss()` 输出逐字节相同（机械替换，令牌值逐项等于旧值）。
+
+**3) legacy 回滚快照纳入生成器校验（#5 / ledger F.5）**
+
+`scripts/gen_win_tokens.py --check` 增验 `pilotstd/ui/legacy_qss_colors.json`：
+4 主题 × 20 键完备、`_meta.version=0.262.0`、`_meta.switch` 含 `PILOTSTD_LEGACY_QSS`、
+色值形态合法、`schemes` 规范化 sha256 等于脚本内固定指纹、且**不得等于生成配色**。
+⇒ 回滚路径可回退，但任何快照修改必须显式改指纹（受控变更），不是第二份色值真相。
+默认路径 `active_color_schemes() is COLOR_SCHEMES`（生成物），legacy 只在环境变量开启时生效。
+
+**4) 守护/回归**：`tests/test_win_tokens_sync.py`（逐键映射 + legacy 受控 6 例）、
+`tests/gui/test_themes.py`（主题/回滚既有 22 例 + 布局令牌 4 例）、
+`tests/test_win_theme_contrast.py`（对比度 20 例）、`scripts/check_win_visual_literals.py`（G-058）。
+

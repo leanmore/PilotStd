@@ -15,6 +15,19 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-07 增量（Win 未结事项 #5~#9，未发布 lane）**：新增 **3 个测试文件 / 48 例**，
+> 既有文件增补 **约 30 例**——`tests/test_win_capability_book_bootstrap.py`（35 例：Win 场景矩阵、
+> Docker/Win 跨实现矩阵、book_version 契约对拍、冻结路径/只读降级、路由 override、main 集成）、
+> `tests/test_router_v2_log_path.py`（4 例：开发态仓库 logs、注入数据目录、冻结+只读 exe 回退
+> `%APPDATA%` 真实落盘且程序目录零日志、入口注入晚于 import）、`tests/unit/manager/facade/test_watch_archive.py`
+> （9 例：环终止/`notify=False`/逐条 reason/异常降级/委托）；既有增补：`tests/test_scan_watcher.py`
+> 自动归档 9 例、`tests/test_win_tokens_sync.py` 逐键映射 + legacy 回滚受控 8 例、
+> `tests/gui/test_themes.py` 布局令牌 4 例、`tests/test_selfcheck.py` 能力书/尺寸 4 例、
+> `tests/unit/manager/facade/test_scan_handler.py` 回调透传/门面注入 2 例、`tests/test_ci_1066_regressions.py`
+> 适配新构造器。本批 GUI 全量 **1350 passed**（8m09s）；后端全量 **9424 passed / 21 skipped / 19 failed**
+> （19 failed 与 clean baseline `914b3f4c` 同集合：本机 venv 缺依赖等既有环境问题，非本批）；
+> `check_all --fast --ci` **57 PASS / 0 FAIL**。
+
 > **2026-12-07 增量（配置与数据进生产，v0.272.0）**：新增 **3 个测试文件 / 75 例**——
 > `tests/test_bootstrap_capabilities.py`（29 例：book_version 解析、卷缺失播种、唯一 fail-fast、
 > 镜像更新备份+覆盖、镜像 ≤ 卷不动、同版本 hash 不同/版本非法 ERROR 继续用卷、旧卷无版本、

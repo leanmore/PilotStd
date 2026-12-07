@@ -1,18 +1,32 @@
 # 项目/扫描/监控器脚本—增量文件监控（事件驱动+_索引持久化）
 # 处理创建/修改/删除/移动四类事件，自动更新索引
 # 封装生命周期，启动时先全量扫描再启动增量监控
-"""基于 watchdog 的文件系统监控器，实现增量扫描。"""
+"""基于 watchdog 的文件系统监控器，实现增量扫描。
+
+2026-12-07（#9）：监听不再只更新索引——文件落盘（经去抖稳定后）会通过可注入的
+`archive_callback` 交给门面的既有归档入口（`archive_standards`）做自动归档；
+`archive_callback=None` 或 `watchdog.auto_archive=false` 时保持旧行为（只索引）。
+回调在 watchdog 线程里执行，**失败只记日志不抛**，不影响后续事件。
+"""
 
 from __future__ import annotations
 
 import logging
 import os
-from typing import Any, List, Optional
+import threading
+from typing import Any, Callable, List, Optional
 
 from watchdog.events import FileSystemEvent, PatternMatchingEventHandler
 from watchdog.observers import Observer
 
 logger = logging.getLogger(__name__)
+
+#: 落盘去抖默认值（秒）：watchdog 会对「下载完成/复制」连发 created+modified，
+#: 归档必须等文件不再变化后再做，否则会把半截文件搬走。
+DEFAULT_ARCHIVE_DELAY_SECONDS = 2.0
+
+#: 归档回调契约：`callback(path)`；返回结构化结果（可忽略），异常由 watcher 捕获记日志。
+ArchiveCallback = Callable[[str], Any]
 
 
 def _log_trace_id() -> str:
@@ -23,7 +37,7 @@ def _log_trace_id() -> str:
 
 
 class FileWatchHandler(PatternMatchingEventHandler):
-    """文件变更事件处理器：过滤 → 哈希 → 解析 → 更新 file_index。"""
+    """文件变更事件处理器：过滤 → 哈希 → 解析 → 更新 file_index →（可选）自动归档。"""
 
     def __init__(
         self,
@@ -32,11 +46,18 @@ class FileWatchHandler(PatternMatchingEventHandler):
         patterns: Optional[list[str]] = None,
         ignore_patterns: Optional[list[str]] = None,
         skip_dir_patterns: Optional[list[str]] = None,
+        archive_callback: Optional[ArchiveCallback] = None,
+        archive_delay_seconds: float = DEFAULT_ARCHIVE_DELAY_SECONDS,
     ) -> None:
         super().__init__(patterns=patterns, ignore_patterns=ignore_patterns, ignore_directories=True)
         self._file_index = file_index
         self._parser = parser
         self._skip_dir_patterns = skip_dir_patterns or []
+        self._archive_callback = archive_callback
+        self._archive_delay = max(0.0, float(archive_delay_seconds))
+        # 同一路径的连发事件只保留最后一个 timer（去抖）；`stop()` 时统一取消
+        self._archive_lock = threading.Lock()
+        self._archive_timers: dict[str, threading.Timer] = {}
 
     def _should_skip(self, path: str) -> bool:
         """检查路径是否在任何跳过目录下。"""
@@ -48,9 +69,10 @@ class FileWatchHandler(PatternMatchingEventHandler):
 
     # ____—计算哈希→解析→更新索引，异常静默丢弃
     def _handle_new_or_modified(self, path: str) -> None:
-        """处理文件创建或修改：计算哈希 → 解析文件名 → 更新索引。"""
+        """处理文件创建或修改：计算哈希 → 解析文件名 → 更新索引 → 触发自动归档。"""
         if self._should_skip(path):
             return
+        parsed = None
         try:
             from ..core.file_utils import hash_file_content
 
@@ -74,6 +96,53 @@ class FileWatchHandler(PatternMatchingEventHandler):
         except Exception:
             # i18n-allow: 内部运维日志
             logger.warning("watcher 文件事件处理失败: %s", path, exc_info=True)
+        finally:
+            # #9：索引之后自动归档（不可解析也回调：由归档入口逐条记录原因，不静默丢文件）
+            self._schedule_archive(path)
+
+    # ── 自动归档（#9）：去抖 + 线程安全 + 失败不打断监听 ──
+
+    def _schedule_archive(self, path: str) -> None:
+        """把一次落盘事件排入去抖 timer；同路径后续事件覆盖前一个 timer。"""
+        if self._archive_callback is None:
+            return
+        with self._archive_lock:
+            previous = self._archive_timers.pop(path, None)
+            if previous is not None:
+                previous.cancel()
+            timer = threading.Timer(self._archive_delay, self._run_archive, args=(path,))
+            timer.daemon = True
+            self._archive_timers[path] = timer
+            timer.start()
+
+    def _run_archive(self, path: str) -> None:
+        """timer 到期：文件仍存在才回调归档入口；任何异常只记日志（监听线程不退出）。"""
+        with self._archive_lock:
+            self._archive_timers.pop(path, None)
+        if self._archive_callback is None:
+            return
+        if not os.path.isfile(path):
+            logger.debug("watcher 自动归档跳过（文件已消失）: %s", path)  # i18n-allow: 内部运维日志
+            return
+        try:
+            self._archive_callback(path)
+        except Exception:
+            # i18n-allow: 内部运维日志
+            logger.warning(
+                "watcher 自动归档回调失败: trace_id=%s source_type=file_watcher target_chat_id=- path=%s",
+                _log_trace_id(),
+                path,
+                exc_info=True,
+            )
+
+    def cancel_pending_archives(self) -> int:
+        """取消所有未到期的归档 timer，返回取消数量（`FileWatcher.stop()`/测试用）。"""
+        with self._archive_lock:
+            timers = list(self._archive_timers.values())
+            self._archive_timers.clear()
+        for timer in timers:
+            timer.cancel()
+        return len(timers)
 
     def on_created(self, event: FileSystemEvent) -> None:
         self._handle_new_or_modified(str(event.src_path))
@@ -82,9 +151,13 @@ class FileWatchHandler(PatternMatchingEventHandler):
         self._handle_new_or_modified(str(event.src_path))
 
     def on_deleted(self, event: FileSystemEvent) -> None:
-        """文件删除事件：从 file_index 中移除已删除的文件路径。"""
+        """文件删除事件：从 file_index 中移除已删除的文件路径（并取消其归档 timer）。"""
         if self._should_skip(str(event.src_path)):
             return
+        with self._archive_lock:
+            timer = self._archive_timers.pop(str(event.src_path), None)
+        if timer is not None:
+            timer.cancel()
         try:
             self._file_index.remove(event.src_path)
         except Exception:
@@ -97,9 +170,13 @@ class FileWatchHandler(PatternMatchingEventHandler):
             )
 
     def on_moved(self, event: FileSystemEvent) -> None:
-        """文件移动/重命名：删除旧路径 → 按新路径重新索引。"""
+        """文件移动/重命名：删除旧路径 → 按新路径重新索引（并触发新路径归档）。"""
         if self._should_skip(str(event.dest_path)):
             return
+        with self._archive_lock:
+            stale = self._archive_timers.pop(str(event.src_path), None)
+        if stale is not None:
+            stale.cancel()
         try:
             self._file_index.remove(event.src_path)  # 先移除旧路径索引
             self._handle_new_or_modified(str(event.dest_path))  # 再按新路径重新索引
@@ -118,17 +195,30 @@ class FileWatchHandler(PatternMatchingEventHandler):
 class FileWatcher:
     """文件系统监控器：封装 watchdog Observer 生命周期和启动策略。"""
 
-    def __init__(self, file_index: Any, parser: Any, config_manager: Any) -> None:
+    def __init__(
+        self,
+        file_index: Any,
+        parser: Any,
+        config_manager: Any,
+        archive_callback: Optional[ArchiveCallback] = None,
+        archive_delay_seconds: float = DEFAULT_ARCHIVE_DELAY_SECONDS,
+    ) -> None:
         self._file_index = file_index
         self._parser = parser
         self._observer: Any = None  # watchdog Observer 类型桩不完整
         self._watched_dirs: List[str] = []
+        self._handler: Optional[FileWatchHandler] = None
+        # #9：落盘自动归档（门面注入 archive_standards 单文件入口）
+        self._archive_callback = archive_callback
+        self._archive_delay = archive_delay_seconds
 
         # 从配置获取过滤规则（与保持一致）
         exts = config_manager.get("scan.extensions", [".pdf", ".doc", ".docx", ".txt"])
         self._patterns = [f"*{ext}" for ext in exts]
         self._skip_dir_names = config_manager.get("scan.skip_folders", ["过期作废"])
         self._skip_keywords = config_manager.get("scan.exclude_patterns", [])
+        # 归档开关（配置单源 default True；false 时退回「只更新索引」旧行为）
+        self._auto_archive = bool(config_manager.get("watchdog.auto_archive", True))
 
     def start(self, root_paths: List[str]) -> None:
         """启动文件监控。先全量扫描填充索引，再启动 watcher。"""
@@ -141,7 +231,10 @@ class FileWatcher:
             parser=self._parser,
             patterns=self._patterns,
             skip_dir_patterns=self._skip_dir_names,
+            archive_callback=self._archive_callback if self._auto_archive else None,
+            archive_delay_seconds=self._archive_delay,
         )
+        self._handler = handler
         self._observer = Observer()
         for path in root_paths:
             if os.path.isdir(path):
@@ -152,7 +245,9 @@ class FileWatcher:
         self._observer.start()
 
     def stop(self) -> None:
-        """停止文件监控。"""
+        """停止文件监控（先取消未到期的自动归档 timer，再停 Observer）。"""
+        if self._handler is not None:
+            self._handler.cancel_pending_archives()
         if self._observer:
             self._observer.stop()
             self._observer.join(timeout=5)

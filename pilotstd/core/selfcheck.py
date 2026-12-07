@@ -165,6 +165,8 @@ def _check_imports() -> tuple[list[dict[str, Any]], list[str]]:
 
 # QSS 模板占位符（`{name}`）；QSS 自身的块括号是 `{{`/`}}`，用零宽断言排除
 _QSS_PLACEHOLDER = re.compile(r"(?<!\{)\{([a-z_]+)\}(?!\})")
+#: QSS 结构模板中的 px 字面量（#8：除结构允许清单外应全部走生成尺寸令牌）
+_QSS_PX_LITERAL = re.compile(r"\d+(?:\.\d+)?px")
 
 
 def _check_theme_artifacts() -> tuple[list[dict[str, Any]], list[str]]:
@@ -186,17 +188,35 @@ def _check_theme_artifacts() -> tuple[list[dict[str, Any]], list[str]]:
 
     schemes: dict[str, dict[str, str]] = getattr(tokens, "QSS_COLOR_SCHEMES", {})
     fonts: dict[str, str] = getattr(tokens, "QSS_FONTS", {})
+    dims: dict[str, str] = getattr(themes, "QSS_DIMS", {})
     placeholders = set(_QSS_PLACEHOLDER.findall(getattr(themes, "COMMON_QSS", "")))
     scheme_keys = set(next(iter(schemes.values()), {}))
     key_counts = {len(colors) for colors in schemes.values()}
-    missing = sorted(placeholders - scheme_keys - set(fonts))
+    missing = sorted(placeholders - scheme_keys - set(fonts) - set(dims))
     checks.append(
         {
             "name": "theme:qss-keys",
             "ok": len(schemes) == 4 and key_counts == {20} and bool(placeholders) and not missing,
             "detail": (
                 f"{len(schemes)} 主题 / 键数 {sorted(key_counts)} / "  # i18n-allow: 自检报告细节
-                f"模板占位符 {len(placeholders)} / 缺键 {missing}"  # i18n-allow: 自检报告细节
+                f"模板占位符 {len(placeholders)} / 尺寸 {len(dims)} / 缺键 {missing}"  # i18n-allow: 自检报告细节
+            ),
+        }
+    )
+    # #8：布局尺寸占位符必须逐项等于生成尺度令牌；模板只允许 0/0.5/5px 结构性字面量
+    scale_tokens: dict[str, str] = getattr(tokens, "TOKENS", {})
+    dim_mismatch = sorted(
+        name for name, value in dims.items() if scale_tokens.get(name) != value
+    )
+    literal_px = set(_QSS_PX_LITERAL.findall(getattr(themes, "COMMON_QSS", "")))
+    extra_literals = sorted(literal_px - {"0px", "0.5px", "5px"})
+    checks.append(
+        {
+            "name": "theme:qss-dims",
+            "ok": bool(dims) and not dim_mismatch and not extra_literals,
+            "detail": (
+                f"尺寸令牌 {len(dims)} / 不一致 {dim_mismatch} / "  # i18n-allow: 自检报告细节
+                f"未令牌化 px {extra_literals}"  # i18n-allow: 自检报告细节
             ),
         }
     )
@@ -229,6 +249,50 @@ def _check_theme_artifacts() -> tuple[list[dict[str, Any]], list[str]]:
             f"回滚配色快照缺失（仅影响视觉回滚）: {legacy_path}"
         )
     return checks, warnings
+
+
+def _check_capability_book_version(root: Path) -> list[dict[str, Any]]:
+    """#7：包内能力书必须带合法 `book_version`（Win 启动比对的包内一侧契约）。
+
+    缺失/不可解析/版本非法都失败——打包产物里能力书损坏时启动比对会拒绝启动，
+    自检必须在 CI/发布前先红，而不是等用户双击 exe 才发现。
+    """
+    from .capability_book_version import format_book_version, parse_book_version
+
+    rel = "config/site_capabilities.yaml"
+    path = root / rel
+    if not path.is_file():
+        # i18n-allow: 自检报告细节（面向日志/CI，不进 UI）
+        return [{"name": "capability_book:version", "ok": False, "detail": f"文件不存在: {path}"}]
+    try:
+        import yaml  # type: ignore[import-untyped]  # PyYAML 无类型存根，项目未引入 types-PyYAML
+
+        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001 — 自检边界：任何解析失败都转成检查项
+        # i18n-allow: 自检报告细节（面向日志/CI，不进 UI）
+        return [{"name": "capability_book:version", "ok": False, "detail": f"解析失败: {exc}"}]
+    if not isinstance(payload, dict):
+        # i18n-allow: 自检报告细节（面向日志/CI，不进 UI）
+        return [{"name": "capability_book:version", "ok": False, "detail": "根节点不是映射"}]
+    raw = payload.get("book_version")
+    version = parse_book_version(raw)
+    if version is None:
+        # i18n-allow: 自检报告细节（面向日志/CI，不进 UI）
+        return [
+            {
+                "name": "capability_book:version",
+                "ok": False,
+                "detail": f"book_version 缺失或非法: {raw!r}（应为 YYYYMMDD.N）",  # i18n-allow: 自检报告细节
+            }
+        ]
+    # i18n-allow: 自检报告细节（面向日志/CI，不进 UI）
+    return [
+        {
+            "name": "capability_book:version",
+            "ok": True,
+            "detail": f"book_version={format_book_version(version)}",
+        }
+    ]
 
 
 def _check_manifest(root: Path) -> list[dict[str, Any]]:
@@ -273,11 +337,13 @@ def collect_selfcheck_results() -> dict[str, Any]:
     builder_checks, builder_summary = _check_builders()
     import_checks, import_warnings = _check_imports()
     theme_checks, theme_warnings = _check_theme_artifacts()
+    capability_checks = _check_capability_book_version(root)
     manifest_checks = _check_manifest(root)
     checks.extend(data_checks)
     checks.extend(builder_checks)
     checks.extend(import_checks)
     checks.extend(theme_checks)
+    checks.extend(capability_checks)
     checks.extend(manifest_checks)
     warnings.extend(data_warnings)
     warnings.extend(import_warnings)

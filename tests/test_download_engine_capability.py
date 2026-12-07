@@ -141,3 +141,48 @@ def test_broken_capability_db_does_not_break_engine() -> None:
     assert adapter.site_name == "openstd_download"
     # 非国标在表异常时同样保持"无适配器"
     assert engine._find_adapter(DownloadTask(standard_number="AQ/T 9007-2019", source_site="hbba")) is None
+
+
+# ── 第 2 下载出口：DB50 → cqis_download（2026-12-07，#11）──────────────
+
+
+def _engine_with_cqis(db=None) -> DownloadEngine:
+    from pilotstd.download.adapters.cqis_download import CqisDownloadAdapter
+
+    return _engine(db=db, adapters=[OpenstdDownloadAdapter(), CqisDownloadAdapter()])
+
+
+@pytest.mark.parametrize("source_site", ["cqis", "dbba", "std_gov", ""])
+@pytest.mark.parametrize("number", ["DB50/T 950-2026", "DB50 1-2020"])
+def test_db50_routable_to_cqis_from_any_source_site(number: str, source_site: str) -> None:
+    """DB50 全文只在重庆平台 ⇒ 按标准代号路由，与查询站点无关（含未查到 source_site 的手工下载）。"""
+    adapter = _engine_with_cqis()._find_adapter(DownloadTask(standard_number=number, source_site=source_site))
+    assert adapter is not None, f"{number} @ {source_site} 应路由到 cqis_download"
+    assert adapter.site_name == "cqis_download"
+
+
+def test_db50_routable_with_capability_table(db: Database) -> None:
+    """能力表存在但未含新出口行时，仍走代码兜底路由（不因表未 seed 而失效）。"""
+    adapter = _engine_with_cqis(db=db)._find_adapter(DownloadTask(standard_number="DB50/T 950-2026"))
+    assert adapter is not None
+    assert adapter.site_name == "cqis_download"
+
+
+def test_cqis_capability_marks_downloadable() -> None:
+    """`GET /api/download/capabilities` 同源判定：DB50 可下载、非重庆 DB 仍无适配器。"""
+    cap = svc.resolve("DB50/T 950-2026")
+    assert cap.downloadable is True
+    assert cap.adapter == svc.CQIS_DOWNLOAD_SITE
+    assert cap.download_type == svc.TYPE_FULL_TEXT
+    assert cap.requires_hcno is False
+    # 其它非 GB 族不受影响
+    assert svc.resolve("AQ/T 9007-2019", "hbba").downloadable is False
+    assert svc.resolve("DB11/T 1000-2020", "dbba").downloadable is False
+    assert svc.resolve("API 610-2004", "njbz365").downloadable is False
+
+
+def test_cqis_capability_matches_adapter_site_name() -> None:
+    """能力服务里的下载站常量必须等于适配器 `site_name`（否则路由到未注册名字）。"""
+    from pilotstd.download.adapters.cqis_download import CqisDownloadAdapter
+
+    assert CqisDownloadAdapter(session=MagicMock()).site_name == svc.CQIS_DOWNLOAD_SITE

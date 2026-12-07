@@ -325,6 +325,12 @@ BaseAdapter (ABC)
 **回归锚点**：`tests/test_cqis.py`（12 例，全部基于 `tests/fixtures/cqis_sample.json` 的真实响应）；
 真实冒烟 `scripts/smoke_test_cqis.py`（本地可跑，CI 不跑）。
 
+**2026-12-07 #11 变更（下载侧联动）**：`_parse_result` 的 `is_downloadable` 由恒 `False`
+改为 `not is_adopted`（同时补 `is_adopted=is_adopted(BZName)`）——重庆平台确有全文 PDF，
+下载侧新增 `pilotstd/download/adapters/cqis_download.py`（DB50/DB50/T 出口），
+能力书 `supports_download` 同步 `true`（G-059/G-060 同批）。查询行为（检索/字段/路由）未变，
+只有结果行的"可下载"声明与真实能力对齐；`tests/test_cqis.py` 断言同批更新。
+
 ## 新增 API Webstore 适配器 `api_webstore`（2026-11-24，P2 批次 A2）
 
 **站点**：`https://www.apiwebstore.org/`（美国石油学会标准在线商店）。
@@ -911,4 +917,29 @@ Win（同一 `QueryEngine` + 本地回填/扫描）共享本层，改动只在 C
 
 回归：`tests/test_routing_service_cache.py`（mtime 重建/未变不重建、失败回退、配额对齐、
 并发重建只构建一次、聚合读取方新鲜度、线程安全配额消费）。
+
+## 路由决策日志路径与能力书读侧注入（2026-12-07，#6/#7）
+
+**1) 路由决策 JSONL 落盘目录（#6）**
+
+- 旧实现：`pilotstd/query/routing/router_v2_metrics.py` 的 `_LOG_PATH` 是模块级常量
+  `Path(__file__).../logs/router_v2_decisions.jsonl` ⇒ 便携 exe 下写**程序目录**（只读 U 盘写失败）。
+- 现实现：`log_path()` 每次写盘时从 `pilotstd.core.config.host_paths.current().log_dir` 派生
+  `router_v2_decisions.jsonl`；桌面入口注入便携解析结果（exe 同级可写 → `%APPDATA%/PilotStd` →
+  `%TEMP%/PilotStd`），开发/服务端未注入时仍是仓库根 `logs/`。异步 daemon 队列与
+  “失败只 debug 不阻断查询”（D-8）语义不变；新增 `flush_pending()` 供退出/测试排空。
+- 回归：`tests/test_router_v2_log_path.py`（开发态仓库 logs/、注入数据目录、冻结+只读 exe
+  回退 `%APPDATA%` 真实落盘且程序目录零日志、入口注入晚于 import 仍生效）。
+
+**2) 查询路由能力书读侧（#7）**
+
+- `service_cache` 新增宿主注入：`set_capabilities_path_override(path)` /
+  `capabilities_path_override()` / `reset_capabilities_path_override()`（仅测试）；`_resolve_path()`
+  优先级 = **显式入参 > 宿主注入 > `router_v2.default_capabilities_path()`**。
+- Win `main.py` 在能力书启动比对后（`pilotstd/platform/capability_book_bootstrap.py`）若用户书
+  存在且 `book_version` 合法，则注入 exe 同级用户书路径（等价 Docker「卷优先」语义）；
+  包内 `_MEIPASS`/源码树路径保持为回退。Core 只接收注入值，**不 import `pilotstd.platform`**
+  （G-057 层边界）。
+- 回归：`tests/test_win_capability_book_bootstrap.py::TestRoutingPathOverride` /
+  `TestMainIntegration`。
 

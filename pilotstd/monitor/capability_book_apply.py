@@ -364,7 +364,7 @@ def _execute_apply(record: Any, yaml_path: str, user_id: int | None, from_ip: st
             "duration_ms": int((time.monotonic() - began) * 1000),
         }
     # 备份必须先于任何写盘动作：写失败/热加载失败都靠它恢复（备份本身失败即中止 apply）。
-    backup_path = writer.backup(yaml_path)
+    backup_path = writer.backup_and_prune(yaml_path)
     book_version_before = read_book_version(yaml_path)
     book_version_after = next_book_version(book_version_before, read_book_version(_image_capabilities_path()))
     try:

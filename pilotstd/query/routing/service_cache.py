@@ -47,6 +47,8 @@ _CACHE_KEY: tuple[str, int, int] | None = None
 _FAILED_KEY: tuple[str, int, int] | None = None
 #: router_v2 模块缓存（延迟导入：router_v2 顶层 import 本模块，避免初始化期循环）
 _ROUTER_V2: Any = None
+#: 能力书路径 override（宿主注入；2026-12-07 #7：Win 启动比对后读**用户书**=Docker 卷优先语义）
+_PATH_OVERRIDE: str | None = None
 
 
 def _router_v2() -> Any:
@@ -59,10 +61,28 @@ def _router_v2() -> Any:
     return _ROUTER_V2
 
 
+def set_capabilities_path_override(path: str | None) -> None:
+    """注入能力书路径（宿主层调用；`None` 清除）。
+
+    桌面入口在能力书启动比对后，用 exe 同级**用户文件**覆盖默认的包内/源码树路径
+    （Docker 的“卷优先”语义；本模块属 Core，不 import `pilotstd.platform`，只接收注入值）。
+    注入不清空已建单例——下一次 `get_routing_service()` 会按新路径与缓存键重建。
+    """
+    global _PATH_OVERRIDE
+    _PATH_OVERRIDE = str(path) if path else None
+
+
+def capabilities_path_override() -> str | None:
+    """返回当前注入的能力书路径（诊断/测试用）。"""
+    return _PATH_OVERRIDE
+
+
 def _resolve_path(capabilities_path: str | None) -> str:
-    """解析能力书路径：显式入参优先，否则用 `router_v2.default_capabilities_path()`。"""
+    """解析能力书路径：显式入参 > 宿主注入 override > `router_v2.default_capabilities_path()`。"""
     if capabilities_path:
         return str(capabilities_path)
+    if _PATH_OVERRIDE:
+        return _PATH_OVERRIDE
     return str(_router_v2().default_capabilities_path())
 
 
@@ -186,9 +206,18 @@ def reset_routing_service() -> None:
         _FAILED_KEY = None
 
 
+def reset_capabilities_path_override() -> None:
+    """清空宿主注入的能力书路径（仅测试用；生产入口只设置不清除）。"""
+    global _PATH_OVERRIDE
+    _PATH_OVERRIDE = None
+
+
 __all__ = [
+    "capabilities_path_override",
     "get_routing_service",
     "reload_if_changed",
     "reload_routing_service",
+    "reset_capabilities_path_override",
     "reset_routing_service",
+    "set_capabilities_path_override",
 ]
