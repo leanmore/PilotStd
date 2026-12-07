@@ -96,5 +96,16 @@
 | 14 | 完成（历史取证） | `pipeline_runs id=118` 的 `stage_metrics` 非空（scan/query/download/normalize；2026-12-02 自动管道），见 D 节 |
 
 **集成验证（0.273.0 本地）**：`check_all.sh --fast --ci` exit 0；同一 integration worktree 全量非 GUI pytest
-**9462 passed / 23 skipped / 0 failed**（18m56s，线程超时；网络/GUI 按 CI 口径 ignore）；Web type-check/lint
-（0 error）/vitest **1475 passed**/build 成功；Win lane GUI **1350 passed**。生产未写、未 push、未部署。
+**9462 passed / 23 skipped / 0 failed**（18m56s，线程超时；网络/GUI 按 CI 口径 ignore；最终代码改动后又复跑一次
+**9462 passed / 23 skipped / 0 failed**）；Web type-check/lint（0 error）/vitest **1475 passed**/build 成功；
+Win lane GUI **1350 passed**。生产未写、未 push、未部署。
+
+## J. 触发项只读取证（2026-12-07）
+
+- **#13 D-03 新失败样本**：未触发；最近真实下载失败仍为 2026-12-02 的 `pipeline_items`
+  （`reason_code=auth` / `no_adapter`），不是创建总账后的新失败。触发条件保持“下一次真实下载失败
+  出现后 48h 内抽样 reason_code”，不拿历史样本冒充新样本。
+- **#14 T-02 stage_metrics**：已按历史 `pipeline_runs id=118` 结案（见上）。
+- **#15 cron↔cron**：未触发；最近 `skipped` 仍为 2026-12-06 单飞锁 manual/cron 场景
+  （id=157463，`reason_code=locked`），无 cron↔cron 自然重叠。
+- **#16 多副本锁**：未触发；当前单容器，无跨进程锁需求。
