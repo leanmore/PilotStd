@@ -20,11 +20,17 @@ registry.py 的 `ALL_ADAPTERS` 字典字面量取 `site_id → 类名`；各 ada
 ## 判定口径
 
 1. `schema_version` 为字符串且 3.x；
-2. YAML 站点集 == `ALL_ADAPTERS` 键集（缺/多/未知/重复均阻断）；
-3. v3 必填字段齐全（classification/capabilities/constraints/status；`measured_at` 未测为 null）；
-4. `supports_replaces_detail` 逐站等于适配器类属性；枚举/类型/`supported_code_systems` 覆盖合法；
-5. `measurement_status=measured` 时必须有 `measured_at` 且 `sample_size>0`；
-6. `site_id` 不得重复。
+2. `book_version` 必填、字符串 `YYYYMMDD.N` 且日期真实存在（N≥1）；v3 schema 向后兼容不变；
+3. YAML 站点集 == `ALL_ADAPTERS` 键集（缺/多/未知/重复均阻断）；
+4. v3 必填字段齐全（classification/capabilities/constraints/status；`measured_at` 未测为 null）；
+5. `supports_replaces_detail` 逐站等于适配器类属性；枚举/类型/`supported_code_systems` 覆盖合法；
+6. `measurement_status=measured` 时必须有 `measured_at` 且 `sample_size>0`；测量块
+   `measurement_a`/`measurement_b`（v0.272.0，按时间较早/较晚）必须存在且结构合法，
+   `a.finished_at <= b.finished_at`；旧字段 `measurement_round1/2` 视为未迁移；
+7. `site_id` 不得重复。
+
+> `book_version` 是文件版本契约（容器启动按它比较镜像/卷）；缺省只在**旧卷**上容忍
+> （`docker/bootstrap_capabilities.py` 按 0 处理，不拒绝启动），仓库能力书必须携带。
 
 ## 用法
 
@@ -40,7 +46,10 @@ from __future__ import annotations
 
 import argparse
 import ast
+import logging
+import re
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -49,9 +58,17 @@ import yaml  # type: ignore[import-untyped]  # PyYAML 无类型存根，项目�
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_YAML = ROOT / "config" / "site_capabilities.yaml"
 DEFAULT_ADAPTERS_DIR = ROOT / "pilotstd" / "query" / "adapters"
+logger = logging.getLogger("check_site_capabilities")
+
+# 测量块校验为拆分件（G-010）：主文件只保留门禁编排/能力字段校验
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from site_capability_measurement_check import check_measurement_blocks  # noqa: E402
 
 #: 允许的能力书版本主前缀（v3 起扩展字段；旧读取方只读 v2 旧字段，向后兼容）
 SCHEMA_MAJOR = "3."
+
+#: book_version 形态：`YYYYMMDD.N`（N 从 1 起；与 docker/bootstrap_capabilities.py 同一契约）
+BOOK_VERSION_RE = re.compile(r"^(\d{8})\.(\d+)$")
 
 #: 枚举取值（unknown 一律合法：能力值允许「未确认」，但字段不许缺省）
 RELIABILITY_VALUES = {"unknown", "low", "medium", "high"}
@@ -272,6 +289,38 @@ def _check_schema_version(data: dict[str, Any], violations: list[str]) -> None:
         violations.append(f"schema_version={version!r} 非法：本门禁要求 {SCHEMA_MAJOR}x")
 
 
+def parse_book_version(value: Any) -> tuple[date, int] | None:
+    """解析 `YYYYMMDD.N` 能力书版本；非法/日期不存在返回 None（不抛异常）。"""
+    if not isinstance(value, str):
+        return None
+    match = BOOK_VERSION_RE.match(value.strip())
+    if not match:
+        return None
+    try:
+        day = date(int(match.group(1)[:4]), int(match.group(1)[4:6]), int(match.group(1)[6:]))
+    except ValueError:
+        # i18n-allow: 门禁内部诊断日志（非 UI 文案）
+        logger.info("book_version 日期非法（按缺失处理）: %r", value)
+        return None
+    number = int(match.group(2))
+    if number < 1:
+        return None
+    return day, number
+
+
+def _check_book_version(data: dict[str, Any], violations: list[str]) -> None:
+    """校验顶层 `book_version` 必填、`YYYYMMDD.N` 且日期真实存在（N≥1）。"""
+    value = data.get("book_version")
+    if value is None:
+        violations.append("缺顶层 book_version（必填，格式 YYYYMMDD.N）")
+        return
+    if not isinstance(value, str):
+        violations.append(f"book_version 必须是字符串（当前 {value!r}）")
+        return
+    if parse_book_version(value) is None:
+        violations.append(f"book_version={value!r} 非法：必须为 YYYYMMDD.N（真实日期 + N≥1）")
+
+
 def _check_site_set(
     sites: list[dict[str, Any]], expected: dict[str, bool], violations: list[str]
 ) -> dict[str, dict[str, Any]]:
@@ -416,6 +465,7 @@ def validate(data: Any, expected: dict[str, bool]) -> list[str]:
     if not isinstance(data, dict):
         return ["能力书根节点必须是映射"]
     _check_schema_version(data, violations)
+    _check_book_version(data, violations)
     sites = data.get("sites")
     if not isinstance(sites, list):
         return violations + ["sites 必须是列表"]
@@ -425,6 +475,7 @@ def validate(data: Any, expected: dict[str, bool]) -> list[str]:
         _check_capability_values(entry, site_id, violations)
         _check_constraints(entry, site_id, violations)
         _check_status(entry, site_id, violations)
+        check_measurement_blocks(entry, site_id, violations)
         if site_id in expected:
             _check_replaces_flag(entry, site_id, expected, violations)
     return violations
@@ -467,7 +518,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"[PASS] G-059 站点能力书一致性：{len(expected)}/{len(expected)} 站点与注册表对齐，"
-        f"schema_version={data.get('schema_version')}，supports_replaces_detail 逐站一致（AST 静态读取）"
+        f"schema_version={data.get('schema_version')}，book_version={data.get('book_version')}，"
+        "supports_replaces_detail 逐站一致（AST 静态读取）"
     )
     return 0
 

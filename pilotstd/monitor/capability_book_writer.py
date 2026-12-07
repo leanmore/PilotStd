@@ -43,8 +43,8 @@ BACKUP_SUFFIX = ".bak."
 _INDENT_MAPPING = 2
 _INDENT_SEQUENCE = 4
 _INDENT_OFFSET = 2
-#: 需要强制双引号的字符串键（与基线 YAML 风格一致；字符串本身是日期/来源标识）
-_QUOTED_KEYS = ("measured_at", "source")
+#: 需要强制双引号的字符串键（与基线 YAML 风格一致；字符串本身是日期/来源标识/文件版本）
+_QUOTED_KEYS = ("measured_at", "source", "book_version")
 
 
 class WriterError(RuntimeError):
@@ -141,8 +141,16 @@ def _site_entry(document: Any, site_id: str) -> MutableMapping[str, Any]:
     raise WriterError("site_not_found", f"site not found in capability book: {site_id}")
 
 
-def apply_writes(source_text: str, writes: list[dict[str, Any]]) -> str:
-    """把站点字段写进 YAML 文本并返回新文本（不落盘；行尾跟随源文件，头标记幂等）。
+def apply_writes(
+    source_text: str,
+    writes: list[dict[str, Any]],
+    *,
+    top_level: Mapping[str, Any] | None = None,
+) -> str:
+    """把站点字段（+可选顶层标量）写进 YAML 文本并返回新文本（不落盘；行尾跟随源文件）。
+
+    `top_level`：顶层标量（当前只有 `book_version`），同样走 ruamel round-trip，
+    注释/顺序/既有键保持不动；缺省不触碰顶层。
 
     注意：ruamel round-trip 对 CRLF 输入的注释行归属会漂移（实测：会插入空行），
     因此内部统一在 LF 形态上解析/写回，最后再还原源文件行尾。
@@ -166,6 +174,8 @@ def apply_writes(source_text: str, writes: list[dict[str, Any]]) -> str:
                     _assign_mapping(status, field_name, field_value)
                 else:
                     status[field_name] = _scalarize(field_name, field_value)
+        for key, value in (top_level or {}).items():
+            document[key] = _scalarize(key, value)
         import io
 
         buffer = io.StringIO()

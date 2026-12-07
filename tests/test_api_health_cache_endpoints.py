@@ -64,6 +64,69 @@ def test_health_ok(monkeypatch) -> None:
     assert data["status"] == "ok"
     assert data["version"] == "v-test"
     assert data["services"] == {"database": True, "monitor_service": True, "parser": True}
+    assert set(data["capability_book"]) == {"version", "source", "valid"}
+    assert data["capability_book"]["source"] in {"volume", "image"}
+
+
+class TestHealthCapabilityBook:
+    """v0.272.0：/api/health 只读能力书字段（卷优先、镜像回退；非法标注不阻塞）。"""
+
+    @staticmethod
+    def _book(tmp_path, name: str, version: str | None) -> str:
+        directory = tmp_path / name
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / "site_capabilities.yaml"
+        lines = ['schema_version: "3.0"']
+        if version is not None:
+            lines.append(f'book_version: "{version}"')
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return str(path)
+
+    def _read(self, monkeypatch, volume: str, image: str) -> dict:
+        from docker.api import health as health_module
+
+        monkeypatch.setenv("CAPABILITY_VOLUME_PATH", volume)
+        monkeypatch.setenv("CAPABILITY_IMAGE_PATH", image)
+        return health_module._check_capability_book()
+
+    def test_volume_preferred(self, tmp_path, monkeypatch) -> None:
+        result = self._read(
+            monkeypatch,
+            self._book(tmp_path, "volume", "20261207.2"),
+            self._book(tmp_path, "image", "20261201.1"),
+        )
+        assert result == {"version": "20261207.2", "source": "volume", "valid": True}
+
+    def test_image_fallback_when_volume_missing(self, tmp_path, monkeypatch) -> None:
+        result = self._read(
+            monkeypatch,
+            str(tmp_path / "absent" / "site_capabilities.yaml"),
+            self._book(tmp_path, "image", "20261201.1"),
+        )
+        assert result == {"version": "20261201.1", "source": "image", "valid": True}
+
+    def test_none_when_both_missing(self, tmp_path, monkeypatch) -> None:
+        result = self._read(
+            monkeypatch,
+            str(tmp_path / "a" / "site_capabilities.yaml"),
+            str(tmp_path / "b" / "site_capabilities.yaml"),
+        )
+        assert result == {"version": None, "source": "none", "valid": False}
+
+    def test_invalid_version_is_annotated_not_raised(self, tmp_path, monkeypatch) -> None:
+        result = self._read(
+            monkeypatch,
+            self._book(tmp_path, "volume", "bad-version"),
+            self._book(tmp_path, "image", "20261201.1"),
+        )
+        assert result == {"version": "bad-version", "source": "volume", "valid": False}
+
+    def test_unparsable_volume_falls_back_to_image(self, tmp_path, monkeypatch) -> None:
+        broken = tmp_path / "volume" / "site_capabilities.yaml"
+        broken.parent.mkdir(parents=True)
+        broken.write_text("schema_version: [\n", encoding="utf-8")
+        result = self._read(monkeypatch, str(broken), self._book(tmp_path, "image", "20261201.1"))
+        assert result["source"] == "image" and result["valid"] is True
 
 
 def test_health_degraded_when_db_unavailable(monkeypatch) -> None:

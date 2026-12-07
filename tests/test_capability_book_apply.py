@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -64,8 +64,30 @@ sites:
       measurement_status: measured
       measured_at: "2026-12-06"
       sample_size: 2
-      measurement_round1: {exact: 2, semi: 0, miss: 0, source: "round-a"}
-      measurement_round2: {exact: 2, semi: 0, miss: 0, source: "round-b"}
+      measurement_a:
+        run_id: round-a
+        started_at: "2026-12-05T05:30:00+00:00"
+        finished_at: "2026-12-05T06:00:00+00:00"
+        inferred: false
+        exact: 2
+        semi: 0
+        miss: 0
+        name_hit: 0
+        name_miss: 0
+        sample_size: 2
+        measured_at: "2026-12-05"
+      measurement_b:
+        run_id: round-b
+        started_at: "2026-12-06T06:30:00+00:00"
+        finished_at: "2026-12-06T07:00:00+00:00"
+        inferred: false
+        exact: 2
+        semi: 0
+        miss: 0
+        name_hit: 0
+        name_miss: 0
+        sample_size: 2
+        measured_at: "2026-12-06"
       measurement_aggregate: {status: exact, unstable: false}
     notes: gamma 站（两轮一致，应为 unchanged）
   - site_id: beta
@@ -87,7 +109,10 @@ def _write_measurements(data_dir: Path) -> None:
     directory.mkdir(parents=True, exist_ok=True)
     round1 = {
         "run_id": "round-a",
+        "started_at": "2026-12-05T05:30:00+00:00",
         "finished_at": "2026-12-05T06:00:00+00:00",
+        "inferred": False,
+        "timestamp_source": "raw",
         "sites": {
             "alpha": {"exact": 1, "semi": 0, "miss": 0},
             "gamma": {"exact": 2, "semi": 0, "miss": 0},
@@ -97,7 +122,10 @@ def _write_measurements(data_dir: Path) -> None:
     }
     round2 = {
         "run_id": "round-b",
+        "started_at": "2026-12-06T06:30:00+00:00",
         "finished_at": "2026-12-06T07:00:00+00:00",
+        "inferred": False,
+        "timestamp_source": "raw",
         "sites": {
             "alpha": {"exact": 0, "semi": 1, "miss": 0},
             "gamma": {"exact": 2, "semi": 0, "miss": 0},
@@ -237,9 +265,9 @@ class TestDryRun:
         assert result["unknown"] == ["delta"]
         changed_fields = {item["field"] for item in result["diff"] if item["site_id"] == "alpha"}
         assert changed_fields == set(op.STATUS_FIELDS)
-        alpha_round2 = next(item for item in result["diff"] if item["field"] == "measurement_round2")
-        assert alpha_round2["after"]["source"] == "round-b"
-        assert alpha_round2["before"] is None
+        alpha_round_b = next(item for item in result["diff"] if item["field"] == "measurement_b")
+        assert alpha_round_b["after"]["run_id"] == "round-b"
+        assert alpha_round_b["before"] is None
         assert result["counts"]["rounds"] == _round_ids()
         assert result["counts"]["interval_seconds"] == 25 * 3600
         # 只读：YAML/实测文件逐字节与 mtime 均不变
@@ -313,8 +341,28 @@ class TestApply:
         assert alpha["measurement_status"] == "measured"
         assert alpha["measured_at"] == "2026-12-06"
         assert alpha["sample_size"] == 1
-        assert alpha["measurement_round1"] == {"exact": 1, "semi": 0, "miss": 0, "source": "round-a"}
-        assert alpha["measurement_round2"] == {"exact": 0, "semi": 1, "miss": 0, "source": "round-b"}
+        assert alpha["measurement_a"] == {
+            "run_id": "round-a",
+            "started_at": "2026-12-05T05:30:00+00:00",
+            "finished_at": "2026-12-05T06:00:00+00:00",
+            "inferred": False,
+            "exact": 1,
+            "semi": 0,
+            "miss": 0,
+            "sample_size": 1,
+            "measured_at": "2026-12-05",
+        }
+        assert alpha["measurement_b"] == {
+            "run_id": "round-b",
+            "started_at": "2026-12-06T06:30:00+00:00",
+            "finished_at": "2026-12-06T07:00:00+00:00",
+            "inferred": False,
+            "exact": 0,
+            "semi": 1,
+            "miss": 0,
+            "sample_size": 1,
+            "measured_at": "2026-12-06",
+        }
         assert alpha["measurement_aggregate"] == {"status": "semi", "unstable": True}
         assert alpha["historical_hit_rate"] == 0.0, "路由排序字段不得被写回改动"
         assert sites["gamma"]["status"]["measurement_aggregate"] == {"status": "exact", "unstable": False}
@@ -590,3 +638,63 @@ def test_backup_dir_is_clean_after_suite() -> None:
     """占位：确保测试未写仓库能力书（真实基线只能被 writer 测试读到临时副本）。"""
     baseline = Path(__file__).resolve().parent.parent / "config" / "site_capabilities.yaml"
     assert writer.MARKER_LINE not in writer.read_text(baseline), "测试不得把标记写进仓库基线能力书"
+
+
+class TestBookVersionWriteback:
+    """0.272.0：apply 成功写回后版本 = max(当前,镜像)+1；重启 bootstrap 不得覆盖。"""
+
+    @staticmethod
+    def _today_stamp() -> str:
+        return f"{date.today():%Y%m%d}"
+
+    def test_next_book_version_rules(self) -> None:
+        stamp = self._today_stamp()
+        today = date.today()
+        assert op.next_book_version(f"{stamp}.2", f"{stamp}.5") == f"{stamp}.6", "同日取 max+1"
+        assert op.next_book_version("20200101.9", None, today=today) == f"{stamp}.1", "跨日重置 N=1"
+        assert op.next_book_version(None, None, today=today) == f"{stamp}.1", "无基线 → 当日 .1"
+        assert op.next_book_version(None, "20200102.3", today=today) == f"{stamp}.1", "镜像更旧也跨日重置"
+        assert op.next_book_version("20200101.9", f"{stamp}.1", today=today) == f"{stamp}.2", "镜像当日优先"
+
+    def _write_image_book(self, tmp_path: Path, version: str) -> Path:
+        image = tmp_path / "image-defaults" / "site_capabilities.yaml"
+        image.parent.mkdir(parents=True, exist_ok=True)
+        image.write_text(f'schema_version: "3.0"\nbook_version: "{version}"\nsites: []\n', encoding="utf-8")
+        return image
+
+    def test_apply_without_image_falls_back_to_today_dot_one(self, registered: Path) -> None:
+        assert op.read_book_version(registered) is None, "夹具能力书无 book_version（按旧/0）"
+        result = op.apply_op(op.dry_run_op(_round_ids())["plan_token"])
+        after = yaml.safe_load(registered.read_text(encoding="utf-8"))
+        assert result["book_version_before"] is None
+        assert result["book_version_after"] == after["book_version"]
+        parsed = op.parse_book_version(after["book_version"])
+        assert parsed is not None and parsed[0] == date.today()
+
+    def test_apply_bumps_above_image_then_bootstrap_keeps(
+        self, registered: Path, tmp_path: Path, monkeypatch
+    ) -> None:
+        from docker import bootstrap_capabilities as boot
+
+        stamp = self._today_stamp()
+        image = self._write_image_book(tmp_path, f"{stamp}.7")
+        monkeypatch.setenv("CAPABILITY_IMAGE_PATH", str(image))
+        result = op.apply_op(op.dry_run_op(_round_ids())["plan_token"])
+        after = yaml.safe_load(registered.read_text(encoding="utf-8"))
+        new_version = op.parse_book_version(after["book_version"])
+        image_version = op.parse_book_version(f"{stamp}.7")
+        assert new_version is not None and image_version is not None
+        assert new_version > image_version, "回写后版本必须大于镜像版本（否则重启会被旧镜像覆盖）"
+        assert result["book_version_after"] == after["book_version"]
+        # 重启 bootstrap：镜像 <= 卷 → kept，不备份、不覆盖（apply 自身的备份不算）
+        backups_after_apply = sorted(path.name for path in registered.parent.glob("*.bak.*"))
+        before = registered.read_bytes()
+        assert boot.bootstrap_capabilities(image, registered) == "kept"
+        assert registered.read_bytes() == before
+        assert sorted(path.name for path in registered.parent.glob("*.bak.*")) == backups_after_apply
+
+    def test_dry_run_does_not_touch_book_version(self, registered: Path) -> None:
+        before = registered.read_bytes()
+        op.dry_run_op(_round_ids())
+        assert registered.read_bytes() == before
+        assert "book_version" not in registered.read_text(encoding="utf-8")

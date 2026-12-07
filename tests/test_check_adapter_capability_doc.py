@@ -63,6 +63,8 @@ class TestRealRepo:
         assert "unknown` 不是错误" in content
         assert "名称检索能力 vs 路由可达" in content
         assert "schema_version" in content
+        assert "book_version" in content
+        assert "measurement_a" in content and "measurement_b" in content
         assert "](../plans/2026-12-04-adapter-capability-measurement.md)" in content
 
 

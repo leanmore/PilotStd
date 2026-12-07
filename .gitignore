@@ -81,6 +81,10 @@ logs/
 # 公告标准号纠错内置维护列表（随代码发布，不是运行时数据）
 !pilotstd/announcement/data/
 !pilotstd/announcement/data/source_code_corrections.json
+# 能力书实测 JSON（程序契约，随镜像发布；由 scripts/ops/convert_capability_measurements.py 生成）
+!pilotstd/data/
+!pilotstd/data/capability_measurements/
+!pilotstd/data/capability_measurements/*.json
 
 # ===== 测试缓存与敏感残留 =====
 tests/.cache/

@@ -190,6 +190,89 @@ class TestSchemaVersion:
         assert any("schema_version 必须是字符串" in e for e in errors), errors
 
 
+class TestBookVersion:
+    """v0.272.0：顶层 book_version 必填、YYYYMMDD.N、真实日期（N≥1）。"""
+
+    def test_real_value_parses(self) -> None:
+        assert GATE.parse_book_version("20261207.1") is not None
+
+    def test_missing_is_reported(self) -> None:
+        data = _payload()
+        del data["book_version"]
+        errors = _validate(data)
+        assert any("book_version" in e and "必填" in e for e in errors), errors
+
+    def test_non_string_is_reported(self) -> None:
+        data = _payload()
+        data["book_version"] = 20261207.1
+        errors = _validate(data)
+        assert any("book_version 必须是字符串" in e for e in errors), errors
+
+    @pytest.mark.parametrize("bad", ["20261207", "20261207.", "20261207.0", "20260230.1", "2026-12-07.1", "abc"])
+    def test_bad_format_is_reported(self, bad: str) -> None:
+        data = _payload()
+        data["book_version"] = bad
+        errors = _validate(data)
+        assert any("book_version=" in e and "非法" in e for e in errors), errors
+
+
+class TestMeasurementBlocks:
+    """v0.272.0：measurement_a/b（按时间排序）结构校验；旧 round1/2 字段视为未迁移。"""
+
+    @staticmethod
+    def _status(data: dict, site_id: str = "hbba") -> dict:
+        return _site(data, site_id)["status"]
+
+    def test_real_book_passes(self) -> None:
+        assert _validate(_payload()) == []
+
+    def test_legacy_field_names_are_reported(self) -> None:
+        data = _payload()
+        status = self._status(data)
+        status["measurement_round1"] = {"exact": 1, "semi": 0, "miss": 0}
+        errors = _validate(data)
+        assert any("measurement_round1" in e and "迁移" in e for e in errors), errors
+
+    def test_missing_block_when_measured_is_reported(self) -> None:
+        data = _payload()
+        status = self._status(data)
+        status["measurement_status"] = "measured"
+        status["measured_at"] = "2026-12-07"
+        status["sample_size"] = 4
+        del status["measurement_b"]
+        errors = _validate(data)
+        assert any("measurement_b" in e and "缺" in e for e in errors), errors
+
+    def test_bad_inferred_type_is_reported(self) -> None:
+        data = _payload()
+        self._status(data)["measurement_a"]["inferred"] = "true"
+        errors = _validate(data)
+        assert any(".inferred" in e for e in errors), errors
+
+    def test_bad_timestamp_is_reported(self) -> None:
+        data = _payload()
+        self._status(data)["measurement_b"]["finished_at"] = "2026-12-07 12:00"
+        errors = _validate(data)
+        assert any("measurement_b.finished_at" in e for e in errors), errors
+
+    def test_negative_count_is_reported(self) -> None:
+        data = _payload()
+        self._status(data)["measurement_a"]["miss"] = -1
+        errors = _validate(data)
+        assert any("measurement_a.miss" in e for e in errors), errors
+
+    def test_block_order_violation_is_reported(self) -> None:
+        """a 必须早于 b（按 finished_at，而不是字段名/来源）：时间倒置即违规。"""
+        data = _payload()
+        status = self._status(data)
+        status["measurement_a"]["finished_at"], status["measurement_b"]["finished_at"] = (
+            status["measurement_b"]["finished_at"],
+            status["measurement_a"]["finished_at"],
+        )
+        errors = _validate(data)
+        assert any("measurement_a.finished_at 晚于 measurement_b" in e for e in errors), errors
+
+
 class TestReplacesFlagConsistency:
     @pytest.mark.parametrize("site_id", ["hbba", "csres", "njbz365", "std_gov"])
     def test_flag_mismatch_with_class_attribute_is_reported(self, site_id: str) -> None:

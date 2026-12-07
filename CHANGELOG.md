@@ -1,4 +1,45 @@
 # CHANGELOG
+## v0.272.0 (2026-12-07)
+
+### Added
+- **能力书版本号 + 启动比对**：`config/site_capabilities.yaml` 顶层新增
+  `book_version: "YYYYMMDD.N"`（同日 N 递增/跨日重置）；G-059 校验必填/格式/真实日期，
+  并校验 `measurement_a/b` 测量块（结构/时间先后），拒绝旧字段 `measurement_round1/2`；
+  G-060 生成文档同步显示版本与 a/b 口径。新 `docker/bootstrap_capabilities.py`（纯
+  PyYAML/stdlib，不 import pilotstd）：卷缺失 + 镜像合法 → 播种；镜像版本 > 卷 → 备份
+  `site_capabilities.yaml.bak.<YYYYMMDDHHMMSS>` 后覆盖并记日志 `old -> new`；镜像 <= 卷 →
+  不动；同版本 hash 不同 / 版本非法 → ERROR 继续用卷；**只有「卷缺失 + 镜像不合法」拒绝启动**。
+  `docker/entrypoint.sh` 在 config 目录准备后、DB 初始化前调用。
+  `/api/health` 新增只读 `capability_book: {version, source(volume|image|none), valid}`。
+- **能力书实测 JSON 随镜像 + 双源读取**：新
+  `scripts/ops/convert_capability_measurements.py`（DSH raw → 程序契约 JSON；raw 自带
+  `started_at/finished_at` 则原样用，缺失则用 artifact 文件名启动时间 + 各行 `elapsed_ms`
+  求和推导并标 `inferred=true`，**禁用文件 mtime**）；提交
+  `pilotstd/data/capability_measurements/r1b-20261207-121024.json`、
+  `r2-20261206-093041.json`（`COPY pilotstd/` 随镜像）；开机只补不覆盖播种到数据卷
+  （同名同 hash 跳过、不同 hash ERROR 保留卷）；`capability_measurement.load_round` 改为
+  **卷优先、镜像回退**，同名 hash 不同 → `measurement_conflict`。
+- **实测上传接口** `POST /api/maintenance/uploads/{run_id}`（admin + CSRF + 审计
+  `CAPABILITY_MEASUREMENT_UPLOAD`）：`run_id` 白名单 `[A-Za-z0-9._-]`（拒绝路径穿越）、
+  body 复用实测结构校验、同名同 hash 幂等成功、不同 hash 409 `measurement_exists`、
+  原子写数据卷；不新增表/迁移。
+- **P0 回写版本号**：`capability_book_apply` apply 成功时用现有 ruamel writer 写顶层
+  `book_version = max(当前, 镜像)+1`（同日 N 递增/跨日 .1；取不到镜像退回当前+1），
+  保证回写后版本 > 镜像、重启 bootstrap 不覆盖；失败自动 `.bak` 回滚（含版本号）。
+
+### Changed
+- **测量字段去先后语义**：`status.measurement_round1/2` 全量迁移为
+  `status.measurement_a`/`measurement_b`（每块带 `run_id`/`started_at`/`finished_at`/
+  `inferred` + `exact/semi/miss/name_hit/name_miss/sample_size/measured_at`），
+  **a=较早、b=较晚按 `finished_at` 排序**（不靠字段名）；`measurement_aggregate` 保留；
+  配置基线 24 站按本轮两轮数据重算（r2 较早 / r1b 较晚，间隔 26h38m39.757s，时间戳 inferred）。
+- **文档**：`docs/architecture/modules/maintenance.md`（文件型 op 不触发 DB 备份补强、
+  版本/启动覆盖/播种/upload 契约）、`docs/ops/capability-measurements.md`（时间戳/双源/a-b）、
+  `08`（能力书版本与测量双源边界、config 挂载卷边界更新）、`27` 实施记录、
+  `docs/reference/health-check.md`、能力矩阵文档（G-060 重生成）。
+- **测试**：新增 `tests/test_bootstrap_capabilities.py`、`tests/test_convert_capability_measurements.py`、
+  `tests/test_api_maintenance_upload.py`，并更新能力书/测量/写层/apply/校验器/health 测试到新契约。
+
 ## v0.271.0 (2026-12-06)
 
 ### Added

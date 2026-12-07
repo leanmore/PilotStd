@@ -29,14 +29,13 @@ fi
 # 确保持久化目录存在
 mkdir -p /app/data /app/logs /app/downloads
 
-# fresh 部署的 ./config 卷可能为空：只在缺失时播种默认站点能力配置，
-# 不覆盖用户已修改的 site_capabilities.yaml。
+# 能力书版本比对 + 实测 JSON 播种（v0.272.0）：
+# - 卷缺失 + 镜像合法 → 播种；镜像版本 > 卷 → 备份后覆盖（旧卷无版本按 0 处理）；
+# - 同版本 hash 不同 / 版本非法 → ERROR 继续用卷；只有「卷缺失 + 镜像也不合法」才拒绝启动；
+# - 镜像内置实测 JSON → 数据卷 capability_measurements/（只补不覆盖）。
+# 必须在 DB 初始化之前以 root 运行（稍后 chown -R /app/data 会覆盖实测目录属主）。
 mkdir -p /app/config
-if [ ! -f /app/config/site_capabilities.yaml ] && [ -f /app/config-defaults/site_capabilities.yaml ]; then
-    cp /app/config-defaults/site_capabilities.yaml /app/config/site_capabilities.yaml
-    chmod 644 /app/config/site_capabilities.yaml
-    echo "[INIT] 已播种默认 /app/config/site_capabilities.yaml"
-fi
+python /app/docker/bootstrap_capabilities.py
 
 # 确保 DB 文件存在并可打开（防止空volume/损坏DB导致启动crash loop）
 # 注意：此段以 root 运行，若创建了 DB 文件则需在 chown 之前完成

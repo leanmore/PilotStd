@@ -38,6 +38,7 @@ from .api.favorites import router as favorites_router
 from .api.health import router as health_router
 from .api.logs import router as logs_router
 from .api.maintenance import router as maintenance_router
+from .api.maintenance_upload import router as maintenance_upload_router
 from .api.monitor import router as monitor_router
 from .api.normalize import router as normalize_router
 from .api.notification import router as notification_router
@@ -434,6 +435,7 @@ app.include_router(admin_db_router)
 app.include_router(audit_router)
 app.include_router(backup_router)
 app.include_router(maintenance_router)
+app.include_router(maintenance_upload_router)
 app.include_router(export_router)
 app.include_router(favorites_router)
 app.include_router(quality_router)

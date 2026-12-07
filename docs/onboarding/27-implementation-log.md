@@ -5,6 +5,94 @@
 
 ---
 
+## 2026-12-07 配置与数据进生产（feat(docker)，能力书版本号 + 测量 JSON 随镜像 + upload，0.272.0）
+
+> 依据：`docs/plans/2026-12-07-config-data-production-analysis.md`（主控任务包）；基线
+> `origin/main=e4ddd3a0`（v0.271.0）。lane 独立 worktree `C:\Temp\wt-cfgdata`、分支
+> `feat/config-data-production`；**未 push、未部署、未改 Win 打包**。
+
+- **能力书版本号 + 启动比对**：`config/site_capabilities.yaml` 顶层加
+  `book_version: "20261207.1"`（`YYYYMMDD.N`，同日递增/跨日重置）；G-059 校验必填/格式/真实日期
+  并校验 `measurement_a/b` 结构、拒绝旧字段名；G-060 生成文档显示 `book_version` 与 a/b 口径。
+  新 `docker/bootstrap_capabilities.py`（纯 PyYAML/stdlib，不 import pilotstd）：卷缺失 →
+  镜像合法则播种 / 镜像非法则**拒绝启动**（唯一 fail-fast）；镜像版本 > 卷 → 备份
+  `site_capabilities.yaml.bak.<YYYYMMDDHHMMSS>` → 覆盖 → 日志 `old -> new`；镜像 <= 卷 → 不动；
+  同版本 hash 不同 / 版本非法 → ERROR 继续用卷；旧卷无版本按 0 处理。entrypoint 在 config 目录
+  准备后、DB 初始化前以 root 调用。`/api/health` 新增只读
+  `capability_book: {version, source(volume|image|none), valid}`（不写库、不阻塞）。
+- **测量 JSON 随镜像 + 双源读取**：新 `scripts/ops/convert_capability_measurements.py`
+  （DSH raw → 程序契约 JSON，只转换不手改），提交
+  `pilotstd/data/capability_measurements/{r1b-20261207-121024,r2-20261206-093041}.json`
+  （`COPY pilotstd/` 随镜像）；启动时**只补不覆盖**播种到数据卷（同名同 hash 跳过、不同 hash
+  ERROR 保留卷）；`capability_measurement.load_round` 改为**卷优先、镜像回退**，同名 hash 不同
+  → `measurement_conflict`；新增内存 payload/bytes 校验入口供 upload 复用。
+- **时间戳口径（主控追加，禁用 mtime）**：程序契约 JSON 自带
+  `started_at`/`finished_at`/`inferred`/`timestamp_source`。**推算方式**：`started_at` 取
+  artifact 文件名时间戳（如 `..._20261207-121024.json` → 2026-12-07T12:10:24+08:00）；
+  `finished_at = started_at + 各行 elapsed_ms 之和`；标 `inferred=true`、
+  `timestamp_source=artifact-filename+elapsed_ms`。**口径偏小说明**：站点间间隔/重试等待未计入，
+  elapsed 求和一般小于真实耗时，因此 `finished_at` 只能当**下界**，不是精确结束时刻；
+  6h 判据不受影响（差几分钟不影响结论）。本轮结果：
+  - r2（`adapter_capability_full_r2_20261206-093041.json`）：started 2026-12-06T09:30:41+08:00 →
+    finished 2026-12-06T09:33:33.688000+08:00（Σelapsed 172688ms）；计数 exact 45/semi 14/miss 13，
+    名称 hit 12/miss 12；
+  - r1b（round1 重跑，`adapter_capability_r1b-20261207_20261207-121024.json`）：started
+    2026-12-07T12:10:24+08:00 → finished 2026-12-07T12:12:13.445000+08:00（Σelapsed 109445ms）；
+    计数 exact 48/semi 15/miss 9，名称 hit 12/miss 12；
+  - 两轮 finished 间隔 **26h38m39.757s**（≥6h）；r2 转换结果与旧基线 `measurement_round2`
+    逐站 24/24 一致（口径回归证据）。
+- **测量字段去先后语义**：`status.measurement_round1/2` 全量迁移为
+  `status.measurement_a`/`measurement_b`（每块带 `run_id`/`started_at`/`finished_at`/`inferred`/
+  计数/`sample_size`/`measured_at`），**a=较早、b=较晚按 `finished_at` 排序**（不是字段名）；
+  `measurement_aggregate` 保留；聚合实现按时间排序（`aggregate_rounds`），op/writer/解析/测试/
+  文档同批更新。配置基线 24 站按两轮新数据重算写回（measurement_status/measured_at/
+  sample_size/a/b/aggregate）。
+- **upload 接口**：`POST /api/maintenance/uploads/{run_id}`（admin + CSRF + 审计
+  `CAPABILITY_MEASUREMENT_UPLOAD`；`run_id` 白名单 `[A-Za-z0-9._-]`；body 复用 measurement 结构
+  校验；同名同 hash 幂等 `duplicate=true`、不同 hash 409 `measurement_exists`；原子写数据卷；
+  **不新增表/迁移**）。
+- **P0 回写版本号**：`capability_book_apply` apply 成功时用现有 ruamel writer 写顶层
+  `book_version = max(当前,镜像)+1`（同日 N 递增/跨日 .1；取不到镜像退回当前+1），保证回写后
+  版本 > 镜像、重启 bootstrap 不覆盖；失败自动 `.bak` 回滚（含版本号）；dry-run 仍只读。
+
+### 验证
+
+- 新增/更新测试：`tests/test_bootstrap_capabilities.py`（29 例：版本解析/播种/唯一 fail-fast/
+  备份覆盖/冲突与非法继续/旧卷/实测只补不覆盖/CLI）、
+  `tests/test_convert_capability_measurements.py`（23 例：判定/ok=false/时间戳推导/inferred/
+  mtime 禁用/幂等/退出码）、`tests/test_api_maintenance_upload.py`（23 例：admin+CSRF/白名单/
+  路径穿越/结构校验/幂等/409/审计/413）、`tests/test_api_health_cache_endpoints.py`（+6 例
+  能力书字段）；并更新 `test_capability_measurement.py` / `test_capability_book_apply.py` /
+  `test_capability_book_writer.py` / `test_check_site_capabilities.py` /
+  `test_check_adapter_capability_doc.py` 到新契约。
+- 相关测试：能力书/测量/写层/apply/校验器/upload/health/entrypoint 契约共 **251 passed**
+  （本批文件，1 分钟）；CI 口径后端全量 **9087 passed / 23 skipped / 0 failed**
+  （18m54s，含 `-n auto --timeout=60` 与 CI 相同 ignore 集）。
+- 门禁：G-010（新模块 ≤400；`check_site_capabilities.py` 拆分出
+  `scripts/site_capability_measurement_check.py` 后回到 ≤400；`capability_book_apply` 442 /
+  `capability_measurement` 405 按棘轮基线登记）、G-013、G-031、G-048、G-052、G-059、G-060、
+  G-043、G-050、G-047、response_model、ruff/mypy、`check_all --fast --ci`；
+  版本 0.272.0 + CHANGELOG。
+
+### 残留风险
+
+- 本批**未 push、未部署、未构造镜像**：Docker 启动比对/播种只有本地脚本+单测证据，
+  容器内证据待主控发版窗口验证（启动日志 `old -> new`、health `capability_book`）。
+- raw 时间戳为 **inferred**（artifact 文件名启动时间 + elapsed 求和），且求和**一般小于真实
+  耗时、只能当下界**（站点间隔/重试等待未计入）；6h 判据不受影响。若后续 DSH 在 raw 写
+  `started_at/finished_at`，转换脚本会原样使用并标 `inferred=false`。
+- **P1 待办（不阻塞本批）**：下一轮起让实测脚本
+  （`scripts/ops/measure_adapter_capabilities.py`）自己把 `started_at`/`finished_at` 写进
+  artifact JSON，不再靠文件名+elapsed 推算；届时转换脚本直接透传并标 `inferred=false`。
+- round1 为**重跑**（原 raw 丢失，replay 只作排查）：墙上时钟晚于 r2，因此 measurement_a=r2、
+  measurement_b=r1b（按时间，不按实验轮次命名）；`rounds` 传参需按时间先后
+  `["r2-20261206-093041", "r1b-20261207-121024"]`。
+- Win 仍随 exe 带能力书、不参与版本比对/测量播种（本批明确边界，未改 `desktop/PilotStd.spec`）。
+- 启动播种失败（IO/权限）按可用性优先只记 ERROR 继续启动；若卷只读会导致能力书停在镜像版本
+  （health `source=image` 可发现）。
+
+---
+
 ## 2026-12-06 能力书回写 P0（feat(core)，文件型维护 op + 热加载，0.271.0）
 
 > 依据：设计稿 `docs/plans/2026-12-06-capability-book-writeback-design.md`（**本分支未提交该稿**，

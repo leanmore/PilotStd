@@ -13,8 +13,8 @@
 1. 24 行能力矩阵：站点 / 分类 / 查询模式 / 支持体系 / 下载 / 替代补查 / 认证 / 限流 /
    批量 / 超时 / 可靠性 / 测量状态；
 2. 站点备注表（YAML `notes`，含「待实测」标记）；
-3. 统计口径：unknown 分布、名称检索能力 vs 路由可达差距、下载出口、聚合关键词白名单、
-   支持替代补查的站点。
+3. 统计口径：schema_version/book_version、unknown 分布、名称检索能力 vs 路由可达差距、
+   下载出口、聚合关键词白名单、支持替代补查的站点。
 
 ## 用法
 
@@ -224,8 +224,8 @@ def _name_search_gap(sites: list[dict[str, Any]]) -> tuple[list[str], list[str]]
     return adapter_ok, route_ok
 
 
-def _stats_section(sites: list[dict[str, Any]], schema_version: Any) -> list[str]:
-    """渲染统计口径小节（unknown 分布 / 名称检索差距 / 下载 / 替代补查 / 聚合白名单）。"""
+def _stats_section(sites: list[dict[str, Any]], schema_version: Any, book_version: Any = "unknown") -> list[str]:
+    """渲染统计口径小节（unknown 分布 / 名称检索差距 / 下载 / 替代补查 / 聚合白名单 / 版本）。"""
     adapter_ok, route_ok = _name_search_gap(sites)
     download_true = [s["site_id"] for s in sites if _caps(s).get("supports_download") is True]
     download_false = [s["site_id"] for s in sites if _caps(s).get("supports_download") is False]
@@ -234,7 +234,8 @@ def _stats_section(sites: list[dict[str, Any]], schema_version: Any) -> list[str
         "## 统计与口径",
         "",
         f"- 站点总数：**{len(sites)}**（== `pilotstd/query/adapters/registry.py::ALL_ADAPTERS`）；"
-        f"schema_version：**{schema_version}**。",
+        f"schema_version：**{schema_version}**；book_version：**{book_version}**"
+        "（能力书文件版本；容器启动按它与镜像 `/app/config-defaults/` 比较，回写 op apply 后自动递增）。",
         f"- `search_reliability=unknown`：**{_count_unknown(sites, lambda s: _caps(s).get('search_reliability'))}**"
         f"/{len(sites)}（评级权重硬编码在路由代码，不随 YAML 漂移）。",
         f"- `supports_download=unknown`：**{_count_unknown(sites, lambda s: _caps(s).get('supports_download'))}**"
@@ -265,19 +266,23 @@ def build_doc(data: dict[str, Any]) -> str:
     """由能力书数据生成完整 Markdown 文档内容（纯函数，便于 `--check` 逐字节比较）。"""
     sites = [s for s in (data.get("sites") or []) if isinstance(s, dict)]
     schema_version = data.get("schema_version", "unknown")
+    book_version = data.get("book_version", "unknown")
     lines = [
         AUTO_MARKER,
         "",
         "# 查询适配器能力矩阵（24 站，v3 能力书生成）",
         "",
         "> **单一事实源**：`config/site_capabilities.yaml`（schema_version "
-        f"`{schema_version}`）。本文件由 `scripts/gen_adapter_capability_doc.py` 生成，"
-        "请改 YAML 后重跑生成器，**不要手改**。",
+        f"`{schema_version}`，book_version `{book_version}`）。本文件由 "
+        "`scripts/gen_adapter_capability_doc.py` 生成，请改 YAML 后重跑生成器，**不要手改**。",
         "> **消费方**：Web（聚合搜索/路由）与 Win（聚合窗口打包同一份 `config/site_capabilities.yaml`）；"
         "旧读取方只读 v2 旧字段，v3 新增字段向后兼容。",
         "> **`unknown` 不是错误**：代码/文档无法确认的能力值一律写 `unknown`"
         "（v3 必填字段**不允许缺省**）；测量口径与 `unknown` 清单见 "
         "[实测计划](../plans/2026-12-04-adapter-capability-measurement.md)。",
+        "> **测量口径**：`status.measurement_a`/`measurement_b` 是两轮原始实测（每块带 "
+        "`run_id`/`started_at`/`finished_at`/`inferred`），**按时间排序**——a=较早、b=较晚，"
+        "字段名不暗示先后；`measurement_aggregate` 为按规则合并结果。",
         "",
         "## 能力矩阵",
         "",
@@ -288,7 +293,7 @@ def build_doc(data: dict[str, Any]) -> str:
     ]
     lines.extend(_matrix_table(sites))
     lines.append("")
-    lines.extend(_stats_section(sites, schema_version))
+    lines.extend(_stats_section(sites, schema_version, book_version))
     lines.extend(["## 站点备注（YAML notes 原文）", ""])
     lines.extend(_notes_table(sites))
     lines.extend(
