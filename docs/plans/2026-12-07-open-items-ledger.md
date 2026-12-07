@@ -93,3 +93,7 @@
 | 11 | 完成 | `cqis_download`（DB50）真实下载 `DB50/T 950-2026` 218,475B/%PDF；24 例 + 引擎回归 |
 | 12 | 完成（说明保留） | 上述 H 节 |
 | 13-16 | 触发即做（未触发） | 触发条件与判据见 D 节；不造数据，出现即做并贴证 |
+
+**集成验证（0.273.0 本地）**：`check_all.sh --fast --ci` exit 0；同一 integration worktree 全量非 GUI pytest
+**9462 passed / 23 skipped / 0 failed**（18m56s，线程超时；网络/GUI 按 CI 口径 ignore）；Web type-check/lint
+（0 error）/vitest **1475 passed**/build 成功；Win lane GUI **1350 passed**。生产未写、未 push、未部署。
