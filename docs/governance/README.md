@@ -1,5 +1,9 @@
 # PilotStd 治理文档中心
 
+> **2026-12-07 v0.272.0**：G-059 增 `book_version` + `measurement_a/b` 校验（旧 `measurement_round1/2` 视为未迁移），
+> G-060 生成文档同步版本号/a-b 口径；测量块校验拆出 `scripts/site_capability_measurement_check.py` 守 G-010。
+> 详见 [gates.md](gates.md) v2.78。
+
 ## 文档索引
 
 | 文档 | 用途 | 状态 |

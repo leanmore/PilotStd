@@ -3,14 +3,23 @@
 import ipaddress
 import logging
 import os
+import re
 import shutil
+from datetime import date
+from pathlib import Path
 
+import yaml  # type: ignore[import-untyped]  # PyYAML 无类型存根，项目未引入 types-PyYAML
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+#: book_version 形态（`YYYYMMDD.N`；与 check_site_capabilities / bootstrap_capabilities 同一契约）
+_BOOK_VERSION_RE = re.compile(r"^(\d{8})\.(\d+)$")
+#: 能力书默认位置：项目根 config/（Docker 挂载卷）与镜像 defaults（/app/config-defaults/）
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # 允许的私有网络段（RFC1918 + 回环地址）
 _PRIVATE_NETWORKS = [
@@ -117,6 +126,59 @@ def _check_scheduler(mgr) -> dict:
         return {"heartbeat_at": None, "age_seconds": None, "ok": False}
 
 
+def _capability_book_paths() -> tuple[Path, Path]:
+    """返回 (卷路径, 镜像路径)；环境变量覆盖用于受控测试/排障（默认 Docker 语义）。"""
+    volume = Path(os.getenv("CAPABILITY_VOLUME_PATH", str(_PROJECT_ROOT / "config" / "site_capabilities.yaml")))
+    image = Path(
+        os.getenv("CAPABILITY_IMAGE_PATH", str(_PROJECT_ROOT / "config-defaults" / "site_capabilities.yaml"))
+    )
+    return volume, image
+
+
+def _is_valid_book_version(raw: str) -> bool:
+    """`YYYYMMDD.N` 且日期真实存在、N≥1（非法值只标注，不影响服务可用性）。"""
+    match = _BOOK_VERSION_RE.match(raw.strip())
+    if not match:
+        return False
+    try:
+        date(int(match.group(1)[:4]), int(match.group(1)[4:6]), int(match.group(1)[6:]))
+    except ValueError:
+        # i18n-allow: 内部运维日志；非法日期只标注 valid=false，不抛给健康检查
+        logger.warning("能力书 book_version 日期非法: %s", raw)
+        return False
+    return int(match.group(2)) >= 1
+
+
+def _read_book_version(path: Path) -> tuple[bool, object]:
+    """读取能力书顶层 `book_version`：返回 (文件可解析为映射, 原始值)。"""
+    try:
+        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return False, None
+    if not isinstance(payload, dict):
+        return False, None
+    return True, payload.get("book_version")
+
+
+def _check_capability_book() -> dict:
+    """读能力书版本（卷优先、镜像回退；只读；任何异常都不抛给健康检查调用方）。"""
+    volume, image = _capability_book_paths()
+    for source, path in (("volume", volume), ("image", image)):
+        if not path.is_file():
+            continue
+        parsed, raw = _read_book_version(path)
+        if not parsed:
+            continue  # 文件在但无法解析：尝试下一来源，不因坏文件让健康检查 500
+        if isinstance(raw, str):
+            return {"version": raw, "source": source, "valid": _is_valid_book_version(raw)}
+        return {"version": None, "source": source, "valid": False}
+    # 两处都不可解析：仍如实标注「找到了哪个来源的文件」，不误报 none
+    for source, path in (("volume", volume), ("image", image)):
+        if path.is_file():
+            return {"version": None, "source": source, "valid": False}
+    return {"version": None, "source": "none", "valid": False}
+
+
 class HealthServices(BaseModel):
     """兼容旧字段：数据库、监控服务、解析器可用性。"""
 
@@ -148,6 +210,19 @@ class HealthDatabase(BaseModel):
     write: bool
 
 
+class HealthCapabilityBook(BaseModel):
+    """能力书只读字段：文件版本与来源（不写库、不阻塞健康检查）。
+
+    `source`：`volume`（挂载卷 `/app/config/`）、`image`（镜像 defaults
+    `/app/config-defaults/`）、`none`（两处都没有）。`version` 为原始
+    `book_version` 字符串（缺失/非字符串为 null）；`valid` 标注格式/日期是否合法。
+    """
+
+    version: str | None = None
+    source: str = "none"
+    valid: bool = False
+
+
 class HealthChecks(BaseModel):
     """真实健康指标集合。"""
 
@@ -165,13 +240,16 @@ class HealthCheckResponse(BaseModel):
     schema_version: int
     services: HealthServices
     checks: HealthChecks
+    capability_book: HealthCapabilityBook
 
 
 @router.get("/api/health", response_model=HealthCheckResponse)
 def health_check(request: Request):
-    """健康检查：数据库读写、磁盘余量、调度器心跳。
+    """健康检查：数据库读写、磁盘余量、调度器心跳、能力书版本/来源（只读）。
 
     状态码：200=ok，207=degraded（磁盘/心跳异常但服务可用），500=down（数据库不可读写）。
+    能力书字段（v0.272.0）：`{"version": str|null, "source": "volume"|"image"|"none", "valid": bool}`，
+    读卷优先、卷无则镜像；版本非法如实标注，读取失败不阻塞健康检查。
     """
     from ..manager import get_manager
 
@@ -193,6 +271,12 @@ def health_check(request: Request):
     schema_version = _get_schema_version(mgr)
     disk = _check_disk(mgr)
     scheduler = _check_scheduler(mgr)
+    try:
+        capability_book = _check_capability_book()
+    except Exception:  # noqa: BLE001 - 健康检查不因只读附加字段失败而整体 500
+        # i18n-allow: 内部运维日志
+        logger.warning("健康检查: 能力书版本读取失败", exc_info=True)
+        capability_book = {"version": None, "source": "none", "valid": False}
 
     services = {
         "database": db_read,
@@ -217,5 +301,6 @@ def health_check(request: Request):
             "schema_version": schema_version,
             "services": services,
             "checks": {"disk": disk, "scheduler": scheduler, "database_rw": {"read": db_read, "write": db_write}},
+            "capability_book": capability_book,
         },
     )
