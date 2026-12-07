@@ -57,16 +57,17 @@
 
 ### 验证
 
-- 新增/更新测试：`tests/test_bootstrap_capabilities.py`（31 例：版本解析/播种/唯一 fail-fast/
+- 新增/更新测试：`tests/test_bootstrap_capabilities.py`（29 例：版本解析/播种/唯一 fail-fast/
   备份覆盖/冲突与非法继续/旧卷/实测只补不覆盖/CLI）、
-  `tests/test_convert_capability_measurements.py`（26 例：判定/ok=false/时间戳推导/inferred/
+  `tests/test_convert_capability_measurements.py`（23 例：判定/ok=false/时间戳推导/inferred/
   mtime 禁用/幂等/退出码）、`tests/test_api_maintenance_upload.py`（23 例：admin+CSRF/白名单/
   路径穿越/结构校验/幂等/409/审计/413）、`tests/test_api_health_cache_endpoints.py`（+6 例
   能力书字段）；并更新 `test_capability_measurement.py` / `test_capability_book_apply.py` /
   `test_capability_book_writer.py` / `test_check_site_capabilities.py` /
   `test_check_adapter_capability_doc.py` 到新契约。
-- 相关测试：能力书/测量/写层/apply/校验器/upload/health 共 **248 passed**（本批文件），全量回归见
-  lane 报告。
+- 相关测试：能力书/测量/写层/apply/校验器/upload/health/entrypoint 契约共 **251 passed**
+  （本批文件，1 分钟）；CI 口径后端全量 **9087 passed / 23 skipped / 0 failed**
+  （18m54s，含 `-n auto --timeout=60` 与 CI 相同 ignore 集）。
 - 门禁：G-010（新模块 ≤400；`check_site_capabilities.py` 拆分出
   `scripts/site_capability_measurement_check.py` 后回到 ≤400；`capability_book_apply` 442 /
   `capability_measurement` 405 按棘轮基线登记）、G-013、G-031、G-048、G-052、G-059、G-060、

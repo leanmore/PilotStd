@@ -25,7 +25,8 @@
 > 413、审计行）。并更新 6 个既有测试文件到 a/b 测量字段与新时间契约
 > （`test_capability_measurement` / `test_capability_book_apply` / `test_capability_book_writer` /
 > `test_check_site_capabilities` / `test_check_adapter_capability_doc` /
-> `test_api_health_cache_endpoints`）；本批相关套件 **248 passed**。
+> `test_api_health_cache_endpoints`）；本批相关套件 **251 passed**（CI 口径后端全量
+> **9087 passed / 23 skipped / 0 failed**，18m54s）。
 
 > **2026-12-06 增量（能力书回写 P0，v0.271.0）**：新增 **4 个测试文件 / 94 例**——
 > `tests/test_capability_book_apply.py`（31 例：文件型维护 op 注册/不注册 lifespan、dry-run
