@@ -4,8 +4,8 @@
 |------|-----|
 | 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
-| 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、离线薄壳 `scripts/ops/data_reconcile_repair.py` |
-| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`） |
+| 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、`docker/api/maintenance_upload.py`（`/api/maintenance/uploads/{run_id}`）、离线薄壳 `scripts/ops/data_reconcile_repair.py` |
+| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口） |
 
 > **为什么存在**：0.234 的离线修复脚本只能在容器内执行（`python scripts/ops/data_reconcile_repair.py`）。
 > 运维方没有 NAS 的 Docker/SSH 通道时**无法 apply**，而生产已确认有 93 项可修漂移
@@ -163,58 +163,100 @@
 **契约字段**：`op_id=capability_book_apply`、`mutates_db=false`（写文件）、
 `backup_required=false`（**文件型 op 不触发 DB 备份**；op 内做 YAML 文件备份）、
 `dry_run_supported=true`、`risk_level=medium`、`timeout_seconds=300`、
-`categories=("measurement_round1","measurement_round2","measurement_aggregate")`。
+`categories=("measurement_a","measurement_b","measurement_aggregate")`。
 
-**输入契约（`rounds`）**：`rounds=[id1, id2]` = 两个实测 JSON 标识，限定
-`<data_dir>/capability_measurements/<run_id>.json`（`<data_dir>` = 数据卷，Docker 为 `/app/data`；
-**不放 `config/`**：config 是权威配置/人工可改，实测 JSON 是运行时数据）。文件结构/时间字段/
-两轮顺序与 ≥6h 间隔校验见 `pilotstd/monitor/capability_measurement.py` 模块文档与
-`docs/ops/capability-measurements.md`；仓库不提交生产原始数据。
+**输入契约（`rounds`）**：`rounds=[id1, id2]` = 两个实测 JSON 标识（`rounds[0]` 为较早一轮，
+按 `finished_at` 校验顺序与 ≥6h 间隔），读取时**卷优先、镜像回退**：数据卷
+`<data_dir>/capability_measurements/<run_id>.json`（Docker `/app/data/...`）优先；卷无该文件时
+用镜像内置 `pilotstd/data/capability_measurements/<run_id>.json`（Docker `/app/pilotstd/data/...`）；
+两处同名但 hash 不同 → 422 `measurement_conflict`（报两个路径，不猜）。文件结构/时间戳契约/
+轮次先后见 `pilotstd/monitor/capability_measurement.py` 模块文档与
+`docs/ops/capability-measurements.md`。
 
 **聚合规则（唯一实现 `aggregate_status`）**：两轮都 exact → exact/稳定；一 exact 一 semi
 （或都 semi）→ semi/不稳定；任一 miss → miss/不稳定；任一轮缺失该站 → **不写该站**。
-写回只动 `status.*`：`measurement_status=measured`、`measured_at`（较晚一轮）、
-`sample_size`、`measurement_round1/2`（原始计数 + `source=run_id`）、
+写回只动 `status.*`：`measurement_status=measured`、`measured_at`（**较晚一轮**）、
+`sample_size`、`measurement_a`/`measurement_b`（每块带 `run_id`/`started_at`/`finished_at`/
+`inferred` + 计数 + 样本量/实测日期；**a=较早、b=较晚，按 `finished_at` 而非字段名排序**）、
 `measurement_aggregate={status, unstable}`；**不改**路由字段（含 `historical_hit_rate`）
-与站点集，round1/round2 原始值保留。
+与站点集。
 
 **dry-run**：只读（不写 YAML/实测文件、不 touch mtime、不写审计），返回
 `plan_hash`/`plan_token`/`expires_in_seconds`/`sites_changed`/`sites_unchanged`/`unstable`/
 `missing`/`unknown`/`diff`（按站点/字段 before-after）；令牌 `counts` 内绑定 `rounds`，
 apply 据此重算同一计划（否则 409 `plan_stale`）。API 请求体：
-`{"rounds": ["<round1>", "<round2>"]}`（可选 body；DB op 忽略）。
+`{"rounds": ["<较早一轮>", "<较晚一轮>"]}`（可选 body；DB op 忽略；聚合内部按 `finished_at`
+排序，输出 `measurement_a`=较早、`measurement_b`=较晚）。
 
 **apply（op 内，全有或全无）**：
 
 1. 校验令牌存在/归属/TTL（框架 `_peek_token`）→ 单飞锁（框架 `_acquire_op_lock`）→
    消费令牌（一次性）→ 重算计划比对 `plan_hash`（不一致 409 `plan_stale`）；
-2. 计划为空 → `already_clean=true`（不备份、不写盘、不 reload）；
+2. 计划为空 → `already_clean=true`（不备份、不写盘、不 reload，**也不 bump 版本**）；
 3. **文件备份** `site_capabilities.yaml.bak.<YYYYMMDDHHMMSS>`（同秒冲突追加 `-N`，
    `copy2` 逐字节）；
-4. ruamel round-trip 写 `.tmp`（保注释/顺序/行尾，头标记
+4. 计算并写入顶层 `book_version = max(当前, 镜像)+1`（v0.272.0）：`max` 按
+   `(YYYYMMDD, N)` 比较；同日 N 递增、跨日重置 N=1；镜像取
+   `/app/config-defaults/site_capabilities.yaml`（`CAPABILITY_IMAGE_PATH` 可覆盖），取不到 →
+   退回「当前+1」，两者都无 → 当日 `.1`；保证回写后版本 **> 镜像版本**，重启 bootstrap 不覆盖；
+5. ruamel round-trip 写 `.tmp`（保注释/顺序/行尾/双引号，头标记
    `# 由 capability_book_apply 生成，勿手改` 幂等）→ `os.replace` 原子替换；
-5. **强制热加载** `reload_routing_service(path, force=True)`（失败 → 恢复 `.bak` →
+6. **强制热加载** `reload_routing_service(path, force=True)`（失败 → 恢复 `.bak` →
    回滚 reload → 500 `reload_failed`）；
-6. 域审计 `CAPABILITY_BOOK_APPLY`（detail 只含 `plan_hash`/`sites_changed`/`unstable`/
-   `rounds`/`backup_path`/`reloaded`/`duration_ms`/`from_ip`）；
-7. 返回 `{applied, already_clean, applied_rows, backup_path, audit_id, reloaded, plan_hash,
-   before, after, duration_ms}`（API 响应模型新增对应字段）。
+7. 域审计 `CAPABILITY_BOOK_APPLY`（detail 只含 `plan_hash`/`sites_changed`/`unstable`/
+   `rounds`/`backup_path`/`reloaded`/`book_version_before`/`book_version_after`/
+   `duration_ms`/`from_ip`）；
+8. 返回 `{applied, already_clean, applied_rows, backup_path, audit_id, reloaded, plan_hash,
+   before, after, duration_ms, book_version_before, book_version_after}`（API 响应模型保留既有
+   字段，新增版本字段供 op 层/测试断言）。
 
-**失败与回滚**：写盘前备份；写盘/热加载任一步失败自动用 `.bak` 原子恢复并返回 5xx，
-同时写 `CAPABILITY_BOOK_APPLY_FAILED` 审计；文件回滚失败升级为 500
+**失败与回滚**：写盘前备份；写盘/热加载任一步失败自动用 `.bak` 原子恢复（含版本号回滚）并
+返回 5xx，同时写 `CAPABILITY_BOOK_APPLY_FAILED` 审计；文件回滚失败升级为 500
 `backup_restore_failed`（不静默）。人工回滚 = 用响应 `backup_path` 覆盖能力书；查询引擎
 `get_routing_service()` 下次调用按 mtime 自动重载（无需重启容器）。
 
 **错误码（文件型 op 增量）**：422 `rounds_required` / `rounds_invalid` /
 `rounds_order_invalid` / `rounds_interval_too_short` / `measurement_missing` /
-`measurement_invalid`；500 `yaml_writer_unavailable` / `yaml_read_failed` /
+`measurement_invalid` / `measurement_conflict`（卷/镜像同名 hash 不同）；
+500 `yaml_writer_unavailable` / `yaml_read_failed` /
 `yaml_write_failed` / `backup_failed` / `backup_restore_failed` / `reload_failed` /
 `config_unavailable` / `site_not_found`；409 语义与框架一致（`plan_token_*` /
 `plan_stale` / `op_locked`）。
 
-**测试**：`tests/test_capability_book_apply.py`（注册/dry-run/apply/失败回滚/API）、
-`tests/test_capability_book_writer.py`（24 站点 round-trip/原子写/备份恢复）、
-`tests/test_capability_measurement.py`（聚合 6 组合/输入契约）。
+**测试**：`tests/test_capability_book_apply.py`（注册/dry-run/apply/失败回滚/版本回写/API）、
+`tests/test_capability_book_writer.py`（24 站点 round-trip/原子写/备份恢复/顶层版本写入）、
+`tests/test_capability_measurement.py`（聚合 6 组合/时间戳契约/双源读取）。
+
+### v0.272.0：能力书版本号 + 测量 JSON 随镜像 + upload（配置与数据进生产）
+
+**能力书启动比对**（`docker/bootstrap_capabilities.py`，纯 PyYAML/stdlib，entrypoint 在
+DB 初始化前以 root 调用）：
+
+| 场景 | 行为 |
+|---|---|
+| 卷缺失 + 镜像合法 | 建目录/播种/日志（`seeded`） |
+| 卷缺失 + 镜像非法 | **拒绝启动**（唯一 fail-fast，exit 1） |
+| 镜像 `book_version` > 卷 | 备份 `<yaml>.bak.<YYYYMMDDHHMMSS>` → 覆盖 → 日志 `old -> new`（`updated`） |
+| 镜像 <= 卷（含旧卷无版本按 0） | 不动（旧卷无版本会被合法镜像覆盖） |
+| 同版本但内容 sha256 不同 | ERROR 日志，继续用卷（`kept`） |
+| 任一侧 `book_version` 非法 | ERROR 日志，继续用卷（`kept`） |
+
+播种/IO 失败只记 ERROR 继续启动（不扩大到唯一 fail-fast 条件）。`/api/health` 新增只读
+`capability_book: {version, source(volume|image|none), valid}`（卷优先、镜像回退，不写库、
+不阻塞健康检查）。
+
+**实测 JSON 随镜像 + 双源读取**：镜像内置
+`pilotstd/data/capability_measurements/*.json`（`COPY pilotstd/` 覆盖）；启动时**只补不覆盖**
+播种到 `<data_dir>/capability_measurements/`（同名同 hash 跳过、不同 hash ERROR 保留卷）。
+读取顺序：卷 → 镜像；两处同名 hash 不同 → `measurement_conflict`。仓库提交的是**转换后的
+程序契约 JSON**（由 `scripts/ops/convert_capability_measurements.py` 从 DSH raw 生成，raw 不入库）。
+
+**上传接口** `POST /api/maintenance/uploads/{run_id}`：admin + CSRF；`run_id` 白名单
+`[A-Za-z0-9._-]`（拒绝 `..`/路径分隔符）；body 为单轮 measurement JSON（若带 `run_id`
+必须与路径一致），复用 `capability_measurement.load_round_from_bytes` 结构校验；同名同 hash →
+幂等成功（`duplicate=true`，不重写）；同名不同 hash → **409 `measurement_exists`**（不覆盖证据）；
+同目录 `.tmp` + `os.replace` 原子写 `<data_dir>/capability_measurements/<run_id>.json`；
+审计 `CAPABILITY_MEASUREMENT_UPLOAD`。**不新增表/迁移**。
 
 ## 二、安全包络（6 层）
 
@@ -400,6 +442,8 @@ DB op 契约不变）。
 ## 九、相关文档
 
 - 运行手册：`docs/ops/2026-11-30-maintenance-ops-runbook.md`
+- 实测文件契约（时间戳/双源/上传）：`docs/ops/capability-measurements.md`
+- 能力书版本/边界：`docs/onboarding/08-known-boundaries.md`（能力书版本与测量双源小节）
 - 0.234 修复语义与生产取证：`docs/ops/2026-11-30-data-integrity-remediation.md`
 - 周巡检（只报告侧）：`docs/architecture/modules/monitor.md`
 - 门禁登记：`docs/governance/gates.md`（v2.67）

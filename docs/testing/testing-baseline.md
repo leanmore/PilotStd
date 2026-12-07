@@ -15,6 +15,18 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-07 增量（配置与数据进生产，v0.272.0）**：新增 **3 个测试文件 / 75 例**——
+> `tests/test_bootstrap_capabilities.py`（29 例：book_version 解析、卷缺失播种、唯一 fail-fast、
+> 镜像更新备份+覆盖、镜像 ≤ 卷不动、同版本 hash 不同/版本非法 ERROR 继续用卷、旧卷无版本、
+> 实测 JSON 只补不覆盖/冲突保留卷、CLI）、`tests/test_convert_capability_measurements.py`
+> （23 例：exact/semi/miss/name 判定、ok=false 警告、时间戳 raw/artifact+elapsed 推导/inferred、
+> 禁用 mtime、结构校验、幂等/`--force`/退出码）、`tests/test_api_maintenance_upload.py`
+> （23 例：admin+CSRF、run_id 白名单/路径穿越、结构校验、同名同 hash 幂等、不同 hash 409、
+> 413、审计行）。并更新 6 个既有测试文件到 a/b 测量字段与新时间契约
+> （`test_capability_measurement` / `test_capability_book_apply` / `test_capability_book_writer` /
+> `test_check_site_capabilities` / `test_check_adapter_capability_doc` /
+> `test_api_health_cache_endpoints`）；本批相关套件 **248 passed**。
+
 > **2026-12-06 增量（能力书回写 P0，v0.271.0）**：新增 **4 个测试文件 / 94 例**——
 > `tests/test_capability_book_apply.py`（31 例：文件型维护 op 注册/不注册 lifespan、dry-run
 > 只读与 diff、apply 文件备份+域审计+热加载+任务历史、令牌一次性/伪造/计划漂移/单飞 409、

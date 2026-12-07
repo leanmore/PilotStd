@@ -24,7 +24,8 @@
     "disk": {"free_mb": 12345.6, "threshold_mb": 500.0, "ok": true},
     "scheduler": {"heartbeat_at": "2026-11-06T19:29:55+08:00", "age_seconds": 5.0, "ok": true},
     "database_rw": {"read": true, "write": true}
-  }
+  },
+  "capability_book": {"version": "20261207.1", "source": "volume", "valid": true}
 }
 ```
 
@@ -38,6 +39,7 @@
 | `checks.database_rw.write` | `CREATE TEMP TABLE` + INSERT + DELETE | 失败 → `down`/500（不触碰业务表） |
 | `services.monitor_service/parser` | 管理器初始化状态 | 仅展示，不改变状态码 |
 | `schema_version` | `Database.schema_version`（`_schema_version` 表） | 仅展示，用于确认迁移是否执行；读取失败时返回 0 |
+| `capability_book.version` | 能力书顶层 `book_version`（v0.272.0+） | 只读；**读卷优先、卷无则镜像**（`source=volume/image/none`）；`valid=false` 表示格式/日期非法（如实标注、不阻塞健康检查） |
 
 `timestamp` 为带时区偏移的 ISO 8601（由 `pilotstd.core.time_utils.iso_now()` 生成）。
 

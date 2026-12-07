@@ -1437,9 +1437,13 @@ remaining 都=9，而实际空名只从 12→9。
   旧手工路径在 P0 **标停用**：手工 `cp`（无备份/审计/回滚）与
   `scripts/backfill_capabilities.py`（只改 2 个 status 字段、PyYAML dump 丢注释）不再作为
   能力书更新方式；Win 便携包的能力书仍随发版携带。
-- **实测输入目录**：`<data>/capability_measurements/<run_id>.json`（数据卷，Docker `/app/data/`；
-  **不放 `config/`**：config 是权威配置/人工可改，实测 JSON 是运行时数据）；仓库只提交说明文档
-  与测试夹具，生产原始数据不入库。结构与两轮聚合规则见 `docs/ops/capability-measurements.md`。
+- **实测输入目录**：**卷优先、镜像回退**（v0.272.0）——数据卷
+  `<data>/capability_measurements/<run_id>.json`（Docker `/app/data/`；**不放 `config/`**）优先；
+  卷缺该文件时读镜像内置 `pilotstd/data/capability_measurements/<run_id>.json`
+  （Docker `/app/pilotstd/data/`）。两处同名 hash 不同 → 422 `measurement_conflict`（不猜）。
+  仓库提交**转换后的程序契约 JSON**（由 `scripts/ops/convert_capability_measurements.py`
+  从 DSH raw 生成，raw 不入库）；开机由 bootstrap 只补不覆盖地播种到数据卷。
+  结构与两轮聚合规则见 `docs/ops/capability-measurements.md`。
 - **热加载是进程内行为**：查询引擎 `RoutingService` 单例按 `(path, mtime_ns, size)` 失效重建，
   op apply 后**无需重启容器**即生效；但多副本/多 worker 部署时各进程有各自缓存（写回对其它
   进程在下次 stat 时生效）。聚合服务端与 Win 聚合工厂每次新建 `RoutingService`，天然读最新
@@ -1451,6 +1455,36 @@ remaining 都=9，而实际空名只从 12→9。
 - **注册与依赖边界**：文件型 op 只在 Docker `lifespan` 注册（不启动 lifespan 的测试/工具链
   仍看到原 3 个 op），注册失败只 `logger.error` 不阻断启动；`ruamel.yaml` 是 **Docker-only**
   依赖（`docker/requirements-docker.txt` 锁 `>=0.18,<0.19`），Win 继续 PyYAML 只读、不打包。
+
+## 能力书版本 / 启动覆盖 / 测量双源边界（2026-12-07，v0.272.0）
+
+- **`book_version` 是文件版本契约**：`config/site_capabilities.yaml` 顶层 `book_version: "YYYYMMDD.N"`
+  （N≥1，同日递增、跨日重置）；G-059 校验必填/格式/真实日期；G-060 生成文档同步显示。
+  **schema 仍 3.x**（字段名变化不改 schema 主版本）。
+- **启动覆盖策略（`docker/bootstrap_capabilities.py`）**：entrypoint 在 config 目录准备后、
+  DB 初始化前以 root 调用。镜像版本 > 卷 → 备份卷（`site_capabilities.yaml.bak.<YYYYMMDDHHMMSS>`）
+  → 覆盖 → 日志 `old -> new`；镜像 <= 卷 → 不动；同版本但内容 sha256 不同 / 任一侧版本非法
+  → **ERROR 日志，继续用卷**（不拒绝启动）；旧卷无版本按 0/旧处理（合法镜像会备份+覆盖）；
+  **唯一拒绝启动**的条件 = 「卷里没有能力书 + 镜像里也不合法」。播种/IO 失败只记 ERROR 继续启动。
+- **回写不会回退**：`capability_book_apply` apply 成功时把顶层版本写为
+  `max(当前, 镜像)+1`（同日 N 递增/跨日 .1；取不到镜像退回当前+1），因此回写后的卷版本
+  始终 > 镜像版本，重启 bootstrap 不会用旧镜像覆盖。apply 失败自动用 `.bak` 回滚（含版本号）。
+- **`/api/health` 只读字段**：`capability_book: {version, source(volume|image|none), valid}`
+  ——读卷优先、卷无则镜像；版本非法如实标注 `valid=false`；读取失败不阻塞健康检查。
+- **实测 JSON 随镜像 + 双源读取**：镜像 `pilotstd/data/capability_measurements/*.json`
+  （`COPY pilotstd/` 覆盖；仓库提交转换产物，DSH raw 不入库）；开机**只补不覆盖**播种到数据卷
+  （同名同 hash 跳过；不同 hash 记 ERROR 保留卷）；op 读取**卷优先、镜像回退**，同名 hash 不同
+  → `measurement_conflict`。上传走 `POST /api/maintenance/uploads/{run_id}`（admin+CSRF+审计，
+  同名同 hash 幂等、不同 hash 409，不覆盖既有证据）。
+- **时间戳不允许用 mtime**：程序契约 JSON 必带 `started_at`/`finished_at`（可带 `inferred`/
+  `timestamp_source`）；raw 无时间字段时用 artifact 文件名启动时间 + 各行 `elapsed_ms`
+  求和推导并标 `inferred=true`；本批两轮时间戳均为 inferred（来源见
+  `docs/ops/capability-measurements.md`）。
+- **测量字段名不再暗示先后**：`status.measurement_a`/`measurement_b` = 按 `finished_at` 排序的
+  较早/较晚两轮（每块带 `run_id`/`started_at`/`finished_at`/`inferred` + 计数）；旧字段
+  `measurement_round1/2` 已迁移并废弃（G-059 拒绝旧名）。
+- **Win 边界**：本批只做 Docker；`desktop/PilotStd.spec` 与 Win 打包**未改**，Win 能力书仍随
+  exe 发布（不参与启动比对/测量播种）。
 
 ## 手动触发任务历史边界（2026-12-05，v0.267.0）
 
@@ -1580,23 +1614,28 @@ remaining 都=9，而实际空名只从 12→9。
   （14 例：真库 oracle 等价 + 硬阻断 `pilotstd`/`docker` import 的子进程仍 exit 0）。
 - 规则全文与例外审批：`docs/governance/gates.md`「门禁依赖边界（G-062 硬规则）」。
 
-## config/ 挂载卷边界（2026-12-06）
+## config/ 挂载卷边界（2026-12-06；2026-12-07 v0.272.0 更新）
 
-**发版部署不会更新 `./config` 下的任何文件**；能力书回填要生效，必须动 NAS 上的挂载卷。
-新版本只解决 Win 端（能力书打进 exe）；两者不能互相替代。
+**v0.272.0 起能力书不再「只缺失才播种」**：entrypoint 调
+`docker/bootstrap_capabilities.py` 按 `book_version` 比较镜像/卷——镜像更新则**备份后覆盖**
+卷（同版本 hash 不同/版本非法只记 ERROR 继续用卷）；其它 `./config` 文件仍**发版不更新**
+（`config.json`、`docker_creds.json` 等只在卷里有）。Win 能力书仍随 exe，两者不能互相替代。
 
 - `./config:/app/config` 是挂载卷（`docker-compose.yml`），镜像内 `config/` 被宿主目录遮蔽；
-- entrypoint 只在文件缺失时播种（`docker/entrypoint.sh`：`[ ! -f /app/config/site_capabilities.yaml ]`，
-  注释“不覆盖用户已修改的”），已有文件永不更新；
-- 镜像只放 defaults（`docker/Dockerfile`：`COPY config/site_capabilities.yaml /app/config-defaults/`），
-  只服务全新部署；
+- 能力书：卷缺失 + 镜像合法 → 播种；镜像 `book_version` 更新 → 备份
+  `<yaml>.bak.<YYYYMMDDHHMMSS>` 后覆盖；镜像 <= 卷 → 不动；同版本 hash 不同 / 版本非法 →
+  ERROR 继续用卷；**只有「卷缺失 + 镜像也不合法」才拒绝启动**（详见上一节 v0.272.0 边界）；
+- 镜像 defaults 仍由 `docker/Dockerfile` 的 `COPY config/site_capabilities.yaml
+  /app/config-defaults/site_capabilities.yaml` 提供（对比基线）；
 - 运行时读挂载路径：`aggregate_factory.py:39`、`router_v2.py:503` → `/app/config/site_capabilities.yaml`；
 - Win 读 `_MEIPASS`，exe 同级优先（`aggregate_factory._frozen_capabilities_candidates()`），
-  需换 exe 或用户手动放同级文件；
-- 影响 `config/` 下所有文件：`site_capabilities.yaml`（只作 defaults）、`config.json`（运行时配置，仅卷里有）、
-  `docker_creds.json`（凭证，仓库仅占位）——发版均不更新。
+  需换 exe 或用户手动放同级文件；Win 不参与启动比对/测量播种（本批只 Docker）；
+- 影响 `config/` 下其它文件：`config.json`（运行时配置，仅卷里有）、`docker_creds.json`
+  （凭证，仓库仅占位）——发版均不更新。
 
-**能力书回填生效流程**：两轮实测判据 → 聚合规则（保留 round1/round2，标 unstable）→ 生成 YAML →
-本地 G-059/G-060 校验 → 提交 PR → **备份 NAS 卷文件（记录 sha256 前后值）→ 覆盖 → 重启容器** →
-验证 `measurement_status/measured_at` 更新 + 抽样 2 条查询选站行为未变。回滚恢复 `.bak` + 重启即可，
-不需要回镜像；反过来说，发版但不同步 NAS 时生产不会生效（最常见误判）。
+**能力书回填生效流程**：两轮实测判据（时间戳 inferred 口径见 `docs/ops/capability-measurements.md`）
+→ 聚合规则（按 `finished_at` 写 `measurement_a/b` + aggregate，标 unstable）→ 生成 YAML →
+本地 G-059/G-060 校验 → 提交 PR → **备份 NAS 卷文件（记录 sha256 前后值）→ 覆盖 → 重启容器**
+（或直接走 upload + `capability_book_apply` 受控 op）→ 验证 `measurement_status/measured_at` +
+`/api/health` 的 `capability_book.version/source` + 抽样 2 条查询选站行为未变。回滚恢复 `.bak`
++ 重启即可，不需要回镜像；发版但卷未更新时生产不会生效（最常见误判）。
