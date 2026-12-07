@@ -38,7 +38,7 @@
 | # | 事项 | 谁 | 时机 | 怎么算完 |
 |---|---|---|---|---|
 | 13 | D-03 新失败样本 | DSH | 下一次真实下载失败出现后 48h 内 | 抽样有 `reason_code` |
-| 14 | T-02 自动管道阶段数据 | DSH | 下一次自动管道跑完 | `stage_metrics` 非空 |
+| 14 | T-02 自动管道阶段数据 | DSH | **已完成（历史取证）** | `pipeline_runs id=118` 的 `stage_metrics` 非空（scan/query/download/normalize 全阶段，2026-12-02 自动管道）；证据在总账创建前已存在，直接满足“stage_metrics 非空”，不再等下一次触发 |
 | 15 | cron↔cron 真重叠 | DSH | 自然出现时 | 贴两行历史；后到者 `skipped` |
 | 16 | 单飞锁多副本边界 | DSH | 一旦跑多副本 | 锁能跨进程 |
 
@@ -92,7 +92,8 @@
 | 10 | 完成 | 反代子路径 `X-Forwarded-Prefix`/`PILOTSTD_ROOT_PATH` + Web `VITE_BASE_PATH`；24 例 + 子路径构建 |
 | 11 | 完成 | `cqis_download`（DB50）真实下载 `DB50/T 950-2026` 218,475B/%PDF；24 例 + 引擎回归 |
 | 12 | 完成（说明保留） | 上述 H 节 |
-| 13-16 | 触发即做（未触发） | 触发条件与判据见 D 节；不造数据，出现即做并贴证 |
+| 13/15/16 | 触发即做（未触发） | 触发条件与判据见 D 节；不造数据，出现即做并贴证 |
+| 14 | 完成（历史取证） | `pipeline_runs id=118` 的 `stage_metrics` 非空（scan/query/download/normalize；2026-12-02 自动管道），见 D 节 |
 
 **集成验证（0.273.0 本地）**：`check_all.sh --fast --ci` exit 0；同一 integration worktree 全量非 GUI pytest
 **9462 passed / 23 skipped / 0 failed**（18m56s，线程超时；网络/GUI 按 CI 口径 ignore）；Web type-check/lint
