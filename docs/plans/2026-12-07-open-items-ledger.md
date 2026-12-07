@@ -98,7 +98,7 @@
 **集成验证（0.273.0 本地）**：`check_all.sh --fast --ci` exit 0；同一 integration worktree 全量非 GUI pytest
 **9462 passed / 23 skipped / 0 failed**（18m56s，线程超时；网络/GUI 按 CI 口径 ignore；最终代码改动后又复跑一次
 **9462 passed / 23 skipped / 0 failed**）；Web type-check/lint（0 error）/vitest **1475 passed**/build 成功；
-Win lane GUI **1350 passed**。生产未写、未 push、未部署。
+integration GUI **1350 passed**（11m04s）。生产未写、未 push、未部署。
 
 ## J. 触发项只读取证（2026-12-07）
 
