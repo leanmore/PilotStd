@@ -183,14 +183,14 @@ python scripts/ops/run_capability_measurement_round.py \
   两者都取不到 → `stale=age_days=null`（不可判定，不伪装成 false）；
 - **30 天依据**：能力书是路由事实源（反爬/命中率随时间漂移），月度未刷新「账本版本或测量证据」
   即告警；取「较旧者」= 任一侧陈旧都触发（保守口径）。改阈值只改上述常量并同批改本节。
-- **不改变 HTTP 状态码**（200/207/500 仍由 DB/磁盘/心跳决定），不写库、不新增表/迁移。
+- **告警信号**：`stale=true` 时 `/api/health` 返回 **207 / degraded**（Docker healthcheck 仍 <400，不重启；外部监控可据此告警）；正常 200；不写库、不新增表/迁移。
 - **通知事件：本批不新增（决定性关闭）**。依据：通知事件层由 `EventSpec` 白名单 + G-045
   （i18n/e2e/审计/术语四件套）强制，`D-45` 裁定「不新增、不重命名、不删除」事件；现有
   `system_health` 无通用"能力书陈旧"位（`data_reconcile_alert` 语义不覆盖）。替代：health
   字段可被外部监控轮询；**不得**在 health 读路径发事件（高频调用会刷屏）。
 - 触发验证：造 `book_version: "20200101.1"` 的临时能力书 →
   `tests/test_api_health_cache_endpoints.py::TestCapabilityBookStale` 断言 `stale=true`、
-  `age_days>30` 且状态码不变。
+  `age_days>30`，且旧版本触发 207/degraded。
 
 ## 能力书备份保留（最近 5 份，2026-12-07 起）
 

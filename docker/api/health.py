@@ -373,6 +373,10 @@ def health_check(request: Request):
         status, code = "down", 500
     elif not (disk["ok"] and scheduler["ok"]):
         status, code = "degraded", 207
+    elif capability_book.get("stale") is True:
+        # #2：能力书 30 天未更新是**可告警的运维降级**（字段之外再给监控一个状态码信号）；
+        # Docker healthcheck 只判 <400，207 不触发重启；外部监控可据此告警。
+        status, code = "degraded", 207
     else:
         status, code = "ok", 200
 

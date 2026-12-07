@@ -6,7 +6,7 @@
   显式 `--apply --confirm`→health 核对）；测量脚本 artifact 原生写 `started_at/finished_at`（P1 闭环），
   converter 优先原生、仅历史文件回退 filename+elapsed；默认只 dry-run，绝不静默 apply。
 - **能力书陈旧告警**：`/api/health.capability_book` 增只读 `measured_at/age_days/stale`（30 天；
-  取 `book_version` 与最新 `measured_at` 的较旧者；不可判定为 null；不改状态码）。
+  取 `book_version` 与最新 `measured_at` 的较旧者；不可判定为 null；`stale=true` 时 health 返回 207/degraded）。
 - **备份保留**：DB 与能力书 `.bak` 统一保留最近 5 份（第 6 个删最旧；迁移快照/未知文件不删）。
 - **后端未结**：#10 反代子路径（`X-Forwarded-Prefix`/`PILOTSTD_ROOT_PATH` + Web `VITE_BASE_PATH`，
   URL 前缀不拼容器路径）；#11 第 2 下载出口 `cqis_download`（重庆 DB50 地方标准 PDF，真实联网验证

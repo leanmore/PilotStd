@@ -1785,7 +1785,8 @@ location /pilotstd/ {
   （apply 响应模型不含版本前后值），不一致即链路失败。admin 凭证只读环境变量、不回显。
 - **陈旧告警边界**：`capability_book.measured_at/age_days/stale` 为**只读**标注，30 天阈值；
   参照取「`book_version` 日期」与「`status.measured_at` 最新日期」中**较旧者**；两者都缺 →
-  `stale=null`（不可判定）。**不改变状态码**、不写库。通知事件**本批不新增**（`D-45` + G-045
+  `stale=null`（不可判定）。`stale=true` 时 `/api/health` 返回 **207/degraded** 作为告警信号
+  （Docker healthcheck 仍 <400）；不写库。通知事件**本批不新增**（`D-45` + G-045
   四件套约束；health 高频调用不得发事件），外部监控轮询 health 字段即可。
 - **备份保留边界**：DB 定时/手动备份与能力书 `.bak` 统一**最近 5 份**（第 6 个出现时删 mtime
   最旧）。迁移快照 `pre_migration_*`、未知文件、`.tmp` **一律不删**；少于 6 份/目录缺失 →

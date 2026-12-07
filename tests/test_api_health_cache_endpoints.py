@@ -238,8 +238,8 @@ class TestCapabilityBookStale:
         result = self._read(tmp_path, monkeypatch, self._book(None, None))
         assert result["stale"] is None and result["age_days"] is None
 
-    def test_stale_field_does_not_change_status_code(self, tmp_path, monkeypatch) -> None:
-        """陈旧只读标注：health 状态码仍由 DB/磁盘/心跳决定（陈旧不降级、不 500）。"""
+    def test_stale_field_degrades_status_code(self, tmp_path, monkeypatch) -> None:
+        """陈旧告警：health 返回 207/degraded（Docker healthcheck 仍视为可用，外部监控可告警）。"""
         import json
         from unittest.mock import MagicMock
 
@@ -262,7 +262,8 @@ class TestCapabilityBookStale:
         monkeypatch.delenv("ENV", raising=False)
         response = health_check(_request("/api/health"))
         data = json.loads(response.body)
-        assert response.status_code == 200
+        assert response.status_code == 207
+        assert data["status"] == "degraded"
         assert data["capability_book"]["stale"] is True
 
 
