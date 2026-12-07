@@ -1,4 +1,26 @@
 # CHANGELOG
+## v0.273.0 (2026-12-07)
+
+### Added
+- **测量全链路**：`scripts/ops/run_capability_measurement_round.py`（raw/`--live`→转换→upload→dry-run→
+  显式 `--apply --confirm`→health 核对）；测量脚本 artifact 原生写 `started_at/finished_at`（P1 闭环），
+  converter 优先原生、仅历史文件回退 filename+elapsed；默认只 dry-run，绝不静默 apply。
+- **能力书陈旧告警**：`/api/health.capability_book` 增只读 `measured_at/age_days/stale`（30 天；
+  取 `book_version` 与最新 `measured_at` 的较旧者；不可判定为 null；不改状态码）。
+- **备份保留**：DB 与能力书 `.bak` 统一保留最近 5 份（第 6 个删最旧；迁移快照/未知文件不删）。
+- **后端未结**：#10 反代子路径（`X-Forwarded-Prefix`/`PILOTSTD_ROOT_PATH` + Web `VITE_BASE_PATH`，
+  URL 前缀不拼容器路径）；#11 第 2 下载出口 `cqis_download`（重庆 DB50 地方标准 PDF，真实联网验证
+  `DB50/T 950-2026` 218,475B/%PDF）；#4 只读取证 GB/T 713.7-2023 在盘、未入 `file_index`。
+- **Win 未结**：#5/#8 主题令牌生成器扩展 legacy 回滚校验（G-058）、四主题逐键=Web 令牌、布局尺寸走
+  生成 TOKENS；#6 路由日志写数据目录（只读 U 盘回退 %APPDATA%）；#7 Win 能力书版本比对与 Docker
+  同规则；#9 文件监听落盘自动归档（复用 `archive_standards`，逐条 reason）。
+
+### Changed
+- **未结事项总账**：`docs/plans/2026-12-07-open-items-ledger.md` 记录 16 项“谁/何时/怎么算完”，
+  补充 P1 时间戳、备份范围、自动写回审批档等遗漏；#12 用户拍板“只清安全子集”，
+  `pending_resolve_local` dry-run 实测 421 条可清 **0** 条（分解 92/239/4/77/9），按说明保留理由结案。
+- 文档 08/27/架构模块/门禁版本历史同批；无 DB schema/迁移；`desktop/PilotStd.spec` 打包结构未改。
+
 ## v0.272.0 (2026-12-07)
 
 ### Added

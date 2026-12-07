@@ -64,7 +64,7 @@
   →转换→upload→dry-run→显式 apply→health 核对）。审批三档写死：默认只 dry-run；
   `--apply` 缺 `--confirm` → exit 2；`--apply --confirm` 才复用 op 的 `plan_token`。admin 凭证只从
   `PILOTSTD_ADMIN_USER`/`PILOTSTD_ADMIN_PASSWORD` 读取且不回显；apply 后以
-  `/api/health.capability_book.version` **变化**为写回证据（apply 响应模型不含版本前后值）。
+  `/api/health（capability_book.version）` **变化**为写回证据（apply 响应模型不含版本前后值）。
   受控测试用临时 FastAPI 应用 + 临时能力书/数据卷/产物目录，覆盖 no-change / changes /
   upload conflict / apply 后 `book_version` 递增且 health 可查 / 凭证不出现在输出。
 - **#2 能力书 30 天陈旧告警**：`docker/api/health.py` 的 `capability_book` 增只读

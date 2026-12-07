@@ -1781,7 +1781,7 @@ location /pilotstd/ {
   （`inferred=false`），仅历史 artifact 走「文件名 + elapsed_ms」推导。**禁止**用文件 mtime。
 - **全链路 runner 边界**：`scripts/ops/run_capability_measurement_round.py` 默认**只 dry-run、
   绝不 apply**；`--apply` 不带 `--confirm` → exit 2（人工确认档）；`--apply --confirm` 才复用
-  op 的一次性 `plan_token`。写回后的唯一证据是 `GET /api/health.capability_book.version` 变化
+  op 的一次性 `plan_token`。写回后的唯一证据是 `GET /api/health（capability_book.version）` 变化
   （apply 响应模型不含版本前后值），不一致即链路失败。admin 凭证只读环境变量、不回显。
 - **陈旧告警边界**：`capability_book.measured_at/age_days/stale` 为**只读**标注，30 天阈值；
   参照取「`book_version` 日期」与「`status.measured_at` 最新日期」中**较旧者**；两者都缺 →
