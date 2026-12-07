@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -21,7 +21,10 @@ from pilotstd.monitor import capability_measurement as measurement
 def _use_data_dir(tmp_path, monkeypatch):
     data = tmp_path / "data"
     data.mkdir()
+    image = tmp_path / "image"
+    image.mkdir()
     monkeypatch.setattr(measurement, "get_data_dir", lambda: str(data))
+    monkeypatch.setattr(measurement, "image_measurements_dir", lambda: image)
 
 
 def _config(tmp_path: Path) -> Path:
@@ -107,23 +110,45 @@ class TestAggregateRounds:
         assert target["measurement_status"] == "measured"
         assert target["measured_at"] == "2026-12-06"
         assert target["sample_size"] == 9
-        assert target["measurement_round1"] == {
+        assert target["measurement_a"] == {
+            "run_id": "r1",
+            "started_at": None,
+            "finished_at": "2026-12-05T06:00:00+00:00",
+            "inferred": False,
             "exact": 3,
             "semi": 0,
             "miss": 0,
             "name_hit": 1,
             "name_miss": 0,
-            "source": "r1",
+            "sample_size": 8,
+            "measured_at": "2026-12-05",
         }
-        assert target["measurement_round2"] == {
+        assert target["measurement_b"] == {
+            "run_id": "r2",
+            "started_at": None,
+            "finished_at": "2026-12-06T07:00:00+00:00",
+            "inferred": False,
             "exact": 2,
             "semi": 1,
             "miss": 0,
             "name_hit": 0,
             "name_miss": 0,
-            "source": "r2",
+            "sample_size": 9,
+            "measured_at": "2026-12-06",
         }
         assert target["measurement_aggregate"] == {"status": "semi", "unstable": True}
+
+    def test_labels_follow_time_not_argument_order(self, tmp_path: Path) -> None:
+        """a/b 由 finished_at 决定：即使参数顺序反了，较早一轮也写 measurement_a。"""
+        config = _config(tmp_path)
+        _write_round(config, "early", _round("early", "2026-12-05T06:00:00+00:00", {"alpha": _counts(3)}))
+        _write_round(config, "late", _round("late", "2026-12-06T07:00:00+00:00", {"alpha": _counts(1, semi=2)}))
+        target = measurement.aggregate_rounds(
+            measurement.load_round(str(config), "late"), measurement.load_round(str(config), "early")
+        ).targets["alpha"]
+        assert target["measurement_a"]["run_id"] == "early"
+        assert target["measurement_b"]["run_id"] == "late"
+        assert target["measured_at"] == "2026-12-06"
 
     def test_sample_size_falls_back_to_counts(self, tmp_path: Path) -> None:
         config = _config(tmp_path)
@@ -220,20 +245,135 @@ class TestRoundIdentifiers:
 
 
 class TestTimestampSources:
+    def test_explicit_timestamps_pass_through(self, tmp_path: Path) -> None:
+        config = _config(tmp_path)
+        _write_round(
+            config,
+            "explicit",
+            {
+                "run_id": "explicit",
+                "started_at": "2026-12-06T09:30:41+08:00",
+                "finished_at": "2026-12-06T09:33:33.688000+08:00",
+                "inferred": False,
+                "timestamp_source": "raw",
+                "sites": {},
+            },
+        )
+        loaded = measurement.load_round(str(config), "explicit")
+        assert loaded.started_at == datetime(2026, 12, 6, 9, 30, 41, tzinfo=timezone(timedelta(hours=8)))
+        assert loaded.finished_at == datetime(
+            2026, 12, 6, 9, 33, 33, 688000, tzinfo=timezone(timedelta(hours=8))
+        )
+        assert loaded.inferred is False
+        assert loaded.timestamp_source == "raw"
+
     def test_generated_at_fallback(self, tmp_path: Path) -> None:
         config = _config(tmp_path)
         _write_round(config, "gen", {"generated_at": "2026-12-05T01:02:03Z", "sites": {}})
         loaded = measurement.load_round(str(config), "gen")
         assert loaded.finished_at == datetime(2026, 12, 5, 1, 2, 3, tzinfo=timezone.utc)
+        assert loaded.inferred is True, "缺显式时间字段时按推导处理"
 
     def test_filename_timestamp_fallback(self, tmp_path: Path) -> None:
         config = _config(tmp_path)
         _write_round(config, "adapter_capability_full_r2_20261206-093041", {"sites": {}})
         loaded = measurement.load_round(str(config), "adapter_capability_full_r2_20261206-093041")
         assert loaded.finished_at == datetime(2026, 12, 6, 9, 30, 41, tzinfo=timezone.utc)
+        assert loaded.inferred is True
 
     def test_filename_date_fallback(self, tmp_path: Path) -> None:
         config = _config(tmp_path)
         _write_round(config, "report-2026-12-05", {"sites": {}})
         loaded = measurement.load_round(str(config), "report-2026-12-05")
         assert loaded.finished_at.date().isoformat() == "2026-12-05"
+
+
+class TestDualSource:
+    """v0.272.0：卷优先、镜像回退；同名 hash 冲突不猜。"""
+
+    def _write_image(self, identifier: str, payload: dict) -> Path:
+        image = measurement.image_measurements_dir()
+        image.mkdir(parents=True, exist_ok=True)
+        path = image / f"{identifier}.json"
+        path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def test_image_only_is_used(self, tmp_path: Path) -> None:
+        config = _config(tmp_path)
+        _measurements_dir(config)
+        self._write_image("img-run", _round("img-run", "2026-12-07T00:00:00+08:00", {"a": _counts(1)}))
+        loaded = measurement.load_round(str(config), "img-run")
+        assert loaded.run_id == "img-run"
+        assert loaded.sites["a"]["exact"] == 1
+
+    def test_volume_wins_when_both_same(self, tmp_path: Path) -> None:
+        config = _config(tmp_path)
+        payload = _round("both", "2026-12-07T00:00:00+08:00", {"a": _counts(2)})
+        volume_path = _write_round(config, "both", payload)
+        image_path = self._write_image("both", payload)
+        loaded = measurement.load_round(str(config), "both")
+        assert loaded.path == str(volume_path)
+        assert image_path.is_file()
+
+    def test_hash_conflict_reports_both_paths(self, tmp_path: Path) -> None:
+        config = _config(tmp_path)
+        volume_path = _write_round(
+            config, "conflict", _round("conflict", "2026-12-07T00:00:00+08:00", {"a": _counts(1)})
+        )
+        image_path = self._write_image(
+            "conflict", _round("conflict", "2026-12-07T00:00:00+08:00", {"a": _counts(2)})
+        )
+        with pytest.raises(measurement.MeasurementError) as exc:
+            measurement.load_round(str(config), "conflict")
+        assert exc.value.code == "measurement_conflict"
+        assert str(volume_path) in exc.value.detail
+        assert str(image_path) in exc.value.detail
+
+    def test_missing_in_both_dirs(self, tmp_path: Path) -> None:
+        config = _config(tmp_path)
+        _measurements_dir(config)
+        with pytest.raises(measurement.MeasurementError) as exc:
+            measurement.load_round(str(config), "absent")
+        assert exc.value.code == "measurement_missing"
+
+    def test_identifier_escape_rejected(self, tmp_path: Path) -> None:
+        config = _config(tmp_path)
+        for identifier in ("../x", "a/b", "a\\b", "..", "a..b"):
+            with pytest.raises(measurement.MeasurementError) as exc:
+                measurement.load_round(str(config), identifier)
+            assert exc.value.code == "rounds_invalid"
+
+
+class TestPayloadValidation:
+    """上传接口复用同一套结构校验（内存 payload，不读文件）。"""
+
+    def test_payload_normalized(self) -> None:
+        loaded = measurement.load_round_from_payload(
+            {
+                "run_id": "upload-run",
+                "finished_at": "2026-12-07T12:00:00+08:00",
+                "sites": {"a": {"exact": 3, "semi": 0, "miss": 0, "name_hit": 1, "name_miss": 0}},
+            },
+            "upload-run",
+        )
+        assert loaded.run_id == "upload-run"
+        assert loaded.sites["a"]["exact"] == 3
+        assert loaded.sites["a"]["name_hit"] == 1
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"finished_at": "2026-12-07T00:00:00+00:00", "sites": {"a": {"exact": -1, "semi": 0, "miss": 0}}},
+            {"finished_at": "bad", "sites": {}},
+            {"sites": {}},
+            [],
+        ],
+    )
+    def test_invalid_payload_rejected(self, payload) -> None:
+        with pytest.raises(measurement.MeasurementError):
+            measurement.load_round_from_payload(payload, "bad")
+
+    def test_bytes_parse_error(self) -> None:
+        with pytest.raises(measurement.MeasurementError) as exc:
+            measurement.load_round_from_bytes(b"{not json", "bad")
+        assert exc.value.code == "measurement_invalid"

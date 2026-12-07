@@ -17,16 +17,19 @@ apply 路径以「写库 + `Database.backup()`」为前提（`mutates_db=False` 
   `capability_measurement.py`；
 - **聚合**：两轮都 exact → exact/稳定；一 exact 一 semi（或都 semi）→ semi/不稳定；
   任一 miss → miss/不稳定；任一缺失该站 → **不写该站**；只写 `status.*` 测量字段
-  （`measurement_status`/`measured_at`/`sample_size`/`measurement_round1`/`2`/`aggregate`），
-  **不改**路由字段与站点集，保留 round1/round2 原始值；
+  （`measurement_status`/`measured_at`/`sample_size`/`measurement_a`/`measurement_b`/`aggregate`），
+  **不改**路由字段与站点集，保留 a/b 原始块（run_id/started_at/finished_at/inferred/计数等）；
 - **dry-run**：只读（不写盘、不 touch mtime、不写审计），返回 `plan_hash`/`plan_token`/
   `expires_in_seconds`/`sites_changed`/`sites_unchanged`/`unstable`/`diff`（按站点/字段
   before/after）；令牌 `counts` 绑定 `rounds`，apply 据此重算同一计划；
 - **apply**（op 内，框架契约不变）：校验令牌归属/TTL → 单飞锁 → 消费令牌 → 重算计划并比对
   `plan_hash`（不一致 409 `plan_stale`）→ 文件备份 `site_capabilities.yaml.bak.<YYYYMMDDHHMMSS>`
-  → ruamel round-trip 写 `.tmp` → `os.replace` 原子替换 → 调路由服务强制热加载 →
-  审计 `CAPABILITY_BOOK_APPLY`（plan_hash/站点数/备份路径/reload 结果）；**任一步失败自动用
-  `.bak` 恢复原文件并返回 5xx**（reload 失败还会回滚 reload，旧单例保持可用）；
+  → 写回 `status.*` **并把顶层 `book_version` 更新为 `max(当前, 镜像)+1`**（同日 N 递增、
+  跨日重置 N=1；取不到镜像时退回当前+1；镜像路径 `/app/config-defaults/`，可用
+  `CAPABILITY_IMAGE_PATH` 覆盖）→ ruamel round-trip 写 `.tmp` → `os.replace` 原子替换 →
+  调路由服务强制热加载 → 审计 `CAPABILITY_BOOK_APPLY`（plan_hash/站点数/备份路径/
+  book_version 前后值/reload 结果）；**任一步失败自动用 `.bak` 恢复原文件并返回 5xx**
+  （reload 失败还会回滚 reload，旧单例保持可用）；
 - **不自动 apply**：先 dry-run 人工批准；不新增路由/不改前端。
 
 回滚：响应 `backup_path` 即 apply 前文件备份；人工回滚 = 停服后用该 `.bak` 覆盖能力书
@@ -38,6 +41,8 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
+import re
 import time
 from datetime import date, datetime
 from pathlib import Path
@@ -61,6 +66,10 @@ AUDIT_ACTION = "CAPABILITY_BOOK_APPLY"
 AUDIT_ACTION_FAILED = "CAPABILITY_BOOK_APPLY_FAILED"
 AUDIT_RESOURCE = f"POST /api/maintenance/ops/{OP_ID}/apply"
 TIMEOUT_SECONDS = 300
+#: 镜像能力书路径（容器内默认；与 docker/bootstrap_capabilities.py 比较的同一路径）
+DEFAULT_IMAGE_CAPABILITIES_PATH = "/app/config-defaults/site_capabilities.yaml"
+#: book_version 形态：`YYYYMMDD.N`（N≥1；与 check_site_capabilities / bootstrap 同一契约）
+_BOOK_VERSION_RE = re.compile(r"^(\d{8})\.(\d+)$")
 #: dry-run diff 明细上限（24 站点 × 6 字段 = 144，正常不会触发；防御性上限）
 MAX_DIFF_ITEMS = 500
 #: 参与 diff/写回的 status 字段（顺序即 diff 顺序；不改路由字段）
@@ -68,8 +77,8 @@ STATUS_FIELDS = (
     "measurement_status",
     "measured_at",
     "sample_size",
-    "measurement_round1",
-    "measurement_round2",
+    "measurement_a",
+    "measurement_b",
     "measurement_aggregate",
 )
 
@@ -240,6 +249,57 @@ def _resolve_yaml_path(config_yaml_path: str | None) -> str:
     return str(default_capabilities_path())
 
 
+def _image_capabilities_path() -> str:
+    """镜像能力书路径（容器内 `/app/config-defaults/...`；可用环境变量覆盖便于排障/测试）。"""
+    return os.getenv("CAPABILITY_IMAGE_PATH", DEFAULT_IMAGE_CAPABILITIES_PATH)
+
+
+def parse_book_version(value: Any) -> tuple[date, int] | None:
+    """解析 `YYYYMMDD.N` 版本；非法/日期不存在/N<1 返回 None（调用方按缺失处理，不抛异常）。"""
+    if not isinstance(value, str):
+        return None
+    match = _BOOK_VERSION_RE.match(value.strip())
+    if not match:
+        return None
+    try:
+        day = date(int(match.group(1)[:4]), int(match.group(1)[4:6]), int(match.group(1)[6:]))
+    except ValueError:
+        # i18n-allow: 内部运维日志（版本解析失败按缺失处理，不阻断）
+        logger.info("book_version 日期非法（按缺失处理）: %r", value)
+        return None
+    number = int(match.group(2))
+    return (day, number) if number >= 1 else None
+
+
+def read_book_version(path: str | Path) -> str | None:
+    """只读能力书顶层 `book_version` 原始字符串；缺失/解析失败/非字符串 → None。"""
+    try:
+        payload = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        # i18n-allow: 内部运维日志（版本解析失败按缺失处理，不阻断）
+        logger.info("能力书版本读取失败（按缺失处理）: %s", path)
+        return None
+    if not isinstance(payload, dict):
+        return None
+    raw = payload.get("book_version")
+    return raw if isinstance(raw, str) else None
+
+
+def next_book_version(current: Any, image: Any, *, today: date | None = None) -> str:
+    """计算回写后的 `book_version`：`max(当前,镜像)+1`（同日 N 递增；跨日/无基线 → 当日 .1）。
+
+    取不到镜像版本时只以当前为基线（即「退回当前+1」口径）；两者都不可用 → 当日 `.1`。
+    """
+    day = today or date.today()
+    candidates = [version for version in (parse_book_version(current), parse_book_version(image)) if version]
+    if not candidates:
+        return f"{day:%Y%m%d}.1"
+    base_day, base_number = max(candidates)
+    if base_day == day:
+        return f"{day:%Y%m%d}.{base_number + 1}"
+    return f"{day:%Y%m%d}.1"
+
+
 def _reload(yaml_path: str) -> None:
     """强制重建路由服务单例（失败抛出，由 apply 回滚文件并映射 5xx）。"""
     from pilotstd.query.routing.router_v2 import reload_routing_service
@@ -305,8 +365,14 @@ def _execute_apply(record: Any, yaml_path: str, user_id: int | None, from_ip: st
         }
     # 备份必须先于任何写盘动作：写失败/热加载失败都靠它恢复（备份本身失败即中止 apply）。
     backup_path = writer.backup(yaml_path)
+    book_version_before = read_book_version(yaml_path)
+    book_version_after = next_book_version(book_version_before, read_book_version(_image_capabilities_path()))
     try:
-        new_text = writer.apply_writes(writer.read_text(yaml_path), plan["writes"])
+        new_text = writer.apply_writes(
+            writer.read_text(yaml_path),
+            plan["writes"],
+            top_level={"book_version": book_version_after},
+        )
         writer.write_atomic(yaml_path, new_text)
     except Exception:
         _restore_or_raise(yaml_path, backup_path)
@@ -332,6 +398,8 @@ def _execute_apply(record: Any, yaml_path: str, user_id: int | None, from_ip: st
             "rounds": list(plan["round_ids"]),
             "backup_path": backup_path,
             "reloaded": True,
+            "book_version_before": book_version_before,
+            "book_version_after": book_version_after,
             "outcome": "applied",
             "duration_ms": elapsed_ms,
             "from_ip": from_ip,
@@ -348,6 +416,8 @@ def _execute_apply(record: Any, yaml_path: str, user_id: int | None, from_ip: st
         "backup_path": backup_path,
         "audit_id": audit_id,
         "reloaded": True,
+        "book_version_before": book_version_before,
+        "book_version_after": book_version_after,
         "before": dict(record.counts),
         "after": dict(plan["counts"]),
         "duration_ms": elapsed_ms,
@@ -414,7 +484,7 @@ def ensure_registered() -> MaintenanceOp:
         backup_required=False,
         dry_run_supported=True,
         timeout_seconds=TIMEOUT_SECONDS,
-        categories=("measurement_round1", "measurement_round2", "measurement_aggregate"),
+        categories=("measurement_a", "measurement_b", "measurement_aggregate"),
         plan_fn=_framework_plan_unsupported,
         render_fn=render_plan,
         apply_fn=_framework_apply_unsupported,
@@ -431,6 +501,7 @@ __all__ = [
     "AUDIT_ACTION",
     "AUDIT_ACTION_FAILED",
     "AUDIT_RESOURCE",
+    "DEFAULT_IMAGE_CAPABILITIES_PATH",
     "MAX_DIFF_ITEMS",
     "OP_ID",
     "STATUS_FIELDS",
@@ -440,5 +511,8 @@ __all__ = [
     "canonical_plan_hash",
     "dry_run_op",
     "ensure_registered",
+    "next_book_version",
+    "parse_book_version",
+    "read_book_version",
     "render_plan",
 ]

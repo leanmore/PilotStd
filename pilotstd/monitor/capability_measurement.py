@@ -1,37 +1,49 @@
 # 模块：项目/监控/能力书两轮实测输入契约（文件型维护 op 的输入层）
 """能力书回写 P0 的**实测输入契约 + 两轮聚合规则**（纯文件/纯函数，零 DB、零网络）。
 
-输入口径（2026-12-06 主控确认；仓库不提交生产原始数据）
-------------------------------------------------------------
-`rounds` = 两个 **measurement JSON 文件标识**，限定目录
-`<data_dir>/capability_measurements/<run_id>.json`（`<data_dir>` = 数据卷，Docker 为 `/app/data`）；
-**不在 config/ 下**（config 是权威配置/人工可改，实测 JSON 属运行时数据）。
-标识写法 `<run_id>` 或 `<run_id>.json`；不接受 `..`/路径分隔符（防越界读）。
-仓库只提交说明文档与测试夹具，生产原始文件由实测 lane 投放到数据卷。
+输入口径（2026-12-07 v0.272.0：镜像随附 + 卷优先）
+----------------------------------------------------
+`rounds` = 两个 **measurement JSON 文件标识**，可出现在两处：
 
-单轮文件结构（结构校验失败 → op 层 422 `measurement_invalid`）::
+1. **数据卷**（优先）：`<data_dir>/capability_measurements/<run_id>.json`
+   （`<data_dir>` = 数据卷，Docker 为 `/app/data`）；**不在 config/ 下**
+   （config 是权威配置/人工可改，实测 JSON 属运行时数据）；
+2. **镜像内置**（回退）：`pilotstd/data/capability_measurements/<run_id>.json`
+   （Docker `/app/pilotstd/data/capability_measurements/`），随镜像发布、开机由
+   `docker/bootstrap_capabilities.py` 只补不覆盖地播种到数据卷。
+
+同名文件两处都有时：hash 相同 → 用卷；hash 不同 → `MeasurementError(code="measurement_conflict")`
+（报两个路径，不猜哪份权威）。标识写法 `<run_id>` 或 `<run_id>.json`；不接受
+`..`/路径分隔符。上传接口（`POST /api/maintenance/uploads/{run_id}`）写卷目录，
+同样复用本模块的结构校验（`load_round_from_payload`）。
+
+单轮文件结构（v0.272.0：显式时间戳契约；结构校验失败 → op 层 422 `measurement_invalid`）::
 
     {
-      "run_id": "adapter_capability_full_r2_20261206-093041",   # 可缺省，缺省取文件标识
-      "round": "round2",                                       # 仅元信息
-      "generated_at": "2026-12-06T09:30:41+08:00",             # 与 finished_at 二选一
-      "finished_at":  "2026-12-06T09:45:00+08:00",             # 优先取本字段（轮次间隔判据）
+      "run_id": "r2-20261206-093041",                          # 可缺省，缺省取文件标识
+      "started_at":   "2026-12-06T09:30:41+08:00",             # 启动时刻（DSH 运行记录/实测脚本）
+      "finished_at":  "2026-12-06T09:33:33.688000+08:00",      # 结束时刻（轮次间隔/先后判据）
+      "inferred": true,                                        # 时间戳是否由运行记录+耗时推导
+      "timestamp_source": "artifact-filename+elapsed_ms: ...", # 推导口径说明（可缺省）
       "sites": {                                               # 也可为 [{site_id, ...}, ...]
         "hbba": {"exact": 3, "semi": 0, "miss": 0,
                   "name_hit": 1, "name_miss": 0,
-                  "sample_size": 8, "measured_at": "2026-12-06"}
+                  "sample_size": 4, "measured_at": "2026-12-06"}
       }
     }
 
+- `started_at`/`finished_at` 为 ISO 8601（**带时区**）；`finished_at` 优先于旧字段
+  `generated_at` 与文件名时间（旧文件兼容，按推导处理并标 `inferred=true`）；
 - `exact/semi/miss` 必填非负整数；`name_hit/name_miss/sample_size` 可选非负整数；
-- 时间取 `finished_at` → `generated_at` → 文件名里的 `YYYYMMDD-HHMMSS` / `YYYY-MM-DD`
-  （ISO 8601；无时区按 UTC；仅有日期按 UTC 当日 00:00）；
-- **两轮要求**：`rounds[0]` 必须不晚于 `rounds[1]`（否则 422 `rounds_order_invalid`），
-  且结束时间间隔 ≥ **6 小时**（否则 422 `rounds_interval_too_short`）。
+- 两轮时间先后由 `finished_at` 比较决定（**字段名不暗示先后**），间隔 ≥ **6 小时**
+  （否则 422 `rounds_interval_too_short`）；`rounds` 入参本身仍要求按时间先后传
+  （`rounds[0]` 较早），便于人读/审计；聚合内部按时间排序，输出 `measurement_a`=较早一轮、
+  `measurement_b`=较晚一轮。
 
 聚合规则（用户拍板口径，`aggregate_status` 是唯一实现）
 ----------------------------------------------------------
-单轮站点状态 = `miss`（miss>0）> `semi`（semi>0）> `exact`；两轮合并：
+单轮站点状态 = `miss`（miss>0）> `semi`（semi>0）> `exact`；两轮合并（**较早/较晚**由
+`finished_at` 决定，不靠字段名）：
 
 | 情况 | aggregate.status | unstable |
 |------|------------------|----------|
@@ -42,13 +54,16 @@
 | 任一轮缺失该站（或该轮样本数为 0） | **不写该站** | — |
 
 写回字段（只动 `status.*` 测量口径，**不改路由字段/站点集**）：`measurement_status=measured`、
-`measured_at`（较晚一轮的日期）、`sample_size`（较晚一轮的 `sample_size`，缺省 =
-`exact+semi+miss`）、`measurement_round1`/`measurement_round2`（原始计数 + `source=run_id`）、
+`measured_at`（**较晚一轮**的日期）、`sample_size`（较晚一轮的 `sample_size`，缺省 =
+`exact+semi+miss`）、`measurement_a`/`measurement_b`（**按 `finished_at` 排序：a=较早，b=较晚**；
+每块含 `run_id`/`started_at`/`finished_at`/`inferred`/`exact`/`semi`/`miss`/`name_hit`/
+`name_miss`/`sample_size`/`measured_at`，字段名不暗示先后）、
 `measurement_aggregate={status, unstable}`。`historical_hit_rate` 属路由排序字段，本 op 不写。
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -58,7 +73,7 @@ from typing import Any
 
 from pilotstd.core.config import get_data_dir
 
-#: 实测文件目录名（数据卷挂载目录；仓库只放说明文档）
+#: 实测文件目录名（数据卷挂载目录 / 镜像内置目录同名）
 MEASUREMENTS_DIRNAME = "capability_measurements"
 #: 两轮最小间隔（秒）：6 小时——同日连测无法覆盖站点波动，用户明确要求
 ROUND_MIN_INTERVAL_SECONDS = 6 * 60 * 60
@@ -89,12 +104,19 @@ class MeasurementError(ValueError):
 
 @dataclass(frozen=True)
 class RoundData:
-    """一轮实测的只读快照（`sites` 为 site_id → 计数/可选元信息）。"""
+    """一轮实测的只读快照（`sites` 为 site_id → 计数/可选元信息）。
+
+    `finished_at` 是轮次先后/间隔的唯一判据；`started_at` 供审计展示（可缺省）；
+    `inferred=True` 表示时间戳由运行记录（artifact 文件名/耗时求和）推导，不是 raw 自带。
+    """
 
     run_id: str
     finished_at: datetime
     sites: dict[str, dict[str, Any]] = field(default_factory=dict)
     path: str = ""
+    started_at: datetime | None = None
+    inferred: bool = False
+    timestamp_source: str = ""
 
 
 @dataclass(frozen=True)
@@ -113,6 +135,24 @@ def measurements_dir(config_yaml_path: str | None = None) -> Path:
     不参与定位——实测文件属运行时数据，禁止放 `config/`（主控 2026-12-06 决策）。
     """
     return Path(get_data_dir()).resolve() / MEASUREMENTS_DIRNAME
+
+
+def image_measurements_dir() -> Path:
+    """返回**镜像内置**实测目录 `pilotstd/data/capability_measurements`（不创建）。
+
+    Docker 内为 `/app/pilotstd/data/capability_measurements`（由 `COPY pilotstd/` 覆盖）；
+    卷缺文件时作为只读回退源（bootstrap 会把它播种到数据卷）。
+    """
+    return Path(__file__).resolve().parent.parent / "data" / MEASUREMENTS_DIRNAME
+
+
+def _sha256_file(path: Path) -> str:
+    """文件内容 sha256（卷/镜像同名冲突判定用）。"""
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def normalize_round_identifiers(rounds: Any) -> tuple[str, str]:
@@ -136,7 +176,7 @@ def normalize_round_identifiers(rounds: Any) -> tuple[str, str]:
 
 
 def _parse_timestamp(value: Any, path: Path, field_name: str) -> datetime:
-    """解析 ISO 8601 时间（无时区按 UTC；仅日期按当日 00:00 UTC）。"""
+    """解析 ISO 8601 时间（无时区按 UTC；保留原始时区偏移供显示/审计，比较按瞬时）。"""
     if not isinstance(value, str) or not value.strip():
         raise MeasurementError("measurement_invalid", f"{path.name}: {field_name} must be a non-empty ISO 8601 string")
     try:
@@ -145,7 +185,7 @@ def _parse_timestamp(value: Any, path: Path, field_name: str) -> datetime:
         raise MeasurementError("measurement_invalid", f"{path.name}: {field_name}={value!r} is not ISO 8601") from exc
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+    return parsed
 
 
 def _timestamp_from_filename(path: Path) -> datetime:
@@ -221,29 +261,96 @@ def _normalize_sites(payload: Any, path: Path) -> dict[str, dict[str, Any]]:
     return sites
 
 
+def _measurement_filename(identifier: str) -> str:
+    """校验单个实测标识并返回文件名（去 `.json` 后缀；非法 → `rounds_invalid`）。"""
+    name = str(identifier or "").strip()
+    if name.lower().endswith(".json"):
+        name = name[:-5]
+    if not name or not _ROUND_ID_RE.match(name) or ".." in name or "/" in name or "\\" in name:
+        raise MeasurementError(
+            "rounds_invalid",
+            f"invalid measurement id: {identifier!r} (only <run_id> inside {MEASUREMENTS_DIRNAME}/)",
+        )
+    return f"{name}.json"
+
+
+def _build_round(payload: Any, identifier: str, display_path: Path) -> RoundData:
+    """把已解析的 payload 校验/归一化为 `RoundData`（文件读取与上传共用）。
+
+    时间戳口径：`finished_at`（显式）→ `generated_at`（旧兼容）→ 文件名时间（推导，
+    `inferred=true`）；`started_at` 可缺省；`inferred`/`timestamp_source` 原样透传供审计。
+    """
+    if not isinstance(payload, dict):
+        raise MeasurementError("measurement_invalid", f"{display_path.name}: root must be a mapping")
+    inferred = bool(payload.get("inferred", False))
+    timestamp_source = str(payload.get("timestamp_source") or "")
+    if payload.get("finished_at") is not None:
+        finished_at = _parse_timestamp(payload["finished_at"], display_path, "finished_at")
+    elif payload.get("generated_at") is not None:
+        finished_at = _parse_timestamp(payload["generated_at"], display_path, "generated_at")
+        inferred = True
+        timestamp_source = timestamp_source or "generated_at"
+    else:
+        finished_at = _timestamp_from_filename(display_path)
+        inferred = True
+        timestamp_source = timestamp_source or "filename-timestamp"
+    started_at = (
+        _parse_timestamp(payload["started_at"], display_path, "started_at")
+        if payload.get("started_at") is not None
+        else None
+    )
+    run_id = str(payload.get("run_id") or identifier)
+    return RoundData(
+        run_id=run_id,
+        finished_at=finished_at,
+        sites=_normalize_sites(payload, display_path),
+        path=str(display_path),
+        started_at=started_at,
+        inferred=inferred,
+        timestamp_source=timestamp_source,
+    )
+
+
 def load_round(config_yaml_path: str, identifier: str) -> RoundData:
-    """读取并校验一轮实测文件；文件缺失/JSON/结构不合法 → `MeasurementError`。"""
-    directory = measurements_dir(config_yaml_path).resolve()
-    path = (directory / f"{identifier}.json").resolve()
-    if path.parent != directory:
-        raise MeasurementError("rounds_invalid", f"measurement id escapes {MEASUREMENTS_DIRNAME}/: {identifier!r}")
-    if not path.is_file():
-        raise MeasurementError("measurement_missing", f"measurement file not found: {path.name}")
+    """读取并校验一轮实测文件：**卷优先、镜像回退**；同名 hash 不同 → `measurement_conflict`。
+
+    `config_yaml_path` 仅为兼容旧调用保留（目录由 `measurements_dir()` 决定）。
+    """
+    filename = _measurement_filename(identifier)
+    volume_dir, image_dir = measurements_dir(config_yaml_path).resolve(), image_measurements_dir().resolve()
+    volume_path, image_path = volume_dir / filename, image_dir / filename
+    volume_exists, image_exists = volume_path.is_file(), image_path.is_file()
+    if volume_exists and image_exists and _sha256_file(volume_path) != _sha256_file(image_path):
+        raise MeasurementError(
+            "measurement_conflict",
+            f"measurement differs between volume and image (fix one side, do not guess): {volume_path} vs {image_path}",
+        )
+    if not volume_exists and not image_exists:
+        raise MeasurementError(
+            "measurement_missing",
+            f"measurement file not found: {filename} (volume={volume_dir}, image={image_dir})",
+        )
+    path = volume_path if volume_exists else image_path
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         raise MeasurementError("measurement_invalid", f"{path.name}: cannot parse JSON: {exc}") from exc
-    if not isinstance(payload, dict):
-        raise MeasurementError("measurement_invalid", f"{path.name}: root must be a mapping")
-    finished_at = (
-        _parse_timestamp(payload["finished_at"], path, "finished_at")
-        if payload.get("finished_at") is not None
-        else _parse_timestamp(payload["generated_at"], path, "generated_at")
-        if payload.get("generated_at") is not None
-        else _timestamp_from_filename(path)
-    )
-    run_id = str(payload.get("run_id") or identifier)
-    return RoundData(run_id=run_id, finished_at=finished_at, sites=_normalize_sites(payload, path), path=str(path))
+    return _build_round(payload, filename[:-5], path)
+
+
+def load_round_from_payload(payload: Any, identifier: str) -> RoundData:
+    """校验内存中的单轮 payload（上传接口用）；`identifier` 为 run_id（可带 `.json`）。"""
+    filename = _measurement_filename(identifier)
+    return _build_round(payload, filename[:-5], Path(filename))
+
+
+def load_round_from_bytes(data: bytes | str, identifier: str) -> RoundData:
+    """解析 JSON 文本/字节后再走 `load_round_from_payload`（上传接口的结构校验入口）。"""
+    try:
+        payload = json.loads(data.decode("utf-8") if isinstance(data, bytes) else data)
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise MeasurementError("measurement_invalid", f"{identifier}: cannot parse JSON: {exc}") from exc
+    return load_round_from_payload(payload, identifier)
 
 
 def has_samples(counts: dict[str, Any]) -> bool:
@@ -294,47 +401,64 @@ def validate_round_pair(round1: RoundData, round2: RoundData) -> float:
     return delta_seconds
 
 
-def _raw_round(counts: dict[str, Any], round_data: RoundData) -> dict[str, Any]:
-    """原始轮次写回值：计数白名单 + `source`（run_id），用于 measurement_roundN。"""
-    raw: dict[str, Any] = {}
+def _round_block(counts: dict[str, Any], round_data: RoundData) -> dict[str, Any]:
+    """单轮写回块（`measurement_a`/`measurement_b`）：时间戳 + 计数 + 样本量/实测日期。
+
+    字段名不暗示先后——先后由 `finished_at` 决定；`run_id` 是实测来源标识。
+    """
+    block: dict[str, Any] = {
+        "run_id": round_data.run_id,
+        "started_at": round_data.started_at.isoformat() if round_data.started_at is not None else None,
+        "finished_at": round_data.finished_at.isoformat(),
+        "inferred": round_data.inferred,
+    }
     for key in (*COUNT_KEYS, *OPTIONAL_COUNT_KEYS):
         if key in counts:
-            raw[key] = int(counts[key])
-    raw["source"] = round_data.run_id
-    return raw
+            block[key] = int(counts[key])
+    sample_size = counts.get("sample_size")
+    if sample_size is None:
+        sample_size = sum(int(counts.get(key) or 0) for key in COUNT_KEYS)
+    block["sample_size"] = int(sample_size)
+    block["measured_at"] = str(counts.get("measured_at") or round_data.finished_at.date().isoformat())
+    return block
 
 
 def _target_fields(
-    round1: RoundData, round2: RoundData, counts1: dict[str, Any], counts2: dict[str, Any]
+    earlier: RoundData, later: RoundData, counts_earlier: dict[str, Any], counts_later: dict[str, Any]
 ) -> dict[str, Any]:
-    """按聚合规则生成单个站点的 `status.*` 目标值（只含测量口径字段）。"""
-    status, unstable = aggregate_status(round_status(counts1), round_status(counts2))
-    measured_at = counts2.get("measured_at") or round2.finished_at.date().isoformat()
-    sample_size = counts2.get("sample_size")
+    """按聚合规则生成单个站点的 `status.*` 目标值（a=较早、b=较晚，由调用方按时间排好）。"""
+    status, unstable = aggregate_status(round_status(counts_earlier), round_status(counts_later))
+    sample_size = counts_later.get("sample_size")
     if sample_size is None:
-        sample_size = sum(int(counts2.get(key) or 0) for key in COUNT_KEYS)
+        sample_size = sum(int(counts_later.get(key) or 0) for key in COUNT_KEYS)
     return {
         "measurement_status": "measured",
-        "measured_at": str(measured_at),
+        "measured_at": str(counts_later.get("measured_at") or later.finished_at.date().isoformat()),
         "sample_size": int(sample_size),
-        "measurement_round1": _raw_round(counts1, round1),
-        "measurement_round2": _raw_round(counts2, round2),
+        "measurement_a": _round_block(counts_earlier, earlier),
+        "measurement_b": _round_block(counts_later, later),
         "measurement_aggregate": {"status": status, "unstable": unstable},
     }
 
 
 def aggregate_rounds(round1: RoundData, round2: RoundData) -> AggregationResult:
-    """两轮聚合：两轮都有样本的站点进 `targets`，其余进 `missing`（op 层不写该站）。"""
+    """两轮聚合：按 `finished_at` 排先后（a=较早、b=较晚）；两轮都有样本的站点才进 `targets`。"""
+    earlier, later = (round1, round2) if round1.finished_at <= round2.finished_at else (round2, round1)
     targets: dict[str, dict[str, Any]] = {}
     unstable: list[str] = []
     missing: list[str] = []
-    for site_id in sorted(set(round1.sites) | set(round2.sites)):
-        counts1 = round1.sites.get(site_id)
-        counts2 = round2.sites.get(site_id)
-        if not counts1 or not counts2 or not has_samples(counts1) or not has_samples(counts2):
+    for site_id in sorted(set(earlier.sites) | set(later.sites)):
+        counts_earlier = earlier.sites.get(site_id)
+        counts_later = later.sites.get(site_id)
+        if (
+            not counts_earlier
+            or not counts_later
+            or not has_samples(counts_earlier)
+            or not has_samples(counts_later)
+        ):
             missing.append(site_id)
             continue
-        fields = _target_fields(round1, round2, counts1, counts2)
+        fields = _target_fields(earlier, later, counts_earlier, counts_later)
         targets[site_id] = fields
         if fields["measurement_aggregate"]["unstable"]:
             unstable.append(site_id)
@@ -356,7 +480,10 @@ __all__ = [
     "aggregate_rounds",
     "aggregate_status",
     "has_samples",
+    "image_measurements_dir",
     "load_round",
+    "load_round_from_bytes",
+    "load_round_from_payload",
     "measurements_dir",
     "normalize_round_identifiers",
     "round_status",

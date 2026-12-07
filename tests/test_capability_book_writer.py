@@ -43,21 +43,31 @@ def writes() -> list[dict]:
                 "measurement_status": "measured",
                 "measured_at": "2026-12-07",
                 "sample_size": 9,
-                "measurement_round1": {
+                "measurement_a": {
+                    "run_id": "round-a",
+                    "started_at": "2026-12-05T05:30:00+00:00",
+                    "finished_at": "2026-12-05T06:00:00+00:00",
+                    "inferred": False,
                     "exact": 3,
                     "semi": 0,
                     "miss": 0,
                     "name_hit": 1,
                     "name_miss": 0,
-                    "source": "round-a",
+                    "sample_size": 4,
+                    "measured_at": "2026-12-05",
                 },
-                "measurement_round2": {
+                "measurement_b": {
+                    "run_id": "round-b",
+                    "started_at": "2026-12-06T06:30:00+00:00",
+                    "finished_at": "2026-12-06T07:00:00+00:00",
+                    "inferred": False,
                     "exact": 2,
                     "semi": 1,
                     "miss": 0,
                     "name_hit": 1,
                     "name_miss": 0,
-                    "source": "round-b",
+                    "sample_size": 4,
+                    "measured_at": "2026-12-06",
                 },
                 "measurement_aggregate": {"status": "semi", "unstable": True},
             },
@@ -120,7 +130,7 @@ class TestRoundTrip:
                     "status": "semi",
                     "unstable": True,
                 }
-                assert by_id_after[site_id]["status"]["measurement_round1"]["source"] == "round-a"
+                assert by_id_after[site_id]["status"]["measurement_a"]["run_id"] == "round-a"
                 continue
             assert by_id_after[site_id] == by_id_before[site_id], f"非目标站点 {site_id} 不得被改动"
         # 路由字段（capabilities/constraints/classification/notes）也不得被写回触碰
@@ -171,7 +181,7 @@ class TestAtomicWrite:
         source = writer.read_text(baseline_copy)
         original = baseline_copy.read_bytes()
         broken = [{"site_id": "hbba", "fields": {"status": {"nested": "invalid"}}}]
-        broken[0]["fields"] = {"measurement_round1": {"x": object()}}
+        broken[0]["fields"] = {"measurement_a": {"x": object()}}
         with pytest.raises(writer.WriterError):
             writer.apply_writes(source, broken)
         assert baseline_copy.read_bytes() == original
@@ -211,3 +221,23 @@ def test_write_atomic_keeps_original_bytes(baseline_copy: Path) -> None:
     writer.write_atomic(baseline_copy, source)
     assert baseline_copy.read_bytes() == source.encode("utf-8")
     assert "\r\n" in writer.detect_newline(source) or "\r\n" not in source
+
+
+class TestTopLevelBookVersion:
+    """0.272.0：apply 回写时更新顶层 `book_version`（ruamel round-trip 保留注释/顺序/引号）。"""
+
+    def test_top_level_written_with_quotes_and_comments_kept(self, baseline_copy: Path) -> None:
+        source = writer.read_text(baseline_copy)
+        before = yaml.safe_load(source)
+        assert before["book_version"] == "20261207.1"
+        new_text = writer.apply_writes(source, [], top_level={"book_version": "20991231.9"})
+        after = yaml.safe_load(new_text)
+        assert after["book_version"] == "20991231.9"
+        assert 'book_version: "20991231.9"' in new_text, "版本号必须保持双引号风格"
+        assert _comments(new_text) == _comments(writer.ensure_marker(source)), "历史注释不得丢失"
+        assert [site["site_id"] for site in after["sites"]] == [site["site_id"] for site in before["sites"]]
+
+    def test_empty_top_level_keeps_version(self, baseline_copy: Path) -> None:
+        source = writer.read_text(baseline_copy)
+        after = yaml.safe_load(writer.apply_writes(source, []))
+        assert after["book_version"] == "20261207.1"
