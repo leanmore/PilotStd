@@ -182,3 +182,17 @@ pilotstd/scan/
 只索引 + FileWatcher 注入/开关/stop 取消）、`tests/unit/manager/facade/test_watch_archive.py`（9 例）、
 `tests/unit/manager/facade/test_scan_handler.py`（回调透传/门面注入）。
 
+## watcher：外部送回终态 / 自身写入 ignore（2026-12-08，归档管道 v2）
+
+**背景**：对账把库根外部孤儿移入 `inbox/_external/<日期>` 后，若 watcher 仍把它当普通新文件，
+会再次索引/归档形成「送回 → 监听 → 归档」自循环（v2 分析 Q2）。
+
+**实现**：`FileWatchHandler._should_skip()` 在既有 skip 目录之外，增加两跳：
+- `external_writes.is_external_inbox(path)` → `_external` 是**单向终点**，永久跳过；
+- `external_writes.is_self_write(path)` → 本进程刚写入的送回目标跳过（内存只加速；正确性靠
+  `external_writes.was_sent_to_inbox` 持久审计，重启后仍可复核）。
+
+`on_moved` 以 `dest_path` 判定跳过，因此「库内孤儿 → `_external`」不会给目标建索引、不触发归档。
+
+**回归**：`tests/test_archive_pipeline_v2_reconcile.py::TestWatcherExternalIgnore`（2 例）。
+

@@ -60,11 +60,21 @@ class FileWatchHandler(PatternMatchingEventHandler):
         self._archive_timers: dict[str, threading.Timer] = {}
 
     def _should_skip(self, path: str) -> bool:
-        """检查路径是否在任何跳过目录下。"""
+        """检查路径是否在跳过目录/外部送回终态/本进程自写路径下（归档管道 v2 循环切断）。"""
         norm = os.path.normpath(path).lower()
         for pat in self._skip_dir_patterns:
             if pat.lower() in norm.split(os.sep):
                 return True
+        # D8：`inbox/_external` 是单向终点，`mark_self_write` 只加速——正确性靠审计持久记录，
+        # 故这里跳过自身写入，避免「送回 → 监听再次索引/归档」的自循环。
+        from ..monitor.external_writes import is_external_inbox, is_self_write
+
+        if is_external_inbox(path):
+            logger.debug("watcher 跳过外部送回终态: %s", path)  # i18n-allow: 内部运维日志
+            return True
+        if is_self_write(path):
+            logger.debug("watcher 跳过自身写入: %s", path)  # i18n-allow: 内部运维日志
+            return True
         return False
 
     # ____—计算哈希→解析→更新索引，异常静默丢弃

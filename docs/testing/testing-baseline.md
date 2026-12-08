@@ -15,6 +15,15 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-08 增量（归档管道 v2 基线 + 对账 lane）**：新增 **4 个测试文件**——
+> `tests/test_archive_pipeline_v2_migration.py`（v85 doc_index/缺件字段）、
+> `tests/test_archive_pipeline_v2_registration.py`（标准/doc_index 跨索引互斥）、
+> `tests/test_archive_pipeline_v2_external_loop.py`（外部送回终态与审计持久化）、
+> `tests/test_archive_pipeline_v2_reconcile.py`（19 例：scan_and_index 补行/路径修复、对账重复/缺件/孤儿
+> 三查询、外部孤儿送回+持久防重复、D1 核实顺序/软删审计/30 天清理、每日五数+阈值告警、挂载异常保护、
+> watcher 外部/自写 ignore）。全部使用 `tmp_path` 临时库/临时目录，零生产库/零真实文件删除；
+> 同时更新 `manager.md`/`monitor.md`/`scan.md` 模块文档与三语文案（3 个新组名键）。
+
 > **2026-12-07 增量（Win 未结事项 #5~#9，未发布 lane）**：新增 **3 个测试文件 / 48 例**，
 > 既有文件增补 **约 30 例**——`tests/test_win_capability_book_bootstrap.py`（35 例：Win 场景矩阵、
 > Docker/Win 跨实现矩阵、book_version 契约对拍、冻结路径/只读降级、路由 override、main 集成）、
