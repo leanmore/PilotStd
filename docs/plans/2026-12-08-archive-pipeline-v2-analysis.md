@@ -11,7 +11,7 @@
 | 兜底收窄/资料镜像 | `pilotstd/manager/organize/mirror.py::organize_fallback`、`_auto.py` 收容阶段、`OrganizerCore` |
 | 去重/隔离 | `OrganizerCore._organize_nonword_item`/`persist_ops.dedup_standard`、新增统一登记/隔离器 |
 | scan_and_index 完善 | `pilotstd/manager/scheduled_service.py::scan_and_index/_index_one_file` |
-| 对账三查询 | `pilotstd/monitor/reconcile_checks.py`、`data_reconcile.py`、新增材料索引/外部写入组 |
+| 对账三查询 | `pilotstd/monitor/reconcile_checks.py`、`data_reconcile.py`、新增doc_index/外部写入组 |
 | 资料索引表 | 新迁移（schema 84→85）+ 新 repository；不混入 `file_index`/`standards` |
 | 库外写入监控 | `pilotstd/scan/watcher.py`/新 root_dir watcher + ignore-self 集合 + `inbox/_external` |
 | 缺件软删/30 天清理 | 新状态字段/清理任务；复用 audit/task framework |
@@ -21,7 +21,7 @@
 
 ## 二、类别聚合（6 项之 2）
 
-1. **登记类**：标准索引（`file_index`+`standards`）与材料索引（新表）的双写边界；
+1. **登记类**：标准索引（`file_index`+`standards`）与doc_index（新表）的双写边界；
 2. **收容类**：skipped-dir 镜像、fallback 镜像、去重隔离、外部写入送回；
 3. **索引修复类**：`scan_and_index` 的四要素命中/补行/路径修复；
 4. **对账类**：重复/缺件/孤儿三查询 + 每日报告；
@@ -35,12 +35,12 @@
 
 | 文件/位置 | 改动 | 冲突/风险 |
 |---|---|---|
-| 新迁移 85 | `material_file_index` 表 + missing/status/时间字段；down migration；迁移前备份 | schema 变更；必须回放全链；`CURRENT_SCHEMA_VERSION 84→85` |
+| 新迁移 85 | `doc_index` 表 + missing/status/时间字段；down migration；迁移前备份 | schema 变更；必须回放全链；`CURRENT_SCHEMA_VERSION 84→85` |
 | `pilotstd/monitor/material_index.py`（新） | path 唯一、sha256/size/source(archive/fallback/external)/reason/status(active/missing)/created_at；不参与标准命中 | 与 `file_index` 双写边界 |
 | `pilotstd/monitor/file_registration.py`（新，建议） | 单一登记入口 `register(path, kind, source, reason)`；先落盘后登记；失败补偿；跨索引互斥校验 | D4/边界保证 |
-| `pilotstd/manager/organize/mirror.py` | fallback 只镜像 settings 命中的 skipped 文件（skip_folders/exclude_patterns/扩展名）；解析失败/归档失败不镜像；镜像前 hash 去重；写材料索引 | 现有 `organize_skipped_dirs` 仍整体搬目录，需逐文件判 |
+| `pilotstd/manager/organize/mirror.py` | fallback 只镜像 settings 命中的 skipped 文件（skip_folders/exclude_patterns/扩展名）；解析失败/归档失败不镜像；镜像前 hash 去重；写doc_index | 现有 `organize_skipped_dirs` 仍整体搬目录，需逐文件判 |
 | `pilotstd/manager/scheduled_service.py` | 四要素命中但无索引→补行；indexed 但路径失效→修复；统计新增/修复/仍缺失 | 现有只 UPDATE `standards`，且绝不 INSERT file_index |
-| `pilotstd/monitor/reconcile_checks.py`/`data_reconcile.py` | 新增 duplicates/missing/orphan 三组；每日报告五数；阈值告警 | 现有四组对账只读、周巡检；不能把材料索引用于“本地已有” |
+| `pilotstd/monitor/reconcile_checks.py`/`data_reconcile.py` | 新增 duplicates/missing/orphan 三组；每日报告五数；阈值告警 | 现有四组对账只读、周巡检；不能把doc_index用于“本地已有” |
 | `pilotstd/scan/watcher.py` | root_dir 增删改事件只记录；自身写入 ignore set；外部孤儿送回 `_external` | 现有 watcher 只服务 inbox 自动归档，且会写 file_index |
 | `pilotstd/core/_self_check.py`（新） | Win 启动后台自检，报告本地；只读库/U 盘跳过 | 与现有 UI `_self_check.py` 职责分离，不 import Qt |
 | 文档/门禁 | G-031 模块文档、G-010 行数、dead_api、G-013 | 多模块跨映射 |
@@ -57,7 +57,7 @@
 ## 五、验收方式（6 项之 5）
 
 全部在**副本库**，禁止碰冻结库：
-1. 丢 3 文件（标准 pdf / 跳过目录 pdf / .dwg）→ 标准进分类+标准索引；跳过进镜像+材料索引；.dwg 不进库；
+1. 丢 3 文件（标准 pdf / 跳过目录 pdf / .dwg）→ 标准进分类+标准索引；跳过进镜像+doc_index；.dwg 不进库；
 2. 同内容副本 → 库内文件数不变，隔离区多一条 `dup_of`；
 3. 库根手放文件 → 下一轮对账送回 `inbox/_external/<日期>` 并留记录；
 4. 删库内文件 → 登记 `missing`（软删），非消失；
@@ -78,25 +78,27 @@
 ### Q1 资料索引与标准索引边界：同一文件会不会两边都登记？如何保证？
 - **不会（设计）**：一个文件只允许一个 `kind`：
   - 解析出标准号且未被 skip/exclude、扩展名支持 → **标准索引**（`file_index` + `standards`）；
-  - 被 skip/exclude/扩展名不支持，或外部/残留 → **材料索引**；
+  - 被 skip/exclude/扩展名不支持，或外部/残留 → **doc_index**；
   - 解析失败且非 skip → 留 inbox 待处理，不登记/不镜像。
 - 保证手段：**唯一登记入口** `FileRegistrationService`（新）按同一套 settings/parse 结果决定 kind，
   调用方不得直接 upsert 两张表；登记前做跨表路径互斥检查（path 已在另一张表 → 拒绝并报 ERROR）；
   同事务内先落盘后登记（D4），失败补偿；对账加“同一路径出现在两张索引”检查（应恒 0）。
-- 注意：`file_index` 与 `standards` 都是标准侧（一个本路径/一个元数据），材料索引只有一张表；
+- 注意：`file_index` 与 `standards` 都是标准侧（一个本路径/一个元数据），doc_index只有一张表；
   “同一文件两边都登记”指同一 path 不得同时在标准侧与材料侧。
 
 ### Q2 “送回 inbox”与“兜底镜像”会不会互相循环？断在哪一步？
 - 会，若不切断：对账把孤儿库文件送回 `inbox/_external`，monitor 看到新文件，fallback 又把它镜像回库。
 - 断点（缺一不可）：
-  1. **D8 ignore-self 集合**：移动/写入前把目标路径加入内存集合，watchdog 事件命中直接忽略；
+  1. **D8 ignore-self**：内存集合只加速；持久化已送路径，重启后仍可复核；
   2. **`inbox/_external` 是终态**：fallback 扫描源目录时显式跳过 `_external` 子树；monitor 不把它当普通 inbox；
   3. **A 收窄**：fallback 只镜像 settings 命中的 skipped 文件，解析失败/归档失败不再镜像；
   4. **外部送回记录**：记录已送 path（内存+持久登记/审计），对账不重复搬同一路径。
 - 一句话：库→`_external` 是**单向终点**；`_external` 不再进入 fallback/monitor 主链，且自身写入事件被忽略。
 
-## 八、需确认项
-1. 材料索引命名为 `material_file_index` 是否接受（还是 `library_material_index`）；
-2. 外部送回记录用**审计+新表**还是复用材料索引 `source=external`；
-3. 891 归属建议表本轮是否只出建议（不执行移动）；
-4. 测试副本库生成方式：复制冻结库（只读→可写副本）是否接受。
+## 八、用户已确认（2026-12-08）
+
+1. 资料表命名：**`doc_index`**（不用 material，避免与“材料类标准”混淆）。
+2. 外部送回：**只走审计日志**（path/时间/原路径/动作 `sent_to_inbox`），**不进 doc_index**；文件已不在库内。
+3. 891：本轮只出归属建议表，不移动；存量按 **`source=legacy`** 登记进 doc_index（新文件仍按新规则，存量不追溯）。
+4. 副本库：`Y:\_test\baseline_copy\`；复制后清只读属性；测完删除。
+5. D8：内存 ignore 集合只作加速；正确性靠**持久化“已送路径”记录 + 对账复核**，重启不丢。
