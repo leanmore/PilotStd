@@ -91,7 +91,9 @@ CREATE TABLE IF NOT EXISTS file_index (
     raw_number TEXT NOT NULL DEFAULT '',
     source_version TEXT DEFAULT 'initial',
     data_state TEXT DEFAULT 'fresh',
-    last_accessed_at TEXT
+    last_accessed_at TEXT,
+    file_status TEXT NOT NULL DEFAULT 'active',
+    missing_at TEXT
 );
 CREATE TABLE IF NOT EXISTS announcement_log (id INTEGER PRIMARY KEY);"""
 

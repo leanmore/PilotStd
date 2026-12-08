@@ -90,7 +90,9 @@ CREATE TABLE IF NOT EXISTS announcement_record (
     raw_number TEXT NOT NULL DEFAULT '',
     source_version TEXT DEFAULT 'initial',
     data_state TEXT DEFAULT 'fresh',
-    last_accessed_at TEXT
+    last_accessed_at TEXT,
+    file_status TEXT NOT NULL DEFAULT 'active',
+    missing_at TEXT
 );"""
 
 

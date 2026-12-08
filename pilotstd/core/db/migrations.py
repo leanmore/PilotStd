@@ -253,3 +253,8 @@ from ._migrate_v83_name_backfill_rotation import (  # noqa: E402, F401
 from ._migrate_v84_validity_std_name_source import (  # noqa: E402, F401
     _migrate_v84_validity_std_name_source,
 )
+
+# 第八十五版：归档管道 v2—doc_index 资料登记 + file_index 缺件软删字段
+from ._migrate_v85_archive_pipeline_v2 import (  # noqa: E402, F401
+    _migrate_v85_archive_pipeline_v2,
+)
