@@ -289,8 +289,8 @@ class TestScanAndIndexRepair:
 
 
 class TestReconcileChecks:
-    def test_duplicate_groups_cover_both_indexes_but_not_cross_index(self, tmp_path) -> None:
-        """同 sha256 多行分别按库内索引统计；同一 sha 只在标准侧/资料侧各一行不算重复。"""
+    def test_duplicate_groups_cover_both_indexes_and_cross_index(self, tmp_path) -> None:
+        """同 sha256 多行按索引统计；同一 sha 跨标准/资料也算重复（库内只留一份）。"""
         from pilotstd.monitor import reconcile_checks as rc
 
         db = _db(tmp_path)
@@ -300,7 +300,7 @@ class TestReconcileChecks:
             _insert_file_index(db, "/lib/c.pdf", sha256="b" * 64)
             _insert_doc(db, "/lib/doc1.pdf", sha256="c" * 64)
             _insert_doc(db, "/lib/doc2.pdf", sha256="c" * 64)  # 资料侧重复组
-            _insert_doc(db, "/lib/doc3.pdf", sha256="b" * 64)  # 与标准侧同 sha：跨索引不算重复
+            _insert_doc(db, "/lib/doc3.pdf", sha256="b" * 64)  # 跨索引同 sha：也算重复
             _insert_file_index(db, "/lib/missing_marked.pdf", sha256="d" * 64, file_status="missing")
             _insert_doc(db, "/lib/doc_missing.pdf", sha256="d" * 64, status="missing")
 
@@ -308,11 +308,11 @@ class TestReconcileChecks:
             group = rc.check_duplicates(db, limit=10)
         finally:
             db.close()
-        assert len(groups) == 2, groups
-        assert {item["source"] for item in groups} == {"file_index", "doc_index"}
-        assert group["drift"] == 2, group
+        assert len(groups) == 3, groups
+        assert {item["source"] for item in groups} == {"file_index", "doc_index", "cross_index"}
+        assert group["drift"] == 3, group
         assert group["checked"] == 6, group  # 3 file_index(active) + 3 doc_index(active)
-        assert len(group["samples"]) == 2
+        assert len(group["samples"]) == 3
 
     def test_doc_index_missing_detected_and_marked_rows_not_recounted(self, tmp_path) -> None:
         """资料登记有、盘上无 → 单列缺件组；已 status=missing 的不重复计漂移。"""

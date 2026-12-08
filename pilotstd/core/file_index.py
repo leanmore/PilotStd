@@ -272,8 +272,17 @@ class FileIndexRepository:
             "ON CONFLICT(file_path) DO UPDATE SET "
             "logical_code=excluded.logical_code, number=excluded.number, year=excluded.year, "
             "part=excluded.part, std_name=excluded.std_name, file_hash=excluded.file_hash, "
-            "status=excluded.status, scanned_at=excluded.scanned_at, raw_number=excluded.raw_number",
+            "status=excluded.status, scanned_at=excluded.scanned_at, raw_number=excluded.raw_number, "
+            "file_status='active', missing_at=NULL",
             (file_path, logical_code, number, year, part_val, std_name, file_hash, status, now, raw),
+        )
+
+    def mark_missing(self, file_path: str, now: str | None = None) -> None:
+        """D1：文件消失时软删（保留登记与审计，不 DELETE 行）。"""
+        stamp = now or iso_now()
+        self._db.execute(
+            f"UPDATE {FILE_INDEX_TABLE} SET file_status='missing', missing_at=? WHERE file_path=?",
+            (stamp, file_path),
         )
 
     def remove(self, file_path: str) -> None:

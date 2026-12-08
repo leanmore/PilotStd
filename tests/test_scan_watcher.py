@@ -102,11 +102,11 @@ class TestFileWatchHandler:
         assert handler._file_index.upsert.called
 
     def test_on_deleted(self, handler):
-        """文件删除事件应从索引中移除。"""
+        """文件删除事件应软删索引（D1：保留登记并标 missing）。"""
         mock_event = MagicMock()
         mock_event.src_path = "/root/normal/file.pdf"
         handler.on_deleted(mock_event)
-        handler._file_index.remove.assert_called_once()
+        handler._file_index.mark_missing.assert_called_once_with("/root/normal/file.pdf")
 
     def test_on_deleted_skips_excluded_dir(self, handler):
         """排除目录下的文件删除不应触发索引移除。"""

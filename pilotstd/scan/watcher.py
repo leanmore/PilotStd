@@ -66,14 +66,15 @@ class FileWatchHandler(PatternMatchingEventHandler):
         for pat in self._skip_dir_patterns:
             if pat.lower() in norm.split(os.sep):
                 return True
-        # D8：`inbox/_external` 是单向终点，`mark_self_write` 只加速——正确性靠审计持久记录，
-        # 故这里跳过自身写入，避免「送回 → 监听再次索引/归档」的自循环。
-        from ..monitor.external_writes import is_external_inbox, is_self_write
+        # D8：`inbox/_external` 是单向终点；自身写入在跳过时清除加速标记。
+        # 正确性靠持久 `SENT_TO_INBOX` 审计，内存集合只加速。
+        from ..monitor.external_writes import clear_self_write, is_external_inbox, is_self_write
 
         if is_external_inbox(path):
             logger.debug("watcher 跳过外部送回终态: %s", path)  # i18n-allow: 内部运维日志
             return True
         if is_self_write(path):
+            clear_self_write(path)
             logger.debug("watcher 跳过自身写入: %s", path)  # i18n-allow: 内部运维日志
             return True
         return False
@@ -183,7 +184,8 @@ class FileWatchHandler(PatternMatchingEventHandler):
         if timer is not None:
             timer.cancel()
         try:
-            self._file_index.remove(event.src_path)
+            # D1：删除事件不硬删登记，标 missing 保留记录与审计（30 天清理另跑）。
+            self._file_index.mark_missing(event.src_path)
         except Exception:
             # 批次3-A：索引移除失败必须记录（文件已删但索引残留 → 脏索引），禁止静默吞错
             logger.warning(

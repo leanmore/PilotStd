@@ -20,6 +20,7 @@ from typing import Any, Callable
 from pilotstd.core.file_index import _find_missing_rows, _is_mass_delete_anomaly
 from pilotstd.core.std_utils import parse_std_number
 from pilotstd.monitor.db_health import coerce_int
+from pilotstd.monitor.duplicate_checks import collect_duplicate_groups
 
 logger = logging.getLogger("pilotstd.monitor.data_reconcile")
 
@@ -304,27 +305,6 @@ def check_announce_missing_file(db: Any, settings: dict[str, Any], limit: int) -
 # ── 归档管道 v2：对账三查询（重复 / 缺件 / 孤儿）─────────────────
 # 只读 SELECT + 文件系统探测，与周巡检既有组同一形状；外部送回/D1 软删等**写动作**
 # 在 `data_reconcile.py`（本模块不发通知、不落报告、不修复）——职责边界与既有八组一致。
-def collect_duplicate_groups(db: Any) -> list[dict[str, Any]]:
-    """同 sha256 多行的重复组（标准侧/资料侧**各自库内**；不做跨索引双写合并）。"""
-    groups: list[dict[str, Any]] = []
-    sqls = (
-        (
-            "file_index",
-            "SELECT file_hash AS sha256, COUNT(*) AS c FROM file_index "
-            "WHERE file_hash<>'' AND file_status<>'missing' GROUP BY file_hash HAVING c>1",
-        ),
-        (
-            "doc_index",
-            "SELECT sha256, COUNT(*) AS c FROM doc_index "
-            "WHERE sha256<>'' AND status<>'missing' GROUP BY sha256 HAVING c>1",
-        ),
-    )
-    for source, sql in sqls:
-        for row in db.fetchall(sql):
-            groups.append({"source": source, "sha256": str(row["sha256"]), "count": int(row["c"])})
-    return groups
-
-
 def check_duplicates(db: Any, limit: int) -> dict[str, Any]:
     """组 5：同 sha256 多行（重复组；标准侧与资料侧分别统计）。"""
     groups = collect_duplicate_groups(db)
