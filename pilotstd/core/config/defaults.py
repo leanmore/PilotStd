@@ -106,6 +106,8 @@ FACTORY_DEFAULTS = {
     "storage.inbox_dir": "/inbox",
     "storage.mirror_skipped_dirs": True,
     "storage.mirror_fallback": True,
+    # 归档管道 v2：重复内容隔离区根（空=默认 <data_dir>/_quarantine/<日期>）
+    "storage.quarantine_dir": "",
     "organize.auto_clean_source": False,
     "network.proxy": "",
     "network.ua_rotation": True,
