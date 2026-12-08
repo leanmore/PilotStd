@@ -60,17 +60,34 @@ class FileWatchHandler(PatternMatchingEventHandler):
         self._archive_timers: dict[str, threading.Timer] = {}
 
     def _should_skip(self, path: str) -> bool:
-        """检查路径是否在任何跳过目录下。"""
+        """检查路径是否在任何跳过目录下；`inbox/_external` 是终态，同样跳过。"""
+        from ..monitor.external_writes import is_external_inbox
+
+        if is_external_inbox(path):
+            return True
         norm = os.path.normpath(path).lower()
         for pat in self._skip_dir_patterns:
             if pat.lower() in norm.split(os.sep):
                 return True
         return False
 
+    @staticmethod
+    def _consume_self_write(path: str) -> bool:
+        """本进程自写事件 → 忽略并清标记（只作加速；持久正确性由审计 sent 记录保证）。"""
+        from ..monitor.external_writes import clear_self_write, is_self_write
+
+        if not is_self_write(path):
+            return False
+        clear_self_write(path)
+        return True
+
     # ____—计算哈希→解析→更新索引，异常静默丢弃
     def _handle_new_or_modified(self, path: str) -> None:
         """处理文件创建或修改：计算哈希 → 解析文件名 → 更新索引 → 触发自动归档。"""
         if self._should_skip(path):
+            return
+        if self._consume_self_write(path):
+            logger.debug("watcher 忽略自写事件: %s", path)  # i18n-allow: 内部运维日志
             return
         parsed = None
         try:

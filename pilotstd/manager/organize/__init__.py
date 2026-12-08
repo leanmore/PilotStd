@@ -17,7 +17,8 @@ class OrganizerService(OrganizerCore):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._mirror = OrganizerMirror(self._cfg)
+        # 归档管道 v2：注入 db，镜像成功必须登记 doc_index（D4 先落盘后登记/失败补偿）。
+        self._mirror = OrganizerMirror(self._cfg, db=self._db)
         # 创建了___集合，
         # 共享引用给以确保归类_回退使用同一集合
         self._mirror._skipped_source_files = self._skipped_source_files
