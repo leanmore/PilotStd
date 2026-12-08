@@ -1796,3 +1796,10 @@ location /pilotstd/ {
   `tests/test_run_capability_measurement_round.py`、`tests/test_measure_adapter_capabilities_artifact.py`、
   `tests/test_convert_capability_measurements.py`、`tests/test_api_health_cache_endpoints.py`、
   `tests/test_backup_retention.py`、`tests/test_bootstrap_capabilities.py`。
+
+## 归档管道 v2：schema 85 软回滚边界（2026-12-09）
+
+- v85 只**新增**表 `doc_index` 与 `file_index.file_status/missing_at` 列，不改既有列语义；
+- **软回滚**：旧代码不 SELECT/INSERT 新表新列，回滚镜像到 0.273.0 不会因列缺失/多表报错；
+  受控回滚可用 downgrade_v85()（DROP doc_index + 撤两列；SQLite 需 3.35+），非必需；
+- 迁移前 Database 自动备份；不要用“回滚镜像”代替 down migration 做数据删除证明。

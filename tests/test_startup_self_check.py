@@ -397,3 +397,10 @@ def test_main_gui_branch_starts_background_self_check(tmp_path: Path, monkeypatc
     assert started == [True]
     assert ran == [True]
     assert released == [True]
+
+
+def test_windows_acl_write_probe_reports_writable_temp_dir(tmp_path) -> None:
+    """ACL 写探测本身只读：普通可写目录返回 True（拒写 ACL 场景由集成脚本验证）。"""
+    from pilotstd.core._self_check import _windows_directory_acl_allows_write
+
+    assert _windows_directory_acl_allows_write(tmp_path) is True

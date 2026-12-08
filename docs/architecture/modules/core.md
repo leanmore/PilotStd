@@ -1797,9 +1797,10 @@ i18n 三语新增 `task_run.summary.locked`（zh_CN/zh_TW/en）；前端 `monito
 
 **只读判定（不写探测文件）**：`is_library_read_only(root)` = Windows 卷写保护
 （`GetVolumeInformationW` 的 `FILE_READ_ONLY_VOLUME`，U 盘只读的可靠信号）**或**
-`os.access(root, os.W_OK)` 为假。Windows 的 `os.access` 只看只读属性、不查卷写保护/ACL
-（参见 `platform/portable_paths.py` 的真实写探测注释），故卷标记先行；**全程不向库根创建
-写探测文件**——库是生产归档区，启动自检只许读。
+`CreateFileW(GENERIC_WRITE)` 以 `FILE_FLAG_BACKUP_SEMANTICS` 打开目录被 ACL 拒绝
+（拒写目录/只读共享，不创建文件）**或** `os.access(root, os.W_OK)` 为假。Windows 的
+`os.access` 只看只读属性、不查 ACL，故 ACL 探测先行；**全程不向库根创建写探测文件**——
+库是生产归档区，启动自检只许读。
 
 **报告**：默认 `<host_paths.current().data_dir>/logs/startup_self_check.json`（数据目录下
 `logs/`：便携=`<exe 同级>/data/logs`、开发=仓库 `data/logs`、%APPDATA%/%TEMP% 回退=回退根

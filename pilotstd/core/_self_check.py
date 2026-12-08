@@ -171,16 +171,59 @@ def _windows_volume_is_read_only(root: Path) -> bool:
         return False
 
 
+def _windows_directory_acl_allows_write(root: Path) -> bool:
+    """Windows ACL 写权限探测：CreateFileW(GENERIC_WRITE) 打开目录，不创建/不写文件。
+
+    为什么不能只靠 os.access：Windows 下 os.access(W_OK) 只看只读属性，不看 ACL；
+    “拒写目录”（ACL deny W）会被误判为可写。CreateFileW 带 FILE_FLAG_BACKUP_SEMANTICS
+    打开目录即走访问检查，权限不足返回 INVALID_HANDLE_VALUE，不产生任何文件。
+    非 Windows 或 API 不可用返回 True（交给 os.access 兜底）。
+    """
+    if sys.platform != "win32":
+        return True
+    try:
+        import ctypes
+
+        windll = getattr(ctypes, "windll", None)
+        if windll is None:
+            return True
+        generic_write = 0x40000000
+        share_all = 0x00000007
+        open_existing = 3
+        backup_semantics = 0x02000000
+        create_file = windll.kernel32.CreateFileW
+        create_file.restype = ctypes.c_void_p
+        handle = create_file(
+            ctypes.c_wchar_p(str(root)),
+            ctypes.c_uint(generic_write),
+            ctypes.c_uint(share_all),
+            None,
+            ctypes.c_uint(open_existing),
+            ctypes.c_uint(backup_semantics),
+            None,
+        )
+        invalid = ctypes.c_void_p(-1).value
+        if handle == invalid:
+            return False
+        windll.kernel32.CloseHandle(handle)
+        return True
+    except Exception as exc:  # noqa: BLE001 - 探测失败保守按只读（不向库根写）
+        logger.warning("Windows ACL 写权限探测失败（按只读跳过）: %s", exc)  # i18n-allow: 内部日志
+        return False
+
+
 def is_library_read_only(root: str | os.PathLike[str]) -> bool:
     """库根是否只读：卷写保护 **或** 目录不可写即判定只读（只读库/U 盘场景）。
 
-    只用**只读探测**（卷标记 + `os.access`），绝不在库根创建写探测文件。Windows 的
-    `os.access(W_OK)` 只看只读属性、不查卷写保护/ACL（见 `portable_paths` 的注释），
-    故先用 `FILE_READ_ONLY_VOLUME` 兜底。
+    只用**只读探测**（卷标记 + Windows ACL + `os.access`），绝不在库根创建写探测文件。
+    Windows 的 `os.access(W_OK)` 只看只读属性、不查卷写保护/ACL，故增加
+    `_windows_directory_acl_allows_write` 与 `FILE_READ_ONLY_VOLUME` 兜底。
     """
     path = Path(root)
     try:
         if _windows_volume_is_read_only(path):
+            return True
+        if not _windows_directory_acl_allows_write(path):
             return True
         return not os.access(path, os.W_OK)
     except OSError as exc:  # 探测本身失败：保守按只读跳过（不向库根写东西）
