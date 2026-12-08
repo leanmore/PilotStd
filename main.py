@@ -204,6 +204,21 @@ def _bootstrap_capability_book(logger) -> bool:
     return True
 
 
+def _start_startup_self_check(logger) -> None:
+    """Win 桌面启动接线：后台启动启动自检（归档管道 v2，D7）。
+
+    只读、非阻断：自检在 daemon 线程跑（含只读库/U 盘 skip 与本地报告），主窗口初始化
+    不等它；装配/启动失败只记 ERROR，绝不阻断启动。放在 `main.py`（而非 Qt 入口）是为了
+    保持自检模块无 Qt 依赖，后端 job（未装 PyQt6）也能测接线。
+    """
+    try:
+        from pilotstd.core._self_check import start_background_self_check
+
+        start_background_self_check()
+    except Exception as e:  # 自检装配失败不得阻断启动（只留 ERROR 痕迹）
+        logger.error("启动自检装配失败（启动继续）: %s", e)
+
+
 def _build_arg_parser() -> argparse.ArgumentParser:
     """构造命令行参数解析器（GUI / CLI / 打包自检共用）。"""
     parser = argparse.ArgumentParser(prog="pilotstd", description="PilotStd 标准文件管理工具")
@@ -286,6 +301,10 @@ def main():
         if not guard.activate_existing():
             logger.warning("existing instance did not answer activation request (may be starting)")
         return 0
+
+    # ── Win 启动后台自检（归档管道 v2，D7）：只读、非阻断；只读库/U 盘 skip ──
+    # 必须在单实例锁之后：第二实例直接退出，不重复跑自检/重复写报告。
+    _start_startup_self_check(logger)
 
     from pilotstd.ui.main_window import run
 
