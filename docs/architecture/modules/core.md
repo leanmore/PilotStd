@@ -5,7 +5,7 @@
 | 模块路径 | `pilotstd/core/` |
 | G-031 映射 | `pilotstd/core/`（2026-09-25 落地：`DOC_SYNC_MAP` 已含该条，改任何 core 文件都会要求同步本文件） |
 | 核心类 | `Database` / `ConfigManager` / `CacheManager` / `NotificationManager` |
-| 子模块数 | 175 个 `.py`（2026-12-07 Win 能力书版本契约新增 `capability_book_version.py`（`YYYYMMDD.N` 解析/格式化唯一实现，Win 启动比对与打包自检共用）；2026-12-06 周期任务单飞锁新增 `task_single_flight.py`（进程级按 task_name 单飞锁：cron 与 manual 共用一把锁，后到轮落 `skipped=locked`；纯标准库，无 Qt/docker 依赖）；2026-12-05 名称回填运维收口 v0.267.0 新增 `validity_part_family.py`（分部族名推导 + 有界 `.1` 语义候选）、`task_history_fallback.py`（执行历史写库失败兜底链：直连/spool）与 `db/_migrate_v84_validity_std_name_source.py`（`std_name_source` 来源标记）；2026-12-04 标准代号归一/别名层 v0.265.0 新增 `std_code_alias.py`（双体系 `ANSI/API`→`API`、EN 采纳族检索变体、`NBSHT`/`JBZQ`/`TCCSAS` 缩写归一、脏前缀标记；查询/回填/扫描共用，为守 G-010 独立成模块）；2026-12-03 Win 启动崩溃修复新增 `notification/_builders_registry.py`（14 构建器静态注册表，打包可见性固化）与 `selfcheck.py`（`PilotStd.exe --selfcheck` 打包产物自检）；2026-12-03 有效性名称静默回填新增 `validity_name_backfill.py`（空名行按 `last_checked_at` 取批 → L2 实时查询 → 只补 `std_name`，见下文「有效性名称静默 L2 回填」）；2026-12-02 有效性/扫描通知颗粒度修复 v0.254.0 新增 `db/_migrate_v82_validity_std_name.py`（`standard_validity` 名称列 + 四源回填）与 `validity_checker_support.py`（名称回退链/列兼容辅助，从 `validity_checker.py` 拆出守 G-010）；2026-12-02 架构底座 B0.5 新增 `config/host_paths.py`（宿主路径端口 StoragePathsPort：PathSet/Resolver/configure/current）与 `config/dpapi.py`（Windows DPAPI 凭据保护：win32crypt 优先、ctypes 直调 crypt32 兜底）；2026-12-02 B0.6 网络底座新增 `network_errors.py`（网络错误分类纯函数：异常/状态码/文案 → `timeout/connection/blocked/permission/not_found/server/unknown` + 可重试判定，经 `download_reason()` 单向对齐下载链既有 `reason_code`）；2026-12-01 通知微修 v0.246.0 新增 `notification/_builders_auto_backup.py`（`auto_backup` 三态级别构建器，从 `_builders_system.py` 拆出守 G-049）；2026-12-01 整合：任务链路指标 v81 新增 `task_reason.py`（失败原因分类/摘要/脱敏）与 `db/_migrate_v81_task_chain_metrics.py`（执行历史维度 + 管道阶段指标；原 lane 编号 v80 与主线 pipeline_items 撞号后顺延）；2026-12-01 逐条状态 v80 新增 `db/_migrate_v80_pipeline_items.py`（逐条状态子表 + 收藏链阶段列，原 lane v79 与通知硬化撞号后顺延）；2026-12-01 通知硬化 v79 新增 `db/_migrate_v79_notification_log_level.py`（通知日志 level 列）与 `notification/_builders_announce.py`（公告构建器拆出守 G-010）；2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-12-03**；顶层 = 3 个包 config / db / notification + 27 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
+| 子模块数 | 176 个 `.py`（2026-12-08 归档管道 v2 Win 自检新增 `_self_check.py`（Win 启动后台自检：daemon 线程、只读库/U 盘 skip、报告写 `logs/startup_self_check.json`、不 import Qt/FastAPI、不阻断启动）；2026-12-07 Win 能力书版本契约新增 `capability_book_version.py`（`YYYYMMDD.N` 解析/格式化唯一实现，Win 启动比对与打包自检共用）；2026-12-06 周期任务单飞锁新增 `task_single_flight.py`（进程级按 task_name 单飞锁：cron 与 manual 共用一把锁，后到轮落 `skipped=locked`；纯标准库，无 Qt/docker 依赖）；2026-12-05 名称回填运维收口 v0.267.0 新增 `validity_part_family.py`（分部族名推导 + 有界 `.1` 语义候选）、`task_history_fallback.py`（执行历史写库失败兜底链：直连/spool）与 `db/_migrate_v84_validity_std_name_source.py`（`std_name_source` 来源标记）；2026-12-04 标准代号归一/别名层 v0.265.0 新增 `std_code_alias.py`（双体系 `ANSI/API`→`API`、EN 采纳族检索变体、`NBSHT`/`JBZQ`/`TCCSAS` 缩写归一、脏前缀标记；查询/回填/扫描共用，为守 G-010 独立成模块）；2026-12-03 Win 启动崩溃修复新增 `notification/_builders_registry.py`（14 构建器静态注册表，打包可见性固化）与 `selfcheck.py`（`PilotStd.exe --selfcheck` 打包产物自检）；2026-12-03 有效性名称静默回填新增 `validity_name_backfill.py`（空名行按 `last_checked_at` 取批 → L2 实时查询 → 只补 `std_name`，见下文「有效性名称静默 L2 回填」）；2026-12-02 有效性/扫描通知颗粒度修复 v0.254.0 新增 `db/_migrate_v82_validity_std_name.py`（`standard_validity` 名称列 + 四源回填）与 `validity_checker_support.py`（名称回退链/列兼容辅助，从 `validity_checker.py` 拆出守 G-010）；2026-12-02 架构底座 B0.5 新增 `config/host_paths.py`（宿主路径端口 StoragePathsPort：PathSet/Resolver/configure/current）与 `config/dpapi.py`（Windows DPAPI 凭据保护：win32crypt 优先、ctypes 直调 crypt32 兜底）；2026-12-02 B0.6 网络底座新增 `network_errors.py`（网络错误分类纯函数：异常/状态码/文案 → `timeout/connection/blocked/permission/not_found/server/unknown` + 可重试判定，经 `download_reason()` 单向对齐下载链既有 `reason_code`）；2026-12-01 通知微修 v0.246.0 新增 `notification/_builders_auto_backup.py`（`auto_backup` 三态级别构建器，从 `_builders_system.py` 拆出守 G-049）；2026-12-01 整合：任务链路指标 v81 新增 `task_reason.py`（失败原因分类/摘要/脱敏）与 `db/_migrate_v81_task_chain_metrics.py`（执行历史维度 + 管道阶段指标；原 lane 编号 v80 与主线 pipeline_items 撞号后顺延）；2026-12-01 逐条状态 v80 新增 `db/_migrate_v80_pipeline_items.py`（逐条状态子表 + 收藏链阶段列，原 lane v79 与通知硬化撞号后顺延）；2026-12-01 通知硬化 v79 新增 `db/_migrate_v79_notification_log_level.py`（通知日志 level 列）与 `notification/_builders_announce.py`（公告构建器拆出守 G-010）；2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-12-03**；顶层 = 3 个包 config / db / notification + 27 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
 | Schema 版本 | `CURRENT_SCHEMA_VERSION = 84`（`db/_constants.py`；v84＝`standard_validity` 增 `std_name_source TEXT`（名称来源标记：分部族名可追溯/可回滚，2026-12-05）；v83＝`standard_validity` 增 `name_backfill_attempted_at TEXT`（名称回填轮转，修复队头饥饿，2026-12-03）；v82＝`standard_validity` 增 `std_name` + 四源保守回填（有效性通知名称缺口，2026-12-02）；v81＝任务链路指标（`task_execution_history` 增 `partial`/`reason_code`/`summary`/四计数；`pipeline_runs` 增 `stage_metrics`/`outcome`/`finished_at`/`trigger`；v80 的 `pipeline_items` 逐条状态继续复用、不另建表）；v80＝`pipeline_items` 逐条状态子表 + `favorite_downloads` 补阶段三列（逐条状态 D-01~D-06）；v79＝`notification_log` 补 `level` 列 + 历史行保守回填（N-01，写入端落真实业务级别）；v78＝`task_execution_history` 补 `started_at`/`trigger` 并放宽 `status` 允许 `skipped`；v77＝下载能力三表（`download_site` / `download_type` / `site_download_capability`）+ seed；v75＝`validity_check_queue` 队列；v74＝`standard_validity` 畸形键修复；v73＝时间字符串 ISO 化；v72＝公告记录去重 + `standard_count` 重算） |
 
 | 子模块数 | 166 个 `.py`（2026-12-03 名称回填轮转 v0.261.0 新增 `db/_migrate_v83_name_backfill_rotation.py`（`standard_validity.name_backfill_attempted_at` 轮转列，修复队头饥饿）；2026-12-03 有效性名称静默回填新增 `validity_name_backfill.py`（空名行按 `last_checked_at` 取批 → L2 实时查询 → 只补 `std_name`，见下文「有效性名称静默 L2 回填」）；2026-12-02 有效性/扫描通知颗粒度修复 v0.254.0 新增 `db/_migrate_v82_validity_std_name.py`（`standard_validity` 名称列 + 四源回填）与 `validity_checker_support.py`（名称回退链/列兼容辅助，从 `validity_checker.py` 拆出守 G-010）；2026-12-02 架构底座 B0.5 新增 `config/host_paths.py`（宿主路径端口 StoragePathsPort：PathSet/Resolver/configure/current）与 `config/dpapi.py`（Windows DPAPI 凭据保护：win32crypt 优先、ctypes 直调 crypt32 兜底）；2026-12-02 B0.6 网络底座新增 `network_errors.py`（网络错误分类纯函数：异常/状态码/文案 → `timeout/connection/blocked/permission/not_found/server/unknown` + 可重试判定，经 `download_reason()` 单向对齐下载链既有 `reason_code`）；2026-12-01 通知微修 v0.246.0 新增 `notification/_builders_auto_backup.py`（`auto_backup` 三态级别构建器，从 `_builders_system.py` 拆出守 G-049）；2026-12-01 整合：任务链路指标 v81 新增 `task_reason.py`（失败原因分类/摘要/脱敏）与 `db/_migrate_v81_task_chain_metrics.py`（执行历史维度 + 管道阶段指标；原 lane 编号 v80 与主线 pipeline_items 撞号后顺延）；2026-12-01 逐条状态 v80 新增 `db/_migrate_v80_pipeline_items.py`（逐条状态子表 + 收藏链阶段列，原 lane v79 与通知硬化撞号后顺延）；2026-12-01 通知硬化 v79 新增 `db/_migrate_v79_notification_log_level.py`（通知日志 level 列）与 `notification/_builders_announce.py`（公告构建器拆出守 G-010）；2026-11-30：查询输入容错新增 `query_input.py`（`parse_query_input` 四形态识别 + `std_utils.parse_std_number` 内嵌编号兜底）；2026-11-29：任务可观测性 v78 新增 `db/_migrate_v78_task_run_observability.py`；同月下载能力表 v77 新增 `db/_migrate_v77_download_capability.py`；更早：数据完整性周巡检 `notification/_builders_monitor.py`、备份演练 `notification/_builders_backup_drill.py`、通知颗粒度拆分 `notification/_builders_archive.py` + `notification/_builders_system_health.py`、批次10 `std_utils_asme.py` + `std_number_format.py`、`validity_log.py` + `db/_migrate_v76_validity_check_log.py`、`notification/_log_scope.py`、`db/_migrate_v75_validity_queue.py`、`db/_migrate_v74_repair_validity_keys.py`、`archive_reconcile.py`、`db/_migrate_v72_announcement_dedupe.py`；**口径**：`pilotstd/core/` 递归全部 `.py`，含 `__init__.py`、不含 `__pycache__`；**截至 2026-12-03**；顶层 = 3 个包 config / db / notification + 26 个直属模块。**该行由 G-048 门禁锁定**——增删包内 `.py` 必须同批改本行，否则提交被阻断） |
@@ -470,7 +470,7 @@ pilotstd/core/
 │   ├── std_utils.py           # 标准号分类（classify_std_code → "gb" 等）；`parse_std_number` 自 0.240.0 起带内嵌编号兜底；**v0.265.0 起结果补 `canonical_code`/`code_variants`/`alias_issue`**
 │   ├── std_code_alias.py      # **标准代号归一层（v0.265.0，纯数据+纯函数）**：双体系 `ANSI/API`→`API`、EN 采纳族检索变体、`NBSHT`/`JBZQ`/`TCCSAS` 缩写归一、脏前缀标记（`WORD`→`dirty_prefix` 不猜）、分部回退候选；查询/回填/扫描共用
 │   ├── query_input.py         # 查询输入的唯一边界：`parse_query_input` 四形态（number/mixed_with_name/name_only/unrecognized）+ 多行切分；名称+编号混输/全角/噪声前缀容错
-│   ├── context.py / logger.py / project.py / selfcheck.py / settings_utils.py
+│   ├── context.py / logger.py / project.py / selfcheck.py / _self_check.py / settings_utils.py
 │   └── notification_aggregator.py
 ```
 
@@ -1769,6 +1769,64 @@ i18n 三语新增 `task_run.summary.locked`（zh_CN/zh_TW/en）；前端 `monito
 仍不 import PyQt6）；`tests/test_desktop_packaging_contract.py` 同批补 manifest/datas 契约。
 
 **回滚**：回退 `selfcheck.py` 与 spec/manifest 即可；不涉及数据与 schema。
+
+## Win 启动后台自检（归档管道 v2，2026-12-08，D7）
+
+**背景**：归档管道 v2 要求 Win 端启动后能自检**标准库根**是否可用（U 盘/只读共享/网络盘
+挂载异常是 Win 便携形态的常见故障），但自检本身**不得阻塞主窗口、不得写库根、只读库/U 盘
+必须明确跳过**。既有两个自检都不能承担：`core/selfcheck.py` 是 `PilotStd.exe --selfcheck`
+的打包产物冒烟（Qt 初始化前返回），`ui/core/_self_check.py` 依赖 MainWindow/Handler（UI 专用）。
+故新增 **`core/_self_check.py`**（无 Qt/FastAPI 依赖：线程/检查/报告全在 Core）。
+
+**入口与接线**：
+
+- `start_background_self_check(config=None, library_root=None, report_path=None)`：`main.py`
+  桌面 GUI 分支经 `_start_startup_self_check(logger)` 调用；**daemon 线程** + 进程级单飞
+  （重复调用返回 `None`），`thread.start()` 立即返回，主窗口初始化不等它；线程创建/装配失败
+  只记 ERROR 并释放单飞状态。
+- `run_startup_self_check(...)`：同步收集 → 写报告 → 汇总日志；**任何异常都转成报告里的
+  `self_check:run` failed 检查项 + ERROR 日志**，调用方永不收到异常。
+- 接线位置在 `main.py` **单实例锁之后、`ui.main_window.run` 之前**：第二实例直接退出、不重复
+  跑自检；放在 Qt 入口之外是为了让未装 PyQt6 的后端 job 也能测启动接线。
+
+**库根解析（只读口径）**：`resolve_library_root(config)` 按
+`STANDARD_ROOT` → 配置 `storage.root_dir` → 默认 `~/标准` 解析，与
+`config/paths.py::get_library_root()` 同口径但**不创建目录**（后者会 `makedirs`，自检不能用）。
+无 `config` 对象时**直接只读 `config.json`** 的 `storage.root_dir`（不经 `ConfigManager`——
+后者首跑/迁移会写盘，自检要求只读），只取该一个键、文件缺失/损坏退回默认值。
+
+**只读判定（不写探测文件）**：`is_library_read_only(root)` = Windows 卷写保护
+（`GetVolumeInformationW` 的 `FILE_READ_ONLY_VOLUME`，U 盘只读的可靠信号）**或**
+`os.access(root, os.W_OK)` 为假。Windows 的 `os.access` 只看只读属性、不查卷写保护/ACL
+（参见 `platform/portable_paths.py` 的真实写探测注释），故卷标记先行；**全程不向库根创建
+写探测文件**——库是生产归档区，启动自检只许读。
+
+**报告**：默认 `<host_paths.current().data_dir>/logs/startup_self_check.json`（数据目录下
+`logs/`：便携=`<exe 同级>/data/logs`、开发=仓库 `data/logs`、%APPDATA%/%TEMP% 回退=回退根
+`logs`），**不写程序目录/_MEIPASS**。
+字段：`schema` / `checked_at`（ISO 8601）/ `library_root` / `skipped` / `skip_reason` /
+`ok` / `checks[]`（`name` / `result` ∈ ok·failed·skipped / `detail` / `skip_reason`）/
+`report_path` / `report_written`。
+
+**跳过语义（明确不误报）**：
+
+| 场景 | 结果 |
+|---|---|
+| 库根只读（U 盘写保护/只读共享） | `skipped=true`、`skip_reason=library_read_only`；`library:writable` 结果 `skipped` 并写明原因；`ok` 仍为 true（只读不算失败） |
+| 库根不存在（首次运行/未配置） | `skipped=true`、`skip_reason=library_missing`；`library:readable`/`library:writable` 均 `skipped`；启动不因自检受阻 |
+| 库根存在但不可读 / 报告写不进 | 检查项 `failed`（`ok=false`）或 `report_written=false`，只记 ERROR + 报告，**不抛、不阻断** |
+
+**Win 打包**：模块仅用标准库（`json/logging/os/sys/threading/pathlib` + `.time_utils`），
+被 `main.py` 静态 import，`collect_submodules("pilotstd")` 已覆盖；**`desktop/PilotStd.spec`
+与 `platform/win_required_modules.py` 均无需新增条目/依赖**（非动态字符串导入）。
+
+**测试**：`tests/test_startup_self_check.py`（18 例：报告字段/默认路径、只读库 skip 与原因、
+卷只读与 `os.access` 回退、库根缺失 skip、不可读 failed+ERROR、报告写失败 ERROR、后台非阻塞
+daemon、后台吞错 ERROR、单飞、不 import Qt/FastAPI、库根解析三种来源、`main.py` 启动接线
+helper 与 GUI 分支 mock 集成）。
+
+**回滚**：删除 `core/_self_check.py` 与 `main.py` 的 `_start_startup_self_check()` 定义/调用即可；
+报告文件可再生（`logs/startup_self_check.json` 可留可删），不涉及 schema/迁移/生产数据。
 
 ## 网络探测配置键（2026-12-04，v0.264.0，Win 便携 B 战役）
 
