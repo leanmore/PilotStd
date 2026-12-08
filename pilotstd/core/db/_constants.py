@@ -10,7 +10,8 @@ from typing import Any, Callable
 # v82：standard_validity 增 std_name + 四源保守回填（有效性通知名称缺口修复）
 # v83：standard_validity 增 name_backfill_attempted_at（名称回填轮转，修复队头饥饿）
 # v84：standard_validity 增 std_name_source（名称来源标记：分部族名可追溯/可回滚，0.267.0）
-CURRENT_SCHEMA_VERSION = 84
+# v85：归档管道 v2 — doc_index 资料登记 + file_index 缺件软删字段（active/missing）
+CURRENT_SCHEMA_VERSION = 85
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

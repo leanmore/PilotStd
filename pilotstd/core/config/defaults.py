@@ -106,6 +106,8 @@ FACTORY_DEFAULTS = {
     "storage.inbox_dir": "/inbox",
     "storage.mirror_skipped_dirs": True,
     "storage.mirror_fallback": True,
+    # 归档管道 v2：重复内容隔离区根（空=默认 <data_dir>/_quarantine/<日期>）
+    "storage.quarantine_dir": "",
     "organize.auto_clean_source": False,
     "network.proxy": "",
     "network.ua_rotation": True,
@@ -309,6 +311,9 @@ FACTORY_DEFAULTS = {
     # 两处默认值必须一致。
     "monitor.data_reconcile.enabled": True,
     "monitor.data_reconcile.cron": "0 3 * * 0",
+    # 归档管道 v2：每日五数报告（独立于周巡检；默认开，04:30 错峰）
+    "monitor.data_reconcile.daily_enabled": True,
+    "monitor.data_reconcile.daily_cron": "30 4 * * *",
     "monitor.data_reconcile.fix_safe": False,
     "monitor.data_reconcile.lookback_days": 30,
     "monitor.data_reconcile.stale_days": 30,

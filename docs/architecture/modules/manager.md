@@ -364,6 +364,26 @@ SELECT 次数与批次相关（不是 N）/ 已存在跳过 / 空列表零查询
 
 **守护**：`tests/test_scan_and_index_diagnostics.py`（5 例）。
 
+## scan_and_index：四要素命中后的补行 / 路径修复（2026-12-08，归档管道 v2 C）
+
+**背景**（GB/T 713.7-2023 索引漂移根因）：旧 `scan_and_index` 只 UPDATE `standards`
+（且仅 `scan_status='pending'`），**从不写 `file_index`** ⇒ 库内文件即使四要素命中也不会进
+标准索引；已 `indexed` 但 `local_path` 失效的行又被统一记成 `skip_not_pending`，永远修不好。
+
+**新行为**（`pilotstd/manager/scheduled_service.py::_index_one_file` / `_apply_scan_match`）：
+
+- 四要素（sha256/code/name/size）命中但无 `file_index` 行 → **补行**
+  （`_insert_file_index` 走 `FileIndexRepository.upsert`），并回写 `standards.scan_status='indexed'`/`local_path`；
+- 已 `indexed` 但 `local_path` 不存在 → **修 `local_path`**（不覆盖 `standards.sha256`；hash 不一致仍归
+  `skip_no_match`，由 legacy/人工定性，避免用错误版本覆盖登记）；
+- 已 indexed 且 `local_path` 有效（含指向另一份副本）→ 不改登记（`skip_not_pending`）；副本由对账重复组报告；
+- 统计新增 `inserted / repaired / still_missing`；旧 `indexed/skipped/failed` 与三类 skip 细分保留兼容，
+  且 `skipped == skip_parse_failed + skip_no_match + skip_not_pending` 恒成立。
+
+**安全边界**：补行只在四要素全命中时发生；不移动文件、不删行、不改 `standards.sha256`。
+**守护**：`tests/test_archive_pipeline_v2_reconcile.py::TestScanAndIndexRepair`（4 例）+
+`tests/test_scan_and_index_diagnostics.py`（5 例，旧口径回归）。
+
 ## scan_and_index：先廉价排除再算全文哈希（2026-11-24，NEW-23）
 
 **原流程**（顺序反了）：
@@ -699,3 +719,39 @@ Win 共用同一 Manager/QueryEngine，无第二套实现）：
 **回归**：`tests/unit/manager/facade/test_watch_archive.py`（环终止/notify=False/逐条 reason/异常降级）、
 `tests/unit/manager/facade/test_scan_handler.py`（回调透传 + 门面注入）、`tests/test_scan_watcher.py`
 （去抖/异常隔离/取消）。
+
+## 跳过目录/兜底镜像收窄与去重（归档管道 v2，2026-12-08）
+
+**归属**：`pilotstd/manager/organize/mirror.py`（入口）+ `pilotstd/manager/organize/mirror_helpers.py`
+（规则/路径纯函数，G-010 拆分）；`OrganizerService.__init__` 注入 `db`（`organize/__init__.py` 一行接线，
+镜像成功才能登记 doc_index）；`facade/_auto.py` 在跳过目录镜像与兜底镜像两阶段接线并回报
+`fallback_skipped_dup` / `fallback_quarantined`。
+
+**A 收窄（只镜像 settings 规则命中的文件）**
+
+- 命中 `scan.skip_folders`（路径目录段）/ `scan.exclude_patterns`（文件名关键词）/ 扩展名不在
+  `scan.extensions` 才允许镜像；规则一律从配置读取，不写死。
+- **受支持扩展名但解析失败/归档失败/待确认的文件不再兜底镜像**，留在 inbox；只跳过不搬。
+- `organize_skipped_dirs` 由「整目录 `shutil.move`」改为逐文件镜像（保留相对目录与行业代号解析），
+  与 `organize_fallback` 共用同一判定/落盘/登记链路；同轮 fallback 不再重复处理已尝试过的源文件。
+
+**B 去重/隔离**
+
+- 镜像前按 `hash_file_content()` 查 `file_index.file_hash`、`doc_index.sha256`（active）与本批次集合；
+  命中 → 源文件移入隔离区（`storage.quarantine_dir`，缺省 `<data_dir>/_quarantine/<日期>/<相对路径>`），
+  审计 `action=QUARANTINE_DUP`、`detail.dup_of=<已有路径>`，不重复写库。
+- 镜像成功必须登记 `doc_index`（`source=fallback`，
+  `reason=skip_folder|exclude_pattern|unsupported_ext`）。
+
+**D4 先落盘后登记 + 补偿**：登记失败 → 回滚文件到 inbox + 清理可能写入的 `doc_index` 行 + ERROR，
+不留半状态（移动回滚失败也记 ERROR 留痕）。
+
+**D8 外部循环切断**：`inbox/_external` 是终态，两处扫描（skip 目录 / fallback）都以 `is_external_inbox`
+剪枝；镜像写入库根前 `mark_self_write` 供 watcher 忽略自写事件（**只作加速**）；目标路径已有持久
+`SENT_TO_INBOX` 审计（`was_sent_to_inbox`）时不再镜像回来（跨重启有效）；`_auto` 对以 `_external` 为根的
+`auto_run` 零阶段提前返回。
+
+**回归**：`tests/test_archive_pipeline_v2_mirror.py`（默认配置跳过目录→镜像 + doc_index / 规则矩阵 /
+hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent 审计跨重启 / watcher 自写与
+`_external` / auto_run 拒绝 `_external` 根）、`tests/unit/manager/organize/test_mirror.py`
+（规则/路径纯函数与错误分支）。

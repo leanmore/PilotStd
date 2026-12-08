@@ -38,7 +38,7 @@ EXPECTED_JOBS = {
 }
 
 # 有意不进设置页的调度任务（固定周期、无 UI 开关）；差异由下面的解析测试锁定
-INTENTIONALLY_NOT_USER_MANAGEABLE = {"auto_backup", "backup_drill", "data_reconcile"}
+INTENTIONALLY_NOT_USER_MANAGEABLE = {"auto_backup", "backup_drill", "data_reconcile", "data_reconcile_daily"}
 
 
 def _scheduler_cron_jobs() -> set[str]:

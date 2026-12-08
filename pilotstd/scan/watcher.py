@@ -60,17 +60,42 @@ class FileWatchHandler(PatternMatchingEventHandler):
         self._archive_timers: dict[str, threading.Timer] = {}
 
     def _should_skip(self, path: str) -> bool:
-        """检查路径是否在任何跳过目录下。"""
+        """检查路径是否在跳过目录/外部送回终态/本进程自写路径下（归档管道 v2 循环切断）。"""
         norm = os.path.normpath(path).lower()
+
         for pat in self._skip_dir_patterns:
             if pat.lower() in norm.split(os.sep):
                 return True
+        # D8：`inbox/_external` 是单向终点；自身写入在跳过时清除加速标记。
+        # 正确性靠持久 `SENT_TO_INBOX` 审计，内存集合只加速。
+        from ..monitor.external_writes import clear_self_write, is_external_inbox, is_self_write
+
+        if is_external_inbox(path):
+            logger.debug("watcher 跳过外部送回终态: %s", path)  # i18n-allow: 内部运维日志
+            return True
+        if is_self_write(path):
+            clear_self_write(path)
+            logger.debug("watcher 跳过自身写入: %s", path)  # i18n-allow: 内部运维日志
+            return True
         return False
+
+    @staticmethod
+    def _consume_self_write(path: str) -> bool:
+        """本进程自写事件 → 忽略并清标记（只作加速；持久正确性由审计 sent 记录保证）。"""
+        from ..monitor.external_writes import clear_self_write, is_self_write
+
+        if not is_self_write(path):
+            return False
+        clear_self_write(path)
+        return True
 
     # ____—计算哈希→解析→更新索引，异常静默丢弃
     def _handle_new_or_modified(self, path: str) -> None:
         """处理文件创建或修改：计算哈希 → 解析文件名 → 更新索引 → 触发自动归档。"""
         if self._should_skip(path):
+            return
+        if self._consume_self_write(path):
+            logger.debug("watcher 忽略自写事件: %s", path)  # i18n-allow: 内部运维日志
             return
         parsed = None
         try:
@@ -159,7 +184,8 @@ class FileWatchHandler(PatternMatchingEventHandler):
         if timer is not None:
             timer.cancel()
         try:
-            self._file_index.remove(event.src_path)
+            # D1：删除事件不硬删登记，标 missing 保留记录与审计（30 天清理另跑）。
+            self._file_index.mark_missing(event.src_path)
         except Exception:
             # 批次3-A：索引移除失败必须记录（文件已删但索引残留 → 脏索引），禁止静默吞错
             logger.warning(

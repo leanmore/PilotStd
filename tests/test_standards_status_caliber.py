@@ -74,7 +74,9 @@ def db() -> _FakeDB:
             raw_number TEXT DEFAULT '',
             source_version TEXT,
             data_state TEXT,
-            last_accessed_at TEXT
+            last_accessed_at TEXT,
+            file_status TEXT NOT NULL DEFAULT 'active',
+            missing_at TEXT
         )
         """
     )

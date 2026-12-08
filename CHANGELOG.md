@@ -1,4 +1,30 @@
 # CHANGELOG
+## v0.274.0 (2026-12-09)
+
+### Added
+- **归档管道 v2**：schema 85 新增 `doc_index`（path/sha256/size/source/reason/status/
+  created_at/updated_at/missing_at），与标准索引分离；统一登记入口
+  `FileRegistrationService` 保证同一 path 不双索引。
+- **兜底收窄 + 去重隔离**：fallback 只镜像 settings 命中项（skip_folders/exclude_patterns/
+  扩展名不支持）；解析/归档失败不镜像；镜像成功写 `doc_index`；重复内容移隔离区并记
+  `dup_of`；`_external` 终态与持久 `SENT_TO_INBOX` 审计切断送回↔镜像循环。
+- **scan_and_index 完善**：四要素命中无索引行→补行；索引路径失效→修复；统计
+  `inserted/repaired/still_missing`。
+- **对账三查询 + 缺件 D1**：重复（含跨索引）/资料缺件/磁盘孤儿；库根孤儿送回
+  `inbox/_external/<日期>`；缺件软删 `file_status='missing'`，30 天清理；每日五数报告
+  与 cron（04:30）。
+- **891 存量**：`legacy_doc_seed.py` 按 CSV 补登记 `source=legacy`，只登记不移动。
+- **Win 自检**：`pilotstd/core/_self_check.py` 启动后台跑；只读库/U 盘跳过；报告写数据区 logs。
+
+### Changed
+- schema 84→85；**软回滚**：新增表/列旧代码可忽略，回滚镜像不报错；`downgrade_v85()`
+  供受控回滚。
+- 版本 0.274.0（VERSION/`pilotstd.__version__`/CHANGELOG 三处一致）。
+
+### Tests
+- `tests/test_archive_pipeline_v2_*.py` 与 `tests/test_startup_self_check.py`；
+  副本库 `Y:\_test\baseline_copy` 验收：2,522 唯一 hash、三查询 0 漂移。
+
 ## v0.273.0 (2026-12-07)
 
 ### Added

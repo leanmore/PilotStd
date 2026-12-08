@@ -235,10 +235,15 @@ def _start_all_schedulers(_cron_mgr) -> None:
     )
     # 数据完整性周巡检（对账 + DB 体检；cron 注册在 docker/scheduler.py，默认周日 03:00）
     from pilotstd.monitor.data_reconcile import run_scheduled as _run_data_reconcile
+    from pilotstd.monitor.data_reconcile import run_scheduled_daily as _run_data_reconcile_daily
 
     register_job_func(
         "data_reconcile",
         lambda: _run_data_reconcile(notification_mgr=_cron_mgr.notification_mgr),
+    )
+    register_job_func(
+        "data_reconcile_daily",
+        lambda: _run_data_reconcile_daily(notification_mgr=_cron_mgr.notification_mgr),
     )
     start_scheduler()
 

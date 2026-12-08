@@ -17,7 +17,11 @@
 | `task_health.py` | 后台任务健康度与停滞检测（**纯函数、只读**；2026-11-29 新增；0.244.0 增结构化原因/partial/最近失败原因） |
 | `task_runs.py` | 执行历史行的对外视图映射（两个历史入口单一事实源；0.244.0 新增） |
 | `data_reconcile.py` | 数据完整性周巡检编排（四组八项对账 + 库体积体检 + 单条汇总告警；默认零业务写入） |
-| `reconcile_checks.py` | 对账检查组实现（只读 SELECT + 文件系统探测；2026-11-30 组 4b 口径对齐 matcher） |
+| `data_reconcile_ops.py` | 归档管道 v2 对账**动作层**：外部孤儿送回、每日五数报告、D1 缺件软删/30 天清理（2026-12-08 从 `data_reconcile.py` 拆出守 G-010） |
+| `reconcile_checks.py` | 对账检查组实现（只读 SELECT + 文件系统探测；2026-11-30 组 4b 口径对齐 matcher；2026-12-08 增重复/资料缺件/磁盘孤儿三组） |
+| `doc_index.py` | 资料索引（非标准文件）唯一 upsert/缺失标记入口；`status=active/missing` 软删，不参与标准命中（2026-12-08） |
+| `file_registration.py` | 标准索引/doc_index 唯一登记入口（`FileRegistrationService`），同一 path 跨索引互斥（2026-12-08） |
+| `external_writes.py` | 外部写入送回终态 `inbox/_external/<日期>`、自身写入 ignore 加速集、`SENT_TO_INBOX` 持久审计（2026-12-08） |
 | `data_repair.py` | 数据完整性漂移修复核心（干跑计划 + 单事务应用 + 同事务域审计；0.236.0 从离线脚本抽出） |
 | `data_repair_match.py` | 修复候选匹配（索引/存活公告行唯一候选判定；0.236.0 为守 G-010 从 `data_repair.py` 拆出） |
 | `maintenance_ops.py` | 受控维护操作框架（op 注册表 + 干跑计划令牌 + 单飞锁 + 自动备份 + 审计 + 观测；0.236.0 首批 `data_repair`） |
@@ -44,6 +48,33 @@
   `docs/ops/2026-11-30-data-integrity-remediation.md`。
 - API：`GET /api/monitor/data-reconcile/report`（只读）、`POST /api/monitor/data-reconcile/run`
   （admin + 审计）、`GET /api/monitor/db-health`、`POST /api/monitor/db-health/vacuum`（admin + 守卫 + 审计）。
+
+## 归档管道 v2：对账三查询 / 外部送回 / 每日五数 / D1 缺件生命周期（2026-12-08）
+
+- **三查询**（`reconcile_checks.py`，只读，进周巡检与告警）：
+  - 重复 `duplicate_sha256`：`file_index.file_hash` 与 `doc_index.sha256` **各自库内**同 sha 多行；
+    同一 sha 跨两张索引各一行不算重复（不做跨索引双写）；
+  - 资料缺件 `doc_index_missing_on_disk`：`doc_index.status='active'` 但盘上无文件；
+    标准侧缺件仍由组 1 报告，且 `file_index.file_status='missing'`（已软删）不再重复计漂移；
+  - 磁盘孤儿 `disk_orphan_unregistered`：只扫库根/分类目录，跳过 `.recycle` 与 `_external`；
+    未配置库根（`storage.root_dir`）时降级 `skipped/no_library_root`，不误报。
+- **外部孤儿送回**（`data_reconcile_ops.send_external_orphans`）：只搬 **库根散件** 到
+  `inbox/_external/<日期>/`，写 `audit_logs(action='SENT_TO_INBOX')`，**不写 doc_index**；
+  `was_sent_to_inbox` 以审计为持久事实防重复（重启后同一原路径不再搬）。分类目录孤儿只报告
+  （891 存量先定性），watcher 侧同步 ignore `_external`/自身写入（见 `scan.md`）。
+- **每日五数**（`data_reconcile_ops.run_daily_report`）：`library_files`（库内登记）/ `root_files`
+  （库根直下文件）/ `unregistered_files`（无登记）/ `duplicate_groups`（重复组数）/ `missing_files`
+  （未软删 + 已软删缺件）；报告落 `monitor_state.data_reconcile_daily_report`，超 `DAILY_THRESHOLDS`
+  复用既有 `data_reconcile_alert` 一条汇总（`build_alert_payload` 载荷结构不变；无「忽略告警」开关）。
+  库根不存在（未挂载）时**跳过一切写动作**，避免把挂载失败误判成整库缺件。
+- **D1 缺件生命周期**（`data_reconcile_ops.locate_missing_evidence/mark_confirmed_missing/
+  cleanup_missing_registrations`）：核实顺序＝隔离区（`{data_dir}/_quarantine`）同 hash → 回收站
+  （`{library_root}/.recycle`）同 hash → 其他登记路径；确认缺件 → `file_index.file_status='missing'`+
+  `missing_at`（或 `doc_index.status='missing'`）+ `MISSING_CONFIRMED` 审计（证据写进 detail，不删行/不删文件）。
+  30 天清理只清**软删登记**：文件回归（挂载恢复）恢复 active，否则删登记行；正常文件与近期软删不动。
+
+**回归**：`tests/test_archive_pipeline_v2_reconcile.py`（19 例：补行/修复/三查询/外部送回/核实/软删/
+清理/五数/告警/只读/挂载保护/watcher ignore）、`tests/test_monitor_data_reconcile.py`（既有四组八项不回归）。
 
 ## 受控维护操作（2026-11-30 起，v0.236.0）
 
@@ -188,3 +219,19 @@ cron 行为不变；缺失记录可从 spool 文件人工追溯/补写。
   `web/src/api/monitorTasks.test.ts`（API 契约）；
 - 既有回归：`tests/test_monitor*.py`、`tests/test_scheduler*.py`、`tests/test_task_history.py`、
   `tests/test_pipeline_store.py`。
+
+## 归档管道 v2：doc_index / 三查询 / 缺件 / 外部送回（2026-12-08）
+
+- **doc_index**：非标准资料独立登记（`pilotstd/monitor/doc_index.py`），字段
+  `path/sha256/size/source/reason/status(active|missing)/created_at/updated_at/missing_at`；
+  不参与标准命中；统一登记入口 `file_registration.py` 做跨索引互斥。
+- **存量 891**：`pilotstd/monitor/legacy_doc_seed.py` 按 CSV 补登记 `source=legacy`，
+  只登记不移动，可 dry-run/幂等；新文件仍走新规则。
+- **对账三查询**：`reconcile_checks.py`/`duplicate_checks.py` 提供重复（含跨索引）/
+  资料缺件/磁盘孤儿；孤儿只扫库根与分类目录，跳过 `.recycle`/`_external`。
+- **外部送回**：`data_reconcile_ops.py` 把库根孤儿移到 `inbox/_external/<日期>`，
+  持久 `SENT_TO_INBOX` 审计（`external_writes.py`），不写 doc_index；fallback/watcher
+  跳过 `_external`，切断送回→镜像循环。
+- **缺件 D1**：`file_index.file_status/missing_at` 与 `doc_index.status/missing_at`
+  软删；`watcher.on_deleted` 不再硬删登记；30 天清理由 daily 报告/清理任务执行。
+- **测试**：`tests/test_archive_pipeline_v2_{migration,registration,external_loop,mirror,reconcile,legacy_seed}.py`。

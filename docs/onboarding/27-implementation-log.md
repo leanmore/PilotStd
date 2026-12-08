@@ -5,6 +5,44 @@
 
 ---
 
+## 2026-12-08 归档管道 v2 D7：Win 启动后台自检（feat/v2-win-selfcheck，未发版）
+
+> 依据：`docs/plans/2026-12-08-archive-pipeline-v2-analysis.md` §一（Win 自检：新
+> `pilotstd/core/_self_check.py`，Win 启动后台调用，只读库跳过）。独立 worktree
+> `C:\Temp\wt-v2-win`、分支 `feat/v2-win-selfcheck`，基线 `53eafd5e`。
+> **未 push、未部署、未写生产库/Y:\standards；测试全部用临时目录。**
+
+- **新增 `pilotstd/core/_self_check.py`（Core，无 Qt/FastAPI）**：与
+  `core/selfcheck.py`（`--selfcheck` 打包冒烟）和 `ui/core/_self_check.py`（UI Handler 自检）
+  职责分离，面向**运行期启动**：
+  - `run_startup_self_check(config/library_root/report_path)`：解析库根（`STANDARD_ROOT` →
+    配置 `storage.root_dir`（无 config 对象时只读 `config.json`，不经会写盘的 ConfigManager）→
+    默认 `~/标准`，只读解析、不 makedirs）→ 检查库根
+    `path/exists/readable/writable` → 写 JSON 报告；任何异常转 `self_check:run` failed +
+    ERROR，**不抛给调用方**；
+  - `is_library_read_only()`：Windows 卷写保护（`GetVolumeInformationW` 的
+    `FILE_READ_ONLY_VOLUME`，U 盘只读）+ `os.access(W_OK)` 双判据；**不向库根写探测文件**；
+  - `start_background_self_check()`：daemon 线程 + 进程级单飞，`start()` 立即返回；
+  - 报告默认 `<host_paths.current().data_dir>/logs/startup_self_check.json`（数据目录下
+    logs/，便携=`<exe 同级>/data/logs`；不写程序目录），字段含 时间/库根/检查项/结果/跳过原因；
+    只读库 `skipped=true` +
+    `skip_reason=library_read_only`，库根缺失 `library_missing`（不误报失败）。
+- **`main.py` 启动接线**：新增 `_start_startup_self_check(logger)`（装配失败只记 ERROR），在
+  桌面 GUI 分支**单实例锁之后、`ui.main_window.run` 之前**调用——后台跑、不阻塞主窗口；
+  放 `main.py` 而非 Qt 入口，使未装 PyQt6 的后端 job 也能测接线。
+- **Win 打包**：仅标准库依赖，`main.py` 静态 import ⇒ `collect_submodules("pilotstd")` 覆盖；
+  `desktop/PilotStd.spec` 与 `platform/win_required_modules.py` **零改动**。
+- **测试（先写失败测试）**：`tests/test_startup_self_check.py`（18 例）——报告字段/默认路径、
+  只读库 skip 与 skip 原因、卷只读 + `os.access` 回退、库根缺失 skip、不可读 failed + ERROR、
+  报告写失败 ERROR、后台非阻塞 daemon、后台吞错 ERROR、单飞、不 import Qt/FastAPI、
+  库根解析三来源、`main._start_startup_self_check` 与 GUI 分支 mock 集成。
+- **文档/门禁**：`docs/architecture/modules/core.md`（子模块数 175→176 + 架构树 + 新节）；
+  本 27 节。G-031/G-010/G-013/G-047 同批自检；ruff/mypy 通过。
+- **回滚**：删除 `_self_check.py` 与 `main.py` 的 helper/调用；报告文件可再生，无 schema/
+  迁移/生产数据改动。
+
+---
+
 ## 2026-12-07 后端未结事项 #4/#10/#11（feat/open-items-backend，未发版）
 
 > 依据：`docs/plans/2026-12-07-open-items-ledger.md` §B（#4/#10/#11 + §F.7）；任务包分析
