@@ -51,6 +51,28 @@ class AutoPipeline:
         """取链路指标存储（未接线的测试替身返回 None，record_* 全部 no-op）。"""
         return getattr(self._core, "pipeline_store", None)
 
+    @staticmethod
+    def _is_external_root(root_path: str) -> bool:
+        """`inbox/_external` 是外部送回的终态目录：自动管线不得把它当普通 inbox 处理。
+
+        切断「外部孤儿送回 → 兜底镜像回库 → 再次被判定外部写入」的循环（D8）。
+        """
+        from ...monitor.external_writes import is_external_inbox
+
+        return bool(is_external_inbox(root_path))
+
+    @staticmethod
+    def _drop_external_entries(parsed: list[Any]) -> list[Any]:
+        """扫描结果剔除 `_external` 终态条目（monitor 递归扫 inbox 时可能扫到）。"""
+        from ...monitor.external_writes import is_external_inbox
+
+        kept = [item for item in parsed if not is_external_inbox(getattr(item, "source_path", "") or "")]
+        dropped = len(parsed) - len(kept)
+        if dropped:
+            # i18n-allow: 内部运维日志
+            logger.info("自动运行跳过 _external 终态条目: %d", dropped)
+        return kept
+
     # ── 一键自动运行（同步版） ────────────────────────────
 
     def auto_run(
@@ -87,9 +109,14 @@ class AutoPipeline:
             "download_success": 0,
             "organize_moved": 0,
         }
+        if self._is_external_root(root_path):
+            # i18n-allow: 内部运维日志
+            logger.info("自动运行跳过 _external 终态目录: %s", root_path)
+            return report
         t_stage = _time.monotonic()
 
         parsed = self._scan.scan_directory(root_path)
+        parsed = self._drop_external_entries(parsed)
         report["scan"] = len(parsed)
         record_scan_stage(self._pipeline_store(), run_id, len(parsed))
         logger.info("阶段耗时 scan: %.1fs (%d 条)", _time.monotonic() - t_stage, len(parsed))
@@ -126,6 +153,8 @@ class AutoPipeline:
         )
         report["mirror_skipped"] = 0
         report["fallback_mirrored"] = 0
+        report["fallback_skipped_dup"] = 0
+        report["fallback_quarantined"] = 0
         logger.info("阶段耗时 archive: %.1fs (%d 已移动)", _time.monotonic() - t_stage, report["organize_moved"])
         t_stage = _time.monotonic()
 
@@ -138,6 +167,8 @@ class AutoPipeline:
         if self._core.cfg.get("storage.mirror_fallback", True):
             fallback_result = self._organize.organize_fallback(root_path)
             report["fallback_mirrored"] = fallback_result.get("moved", 0)
+            report["fallback_skipped_dup"] = int(fallback_result.get("skipped_dup", 0) or 0)
+            report["fallback_quarantined"] = int(fallback_result.get("quarantined", 0) or 0)
 
         logger.info(
             "阶段耗时 收容: %.1fs (镜像跳过%d 兜底%d)",
@@ -226,9 +257,7 @@ class AutoPipeline:
         # 故把回执下标映射回原始 `parsed` 下标（与扫描阶段建行顺序一致）后再交给 UI。
         archive_cb = on_archive_result
         if on_archive_result is not None:
-            original_indices = [
-                i for i, p in enumerate(parsed) if getattr(p, "next_action", "") != "pending"
-            ]
+            original_indices = [i for i, p in enumerate(parsed) if getattr(p, "next_action", "") != "pending"]
 
             def _remap_archive_result(archive_index: Any, status: str) -> None:
                 """把 to_archive 下标映射回 parsed 下标后转发（越界时原样传，不静默丢）。"""
@@ -246,6 +275,8 @@ class AutoPipeline:
         record_archive_stage(self._pipeline_store(), run_id, org_result)
         report["mirror_skipped"] = 0
         report["fallback_mirrored"] = 0
+        report["fallback_skipped_dup"] = 0
+        report["fallback_quarantined"] = 0
         t_stage = _time.monotonic()
 
         if self._core.cfg.get("storage.mirror_skipped_dirs", True):
@@ -261,6 +292,8 @@ class AutoPipeline:
                 on_stage_change("fallback", 0, 0)
             fallback_result = self._organize.organize_fallback(root_path)
             report["fallback_mirrored"] = fallback_result.get("moved", 0)
+            report["fallback_skipped_dup"] = int(fallback_result.get("skipped_dup", 0) or 0)
+            report["fallback_quarantined"] = int(fallback_result.get("quarantined", 0) or 0)
 
         if on_stage_change:
             on_stage_change("done", 0, 0)
@@ -341,12 +374,19 @@ class AutoPipeline:
             "download_success": 0,
             "organize_moved": 0,
         }
+        if self._is_external_root(root_path):
+            # i18n-allow: 内部运维日志
+            logger.info("自动运行跳过 _external 终态目录: %s", root_path)
+            if on_stage_change:
+                on_stage_change("done", 0, 0)
+            return report
         t_stage = _time.monotonic()
 
         if on_stage_change:
             on_stage_change("scan", 0, 0)
 
         parsed = self._scan.scan_directory_stream(root_path, on_progress=on_scan_progress, on_batch=on_scan_batch)
+        parsed = self._drop_external_entries(parsed)
         report["scan"] = len(parsed)
         record_scan_stage(self._pipeline_store(), run_id, len(parsed))
         logger.info("阶段耗时 scan: %.1fs (%d 条)", _time.monotonic() - t_stage, len(parsed))
