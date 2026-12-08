@@ -30,6 +30,16 @@
 `severity` 三档：`ok`（无漂移且库体积正常）/ `warning`（有漂移或接近体积阈值）/
 `error`（库体积超过 critical 阈值）。
 
+## 归档管道 v2（本模块 = 读侧编排；写动作层在 `data_reconcile_ops.py`）
+
+- 周巡检新增三组（`reconcile_checks.py`）：`duplicate_sha256`（两索引各自库内同 sha 多行）、
+  `doc_index_missing_on_disk`（资料登记有盘上无）、`disk_orphan_unregistered`（盘上有两索引均无，
+  跳过 `.recycle`/`_external`）；
+- 写动作（外部孤儿送回 `inbox/_external/<日期>` + `SENT_TO_INBOX` 审计、每日五数报告、
+  D1 缺件软删 + 30 天清理）全部拆到 `data_reconcile_ops.py`，本模块再导出保持 API 一致；
+- 安全：库根不存在（未挂载）时写动作全跳过；整库大面积缺件命中挂载异常保护时不软删；
+  每日 `apply=False` 只读。
+
 ## 配置键（`pilotstd/core/config/defaults.py` 同步登记）
 
 `monitor.data_reconcile.enabled/cron/fix_safe/lookback_days/stale_days/sample_limit/
@@ -44,10 +54,25 @@ import time
 from typing import Any
 
 from pilotstd.core.time_utils import iso_now
+from pilotstd.monitor.data_reconcile_ops import (
+    ACTION_MISSING_CONFIRMED,
+    DAILY_SCHEMA,
+    DAILY_THRESHOLDS,
+    STATE_KEY_DAILY,
+    cleanup_missing_registrations,
+    locate_missing_evidence,
+    mark_confirmed_missing,
+    run_daily_report,
+    run_scheduled_daily,
+    send_external_orphans,
+)
 from pilotstd.monitor.db_health import coerce_bool, coerce_int, collect_db_health
 from pilotstd.monitor.reconcile_checks import (
     GROUP_ANNOUNCE_MISSING_FILE,
     GROUP_ANNOUNCE_UNPARSABLE,
+    GROUP_DISK_ORPHAN,
+    GROUP_DOC_INDEX_MISSING,
+    GROUP_DUPLICATE_SHA256,
     GROUP_FAVORITE_DONE_INVALID,
     GROUP_FAVORITE_ORPHAN,
     GROUP_FAVORITE_STALE,
@@ -104,6 +129,9 @@ def load_config(cfg: Any = None) -> dict[str, Any]:
         "stale_days": max(1, coerce_int(_get("monitor.data_reconcile.stale_days"), 30)),
         "sample_limit": max(1, coerce_int(_get("monitor.data_reconcile.sample_limit"), 10)),
         "announce_scan_limit": max(1, coerce_int(_get("monitor.data_reconcile.announce_scan_limit"), 5000)),
+        # 归档管道 v2：孤儿扫描/外部送回需要库根与 inbox 根（只读解析，不创建目录）
+        "library_root": str(cfg.get("storage.root_dir", "") or ""),
+        "inbox_root": str(cfg.get("storage.inbox_dir", "") or ""),
     }
 
 
@@ -175,7 +203,7 @@ def run_reconcile(
             target_db.close()
 
 
-def store_report(report: dict[str, Any], db: Any = None) -> bool:
+def store_report(report: dict[str, Any], db: Any = None, state_key: str = STATE_KEY) -> bool:
     """把报告 JSON 落到 `cache_config` 状态键（不是业务表）；失败返回 False 并留痕。"""
     own_db = db is None
     target_db = _db() if own_db else db
@@ -185,7 +213,7 @@ def store_report(report: dict[str, Any], db: Any = None) -> bool:
         target_db.execute(
             "INSERT OR REPLACE INTO cache_config (config_key, config_value, updated_at) "
             "VALUES (?, ?, datetime('now', 'localtime'))",
-            (STATE_KEY, json.dumps(payload, ensure_ascii=False)),
+            (state_key, json.dumps(payload, ensure_ascii=False)),
         )
         return True
     except Exception as exc:  # noqa: BLE001 - 报告落盘失败不改变对账结论，但必须留痕
@@ -196,12 +224,12 @@ def store_report(report: dict[str, Any], db: Any = None) -> bool:
             target_db.close()
 
 
-def load_latest_report(db: Any = None) -> dict[str, Any]:
+def load_latest_report(db: Any = None, state_key: str = STATE_KEY) -> dict[str, Any]:
     """读取最近一次报告；不存在/损坏返回 `{"available": False}`（API 只读入口）。"""
     own_db = db is None
     target_db = _db() if own_db else db
     try:
-        row = target_db.fetchone("SELECT config_value FROM cache_config WHERE config_key=?", (STATE_KEY,))
+        row = target_db.fetchone("SELECT config_value FROM cache_config WHERE config_key=?", (state_key,))
     except Exception as exc:  # noqa: BLE001 - 只读接口降级为不可用，不抛给 admin 页面
         logger.warning("data reconcile report load failed: %s", exc)
         return {"available": False}
@@ -273,9 +301,15 @@ def run_scheduled(notification_mgr: Any = None, db: Any = None, cfg: Any = None)
 
 
 __all__ = [
+    "ACTION_MISSING_CONFIRMED",
     "CONFIG_DEFAULTS",
+    "DAILY_SCHEMA",
+    "DAILY_THRESHOLDS",
     "GROUP_ANNOUNCE_MISSING_FILE",
     "GROUP_ANNOUNCE_UNPARSABLE",
+    "GROUP_DISK_ORPHAN",
+    "GROUP_DOC_INDEX_MISSING",
+    "GROUP_DUPLICATE_SHA256",
     "GROUP_FAVORITE_DONE_INVALID",
     "GROUP_FAVORITE_ORPHAN",
     "GROUP_FAVORITE_STALE",
@@ -284,11 +318,18 @@ __all__ = [
     "GROUP_PENDING_NOT_CLOSED",
     "REPORT_SCHEMA",
     "STATE_KEY",
+    "STATE_KEY_DAILY",
     "build_alert_payload",
     "build_group",
+    "cleanup_missing_registrations",
     "load_config",
     "load_latest_report",
+    "locate_missing_evidence",
+    "mark_confirmed_missing",
+    "run_daily_report",
     "run_reconcile",
     "run_scheduled",
+    "run_scheduled_daily",
+    "send_external_orphans",
     "store_report",
 ]

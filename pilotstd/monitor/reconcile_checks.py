@@ -32,6 +32,13 @@ GROUP_FAVORITE_ORPHAN = "favorite_orphan_record"
 GROUP_FAVORITE_STALE = "favorite_stale_non_terminal"
 GROUP_ANNOUNCE_MISSING_FILE = "announcement_matched_without_file"
 GROUP_ANNOUNCE_UNPARSABLE = "announcement_unparsable"
+# 归档管道 v2（对账三查询）：重复 / 资料缺件 / 磁盘孤儿
+GROUP_DUPLICATE_SHA256 = "duplicate_sha256"
+GROUP_DOC_INDEX_MISSING = "doc_index_missing_on_disk"
+GROUP_DISK_ORPHAN = "disk_orphan_unregistered"
+
+# 孤儿扫描跳过的目录：`.recycle`（回收站）与 `_external`（外部送回终态，单向终点）
+_ORPHAN_SKIP_DIRS = {".recycle", "_external"}
 
 # 文件系统探测一律用 `os.path.exists`（只读）；不做递归扫描——
 # 周巡检只核对"库里有记录的文件是否还在"，不负责发现"磁盘有、库里没有"的孤儿文件
@@ -87,10 +94,15 @@ def _count(db: Any, sql: str, params: tuple[Any, ...] = ()) -> int:
 # 复用 `pilotstd/core/file_index.py` 的 `_find_missing_rows`（按父目录 `scandir`，万级索引不逐条 `stat`）
 # 与 `_is_mass_delete_anomaly`（挂载异常保护）：判定口径与启动校验完全一致，不另造一套。
 def check_file_index(db: Any, limit: int) -> dict[str, Any]:
-    """组 1：索引行指向的文件是否仍存在（挂载异常按既有保护跳过，不误报全表缺失）。"""
-    rows = db.fetchall("SELECT id, file_path FROM file_index")
+    """组 1：索引行指向的文件是否仍存在（挂载异常按既有保护跳过，不误报全表缺失）。
+
+    归档管道 v2：已用 `file_status='missing'` 软删的行不再重复计漂移（D1 生命周期，
+    由 30 天清理任务收尾）；只有**未标记**的新缺件才进本组与告警。
+    """
+    rows = db.fetchall("SELECT id, file_path, file_status FROM file_index")
     missing = _find_missing_rows(rows)
-    if missing and _is_mass_delete_anomaly(len(rows), len(missing)):
+    unmarked = [row for row in missing if str(row.get("file_status") or "active") != "missing"]
+    if unmarked and _is_mass_delete_anomaly(len(rows), len(unmarked)):
         return build_group(
             GROUP_FILE_INDEX_MISSING,
             "file_index",
@@ -99,8 +111,8 @@ def check_file_index(db: Any, limit: int) -> dict[str, Any]:
             skipped=True,
             reason="mount_guard",
         )
-    samples = [str(row.get("file_path") or "") for row in missing[:limit]]
-    return build_group(GROUP_FILE_INDEX_MISSING, "file_index", len(rows), len(missing), samples)
+    samples = [str(row.get("file_path") or "") for row in unmarked[:limit]]
+    return build_group(GROUP_FILE_INDEX_MISSING, "file_index", len(rows), len(unmarked), samples)
 
 
 # ── 组 2：pending_lookup ↔ file_index ───────────────────────────
@@ -289,6 +301,126 @@ def check_announce_missing_file(db: Any, settings: dict[str, Any], limit: int) -
     )
 
 
+# ── 归档管道 v2：对账三查询（重复 / 缺件 / 孤儿）─────────────────
+# 只读 SELECT + 文件系统探测，与周巡检既有组同一形状；外部送回/D1 软删等**写动作**
+# 在 `data_reconcile.py`（本模块不发通知、不落报告、不修复）——职责边界与既有八组一致。
+def collect_duplicate_groups(db: Any) -> list[dict[str, Any]]:
+    """同 sha256 多行的重复组（标准侧/资料侧**各自库内**；不做跨索引双写合并）。"""
+    groups: list[dict[str, Any]] = []
+    sqls = (
+        (
+            "file_index",
+            "SELECT file_hash AS sha256, COUNT(*) AS c FROM file_index "
+            "WHERE file_hash<>'' AND file_status<>'missing' GROUP BY file_hash HAVING c>1",
+        ),
+        (
+            "doc_index",
+            "SELECT sha256, COUNT(*) AS c FROM doc_index "
+            "WHERE sha256<>'' AND status<>'missing' GROUP BY sha256 HAVING c>1",
+        ),
+    )
+    for source, sql in sqls:
+        for row in db.fetchall(sql):
+            groups.append({"source": source, "sha256": str(row["sha256"]), "count": int(row["c"])})
+    return groups
+
+
+def check_duplicates(db: Any, limit: int) -> dict[str, Any]:
+    """组 5：同 sha256 多行（重复组；标准侧与资料侧分别统计）。"""
+    groups = collect_duplicate_groups(db)
+    checked = _count(
+        db, "SELECT COUNT(*) AS c FROM file_index WHERE file_hash<>'' AND file_status<>'missing'"
+    ) + _count(db, "SELECT COUNT(*) AS c FROM doc_index WHERE sha256<>'' AND status<>'missing'")
+    samples = [f"{g['source']}:sha={g['sha256'][:16]} count={g['count']}" for g in groups[:limit]]
+    return build_group(GROUP_DUPLICATE_SHA256, "file_index+doc_index", checked, len(groups), samples)
+
+
+def check_doc_index_missing(db: Any, limit: int) -> dict[str, Any]:
+    """组 6：资料登记有、盘上无（`doc_index.status='active'`；已 missing 的不重复计）。"""
+    rows = db.fetchall("SELECT id, path FROM doc_index WHERE status='active'")
+    missing = _find_missing_rows([{"id": row["id"], "file_path": row["path"]} for row in rows])
+    samples = [str(row.get("file_path") or "") for row in missing[:limit]]
+    return build_group(GROUP_DOC_INDEX_MISSING, "doc_index", len(rows), len(missing), samples)
+
+
+def collect_missing_registrations(db: Any) -> list[dict[str, Any]]:
+    """登记有、盘上无（未软删）的标准/资料登记，供 D1 核实与软删。
+
+    标准侧 size 取自 `standards` 同 hash 行（`file_index` 无 size 列），用于缺件核实时
+    只在同大小候选上算哈希；取不到时 size=0（核实时退化为逐文件哈希）。
+    """
+    std_rows = db.fetchall(
+        "SELECT fi.id, fi.file_path, fi.file_hash AS sha256, "
+        "(SELECT s.size FROM standards s WHERE s.sha256 = fi.file_hash LIMIT 1) AS size "
+        "FROM file_index fi WHERE fi.file_status<>'missing'"
+    )
+    missing_std = _find_missing_rows(
+        [{"id": r["id"], "file_path": r["file_path"], "sha256": r["sha256"], "size": r["size"]} for r in std_rows]
+    )
+    entries: list[dict[str, Any]] = [
+        {
+            "source": "file_index",
+            "id": int(r["id"]),
+            "path": str(r["file_path"]),
+            "sha256": str(r.get("sha256") or ""),
+            "size": int(r.get("size") or 0),
+        }
+        for r in missing_std
+    ]
+    for row in db.fetchall("SELECT id, path, sha256, size FROM doc_index WHERE status='active'"):
+        path = str(row.get("path") or "")
+        if path and not os.path.exists(path):
+            entries.append({"source": "doc_index", "id": int(row["id"]), "path": path,
+                            "sha256": str(row.get("sha256") or ""), "size": int(row.get("size") or 0)})
+    return entries
+
+
+def _registered_path_set(db: Any) -> set[str]:
+    """两索引的全部登记路径（归一集合），用于孤儿判定。"""
+    paths = {_norm_path(str(row["file_path"])) for row in db.fetchall("SELECT file_path FROM file_index")}
+    paths |= {_norm_path(str(row["path"])) for row in db.fetchall("SELECT path FROM doc_index")}
+    return {path for path in paths if path}
+
+
+def collect_orphans(db: Any, settings: dict[str, Any]) -> tuple[int, list[dict[str, Any]]]:
+    """扫描库根/分类目录：盘上有、两索引均无的文件（跳过 `.recycle`/`_external`）。
+
+    返回 `(checked, orphans)`，`orphans` 项含 `path` 与 `at_root`（是否库根散件）：
+    只有**库根散件**允许外部送回（分类目录里的 891 存量先定性，不自动搬）。
+    未配置库根时返回 `(0, [])`，由组函数降级为 skipped。
+    """
+    root = str(settings.get("library_root") or "")
+    if not root or not os.path.isdir(root):
+        return 0, []
+    registered = _registered_path_set(db)
+    root_norm = _norm_path(root)
+    checked = 0
+    orphans: list[dict[str, Any]] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [
+            name for name in dirnames if name not in _ORPHAN_SKIP_DIRS and not name.startswith(".")
+        ]
+        for name in filenames:
+            if name.startswith(".") or name.endswith((".tmp", ".partial")):
+                continue
+            path = os.path.join(dirpath, name)
+            checked += 1
+            if _norm_path(path) in registered:
+                continue
+            orphans.append({"path": path, "at_root": _norm_path(dirpath) == root_norm})
+    return checked, orphans
+
+
+def check_orphans(db: Any, settings: dict[str, Any], limit: int) -> dict[str, Any]:
+    """组 7：盘上有、两索引均无的孤儿（只读；外部送回动作在 data_reconcile）。"""
+    root = str(settings.get("library_root") or "")
+    if not root or not os.path.isdir(root):
+        return build_group(GROUP_DISK_ORPHAN, "disk", 0, 0, skipped=True, reason="no_library_root")
+    checked, orphans = collect_orphans(db, settings)
+    samples = [str(item["path"]) for item in orphans[:limit]]
+    return build_group(GROUP_DISK_ORPHAN, "disk", checked, len(orphans), samples)
+
+
 def safe_check(key: str, relation: str, func: Callable[[], dict[str, Any]]) -> dict[str, Any]:
     """执行单个检查组；单组异常降级为 `skipped` 条目（有 warning 日志，不静默）。
 
@@ -330,6 +462,9 @@ def run_all_checks(db: Any, settings: dict[str, Any]) -> list[dict[str, Any]]:
             "announcement_record",
             lambda: check_announce_missing_file(db, settings, sample_limit),
         ),
+        (GROUP_DUPLICATE_SHA256, "file_index+doc_index", lambda: check_duplicates(db, sample_limit)),
+        (GROUP_DOC_INDEX_MISSING, "doc_index", lambda: check_doc_index_missing(db, sample_limit)),
+        (GROUP_DISK_ORPHAN, "disk", lambda: check_orphans(db, settings, sample_limit)),
     )
     return [safe_check(key, relation, func) for key, relation, func in checks]
 
@@ -337,6 +472,9 @@ def run_all_checks(db: Any, settings: dict[str, Any]) -> list[dict[str, Any]]:
 __all__ = [
     "GROUP_ANNOUNCE_MISSING_FILE",
     "GROUP_ANNOUNCE_UNPARSABLE",
+    "GROUP_DISK_ORPHAN",
+    "GROUP_DOC_INDEX_MISSING",
+    "GROUP_DUPLICATE_SHA256",
     "GROUP_FAVORITE_DONE_INVALID",
     "GROUP_FAVORITE_ORPHAN",
     "GROUP_FAVORITE_STALE",
@@ -344,6 +482,12 @@ __all__ = [
     "GROUP_PENDING_MISSING_UNMARKED",
     "GROUP_PENDING_NOT_CLOSED",
     "build_group",
+    "check_doc_index_missing",
+    "check_duplicates",
+    "check_orphans",
+    "collect_duplicate_groups",
+    "collect_missing_registrations",
+    "collect_orphans",
     "run_all_checks",
     "safe_check",
 ]

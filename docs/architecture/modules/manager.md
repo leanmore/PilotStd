@@ -364,6 +364,26 @@ SELECT 次数与批次相关（不是 N）/ 已存在跳过 / 空列表零查询
 
 **守护**：`tests/test_scan_and_index_diagnostics.py`（5 例）。
 
+## scan_and_index：四要素命中后的补行 / 路径修复（2026-12-08，归档管道 v2 C）
+
+**背景**（GB/T 713.7-2023 索引漂移根因）：旧 `scan_and_index` 只 UPDATE `standards`
+（且仅 `scan_status='pending'`），**从不写 `file_index`** ⇒ 库内文件即使四要素命中也不会进
+标准索引；已 `indexed` 但 `local_path` 失效的行又被统一记成 `skip_not_pending`，永远修不好。
+
+**新行为**（`pilotstd/manager/scheduled_service.py::_index_one_file` / `_apply_scan_match`）：
+
+- 四要素（sha256/code/name/size）命中但无 `file_index` 行 → **补行**
+  （`_insert_file_index` 走 `FileIndexRepository.upsert`），并回写 `standards.scan_status='indexed'`/`local_path`；
+- 已 `indexed` 但 `local_path` 不存在 → **修 `local_path`**（不覆盖 `standards.sha256`；hash 不一致仍归
+  `skip_no_match`，由 legacy/人工定性，避免用错误版本覆盖登记）；
+- 已 indexed 且 `local_path` 有效（含指向另一份副本）→ 不改登记（`skip_not_pending`）；副本由对账重复组报告；
+- 统计新增 `inserted / repaired / still_missing`；旧 `indexed/skipped/failed` 与三类 skip 细分保留兼容，
+  且 `skipped == skip_parse_failed + skip_no_match + skip_not_pending` 恒成立。
+
+**安全边界**：补行只在四要素全命中时发生；不移动文件、不删行、不改 `standards.sha256`。
+**守护**：`tests/test_archive_pipeline_v2_reconcile.py::TestScanAndIndexRepair`（4 例）+
+`tests/test_scan_and_index_diagnostics.py`（5 例，旧口径回归）。
+
 ## scan_and_index：先廉价排除再算全文哈希（2026-11-24，NEW-23）
 
 **原流程**（顺序反了）：

@@ -38,6 +38,11 @@ def _scan_code_candidates(parsed: Any) -> list[str]:
     return codes or [""]
 
 
+def _same_path(left: str, right: str) -> bool:
+    """路径比较（Windows 大小写不敏感，与对账口径一致）。"""
+    return os.path.normcase(os.path.abspath(left)) == os.path.normcase(os.path.abspath(right))
+
+
 class ScheduledService:
     """定时任务服务：提供扫描入库、版本更新检测、按号查询/下载等批量操作。
 
@@ -78,18 +83,20 @@ class ScheduledService:
     # ════════════════════════════════════════════════════════════════ 分隔
 
     def scan_and_index(self) -> Dict[str, int]:
-        """Q6-1: 扫描标准库根目录，四要素精确匹配后 UPDATE standards 表。
-        仅对 scan_status='pending' 的记录执行 UPDATE，绝不 INSERT 新记录。
-        未匹配文件保持 pending 状态，由人工或后续流程处置。
+        """Q6-1: 扫描标准库根目录，四要素（sha256/code/name/size）命中后修复登记。
+
+        归档管道 v2（C 部分）起不再「只 UPDATE standards、绝不 INSERT」：
+          - 命中但无 `file_index` 行 → **补行**（`inserted`），并回写 standards 关联；
+          - 已 `indexed` 但 `local_path` 失效 → **修路径**（`repaired`），不再一律 `skip_not_pending`；
+          - 补行/修复失败 → `still_missing`（留 warning，不静默丢）。
+        旧计数（`indexed/skipped/failed` + 三类 skip 细分）保留兼容。
 
         ── 为什么要把 skipped 拆成多类（G-27，2026-11-23）──
         生产实测 `indexed=0 / skipped=825 / failed=0`，但原实现把三种**完全不同**的
         跳过原因都记进同一个 `skipped`：
           ① 文件名解析失败（`parse()` 返回 None）
           ② 四要素（sha256/code/name/size）查询无命中
-          ③ 命中但 `scan_status != 'pending'`（已索引过）
-        汇总日志只有 `skipped=825`，无法判断是哪一类 —— 排查只能靠猜。
-
+          ③ 命中但已一致（旧实现记为 `not_pending`）
         现在每类单独计数并在汇总日志里打出，同时给出**第一条**未匹配样本的
         四要素值（脱敏后只留 code/name/size），下次生产复跑即可直接定位断在哪一环。
         """
@@ -97,6 +104,10 @@ class ScheduledService:
             "indexed": 0,
             "skipped": 0,
             "failed": 0,
+            # 归档管道 v2 补行/修复计数
+            "inserted": 0,
+            "repaired": 0,
+            "still_missing": 0,
             # 细分（合计 == `skipped`）——供生产排查定位
             "skip_parse_failed": 0,
             "skip_no_match": 0,
@@ -127,15 +138,13 @@ class ScheduledService:
         return result
 
     def _index_one_file(self, file_path: str, result: Dict[str, int]) -> Dict[str, Any] | None:
-        """处理单个文件：解析 → 四要素匹配 → 条件更新，就地累加 `result` 计数。
+        """处理单个文件：解析 → 四要素匹配 → 补行/修复，就地累加 `result` 计数。
 
         返回「首条未匹配样本」的四要素摘要（供调用方记录），其余情况返回 None。
         G-27：三类跳过原因分别累加 `skip_parse_failed` / `skip_no_match` / `skip_not_pending`。
         """
         try:
             # NEW-23：先做**廉价**判断（解析文件名、取大小），再做**昂贵**的全文哈希。
-            # 原实现先 `hash_file_content()`（读全文）再解析文件名 —— 解析失败的文件
-            # 白读一次全文。万级文件 × 每个数 MB 时，这个顺序差异很显著。
             file_size = os.path.getsize(file_path)
 
             # 解析（仅传文件名，与解析器约定一致）
@@ -150,74 +159,125 @@ class ScheduledService:
             parsed.ext = ensure_dot_ext(parsed.ext)
 
             # 廉价排除：先用「`code` + `name` + `size`」查（不含 sha256）。
-            # 若都不命中，说明无论如何都不会匹配，**不必读全文算哈希**。
-            # v0.265.0：代号用候选集合（归一后 + 原始别名写法），兼容 `standards.code`
-            # 里既有的 `NBSHT`/`ANSI API` 存量键，避免别名归一后扫描匹配失效。
+            # v0.265.0：代号用候选集合（归一后 + 原始别名写法），兼容 `standards.code` 存量键。
             codes = _scan_code_candidates(parsed)
             placeholders = ",".join("?" for _ in codes)
             candidates = self._file_index.db.fetchall(
-                f"SELECT id, sha256 FROM standards WHERE code IN ({placeholders}) AND name=? AND size=?",
+                f"SELECT id, sha256, scan_status, local_path FROM standards "
+                f"WHERE code IN ({placeholders}) AND name=? AND size=?",
                 (*codes, parsed.std_name or "", file_size),
             )  # type: ignore[union-attr]
+            miss = {
+                "file": file_path,
+                "sha256": "(not computed: code/name/size miss)",
+                "code": parsed.logical_code,
+                "name": parsed.std_name or "",
+                "size": file_size,
+            }
             if not candidates:
                 logger.debug("3-element (code/name/size) miss, skip hashing: %s", file_path)
                 result["skipped"] += 1
                 result["skip_no_match"] += 1
-                return {
-                    "file": file_path,
-                    "sha256": "(not computed: code/name/size miss)",
-                    "code": parsed.logical_code,
-                    "name": parsed.std_name or "",
-                    "size": file_size,
-                }
+                return miss
 
             # 只有存在候选时才计算全文哈希，并在候选中精确匹配
             file_hash = hash_file_content(file_path)
-            row = None
-            for cand in candidates:
-                if cand["sha256"] == file_hash:
-                    row = (cand["id"],)
-                    break
-
-            if row is None:
+            miss["sha256"] = file_hash[:16]
+            match = next((cand for cand in candidates if cand["sha256"] == file_hash), None)
+            if match is None:
                 logger.debug("四要素未匹配，保持 pending: %s", file_path)
                 result["skipped"] += 1
                 result["skip_no_match"] += 1
-                return {
-                    "file": file_path,
-                    "sha256": file_hash[:16],
-                    "code": parsed.logical_code,
-                    "name": parsed.std_name or "",
-                    "size": file_size,
-                }
+                return miss
 
-            # 条件更新（仅 scan_status='pending'）
-            cursor = self._file_index.db.execute(
-                """UPDATE standards
-                   SET scan_status='indexed',
-                       local_path=?,
-                       updated_at=CURRENT_TIMESTAMP
-                   WHERE id=? AND scan_status='pending'""",
-                (file_path, row[0]),
-            )  # type: ignore[union-attr]
-
-            if cursor.rowcount == 1:
-                result["indexed"] += 1
-            else:
-                logger.debug("已索引或状态非 pending，跳过: %s", file_path)
-                result["skipped"] += 1
-                result["skip_not_pending"] += 1
+            self._apply_scan_match(parsed, file_path, file_hash, match, result)
         except Exception as e:
             logger.error("scan_and_index 单文件异常: %s, error=%s", file_path, e)
             result["failed"] += 1
         return None
 
+    def _apply_scan_match(
+        self,
+        parsed: Any,
+        file_path: str,
+        file_hash: str,
+        match: Dict[str, Any],
+        result: Dict[str, int],
+    ) -> None:
+        """四要素命中后的登记动作：补 file_index 行 → standards 关联/路径修复。"""
+        has_row = self._file_index_row_exists(file_path)
+        if not has_row:
+            if not self._insert_file_index(parsed, file_path, file_hash):
+                logger.warning("scan_and_index 补 file_index 行失败（仍缺登记）: %s", file_path)  # i18n-allow
+                result["still_missing"] += 1
+                return
+            result["inserted"] += 1
+
+        status = str(match.get("scan_status") or "")
+        local_path = str(match.get("local_path") or "")
+        if status == "indexed":
+            # 路径有效（同路径或已指向另一份副本）：不改 standards，副本由重复组报告
+            if local_path and os.path.exists(local_path):
+                result["skipped"] += 1
+                result["skip_not_pending"] += 1
+                return
+            cursor = self._file_index.db.execute(
+                "UPDATE standards SET local_path=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                (file_path, match["id"]),
+            )  # type: ignore[union-attr]
+            if cursor.rowcount == 1:
+                result["repaired"] += 1
+            else:
+                result["still_missing"] += 1
+            return
+
+        # pending / 未知（旧数据与测试替身）：保持原「仅 pending 可闭环」语义
+        cursor = self._file_index.db.execute(
+            "UPDATE standards SET scan_status='indexed', local_path=?, updated_at=CURRENT_TIMESTAMP "
+            "WHERE id=? AND scan_status='pending'",
+            (file_path, match["id"]),
+        )  # type: ignore[union-attr]
+        if cursor.rowcount == 1:
+            result["indexed"] += 1
+        elif has_row:
+            result["skipped"] += 1
+            result["skip_not_pending"] += 1
+        else:
+            result["still_missing"] += 1
+
+    def _file_index_row_exists(self, file_path: str) -> bool:
+        """该库内路径是否已有 `file_index` 行（补行的判定依据）。"""
+        row = self._file_index.db.fetchone("SELECT 1 AS x FROM file_index WHERE file_path=?", (file_path,))
+        return row is not None
+
+    def _insert_file_index(self, parsed: Any, file_path: str, file_hash: str) -> bool:
+        """补一条 `file_index` 行（标准侧本路径）；失败返回 False 由调用方计 still_missing。"""
+        try:
+            self._file_index.upsert(
+                file_path=file_path,
+                logical_code=str(getattr(parsed, "logical_code", "") or ""),
+                number=int(getattr(parsed, "number", 0) or 0),
+                year=int(getattr(parsed, "year", 0) or 0),
+                part=getattr(parsed, "part", None),
+                std_name=str(getattr(parsed, "std_name", "") or ""),
+                file_hash=file_hash,
+            )
+        except Exception as e:
+            logger.error("scan_and_index 补 file_index 行异常: %s, error=%s", file_path, e)
+            return False
+        logger.info("scan_and_index 补 file_index 行: %s", file_path)  # i18n-allow: 内部运维日志
+        return True
+
     @staticmethod
     def _log_scan_summary(result: Dict[str, int], first_miss: Dict[str, Any] | None) -> None:
-        """输出 scan_and_index 汇总日志（含三类跳过细分 + 首条未匹配样本）。"""
+        """输出 scan_and_index 汇总日志（补行/修复 + 三类跳过细分 + 首条未匹配样本）。"""
         logger.info(
-            "scan_and_index done: indexed=%d, skipped=%d(parse_failed=%d/no_match=%d/not_pending=%d), failed=%d",
+            "scan_and_index done: indexed=%d, inserted=%d, repaired=%d, still_missing=%d, "
+            "skipped=%d(parse_failed=%d/no_match=%d/not_pending=%d), failed=%d",
             result["indexed"],
+            result["inserted"],
+            result["repaired"],
+            result["still_missing"],
             result["skipped"],
             result["skip_parse_failed"],
             result["skip_no_match"],

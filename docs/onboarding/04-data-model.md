@@ -177,7 +177,9 @@ erDiagram
 **注意**：
 
 - `standards` 不负责“文件在哪里”的实时状态，实时路径在 `file_index`；
-- `scan_and_index` 只 UPDATE，不 INSERT，也不移动文件。
+- `scan_and_index` **不移动文件**、不改 `sha256`；归档管道 v2 起四要素命中且 `file_index`
+  无本路径行时会**补行**（`inserted`），已 indexed 但 `local_path` 失效时会**修路径**
+  （`repaired`），仍以 `standards` 的 hash 为准（hash 不一致归 `skip_no_match`，不覆盖登记）。
 
 ---
 
