@@ -219,3 +219,19 @@ cron 行为不变；缺失记录可从 spool 文件人工追溯/补写。
   `web/src/api/monitorTasks.test.ts`（API 契约）；
 - 既有回归：`tests/test_monitor*.py`、`tests/test_scheduler*.py`、`tests/test_task_history.py`、
   `tests/test_pipeline_store.py`。
+
+## 归档管道 v2：doc_index / 三查询 / 缺件 / 外部送回（2026-12-08）
+
+- **doc_index**：非标准资料独立登记（`pilotstd/monitor/doc_index.py`），字段
+  `path/sha256/size/source/reason/status(active|missing)/created_at/updated_at/missing_at`；
+  不参与标准命中；统一登记入口 `file_registration.py` 做跨索引互斥。
+- **存量 891**：`pilotstd/monitor/legacy_doc_seed.py` 按 CSV 补登记 `source=legacy`，
+  只登记不移动，可 dry-run/幂等；新文件仍走新规则。
+- **对账三查询**：`reconcile_checks.py`/`duplicate_checks.py` 提供重复（含跨索引）/
+  资料缺件/磁盘孤儿；孤儿只扫库根与分类目录，跳过 `.recycle`/`_external`。
+- **外部送回**：`data_reconcile_ops.py` 把库根孤儿移到 `inbox/_external/<日期>`，
+  持久 `SENT_TO_INBOX` 审计（`external_writes.py`），不写 doc_index；fallback/watcher
+  跳过 `_external`，切断送回→镜像循环。
+- **缺件 D1**：`file_index.file_status/missing_at` 与 `doc_index.status/missing_at`
+  软删；`watcher.on_deleted` 不再硬删登记；30 天清理由 daily 报告/清理任务执行。
+- **测试**：`tests/test_archive_pipeline_v2_{migration,registration,external_loop,mirror,reconcile,legacy_seed}.py`。
