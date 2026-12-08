@@ -102,3 +102,4 @@
 3. 891：本轮只出归属建议表，不移动；存量按 **`source=legacy`** 登记进 doc_index（新文件仍按新规则，存量不追溯）。
 4. 副本库：`Y:\_test\baseline_copy\`；复制后清只读属性；测完删除。
 5. D8：内存 ignore 集合只作加速；正确性靠**持久化“已送路径”记录 + 对账复核**，重启不丢。
+6. `.dwg`/扩展名不支持：**A 条优先**（2026-12-09 用户定稿）：扩展名不在 `scan.extensions` 时仍镜像进库并登记 doc_index（`reason=unsupported_ext`）；验收第 1 条“`.dwg` 不进库”按此口径调整为“`.dwg` 可进库但必须有 doc_index 行”。
