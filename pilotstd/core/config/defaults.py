@@ -309,6 +309,9 @@ FACTORY_DEFAULTS = {
     # 两处默认值必须一致。
     "monitor.data_reconcile.enabled": True,
     "monitor.data_reconcile.cron": "0 3 * * 0",
+    # 归档管道 v2：每日五数报告（独立于周巡检；默认开，04:30 错峰）
+    "monitor.data_reconcile.daily_enabled": True,
+    "monitor.data_reconcile.daily_cron": "30 4 * * *",
     "monitor.data_reconcile.fix_safe": False,
     "monitor.data_reconcile.lookback_days": 30,
     "monitor.data_reconcile.stale_days": 30,

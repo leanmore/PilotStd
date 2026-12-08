@@ -394,21 +394,20 @@ def start_scheduler():
         ("auto_health_check", "tasks.auto_health_check_cron", "tasks.auto_health_check_enabled"),
         # 数据完整性周巡检（对账 + DB 体检；默认开启、周日 03:00；`monitor.data_reconcile.*` 可关）
         ("data_reconcile", "monitor.data_reconcile.cron", "monitor.data_reconcile.enabled"),
+        ("data_reconcile_daily", "monitor.data_reconcile.daily_cron", "monitor.data_reconcile.daily_enabled"),
     ]:
-        default_on = ("auto_backup", "auto_health_check", "data_reconcile")
+        default_on = ("auto_backup", "auto_health_check", "data_reconcile", "data_reconcile_daily")
         default_enabled = (job_id in default_on) or cfg.get(enabled_key, False)
         if cfg.get(enabled_key, default_enabled):
-            if job_id in ("auto_backup", "data_reconcile"):
-                default_cron = "0 3 * * 0"
-            elif job_id == "auto_archive_retry":
-                default_cron = "0 4 * * *"
-            elif job_id == "auto_health_check":
-                default_cron = "0 * * * *"
-            elif job_id == "auto_announce":
-                default_cron = "0 1 * * *"
-            else:
-                default_cron = "0 0 * * *"
-            _add_cron_job(job_id, cfg.get(cron_key, default_cron))
+            _cron_defaults = {
+                "auto_backup": "0 3 * * 0",
+                "data_reconcile": "0 3 * * 0",
+                "data_reconcile_daily": "30 4 * * *",
+                "auto_archive_retry": "0 4 * * *",
+                "auto_health_check": "0 * * * *",
+                "auto_announce": "0 1 * * *",
+            }
+            _add_cron_job(job_id, cfg.get(cron_key, _cron_defaults.get(job_id, "0 0 * * *")))
     # 通知日志定期清理（从配置读取间隔）
     cleanup_interval = int(cfg.get("notification.log_cleanup_interval_hours", 24))
     _add_interval_job("notification_cleanup", cleanup_interval * 3600)
