@@ -798,6 +798,16 @@ alidity_replacement.is_backward_replacement() 判定年份倒退的 superseded_b
   每个周期重复通知（2026-11-20 生产实证，每 5~6 小时一条且无“已更新”通知）。
 - 约束：批量改多个键仍应构造新实例后 `save()`；不要把 `update()` 用在需要原子改多键的场景。
 
+## 配置结构版本与审计（半套机制 B4，2026-12-09）
+
+- `CONFIG_SCHEMA_VERSION = 1`：`ConfigManager._load()` 在补默认值/键迁移后调用
+  `_ensure_config_version()`，写入 `meta.config_version` 与 `meta.last_migrated_at`；
+  已是当前版本则不重置时间戳。`config_version` property 供健康检查/排障读取。
+- `save(audit=True)`：写盘成功后写 `SETTINGS_WRITE`（`resource=core://config`）；
+  Win 设置页 `save_all_configs()` 传 `audit=True`，热路径默认 False。Web API 仍由 API 层审计。
+- `core/audit.write_audit()` 失败改为：累计 `get_audit_failure_count()` + `ERROR` 日志
+  （含 action/user/次数），不再只有 warning；审计仍是旁路，不阻断业务。
+
 ## 密钥治理：来源优先级 / 加密落盘 / 掩码回显（2026-11-29，v0.231.0）
 
 - **来源优先级**：`环境变量 > config.json（Fernet 密文） > 旧明文 config.json`。

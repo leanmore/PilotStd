@@ -17,6 +17,9 @@ from .migrate import _migrate_ui_keys  # 旧版 ui.* → appearance.* 迁移
 
 logger = logging.getLogger(__name__)
 
+# 配置文件结构版本（B4）：与 DB schema 版本解耦；键迁移是幂等的，版本用于“是否已迁移”的终态。
+CONFIG_SCHEMA_VERSION = 1
+
 
 class ConfigManager:
     """配置管理器，提供 get/set/reset 接口，数据存于本地 JSON 文件。"""
@@ -70,14 +73,13 @@ class ConfigManager:
                 node = node[part]
             node[parts[-1]] = value
 
-    def save(self, retries: int = 3, delay: float = 0.1) -> None:
+    def save(self, retries: int = 3, delay: float = 0.1, audit: bool = False) -> None:
         """将当前配置原子写入 JSON 文件（先写 .tmp 再 replace，敏感字段加密）。
 
+        `audit=True`（B4，Win 设置页用）时在写盘成功后写一条 `SETTINGS_WRITE` 审计；
+        默认 False，避免热路径/内部记账每次写盘都刷审计。
         mkdir / open / os.replace 全部纳入重试循环，消除 xdist 并发竞态。
-
-        写盘成功后发布**显式失效通知**（#31-P1 / R14-3b）：他方实例持有同一路径的共享缓存时，
-        该缓存被移除（陈旧），并回调已注册的监听者——保证 GUI 设置页写盘后热路径能读到新值。
-        通知在释放实例锁之后发出，避免监听者回调时反向取锁。
+        写盘成功后发布**显式失效通知**（#31-P1 / R14-3b）。
         """
         target = Path(self._filepath)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -114,6 +116,31 @@ class ConfigManager:
                     time.sleep(delay * (2**attempt))
         if wrote:
             _publish_config_written(self)
+            if audit:
+                try:
+                    from pilotstd.core.audit import write_audit
+
+                    write_audit(
+                        action="SETTINGS_WRITE",
+                        resource="core://config",
+                        detail={
+                            "source": "config_manager",
+                            "config_version": self.config_version,
+                        },
+                    )
+                except Exception:
+                    logger.warning("config audit write failed", exc_info=True)  # i18n-allow: 内部日志
+
+    @property
+    def config_version(self) -> int:
+        """当前配置结构版本（B4）。"""
+        value = self.get("meta.config_version", 0)
+        try:
+            version = int(value or 0)
+        except (TypeError, ValueError):
+            logger.warning("invalid config_version value: %r", value)  # i18n-allow: 内部日志
+            version = 0
+        return version
 
     def reset(self, key: str | None = None) -> None:
         """重置配置项。key 为 None 时清空全部配置，否则删除指定键。"""
@@ -225,6 +252,7 @@ class ConfigManager:
                 before = copy.deepcopy(self._data)
                 self.populate_defaults(FACTORY_DEFAULTS)
                 _migrate_ui_keys(self)
+                self._ensure_config_version()
                 if has_plaintext:
                     # 密钥治理（2026-11-29）：旧明文密钥 → 首次启动迁移为 Fernet 密文，
                     # 迁移前留备份（备份本身也加密），失败回滚到原文件。幂等：无明文即 no-op。
@@ -271,11 +299,25 @@ class ConfigManager:
         self._data = {}
         self._populate_first_run()
 
+    def _ensure_config_version(self) -> None:
+        """确保 `meta.config_version` 存在且不低于当前版本（B4 迁移终态）。
+
+        键迁移本身幂等；版本只用于回答“这份配置是否已迁移到当前结构”，
+        缺失/落后时补版本与迁移时间（随后由 `_load` 的差异检测写盘一次）。
+        """
+        meta = self._data.setdefault("meta", {})
+        current = meta.get("config_version")
+        if isinstance(current, int) and current >= CONFIG_SCHEMA_VERSION:
+            return
+        meta["config_version"] = CONFIG_SCHEMA_VERSION
+        meta["last_migrated_at"] = datetime.now().isoformat(timespec="seconds")
+
     def _populate_first_run(self) -> None:
         """首次运行时用工厂默认值初始化并保存。"""
         # 逐键确保中间节点正确创建
         for k, v in FACTORY_DEFAULTS.items():
             self.set(k, v)
+        self._ensure_config_version()
         self.save()
 
 

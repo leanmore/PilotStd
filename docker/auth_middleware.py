@@ -275,9 +275,22 @@ def _start_session_cleanup() -> None:
                 if removed > 0:
                     import logging
 
-                    logging.getLogger("pilotstd.auth").debug(
-            t("auth.log.session_cleanup").format(count=removed)
-        )
+                    logging.getLogger("pilotstd.auth").info(
+                        t("auth.log.session_cleanup").format(count=removed)
+                    )
+                    # B4：会话清理是终态事件，留审计（失败不影响清理）
+                    try:
+                        from pilotstd.core.audit import write_audit
+
+                        write_audit(
+                            action="SESSION_CLEANUP",
+                            resource="session_store",
+                            detail={"removed": removed},
+                        )
+                    except Exception:
+                        logging.getLogger("pilotstd.auth").warning(
+                            "session cleanup audit failed", exc_info=True
+                        )
             except Exception as e:
                 import logging
 

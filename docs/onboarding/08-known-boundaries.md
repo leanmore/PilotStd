@@ -1851,5 +1851,18 @@ location /pilotstd/ {
   “清除已完成”写 `TASK_QUEUE_CLEAR` 审计。**系统不保留**已清理任务行（真删）。
 - **任务历史清理可追溯**：30 天/每任务 2000 条的硬删写 `TASK_HISTORY_CLEANUP`
   （删除计数、保留策略）；**系统不提供**已删历史的恢复/回滚。
+
+## 半套机制 B4：配置/权限边界（2026-12-09）
+
+- **配置有结构版本**：`meta.config_version`（当前 1）与 `meta.last_migrated_at` 在首次加载/落后时
+  写入；键迁移（`ui.* → appearance.*`）仍幂等。系统**不做**配置降级迁移，也不保证旧版本程序
+  能读新配置（回滚镜像前先备份 `config.json`）。
+- **显式保存才审计**：`ConfigManager.save(audit=True)` 写 `SETTINGS_WRITE`（Win 设置页走这条）；
+  热路径/内部记账默认 `audit=False`。Web `PUT /api/settings` 由 API 层审计，不重复。
+- **API key 只读**：中间件对非 GET/HEAD/OPTIONS 一律 403（少量白名单 POST 除外）；
+  `api_keys.scopes` 是历史列、**不参与授权**（`verify_api_key` 不读），系统不做按 scope 的最小权限。
+- **审计失败可观测**：`write_audit` 失败不阻断业务，但累计 `get_audit_failure_count()` 并写 ERROR
+  日志；会话清理删除过期 token 时写 `SESSION_CLEANUP` 审计。系统**不重试**失败审计、**不恢复**
+  已清理会话。
 - **站点失败原因码来自文案分类**：`site_failed` 的 `reason_code` 由错误文案关键词归类，
   不是源站协议码；判不出归 `unknown`，页面显示“未知原因”而不是猜测根因。

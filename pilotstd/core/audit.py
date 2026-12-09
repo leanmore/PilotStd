@@ -33,6 +33,15 @@ from .db import Database
 
 logger = logging.getLogger(__name__)
 
+# B4：审计写失败计数（Q3 可观测性）。审计是旁路，失败不阻断业务，
+# 但必须能被健康检查/运维看到，而不是只留一条 warning 被淹没。
+_audit_failure_count = 0
+
+
+def get_audit_failure_count() -> int:
+    """返回进程内审计写入失败累计次数（只增不减，供健康检查/诊断读取）。"""
+    return _audit_failure_count
+
 
 def get_db_path() -> str:
     """返回审计库路径（动态查路径端口：测试 patch `paths.get_db_path` 即时生效）。"""
@@ -98,7 +107,15 @@ def write_audit(
         )
         db.close()
     except Exception:
-        logger.warning("审计写入失败: action=%s user=%s", action, uid, exc_info=True)
+        global _audit_failure_count
+        _audit_failure_count += 1
+        logger.error(
+            "审计写入失败: action=%s user=%s failures=%d",
+            action,
+            uid,
+            _audit_failure_count,
+            exc_info=True,
+        )
 
 
 def read_audit(
