@@ -258,16 +258,16 @@ def _scalar(db: Any, sql: str) -> int:
 # 五数口径：库内登记 / 库根直下文件 / 无登记孤儿 / 重复组 / 缺件（含已软删待清理）。
 def _daily_counts(db: Any, root: str, settings: dict[str, Any]) -> dict[str, int]:
     """每日五数：库内文件 / 库根文件 / 无登记文件 / 重复组 / 缺件。"""
-    root_files = 0
+    top_level_files = 0
     if root and os.path.isdir(root):
         with os.scandir(root) as it:
-            root_files = sum(1 for item in it if item.is_file() and not item.name.startswith("."))
+            top_level_files = sum(1 for item in it if item.is_file() and not item.name.startswith("."))
     marked_missing = _scalar(db, "SELECT COUNT(*) AS c FROM file_index WHERE file_status='missing'") + _scalar(
         db, "SELECT COUNT(*) AS c FROM doc_index WHERE status='missing'"
     )
     return {
         "library_files": _scalar(db, "SELECT COUNT(*) AS c FROM file_index WHERE file_status<>'missing'"),
-        "root_files": root_files,
+        "top_level_files": top_level_files,
         "unregistered_files": len(collect_orphans(db, settings)[1]),
         "duplicate_groups": len(collect_duplicate_groups(db)),
         "missing_files": len(collect_missing_registrations(db)) + marked_missing,

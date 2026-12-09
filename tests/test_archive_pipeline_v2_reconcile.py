@@ -607,9 +607,15 @@ class TestDailyReport:
         finally:
             db.close()
         counts = report["counts"]
-        assert set(counts) == {"library_files", "root_files", "unregistered_files", "duplicate_groups", "missing_files"}
+        assert set(counts) == {
+            "library_files",
+            "top_level_files",
+            "unregistered_files",
+            "duplicate_groups",
+            "missing_files",
+        }
         assert counts["library_files"] == 3, counts  # reg + dup_a + dup_b（缺件已软删出库）
-        assert counts["root_files"] == 3, counts  # reg + dup_a + dup_b（散件已送回、缺件本就不在盘上）
+        assert counts["top_level_files"] == 3, counts  # reg + dup_a + dup_b（散件已送回、缺件本就不在盘上）
         assert counts["unregistered_files"] == 0, counts  # 库根孤儿已送回
         assert counts["duplicate_groups"] == 1, counts
         assert counts["missing_files"] == 2, counts  # 标准/资料各 1 条已软删
