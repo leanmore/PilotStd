@@ -5,6 +5,14 @@
 > 证据脚本：`%TEMP%\pilotstd-inv\probe_inventory.py`、`probe_fav_archive.py`、`probe_recheck.py`、`probe_cancel_favorite.py`；
 > 运行输出同目录 `*_out.txt`。所有 SQL 均打在 `%TEMP%\half_mech*` 的一次性库上，**不碰 `data/pilotstd.db`**。
 
+## 〇、最终状态（2026-12-09 收口）
+
+- **30/30 格已闭环**：B1 公告+查询、B2 归档+通知、B3 收藏+调度、B4 配置+权限、
+  B5 下载+发布，5 个 PR（#175~#179）均 CI 绿后合并；schema 85 → **89**，版本 0.274.2 → **0.274.7**。
+- 评级：**P0 1 / P1 9 / P2 18** 全部修复；不适用 2 格（收藏 Win、权限 Win）由 08 边界声明。
+- 新增反例测试 **31 例**（B1 9 / B2 6 / B3 7 / B4 4 / B5 5），均同一断言先红后绿。
+- 生产库/容器/部署零改动；发布只到代码与 GitHub PR/CI，镜像/exe 由流水线按版本判据构建。
+
 ## 一、30 格结论（结论口径）
 
 - 「缺失」= Q1–Q4 至少一问没有同时给出代码证据与运行证据；「完整」= 四问八证齐全；「不适用」= 该切面确实没有对应实现，附代码证据。
@@ -69,6 +77,11 @@
 > `AttributeError: 'AnnounceService' object has no attribute '_get_or_create_engine'`——
 > Win「立即抓取」主流程不可用，公告链 Win 由 P1 上调 P0；计数改为 P0=1 / P1=9。
 > 3 个抽样格（公告 Web、通知 Web、收藏 core）仍全部站得住，未触发整表重做。
+
+> **B5 合并后终检（2026-12-09，main @ 55e063e4）**：重跑 `probe_recheck.py`，结果由“缺口”翻为“已修”：
+> 公告手动失败 `fetch_failures=1`；`pipeline_items` 重启后 `archiving → failed`；
+> 收藏异常 7 次 → `abandoned`。通知投递态在 `send_now` 路径由 B2 测试锁定 `sent/failed`
+> （`_log` 直写仍保持 pending 是占位语义，不是发送结果）。
 
 ## 六、B1 验收记录（公告链 + 查询链，2026-12-09）
 
