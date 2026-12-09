@@ -263,3 +263,8 @@ from ._migrate_v85_archive_pipeline_v2 import (  # noqa: E402, F401
 from ._migrate_v86_announce_fetch_reason import (  # noqa: E402, F401
     _migrate_v86_announce_fetch_reason,
 )
+
+# 第八十七版：notification_log 增 reason_code（半套机制 B2：投递失败原因码）
+from ._migrate_v87_notification_delivery_reason import (  # noqa: E402, F401
+    _migrate_v87_notification_delivery_reason,
+)

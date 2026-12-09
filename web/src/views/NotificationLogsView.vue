@@ -208,6 +208,7 @@ const {
         <div class="detail-row"><span>{{ t('notification.logs.field.title') }}</span><span>{{ detailItem.title }}</span></div>
         <div class="detail-body"><span>{{ t('notification.logs.field.body') }}</span><pre>{{ detailItem.body }}</pre></div>
         <div v-if="detailItem.error_msg" class="detail-row"><span>{{ t('notification.logs.field.error') }}</span><span class="err">{{ detailItem.error_msg }}</span></div>
+        <div v-if="detailItem.reason_code" class="detail-row"><span>{{ t('notification.logs.field.reason') }}</span><span>{{ t('monitor_tasks.run_reason.' + detailItem.reason_code) }}</span></div>
 
         <!-- P3：失败明细（**按需加载 + 自身分页 + 服务端已脱敏**；文案键与通知配置页共用 notification.config 命名空间） -->
         <div v-if="detailItem.failed_count > 0" class="failed-items">

@@ -108,6 +108,8 @@ FACTORY_DEFAULTS = {
     "storage.mirror_fallback": True,
     # 归档管道 v2：重复内容隔离区根（空=默认 <data_dir>/_quarantine/<日期>）
     "storage.quarantine_dir": "",
+    # Win 归档守卫超时（分钟）：超过后 UI 报超时并停止等待（不杀后台线程）
+    "archive.timeout_minutes": 120,
     "organize.auto_clean_source": False,
     "network.proxy": "",
     "network.ua_rotation": True,

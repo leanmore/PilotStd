@@ -1354,6 +1354,7 @@
   "pending_query.retry_confirm": "「{number}」已查询 {count} 次仍无匹配，是否继续？",
   "worker.no_response": "无响应",
   "worker.disk_space_low": "磁盘空间不足: 需要 {need}MB, 剩余 {free}MB",
+  "worker.archive_timeout": "归档超时，已停止等待；后台线程会在磁盘 IO 返回后自行退出",
   "worker.update_downloading": "正在下载 {name} ...",
   "worker.update_download_failed": "下载或校验失败",
   "worker.update_start_failed": "启动更新脚本失败: {error}",

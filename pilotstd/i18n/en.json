@@ -1354,6 +1354,7 @@
   "pending_query.retry_confirm": "「{number}」still has no match after {count} queries. Continue?",
   "worker.no_response": "No response",
   "worker.disk_space_low": "Insufficient disk space: need {need}MB, {free}MB free",
+  "worker.archive_timeout": "Archive timed out; stopped waiting (background thread will exit after disk IO returns)",
   "worker.update_downloading": "Downloading {name} ...",
   "worker.update_download_failed": "Download or verification failed",
   "worker.update_start_failed": "Failed to start update script: {error}",

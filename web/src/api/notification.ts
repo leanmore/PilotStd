@@ -88,6 +88,8 @@ export interface NotificationLog {
   standard_number: string | null
   status: string
   error_msg: string | null
+  /** B2：投递失败稳定原因码（network/auth/timeout/...）；成功/历史行为空串 */
+  reason_code?: string
   sent_at: string
   is_read: boolean
   // 说明（已核实）：后端 `GET /api/notification/logs` **不返回**下面三个字段

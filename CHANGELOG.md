@@ -1,4 +1,15 @@
 # CHANGELOG
+## v0.274.4 (2026-12-09)
+
+### Fixed
+- 归档：服务重启把 `pipeline_items` 的 `querying/downloading/normalizing/archiving` 收敛为
+  `failed + reason_code=interrupted`；核心 `archive_standards()` 在无 context 的
+  CLI/auto/watch/收藏链路径补 `ARCHIVE_MOVE` 审计。
+- 通知：`delivery_status` 由发送出口回写 `sent/failed`（关闭投递写 `skipped`），
+  `notification_log.reason_code` 落稳定失败原因（schema 87）；Win 本地托盘失败落
+  `channel=desktop` 失败日志，不再冒泡阻断渠道投递。
+- Win 归档守卫超时（`archive.timeout_minutes`，默认 120）给出 UI 终态，不再无限等待慢盘 IO。
+
 ## v0.274.3 (2026-12-09)
 
 ### Fixed

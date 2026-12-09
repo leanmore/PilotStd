@@ -262,6 +262,25 @@ class OrganizeHandler:
         if notify:
             # 批级汇总：1 条 `archive_complete`（total/success/failed/失败明细 top3/耗时）
             notify_archive_complete(self._core, items, result, ctx, archive_batch_key, elapsed_ms)
+        # B2（HM-01/归档 core Q3）：Web/Win 的入口层已写 ARCHIVE_MOVE 审计；CLI/auto/watch/
+        # 收藏链直接调核心时没有 context，此前整条路径无审计。仅在**调用方未提供 context**
+        # 时补写一行，避免 Web/Win 重复审计。
+        if context is None:
+            try:
+                from pilotstd.core.audit import write_audit
+
+                write_audit(
+                    action="ARCHIVE_MOVE",
+                    resource="core://archive",
+                    detail={
+                        "count": total,
+                        "moved": int(result.get("moved", 0) or 0),
+                        "failed": int(result.get("failed", 0) or 0),
+                        "trigger": "core",
+                    },
+                )
+            except Exception:
+                logger.warning("core archive audit failed", exc_info=True)  # i18n-allow: 内部运维日志
         # 收藏链路逐条归档完成事件由收藏下载任务中的下载完成事件覆盖
         # （收藏链为"下载即归档"一体链路，完成状态处已发送下载完成事件，
         #  本函数为手动/批量归档入口，无用户与记录标识上下文，无法逐条定位用户）

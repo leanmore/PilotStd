@@ -426,10 +426,17 @@ class NotificationManager:
     #   docs/plans/notification-redesign/06-阶段0-1实施方案.md §1.2。）
 
     def _log(
-        self, event_type: str, channel: str, msg: NotificationMessage, status: str, error_msg: str, sent_at: str
+        self,
+        event_type: str,
+        channel: str,
+        msg: NotificationMessage,
+        status: str,
+        error_msg: str,
+        sent_at: str,
+        reason_code: str = "",
     ) -> int | None:
         """写通知发送日志（委托 NotificationOps.log）；**返回新行 id**（阶段 3 · P5b 两阶段写依赖它）。"""
-        return self.ops.log(event_type, channel, msg, status, error_msg, sent_at)
+        return self.ops.log(event_type, channel, msg, status, error_msg, sent_at, reason_code=reason_code)
 
     # ── 测试发送 ──────────────────────────────────────────────
 

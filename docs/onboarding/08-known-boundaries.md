@@ -1818,5 +1818,22 @@ location /pilotstd/ {
 - **查询批次不做断点续跑**：`batch_state` 只记录 `running → completed|failed` 审计行
   （`reason_code` 标识异常/重启中断），提供 `GET /api/query/batches/{batch_id}` 只读出口；
   **系统不承诺**中途续跑、阶段重入或按批次恢复下载。
+
+## 半套机制 B2：归档/通知边界（2026-12-09，schema 87）
+
+- **重启只收敛阶段内瞬态**：`pipeline_items` 的 `querying/downloading/normalizing/archiving`
+  在启动时置 `failed + reason_code=interrupted`；`found/downloaded/normalized/pending`
+  保留，供前端阶段级续跑——**系统不做**逐条断点续传/自动重放。
+- **核心归档只在无 context 时补审计**：Web/Win 入口已有 `ARCHIVE_MOVE` 审计，核心
+  `archive_standards()` 仅在 CLI/auto/watch/收藏链（无 context）时补一行
+  `resource=core://archive`；**系统不保证**每个归档出口的审计字段完全一致（入口层更细）。
+- **通知投递态只由发送出口写**：`delivery_status` 初始 `pending`，发送后回写
+  `sent/failed`，关闭投递写 `skipped`；`reason_code` 只对失败行赋值
+  （`network/auth/timeout/data_missing/permission/unknown`）。历史行保持 `pending/空码`
+  （不可反推），读取端不得把历史 `pending` 当成“从未投递”的实时结论。
+- **本地托盘失败不阻断渠道**：Win `desktop` 本地投递失败落一行 `channel=desktop` 的失败日志
+  （含原因码），渠道投递继续；**系统不做**托盘失败自动重试。
+- **Win 归档超时只停等待**：`archive.timeout_minutes`（默认 120）到期后 UI 结束本次任务，
+  后台 daemon 线程在磁盘 IO 返回后自行退出；**系统不强制终止**慢盘/网络卷 IO。
 - **站点失败原因码来自文案分类**：`site_failed` 的 `reason_code` 由错误文案关键词归类，
   不是源站协议码；判不出归 `unknown`，页面显示“未知原因”而不是猜测根因。

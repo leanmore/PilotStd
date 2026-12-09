@@ -98,6 +98,13 @@ def _clean_zombie_tasks() -> None:
             "UPDATE batch_state SET status='failed', reason_code='interrupted', "
             "updated_at=datetime('now', 'localtime') WHERE status IN ('pending','running')"
         )
+        # B2（HM-01）：逐条状态同样没有进程内超时。只收敛“正在阶段内”的 4 个瞬态，
+        # `found/downloaded/normalized` 是阶段完成态，保留给前端续跑；不把 `pending` 误杀。
+        db.execute(
+            "UPDATE pipeline_items SET status='failed', reason_code='interrupted', "
+            "reason='服务重启，任务中断', updated_at=datetime('now', 'localtime') "
+            "WHERE status IN ('querying','downloading','normalizing','archiving')"
+        )
         db.close()
     except Exception as e:
         # 清理失败不阻断启动，但必须可观测：否则 fetch_task 会永远停在 running/pending
@@ -370,7 +377,7 @@ async def lifespan(app: FastAPI):
         # i18n-allow: 内部日志/参数
         logger.info("归档对账完成: %s", _reconcile_stats)
     except Exception:
-        logger.exception("归档对账失败（不阻断启动）")
+        logger.exception("归档对账失败（不阻断启动）")  # i18n-allow: 内部启动日志
 
     # v49: 将旧 user_settings JSON 数据自动迁移到 user_preferences KV 表
     _migrate_user_settings_to_preferences(_cron_mgr.db)

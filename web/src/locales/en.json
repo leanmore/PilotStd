@@ -1280,7 +1280,8 @@
         "title": "Title",
         "action": "Action",
         "body": "Content",
-        "error": "Error"
+        "error": "Error",
+        "reason": "Reason"
       },
       "column": {
         "summary": "Summary",

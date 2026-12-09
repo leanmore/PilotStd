@@ -4,6 +4,7 @@
 import logging
 import os
 import shutil
+import threading
 import time as _time
 from typing import Any
 
@@ -111,14 +112,33 @@ class ArchiveWorker(QThread):
                     _last_log = now
 
             logger.info("[ArchiveWorker] about to call archive_standards")
-            self._mgr.archive_standards(
-                self.parsed_list,
-                progress_callback=on_progress,
-                on_result=on_result,
-                overwrite=self._overwrite,
-                # 桌面单用户模式，user_id 固定 1；多用户桌面需从登录态取
-                context=NotificationContext(scope="system"),
-            )
+            # B2：归档可能卡在慢盘/网络卷；用守卫等待给出 UI 终态（不强行杀线程，
+            # 后台 daemon 线程在 IO 返回后自行退出）。
+            done = threading.Event()
+            outcome: dict[str, BaseException] = {}
+
+            def _archive() -> None:
+                """在守护线程中执行阻塞归档；异常交回外层统一发 error。"""
+                try:
+                    self._mgr.archive_standards(
+                        self.parsed_list,
+                        progress_callback=on_progress,
+                        on_result=on_result,
+                        overwrite=self._overwrite,
+                        # 桌面单用户模式，user_id 固定 1；多用户桌面需从登录态取
+                        context=NotificationContext(scope="system"),
+                    )
+                except BaseException as exc:  # 含 WorkerAborted，交回外层统一处理
+                    outcome["error"] = exc
+                finally:
+                    done.set()
+
+            threading.Thread(target=_archive, daemon=True, name="archive-move").start()
+            if not done.wait(self._timeout_seconds()):
+                self.error.emit(tr("worker.archive_timeout"))
+                return
+            if "error" in outcome:
+                raise outcome["error"]
             logger.info("[ArchiveWorker] archive_standards returned")
             if batch and not self._stopped and not self.isInterruptionRequested():
                 self.batch_ready.emit(batch)
@@ -130,6 +150,14 @@ class ArchiveWorker(QThread):
             _elapsed = _time.monotonic() - _t_start
             logger.info("[ArchiveWorker] elapsed=%.1fs", _elapsed)
             self.finished_signal.emit()
+
+    def _timeout_seconds(self) -> float:
+        """归档守卫超时（秒）：配置分钟数，缺省 120 分钟。"""
+        try:
+            minutes = float(self._mgr.cfg.get("archive.timeout_minutes", 120) or 120)
+        except (AttributeError, TypeError, ValueError):
+            minutes = 120.0
+        return max(1.0, minutes) * 60.0
 
     # ── 目标路径计算（静态方法）──
 

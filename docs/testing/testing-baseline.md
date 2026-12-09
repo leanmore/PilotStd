@@ -15,6 +15,13 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-09 增量（半套机制 B2，v0.274.4）**：新增 **3 个测试文件 / 6 例**——
+> `tests/test_half_mechanism_b2_archive.py`（2 例：`pipeline_items` 重启终态、核心归档无 context 审计）、
+> `tests/test_half_mechanism_b2_notification.py`（3 例：失败/成功投递态、本地托盘失败原因码）、
+> `tests/gui/test_half_mechanism_b2_win.py`（1 例：Win 归档守卫超时）；
+> 既有增补：`test_notification_stage2b_wiring.py`（快照补 `reason_code`）、
+> 5 个通知/回调测试夹具补 `notification_log.reason_code` 列、`test_gate_ast_refactors.py`（列数 467）。
+
 > **2026-12-09 增量（半套机制 B1，v0.274.3）**：新增 **3 个测试文件 / 9 例**——
 > `tests/test_half_mechanism_b1_announce.py`（5 例：手动/定时失败入库 + `reason_code`、
 > 成功核销、`fetch_task` 超时终态、Win `announce_stream` 失败登记）、

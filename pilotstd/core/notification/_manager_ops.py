@@ -65,6 +65,7 @@ class NotificationOps:
         status: str,
         error_msg: str,
         sent_at: str,
+        reason_code: str = "",
     ) -> int | None:
         """写入通知发送日志到 notification_log 表（静默失败）。
 
@@ -92,8 +93,8 @@ class NotificationOps:
                 "message_id, correlation_id, delivery_status, ack_status, "
                 "task_id, notify_event, content_type, task_context, "
                 "actions, callback_data, attachments, channel_message_ids, "
-                "task_kind, failed_items, user_id, level) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "task_kind, failed_items, user_id, level, reason_code) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     event_type,
                     channel,
@@ -131,6 +132,8 @@ class NotificationOps:
                     # N-01：**真实业务级别落库**（此前日志表无 level 列，API 只能按事件规格反推，
                     # 多级别事件恒 info）。空串按 info 兜底，保证列语义是闭集。
                     str(getattr(msg, "level", "") or "info"),
+                    # B2：投递失败稳定原因码（network/auth/timeout/...）；成功行空串
+                    str(reason_code or ""),
                 ),
             )
             return int(getattr(cur, "lastrowid", 0) or 0) or None
@@ -144,6 +147,8 @@ class NotificationOps:
         status: str | None = None,
         error_msg: str | None = None,
         callback_data: str | None = None,
+        delivery_status: str | None = None,
+        reason_code: str | None = None,
     ) -> bool:
         """按 `log_id` 更新日志行的**结果字段**（阶段 3 · P5b，用户裁定方案甲）。
 
@@ -155,37 +160,17 @@ class NotificationOps:
         **绝不回滚/重发消息**；未回填 token 的行其按钮仍可用（token 指向真实 log_id），
         仅审计上缺少"发过哪个 token"的记录。
         """
-        sets: list[str] = []
-        params: list[object] = []
-        if status is not None:
-            sets.append("status = ?")
-            params.append(status)
-        if error_msg is not None:
-            sets.append("error_msg = ?")
-            # N-05：同一出口统一脱敏（占位行回填与渠道异常两条路径都经这里）
-            params.append(redact_secrets(error_msg))
-        if callback_data is not None:
-            sets.append("callback_data = ?")
-            params.append(callback_data)
-        if not sets:
-            return False
-        params.append(log_id)
-        try:
-            cur = self._db.execute(
-                f"UPDATE notification_log SET {', '.join(sets)} WHERE id = ?", tuple(params)
-            )
-            # **校验命中行数**：`log_id` 为 None/不存在时 SQLite 不报错但 0 行受影响，
-            # 若只看"没抛异常"就会把"没写进去"当成功（实测教训：`manager._log` 曾丢掉返回 `id`，
-            # 本校验会把该缺陷当场暴露，而不是等到状态列读出来不对才发现）。
-            affected = int(getattr(cur, "rowcount", 0) or 0)
-            if affected <= 0:
-                logger.warning("notification log update affected 0 rows (id=%s)", log_id)
-                return False
-            return True
-        except Exception as e:
-            # ASCII 开发者日志（G-047 只管用户可见文案走 i18n）
-            logger.warning("notification log update failed (id=%s): %s", log_id, e)
-            return False
+        from ._log_fields import update_log_fields
+
+        return update_log_fields(
+            self._db,
+            log_id,
+            status=status,
+            error_msg=error_msg,
+            callback_data=callback_data,
+            delivery_status=delivery_status,
+            reason_code=reason_code,
+        )
 
     def _with_stage_context(self, task_id: str, context: object) -> dict:
         """把本阶段的**实测耗时**并入 task_context（裁决 D2/B3：落 JSON，不开新列）。
