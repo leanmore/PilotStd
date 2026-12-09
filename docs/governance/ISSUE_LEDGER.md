@@ -424,3 +424,59 @@ eason='file_missing' 的 232 行；
 - **来源**：同上；
 - **判定**：本批前既有，不属归档管道 v2；不在本批顺手修；
 - **触发条件**：公告匹配/索引专项；修复前先区分“索引缺失/公告回退/年代分部差异”。
+
+## 十、半套机制盘点（2026-12-09）
+
+> 来源：`docs/ops/2026-12-09-half-mechanism-inventory.md`（30 格：完整 0 / 缺失 28 / 不适用 2；P0=0 / P1=10 / P2=18）。
+> 本节只登记**未入 B1（公告链+查询链）的 6 条 P1**；P2 保留在 `docs/technical-debt.md` 对应表，随所属批次处理。
+> B1 本身含 1 条 P0（Win 公告 `announce_stream` AttributeError）+ 3 条 P1 + 2 条 P2，已在同批修复，
+> 验收证据见 `docs/ops/2026-12-09-half-mechanism-inventory.md` §六，不重复登记。
+> 全部证据为本地临时库副本运行，不涉及生产写。
+
+### HM-01 归档链 Web：服务重启后 `pipeline_items` 仍停在 `archiving`
+
+- **现象**：启动清理只把 `pipeline_runs` 和 `fetch_task` 置中断，逐条状态表不收敛；页面长期显示「归档中」，`by_status` 永远有非终态行。
+- **证据**：`docker/app.py:91-95` 只更新两张表；`probe_recheck.py §B`：run=`interrupted`，item=`archiving`，非终态 items=1。
+- **评级**：P1（仅异常路径，但用户无法判断卡点）。
+- **修法**：启动时 `UPDATE pipeline_items SET status='failed', reason_code='interrupted' WHERE status IN ('querying','downloading','normalizing','archiving')`；补阶段超时。
+- **批次**：B2（归档链+通知链）。
+
+### HM-02 通知链 Web：`delivery_status` 永挂 `pending`
+
+- **现象**：日志行入库即 `delivery_status='pending'`，发送成功/失败后无任何 UPDATE；读取方若用它判断投递结果，会把全部历史当成未投递。
+- **证据**：`pilotstd/core/notification/_manager_ops.py:89-135` 只写初值；全库 grep `delivery_status` 无 UPDATE；`probe_recheck.py §D`：`status=failed, delivery_status=pending`。
+- **评级**：P1（Q2/Q4 缺；当前无 UI 消费，故不升 P0）。
+- **修法**：`send_now` 成功后写 `sent`、异常写 `failed`；`update_log_fields` 增加 `delivery_status` 参数；补测试锁定状态迁移。
+- **批次**：B2。
+
+### HM-03 通知链 core：渠道失败无稳定原因码
+
+- **现象**：渠道异常只落 `error_msg` 原文；日报/页面无法按 network/auth/timeout 聚合；通知队列有 `failed` 终态但日志不跟随。
+- **证据**：`_manager_ops.py:60-139` 无 reason 列；`_suppression_queue.py:171-207` 队列三态；`probe_inventory.py §4`。
+- **评级**：P1（失败路径「说不清原因」）。
+- **修法**：`notification_log` 增 `reason_code`（迁移），复用 `pilotstd/core/task_reason.classify_failure`；构建器/渠道异常出口打标。
+- **批次**：B2。
+
+### HM-04 收藏链 core：下载异常路径永不进入 `abandoned`
+
+- **现象**：`download_to_inbox` 抛异常时走外层 `except`，只 `update_status(failed, retry_increment=True)`，不执行「达 7 次转 abandoned」判定；重试 7 次后行仍 `failed`，不再被 cron 选中，也没有放弃通知。
+- **证据**：`pilotstd/services/favorite_chain_processor.py:306-334`（正常失败分支有上限判定）vs `:344-347`（异常分支无）；`probe_recheck.py §E`：7 次异常 → `failed/retry_count=7`。
+- **评级**：P1（异常路径，但终态不可达）。
+- **修法**：异常分支复用同一「计数→达上限→abandoned→通知」函数；补 7 次异常反例测试。
+- **批次**：B3（收藏链+调度链）。
+
+### HM-05 调度链 Web：APScheduler 重叠/错过不落执行历史
+
+- **现象**：长任务超过周期时，APScheduler 默认 `max_instances=1` 直接跳过后续触发，只打 warning；`task_execution_history` 没有 `skipped` 行，历史出现「空窗」但无法区分「跳过/未调度/进程挂」。
+- **证据**：`docker/scheduler.py:69-81` 未设 `max_instances/misfire_grace_time`，`:315` 只监听 `EVENT_JOB_ERROR`；`probe_recheck.py §A`：3 次执行/3 行历史/8 次 skip 事件 0 行。
+- **评级**：P1。
+- **修法**：监听 `EVENT_JOB_MAX_INSTANCES`/`EVENT_JOB_MISSED`，写入 `skipped + reason_code=overlap|missed`（复用 `record_task_result`/`write_execution_record`）。
+- **批次**：B3。
+
+### HM-06 调度链 Win：`task_queue` 无原因码、清理无审计
+
+- **现象**：Win 任务中心只显示 `error_log` 文案；`clear_finished` 硬删失败/取消行且无审计；超时只写中文文案。
+- **证据**：`pilotstd/task/queue.py:186-205`、`:142-159`；`probe_inventory.py §5` 超时行 `任务超时 (1s)`；`pilotstd/ui/pages/task_page.py:203-208`。
+- **评级**：P1（失败原因不可机器聚合）。
+- **修法**：`task_queue` 增 `reason_code`/`trigger`（迁移），超时/异常/取消分别打标；清理写审计。
+- **批次**：B3。

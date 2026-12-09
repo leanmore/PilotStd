@@ -81,6 +81,17 @@ MainWindow (QMainWindow)
 - 开关 `notification.windows_tray_throttle`（默认开）关闭即回退为不节流的 `show`/`show_warning`；
   **既有 UI 直呼链路（`show`/`show_warning`）不经节流**，行为不变。
 
+## 公告抓取失败原因与超时（B1，2026-12-09）
+
+- `AnnounceWorker` 的失败项带 `reason_code`（`classify_error` 与任务历史同口径），弹窗显示
+  “失败条数 + 原因标签”；逐条明细以 `fetch_failures`（Web 公告页/DB）为准，不再写
+  `data/announce_failures.json`。
+- 抓取用守护线程 + `threading.Event` 守卫等待；超过 `announcement.fetch_timeout_minutes`
+  （默认 60）返回并以 `announcement_timeout` 文案发 `error` 信号——**不强制终止**阻塞中的
+  网络调用，后台 daemon 线程在网络返回后自行退出。
+- 查询结果分类面板的站点失败行带原因标签（`query.result.failure_reason_code.*`），
+  与共享 `classify_error` 同一口径，Win 不另判一套。
+
 ## Handler 组合模式
 
 > 旧版 28 个 Mixin 已在 2026-07-11 全部重构为 Handler 组合模式。参见 [通知系统索引](../notification-system.md)。

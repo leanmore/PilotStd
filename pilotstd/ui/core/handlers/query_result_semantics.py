@@ -146,6 +146,18 @@ def failure_reason(result: Any) -> str:
     return " ".join(message.split())
 
 
+def failure_reason_code(result: Any) -> str:
+    """站点失败稳定原因码（B1：与任务历史同一分类器，界面可分组）。"""
+    from pilotstd.core.task_reason import classify_error
+
+    return classify_error(failure_reason(result))
+
+
+def failure_reason_label(result: Any) -> str:
+    """站点失败原因的中文/三语标签（未知码回退 unknown 文案）。"""
+    return tr(f"query.result.failure_reason_code.{failure_reason_code(result)}")
+
+
 def guidance_text(result: Any) -> str:
     """未识别结果的名称搜索引导：优先共享 `guidance`，缺失时取共享 i18n 键文案。"""
     if result_kind(result) != RESULT_KIND_UNRECOGNIZED:
@@ -204,7 +216,7 @@ def build_counts_text(summary: QueryResultSummary) -> str:
 
 
 def failure_lines(summary: QueryResultSummary) -> list[str]:
-    """站点失败明细行：编号（或原文）— 站点 — 原因，供汇总弹窗单列。"""
+    """站点失败明细行：编号（或原文）— 站点 — 原因标签 + 原文，供汇总弹窗单列。"""
     lines: list[str] = []
     for result in summary.failed:
         number = str(getattr(result, "standard_number", "") or "") or raw_input_text(result)
@@ -213,7 +225,7 @@ def failure_lines(summary: QueryResultSummary) -> list[str]:
             tr("query.result.summary.failed_item").format(
                 number=number,
                 site=source_label(result),
-                reason=reason,
+                reason=f"{failure_reason_label(result)}：{reason}",
             )
         )
     return lines

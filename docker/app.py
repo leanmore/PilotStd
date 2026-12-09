@@ -85,13 +85,18 @@ def _clean_zombie_tasks() -> None:
 
         db = Database(get_db_path())
         db.execute(
-            "UPDATE fetch_task SET status='failed', error_msg='任务被中断（服务重启）' "
-            "WHERE status IN ('running', 'pending')"
+            "UPDATE fetch_task SET status='failed', error_msg='任务被中断（服务重启）', "
+            "reason_code='interrupted' WHERE status IN ('running', 'pending')"
         )
         # Web 五段式由前端驱动；服务重启后不可能继续，标记为可阶段级续跑
         db.execute(
             "UPDATE pipeline_runs SET status='interrupted', error_message='服务重启，任务中断', "
             "updated_at=datetime('now', 'localtime') WHERE status IN ('running','stopping')"
+        )
+        # B1：批量查询的批次状态同样没有进程内超时；重启后把非终态收敛为 failed，避免永远 running
+        db.execute(
+            "UPDATE batch_state SET status='failed', reason_code='interrupted', "
+            "updated_at=datetime('now', 'localtime') WHERE status IN ('pending','running')"
         )
         db.close()
     except Exception as e:

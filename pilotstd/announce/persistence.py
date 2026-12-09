@@ -77,12 +77,19 @@ class AnnouncePersistence:
 
     # -- 失败日志 ------------------------------------------------
 
-    def record_failure(self, source_site: str, error_msg: str) -> None:
-        """记录获取失败到 fetch_failures 表。"""
+    def record_failure(self, source_site: str, error_msg: str, reason_code: str = "") -> None:
+        """记录获取失败到 fetch_failures 表（含稳定原因码）。
+
+        `reason_code` 缺省时按文案分类（`network|auth|timeout|data_missing|permission|unknown`），
+        与任务历史的 `task_reason` 同一口径；历史读取端不再需要解析自然语言。
+        """
+        from pilotstd.core.task_reason import classify_error
+
+        code = (reason_code or "").strip() or classify_error(error_msg)
         self._exec(
-            "INSERT INTO fetch_failures (task_type, source_site, since_date, error_message) "
-            "VALUES (?, ?, ?, ?)",
-            ("scheduled", source_site, "", error_msg),
+            "INSERT INTO fetch_failures (task_type, source_site, since_date, error_message, reason_code) "
+            "VALUES (?, ?, ?, ?, ?)",
+            ("scheduled", source_site, "", error_msg, code),
         )
 
     def list_failures(self, limit: int = 20, unresolved_only: bool = False) -> list[dict[str, Any]]:
@@ -92,7 +99,7 @@ class AnnouncePersistence:
         """
         # 只取展示需要的列，避免把未来新增的大字段带进列表
         sql = (
-            "SELECT id, task_type, source_site, error_message, retry_count, "
+            "SELECT id, task_type, source_site, error_message, reason_code, retry_count, "
             "resolved, created_at, last_retry_at FROM fetch_failures"
         )
         params: list[Any] = []
@@ -148,14 +155,20 @@ class AnnouncePersistence:
         )
 
     def update_task(self, task_id: str, status: str, progress: int,
-                    error_msg: str = "") -> None:
-        """更新 fetch_task 的状态和进度，可选设置错误信息。"""
+                    error_msg: str = "", reason_code: str = "") -> None:
+        """更新 fetch_task 的状态和进度，可选设置错误信息与稳定原因码。"""
         now = iso_now()
+        code = (reason_code or "").strip()
         if error_msg:
             self._exec(
-                "UPDATE fetch_task SET status=?, progress=?, error_msg=?, updated_at=? "
+                "UPDATE fetch_task SET status=?, progress=?, error_msg=?, reason_code=?, updated_at=? "
                 "WHERE id=?",
-                (status, progress, error_msg, now, task_id),
+                (status, progress, error_msg, code, now, task_id),
+            )
+        elif code:
+            self._exec(
+                "UPDATE fetch_task SET status=?, progress=?, reason_code=?, updated_at=? WHERE id=?",
+                (status, progress, code, now, task_id),
             )
         else:
             self._exec(

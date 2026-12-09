@@ -8,10 +8,10 @@ from pilotstd.core.db._constants import CURRENT_SCHEMA_VERSION
 
 
 def test_schema_v85_creates_doc_index(tmp_path) -> None:
-    assert CURRENT_SCHEMA_VERSION == 85, "归档管道 v2 必须把 schema 从 84 推进到 85"
+    assert CURRENT_SCHEMA_VERSION >= 85, "归档管道 v2 必须把 schema 从 84 推进到 85"
     db = Database(str(tmp_path / "v85.db"))
     try:
-        assert db.schema_version == 85
+        assert db.schema_version == CURRENT_SCHEMA_VERSION
         cols = {row["name"] for row in db.fetchall("PRAGMA table_info(doc_index)")}
         assert {
             "path",
@@ -60,7 +60,7 @@ def test_v85_sparse_legacy_db_without_file_index_does_not_crash(tmp_path) -> Non
         raw.close()
     db = Database(str(db_path))
     try:
-        assert db.schema_version == 85
+        assert db.schema_version == CURRENT_SCHEMA_VERSION
         assert db.fetchone("SELECT 1 AS x FROM doc_index LIMIT 1") is None
     finally:
         db.close()

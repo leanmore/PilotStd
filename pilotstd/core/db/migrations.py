@@ -258,3 +258,8 @@ from ._migrate_v84_validity_std_name_source import (  # noqa: E402, F401
 from ._migrate_v85_archive_pipeline_v2 import (  # noqa: E402, F401
     _migrate_v85_archive_pipeline_v2,
 )
+
+# 第八十六版：fetch_failures / fetch_task 增 reason_code（半套机制 B1）
+from ._migrate_v86_announce_fetch_reason import (  # noqa: E402, F401
+    _migrate_v86_announce_fetch_reason,
+)

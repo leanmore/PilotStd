@@ -12,6 +12,10 @@
 > 新增全链路 runner `scripts/ops/run_capability_measurement_round.py`（默认只 dry-run，`--apply` 必须
 > `--confirm`）；`/api/health` 增只读能力书陈旧字段（30 天）；DB 与能力书备份统一保留最近 5 份。
 > 详见 [gates.md](gates.md) v2.79 与 `docs/ops/capability-measurements.md`。
+>
+> **2026-12-09 半套机制盘点（未发版）**：[ISSUE_LEDGER.md](ISSUE_LEDGER.md) 新增 §十 `HM-01~HM-06`
+> （未入 B1 的 6 条 P1：归档逐条中断态、通知投递态/原因码、收藏异常终态、调度重叠记录、Win 任务原因码）；
+> 30 格总表与批次计划见 [`docs/ops/2026-12-09-half-mechanism-inventory.md`](../ops/2026-12-09-half-mechanism-inventory.md)。
 
 ## 文档索引
 

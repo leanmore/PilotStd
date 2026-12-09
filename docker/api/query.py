@@ -4,7 +4,7 @@ import os
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import Body, Depends
+from fastapi import Body, Depends, HTTPException
 from fastapi.routing import APIRouter
 from pydantic import BaseModel
 
@@ -92,6 +92,19 @@ class QueryResultsResponse(BaseModel):
     """已保存查询结果响应：磁盘文件中的结果条目列表。"""
 
     results: list[dict[str, Any]]
+
+
+class QueryBatchStateResponse(BaseModel):
+    """批量查询状态审计行（B1）：运行级终态 + 计数 + 稳定原因码。"""
+
+    batch_id: str
+    status: str
+    total_items: int = 0
+    completed_items: int = 0
+    failed_items: int = 0
+    reason_code: str = ""
+    created_at: str | None = None
+    updated_at: str | None = None
 
 
 @router.post("/api/query", response_model=QueryResponse)
@@ -195,7 +208,12 @@ def _query_item_states(numbers: list[str], results: list[Any]) -> list[dict[str,
         elif kind == RESULT_KIND_MATCHED:
             status, reason_code = STATUS_FOUND, ""
         elif kind == RESULT_KIND_SITE_FAILED:
-            status, reason_code = STATUS_FAILED, ""
+            # B1：站点失败必须有稳定原因码，否则界面只能看到「查询失败」分不清
+            # 网络/鉴权/超时；分类器与任务历史共用同一套关键词口径。
+            from pilotstd.core.task_reason import classify_error
+
+            error_message = str(getattr(result, "error_message", "") or "")
+            status, reason_code = STATUS_FAILED, classify_error(error_message)
         else:
             status, reason_code = STATUS_NOT_FOUND, ""
         states.append(
@@ -213,6 +231,18 @@ def _query_item_states(numbers: list[str], results: list[Any]) -> list[dict[str,
         if number and number not in covered and not aligned:
             states.append({"standard_number": number, "status": STATUS_NOT_FOUND})
     return states
+
+
+@router.get("/api/query/batches/{batch_id}", response_model=QueryBatchStateResponse)
+def get_query_batch(batch_id: str, mgr=Depends(get_manager_dep)):
+    """读取一次批量查询的终态审计行（B1 补读侧；running/failed/completed + reason_code）。"""
+    from pilotstd.query.engine._batch_state import get_batch_state
+
+    row = get_batch_state(batch_id, mgr.db)
+    if row is None:
+        # i18n-allow: 内部只读诊断端点的 404 契约文案（非 UI 文案）
+        raise HTTPException(404, "批次不存在")
+    return row
 
 
 @router.post("/api/query/save", response_model=SaveQueryResponse)

@@ -8,15 +8,11 @@
 from __future__ import annotations
 
 import concurrent.futures
-import json
 import logging
 import threading
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
-
-from pilotstd.core.config.paths import get_db_path
-from pilotstd.core.db import Database
 
 from ...core.status import Status
 from ..models import RESULT_KIND_NOT_FOUND, QueryResult
@@ -387,36 +383,13 @@ class BatchDispatcher:
                 state["bump"]()
 
     @staticmethod
-    def _persist_batch_state(state: dict, n: int, completed: int) -> None:
-        """批次完成审计写入（P1-04）。
+    def _persist_batch_state(
+        state: dict, n: int, completed: int, status: str = "completed", reason_code: str = ""
+    ) -> None:
+        """批次状态审计写入（委托 `_batch_state`，见该模块职责说明）。"""
+        from ._batch_state import persist_batch_state
 
-        本表是**完成审计记录**，不是断点续跑：只在批次结束时写一行
-        `status='completed'`，全仓没有 SELECT/恢复逻辑。若将来要做续跑，
-        需要先定义稳定的 batch_id、幂等重入与 stale 判定，再补读侧。
-        """
-        metrics = state.get("metrics")
-        batch_id = metrics.batch_id if metrics else f"batch-legacy-{int(time.time())}"
-        try:
-            db = Database(get_db_path())
-            overflow_json = json.dumps(
-                [(idx, list(item)) for idx, item in state.get("all_overflow", [])[:200]],
-                ensure_ascii=False,
-            )
-            snapshot_json = json.dumps(
-                metrics.take_adapter_snapshot(state.get("_rotator"))
-                if metrics and state.get("_rotator") else {},
-                ensure_ascii=False,
-            )
-            db.execute(
-                """INSERT OR REPLACE INTO batch_state
-                   (batch_id, status, total_items, completed_items, failed_items,
-                    overflow_pool, adapter_quota_snapshot, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)""",
-                (batch_id, "completed", n, completed, n - completed, overflow_json, snapshot_json),
-            )
-            logger.info("batch_state 已持久化: %s (completed=%d/%d)", batch_id, completed, n)
-        except Exception:
-            logger.exception("batch_state 持久化失败（非阻断）")
+        persist_batch_state(state, n, completed, status=status, reason_code=reason_code)
 
     # ── 收尾 ──
 

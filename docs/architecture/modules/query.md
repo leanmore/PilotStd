@@ -179,9 +179,18 @@ BaseAdapter (ABC)
 
 `announcement/matcher.py` 写入的 `expires_at` 当前为 `NULL`，所以 TTL 实际靠 `cached_at`。回退过期后查询会回源；网络压力需在验证环境观察。回归：`tests/test_query.py`（5 条缓存三态 + 1 条 QueryEngine 全链）。
 
-## 批次完成审计（P1-04，2026-11-10）
+## 批次状态审计与读侧（P1-04 / B1，2026-12-09）
 
-`_batch_dispatcher._persist_batch_state()` 只在批次结束时写 `batch_state` 一行 `status='completed'`，**全仓没有 SELECT/恢复逻辑**；该表是完成审计，不是断点续传。历史迁移 docstring 仍写“断点续传”，以 `docs/query/README.md` 的“批次完成审计”段为准。若将来要做续跑，需先定义稳定 batch_id、幂等重入、stale 判定与读侧恢复，再单独立项。
+`pilotstd/query/engine/_batch_state.py`（B1 从 `_batch_dispatcher` 拆出，守 G-010）负责：
+
+- `persist_batch_state(state, n, completed, status=..., reason_code=...)`：批次开始写
+  `running`，成功写 `completed`，异常写 `failed + reason_code`；`batch_id` 主键覆盖，
+  不膨胀。该表**仍不是断点续跑**，服务重启由 `docker/app.py` 收敛为
+  `failed + reason_code=interrupted`，不恢复任何查询。
+- `get_batch_state(batch_id, db=None)`：按 `batch_id` 读回终态行；`GET /api/query/batches/{batch_id}`
+  是唯一 API 出口（只读诊断）。
+- 历史口径（P1-04）保留：`batch_state` 早期只在完成时写 `completed`、无 SELECT；
+  B1 起补 `running/failed/interrupted` 与读侧，但**不承诺**阶段重入或按批次恢复。
 
 ## 相关文档
 

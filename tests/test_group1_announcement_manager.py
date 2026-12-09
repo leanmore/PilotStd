@@ -274,6 +274,7 @@ CREATE TABLE IF NOT EXISTS fetch_failures (
     source_site TEXT NOT NULL,
     since_date TEXT NOT NULL,
     error_message TEXT,
+    reason_code TEXT NOT NULL DEFAULT '',
     retry_count INTEGER DEFAULT 0,
     last_retry_at TEXT,
     resolved BOOLEAN DEFAULT 'FALSE',

@@ -24,6 +24,7 @@ def client() -> TestClient:
                 "task_type": "scheduled",
                 "source_site": "samr_hb",
                 "error_message": "第二次失败",
+                "reason_code": "network",
                 "retry_count": 0,
                 "resolved": False,
                 "created_at": "2026-11-09 21:00:00",
@@ -44,6 +45,7 @@ def test_fetch_failures_returns_history(client: TestClient) -> None:
     assert body["total"] == 2
     assert body["unresolved"] == 1
     assert body["items"][0]["source_site"] == "samr_hb"
+    assert body["items"][0]["reason_code"] == "network"
     assert body["items"][0]["resolved"] is False
 
 

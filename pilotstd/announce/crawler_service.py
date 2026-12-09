@@ -304,6 +304,13 @@ class AnnounceCrawler:
         results: dict[str, Any] = {}
         for adapter in adapters:
             result = engine.check_one(adapter.standard_type, since_date=since_date, ocr_provider=ocr)
+            if isinstance(result, dict) and "error" in result:
+                # B1：手动抓取失败与定时同口径入库（此前只写 data/announce_failures.json，
+                # 页面读 fetch_failures 永远看不到手动失败）。
+                self._persistence.record_failure(adapter.source_site, str(result.get("error", "")))
+            elif isinstance(result, dict):
+                # 成功即核销该站点历史未解决失败，避免永久 unresolved
+                self._persistence.resolve_site_failures(adapter.source_site)
             results[adapter.standard_type] = result
 
         return results

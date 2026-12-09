@@ -1,5 +1,4 @@
 # 容器//脚本—标准公告抓取接口（通过统一入口）
-import json
 import logging
 import os
 from typing import Any, cast
@@ -19,8 +18,6 @@ from ..manager import get_manager_dep
 
 router = APIRouter(tags=["announce"])
 logger = logging.getLogger(__name__)
-
-FAILURES_FILE = os.path.join(os.environ.get("DATA_DIR", "/app/data"), "announce_failures.json")
 
 # ════════════════════════════════════════════════════════════════ 分隔
 # 响应模型：与各路由成功返回的字典键一一对应（错误分支原样返回，不参与校验）
@@ -119,12 +116,13 @@ class AnnounceFetchLogResponse(BaseModel):
 
 
 class AnnounceFetchFailureItem(BaseModel):
-    """单条抓取失败：站点、错误、重试/解决状态与时间。"""
+    """单条抓取失败：站点、原因码/错误、重试/解决状态与时间。"""
 
     id: int
     task_type: str = ""
     source_site: str = ""
     error_message: str = ""
+    reason_code: str = ""
     retry_count: int = 0
     resolved: bool = False
     created_at: str = ""
@@ -197,15 +195,8 @@ def check_announce(since_date: str = "", mgr=None, types: list[str] | None = Non
             total_updated += r.get("updated", 0)
             if r.get("error"):
                 failures.append({"type": std_type, "error": str(r["error"])})
-    # 失败记录持久化到文件，方便人工处理或后续重试
-    if failures:
-        try:
-            os.makedirs(os.path.dirname(FAILURES_FILE), exist_ok=True)
-            with open(FAILURES_FILE, "w", encoding="utf-8") as f:
-                json.dump(failures, f, ensure_ascii=False, indent=2)
-        except OSError as e:
-            # 失败清单落盘失败：抓取结果仍返回，但运维将看不到失败明细
-            logger.warning("write announcement failures file failed (%s): %s", FAILURES_FILE, e)
+    # 失败明细由 `AnnounceCrawler.check_filtered` 统一写 `fetch_failures`（含 reason_code）；
+    # 此处不再落 `data/announce_failures.json`（该文件全库无读侧，是 B1 盘点确认的旁路）。
     # 公告抓取完成后标记缓存失效（查询缓存 + 统计缓存）
     try:
         from pilotstd.core.cache_manager import CacheManager, DataSource

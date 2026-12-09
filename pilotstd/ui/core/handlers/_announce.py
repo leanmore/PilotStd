@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from typing import TYPE_CHECKING, Any
 
 from PyQt6 import sip as _sip
@@ -176,8 +175,6 @@ class AnnounceUIHandler:
 
     def show_result(self, worker: AnnounceWorker) -> None:
         """弹窗展示公告检查结果。"""
-        from ....core.config import get_data_dir
-
         if worker._stopped:
             QMessageBox.information(self._parent, _("announcement_check"), _("announcement_cancelled"))
         elif worker._error and not worker._matched:
@@ -186,13 +183,13 @@ class AnnounceUIHandler:
             failures = getattr(worker, "_failures", [])
             fail_msg = ""
             if failures:
-                import json
-
-                fail_path = os.path.join(get_data_dir(), "announce_failures.json")
-                os.makedirs(os.path.dirname(fail_path), exist_ok=True)
-                with open(fail_path, "w", encoding="utf-8") as f:
-                    json.dump(failures, f, ensure_ascii=False, indent=2)
-                fail_msg = _("announcement_failures").format(count=len(failures), path=fail_path)
+                # B1：失败明细已由 `announce_stream` 写入 fetch_failures（含 reason_code），
+                # 不再写 data/announce_failures.json 旁路；弹窗只给条数 + 原因标签。
+                codes = sorted({str(f.get("reason_code") or "unknown") for f in failures})
+                labels = ", ".join(_("announce_reason_" + code) for code in codes)
+                fail_msg = _("announcement_failures").format(count=len(failures))
+                if labels:
+                    fail_msg += " " + labels
             QMessageBox.information(
                 self._parent,
                 _("announcement_check"),
