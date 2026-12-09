@@ -1,4 +1,14 @@
 # CHANGELOG
+## v0.274.1 (2026-12-09)
+
+### Added
+- 维护 op rchive_baseline_backfill：dry-run 输出 standard/doc/manual 三类计数；
+  apply 带 plan_token、自动备份、审计、幂等；只补登记，不移动文件、不动回收站。
+- Admin 单次入口：POST /api/monitor/reconcile/{daily,external,missing}/run，默认 dry-run，显式 apply 才写。
+
+### Fixed
+- v85 稀疏/跳跃升级库不 ALTER 不存在的 ile_index；登记状态改用 Status.ACTIVE.value。
+
 ## v0.274.0 (2026-12-09)
 
 ### Added

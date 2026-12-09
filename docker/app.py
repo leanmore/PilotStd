@@ -50,6 +50,7 @@ from .api.quality import router as quality_router
 from .api.query import router as query_router
 from .api.query_aggregate import router as query_aggregate_router
 from .api.query_debug import router as query_debug_router
+from .api.reconcile_actions import router as reconcile_actions_router
 from .api.replay_stage import router as replay_stage_router
 from .api.scan import router as scan_router
 from .api.scheduler import router as scheduler_router
@@ -459,6 +460,7 @@ app.include_router(cache_router)
 # ── 系统与监控 ──
 app.include_router(system_router)
 app.include_router(monitor_router)
+app.include_router(reconcile_actions_router)
 app.include_router(health_router)
 app.include_router(logs_router)
 
