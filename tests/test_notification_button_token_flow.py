@@ -164,7 +164,7 @@ def test_backfill_failure_does_not_break_delivery() -> None:
     }
     msg = NotificationMessage(title="t")
     msg.event_type = "scan_complete"
-    with patch("pilotstd.core.notification._manager_ops.logger") as log:
+    with patch("pilotstd.core.notification._log_fields.logger") as log:
         mgr._send_now(msg, ["telegram"])
     assert len(sends) == 1, "回填失败不得导致重发"
     assert log.warning.called, "回填失败必须告警（可见，不静默）"
