@@ -440,6 +440,7 @@ eason='file_missing' 的 232 行；
 - **评级**：P1（仅异常路径，但用户无法判断卡点）。
 - **修法**：启动时 `UPDATE pipeline_items SET status='failed', reason_code='interrupted' WHERE status IN ('querying','downloading','normalizing','archiving')`；补阶段超时。
 - **批次**：B2（归档链+通知链）。
+- **状态**：**已修（B2，2026-12-09，schema 87）**：`docker/app.py` 启动清理补 `pipeline_items` 四瞬态；回归 `tests/test_half_mechanism_b2_archive.py`。
 
 ### HM-02 通知链 Web：`delivery_status` 永挂 `pending`
 
@@ -448,6 +449,7 @@ eason='file_missing' 的 232 行；
 - **评级**：P1（Q2/Q4 缺；当前无 UI 消费，故不升 P0）。
 - **修法**：`send_now` 成功后写 `sent`、异常写 `failed`；`update_log_fields` 增加 `delivery_status` 参数；补测试锁定状态迁移。
 - **批次**：B2。
+- **状态**：**已修（B2，2026-12-09，schema 87）**：发送出口回写 `sent/failed`，关闭投递写 `skipped`，日志详情页显示原因；回归 `tests/test_half_mechanism_b2_notification.py`。
 
 ### HM-03 通知链 core：渠道失败无稳定原因码
 
@@ -456,6 +458,7 @@ eason='file_missing' 的 232 行；
 - **评级**：P1（失败路径「说不清原因」）。
 - **修法**：`notification_log` 增 `reason_code`（迁移），复用 `pilotstd/core/task_reason.classify_failure`；构建器/渠道异常出口打标。
 - **批次**：B2。
+- **状态**：**已修（B2，2026-12-09，schema 87）**：v87 增列；失败/本地托盘失败均落稳定码；日志 API/UI 增加原因字段；回归 `tests/test_half_mechanism_b2_notification.py`。
 
 ### HM-04 收藏链 core：下载异常路径永不进入 `abandoned`
 

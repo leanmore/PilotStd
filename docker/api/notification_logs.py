@@ -49,6 +49,8 @@ class NotificationLogItem(BaseModel):
     # 必须在响应模型里声明，否则 FastAPI 会按 response_model 过滤掉该字段
     level: str
     error_msg: str | None = None
+    # B2：投递失败稳定原因码（network/auth/timeout/...）；成功/历史行为空串
+    reason_code: str = ""
     sent_at: str
     is_read: int
     failed_count: int
@@ -245,6 +247,7 @@ def get_logs(
                 # N-01：优先读落库列（`level`），旧库/旧行为空时才按事件规格派生（`_level_of`）。
                 "level": _level_of(r),
                 "error_msg": r["error_msg"],
+                "reason_code": r.get("reason_code", "") or "",
                 "sent_at": r["sent_at"],
                 "is_read": r.get("is_read", 0),
                 # P3：只给**条数**（前端据此决定是否显示"查看失败明细"入口）。

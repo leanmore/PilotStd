@@ -52,7 +52,7 @@ _SNAPSHOT_BEFORE_2B = _LEGACY_COLUMNS + _STAGE_1A_COLUMNS + _STAGE_1B_COLUMNS + 
 # v67（2026-10-05 通知聚合 B1）：再增 failed_items 一列（TEXT 存 JSON，批量导入失败明细）
 # v71（2026-10-31 A-21）：再增 user_id 一列
 # v79（2026-12-01 N-01）：再增 level 一列（通知业务级别落库）
-_SNAPSHOT_AFTER_2_5A = _SNAPSHOT_BEFORE_2B + ["task_kind", "failed_items", "user_id", "level"]
+_SNAPSHOT_AFTER_2_5A = _SNAPSHOT_BEFORE_2B + ["task_kind", "failed_items", "user_id", "level", "reason_code"]
 
 _PAYLOAD = {"total": 3, "success": 3, "failed": 0, "failed_files": []}
 

@@ -16,6 +16,9 @@
 > **2026-12-09 半套机制盘点（未发版）**：[ISSUE_LEDGER.md](ISSUE_LEDGER.md) 新增 §十 `HM-01~HM-06`
 > （未入 B1 的 6 条 P1：归档逐条中断态、通知投递态/原因码、收藏异常终态、调度重叠记录、Win 任务原因码）；
 > 30 格总表与批次计划见 [`docs/ops/2026-12-09-half-mechanism-inventory.md`](../ops/2026-12-09-half-mechanism-inventory.md)。
+>
+> **2026-12-09 半套机制 B2（未发版，schema 87）**：ISSUE_LEDGER `HM-01~HM-03` 已修
+> （归档逐条重启终态、核心归档审计、通知投递态/原因码）；B2 证据见 ops 摘要 §七。
 
 ## 文档索引
 

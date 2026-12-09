@@ -91,7 +91,23 @@
 
 聚合结果：`7 passed`（B1 反例）+ `31 passed`（含 Win/既有语义）；迁移/公告回归 `114 passed`；查询回归 `183 passed`。前端 `vue-tsc` 无错误、`vitest` 19 passed、`eslint` 0 error、`vite build` 成功。CI 待推送后跑（本地不伪报绿）。
 
-## 七、证据口径与边界
+## 七、B2 验收记录（归档链 + 通知链，2026-12-09）
+
+> 反例测试同一断言先红后绿；原始输出在 `%TEMP%\b2_red_archive.txt`、`b2_red_notify.txt`、
+> `b2_red_archive_audit.txt`、`b2_red_archive_win.txt`。
+
+| 条目 | 复现步骤 | 修前现象 | 修后现象 | 测试 |
+|---|---|---|---|---|
+| 归档 Web 重启终态 | 插入 `pipeline_items(archiving/downloading/found/pending)`，调 `_clean_zombie_tasks()` | 4 行全部原样 | `archiving/downloading → failed + interrupted`；`found/pending` 保留 | `test_inflight_pipeline_items_are_terminal_after_restart` |
+| 归档 core 无 context 审计 | `StandardManager.archive_standards([parsed])`（不传 context） | `audit_logs` 无 `ARCHIVE_MOVE` | 1 行 `core://archive` | `test_core_archive_without_context_writes_audit` |
+| 归档 Win 守卫超时 | `ArchiveWorker` + 阻塞 5s 假 mgr，守卫 0.2s | `run()` 阻塞 5s，无 error | 0.2s 返回，`worker.archive_timeout` | `test_archive_worker_times_out_and_reports_terminal` |
+| 通知失败投递态 | 假渠道 `send()=False`，`last_error=connection refused` | `status=failed / delivery_status=pending` | `status=failed / delivery_status=failed / reason_code=network` | `test_failed_send_reaches_failed_delivery_status_with_reason` |
+| 通知成功投递态 | 假渠道 `send()=True` | `delivery_status=pending` | `delivery_status=sent / reason_code=''` | `test_successful_send_reaches_sent_delivery_status` |
+| Win 本地 sink 失败 | `_local_sink` 抛 `connection refused` | 异常冒泡/无日志 | `channel=desktop / status=failed / reason_code=network` | `test_local_sink_failure_is_logged_with_reason` |
+
+聚合结果：B2 反例 `6 passed`；通知/迁移回归 `64 passed`（含 23 subtests）；schema 一致性与 SQL schema 0 处不一致。
+
+## 八、证据口径与边界
 
 - **代码证据**：`文件:行` 指向写入点/分支；「不适用」必须给出确实没有该实现的目录级证据（如 `pilotstd/ui` 全目录 0 命中 `favorite`）。
 - **运行证据**：一次性库上的真实写入/失败/删除/超时；不是「测试通过」推断。

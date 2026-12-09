@@ -47,7 +47,8 @@ class _Db:
                 actions TEXT, callback_data TEXT, attachments TEXT,
                 channel_message_ids TEXT, task_kind TEXT,
                 failed_items TEXT NOT NULL DEFAULT '[]',
-                level TEXT NOT NULL DEFAULT 'info'
+                level TEXT NOT NULL DEFAULT 'info',
+                reason_code TEXT NOT NULL DEFAULT ''
             );
             CREATE TABLE users (
                 id INTEGER PRIMARY KEY, username TEXT, password_hash TEXT, salt TEXT,

@@ -11,8 +11,9 @@ from typing import Any, Callable
 # v83：standard_validity 增 name_backfill_attempted_at（名称回填轮转，修复队头饥饿）
 # v84：standard_validity 增 std_name_source（名称来源标记：分部族名可追溯/可回滚，0.267.0）
 # v85：归档管道 v2 — doc_index 资料登记 + file_index 缺件软删字段（active/missing）
-# v86：fetch_failures / fetch_task 增 reason_code（半套机制 B1：公告失败与任务终态原因）
-CURRENT_SCHEMA_VERSION = 86
+# v86：fetch_failures / fetch_task / batch_state 增 reason_code（半套机制 B1）
+# v87：notification_log 增 reason_code（半套机制 B2：投递失败原因码）
+CURRENT_SCHEMA_VERSION = 87
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

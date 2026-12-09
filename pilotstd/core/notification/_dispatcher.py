@@ -64,6 +64,8 @@ def _log_skipped(
     msg = host._build_message(event_type, event_data)
     msg.user_id = user_id
     msg.delivery_user_id = delivery
+    # B2：关闭投递时的行不是“pending”，而是明确的 skipped 终态
+    msg.delivery_status = "skipped"
     reason = t("notification.manager.skipped_disabled")
     sent_at = iso_now()
     for ch_name in channels:
@@ -100,7 +102,25 @@ def send_event(
     # 若先早退，这些事件在 Windows 端就"两头都不落"（Docker 端的渠道/Web 由那边的管理器负责）。
     # 本地信号看的是**构建器原始产出**（不施加三层模型投影，那是渠道侧阶段）。
     if host._local_sink is not None:
-        host._local_sink(host._build_message(event_type, event_data))
+        local_msg = host._build_message(event_type, event_data)
+        try:
+            host._local_sink(local_msg)
+        except Exception as exc:  # noqa: BLE001 — 本地托盘失败不得阻断渠道投递/业务
+            # B2：本地投递也是“一次投递”；失败落一行日志（含稳定原因码），
+            # 供 Win 日志页/排障看到，而不是只留进程 warning。
+            logger.warning("本地通知投递失败: %s", exc)  # i18n-allow: 内部运维日志
+            try:
+                host._log(
+                    event_type,
+                    "desktop",
+                    local_msg,
+                    "failed",
+                    str(exc),
+                    iso_now(),
+                    reason_code=classify_error(str(exc)),
+                )
+            except Exception:
+                logger.warning("本地通知失败日志写入失败", exc_info=True)  # i18n-allow: 内部日志
     if not host._enabled:
         # D（可见性解耦）：关闭投递 **不等于**"无事发生"——Web 端仍要能查到历史。
         # 只写库、**不调用渠道 send()**，且不参与投递健康统计（status="skipped"）。
@@ -257,6 +277,39 @@ def do_send(
         host._send_now(msg, target_channels)
 
 
+def _record_send_outcome(
+    host: Any,
+    log_id: int | None,
+    event_type: str,
+    channel: str,
+    msg: Any,
+    sent_at: str,
+    ok: bool,
+    err_msg: str,
+) -> None:
+    """回填一次渠道发送结果：状态、投递态、原因码与投递健康度（单出口）。"""
+    reason_code = "" if ok else classify_error(err_msg)
+    if log_id:
+        host.ops.update_log_fields(
+            log_id,
+            status="success" if ok else "failed",
+            error_msg=err_msg,
+            delivery_status="sent" if ok else "failed",
+            reason_code=reason_code,
+        )
+    else:
+        host._log(
+            event_type,
+            channel,
+            msg,
+            "success" if ok else "failed",
+            err_msg,
+            sent_at,
+            reason_code=reason_code,
+        )
+    host._record_delivery(channel, ok, reason_code)
+
+
 def send_now(host: Any, msg: NotificationMessage, target_channels: list[str]) -> None:
     """实际执行发送（**先落库占位 → 铸按钮 token → 发送 → 回填结果**）。
 
@@ -328,18 +381,10 @@ def send_now(host: Any, msg: NotificationMessage, target_channels: list[str]) ->
                     or t("notification.manager.send_failed_no_detail")
                 )
             # ③ 回填结果（失败只告警，不回滚/重发）
-            if log_id:
-                host.ops.update_log_fields(log_id, status="success" if ok else "failed", error_msg=err_msg)
-            else:
-                host._log(event_type, ch_name, msg, "success" if ok else "failed", err_msg, sent_at)
-            host._record_delivery(ch_name, ok, classify_error(err_msg) if not ok else "")
+            _record_send_outcome(host, log_id, event_type, ch_name, msg, sent_at, ok, err_msg)
         except Exception as e:
             safe_error = redact_secrets(str(e))
-            if log_id:
-                host.ops.update_log_fields(log_id, status="failed", error_msg=safe_error)
-            else:
-                host._log(event_type, ch_name, msg, "failed", safe_error, sent_at)
-            host._record_delivery(ch_name, False, classify_error(safe_error))
+            _record_send_outcome(host, log_id, event_type, ch_name, msg, sent_at, False, safe_error)
 
 
 def record_delivery(host: Any, channel: str, ok: bool, error_type: str = "") -> None:

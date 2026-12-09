@@ -1280,7 +1280,8 @@
         "title": "標題",
         "action": "操作",
         "body": "內容",
-        "error": "錯誤"
+        "error": "錯誤",
+        "reason": "原因"
       },
       "column": {
         "summary": "內容摘要",
