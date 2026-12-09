@@ -68,6 +68,28 @@
 
 回归：`tests/announce/test_persistence.py::TestFailureLog`（列表/过滤/计数/解决）、`tests/test_api_announce_fetch_failures.py`（端点/参数透传）、`web/src/views/AnnounceView.test.ts`（失败面板）。
 
+## 抓取失败三路径统一 + 原因码（2026-12-09，半套机制 B1，schema 86）
+
+此前手动抓取（`check_filtered`）失败只写 `data/announce_failures.json`，不进 `fetch_failures`；
+Win 流式抓取（`announce_stream`）失败只留在内存/弹窗；两条路径都没有原因码，Web 失败面板
+只能看到“定时抓取”的失败。B1 统一为：
+
+| 路径 | 失败出口 | 成功出口 |
+|---|---|---|
+| 定时 `check_all` | `record_failure(source, msg, reason_code)` | `write_checkpoint` + `resolve_site_failures` |
+| 手动 `check_filtered` | 同上（新增） | `resolve_site_failures`（不写 checkpoint） |
+| Win `announce_stream` | 同上（新增） | `write_checkpoint` + `resolve_site_failures`（新增） |
+
+- `fetch_failures.reason_code` / `fetch_task.reason_code` / `batch_state.reason_code` 由 v86 迁移补列；
+  历史行保持空串（“历史不可归类”），读取端回退按 `error_message` 分类。
+- `fetch_task` 运行中超过 `announcement.fetch_timeout_minutes`（默认 60）在 `get_task_status()`
+  读侧收敛为 `failed + timeout`；服务重启由 `docker/app.py` 置 `failed + interrupted`。
+- Web `AnnounceView` 失败面板显示原因标签（复用 `monitor_tasks.run_reason.*` 三语键）；
+  Win 弹窗显示失败条数 + 原因标签，不再写 JSON 文件。
+- 回归：`tests/test_half_mechanism_b1_announce.py`（5 例）、
+  `tests/gui/test_half_mechanism_b1_win.py`（守卫超时）、
+  `tests/test_api_announce_fetch_failures.py`（端点新增 `reason_code` 字段）。
+
 ## 标准号解析：全角连接符与多段分册号（2026-10-18 实测）
 
 HB 公告 `2026年第7号（总第315号）` 源站 `STD_COUNT=674`，部署库仅 668 条；差集为：

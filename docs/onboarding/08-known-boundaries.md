@@ -1803,3 +1803,20 @@ location /pilotstd/ {
 - **软回滚**：旧代码不 SELECT/INSERT 新表新列，回滚镜像到 0.273.0 不会因列缺失/多表报错；
   受控回滚可用 downgrade_v85()（DROP doc_index + 撤两列；SQLite 需 3.35+），非必需；
 - 迁移前 Database 自动备份；不要用“回滚镜像”代替 down migration 做数据删除证明。
+
+## 半套机制 B1：公告/查询边界（2026-12-09，schema 86）
+
+- **公告失败只认 `fetch_failures`**：手动/定时/Win 流式三条路径都在失败出口写同一张表，
+  `reason_code` 为 `network|auth|timeout|data_missing|permission|unknown`；系统**不再写**
+  `data/announce_failures.json`（该文件无读侧，已删除写入）。Win 弹窗只给失败条数与原因标签，
+  逐条明细以 Web 公告页/DB 为准——**系统不做 Win 端失败明细列表**。
+- **抓取超时只收敛、不强杀**：`fetch_task` 运行中超过 `announcement.fetch_timeout_minutes`
+  （默认 60）由读侧置 `failed + reason_code=timeout`；Win 抓取线程守卫超时后只停止等待，
+  后台 daemon 线程会在网络返回后自行退出——**系统不强制终止阻塞中的网络调用**。
+- **手动抓取不推进 checkpoint**：按 `since_date` 补抓仍“不读不写 checkpoint”，避免把补抓
+  起点写成增量水位；Win 流式抓取成功时才写 checkpoint（与定时同口径）。
+- **查询批次不做断点续跑**：`batch_state` 只记录 `running → completed|failed` 审计行
+  （`reason_code` 标识异常/重启中断），提供 `GET /api/query/batches/{batch_id}` 只读出口；
+  **系统不承诺**中途续跑、阶段重入或按批次恢复下载。
+- **站点失败原因码来自文案分类**：`site_failed` 的 `reason_code` 由错误文案关键词归类，
+  不是源站协议码；判不出归 `unknown`，页面显示“未知原因”而不是猜测根因。

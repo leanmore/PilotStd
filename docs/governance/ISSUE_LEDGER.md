@@ -429,6 +429,8 @@ eason='file_missing' 的 232 行；
 
 > 来源：`docs/ops/2026-12-09-half-mechanism-inventory.md`（30 格：完整 0 / 缺失 28 / 不适用 2；P0=0 / P1=10 / P2=18）。
 > 本节只登记**未入 B1（公告链+查询链）的 6 条 P1**；P2 保留在 `docs/technical-debt.md` 对应表，随所属批次处理。
+> B1 本身含 1 条 P0（Win 公告 `announce_stream` AttributeError）+ 3 条 P1 + 2 条 P2，已在同批修复，
+> 验收证据见 `docs/ops/2026-12-09-half-mechanism-inventory.md` §六，不重复登记。
 > 全部证据为本地临时库副本运行，不涉及生产写。
 
 ### HM-01 归档链 Web：服务重启后 `pipeline_items` 仍停在 `archiving`

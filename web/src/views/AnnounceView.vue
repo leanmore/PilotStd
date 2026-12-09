@@ -78,6 +78,11 @@ async function loadFailures() {
   }
 }
 
+// B1：失败原因稳定机器键 → 三语文案，复用任务运行原因词典，避免第二套映射。
+function failureReason(code?: string) {
+  return t(`monitor_tasks.run_reason.${code || 'unknown'}`)
+}
+
 async function loadStats() {
   try { statsData.value = (await http.get('/announce/stats', { routeTag: '/announce' })).data } catch { /* ignore */ }
 }
@@ -191,6 +196,7 @@ function onPage(e: any) {
     <ul class="fail-list">
       <li v-for="f in fetchFailures.items.slice(0, 5)" :key="f.id">
         <span class="fail-site">{{ f.source_site }}</span>
+        <span class="fail-reason">{{ failureReason(f.reason_code) }}</span>
         <span class="fail-msg">{{ f.error_message }}</span>
         <span class="fail-time">{{ f.created_at }}</span>
       </li>
@@ -252,6 +258,7 @@ function onPage(e: any) {
 .fail-list { list-style: none; margin: var(--space-8) 0 0; padding: 0; }
 .fail-list li { display: flex; gap: var(--space-10); font-size: var(--font-size-12); color: var(--text); padding: var(--space-4) 0; border-top: 1px solid var(--border-light); }
 .fail-site { min-width: 90px; color: var(--text-dim); }
+.fail-reason { color: var(--danger); }
 .fail-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fail-time { min-width: 130px; color: var(--text-dim); text-align: right; }
 /* fix(a11y): 统计数字改用 --text-heading——项目无 --primary-dark 深色变体，--primary-hover 绿色主题实测 3.14:1、--text-bright 4.46:1 均不达标或余量不足；--text-heading 四主题 ≥8:1 */

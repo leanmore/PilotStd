@@ -7,7 +7,7 @@ from __future__ import annotations
 import logging
 import math
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, cast
 
 from pilotstd.announce.crawler_service import AnnounceCrawler
 from pilotstd.announce.notifier import AnnounceNotifier
@@ -264,19 +264,55 @@ class AnnounceService:
     # -- 任务状态查询 ---------------------------------------- 分隔
 
     def get_task_status(self, task_id: str) -> dict[str, Any]:
-        """按 ID 查询异步抓取任务进度。"""
+        """按 ID 查询异步抓取任务进度；运行中超时先收敛为 failed 终态。"""
         db = self._get_db()
         row = db.fetchone("SELECT * FROM fetch_task WHERE id=?", (task_id,))
         if row is None:
             return {"error": "task not found"}
+        row = self._reap_stale_task(row)
         return {
             "task_id": row["id"],
             "status": row["status"],
             "progress": row["progress"],
             "error_msg": row["error_msg"],
+            "reason_code": row["reason_code"] or "",
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
         }
+
+    def _reap_stale_task(self, row: dict[str, Any]) -> dict[str, Any]:
+        """运行中任务超过 `announcement.fetch_timeout_minutes` 未更新 ⇒ failed/timeout。
+
+        B1：抓取线程没有超时控制，进程还活着但抓取挂死时任务会永远 `running`；
+        读侧收敛保证「运行中」一定有终态（重启场景由 `docker/app.py` 的启动清理兜底）。
+        """
+        if str(row.get("status") or "") != "running":
+            return row
+        from pilotstd.core.time_utils import now, parse_iso
+
+        started = parse_iso(row.get("updated_at") or row.get("created_at"))
+        timeout_minutes = self._fetch_timeout_minutes()
+        if started is None or (now() - started).total_seconds() < timeout_minutes * 60:
+            return row
+        self.persistence.update_task(
+            str(row["id"]),
+            "failed",
+            int(row.get("progress") or 0),
+            f"抓取任务超时（超过 {timeout_minutes} 分钟无进展）",  # i18n-allow: 内部任务状态
+            reason_code="timeout",
+        )
+        return cast(
+            dict[str, Any],
+            self._get_db().fetchone("SELECT * FROM fetch_task WHERE id=?", (row["id"],)),
+        )
+
+    def _fetch_timeout_minutes(self) -> int:
+        """抓取任务超时阈值（分钟）；配置缺失/非法回退 60。"""
+        try:
+            value = self._mgr.cfg.get("announcement.fetch_timeout_minutes", 60) if self._mgr else 60
+            return max(1, int(value or 60))
+        except (TypeError, ValueError):
+            return 60
 
     def get_task_results(self, task_id: str) -> dict[str, Any]:
         """获取异步抓取任务结果数据（从 result_data 列的 JSON）。"""
@@ -286,6 +322,7 @@ class AnnounceService:
         row = db.fetchone("SELECT * FROM fetch_task WHERE id=?", (task_id,))
         if row is None:
             return {"error": "task not found"}
+        row = self._reap_stale_task(row)
         status = row["status"]
         if status == "success":
             data = {}
@@ -313,7 +350,8 @@ class AnnounceService:
                     "message": "task not yet complete"}
         else:
             return {"task_id": task_id, "status": status,
-                    "error": row["error_msg"] or "task failed"}
+                    "error": row["error_msg"] or "task failed",
+                    "reason_code": row["reason_code"] or ""}
 
     def get_fetch_failures(self, limit: int = 20, unresolved_only: bool = False) -> dict[str, Any]:
         """读取公告抓取失败历史（P1-03）。

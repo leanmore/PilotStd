@@ -149,12 +149,12 @@
 > 口径：Q1 进入有登记/离开有去处；Q2 失败有原因码且界面分得开；Q3 新增可追踪/删除可追溯；Q4 状态有终态。
 > 「完整」需四问 × 代码/运行两类证据齐全；「缺失」= 至少一问缺一类证据；「不适用」= 该切面确无实现，附代码证据。
 > 结论编码：`缺哪一问` 列写 `Q…` ⇒ **缺失**；写 `—` ⇒ **完整**；写 `不适用` ⇒ 不适用。全表 **完整 0 / 缺失 28 / 不适用 2**。
-> 完整证据与复现命令见 [ops/2026-12-09-half-mechanism-inventory.md](ops/2026-12-09-half-mechanism-inventory.md)；分级 P0=0 / P1=10 / P2=18。
+> 完整证据与复现命令见 [ops/2026-12-09-half-mechanism-inventory.md](ops/2026-12-09-half-mechanism-inventory.md)；分级 P0=1 / P1=9 / P2=18（P0 为 B1 实施前复核新增，见公告链 Win 行）。
 
 | 链路 | 切面 | 缺哪一问 | 现象 | 证据 | 评级 | 修法 |
 |---|---|---|---|---|---|---|
 | 公告链 | Web | Q1/Q2 | 手动抓取失败只写 `data/announce_failures.json`；`fetch_failures` 表 0 行；无 reason_code；该 JSON 全库无读侧 | 代码 `docker/api/announce.py:23,200-208`；运行 `probe_inventory.py §1`：手动失败后 `fetch_failures=0`，同一失败走定时 `check_all` 后 `=1` | P1 | `check_filtered` 逐适配器 `record_failure` + 原因分类；失败页只读 `fetch_failures`；删除 JSON 旁路 |
-| 公告链 | Win | Q1/Q2/Q4 | `announce_stream` 不写 `fetch_failures`/checkpoint/`fetch_task`；失败只在内存 + JSON；抓取线程无超时终态 | 代码 `pilotstd/manager/facade/__init__.py:80-112`、`pilotstd/ui/core/handlers/_announce.py:186-195`；运行 probe §1 同表 0 行 | P1 | Win 改走 `AnnounceService` 手动路径（失败入库 + checkpoint）；线程超时落 `failed` |
+| 公告链 | Win | Q1/Q2/Q4 | **P0（B1 复核）**：`announce_stream` 调不存在的 `_get_or_create_engine/_get_ocr_provider`，Win「立即抓取」必抛 AttributeError；失败只留在内存 + JSON；抓取线程无终态 | 代码 `pilotstd/manager/facade/__init__.py:87`；运行 `probe_win_announce.py`：`AttributeError: 'AnnounceService' object has no attribute '_get_or_create_engine'`；`tests/test_half_mechanism_b1_announce.py::test_win_announce_stream_records_failure` 修前红/修后绿 | **P0** | 改走 `crawler.engine/_get_ocr_provider`；失败登记 `fetch_failures`；Win 守卫超时收敛为 error 终态 |
 | 公告链 | core | Q2/Q4 | `fetch_failures` 无 reason_code；`fetch_task` 只有重启时 zombie 清理，无运行中超时；reparse 删除旧记录无审计 | 代码 `pilotstd/announce/persistence.py:80-86`、`docker/app.py:80-95`、`pilotstd/announce/crawler_service.py:186-189` | P1 | 失败原因稳定键（复用 `classify_failure`）；`fetch_task` 超时回收；reparse 删除写审计 |
 | 查询链 | Web | Q2 | `site_failed` 逐条状态写 `reason_code=""`，前端无法区分网络/鉴权/配额 | 代码 `docker/api/query.py:197-198`；运行 `probe_inventory.py §2`：`{'status':'failed','reason_code':''}` | P1 | 由 `result.error_message` 分类为 `network/auth/timeout/other` 后落库 |
 | 查询链 | Win | Q2 | 失败仅有 `error_message` 文案，无机器码；站点失败在结果面板只按 `site_failed` 汇总 | 代码 `pilotstd/ui/core/handlers/query_result_kind_panel.py`（按 result_kind 分支） | P2 | 复用同一分类器，面板显示 reason 并可筛选 |
@@ -183,6 +183,11 @@
 | 发布链 | Web | Q3/Q4 | `/api/health` 有 version/schema，但发布动作无审计；无自动回滚；迁移失败只 500 | 代码 `docker/api/health.py:89-96`；`scripts/` 无 release rollback 工具 | P2 | 发布记录 + 迁移失败原因码 + 回滚 runbook/开关 |
 | 发布链 | Win | Q4 | 更新器替换 exe 前有审计，但无回滚/失败终态 | 代码 `pilotstd/ui/workers/update_download.py:70`；rollback 0 命中 | P2 | 保留上一版本 + 失败回滚 + 状态记录 |
 | 发布链 | core | Q4 | schema 迁移只向上，有 checksum 无 downgrade；回滚靠备份库 | 代码 `pilotstd/core/db/migrations.py`、`_schema_version.checksum` | P2 | 明确「只向前」+ 备份回滚，08 写系统不做什么 |
+
+> **B1 收口（2026-12-09，未发版）**：公告链 3 格 + 查询链 3 格已修，schema 86；
+> 反例测试 7 例 + 迁移/公告回归 114 例 + 查询回归 183 例全绿，证据见
+> [ops 摘要 §六](ops/2026-12-09-half-mechanism-inventory.md)。P0（公告 Win）已闭环；
+> 本批不含 HM-01~HM-06（B2/B3）。
 
 ---
 

@@ -118,6 +118,7 @@ describe('AnnounceView', () => {
         task_type: 'scheduled',
         source_site: 'samr_gb',
         error_message: '网络超时',
+        reason_code: 'timeout',
         retry_count: 0,
         resolved: false,
         created_at: '2026-11-09 21:00:00',
@@ -130,6 +131,8 @@ describe('AnnounceView', () => {
     expect(wrapper.text()).toContain('抓取失败')
     expect(wrapper.text()).toContain('1 条未解决')
     expect(wrapper.text()).toContain('网络超时')
+    // B1：失败原因稳定码要显示为可读标签（timeout → 执行超时）
+    expect(wrapper.text()).toContain('执行超时')
   })
 
   it('列表刷新不按抓取日期过滤', async () => {

@@ -27,8 +27,8 @@
 
 | 评级 | 条数 | 说明 |
 |---|---:|---|
-| P0 | **0** | 复核推翻了唯一候选 P0（「取消收藏仍会下载」）：实测 `user_favorites` 删除触发 FK CASCADE，`favorite_downloads` 队列行同时消失（`probe_cancel_favorite.py`）。 |
-| P1 | **10** | 异常路径/失败路径上「说不清原因」或状态无终态：公告失败不入库、查询站点失败无原因码、归档逐条卡 `archiving`、通知投递态永挂 `pending`、收藏异常永不 `abandoned`、调度重叠无记录、Win 任务无原因码等。 |
+| P0 | **1** | **B1 实施前复核新增**：Win「立即抓取」调 `AnnounceService._get_or_create_engine`（方法不存在）→ 必抛 `AttributeError`，公告抓取在 Win 端完全不可用（复现：`probe_win_announce.py`）。原候选 P0「取消收藏仍会下载」被实测推翻（FK CASCADE）。 |
+| P1 | **9** | 异常路径/失败路径上「说不清原因」或状态无终态：手动公告失败不入库、查询站点失败无原因码、归档逐条卡 `archiving`、通知投递态永挂 `pending`、收藏异常永不 `abandoned`、调度重叠无记录、Win 任务无原因码、公告 core 无原因码、通知 core 无原因码。 |
 | P2 | **18** | 不改变当前行为，增加将来判断成本：删除无审计、写而不读的死表/死列、配置/发布无版本与回滚台账。 |
 | 不适用 | **2** | 收藏链 Win（无收藏实现）、权限链 Win（无登录/角色/API key/CSRF，单机 OS 账户 + DPAPI）。 |
 | 合计 | **30** | |
@@ -51,7 +51,7 @@
 
 ## 四、本批范围与批次
 
-- **本批只做 B1：公告链 + 查询链**（链路 1、2；6 格）。P0=0，因此 B1 处理 4 条 P1 + 2 条 P2。
+- **本批只做 B1：公告链 + 查询链**（链路 1、2；6 格）。B1 实际为 **1 条 P0 + 3 条 P1 + 2 条 P2**。
 - B2 归档+通知；B3 收藏+调度；B4 配置+权限；B5 下载+发布。每批一个 PR，CI 红即停在本批。
 - 未入 B1 的 6 条 P1 已登记 `docs/governance/ISSUE_LEDGER.md` 的 HM-01~HM-06。
 
@@ -64,8 +64,34 @@
 | 收藏链 core Q4 | 重跑 `probe_recheck.py` §E：连续 7 次异常后 `status=failed, retry_count=7`，未进 `abandoned` | 站得住，维持 P1 |
 
 > 另复核并**推翻**候选 P0：`probe_cancel_favorite.py` 显示删除 `user_favorites` 后 `favorite_downloads` 亦为 0（FK CASCADE），「取消收藏仍下载」不成立，故不入表、不改评级。
+>
+> **B1 实施前复核新增 P0**：`probe_win_announce.py` 调 `StandardManager.announce_stream` 实测
+> `AttributeError: 'AnnounceService' object has no attribute '_get_or_create_engine'`——
+> Win「立即抓取」主流程不可用，公告链 Win 由 P1 上调 P0；计数改为 P0=1 / P1=9。
+> 3 个抽样格（公告 Web、通知 Web、收藏 core）仍全部站得住，未触发整表重做。
 
-## 六、证据口径与边界
+## 六、B1 验收记录（公告链 + 查询链，2026-12-09）
+
+> 反例测试先行：同一测试文件/同一断言，修复前红、修复后绿。原始输出在
+> `%TEMP%\b1_red_announce.txt`、`b1_red_query.txt`、`b1_red_win_announce.txt`、
+> `b1_red_win_timeout.txt`、`b1_red_qsem.txt` 与对应 `b1_green_*`。
+
+| 条目 | 复现步骤 | 修前现象 | 修后现象 | 测试 |
+|---|---|---|---|---|
+| 公告 Web 手动失败入库 | `crawler.check_filtered(types=['gb'])`，假站点返回 `connection refused` | `fetch_failures=0`，只写 `announce_failures.json` | `fetch_failures=1`，`reason_code=network` | `test_manual_filtered_failure_is_persisted_with_reason_code` |
+| 公告 core 定时失败原因码 | `crawler.check_all()`，同上 | 有行但无 `reason_code` 列 | 行含 `reason_code=network` | `test_scheduled_failure_is_persisted_with_reason_code` |
+| 公告 core 成功核销 | 先 `record_failure`，再成功抓取 | 旧失败永久 `unresolved` | `resolved=1` | `test_manual_success_resolves_site_failures` |
+| 公告 core 超时终态 | 插入 `fetch_task(status=running, updated_at=2000)`，调 `get_task_status` | 返回 `running`，无终态 | `failed + reason_code=timeout` | `test_stale_running_fetch_task_is_terminal_with_timeout_reason` |
+| 公告 Win P0 | 实例化 `StandardManager`，调 `announce_stream()` | `AttributeError: 'AnnounceService' object has no attribute '_get_or_create_engine'` | 返回逐站结果，失败入 `fetch_failures` | `test_win_announce_stream_records_failure` |
+| 公告 Win 守卫超时 | `AnnounceWorker` + 阻塞 5s 的假 mgr，守卫 0.2s | `run()` 阻塞 5s，`_error` 为空 | 0.2s 返回，`_error=公告抓取超时` | `test_announce_worker_times_out_and_reports_terminal` |
+| 查询 Web 站点失败原因码 | `_query_item_states(['GB/T 9999-2026'], [site_failed(connection refused)])` | `reason_code=''` | `reason_code='network'` | `test_site_failed_item_has_reason_code` |
+| 查询 core 批次终态 | 插入 `batch_state(status=running)`，调 `_clean_zombie_tasks()` | 仍 `running` | `failed + reason_code=interrupted` | `test_running_batch_is_terminal_after_restart` |
+| 查询 core 读侧 | 插入 completed 行，调 `get_batch_state('b1-read')` | 函数不存在（ImportError） | 返回 `status=completed` | `test_batch_state_has_read_side` |
+| 查询 Win 原因标签 | `failure_lines()` 对 `error_message=连接超时` | 只有原文 | `超时：连接超时` | `test_failure_lines_contain_number_site_reason` |
+
+聚合结果：`7 passed`（B1 反例）+ `31 passed`（含 Win/既有语义）；迁移/公告回归 `114 passed`；查询回归 `183 passed`。前端 `vue-tsc` 无错误、`vitest` 19 passed、`eslint` 0 error、`vite build` 成功。CI 待推送后跑（本地不伪报绿）。
+
+## 七、证据口径与边界
 
 - **代码证据**：`文件:行` 指向写入点/分支；「不适用」必须给出确实没有该实现的目录级证据（如 `pilotstd/ui` 全目录 0 命中 `favorite`）。
 - **运行证据**：一次性库上的真实写入/失败/删除/超时；不是「测试通过」推断。

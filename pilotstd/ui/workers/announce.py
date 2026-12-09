@@ -5,10 +5,12 @@
 # 回调驱动，若只"跳过发射"不抛异常，底层仍会把三个适配器全抓完，
 # 线程必然拖到 `stop_worker_gracefully` 超时并进入保活（#`17b` 已接受的代价）。
 import logging
+import threading
 from typing import Any
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
+from ...core.task_reason import classify_error
 from ...i18n import _
 from ..errors import format_ui_error
 from ._common import WorkerAborted, check_stop, wait_pause_or_abort
@@ -56,16 +58,44 @@ class AnnounceWorker(QThread):
                 """单个适配器完成时记录结果或错误。"""
                 check_stop(self)  # #17a：适配器之间也设检查点（单适配器超时 15s 为最坏窗口）
                 if result is None:
-                    self._failures.append({"type": std_type, "error": _("worker.no_response")})
+                    self._failures.append(
+                        {"type": std_type, "error": _("worker.no_response"), "reason_code": "unknown"}
+                    )
                 elif "error" in result:
                     self._error = result["error"]
-                    self._failures.append({"type": std_type, "error": result["error"]})
+                    self._failures.append(
+                        {
+                            "type": std_type,
+                            "error": result["error"],
+                            "reason_code": classify_error(str(result["error"])),
+                        }
+                    )
 
-            self._mgr.announce_stream(
-                since_date=self._since_date or "",
-                on_progress=on_progress,
-                on_adapter_done=on_adapter_done,
-            )
+            # B1：抓取线程可能被网络阻塞；用守卫等待给出 UI 终态（不强行杀线程，
+            # 后台 daemon 线程结束后自行退出）。超时文案/错误仍走同一 error 信号。
+            done = threading.Event()
+            outcome: dict[str, BaseException] = {}
+
+            def _fetch() -> None:
+                """在守护线程中执行阻塞抓取；异常交回外层统一记录终态。"""
+                try:
+                    self._mgr.announce_stream(
+                        since_date=self._since_date or "",
+                        on_progress=on_progress,
+                        on_adapter_done=on_adapter_done,
+                    )
+                except BaseException as exc:  # 含 WorkerAborted，交回外层统一处理
+                    outcome["error"] = exc
+                finally:
+                    done.set()
+
+            threading.Thread(target=_fetch, daemon=True, name="announce-fetch").start()
+            if not done.wait(self._timeout_seconds()):
+                self._error = _("announcement_timeout")
+                self.error.emit(self._error)
+                return
+            if "error" in outcome:
+                raise outcome["error"]
         except WorkerAborted:
             # 停止不是错误：不发 `error` 信号（否则取消操作会在 UI 上弹一条假故障）
             logger.info("[AnnounceWorker] 收到停止请求，已在中止点退出")
@@ -75,3 +105,11 @@ class AnnounceWorker(QThread):
         finally:
             # 任何路径（正常/异常/中止）都恰好发射一次，调用方据此收尾
             self.finished_signal.emit()
+
+    def _timeout_seconds(self) -> float:
+        """抓取守卫超时（秒）：配置分钟数，缺省 60 分钟。"""
+        try:
+            minutes = float(self._mgr.cfg.get("announcement.fetch_timeout_minutes", 60) or 60)
+        except (AttributeError, TypeError, ValueError):
+            minutes = 60.0
+        return max(1.0, minutes) * 60.0

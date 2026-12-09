@@ -156,8 +156,12 @@ class BatchHandler:
 
         metrics = QueryMetrics(batch_id=f"batch-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}")
 
+        state = None
         try:
             state = self._init_batch_state(n, progress_callback, metrics)
+            # B1：先落 running，异常时落 failed（含 reason_code），成功时由 _finalize_batch
+            # 覆盖为 completed——批次状态因此有完整终态，不再只有“完成才有一行”。
+            self._dispatcher._persist_batch_state(state, n, 0, status="running")
             buckets = self._bucket_items(parsed_list, preferred_site)
             self._setup_dispatch_context(state, result_callback, progress_callback)
             self._dispatch_queries(buckets, state, preferred_site)
@@ -170,6 +174,18 @@ class BatchHandler:
             results = self._finalize_batch(state, parsed_list, n, temp_cooldown_skips)
             record_result_metrics(metrics, results, n)
             return results  # type: ignore[no-any-return]
+        except Exception as exc:
+            if state is not None:
+                try:
+                    completed = int(state["_prog_completed"][0])
+                except (KeyError, IndexError, TypeError):
+                    completed = 0
+                from pilotstd.core.task_reason import classify_error
+
+                self._dispatcher._persist_batch_state(
+                    state, n, completed, status="failed", reason_code=classify_error(str(exc))
+                )
+            raise
         finally:
             try:
                 from pilotstd.scan.parser._result_builder import get_validate_fail_count

@@ -217,6 +217,8 @@ class TestDisplayHelpers:
         assert "GB/T 3-2020" in lines[0]
         assert "ahbz" in lines[0]
         assert "连接超时" in lines[0]
+        # B1：站点失败必须带稳定原因码标签（"超时"），不能只有原文
+        assert "超时：" in lines[0]
 
     def test_guidance_lines_contain_raw_and_guidance(self):
         lines = guidance_lines(build_result_summary(_four_kinds()))

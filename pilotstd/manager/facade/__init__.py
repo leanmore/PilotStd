@@ -84,8 +84,10 @@ class StandardManager(BaseFacade):
         on_adapter_done: Any = None,
     ) -> dict[str, Any]:
         """流式公告检查（线程安全）。逐适配器检查并通过回调通知进度。"""
-        engine = self._announce_svc._get_or_create_engine()
-        ocr = self._announce_svc._get_ocr_provider()
+        # P0（B1 实测）：原实现调 `AnnounceService._get_or_create_engine/_get_ocr_provider`，
+        # 这两个方法不存在 → Win「立即抓取」必抛 AttributeError。改走 crawler 的公开属性/方法。
+        engine = self._announce_svc.crawler.engine
+        ocr = self._announce_svc.crawler._get_ocr_provider()
         total = len(engine.adapters)
         results: dict[str, Any] = {}
         matched_total = 0
@@ -102,6 +104,19 @@ class StandardManager(BaseFacade):
 
             result = engine.check_one(adapter.standard_type, since_date=since, ocr_provider=ocr)
             results[adapter.standard_type] = result
+            if isinstance(result, dict) and "error" in result:
+                # B1：Win 流式抓取与定时/手动同口径登记失败（此前只进内存 + JSON 文件）
+                self._announce_svc.persistence.record_failure(
+                    adapter.source_site, str(result.get("error", ""))
+                )
+            elif isinstance(result, dict):
+                # 成功：推进 checkpoint（Win 此前只读不写）并核销历史失败
+                self._announce_svc.persistence.write_checkpoint(
+                    adapter.source_site,
+                    str(result.get("last_notice_date", "") or ""),
+                    force=bool(result.get("checkpoint_force")),
+                )
+                self._announce_svc.persistence.resolve_site_failures(adapter.source_site)
             matched_total += result.get("matched", 0)
 
             if on_adapter_done:

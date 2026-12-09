@@ -29,6 +29,7 @@ export interface AnnounceFetchFailure {
   task_type: string
   source_site: string
   error_message: string
+  reason_code: string
   retry_count: number
   resolved: boolean
   created_at: string

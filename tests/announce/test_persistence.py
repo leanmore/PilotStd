@@ -28,6 +28,7 @@ def db():
             source_site TEXT NOT NULL,
             since_date TEXT NOT NULL,
             error_message TEXT,
+            reason_code TEXT NOT NULL DEFAULT '',
             retry_count INTEGER DEFAULT 0,
             last_retry_at TEXT,
             resolved BOOLEAN DEFAULT FALSE,
@@ -42,6 +43,7 @@ def db():
             progress INTEGER,
             result_data TEXT,
             error_msg TEXT,
+            reason_code TEXT NOT NULL DEFAULT '',
             created_at TEXT,
             updated_at TEXT
         )
