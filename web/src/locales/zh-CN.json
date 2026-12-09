@@ -1394,6 +1394,8 @@
       "data_missing": "数据缺失",
       "permission": "权限不足",
       "locked": "同任务运行中（本次跳过）",
+      "overlap": "上一轮未结束（重叠跳过）",
+      "missed": "错过触发窗口（未执行）",
       "unknown": "未知原因"
     },
     "outcome": {

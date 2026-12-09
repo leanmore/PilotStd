@@ -1394,6 +1394,8 @@
       "data_missing": "Missing data",
       "permission": "Permission denied",
       "locked": "Same task already running (skipped)",
+      "overlap": "Previous run still active (overlap skipped)",
+      "missed": "Missed trigger window (not run)",
       "unknown": "Unknown reason"
     },
     "outcome": {

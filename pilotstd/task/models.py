@@ -83,6 +83,7 @@ class TaskInfo:
     updated_at: str = ""
     result_json: str = ""  # 批次结果摘要 JSON
     error_log: str = ""  # 错误汇总
+    reason_code: str = ""  # B3：稳定失败原因码（timeout/network/...；成功为空）
 
     @property
     def progress_pct(self) -> float:

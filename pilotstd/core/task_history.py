@@ -210,19 +210,38 @@ def _cleanup_if_needed(db: Database) -> None:
         return
     try:
         # 条件1：删除 30 天前的记录
-        db.execute("DELETE FROM task_execution_history WHERE finished_at < datetime('now', '-30 days')")
+        cur = db.execute(
+            "DELETE FROM task_execution_history WHERE finished_at < datetime('now', '-30 days')"
+        )
+        deleted_expired = int(getattr(cur, "rowcount", 0) or 0)
         # 条件2：每个任务保留最新 2000 条
         tasks = db.fetchall(
             "SELECT DISTINCT task_name FROM task_execution_history GROUP BY task_name HAVING COUNT(*) > 2000"
         )
+        deleted_overflow = 0
         for row in tasks:
             name = row["task_name"]
-            db.execute(
+            cur = db.execute(
                 "DELETE FROM task_execution_history WHERE task_name = ? AND id NOT IN ("
                 "  SELECT id FROM task_execution_history WHERE task_name = ?"
                 "  ORDER BY finished_at DESC LIMIT 2000"
                 ")",
                 (name, name),
+            )
+            deleted_overflow += int(getattr(cur, "rowcount", 0) or 0)
+        # B3：清理是硬删，必须有可追溯记录（此前只有 DELETE，没有删除计数/审计）
+        if deleted_expired or deleted_overflow:
+            from pilotstd.core.audit import write_audit
+
+            write_audit(
+                action="TASK_HISTORY_CLEANUP",
+                resource="task_execution_history",
+                detail={
+                    "deleted_expired": deleted_expired,
+                    "deleted_over_limit": deleted_overflow,
+                    "retention_days": 30,
+                    "per_task_limit": 2000,
+                },
             )
     except Exception:
         logger.exception("task_execution_history 清理失败")

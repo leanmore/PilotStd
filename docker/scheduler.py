@@ -7,7 +7,6 @@ from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Optional, cast
 
-from apscheduler.events import EVENT_JOB_ERROR
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
@@ -289,30 +288,11 @@ def _heartbeat_loop() -> None:
             # 心跳写失败说明 DB 不可用；继续循环等恢复，但必须可观测
             logger.warning("scheduler heartbeat update failed: %s", e)
 
-def _scheduler_error_listener(event):
-    """APScheduler 任务异常监听器：任务执行异常时发送通知。
+from .scheduler_events import register_scheduler_listeners  # noqa: E402
 
-    仅由 EVENT_JOB_ERROR 触发（见下方 add_listener）；事件必带 job_id，
-    取不到时兜底为 unknown（防御，非正常路径）。
-    """
-    try:
-        from .manager import get_manager
+# B3：错误通知 + 重叠/错过 skipped 历史统一由 scheduler_events 挂载
+register_scheduler_listeners(scheduler)
 
-        mgr = get_manager()
-        if hasattr(mgr, "notification_mgr") and mgr.notification_mgr:
-            job_id = getattr(event, "job_id", None) or "unknown"
-            exception = getattr(event, "exception", None) if event else None
-            error_msg = str(exception) if exception else "未知异常"
-            mgr.notification_mgr.send_event(
-                "task_execution_failed",
-                {"task_name": job_id, "error": error_msg[:500]},
-            )
-    except Exception as e:
-        logger.warning("定时任务失败通知发送失败: %s", e)
-
-# 监听任务执行异常（任务错误事件码 8192）。曾误用字面量 2**0（等于 1，即调度器启动事件），
-# 导致每次调度器启动误发一条"定时任务执行失败/任务：unknown"，而真实任务异常从不通知。
-scheduler.add_listener(_scheduler_error_listener, EVENT_JOB_ERROR)
 
 def _drain_validity_queue():
     """消费“选中文件检查”队列；单条失败写回 error，不阻断后续行。"""

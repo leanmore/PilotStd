@@ -155,6 +155,7 @@ CREATE TABLE IF NOT EXISTS favorite_downloads (
     stage_finished_at TEXT,
     local_path TEXT,
     error_message TEXT,
+    reason_code TEXT NOT NULL DEFAULT '',
     retry_count INTEGER DEFAULT 0,
     last_attempt TEXT,
     standard_no TEXT,

@@ -107,7 +107,25 @@
 
 聚合结果：B2 反例 `6 passed`；通知/迁移回归 `64 passed`（含 23 subtests）；schema 一致性与 SQL schema 0 处不一致。
 
-## 八、证据口径与边界
+## 八、B3 验收记录（收藏链 + 调度链，2026-12-09）
+
+> 反例测试同一断言先红后绿；原始输出在 `%TEMP%\b3_red_favorite.txt`、`b3_red_scheduler.txt`、
+> `b3_red_cleanup.txt`。
+
+| 条目 | 复现步骤 | 修前现象 | 修后现象 | 测试 |
+|---|---|---|---|---|
+| 收藏异常终态 | `download_to_inbox` 抛 `network down`，连续 7 次 | `failed / retry=7`，永不 `abandoned` | `abandoned / retry=7 / reason_code=network` | `test_exception_path_reaches_abandoned_with_reason` |
+| 收藏正常失败码 | `download_to_inbox` 内部置 failed/`connection refused` | 有行无 `reason_code` 列 | `failed / retry=1 / reason_code=network` | `test_normal_failure_writes_reason_code` |
+| 取消收藏审计 | `remove_favorite(1, user_id=1, db)` | 硬删无审计 | `FAVORITE_REMOVE` / `mode=delete` | `test_remove_favorite_writes_audit` |
+| 调度重叠 | `_scheduler_skip_listener(job, EVENT_JOB_MAX_INSTANCES)` | 无函数/无历史 | `skipped / reason_code=overlap / trigger=cron` | `test_scheduler_overlap_event_writes_skipped_history` |
+| 调度错过 | 同上 `EVENT_JOB_MISSED` | 无函数/无历史 | `skipped / reason_code=missed` | `test_scheduler_missed_event_writes_skipped_history` |
+| Win 任务超时码 | `TaskQueue(task_timeout=1)` + 睡 3s handler | `failed`，无 reason 列 | `failed / reason_code=timeout` | `test_task_queue_timeout_has_reason_and_clear_writes_audit` |
+| Win 清理审计 | 上例行存在时 `clear_finished()` | 硬删无审计 | `TASK_QUEUE_CLEAR`（deleted/statuses） | 同上 |
+| 历史清理审计 | 插入 2020 年行，触发 `_cleanup_if_needed` | 硬删无审计 | `TASK_HISTORY_CLEANUP`（deleted_expired=1） | `test_task_history_cleanup_writes_audit` |
+
+聚合结果：B3 反例 `7 passed`；schema 一致性 0 处不一致（46 表 / **469 列**）。
+
+## 九、证据口径与边界
 
 - **代码证据**：`文件:行` 指向写入点/分支；「不适用」必须给出确实没有该实现的目录级证据（如 `pilotstd/ui` 全目录 0 命中 `favorite`）。
 - **运行证据**：一次性库上的真实写入/失败/删除/超时；不是「测试通过」推断。

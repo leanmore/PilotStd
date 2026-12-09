@@ -268,3 +268,8 @@ from ._migrate_v86_announce_fetch_reason import (  # noqa: E402, F401
 from ._migrate_v87_notification_delivery_reason import (  # noqa: E402, F401
     _migrate_v87_notification_delivery_reason,
 )
+
+# 第八十八版：favorite_downloads / task_queue 增 reason_code（半套机制 B3）
+from ._migrate_v88_chain_reason_codes import (  # noqa: E402, F401
+    _migrate_v88_chain_reason_codes,
+)

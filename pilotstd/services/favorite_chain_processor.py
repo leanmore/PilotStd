@@ -55,11 +55,13 @@ def update_status(
     error: Optional[str] = None,
     local_path: Optional[str] = None,
     retry_increment: bool = False,
+    reason_code: Optional[str] = None,
 ) -> None:
     """更新 favorite_downloads 状态（原子操作）。
 
     - WHERE 条件含 user_id：多用户同 record_id 时精确隔离（v3.0 强制）
     - retry_increment=True 时 retry_count = retry_count + 1 合并进主 UPDATE（原子递增）
+    - reason_code 非 None 时写入稳定失败原因（B3；失败行才有值）
     """
     db = _new_db()
     try:
@@ -74,6 +76,9 @@ def update_status(
             params.append(local_path)
         if retry_increment:
             updates.append("retry_count = retry_count + 1")
+        if reason_code is not None:
+            updates.append("reason_code = ?")
+            params.append(reason_code)
 
         params.extend([record_id, user_id])
         db.execute(
@@ -305,36 +310,7 @@ def _process_one_record(rec: dict[str, Any], today: str, notify: bool = True) ->
 
         # 失败：retry_count 原子递增（合并进主 UPDATE），达上限转 abandoned
         error = (st["error_message"] if st else None) or "下载失败"
-        db = _new_db()
-        try:
-            after = db.fetchone(
-                "SELECT retry_count FROM favorite_downloads WHERE id = ?", (fd_id,)
-            )
-            new_count = (after["retry_count"] if after else 0) + 1
-        finally:
-            db.close()
-        update_status(record_id, user_id, STATUS_FAILED, error=error, retry_increment=True)
-        if new_count >= MAX_RETRIES:
-            db = _new_db()
-            try:
-                db.execute(
-                    "UPDATE favorite_downloads SET status = 'abandoned', retry_count = ?,"
-                    " last_attempt = ?, updated_at = datetime('now') WHERE id = ?",
-                    (new_count, today, fd_id),
-                )
-            finally:
-                db.close()
-            logger.warning(
-                "[链] 下载放弃（重试 %d 次）: record_id=%s, user_id=%s", new_count, record_id, user_id
-            )
-            # 放弃是终态，必须留痕：重试耗尽后用户应收到明确提示，
-            # 而不是永远看到一条"pending"却再也下不下来（批量路径由运行汇总承载）
-            if notify:
-                _notify_abandoned(user_id, record_id, error)
-            return ("abandoned", f"{std_no}：{error}")
-
-        logger.warning("[链] 下载失败(第%d次): record_id=%s, user_id=%s", new_count, record_id, user_id)
-        return ("failed", f"{std_no}：{error}")
+        return _record_download_failure(fd_id, record_id, user_id, today, std_no, error, notify)
 
     except FavoriteSkip as e:
         # 业务终态跳过（采标版权受限 / 非国标）：重试 7 天结果一样，直接终态
@@ -342,9 +318,64 @@ def _process_one_record(rec: dict[str, Any], today: str, notify: bool = True) ->
         logger.warning("[链] 下载跳过（终态）: record_id=%s, user_id=%s, reason=%s", record_id, user_id, e)
         return ("skipped", f"{std_no}：{e}")
     except Exception as e:  # download_to_inbox 自身异常（未内部捕获时兜底）
-        update_status(record_id, user_id, STATUS_FAILED, error=str(e), retry_increment=True)
         logger.error("[链] 下载异常: record_id=%s, user_id=%s, error=%s", record_id, user_id, e)
-        return ("failed", f"{std_no}：{e}")
+        # B3（HM-04）：异常路径此前只置 failed、不检查重试上限 → 7 次后仍 failed、
+        # 不再被 cron 选中也没有放弃通知。这里与正常失败共用同一收敛函数。
+        return _record_download_failure(fd_id, record_id, user_id, today, std_no, str(e), notify)
+
+
+def _record_download_failure(
+    fd_id: int,
+    record_id: int,
+    user_id: int,
+    today: str,
+    std_no: str,
+    error: str,
+    notify: bool,
+) -> tuple[str, str]:
+    """失败出口统一收敛：写 reason_code → 原子递增 → 达上限转 abandoned。
+
+    正常失败与异常兜底共用；保证“重试耗尽”一定到达终态并通知（HM-04）。
+    """
+    from pilotstd.download.failures import classify_message
+
+    reason_code = classify_message(error) or "other"
+    update_status(
+        record_id,
+        user_id,
+        STATUS_FAILED,
+        error=error,
+        retry_increment=True,
+        reason_code=reason_code,
+    )
+    db = _new_db()
+    try:
+        after = db.fetchone("SELECT retry_count FROM favorite_downloads WHERE id = ?", (fd_id,))
+        # update_status 已经把 retry_count 原子 +1；此处不再二次 +1（否则 7 次会变 14 次）
+        new_count = int((after["retry_count"] if after else 0) or 0)
+    finally:
+        db.close()
+    if new_count >= MAX_RETRIES:
+        db = _new_db()
+        try:
+            db.execute(
+                "UPDATE favorite_downloads SET status = 'abandoned', retry_count = ?,"
+                " reason_code = ?, last_attempt = ?, updated_at = datetime('now') WHERE id = ?",
+                (new_count, reason_code, today, fd_id),
+            )
+        finally:
+            db.close()
+        logger.warning(
+            "[链] 下载放弃（重试 %d 次）: record_id=%s, user_id=%s", new_count, record_id, user_id
+        )
+        # 放弃是终态，必须留痕：重试耗尽后用户应收到明确提示，
+        # 而不是永远看到一条"pending"却再也下不下来（批量路径由运行汇总承载）
+        if notify:
+            _notify_abandoned(user_id, record_id, error)
+        return ("abandoned", f"{std_no}：{error}")
+
+    logger.warning("[链] 下载失败(第%d次): record_id=%s, user_id=%s", new_count, record_id, user_id)
+    return ("failed", f"{std_no}：{error}")
 
 
 def _abandon_terminal(
@@ -357,10 +388,14 @@ def _abandon_terminal(
     """
     db = _new_db()
     try:
+        from pilotstd.download.failures import classify_message
+
+        reason_code = classify_message(error) or "other"
         db.execute(
             "UPDATE favorite_downloads SET status = 'abandoned', retry_count = ?,"
-            " last_attempt = ?, error_message = ?, updated_at = datetime('now') WHERE id = ?",
-            (MAX_RETRIES, today, error[:200], fd_id),
+            " reason_code = ?, last_attempt = ?, error_message = ?,"
+            " updated_at = datetime('now') WHERE id = ?",
+            (MAX_RETRIES, reason_code, today, error[:200], fd_id),
         )
     finally:
         db.close()

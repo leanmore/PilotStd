@@ -1,4 +1,14 @@
 # CHANGELOG
+## v0.274.5 (2026-12-09)
+
+### Fixed
+- 收藏：正常失败与 `download_to_inbox` 异常共用收敛函数，写 `favorite_downloads.reason_code`
+  并在 7 次后进入 `abandoned`（异常路径不再永远 failed）；取消/删除收藏写 `FAVORITE_REMOVE` 审计。
+- 调度：APScheduler 重叠/错过触发落 `skipped + reason_code=overlap|missed` 历史；
+  `task_queue.reason_code` 记录 timeout/network/unimplemented；任务队列清理与
+  `task_execution_history` 30 天清理写审计。
+- schema 88：`favorite_downloads` / `task_queue` 增 `reason_code`。
+
 ## v0.274.4 (2026-12-09)
 
 ### Fixed
