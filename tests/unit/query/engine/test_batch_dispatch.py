@@ -116,15 +116,15 @@ class TestCollectCsresResults:
 class TestPersistBatchState:
 
     def test_exception_swallowed(self):
-        with patch("pilotstd.query.engine._batch_dispatcher.Database", side_effect=Exception("DB down")), \
-             patch("pilotstd.query.engine._batch_dispatcher.get_db_path", return_value=":memory:"):
+        with patch("pilotstd.query.engine._batch_state.Database", side_effect=Exception("DB down")), \
+             patch("pilotstd.query.engine._batch_state.get_db_path", return_value=":memory:"):
             BatchDispatcher._persist_batch_state({"all_overflow": [], "metrics": None}, n=5, completed=5)
 
     def test_writes_completed_audit_row(self):
         """P1-04：该表是完成审计，写入 status=completed；不作为续跑读侧。"""
         mock_db = MagicMock()
-        with patch("pilotstd.query.engine._batch_dispatcher.Database", return_value=mock_db), \
-             patch("pilotstd.query.engine._batch_dispatcher.get_db_path", return_value=":memory:"):
+        with patch("pilotstd.query.engine._batch_state.Database", return_value=mock_db), \
+             patch("pilotstd.query.engine._batch_state.get_db_path", return_value=":memory:"):
             BatchDispatcher._persist_batch_state(
                 {"all_overflow": [], "metrics": None}, n=5, completed=3
             )

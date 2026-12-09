@@ -15,6 +15,16 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-09 增量（半套机制 B1，v0.274.3）**：新增 **3 个测试文件 / 9 例**——
+> `tests/test_half_mechanism_b1_announce.py`（5 例：手动/定时失败入库 + `reason_code`、
+> 成功核销、`fetch_task` 超时终态、Win `announce_stream` 失败登记）、
+> `tests/test_half_mechanism_b1_query.py`（3 例：`site_failed` 原因码、批次重启终态、读侧）、
+> `tests/gui/test_half_mechanism_b1_win.py`（1 例：Win 公告守卫超时终态）；
+> 既有增补：`test_query_result_semantics.py`（原因标签）、`test_persistence.py` /
+> `test_group1_announcement_manager.py`（新列夹具）、`test_api_announce_fetch_failures.py`
+> （`reason_code` 契约）、`test_archive_pipeline_v2_migration.py`（schema 版本不再写死 85）、
+> `unit/query/engine/test_batch_dispatch.py`（批次状态拆模块后的补丁路径）。
+
 > **2026-12-08 增量（归档管道 v2 基线 + 对账 lane）**：新增 **4 个测试文件**——
 > `tests/test_archive_pipeline_v2_migration.py`（v85 doc_index/缺件字段）、
 > `tests/test_archive_pipeline_v2_registration.py`（标准/doc_index 跨索引互斥）、
