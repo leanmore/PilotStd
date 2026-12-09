@@ -198,6 +198,11 @@
 > 收藏异常路径统一收敛 `abandoned` + `reason_code`、取消收藏审计；
 > 调度重叠/错过落 `skipped` 历史、`task_queue.reason_code`、清理审计。
 > 反例测试 7 例红转绿；证据见 ops 摘要 §八。
+>
+> **B4 收口（2026-12-09，未发版）**：配置链 3 格 + 权限链 3 格已修；
+> `meta.config_version` 终态、`save(audit=True)`、Win 设置审计；
+> API key 只读边界写明（scopes 历史列不参与授权）、审计失败计数/ERROR、会话清理审计。
+> 反例测试 3 例红转绿；证据见 ops 摘要 §九。
 
 ---
 

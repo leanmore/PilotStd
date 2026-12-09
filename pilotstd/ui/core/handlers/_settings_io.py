@@ -33,7 +33,7 @@ class SettingsConfigIO:
         self._save_appearance()
         self._save_library()
         self._save_advanced()
-        self._config.save()
+        self._config.save(audit=True)
 
         # 触发窗口级副作用
         mw = self._h._parent.window() if self._h._parent else None

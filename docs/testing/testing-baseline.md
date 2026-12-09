@@ -15,6 +15,12 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-09 增量（半套机制 B4，v0.274.6）**：新增 **3 个测试文件 / 4 例**——
+> `tests/test_half_mechanism_b4_config.py`（2 例：`meta.config_version` 终态、显式保存审计）、
+> `tests/test_half_mechanism_b4_permission.py`（1 例：审计失败计数 + ERROR 日志）、
+> `tests/gui/test_half_mechanism_b4_win.py`（1 例：Win 整页保存 `audit=True`）；
+> 既有增补：`test_settings_*` 回归 122 passed。
+
 > **2026-12-09 增量（半套机制 B3，v0.274.5）**：新增 **2 个测试文件 / 7 例**——
 > `tests/test_half_mechanism_b3_favorite.py`（3 例：异常/正常失败终态与原因码、取消收藏审计）、
 > `tests/test_half_mechanism_b3_scheduler.py`（4 例：调度重叠/错过历史、Win 任务超时原因码、

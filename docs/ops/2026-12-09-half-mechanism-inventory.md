@@ -125,7 +125,20 @@
 
 聚合结果：B3 反例 `7 passed`；schema 一致性 0 处不一致（46 表 / **469 列**）。
 
-## 九、证据口径与边界
+## 九、B4 验收记录（配置链 + 权限链，2026-12-09）
+
+> 反例测试同一断言先红后绿；原始输出在 `%TEMP%\b4_red_config.txt`、`b4_red_permission.txt`。
+
+| 条目 | 复现步骤 | 修前现象 | 修后现象 | 测试 |
+|---|---|---|---|---|
+| 配置版本终态 | 新建 `ConfigManager`，改键后 `save()`，读 `config.json` | 无 `meta.config_version` | `meta.config_version=1` + `last_migrated_at`；重载不重复迁移 | `test_config_version_is_written_and_stable` |
+| 配置保存审计 | `cfg.save(audit=True)` | 无审计 | `SETTINGS_WRITE`（source/config_version） | `test_explicit_save_writes_audit` |
+| 审计失败可观测 | patch `Database.execute` 抛错，调 `write_audit` | 只 warning、无计数 | `get_audit_failure_count()+1` + ERROR 日志含 action | `test_audit_failure_is_counted_and_logged` |
+| Win 设置页审计 | `SettingsConfigIO.save_all_configs()` | 调 `save()` 无审计 | 调 `save(audit=True)` | `test_save_all_configs_passes_audit_true` |
+
+聚合结果：B4 反例 `4 passed`；配置/设置回归 `122 passed`；schema 不变（88 / 469 列）。
+
+## 十、证据口径与边界
 
 - **代码证据**：`文件:行` 指向写入点/分支；「不适用」必须给出确实没有该实现的目录级证据（如 `pilotstd/ui` 全目录 0 命中 `favorite`）。
 - **运行证据**：一次性库上的真实写入/失败/删除/超时；不是「测试通过」推断。

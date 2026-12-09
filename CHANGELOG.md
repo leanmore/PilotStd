@@ -1,4 +1,12 @@
 # CHANGELOG
+## v0.274.6 (2026-12-09)
+
+### Fixed
+- 配置：`meta.config_version` / `meta.last_migrated_at` 记录结构版本终态；
+  `ConfigManager.save(audit=True)` 写 `SETTINGS_WRITE`，Win 设置页显式保存走审计。
+- 权限：API key 只读边界写明（`scopes` 为历史列、不参与授权）；`write_audit` 失败累计
+  `get_audit_failure_count()` 并写 ERROR 日志；会话清理写 `SESSION_CLEANUP` 审计。
+
 ## v0.274.5 (2026-12-09)
 
 ### Fixed
