@@ -62,3 +62,4 @@ def test_reconcile_action_routes_are_registered() -> None:
     assert ("/api/monitor/reconcile/daily/run", ("POST",)) in found
     assert ("/api/monitor/reconcile/external/run", ("POST",)) in found
     assert ("/api/monitor/reconcile/missing/run", ("POST",)) in found
+    assert all(route.response_model is not None for route in router.routes)

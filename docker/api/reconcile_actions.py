@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from fastapi import Depends, Request
 from fastapi.routing import APIRouter
@@ -37,7 +38,7 @@ class ReconcileActionRequest(BaseModel):
 
 
 # 每日五数（report 可 dry-run；apply 才执行送回/软删/清理）。
-@router.post("/api/monitor/reconcile/daily/run")
+@router.post("/api/monitor/reconcile/daily/run", response_model=dict[str, Any])
 @require_role("admin")
 def post_reconcile_daily(request: Request, body: ReconcileActionRequest | None = None, mgr=Depends(get_manager_dep)):
     """五数报告（可选执行外部送回/缺件软删/清理）。"""
@@ -53,7 +54,7 @@ def post_reconcile_daily(request: Request, body: ReconcileActionRequest | None =
 
 
 # 外部写入送回：先列库根候选，显式 apply 才移动。
-@router.post("/api/monitor/reconcile/external/run")
+@router.post("/api/monitor/reconcile/external/run", response_model=dict[str, Any])
 @require_role("admin")
 def post_reconcile_external(request: Request, body: ReconcileActionRequest | None = None, mgr=Depends(get_manager_dep)):
     """外部写入送回：dry-run 只列候选，apply 才移入 `inbox/_external`。"""
@@ -74,7 +75,7 @@ def post_reconcile_external(request: Request, body: ReconcileActionRequest | Non
 
 
 # 缺件软删：先列缺件登记，显式 apply 才标 missing。
-@router.post("/api/monitor/reconcile/missing/run")
+@router.post("/api/monitor/reconcile/missing/run", response_model=dict[str, Any])
 @require_role("admin")
 def post_reconcile_missing(request: Request, body: ReconcileActionRequest | None = None, mgr=Depends(get_manager_dep)):
     """缺件软删：dry-run 只列候选，apply 才标 missing（不删行/不删文件）。"""
