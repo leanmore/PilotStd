@@ -90,7 +90,7 @@ def test_g012_gate_uses_static_schema(real_schema, capsys):
     assert sql_gate._build_schema() == real_schema
     assert sql_gate.main() == 0
     captured = capsys.readouterr()
-    assert "表: 46, 列: 469" in captured.out
+    assert "表: 47, 列: 476" in captured.out
     assert "0 处不一致" in captured.out
 
 
@@ -99,7 +99,7 @@ def test_schema_consistency_gate_uses_static_schema(real_schema, capsys):
     assert schema_gate._build_reference_schema() == real_schema
     assert schema_gate.main() == 0
     captured = capsys.readouterr()
-    assert "生产表: 46, 列: 469" in captured.out
+    assert "生产表: 47, 列: 476" in captured.out
     assert "0 处不一致" in captured.out
 
 

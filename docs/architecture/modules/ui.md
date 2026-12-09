@@ -95,6 +95,8 @@ MainWindow (QMainWindow)
   超时发 `worker.archive_timeout` 错误并结束本次 UI 任务，**不强制终止**慢盘 IO。
 - Win 设置页 `save_all_configs()` 调 `ConfigManager.save(audit=True)`，写
   `SETTINGS_WRITE` 审计（B4）；热路径/内部记账保存默认不审计。
+- 自更新在下载失败/目录不可写/替换启动失败时写 `UPDATE_FAILED`（`desktop://update`，
+  含 version/filename/error），成功替换仍写 `UPDATE_REPLACE`（B5）。
 
 ## Handler 组合模式
 

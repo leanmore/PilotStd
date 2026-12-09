@@ -138,7 +138,20 @@
 
 聚合结果：B4 反例 `4 passed`；配置/设置回归 `122 passed`；schema 不变（88 / 469 列）。
 
-## 十、证据口径与边界
+## 十、B5 验收记录（下载链 + 发布链，2026-12-09）
+
+> 反例测试同一断言先红后绿；原始输出在 `%TEMP%\b5_red.txt`。
+
+| 条目 | 复现步骤 | 修前现象 | 修后现象 | 测试 |
+|---|---|---|---|---|
+| 清理保留下载失败 | 插 completed scan 行 + failed download 行，调 `clear_finished()` | 下载失败行被一起删 | 失败行保留；审计 `preserved_download_failures=1` | `test_clear_finished_preserves_download_failures` |
+| 下载尝试台账 | 同一 task_id 连续 persist 两次失败（network/timeout） | `task_queue` 只剩最新一条 | `download_attempts` 两条，`load_attempts` 可读 | `test_download_attempts_keep_retry_history` |
+| 发布审计 | 调 `_audit_release("applied", old, new, restarted=True)` | 无审计 | `RELEASE_UPDATE` + digest/restarted | `test_release_update_writes_audit` |
+| Win 更新失败审计 | `audit_update_failed(version, filename, error)` | 只有错误弹窗 | `UPDATE_FAILED`（desktop://update） | `test_win_update_failure_writes_audit` |
+
+聚合结果：B5 反例 `4 passed`；schema 89（47 表 / 476 列）；回滚 runbook 见 [release-rollback.md](release-rollback.md)。
+
+## 十一、证据口径与边界
 
 - **代码证据**：`文件:行` 指向写入点/分支；「不适用」必须给出确实没有该实现的目录级证据（如 `pilotstd/ui` 全目录 0 命中 `favorite`）。
 - **运行证据**：一次性库上的真实写入/失败/删除/超时；不是「测试通过」推断。

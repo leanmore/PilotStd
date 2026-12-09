@@ -1,4 +1,12 @@
 # CHANGELOG
+## v0.274.7 (2026-12-09)
+
+### Fixed
+- 下载：任务中心“清除已完成”保留下载失败行（失败列表/手动重试不再被清空）；
+  新增 `download_attempts` 尝试台账（schema 89，failed/retrying/success/skipped 每次一行）。
+- 发布：`POST /api/system/update` 写 `RELEASE_UPDATE` 审计（up_to_date/applied/failed）；
+  Win 自更新失败写 `UPDATE_FAILED`；新增 `docs/ops/release-rollback.md` 人工回滚 runbook。
+
 ## v0.274.6 (2026-12-09)
 
 ### Fixed

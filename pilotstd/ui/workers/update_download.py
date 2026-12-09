@@ -11,7 +11,7 @@ from typing import Any
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from ...i18n import _
-from ...platform.desktop_audit import audit_update_replace
+from ...platform.desktop_audit import audit_update_failed, audit_update_replace
 
 logger = logging.getLogger(__name__)
 
@@ -41,9 +41,12 @@ class UpdateDownloadWorker(QThread):
         try:
             ok = download_update(download_url, dl_path, sha256_expected)
             if not ok:
-                self.download_failed.emit(_("worker.update_download_failed"))
+                msg = _("worker.update_download_failed")
+                audit_update_failed(version=str(self._release.get("version") or ""), filename=filename, error=msg)
+                self.download_failed.emit(msg)
                 return
         except Exception as e:
+            audit_update_failed(version=str(self._release.get("version") or ""), filename=filename, error=str(e))
             self.download_failed.emit(str(e))
             return
 
@@ -57,14 +60,18 @@ class UpdateDownloadWorker(QThread):
             os.remove(test_file)
         except (PermissionError, OSError):
             # 便携版不做"请以管理员身份运行"假设：提示换到可写目录（UAC 仅更新替换的可选路径）
-            self.download_failed.emit(_("update_dir_not_writable"))
+            msg = _("update_dir_not_writable")
+            audit_update_failed(version=str(self._release.get("version") or ""), filename=filename, error=msg)
+            self.download_failed.emit(msg)
             return
 
         bat_path = generate_update_script(dl_path, exe_dir)
         try:
             self._execute_updater(bat_path)
         except Exception as e:
-            self.download_failed.emit(_("worker.update_start_failed").format(error=e))
+            msg = _("worker.update_start_failed").format(error=e)
+            audit_update_failed(version=str(self._release.get("version") or ""), filename=filename, error=msg)
+            self.download_failed.emit(msg)
             return
         # 本地审计（UPDATE_REPLACE；Web 无对应端点，服务端替换走镜像发布）
         audit_update_replace(version=str(self._release.get("version") or ""), filename=filename)

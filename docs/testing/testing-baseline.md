@@ -15,6 +15,12 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-09 增量（半套机制 B5，v0.274.7）**：新增 **3 个测试文件 / 5 例**——
+> `tests/test_half_mechanism_b5_download.py`（2 例：清理保留下载失败行、`download_attempts` 尝试台账）、
+> `tests/test_half_mechanism_b5_release.py`（2 例：`RELEASE_UPDATE`、`UPDATE_FAILED` 审计）、
+> `tests/gui/test_half_mechanism_b5_win.py`（1 例：Win 更新失败审计）；
+> 既有增补：`test_gate_ast_refactors.py`（表 47 / 列 476）。
+
 > **2026-12-09 增量（半套机制 B4，v0.274.6）**：新增 **3 个测试文件 / 4 例**——
 > `tests/test_half_mechanism_b4_config.py`（2 例：`meta.config_version` 终态、显式保存审计）、
 > `tests/test_half_mechanism_b4_permission.py`（1 例：审计失败计数 + ERROR 日志）、

@@ -235,6 +235,16 @@ GET {BASE}/viewGb?hcno=<H>     Referer: 全文下载页     timeout=120s, stream
 - 超过上限保持 `failed`，不会无限重试；
 - 这是“任务不丢 + 自动重试”，不是 HTTP 断点续传。
 
+### 尝试台账与清理语义（B5，2026-12-09，schema 89）
+
+- `download_attempts`：`DownloadTaskStore.persist()` 在 failed/retrying/success/skipped
+  时追加一行（task_id/standard/reason_code/error/attempted_at）；`task_queue` 仍是当前状态权威，
+  尝试历史不被 upsert 覆盖；`load_attempts(task_id)` 是读侧。
+- 任务中心“清除已完成”删除 completed/failed/cancelled，但**保留
+  `task_type=download AND status=failed`**——下载失败列表与手动重试读同一张 `task_queue`，
+  清掉会让失败记录消失；审计 `TASK_QUEUE_CLEAR` 带 `preserved_download_failures`。
+- 边界：**不保留**已完成/已取消行；旧尝试历史不回填（升级前已丢失，不伪造）。
+
 ### 轮次与重试语义（务必区分）
 
 `_VIEW_ROUNDS = 2`（`:65`），整轮循环在 `_do_download`（`:281-314`）：

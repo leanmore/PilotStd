@@ -1864,5 +1864,18 @@ location /pilotstd/ {
 - **审计失败可观测**：`write_audit` 失败不阻断业务，但累计 `get_audit_failure_count()` 并写 ERROR
   日志；会话清理删除过期 token 时写 `SESSION_CLEANUP` 审计。系统**不重试**失败审计、**不恢复**
   已清理会话。
+
+## 半套机制 B5：下载/发布边界（2026-12-09，schema 89）
+
+- **清理保留下载失败**：任务中心“清除已完成”删除 completed/failed/cancelled，
+  但**保留 `task_type=download AND status=failed`**（失败列表/手动重试读同一张表）；
+  审计 `TASK_QUEUE_CLEAR` 带 `preserved_download_failures`。系统**不保留**已完成/已取消行。
+- **下载尝试台账只追加**：`download_attempts` 记录每次 failed/retrying/success/skipped，
+  `task_queue` 仍是当前状态权威；历史尝试不回填（旧数据已丢，不伪造）。
+- **发布有审计、无自动回滚**：`POST /api/system/update` 写 `RELEASE_UPDATE`
+  （up_to_date/applied/failed + digest/restarted/error）；Win 自更新失败写 `UPDATE_FAILED`。
+  回滚按 [`docs/ops/release-rollback.md`](../ops/release-rollback.md) 人工执行。
+- **DB 迁移只向前**：没有 downgrade 脚本，禁止手改 `_schema_version`；回滚靠发布前备份恢复，
+  恢复窗口内写入会丢失。系统**不做**自动数据回滚/双写补偿。
 - **站点失败原因码来自文案分类**：`site_failed` 的 `reason_code` 由错误文案关键词归类，
   不是源站协议码；判不出归 `unknown`，页面显示“未知原因”而不是猜测根因。
