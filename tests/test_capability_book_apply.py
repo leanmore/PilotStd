@@ -39,7 +39,7 @@ from pilotstd.monitor import capability_book_writer as writer
 from pilotstd.monitor import capability_measurement, maintenance_ops
 from pilotstd.query.routing import service_cache
 
-ORIGINAL_OPS = {"data_repair", "pending_resolve_local", "standard_validity_dirty_cleanup"}
+ORIGINAL_OPS = {"data_repair", "pending_resolve_local", "standard_validity_dirty_cleanup", "archive_baseline_backfill"}
 
 FIXTURE_YAML = """# 测试能力书（注释用于 round-trip 断言）
 schema_version: "3.0"
