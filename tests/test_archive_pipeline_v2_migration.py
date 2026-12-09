@@ -43,3 +43,24 @@ def test_doc_index_allows_missing_lifecycle(tmp_path) -> None:
         assert "updated_at" in cols, f"doc_index 缺 updated_at: {cols}"
     finally:
         db.close()
+
+
+def test_v85_sparse_legacy_db_without_file_index_does_not_crash(tmp_path) -> None:
+    """跳跃升级/稀疏库：v1~v84 标记已执行但没有 file_index 表，v85 不得 ALTER 不存在的表。"""
+    import sqlite3
+
+    db_path = tmp_path / "sparse.db"
+    raw = sqlite3.connect(db_path)
+    try:
+        raw.execute("CREATE TABLE _schema_version (version INTEGER PRIMARY KEY, checksum TEXT NOT NULL DEFAULT '')")
+        for version in range(1, 85):
+            raw.execute("INSERT OR REPLACE INTO _schema_version (version, checksum) VALUES (?, '')", (version,))
+        raw.commit()
+    finally:
+        raw.close()
+    db = Database(str(db_path))
+    try:
+        assert db.schema_version == 85
+        assert db.fetchone("SELECT 1 AS x FROM doc_index LIMIT 1") is None
+    finally:
+        db.close()
