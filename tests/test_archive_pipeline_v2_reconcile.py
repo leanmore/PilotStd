@@ -708,6 +708,27 @@ class TestDailyReport:
         assert loose.is_file(), "apply=False 不得移动外部孤儿"
         assert row["file_status"] == "active", "apply=False 不得软删缺件"
 
+    def test_daily_report_defaults_to_read_only(self, tmp_path) -> None:
+        """事故回归：run_daily_report 默认必须只读；定时任务不得自动送回。"""
+        from pilotstd.monitor import data_reconcile as dr
+
+        db = _db(tmp_path)
+        try:
+            lib = tmp_path / "lib"
+            loose = _write(lib / "loose.pdf", b"loose")
+            report = dr.run_daily_report(
+                db=db,
+                cfg=_Cfg({"storage.root_dir": str(lib)}),
+                notification_mgr=None,
+                library_root=str(lib),
+                inbox_root=str(tmp_path / "inbox"),
+            )
+        finally:
+            db.close()
+        assert loose.is_file(), "默认调用不得移动外部孤儿"
+        assert report["external"]["moved"] == 0
+        assert report["missing"]["marked"] == 0
+
 
 # ══════════════════════════════════════════════════════════════════
 # 6. watcher：`_external` 与自身写入事件不得再入索引/归档（循环切断）
