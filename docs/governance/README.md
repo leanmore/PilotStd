@@ -436,3 +436,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 - **边界登记**：`docs/onboarding/08-known-boundaries.md`（路由日志路径 / 主题回滚受控 /
   能力书 Win 比对 / watcher 自动归档）；实现记录 `docs/onboarding/27`；
   模块文档 `ui.md`/`scan.md`/`manager.md`/`core.md`/`query.md` 同批回写。
+
+> 2026-12-09：ISSUE_LEDGER.md 新增 P2-15（pending_missing_unmarked=232）、P2-16（announcement_matched_without_file=220），均为本批前历史漂移，单独立项、本批不修。

@@ -447,3 +447,10 @@ DB op 契约不变）。
 - 0.234 修复语义与生产取证：`docs/ops/2026-11-30-data-integrity-remediation.md`
 - 周巡检（只报告侧）：`docs/architecture/modules/monitor.md`
 - 门禁登记：`docs/governance/gates.md`（v2.67）
+
+## archive_baseline_backfill（归档管道 v2，2026-12-09）
+
+- 模块：pilotstd/monitor/archive_baseline_backfill.py，注册进 maintenance_ops；
+- dry-run：只读扫库，输出 standard/doc/manual 三类计数、已登记/回收站跳过数、计划项（含 path/sha256/size）；
+- apply：框架自动备份 + plan_token + 审计；只 INSERT 缺失登记，幂等；不改文件、不碰 .recycle；
+- 回滚：数据库自动备份恢复即可；op 自身不动文件。

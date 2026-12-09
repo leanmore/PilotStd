@@ -235,3 +235,10 @@ cron 行为不变；缺失记录可从 spool 文件人工追溯/补写。
 - **缺件 D1**：`file_index.file_status/missing_at` 与 `doc_index.status/missing_at`
   软删；`watcher.on_deleted` 不再硬删登记；30 天清理由 daily 报告/清理任务执行。
 - **测试**：`tests/test_archive_pipeline_v2_{migration,registration,external_loop,mirror,reconcile,legacy_seed}.py`。
+
+## 归档管道 v2 单次触发入口（admin，2026-12-09）
+
+- POST /api/monitor/reconcile/daily/run：五数报告，body {apply:false} 默认 dry-run；
+- POST /api/monitor/reconcile/external/run：外部写入送回，dry-run 列候选，apply 才移入 inbox/_external/<日期>；
+- POST /api/monitor/reconcile/missing/run：缺件软删，dry-run 列候选，apply 才标 missing；
+- 写动作复用 data_reconcile_ops，写审计；不新增“忽略告警”开关。

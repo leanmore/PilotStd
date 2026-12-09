@@ -469,8 +469,11 @@ register_op(PENDING_RESOLVE_LOCAL_OP)
 # 实现拆到 `validity_dirty_cleanup.py`（守 G-010）；同一框架注册，复用通用 ops 端点。
 from .validity_dirty_cleanup import build_op as _build_validity_dirty_cleanup_op  # noqa: E402
 
-STANDARD_VALIDITY_DIRTY_CLEANUP_OP = _build_validity_dirty_cleanup_op(MaintenanceOp, RISK_MEDIUM)
-register_op(STANDARD_VALIDITY_DIRTY_CLEANUP_OP)
+register_op(_build_validity_dirty_cleanup_op(MaintenanceOp, RISK_MEDIUM))
+
+from .archive_baseline_backfill import build_op as _b  # noqa: E402
+
+register_op(_b(MaintenanceOp, RISK_MEDIUM))
 
 
 __all__ = [
@@ -483,7 +486,6 @@ __all__ = [
     "RISK_HIGH",
     "RISK_LOW",
     "RISK_MEDIUM",
-    "STANDARD_VALIDITY_DIRTY_CLEANUP_OP",
     "TASK_APPLY",
     "TASK_DRY_RUN",
     "MaintenanceError",
