@@ -30,10 +30,12 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import os
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -55,6 +57,7 @@ AUDIT_RESOURCE = f"POST /api/maintenance/ops/{OP_ID}/apply"
 DEFAULT_TIMEOUT_SECONDS = data_repair.DEFAULT_TIMEOUT_SECONDS
 MAX_PUBLIC_PLAN_ITEMS = 500
 SKIP_DIRS = {".recycle", "_external"}
+BASELINE_MANIFEST = Path(__file__).resolve().parent.parent / "data" / "archive_baseline_manifest_2522.csv"
 
 
 def _library_root() -> str:
@@ -62,6 +65,14 @@ def _library_root() -> str:
     from pilotstd.core.config.manager import ConfigManager
 
     return get_library_root(ConfigManager())
+
+
+def _baseline_rels() -> set[str]:
+    """清理基准 2,522 相对路径集合（包内 CSV；缺失时返回空，不阻塞）。"""
+    if not BASELINE_MANIFEST.is_file():
+        return set()
+    with BASELINE_MANIFEST.open(encoding="utf-8", newline="") as fh:
+        return {row["rel_path"] for row in csv.DictReader(fh) if row.get("rel_path")}
 
 
 def _registered(conn: sqlite3.Connection) -> set[str]:
@@ -94,10 +105,22 @@ def build_plan(conn: sqlite3.Connection) -> dict[str, Any]:
     rules = rules_snapshot(_Settings())
     parser = StandardParser(build_code_mapping())
     registered = _registered(conn)
+    baseline = {rel.replace("/", os.sep) for rel in _baseline_rels()}
     items: list[dict[str, Any]] = []
-    counts = {"disk_files": 0, "already_registered": 0, "recycle_skipped": 0, "manual": 0, "standard": 0, "doc": 0}
+    counts = {
+        "disk_files": 0,
+        "already_registered": 0,
+        "recycle_skipped": 0,
+        "manual": 0,
+        "standard": 0,
+        "doc": 0,
+        "top_level_files": 0,
+        "extra_files": 0,
+    }
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        if Path(dirpath) == root:
+            counts["top_level_files"] = sum(1 for name in filenames if (Path(dirpath) / name).is_file())
         for name in filenames:
             path = Path(dirpath) / name
             if any(part in SKIP_DIRS for part in path.parts):
@@ -115,6 +138,10 @@ def build_plan(conn: sqlite3.Connection) -> dict[str, Any]:
                 counts["manual"] += 1
                 items.append({"path": sp, "kind": "manual", "reason": "unreadable", "sha256": "", "size": 0})
                 continue
+            rel = str(path.relative_to(root))
+            is_extra = rel not in baseline
+            if is_extra:
+                counts["extra_files"] += 1
             kind, reason, parsed = _classify(path, root, rules, parser)
             if kind == "manual":
                 counts["manual"] += 1
@@ -132,12 +159,15 @@ def build_plan(conn: sqlite3.Connection) -> dict[str, Any]:
                     "year": int(getattr(parsed, "year", 0) or 0),
                     "part": int(getattr(parsed, "part", -1) or -1),
                     "std_name": str(getattr(parsed, "std_name", "") or ""),
+                    "rel": rel,
+                    "is_extra": is_extra,
+                    "mtime": datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds"),
                 }
             )
     counts["planned_inserts"] = counts["standard"] + counts["doc"]
     counts["planned_updates"] = counts["planned_inserts"]
     items.sort(key=lambda item: item["path"].lower())
-    return {"items": items, "counts": counts}
+    return {"items": items, "counts": counts, "observed": _build_observed(items, counts, baseline)}
 
 
 class _Settings:
@@ -150,6 +180,26 @@ class _Settings:
 
     def get(self, key: str, default: Any = None) -> Any:
         return self._cfg.get(key, default)
+
+
+
+def _build_observed(items: list[dict[str, Any]], counts: dict[str, Any], baseline: set[str]) -> dict[str, Any]:
+    """dry-run 观测：基准/顶层/差异文件数 + 159 差异路径 + mtime 分组。"""
+    extra = [item for item in items if item.get("is_extra")]
+    mtime_groups: dict[str, int] = {}
+    for item in extra:
+        day = str(item.get("mtime", ""))[:10]
+        mtime_groups[day] = mtime_groups.get(day, 0) + 1
+    return {
+        "baseline_files": len(baseline),
+        "top_level_files": counts["top_level_files"],
+        "extra_files": counts["extra_files"],
+        "extra_paths": [
+            {k: item.get(k) for k in ("rel", "kind", "reason", "is_extra", "mtime")}
+            for item in extra
+        ],
+        "extra_mtime_groups": dict(sorted(mtime_groups.items())),
+    }
 
 
 def canonical_plan_hash(plan: dict[str, Any]) -> str:
@@ -173,6 +223,7 @@ def public_plan_view(plan: dict[str, Any]) -> dict[str, Any]:
         "items": items[:MAX_PUBLIC_PLAN_ITEMS],
         "items_truncated": len(items) > MAX_PUBLIC_PLAN_ITEMS,
         "manual_items": [item for item in items if item.get("kind") == "manual"][:MAX_PUBLIC_PLAN_ITEMS],
+        "observed": plan.get("observed", {}),
     }
 
 

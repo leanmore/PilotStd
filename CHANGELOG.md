@@ -1,4 +1,14 @@
 # CHANGELOG
+## v0.274.2 (2026-12-09)
+
+### Added
+- `archive_baseline_backfill` dry-run 新增 `observed.extra_paths`（相对路径/分类/原因/mtime）
+  与 `extra_mtime_groups`，用于核对 159 个基准差异文件。
+
+### Changed
+- 每日五数 `root_files` 更名为 `top_level_files`：明确定义为**直接位于库根的文件**
+  （目标 0；当前 1,366 表示 G 项未完成）。
+
 ## v0.274.1 (2026-12-09)
 
 ### Added

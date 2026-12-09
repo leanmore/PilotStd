@@ -39,6 +39,10 @@ def test_dry_run_counts_three_classes(env):
     assert counts["standard"] == 0
     assert counts["doc"] == 2
     assert counts["manual"] == 0
+    assert plan["observed"]["baseline_files"] == 2522
+    assert plan["observed"]["extra_files"] == 2
+    assert len(plan["observed"]["extra_paths"]) == 2
+    assert all("mtime" in item for item in plan["observed"]["extra_paths"])
     assert all(Path(item["path"]).exists() for item in plan["items"])
 
 

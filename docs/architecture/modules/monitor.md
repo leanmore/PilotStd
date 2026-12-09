@@ -62,7 +62,7 @@
   `inbox/_external/<日期>/`，写 `audit_logs(action='SENT_TO_INBOX')`，**不写 doc_index**；
   `was_sent_to_inbox` 以审计为持久事实防重复（重启后同一原路径不再搬）。分类目录孤儿只报告
   （891 存量先定性），watcher 侧同步 ignore `_external`/自身写入（见 `scan.md`）。
-- **每日五数**（`data_reconcile_ops.run_daily_report`）：`library_files`（库内登记）/ `root_files`
+- **每日五数**（`data_reconcile_ops.run_daily_report`）：`library_files`（库内登记）/ `top_level_files`（**直接位于库根**的文件，不含子目录；目标为 0，非 0 即 G 项未完成）
   （库根直下文件）/ `unregistered_files`（无登记）/ `duplicate_groups`（重复组数）/ `missing_files`
   （未软删 + 已软删缺件）；报告落 `monitor_state.data_reconcile_daily_report`，超 `DAILY_THRESHOLDS`
   复用既有 `data_reconcile_alert` 一条汇总（`build_alert_payload` 载荷结构不变；无「忽略告警」开关）。
