@@ -602,6 +602,7 @@ class TestDailyReport:
                 inbox_root=str(tmp_path / "inbox"),
                 quarantine_root=str(tmp_path / "_quarantine"),
                 recycle_root=str(lib / ".recycle"),
+                apply=True,
             )
             stored = dr.load_latest_report(db=db, state_key=dr.STATE_KEY_DAILY)
         finally:
@@ -675,6 +676,7 @@ class TestDailyReport:
                 inbox_root=str(tmp_path / "inbox"),
                 quarantine_root=str(tmp_path / "_quarantine"),
                 recycle_root=str(lib / ".recycle"),
+                apply=True,
             )
             marked = db.fetchone("SELECT COUNT(*) AS c FROM file_index WHERE file_status='missing'")
         finally:
