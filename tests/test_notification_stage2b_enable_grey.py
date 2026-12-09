@@ -300,9 +300,9 @@ class GreySamplingReport(unittest.TestCase):
         """
         self._run_stage("2")  # 采样会记录本次库的列集
         # v67（2026-10-05 通知聚合 B1）新增 failed_items 列 ⇒ 27；v71（A-21）新增 user_id ⇒ 28；
-        # v79（2026-12-01 N-01）新增 level ⇒ 29；
+        # v79（2026-12-01 N-01）新增 level ⇒ 29；v87（B2）新增 reason_code ⇒ 30；
         # 本断言只锁"本表列数"这一契约快照，改列时必须同步改本数字（先例：4ee9028d 之后同类测试不再锁绝对版本号）。
-        self.assertEqual(len(self.schema_columns), 29)
+        self.assertEqual(len(self.schema_columns), 30)
         for col in ("message_id", "task_context", "actions", "channel_message_ids", "content_type", "task_kind"):
             self.assertIn(col, self.schema_columns)
 

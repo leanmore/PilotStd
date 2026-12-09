@@ -259,7 +259,7 @@ class TestSchedulerErrorListener(unittest.TestCase):
         """掩码须含 EVENT_JOB_ERROR 且不含 EVENT_SCHEDULER_STARTED。"""
         from apscheduler.events import EVENT_JOB_ERROR, EVENT_SCHEDULER_STARTED
 
-        from docker.scheduler import _scheduler_error_listener
+        from docker.scheduler_events import _scheduler_error_listener
 
         masks = [m for cb, m in scheduler._listeners if cb is _scheduler_error_listener]
         self.assertEqual(len(masks), 1, "错误监听器应且仅应注册一次")
@@ -272,7 +272,7 @@ class TestSchedulerErrorListener(unittest.TestCase):
 
         from apscheduler.events import EVENT_JOB_ERROR, JobExecutionEvent
 
-        from docker.scheduler import _scheduler_error_listener
+        from docker.scheduler_events import _scheduler_error_listener
 
         mgr = MagicMock()
         event = JobExecutionEvent(
@@ -288,7 +288,7 @@ class TestSchedulerErrorListener(unittest.TestCase):
 
     def test_missing_job_id_falls_back_to_unknown(self):
         """事件缺 job_id 时兜底 unknown，且不得抛异常。"""
-        from docker.scheduler import _scheduler_error_listener
+        from docker.scheduler_events import _scheduler_error_listener
 
         mgr = MagicMock()
         with patch("docker.manager.get_manager", return_value=mgr):
