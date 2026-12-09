@@ -62,6 +62,10 @@ def _add_column_if_missing(db: Any, table: str, column: str, ddl: str) -> None:
         return
     if column in cols:
         return
+    if not cols:
+        # 跳跃升级/稀疏库：表本身不存在（例如 v47 表头缺失），不要 ALTER 不存在的表
+        logger.warning("v85: table %s missing, skip column %s", table, column)
+        return
     db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
     logger.info("v85: added column %s.%s", table, column)
 

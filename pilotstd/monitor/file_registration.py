@@ -10,6 +10,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from pilotstd.core.status import Status
 from pilotstd.core.time_utils import iso_now
 
 from . import doc_index
@@ -102,7 +103,7 @@ class FileRegistrationService:
                    file_hash=excluded.file_hash,
                    scanned_at=excluded.scanned_at""",
             # i18n-allow: file_index.status 既有数据库值，不是 UI 文案
-            (path, logical_code, int(number), int(year), int(part), name, sha256, "现行", stamp),
+            (path, logical_code, int(number), int(year), int(part), name, sha256, Status.ACTIVE.value, stamp),
         )
 
     def register(

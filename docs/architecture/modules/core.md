@@ -1936,3 +1936,5 @@ helper 与 GUI 分支 mock 集成）。
   `pilotstd/monitor/doc_index.py` 是 doc_index 唯一 upsert/缺失标记入口。
 - **门禁**：G-012 schema/checksum、dead_api、G-013；形态测试见
   `tests/test_archive_pipeline_v2_migration.py` 与 `tests/test_archive_pipeline_v2_registration.py`。
+- **稀疏库兼容**：v85 对 `file_index` 补列前先确认表存在（跳跃升级库无该表时跳列不炸）；
+  标准登记状态使用 `Status.ACTIVE.value`，不写裸字面量。
