@@ -14,7 +14,8 @@ from typing import Any, Callable
 # v86：fetch_failures / fetch_task / batch_state 增 reason_code（半套机制 B1）
 # v87：notification_log 增 reason_code（半套机制 B2：投递失败原因码）
 # v88：favorite_downloads / task_queue 增 reason_code（半套机制 B3）
-CURRENT_SCHEMA_VERSION = 88
+# v89：download_attempts 表（半套机制 B5：下载尝试台账）
+CURRENT_SCHEMA_VERSION = 89
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

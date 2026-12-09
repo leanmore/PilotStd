@@ -64,8 +64,49 @@ class DownloadTaskStore:
                 "error_log=excluded.error_log",
                 (task_id, status, completed, failed, now, now, payload, getattr(task, "error_message", "") or ""),
             )
+            self._record_attempt(task_id, task, status)
         except Exception as exc:
             logger.warning("下载任务持久化失败: %s (%s)", task.standard_number, exc)  # i18n-allow: 内部运维日志
+
+    def _record_attempt(self, task_id: str, task: DownloadTask, status: str) -> None:
+        """把一次终态尝试追加到 `download_attempts`（B5；失败不影响主状态）。
+
+        只记录 failed/retrying/success/skipped；pending/running 不是一次“尝试结果”。
+        """
+        if status not in ("failed", "retrying", "success", "skipped"):
+            return
+        try:
+            self._db.execute(
+                "INSERT INTO download_attempts"
+                " (task_id, standard_number, status, reason_code, error_message, attempted_at)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    task_id,
+                    task.standard_number,
+                    status,
+                    getattr(task, "reason_code", "") or "",
+                    (getattr(task, "error_message", "") or "")[:1000],
+                    iso_now(),
+                ),
+            )
+        except Exception as exc:
+            # 旧库尚未迁移/表缺失：不阻断 task_queue 主状态
+            logger.warning("下载尝试历史写入失败: %s (%s)", task.standard_number, exc)  # i18n-allow: 内部运维日志
+
+    def load_attempts(self, task_id: str, limit: int = 20) -> List[dict[str, Any]]:
+        """按 task_id 读取最近尝试历史（只读；B5 补读侧）。"""
+        if self._db is None:
+            return []
+        try:
+            rows = self._db.fetchall(
+                "SELECT task_id, standard_number, status, reason_code, error_message, attempted_at"
+                " FROM download_attempts WHERE task_id=? ORDER BY id DESC LIMIT ?",
+                (task_id, max(1, min(int(limit), 100))),
+            )
+        except Exception as exc:
+            logger.warning("读取下载尝试历史失败: %s", exc)  # i18n-allow: 内部运维日志
+            return []
+        return [dict(row) for row in rows]
 
     def load_retryable(self, limit: int, default_max_retries: int) -> List[DownloadTask]:
         """重建未完成任务；retry_count 已到上限的任务不再返回。"""

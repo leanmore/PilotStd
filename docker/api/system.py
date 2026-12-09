@@ -258,6 +258,32 @@ def _notify_update_failed(mgr: Any, error: str) -> None:
         logger.warning("镜像更新失败通知发送失败: %s", e)
 
 
+def _audit_release(
+    result: str,
+    old_digest: str = "",
+    new_digest: str = "",
+    restarted: bool = False,
+    error: str = "",
+) -> None:
+    """B5：镜像发布动作写审计（成功/失败/无更新都留一行，便于回滚取证）。"""
+    try:
+        from pilotstd.core.audit import write_audit
+
+        write_audit(
+            action="RELEASE_UPDATE",
+            resource="/api/system/update",
+            detail={
+                "result": result,
+                "old_digest": (old_digest or "")[:80],
+                "new_digest": (new_digest or "")[:80],
+                "restarted": bool(restarted),
+                "error": (error or "")[:500],
+            },
+        )
+    except Exception as e:
+        logger.warning("release audit write failed: %s", e)
+
+
 @router.post("/update", response_model=SystemUpdateResponse)
 @require_role("admin")
 async def update_container(request: Request, mgr=Depends(get_manager_dep)):
@@ -282,6 +308,7 @@ async def update_container(request: Request, mgr=Depends(get_manager_dep)):
         old_digest = await run_in_threadpool(_get_current_digest, cid)
         new_digest, needs_update = await run_in_threadpool(_pull_and_compare, old_digest)
         if not needs_update:
+            _audit_release("up_to_date", old_digest, new_digest)
             return {
                 "updated": False,
                 "message": "已是最新版本",
@@ -292,6 +319,7 @@ async def update_container(request: Request, mgr=Depends(get_manager_dep)):
         logger.info("检测到新镜像: %s → %s", old_digest[:80], new_digest[:80])
         # 重启本身也会阻塞（容器编排命令），同样放线程池
         restart_ok = await run_in_threadpool(_restart_via_compose)
+        _audit_release("applied", old_digest, new_digest, restarted=restart_ok)
         # 镜像更新通知(1.7)
         try:
             if hasattr(mgr, "notification_mgr"):
@@ -309,13 +337,16 @@ async def update_container(request: Request, mgr=Depends(get_manager_dep)):
         return _build_update_response(restart_ok, old_digest, new_digest)
     except subprocess.TimeoutExpired:
         _notify_update_failed(mgr, "docker pull 超时")
+        _audit_release("failed", error="docker pull 超时")
         raise HTTPException(504, "docker pull 超时")
     except RuntimeError as e:
         _notify_update_failed(mgr, str(e))
+        _audit_release("failed", error=str(e))
         raise HTTPException(503, str(e))
     except Exception as e:
         logger.error("自更新失败: %s", e)
         _notify_update_failed(mgr, str(e))
+        _audit_release("failed", error=str(e))
         raise HTTPException(500, f"更新失败: {e}")
 
 
@@ -391,7 +422,7 @@ def system_resources(request: Request):
             "timestamp": iso_now(),
         }
     except ImportError:
-        return {"error": "psutil 未安装"}
+        return {"error": "psutil 未安装"}  # i18n-allow: 内部诊断端点错误字段
 
 def _archive_root() -> str:
     """归档根目录：配置 `announcement.raw_dir` 优先，否则 `{data_dir}/announcements`。"""

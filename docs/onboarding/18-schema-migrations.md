@@ -1,7 +1,7 @@
 # 18 · 全表 Schema 与迁移清单
 
 > 来源：`C:\Temp\pilotstd_live_logs\prebatch.bak` 的 `sqlite_master` / `PRAGMA table_info`，2026-11-07 只读实测。
-> 当前 schema **v88**；迁移可解析业务表 **48 张**；SQLite 实测业务表 **50 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **44 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
+> 当前 schema **v89**；迁移可解析业务表 **49 张**；SQLite 实测业务表 **51 张**（P2-04，含 2 张迁移解析不到的运行时表）；迁移模块 **45 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
 
 ## 一、表清单（历史快照 41 个表，非现行；当前口径见上文）
 

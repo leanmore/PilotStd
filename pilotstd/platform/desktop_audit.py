@@ -76,3 +76,17 @@ def audit_update_replace(version: str = "", filename: str = "") -> None:
         _RESOURCE_UPDATE,
         {"version": version, "filename": filename, "source": "desktop"},
     )
+
+
+def audit_update_failed(version: str = "", filename: str = "", error: str = "") -> None:
+    """自更新失败（B5）：下载/目录不可写/替换启动失败都留痕，便于判断“为什么没更新”。"""
+    _safe_write(
+        "UPDATE_FAILED",
+        _RESOURCE_UPDATE,
+        {
+            "version": version,
+            "filename": filename,
+            "error": (error or "")[:500],
+            "source": "desktop",
+        },
+    )

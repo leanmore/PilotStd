@@ -203,6 +203,10 @@
 > `meta.config_version` 终态、`save(audit=True)`、Win 设置审计；
 > API key 只读边界写明（scopes 历史列不参与授权）、审计失败计数/ERROR、会话清理审计。
 > 反例测试 3 例红转绿；证据见 ops 摘要 §九。
+>
+> **B5 收口（2026-12-09，未发版）**：下载链 3 格 + 发布链 3 格已修，schema 89；
+> 清理保留下载失败行、`download_attempts` 尝试台账；`RELEASE_UPDATE`/`UPDATE_FAILED`
+> 审计 + 回滚 runbook。反例测试 4 例红转绿；证据见 ops 摘要 §十。30 格全部闭环。
 
 ---
 

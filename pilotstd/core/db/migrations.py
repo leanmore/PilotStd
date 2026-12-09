@@ -273,3 +273,8 @@ from ._migrate_v87_notification_delivery_reason import (  # noqa: E402, F401
 from ._migrate_v88_chain_reason_codes import (  # noqa: E402, F401
     _migrate_v88_chain_reason_codes,
 )
+
+# 第八十九版：download_attempts 表（半套机制 B5：下载尝试台账）
+from ._migrate_v89_download_attempts import (  # noqa: E402, F401
+    _migrate_v89_download_attempts,
+)

@@ -150,15 +150,24 @@ class TaskQueue:
         """
         with self._lock:
             cur = self._db.execute(
-                f"DELETE FROM {TASK_TABLE} WHERE status IN (?, ?, ?)",
+                f"DELETE FROM {TASK_TABLE} WHERE status IN (?, ?, ?) "
+                "AND NOT (task_type='download' AND status=?)",
                 (
                     TaskStatus.COMPLETED.value,
                     TaskStatus.FAILED.value,
                     TaskStatus.CANCELLED.value,
+                    TaskStatus.FAILED.value,
                 ),
             )
             deleted = int(cur.rowcount or 0)
+            preserved = self._db.fetchone(
+                f"SELECT COUNT(*) AS c FROM {TASK_TABLE} "
+                "WHERE task_type='download' AND status=?",
+                (TaskStatus.FAILED.value,),
+            )
+            preserved_download_failures = int(preserved["c"] if preserved else 0)
         # B3：清理是批量删除，必须留一条审计（此前硬删无痕迹）
+        # B5：下载失败行保留（失败列表/手动重试读同一张表，清掉会让失败记录消失）
         if deleted:
             try:
                 from pilotstd.core.audit import write_audit
@@ -166,7 +175,11 @@ class TaskQueue:
                 write_audit(
                     action="TASK_QUEUE_CLEAR",
                     resource="task_queue",
-                    detail={"deleted": deleted, "statuses": ["completed", "failed", "cancelled"]},
+                    detail={
+                        "deleted": deleted,
+                        "statuses": ["completed", "failed", "cancelled"],
+                        "preserved_download_failures": preserved_download_failures,
+                    },
                 )
             except Exception:
                 logger.warning("task queue clear audit failed", exc_info=True)  # i18n-allow: 内部日志
