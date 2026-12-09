@@ -94,6 +94,19 @@ class QueryResultsResponse(BaseModel):
     results: list[dict[str, Any]]
 
 
+class QueryBatchStateResponse(BaseModel):
+    """批量查询状态审计行（B1）：运行级终态 + 计数 + 稳定原因码。"""
+
+    batch_id: str
+    status: str
+    total_items: int = 0
+    completed_items: int = 0
+    failed_items: int = 0
+    reason_code: str = ""
+    created_at: str | None = None
+    updated_at: str | None = None
+
+
 @router.post("/api/query", response_model=QueryResponse)
 def query_standards(
     numbers: list[str] = Body(embed=True),
@@ -220,7 +233,7 @@ def _query_item_states(numbers: list[str], results: list[Any]) -> list[dict[str,
     return states
 
 
-@router.get("/api/query/batches/{batch_id}")
+@router.get("/api/query/batches/{batch_id}", response_model=QueryBatchStateResponse)
 def get_query_batch(batch_id: str, mgr=Depends(get_manager_dep)):
     """读取一次批量查询的终态审计行（B1 补读侧；running/failed/completed + reason_code）。"""
     from pilotstd.query.engine._batch_state import get_batch_state

@@ -1,4 +1,15 @@
 # CHANGELOG
+## v0.274.3 (2026-12-09)
+
+### Fixed
+- 公告链失败三路径统一写 `fetch_failures`（`reason_code`）：手动抓取、定时抓取、Win 流式抓取；
+  成功核销历史失败；删除 `data/announce_failures.json` 无读侧旁路；`fetch_task` 读侧超时收敛。
+- **P0**：Win 公告「立即抓取」调用不存在的 `AnnounceService._get_or_create_engine` →
+  `AttributeError`，改为 `crawler.engine`，并给抓取守卫超时 UI 终态。
+- 查询 `site_failed` 逐条落 `reason_code`；`batch_state` 补 `running/failed/interrupted` 终态，
+  新增 `GET /api/query/batches/{batch_id}` 读侧。
+- schema 86：`fetch_failures` / `fetch_task` / `batch_state` 增 `reason_code`（幂等迁移）。
+
 ## v0.274.2 (2026-12-09)
 
 ### Added
