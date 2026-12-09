@@ -144,6 +144,48 @@
 
 ---
 
+## 半套机制盘点（2026-12-09，30 格）
+
+> 口径：Q1 进入有登记/离开有去处；Q2 失败有原因码且界面分得开；Q3 新增可追踪/删除可追溯；Q4 状态有终态。
+> 「完整」需四问 × 代码/运行两类证据齐全；「缺失」= 至少一问缺一类证据；「不适用」= 该切面确无实现，附代码证据。
+> 结论编码：`缺哪一问` 列写 `Q…` ⇒ **缺失**；写 `—` ⇒ **完整**；写 `不适用` ⇒ 不适用。全表 **完整 0 / 缺失 28 / 不适用 2**。
+> 完整证据与复现命令见 [ops/2026-12-09-half-mechanism-inventory.md](ops/2026-12-09-half-mechanism-inventory.md)；分级 P0=0 / P1=10 / P2=18。
+
+| 链路 | 切面 | 缺哪一问 | 现象 | 证据 | 评级 | 修法 |
+|---|---|---|---|---|---|---|
+| 公告链 | Web | Q1/Q2 | 手动抓取失败只写 `data/announce_failures.json`；`fetch_failures` 表 0 行；无 reason_code；该 JSON 全库无读侧 | 代码 `docker/api/announce.py:23,200-208`；运行 `probe_inventory.py §1`：手动失败后 `fetch_failures=0`，同一失败走定时 `check_all` 后 `=1` | P1 | `check_filtered` 逐适配器 `record_failure` + 原因分类；失败页只读 `fetch_failures`；删除 JSON 旁路 |
+| 公告链 | Win | Q1/Q2/Q4 | `announce_stream` 不写 `fetch_failures`/checkpoint/`fetch_task`；失败只在内存 + JSON；抓取线程无超时终态 | 代码 `pilotstd/manager/facade/__init__.py:80-112`、`pilotstd/ui/core/handlers/_announce.py:186-195`；运行 probe §1 同表 0 行 | P1 | Win 改走 `AnnounceService` 手动路径（失败入库 + checkpoint）；线程超时落 `failed` |
+| 公告链 | core | Q2/Q4 | `fetch_failures` 无 reason_code；`fetch_task` 只有重启时 zombie 清理，无运行中超时；reparse 删除旧记录无审计 | 代码 `pilotstd/announce/persistence.py:80-86`、`docker/app.py:80-95`、`pilotstd/announce/crawler_service.py:186-189` | P1 | 失败原因稳定键（复用 `classify_failure`）；`fetch_task` 超时回收；reparse 删除写审计 |
+| 查询链 | Web | Q2 | `site_failed` 逐条状态写 `reason_code=""`，前端无法区分网络/鉴权/配额 | 代码 `docker/api/query.py:197-198`；运行 `probe_inventory.py §2`：`{'status':'failed','reason_code':''}` | P1 | 由 `result.error_message` 分类为 `network/auth/timeout/other` 后落库 |
+| 查询链 | Win | Q2 | 失败仅有 `error_message` 文案，无机器码；站点失败在结果面板只按 `site_failed` 汇总 | 代码 `pilotstd/ui/core/handlers/query_result_kind_panel.py`（按 result_kind 分支） | P2 | 复用同一分类器，面板显示 reason 并可筛选 |
+| 查询链 | core | Q3/Q4 | `batch_state` 只在批次完成写 `completed`，全仓无 SELECT/恢复；中断批次无终态 | 代码 `pilotstd/query/engine/_batch_dispatcher.py:390-419`（注释自述「不是断点续跑」） | P2 | 补 stale/中断终态与读侧，或删表并在 08 写明「不做续跑」 |
+| 下载链 | Web | Q3 | `clear_finished` 硬删 completed/failed/cancelled（含 `task_type=download`），无审计；下载失败列表同表读取会被一起清掉 | 代码 `pilotstd/task/queue.py:142-159`、`pilotstd/download/task_store.py:121-135`；运行 probe §6：删 2 行、审计 0 | P2 | 清理限定任务类型/保留失败行；删除写审计或软删 |
+| 下载链 | Win | Q3 | Win 任务中心「清除已完成」同样直调 `clear_finished`，无审计 | 代码 `pilotstd/ui/pages/task_page.py:203-208`；运行 probe §6 | P2 | 同 Web：限定类型 + 审计 |
+| 下载链 | core | Q3 | `task_queue` 同一 `task_id` upsert 覆盖，重试历史不保留；清理无 tombstone | 代码 `pilotstd/download/task_store.py:57-66` | P2 | 增加 attempt 历史或审计行 |
+| 归档链 | Web | Q4 | 服务重启只把 `pipeline_runs`/`fetch_task` 置中断，`pipeline_items` 仍停在 `archiving` | 代码 `docker/app.py:91-95`；运行 `probe_recheck.py §B`：run=`interrupted`，item 仍 `archiving` | P1 | 启动清理非终态 items → `interrupted/failed` + reason_code；阶段超时 |
+| 归档链 | Win | Q4 | Win 归档线程无超时/取消终态，关闭窗口只能等待或强杀 | 代码 `pilotstd/ui/workers/archive.py`（无 timeout/join 上限） | P2 | 接 `TaskQueue` 超时或 worker 终态回写 |
+| 归档链 | core | Q3 | 核心 `archive_standards` 不写审计；审计只在 Web API / Win handler 包装层，CLI/auto 路径无审计 | 代码 `pilotstd/manager/facade/_organize.py:213-268`；运行 `probe_fav_archive.py`：moved=1、`ARCHIVE_MOVE` 审计 0 | P2 | 核心出口写 `ARCHIVE_MOVE`（带 actor/source） |
+| 通知链 | Web | Q2/Q4 | `notification_log` 无 reason_code；`delivery_status` 入库即 `pending`，全库无 UPDATE 点 | 代码 `pilotstd/core/notification/_manager_ops.py:89-135`；运行 `probe_inventory.py §4`：`status=failed, delivery_status=pending`；grep 无 `UPDATE … delivery_status` | P1 | 发送结果回写 `sent/failed`；失败加稳定 reason_code |
+| 通知链 | Win | Q2 | 本地托盘 sink 失败只影响投递；日志仍无机器码 | 代码 `pilotstd/core/notification/_dispatcher.py`（local sink 分支） | P2 | 与 Web 共用 reason_code |
+| 通知链 | core | Q2/Q4 | 渠道异常只存 `error_msg`；投递态无终态；队列有 `expired/sent/failed` 但 log 投递态不跟随 | 代码 `pilotstd/core/notification/_suppression_queue.py:171-207`、`_manager_ops.py:60-139` | P1 | 统一 `network/auth/timeout` 分类；发送结果双写 log/queue |
+| 收藏链 | Web | Q3 | `remove_favorite` 硬删 `user_favorites`（FK CASCADE 删队列行），无审计；取消/删除不可追溯 | 代码 `docker/api/favorites.py:328-363`；运行 `probe_cancel_favorite.py`：两表均 0 行、审计 0 | P2 | 写 `FAVORITE_REMOVE` 审计（record_id/status） |
+| 收藏链 | Win | 不适用 | Win 无收藏页/收藏 API 调用 | `pilotstd/ui` 全目录 grep `favorite|收藏` 0 命中；`ui/pages` 仅 aggregate/settings/task | — | 不新增；08 写明 Win 不做收藏 |
+| 收藏链 | core | Q2/Q4 | 下载异常分支只置 `failed`，重试 7 次仍不 `abandoned`（不再入选也不通知）；无 reason_code 列 | 代码 `pilotstd/services/favorite_chain_processor.py:344-347`（异常分支缺达上限判定）vs `:306-334`；运行 `probe_recheck.py §E`：`failed/retry=7` | P1 | 异常分支复用达上限判定；失败写稳定 reason_code |
+| 调度链 | Web | Q4 | APScheduler 默认 `max_instances=1`：重叠触发被跳过后只打 warning，`task_execution_history` 无 `skipped` 行；启动清理不处理 `pipeline_items` | 代码 `docker/scheduler.py:69-81,315`（只监听 `EVENT_JOB_ERROR`）；运行 `probe_recheck.py §A`：3 次执行/3 行/8 次 skip 0 行 | P1 | 监听 `EVENT_JOB_MAX_INSTANCES`/`EVENT_JOB_MISSED` 落 `skipped`；启动清 items |
+| 调度链 | Win | Q2/Q3 | `task_queue` 只有 `error_log` 文案、无 reason_code；`clear_finished` 硬删无审计 | 代码 `pilotstd/task/queue.py:186-205,142-159`；运行 probe §5：超时行 `error_log='任务超时 (1s)'` | P1 | `task_queue` 加 reason_code/trigger；删除审计 |
+| 调度链 | core | Q3 | `task_execution_history` 30 天清理硬删，无删除计数/审计 | 代码 `pilotstd/core/task_history.py:201-230`；运行 probe §5：旧行删 0 留、审计 0 | P2 | 清理前后写统计/审计行 |
+| 配置链 | Web | Q4 | 配置无版本号/迁移台账；`PUT /api/settings` 有审计但迁移是否完成无终态 | 代码 `pilotstd/core/config/manager.py:192-241`；运行 probe §7：config 无 `_version` | P2 | 增加 `config_version` + 迁移记录 |
+| 配置链 | Win | Q3 | Win 设置页保存只调 `ConfigManager.save`，无审计 | `pilotstd/ui` 中 `write_audit` 仅 4 处（exit/update/archive/cleanup），设置页 0 | P2 | 设置保存写 `SETTINGS_WRITE` 审计（带 actor） |
+| 配置链 | core | Q3/Q4 | `save()` 有 `.bak` 但无审计、无版本；`reset(key)` 删除无痕迹 | 代码 `pilotstd/core/config/manager.py:73-132`；运行 probe §7：`.bak` 有、审计 0 | P2 | `save/reset` 发审计事件；版本号 |
+| 权限链 | Web | Q1 | API key 只验 key 存在 + 方法只读；`api_keys.scopes` 只写不读；GET 管理端点仍按 cookie 角色，key 无角色映射 | 代码 `docker/auth_state.py:96-124`、`docker/auth_middleware.py:180-184`、`docker/auth.py:162-200` | P2 | 明确 key 只读语义并删 scopes，或实现 scope→role；08 写边界 |
+| 权限链 | Win | 不适用 | Win 无登录/角色/API key/CSRF；单机 OS 账户 + DPAPI，鉴权由文件系统 ACL 承担 | `pilotstd/ui` 无 login/auth 模块；`pilotstd/platform/desktop_audit.py` 注入 actor | — | 不新增；08 写明 Win 权限边界 |
+| 权限链 | core | Q3/Q4 | 审计写失败静默 warning；无 API key 生命周期审计；session 清理无终态记录 | 代码 `pilotstd/core/audit.py:93-101`、`docker/auth_middleware.py:258-278` | P2 | 审计失败计数/告警；key 生命周期审计 |
+| 发布链 | Web | Q3/Q4 | `/api/health` 有 version/schema，但发布动作无审计；无自动回滚；迁移失败只 500 | 代码 `docker/api/health.py:89-96`；`scripts/` 无 release rollback 工具 | P2 | 发布记录 + 迁移失败原因码 + 回滚 runbook/开关 |
+| 发布链 | Win | Q4 | 更新器替换 exe 前有审计，但无回滚/失败终态 | 代码 `pilotstd/ui/workers/update_download.py:70`；rollback 0 命中 | P2 | 保留上一版本 + 失败回滚 + 状态记录 |
+| 发布链 | core | Q4 | schema 迁移只向上，有 checksum 无 downgrade；回滚靠备份库 | 代码 `pilotstd/core/db/migrations.py`、`_schema_version.checksum` | P2 | 明确「只向前」+ 备份回滚，08 写系统不做什么 |
+
+---
+
 ## 状态汇总与导航（2026-10-16 拆分）
 
 > **为什么拆**：本簿原有 **1946 行**，其中 `§七 操作记录` 独占 **1421 行（73%）**，全是历史执行记录 ⇒ 每次查"现在还有什么没做"都要翻过大量历史。
