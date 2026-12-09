@@ -46,6 +46,7 @@ class TaskQueue:
         # 显式置 FAILED，`_run` 的收尾逻辑不会把它改回 COMPLETED（见 `_run` 的状态判断）
         task.status = TaskStatus.FAILED
         task.error_log = f"任务类型 {task.task_type.value} 尚未实现（无可执行 handler）"  # i18n-allow: 任务列表展示文案
+        task.reason_code = "unimplemented"
         task.updated_at = iso_now()
         return task
 
@@ -156,7 +157,20 @@ class TaskQueue:
                     TaskStatus.CANCELLED.value,
                 ),
             )
-            return int(cur.rowcount or 0)
+            deleted = int(cur.rowcount or 0)
+        # B3：清理是批量删除，必须留一条审计（此前硬删无痕迹）
+        if deleted:
+            try:
+                from pilotstd.core.audit import write_audit
+
+                write_audit(
+                    action="TASK_QUEUE_CLEAR",
+                    resource="task_queue",
+                    detail={"deleted": deleted, "statuses": ["completed", "failed", "cancelled"]},
+                )
+            except Exception:
+                logger.warning("task queue clear audit failed", exc_info=True)  # i18n-allow: 内部日志
+        return deleted
 
     def update_progress(self, task: TaskInfo, completed: int, failed: int = 0) -> None:
         """更新任务进度，全部完成时自动标记为 COMPLETED。"""
@@ -191,6 +205,7 @@ class TaskQueue:
             with self._lock:
                 task.status = TaskStatus.FAILED
                 task.error_log = f"任务超时 ({self._task_timeout}s)"
+                task.reason_code = "timeout"
                 task.updated_at = iso_now()
                 self._persist(task)
             return
@@ -198,8 +213,11 @@ class TaskQueue:
         if exc_holder[0] is not None:
             logger.exception("任务执行异常: %s", task.task_id)  # i18n-allow: 内部日志
             with self._lock:
+                from pilotstd.core.task_reason import classify_error
+
                 task.status = TaskStatus.FAILED
                 task.error_log = str(exc_holder[0])
+                task.reason_code = classify_error(str(exc_holder[0]))
                 task.updated_at = iso_now()
                 self._persist(task)
             return
@@ -240,20 +258,21 @@ class TaskQueue:
             task.updated_at,
             task.result_json,
             task.error_log,
+            task.reason_code,
             task.task_id,
         )
         if existing:
             self._db.execute(
                 f"UPDATE {TASK_TABLE} SET task_type=?, status=?, total_items=?, "
                 "completed_items=?, failed_items=?, created_at=?, updated_at=?, "
-                "result_json=?, error_log=? WHERE task_id=?",
+                "result_json=?, error_log=?, reason_code=? WHERE task_id=?",
                 data,
             )
         else:
             self._db.execute(
                 f"INSERT INTO {TASK_TABLE} (task_type, status, total_items, "
                 "completed_items, failed_items, created_at, updated_at, "
-                "result_json, error_log, task_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                "result_json, error_log, reason_code, task_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                 data,
             )
 
@@ -271,6 +290,7 @@ class TaskQueue:
             updated_at=row["updated_at"],
             result_json=row.get("result_json", ""),
             error_log=row.get("error_log", ""),
+            reason_code=row.get("reason_code", "") or "",
         )
 
     def _ensure_table(self) -> None:
@@ -287,9 +307,16 @@ class TaskQueue:
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
                 result_json TEXT DEFAULT '',
-                error_log TEXT DEFAULT ''
+                error_log TEXT DEFAULT '',
+                reason_code TEXT NOT NULL DEFAULT ''
             )
         """)
+        # B3：老库的 task_queue 由 v88 迁移补列；这里再兜一层（部分测试种子库不走迁移）
+        cols = {row["name"] for row in self._db.fetchall(f"PRAGMA table_info({TASK_TABLE})")}
+        if "reason_code" not in cols:
+            self._db.execute(
+                f"ALTER TABLE {TASK_TABLE} ADD COLUMN reason_code TEXT NOT NULL DEFAULT ''"
+            )
         self._db.execute(f"CREATE INDEX IF NOT EXISTS idx_{TASK_TABLE}_status ON {TASK_TABLE}(status)")
         self._db.execute(f"CREATE INDEX IF NOT EXISTS idx_{TASK_TABLE}_updated ON {TASK_TABLE}(updated_at)")
         self._db.execute(

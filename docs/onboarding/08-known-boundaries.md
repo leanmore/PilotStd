@@ -1835,5 +1835,21 @@ location /pilotstd/ {
   （含原因码），渠道投递继续；**系统不做**托盘失败自动重试。
 - **Win 归档超时只停等待**：`archive.timeout_minutes`（默认 120）到期后 UI 结束本次任务，
   后台 daemon 线程在磁盘 IO 返回后自行退出；**系统不强制终止**慢盘/网络卷 IO。
+
+## 半套机制 B3：收藏/调度边界（2026-12-09，schema 88）
+
+- **收藏失败统一收敛**：正常失败与 `download_to_inbox` 异常共用 `_record_download_failure`：
+  写 `favorite_downloads.reason_code` → 原子递增 → 达 7 次转 `abandoned` 并通知；
+  异常路径不再永远停在 `failed`。**系统不做**自动无限重试（7 次是终态）。
+- **取消收藏留审计**：`DELETE /api/favorites/{record_id}` 按状态写 `FAVORITE_REMOVE`
+  （`mode=delete/cancel/delete_done`）；FK CASCADE 会同时删 `favorite_downloads` 队列行，
+  **系统不做**取消后的下载补偿。
+- **调度跳过也留历史**：APScheduler `max_instances=1` 的重叠跳过与 `misfire` 错过，
+  都落 `skipped + reason_code=overlap|missed`；**系统不重放**被跳过的这一轮，也不改
+  `max_instances` 默认值。
+- **Win 任务队列原因码**：`task_queue.reason_code` 记录 `timeout|network|...|unimplemented`；
+  “清除已完成”写 `TASK_QUEUE_CLEAR` 审计。**系统不保留**已清理任务行（真删）。
+- **任务历史清理可追溯**：30 天/每任务 2000 条的硬删写 `TASK_HISTORY_CLEANUP`
+  （删除计数、保留策略）；**系统不提供**已删历史的恢复/回滚。
 - **站点失败原因码来自文案分类**：`site_failed` 的 `reason_code` 由错误文案关键词归类，
   不是源站协议码；判不出归 `unknown`，页面显示“未知原因”而不是猜测根因。

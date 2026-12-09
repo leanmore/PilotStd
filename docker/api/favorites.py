@@ -16,6 +16,7 @@ from pilotstd.core.notification.context import NotificationContext
 
 from ..auth import get_current_user_id
 from ..manager import get_manager_dep
+from ._favorite_audit import audit_favorite_remove
 
 logger = logging.getLogger(__name__)
 
@@ -348,18 +349,22 @@ def remove_favorite(
     fav_status = row["status"]
     if fav_status in ("pending", "failed", "abandoned"):
         db.execute("DELETE FROM user_favorites WHERE id = ?", (row["id"],))
+        audit_favorite_remove(user_id, record_id, fav_status, "delete")
         return {"status": "removed"}
     elif fav_status in ("downloading", "archiving"):
         db.execute(
             "UPDATE user_favorites SET status = 'cancelled', updated_at = datetime('now') WHERE id = ?",
             (row["id"],),
         )
+        audit_favorite_remove(user_id, record_id, fav_status, "cancel")
         return {"status": "cancelled", "note": "下载任务已在执行中，无法立即中断，已标记取消"}
     elif fav_status == "done":
         db.execute("DELETE FROM user_favorites WHERE id = ?", (row["id"],))
+        audit_favorite_remove(user_id, record_id, fav_status, "delete_done")
         return {"status": "removed", "note": "已归档文件保留在标准库中"}
     else:
         db.execute("DELETE FROM user_favorites WHERE id = ?", (row["id"],))
+        audit_favorite_remove(user_id, record_id, fav_status, "delete_other")
         return {"status": "removed"}
 
 

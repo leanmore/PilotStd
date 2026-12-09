@@ -15,6 +15,11 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-09 增量（半套机制 B3，v0.274.5）**：新增 **2 个测试文件 / 7 例**——
+> `tests/test_half_mechanism_b3_favorite.py`（3 例：异常/正常失败终态与原因码、取消收藏审计）、
+> `tests/test_half_mechanism_b3_scheduler.py`（4 例：调度重叠/错过历史、Win 任务超时原因码、
+> 任务队列清理与历史清理审计）；既有增补：`test_gate_ast_refactors.py`（列数 469）。
+
 > **2026-12-09 增量（半套机制 B2，v0.274.4）**：新增 **3 个测试文件 / 6 例**——
 > `tests/test_half_mechanism_b2_archive.py`（2 例：`pipeline_items` 重启终态、核心归档无 context 审计）、
 > `tests/test_half_mechanism_b2_notification.py`（3 例：失败/成功投递态、本地托盘失败原因码）、

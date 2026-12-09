@@ -13,7 +13,8 @@ from typing import Any, Callable
 # v85：归档管道 v2 — doc_index 资料登记 + file_index 缺件软删字段（active/missing）
 # v86：fetch_failures / fetch_task / batch_state 增 reason_code（半套机制 B1）
 # v87：notification_log 增 reason_code（半套机制 B2：投递失败原因码）
-CURRENT_SCHEMA_VERSION = 87
+# v88：favorite_downloads / task_queue 增 reason_code（半套机制 B3）
+CURRENT_SCHEMA_VERSION = 88
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

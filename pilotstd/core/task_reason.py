@@ -34,6 +34,11 @@ REASON_UNKNOWN = "unknown"
 # 后到者跳过并落 `status=skipped`；`reason_code/skip reason` 固定为 `locked`，
 # 任务历史与摘要据此区分「任务出错」和「本轮被人/定时器抢先」。
 REASON_LOCKED = "locked"
+# 调度器跳过码（B3）：APScheduler 重叠/错过触发。与 locked 一样是 skip 语义，
+# 不进失败原因统计，但必须有稳定机器键供历史/前端区分。
+REASON_OVERLAP = "overlap"
+REASON_MISSED = "missed"
+SKIP_REASON_CODES: tuple[str, ...] = (REASON_LOCKED, REASON_OVERLAP, REASON_MISSED)
 
 ALL_REASON_CODES: tuple[str, ...] = (
     REASON_NETWORK,
@@ -181,8 +186,8 @@ def classify_failure(message: Optional[str], status: Optional[str]) -> str:
 def reason_message_key(reason_code: Optional[str]) -> str:
     """reason_code → 前端三语 message_key（跳过码 locked 有专用键；未知码回退 unknown 的 key）。"""
     code = str(reason_code or "").strip()
-    if code == REASON_LOCKED:
-        return f"{_REASON_MESSAGE_KEY_PREFIX}{REASON_LOCKED}"
+    if code in SKIP_REASON_CODES:
+        return f"{_REASON_MESSAGE_KEY_PREFIX}{code}"
     code = code if code in ALL_REASON_CODES else REASON_UNKNOWN
     return f"{_REASON_MESSAGE_KEY_PREFIX}{code}"
 

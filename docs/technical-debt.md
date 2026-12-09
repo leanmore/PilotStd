@@ -193,6 +193,11 @@
 > `pipeline_items` 重启终态、核心归档审计、`delivery_status` 终态与 `reason_code`、
 > Win 归档守卫超时。反例测试 6 例红转绿；通知/迁移回归 64+ 例、B2 6 例全绿；
 > 证据见 ops 摘要 §七。HM-01/02/03 闭环，HM-04/05/06 留 B3。
+>
+> **B3 收口（2026-12-09，未发版）**：收藏链 3 格 + 调度链 3 格已修，schema 88；
+> 收藏异常路径统一收敛 `abandoned` + `reason_code`、取消收藏审计；
+> 调度重叠/错过落 `skipped` 历史、`task_queue.reason_code`、清理审计。
+> 反例测试 7 例红转绿；证据见 ops 摘要 §八。
 
 ---
 

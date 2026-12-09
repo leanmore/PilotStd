@@ -467,6 +467,7 @@ eason='file_missing' 的 232 行；
 - **评级**：P1（异常路径，但终态不可达）。
 - **修法**：异常分支复用同一「计数→达上限→abandoned→通知」函数；补 7 次异常反例测试。
 - **批次**：B3（收藏链+调度链）。
+- **状态**：**已修（B3，2026-12-09，schema 88）**：`_record_download_failure` 统一正常/异常出口，写 `reason_code` 并达上限转 abandoned；回归 `tests/test_half_mechanism_b3_favorite.py`。
 
 ### HM-05 调度链 Web：APScheduler 重叠/错过不落执行历史
 
@@ -475,6 +476,7 @@ eason='file_missing' 的 232 行；
 - **评级**：P1。
 - **修法**：监听 `EVENT_JOB_MAX_INSTANCES`/`EVENT_JOB_MISSED`，写入 `skipped + reason_code=overlap|missed`（复用 `record_task_result`/`write_execution_record`）。
 - **批次**：B3。
+- **状态**：**已修（B3，2026-12-09）**：`_scheduler_skip_listener` 落 `skipped/overlap|missed`；前端三语补两键；回归 `tests/test_half_mechanism_b3_scheduler.py`。
 
 ### HM-06 调度链 Win：`task_queue` 无原因码、清理无审计
 
@@ -483,3 +485,4 @@ eason='file_missing' 的 232 行；
 - **评级**：P1（失败原因不可机器聚合）。
 - **修法**：`task_queue` 增 `reason_code`/`trigger`（迁移），超时/异常/取消分别打标；清理写审计。
 - **批次**：B3。
+- **状态**：**已修（B3，2026-12-09，schema 88）**：`task_queue.reason_code`（timeout/network/unimplemented）+ `TASK_QUEUE_CLEAR` 审计 + `TASK_HISTORY_CLEANUP` 审计；回归 `tests/test_half_mechanism_b3_scheduler.py`。
