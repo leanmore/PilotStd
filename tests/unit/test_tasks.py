@@ -456,7 +456,7 @@ class TestGetInboxDir:
 class TestFindInFileIndex:
     def test_returns_path_when_found(self):
         db = MagicMock()
-        db.execute.return_value.fetchone.return_value = {"file_path": "/lib/GB/test.pdf"}
+        db.fetchall.return_value = [{"file_path": __file__}]
 
         with patch(
             "pilotstd.tasks.favorite_download.StandardParser"
@@ -470,7 +470,7 @@ class TestFindInFileIndex:
             mock_parser_cls.return_value = mock_parser
 
             result = _find_in_file_index("GB/T 1234-2020", db)
-            assert result == "/lib/GB/test.pdf"
+            assert result == __file__
 
     def test_parse_failure_returns_none(self):
         db = MagicMock()
