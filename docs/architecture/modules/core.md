@@ -1957,3 +1957,4 @@ helper 与 GUI 分支 mock 集成）。
 - `find_by_hash` 保留给移动修复；判重入口统一 `find_live_by_hash`（扫描/镜像先用）。
 - 批量/只读场景：`filter_live_rows` 过滤并落 missing/复活；`is_live_registration` 纯判断
   （不改库）供 pending、data_repair、baseline 的只读候选使用。
+- 2026-12-10：`notification/aggregate_buffer` 清理循环变量 `t` 改名 `timer`（F402，行为不变）。

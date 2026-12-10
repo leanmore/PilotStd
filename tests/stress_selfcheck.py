@@ -159,7 +159,7 @@ _errors: list[str] = []
 
 def _quota_worker():
     try:
-        for _ in range(10):
+        for _i in range(10):
             qt.record_usage("_stress_concurrent", 1)
     except Exception as e:
         _errors.append(str(e))
