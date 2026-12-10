@@ -11,6 +11,7 @@ from pilotstd.core.time_utils import iso_now
 
 from ..core.db import Database
 from ..core.file_index import FILE_INDEX_TABLE
+from ..core.registration_validity import TABLE_FILE_INDEX, filter_live_rows
 from ._content_cleaner import clean_announcement_content  # noqa: F401 — 重导出
 from .parser import normalize_std_code
 from .source_corrections import correct_std_code
@@ -313,8 +314,10 @@ class AnnouncementMatcher:
         if year:
             same_year = self._db.fetchall(base + " AND year=?", (*params, year))
             if same_year:
-                return same_year
-        return self._db.fetchall(base, params)
+                live = filter_live_rows(self._db, TABLE_FILE_INDEX, same_year)
+                if live:
+                    return live
+        return filter_live_rows(self._db, TABLE_FILE_INDEX, self._db.fetchall(base, params))
 
     def _build_cache_row(
         self,

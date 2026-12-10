@@ -156,6 +156,15 @@ def find_live_duplicate(db: Any, file_hash: str) -> dict[str, Any] | None:
     return None
 
 
+def filter_live_rows(db: Any, table: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """批量过滤登记：死账标 missing，复活 missing+存在的行；只返回有效行。"""
+    live: list[dict[str, Any]] = []
+    for row in rows:
+        if classify_registration(db, table, dict(row)).blocks:
+            live.append(dict(row))
+    return live
+
+
 def find_live_by_path(db: Any, table: str, path: str) -> dict[str, Any] | None:
     """按路径找有效登记；死账标 missing、复活等按三分语义处理。"""
     if not path:
