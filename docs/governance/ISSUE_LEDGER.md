@@ -492,7 +492,17 @@ eason='file_missing' 的 232 行；
 - **来源**：0.274.8 回填后 dry-run / 每日五数；
 - **范围**：仅顶层文件；不含子目录；待按解析标准号/跳过规则归位，判不了的留原地；
 - **修法**：`root_relocation` 维护 op（schema 90 意图表）；dry-run 五类互斥
-  `relocatable+skipped_by_rule+undecidable+conflict+dup_at_target=1,366`；apply 后根 = 1,366−relocatable。
-- **批次**：D（PR5）。
-- **状态**：**已实现（0.274.9，2026-12-10）**，代码/测试已合并；生产 dry-run 与 apply 待部署/用户窗口，
-  执行前不得宣称 G 完成。
+  `relocatable+skipped_by_rule+undecidable+conflict+dup_at_target=1,366`；生产预检 466/13/887，
+  apply 移 466、根 900。
+- **批次**：D（PR5 + parse_misclass 修正）。
+- **状态**：**已实现（0.274.9；修正待 0.274.10）**，代码/测试已合并；生产 dry-run 与 apply
+  待部署/用户窗口，执行前不得宣称 G 完成。
+
+### P2-18（G 项）工程图号被解析器误判为标准号（2026-12-11）
+
+- **现象**：`45000CV-DP01-0002` 这类工程图号被 `StandardParser` 解析成 `DP0/DW0` 假标准号，
+  `get_folder_name` 得到“DP0 未知行业(DP0)”等不存在目录；本批根目录中有 **40 条**。
+- **范围**：仅登记，不修解析器；`root_relocation` 已按 `parse_misclass` 留原地、单列清单。
+- **修法（后续）**：解析器在标准号解析前排除 `^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}` 图号模式。
+- **批次**：D 修正（本批不修）。
+- **状态**：**未修（P2，2026-12-11）**；本批不移动这 40 条，不得把 `relocatable` 算成 506。
