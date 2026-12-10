@@ -757,3 +757,9 @@ Win 共用同一 Manager/QueryEngine，无第二套实现）：
 hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent 审计跨重启 / watcher 自写与
 `_external` / auto_run 拒绝 `_external` 根）、`tests/unit/manager/organize/test_mirror.py`
 （规则/路径纯函数与错误分支）。
+
+## 镜像判重：登记三分判活（0.274.9 / Q5，2026-12-10）
+
+- `mirror._find_duplicate` 改走 `find_live_duplicate`（跨 `file_index`/`doc_index`）：
+  active+存在=重复；missing+存在=复活仍重复；路径不存在=死账标 missing、不算重复。
+- 去重命中仍按原规则移隔离区并写 `QUARANTINE_DUP`；死账不进入 `dup_of`。

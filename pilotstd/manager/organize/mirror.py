@@ -31,6 +31,7 @@ from typing import Any
 
 from ...core.config import get_data_dir, get_library_root
 from ...core.file_utils import ensure_long_path, hash_file_content, safe_move, strip_long_path
+from ...core.registration_validity import find_live_duplicate
 from ...core.time_utils import iso_now, now
 from ...monitor.external_writes import (
     clear_self_write,
@@ -245,13 +246,10 @@ class OrganizerMirror:
             return self._batch_hashes[content_hash]
         if self._db is None:
             return ""
-        row = self._db.fetchone("SELECT file_path FROM file_index WHERE file_hash=? LIMIT 1", (content_hash,))
-        if row and row.get("file_path"):
-            return str(row["file_path"])
-        row = self._db.fetchone(
-            "SELECT path FROM doc_index WHERE sha256=? AND status='active' LIMIT 1", (content_hash,)
-        )
-        return str(row["path"]) if row and row.get("path") else ""
+        row = find_live_duplicate(self._db, content_hash)
+        if row:
+            return str(row.get("file_path") or row.get("path") or "")
+        return ""
 
     def _quarantine_duplicate(
         self, src: str, rel: str, content_hash: str, dup_of: str, rule: str, result: dict

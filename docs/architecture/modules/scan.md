@@ -211,3 +211,11 @@ pilotstd/scan/
 
 **回归**：`tests/test_archive_pipeline_v2_reconcile.py::TestWatcherExternalIgnore`（2 例）。
 **2026-12-10 事故补强**：_should_skip() 统一使用 is_terminal_path()，同时跳过 _external 与 _quarantine；隔离区/外部终态不得进入监听、索引、归档或兜底。回归：	ests/test_scan_watcher.py、	ests/test_archive_pipeline_v2_mirror.py。
+
+## 扫描判重：登记三分判活（0.274.9 / Q5，2026-12-10）
+
+- `scanner` 跨扫描持久化去重从 `find_by_hash` 改为 `FileIndex.find_live_by_hash`：
+  只把“路径存在 + active”或“路径存在 + missing→复活”的登记当作重复；路径不存在的死账
+  标 `file_status='missing'`，不再挡住同内容文件。
+- `find_by_hash` 保留给移动检测/修复（旧路径本来就不存在），**判重不得再用它**。
+- 公共实现 `pilotstd/core/registration_validity.py`；三分口径见 08 边界与技术债 Q5 表。
