@@ -56,7 +56,16 @@ AUDIT_ACTION = "ARCHIVE_BASELINE_BACKFILL_APPLY"
 AUDIT_RESOURCE = f"POST /api/maintenance/ops/{OP_ID}/apply"
 DEFAULT_TIMEOUT_SECONDS = data_repair.DEFAULT_TIMEOUT_SECONDS
 MAX_PUBLIC_PLAN_ITEMS = 500
-SKIP_DIRS = {".recycle", "_external"}
+SKIP_DIRS = {
+    ".recycle",
+    "@recycle",
+    "#recycle",
+    "_external",
+    "_quarantine",
+    "@eadir",
+    ".@__thumb",
+    ".temporaryitems",
+}
 BASELINE_MANIFEST = Path(__file__).resolve().parent.parent / "data" / "archive_baseline_manifest_2522.csv"
 
 
@@ -111,6 +120,7 @@ def build_plan(conn: sqlite3.Connection) -> dict[str, Any]:
         "disk_files": 0,
         "already_registered": 0,
         "recycle_skipped": 0,
+        "metadata_skipped": 0,
         "manual": 0,
         "standard": 0,
         "doc": 0,
@@ -118,13 +128,19 @@ def build_plan(conn: sqlite3.Connection) -> dict[str, Any]:
         "extra_files": 0,
     }
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        kept_dirs: list[str] = []
+        for dirname in dirnames:
+            if dirname.lower() in SKIP_DIRS:
+                counts["metadata_skipped"] += 1
+            else:
+                kept_dirs.append(dirname)
+        dirnames[:] = kept_dirs
         if Path(dirpath) == root:
             counts["top_level_files"] = sum(1 for name in filenames if (Path(dirpath) / name).is_file())
         for name in filenames:
             path = Path(dirpath) / name
-            if any(part in SKIP_DIRS for part in path.parts):
-                counts["recycle_skipped"] += 1
+            if any(part.lower() in SKIP_DIRS for part in path.parts) or path.is_symlink():
+                counts["metadata_skipped"] += 1
                 continue
             counts["disk_files"] += 1
             sp = str(path)

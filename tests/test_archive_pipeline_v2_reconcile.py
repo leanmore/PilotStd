@@ -602,6 +602,7 @@ class TestDailyReport:
                 inbox_root=str(tmp_path / "inbox"),
                 quarantine_root=str(tmp_path / "_quarantine"),
                 recycle_root=str(lib / ".recycle"),
+                apply=True,
             )
             stored = dr.load_latest_report(db=db, state_key=dr.STATE_KEY_DAILY)
         finally:
@@ -675,6 +676,7 @@ class TestDailyReport:
                 inbox_root=str(tmp_path / "inbox"),
                 quarantine_root=str(tmp_path / "_quarantine"),
                 recycle_root=str(lib / ".recycle"),
+                apply=True,
             )
             marked = db.fetchone("SELECT COUNT(*) AS c FROM file_index WHERE file_status='missing'")
         finally:
@@ -707,6 +709,27 @@ class TestDailyReport:
         assert report["counts"]["unregistered_files"] == 1, report["counts"]
         assert loose.is_file(), "apply=False 不得移动外部孤儿"
         assert row["file_status"] == "active", "apply=False 不得软删缺件"
+
+    def test_daily_report_defaults_to_read_only(self, tmp_path) -> None:
+        """事故回归：run_daily_report 默认必须只读；定时任务不得自动送回。"""
+        from pilotstd.monitor import data_reconcile as dr
+
+        db = _db(tmp_path)
+        try:
+            lib = tmp_path / "lib"
+            loose = _write(lib / "loose.pdf", b"loose")
+            report = dr.run_daily_report(
+                db=db,
+                cfg=_Cfg({"storage.root_dir": str(lib)}),
+                notification_mgr=None,
+                library_root=str(lib),
+                inbox_root=str(tmp_path / "inbox"),
+            )
+        finally:
+            db.close()
+        assert loose.is_file(), "默认调用不得移动外部孤儿"
+        assert report["external"]["moved"] == 0
+        assert report["missing"]["marked"] == 0
 
 
 # ══════════════════════════════════════════════════════════════════

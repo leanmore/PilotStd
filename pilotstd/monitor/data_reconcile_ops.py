@@ -328,7 +328,7 @@ def run_daily_report(
     inbox_root: str | None = None,
     quarantine_root: str | None = None,
     recycle_root: str | None = None,
-    apply: bool = True,
+    apply: bool = False,
 ) -> dict[str, Any]:
     """每日五数报告 + 外部孤儿送回 + D1 缺件软删/清理（默认执行；`apply=False` 只读）。
 
@@ -396,7 +396,7 @@ def run_daily_report(
 
 def run_scheduled_daily(notification_mgr: Any = None, db: Any = None, cfg: Any = None) -> dict[str, Any]:
     """每日报告调度入口（由调度接线调用）：汇报五数/超阈值/送回/软删/清理摘要。"""
-    report = run_daily_report(db=db, cfg=cfg, notification_mgr=notification_mgr)
+    report = run_daily_report(db=db, cfg=cfg, notification_mgr=notification_mgr, apply=False)
     return {
         "generated_at": report.get("generated_at"),
         "counts": report.get("counts", {}),

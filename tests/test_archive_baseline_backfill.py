@@ -20,6 +20,9 @@ def env(tmp_path, monkeypatch):
     skip.mkdir()
     (skip / "旧资料.pdf").write_bytes(b"skip")
     (library / "无法解析.pdf").write_bytes(b"legacy")
+    meta = library / "@eaDir"
+    meta.mkdir()
+    (meta / "thumb_SYNO.jpg").write_bytes(b"metadata")
     db = Database(str(tmp_path / "backfill.db"))
     db.execute(
         "INSERT INTO file_index(file_path, file_hash, file_status) VALUES (?, '', 'active')",
@@ -35,6 +38,7 @@ def test_dry_run_counts_three_classes(env):
     plan = op.build_plan_from_db(db.path)
     counts = plan["counts"]
     assert counts["disk_files"] == 3
+    assert counts["metadata_skipped"] == 1, "Synology @eaDir 元数据不得计入 disk_files"
     assert counts["already_registered"] == 1
     assert counts["standard"] == 0
     assert counts["doc"] == 2

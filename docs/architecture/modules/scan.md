@@ -210,4 +210,4 @@ pilotstd/scan/
 `on_moved` 以 `dest_path` 判定跳过，因此「库内孤儿 → `_external`」不会给目标建索引、不触发归档。
 
 **回归**：`tests/test_archive_pipeline_v2_reconcile.py::TestWatcherExternalIgnore`（2 例）。
-
+**2026-12-10 事故补强**：_should_skip() 统一使用 is_terminal_path()，同时跳过 _external 与 _quarantine；隔离区/外部终态不得进入监听、索引、归档或兜底。回归：	ests/test_scan_watcher.py、	ests/test_archive_pipeline_v2_mirror.py。

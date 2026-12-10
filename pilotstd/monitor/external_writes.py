@@ -14,6 +14,8 @@ from typing import Any
 
 ACTION_SENT_TO_INBOX = "SENT_TO_INBOX"
 EXTERNAL_DIRNAME = "_external"
+QUARANTINE_DIRNAME = "_quarantine"
+_TERMINAL_DIRNAMES = {EXTERNAL_DIRNAME, QUARANTINE_DIRNAME}
 _SELF_WRITE_LOCK = threading.Lock()
 _SELF_WRITE_PATHS: set[str] = set()
 
@@ -29,6 +31,16 @@ def external_inbox_for(inbox_root: str | Path, date: str | None = None) -> Path:
 def is_external_inbox(path: str | Path) -> bool:
     """路径是否位于 `_external` 子树（fallback/monitor 必须跳过）。"""
     return any(part == EXTERNAL_DIRNAME for part in Path(path).parts)
+
+
+def is_quarantine_path(path: str | Path) -> bool:
+    """路径是否位于 `_quarantine` 子树（隔离区不参与监听/镜像）。"""
+    return any(part == QUARANTINE_DIRNAME for part in Path(path).parts)
+
+
+def is_terminal_path(path: str | Path) -> bool:
+    """`_external` / `_quarantine` 均为终态路径：监听/扫描/镜像一律跳过。"""
+    return any(part in _TERMINAL_DIRNAMES for part in Path(path).parts)
 
 
 def mark_self_write(path: str | Path) -> None:
@@ -87,6 +99,8 @@ __all__ = [
     "clear_self_write",
     "external_inbox_for",
     "is_external_inbox",
+    "is_quarantine_path",
+    "is_terminal_path",
     "is_self_write",
     "mark_self_write",
     "record_sent_to_inbox",

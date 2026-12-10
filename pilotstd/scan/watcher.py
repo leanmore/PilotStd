@@ -68,10 +68,10 @@ class FileWatchHandler(PatternMatchingEventHandler):
                 return True
         # D8：`inbox/_external` 是单向终点；自身写入在跳过时清除加速标记。
         # 正确性靠持久 `SENT_TO_INBOX` 审计，内存集合只加速。
-        from ..monitor.external_writes import clear_self_write, is_external_inbox, is_self_write
+        from ..monitor.external_writes import clear_self_write, is_self_write, is_terminal_path
 
-        if is_external_inbox(path):
-            logger.debug("watcher 跳过外部送回终态: %s", path)  # i18n-allow: 内部运维日志
+        if is_terminal_path(path):
+            logger.debug("watcher 跳过终态目录(_external/_quarantine): %s", path)  # i18n-allow: 内部运维日志
             return True
         if is_self_write(path):
             clear_self_write(path)
