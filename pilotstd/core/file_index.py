@@ -323,6 +323,12 @@ class FileIndexRepository:
     def find_by_hash(self, file_hash: str):
         return self._query.find_by_hash(file_hash)
 
+    def find_live_by_hash(self, file_hash: str):
+        """按 hash 找仍有效的登记（死账标 missing；Q5/0.274.9）。"""
+        from .registration_validity import find_live_by_hash
+
+        return find_live_by_hash(self._db, file_hash)
+
     def count(self) -> int:
         return self._query.count()
 

@@ -87,7 +87,7 @@ class FileScanner:
             # 第2层：跨扫描持久化索引（仅校验完成后启用）
             if self._file_index is not None:
                 if self._file_index.is_validation_complete:
-                    existing = self._file_index.find_by_hash(file_hash)
+                    existing = self._file_index.find_live_by_hash(file_hash)
                     if existing is not None:
                         self._dup_count += 1
                         self.log.debug(f"内容重复(已归档): {entry.path} -> {existing.get('file_path', '?')}")
