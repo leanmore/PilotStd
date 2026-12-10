@@ -198,7 +198,9 @@ class TestFindInFileIndex(unittest.TestCase):
 
     def test_queries_with_code_and_number(self):
         db = MagicMock()
-        db.fetchall.return_value = [{"id": 1, "logical_code": "GB/T", "number": 1}]
+        db.fetchall.return_value = [
+            {"id": 1, "logical_code": "GB/T", "number": 1, "file_path": __file__}
+        ]
         matcher = AnnouncementMatcher(db)
 
         result = matcher._find_in_file_index("GB/T", 1)
@@ -327,7 +329,9 @@ class TestProcessItem(unittest.TestCase):
 
     def test_matched_adds_log_and_cache(self):
         """匹配到 file_index：写日志和缓存。"""
-        self.db.fetchall.return_value = [{"logical_code": "GB/T", "number": 1, "year": 2020, "std_name": "标准化导则"}]
+        self.db.fetchall.return_value = [
+            {"logical_code": "GB/T", "number": 1, "year": 2020, "std_name": "标准化导则", "file_path": __file__}
+        ]
         log_rows = []
         cache_rows = []
         result = {"matched": 0, "updated": 0, "details": []}
@@ -353,7 +357,9 @@ class TestProcessItem(unittest.TestCase):
         """std_code 未匹配时，用 replaces_code 重试。"""
         self.db.fetchall.side_effect = [
             [],  # 第一次：std_code 无匹配
-            [{"logical_code": "GB/T", "number": 1, "year": 2009, "std_name": "旧版"}],  # replaces_code 匹配
+            [  # replaces_code 匹配
+                {"logical_code": "GB/T", "number": 1, "year": 2009, "std_name": "旧版", "file_path": __file__}
+            ],
         ]
         log_rows = []
         cache_rows = []
@@ -543,7 +549,7 @@ class TestMatchAndUpdate(unittest.TestCase):
             fi_sql += " VALUES (?, ?, ?, ?, ?, ?)"
             db.execute(
                 fi_sql,
-                ("GBT", 1, 2020, "", "标准化工作导则", "/path/to/file.pdf"),  # parse_std_number 返回 code="GBT"
+                ("GBT", 1, 2020, "", "标准化工作导则", __file__),  # parse_std_number 返回 code="GBT"
             )
             matcher = AnnouncementMatcher(db)
             items = [
@@ -581,7 +587,7 @@ class TestMatchAndUpdate(unittest.TestCase):
             fi_sql += " VALUES (?, ?, ?, ?, ?, ?)"
             db.execute(
                 fi_sql,
-                ("GBT", 1, 2020, "", "标准化导则", "/path/to/file.pdf"),
+                ("GBT", 1, 2020, "", "标准化导则", __file__),
             )
             matcher = AnnouncementMatcher(db)
             items = [

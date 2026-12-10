@@ -180,11 +180,11 @@ class TestFindInFileIndex:
         mock_parser.parse.return_value = MagicMock(
             logical_code="GB/T", number="12345", year="2020"
         )
-        mock_db.execute.return_value.fetchone.return_value = {"file_path": "/path/to/file.pdf"}
+        mock_db.fetchall.return_value = [{"file_path": __file__}]
         with patch("pilotstd.tasks.favorite_download.StandardParser", return_value=mock_parser):
             with patch("pilotstd.tasks.favorite_download.build_code_mapping", return_value={}):
                 result = _find_in_file_index("GB/T 12345-2020", mock_db)
-                assert result == "/path/to/file.pdf"
+                assert result == __file__
 
     def test_not_found_returns_none(self, monkeypatch):
         mock_db = MagicMock()

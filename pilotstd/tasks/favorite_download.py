@@ -11,6 +11,7 @@ from pilotstd.core.db._constants import DatabaseError
 from pilotstd.core.db.database import Database
 from pilotstd.core.name_resolution import fetch_resolved_name
 from pilotstd.core.notification.context import NotificationContext
+from pilotstd.core.registration_validity import TABLE_FILE_INDEX, classify_registration
 from pilotstd.download.engine import ADOPTED_SKIP_MESSAGE
 from pilotstd.organizer.industry_lookup import build_code_mapping
 from pilotstd.scan.parser import StandardParser
@@ -103,15 +104,17 @@ def _find_in_file_index(standard_number: str, db: Database) -> Optional[str]:
         return None
     if not parsed:
         return None
-    cursor = db.execute(
-        "SELECT file_path FROM file_index"
+    rows = db.fetchall(
+        "SELECT * FROM file_index"
         " WHERE logical_code = ? AND number = ? AND year = ?"
-        " ORDER BY scanned_at DESC LIMIT 1",
+        " ORDER BY scanned_at DESC",
         (parsed.logical_code, parsed.number, parsed.year),
     )
-    row = cursor.fetchone()
-    if row:
-        return cast("str | None", row["file_path"])
+    for row in rows:
+        # 死账不当作“已下载”；路径存在但挂 missing 的旧账复活，避免重复下载/双份
+        decision = classify_registration(db, TABLE_FILE_INDEX, dict(row))
+        if decision.blocks:
+            return cast("str | None", row["file_path"])
     return None
 
 

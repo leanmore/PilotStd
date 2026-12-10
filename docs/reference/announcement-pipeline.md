@@ -310,3 +310,10 @@ GB/DB/HB 公告头完整；详情记录缺口为 DB 9月第8号 18 条、HB 9月
 
 **守护**：`tests/test_resource_leaks.py` 里有两个用例分别验证
 「自建关闭」与「注入不关闭」。
+
+## 公告“已有文件”判活（0.274.9 / Q5，2026-12-10）
+
+- `AnnouncementMatcher._find_in_file_index` 命中后先走 `classify_registration` 三分判活：
+  路径存在+active=已有；路径存在+missing=复活仍算已有；路径不存在=标 missing、不算已有。
+- 死账不再把公告标成 `matched`，否则公告永远不补文件；`find_by_hash` 只保留给移动修复，
+  公告判重不使用。
