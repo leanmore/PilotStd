@@ -1896,8 +1896,12 @@ location /pilotstd/ {
   `relocatable + skipped_by_rule + undecidable + conflict + dup_at_target = 库根直接文件数`；
   apply 后库根 = 原数 − relocatable。目标目录必须来自 `get_folder_name()` 且已存在，不新建；
   同名不同内容 conflict、同 sha256 dup_at_target、无法解析/无登记 undecidable，均不移动。
+  生产预检（2026-12-11，1,366）：**466 / 13 / 887**；apply 移 466，库根 900。
+  887 中 **40 条是图号误判 `parse_misclass`**（如 `45000CV-DP01-0002` 被解析成 DP0/DW0 假标准号），
+  留原地、单列清单；本批**不修解析器**，只登记 ISSUE_LEDGER。
 - **归位事务边界**：`root_relocation_intents` 先写 pending → 移动 → 同事务改
   `file_index`+`standards.local_path` 或 `doc_index` → done；失败/崩按意图回退。
-  系统**不做**跨文件系统自动迁移、不覆盖目标、不移动 undecidable 的 847 个。
+  系统**不做**跨文件系统自动迁移、不覆盖目标、不移动 undecidable 的 887 个
+  （847 解析失败 + 40 图号误判）。
 - **对账元数据**：对账/回填/文件列表统一按 `path_rules` 排除 @eaDir、.@__thumb、#recycle、
   @Recycle、_quarantine、_external；`disk_orphan_unregistered` 只统计真实业务文件。

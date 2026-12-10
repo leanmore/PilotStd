@@ -274,9 +274,11 @@
 > `find_by_hash` 保留给移动修复；`filter_live_rows`/`is_live_registration` 覆盖只读批量场景。
 > 测试：B1 4 例、B2 4 例、B3/C 5 例；B1~B3 31 例原反例不回归。
 
-> **D 收口（2026-12-10，PR5，未发版）**：`root_relocation` op + schema 90 意图表；
-> dry-run 五类互斥公式 `relocatable + skipped_by_rule + undecidable + conflict + dup_at_target = 库根文件数`；
-> apply 后库根 = 原数 − relocatable。apply 属生产写，**等用户窗口**；生产 dry-run 实测后回填本节。
+> **D 收口（2026-12-11，PR5 + 修正）**：`root_relocation` op + schema 90 意图表；
+> dry-run 五类互斥公式 `relocatable + skipped_by_rule + undecidable + conflict + dup_at_target = 1,366`；
+> 生产预检 **466 / 13 / 887**（887 = 847 解析失败 + **40 图号误判 parse_misclass**），
+> apply 移 466、库根 900。40 个图号（`^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}`）留原地、单列清单；
+> 本批不修解析器，登记 ISSUE_LEDGER。apply 属生产写，**等用户窗口**；apply 前随机抽 20 个给用户核名/目标目录。
 
 ---
 

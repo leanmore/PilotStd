@@ -18,6 +18,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,11 @@ from pilotstd.core.config import ConfigManager, get_library_root
 from pilotstd.core.file_utils import hash_file_content
 from pilotstd.core.path_rules import is_skipped_path
 from pilotstd.core.time_utils import iso_now
+from pilotstd.manager.organize.mirror_helpers import (
+    REASON_EXCLUDE_PATTERN,
+    rule_for,
+    rules_snapshot,
+)
 from pilotstd.organizer.industry_lookup import build_code_mapping, get_folder_name
 from pilotstd.scan.parser import StandardParser
 
@@ -38,6 +44,10 @@ AUDIT_ACTION = "ROOT_RELOCATION_APPLY"
 AUDIT_RESOURCE = f"POST /api/maintenance/ops/{OP_ID}/apply"
 DEFAULT_TIMEOUT_SECONDS = 1800
 MAX_PUBLIC_ITEMS = 500
+
+# 工程图号：45000CV-DP01-0002 / 45000CV-DW01-0001
+# 解析器会把 DP01/DW01 当标准号（DP0/DW0），属于误判，不是可归位标准。
+_DRAWING_NUMBER_RE = re.compile(r"^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}")
 
 STATE_DONE = "done"
 STATE_MOVED = "moved"
@@ -90,11 +100,13 @@ def build_plan(conn: Any, *, root: str | None = None) -> dict[str, Any]:
     """只读生成归位计划；不移动文件、不写库。"""
     base = Path(root or _library_root())
     parser = StandardParser(build_code_mapping())
+    rules = rules_snapshot(ConfigManager())
     file_rows, doc_rows, std_rows = _registered_rows(conn)
     counts = _classify_counts()
     items: list[dict[str, Any]] = []
+    parse_misclass = 0
     if not base.is_dir():
-        return {"items": [], "counts": counts, "root": str(base)}
+        return {"items": [], "counts": counts, "root": str(base), "parse_misclass": 0}
     for entry in sorted(base.iterdir(), key=lambda p: p.name.lower()):
         # 只处理根直接文件；目录/符号链接不进入归位计划
         if not entry.is_file() or entry.is_symlink():
@@ -105,18 +117,28 @@ def build_plan(conn: Any, *, root: str | None = None) -> dict[str, Any]:
         if _is_hidden_or_temp(entry.name):
             counts["skipped_by_rule"] += 1
             continue
+        # 排除词（如“征求意见稿”）优先于解析：13 个资料，不进入标准/资料目录
+        if rule_for("", entry.name, rules) == REASON_EXCLUDE_PATTERN:
+            counts["skipped_by_rule"] += 1
+            continue
+        # 图号误判：解析器会产 DP0/DW0 假标准号；留原地，单列 parse_misclass
+        if _DRAWING_NUMBER_RE.match(entry.name):
+            parse_misclass += 1
+            counts["undecidable"] += 1
+            items.append(_item(entry, "", "", "", 0, state="undecidable", reason="parse_misclass"))
+            continue
         size = entry.stat().st_size
         digest = _sha256(str(entry))
         parsed = parser.parse(entry.name)
         if parsed is None:
             counts["undecidable"] += 1
-            items.append(_item(entry, "", "", digest, size, state="undecidable"))
+            items.append(_item(entry, "", "", digest, size, state="undecidable", reason="parse_failed"))
             continue
         folder = get_folder_name(parsed.logical_code)
         target_dir = base / folder
         if not target_dir.is_dir():
             counts["skipped_by_rule"] += 1
-            items.append(_item(entry, "", folder, digest, size, state="skipped_by_rule"))
+            items.append(_item(entry, "", folder, digest, size, state="skipped_by_rule", reason="target_dir_missing"))
             continue
         target = target_dir / entry.name
         if target.exists():
@@ -131,13 +153,18 @@ def build_plan(conn: Any, *, root: str | None = None) -> dict[str, Any]:
         ledger = _pick_ledger(source, file_rows, doc_rows, std_rows)
         if ledger is None:
             counts["undecidable"] += 1
-            items.append(_item(entry, str(target), folder, digest, size, state="undecidable"))
+            items.append(_item(entry, str(target), folder, digest, size, state="undecidable", reason="no_ledger"))
             continue
         item = _item(entry, str(target), folder, digest, size, state="relocatable")
         item.update(ledger)
         counts["relocatable"] += 1
         items.append(item)
-    return {"items": items, "counts": counts, "root": str(base)}
+    return {
+        "items": items,
+        "counts": counts,
+        "root": str(base),
+        "parse_misclass": parse_misclass,
+    }
 
 
 def _is_hidden_or_temp(name: str) -> bool:
@@ -145,7 +172,16 @@ def _is_hidden_or_temp(name: str) -> bool:
     return name.startswith(".") or name.endswith((".tmp", ".partial"))
 
 
-def _item(entry: Path, target: str, folder: str, digest: str, size: int, *, state: str) -> dict[str, Any]:
+def _item(
+    entry: Path,
+    target: str,
+    folder: str,
+    digest: str,
+    size: int,
+    *,
+    state: str,
+    reason: str = "",
+) -> dict[str, Any]:
     # 计划项只含审计/执行需要的字段，不含 parser 对象（不可 JSON 序列化）
     return {
         "source": str(entry),
@@ -154,6 +190,7 @@ def _item(entry: Path, target: str, folder: str, digest: str, size: int, *, stat
         "sha256": digest,
         "size": size,
         "state": state,
+        "reason": reason,
     }
 
 
@@ -192,11 +229,18 @@ def canonical_plan_hash(plan: dict[str, Any]) -> str:
 def public_plan_view(plan: dict[str, Any]) -> dict[str, Any]:
     # 公开视图截断 500 条；完整清单由 plan_token 绑定，前端/人工可按计数判断
     items = plan.get("items", [])
+    reasons: dict[str, int] = {}
+    for item in items:
+        if item.get("state") == "undecidable":
+            key = str(item.get("reason") or "unknown")
+            reasons[key] = reasons.get(key, 0) + 1
     return {
         "op_id": OP_ID,
         "plan_hash": canonical_plan_hash(plan),
         "counts": dict(plan.get("counts", {})),
         "root": plan.get("root", ""),
+        "parse_misclass": int(plan.get("parse_misclass", 0) or 0),
+        "undecidable_reasons": reasons,
         "items": items[:MAX_PUBLIC_ITEMS],
         "items_truncated": len(items) > MAX_PUBLIC_ITEMS,
     }
