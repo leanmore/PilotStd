@@ -1,4 +1,17 @@
 # CHANGELOG
+## v0.274.9 (2026-12-10)
+
+### Added
+- Q5 引用可信：`registration_validity` 三分判活（存在+active=重复；存在+missing=复活仍重复；
+  不存在=死账标 missing、不算重复），覆盖扫描/镜像/公告/收藏/待确认/修复/baseline。
+- `root_relocation` 维护 op + schema 90 `root_relocation_intents`：dry-run 五类互斥，
+  apply 同步两本账、逐条意图补偿、按 plan_hash 回滚；生产 apply 等用户窗口。
+- 对账只读预览 `GET /api/monitor/data-reconcile/preview`；`path_rules` 统一排除 @eaDir/
+  .@__thumb/#recycle 等 NAS 元数据，`disk_orphan_unregistered` 归零。
+
+### Fixed
+- 死账不再挡住同内容入库/公告“已有文件”/收藏“已下载”/待确认“本地已有”。
+
 ## v0.274.8 (2026-12-10)
 
 ### Fixed

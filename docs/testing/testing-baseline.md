@@ -15,6 +15,13 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-10 增量（账本可信度 0.274.9）**：新增 **4 个测试文件 / 16 例**——
+> `tests/test_q5_registration_validity.py`（4 例：三分判活、死账不挡入库、missing 复活、跨账回退）、
+> `tests/test_q5_b2_announce_favorite.py`（4 例：公告死账/复活、收藏死账/有效）、
+> `tests/test_q5_b3_monitor_metadata.py`（5 例：元数据排除、pending/修复/索引死账、预览路由）、
+> `tests/test_q5_root_relocation.py`（3 例：双账归位+回滚、五类判定、moved 崩恢复）；
+> 既有增补：B1 167 passed、B2 77 passed、B3 38 passed、D 55 passed。
+
 > **2026-12-09 增量（半套机制 B5，v0.274.7）**：新增 **3 个测试文件 / 5 例**——
 > `tests/test_half_mechanism_b5_download.py`（2 例：清理保留下载失败行、`download_attempts` 尝试台账）、
 > `tests/test_half_mechanism_b5_release.py`（2 例：`RELEASE_UPDATE`、`UPDATE_FAILED` 审计）、

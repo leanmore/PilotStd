@@ -266,6 +266,18 @@
 > A 批不改业务代码；B 批统一按“三分判活”修：路径存在+active→重复；路径存在+missing→复活仍算重复；路径不存在→死账标 missing、不算重复。
 > 禁止只修 `find_by_hash`：`find_live_by_hash` 用于判重，`find_by_hash` 保留给移动修复，移动修复后仍须核实/落 missing。
 
+> **B1~B3 收口（2026-12-10，PR2~PR4，未发版）**：8 个不可信点已全部改走
+> `registration_validity` 三分判活；扫描/镜像/公告/收藏/待确认/修复/baseline 均有死账反例。
+> - PR2（#184）：扫描/镜像 `find_live_by_hash` / `find_live_duplicate`；
+> - PR3（#185）：公告 matcher、收藏 `_find_in_file_index`；
+> - PR4（#186）：pending `in_local_index`、data_repair 候选、baseline 已登记集合 + C 元数据排除。
+> `find_by_hash` 保留给移动修复；`filter_live_rows`/`is_live_registration` 覆盖只读批量场景。
+> 测试：B1 4 例、B2 4 例、B3/C 5 例；B1~B3 31 例原反例不回归。
+
+> **D 收口（2026-12-10，PR5，未发版）**：`root_relocation` op + schema 90 意图表；
+> dry-run 五类互斥公式 `relocatable + skipped_by_rule + undecidable + conflict + dup_at_target = 库根文件数`；
+> apply 后库根 = 原数 − relocatable。apply 属生产写，**等用户窗口**；生产 dry-run 实测后回填本节。
+
 ---
 
 ## 状态汇总与导航（2026-10-16 拆分）
