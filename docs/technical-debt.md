@@ -208,6 +208,64 @@
 > 清理保留下载失败行、`download_attempts` 尝试台账；`RELEASE_UPDATE`/`UPDATE_FAILED`
 > 审计 + 回滚 runbook。反例测试 4 例红转绿；证据见 ops 摘要 §十。30 格全部闭环。
 
+### Q5 引用可信：30 格全扫（2026-12-10）
+
+> 判据：读 `standards` / `file_index` / `doc_index` 做判断时，是否核实被引用对象仍有效。
+> 检索式按任务包四条 grep 实跑：`FROM` 67 处、hash 5 处、`local_path|file_path` 211 处、状态 49 处。
+> **代码证据**=文件:行号；**运行证据**（2026-12-10 生产只读）：周巡检 `disk_orphan_unregistered=checked 2681 / drift 159`，
+> 3 条样本均 `/standards/@eaDir/...@SynoEAStream`；`/api/files` 库根 1366 文件；`/query` file_index=1130、doc_index=1392；
+> `archive_baseline_backfill` dry-run `disk_files=2522 / already_registered=2522 / extra_files=0`。
+> 30 格中 **8 格不可信**（全部 core），按 B 分三批修：PR2=扫描/归档，PR3=公告/收藏，PR4=监控/修复。
+
+| 链路 | 切面 | 文件:行号 | 依赖哪些字段 | 校验方式（存在性/状态/指纹/无） | 结论 | 修复归属 |
+|---|---|---|---|---|---|---|
+| 公告链 | Web | — | — | — | 不涉及：只展示 `statsData.matched` 聚合数，不读三本账 | —（不修） |
+| 公告链 | Win | `pilotstd/ui/workers/announce.py:53` | `matched` 计数 | 无 | 不涉及：只消费抓取进度计数，不读登记 | —（不修） |
+| 公告链 | core | `pilotstd/announcement/matcher.py:295-317` | `logical_code`/`number`/`year`/`file_path` | 无 | **不可信（缺失，进 B）**：死账被当“已有文件”，公告 `matched=1` | **PR3** |
+| 查询链 | Web | — | — | — | 不涉及：查询端点不读三本账 | —（不修） |
+| 查询链 | Win | — | — | — | 不涉及：结果面板只消费查询结果 `result_kind` | —（不修） |
+| 查询链 | core | `pilotstd/query/health_probe.py:105` | `logical_code`/`number`/`year` | 无（只计数） | 不涉及：只做统计，不对单条判有效 | —（不修） |
+| 下载链 | Web | — | — | — | 不涉及：下载 API 不读三本账 | —（不修） |
+| 下载链 | Win | — | — | — | 不涉及：任务页不读三本账 | —（不修） |
+| 下载链 | core | `pilotstd/download/engine.py:427` | 文件系统路径 | 存在性（`os.path.exists`） | 不涉及：读的是目标文件本身，不是登记 | —（不修） |
+| 归档链 | Web | — | — | — | 不涉及：仅委托 `mgr.archive_standards` | —（不修） |
+| 归档链 | Win | — | — | — | 不涉及：归档 worker 委托 manager | —（不修） |
+| 归档链 | core | `pilotstd/manager/organize/mirror.py:248-253` | `file_hash`/`path`/`status` | doc 侧仅 `status='active'`，无路径存在性 | **不可信（缺失，进 B）**：死账挡住同内容判重/归档 | **PR2** |
+| 通知链 | Web | — | — | — | 不涉及：通知日志不读三本账 | —（不修） |
+| 通知链 | Win | — | — | — | 不涉及：本地 sink 不读三本账 | —（不修） |
+| 通知链 | core | — | — | — | 不涉及：builder 只拼消息，不判登记 | —（不修） |
+| 收藏链 | Web | `web/src/views/FavoritesView.vue:21` | `favorite_downloads.local_path` | 无 | 不涉及：读的是收藏下载行，不读三本账；判定在 core | —（PR3 传导） |
+| 收藏链 | Win | — | — | — | 不适用：Win 无收藏页/API | —（不修） |
+| 收藏链 | core | `pilotstd/tasks/favorite_download.py:89-114,302-310,368-376` | `logical_code`/`number`/`year`/`file_path` | 无 | **不可信（缺失，进 B）**：死账直接标 `done`/复用 | **PR3** |
+| 调度链 | Web | — | — | — | 不涉及：任务历史不读三本账 | —（不修） |
+| 调度链 | Win | — | — | — | 不涉及：任务队列不读三本账 | —（不修） |
+| 调度链 | core | `pilotstd/manager/scheduled_service.py:217-226` | `standards.local_path` | 存在性（`os.path.exists`） | 可信：路径不存在会改指并计数 | —（不修） |
+| 配置链 | Web | — | — | — | 不涉及：配置读写不读三本账 | —（不修） |
+| 配置链 | Win | — | — | — | 不涉及：设置页不读三本账 | —（不修） |
+| 配置链 | core | — | — | — | 不涉及：ConfigManager 不读三本账 | —（不修） |
+| 权限链 | Web | — | — | — | 不涉及：鉴权不读三本账 | —（不修） |
+| 权限链 | Win | — | — | — | 不适用：Win 无登录/角色 | —（不修） |
+| 权限链 | core | — | — | — | 不涉及：审计不读三本账 | —（不修） |
+| 发布链 | Web | — | — | — | 不涉及：更新端点不读三本账 | —（不修） |
+| 发布链 | Win | `pilotstd/ui/workers/update_download.py:70` | 更新包版本/文件名 | 无（审计替换动作） | 不涉及：不读登记 | —（不修） |
+| 发布链 | core | `pilotstd/core/db/migrations.py` | schema 版本 | checksum | 不涉及：不读业务登记 | —（不修） |
+
+**A 批 8 个不可信点（PR 归属）**
+
+| # | 链路/切面 | 文件:行号 | 修复归属 |
+|---|---|---|---|
+| 1 | 扫描/core | `pilotstd/scan/scanner.py:90` | **PR2** |
+| 2 | 扫描/core | `pilotstd/core/_file_index_query.py:187` | **PR2** |
+| 3 | 归档/core | `pilotstd/manager/organize/mirror.py:248,252` | **PR2** |
+| 4 | 公告/core | `pilotstd/announcement/matcher.py:295,302` | **PR3** |
+| 5 | 收藏/core | `pilotstd/tasks/favorite_download.py:89,302,368` | **PR3** |
+| 6 | 监控/待确认-core | `pilotstd/manager/pending_service.py:77` + `pilotstd/monitor/reconcile_checks.py:253` | **PR4** |
+| 7 | 监控/修复-core | `pilotstd/monitor/data_repair_match.py:60` + `pilotstd/monitor/data_repair.py:137,160` | **PR4** |
+| 8 | 归档/基线-core | `pilotstd/monitor/archive_baseline_backfill.py:88,271` | **PR4** |
+
+> A 批不改业务代码；B 批统一按“三分判活”修：路径存在+active→重复；路径存在+missing→复活仍算重复；路径不存在→死账标 missing、不算重复。
+> 禁止只修 `find_by_hash`：`find_live_by_hash` 用于判重，`find_by_hash` 保留给移动修复，移动修复后仍须核实/落 missing。
+
 ---
 
 ## 状态汇总与导航（2026-10-16 拆分）
