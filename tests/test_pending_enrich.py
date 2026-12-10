@@ -12,6 +12,9 @@
    `/api/pending/stats` admin 只读且拒绝普通用户。
 """
 
+import hashlib
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -49,11 +52,17 @@ def _insert_pending(
 
 
 def _insert_index(db, file_path, logical_code, number, year=2020, part=-1):
-    """写一条 file_index 行。"""
+    """写一条 file_index 行；把假路径落成真实临时文件（Q5 判活按路径存在性）。"""
+    real = Path(tempfile.gettempdir()) / "pilotstd_q5_index" / (
+        hashlib.sha1(str(file_path).encode()).hexdigest() + ".pdf"
+    )
+    real.parent.mkdir(parents=True, exist_ok=True)
+    if not real.exists():
+        real.write_bytes(b"x")
     db.execute(
         "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, file_hash) "
         "VALUES (?, ?, ?, ?, ?, ?, '')",
-        (file_path, logical_code, number, year, part, f"name-{logical_code} {number}"),
+        (str(real), logical_code, number, year, part, f"name-{logical_code} {number}"),
     )
 
 

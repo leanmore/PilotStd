@@ -56,9 +56,11 @@ def _code_compatible(left: str, right: str) -> bool:
 
 
 def _load_file_index(conn: Any) -> list[dict[str, Any]]:
-    """加载索引键与名称（`file_index` 规模小，一次载入内存后做 Python 匹配）。"""
+    """加载仍有效的索引键与名称（死账不进候选，避免把 done 修到死路径）。"""
+    from pilotstd.core.registration_validity import TABLE_FILE_INDEX, is_live_registration
+
     rows = conn.execute("SELECT id, file_path, logical_code, number, year, std_name FROM file_index").fetchall()
-    return [dict(row) for row in rows]
+    return [dict(row) for row in rows if is_live_registration(dict(row), TABLE_FILE_INDEX)]
 
 
 # 唯一候选判定：编号必须相等 + 年份已知时必须相等 + 代号同族 + 名称相等或"松散前缀后缀"。

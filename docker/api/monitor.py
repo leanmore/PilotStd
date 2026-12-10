@@ -209,6 +209,13 @@ def get_data_reconcile_report(request: Request, mgr=Depends(get_manager_dep)):
     return load_latest_report(mgr.db)
 
 
+@router.get("/api/monitor/data-reconcile/preview", response_model=DataReconcileReportResponse)
+@require_role("admin")
+def get_data_reconcile_preview(request: Request, mgr=Depends(get_manager_dep)):
+    """只读即时对账：不落报告、不写审计、不执行 fix_safe（C 批生产验收用）。"""
+    return run_reconcile(db=mgr.db, fix_safe=False)
+
+
 @router.post("/api/monitor/data-reconcile/run", response_model=DataReconcileReportResponse)
 @require_role("admin")
 def post_data_reconcile_run(request: Request, mgr=Depends(get_manager_dep)):

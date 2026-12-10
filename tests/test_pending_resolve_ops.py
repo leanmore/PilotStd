@@ -13,6 +13,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -54,10 +56,16 @@ def _insert_index(
     db: Database, *, code: str, number: int, year: int, part: int = -1, name: str = ""
 ) -> None:
     """插入一条 `file_index` 行（part=-1 表示无分部，与生产写入一致）。"""
+    real = Path(tempfile.gettempdir()) / "pilotstd_q5_pending" / (
+        hashlib.sha1(f"{code}|{number}|{year}|{part}".encode()).hexdigest() + ".pdf"
+    )
+    real.parent.mkdir(parents=True, exist_ok=True)
+    if not real.exists():
+        real.write_bytes(b"x")
     db.execute(
         "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name)"
         " VALUES (?, ?, ?, ?, ?, ?)",
-        (f"/standards/{code} {number}-{year}.pdf", code, number, year, part, name),
+        (str(real), code, number, year, part, name),
     )
 
 
