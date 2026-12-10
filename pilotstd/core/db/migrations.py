@@ -278,3 +278,8 @@ from ._migrate_v88_chain_reason_codes import (  # noqa: E402, F401
 from ._migrate_v89_download_attempts import (  # noqa: E402, F401
     _migrate_v89_download_attempts,
 )
+
+# 第九十版：root_relocation_intents 表（账本可信度 D：归位意图/回滚）
+from ._migrate_v90_root_relocation import (  # noqa: E402, F401
+    _migrate_v90_root_relocation_intents,
+)

@@ -28,7 +28,6 @@ SSH/Docker 通道时无法 apply。本模块把"修复"提升为**维护操作�
 
 from __future__ import annotations
 
-import logging
 import secrets
 import threading
 import time
@@ -39,8 +38,6 @@ from pilotstd.core.audit import write_audit
 from pilotstd.core.task_status import observe_task_run
 
 from . import data_repair
-
-logger = logging.getLogger("pilotstd.monitor.maintenance_ops")
 
 # 审计 action（G-051：写端点必须留痕）
 AUDIT_APPLY = "MAINTENANCE_OP_APPLY"
@@ -474,6 +471,10 @@ register_op(_build_validity_dirty_cleanup_op(MaintenanceOp, RISK_MEDIUM))
 from .archive_baseline_backfill import build_op as _b  # noqa: E402
 
 register_op(_b(MaintenanceOp, RISK_MEDIUM))
+
+from .root_relocation import build_op as _root_b  # noqa: E402
+
+register_op(_root_b(MaintenanceOp, RISK_HIGH))
 
 
 __all__ = [
