@@ -38,7 +38,10 @@ def _insert_user(db: Database) -> int:
 
 
 def _insert_index(db: Database, path: Path, *, code="GB/T", number=1234, year=2020, name="测试标准") -> str:
-    """插入一条 file_index 行（真实文件由调用方按需创建）。"""
+    """插入一条 file_index 行；真实文件一并创建（Q5 判活要求路径存在）。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.write_bytes(b"x")
     db.execute(
         "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, status)"
         " VALUES (?, ?, ?, ?, -1, ?, '现行')",

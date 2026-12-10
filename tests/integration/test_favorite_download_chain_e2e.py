@@ -238,6 +238,8 @@ class TestArchiveIndexContract:
             item = parser.parse("GB/T 5613-2026")
             assert item is not None and item.logical_code == "GB/T"
             dst = str(tmp_path / "standards" / "GBT 5613-2026.pdf")
+            Path(dst).parent.mkdir(parents=True, exist_ok=True)
+            Path(dst).write_bytes(b"x")
             FileIndexRepository(db).upsert(
                 file_path=dst,
                 logical_code=item.logical_code,

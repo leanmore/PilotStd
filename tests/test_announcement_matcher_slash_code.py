@@ -4,7 +4,10 @@
 而 `file_index.logical_code` 存的是 `GB/T` ⇒ 含斜杠公告 201,499 条只命中 1 条。
 """
 
+import hashlib
 import json
+import tempfile
+from pathlib import Path
 
 from pilotstd.announcement.matcher import AnnouncementMatcher
 from pilotstd.core.db import Database
@@ -17,10 +20,16 @@ def _db(tmp_path):
 
 
 def _insert_fi(db, path, code, number, year, name="本地标准", part=-1):
+    real = Path(tempfile.gettempdir()) / "pilotstd_q5_slash" / (
+        hashlib.sha1(str(path).encode()).hexdigest() + ".pdf"
+    )
+    real.parent.mkdir(parents=True, exist_ok=True)
+    if not real.exists():
+        real.write_bytes(b"x")
     db.execute(
         "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name,"
         " file_hash, status, scanned_at) VALUES (?,?,?,?,?,?,?,?,?)",
-        (path, code, number, year, part, name, "h" + path, "现行", "2026-01-01"),
+        (str(real), code, number, year, part, name, "h" + str(real), "现行", "2026-01-01"),
     )
 
 

@@ -270,9 +270,9 @@ class NotificationAggregator:
         """立即刷新所有缓冲组（单次持锁排空，避免逐组重复加锁）。"""
         with self._lock:
             drained = [(g, self._buffers.pop(g, [])) for g in list(self._buffers.keys())]
-            for t in list(self._timers.values()):
-                if t:
-                    t.cancel()
+            for timer in list(self._timers.values()):
+                if timer:
+                    timer.cancel()
             self._timers.clear()
             self._window_start.clear()
         for group, entries in drained:
