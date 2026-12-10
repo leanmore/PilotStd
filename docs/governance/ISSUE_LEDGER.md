@@ -486,3 +486,13 @@ eason='file_missing' 的 232 行；
 - **修法**：`task_queue` 增 `reason_code`/`trigger`（迁移），超时/异常/取消分别打标；清理写审计。
 - **批次**：B3。
 - **状态**：**已修（B3，2026-12-09，schema 88）**：`task_queue.reason_code`（timeout/network/unimplemented）+ `TASK_QUEUE_CLEAR` 审计 + `TASK_HISTORY_CLEANUP` 审计；回归 `tests/test_half_mechanism_b3_scheduler.py`。
+### P2-17（G 项）库根 1,366 个文件待归位（2026-12-10）
+
+- **现象**：	op_level_files=1,366（直接位于 /standards 根的文件），违反“库根=0”巡检指标；
+- **来源**：0.274.8 回填后 dry-run / 每日五数；
+- **范围**：仅顶层文件；不含子目录；待按解析标准号/跳过规则归位，判不了的留原地；
+- **修法**：`root_relocation` 维护 op（schema 90 意图表）；dry-run 五类互斥
+  `relocatable+skipped_by_rule+undecidable+conflict+dup_at_target=1,366`；apply 后根 = 1,366−relocatable。
+- **批次**：D（PR5）。
+- **状态**：**已实现（0.274.9，2026-12-10）**，代码/测试已合并；生产 dry-run 与 apply 待部署/用户窗口，
+  执行前不得宣称 G 完成。

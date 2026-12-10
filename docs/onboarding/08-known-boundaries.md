@@ -1879,3 +1879,25 @@ location /pilotstd/ {
   恢复窗口内写入会丢失。系统**不做**自动数据回滚/双写补偿。
 - **站点失败原因码来自文案分类**：`site_failed` 的 `reason_code` 由错误文案关键词归类，
   不是源站协议码；判不出归 `unknown`，页面显示“未知原因”而不是猜测根因。
+- **NAS 元数据边界（2026-12-10）**：@eaDir、.@__thumb、#recycle 等 NAS 元数据目录不计入库内文件、不登记、不参与对账/回填；归档管道扫描统一排除。
+
+## 账本可信度：登记被引用时必须核实（2026-12-10，schema 90）
+
+- **三分判活**：任何“读登记做判断”的地方，必须先核实路径：
+  1) 路径存在 + active → 重复，跳过；
+  2) 路径存在 + missing → **复活**为 active，仍算重复；
+  3) 路径不存在 → 死账，标 missing，**不算重复**。
+  第 2 类必须复活，否则“新文件入库 + 旧账 missing”会制造两份。
+- **统一入口**：判重只用 `find_live_by_hash` / `find_live_duplicate` / `filter_live_rows`；
+  `find_by_hash` 保留给移动修复（旧路径本来不存在），不得再用于判重。
+- **死账处理**：死账标 `file_status/status='missing'` 并留 `missing_at`；新文件正常入库到新路径。
+  系统**不做**自动删除死账、不把死账路径当“已有文件”。
+- **库根归位（D，schema 90）**：dry-run 五类互斥
+  `relocatable + skipped_by_rule + undecidable + conflict + dup_at_target = 库根直接文件数`；
+  apply 后库根 = 原数 − relocatable。目标目录必须来自 `get_folder_name()` 且已存在，不新建；
+  同名不同内容 conflict、同 sha256 dup_at_target、无法解析/无登记 undecidable，均不移动。
+- **归位事务边界**：`root_relocation_intents` 先写 pending → 移动 → 同事务改
+  `file_index`+`standards.local_path` 或 `doc_index` → done；失败/崩按意图回退。
+  系统**不做**跨文件系统自动迁移、不覆盖目标、不移动 undecidable 的 847 个。
+- **对账元数据**：对账/回填/文件列表统一按 `path_rules` 排除 @eaDir、.@__thumb、#recycle、
+  @Recycle、_quarantine、_external；`disk_orphan_unregistered` 只统计真实业务文件。

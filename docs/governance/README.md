@@ -1,5 +1,10 @@
 # PilotStd 治理文档中心
 
+> **2026-12-10（账本可信度 0.274.9）**：ISSUE_LEDGER P2-17（G 项）更新为“已实现，
+> 生产 apply 等窗口”；Q5 引用可信 8 个不可信点由 PR2~PR4 收口，D 批 `root_relocation`
+> 五类公式与意图事务写入 08。详见 [technical-debt](../technical-debt.md) 与
+> [08 边界](../onboarding/08-known-boundaries.md)。
+>
 > **2026-12-07（#11，未发版）**：G-060 生成的能力矩阵文档同步第 2 个下载出口——`openstd_download`（GB）
 > 之外新增 `cqis_download`（重庆 DB50 地方标准全文 PDF），`DOWNLOAD_OUTLET` 文案由「仅 GB」更正为两出口。
 > 详见 [gates.md](gates.md) v2.79。
