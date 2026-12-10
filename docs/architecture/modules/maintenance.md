@@ -34,14 +34,25 @@
 - `apply_fn(db_path, plan, timeout_seconds, user_id, audit_resource) -> dict`：
   单事务应用 + 同事务域审计，返回 `{applied_rows, audit_log_id}`。
 
-扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前注册四个 op：
+扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前注册六个 op：
 `data_repair`（0.236.0）、`pending_resolve_local`（0.259.0，实现拆到
 `pilotstd/monitor/pending_resolve.py` 守 G-010）、`standard_validity_dirty_cleanup`
-（0.267.0，实现拆到 `pilotstd/monitor/validity_dirty_cleanup.py`）与文件型
+（0.267.0，实现拆到 `pilotstd/monitor/validity_dirty_cleanup.py`）、文件型
 `capability_book_apply`（0.271.0，实现拆到 `pilotstd/monitor/capability_book_apply.py`
-及写层/输入层两个子模块）。**注册时机**：前三个在 `maintenance_ops` 导入期注册；文件型 op
+及写层/输入层两个子模块）、`archive_baseline_backfill`（0.274.8）与
+`root_relocation`（0.274.9，实现拆到 `pilotstd/monitor/root_relocation.py`）。**注册时机**：前三个在 `maintenance_ops` 导入期注册；文件型 op
 只在 **`docker/app.py` 的 lifespan** 调 `capability_book_apply.ensure_registered()` 注册
 （失败只 `logger.error` 继续启动，幂等），因此不启动 lifespan 的测试/工具链看到的仍是原 3 个 op。
+
+## 库根归位 `root_relocation`（0.274.9）
+
+- dry-run 五类互斥：`relocatable / skipped_by_rule / undecidable / conflict / dup_at_target`；
+  `sum == 库根直接文件数`，apply 后库根 = 原数 − relocatable。
+- 只移动根直接文件；目标目录必须来自 `get_folder_name()` 且已存在（不新建）；同名不同内容
+  conflict、同 sha256 dup_at_target、无法解析/无登记 undecidable，均不移动。
+- 事务边界：`root_relocation_intents` 写意图（pending）→ 移动（moved）→ 同事务改
+  `file_index`+`standards.local_path` 或 `doc_index`（ledger_updated）→ done；失败按意图回退，
+  启动前 recover `moved/ledger_updated`。回滚按 plan_hash 倒序。
 框架与各 op 相互独立，新增 op 不改既有 op 行为。
 
 ### 本批 op：data_repair
