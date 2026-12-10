@@ -85,8 +85,17 @@ def _baseline_rels() -> set[str]:
 
 
 def _registered(conn: sqlite3.Connection) -> set[str]:
-    paths = {str(r["file_path"]) for r in conn.execute("SELECT file_path FROM file_index")}
-    paths |= {str(r["path"]) for r in conn.execute("SELECT path FROM doc_index")}
+    # 只算“路径仍存在”的登记；死账不进入已登记集合，避免挡住重新登记
+    from pilotstd.core.registration_validity import (
+        TABLE_DOC_INDEX,
+        TABLE_FILE_INDEX,
+        is_live_registration,
+    )
+
+    file_rows = [dict(r) for r in conn.execute("SELECT * FROM file_index")]
+    doc_rows = [dict(r) for r in conn.execute("SELECT * FROM doc_index")]
+    paths = {str(r["file_path"]) for r in file_rows if is_live_registration(r, TABLE_FILE_INDEX)}
+    paths |= {str(r["path"]) for r in doc_rows if is_live_registration(r, TABLE_DOC_INDEX)}
     return paths
 
 

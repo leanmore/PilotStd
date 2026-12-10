@@ -18,6 +18,8 @@ import os
 from typing import Any, Callable
 
 from pilotstd.core.file_index import _find_missing_rows, _is_mass_delete_anomaly
+from pilotstd.core.path_rules import is_hidden_or_temp, is_skipped_dir
+from pilotstd.core.registration_validity import TABLE_FILE_INDEX, is_live_registration
 from pilotstd.core.std_utils import parse_std_number
 from pilotstd.monitor.db_health import coerce_int
 from pilotstd.monitor.duplicate_checks import collect_duplicate_groups
@@ -250,9 +252,12 @@ def _index_year_parts(db: Any) -> dict[tuple[str, int], list[tuple[int, int]]]:
     只是额外带回行级年份/分部——供待确认核销 op 判「同年/分部/新旧」。
     **不改变组 4 的键空间语义**：`check_announce_missing_file` 仍只看键是否存在。
     """
-    rows = db.fetchall("SELECT logical_code, number, year, part FROM file_index")
+    rows = db.fetchall("SELECT * FROM file_index")
     grouped: dict[tuple[str, int], list[tuple[int, int]]] = {}
     for row in rows:
+        # 死账不进入“本地已有”键空间：否则 pending/公告会误判已存在
+        if not is_live_registration(dict(row), TABLE_FILE_INDEX):
+            continue
         code = _norm_code(str(row.get("logical_code") or ""))
         number = coerce_int(row.get("number"), 0)
         if not code or number <= 0:
@@ -378,10 +383,12 @@ def collect_orphans(db: Any, settings: dict[str, Any]) -> tuple[int, list[dict[s
     orphans: list[dict[str, Any]] = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [
-            name for name in dirnames if name not in _ORPHAN_SKIP_DIRS and not name.startswith(".")
+            name
+            for name in dirnames
+            if not is_skipped_dir(name) and not name.startswith(".")
         ]
         for name in filenames:
-            if name.startswith(".") or name.endswith((".tmp", ".partial")):
+            if is_hidden_or_temp(name):
                 continue
             path = os.path.join(dirpath, name)
             checked += 1

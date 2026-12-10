@@ -241,6 +241,8 @@ def test_announce_group_aligns_with_matcher_semantics(tmp_path) -> None:
             " VALUES (?, 'GBT', 1234, 2020, -1, '测试', '现行')",
             (str(tmp_path / "gbt1234.pdf"),),
         )
+        for name in ("gb4053.pdf", "gbt7607.pdf", "gbt30000.pdf", "gbt1234.pdf"):
+            (tmp_path / name).write_bytes(b"x")
         for number, superseded in (
             ("GB 4053.3-2025", ""),
             ("GB/T 7607-2026", ""),

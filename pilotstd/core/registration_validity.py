@@ -98,6 +98,15 @@ def _revive(db: Any, table: str, row: dict[str, Any]) -> None:
     )
 
 
+def is_live_registration(row: dict[str, Any], table: str) -> bool:
+    """纯判活（不写库）：路径存在且状态非 missing。
+
+    用于只读展示/对账/修复计划：路径存在但挂 missing 视为“有效待复活”，仍算已有。
+    """
+    path = _path_of(row, table)
+    return bool(path) and os.path.exists(path)
+
+
 def classify_registration(db: Any, table: str, row: dict[str, Any]) -> RegistrationDecision:
     """按三分语义核实一条登记，并在需要时落 missing/复活。
 

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from pilotstd.core.audit import get_current_user_id, write_audit
 from pilotstd.core.path_guard import get_allowed_roots, validate_path_in_root
+from pilotstd.core.path_rules import is_skipped_dir
 
 from ..auth import require_role
 from ..manager import get_manager_dep
@@ -60,7 +61,7 @@ def list_files(path: str = "/standards", mgr=Depends(get_manager_dep)):
     try:
         # 遍历目录，跳过系统目录@
         for entry in os.scandir(safe_path):
-            if entry.name.startswith("@eaDir"):
+            if is_skipped_dir(entry.name):
                 continue
             is_dir = entry.is_dir()
             stat = entry.stat()
