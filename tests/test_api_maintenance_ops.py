@@ -399,6 +399,12 @@ def test_q5_copy_db_http_apply20_rollback20_replace_rename(
         " VALUES (?, 'GB/T', 50517, 2010, -1, 'x', 'h', '现行', '2026-12-11', '50517', 'active')",
         (str(old),),
     )
+    app_db.execute(
+        "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name,"
+        " file_hash, status, scanned_at, raw_number, file_status)"
+        " VALUES (?, 'GB/T', 50517, 2010, -1, 'x', 'hnew', '现行', '2026-12-11', '50517', 'active')",
+        (str(root / old.name),),
+    )
     tdir = root / "T 未知行业(T)"
     tdir.mkdir()
     (tdir / "TCCSAS 042-2023.pdf").write_bytes(b"t")
@@ -448,3 +454,6 @@ def test_q5_copy_db_http_apply20_rollback20_replace_rename(
     assert c_apply.json()["applied_rows"] == 2
     assert (root / "T 团体标准" / "TCCSAS 042-2023.pdf").exists()
     assert (root / "GB 国家标准" / old.name).read_bytes() == b"new"
+    assert app_db.fetchone(
+        "SELECT COUNT(*) AS c FROM file_index WHERE file_path=?", (str(root / old.name),)
+    )["c"] == 0

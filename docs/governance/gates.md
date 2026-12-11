@@ -1158,3 +1158,8 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 与 `tests/test_ci_workflow_contract.py` 第 9 节（onefile 发布 + onedir 仅调试 artifact）。
 > 2026-12-03：G-050 基线 _meta 口径拆分同步（	riaged_allowlist 139→140，随 debug 档 +1），与五档计数自洽。
 > 2026-12-03：`scripts/verify_win_bundle.py` 启动强制 stdout/stderr UTF-8（GitHub Windows runner cp1252 下打印中文 `[VERIFY]` 标签会 UnicodeEncodeError，导致 exe job 红）；CI exe job 增加 `PYTHONIOENCODING=utf-8`。
+
+## 0.274.14 运维脚本登记（2026-12-12）
+
+- `scripts/ops/repair_27414.py`：0.274.14 生产 repair 的 runbook 单命令入口；默认 dry-run，
+  `--apply` 才写库；不新增门禁规则，仅登记 scripts→gates 联动。

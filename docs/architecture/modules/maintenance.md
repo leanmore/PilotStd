@@ -479,3 +479,9 @@ DB op 契约不变）。
 - dry-run：只读扫库，输出 standard/doc/manual 三类计数、已登记/回收站跳过数、计划项（含 path/sha256/size）；
 - apply：框架自动备份 + plan_token + 审计；只 INSERT 缺失登记，幂等；不改文件、不碰 .recycle；
 - 回滚：数据库自动备份恢复即可；op 自身不动文件。
+
+## 一致性账本修复 `root_consistency_repair`（0.274.14）
+
+一次性修复 P2-22：删除 3 条根 `file_index` 行；2 条新 hash standards 指向目标；
+2 条旧 content standards 退役（NULL+pending）；1 条 standards 更新新 hash/size/path。
+dry-run/apply 幂等，走通用 ops 路由。

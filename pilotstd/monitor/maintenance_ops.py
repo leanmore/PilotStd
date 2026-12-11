@@ -482,12 +482,14 @@ from .root_consistency import build_op as _consistency_b  # noqa: E402
 
 register_op(_consistency_b(MaintenanceOp, RISK_HIGH))
 
+from .root_consistency_repair import build_op as _repair_b  # noqa: E402
+
+register_op(_repair_b(MaintenanceOp, RISK_HIGH))
+
 
 __all__ = [
     "AUDIT_APPLY",
     "AUDIT_APPLY_FAILED",
-    "DATA_REPAIR_OP",
-    "MAX_PLAN_TOKENS",
     "PENDING_RESOLVE_LOCAL_OP",
     "PLAN_TOKEN_TTL_SECONDS",
     "RISK_HIGH",

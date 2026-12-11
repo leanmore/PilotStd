@@ -1,4 +1,11 @@
 # CHANGELOG
+## v0.274.14 (2026-12-12)
+
+### Fixed
+- `root_consistency` replace 同步两本账：删除根 `file_index` 行、目标行更新为新 hash；
+  旧 `standards` 行退役（`local_path=NULL` + `pending`），新 hash 行指向目标。
+- 新增一次性 `root_consistency_repair` op：只修本次 3 条 file_index + 5 条 standards，幂等。
+
 ## v0.274.13 (2026-12-11)
 
 ### Added
