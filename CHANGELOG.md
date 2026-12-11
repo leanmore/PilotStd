@@ -1,4 +1,13 @@
 # CHANGELOG
+## v0.274.11 (2026-12-11)
+
+### Added
+- `root_relocation_rollback`：单条 `intent_id` / 整批 `plan_hash` / dry-run 三粒度回滚；
+  文件移回、两本账复原、`ROOT_RELOCATION_ROLLBACK` 审计；重复回滚幂等返回
+  `already_rolled_back`。
+- 新增两个 admin 路由：`POST /api/maintenance/root-relocation/rollback/dry-run` 与 `/apply`
+  （plan_token + confirm）。
+
 ## v0.274.10 (2026-12-11)
 
 ### Fixed

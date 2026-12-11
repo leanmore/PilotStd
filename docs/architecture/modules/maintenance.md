@@ -53,6 +53,14 @@
 - 事务边界：`root_relocation_intents` 写意图（pending）→ 移动（moved）→ 同事务改
   `file_index`+`standards.local_path` 或 `doc_index`（ledger_updated）→ done；失败按意图回退，
   启动前 recover `moved/ledger_updated`。回滚按 plan_hash 倒序。
+
+## 归位回滚 `root_relocation_rollback`（0.274.11）
+
+- `POST /api/maintenance/root-relocation/rollback/dry-run`：`intent_id` 单条或 `plan_hash` 整批，
+  只列“文件从哪到哪、账怎么改”，签发一次性令牌。
+- `POST .../rollback/apply`：`plan_token`+`confirm`；文件 target→source、校验 sha256、
+  同事务复原两本账、写 `ROOT_RELOCATION_ROLLBACK` 审计。
+- 幂等：第二次同条返回 `already_rolled_back`；整批按 id 倒序，失败即停，已回滚条目保留。
 框架与各 op 相互独立，新增 op 不改既有 op 行为。
 
 ### 本批 op：data_repair

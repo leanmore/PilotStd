@@ -1907,3 +1907,13 @@ location /pilotstd/ {
   （847 解析失败 + 40 图号误判）。
 - **对账元数据**：对账/回填/文件列表统一按 `path_rules` 排除 @eaDir、.@__thumb、#recycle、
   @Recycle、_quarantine、_external；`disk_orphan_unregistered` 只统计真实业务文件。
+
+## 归位回滚（0.274.11）
+
+- 入口：`POST /api/maintenance/root-relocation/rollback/dry-run`（单条 `intent_id` 或整批 `plan_hash`）
+  → `POST .../rollback/apply`（`plan_token` + `confirm=true`）。
+- 单条/整批/幂等：第二次回滚同一条返回 `already_rolled_back`，不重复移动/改账。
+- 回滚动作：文件 target→source、校验 sha256、同事务复原 `file_index.file_path`+
+  `standards.local_path`（或 `doc_index.path`），写 `ROOT_RELOCATION_ROLLBACK` 审计。
+- 整批按 intent id 倒序；中途失败即停，已回滚条目保持 `rolled_back`，可再次执行。
+- 系统**不做**跨卷回滚/覆盖：source 已存在且内容不同时拒绝并报错。
