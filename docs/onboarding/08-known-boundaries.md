@@ -1900,13 +1900,16 @@ location /pilotstd/ {
   按规则 4 这 3 条 conflict 不覆盖、留原处，apply 移 **463**，库根 **903**。
   3 条冲突单独立项“正本替换”（ISSUE_LEDGER P2-19），**不属于归位 apply**。
   887 中 **40 条是图号误判 `parse_misclass`**（如 `45000CV-DP01-0002` 被解析成 DP0/DW0 假标准号），
-  留原地、单列清单；本批**不修解析器**，只登记 ISSUE_LEDGER。
+  留原地、单列清单；0.274.13 已修解析器。
+- **库根 903 是已知状态，不是故障**：13 条排除词 + 887 条 undecidable（847 解析失败 +
+  40 图号）+ 3 条 conflict；不得为了“根=0”硬塞目录。
 - **归位事务边界**：`root_relocation_intents` 先写 pending → 移动 → 同事务改
   `file_index`+`standards.local_path` 或 `doc_index` → done；失败/崩按意图回退。
   系统**不做**跨文件系统自动迁移、不覆盖目标、不移动 undecidable 的 887 个
   （847 解析失败 + 40 图号误判）。
 - **对账元数据**：对账/回填/文件列表统一按 `path_rules` 排除 @eaDir、.@__thumb、#recycle、
   @Recycle、_quarantine、_external；`disk_orphan_unregistered` 只统计真实业务文件。
+- **判重口径**：重复按内容 sha256 判，不按标准号；同号不同名兄弟（P2-21，32 个）不得当重复合并。
 
 ## 归位回滚（0.274.11）
 

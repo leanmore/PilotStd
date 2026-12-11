@@ -283,3 +283,8 @@ from ._migrate_v89_download_attempts import (  # noqa: E402, F401
 from ._migrate_v90_root_relocation import (  # noqa: E402, F401
     _migrate_v90_root_relocation_intents,
 )
+
+# 第九十一版：root_consistency_intents 表（P2-19 replace / P2-20 rename）
+from ._migrate_v91_root_consistency import (  # noqa: E402, F401
+    _migrate_v91_root_consistency_intents,
+)

@@ -15,6 +15,11 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-11 增量（一致性收口 0.274.13）**：新增 **3 个测试文件 / 5 例**——
+> `test_q5_drawing_number_parser.py`（40 图号+正常标准+T 映射）、
+> `test_q5_root_consistency.py`（replace+rename apply/rollback）、
+> `test_api_maintenance_ops.py` 副本库 HTTP 端到端 apply20/rollback20/replace1/rename1。
+
 > **2026-12-11 增量（归位回滚 0.274.11）**：新增 **1 个测试文件 / 3 例**——
 > `tests/test_q5_root_rollback.py`（单条回滚两本账、整批 20 条回滚、重复回滚幂等）。
 

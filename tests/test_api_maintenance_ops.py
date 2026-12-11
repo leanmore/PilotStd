@@ -371,3 +371,80 @@ def test_dry_run_and_apply_land_in_task_history(client: TestClient, app_db: Data
     apply_runs = task_history.get_task_runs("maintenance_op_apply")["items"]
     assert dry_runs and dry_runs[0]["status"] == "success" and dry_runs[0]["trigger"] == "manual"
     assert apply_runs and apply_runs[0]["status"] == "success" and apply_runs[0]["trigger"] == "manual"
+
+def test_q5_copy_db_http_apply20_rollback20_replace_rename(
+    client: TestClient, app_db: Database, tmp_path: Path, monkeypatch
+) -> None:
+    """副本库 HTTP 端到端：apply20 → rollback20 → replace1 → rename1（0.274.13）。"""
+    from pilotstd.monitor import root_consistency, root_relocation
+
+    root = tmp_path / "standards"
+    target_dir = root / "GB 国家标准"
+    target_dir.mkdir(parents=True)
+    for i in range(20):
+        src = root / f"GBT {i + 1}-2020 测试.pdf"
+        src.write_bytes(f"c{i}".encode())
+        app_db.execute(
+            "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name,"
+            " file_hash, status, scanned_at, raw_number, file_status)"
+            " VALUES (?, 'GB/T', ?, 2020, -1, 'x', ?, '现行', '2026-12-11', ?, 'active')",
+            (str(src), i + 1, f"h{i}", str(i + 1)),
+        )
+    old = target_dir / "GB 50517-2010 石油化工金属管道工程施工质量验收规范.pdf"
+    old.write_bytes(b"old")
+    (root / old.name).write_bytes(b"new")
+    app_db.execute(
+        "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name,"
+        " file_hash, status, scanned_at, raw_number, file_status)"
+        " VALUES (?, 'GB/T', 50517, 2010, -1, 'x', 'h', '现行', '2026-12-11', '50517', 'active')",
+        (str(old),),
+    )
+    tdir = root / "T 未知行业(T)"
+    tdir.mkdir()
+    (tdir / "TCCSAS 042-2023.pdf").write_bytes(b"t")
+    app_db.execute(
+        "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name,"
+        " file_hash, status, scanned_at, raw_number, file_status)"
+        " VALUES (?, 'T', 1, 2023, -1, 'x', 't', '现行', '2026-12-11', '1', 'active')",
+        (str(tdir / "TCCSAS 042-2023.pdf"),),
+    )
+    monkeypatch.setattr(root_relocation, "_library_root", lambda: str(root))
+    monkeypatch.setattr(root_consistency, "_root", lambda: root)
+    _login(client)
+    _csrf(client)
+
+    dry = client.post("/api/maintenance/ops/root_relocation/dry-run", json={})
+    assert dry.status_code == 200, dry.text
+    plan = dry.json()
+    assert plan["counts"]["relocatable"] == 20
+    applied = client.post(
+        "/api/maintenance/ops/root_relocation/apply",
+        json={"plan_token": plan["plan_token"], "confirm": True},
+    )
+    assert applied.status_code == 200, applied.text
+    assert applied.json()["applied_rows"] == 20
+
+    rb_dry = client.post(
+        "/api/maintenance/root-relocation/rollback/dry-run",
+        json={"plan_hash": plan["plan_hash"]},
+    )
+    assert rb_dry.status_code == 200, rb_dry.text
+    rb = client.post(
+        "/api/maintenance/root-relocation/rollback/apply",
+        json={"plan_token": rb_dry.json()["plan_token"], "confirm": True},
+    )
+    assert rb.status_code == 200, rb.text
+    assert rb.json()["applied"] == 20
+
+    c_dry = client.post("/api/maintenance/ops/root_consistency/dry-run", json={})
+    assert c_dry.status_code == 200, c_dry.text
+    assert c_dry.json()["counts"] == {"replace": 1, "rename": 1, "planned_updates": 2}
+    c_plan = c_dry.json()
+    c_apply = client.post(
+        "/api/maintenance/ops/root_consistency/apply",
+        json={"plan_token": c_plan["plan_token"], "confirm": True},
+    )
+    assert c_apply.status_code == 200, c_apply.text
+    assert c_apply.json()["applied_rows"] == 2
+    assert (root / "T 团体标准" / "TCCSAS 042-2023.pdf").exists()
+    assert (root / "GB 国家标准" / old.name).read_bytes() == b"new"

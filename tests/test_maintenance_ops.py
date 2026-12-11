@@ -176,10 +176,12 @@ def test_registry_contains_only_batch_ops_with_contract_fields() -> None:
         "standard_validity_dirty_cleanup",
         "archive_baseline_backfill",
         "root_relocation",
+        "root_consistency",
     }, (
         "注册表只暴露本批 op：data_repair（既有）+ pending_resolve_local（0.259.0 安全子集核销）"
         " + standard_validity_dirty_cleanup（0.267.0 脏数据清洗）"
         " + archive_baseline_backfill（0.274.8）+ root_relocation（0.274.9）"
+        " + root_consistency（0.274.13）"
     )
     op = ops["data_repair"]
     assert op.mutates_db is True

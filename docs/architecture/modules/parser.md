@@ -159,3 +159,9 @@ StandardParser (入口)
 
 **回归锚点**：`tests/unit/scan/parser/test_alias_canonical.py`、`tests/test_scanner.py`、
 `tests/unit/scan/parser/test_foreign_snapshot.py`。
+
+## 图号排除（0.274.13，P2-18）
+
+`StandardParser.parse()` 首行拦截工程图号 `^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}`
+（如 `45000CV-DP01-0002`），直接返回 `None`，不再把 `DP01/DW01` 误判为 `DP0/DW0` 标准号。
+`get_folder_name("T")` 同步改为 `T 团体标准`（P2-20）。

@@ -281,7 +281,10 @@ def get_folder_name(logical_code: str) -> str:
         code = _extract_db_code(logical_code)
         return f"DB 地方标准{os.sep}{region} {code}"
     base = get_base_code(logical_code)
+    # 团体标准：旧目录“T 未知行业(T)”更名；映射先改，后续扫描落新目录
+    if base == "T":
+        return "T 团体标准"
     if base in FOREIGN_CODES:
-        return f"{base} {INDUSTRY_MAP.get(base, '国外标准')}"
+        return f"{base} {INDUSTRY_MAP.get(base, '国外标准')}"  # i18n-allow: 目录名
     name = get_industry_name(base)
     return f"{base} {name}"

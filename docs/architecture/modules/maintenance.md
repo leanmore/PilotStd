@@ -54,6 +54,12 @@
   `file_index`+`standards.local_path` 或 `doc_index`（ledger_updated）→ done；失败按意图回退，
   启动前 recover `moved/ledger_updated`。回滚按 plan_hash 倒序。
 
+## 一致性收口 `root_consistency`（0.274.13）
+
+- P2-19 replace：根上正本替换库内同名旧版，旧版进 `_quarantine/root_consistency/`；
+- P2-20 rename：`T 未知行业(T)` → `T 团体标准`，目录 + file_index/doc_index/standards 同步；
+- schema 91 `root_consistency_intents`，逐条可回滚；复用通用 ops dry-run/apply 路由。
+
 ## 归位回滚 `root_relocation_rollback`（0.274.11）
 
 - `POST /api/maintenance/root-relocation/rollback/dry-run`：`intent_id` 单条或 `plan_hash` 整批，
