@@ -280,6 +280,8 @@
 > apply 移 463、库根 903（3 条 conflict 按规则 4 留原处，另立 P2-19 正本替换）。40 个图号
 > （`^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}`）留原地、单列清单；本批不修解析器，登记 ISSUE_LEDGER。
 > apply 属生产写，**等用户窗口**；apply 前随机抽 20 个给用户核名/目标目录。
+> 0.274.11 增 `root_relocation_rollback`（单条/整批/dry-run，审计+幂等），apply 后抽 1 条回滚、
+> 再重新 dry-run/apply。
 
 ---
 

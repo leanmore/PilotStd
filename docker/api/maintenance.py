@@ -36,9 +36,11 @@ from pilotstd.monitor import maintenance_ops
 
 from ..auth import require_role
 from ..manager import get_manager_dep
+from ._maintenance_rollback import router as rollback_router
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["maintenance"])
+router.include_router(rollback_router)
 
 
 def resolve_notification_mgr(mgr: Any) -> Any:
