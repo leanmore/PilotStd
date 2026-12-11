@@ -226,6 +226,10 @@ class StandardParser:
 
     def parse(self, filename: str) -> Optional[ParsedStdInfo]:
         """解析文件名，按标准代号分流到对应解析分支。"""
+        # 工程图号（45000CV-DP01-0002）不是标准号；DP01/DW01 会被误判为 DP0/DW0
+        if re.match(r"^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}", os.path.basename(filename)):
+            self.log.info("解析跳过: 工程图号 %s", filename)  # i18n-allow: 内部排障日志
+            return None
         cleaned, raw_ext, language, basename = self._preprocess_input(filename)
 
         channels = [

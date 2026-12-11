@@ -45,6 +45,7 @@ ORIGINAL_OPS = {
     "standard_validity_dirty_cleanup",
     "archive_baseline_backfill",
     "root_relocation",
+    "root_consistency",
 }
 
 FIXTURE_YAML = """# 测试能力书（注释用于 round-trip 断言）

@@ -281,7 +281,10 @@
 > （`^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}`）留原地、单列清单；本批不修解析器，登记 ISSUE_LEDGER。
 > apply 属生产写，**等用户窗口**；apply 前随机抽 20 个给用户核名/目标目录。
 > 0.274.11 增 `root_relocation_rollback`（单条/整批/dry-run，审计+幂等），apply 后抽 1 条回滚、
-> 再重新 dry-run/apply。
+> 再重新 dry-run/apply。**2026-12-11 已生产 apply：463/903**，plan_hash `92f8bc70…`，
+> 备份 `pilotstd_maintenance_root_relocation_20261211_220022.bak`，审计 id 14413。
+> P2-19/20 由 0.274.13 `root_consistency` op 收口（replace/rename，生产待部署后执行）。
+> **判重口径**：按内容哈希，不按标准号（P2-21 32 个同号不同名兄弟）。
 
 ---
 

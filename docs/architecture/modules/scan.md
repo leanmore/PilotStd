@@ -219,3 +219,9 @@ pilotstd/scan/
   标 `file_status='missing'`，不再挡住同内容文件。
 - `find_by_hash` 保留给移动检测/修复（旧路径本来就不存在），**判重不得再用它**。
 - 公共实现 `pilotstd/core/registration_validity.py`；三分口径见 08 边界与技术债 Q5 表。
+
+## 图号排除（0.274.13，P2-18）
+
+`StandardParser.parse()` 在解析前拦截工程图号 `^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}`
+（如 `45000CV-DP01-0002`），返回 `None`，不再把 `DP01/DW01` 误判为 `DP0/DW0` 标准号。
+详见 [parser.md](parser.md)。

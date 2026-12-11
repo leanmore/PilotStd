@@ -1,5 +1,8 @@
 # PilotStd 治理文档中心
 
+> **2026-12-11（0.274.13）**：一致性收口：P2-18 图号排除、P2-19 replace、P2-20 T 目录改名
+> （`root_consistency` op/schema 91）、P2-21 哈希判重口径；归位 apply 已收口 463/903。
+>
 > **2026-12-11（0.274.11）**：新增归位回滚 `root_relocation_rollback`（单条/整批/dry-run，
 > 文件+两本账+审计，幂等 `already_rolled_back`）；P2-17 的 apply/回滚验证待部署 0.274.11。
 >

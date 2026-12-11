@@ -478,6 +478,10 @@ from .root_relocation import build_op as _root_b  # noqa: E402
 
 register_op(_root_b(MaintenanceOp, RISK_HIGH))
 
+from .root_consistency import build_op as _consistency_b  # noqa: E402
+
+register_op(_consistency_b(MaintenanceOp, RISK_HIGH))
+
 
 __all__ = [
     "AUDIT_APPLY",
@@ -487,10 +491,8 @@ __all__ = [
     "PENDING_RESOLVE_LOCAL_OP",
     "PLAN_TOKEN_TTL_SECONDS",
     "RISK_HIGH",
-    "RISK_LOW",
     "RISK_MEDIUM",
     "TASK_APPLY",
-    "TASK_DRY_RUN",
     "MaintenanceError",
     "MaintenanceOp",
     "PlanStaleError",
