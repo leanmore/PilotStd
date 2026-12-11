@@ -1896,7 +1896,9 @@ location /pilotstd/ {
   `relocatable + skipped_by_rule + undecidable + conflict + dup_at_target = 库根直接文件数`；
   apply 后库根 = 原数 − relocatable。目标目录必须来自 `get_folder_name()` 且已存在，不新建；
   同名不同内容 conflict、同 sha256 dup_at_target、无法解析/无登记 undecidable，均不移动。
-  生产预检（2026-12-11，1,366）：**466 / 13 / 887**；apply 移 466，库根 900。
+  生产预检（2026-12-11，1,366）：**463 / 13 / 887 / conflict 3 / dup 0**；
+  按规则 4 这 3 条 conflict 不覆盖、留原处，apply 移 **463**，库根 **903**。
+  3 条冲突单独立项“正本替换”（ISSUE_LEDGER P2-19），**不属于归位 apply**。
   887 中 **40 条是图号误判 `parse_misclass`**（如 `45000CV-DP01-0002` 被解析成 DP0/DW0 假标准号），
   留原地、单列清单；本批**不修解析器**，只登记 ISSUE_LEDGER。
 - **归位事务边界**：`root_relocation_intents` 先写 pending → 移动 → 同事务改

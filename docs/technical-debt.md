@@ -276,9 +276,10 @@
 
 > **D 收口（2026-12-11，PR5 + 修正）**：`root_relocation` op + schema 90 意图表；
 > dry-run 五类互斥公式 `relocatable + skipped_by_rule + undecidable + conflict + dup_at_target = 1,366`；
-> 生产预检 **466 / 13 / 887**（887 = 847 解析失败 + **40 图号误判 parse_misclass**），
-> apply 移 466、库根 900。40 个图号（`^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}`）留原地、单列清单；
-> 本批不修解析器，登记 ISSUE_LEDGER。apply 属生产写，**等用户窗口**；apply 前随机抽 20 个给用户核名/目标目录。
+> 生产预检 **463 / 13 / 887 / conflict 3 / dup 0**（887 = 847 解析失败 + **40 图号误判 parse_misclass**），
+> apply 移 463、库根 903（3 条 conflict 按规则 4 留原处，另立 P2-19 正本替换）。40 个图号
+> （`^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}`）留原地、单列清单；本批不修解析器，登记 ISSUE_LEDGER。
+> apply 属生产写，**等用户窗口**；apply 前随机抽 20 个给用户核名/目标目录。
 
 ---
 
