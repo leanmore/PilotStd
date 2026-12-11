@@ -1,4 +1,10 @@
 # CHANGELOG
+## v0.274.12 (2026-12-11)
+
+### Fixed
+- `maintenance_ops` apply 的空计划判断兼容 `root_relocation` 的 `relocatable` 计数；
+  此前 0.274.11 的归位 apply 被误判 `already_clean`、实际不移动文件。
+
 ## v0.274.11 (2026-12-11)
 
 ### Added
