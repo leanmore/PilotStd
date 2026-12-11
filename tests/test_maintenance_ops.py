@@ -564,3 +564,29 @@ def test_93_item_sample_repair_roundtrip(db: Database, tmp_path: Path) -> None:
     # 修复后重新干跑必须为空（幂等收敛）
     again = maintenance_ops.dry_run("data_repair", db.path)
     assert again["counts"]["planned_updates"] == 0
+
+def test_execute_apply_accepts_relocatable_as_planned_count() -> None:
+    """root_relocation 的 relocatable 不能被误判为空计划（0.274.12）。"""
+    import time
+
+    op = maintenance_ops.MaintenanceOp(
+        op_id="fake_root_relocation",
+        risk_level=maintenance_ops.RISK_LOW,
+        mutates_db=True,
+        backup_required=False,
+        dry_run_supported=True,
+        timeout_seconds=5,
+        plan_fn=lambda **_: {"counts": {"relocatable": 2}},
+        render_fn=lambda **_: {"plan_hash": "h", "counts": {"relocatable": 2}},
+        apply_fn=lambda **_: {"applied_rows": 2},
+    )
+    record = maintenance_ops.PlanTokenRecord(
+        token="t", op_id=op.op_id, plan_hash="h", counts={"relocatable": 2}, expires_at=time.time() + 60
+    )
+
+    result = maintenance_ops._execute_apply(  # noqa: SLF001
+        op, record, ":memory:", None, 1, "resource"
+    )
+
+    assert result["applied_rows"] == 2
+    assert result["already_clean"] is False

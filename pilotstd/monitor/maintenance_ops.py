@@ -309,7 +309,9 @@ def _execute_apply(
     view = op.render_fn(plan=plan)
     if view["plan_hash"] != record.plan_hash:
         raise PlanStaleError("plan changed after dry-run; re-run dry-run before apply")
-    if int(view["counts"].get("planned_updates") or 0) == 0:
+    # 通用 op 用 planned_updates；root_relocation 的“可执行项”叫 relocatable，做兼容
+    planned = int(view["counts"].get("planned_updates") or view["counts"].get("relocatable") or 0)
+    if planned == 0:
         return {
             "applied_rows": 0,
             "already_clean": True,
