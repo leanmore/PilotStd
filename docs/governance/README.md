@@ -1,5 +1,8 @@
 # PilotStd 治理文档中心
 
+> **2026-12-12（0.274.14）**：P2-22 热修：replace 同步 file_index/standards；
+> 新增 `root_consistency_repair` 一次性修 3+5 行，生产待部署后执行。
+>
 > **2026-12-11（0.274.13）**：一致性收口：P2-18 图号排除、P2-19 replace、P2-20 T 目录改名
 > （`root_consistency` op/schema 91）、P2-21 哈希判重口径；归位 apply 已收口 463/903。
 >

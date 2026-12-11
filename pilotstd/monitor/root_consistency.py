@@ -157,19 +157,75 @@ def _set_done(conn: Any, intent_id: int, state: str = "done") -> None:
 
 
 def _replace(conn: Any, item: dict[str, Any]) -> None:
+    # replace 必须同时清根行/更新目标行/退役旧 standards/指向新 standards。
     source, target, quarantine = Path(item["source"]), Path(item["target"]), Path(item["quarantine"])
     if not target.is_file():
         raise FileNotFoundError(str(target))
+    source_hash = _sha(str(source))
+    size = source.stat().st_size
+    root_fi = conn.execute("SELECT * FROM file_index WHERE file_path=?", (str(source),)).fetchone()
+    target_fi = conn.execute("SELECT * FROM file_index WHERE file_path=?", (str(target),)).fetchone()
+    new_std = conn.execute(
+        "SELECT id FROM standards WHERE sha256=? ORDER BY"
+        " CASE WHEN local_path IS NULL THEN 0 ELSE 1 END, id DESC LIMIT 1",
+        (source_hash,),
+    ).fetchone()
+    old_std = conn.execute("SELECT id FROM standards WHERE local_path=?", (str(target),)).fetchone()
+    moved_old = False
     if target.exists():
         quarantine.parent.mkdir(parents=True, exist_ok=True)
         if quarantine.exists():
             raise FileExistsError(str(quarantine))
         shutil.move(str(target), str(quarantine))
-    shutil.move(str(source), str(target))
-    # 目标路径不变，两本账仍指向 target；只更新 scanned/updated 时间
-    conn.execute("UPDATE file_index SET scanned_at=? WHERE file_path=?", (iso_now(), str(target)))
-    conn.execute("UPDATE standards SET updated_at=CURRENT_TIMESTAMP WHERE local_path=?", (str(target),))
-    conn.commit()
+        moved_old = True
+    try:
+        shutil.move(str(source), str(target))
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            if root_fi is not None:
+                conn.execute("DELETE FROM file_index WHERE id=?", (int(root_fi["id"]),))
+            if target_fi is not None:
+                conn.execute(
+                    "UPDATE file_index SET file_hash=?, scanned_at=?, file_status='active', missing_at=NULL WHERE id=?",
+                    (source_hash, iso_now(), int(target_fi["id"])),
+                )
+            elif root_fi is not None:
+                # 目标行缺失时把根行改指目标，保留元数据；避免出现无登记
+                conn.execute(
+                    "UPDATE file_index SET file_path=?, file_hash=?, scanned_at=?,"
+                    " file_status='active', missing_at=NULL WHERE id=?",
+                    (str(target), source_hash, iso_now(), int(root_fi["id"])),
+                )
+            if new_std is not None:
+                if old_std is not None and int(old_std["id"]) != int(new_std["id"]):
+                    # standards 无 superseded 枚举；用 local_path=NULL + pending 表达不再指向文件
+                    conn.execute(
+                        "UPDATE standards SET local_path=NULL, scan_status='pending',"
+                        " updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                        (int(old_std["id"]),),
+                    )
+                conn.execute(
+                    "UPDATE standards SET local_path=?, scan_status='indexed', size=?,"
+                    " updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (str(target), size, int(new_std["id"])),
+                )
+            elif old_std is not None:
+                # 只有旧内容行时，直接把它更新为新文件（不删行）
+                conn.execute(
+                    "UPDATE standards SET sha256=?, size=?, local_path=?,"
+                    " scan_status='indexed', updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (source_hash, size, str(target), int(old_std["id"])),
+                )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+    except Exception:
+        if target.is_file() and not source.exists():
+            shutil.move(str(target), str(source))
+        if moved_old and quarantine.is_file() and not target.exists():
+            shutil.move(str(quarantine), str(target))
+        raise
 
 
 def _rename(conn: Any, item: dict[str, Any]) -> None:
