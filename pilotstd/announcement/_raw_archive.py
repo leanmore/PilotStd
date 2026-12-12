@@ -28,6 +28,7 @@ _ATTACH_EXTS = (
     ".zip", ".rar", ".7z", ".txt", ".html", ".htm", ".csv", ".jpg", ".png",
 )
 _UNSAFE = re.compile(r"[^0-9A-Za-z\u4e00-\u9fff._-]+")
+_ATTACHMENT_FAILURE_REASON = "attachment_archive_failed"
 
 
 def _safe_name(text: str, fallback: str = "unknown") -> str:
@@ -95,18 +96,78 @@ def _attachment_suffix(url: str) -> str:
     return suffix if suffix in _ATTACH_EXTS else ".bin"
 
 
+def _relative_target(root: str, std_type: str, announce_no: str, suffix: str, path: Path | None) -> str:
+    """失败记录里的目标路径：优先真实目标的相对路径，算不出时给预期相对路径。"""
+    if path is not None:
+        try:
+            return os.path.relpath(str(path), root)
+        except ValueError:
+            return os.path.join(_safe_name(std_type, "unknown"), f"{_safe_name(announce_no)}{suffix}")
+    return os.path.join(_safe_name(std_type, "unknown"), f"{_safe_name(announce_no)}{suffix}")
+
+
+def _record_attachment_failure(
+    std_type: str,
+    announce_no: str,
+    relative_path: str,
+    exc: BaseException,
+) -> None:
+    """把附件落盘失败写入 fetch_failures（P2-26/V3-F05）。
+
+    只写“原因 + 公告号 + 相对路径 + 脱敏异常”，不写绝对路径（避免经
+    `/api/announce/fetch-failures` 把本机目录暴露给登录用户）。
+    任何写库失败都只 warning，绝不影响本次解析。
+    """
+    try:
+        import sqlite3
+
+        from pilotstd.core.config import get_db_path
+        from pilotstd.core.task_reason import redact_error
+
+        message = (
+            f"{_ATTACHMENT_FAILURE_REASON}: announce_no={announce_no}; "
+            f"path={relative_path}; err={redact_error(str(exc))}"
+        )
+        conn = sqlite3.connect(get_db_path(), timeout=5)
+        try:
+            conn.execute(
+                "INSERT INTO fetch_failures "
+                "(task_type, source_site, since_date, error_message, reason_code) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("attachment", f"announcement_{std_type}", "", message, _ATTACHMENT_FAILURE_REASON),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception as record_exc:  # noqa: BLE001 — 失败记录不得反向阻断解析
+        logger.warning(  # i18n-allow: 内部日志
+            "公告附件失败落库失败: type=%s no=%s err=%s", std_type, announce_no, record_exc
+        )
+
+
 def archive_attachment(std_type: str, announce_no: str, url: str, data: bytes | None) -> str | None:
     """落盘公告附件字节；成功返回路径，关闭/失败返回 None。"""
     if not data:
         return None
+    enabled, root = _settings()
+    if not enabled:
+        return None
+    suffix = _attachment_suffix(url)
+    path: Path | None = None
     try:
-        path = _target(std_type, announce_no, _attachment_suffix(url))
+        path = _target(std_type, announce_no, suffix)
         if path is None:
             return None
         path.write_bytes(data)
         return str(path)
     except Exception as exc:  # noqa: BLE001 — 归档失败不阻断解析
+        relative_path = _relative_target(root, std_type, announce_no, suffix, path)
+        _record_attachment_failure(std_type, announce_no, relative_path, exc)
         logger.warning(  # i18n-allow: 内部日志
-        "公告附件归档失败: type=%s no=%s url=%s err=%s", std_type, announce_no, str(url)[:80], exc
-    )
+            "公告附件归档失败: type=%s no=%s url=%s err=%s",
+            std_type,
+            announce_no,
+            str(url)[:80],
+            exc,
+        )
         return None
