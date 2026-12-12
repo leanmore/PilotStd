@@ -547,3 +547,26 @@ eason='file_missing' 的 232 行；
 - **修法**：0.274.14 replace 删根行、目标行更新新 hash；旧 standards 退役（NULL+pending），
   新 hash 行指向目标；新增 `root_consistency_repair` 一次性修 3+5 行（幂等）。
 - **状态**：**代码已实现（0.274.14），生产 repair 待部署后执行**。
+
+## 盘点层二 V2 台账（2026-12-12，35 行 × 4 列）
+
+| 编号 | 级别 | 缺口 | 状态 |
+|---|---|---|---|
+| V2-01 | **P1** | 公告创建三次独立写（record→parse_status→cache），无事务；失败可半写；`fetch_task` 无调用者 | 未修 |
+| V2-02 | P2 | 公告创建无撤销/回滚路径 | 未修 |
+| V2-03 | P2 | 公告重解析无 audit_logs | 未修 |
+| V2-04 | P2 | 公告 stale 清理无审计/回滚 | 未修 |
+| V2-05 | P2 | 查询缓存清理无审计、无跨表对账 | 未修 |
+| V2-06 | P2 | 下载创建只写 task_queue，download_attempts 仅终态写 | 未修 |
+| V2-07 | P2 | 下载 saved_path 写前不校验存在性/哈希 | 未修 |
+| V2-08 | P2 | 下载失败/取消无补偿写回 | 未修 |
+| V2-09 | P2 | clear_finished 删 task_queue 后 download_attempts 留孤儿 | 未修 |
+| V2-10 | **P1** | 核心 archive_standards 不写 audit_logs；失败无回滚 | 未修 |
+| V2-11 | **P1（核对确认）** | 归档去重 `dedup_standard` 直接 `os.remove` 旧路径 + `file_index.remove`，无隔离/审计；是去重删除，不是补登后删旧 | 未修 |
+| V2-12 | P2 | 收藏创建/更新/删除无通用回滚；删除硬删仅审计 | 未修 |
+| V2-13 | P2 | 任务创建无审计，更新/删除无回滚 | 未修 |
+| V2-14 | **P1** | cleanup_missing_registrations 30 天硬删无审计、无回滚 | 未修 |
+| V2-15 | P2 | ConfigManager.save(audit=False) 默认不审计；API 调 cfg.save() 未传 audit | 未修 |
+| V2-16 | P2 | 配置迁移仅 meta.config_version，无独立审计/回滚 | 未修 |
+| V2-17 | P2 | 会话在内存；登录失败记录落 login_attempts；无回滚、无清理审计 | 修正后 |
+| V2-18 | P2 | 通知日志清理无审计/回滚 | 未修 |
