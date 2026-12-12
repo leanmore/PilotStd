@@ -260,6 +260,7 @@ class BaseFacade:
         self._announce_svc = announce_svc
         self._announce_svc._mgr = self  # type: ignore[attr-defined]
 
+        from ..export_service import ExportService
         from ..standard_service import StandardService
         from ..system_service import SystemService
         from ..user_service import UserService
@@ -286,6 +287,10 @@ class BaseFacade:
         from ..monitor_service import MonitorService
 
         self.monitor_service = MonitorService(self)
+        # V4-17：导出服务此前只存在于 `pilotstd/manager/export_service.py`，门面未接线，
+        # 导致 `GET /api/export/standards` 恒返回 `ok:false`（AttributeError）。
+        # 与 system/monitor 同构：服务持有门面，路由只读门面属性。
+        self.export_service = ExportService(self)
 
     def _init_notification(self) -> None:
         """重新初始化通知模块（配置变更后调用）。"""

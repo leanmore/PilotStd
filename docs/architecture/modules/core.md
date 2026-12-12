@@ -684,6 +684,11 @@ pilotstd/core/
 > 到“过期作废”目录按同名回填；仍找不到记 WARNING；过期目录中未被 `file_index` 引用的文件移入
 > `<root>/.recycle/expired_orphans/<时间戳>/`。用于兜底“搬运完成、DB 未提交”的强杀窗口（C-2）。
 
+> **2026-12-13 V4-06 路径归一**：`path_guard.normalize_path` 统一剥离 Windows
+> `\\?\`/`\\?\UNC\` 前缀后再 `realpath`，`get_allowed_roots` 与 `validate_path_in_root` 共用；
+> 修复 `/api/scan` 返回带前缀路径、回传 `/api/archive` 被判越界 400。真正的文件 I/O 仍走
+> `file_utils.ensure_long_path`；`/api/scan` 响应本身仍带前缀（已知残留，不写“已消除”）。
+
 > **2026-11-05 文件移动与并发（B3/B4）**：`safe_move` 支持 Windows 长路径（>240 自动加 `\\?\` 前缀）、
 > 源/目标被占用时 `PermissionError` 指数退避重试（3 次），临时文件改为 `pid+uuid` 防并发截断；
 > 源文件最终仍被占用时回滚目标副本并返回 False（源保留、无重复文件；2026-11-05 晚修正）。`Database.execute` 对
