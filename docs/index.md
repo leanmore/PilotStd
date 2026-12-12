@@ -146,3 +146,5 @@ B0~B5 批次拆分与"不做/暂缓"边界。
 | 文档 | 内容 | 适用场景 |
 |---|---|---|
 | [audits/2026-12-12-inventory-v2.md](audits/2026-12-12-inventory-v2.md) | 9 对象 × 8 动作 × 2 列（跨表一致/引用可信），36 个合法组合 / 72 格；分布 有68/无4/不适用0；P2-22/P2-23 明确列入 | 账本一致性盘点 / P3 修复排序 / 审计复核 |
+
+| [audits/2026-12-12-entrypoints.md](audits/2026-12-12-entrypoints.md) | 五类写入口清单：84 HTTP 非 GET / 12 job / 7 op / 17 scripts / 10 worker+36 handler；W2 12 域边界 | 入口盘点 / W3 矩阵前置 |
