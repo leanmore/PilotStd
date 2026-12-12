@@ -1910,6 +1910,7 @@ location /pilotstd/ {
 - **对账元数据**：对账/回填/文件列表统一按 `path_rules` 排除 @eaDir、.@__thumb、#recycle、
   @Recycle、_quarantine、_external；`disk_orphan_unregistered` 只统计真实业务文件。
 - **判重口径**：重复按内容 sha256 判，不按标准号；同号不同名兄弟（P2-21，32 个）不得当重复合并。
+- **替换动作**：replace 必须同步 `file_index` 与 `standards`（旧行退役/新行指向目标）；缺一即跨表不一致（P2-22）。
 
 ## 归位回滚（0.274.11）
 

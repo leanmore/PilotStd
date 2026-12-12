@@ -485,3 +485,9 @@ DB op 契约不变）。
 一次性修复 P2-22：删除 3 条根 `file_index` 行；2 条新 hash standards 指向目标；
 2 条旧 content standards 退役（NULL+pending）；1 条 standards 更新新 hash/size/path。
 dry-run/apply 幂等，走通用 ops 路由。
+
+## Hash 可信 `hash_trust`（0.274.15）
+
+- dry-run：抽样（默认 200 行）比对 `file_index.file_hash` 与磁盘实际 sha256，列不一致清单；
+- apply：按磁盘重算并回写 `file_hash`；审计 `HASH_TRUST_RECOMPUTE`；
+- 缺件只计 `missing`，不计 hash 不一致；不改下载/查询/归档既有行为。
