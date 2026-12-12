@@ -552,7 +552,7 @@ eason='file_missing' 的 232 行；
 
 | 编号 | 级别 | 缺口 | 状态 |
 |---|---|---|---|
-| V2-01 | **P1** | 公告创建三次独立写（record→parse_status→cache），无事务；失败可半写；`fetch_task` 无调用者 | 未修 |
+| V2-01 | **P1** | 公告创建三次独立写（record→parse_status→cache），无事务；失败可半写；`fetch_task` 无调用者 | 已实现（0.274.15，PR #200，待合并） |
 | V2-02 | P2 | 公告创建无撤销/回滚路径 | 未修 |
 | V2-03 | P2 | 公告重解析无 audit_logs | 未修 |
 | V2-04 | P2 | 公告 stale 清理无审计/回滚 | 未修 |
@@ -562,11 +562,11 @@ eason='file_missing' 的 232 行；
 | V2-08 | P2 | 下载失败/取消无补偿写回 | 未修 |
 | V2-09 | P2 | clear_finished 删 task_queue 后 download_attempts 留孤儿 | 未修 |
 | V2-10 | **P1** | 核心 archive_standards 不写 audit_logs；**已修（B2）**：`_organize.py:265-280` 的 `context is None` 分支写 `ARCHIVE_MOVE` | 已修（B2） |
-| V2-11 | **P1（核对确认）** | 归档去重 `dedup_standard` 直接 `os.remove` 旧路径 + `file_index.remove`，无隔离/审计；是去重删除，不是补登后删旧 | 未修 |
+| V2-11 | **P1（核对确认）** | 归档去重 `dedup_standard` 直接 `os.remove` 旧路径 + `file_index.remove`，无隔离/审计；是去重删除，不是补登后删旧 | 已实现（0.274.15，PR #200，待合并）：隔离+审计 |
 | V2-12 | P2 | 收藏创建/更新/删除无通用回滚；删除硬删仅审计 | 未修 |
 | V2-13 | P2 | 任务创建无审计，更新/删除无回滚 | 未修 |
-| V2-14 | **P1** | cleanup_missing_registrations 30 天硬删无审计、无回滚 | 未修 |
-| V2-15 | P2 | ConfigManager.save(audit=False) 默认不审计；API 调 cfg.save() 未传 audit | 未修 |
+| V2-14 | **P1** | cleanup_missing_registrations 30 天硬删无审计、无回滚 | 已实现（0.274.15，PR #200，待合并）：审计 |
+| V2-15 | P2 | ConfigManager.save(audit=False) 默认不审计；API 调 cfg.save() 未传 audit | 已实现（0.274.15，PR #200，待合并）：仅站点配置 audit=True |
 | V2-16 | P2 | 配置迁移仅 meta.config_version，无独立审计/回滚 | 未修 |
 | V2-17 | P2 | **部分成立**：会话在内存；登录失败记录落 `login_attempts`（`docker/users.py:287-307`），7 天清理；缺回滚与清理审计 | 部分已修 |
-| V2-18 | P2 | 通知日志清理无审计/回滚 | 未修 |
+| V2-18 | P2 | 通知日志清理无审计/回滚 | 已实现（0.274.15，PR #200，待合并）：审计 |
