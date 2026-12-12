@@ -706,7 +706,7 @@ class TestDedupStandard:
         organizer._dedup_standard(item, "/new/path.pdf")
 
     def test_find_duplicates_and_cleanup(self, organizer, mock_file_index, tmp_path):
-        """找到旧路径 → os.remove + file_index.remove"""
+        """找到旧路径 → 移隔离区 + file_index.remove（V2-11）"""
         old_file = tmp_path / "old.pdf"
         old_file.write_bytes(b"old")
         mock_file_index.find_by_standard.return_value = [
@@ -714,43 +714,47 @@ class TestDedupStandard:
             {"file_path": "/new/path.pdf"},  # 同路径跳过
         ]
 
-        with patch("pilotstd.manager.organize.organizer.os.remove") as mock_remove:
+        with patch("pilotstd.manager.organize.persist_ops.get_library_root", return_value=str(tmp_path)), \
+             patch("pilotstd.manager.organize.persist_ops.shutil.move") as mock_move, \
+             patch("pilotstd.manager.organize.persist_ops.write_audit") as mock_audit:
             item = _make_item("/new/path.pdf")
             organizer._dedup_standard(item, "/new/path.pdf")
 
-        mock_remove.assert_called_once_with(str(old_file))
-        # 旧路径被 remove
+        mock_move.assert_called_once()
+        mock_audit.assert_called_once()
+        assert mock_audit.call_args.kwargs["action"] == "DEDUP_QUARANTINE"
+        # 旧路径移出后删索引
         mock_file_index.remove.assert_called_once_with(str(old_file))
 
-    def test_duplicate_path_not_on_disk_skips_remove(self, organizer, mock_file_index):
+    def test_duplicate_path_not_on_disk_skips_remove(self, organizer, mock_file_index, tmp_path):
         """旧路径在 DB 中但文件不存在 → 仅调 file_index.remove"""
         mock_file_index.find_by_standard.return_value = [
             {"file_path": "/nonexistent/old.pdf"}
         ]
 
-        with patch("pilotstd.manager.organize.organizer.os.path.isfile") as mock_isfile:
+        with patch("pilotstd.manager.organize.persist_ops.get_library_root", return_value=str(tmp_path)), \
+             patch("pilotstd.manager.organize.organizer.os.path.isfile") as mock_isfile:
             mock_isfile.return_value = False
             item = _make_item("/new/path.pdf")
             organizer._dedup_standard(item, "/new/path.pdf")
 
         mock_file_index.remove.assert_called_once_with("/nonexistent/old.pdf")
 
-    def test_os_remove_error_is_silent(self, organizer, mock_file_index, tmp_path):
-        """os.remove 失败 → 静默忽略，仍调 file_index.remove"""
+    def test_quarantine_error_keeps_index(self, organizer, mock_file_index, tmp_path):
+        """隔离失败 → 不删索引，保留现场"""
         old_file = tmp_path / "old.pdf"
         old_file.write_bytes(b"old")
         mock_file_index.find_by_standard.return_value = [
             {"file_path": str(old_file)}
         ]
 
-        with patch("pilotstd.manager.organize.organizer.os.path.isfile") as mock_isfile:
-            with patch("pilotstd.manager.organize.organizer.os.remove") as mock_remove:
-                mock_isfile.return_value = True
-                mock_remove.side_effect = OSError("permission denied")
+        with patch("pilotstd.manager.organize.persist_ops.get_library_root", return_value=str(tmp_path)):
+            with patch("pilotstd.manager.organize.persist_ops.shutil.move") as mock_move:
+                mock_move.side_effect = OSError("permission denied")
                 item = _make_item("/new/path.pdf")
                 organizer._dedup_standard(item, "/new/path.pdf")
 
-        mock_file_index.remove.assert_called_once_with(str(old_file))
+        mock_file_index.remove.assert_not_called()
 
 
 # ════════════════════════════════════════════════════════════

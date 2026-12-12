@@ -763,3 +763,14 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
 - `mirror._find_duplicate` 改走 `find_live_duplicate`（跨 `file_index`/`doc_index`）：
   active+存在=重复；missing+存在=复活仍重复；路径不存在=死账标 missing、不算重复。
 - 去重命中仍按原规则移隔离区并写 `QUARANTINE_DUP`；死账不进入 `dup_of`。
+
+## 归档去重隔离（0.274.15，V2-11）
+
+`persist_ops.dedup_standard` 不再 `os.remove`：旧文件移入
+`_quarantine/dedup/<日期>/<原相对路径>`，写 `DEDUP_QUARANTINE`（带 `dup_of`），
+再删 `file_index` 行；隔离/审计失败保留索引。
+
+## 扫描排除统一（0.274.15，0.274.15 阻塞修）
+
+`scheduled_service.scan_and_index` 改用 `path_rules.is_skipped_dir`，`_quarantine`/`_external`/
+回收站目录不再被扫描；回归 `test_scan_and_index_skips_quarantine`。
