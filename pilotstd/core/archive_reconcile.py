@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
@@ -13,12 +14,110 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .time_utils import iso_now
+
 logger = logging.getLogger("pilotstd.core.archive_reconcile")
+
+# V4-01/03：启动对账发现“盘上有、索引无”时的可查记录
+ORPHAN_AUDIT_ACTION = "ARCHIVE_ORPHAN"
+_ORPHAN_SKIP_DIRS = {
+    "_quarantine",
+    ".recycle",
+    "@recycle",
+    "#recycle",
+    "_external",
+    "_incoming",
+    "inbox",
+    "output",
+}
+_MAX_ORPHAN_RECORDS = 100
 
 
 def _norm(path: str) -> str:
     """统一路径比较口径（Windows 大小写不敏感）。"""
     return os.path.normcase(os.path.abspath(path))
+
+
+def _indexed_paths(db: Any) -> set[str]:
+    """file_index + doc_index 的现存登记路径（比较口径与 `_norm` 一致）。"""
+    paths: set[str] = set()
+    for table, column in (("file_index", "file_path"), ("doc_index", "path")):
+        try:
+            rows = db.fetchall(f"SELECT {column} AS p FROM {table}")
+        except Exception as exc:  # noqa: BLE001 — 旧库/测试最小库缺表时跳过
+            logger.warning("归档对账读取 %s 失败（按空处理）: %s", table, exc)  # i18n-allow: 内部运维日志
+            continue
+        for row in rows:
+            value = str(row["p"] or "")
+            if value:
+                paths.add(_norm(value))
+    return paths
+
+
+def _record_unindexed_archive_files(db: Any, root: Path, expire_dir: Path) -> int:
+    """为“盘上有、两索引无”的文件写一条 `audit_logs`；只记录，不移动/登记/删除。
+
+    V4-01/03 的绿口径：不做自动续跑或补偿事务，只让半截状态可查。
+    返回本次新写入的记录数（按路径去重，避免每次重启重复刷）。
+    """
+    indexed = _indexed_paths(db)
+    # 一次读出已记录过的路径，避免对每个磁盘文件做一次 audit_logs 全表 instr 查询。
+    recorded_paths: set[str] = set()
+    try:
+        rows = db.fetchall(
+            "SELECT detail FROM audit_logs WHERE action=?",
+            (ORPHAN_AUDIT_ACTION,),
+        )
+        for row in rows:
+            detail: Any = {}
+            try:
+                detail = json.loads(row["detail"] or "{}")
+            except (TypeError, ValueError) as exc:
+                logger.warning("归档对账历史记录解析失败（跳过）: %s", exc)  # i18n-allow: 内部运维日志
+            if isinstance(detail, dict) and detail.get("path"):
+                recorded_paths.add(_norm(str(detail["path"])))
+    except Exception as exc:  # noqa: BLE001 — 审计不可读时按未记录处理
+        logger.warning("归档对账读取历史记录失败（按空处理）: %s", exc)  # i18n-allow: 内部运维日志
+    skip_dirs = set(_ORPHAN_SKIP_DIRS)
+    if expire_dir.name:
+        skip_dirs.add(expire_dir.name)
+    recorded = 0
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs and not d.startswith(".")]
+        for name in filenames:
+            if name.startswith(".") or name in {"Thumbs.db", "desktop.ini"}:
+                continue
+            path = Path(dirpath) / name
+            if _norm(str(path)) in indexed or _norm(str(path)) in recorded_paths:
+                continue
+            if recorded >= _MAX_ORPHAN_RECORDS:
+                logger.warning(  # i18n-allow: 内部运维日志
+                    "归档对账未登记文件超过 %d 条，本轮只记录前 %d 条",
+                    _MAX_ORPHAN_RECORDS,
+                    _MAX_ORPHAN_RECORDS,
+                )
+                return recorded
+            detail = {
+                "path": str(path),
+                "reason": "unindexed_file",
+                "source": "startup_reconcile",
+                "detected_at": iso_now(),
+            }
+            try:
+                db.execute(
+                    "INSERT INTO audit_logs (action, resource, detail) VALUES (?, ?, ?)",
+                    (
+                        ORPHAN_AUDIT_ACTION,
+                        "core://archive-reconcile",
+                        json.dumps(detail, ensure_ascii=False),
+                    ),
+                )
+            except Exception as exc:  # noqa: BLE001 — 审计失败不阻断启动
+                logger.warning("归档不一致记录写入失败: path=%s err=%s", path, exc)  # i18n-allow: 内部运维日志
+                return recorded
+            recorded_paths.add(_norm(str(path)))
+            recorded += 1
+    return recorded
 
 
 def reconcile_archive(
@@ -92,5 +191,18 @@ def reconcile_archive(
             stats["orphans"] += 1
             # i18n-allow: 内部日志/参数
             logger.warning("归档对账清理孤儿文件: %s -> %s", item, dest)
+
+    # V4-01/03：正常归档目录里“盘上有、两索引无”的半截也留一条可查记录；
+    # 只记录，不自动登记/移动/删除，不承诺 item 状态收敛。
+    try:
+        recorded = _record_unindexed_archive_files(db, root, expire_dir)
+        if recorded:
+            logger.warning(  # i18n-allow: 内部运维日志
+                "归档对账发现未登记文件 %d 条（已写 %s 审计）",
+                recorded,
+                ORPHAN_AUDIT_ACTION,
+            )
+    except Exception:  # noqa: BLE001 — 对账记录失败不阻断启动
+        logger.exception("归档不一致记录失败（不阻断启动）")  # i18n-allow: 内部运维日志
 
     return stats

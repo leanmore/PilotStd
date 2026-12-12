@@ -152,8 +152,8 @@ def _task_dict(row: dict) -> dict:
         "result_json": raw_result,
         "result": _result_of(raw_result),
         "created_at": row["created_at"],
-        "started_at": row.get("started_at", ""),
-        "finished_at": row.get("finished_at", ""),
+        "started_at": row.get("started_at") or "",
+        "finished_at": row.get("finished_at") or "",
     }
 
 

@@ -684,6 +684,11 @@ pilotstd/core/
 > 到“过期作废”目录按同名回填；仍找不到记 WARNING；过期目录中未被 `file_index` 引用的文件移入
 > `<root>/.recycle/expired_orphans/<时间戳>/`。用于兜底“搬运完成、DB 未提交”的强杀窗口（C-2）。
 
+> **2026-12-13 V4-01/03 半截可查（archive_reconcile）**：同一启动对账新增“盘上有、`file_index`/`doc_index`
+> 均无”的扫描，为每个未登记文件写一条 `audit_logs`（`action=ARCHIVE_ORPHAN`，detail 含 `path/reason/
+> detected_at`）；**只记录，不自动登记/移动/删除**，不承诺 `pipeline_items` 状态收敛。按路径去重，
+> 单轮最多 100 条；审计写失败只 WARNING，不阻断启动。
+
 > **2026-11-05 文件移动与并发（B3/B4）**：`safe_move` 支持 Windows 长路径（>240 自动加 `\\?\` 前缀）、
 > 源/目标被占用时 `PermissionError` 指数退避重试（3 次），临时文件改为 `pid+uuid` 防并发截断；
 > 源文件最终仍被占用时回滚目标副本并返回 False（源保留、无重复文件；2026-11-05 晚修正）。`Database.execute` 对
