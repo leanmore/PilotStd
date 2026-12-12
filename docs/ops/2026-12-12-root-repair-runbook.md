@@ -3,13 +3,19 @@
 > 只跑 repair；不重跑 replace/rename。先 dry-run 8 个动作（3 条 file_index + 5 条 standards），
 > 再 apply。用户口述“6 行”与实际枚举 8 行不一致，按枚举 8 行执行并在输出中逐行核对。
 
-## 一条命令
+## 两步命令（禁止一条命令盲写）
+
+```powershell
+python scripts/ops/repair_27414.py
+```
+
+先人工核对 dry-run：`counts == {file_index: 3, standards: 5, planned_updates: 8}`，且四类行号与下表一致；不符就停，不执行下一步。
 
 ```powershell
 python scripts/ops/repair_27414.py --apply
 ```
 
-默认（不带 `--apply`）只打印 dry-run，不写库。
+脚本本身不校验 dry-run 结果，必须人工核对后再加 `--apply`。
 
 ## dry-run 应列出的 8 个动作
 
