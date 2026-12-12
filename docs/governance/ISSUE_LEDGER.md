@@ -498,6 +498,7 @@ eason='file_missing' 的 232 行；
 - **状态**：**已修（463/903，2026-12-11）**。plan_hash `92f8bc70d3106a8d72c960cf598c1e1165bf38ae856daa34a4ec5547b607a406`；
   备份 `pilotstd_maintenance_root_relocation_20261211_220022.bak`；审计 id `14413`；
   apply `applied_rows=463`、意图 `done=463 / failed=0`。rollback 样本 1 条已重新 apply（`rolled_back=1`）。
+  库内计数口径：**2,519**（跳过 `_quarantine`/`.recycle`）；裸递归 2,522，多出 3 个隔离旧版。
   0.274.11 增 `root_relocation_rollback`（单条/整批/dry-run，审计+幂等）。
 
 ### P2-18（G 项）工程图号被解析器误判为标准号（2026-12-11）
