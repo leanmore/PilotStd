@@ -209,11 +209,11 @@
 |---|---|---|---|---|---|
 | **P2-01** | 死列/只写字段 7 个：`announcement_record.approved_by`、`api_keys.created_by`、`fetch_checkpoint.since_date_override`、`fetch_failures.last_retry_at`、`query_metrics.recorded_at`、`standard_validity.last_status_updated_at`、`validity_check_log.previous_status`。**状态：方案 B 已落地（2026-11-11）**：`18` 新增 deprecated/只写未读表；**不删列**，未来确认永久废弃再评估 v77 迁移 | 表列普查 + grep：前 5 个仅迁移/DDL；后 2 个只写不读 | 维护者以为“有审批人/重试时间/上一状态”可查，实际查不到；schema 噪声增加误判 | 方案 B：`18` 标 deprecated + 未来 v77 条件；不删列 | 表维度 B22、§2.3 |
 | **P2-02** | 死配置旧的 `update_interval` 键（`defaults.py:157`、`config.json`），API 实际用 `total_weeks*7`。**状态：已修（2026-11-11）**：从 `FACTORY_DEFAULTS` 删除；旧 config 键残留也不读取；API 兼容响应仍计算 `update_interval` | `defaults.py`、`docker/api/validity.py:133-136`、config 普查 | 运维改 `update_interval` 不生效，误以为检查频率变了 | 从 defaults 删除；读取处统一 `total_weeks`；`settings_schema` 无需同步（未登记） | 配置普查、P2-02 |
-| **P2-03** | 零调用函数/方法：`CacheManager.mark_stale/mark_valid`、`scope_of`、`TaskQueue.register_handler/pause`、`PipelineStore.is_stop_requested/mark_interrupted`、`verify_password`、`to_iso/days_ago_iso`、`get_fallback_chain`、`install_wheel_bytes`、`parse_hcno_from_search_page`、`execute_request_interval`、21 个 `_get_*_adapter`、`_on_query_result_ready`、`DirBuilder.ensure_expire_dir`（U38 实测零调用）。**状态：批 1 已做（2026-11-13）**：删 `get_fallback_chain`、`execute_request_interval`；其余经 grep 发现被测试/公开 API 使用，不盲删。**批 2 完成（2026-11-14）**：13 组逐条裁定，**0 删除**（12 组为扩展点/工具族/离线能力/脚本消费者/测试夹具，1 组 `_on_query_result_ready` 需随 UI 重构迁移测试），每条附触发条件见 `docs/debt/p2-03-dead-code-triage.md`。**同日执行删除 1 项**：`web/src/components/TaskProgress.vue` 全库无 import、行覆盖 0/3，已 `git rm`（前端 366 passed / build 通过；删除后 `git grep -n TaskProgress -- web/src` **0 命中**），见 triage §五 | vulture 60% + grep 逐条；本次发现 `mark_stale/mark_valid/scope_of/verify_password/to_iso/days_ago_iso/install_wheel_bytes/parse_hcno/ensure_expire_dir/pipeline_store` 均有测试 | 死代码让 vulture 噪声/维护者误以为有入口；`verify_password` 是安全陷阱（旧格式） | 批 2：逐项区分“测试专用/公开 API/动态入口”，再决定删或 allowlist；getters 已由 A-33 裁定；给 vulture 加零调用 allowlist | A-33、W1-U1、vulture |
+| **P2-03** | 零调用函数/方法：`CacheManager.mark_stale/mark_valid`、`scope_of`、`TaskQueue.register_handler/pause`、`PipelineStore.is_stop_requested/mark_interrupted`、`verify_password`、`to_iso/days_ago_iso`、`get_fallback_chain`、`install_wheel_bytes`、`parse_hcno_from_search_page`、`execute_request_interval`、21 个 `_get_*_adapter`、`_on_query_result_ready`、`DirBuilder.ensure_expire_dir`（U38 实测零调用）。**状态：部分完成（批 1/2 已收口；批 3 可选未做）**：删 `get_fallback_chain`、`execute_request_interval`；其余经 grep 发现被测试/公开 API 使用，不盲删。**批 2 完成（2026-11-14）**：13 组逐条裁定，**0 删除**（12 组为扩展点/工具族/离线能力/脚本消费者/测试夹具，1 组 `_on_query_result_ready` 需随 UI 重构迁移测试），每条附触发条件见 `docs/debt/p2-03-dead-code-triage.md`。**同日执行删除 1 项**：`web/src/components/TaskProgress.vue` 全库无 import、行覆盖 0/3，已 `git rm`（前端 366 passed / build 通过；删除后 `git grep -n TaskProgress -- web/src` **0 命中**），见 triage §五 | vulture 60% + grep 逐条；本次发现 `mark_stale/mark_valid/scope_of/verify_password/to_iso/days_ago_iso/install_wheel_bytes/parse_hcno/ensure_expire_dir/pipeline_store` 均有测试 | 死代码让 vulture 噪声/维护者误以为有入口；`verify_password` 是安全陷阱（旧格式） | 批 2：逐项区分“测试专用/公开 API/动态入口”，再决定删或 allowlist；getters 已由 A-33 裁定；给 vulture 加零调用 allowlist | A-33、W1-U1、vulture |
 | **P2-04** | 文档数字/状态漂移：`13` 仍把 Q7 写成“未覆盖”（未区分主表已修/公告回退未修）、`17` 说队列表不存在、`18` 同页写“43 表/清单 41”（SQLite 实测 **45 张业务表**，46 含 `sqlite_sequence`；G-052 从迁移提取 **43**）、`19/24` 说无停止按钮/归档不含下载件、`20` 写 **134 条**（G-052 口径 **123 个 `/api` 路径**；`audit_api_matrix` **139 route/call pairs**，含非 `/api` 与方法对；三个口径未注明）、`index` 写 G-005~G-050（有 G-052）、`DOCUMENTATION_MAP` 117 篇（当前活跃 155＝审计前 153 + 本次新增 2）。**状态：已修（2026-11-10）**：13/18/20/index/MAP 已更新；17 已在 P1-07 修；19/24 复核已是“停止按钮/下载件入归档”，无需改 | 各文件行；G-052 `load_facts()`=123 routes/43 tables；`audit_api_matrix`=139；SQLite=45 业务表 | 下一个人按文档会得出相反结论，重复排查/误改 | 更新上述 8 处；**在同一处写清口径**（“唯一 `/api` 路径”/“route×method 对”/“业务表”）；把“路由数/表数/文档数”改为生成或加门禁；`index/MAP` 与 `find_docs` 输出对齐 | 13/17/18/19/20、index、MAP |
 | **P2-05** | **8 条** markdown 死链 + 4 篇孤儿文档：`docs/architecture/modules/core.md:452`、`manager.md:199/200`、`parser.md:60`、`ui.md:61/62/85`、`debt/02-accepted.md:113` 指向已归档/已删的 plans 或 `STATUS.md`；孤儿 `notification-custom-menu.md`、`notification-field-contract.md`、`notification-stages-contract.md`、`openapi-frontend-contract.md`（扫描器另报的 `PITFALLS.md` “self” 是代码块 `](self)` 假阳性，已剔除）。**状态：已修（2026-11-10）**：死链改指 `docs/.local/archive/2026-11-08/docs/plans/...` 或活文档；4 篇孤儿挂到 `docs/architecture/notification-system.md` §五 | 自写链接扫描（相对/根路径都试）；G-032 只查代码 span | 新人点开 404；契约文档没人找到，重复定义 | 修 8 条链接（改 `../../debt/...`/归档路径/删 `STATUS` 链接）；4 篇入 `DOCUMENTATION_MAP` 或 `index`；G-032 增加 markdown 链接维度并跳过 fenced code block | 链接扫描、G-032 |
 | **P2-06** | `scripts/check_g_032_doc_health.py` 首字节 EF BB BF（BOM）；G-010 报 `invalid non-printable character U+FEFF` 并跳过函数规模检查；G-050 对 SyntaxError 文件静默跳过 | 字节检查；`check_all` 输出 `[WARN] 语法解析失败`；G-050 已知局限 | 文档健康门禁自身不在 AST 门禁覆盖内；BOM 类问题可能扩散 | **已修（2026-11-10）**：去 BOM；新增 `tests/test_no_bom.py` 扫描 `pilotstd/ docker/ scripts/` 全量 `.py`；G-038/G-050 后续再加 BOM 维度 | 入口 A/门禁输出 |
-| **P2-07** | 门禁覆盖缺口：`ci.yml:898` `check_module_doc_mappings.py --strict` 仍是告警期（exit 0）；G-031 只校验“文档存在+映射齐全”，不校验内容数字；G-048 只校验 `core.md` 的模块数。**状态：部分修（2026-11-13）**：① `--strict-block`（v2.40）模块映射未同步即 fail CI；② **G-052 数字声明校验（v2.43）**：`COUNT_CLAIMS` 6 处写死数字（42 router 模块 / 124 唯一 API 路径 / 140 route×method / 43 表 / 32 迁移模块）与代码抽取不一致即阻断，声明被删也阻断；同批修正 4 处漂移（41→42、132→124、41/29→43/32、123/139→124/140） | `ci.yml`、gates G-031/G-048/G-052、A-4/E-6、`tests/test_check_docs_drift_counts.py` | docs-sync 永远不阻断；`index/MAP/18/20` 的数字漂移无人拦 | 已接 6 处；文档正文任意数字（如“N 条/N 篇”）抽取仍不可靠，扩围前先定义口径；**2026-11-14：COUNT_CLAIMS 增加 `reason` 必填校验**（`check_count_claims_meta`，缺理由即 `claim_meta` 违规；6 条声明已逐条补理由），扩围度量（"近 3 个月改动文档"的改动定义、抽检通过率 vs 全量）仍待裁定。**2026-11-14 第二阶段已落**（用户裁定口径）：`audit_count_claims.py` 以 `git log --since` ∩ 含计数声明为分母，机器全量查登记/理由（`--strict`，浅克隆直接 FAIL 不降级），人工季度抽检理由；第 6 类"通知事件数"登记 `16-notification-matrix.md`；宽口径抽样 15 篇修正了"`N 张`"漏命中。**全量证据（2026-11-14）**：按命中位置复跑 221 篇——18 处命中 / 11 处已覆盖 / 6 处豁免 / **0 未登记** / 1 处无法机械核对（SQLite 实测表数），并据实补登记 `03-architecture` 正文复述、改写 `18` 标题的历史快照写法；7 条"装不进 6 类"的数字只记录不扩类，见 `docs/records/2026-11-14-g052-count-claims-full-audit.md` | A-4/E-6、G-031/G-048/G-052、本次实测 |
+| **P2-07** | 门禁覆盖缺口：`ci.yml:898` `check_module_doc_mappings.py --strict` 仍是告警期（exit 0）；G-031 只校验“文档存在+映射齐全”，不校验内容数字；G-048 只校验 `core.md` 的模块数。**状态：部分修（2026-11-13；strict-block 已接，正文数字校验仍未完成，不算完成）**：① `--strict-block`（v2.40）模块映射未同步即 fail CI；② **G-052 数字声明校验（v2.43）**：`COUNT_CLAIMS` 6 处写死数字（42 router 模块 / 124 唯一 API 路径 / 140 route×method / 43 表 / 32 迁移模块）与代码抽取不一致即阻断，声明被删也阻断；同批修正 4 处漂移（41→42、132→124、41/29→43/32、123/139→124/140） | `ci.yml`、gates G-031/G-048/G-052、A-4/E-6、`tests/test_check_docs_drift_counts.py` | docs-sync 永远不阻断；`index/MAP/18/20` 的数字漂移无人拦 | 已接 6 处；文档正文任意数字（如“N 条/N 篇”）抽取仍不可靠，扩围前先定义口径；**2026-11-14：COUNT_CLAIMS 增加 `reason` 必填校验**（`check_count_claims_meta`，缺理由即 `claim_meta` 违规；6 条声明已逐条补理由），扩围度量（"近 3 个月改动文档"的改动定义、抽检通过率 vs 全量）仍待裁定。**2026-11-14 第二阶段已落**（用户裁定口径）：`audit_count_claims.py` 以 `git log --since` ∩ 含计数声明为分母，机器全量查登记/理由（`--strict`，浅克隆直接 FAIL 不降级），人工季度抽检理由；第 6 类"通知事件数"登记 `16-notification-matrix.md`；宽口径抽样 15 篇修正了"`N 张`"漏命中。**全量证据（2026-11-14）**：按命中位置复跑 221 篇——18 处命中 / 11 处已覆盖 / 6 处豁免 / **0 未登记** / 1 处无法机械核对（SQLite 实测表数），并据实补登记 `03-architecture` 正文复述、改写 `18` 标题的历史快照写法；7 条"装不进 6 类"的数字只记录不扩类，见 `docs/records/2026-11-14-g052-count-claims-full-audit.md` | A-4/E-6、G-031/G-048/G-052、本次实测 |
 | **P2-08** | UI 覆盖率 23%（U56），`TaskView.vue` 有效行 462 > 400（G-010 警告）；GUI 只在 CI/Windows 跑。**状态：部分完成（2026-11-09）**——补 3 个 GUI 用例，TaskView 行覆盖 **60.34→74.56%**、分支 **45.88→59.74%**、函数 **57.14→71.42%**；**不拆分**（理由见 §5.4） | U56 §2；G-010 输出；本次 vitest coverage | GUI 回归只能等 CI；TaskView 继续膨胀，后续改一键流程风险高 | 保持现有拆分（`TaskHistoryList`/`types`/`taskPipeline`）；本次补失败/历史/恢复分支；拆分触发条件见 §5.4；**2026-11-14：落地 G-054 单文件覆盖率棘轮**（scripts/check_gui_coverage_ratchet.py + scripts/gui_coverage_baseline.json，CI 	est-frontend；TaskView 74.56% / TaskHistoryList 9.09% / taskPipeline 87.5%，types.ts 列 type_only 不计阈值），**2026-11-14 补 TaskHistoryList 直接挂载测试 6 例**（四状态/分页/详情-重跑-删除事件/英文 locale），行覆盖 **9.09% → 100%** 并同 PR 收紧基线；CI run 43584408939 全绿（13/13）。**G-054 自 491b1175 起才在 CI 真正生效**：此前 `pnpm run test -- --coverage` 的 `--` 被 vitest 当位置参数，覆盖率从未开启（假绿）；74.56/9.09/87.5 三个基线值由本地 `npx vitest run --coverage` 生成，CI 于 43584408939 首次按同口径校验。**2026-11-14 第二批路径调查（只读）**：`src/components/TaskProgress.vue` 全库无 import（行覆盖 0/3）→ 属死组件，转 P2-03 候选，**不纳入 P2-08**；`src/components/TaskManager.vue` 行 51.85% / 分支 27.9%（仅 i18n 切换用例与 Settings stub 覆盖），且不在 TaskView 链路（TaskView 不 import 二者）→ 第二批**取消**，失败分支覆盖另立 P2-08 子项或随 G-052 扩围批次再定；**规则**：提升覆盖率的 PR 必须同 PR 收紧基线，改名同 PR 改路径；**2026-11-14 裁定**：diff coverage 分两步——门禁先"只报告不阻断"运行 1~2 个月，按数据定阈值后再转阻断；流程侧 PR 模板已写死"先补测试再提 PR"（两者互补） | U56、G-010、本次覆盖 |
 | **P2-09** | `/api/auto` 调 `mgr.auto_run()` 无 `root_path`；`auto_run(root_path, ...)` 必 TypeError，admin 调用 500。**状态：已修（2026-11-10）**：改用 `storage.inbox_dir`（默认 `/inbox`）传入 | `docker/api/auto.py:25`、`facade/_auto.py` 签名、`08 #13` | 暴露的 admin 端点不可用；若有人按 API 文档调用会以为系统坏了 | 传 `get_settings().storage.root_dir` 或 `get_library_root()`；若确实废弃则返回 410 并从 `20` 删除；补 API 测试 | 08 #13、入口 A7 |
 | **P2-10** | 验证底座问题：G-050 仍余 168 条（46 pass/50 return/72 debug）；`pytest` 6254 passed 但进程 exit 1（stderr 的 `UnicodeDecodeError` 被 PowerShell 包成 NativeCommandError）；`pnpm test` 354 passed 但 exit 1（同类）。**状态：批 1+2+3+4 完成（2026-11-13/14）**：批 1 非迁移 50 条（3 条升 warning：`_static_token`/备份裁剪/`.bak` 回滚；47 条 allowlist）；批 2 scripts 22 条（1 条升可见：`check_g_013` 读 commit message 失败改 stderr `[WARN]`；21 条 allowlist）；批 3 query 19 + wechat_ip 5 + scan 4 = 28 条全部 allowlist（网络/解析/浏览器回退由上层结果暴露）。基线 **168 → 164**（pass 46/return 48/debug 70，批 3 无变化），G-050 PASS；逐条理由见 `docs/debt/p2-10-silent-errors-triage.md`。**exit 1 已修（2026-11-13）**：根因是 `aggregate_buffer.py` 定时线程在 pytest 捕获关闭后仍 `logger.debug`（`ValueError: I/O operation on closed file`）；加 `_closed` 标记，shutdown 后晚到的 `_on_timer`/`_schedule_next` 直接返回，新增回归用例 `test_timer_callback_after_shutdown_is_dropped`。全量 6740 passed/12 skipped，通知相关 1248 passed。**批 4（2026-11-14）**：`pilotstd/ui/` 28 条——2 条升 warning（清理空目录扫描失败、站点规则 JSON 损坏）、26 条 allowlist（明细见 `docs/debt/p2-10-silent-errors-triage.md` §九）；基线 **164 → 162**（pass 46 / return 47 / debug 69）。**P2-10 四个批次全部完成，无剩余** | `silent_errors_baseline.json`；本次全量；`04-watch` V-2；`docs/debt/p2-10-silent-errors-triage.md` | “全绿但 exit 1”会训练人忽略退出码，真失败被漏；静默错余量让新错误混入 | 批 4：ui 28 条；另修 `aggregate_buffer` 已修，残留 subprocess GBK 解码告警待清 | G-050、V-2、本次实测 |
@@ -498,6 +498,7 @@ eason='file_missing' 的 232 行；
 - **状态**：**已修（463/903，2026-12-11）**。plan_hash `92f8bc70d3106a8d72c960cf598c1e1165bf38ae856daa34a4ec5547b607a406`；
   备份 `pilotstd_maintenance_root_relocation_20261211_220022.bak`；审计 id `14413`；
   apply `applied_rows=463`、意图 `done=463 / failed=0`。rollback 样本 1 条已重新 apply（`rolled_back=1`）。
+  库内计数口径：**2,519**（跳过 `_quarantine`/`.recycle`）；裸递归 2,522，多出 3 个隔离旧版。
   0.274.11 增 `root_relocation_rollback`（单条/整批/dry-run，审计+幂等）。
 
 ### P2-18（G 项）工程图号被解析器误判为标准号（2026-12-11）
@@ -547,3 +548,73 @@ eason='file_missing' 的 232 行；
 - **修法**：0.274.14 replace 删根行、目标行更新新 hash；旧 standards 退役（NULL+pending），
   新 hash 行指向目标；新增 `root_consistency_repair` 一次性修 3+5 行（幂等）。
 - **状态**：**代码已实现（0.274.14），生产 repair 待部署后执行**。
+
+## 盘点层二 V2 台账（2026-12-12，35 行 × 4 列）
+
+| 编号 | 级别 | 缺口 | 状态 |
+|---|---|---|---|
+| V2-01 | **P1** | 公告创建三次独立写（record→parse_status→cache），无事务；失败可半写；`fetch_task` 无调用者 | 已实现（0.274.15，PR #200，待合并） |
+| V2-02 | P2 | 公告创建无撤销/回滚路径 | 未修 |
+| V2-03 | P2 | 公告重解析无 audit_logs | 未修 |
+| V2-04 | P2 | 公告 stale 清理无审计/回滚 | 未修 |
+| V2-05 | P2 | **部分成立**：审计已补（`docker/api/cache.py:91-103` CACHE_CLEANUP）；跨表对账对缓存清理不适用 | 部分已修 |
+| V2-06 | P2 | **判据错误，无缺口**：download_attempts 只在终态写，创建只写 task_queue 是设计 | 关闭（判据错） |
+| V2-07 | P2 | 下载 saved_path 写前不校验存在性/哈希 | 未修 |
+| V2-08 | P2 | 下载失败/取消无补偿写回 | 未修 |
+| V2-09 | P2 | clear_finished 删 task_queue 后 download_attempts 留孤儿 | 未修 |
+| V2-10 | **P1** | 核心 archive_standards 不写 audit_logs；**已修（B2）**：`_organize.py:265-280` 的 `context is None` 分支写 `ARCHIVE_MOVE` | 已修（B2） |
+| V2-11 | **P1（核对确认）** | 归档去重 `dedup_standard` 直接 `os.remove` 旧路径 + `file_index.remove`，无隔离/审计；是去重删除，不是补登后删旧 | 已实现（0.274.15，PR #200，待合并）：隔离+审计 |
+| V2-12 | P2 | 收藏创建/更新/删除无通用回滚；删除硬删仅审计 | 未修 |
+| V2-13 | P2 | 任务创建无审计，更新/删除无回滚 | 未修 |
+| V2-14 | **P1** | cleanup_missing_registrations 30 天硬删无审计、无回滚 | 已实现（0.274.15，PR #200，待合并）：审计 |
+| V2-15 | P2 | ConfigManager.save(audit=False) 默认不审计；API 调 cfg.save() 未传 audit | 已实现（0.274.15，PR #200，待合并）：仅站点配置 audit=True |
+| V2-16 | P2 | 配置迁移仅 meta.config_version，无独立审计/回滚 | 未修 |
+| V2-17 | P2 | **部分成立**：会话在内存；登录失败记录落 `login_attempts`（`docker/users.py:287-307`），7 天清理；缺回滚与清理审计 | 部分已修 |
+| V2-18 | P2 | 通知日志清理无审计/回滚 | 已实现（0.274.15，PR #200，待合并）：审计 |
+
+---
+
+## 十一、盘点 v3 真缺口归并（2026-12-13，0.274.16）
+
+盘点全集 63 = 表类 49 + 文件/外部 14；真缺口 7 条归并为 3 个台账号。
+21 条不适用、33 条低价值只在盘点文档留结论，不进本台账。
+
+### P2-24（G 项）备份无生产恢复入口（优先级第一，2026-12-13）
+
+- **来源**：V3-F09（批 1 文件足迹）。
+- **现象**：`backup_drill._restore_backup`（`pilotstd/manager/backup_drill.py:119`）只把备份恢复到临时路径，
+  仅用于演练；生产没有恢复入口。
+- **风险**：备份可建不可用；库损坏时恢复路径只能手工拷贝，属不可逆恢复缺口。
+- **修法（0.274.16）**：提供生产恢复入口（预检 → 备份当前库 → 恢复 → 完整性校验 → 审计），
+  恢复前强制备份，失败回滚当前库。
+- **状态**：**待修（0.274.16）**。
+
+### P2-25（G 项）retention 机制缺失（2026-12-13）
+
+- **来源**：V3-T0901 `batch_state`、V3-T1001 `query_metrics`、V3-F02 `_quarantine`、
+  V3-F04 公告附件、V3-F06 公告 stale 清理无回滚。
+- **现象**：五处都只有写入/追加，没有统一保留期策略；`query_metrics`/`batch_state` 按请求增长，
+  隔离区与公告附件只进不出，stale 清理直接 DELETE 无回滚。
+- **修法（0.274.16）**：新增 retention 配置 + 一个统一清理任务，覆盖隔离区、公告附件、
+  指标、批次状态；清理必须走 `retire`（移隔离 + 审计），不许直接 `DELETE`。
+- **状态**：**待修（0.274.16）**。
+
+### P2-26（G 项）附件落盘失败不可见（2026-12-13）
+
+- **来源**：V3-F05（批 1 文件足迹）。
+- **现象**：`_raw_archive` 附件落盘失败只 `warning`，不进 `fetch_failures`；证据链断裂不可统计。
+- **修法（0.274.16）**：失败写入 `fetch_failures`，`reason=attachment_archive_failed`；
+  与公告抓取失败同口径可查、可计数。
+- **状态**：**待修（0.274.16）**。
+
+### 归并映射
+
+| 真缺口 | 台账号 |
+|---|---|
+| V3-F09 | P2-24 |
+| V3-T0901 / T1001 / F02 / F04 / F06 | P2-25 |
+| V3-F05 | P2-26 |
+| V3-T1301 / T1601 | **V2-09**（已并入，不另开号） |
+
+> 0.274.16 四件：P2-24 备份恢复入口、P2-25 retention、P2-26 附件失败计数、
+> retire + 三条 AST 门禁（实现机制，不单开台账号）。
