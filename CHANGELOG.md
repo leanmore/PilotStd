@@ -1,4 +1,11 @@
 # CHANGELOG
+## v0.274.15 (2026-12-12)
+
+### Fixed
+- 站点配置保存 `cfg.save(audit=True)`；通知日志清理、30 天缺件清理补审计。
+- 公告 `announcement_record`/`announcements.parse_status`/`announcement_match` 三写同事务，失败全回滚。
+- dedup 去重不再 `os.remove`：移入 `_quarantine/dedup/<日期>/<原相对路径>`，写 `DEDUP_QUARANTINE`（带 `dup_of`）后再删 `file_index` 行。
+
 ## v0.274.14 (2026-12-12)
 
 ### Fixed

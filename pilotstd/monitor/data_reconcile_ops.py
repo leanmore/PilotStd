@@ -14,6 +14,7 @@ import shutil
 import time
 from typing import Any
 
+from pilotstd.core.audit import write_audit
 from pilotstd.core.file_index import _is_mass_delete_anomaly
 from pilotstd.core.time_utils import iso_now
 from pilotstd.monitor.external_writes import (
@@ -246,6 +247,12 @@ def cleanup_missing_registrations(db: Any, *, retention_days: int = 30, now: str
             continue
         db.execute("DELETE FROM doc_index WHERE id=?", (row["id"],))
         stats["doc_index_cleared"] += 1
+    if any(stats.values()):
+        write_audit(
+            action="MISSING_REGISTRATION_CLEANUP",
+            resource="file_index+doc_index",
+            detail={**stats, "retention_days": int(retention_days)},
+        )
     return stats
 
 

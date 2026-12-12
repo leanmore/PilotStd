@@ -8,6 +8,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from pilotstd.core.time_utils import iso_now
 
+from ..core.audit import write_audit
 from ..core.db import Database
 from .models import TaskInfo, TaskStatus, TaskType
 
@@ -67,6 +68,14 @@ class TaskQueue:
             updated_at=iso_now(),
         )
         self._persist(task)
+        try:
+            write_audit(
+                action="TASK_ENQUEUE",
+                resource="task_queue",
+                detail={"task_id": task.task_id, "task_type": task.task_type.value, "total_items": total_items},
+            )
+        except Exception:
+            logger.warning("任务入队审计失败: %s", task.task_id, exc_info=True)  # i18n-allow: 内部日志
         logger.info(f"任务入队: {task.task_id} [{task.task_type.value}]")
         return task
 

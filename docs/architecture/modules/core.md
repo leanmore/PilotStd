@@ -1958,3 +1958,15 @@ helper 与 GUI 分支 mock 集成）。
 - 批量/只读场景：`filter_live_rows` 过滤并落 missing/复活；`is_live_registration` 纯判断
   （不改库）供 pending、data_repair、baseline 的只读候选使用。
 - 2026-12-10：`notification/aggregate_buffer` 清理循环变量 `t` 改名 `timer`（F402，行为不变）。
+
+## 写侧一致性补记（0.274.15）
+
+- `notification/_manager_ops.cleanup_logs` 清理写 `NOTIFICATION_LOG_CLEANUP` 审计；
+- `monitor/data_reconcile_ops.cleanup_missing_registrations` 写 `MISSING_REGISTRATION_CLEANUP`
+  审计（file_index_cleared/doc_index_cleared/restored）。
+
+## 配置/会话审计（0.274.15，V2-16/17）
+
+- `ConfigManager._ensure_config_version` 记录迁移来源；`save(audit=True)` 时写
+  `CONFIG_MIGRATE`（from/to），避免配置加载期递归初始化数据库。
+- `docker/session_store.cleanup_expired` 清理写 `SESSION_CLEANUP`（removed）。
