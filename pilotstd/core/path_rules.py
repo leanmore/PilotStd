@@ -8,7 +8,10 @@
 
 from __future__ import annotations
 
+import logging
 import os
+
+logger = logging.getLogger("pilotstd.core.path_rules")
 
 # 大小写不敏感（Synology 实际大小写混用）
 SKIP_DIR_NAMES = frozenset(
@@ -34,6 +37,28 @@ def is_skipped_path(path: str) -> bool:
     """路径任一段命中跳过目录（用于单文件判断）。"""
     parts = str(path or "").replace("\\", "/").split("/")
     return any(is_skipped_dir(part) for part in parts if part)
+
+
+def is_quarantine_path(path: str, library_root: str) -> bool:
+    """路径去掉库根后，第一段是否严格等于 ``_quarantine``。
+
+    只认库根直属隔离区；`foo_quarantine`、`a/_quarantine` 都不算，避免把
+    用户目录名含 `_quarantine` 的文件误排除/误删。库根外路径一律 False。
+    """
+    if not library_root or not path:
+        return False
+    root = os.path.abspath(str(library_root))
+    target = os.path.abspath(str(path))
+    try:
+        rel = os.path.relpath(target, root)
+    except ValueError as exc:
+        # 跨盘符（Windows）没有相对路径：既不是隔离区，也不能误删
+        logger.warning("隔离区判定跨盘失败: %s", exc)  # i18n-allow: 内部运维日志
+        return False
+    if rel == os.pardir or rel.startswith(os.pardir + os.sep) or os.path.isabs(rel):
+        return False
+    parts = rel.replace("\\", "/").split("/")
+    return bool(parts) and parts[0] == "_quarantine"
 
 
 def is_hidden_or_temp(name: str) -> bool:

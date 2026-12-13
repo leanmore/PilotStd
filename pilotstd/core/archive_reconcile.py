@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .path_rules import is_quarantine_path
 from .time_utils import iso_now
 
 logger = logging.getLogger("pilotstd.core.archive_reconcile")
@@ -63,14 +64,11 @@ def _purge_quarantine_registrations(db: Any, root: Path) -> int:
     “登记数 = 盘上库内文件数”。逐行先写 `QUARANTINE_INDEX_REMOVED` 审计再删，
     审计写失败则不删（不制造新的无痕删除）。
     """
-    quarantine_root = _norm(str(root / "_quarantine"))
-    prefix = quarantine_root + os.sep
     rows = db.fetchall("SELECT id, file_path FROM file_index")
     removed = 0
     for row in rows:
         path = str(row.get("file_path") or "")
-        norm = _norm(path)
-        if norm != quarantine_root and not norm.startswith(prefix):
+        if not is_quarantine_path(path, str(root)):
             continue
         detail = {
             "path": path,

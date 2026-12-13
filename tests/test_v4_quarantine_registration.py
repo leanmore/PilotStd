@@ -20,8 +20,11 @@ def test_startup_reconcile_removes_quarantine_rows_with_audit(tmp_path) -> None:
     quarantines = [quarantine_dir / f"old{i}.pdf" for i in (1, 2, 3)]
     for path in quarantines:
         path.write_bytes(b"%PDF-1.7")
+    user_quarantine = root / "foo_quarantine" / "keep.pdf"
+    user_quarantine.parent.mkdir(parents=True)
+    user_quarantine.write_bytes(b"%PDF-1.7")
 
-    for path in (normal, *quarantines):
+    for path in (normal, user_quarantine, *quarantines):
         db.execute(
             "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, status)"
             " VALUES (?, 'GB/T', 1, 2020, -1, 'x', '现行')",
@@ -29,8 +32,8 @@ def test_startup_reconcile_removes_quarantine_rows_with_audit(tmp_path) -> None:
         )
 
     reconcile_archive(db, str(root))
-    rows = db.fetchall("SELECT file_path FROM file_index")
-    assert [r["file_path"] for r in rows] == [str(normal)]
+    rows = db.fetchall("SELECT file_path FROM file_index ORDER BY file_path")
+    assert [r["file_path"] for r in rows] == sorted([str(normal), str(user_quarantine)])
     audit_rows = db.fetchall(
         "SELECT detail FROM audit_logs WHERE action=? ORDER BY id", (QUARANTINE_AUDIT_ACTION,)
     )
