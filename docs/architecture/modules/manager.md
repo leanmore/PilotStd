@@ -5,8 +5,8 @@
 | 模块路径 | `pilotstd/manager/` |
 | G-031 映射 | `pilotstd/manager/` |
 | 核心类 | `StandardManager(BaseFacade)` |
-| 子模块数 | 36 个文件；facade 7 个处理类/子系统（另为包入口、基类、容器）|
-| 总行数 | 6,339（2026-11-29 实测，36 个 .py 换行符计数）|
+| 子模块数 | 44 个文件；facade 7 个处理类/子系统（另为包入口、基类、容器）|
+| 总行数 | 8,377（2026-12-13 实测，44 个 .py 换行符计数）|
 | 状态 | 活跃 |
 
 ## 模块职责
@@ -785,3 +785,23 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
 
 `scheduled_service.scan_and_index` 改用 `path_rules.is_skipped_dir`，`_quarantine`/`_external`/
 回收站目录不再被扫描；回归 `test_scan_and_index_skips_quarantine`。
+
+## 233 漂移定点修复（0.274.17，PR6）
+
+`pilotstd/manager/repair_233.py` 把 2026-12-09 部署对账的 233 漂移（`pending_missing_unmarked=232`
++ `favorite_stale_non_terminal=1`）收敛到 0，判据**复用周巡检同一实现**（`reconcile_checks`），
+不另造口径：
+
+- 待确认组：`status='pending'`、`file_path` 非空、文件不存在且 `reason` 不是 `file_missing`
+  的行 → 只 `UPDATE reason='file_missing'`，不改 `status`、不改路径、不删行、不动索引；
+- 收藏组：仅目标编号（默认 123）→ `status='abandoned'`、`reason_code='no_adapter_for_type'`、
+  `updated_at=datetime('now')`；不新增枚举/界面/统计/通知，不批量改其它非终态行；
+- 严格审计：每组先写 `audit_logs`（`PENDING_MISSING_CONFIRMED` / `FAVORITE_UNSUPPORTED`），
+  写入失败抛 `AuditWriteError` 且该组不更新；UPDATE 行数与计划不符抛 `RepairConflictError`；
+- 幂等：第二次应用两组计划数均为 0、不写审计；`preview_233` 只读，返回修复前（实测）与
+  修复后（预测）漂移，`apply_233` 返回修复后实测漂移。
+
+**入口**：`python scripts/ops/repair_233.py [--db PATH] [--favorite-id ID] [--stale-days N] [--json]`，
+默认干跑，`--apply` 才写库；缺件判定用 `os.path.exists`，须与周巡检同容器/同挂载执行。
+**回归**：`tests/test_repair_233_027417.py`（干跑零变更 / 应用 232+1 / 行不删 / 审计内容 /
+二次应用幂等 / 审计失败不更新 / 只碰目标收藏行 / 命令行干跑）。

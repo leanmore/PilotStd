@@ -483,3 +483,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > `ON CONFLICT` 以保留 `announcements.id`。影响面 0 个当前可触发、612 个附件待 P2-29 回填；详见 ISSUE_LEDGER。
 > 同批登记 **P2-31（观察项，不排期）**：`announcement_record` 236199 行全部 `source_type=网页解析`，
 > 增长/重复另项评估，不排期、不修复。
+
+> **PR6（2026-12-13）**：新增 `scripts/ops/repair_233.py`（233 漂移定点修复，默认 dry-run）；登记见 gates.md。
