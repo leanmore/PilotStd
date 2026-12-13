@@ -135,10 +135,16 @@ class AnnouncePersistence:
         return int(getattr(cur, "rowcount", 0) or 0)
 
     def resolve_site_failures(self, source_site: str) -> int:
-        """某站点本轮抓取成功 → 把该站点所有未解决失败标记为已解决。"""
+        """某站点本轮抓取成功 → 把该站点所有未解决失败标记为已解决。
+
+        P2-26：附件归档失败与“站点抓取失败”不是同一件事，站点本轮成功不能把
+        `attachment_archive_failed` 一起核销，否则默认 `unresolved_only=True`
+        的读侧永远看不到这条记录。
+        """
         cur = self._db.execute(
             "UPDATE fetch_failures SET resolved = 1 "
-            "WHERE source_site = ? AND COALESCE(resolved, 0) = 0",
+            "WHERE source_site = ? AND COALESCE(resolved, 0) = 0 "
+            "AND reason_code <> 'attachment_archive_failed'",
             (source_site,),
         )
         return int(getattr(cur, "rowcount", 0) or 0)

@@ -258,6 +258,10 @@ GB/DB/HB 公告头完整；详情记录缺口为 DB 9月第8号 18 条、HB 9月
   附件字节写同目录 `{公告号}{.pdf|.doc|...}`（未知后缀 `.bin`），路径同时写进记录的 `attachment_path`。
 - 开关 `announcement.save_raw_files`（默认开）、目录 `announcement.raw_dir`（默认空 ⇒ data 卷内）。
 - 归档失败只记 WARNING，不阻断解析；DB 里的 `announcements.raw_data`（正文）仍然是主查询口径。
+- P2-26/V3-F05（2026-12-13）：附件落盘失败另写一条 `fetch_failures`，
+  `reason_code=attachment_archive_failed`、`source_site=announcement_{gb|hb|db}`，
+  `error_message` 含公告号、**相对**目标路径与脱敏异常；落库失败只 WARNING，不影响解析。
+  该类记录不参与 `resolve_site_failures` 的“站点成功即核销”，因为站点抓取成功不代表附件落盘成功。
 
 ## 起始日期（`since_date`）语义
 
