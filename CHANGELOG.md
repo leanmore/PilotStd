@@ -1,4 +1,18 @@
 # CHANGELOG
+## v0.274.16 (2026-12-13)
+
+### Fixed
+- V4-06：`path_guard.normalize_path` 统一剥离 Windows `\\?\`/`\\?\UNC\` 前缀，修复
+  scan→archive 的 400；`/api/scan` 响应仍带前缀（已知残留）。
+- V4-17：`BaseFacade` 接线 `export_service`，`GET /api/export/standards` 返回真实数据。
+- V4-10：`/api/tasks` 对 NULL `started_at/finished_at` 输出 `""`，不再 500。
+- V4-01/03：启动归档对账为“盘上有、索引无”的文件写 `ARCHIVE_ORPHAN` 审计（只记录）。
+- P2-26：附件落盘失败写 `fetch_failures`（reason/announce_no/相对路径），站点解析不核销。
+- 隔离区不登记：replace 删除隔离路径 `file_index` 行；启动清理历史行并写
+  `QUARANTINE_INDEX_REMOVED`；duplicate 检查排除库根直属 `_quarantine`。
+- `hash_trust` 默认全量分页扫描（保留 `limit` 供测试），输出
+  `checked/mismatches/sampled`；修复“200 行样本冒充全量”的 P2-27。
+
 ## v0.274.15 (2026-12-12)
 
 ### Added

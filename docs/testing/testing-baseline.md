@@ -20,6 +20,7 @@
 > `file_index` 行并留 `QUARANTINE_INDEX_REMOVED` 审计且幂等；`root_consistency._replace`
 > 删除已有隔离行）；既有增补 `test_archive_pipeline_v2_reconcile.py`（1 例：
 > target + `_quarantine` 不算库内重复，checked 只算库内）。
+> 同批 `test_q5_hash_trust.py` 增 1 例：默认全量分页，3 条目标在 `limit=2` 窗口外仍报全 3。
 
 > **2026-12-12 增量（写侧一致性 0.274.15）**：新增 **1 个测试文件 / 5 例**——
 > `tests/test_q5_write_consistency.py`（站点审计、通知清理审计、缺件清理审计、
