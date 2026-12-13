@@ -205,7 +205,11 @@ def test_retention_cleanup_deletes_old_rows(tmp_path, monkeypatch):
     monkeypatch.setattr(sched, "_get_db", lambda: db)
     sched._cleanup_retention()
 
-    assert db.fetchone("SELECT COUNT(*) AS c FROM audit_logs")["c"] == 1
+    # 0.274.17：本轮 cleanup 在删除前先写一条 RETENTION_CLEANUP 审计（它比 cutoff 新，
+    # 必须在本轮自身清理中存活）；旧 X 行删除、新 Y 行与这条审计保留。
+    assert db.fetchone("SELECT COUNT(*) AS c FROM audit_logs WHERE action='X'")["c"] == 0
+    assert db.fetchone("SELECT COUNT(*) AS c FROM audit_logs WHERE action='Y'")["c"] == 1
+    assert db.fetchone("SELECT COUNT(*) AS c FROM audit_logs WHERE action='RETENTION_CLEANUP'")["c"] == 1
     assert db.fetchone("SELECT COUNT(*) AS c FROM pipeline_runs")["c"] == 1
 
 

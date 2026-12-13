@@ -15,9 +15,16 @@ def test_prune_old_backups_keeps_newest(tmp_path):
         os.utime(p, (1000 + i, 1000 + i))
     removed = prune_old_backups(str(tmp_path), keep=2)
     assert len(removed) == 3
-    remain = sorted(os.listdir(tmp_path))
+    # 0.274.17：旧备份移入 `_quarantine/retention/<YYYYMMDD>/`，不是直接删除；
+    # 这里只核对顶层备份文件，隔离目录另计。
+    remain = sorted(
+        name for name in os.listdir(tmp_path)
+        if name.endswith(".bak") and os.path.isfile(tmp_path / name)
+    )
     assert len(remain) == 2
     assert "pilotstd_3.bak" in remain and "pilotstd_4.bak" in remain
+    quarantined = list((tmp_path / "_quarantine" / "retention").rglob("pilotstd_*.bak"))
+    assert {p.name for p in quarantined} == {"pilotstd_0.bak", "pilotstd_1.bak", "pilotstd_2.bak"}
 
 
 def test_add_interval_and_cron_jobs(monkeypatch):
@@ -43,12 +50,22 @@ def test_register_job_wraps_announce_in_thread(monkeypatch):
 
 def test_retention_cleanup_runs(monkeypatch):
     db = MagicMock()
+    # fetchone 同时用于 cutoff 与删前预览：给齐两套键，避免 MagicMock 默认值让计数漂移
+    db.fetchone.return_value = {
+        "cutoff": "2026-01-01 00:00:00",
+        "c": 1,
+        "min_ts": "2025-01-01 00:00:00",
+        "max_ts": "2025-06-01 00:00:00",
+    }
     db.execute.return_value.rowcount = 1
     monkeypatch.setattr(s, "_get_db", lambda: db)
     monkeypatch.setattr(s, "ConfigManager", lambda: SimpleNamespace(get=lambda k, d=0: d))
-    s._cleanup_retention()
+    monkeypatch.setattr(s, "write_audit", lambda **kwargs: 7)
+    result = s._cleanup_retention()
     assert db.execute.call_count == 3
     assert any("validity_check_log" in str(c.args[0]) for c in db.execute.call_args_list)
+    assert result["audit_id"] == 7
+    assert result["deleted"] == 2
 
 
 def test_release_suppressed_notifications(monkeypatch):
@@ -111,4 +128,3 @@ def test_backup_failure_notifies(monkeypatch, tmp_path):
     mgr = SimpleNamespace(send_event=lambda event, data: events.append(data))
     s._backup_database(mgr)
     assert events and events[0]["success"] is False
-

@@ -16,6 +16,7 @@ from typing import Any
 
 from pilotstd.core.audit import write_audit
 from pilotstd.core.file_index import _is_mass_delete_anomaly
+from pilotstd.core.retention import apply_id_statements, build_result, range_of, split_by_existence
 from pilotstd.core.time_utils import iso_now
 from pilotstd.monitor.external_writes import (
     external_inbox_for,
@@ -218,42 +219,81 @@ def mark_confirmed_missing(
 
 
 # 30 天清理：先判文件是否回归（挂载恢复则恢复 active），否则只删登记行；文件系统永不动。
-def cleanup_missing_registrations(db: Any, *, retention_days: int = 30, now: str | None = None) -> dict[str, int]:
-    """30 天清理：只清**软删登记**，不删正常文件；文件回归（挂载恢复）则恢复 active。"""
+def cleanup_missing_registrations(
+    db: Any,
+    *,
+    retention_days: int = 30,
+    now: str | None = None,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """30 天清理：只清**软删登记**，不删正常文件；文件回归（挂载恢复）则恢复 active。
+
+    0.274.17：候选只读分类 → 写审计 → 才 UPDATE/DELETE；审计失败整组跳过。
+    `dry_run=True` 只返回 `would_delete`/`time_range`，不改库、不写审计。
+    """
     stamp = now or iso_now()
-    cutoff = f"-{max(1, int(retention_days))} days"
-    stats = {"file_index_cleared": 0, "doc_index_cleared": 0, "restored": 0}
+    days = max(1, int(retention_days))
+    cutoff = f"-{days} days"
     stale_std = db.fetchall(
-        "SELECT id, file_path FROM file_index WHERE file_status='missing' AND missing_at IS NOT NULL "
-        "AND datetime(missing_at) < datetime(?, ?)",
+        "SELECT id, file_path, missing_at FROM file_index"
+        " WHERE file_status='missing' AND missing_at IS NOT NULL"
+        " AND datetime(missing_at) < datetime(?, ?)",
         (stamp, cutoff),
     )
-    for row in stale_std:
-        if os.path.exists(str(row["file_path"] or "")):
-            db.execute("UPDATE file_index SET file_status='active', missing_at=NULL WHERE id=?", (row["id"],))
-            stats["restored"] += 1
-            continue
-        db.execute("DELETE FROM file_index WHERE id=?", (row["id"],))
-        stats["file_index_cleared"] += 1
     stale_doc = db.fetchall(
-        "SELECT id, path FROM doc_index WHERE status='missing' AND missing_at IS NOT NULL "
-        "AND datetime(missing_at) < datetime(?, ?)",
+        "SELECT id, path, missing_at FROM doc_index"
+        " WHERE status='missing' AND missing_at IS NOT NULL"
+        " AND datetime(missing_at) < datetime(?, ?)",
         (stamp, cutoff),
     )
-    for row in stale_doc:
-        if os.path.exists(str(row["path"] or "")):
-            db.execute("UPDATE doc_index SET status='active', missing_at=NULL WHERE id=?", (row["id"],))
-            stats["restored"] += 1
-            continue
-        db.execute("DELETE FROM doc_index WHERE id=?", (row["id"],))
-        stats["doc_index_cleared"] += 1
-    if any(stats.values()):
-        write_audit(
+    std_restore, std_delete = split_by_existence(stale_std, "file_path")
+    doc_restore, doc_delete = split_by_existence(stale_doc, "path")
+    deleting = [*std_delete, *doc_delete]
+    time_range = range_of([row.get("missing_at") for row in deleting])
+    result = build_result(
+        dry_run=dry_run,
+        would_delete=len(deleting),
+        time_range=time_range,
+        file_index_cleared=len(std_delete),
+        doc_index_cleared=len(doc_delete),
+        restored=len(std_restore) + len(doc_restore),
+        retention_days=days,
+    )
+    if dry_run or not (deleting or std_restore or doc_restore):
+        return result
+    detail = {**result, "time_range": time_range}
+    detail["deleted"] = result["would_delete"]
+    try:
+        audit_id = write_audit(
             action="MISSING_REGISTRATION_CLEANUP",
             resource="file_index+doc_index",
-            detail={**stats, "retention_days": int(retention_days)},
+            detail=detail,
+            db=db,
+            strict=True,
         )
-    return stats
+    except Exception:
+        logger.exception("缺件清理审计失败，跳过清理")  # i18n-allow: 内部运维日志
+        result["skipped_reason"] = "audit_failed"
+        return result
+    if not audit_id:
+        result["skipped_reason"] = "audit_failed"
+        return result
+    apply_id_statements(
+        db,
+        [
+            ("UPDATE file_index SET file_status='active', missing_at=NULL WHERE id=?", std_restore),
+            ("UPDATE doc_index SET status='active', missing_at=NULL WHERE id=?", doc_restore),
+            ("DELETE FROM file_index WHERE id=?", std_delete),
+            ("DELETE FROM doc_index WHERE id=?", doc_delete),
+        ],
+    )
+    result.update(
+        deleted=len(std_delete) + len(doc_delete),
+        audit_id=int(audit_id),
+        file_index_cleared=len(std_delete),
+        doc_index_cleared=len(doc_delete),
+    )
+    return result
 
 
 def _scalar(db: Any, sql: str) -> int:
@@ -414,4 +454,3 @@ def run_scheduled_daily(notification_mgr: Any = None, db: Any = None, cfg: Any =
         "stored": report.get("stored", False),
         "alerted": report.get("alerted", False),
     }
-

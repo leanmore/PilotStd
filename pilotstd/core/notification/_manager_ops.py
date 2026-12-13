@@ -19,7 +19,6 @@ _WindowLifecycleMixin（Qt 硬约束）外禁止新增 Mixin**，并指定用 Co
 """
 
 import logging
-from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from ..audit import write_audit
@@ -349,19 +348,22 @@ class NotificationOps:
 
     # 保留期清理：sent_at 存的是 ISO 字符串，字典序即时间序，故可直接用字符串比较做截止点；
     # 仅在实际删除时记 INFO，避免每天一条“清理了 0 条”的噪声。
-    def cleanup_logs(self, days: int = 30) -> int:
-        """删除 days 天前的通知日志，返回删除条数。"""
-        cutoff = (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S")
-        cur = self._db.execute("DELETE FROM notification_log WHERE sent_at < ?", (cutoff,))
-        deleted = cur.rowcount
-        if deleted > 0:
-            logger.info("清理了 %d 条过期通知日志（保留 %d 天）", deleted, days)
-            write_audit(
-                action="NOTIFICATION_LOG_CLEANUP",
-                resource="notification_log",
-                detail={"deleted": deleted, "days": days, "cutoff": cutoff},
-            )
-        return deleted
+    def cleanup_logs(self, days: int = 30, *, dry_run: bool = False) -> int | dict[str, Any]:
+        """删除 days 天前的通知日志；默认返回删除条数（旧契约），`dry_run=True` 返回结果字典。"""
+        from ..retention import cleanup_notification_logs
+
+        report = cleanup_notification_logs(
+            self._db, days, dry_run=dry_run, audit_writer=write_audit
+        )
+        return report if dry_run else int(report["deleted"])
+
+    def cleanup_logs_report(self, days: int = 30, *, dry_run: bool = False) -> dict[str, Any]:
+        """保留期清理的 dry-run/apply 统一结果（实现与审计顺序见 `core.retention`）。"""
+        from ..retention import cleanup_notification_logs
+
+        return cleanup_notification_logs(
+            self._db, days, dry_run=dry_run, audit_writer=write_audit
+        )
 
     # ── 三层模型投影回填（阶段 2b-接入；默认不生效）────────────────────────────
     def apply_mapping(self, msg: NotificationMessage, event_type: str, event_data: dict[str, Any]) -> None:
@@ -428,4 +430,3 @@ def config_layers_enabled() -> bool:
     （即完整复原阶段 3 行为）。
     """
     return is_config_layers_enabled()
-

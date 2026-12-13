@@ -32,6 +32,8 @@ def test_notification_cleanup_writes_audit() -> None:
 
     cfg = ConfigStub({"notification.enabled": False, "notification.aggregate_enabled": False})
     db = MagicMock()
+    # 0.274.17：清理改为「审计先行」，删前预览从 fetchone 取 count/range
+    db.fetchone.return_value = {"c": 2, "min_ts": "2020-01-01T00:00:00", "max_ts": "2020-01-02T00:00:00"}
     db.execute.return_value.rowcount = 2
     mgr = NotificationManager(cfg, db, 1)
     with patch("pilotstd.core.notification._manager_ops.write_audit") as audit:

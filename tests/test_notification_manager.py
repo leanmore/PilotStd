@@ -104,6 +104,11 @@ class TestLogMethods:
         assert mgr.ops.mark_logs_read([1, 2, 3]) == 3
 
     def test_cleanup(self, mgr):
+        mgr._db.fetchone.return_value = {
+            "c": 10,
+            "min_ts": "2020-01-01T00:00:00",
+            "max_ts": "2020-01-02T00:00:00",
+        }
         mgr._db.execute.return_value.rowcount = 10
         assert mgr.ops.cleanup_logs(30) == 10
 

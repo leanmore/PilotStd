@@ -83,14 +83,22 @@ def write_audit(
     resource: str = "",
     detail: dict[str, Any] | None = None,
     user_id: int | None = None,
-) -> None:
+    *,
+    db: Database | None = None,
+    strict: bool = False,
+) -> int | None:
     """写入一条审计日志（旧签名兼容）。
 
     user_id 从 ContextVar 自动获取；传入则覆盖。
     未认证时为 None → SQLite NULL（无 FK 约束）。
     若注入了 actor provider，则把本地操作者字段合并进 detail（调用方已显式提供的键优先）。
     detail 用 json.dumps 序列化，跨数据库兼容。
-    写入失败静默吞异常，不阻断业务。
+    写入失败默认静默吞异常，不阻断业务（返回 None）。
+
+    `db`：可选复用调用方连接（retention 组必须与删除同一事务上下文，且便于测试）；
+    `strict=True`：写失败时 **重新抛出**，供「审计失败则整组跳过删除」的 retention 调用方
+    在删除/移动前判定（默认 False 保持旁路语义不变）。返回 audit_logs.id（失败且非 strict
+    时为 None）。
     """
     uid = user_id if user_id is not None else get_current_user_id()
     merged_detail: dict[str, Any] = dict(detail or {})
@@ -99,13 +107,17 @@ def write_audit(
     # .保证嵌套结构在列中正确存取
     detail_json = json.dumps(merged_detail, ensure_ascii=False)
 
+    created = db is None
     try:
-        db = Database(get_db_path())
-        db.execute(
+        target = db if db is not None else Database(get_db_path())
+        cursor = target.execute(
             "INSERT INTO audit_logs (user_id, action, resource, detail) VALUES (?, ?, ?, ?)",
             (uid, action, resource, detail_json),
         )
-        db.close()
+        audit_id = int(getattr(cursor, "lastrowid", 0) or 0)
+        if created:
+            target.close()
+        return audit_id
     except Exception:
         global _audit_failure_count
         _audit_failure_count += 1
@@ -116,6 +128,9 @@ def write_audit(
             _audit_failure_count,
             exc_info=True,
         )
+        if strict:
+            raise
+        return None
 
 
 def read_audit(
