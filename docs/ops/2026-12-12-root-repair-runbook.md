@@ -5,7 +5,7 @@
 ## 1. 部署 v0.274.14
 
 ```powershell
-Invoke-RestMethod http://192.168.1.18:9028/api/health | ConvertTo-Json
+curl.exe -sS http://192.168.1.18:9028/api/health
 ```
 
 预期：`version` 以 `7bf04a6d` 开头（v0.274.14 提交）、`schema_version=91`。  
@@ -20,10 +20,7 @@ python scripts/ops/repair_27414.py
 预期输出（逐行）：
 
 ```text
-counts {"file_index": 3, "standards": 5, "planned_updates": 8}
-file_index_delete 4127
-file_index_delete 4189
-file_index_delete 4093
+counts {"file_index": 0, "standards": 5, "planned_updates": 5}
 standards_repoint 227
 standards_repoint 465
 standards_retire 1100
@@ -31,22 +28,22 @@ standards_retire 1034
 standards_rehash 840
 ```
 
+> **2026-12-13 09:03 变更**：启动校验清理了 3 条失效 `file_index`（4127/4189/4093），
+> 无逐行审计（P1-11）；因此 dry-run 只剩 5 条 standards。原 8 行预期作废。
+
 不符：停，不 apply，报差异。
 
-## 3. 人工核 8 行
+## 3. 人工核 5 行
 
 | 类型 | id | 预期动作 |
 |---|---|---|
-| file_index_delete | 4127 | 删除根 GB 50517 行 |
-| file_index_delete | 4189 | 删除根 GBT 29463 行 |
-| file_index_delete | 4093 | 删除根 AQ 6111 行 |
 | standards_repoint | 227 | `local_path` → `GB 国家标准/GB 50517…pdf` |
 | standards_repoint | 465 | `local_path` → `GB 国家标准/GBT 29463…pdf` |
 | standards_retire | 1100 | `local_path=NULL` + `pending`（不删行） |
 | standards_retire | 1034 | `local_path=NULL` + `pending`（不删行） |
 | standards_rehash | 840 | 更新 AQ 新文件 `sha256/size/local_path` |
 
-核对 `counts == {file_index:3, standards:5, planned_updates:8}` 且四类动作齐全；不符停。
+核对 `counts == {file_index:0, standards:5, planned_updates:5}` 且三类动作齐全；不符停。
 
 ## 4. repair apply（写）
 
@@ -54,7 +51,7 @@ standards_rehash 840
 python scripts/ops/repair_27414.py --apply
 ```
 
-预期：`apply 200`、`applied=8`、审计 `ROOT_CONSISTENCY_REPAIR`、备份文件存在。  
+预期：`apply 200`、`applied=5`、审计 `ROOT_CONSISTENCY_REPAIR`、备份文件存在。
 不符：停，记录返回体；不手工 SQL。
 
 ## 5. 五数 + 三点 + hash 只读核对
@@ -64,6 +61,15 @@ python scripts/ops/repair_27414.py
 ```
 
 预期：`counts {file_index:0, standards:0, planned_updates:0}`、`root 900`、`drift` 四项全 0。
+
+> **2026-12-13 09:10 apply 后实测**：`root 900`，`file_index_missing_on_disk=0`、
+> `doc_index_missing_on_disk=0`、`disk_orphan_unregistered=0`；**`duplicate_sha256=3`**。
+> 09:15 明细核对：3 组均为 `target + _quarantine/root_consistency`，源均为 `file_index`；
+> 排除 `_quarantine` 后 `file_index` 1127 行、总 checked 2519、重复组 **0**。
+> 判定为**检查口径错（未排除隔离区），不是 P2-23**；**根因是隔离文件被登记**
+> （replace 留下 4342/4343/4344 三条 file_index），0.274.16 修三层；待单独修 `duplicate_checks`，
+> 不据此改门禁。0.274.16 部署启动时由 `archive_reconcile` 清这三条并写
+> `QUARANTINE_INDEX_REMOVED`；本 runbook 的 0.274.14 repair 不手写它们。
 
 五数：
 
