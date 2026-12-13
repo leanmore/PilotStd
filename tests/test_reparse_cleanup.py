@@ -131,8 +131,10 @@ def test_update_existing_keeps_announcement_scope(tmp_path) -> None:
     assert rows[1]["announce_no"] == "2026年第2号"
 
 
-def test_reparse_removes_stale_rows_not_rewritten(tmp_path) -> None:
+def test_reparse_removes_stale_rows_not_rewritten(tmp_path, monkeypatch) -> None:
     """历史残留行（同号不同 language、fetched_at 早于本次）必须清掉；被引用的保留。"""
+    # PR5：重解析删除前会导出快照，测试重定向到临时目录，避免写入仓库 data/backfills
+    monkeypatch.setattr("pilotstd.core.config.paths.get_data_dir", lambda: str(tmp_path))
     db = Database(str(tmp_path / "stale.db"))
     db.execute("INSERT INTO users (id, username, password_hash, salt) VALUES (1,'u1','x','s')")
     db.execute(

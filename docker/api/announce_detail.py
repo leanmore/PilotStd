@@ -22,7 +22,7 @@ from ._announce_detail_models import (
     AnnouncementReparseResponse,
     AnnouncementSourceHeaderItem,
 )
-from ._announce_detail_parse import _now_iso, _parse_attachment_bg
+from ._announce_detail_parse import _now_iso, _parse_attachment_bg, resolve_parse_status
 
 
 class AnnouncementUpdateResponse(BaseModel):
@@ -487,7 +487,7 @@ def get_parse_status(
     source_site = _resolve_source_site(source)
 
     ann = db.fetchone(
-        "SELECT id FROM announcements WHERE TRIM(announce_no) = ? AND (? = '' OR source_site = ?)",
+        "SELECT id, parse_status FROM announcements WHERE TRIM(announce_no) = ? AND (? = '' OR source_site = ?)",
         (announce_no, source_site, source_site),
     )
     if not ann:
@@ -498,7 +498,7 @@ def get_parse_status(
         (ann["id"],),
     )
     count = row["cnt"] if row else 0
-    return {"status": "completed" if count > 0 else "pending", "record_count": count}
+    return {"status": resolve_parse_status(ann["parse_status"], count), "record_count": count}
 
 
 # ════════════════════════════════════════════════════════════════ 分隔

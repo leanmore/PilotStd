@@ -476,3 +476,10 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
   模块文档 `ui.md`/`scan.md`/`manager.md`/`core.md`/`query.md` 同批回写。
 
 > 2026-12-09：ISSUE_LEDGER.md 新增 P2-15（pending_missing_unmarked=232）、P2-16（announcement_matched_without_file=220），均为本批前历史漂移，单独立项、本批不修。
+
+> **P2-30（2026-12-13，0.274.17）**：后台附件解析 INSERT 补 `source_site`/`pid`/`fetched_at`；
+> 下载失败/解析无标准/解析异常/导出失败统一写 `fetch_failures`（`attachment_*` 稳定 reason_code）
+> 并置 `announcements.parse_status='failed'`，`/parse-status` 不再把失败报成 pending；成功回写改
+> `ON CONFLICT` 以保留 `announcements.id`。影响面 0 个当前可触发、612 个附件待 P2-29 回填；详见 ISSUE_LEDGER。
+> 同批登记 **P2-31（观察项，不排期）**：`announcement_record` 236199 行全部 `source_type=网页解析`，
+> 增长/重复另项评估，不排期、不修复。

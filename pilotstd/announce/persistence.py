@@ -140,11 +140,16 @@ class AnnouncePersistence:
         P2-26：附件归档失败与“站点抓取失败”不是同一件事，站点本轮成功不能把
         `attachment_archive_failed` 一起核销，否则默认 `unresolved_only=True`
         的读侧永远看不到这条记录。
+
+        P2-30：后台附件解析的失败码（`attachment_download_failed` /
+        `attachment_parse_empty` / `attachment_parse_failed` /
+        `attachment_export_failed`）同属附件链，也不能被站点抓取成功核销——
+        它们与“抓列表页成功”没有因果关系。故按 `attachment_` 前缀统一豁免。
         """
         cur = self._db.execute(
             "UPDATE fetch_failures SET resolved = 1 "
             "WHERE source_site = ? AND COALESCE(resolved, 0) = 0 "
-            "AND reason_code <> 'attachment_archive_failed'",
+            "AND substr(COALESCE(reason_code, ''), 1, 11) <> 'attachment_'",
             (source_site,),
         )
         return int(getattr(cur, "rowcount", 0) or 0)
