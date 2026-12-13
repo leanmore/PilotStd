@@ -15,6 +15,12 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-13 增量（0.274.16 隔离区不登记）**：新增 **1 个测试文件 / 2 例**——
+> `tests/test_v4_quarantine_registration.py`（启动对账清理 `_quarantine` 历史
+> `file_index` 行并留 `QUARANTINE_INDEX_REMOVED` 审计且幂等；`root_consistency._replace`
+> 删除已有隔离行）；既有增补 `test_archive_pipeline_v2_reconcile.py`（1 例：
+> target + `_quarantine` 不算库内重复，checked 只算库内）。
+
 > **2026-12-11 增量（一致性收口 0.274.13）**：新增 **3 个测试文件 / 5 例**——
 > `test_q5_drawing_number_parser.py`（40 图号+正常标准+T 映射）、
 > `test_q5_root_consistency.py`（replace+rename apply/rollback）、
