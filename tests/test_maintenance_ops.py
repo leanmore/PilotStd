@@ -178,6 +178,7 @@ def test_registry_contains_only_batch_ops_with_contract_fields() -> None:
         "root_relocation",
         "root_consistency",
         "root_consistency_repair",
+        "hash_trust",
     }, (
         "注册表只暴露本批 op：data_repair（既有）+ pending_resolve_local（0.259.0 安全子集核销）"
         " + standard_validity_dirty_cleanup（0.267.0 脏数据清洗）"

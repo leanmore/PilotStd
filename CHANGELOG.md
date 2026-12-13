@@ -1,4 +1,11 @@
 # CHANGELOG
+## v0.274.15 (2026-12-12)
+
+### Added
+- `hash_trust` 维护 op：抽样比对 `file_index.file_hash` 与磁盘实际 sha256，
+  dry-run 列不一致；apply 按磁盘重算回写。
+- 测试：3 条行 hash ≠ 磁盘 → 抽检报 3；重算后归 0；缺件不误报。
+
 ## v0.274.14 (2026-12-12)
 
 ### Fixed

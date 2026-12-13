@@ -47,6 +47,7 @@ ORIGINAL_OPS = {
     "root_relocation",
     "root_consistency",
     "root_consistency_repair",
+    "hash_trust",
 }
 
 FIXTURE_YAML = """# 测试能力书（注释用于 round-trip 断言）
