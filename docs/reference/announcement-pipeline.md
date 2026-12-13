@@ -339,6 +339,41 @@ GB/DB/HB 公告头完整；详情记录缺口为 DB 9月第8号 18 条、HB 9月
 `data/backfills/*.json`，再写审计 `ANNOUNCEMENT_REPLACE_EXPORT` /
 `ANNOUNCEMENT_REPARSE_EXPORT`（count/range/reason/export_path）。
 
-导出或审计任一失败 → **不执行删除**：重解析上抛错误；附件解析跳过本次替换并记 ERROR。
+导出或审计任一失败 → **不执行删除**：重解析上抛错误；附件解析跳过本次替换，
+并按 P2-30 记 `attachment_export_failed` 到 `fetch_failures` + `parse_status='failed'`。
 因 `write_audit` 本身吞异常，写后还会回读审计行确认落库，避免「审计失败但删除照做」。
 契约：`tests/test_announce_reparse_audit_027417.py`。
+
+## 后台附件解析的 NOT NULL 与失败可见性（0.274.17，P2-30）
+
+`_parse_attachment_bg`（`docker/api/_announce_detail_parse.py`）是 Web「解析附件」的后台任务。
+修复前有两个断点：
+
+1. `INSERT INTO announcement_record` 只写业务列，**遗漏 NOT NULL 的
+   `source_site` / `pid` / `fetched_at`**（v70 schema 三者均无默认值）。真实库上
+   删除旧行后才报 `NOT NULL constraint failed`，结果旧记录已删、新记录未写入。
+   修复：INSERT 追加三列；`source_site`/`pid` 取公告自身值，`fetched_at` 与
+   `updated_at` 同取本次解析时间。
+2. 下载失败 / 解析 0 条 / 后台异常只写 `logger.error/warning`，既不写 `fetch_failures`
+   也不改 `parse_status`，属静默失败（`pending` 无法区分“从未执行”与“失败”）。
+   修复：统一走「ERROR 日志 + `fetch_failures` + `parse_status='failed'`」：
+
+| 场景 | `fetch_failures.reason_code` |
+|---|---|
+| 附件下载为空/下载异常 | `attachment_download_failed` |
+| 解析结果 0 条 | `attachment_parse_empty` |
+| 解析/写库/回写状态异常 | `attachment_parse_failed` |
+| 删除前导出/审计失败（跳过替换） | `attachment_export_failed` |
+
+`fetch_failures.task_type='attachment_parse'`，`error_message` 带公告号、PID、脱敏 URL
+与异常摘要；`announcements` 表无原因列，原因只以 `reason_code` 落在 `fetch_failures`。
+两处落库各自兜底：任一写失败只降级为 ERROR 日志，另一处仍写（不静默）。
+`resolve_site_failures` 按 `attachment_` 前缀豁免，站点抓取成功不会把附件链失败核销。
+
+**成功回写**：`announcements` 由 `INSERT OR REPLACE` 改为
+`ON CONFLICT(source_site,pid) DO UPDATE`——REPLACE 会换掉 `announcements.id`，
+使刚写入的 `announcement_record.announcement_id` 指向旧 id，`/parse-status` 与
+`/parse` 的“已解析”计数恒为 0（成功也显示 pending）。`/parse-status` 在无记录且
+`parse_status='failed'` 时返回 `failed`，成功路径保持 `completed`。
+
+契约：`tests/test_background_parse_p230_027417.py`。

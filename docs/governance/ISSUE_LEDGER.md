@@ -651,9 +651,40 @@ eason='file_missing' 的 232 行；
   - `fetch_failures` 0 行。
 - **失败是否留痕**：下载失败/解析无标准只写 `logger.error/warning`，不更新 `parse_status`、
   不写 `fetch_failures`；后台任务异常也不改状态 → **当前属静默，pending 7 不能区分“从未执行”与“失败”**。
-- **修法（待定）**：INSERT 补 `source_site/pid`，失败写 `fetch_failures`/`parse_status=failed`；
-  在 P2-29 回填前决定是否提前修，避免回填后 612 个附件走同一失败路径。
-- **状态**：**已登记，待决定是否提前修（0.274.17）**。
+- **修法（0.274.17，已落地）**：
+  1. `INSERT INTO announcement_record` 补齐 NOT NULL 列 `source_site` / `pid` /
+     `fetched_at`（`fetched_at` 同样无默认值，只补前两列仍会失败）；值取公告自身的
+     `source_site`/`pid`，`fetched_at=updated_at=本次解析时间`。
+  2. 失败可见性：下载失败 → `attachment_download_failed`；解析 0 条 →
+     `attachment_parse_empty`；解析异常/写库异常 → `attachment_parse_failed`；
+     删除前导出/审计失败 → `attachment_export_failed`。均写 `fetch_failures`
+     （`task_type=attachment_parse`，含公告号/PID/脱敏 URL 与异常）+ 置
+     `announcements.parse_status='failed'`；`fetch_failures`/状态更新各自兜底，
+     任一失败只降级为 ERROR 日志，不静默。
+  3. `/api/announcements/{announce_no}/parse-status` 在无记录且 `parse_status='failed'`
+     时返回 `failed`，不再让轮询端把失败永久报成 pending。
+  4. `announcements` 回写由 `INSERT OR REPLACE` 改为
+     `ON CONFLICT(source_site,pid) DO UPDATE`：REPLACE 会换掉 `announcements.id`，
+     导致刚写入的 `announcement_record.announcement_id` 指向旧 id，`/parse-status`
+     与 `/parse` 的“已解析”判定恒为 0 → 成功路径也会显示 pending。
+  5. `resolve_site_failures` 不再核销 `attachment_` 前缀的失败码，避免站点抓取成功
+     把附件解析失败从默认 `unresolved_only=True` 读侧抹掉。
+- **验证**：`tests/test_background_parse_p230_027417.py`（10 例，真实迁移链 schema：
+  成功 INSERT / 下载两类空值 / 解析空 / 解析异常 / 下载异常 / 导出失败 / 失败不被核销 /
+  失败后重试无重复且 completed）；连带更新
+  `tests/test_gap_modules_backend.py` 与 `tests/test_announce_reparse_audit_027417.py`
+  （后者夹具改回真实 schema，不再降级为可空列）。
+- **状态**：**已修（0.274.17，未发布；未在生产触发验证——当前可触发 0 个）**。
+
+### P2-31（观察项，不排期）`announcement_record` 全部来自网页解析（2026-12-13）
+
+- **来源**：P2-30 影响面只读盘点。
+- **现象**：`announcement_record` 236199 行，`source_type` 全部为 `网页解析`；
+  相对 `announcements` 952 行，单公告平均记录数偏高，且增长/重复（历史 stale 行、
+  多源同号）尚未单独量化。
+- **口径**：**只登记观察，不排期、不修复、不改变现有清理策略**；增长/重复值得
+  另开一项评估（按公告/源站的行数分布、重复键来源、retention 与对账影响）。
+- **状态**：**观察（不排期）**。
 
 ### 归并映射
 

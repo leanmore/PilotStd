@@ -79,12 +79,8 @@ def _seed_reparse_db(path: Path) -> tuple[Database, int]:
 def _seed_attachment_db(path: Path, announce_no: str) -> Database:
     """建两条同公告号的旧记录（附件解析会整体替换它们）。"""
     db = Database(str(path))
-    # 测试夹具：既有的附件解析 INSERT（非本 PR 改动）不写 source_site/pid，
-    # 真实 schema 的 NOT NULL 会让替换收尾失败，掩盖"删除前留痕"断言。
-    # 故用建表后复制的方式重建为可空列，只在本测试库生效，不改迁移与生产 schema。
-    db.execute("ALTER TABLE announcement_record RENAME TO announcement_record_pr5")
-    db.execute("CREATE TABLE announcement_record AS SELECT * FROM announcement_record_pr5")
-    db.execute("DROP TABLE announcement_record_pr5")
+    # P2-30 修复后附件解析 INSERT 已补齐 source_site/pid/fetched_at，
+    # 夹具直接使用真实迁移链 schema（不再降级为可空列），确保本契约测试跑的是生产 schema。
     for code in ("GB 1-2020", "GB 2-2020"):
         db.execute(
             "INSERT INTO announcement_record"

@@ -131,8 +131,17 @@ def test_now_iso_is_utc_aware():
     assert datetime.fromisoformat(announce_parse._now_iso()) >= parsed
 
 
-@pytest.mark.parametrize("failure", ["download_none", "download_empty", "parse_empty", "raise"])
-def test_failure_paths_never_write_db(parse_env, failure):
+@pytest.mark.parametrize(
+    ("failure", "reason_code"),
+    [
+        ("download_none", "attachment_download_failed"),
+        ("download_empty", "attachment_download_failed"),
+        ("parse_empty", "attachment_parse_empty"),
+        ("raise", "attachment_download_failed"),
+    ],
+)
+def test_failure_paths_record_failure_not_silent(parse_env, failure, reason_code):
+    """P2-30：失败不得静默——写 fetch_failures + announcements.parse_status='failed'。"""
     if failure == "parse_empty":
         parse_env.parse.return_value = ([], {})
     elif failure == "raise":
@@ -140,7 +149,26 @@ def test_failure_paths_never_write_db(parse_env, failure):
     else:
         parse_env.download.return_value = None if failure == "download_none" else b""
     announce_parse._parse_attachment_bg(11, "ANN-1", "http://x/a.wps")  # 异常不向 BackgroundTasks 传播
-    assert parse_env.db.method_calls == []
+
+    # 不写 announcement_record（没有可入库的标准），但必须留下失败记录与状态
+    assert parse_env.db.executemany.call_count == 0
+    failure_inserts = [
+        call for call in parse_env.db.execute.call_args_list
+        if "INSERT INTO fetch_failures" in call.args[0]
+    ]
+    assert len(failure_inserts) == 1
+    sql, params = failure_inserts[0].args
+    assert params[0] == "attachment_parse"
+    assert params[1] == ""  # 未传 source_site 时写空串，仍满足 NOT NULL
+    assert reason_code in params[2] and "ANN-1" in params[2]
+    assert params[3] == reason_code
+    status_updates = [
+        call for call in parse_env.db.execute.call_args_list
+        if "parse_status='failed'" in call.args[0]
+    ]
+    assert len(status_updates) == 1
+    status_params = status_updates[0].args[1]
+    assert status_params[1] == "ANN-1" and status_params[2:] == ("", "")
 
 
 def test_success_writes_rows_then_header(parse_env):
@@ -156,8 +184,12 @@ def test_success_writes_rows_then_header(parse_env):
     assert (first[7], first[8], first[9], second[9]) == (None, "GB/T 0-2020", 0.9, 0.0)
     assert (first[11], first[12]) == ("attachment", "附件解析")  # meta.source 缺省 / 固定来源类型
     assert first[13] == second[13] and datetime.fromisoformat(first[13]).tzinfo is not None
+    # P2-30：真实 schema 的 NOT NULL 列必须带值（source_site/pid/fetched_at）
+    assert (first[14], first[15], first[16]) == ("std_gov", "p-1", first[13])
+    assert (second[14], second[15], second[16]) == ("std_gov", "p-1", second[13])
     sql, params = calls[2].args
-    assert "INSERT OR REPLACE INTO announcements" in sql and "'completed'" in sql
+    assert "INSERT INTO announcements" in sql and "'completed'" in sql
+    assert "ON CONFLICT(source_site, pid) DO UPDATE" in sql, "REPLACE 会换掉 announcements.id"
     assert params[:7] == ("std_gov", "p-1", "ANN-1", "", "", "http://x/detail", "http://x/files/doc.wps")
     assert params[7] == "" and datetime.fromisoformat(params[8]).tzinfo is not None
     assert parse_env.parse.call_args.kwargs["attachment_filename"] == "doc.wps"
