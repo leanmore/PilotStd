@@ -55,8 +55,13 @@ def test_backfill_matches_and_lists_unmatched_without_deleting(tmp_path) -> None
             "planned_updates": 1,
         }
         assert plan["unmatched"] == ["gb/C001.pdf"]
-        result = apply_plan(db, plan)
+        export = tmp_path / "backfill.json"
+        result = apply_plan(db, plan, export_path=str(export))
         assert result["updated"] == 1
+        assert export.exists()
+        exported = export.read_text(encoding="utf-8")
+        assert "2026年第30号" in exported and "announce_no+filename" in exported
+        assert result["export_file"] == str(export)
         assert db.fetchone("SELECT attachment_url FROM announcements WHERE announce_no='2026年第30号'")[
             "attachment_url"
         ] == "gb/2026年第30号.pdf"

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -38,12 +39,20 @@ def build_plan(db: Any, root: str) -> dict[str, Any]:
             rel = os.path.relpath(str(path), str(base)).replace("\\", "/")
             announce_no = path.stem
             rows = db.fetchall(
-                "SELECT id FROM announcements WHERE TRIM(announce_no)=? "
+                "SELECT id, attachment_url FROM announcements WHERE TRIM(announce_no)=? "
                 "AND (attachment_url IS NULL OR attachment_url='')",
                 (announce_no,),
             )
             if len(rows) == 1:
-                items.append({"id": int(rows[0]["id"]), "announce_no": announce_no, "attachment_url": rel})
+                items.append(
+                    {
+                        "id": int(rows[0]["id"]),
+                        "announce_no": announce_no,
+                        "old": str(rows[0].get("attachment_url") or ""),
+                        "new": rel,
+                        "basis": "announce_no+filename",
+                    }
+                )
             elif len(rows) == 0:
                 unmatched.append(rel)
             else:
@@ -58,22 +67,61 @@ def build_plan(db: Any, root: str) -> dict[str, Any]:
     return {"root": str(base), "items": items, "unmatched": unmatched, "ambiguous": ambiguous, "counts": counts}
 
 
-def apply_plan(db: Any, plan: dict[str, Any], *, user_id: int | None = None) -> dict[str, Any]:
+def _export_rows(plan: dict[str, Any], export_path: str) -> str:
+    """把逐行匹配依据先落盘，再允许 apply；返回真实路径。"""
+    # 导出是 apply 的前置条件：任何 UPDATE 前，逐行 old/new/basis 已可离线复核。
+    target = Path(export_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "root": plan.get("root", ""),
+        "counts": plan.get("counts", {}),
+        "items": plan.get("items", []),
+        "unmatched": plan.get("unmatched", []),
+        "ambiguous": plan.get("ambiguous", []),
+    }
+    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    return str(target)
+
+
+def apply_plan(
+    db: Any,
+    plan: dict[str, Any],
+    *,
+    user_id: int | None = None,
+    export_path: str = "",
+) -> dict[str, Any]:
     """只 UPDATE attachment_url；审计 detail 含匹配/未匹配计数，不建新表。"""
     # 并发下可能已被别的任务回填：WHERE 仍要求 attachment_url 为空，rowcount 只算本次真更新。
+    if not export_path:
+        from pilotstd.core.config import get_data_dir
+
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        export_path = os.path.join(get_data_dir(), "backfills", f"attachment_url_{stamp}.json")
+    export_path = _export_rows(plan, export_path)
     items = plan.get("items") or []
     updated = 0
     for item in items:
         updated += db.execute(
             "UPDATE announcements SET attachment_url=? WHERE id=? AND (attachment_url IS NULL OR attachment_url='')",
-            (item["attachment_url"], int(item["id"])),
+            (item["new"], int(item["id"])),
         ).rowcount
-    detail = {"counts": plan.get("counts", {}), "updated": updated, "unmatched": plan.get("unmatched", [])[:50]}
+    detail = {
+        "counts": plan.get("counts", {}),
+        "updated": updated,
+        "export_file": export_path,
+        "unmatched": plan.get("unmatched", [])[:50],
+    }
     cur = db.execute(
         "INSERT INTO audit_logs (user_id, action, resource, detail) VALUES (?, ?, ?, ?)",
         (user_id, AUDIT_ACTION, "core://announcement/attachment-url-backfill", json.dumps(detail, ensure_ascii=False)),
     )
-    return {"updated": updated, "audit_log_id": int(cur.lastrowid or 0), "counts": plan.get("counts", {})}
+    return {
+        "updated": updated,
+        "audit_log_id": int(cur.lastrowid or 0),
+        "counts": plan.get("counts", {}),
+        "export_file": export_path,
+    }
 
 
 __all__ = ["AUDIT_ACTION", "apply_plan", "build_plan"]
