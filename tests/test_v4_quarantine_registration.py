@@ -15,11 +15,13 @@ def test_startup_reconcile_removes_quarantine_rows_with_audit(tmp_path) -> None:
     normal = root / "GB 国家标准" / "ok.pdf"
     normal.parent.mkdir(parents=True)
     normal.write_bytes(b"%PDF-1.7")
-    quarantine = root / "_quarantine" / "root_consistency" / "old.pdf"
-    quarantine.parent.mkdir(parents=True)
-    quarantine.write_bytes(b"%PDF-1.7")
+    quarantine_dir = root / "_quarantine" / "root_consistency"
+    quarantine_dir.mkdir(parents=True)
+    quarantines = [quarantine_dir / f"old{i}.pdf" for i in (1, 2, 3)]
+    for path in quarantines:
+        path.write_bytes(b"%PDF-1.7")
 
-    for path in (normal, quarantine):
+    for path in (normal, *quarantines):
         db.execute(
             "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, status)"
             " VALUES (?, 'GB/T', 1, 2020, -1, 'x', '现行')",
@@ -29,19 +31,18 @@ def test_startup_reconcile_removes_quarantine_rows_with_audit(tmp_path) -> None:
     reconcile_archive(db, str(root))
     rows = db.fetchall("SELECT file_path FROM file_index")
     assert [r["file_path"] for r in rows] == [str(normal)]
-    audit = db.fetchone(
-        "SELECT detail FROM audit_logs WHERE action=? ORDER BY id DESC LIMIT 1",
-        (QUARANTINE_AUDIT_ACTION,),
+    audit_rows = db.fetchall(
+        "SELECT detail FROM audit_logs WHERE action=? ORDER BY id", (QUARANTINE_AUDIT_ACTION,)
     )
-    assert audit is not None
-    assert json.loads(audit["detail"])["path"] == str(quarantine)
+    assert len(audit_rows) == 3
+    assert {json.loads(r["detail"])["path"] for r in audit_rows} == {str(p) for p in quarantines}
 
     # 幂等：第二次启动不再产生审计、也不再删正常行
     reconcile_archive(db, str(root))
     count = db.fetchone(
         "SELECT COUNT(*) AS c FROM audit_logs WHERE action=?", (QUARANTINE_AUDIT_ACTION,)
     )["c"]
-    assert count == 1
+    assert count == 3
     db.close()
 
 
