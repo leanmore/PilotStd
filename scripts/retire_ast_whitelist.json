@@ -1,0 +1,254 @@
+{
+  "entries": [
+    {
+      "file": "docker/api/_announce_detail_parse.py",
+      "function": "_parse_attachment_bg",
+      "reason": "删除前 export_records_before_delete 导出全行 + 审计；导出/审计失败则不删"
+    },
+    {
+      "file": "docker/api/favorites.py",
+      "function": "remove_favorite",
+      "reason": "用户主动取消收藏；业务删除，非 retention"
+    },
+    {
+      "file": "docker/api/health.py",
+      "function": "_check_database_write",
+      "reason": "健康检查写探针的临时行；诊断用"
+    },
+    {
+      "file": "docker/api/replay_stage.py",
+      "function": "stage_one",
+      "reason": "受控 replay 移动；已有审计"
+    },
+    {
+      "file": "docker/bootstrap_capabilities.py",
+      "function": "_prune_capability_backups",
+      "reason": "能力书备份临时文件清理"
+    },
+    {
+      "file": "docker/scheduler.py",
+      "function": "stop_scheduler",
+      "reason": "调度器停止释放 scheduler_lock 进程锁"
+    },
+    {
+      "file": "docker/users.py",
+      "function": "clear_login_failures",
+      "reason": "登录失败限流状态清理；非库内证据"
+    },
+    {
+      "file": "docker/users.py",
+      "function": "delete_user",
+      "reason": "管理员删除用户；有用户管理审计"
+    },
+    {
+      "file": "docker/users.py",
+      "function": "record_login_failure",
+      "reason": "登录失败限流状态清理"
+    },
+    {
+      "file": "pilotstd/announce/crawler_service.py",
+      "function": "reparse_from_source",
+      "reason": "删除前 export_records_before_delete 导出全行 + 审计；导出/审计失败则不删"
+    },
+    {
+      "file": "pilotstd/core/archive_reconcile.py",
+      "function": "_purge_quarantine_registrations",
+      "reason": "清理隔离区历史 file_index 行，先写 QUARANTINE_INDEX_REMOVED 审计"
+    },
+    {
+      "file": "pilotstd/core/archive_reconcile.py",
+      "function": "reconcile_archive",
+      "reason": "过期孤儿移入 .recycle，非删除"
+    },
+    {
+      "file": "pilotstd/core/config/crypto.py",
+      "function": "_write_bytes_atomic",
+      "reason": "密钥/配置原子替换临时文件"
+    },
+    {
+      "file": "pilotstd/core/config/manager.py",
+      "function": "_load",
+      "reason": "配置文件原子替换失败时的临时文件清理"
+    },
+    {
+      "file": "pilotstd/core/config/migrate.py",
+      "function": "migrate_plaintext_secrets",
+      "reason": "配置迁移临时文件清理"
+    },
+    {
+      "file": "pilotstd/core/db/_migrate_v31_plus.py",
+      "function": "_migrate_v31_monitor_stats",
+      "reason": "迁移脚本；历史 schema 不可重写"
+    },
+    {
+      "file": "pilotstd/core/db/_migrate_v72_announcement_dedupe.py",
+      "function": "_normalize_existing_codes",
+      "reason": "迁移脚本；历史 schema 不可重写"
+    },
+    {
+      "file": "pilotstd/core/db/database.py",
+      "function": "_acquire_migration_lock",
+      "reason": "迁移锁文件；进程基础设施"
+    },
+    {
+      "file": "pilotstd/core/db/database.py",
+      "function": "_release_migration_lock",
+      "reason": "迁移锁文件；进程基础设施，不是业务证据"
+    },
+    {
+      "file": "pilotstd/core/file_utils.py",
+      "function": "move_to_unparseable",
+      "reason": "底层文件原语；safe_move/临时副本回滚与垃圾清理"
+    },
+    {
+      "file": "pilotstd/core/file_utils.py",
+      "function": "remove_dir_if_empty",
+      "reason": "底层文件原语：只删空目录/系统垃圾"
+    },
+    {
+      "file": "pilotstd/core/file_utils.py",
+      "function": "safe_move",
+      "reason": "底层文件原语；safe_move/临时副本回滚与垃圾清理"
+    },
+    {
+      "file": "pilotstd/core/notification/_credentials.py",
+      "function": "delete_channel",
+      "reason": "删除渠道凭证；用户主动配置变更"
+    },
+    {
+      "file": "pilotstd/core/notification/callback_store.py",
+      "function": "_prune",
+      "reason": "回调幂等占位清理；窗口内去重"
+    },
+    {
+      "file": "pilotstd/core/retention.py",
+      "function": "_delete_audit_pipeline",
+      "reason": "audit_logs/pipeline_runs 保留期删除：调用方先在删除前写本轮审计，审计失败不会进来"
+    },
+    {
+      "file": "pilotstd/core/retention.py",
+      "function": "cleanup_notification_logs",
+      "reason": "通知日志保留期删除：调用方先在删除前写审计，审计失败不会进来"
+    },
+    {
+      "file": "pilotstd/core/retire.py",
+      "function": "retire_path",
+      "reason": "retire 原语自身：唯一允许移动业务文件的地方"
+    },
+    {
+      "file": "pilotstd/core/task_history.py",
+      "function": "_delete_task_history",
+      "reason": "执行历史 30 天/每任务 2000 条保留期删除：调用方先写审计，审计失败不会进来"
+    },
+    {
+      "file": "pilotstd/core/task_history_fallback.py",
+      "function": "_rewrite_spool",
+      "reason": "执行历史 spool 临时文件重写"
+    },
+    {
+      "file": "pilotstd/core/validity_checker.py",
+      "function": "_rollback_moves",
+      "reason": "失败回滚把文件移回原路径；补偿路径"
+    },
+    {
+      "file": "pilotstd/download/engine.py",
+      "function": "_save_file",
+      "reason": "下载失败临时文件清理；不触碰已归档文件"
+    },
+    {
+      "file": "pilotstd/download/part_cleanup.py",
+      "function": "cleanup_stale_parts",
+      "reason": "下载 .part 残留清理；临时文件"
+    },
+    {
+      "file": "pilotstd/manager/announce_service.py",
+      "function": "_release_manual_lock",
+      "reason": "手动抓取锁释放；进程级锁，非业务数据"
+    },
+    {
+      "file": "pilotstd/manager/backup_drill.py",
+      "function": "run_backup_drill",
+      "reason": "演练临时目录清理；只清理临时副本"
+    },
+    {
+      "file": "pilotstd/manager/organize/mirror.py",
+      "function": "_rollback_registration",
+      "reason": "登记失败补偿删除半状态 doc_index 行"
+    },
+    {
+      "file": "pilotstd/manager/organize/organizer.py",
+      "function": "_nonword_target_exists",
+      "reason": "冲突/临时目标清理；不删除已归档证据"
+    },
+    {
+      "file": "pilotstd/manager/organize/persist_ops.py",
+      "function": "dedup_standard",
+      "reason": "dedup 旧版移入 _quarantine/dedup"
+    },
+    {
+      "file": "pilotstd/manager/user_service.py",
+      "function": "delete_preference",
+      "reason": "用户偏好删除；用户主动操作"
+    },
+    {
+      "file": "pilotstd/monitor/data_reconcile_ops.py",
+      "function": "send_external_orphans",
+      "reason": "移入 _external 终态目录，非删除"
+    },
+    {
+      "file": "pilotstd/monitor/root_consistency.py",
+      "function": "_replace",
+      "reason": "受控 replace/rollback；已有 plan/审计/回滚"
+    },
+    {
+      "file": "pilotstd/monitor/root_consistency.py",
+      "function": "rollback_plan_from_db",
+      "reason": "受控 replace/rollback；已有 plan/审计/回滚"
+    },
+    {
+      "file": "pilotstd/monitor/root_consistency_repair.py",
+      "function": "apply_plan",
+      "reason": "一次性账本修复；只删白名单行且已写审计"
+    },
+    {
+      "file": "pilotstd/monitor/root_relocation.py",
+      "function": "_move_file",
+      "reason": "受控归位移动；已有 plan/审计/回滚"
+    },
+    {
+      "file": "pilotstd/monitor/root_relocation.py",
+      "function": "_rollback_intent",
+      "reason": "受控归位移动；已有 plan/审计/回滚"
+    },
+    {
+      "file": "pilotstd/monitor/root_relocation_rollback.py",
+      "function": "_rollback_one",
+      "reason": "受控归位回滚；已有审计"
+    },
+    {
+      "file": "pilotstd/platform/portable_paths.py",
+      "function": "_probe_writable",
+      "reason": "便携路径可写探针的临时文件"
+    },
+    {
+      "file": "pilotstd/platform/single_instance.py",
+      "function": "_clear_stale_lock_file",
+      "reason": "单实例陈旧锁清理；进程基础设施"
+    },
+    {
+      "file": "pilotstd/query/rotator.py",
+      "function": "reset_all_cooldowns",
+      "reason": "站点冷却状态清零；运行态"
+    },
+    {
+      "file": "pilotstd/ui/core/handlers/_cleanup.py",
+      "function": "delete_empty_dirs",
+      "reason": "UI 空目录清理；不删标准文件"
+    },
+    {
+      "file": "pilotstd/ui/workers/update_download.py",
+      "function": "run",
+      "reason": "更新器临时文件清理"
+    }
+  ]
+}
