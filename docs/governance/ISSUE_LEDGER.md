@@ -677,7 +677,7 @@ DSH 会话日志接受本地风险、不手改、不整批删历史；云/Docker
 | V4-11 | P1 | 待确认只能重查，无核销/改判/批准入口；页面不展示 `reason_key` | 旅程 | 新 | 待修 |
 | V4-12 | P1 | 普通归档无撤销；只有 root-relocation rollback API，Web 无入口 | 旅程 | 新 | 待修 |
 | V4-13 | P1 | 误删/隔离区/备份恢复无入口；迁移只能手工复制 | 旅程 | **并入 P2-24、V2-11** | 待修（与 P2-24 同批） |
-| V4-14 | P1 | 健康入口分裂；未注入 `APP_VERSION` 时 `/api/health.version=unknown` 与 `/api/system/version` 不一致 | 旅程 | 新 | 待修 |
+| V4-14 | P1 | 健康入口分裂；未注入 `APP_VERSION` 时 `GET /api/health` 的 `version=unknown` 与 `/api/system/version` 不一致 | 旅程 | 新 | 待修 |
 | V4-15 | P1 | 适配器健康无 UI 手动触发，观测时为空；站点保存无域审计、无恢复 | 旅程 | 新 | 待修 |
 | V4-16 | P2 | 配置保存不提示需重启项；无恢复默认/版本对比/一键回滚 | 旅程 | **并入 V2-15、V2-16** | 待修 |
 | V4-17 | P0 | 标准导出恒失败（`mgr.export_service` 未接线）+ Web 无导出入口 | 旅程 | **并入 C24（历史导出项，非 V2/V3）** | 待修 |
