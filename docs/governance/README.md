@@ -476,3 +476,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
   模块文档 `ui.md`/`scan.md`/`manager.md`/`core.md`/`query.md` 同批回写。
 
 > 2026-12-09：ISSUE_LEDGER.md 新增 P2-15（pending_missing_unmarked=232）、P2-16（announcement_matched_without_file=220），均为本批前历史漂移，单独立项、本批不修。
+
+> **P2-30（2026-12-13）**：后台附件解析 INSERT 缺 `source_site`/`pid`；已登记，影响面 0 个当前可触发、612 个附件待 P2-29 回填；详见 ISSUE_LEDGER。

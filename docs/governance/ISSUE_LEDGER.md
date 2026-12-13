@@ -637,6 +637,24 @@ eason='file_missing' 的 232 行；
 - **验证**：5 行中后 3 条目标放在 `limit=2` 窗口外，默认全量仍报全 3；既有 3 条报告/重算测试保留。
 - **状态**：**已修（0.274.16，待发布）**。
 
+### P2-30（G 项）后台附件解析 INSERT 缺 NOT NULL 列（2026-12-13）
+
+- **来源**：PR5 修 `_parse_attachment_bg` 删除留痕时发现。
+- **现象**：`INSERT INTO announcement_record` 未带 `source_site` / `pid`（schema v70 为 NOT NULL）；
+  真实库会在 DELETE 后 `NOT NULL constraint failed: announcement_record.source_site` 失败，
+  旧记录已删、新记录未写入。PR5 只修“删前导出/审计”，未扩大范围修 INSERT。
+- **影响面实测（2026-12-13 生产只读）**：
+  - `announcements` 952 行；`attachment_url` 非空 **0** 行 → 当前可触发后台解析 **0** 个；
+  - 附件文件 612 个（总文件 1503）；P2-29 回填后这 612 个附件才具备触发条件；
+  - `announcements.parse_status`：completed 945 / pending 7；
+  - `announcement_record` 236199 行，全部 `source_type=网页解析`，无附件解析成功行；
+  - `fetch_failures` 0 行。
+- **失败是否留痕**：下载失败/解析无标准只写 `logger.error/warning`，不更新 `parse_status`、
+  不写 `fetch_failures`；后台任务异常也不改状态 → **当前属静默，pending 7 不能区分“从未执行”与“失败”**。
+- **修法（待定）**：INSERT 补 `source_site/pid`，失败写 `fetch_failures`/`parse_status=failed`；
+  在 P2-29 回填前决定是否提前修，避免回填后 612 个附件走同一失败路径。
+- **状态**：**已登记，待决定是否提前修（0.274.17）**。
+
 ### 归并映射
 
 | 真缺口 | 台账号 |
