@@ -690,6 +690,11 @@ pilotstd/core/
 > 单轮最多 100 条；审计写失败只 WARNING，不阻断启动。同批清理 `_quarantine` 下的历史 `file_index`
 > 行（`action=QUARANTINE_INDEX_REMOVED`），隔离文件不登记；审计写失败则不删，避免新的无痕删除。
 
+> **2026-12-13 V4-06 路径归一**：`path_guard.normalize_path` 统一剥离 Windows
+> `\\?\`/`\\?\UNC\` 前缀后再 `realpath`，`get_allowed_roots` 与 `validate_path_in_root` 共用；
+> 修复 `/api/scan` 返回带前缀路径、回传 `/api/archive` 被判越界 400。真正的文件 I/O 仍走
+> `file_utils.ensure_long_path`；`/api/scan` 响应本身仍带前缀（已知残留，不写“已消除”）。
+
 > **2026-11-05 文件移动与并发（B3/B4）**：`safe_move` 支持 Windows 长路径（>240 自动加 `\\?\` 前缀）、
 > 源/目标被占用时 `PermissionError` 指数退避重试（3 次），临时文件改为 `pid+uuid` 防并发截断；
 > 源文件最终仍被占用时回滚目标副本并返回 False（源保留、无重复文件；2026-11-05 晚修正）。`Database.execute` 对

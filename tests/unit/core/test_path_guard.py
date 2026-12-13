@@ -66,3 +66,10 @@ class TestValidatePathInRoot:
         with patch("os.path.realpath", side_effect=lambda x: x.replace("/", sep)):
             with pytest.raises(ValueError, match="路径越界"):
                 validate_path_in_root("/escape/file.pdf", "/library")
+
+    def test_windows_long_path_prefix_is_normalized(self, tmp_path):
+        """V4-06：`\\\\?\\` 前缀不得让根内路径被误判为越界。"""
+        target = tmp_path / "a.pdf"
+        target.write_bytes(b"%PDF-1.4 probe")
+        prefixed = "\\\\?\\" + str(target)
+        assert validate_path_in_root(prefixed, str(tmp_path)) == os.path.realpath(str(target))
