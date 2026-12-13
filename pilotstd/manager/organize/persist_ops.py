@@ -16,13 +16,22 @@ from __future__ import annotations
 
 import logging
 import os
+import shutil
+from datetime import datetime
 from typing import Any
+
+from pilotstd.core.audit import write_audit
+from pilotstd.core.config import get_library_root
 
 logger = logging.getLogger(__name__)
 
 
 def dedup_standard(org: Any, parsed: Any, new_path: str) -> None:
-    """去重：同标准号旧路径残留（分类变化导致双份文件）。"""
+    """去重：同标准号旧路径残留（分类变化导致双份文件）。
+
+    V2-11：不直接删旧文件，先移入 `_quarantine/dedup/<日期>/<原相对路径>` 并写
+    `DEDUP_QUARANTINE` 审计（带 dup_of），再删 file_index 行；可人工移回。
+    """
     file_index = getattr(org, "_file_index", None)
     if not file_index:
         return
@@ -35,11 +44,27 @@ def dedup_standard(org: Any, parsed: Any, new_path: str) -> None:
             continue
         if os.path.isfile(old_path):
             try:
-                os.remove(old_path)
-                logger.info("去重清理旧路径: %s", old_path)  # i18n-allow: 内部运维日志
-            except OSError as e:
-                # i18n-allow: 内部运维日志
-                logger.warning("归档重复件删除失败（旧路径残留）: %s: %s", old_path, e)
+                root = get_library_root(org._cfg)
+                rel = os.path.relpath(old_path, root)
+                if rel.startswith(".."):
+                    rel = os.path.basename(old_path)
+                quarantine = os.path.join(root, "_quarantine", "dedup", datetime.now().strftime("%Y%m%d"), rel)
+                os.makedirs(os.path.dirname(quarantine), exist_ok=True)
+                candidate, n = quarantine, 2
+                while os.path.exists(candidate):
+                    candidate = f"{quarantine}.{n}"
+                    n += 1
+                shutil.move(old_path, candidate)
+                write_audit(
+                    action="DEDUP_QUARANTINE",
+                    resource="core://archive",
+                    detail={"old_path": old_path, "quarantine": candidate, "dup_of": new_path},
+                )
+                logger.info("去重隔离旧路径: %s -> %s", old_path, candidate)  # i18n-allow: 内部运维日志
+            except Exception as e:
+                # 隔离/审计失败不删索引，保留现场，避免“删了文件却查不到”
+                logger.warning("归档重复件隔离失败，保留索引: %s: %s", old_path, e)  # i18n-allow: 内部运维日志
+                continue
         file_index.remove(old_path)
 
 

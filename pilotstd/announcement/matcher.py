@@ -68,29 +68,21 @@ class AnnouncementMatcher:
         for item in items:
             self._process_item(item, source_site, standard_category, now, log_rows, cache_rows, result)
 
-        # 批量写入：先写记录表再写缓存表，减少数据库往返次数
-        if log_rows:
-            inserted, ignored = self._bulk_insert_records(log_rows, update_existing=update_existing)
+        # 批量写入：record/parse_status/cache 三写必须同一事务，失败全回滚（V2-01）
+        if log_rows or cache_rows:
+            inserted, ignored = self._persist_batch(log_rows, cache_rows, now, update_existing)
             result["inserted"] = inserted
             result["duplicates"] = ignored
-            logger.info(
-                "announcement_record 入库: inserted=%d duplicates=%d (items=%d)",  # i18n-allow: 内部入库日志
-                inserted,
-                ignored,
-                len(log_rows),
-            )
-            # 入库成功后回写_，确保有数据的公告不显示"待解析"
-            # NEW-18：原实现逐条 `execute`（N 条公告 = N 次往返）。
-            # 改为一次 `executemany` 批量提交，语义等价、往返次数从 N 降到 1。
-            announce_nos = {row[2] for row in log_rows}
-            if announce_nos:
-                self._db.executemany(
-                    "UPDATE announcements SET parse_status='completed', updated_at=? WHERE announce_no=?",
-                    [(now, anno) for anno in announce_nos],
-                )
-        if cache_rows:
-            self._bulk_upsert_cache(cache_rows)
         return result
+
+    def _persist_batch(
+        self, log_rows: list[tuple[Any, ...]], cache_rows: list[tuple[Any, ...]],
+        now: str, update_existing: bool,
+    ) -> tuple[int, int]:
+        """公告三写同事务（实现见 `_persist.persist_batch`）。"""
+        from ._persist import persist_batch
+
+        return persist_batch(self, log_rows, cache_rows, now, update_existing)
 
     @staticmethod
     def _normalize(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -404,7 +396,7 @@ class AnnouncementMatcher:
     _BATCH_SIZE = 50
 
     def _bulk_insert_records(
-        self, rows: list[tuple[Any, ...]], update_existing: bool = False
+        self, rows: list[tuple[Any, ...]], update_existing: bool = False, conn: Any = None
     ) -> tuple[int, int]:
         """批量插入公告记录到 announcement_record 表，返回 (实际插入, 被唯一键忽略)。
 
@@ -432,12 +424,13 @@ class AnnouncementMatcher:
                 "foreign_name=excluded.foreign_name"
             )
         inserted = 0
+        executor = conn.execute if conn is not None else self._db.execute
         # 分批插入：避免单条数据库查询过长导致性能下降
         for i in range(0, len(rows), self._BATCH_SIZE):
             batch = rows[i : i + self._BATCH_SIZE]
             placeholders = ",".join("(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)" for _ in batch)
             flat_values = [item for row in batch for item in row]
-            cur = self._db.execute(
+            cur = executor(
                 "INSERT INTO announcement_record "
                 "(source_site, pid, announce_no, standard_number, std_name, "
                 "publish_date, implement_date, expiry_date, superseded_by, confidence, row_index,"
@@ -450,16 +443,17 @@ class AnnouncementMatcher:
             inserted += int(cur.rowcount or 0)
         return inserted, len(rows) - inserted
 
-    def _bulk_upsert_cache(self, rows: list[tuple[Any, ...]]) -> None:
+    def _bulk_upsert_cache(self, rows: list[tuple[Any, ...]], conn: Any = None) -> None:
         """批量 upsert 公告缓存到 announcement_match 表，按 _BATCH_SIZE 分批。"""
         if not rows:
             return
+        executor = conn.execute if conn is not None else self._db.execute
         # 用插入实现幂等插入或更新，以_为主键
         for i in range(0, len(rows), self._BATCH_SIZE):
             batch = rows[i : i + self._BATCH_SIZE]
             placeholders = ",".join("(?,?,?,?,?)" for _ in batch)
             flat_values = [item for row in batch for item in row]
-            self._db.execute(
+            executor(
                 "INSERT OR REPLACE INTO announcement_match "
                 "(standard_number, source_site, result_json, cached_at, expires_at) "
                 f"VALUES {placeholders}",
