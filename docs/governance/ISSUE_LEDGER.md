@@ -689,7 +689,10 @@ eason='file_missing' 的 232 行；
 DSH 会话日志接受本地风险、不手改、不整批删历史；云/Docker 独立凭证经核查不存在
 （OCR 云密钥为空，`docker.password`/`web_api.api_token` 与上述两值同值），
 不盲轮换，除非证明其曾进入工具输出。7 步清单见
-`docs/audits/2026-12-12-fault-injection-and-user-journeys.md` §9。轮换未执行前不写“已完成”。
+`docs/audits/2026-12-12-fault-injection-and-user-journeys.md` §9。
+**2026-12-13 已执行**：旧密码/旧 token 均 401，新登录/新 token 可用；
+因本机 docker.sock 未挂载未重启容器，token refresh 在线生效、密码改 DB 当场生效，
+`repair_27414.py` dry-run 已验证新凭据可登录。
 
 | 编号 | 级别 | 断点 | 来源 | 归并 | 状态 |
 |---|---|---|---|---|---|
