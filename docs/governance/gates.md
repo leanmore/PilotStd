@@ -1167,3 +1167,5 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 > **PR6 233 修复脚本（2026-12-13）**：`scripts/ops/repair_233.py` 默认 dry-run；`--apply` 只写 pending reason/file_missing 与 favorite 123 abandoned，均先写审计；不删行、不移动文件。
 
 > **PR2b retire/AST 门禁（2026-12-13）**：`scripts/check_retire_ast.py` 按 ast.Call 扫描；白名单 `scripts/retire_ast_whitelist.json` 按文件+函数+理由；PR3/PR5/PR6 后 violations=0。
+
+> **PR1 P2-29（2026-12-13）**：`scripts/ops/backfill_attachment_url.py` 默认 dry-run；`--apply` 前导出逐行 JSON，仅 UPDATE attachment_url。

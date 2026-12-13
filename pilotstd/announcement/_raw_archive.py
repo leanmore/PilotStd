@@ -159,6 +159,18 @@ def archive_attachment(std_type: str, announce_no: str, url: str, data: bytes | 
         if path is None:
             return None
         path.write_bytes(data)
+        try:
+            from ._raw_store import set_attachment_url
+
+            set_attachment_url(
+                announce_no,
+                "",
+                _relative_target(root, std_type, announce_no, suffix, path).replace("\\", "/"),
+            )
+        except Exception as link_exc:  # noqa: BLE001 — 关联失败不影响附件落盘
+            logger.warning(  # i18n-allow: 内部归档日志
+                "公告附件关联回写失败: no=%s err=%s", announce_no, link_exc
+            )
         return str(path)
     except Exception as exc:  # noqa: BLE001 — 归档失败不阻断解析
         relative_path = _relative_target(root, std_type, announce_no, suffix, path)
@@ -171,3 +183,13 @@ def archive_attachment(std_type: str, announce_no: str, url: str, data: bytes | 
             exc,
         )
         return None
+
+
+def attachment_relative_path(std_type: str, announce_no: str, url: str) -> str:
+    """返回附件在 data/announcements 下的相对路径（P2-29 落库用）。"""
+    enabled, root = _settings()
+    suffix = _attachment_suffix(url)
+    if not enabled:
+        return os.path.join(_safe_name(std_type, "unknown"), f"{_safe_name(announce_no)}{suffix}")
+    expected = Path(root) / _safe_name(std_type, "unknown") / f"{_safe_name(announce_no)}{suffix}"
+    return _relative_target(root, std_type, announce_no, suffix, expected).replace("\\", "/")

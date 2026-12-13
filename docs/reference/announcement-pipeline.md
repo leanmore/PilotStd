@@ -327,6 +327,13 @@ GB/DB/HB 公告头完整；详情记录缺口为 DB 9月第8号 18 条、HB 9月
 `pilotstd/announcement/_persist.py` 把 `announcement_record` 插入、`announcements.parse_status`
 更新、`announcement_match` 缓存 upsert 包在同一事务；任一失败全回滚。
 
+## 附件关联（0.274.17，P2-29）
+
+附件落盘后 `announcements.attachment_url` 写 `data/announcements/<type>/<announce_no>.<ext>`
+**相对路径**（`_raw_store.set_attachment_url`）；历史附件用
+`pilotstd/announcement/attachment_backfill.py` 按 `announce_no` + 文件名回填，
+输出 matched/unmatched/ambiguous，**不移动/删除附件**。未完成关联前不得启用附件清理。
+
 ## 重解析/stale 清理审计（0.274.15，V2-03/04）
 
 `reparse_from_source` 写 `ANNOUNCEMENT_REPARSE`；删除 stale 行时写
