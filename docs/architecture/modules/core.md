@@ -1994,7 +1994,7 @@ helper 与 GUI 分支 mock 集成）。
   `apply_id_statements` / `split_by_existence`，统一五组 retention 的
   `would_delete` + `time_range`（dry-run）与 `deleted` + `audit_id`（apply）结果形状。
 - 不变量：**审计先行**（`write_audit(..., db=<同库>, strict=True)`，失败整组跳过，
-  不删行/不移文件）；dry-run 不写审计、不删行、不移文件。`audit.write_audit` 新增
+  不删行/不移文件）；dry-run 不写审计、不删行、不移文件。`write_audit` 新增
   `db`/`strict` 可选参数与 `audit_logs.id` 返回值，旧的旁路吞错语义不变。
 - 五组：`task_history.cleanup_task_history`（30 天 + 每任务 2000 条）、
   `_manager_ops.cleanup_logs_report`（通知日志）、
