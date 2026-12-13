@@ -114,6 +114,9 @@ def parse_env(monkeypatch):
     """隔离 manager.db 与 parser 依赖，只观察后台解析写下的 SQL 语句序列。"""
     db = MagicMock()
     monkeypatch.setattr(announce_parse, "_get_mgr", lambda: SimpleNamespace(db=db))
+    # PR5：删除前导出/审计由独立契约测试（test_announce_reparse_audit_027417.py）覆盖，
+    # 这里放行，保持本用例"只观察 SQL 语句序列"的关注点与假库可用性。
+    monkeypatch.setattr(announce_parse, "_export_before_replace", lambda *args, **kwargs: True)
     download = MagicMock(return_value=b"%PDF-fake")
     parse = MagicMock(return_value=(list(_SAMPLE_ITEMS), {}))
     monkeypatch.setattr(announcement_parser, "download_attachment", download)

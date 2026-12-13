@@ -331,3 +331,14 @@ GB/DB/HB 公告头完整；详情记录缺口为 DB 9月第8号 18 条、HB 9月
 
 `reparse_from_source` 写 `ANNOUNCEMENT_REPARSE`；删除 stale 行时写
 `ANNOUNCEMENT_STALE_CLEANUP`（announce_no/source_site/removed/ids 前 100）。
+
+## 删除前导出留痕（0.274.17，PR5）
+
+两处 `announcement_record` 删除点——附件后台解析 `_parse_attachment_bg`、按源站重解析
+`reparse_from_source` 的 stale 清理——删除前必须先把**将被删除的行**完整落盘到
+`data/backfills/*.json`，再写审计 `ANNOUNCEMENT_REPLACE_EXPORT` /
+`ANNOUNCEMENT_REPARSE_EXPORT`（count/range/reason/export_path）。
+
+导出或审计任一失败 → **不执行删除**：重解析上抛错误；附件解析跳过本次替换并记 ERROR。
+因 `write_audit` 本身吞异常，写后还会回读审计行确认落库，避免「审计失败但删除照做」。
+契约：`tests/test_announce_reparse_audit_027417.py`。

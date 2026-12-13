@@ -12,6 +12,10 @@ import os
 from datetime import datetime, timedelta
 from typing import Any
 
+from pilotstd.announce._replace_export import (
+    EXPORT_ACTION_REPARSE,
+    export_records_before_delete,
+)
 from pilotstd.announcement.adapters import SamrDbCrawler, SamrGbCrawler, SamrHbCrawler
 from pilotstd.announcement.engine import AnnounceEngine
 from pilotstd.announcement.matcher import AnnouncementMatcher
@@ -207,6 +211,16 @@ class AnnounceCrawler:
         if stale:
             ids = [r["id"] for r in stale]
             stale_ids = ids
+            # 删除前先导出旧行并写审计；失败即抛错，下面的删除不会执行（PR5 删除留痕）
+            export_records_before_delete(
+                db,
+                where_sql=f"id IN ({','.join('?' for _ in ids)})",
+                params=tuple(ids),
+                action=EXPORT_ACTION_REPARSE,
+                announce_no=announce_no,
+                source_site=source_site,
+                reason="reparse_stale_cleanup",
+            )
             db.executemany("DELETE FROM announcement_record WHERE id=?", [(i,) for i in ids])
             logger.info("reparse 清理旧记录: announce=%s removed=%d", announce_no, len(ids))  # i18n-allow: 内部日志
         blocked = db.fetchone(
