@@ -485,3 +485,8 @@ DB op 契约不变）。
 一次性修复 P2-22：删除 3 条根 `file_index` 行；2 条新 hash standards 指向目标；
 2 条旧 content standards 退役（NULL+pending）；1 条 standards 更新新 hash/size/path。
 dry-run/apply 幂等，走通用 ops 路由。
+
+> **0.274.16 隔离区不登记**：`root_consistency._replace` 移旧版到 `_quarantine` 时删除
+> 该路径的 `file_index` 行；`archive_reconcile` 启动时清历史隔离登记并写
+> `QUARANTINE_INDEX_REMOVED`。修复后库内登记 1127 + doc 1392 = 2519（与盘上跳过隔离区一致）；
+> `duplicate_sha256` 同时排除 `_quarantine` 作防御。
