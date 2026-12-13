@@ -1,4 +1,16 @@
 # CHANGELOG
+## v0.274.15 (2026-12-12)
+
+### Added
+- `hash_trust` 维护 op：抽样比对 `file_index.file_hash` 与磁盘实际 sha256，
+  dry-run 列不一致；apply 按磁盘重算回写。
+- 测试：3 条行 hash ≠ 磁盘 → 抽检报 3；重算后归 0；缺件不误报。
+
+### Fixed
+- 站点配置保存 `cfg.save(audit=True)`；通知日志清理、30 天缺件清理补审计。
+- 公告 `announcement_record`/`announcements.parse_status`/`announcement_match` 三写同事务，失败全回滚。
+- dedup 去重不再 `os.remove`：移入 `_quarantine/dedup/<日期>/<原相对路径>`，写 `DEDUP_QUARANTINE`（带 `dup_of`）后再删 `file_index` 行。
+
 ## v0.274.14 (2026-12-12)
 
 ### Fixed

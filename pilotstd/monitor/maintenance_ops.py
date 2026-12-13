@@ -486,12 +486,14 @@ from .root_consistency_repair import build_op as _repair_b  # noqa: E402
 
 register_op(_repair_b(MaintenanceOp, RISK_HIGH))
 
+from .hash_trust import build_op as _hash_b  # noqa: E402
+
+register_op(_hash_b(MaintenanceOp, RISK_MEDIUM))
+
 
 __all__ = [
     "AUDIT_APPLY",
     "AUDIT_APPLY_FAILED",
-    "PENDING_RESOLVE_LOCAL_OP",
-    "PLAN_TOKEN_TTL_SECONDS",
     "RISK_HIGH",
     "RISK_MEDIUM",
     "TASK_APPLY",

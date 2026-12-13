@@ -21,6 +21,10 @@
 > 删除已有隔离行）；既有增补 `test_archive_pipeline_v2_reconcile.py`（1 例：
 > target + `_quarantine` 不算库内重复，checked 只算库内）。
 
+> **2026-12-12 增量（写侧一致性 0.274.15）**：新增 **1 个测试文件 / 5 例**——
+> `tests/test_q5_write_consistency.py`（站点审计、通知清理审计、缺件清理审计、
+> 公告三写事务回滚、dedup 隔离+审计）；更新 `TestDedupStandard` 3 例。
+
 > **2026-12-11 增量（一致性收口 0.274.13）**：新增 **3 个测试文件 / 5 例**——
 > `test_q5_drawing_number_parser.py`（40 图号+正常标准+T 映射）、
 > `test_q5_root_consistency.py`（replace+rename apply/rollback）、

@@ -317,3 +317,13 @@ GB/DB/HB 公告头完整；详情记录缺口为 DB 9月第8号 18 条、HB 9月
   路径存在+active=已有；路径存在+missing=复活仍算已有；路径不存在=标 missing、不算已有。
 - 死账不再把公告标成 `matched`，否则公告永远不补文件；`find_by_hash` 只保留给移动修复，
   公告判重不使用。
+
+## 批量落库事务（0.274.15，V2-01）
+
+`pilotstd/announcement/_persist.py` 把 `announcement_record` 插入、`announcements.parse_status`
+更新、`announcement_match` 缓存 upsert 包在同一事务；任一失败全回滚。
+
+## 重解析/stale 清理审计（0.274.15，V2-03/04）
+
+`reparse_from_source` 写 `ANNOUNCEMENT_REPARSE`；删除 stale 行时写
+`ANNOUNCEMENT_STALE_CLEANUP`（announce_no/source_site/removed/ids 前 100）。

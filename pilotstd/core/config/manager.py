@@ -30,6 +30,7 @@ class ConfigManager:
         self._filepath = default_config_path() if filepath is None else os.path.abspath(filepath)
         self._lock = threading.Lock()
         self._data: dict[str, Any] = {}
+        self._migration_from: int | None = None
         # 密钥环境变量覆盖层（env > 加密配置 > 旧明文）：只在 get() 读取时生效，
         # 不写入 _data，确保 save() 永远不会把部署密钥固化进 config.json。
         from .secrets import env_config_overrides
@@ -120,6 +121,13 @@ class ConfigManager:
                 try:
                     from pilotstd.core.audit import write_audit
 
+                    if self._migration_from is not None:
+                        write_audit(
+                            action="CONFIG_MIGRATE",
+                            resource="core://config",
+                            detail={"from_version": self._migration_from, "to_version": self.config_version},
+                        )
+                        self._migration_from = None
                     write_audit(
                         action="SETTINGS_WRITE",
                         resource="core://config",
@@ -309,6 +317,8 @@ class ConfigManager:
         current = meta.get("config_version")
         if isinstance(current, int) and current >= CONFIG_SCHEMA_VERSION:
             return
+        old_version = current if isinstance(current, int) else 0
+        self._migration_from = old_version
         meta["config_version"] = CONFIG_SCHEMA_VERSION
         meta["last_migrated_at"] = datetime.now().isoformat(timespec="seconds")
 

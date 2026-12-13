@@ -490,3 +490,9 @@ dry-run/apply 幂等，走通用 ops 路由。
 > 该路径的 `file_index` 行；`archive_reconcile` 启动时清历史隔离登记并写
 > `QUARANTINE_INDEX_REMOVED`。修复后库内登记 1127 + doc 1392 = 2519（与盘上跳过隔离区一致）；
 > `duplicate_sha256` 同时排除 `_quarantine` 作防御。
+
+## Hash 可信 `hash_trust`（0.274.15）
+
+- dry-run：全量（分页/分批）比对 `file_index.file_hash` 与磁盘实际 sha256，列不一致清单；
+- apply：按磁盘重算并回写 `file_hash`；审计 `HASH_TRUST_RECOMPUTE`；
+- 缺件只计 `missing`，不计 hash 不一致；不改下载/查询/归档既有行为。

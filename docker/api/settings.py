@@ -427,7 +427,7 @@ def put_site(request: Request, name: str, data: SiteConfigUpdate, mgr=Depends(ge
         cfg.set(f"query.sites.{name}.daily_limit", data.daily_limit)
         cfg.set(f"query.sites.{name}.cooling_seconds", data.cooling_seconds)
         cfg.set(f"query.sites.{name}.request_interval", data.request_interval)
-        cfg.save()
+        cfg.save(audit=True)
     except Exception as e:
         logger.exception("站点配置持久化失败: %s", name)
         raise HTTPException(status_code=500, detail=f"配置保存失败: {e}")

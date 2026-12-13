@@ -2,9 +2,14 @@
 # 服务端会话存储—令牌与用户会话映射，支持登出/刷新/过期清理
 """内存会话存储：记录活跃 token，支持主动登出和定期清理过期条目。"""
 
+import logging
 import threading
 import time
 from typing import Any
+
+from pilotstd.core.audit import write_audit
+
+logger = logging.getLogger(__name__)
 
 
 class SessionStore:
@@ -101,6 +106,15 @@ class SessionStore:
             for t in expired:
                 del self._store[t]
                 removed += 1
+        if removed:
+            try:
+                write_audit(
+                    action="SESSION_CLEANUP",
+                    resource="session_store",
+                    detail={"removed": removed},
+                )
+            except Exception:
+                logger.warning("会话清理审计失败", exc_info=True)  # i18n-allow: 内部日志
         return removed
 
     @property

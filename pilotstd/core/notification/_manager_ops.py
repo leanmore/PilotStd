@@ -22,6 +22,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from ..audit import write_audit
 from ..db import Database
 from . import _json_codec, _log_scope
 from ._redact import redact_secrets
@@ -355,6 +356,11 @@ class NotificationOps:
         deleted = cur.rowcount
         if deleted > 0:
             logger.info("清理了 %d 条过期通知日志（保留 %d 天）", deleted, days)
+            write_audit(
+                action="NOTIFICATION_LOG_CLEANUP",
+                resource="notification_log",
+                detail={"deleted": deleted, "days": days, "cutoff": cutoff},
+            )
         return deleted
 
     # ── 三层模型投影回填（阶段 2b-接入；默认不生效）────────────────────────────

@@ -7,12 +7,12 @@ from typing import Any, Dict, List
 
 from ..core.config import get_library_root
 from ..core.file_utils import ensure_dot_ext, hash_file_content
+from ..core.path_rules import is_skipped_dir
 from ..download.models import DownloadTask
 
 logger = logging.getLogger(__name__)
 
-# 6-1:扫描排除规则
-_EXCLUDED_DIRS = {"_unparseable"}
+# 6-1: 扫描排除规则统一走 path_rules（含 _quarantine/_external/回收站）
 _EXCLUDED_PREFIXES = (".",)
 _EXCLUDED_SUFFIXES = (".tmp", ".partial")
 
@@ -123,8 +123,8 @@ class ScheduledService:
             return result
 
         for dirpath, dirnames, filenames in os.walk(scan_root):
-            # 原地修改阻止递归进入排除目录
-            dirnames[:] = [d for d in dirnames if d not in _EXCLUDED_DIRS and not d.startswith(".")]
+            # 原地修改阻止递归进入排除目录（path_rules 统一：_quarantine/_external/回收站）
+            dirnames[:] = [d for d in dirnames if not is_skipped_dir(d) and not d.startswith(".")]
 
             for filename in filenames:
                 if filename.startswith(_EXCLUDED_PREFIXES) or filename.endswith(_EXCLUDED_SUFFIXES):

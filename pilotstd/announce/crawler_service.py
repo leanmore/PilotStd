@@ -15,10 +15,30 @@ from typing import Any
 from pilotstd.announcement.adapters import SamrDbCrawler, SamrGbCrawler, SamrHbCrawler
 from pilotstd.announcement.engine import AnnounceEngine
 from pilotstd.announcement.matcher import AnnouncementMatcher
+from pilotstd.core.audit import write_audit
 from pilotstd.core.config import get_data_dir
 from pilotstd.core.time_utils import iso_now
 
 logger = logging.getLogger(__name__)
+
+
+def _audit_reparse(announce_no: str, source_site: str, records: int, stale_ids: list[int]) -> None:
+    """重解析/ stale 清理审计（V2-03/V2-04）；审计失败不阻断主流程。"""
+    try:
+        if stale_ids:
+            write_audit(
+                action="ANNOUNCEMENT_STALE_CLEANUP",
+                resource="announcement_record",
+                detail={"announce_no": announce_no, "source_site": source_site,
+                        "removed": len(stale_ids), "ids": stale_ids[:100]},
+            )
+        write_audit(
+            action="ANNOUNCEMENT_REPARSE",
+            resource="announcement_record",
+            detail={"announce_no": announce_no, "source_site": source_site, "records": records},
+        )
+    except Exception:
+        logger.warning("公告重解析审计失败", exc_info=True)  # i18n-allow: 内部日志
 
 _STD_TYPE_DISPLAY: dict[str, str] = {
     "gb": "national",
@@ -183,8 +203,10 @@ class AnnounceCrawler:
             "SELECT id FROM announcement_record" + stale_where + f" AND id NOT IN ({referenced})",
             tuple(params),
         )
+        stale_ids: list[int] = []
         if stale:
             ids = [r["id"] for r in stale]
+            stale_ids = ids
             db.executemany("DELETE FROM announcement_record WHERE id=?", [(i,) for i in ids])
             logger.info("reparse 清理旧记录: announce=%s removed=%d", announce_no, len(ids))  # i18n-allow: 内部日志
         blocked = db.fetchone(
@@ -201,6 +223,7 @@ class AnnounceCrawler:
             "UPDATE announcements SET parse_status='completed', updated_at=? WHERE TRIM(announce_no)=?",
             (iso_now(), announce_no),
         )
+        _audit_reparse(announce_no, source_site, len(items), stale_ids)
         return {"status": "reparsed", "announce_no": announce_no, "records": len(items)}
 
     def check_all(self, adapter_name: str = "", lookback_days: int = 0) -> dict[str, Any]:
