@@ -20,6 +20,8 @@ logger = logging.getLogger("pilotstd.core.archive_reconcile")
 
 # V4-01/03：启动对账发现“盘上有、索引无”时的可查记录
 ORPHAN_AUDIT_ACTION = "ARCHIVE_ORPHAN"
+# 隔离区文件不登记：历史 file_index 行在启动对账时清除并留审计
+QUARANTINE_AUDIT_ACTION = "QUARANTINE_INDEX_REMOVED"
 _ORPHAN_SKIP_DIRS = {
     "_quarantine",
     ".recycle",
@@ -52,6 +54,47 @@ def _indexed_paths(db: Any) -> set[str]:
             if value:
                 paths.add(_norm(value))
     return paths
+
+
+def _purge_quarantine_registrations(db: Any, root: Path) -> int:
+    """删除 `_quarantine` 下的 `file_index` 历史行（隔离文件不属于库内）。
+
+    上游 `root_consistency._replace` 已不再留下隔离行；本函数清历史残留，保证
+    “登记数 = 盘上库内文件数”。逐行先写 `QUARANTINE_INDEX_REMOVED` 审计再删，
+    审计写失败则不删（不制造新的无痕删除）。
+    """
+    quarantine_root = _norm(str(root / "_quarantine"))
+    prefix = quarantine_root + os.sep
+    rows = db.fetchall("SELECT id, file_path FROM file_index")
+    removed = 0
+    for row in rows:
+        path = str(row.get("file_path") or "")
+        norm = _norm(path)
+        if norm != quarantine_root and not norm.startswith(prefix):
+            continue
+        detail = {
+            "path": path,
+            "reason": "quarantine_registered",
+            "source": "startup_reconcile",
+            "detected_at": iso_now(),
+        }
+        try:
+            db.execute(
+                "INSERT INTO audit_logs (action, resource, detail) VALUES (?, ?, ?)",
+                (
+                    QUARANTINE_AUDIT_ACTION,
+                    "core://archive-reconcile",
+                    json.dumps(detail, ensure_ascii=False),
+                ),
+            )
+            db.execute("DELETE FROM file_index WHERE id=?", (int(row["id"]),))
+        except Exception as exc:  # noqa: BLE001 — 单行失败不阻断启动，也不静默
+            logger.warning(  # i18n-allow: 内部运维日志
+                "隔离登记清理失败: path=%s err=%s", path, exc
+            )
+            continue
+        removed += 1
+    return removed
 
 
 def _record_unindexed_archive_files(db: Any, root: Path, expire_dir: Path) -> int:
@@ -144,6 +187,18 @@ def reconcile_archive(
         # i18n-allow: 内部日志/参数
         logger.info("归档对账跳过：根目录不存在 %s", root)
         return stats
+
+    # 隔离区文件不登记：先清历史 file_index 行，再做常规路径对账。
+    try:
+        purged = _purge_quarantine_registrations(db, root)
+        if purged:
+            logger.warning(  # i18n-allow: 内部运维日志
+                "归档对账清理隔离区登记 %d 条（已写 %s 审计）",
+                purged,
+                QUARANTINE_AUDIT_ACTION,
+            )
+    except Exception:  # noqa: BLE001 — 清理失败不阻断启动
+        logger.exception("归档对账清理隔离区登记失败（不阻断启动）")  # i18n-allow: 内部运维日志
 
     rows = db.fetchall("SELECT id, file_path FROM file_index")
     referenced: set[str] = set()

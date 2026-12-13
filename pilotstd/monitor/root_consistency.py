@@ -165,6 +165,9 @@ def _replace(conn: Any, item: dict[str, Any]) -> None:
     size = source.stat().st_size
     root_fi = conn.execute("SELECT * FROM file_index WHERE file_path=?", (str(source),)).fetchone()
     target_fi = conn.execute("SELECT * FROM file_index WHERE file_path=?", (str(target),)).fetchone()
+    # 隔离区是“移出库”的旧版，不应有 file_index 行；历史行在这里一并清掉，
+    # 避免 target+quarantine 被下游 duplicate 检查算成库内重复。
+    quarantine_fi = conn.execute("SELECT id FROM file_index WHERE file_path=?", (str(quarantine),)).fetchone()
     new_std = conn.execute(
         "SELECT id FROM standards WHERE sha256=? ORDER BY"
         " CASE WHEN local_path IS NULL THEN 0 ELSE 1 END, id DESC LIMIT 1",
@@ -184,6 +187,8 @@ def _replace(conn: Any, item: dict[str, Any]) -> None:
         try:
             if root_fi is not None:
                 conn.execute("DELETE FROM file_index WHERE id=?", (int(root_fi["id"]),))
+            if quarantine_fi is not None:
+                conn.execute("DELETE FROM file_index WHERE id=?", (int(quarantine_fi["id"]),))
             if target_fi is not None:
                 conn.execute(
                     "UPDATE file_index SET file_hash=?, scanned_at=?, file_status='active', missing_at=NULL WHERE id=?",

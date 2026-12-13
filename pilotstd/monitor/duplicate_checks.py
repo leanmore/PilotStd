@@ -11,18 +11,22 @@ def collect_duplicate_groups(db: Any) -> list[dict[str, Any]]:
 
     库存量基准要求“同一内容只留一份”，因此同一 sha 同时出现在标准索引与
     doc_index 也必须算重复；`file_hash`/`sha256` 均使用项目统一内容指纹。
+    `_quarantine` 是移出库的旧版隔离区，不属于“库内”，两侧都排除；否则 target 与
+    隔离旧版会形成假重复（2026-12-13 实测 3 组）。
     """
     groups: list[dict[str, Any]] = []
     sqls = (
         (
             "file_index",
             "SELECT file_hash AS sha256, COUNT(*) AS c FROM file_index "
-            "WHERE file_hash<>'' AND file_status<>'missing' GROUP BY file_hash HAVING c>1",
+            "WHERE file_hash<>'' AND file_status<>'missing' "
+            "AND file_path NOT LIKE '%/_quarantine/%' GROUP BY file_hash HAVING c>1",
         ),
         (
             "doc_index",
             "SELECT sha256, COUNT(*) AS c FROM doc_index "
-            "WHERE sha256<>'' AND status<>'missing' GROUP BY sha256 HAVING c>1",
+            "WHERE sha256<>'' AND status<>'missing' "
+            "AND path NOT LIKE '%/_quarantine/%' GROUP BY sha256 HAVING c>1",
         ),
     )
     for source, sql in sqls:
@@ -32,6 +36,7 @@ def collect_duplicate_groups(db: Any) -> list[dict[str, Any]]:
         "SELECT fi.file_hash AS sha256, COUNT(*) AS c FROM file_index fi "
         "JOIN doc_index di ON di.sha256 = fi.file_hash "
         "WHERE fi.file_hash<>'' AND fi.file_status<>'missing' AND di.status<>'missing' "
+        "AND fi.file_path NOT LIKE '%/_quarantine/%' AND di.path NOT LIKE '%/_quarantine/%' "
         "GROUP BY fi.file_hash HAVING c>0"
     )
     for row in db.fetchall(cross_sql):

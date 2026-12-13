@@ -687,7 +687,8 @@ pilotstd/core/
 > **2026-12-13 V4-01/03 半截可查（archive_reconcile）**：同一启动对账新增“盘上有、`file_index`/`doc_index`
 > 均无”的扫描，为每个未登记文件写一条 `audit_logs`（`action=ARCHIVE_ORPHAN`，detail 含 `path/reason/
 > detected_at`）；**只记录，不自动登记/移动/删除**，不承诺 `pipeline_items` 状态收敛。按路径去重，
-> 单轮最多 100 条；审计写失败只 WARNING，不阻断启动。
+> 单轮最多 100 条；审计写失败只 WARNING，不阻断启动。同批清理 `_quarantine` 下的历史 `file_index`
+> 行（`action=QUARANTINE_INDEX_REMOVED`），隔离文件不登记；审计写失败则不删，避免新的无痕删除。
 
 > **2026-11-05 文件移动与并发（B3/B4）**：`safe_move` 支持 Windows 长路径（>240 自动加 `\\?\` 前缀）、
 > 源/目标被占用时 `PermissionError` 指数退避重试（3 次），临时文件改为 `pid+uuid` 防并发截断；

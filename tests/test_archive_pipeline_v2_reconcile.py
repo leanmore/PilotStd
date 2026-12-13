@@ -314,6 +314,23 @@ class TestReconcileChecks:
         assert group["checked"] == 6, group  # 3 file_index(active) + 3 doc_index(active)
         assert len(group["samples"]) == 3
 
+    def test_quarantine_rows_are_not_library_duplicates(self, tmp_path) -> None:
+        """隔离区是移出库的旧版：同 sha 的 target + _quarantine 不算库内重复。"""
+        from pilotstd.monitor import reconcile_checks as rc
+
+        db = _db(tmp_path)
+        try:
+            _insert_file_index(db, "/lib/target.pdf", sha256="a" * 64)
+            _insert_file_index(db, "/lib/_quarantine/root_consistency/target.pdf", sha256="a" * 64)
+
+            groups = rc.collect_duplicate_groups(db)
+            group = rc.check_duplicates(db, limit=10)
+        finally:
+            db.close()
+        assert groups == []
+        assert group["drift"] == 0
+        assert group["checked"] == 1  # 只算库内 target，不算隔离行
+
     def test_doc_index_missing_detected_and_marked_rows_not_recounted(self, tmp_path) -> None:
         """资料登记有、盘上无 → 单列缺件组；已 status=missing 的不重复计漂移。"""
         from pilotstd.monitor import reconcile_checks as rc

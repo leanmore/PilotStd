@@ -53,7 +53,8 @@
 
 - **三查询**（`reconcile_checks.py`，只读，进周巡检与告警）：
   - 重复 `duplicate_sha256`：`file_index.file_hash` 与 `doc_index.sha256` **各自库内**同 sha 多行；
-    同一 sha 跨两张索引各一行不算重复（不做跨索引双写）；
+    同一 sha 跨两张索引各一行不算重复（不做跨索引双写）；`_quarantine` 是移出库的旧版，
+    两侧均排除（2026-12-13 实测 target+隔离旧版会形成 3 组假重复）；
   - 资料缺件 `doc_index_missing_on_disk`：`doc_index.status='active'` 但盘上无文件；
     标准侧缺件仍由组 1 报告，且 `file_index.file_status='missing'`（已软删）不再重复计漂移；
   - 磁盘孤儿 `disk_orphan_unregistered`：只扫库根/分类目录，跳过 `.recycle` 与 `_external`；
@@ -229,6 +230,10 @@ cron 行为不变；缺失记录可从 spool 文件人工追溯/补写。
   只登记不移动，可 dry-run/幂等；新文件仍走新规则。
 - **对账三查询**：`reconcile_checks.py`/`duplicate_checks.py` 提供重复（含跨索引）/
   资料缺件/磁盘孤儿；孤儿只扫库根与分类目录，跳过 `.recycle`/`_external`。
+- **隔离区不登记（2026-12-13，0.274.16）**：`root_consistency._replace` 把旧版移入
+  `_quarantine` 时删除该路径的 `file_index` 行；启动 `archive_reconcile` 清理历史残留
+  （`action=QUARANTINE_INDEX_REMOVED`）；`duplicate_sha256` 两侧都排除 `_quarantine`。
+  修后登记数 1127 + doc 1392 = 2519（与盘上跳过隔离区一致）。
 - **外部送回**：`data_reconcile_ops.py` 把库根孤儿移到 `inbox/_external/<日期>`，
   持久 `SENT_TO_INBOX` 审计（`external_writes.py`），不写 doc_index；fallback/watcher
   跳过 `_external`，切断送回→镜像循环。

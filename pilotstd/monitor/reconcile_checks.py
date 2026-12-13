@@ -314,8 +314,14 @@ def check_duplicates(db: Any, limit: int) -> dict[str, Any]:
     """组 5：同 sha256 多行（重复组；标准侧与资料侧分别统计）。"""
     groups = collect_duplicate_groups(db)
     checked = _count(
-        db, "SELECT COUNT(*) AS c FROM file_index WHERE file_hash<>'' AND file_status<>'missing'"
-    ) + _count(db, "SELECT COUNT(*) AS c FROM doc_index WHERE sha256<>'' AND status<>'missing'")
+        db,
+        "SELECT COUNT(*) AS c FROM file_index WHERE file_hash<>'' AND file_status<>'missing' "
+        "AND file_path NOT LIKE '%/_quarantine/%'",
+    ) + _count(
+        db,
+        "SELECT COUNT(*) AS c FROM doc_index WHERE sha256<>'' AND status<>'missing' "
+        "AND path NOT LIKE '%/_quarantine/%'",
+    )
     samples = [f"{g['source']}:sha={g['sha256'][:16]} count={g['count']}" for g in groups[:limit]]
     return build_group(GROUP_DUPLICATE_SHA256, "file_index+doc_index", checked, len(groups), samples)
 

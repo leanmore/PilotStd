@@ -32,7 +32,8 @@
 
 ## 归档管道 v2（本模块 = 读侧编排；写动作层在 `data_reconcile_ops.py`）
 
-- 周巡检新增三组（`reconcile_checks.py`）：`duplicate_sha256`（两索引各自库内同 sha 多行）、
+- 周巡检新增三组（`reconcile_checks.py`）：`duplicate_sha256`（两索引各自库内同 sha 多行；
+  已排除 `_quarantine` 隔离区，隔离文件不登记）、
   `doc_index_missing_on_disk`（资料登记有盘上无）、`disk_orphan_unregistered`（盘上有两索引均无，
   跳过 `.recycle`/`_external`）；
 - 写动作（外部孤儿送回 `inbox/_external/<日期>` + `SENT_TO_INBOX` 审计、每日五数报告、
