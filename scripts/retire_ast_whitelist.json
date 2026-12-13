@@ -1,6 +1,11 @@
 {
   "entries": [
     {
+      "file": "docker/api/_announce_detail_parse.py",
+      "function": "_parse_attachment_bg",
+      "reason": "删除前 export_records_before_delete 导出全行 + 审计；导出/审计失败则不删"
+    },
+    {
       "file": "docker/api/favorites.py",
       "function": "remove_favorite",
       "reason": "用户主动取消收藏；业务删除，非 retention"
@@ -39,6 +44,11 @@
       "file": "docker/users.py",
       "function": "record_login_failure",
       "reason": "登录失败限流状态清理"
+    },
+    {
+      "file": "pilotstd/announce/crawler_service.py",
+      "function": "reparse_from_source",
+      "reason": "删除前 export_records_before_delete 导出全行 + 审计；导出/审计失败则不删"
     },
     {
       "file": "pilotstd/core/archive_reconcile.py",
@@ -111,9 +121,9 @@
       "reason": "回调幂等占位清理；窗口内去重"
     },
     {
-      "file": "pilotstd/core/retire.py",
-      "function": "retire_path",
-      "reason": "retire 原语自身：唯一允许移动业务文件的地方"
+      "file": "pilotstd/core/retention.py",
+      "function": "_delete_audit_pipeline",
+      "reason": "audit_logs/pipeline_runs 保留期删除：调用方先在删除前写本轮审计，审计失败不会进来"
     },
     {
       "file": "pilotstd/core/retention.py",
@@ -121,9 +131,9 @@
       "reason": "通知日志保留期删除：调用方先在删除前写审计，审计失败不会进来"
     },
     {
-      "file": "pilotstd/core/retention.py",
-      "function": "_delete_audit_pipeline",
-      "reason": "audit_logs/pipeline_runs 保留期删除：调用方先在删除前写本轮审计，审计失败不会进来"
+      "file": "pilotstd/core/retire.py",
+      "function": "retire_path",
+      "reason": "retire 原语自身：唯一允许移动业务文件的地方"
     },
     {
       "file": "pilotstd/core/task_history.py",
