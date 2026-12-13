@@ -84,10 +84,11 @@ def test_persist_batch_rolls_back_on_cache_failure(tmp_path) -> None:
     db.close_all()
 
 
-def test_dedup_standard_quarantine_and_audit(tmp_path) -> None:
+def test_dedup_standard_quarantine_and_audit(tmp_path, monkeypatch) -> None:
     """V2-11：dedup 不删文件，移入 _quarantine/dedup/<日期>/并写 DEDUP_QUARANTINE。"""
     root = tmp_path / "standards"
     root.mkdir()
+    monkeypatch.setenv("STANDARD_ROOT", str(root))
     old = root / "GB 国家标准" / "GBT 1-2020 旧.pdf"
     old.parent.mkdir(parents=True)
     old.write_bytes(b"old")
@@ -110,7 +111,7 @@ def test_dedup_standard_quarantine_and_audit(tmp_path) -> None:
     assert audit.call_args.kwargs["detail"]["dup_of"].endswith("GBT 1-2020 新.pdf")
     assert removed == [str(old)]
 
-def test_scan_and_index_skips_quarantine(tmp_path) -> None:
+def test_scan_and_index_skips_quarantine(tmp_path, monkeypatch) -> None:
     """scheduled_service 用 path_rules：_quarantine 内文件不扫描、不改 local_path。"""
     from unittest.mock import MagicMock
 
@@ -119,6 +120,7 @@ def test_scan_and_index_skips_quarantine(tmp_path) -> None:
     from tests.fixtures.engine_mock_tree import ConfigStub
 
     root = tmp_path / "standards"
+    monkeypatch.setenv("STANDARD_ROOT", str(root))
     qdir = root / "_quarantine" / "dedup" / "20261212"
     qdir.mkdir(parents=True)
     qfile = qdir / "GBT 1-2020 测试.pdf"
