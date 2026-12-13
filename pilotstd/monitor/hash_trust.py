@@ -1,7 +1,7 @@
 # 模块：项目/监控/hash_trust—hash 抽检与按磁盘重算（P3）
 """P2-23：file_index.file_hash 与磁盘不一致的检测/重算。
 
-- dry-run：抽样或全量比对 file_index.file_hash 与磁盘实际 sha256，列出不一致清单；
+- dry-run：默认全量分页比对 file_index.file_hash 与磁盘实际 sha256，列出不一致清单；
 - apply：按磁盘重算并回写 file_hash；
 - 只增检测/重算，不改下载/查询/归档既有行为。
 """
@@ -22,47 +22,83 @@ from . import data_repair
 OP_ID = "hash_trust"
 AUDIT_ACTION = "HASH_TRUST_RECOMPUTE"
 DEFAULT_TIMEOUT_SECONDS = 1800
-DEFAULT_SAMPLE = 200
+# 0 = 全量；测试可传 limit 固定样本窗口。生产默认必须全量，不能抽 200 行冒充全量。
+DEFAULT_SAMPLE = 0
+PAGE_SIZE = 200
 
 
 def _root() -> Path:
     return Path(get_library_root(ConfigManager()))
 
 
+def _active_count(conn: Any) -> int:
+    """当前 active 行总数（checked 的口径，与 sampled 分开）。"""
+    row = conn.execute("SELECT COUNT(*) AS c FROM file_index WHERE file_status='active'").fetchone()
+    return int(row["c"] if row is not None else 0)
+
+
 def scan_mismatches(conn: Any, *, root: str | None = None, limit: int = DEFAULT_SAMPLE) -> dict[str, Any]:
-    """比对 active 行；返回 checked/mismatches/missing。"""
+    """比对 active 行；返回 checked / mismatches / sampled（三者都有）。
+
+    - 默认 `limit=0`：按 id 键集分页扫完，不把“前 200 行”当全量；
+    - 测试可传 `limit>0` 固定样本窗口；`sampled` 是实际检查的行数，
+      `checked` 是 active 总行数，二者不能互相替代。
+    """
     base = Path(root or _root())
-    rows = conn.execute(
-        "SELECT id, file_path, file_hash FROM file_index WHERE file_status='active' ORDER BY id LIMIT ?",
-        (int(limit),),
-    ).fetchall()
-    items: list[dict[str, Any]] = []
+    checked = _active_count(conn)
+    remaining = None if int(limit) <= 0 else int(limit)
+    last_id = 0
+    sampled = 0
     missing = 0
-    for row in rows:
-        path = Path(str(row["file_path"]))
-        if not path.is_file():
-            missing += 1
-            continue
-        actual = hash_file_content(str(path))
-        if actual != str(row["file_hash"] or ""):
-            items.append(
-                {
-                    "row_id": int(row["id"]),
-                    "path": str(path),
-                    "old_hash": str(row["file_hash"] or ""),
-                    "new_hash": actual,
-                    "size": path.stat().st_size,
-                }
-            )
+    items: list[dict[str, Any]] = []
+    while True:
+        page_size = PAGE_SIZE if remaining is None else min(PAGE_SIZE, remaining)
+        if page_size <= 0:
+            break
+        rows = conn.execute(
+            "SELECT id, file_path, file_hash FROM file_index "
+            "WHERE file_status='active' AND id>? ORDER BY id LIMIT ?",
+            (last_id, page_size),
+        ).fetchall()
+        if not rows:
+            break
+        for row in rows:
+            sampled += 1
+            path = Path(str(row["file_path"]))
+            if not path.is_file():
+                missing += 1
+                continue
+            actual = hash_file_content(str(path))
+            if actual != str(row["file_hash"] or ""):
+                items.append(
+                    {
+                        "row_id": int(row["id"]),
+                        "path": str(path),
+                        "old_hash": str(row["file_hash"] or ""),
+                        "new_hash": actual,
+                        "size": path.stat().st_size,
+                    }
+                )
+        last_id = int(rows[-1]["id"])
+        if remaining is not None:
+            remaining -= len(rows)
+            if remaining <= 0:
+                break
     return {
         "root": str(base),
         "items": items,
-        "counts": {"checked": len(rows), "mismatches": len(items), "missing": missing, "planned_updates": len(items)},
+        "counts": {
+            "checked": checked,
+            "mismatches": len(items),
+            "sampled": sampled,
+            "missing": missing,
+            "planned_updates": len(items),
+        },
     }
 
 
 def build_plan_from_db(db_path: str, timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS) -> dict[str, Any]:
-    # 只读连接 + deadline；默认抽样 200，避免生产全库一次读爆
+    # 只读连接 + deadline；默认全量分页，不把固定样本窗口当全量结论
     conn = data_repair.open_connection(db_path, write=False)
     try:
         data_repair.install_deadline(conn, timeout_seconds)
