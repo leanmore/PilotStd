@@ -7,8 +7,10 @@ import threading
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+from .audit import write_audit
 from .config import get_db_path
 from .db.database import Database
+from .retention import build_result, merge_ranges, preview_sql
 from .task_status import record_task_result
 
 logger = logging.getLogger(__name__)
@@ -198,53 +200,140 @@ def _count_columns(counts: Optional[dict[str, Any]]) -> tuple[Optional[int], ...
 
 
 
-def _cleanup_if_needed(db: Database) -> None:
-    """双条件清理：30天过期 + 单任务 ≤2000条。每 N 次写入触发一次。"""
+def _preview_task_history(
+    db: Database, days: int, limit: int
+) -> tuple[dict[str, Any], list[dict[str, Any]], int, dict[str, Any]]:
+    """计算过期 + 每任务超限两段候选的 count/时间范围（只读）。"""
+    expired = preview_sql(
+        db,
+        "SELECT COUNT(*) AS c, MIN(finished_at) AS min_ts, MAX(finished_at) AS max_ts "
+        "FROM task_execution_history WHERE datetime(finished_at) < datetime('now', ?)",
+        (f"-{days} days",),
+    )
+    tasks = db.fetchall(
+        "SELECT task_name FROM task_execution_history GROUP BY task_name HAVING COUNT(*) > ?",
+        (limit,),
+    )
+    overflow_ranges: list[dict[str, Any]] = []
+    overflow_total = 0
+    for row in tasks:
+        name = row["task_name"]
+        overflow = preview_sql(
+            db,
+            "SELECT COUNT(*) AS c, MIN(finished_at) AS min_ts, MAX(finished_at) AS max_ts "
+            "FROM task_execution_history WHERE task_name = ?"
+            " AND datetime(finished_at) >= datetime('now', ?) AND id NOT IN ("
+            "  SELECT id FROM task_execution_history WHERE task_name = ?"
+            "  AND datetime(finished_at) >= datetime('now', ?)"
+            "  ORDER BY finished_at DESC, id DESC LIMIT ?)",
+            (name, f"-{days} days", name, f"-{days} days", limit),
+        )
+        overflow_total += overflow["would_delete"]
+        overflow_ranges.append(overflow["time_range"])
+    time_range = merge_ranges(expired["time_range"], *overflow_ranges)
+    return expired, tasks, overflow_total, time_range
+
+
+def _delete_task_history(
+    db: Database, tasks: list[dict[str, Any]], days: int, limit: int
+) -> tuple[int, int]:
+    """执行两段 DELETE，返回 (过期, 超限) 实际行数（审计已在此之前写好）。"""
+    cursor = db.execute(
+        "DELETE FROM task_execution_history WHERE finished_at < datetime('now', ?)",
+        (f"-{days} days",),
+    )
+    deleted_expired = int(getattr(cursor, "rowcount", 0) or 0)
+    deleted_overflow = 0
+    for row in tasks:
+        name = row["task_name"]
+        cursor = db.execute(
+            "DELETE FROM task_execution_history WHERE task_name = ? AND id NOT IN ("
+            "  SELECT id FROM task_execution_history WHERE task_name = ?"
+            "  AND datetime(finished_at) >= datetime('now', ?)"
+            "  ORDER BY finished_at DESC, id DESC LIMIT ?)",
+            (name, name, f"-{days} days", limit),
+        )
+        deleted_overflow += int(getattr(cursor, "rowcount", 0) or 0)
+    return deleted_expired, deleted_overflow
+
+
+def cleanup_task_history(
+    db: Database,
+    *,
+    retention_days: int = 30,
+    per_task_limit: int = 2000,
+    dry_run: bool = False,
+) -> dict[str, Any]:
+    """双条件清理：30 天过期 + 单任务 ≤2000 条；审计先行，失败则不删。
+
+    0.274.17：先算候选（count/min/max）→ 写 `TASK_HISTORY_CLEANUP` 审计 → 再执行两段
+    DELETE。审计写失败时整组跳过（`skipped_reason="audit_failed"`）；`dry_run=True`
+    只返回 `would_delete`/`time_range`，不写审计、不删行。
+    """
+    days = max(1, int(retention_days))
+    limit = max(1, int(per_task_limit))
+    expired, tasks, overflow_total, time_range = _preview_task_history(db, days, limit)
+    result = build_result(
+        dry_run=dry_run,
+        would_delete=expired["would_delete"] + overflow_total,
+        time_range=time_range,
+        deleted_expired=expired["would_delete"],
+        deleted_over_limit=overflow_total,
+        retention_days=days,
+        per_task_limit=limit,
+    )
+    if dry_run or result["would_delete"] == 0:
+        return result
+    detail = {
+        "deleted_expired": expired["would_delete"],
+        "deleted_over_limit": overflow_total,
+        "would_delete": result["would_delete"],
+        "time_range": time_range,
+        "retention_days": days,
+        "per_task_limit": limit,
+    }
+    try:
+        audit_id = write_audit(
+            action="TASK_HISTORY_CLEANUP",
+            resource="task_execution_history",
+            detail=detail,
+            db=db,
+            strict=True,
+        )
+    except Exception:
+        logger.exception("task_execution_history 清理审计失败，跳过删除")
+        result["skipped_reason"] = "audit_failed"
+        return result
+    if not audit_id:
+        result["skipped_reason"] = "audit_failed"
+        return result
+    deleted_expired, deleted_overflow = _delete_task_history(db, tasks, days, limit)
+    result.update(
+        deleted=deleted_expired + deleted_overflow,
+        audit_id=int(audit_id),
+        deleted_expired=deleted_expired,
+        deleted_over_limit=deleted_overflow,
+    )
+    return result
+
+
+def _cleanup_if_needed(db: Database, *, dry_run: bool = False) -> dict[str, Any] | None:
+    """双条件清理入口：每 N 次写入触发一次；`dry_run=True` 只预览、不走节流。"""
     global _write_count
+    if dry_run:
+        return cleanup_task_history(db, dry_run=True)
     _write_count += 1
     if _write_count % _CLEANUP_EVERY_N != 0:
-        return
+        return None
 
     # 非阻塞尝试获取锁，其他线程已在清理则跳过
     if not _cleanup_lock.acquire(blocking=False):
-        return
+        return None
     try:
-        # 条件1：删除 30 天前的记录
-        cur = db.execute(
-            "DELETE FROM task_execution_history WHERE finished_at < datetime('now', '-30 days')"
-        )
-        deleted_expired = int(getattr(cur, "rowcount", 0) or 0)
-        # 条件2：每个任务保留最新 2000 条
-        tasks = db.fetchall(
-            "SELECT DISTINCT task_name FROM task_execution_history GROUP BY task_name HAVING COUNT(*) > 2000"
-        )
-        deleted_overflow = 0
-        for row in tasks:
-            name = row["task_name"]
-            cur = db.execute(
-                "DELETE FROM task_execution_history WHERE task_name = ? AND id NOT IN ("
-                "  SELECT id FROM task_execution_history WHERE task_name = ?"
-                "  ORDER BY finished_at DESC LIMIT 2000"
-                ")",
-                (name, name),
-            )
-            deleted_overflow += int(getattr(cur, "rowcount", 0) or 0)
-        # B3：清理是硬删，必须有可追溯记录（此前只有 DELETE，没有删除计数/审计）
-        if deleted_expired or deleted_overflow:
-            from pilotstd.core.audit import write_audit
-
-            write_audit(
-                action="TASK_HISTORY_CLEANUP",
-                resource="task_execution_history",
-                detail={
-                    "deleted_expired": deleted_expired,
-                    "deleted_over_limit": deleted_overflow,
-                    "retention_days": 30,
-                    "per_task_limit": 2000,
-                },
-            )
+        return cleanup_task_history(db)
     except Exception:
         logger.exception("task_execution_history 清理失败")
+        return None
     finally:
         _cleanup_lock.release()
 
@@ -374,4 +463,3 @@ def get_recent_runs(limit: int = _RECENT_RUNS_LIMIT) -> list[dict[str, Any]]:
         (limit,),
     )
     return [dict(r) for r in rows]
-

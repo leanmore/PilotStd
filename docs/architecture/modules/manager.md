@@ -529,6 +529,13 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
 `docs/ops/capability-measurements.md`「能力书备份保留」）。回归：`tests/test_backup_retention.py`
 （默认 5 / 第 6 个删最旧 / 迁移快照存活）、`tests/test_bootstrap_capabilities.py::TestCapabilityBackupRetention`。
 
+> **0.274.17 保留期收口（PR3）**：`prune_old_backups` **不再直接删除**备份，改为逐文件
+> 先写 `BACKUP_RETENTION` 审计（detail 含 file/size/mtime），再经
+> `core.retire.retire_path` 移入 `<backup_dir>/_quarantine/retention/<YYYYMMDD>/`；
+> 审计写失败则整组停止（该文件及后续文件都不移动）。新增
+> `prune_old_backups_report(..., dry_run=True)` 返回 `would_delete` + mtime 时间范围，
+> 旧 `prune_old_backups()` 仍返回被移走文件名列表。回归：`tests/test_retention_027417.py`。
+
 ## 查询输入容错与四分类通知（0.240.0，fix/query-input-classification）
 
 - `scheduled_service.py::query_by_numbers`（`POST /api/query` / 收藏下载共用）：

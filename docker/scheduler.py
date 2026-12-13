@@ -5,11 +5,12 @@ import threading
 import time
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
-from typing import Optional, cast
+from typing import Any, Optional, cast
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
+from pilotstd.core.audit import write_audit
 from pilotstd.core.config import ConfigManager, get_db_path
 from pilotstd.core.db import Database
 from pilotstd.core.task_status import (
@@ -101,7 +102,7 @@ def _backup_database(notification_mgr=None):
             size_mb = os.path.getsize(backup_path) / (1024 * 1024)
         except OSError:
             size_mb = 0.0
-        prune_old_backups(backup_dir)
+        prune_old_backups(backup_dir, audit_db=db)
         if notification_mgr:
             try:
                 notification_mgr.send_event(
@@ -168,43 +169,22 @@ def _date_reminder_wrapper(notification_mgr=None):
 
 register_job_func("date_reminder", _date_reminder_wrapper)
 
-def _cleanup_retention():
+def _cleanup_retention(dry_run: bool = False) -> dict[str, Any]:
     """按保留期清理 `audit_logs` / `pipeline_runs`（D6-3，2026-11-04）。
 
     这两张表此前无任何清理机制（notification_log 有 30 天策略）：审计日志随每次
     拒绝/写操作增长、管道记录随每次五步流水线增长，长期会把库撑大。
     保留期可配置：`audit.retention_days`（默认 180）/ `pipeline.retention_days`（默认 90）。
-    """
-    cfg = ConfigManager()
-    audit_days = int(cfg.get("audit.retention_days", 180) or 180)
-    pipeline_days = int(cfg.get("pipeline.retention_days", 90) or 90)
-    db = _get_db()
-    try:
-        # audit_logs.timestamp 由 SQLite CURRENT_TIMESTAMP 写入（UTC）；pipeline_runs.created_at
-        # 由 Python datetime.now() 写入（本地时区）——两者不能共用一个 `now` 基准（2026-11-04 审计）。
-        audit_deleted = db.execute(
-            "DELETE FROM audit_logs WHERE datetime(timestamp) < datetime('now', ?)",
-            (f"-{audit_days} days",),
-        ).rowcount
-        pipeline_deleted = db.execute(
-            "DELETE FROM pipeline_runs WHERE datetime(created_at) < datetime('now', ?)",
-            (f"-{pipeline_days} days",),
-        ).rowcount
-        validity_days = int(cfg.get("validity.log_retention_days", 90) or 90)
-        from pilotstd.core.validity_log import cleanup as cleanup_validity_log
 
-        validity_deleted = cleanup_validity_log(db, validity_days)
-        logger.info(
-            "[cleanup] 保留期清理完成: audit=%d（%d天） pipeline=%d（%d天） validity_log=%d（%d天）",
-            audit_deleted,
-            audit_days,
-            pipeline_deleted,
-            pipeline_days,
-            validity_deleted,
-            validity_days,
-        )
-    except Exception:
-        logger.exception("[cleanup] 保留期清理失败")
+    0.274.17 顺序契约：**先写本轮审计（timestamp=now）再删 `< cutoff`**。因此审计行
+    必然晚于 cutoff、在自身清理中存活；审计写失败则整组跳过（不删任何一张表）。
+    返回 dry-run/apply 统一结果（would_delete/time_range/deleted/audit_id）。
+    """
+    from pilotstd.core.retention import cleanup_audit_pipeline
+
+    return cleanup_audit_pipeline(
+        _get_db(), ConfigManager(), dry_run=dry_run, audit_writer=write_audit
+    )
 
 register_job_func("retention_cleanup", _cleanup_retention)
 

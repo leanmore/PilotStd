@@ -501,3 +501,15 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
   `archive_standards()`，不新增第二套归档算法。
 - **配置单源**：`watchdog.auto_archive`（`pilotstd/core/config/defaults.py::FACTORY_DEFAULTS`）。
 - 模块文档：`docs/architecture/modules/{core,manager,query,scan,ui}.md`；边界与回滚：08/27。
+
+## 保留期清理：审计先行（0.274.17，PR3）
+
+- 新增 `pilotstd/core/retention.py` 作为五组 retention 的公共执行器：统一
+  `would_delete`/`time_range`（dry-run）与 `deleted`/`audit_id`（apply）结果，所有删除
+  前必须先写审计；审计失败整组跳过，dry-run 不写审计、不删行、不移文件。
+- `docker/scheduler.py::_cleanup_retention` 固定顺序：写本轮 `RETENTION_CLEANUP` 审计
+  （timestamp=now）→ 再删 `audit_logs`/`pipeline_runs` 中 `< cutoff` 的行；本轮审计因
+  比 cutoff 新而必然存活。
+- 备份保留改用唯一移动原语 `pilotstd/core/retire.py::retire_path`（移入
+  `_quarantine/retention/<YYYYMMDD>/`），不再直接删除；无新建表、无迁移号、
+  不改变 `VERSION`/`__version__`/`CHANGELOG.md`。
