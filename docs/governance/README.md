@@ -487,3 +487,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > **PR6（2026-12-13）**：新增 `scripts/ops/repair_233.py`（233 漂移定点修复，默认 dry-run）；登记见 gates.md。
 
 > **PR2b（2026-12-13）**：新增 retire/AST 门禁脚本与白名单；合并后 violations=0。
+
+> **PR1（2026-12-13）**：attachment_url 关联/历史回填；backfill 发版后只跑 dry-run。
