@@ -43,10 +43,17 @@ REPORT_FILENAME = "backup_drill_report.json"
 REPORT_SCHEMA_VERSION = 1
 # SQLite 文件头的固定 16 字节
 _SQLITE_HEADER = b"SQLite format 3\x00"
-# 关键表 → 抽样时必须非空的字段（行数一致性另由元数据比对覆盖）
+# 关键表 → 必须存在的表（行数一致性另由元数据比对覆盖）
 CRITICAL_TABLES: dict[str, tuple[str, ...]] = {
     "file_index": ("file_path",),
     "standards": ("code", "name"),
+    "notification_log": ("event_type",),
+}
+# 抽样校验只看**结构上必须非空**的字段，不做数据质量判定：
+# `standards.code/name` 在生产可合法为空（714 行空 code / 14 行空 name，名称回填/历史数据），
+# 若把空值判为备份损坏，正常备份会永远 sample_invalid（2026-12-01 生产报告即此）。
+SAMPLE_FIELDS: dict[str, tuple[str, ...]] = {
+    "file_index": ("file_path",),
     "notification_log": ("event_type",),
 }
 # 每张关键表一条静态 COUNT 语句（拆开写，避免动态拼接表名影响 SQL 结构门禁）
@@ -55,10 +62,9 @@ _TABLE_COUNT_SQL: dict[str, str] = {
     "standards": "SELECT COUNT(*) FROM standards",
     "notification_log": "SELECT COUNT(*) FROM notification_log",
 }
-# 抽样语句：字段固定，行数由参数传入
+# 抽样语句：字段固定，行数由参数传入（与 SAMPLE_FIELDS 同集合）
 _TABLE_SAMPLE_SQL: dict[str, str] = {
     "file_index": "SELECT file_path FROM file_index LIMIT ?",
-    "standards": "SELECT code, name FROM standards LIMIT ?",
     "notification_log": "SELECT event_type FROM notification_log LIMIT ?",
 }
 # 失败原因码（写进报告 JSON 与通知载荷；通知侧由 i18n 翻译为三语可读文案）
@@ -138,11 +144,11 @@ def _integrity_check(db_path: str) -> str:
 
 
 def _sample_rows(db_path: str, sample_rows: int) -> list[dict]:
-    """对关键表抽样，统计关键字段为空的行数（空表不算失败）。"""
+    """对关键表抽样，统计结构上必须非空的字段为空的行数（空表不算失败）。"""
     conn = sqlite3.connect(db_path)
     try:
         results: list[dict] = []
-        for table, fields in CRITICAL_TABLES.items():
+        for table in SAMPLE_FIELDS:
             rows = conn.execute(_TABLE_SAMPLE_SQL[table], (sample_rows,)).fetchall()
             invalid = sum(1 for row in rows if any(v is None or str(v).strip() == "" for v in row))
             results.append({"table": table, "sampled": len(rows), "invalid": invalid})

@@ -24,6 +24,47 @@ def test_detects_injected_drift(tmp_path, monkeypatch):
     assert {"dead_api", "unknown_config", "unknown_table"} <= kinds
 
 
+def test_code_symbol_with_config_namespace_not_flagged(tmp_path, monkeypatch):
+    """P2-32：`audit.*` 既是配置命名空间也是模块名，函数引用不能按配置键误判。"""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "code.md").write_text(
+        "# 代码引用\n\n调用 `audit.write_audit()` 写审计；`scan.parse_std_number()` 解析标准号。\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(gate, "DOCS", docs)
+    report = gate.scan_docs(gate.load_facts())
+    assert [v for v in report["violations"] if v["kind"] == "unknown_config"] == []
+
+
+def test_unknown_config_in_config_table_is_flagged(tmp_path, monkeypatch):
+    """P2-32：配置表语境里的未知键仍然要报（表头写“默认值”也算配置表）。"""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "table.md").write_text(
+        "# 配置表\n\n"
+        "| 参数 | 默认值 | 说明 |\n"
+        "|---|---|---|\n"
+        "| `scan.skip_folders` | `[]` | 已知键 |\n"
+        "| `scan.not_a_real_key` | `[]` | 未知键 |\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(gate, "DOCS", docs)
+    report = gate.scan_docs(gate.load_facts())
+    tokens = [v["token"] for v in report["violations"] if v["kind"] == "unknown_config"]
+    assert tokens == ["scan.not_a_real_key"]
+
+
+def test_known_config_key_still_allowed_in_prose(tmp_path, monkeypatch):
+    """已知配置键无论是否配置语境都放行（避免把正常配置说明挡掉）。"""
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "known.md").write_text("`storage.root_dir` 决定库根。\n", encoding="utf-8")
+    monkeypatch.setattr(gate, "DOCS", docs)
+    report = gate.scan_docs(gate.load_facts())
+    assert report["violations"] == []
+
+
 def test_main_returns_nonzero_on_drift(tmp_path, monkeypatch):
     docs = tmp_path / "docs"
     docs.mkdir()

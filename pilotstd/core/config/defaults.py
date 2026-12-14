@@ -308,6 +308,12 @@ FACTORY_DEFAULTS = {
     # 审计日志 / 管道运行记录保留天数（定时任务 retention_cleanup 使用）
     "audit.retention_days": 180,
     "pipeline.retention_days": 90,
+    # 0.274.21 P2-25：隔离区/指标/批次保留天数；公告附件不设天数，按体积阈值
+    "retention.quarantine_days": 90,
+    "retention.query_metrics_days": 90,
+    "retention.batch_state_days": 180,
+    "retention.announcement_max_gb": 5.0,
+    "retention.announcement_min_free_ratio": 0.2,
     # 数据完整性周巡检的 `monitor.data_reconcile.*` 与库体积阈值 `monitor.db_size.*`
     # 由 `ConfigManager` 点分键读取，故与 `monitor.defense_probe.*` / `monitor.backup_drill.*`
     # 同口径在此登记为 JSON 配置默认值（否则 G-052 文档漂移门禁无法识别这批键，文档写出来即被判"配置键不存在"）。

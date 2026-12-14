@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
+| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
 | 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、`docker/api/maintenance_upload.py`（`/api/maintenance/uploads/{run_id}`）、离线薄壳 `scripts/ops/data_reconcile_repair.py`、全链路 runner `scripts/ops/run_capability_measurement_round.py`（测量→转换→upload→dry-run→显式 apply） |
-| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；2026-12-07 全链路 runner + 能力书备份保留 5 份） |
+| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；0.274.21 新增 `root_dirs_init`、`attachment_url_backfill`；2026-12-07 全链路 runner + 能力书备份保留 5 份） |
 
 > **为什么存在**：0.234 的离线修复脚本只能在容器内执行（`python scripts/ops/data_reconcile_repair.py`）。
 > 运维方没有 NAS 的 Docker/SSH 通道时**无法 apply**，而生产已确认有 93 项可修漂移
@@ -46,7 +46,7 @@
 `pilotstd/monitor/capability_book_apply.py` 及写层/输入层两个子模块）：**注册时机**为
 **`docker/app.py` 的 lifespan** 调 `capability_book_apply.ensure_registered()`
 （失败只 `logger.error` 继续启动，幂等），因此不启动 lifespan 的测试/工具链看到的是上述
-9 个 DB op（0.274.20 前为 8 个）。
+11 个 DB op（0.274.20 前为 8 个；0.274.21 增 `root_dirs_init`、`attachment_url_backfill`）。
 
 ## 库根归位 `root_relocation`（0.274.9）
 
@@ -54,6 +54,21 @@
   `sum == 库根直接文件数`，apply 后库根 = 原数 − relocatable。
 - 只移动根直接文件；目标目录必须来自 `get_folder_name()` 且已存在（不新建）；同名不同内容
   conflict、同 sha256 dup_at_target、无法解析/无登记 undecidable，均不移动。
+- 0.274.21（P2-17）：`root_file_rules.classify_root_file` 先按 0 字节/`45000CV`/图集号/
+  3503·3543 表格/征求意见稿/吊车性能给出确定性目标；解析失败但属资料扩展名的进 `参考资料/`；
+  0 字节文件以 `action=retire` 进 `_quarantine/retention/<日期>/` 并把对应索引标 `missing`
+  （隔离区不登记）；apply 时创建隔离日期目录。公开视图附 `retire_count`，五类 counts 口径不变。
+- 目标目录由 `root_dirs_init` op 幂等创建（dry-run 列缺失目录，apply mkdir + `ROOT_DIRS_INIT`
+  审计）；`root_relocation` 仍要求普通目标目录已存在。
+
+## 公告附件回填 `attachment_url_backfill`（0.274.21）
+
+- dry-run 扫描 `<data>/announcements` 附件并按 `announce_no` 匹配 `attachment_url` 为空的公告行，
+  返回 `matched / unmatched / ambiguous` 分布与截断明细；apply 先导出逐行 old/new/basis JSON，
+  再按 `id + attachment_url 为空` UPDATE（并发幂等），写 `ATTACHMENT_URL_BACKFILL` 审计。
+- 离线脚本 `scripts/ops/backfill_attachment_url.py` 共用 `pilotstd/announcement/attachment_backfill.py`
+  同一套 `build_plan`/`apply_plan`；op 只是把执行通道搬到 admin API。回归：
+  `tests/test_attachment_backfill_op_027421.py`。
 - 事务边界：`root_relocation_intents` 写意图（pending）→ 移动（moved）→ 同事务改
   `file_index`+`standards.local_path` 或 `doc_index`（ledger_updated）→ done；失败按意图回退，
   启动前 recover `moved/ledger_updated`。回滚按 plan_hash 倒序。
@@ -428,6 +443,8 @@ DB op 契约不变）。
 | `POST /api/maintenance/ops/{op_id}/apply` | 否（审计 + 任务历史） | 维护操作框架的观测出口是包络/域审计与 `task_execution_history`；不新增群消息（避免"点一次按钮=一条群消息"） |
 | `POST /api/monitor/data-reconcile/run` | 否（产品明确静默） | 端点 docstring 已声明"只返回结果、不额外发通知，避免噪声"；周巡检 cron 才汇总通知 |
 | `POST /api/backup/create` | 否（仅审计） | 手动备份写 `BACKUP_CREATE` / `BACKUP_CREATE_FAILED` 审计；定时 `auto_backup` 才走通知链 |
+| `POST /api/backup/restore/dry-run` | 否（只读预检） | 仅管理员；返回检查项与一次性令牌，不写库/不移动文件 |
+| `POST /api/backup/restore/apply` | 否（审计 + 回滚） | 仅管理员 + CSRF + `confirm=true` + 令牌；成功写 `BACKUP_RESTORE`，失败/回滚写 `BACKUP_RESTORE_FAILED` / `BACKUP_RESTORE_ROLLBACK`；恢复前强制安全备份 |
 
 ### 验证
 

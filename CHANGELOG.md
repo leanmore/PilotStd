@@ -1,4 +1,25 @@
 # CHANGELOG
+## v0.274.21 (2026-12-14)
+
+### Added
+- P2-24 生产备份恢复入口：`POST /api/backup/restore/dry-run|apply`（预检 → 强制安全备份 →
+  临时文件校验 → 在线备份写回当前库 → 完整性校验 → 审计；失败回滚旧库）。
+- P2-25 retention 扩展：隔离区到期移除、`query_metrics`/`batch_state` 保留期清理（删前导出行并审计）、
+  公告附件按 >5GB 或余量 <20% 触发（只清无引用/无失败附件）。
+- P2-17 库根 900 文件确定性归位规则；`path_rules` 增加 `参考资料` 与 `工程资料/图纸`；
+  `root_dirs_init` 建目录 op、`attachment_url_backfill` 回填 op。
+- P2-08 `TaskView.vue` 抽出 `useTaskRun.ts`（有效行 465→351），补停止/继续/分页用例，
+  同 PR 收紧 G-054 覆盖率基线。
+
+### Fixed
+- P2-24 备份演练 `sample_invalid`：`standards.code/name` 可合法为空，不再判备份损坏。
+- P1-11 `validate_paths` 删 `file_index` 行前逐行写 `FILE_INDEX_INVALIDATE` 审计；审计失败不删。
+- P2-32 docs 漂移守卫只对配置键/配置语境报 `unknown_config`，代码符号不再误判。
+
+### Changed
+- P2-03 零调用函数复核 0 删除；P2-12 轮换证据复核（旧 token 401 / 新 token 200）。
+- P2-11 畸形键计数 0；P2-31 `source_type` 仅 `网页解析`（236199 行）；P1-08 人工测试按裁定标“未验”。
+
 ## v0.274.20 (2026-12-14)
 
 ### Added
@@ -6093,4 +6114,3 @@ Q-07 名称查询内联引导。无 schema / 迁移变更。
 
 ### 新增
 - 公告失败汇报(本地文件+弹窗) + 公告后台异步低优先级
-

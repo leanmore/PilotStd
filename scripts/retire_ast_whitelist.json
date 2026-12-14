@@ -131,6 +131,11 @@
       "reason": "通知日志保留期删除：调用方先在删除前写审计，审计失败不会进来"
     },
     {
+      "file": "pilotstd/core/retention_groups.py",
+      "function": "cleanup_quarantine",
+      "reason": "隔离区到期文件最终移除；每条先写 RETENTION_QUARANTINE_PURGE 审计，审计失败不删"
+    },
+    {
       "file": "pilotstd/core/retire.py",
       "function": "retire_path",
       "reason": "retire 原语自身：唯一允许移动业务文件的地方"
@@ -169,6 +174,11 @@
       "file": "pilotstd/manager/backup_drill.py",
       "function": "run_backup_drill",
       "reason": "演练临时目录清理；只清理临时副本"
+    },
+    {
+      "file": "pilotstd/manager/backup_restore.py",
+      "function": "restore_backup",
+      "reason": "恢复时创建的临时目录清理；只清理校验副本，不触碰库内业务文件"
     },
     {
       "file": "pilotstd/manager/organize/mirror.py",

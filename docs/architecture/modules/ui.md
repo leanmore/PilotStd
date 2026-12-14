@@ -866,3 +866,11 @@ UI 侧不再出现该 URL 字面量。
 `tests/gui/test_themes.py`（主题/回滚既有 22 例 + 布局令牌 4 例）、
 `tests/test_win_theme_contrast.py`（对比度 20 例）、`scripts/check_win_visual_literals.py`（G-058）。
 
+## TaskView 执行器拆分（0.274.21，P2-08）
+
+- `web/src/views/TaskView.vue` 五段流水线执行器移到 `web/src/views/TaskView/useTaskRun.ts`，
+  状态仍由 TaskView 持有并注入；TaskView 有效行 **465 → 351**（≤400 G-010 阻断线）。
+- 新增停止/继续/历史分页 3 例（`TaskView.test.ts` 12 例）；TaskView 行覆盖 74.56% → **80.88%**，
+  `useTaskRun.ts` **88.88%**；`scripts/gui_coverage_baseline.json` 同 PR 收紧并纳入新文件。
+- 覆盖率评估：G-054 单文件棘轮与 G-034 后端阈值均为阻断门禁；diff coverage 无工具/无历史数据，
+  不设无依据阈值（台账 P2-08 记录）。

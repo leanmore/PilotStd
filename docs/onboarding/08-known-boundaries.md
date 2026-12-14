@@ -1903,6 +1903,9 @@ location /pilotstd/ {
   留原地、单列清单；0.274.13 已修解析器。
 - **库根 903 是已知状态，不是故障**：13 条排除词 + 887 条 undecidable（847 解析失败 +
   40 图号）+ 3 条 conflict；不得为了“根=0”硬塞目录。
+- **0.274.21（P2-17）用户新裁定**：库根 900 条按「工程资料 813 / 工程资料/图纸 41 / 标准图集 3 /
+  征求意见稿 11 / 吊车性能 3 / 参考资料 28 / 0 字节 retire 1」确定性归位；代码已就绪、
+  生产待部署后走 `root_dirs_init` → `root_relocation` dry-run/apply（**未执行前仍按旧 903 状态看**）。
 - **归位事务边界**：`root_relocation_intents` 先写 pending → 移动 → 同事务改
   `file_index`+`standards.local_path` 或 `doc_index` → done；失败/崩按意图回退。
   系统**不做**跨文件系统自动迁移、不覆盖目标、不移动 undecidable 的 887 个

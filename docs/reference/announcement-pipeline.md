@@ -334,6 +334,9 @@ GB/DB/HB 公告头完整；详情记录缺口为 DB 9月第8号 18 条、HB 9月
 `pilotstd/announcement/attachment_backfill.py` 按 `announce_no` + 文件名回填，
 输出 matched/unmatched/ambiguous，并在 apply 前把逐行 `id/announce_no/old/new/basis`
 导出 JSON（路径写入审计 detail），**不移动/删除附件**。未完成关联前不得启用附件清理。
+0.274.21 起同一套 `build_plan`/`apply_plan` 经维护 op `attachment_url_backfill` 暴露：
+dry-run 返回 matched/unmatched/ambiguous 分布，apply 带令牌/备份/审计；`build_plan` 兼容只读
+`sqlite3.Connection`（op 走 `data_repair.open_connection(write=False)`）。
 
 ## 重解析/stale 清理审计（0.274.15，V2-03/04）
 

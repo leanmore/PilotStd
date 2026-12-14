@@ -181,10 +181,33 @@ def _cleanup_retention(dry_run: bool = False) -> dict[str, Any]:
     返回 dry-run/apply 统一结果（would_delete/time_range/deleted/audit_id）。
     """
     from pilotstd.core.retention import cleanup_audit_pipeline
+    from pilotstd.core.retention_groups import run_retention_groups
 
-    return cleanup_audit_pipeline(
-        _get_db(), ConfigManager(), dry_run=dry_run, audit_writer=write_audit
+    db = _get_db()
+    cfg = ConfigManager()
+    base = cleanup_audit_pipeline(db, cfg, dry_run=dry_run, audit_writer=write_audit)
+    # 测试替身 cfg.get(..., "") 返回空串时只跑原有审计/管道组；生产库根来自配置/env
+    candidate = os.environ.get("STANDARD_ROOT", "") or cfg.get("storage.root_dir", "")
+    if not isinstance(candidate, str) or not candidate:
+        return base
+    from pilotstd.core.config import get_data_dir
+
+    extra = run_retention_groups(
+        db,
+        cfg,
+        library_root=os.path.abspath(os.path.expanduser(candidate)),
+        data_dir=get_data_dir(),
+        dry_run=dry_run,
+        audit_writer=write_audit,
+        audit_db=db,
     )
+    base["groups"] = extra["groups"]
+    base["would_delete"] = int(base.get("would_delete") or 0) + int(extra["would_delete"])
+    base["deleted"] = int(base.get("deleted") or 0) + int(extra["deleted"])
+    if extra.get("audit_ids"):
+        base["audit_ids"] = extra["audit_ids"]
+        base["audit_id"] = extra["audit_ids"][-1]
+    return base
 
 register_job_func("retention_cleanup", _cleanup_retention)
 

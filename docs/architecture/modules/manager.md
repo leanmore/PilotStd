@@ -522,6 +522,25 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
 `data/` 生产库、不删除备份**。回归：`tests/test_backup_drill.py`、`tests/test_api_backup_drill.py`、
 `tests/ops/test_backup_drill_script.py`。
 
+> **0.274.21（P2-24 演练修复）**：抽样非空校验只覆盖结构上必须非空的
+> `file_index.file_path` 与 `notification_log.event_type`；`standards.code/name` 在生产可合法为空
+> （2026-12-14 只读实测：空 code 714 行、空 name 14 行），不得判为备份损坏。此前按
+> `CRITICAL_TABLES` 全表抽样导致 12-01 生产报告 `sample_invalid`；回归
+> `tests/test_backup_drill.py::test_empty_standards_code_or_name_is_not_corruption`。
+
+## 生产备份恢复（0.274.21，P2-24）
+
+- `pilotstd/manager/backup_restore.py`：`preflight`（备份可读/完整性/关键表/版本一致/空间）→
+  `restore_backup`（强制安全备份 `pilotstd_prerestore_<时间>.bak` → 先恢复到临时文件并校验 →
+  SQLite 在线备份 API 写入当前库 → 再校验 → 写恢复审计）；任一失败用安全备份回滚旧库。
+- 入口：`POST /api/backup/restore/dry-run`（admin，只读预检 + 一次性令牌）→
+  `POST /api/backup/restore/apply`（admin + `confirm=true` + 令牌，重新预检防 stale）。
+- 审计写在**恢复后的库**（`BACKUP_RESTORE`；失败/回滚写 `BACKUP_RESTORE_FAILED` /
+  `BACKUP_RESTORE_ROLLBACK`），避免旧库审计被覆盖；审计写失败视为恢复失败并回滚。
+- 边界：只接受 `backups/` 内单层 `.bak`/`.db`；schema `user_version` 必须一致；恢复为热恢复，
+  恢复期间仍应避免其他写入。回归：`tests/test_backup_restore_p224.py`（6 例）、
+  `tests/test_api_backup_restore_p224.py`（2 例：真实路由 dry-run→apply、非 admin 403）。
+
 **备份保留策略（2026-12-07 起）**：定时/手动 DB 备份保留数量由 4 调整为 **`BACKUP_KEEP=5`**
 （`pilotstd/manager/backup_paths.py` 唯一常量；第 6 个出现时删 mtime 最旧，`pre_migration_*`
 迁移快照不参与裁剪；判据仍是 mtime 而非文件名字典序）。能力书 `.bak` 同批纳入最近 5 份，

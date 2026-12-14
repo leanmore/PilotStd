@@ -32,10 +32,11 @@ from pilotstd.manager.organize.mirror_helpers import (
     rule_for,
     rules_snapshot,
 )
-from pilotstd.organizer.industry_lookup import build_code_mapping, get_folder_name
+from pilotstd.organizer.industry_lookup import build_code_mapping
 from pilotstd.scan.parser import StandardParser
 
 from . import data_repair
+from .root_file_rules import pick_root_ledger, resolve_root_entry
 
 logger = logging.getLogger("pilotstd.monitor.root_relocation")
 
@@ -43,7 +44,8 @@ OP_ID = "root_relocation"
 AUDIT_ACTION = "ROOT_RELOCATION_APPLY"
 AUDIT_RESOURCE = f"POST /api/maintenance/ops/{OP_ID}/apply"
 DEFAULT_TIMEOUT_SECONDS = 1800
-MAX_PUBLIC_ITEMS = 500
+# 2026-12-14 P2-17：900 条归位 dry-run 需完整列出 900 条去向（原先 500 截断）
+MAX_PUBLIC_ITEMS = 1000
 
 # 工程图号：45000CV-DP01-0002 / 45000CV-DW01-0001
 # 解析器会把 DP01/DW01 当标准号（DP0/DW0），属于误判，不是可归位标准。
@@ -117,30 +119,32 @@ def build_plan(conn: Any, *, root: str | None = None) -> dict[str, Any]:
         if _is_hidden_or_temp(entry.name):
             counts["skipped_by_rule"] += 1
             continue
-        # 排除词（如“征求意见稿”）优先于解析：13 个资料，不进入标准/资料目录
-        if rule_for("", entry.name, rules) == REASON_EXCLUDE_PATTERN:
-            counts["skipped_by_rule"] += 1
-            continue
-        # 图号误判：解析器会产 DP0/DW0 假标准号；留原地，单列 parse_misclass
-        if _DRAWING_NUMBER_RE.match(entry.name):
-            parse_misclass += 1
-            counts["undecidable"] += 1
-            items.append(_item(entry, "", "", "", 0, state="undecidable", reason="parse_misclass"))
-            continue
         size = entry.stat().st_size
         digest = _sha256(str(entry))
-        parsed = parser.parse(entry.name)
-        if parsed is None:
-            counts["undecidable"] += 1
-            items.append(_item(entry, "", "", digest, size, state="undecidable", reason="parse_failed"))
-            continue
-        folder = get_folder_name(parsed.logical_code)
-        target_dir = base / folder
-        if not target_dir.is_dir():
+        # 确定性规则/排除词/解析统一在 root_file_rules 决策；这里只做分类计数与落账
+        folder, action, reason = resolve_root_entry(
+            entry.name,
+            size,
+            base=base,
+            parser=parser,
+            excluded=rule_for("", entry.name, rules) == REASON_EXCLUDE_PATTERN,
+            drawing_number=bool(_DRAWING_NUMBER_RE.match(entry.name)),
+        )
+        if reason == "exclude_pattern":
             counts["skipped_by_rule"] += 1
-            items.append(_item(entry, "", folder, digest, size, state="skipped_by_rule", reason="target_dir_missing"))
             continue
-        target = target_dir / entry.name
+        if reason in ("parse_misclass", "parse_failed"):
+            if reason == "parse_misclass":
+                parse_misclass += 1
+            counts["undecidable"] += 1
+            items.append(_item(entry, "", "", digest, size, state="undecidable", reason=reason))
+            continue
+        if reason == "target_dir_missing":
+            counts["skipped_by_rule"] += 1
+            items.append(_item(entry, "", folder, digest, size, state="skipped_by_rule",
+                               reason=reason, action=action))
+            continue
+        target = base / folder / entry.name
         if target.exists():
             if _sha256(str(target)) == digest:
                 counts["dup_at_target"] += 1
@@ -150,12 +154,12 @@ def build_plan(conn: Any, *, root: str | None = None) -> dict[str, Any]:
                 items.append(_item(entry, str(target), folder, digest, size, state="conflict"))
             continue
         source = str(entry)
-        ledger = _pick_ledger(source, file_rows, doc_rows, std_rows)
+        ledger = pick_root_ledger(source, file_rows, doc_rows, std_rows)
         if ledger is None:
             counts["undecidable"] += 1
             items.append(_item(entry, str(target), folder, digest, size, state="undecidable", reason="no_ledger"))
             continue
-        item = _item(entry, str(target), folder, digest, size, state="relocatable")
+        item = _item(entry, str(target), folder, digest, size, state="relocatable", action=action)
         item.update(ledger)
         counts["relocatable"] += 1
         items.append(item)
@@ -181,6 +185,7 @@ def _item(
     *,
     state: str,
     reason: str = "",
+    action: str = "",
 ) -> dict[str, Any]:
     # 计划项只含审计/执行需要的字段，不含 parser 对象（不可 JSON 序列化）
     return {
@@ -191,35 +196,14 @@ def _item(
         "size": size,
         "state": state,
         "reason": reason,
+        "action": action,
     }
-
-
-def _pick_ledger(
-    source: str,
-    file_rows: dict[str, dict],
-    doc_rows: dict[str, dict],
-    std_rows: dict[str, dict],
-) -> dict[str, Any] | None:
-    """选登记：标准侧优先 file_index + standards；否则 doc_index。"""
-    # 两本账同时有登记时优先标准侧；标准行单独存在但没有 file_index 视为不可判
-    row = file_rows.get(source)
-    if row is not None:
-        std = std_rows.get(source)
-        return {
-            "ledger": "file_index",
-            "row_id": int(row["id"]),
-            "standard_id": int(std["id"]) if std else 0,
-        }
-    doc = doc_rows.get(source)
-    if doc is not None:
-        return {"ledger": "doc_index", "row_id": int(doc["id"]), "standard_id": 0}
-    return None
 
 
 def canonical_plan_hash(plan: dict[str, Any]) -> str:
     # 只覆盖可移动项；conflict/dup/undecidable 变化不影响 apply 令牌
     payload = [
-        {k: item.get(k) for k in ("source", "target", "sha256", "size")}
+        {k: item.get(k) for k in ("source", "target", "sha256", "size", "action")}
         for item in plan.get("items", [])
         if item.get("state") == "relocatable"
     ]
@@ -240,6 +224,7 @@ def public_plan_view(plan: dict[str, Any]) -> dict[str, Any]:
         "counts": dict(plan.get("counts", {})),
         "root": plan.get("root", ""),
         "parse_misclass": int(plan.get("parse_misclass", 0) or 0),
+        "retire_count": sum(1 for item in items if item.get("action") == "retire"),
         "undecidable_reasons": reasons,
         "items": items[:MAX_PUBLIC_ITEMS],
         "items_truncated": len(items) > MAX_PUBLIC_ITEMS,
@@ -293,6 +278,20 @@ def _set_state(conn: Any, intent_id: int, state: str, error: str = "") -> None:
 
 def _update_ledger(conn: Any, item: dict[str, Any], new_path: str) -> None:
     # 标准行同时改 file_index 与 standards.local_path；资料行只改 doc_index
+    if item.get("action") == "retire":
+        # 0 字节 retire：移入隔离区后把登记标 missing（不改 path，隔离区不登记）
+        now = iso_now()
+        if item["ledger"] == "file_index":
+            conn.execute(
+                "UPDATE file_index SET file_status='missing', missing_at=? WHERE id=?",
+                (now, int(item["row_id"])),
+            )
+        else:
+            conn.execute(
+                "UPDATE doc_index SET status='missing', missing_at=?, updated_at=? WHERE id=?",
+                (now, now, int(item["row_id"])),
+            )
+        return
     if item["ledger"] == "file_index":
         conn.execute(
             "UPDATE file_index SET file_path=?, file_status='active', missing_at=NULL WHERE id=?",
@@ -317,6 +316,8 @@ def _move_file(item: dict[str, Any]) -> None:
         raise FileNotFoundError(source)
     if os.path.exists(target):
         raise FileExistsError(target)
+    # 0 字节 retire 的目标日期目录可能尚不存在；apply 时才创建
+    os.makedirs(os.path.dirname(target), exist_ok=True)
     shutil.move(source, target)
 
 

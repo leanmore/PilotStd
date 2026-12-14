@@ -15,6 +15,20 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-14 增量（0.274.21）**：新增 **9 个测试文件 / 64 例**——
+> `tests/test_backup_restore_p224.py`（6：预检/恢复/回滚/审计/令牌）、
+> `tests/test_api_backup_restore_p224.py`（2：真实路由/非 admin 403）、
+> `tests/test_p1_11_validate_paths_audit.py`（4：逐行审计/审计失败/单行失败/mass 保护）、
+> `tests/test_retention_groups_027421.py`（8：隔离区/指标/批次/附件/审计失败）、
+> `tests/test_root_relocation_classify_027421.py`（16：规则矩阵+双账 apply/rollback）、
+> `tests/test_root_dirs_init_027421.py`（2：建目录幂等/审计）、
+> `tests/test_attachment_backfill_op_027421.py`（1：dry-run/apply 分布）、
+> `tests/test_retire_ast_whitelist_027421.py`（1：白名单理由）、
+> `tests/unit/core/test_path_rules.py`（24：合法目录/越界拒绝）；
+> 既有增补：`TaskView.test.ts` +3（停止/继续/分页，12 例）、`test_backup_drill.py` +1
+> （standards 空 code/name 不判损坏）、`test_q5_root_relocation.py` 改判图号/过程稿目标、
+> `test_maintenance_ops.py` / `test_capability_book_apply.py` 注册表含两个新 op。
+
 > **2026-12-13 增量（0.274.16 隔离区不登记）**：新增 **1 个测试文件 / 2 例**——
 > `tests/test_v4_quarantine_registration.py`（启动对账清理 `_quarantine` 历史
 > `file_index` 行并留 `QUARANTINE_INDEX_REMOVED` 审计且幂等；`root_consistency._replace`

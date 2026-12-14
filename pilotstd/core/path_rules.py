@@ -1,9 +1,12 @@
 # 模块：项目/核心—库内跳过目录/元数据判定（Q5/C）
-"""库内遍历的统一排除规则（元数据/回收站/外部区）。
+"""库内遍历的统一排除规则（元数据/回收站/外部区）与归位准入目录。
 
 为什么统一：`reconcile_checks`、`archive_baseline_backfill`、`/api/files` 各自写过一套
 `@eaDir`/`.recycle` 判断，导致对账把 Synology `@eaDir` 缩略元数据算成 159 条孤儿。
 本模块是唯一来源；新增目录只改这里。
+
+`LEGAL_DIR_NAMES` 是**归位准入**的额外顶层目录，不是扫描跳过规则；跳过仍只看
+`SKIP_DIR_NAMES`（扫描侧另有 `scan.skip_folders` 配置，二者不要混用）。
 """
 
 from __future__ import annotations
@@ -27,6 +30,12 @@ SKIP_DIR_NAMES = frozenset(
     }
 )
 
+#: 归位额外允许的库根顶层目录（标准分类目录由 `get_folder_name()` 决定，不在此列）。
+#: 2026-12-14 用户裁定：库根 900 个文件按「标准图集 / 工程资料 / 参考资料」分目录归位。
+LEGAL_DIR_NAMES = frozenset({"标准图集", "工程资料", "参考资料"})  # i18n-allow: 业务目录名（数据值）
+#: 额外允许的嵌套目标目录（`工程资料/图纸` 是图纸归位目标）。
+LEGAL_REL_DIRS = frozenset({"工程资料/图纸"})  # i18n-allow: 业务目录名（数据值）
+
 
 def is_skipped_dir(name: str) -> bool:
     """目录名是否属于元数据/回收站/外部区（大小写不敏感）。"""
@@ -37,6 +46,26 @@ def is_skipped_path(path: str) -> bool:
     """路径任一段命中跳过目录（用于单文件判断）。"""
     parts = str(path or "").replace("\\", "/").split("/")
     return any(is_skipped_dir(part) for part in parts if part)
+
+
+def is_legal_dir(name: str) -> bool:
+    """顶层目录名是否属于归位额外合法目录（精确匹配，去首尾空白）。"""
+    return str(name or "").strip() in LEGAL_DIR_NAMES
+
+
+def is_legal_rel_path(rel_path: str) -> bool:
+    """相对库根的目标路径（文件或目录）是否命中合法顶层目录。
+
+    `工程资料`、`工程资料/图纸`、`参考资料/xxx`、`标准图集/SEI图集` 合法；空串、绝对路径、
+    含 `.`/`..` 的路径不合法。只做"首段准入"，不限制其下子目录层级。
+    """
+    text = str(rel_path or "").strip()
+    if not text or text.startswith(("/", "\\")):
+        return False
+    parts = [part.strip() for part in text.replace("\\", "/").split("/") if part.strip()]
+    if not parts or any(part in (".", "..") for part in parts):
+        return False
+    return parts[0] in LEGAL_DIR_NAMES or "/".join(parts) in LEGAL_REL_DIRS
 
 
 def is_quarantine_path(path: str, library_root: str) -> bool:

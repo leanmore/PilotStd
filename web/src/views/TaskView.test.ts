@@ -110,6 +110,8 @@ describe('TaskView 归档 items 构造', () => {
     mockPostDownload.mockResolvedValue({ stats: { success: 0, skipped: 0 } })
     mockPostNormalize.mockResolvedValue({ results: [{ source_path: '/inbox/GB 150-2011.pdf', new_filename: 'GB 150-2011 压力容器.pdf' }] })
     mockPostArchive.mockResolvedValue({ ok: true })
+    mockStopPipelineRun.mockResolvedValue({ ok: true })
+    mockResumePipelineRun.mockResolvedValue({ ok: true })
   })
 
   it('归档 items 包含 logical_code 字段且值正确', async () => {
@@ -306,5 +308,48 @@ describe('TaskView 归档 items 构造', () => {
     const labels = wrapper.findAllComponents({ name: 'Button' }).map(b => b.props('label'))
     expect(labels).toContain('继续任务')
     expect(wrapper.findComponent({ name: 'TaskHistoryList' }).exists()).toBe(true)
+  })
+
+  it('运行中点击停止会调用 stopPipelineRun（P2-08 覆盖）', async () => {
+    let resolveQuery!: (value: any) => void
+    mockPostQuery.mockReturnValue(new Promise((resolve) => { resolveQuery = resolve }))
+    const wrapper = mountTaskView()
+    await flushPromises()
+    wrapper.findComponent({ name: 'Button' }).vm.$emit('click')
+    await flushPromises()
+    const stop = wrapper.findAllComponents({ name: 'Button' })
+      .find((b) => String(b.props('label') ?? '').includes('停止'))
+    expect(stop).toBeTruthy()
+    await stop!.vm.$emit('click')
+    await flushPromises()
+    expect(mockStopPipelineRun).toHaveBeenCalled()
+    resolveQuery({ stats: { found: 0, downloadable: 0 }, results: [] })
+    await flushPromises()
+  })
+
+  it('中断任务点击继续会调用 resumePipelineRun（P2-08 覆盖）', async () => {
+    vi.mocked(resolveActiveRun).mockResolvedValue({
+      runId: 'run-restored',
+      run: { run_id: 'run-restored', status: 'interrupted', current_step: 'download', progress: 50, step_results: {} },
+    } as any)
+    vi.mocked(restoreResultsFromStepResults).mockReturnValue({ scan: { total: 1 }, query: null, download: null, normalize: null, archive: null } as any)
+    const wrapper = mountTaskView()
+    await flushPromises()
+    const cont = wrapper.findAllComponents({ name: 'Button' })
+      .find((b) => String(b.props('label') ?? '').includes('继续'))
+    expect(cont).toBeTruthy()
+    await cont!.vm.$emit('click')
+    await flushPromises()
+    expect(mockResumePipelineRun).toHaveBeenCalledWith('run-restored')
+  })
+
+  it('历史分页事件更新分页状态（P2-08 覆盖）', async () => {
+    localStorage.clear()
+    const wrapper = mountTaskView()
+    await flushPromises()
+    const list = wrapper.findComponent({ name: 'TaskHistoryList' })
+    await list.vm.$emit('page', { page: 2, rows: 20 })
+    await flushPromises()
+    expect(list.props('page')).toBe(2)
   })
 })
