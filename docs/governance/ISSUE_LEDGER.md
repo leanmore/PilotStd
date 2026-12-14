@@ -530,7 +530,15 @@ eason='file_missing' 的 232 行；
   工程资料/图纸 41 / 标准图集 3 / 征求意见稿 11 / 吊车性能 3 / 参考资料 28 / 0 字节 retire 1；
   `path_rules` 合法目录 + `root_dirs_init` 建目录 op）。生产索引拆分已核实：
   `file_index` 27（26 PDF+1 DOC）与 `doc_index` 873；apply 必须同时更新对应索引。
-  **状态：代码已实现，待 0.274.21 部署后走 dry-run→apply；生产结果未验证，不写成已完成。**
+  **生产已执行（2026-12-14 21:31-21:33 +08）**：`root_dirs_init` dry-run 缺 3 目录 → apply 3
+  （audit `16167`）；`root_relocation` dry-run plan_hash
+  `074fedc6da63a38d0b3276678f8edee0020af79b7c0107eb66bee8ee32a5ee04` 计数
+  `relocatable=900 / skipped=0 / undecidable=0 / conflict=0 / dup=0` → apply
+  `applied_rows=900`（audit `16171`，备份
+  `pilotstd_maintenance_root_relocation_20261214_213215.bak`）。
+  复核：库根直接文件 0；`file_index`/`doc_index` 活跃根行均 0；0 字节文件位于
+  `_quarantine/retention/20261214/`，其 `doc_index` 行 `status=missing`；
+  reconcile `drift_total=0`（file_index 1127、doc_index 1391、disk 2518）。**已修。**
 
 ### P2-18（G 项）工程图号被解析器误判为标准号（2026-12-11）
 
@@ -618,7 +626,7 @@ eason='file_missing' 的 232 行；
 - **风险**：备份可建不可用；库损坏时恢复路径只能手工拷贝，属不可逆恢复缺口。
 - **修法（0.274.16）**：提供生产恢复入口（预检 → 备份当前库 → 恢复 → 完整性校验 → 审计），
   恢复前强制备份，失败回滚当前库。
-- **状态**：**代码已实现（0.274.21），部署后复验**：`backup_restore` 预检/安全备份/临时恢复校验/在线备份写回/审计/失败回滚 + API dry-run/apply；演练抽样排除可空 `standards.code/name`，新增回归 `test_empty_standards_code_or_name_is_not_corruption`。生产演练 `ok=true` 待部署后重跑，未验证。
+- **状态**：**已修（0.274.21 生产演练通过）**：`backup_restore` 预检/安全备份/临时恢复校验/在线备份写回/审计/失败回滚 + API dry-run/apply；演练抽样排除可空 `standards.code/name`，新增回归 `test_empty_standards_code_or_name_is_not_corruption`。生产 2026-12-14 21:35 手动演练 `ok=true`、`reason=ok`、`integrity_check=ok`、table_count 56；file_index 5/0、notification_log 5/0；audit `16189`。恢复 apply 未在生产执行（破坏性），由测试/API 用例覆盖。
 
 ### P2-25（G 项）retention 机制缺失（2026-12-13）
 
@@ -628,7 +636,7 @@ eason='file_missing' 的 232 行；
   隔离区与公告附件只进不出，stale 清理直接 DELETE 无回滚。
 - **修法（0.274.16）**：新增 retention 配置 + 一个统一清理任务，覆盖隔离区、公告附件、
   指标、批次状态；清理必须走 `retire`（移隔离 + 审计），不许直接 `DELETE`。
-- **状态**：**代码已实现（0.274.21），部署后观察**：新增 `retention_groups`（隔离区/query_metrics/batch_state）与 `retention_attachments`（>5GB 或余量<20%，仅无引用/无失败附件）；调度 retention_cleanup 接入，8 例测试。生产清理量未验证。
+- **状态**：**代码已实现（0.274.21），生产定时清理待观察**：新增 `retention_groups`（隔离区/query_metrics/batch_state）与 `retention_attachments`（>5GB 或余量<20%，仅无引用/无失败附件）；调度 retention_cleanup 接入，8 例测试。本次部署后未手动触发 retention（由调度器周期执行）。
 
 ### P2-26（G 项）附件落盘失败不可见（2026-12-13）
 
@@ -722,10 +730,31 @@ eason='file_missing' 的 232 行；
 - **测试证据**：P2-24 8 例 + 演练 54 passed；P1-11 16 passed；retention 相关 29 passed；
   P2-17 相关 100 passed；前端 1478 passed、TaskView 12 例、G-054 通过、build 通过；
   各提交 pre-commit 门禁通过。
-- **发版状态**：**待合并/CI/Release（未发布）**；main run success + Release 资产 + 镜像已推
-  三者齐后更新本行；部署由用户执行。
-- **部署后数据动作**：见 `docs/ops/2026-12-14-027421-deploy-and-data-actions.md`；
-  执行完再回写“库根 0 / 缺件 0 / 孤儿 0 / drift 0 / 演练 ok=true / 回填分布”。
+- **发版状态**：**已发布（2026-12-14）**。main run `49289727864` conclusion=success
+  （commit `60c1f58e`）；tag `v0.274.21` → `60c1f58e`；Release
+  `https://github.com/leanmore/PilotStd/releases/tag/v0.274.21` 含资产
+  `PilotStd-v0.274.21-win64.zip`（217,204,221 字节）；镜像
+  `ghcr.io/leanmore/pilotstd:v0.274.21` digest
+  `sha256:1fb0760cf4edb86ef79c9aa3fb1bedf4c0849cacee2ea9bd1cd7f37fea0186e4`。
+  首次 main run `49284746443` 因 4 个 full-tier 旧测试期望失败（test-backend），
+  PR #215 仅改测试后同一 0.274.21 重跑成功，未新增版本号。
+- **部署状态**：**已由用户部署（2026-12-14 21:31 +08）**。健康检查
+  `version=60c1f58e...`（0.274.21）、schema 91；执行岗未部署/未重启容器。
+- **部署后数据动作（2026-12-14 21:31-21:36 +08）**：
+  - `root_dirs_init` apply 3（audit `16167`）；
+  - `root_relocation` dry-run 900 → apply 900（audit `16171`，备份
+    `pilotstd_maintenance_root_relocation_20261214_213215.bak`）；库根 0，活跃根索引 0，
+    0 字节文件已隔离且 `doc_index` 标 missing；reconcile `drift=0`（file_index 1127 / doc_index 1391 / disk 2518）；
+  - `attachment_url_backfill` dry-run `total=411 matched=401 unmatched=10 ambiguous=0` → apply
+    401（audit `16185`，备份 `pilotstd_maintenance_attachment_url_backfill_20261214_213508.bak`，
+    导出 `attachment_url_20261214_133510.json`）；`announcements.attachment_url` 已填 401。
+    **612 复核**：1503 文件 = 891 HTML + 612 非 HTML；612 = 411 支持后缀 + 201 `.bin`。
+    精确匹配分布 **401 matched / 211 unmatched / 0 ambiguous**（201 `.bin` 全部 unmatched；
+    历史命名 `_总第M号` vs DB `(总第M号)`；归一化会产生 175 ambiguous，因此不猜）；
+  - 备份演练 `ok=true`、`integrity_check=ok`、audit `16189`；
+  - 最终 `/api/health` `60c1f58e...`/schema 91，`drift_total=0`。
+- **证据记录**：`docs/records/2026-12-14-027421-release-evidence.md` §6；执行顺序见
+  `docs/ops/2026-12-14-027421-deploy-and-data-actions.md`。
 
 ### 归并映射
 

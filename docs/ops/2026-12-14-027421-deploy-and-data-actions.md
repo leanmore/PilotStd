@@ -56,7 +56,11 @@ body: {"plan_token":"<dry-run token>","confirm":true}
 
 ```text
 POST /api/maintenance/ops/attachment_url_backfill/dry-run   body: {}
-→ 预期 counts.total=612 左右；记录 matched / unmatched / ambiguous 三项（先人工过目）
+→ 2026-12-14 实际：op counts.total=411（支持文档后缀；文件名精确匹配），
+  matched=401 / unmatched=10 / ambiguous=0。另按 612 个非 HTML 附件独立复核：
+  401 matched / 211 unmatched / 0 ambiguous（201 个 `.bin` 全部 unmatched；其命名
+  `YYYY年第N号_总第M号` 与 DB `YYYY年第N号(总第M号)` 不同，归一化会产生 175 ambiguous，
+  不猜）。记录 matched / unmatched / ambiguous 三项（先人工过目）
 POST /api/maintenance/ops/attachment_url_backfill/apply
 body: {"plan_token":"<dry-run token>","confirm":true}
 → 预期 applied_rows=matched 数；审计 ATTACHMENT_URL_BACKFILL；导出 backfills/attachment_url_*.json
