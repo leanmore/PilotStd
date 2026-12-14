@@ -11,6 +11,9 @@ from typing import List
 
 BUGFIX_PATTERN = re.compile(r"\b(fix|bugfix|hotfix|bug)\b", re.IGNORECASE)
 
+# 版本文件：只改这些文件时，fix/bug 文案不应强迫配测试。
+_VERSION_FILES = {"VERSION", "CHANGELOG.md", "pilotstd/__init__.py"}
+
 
 def is_test_file(path: str) -> bool:
     """规则 0 的“带测试”判据：`tests/` 或前端 `web/src/**/*.test.ts(x)`。
@@ -39,6 +42,18 @@ def is_docs_only(changed_files: List[str]) -> bool:
     return True
 
 
+def is_docs_or_version_only(changed_files: List[str]) -> bool:
+    """纯文档或纯版本文件改动：先按内容豁免，再看提交消息关键词。"""
+    if not changed_files:
+        return False
+    for f in changed_files:
+        path = f.replace("\\", "/")
+        if path.startswith("docs/") or path.lower().endswith(".md") or path in _VERSION_FILES:
+            continue
+        return False
+    return True
+
+
 def _check_bugfix_rule(changed_files: List[str], commit_msg: str) -> tuple[bool, List[str]]:
     """规则 0：`fix`/`bugfix`/`hotfix` 提交必须带 `tests/` 下的变更。
 
@@ -46,6 +61,10 @@ def _check_bugfix_rule(changed_files: List[str], commit_msg: str) -> tuple[bool,
     80 有效行上限（2026-10-17 接线 commit-msg 后实测 84 行被拦）。
     """
     is_bugfix = bool(BUGFIX_PATTERN.search(commit_msg))
+    # 判定顺序：先看改动内容是否纯文档/版本文件；是则直接豁免。
+    # 不能先看 message：merge commit 会带上分支名（如 fix/...），把纯文档 PR 误判成 bugfix。
+    if is_docs_or_version_only(changed_files):
+        return is_bugfix, []
     if is_bugfix and is_docs_only(changed_files):
         # 纯文档提交豁免（2026-11-21）：提交信息里的 fix/bug 常是“修文档错误/修债号”，
         # 强制配测试只会产出无意义用例；豁免严格限定“全部改动都在文档目录或 Markdown 文件”。

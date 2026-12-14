@@ -48,13 +48,13 @@ def test_docs_only_fix_message_is_exempt() -> None:
     result = gate.run_check(changed_files=DOCS_ONLY, commit_msg="fix(docs): 修 26 号档案引用\n", bugfix_only=True)
     assert result["passed"] is True
     assert result["errors"] == []
-    assert gate.is_docs_only(DOCS_ONLY) is True
+    assert gate.is_docs_or_version_only(DOCS_ONLY) is True
 
 
 def test_code_path_not_exempt() -> None:
     """② 含任一代码/脚本/配置路径 ⇒ 不豁免。"""
     for path in ("scripts/check_g_013_test_coverage.py", "docker/api/pending.py", "config/x.json", "web/src/a.vue"):
-        assert gate.is_docs_only([path]) is False, path
+        assert gate.is_docs_or_version_only([path]) is False, path
     result = gate.run_check(
         changed_files=["docker/api/pending.py"],
         commit_msg="fix(api): 修边界\n",
@@ -67,7 +67,7 @@ def test_code_path_not_exempt() -> None:
 def test_mixed_paths_not_exempt() -> None:
     """③ 文档 + 代码混合 ⇒ 不豁免。"""
     mixed = [*DOCS_ONLY, "scripts/check_g_013_test_coverage.py"]
-    assert gate.is_docs_only(mixed) is False
+    assert gate.is_docs_or_version_only(mixed) is False
     result = gate.run_check(changed_files=mixed, commit_msg="fix(gate): 文档与门禁同改\n", bugfix_only=True)
     assert result["passed"] is False
     assert any("[TEST-BLOCK]" in e for e in result["errors"])
@@ -75,7 +75,28 @@ def test_mixed_paths_not_exempt() -> None:
 
 def test_empty_change_list_not_exempt() -> None:
     """空改动列表不豁免（拿不到范围时不能默认放行）。"""
-    assert gate.is_docs_only([]) is False
+    assert gate.is_docs_or_version_only([]) is False
+
+
+def test_version_only_fix_message_is_exempt() -> None:
+    """纯版本文件 + fix 文案 ⇒ 先按改动内容豁免，不再被分支名/消息误伤。"""
+    version_only = ["VERSION", "CHANGELOG.md", "pilotstd/__init__.py"]
+    assert gate.is_docs_or_version_only(version_only) is True
+    result = gate.run_check(
+        changed_files=version_only,
+        commit_msg="Merge pull request #207 from leanmore/fix/0.274.18-docs-drift\n",
+        bugfix_only=True,
+    )
+    assert result["passed"] is True
+    assert result["errors"] == []
+
+
+def test_version_plus_code_is_not_exempt() -> None:
+    """版本文件 + 业务代码混合 ⇒ 不豁免，fix 仍需测试。"""
+    mixed = ["VERSION", "pilotstd/core/file_index.py"]
+    assert gate.is_docs_or_version_only(mixed) is False
+    result = gate.run_check(changed_files=mixed, commit_msg="fix(core): x\n", bugfix_only=True)
+    assert result["passed"] is False
 
 
 def test_fix_message_with_test_change_passes() -> None:
@@ -122,3 +143,4 @@ def test_commit_message_read_failure_warns(tmp_path, capsys) -> None:
     err = capsys.readouterr().err
     assert "[WARN]" in err
     assert "commit message" in err
+

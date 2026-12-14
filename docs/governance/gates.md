@@ -1170,8 +1170,4 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 
 > **PR1 P2-29（2026-12-13）**：`scripts/ops/backfill_attachment_url.py` 默认 dry-run；`--apply` 前导出逐行 JSON，仅 UPDATE attachment_url。
 
-> **2026-12-14 CI**：`B — API response_model 全覆盖` 步骤显式 `PYTHONIOENCODING=utf-8`，避免 runner ASCII stdout 把中文 PASS 打成 UnicodeEncodeError（exit 1 无输出）。
-
-> **2026-12-14**：`check_response_model_coverage.py` 成功输出改为 ASCII，避免非 UTF-8 stdout 下中文 PASS 抛 UnicodeEncodeError。
-
-> **2026-12-14**：repo-compliance job 级 `LANG/LC_ALL=C.UTF-8` + `PYTHONIOENCODING=utf-8`；response_model 步骤打印 `sys.stdout.encoding` 验证。
+> **2026-12-14（0.274.19）**：G-013 判定顺序改为“先看 diff 是否纯文档/版本文件，再看 fix 关键词”；GUI 单测拆 3 个 matrix job，单用例 120s、job 25min 超时。
