@@ -686,6 +686,20 @@ eason='file_missing' 的 232 行；
   另开一项评估（按公告/源站的行数分布、重复键来源、retention 与对账影响）。
 - **状态**：**观察（不排期）**。
 
+
+### P2-32（G 项）docs 漂移守卫把反引号含点号一律当配置键（2026-12-14）
+
+- **来源**：0.274.17 main test-backend 红（`core.md` 的 `audit.write_audit` 被判 unknown_config）。
+- **现象**：`check_docs_drift.py` 只要反引号 token 含点号就按配置键查表，函数名/模块属性也被误判；0.274.18 只改文档解锁，未修守卫。
+- **修法（后续）**：按“配置表上下文 + 已知配置前缀”判键，不再按含点号一刀切；补回归用例覆盖函数名/属性名。
+- **状态**：**待修（未排期，0.274.18 仅文档解锁）**。
+
+### 0.274.17 / 0.274.18 发版台账（2026-12-14）
+
+- **v0.274.17：无效构建**。main `1e3f1a9f` 的 test-backend 因 core.md docs 漂移失败；tag 保留，**禁止部署**。
+- **有效版本：v0.274.18**（PR #207）。修复 core.md 的 `audit.write_audit` token；VERSION/`__version__` 已 bump。
+- 发版门槛：main 最新 run conclusion=success + Release 页可见 + 镜像已推；三者齐才可报“已发布”。
+
 ### 归并映射
 
 | 真缺口 | 台账号 |
