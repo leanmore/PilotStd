@@ -8,6 +8,7 @@ file_utils 哈希计算失败、expire 过期目录合并失败、classifier fin
 import logging
 import threading
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from pilotstd.core import download_utils as du
 from pilotstd.core.file_index import FileIndexRepository
@@ -63,7 +64,9 @@ def test_file_index_delete_failure_warns(caplog) -> None:
     repo._stop_event = threading.Event()
 
     with caplog.at_level(logging.WARNING):
-        assert repo.validate_paths() == 0
+        # P1-11：先审计再删；固定审计成功，确保本用例仍打 DELETE 失败的 WARNING
+        with patch("pilotstd.core.file_index.write_audit", return_value=1):
+            assert repo.validate_paths() == 0
 
     assert any("file_index 删除无效记录失败" in r.message for r in caplog.records)
 

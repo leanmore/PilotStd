@@ -248,7 +248,9 @@ class TestFileIndexRepository(unittest.TestCase):
             {"id": 3, "file_path": "/c.pdf"},
         ]
 
-        result = repo.validate_paths()
+        # P1-11：先逐行审计再 DELETE；固定审计成功，保持本用例对 DELETE 次数的断言
+        with patch("pilotstd.core.file_index.write_audit", return_value=1):
+            result = repo.validate_paths()
 
         self.assertEqual(result, 2)  # b, c 被删除
         self.assertEqual(self.mock_db.execute.call_count, 2)
@@ -265,7 +267,9 @@ class TestFileIndexRepository(unittest.TestCase):
         # 第一条 DELETE 抛异常，第二条正常
         self.mock_db.execute.side_effect = [Exception("lock"), None]
 
-        result = repo.validate_paths()
+        # P1-11：先逐行审计再 DELETE；固定审计成功，让异常仍落在 DELETE 上
+        with patch("pilotstd.core.file_index.write_audit", return_value=1):
+            result = repo.validate_paths()
 
         self.assertEqual(result, 1)  # 只有第二条成功删除
         self.assertEqual(self.mock_db.execute.call_count, 2)

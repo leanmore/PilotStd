@@ -49,6 +49,8 @@ def test_register_job_wraps_announce_in_thread(monkeypatch):
 
 
 def test_retention_cleanup_runs(monkeypatch):
+    # 本用例只验证旧 audit/pipeline 组；清掉 CI 的 STANDARD_ROOT 以免进入新 retention_groups（另测）
+    monkeypatch.delenv("STANDARD_ROOT", raising=False)
     db = MagicMock()
     # fetchone 同时用于 cutoff 与删前预览：给齐两套键，避免 MagicMock 默认值让计数漂移
     db.fetchone.return_value = {
