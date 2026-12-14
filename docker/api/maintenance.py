@@ -296,6 +296,8 @@ class MaintenanceApplyResponse(BaseModel):
     applied_rows: int = 0
     already_clean: bool = False
     audit_log_id: int = 0
+    # 一个维护操作可能写多条域审计（repair_233 的 pending/favorite 两组）；单数字段保留兼容
+    audit_ids: list[int] = Field(default_factory=list)
     backup_file: str = ""
     duration_ms: int = 0
     # 文件型 op 专用（能力书回写）：是否落盘 / 文件备份路径 / op 域审计 id / 热加载结果

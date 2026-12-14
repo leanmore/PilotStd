@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
+| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
 | 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、`docker/api/maintenance_upload.py`（`/api/maintenance/uploads/{run_id}`）、离线薄壳 `scripts/ops/data_reconcile_repair.py`、全链路 runner `scripts/ops/run_capability_measurement_round.py`（测量→转换→upload→dry-run→显式 apply） |
-| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；2026-12-07 全链路 runner + 能力书备份保留 5 份） |
+| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；2026-12-07 全链路 runner + 能力书备份保留 5 份） |
 
 > **为什么存在**：0.234 的离线修复脚本只能在容器内执行（`python scripts/ops/data_reconcile_repair.py`）。
 > 运维方没有 NAS 的 Docker/SSH 通道时**无法 apply**，而生产已确认有 93 项可修漂移
@@ -34,15 +34,19 @@
 - `apply_fn(db_path, plan, timeout_seconds, user_id, audit_resource) -> dict`：
   单事务应用 + 同事务域审计，返回 `{applied_rows, audit_log_id}`。
 
-扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前注册六个 op：
+扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前导入期注册 **9 个 DB op**：
 `data_repair`（0.236.0）、`pending_resolve_local`（0.259.0，实现拆到
 `pilotstd/monitor/pending_resolve.py` 守 G-010）、`standard_validity_dirty_cleanup`
-（0.267.0，实现拆到 `pilotstd/monitor/validity_dirty_cleanup.py`）、文件型
-`capability_book_apply`（0.271.0，实现拆到 `pilotstd/monitor/capability_book_apply.py`
-及写层/输入层两个子模块）、`archive_baseline_backfill`（0.274.8）与
-`root_relocation`（0.274.9，实现拆到 `pilotstd/monitor/root_relocation.py`）。**注册时机**：前三个在 `maintenance_ops` 导入期注册；文件型 op
-只在 **`docker/app.py` 的 lifespan** 调 `capability_book_apply.ensure_registered()` 注册
-（失败只 `logger.error` 继续启动，幂等），因此不启动 lifespan 的测试/工具链看到的仍是原 3 个 op。
+（0.267.0，实现拆到 `pilotstd/monitor/validity_dirty_cleanup.py`）、
+`archive_baseline_backfill`（0.274.8）、`root_relocation`（0.274.9）、
+`root_consistency`（0.274.13）、`root_consistency_repair`（0.274.14）、
+`hash_trust`（0.274.15）与 `repair_233`（0.274.20，实现拆到
+`pilotstd/monitor/repair_233_op.py`，核心复用 `pilotstd/manager/repair_233.py`）。
+另有文件型 `capability_book_apply`（0.271.0，实现拆到
+`pilotstd/monitor/capability_book_apply.py` 及写层/输入层两个子模块）：**注册时机**为
+**`docker/app.py` 的 lifespan** 调 `capability_book_apply.ensure_registered()`
+（失败只 `logger.error` 继续启动，幂等），因此不启动 lifespan 的测试/工具链看到的是上述
+9 个 DB op（0.274.20 前为 8 个）。
 
 ## 库根归位 `root_relocation`（0.274.9）
 
@@ -292,7 +296,7 @@ DB 初始化前以 root 调用）：
 | 3 | 执行前重算计划 | apply 用当前库**重新生成计划**并与令牌里的 `plan_hash` 比对；不一致即数据已变 | 409 `plan_stale`（要求重新 dry-run） |
 | 4 | 单飞锁 | 同一 `op_id` 同时只允许一个 apply（进程内 `threading.Lock`，非阻塞获取） | 409 `op_locked` |
 | 5 | apply 前自动备份 | DB op：`backup_required` 时先 `Database.backup()` 到 `<data>/backups/pilotstd_maintenance_<op>_<ts>.bak`，失败即中止；**文件型 op**：op 内 `copy2` 备份目标 YAML 为 `<yaml>.bak.<YYYYMMDDHHMMSS>`，写盘/热加载失败自动恢复 | 500 `backup_failed` / `backup_unavailable` / `backup_restore_failed` |
-| 6 | 审计 + 观测 | 包络审计 `MAINTENANCE_OP_APPLY` / `_FAILED`；域审计按 op（`DATA_RECONCILE_REPAIR` / `PENDING_RESOLVE_LOCAL` / `STANDARD_VALIDITY_DIRTY_CLEANUP`，均**与写操作同一事务**；**文件型 op** 为 `CAPABILITY_BOOK_APPLY` / `_FAILED`，op 内写、成功后含 `backup_path`/`reloaded`）；`task_execution_history` 落 `maintenance_op_dry_run` / `maintenance_op_apply`（`trigger=manual`） | — |
+| 6 | 审计 + 观测 | 包络审计 `MAINTENANCE_OP_APPLY` / `_FAILED`；域审计按 op（`DATA_RECONCILE_REPAIR` / `PENDING_RESOLVE_LOCAL` / `STANDARD_VALIDITY_DIRTY_CLEANUP` / `repair_233` 的 `PENDING_MISSING_CONFIRMED` + `FAVORITE_UNSUPPORTED`，均**与写操作同一事务**；**文件型 op** 为 `CAPABILITY_BOOK_APPLY` / `_FAILED`，op 内写、成功后含 `backup_path`/`reloaded`）；`task_execution_history` 落 `maintenance_op_dry_run` / `maintenance_op_apply`（`trigger=manual`） | — |
 
 **审计 detail 只放元信息**：`op_id` / `plan_hash` / `before` / `after` 计数 / `applied_rows` /
 `duration_ms` / `backup_file` / `from_ip` / `outcome`；**不放**计划明细（路径清单属业务数据）。
@@ -340,7 +344,8 @@ POST /api/maintenance/ops/{op_id}/apply  {plan_token, confirm:true}
       → op.apply_fn：BEGIN IMMEDIATE → 逐行 UPDATE（rowcount==1 校验）+ 域审计 → COMMIT
       → 应用后重新生成计划 → after 计数（应为 0，证明幂等收敛）
   → 包络审计（成功/失败都写，含 from_ip）
-  → 200 {before, after, applied_rows, already_clean, backup_file, audit_log_id, duration_ms}
+  → 200 {before, after, applied_rows, already_clean, backup_file, audit_log_id,
+         audit_ids（多域审计 op，如 repair_233；单域审计 op 为空数组）, duration_ms}
 ```
 
 失败路径：令牌校验失败/锁冲突 → 409，**不写包络审计**（请求被执行前拒绝）；
@@ -388,8 +393,10 @@ DB op 契约不变）。
   `MAINTENANCE_OP_APPLY_FAILED`（`error_code`）；域审计按 op 区分——`data_repair` 为
   `DATA_RECONCILE_REPAIR`（detail 含完整计划，是回滚依据），`pending_resolve_local` 为
   `PENDING_RESOLVE_LOCAL`（detail 只含 `plan_hash` 与计数分类，不含标准号清单），
-  `standard_validity_dirty_cleanup` 为 `STANDARD_VALIDITY_DIRTY_CLEANUP`（detail 只含
-  `plan_hash` 与计数，不含行明细）；文件型 `capability_book_apply` 为
+   `standard_validity_dirty_cleanup` 为 `STANDARD_VALIDITY_DIRTY_CLEANUP`（detail 只含
+  `plan_hash` 与计数，不含行明细）；`repair_233` 为 `PENDING_MISSING_CONFIRMED` +
+  `FAVORITE_UNSUPPORTED`（由 `apply_233` 逐组先写，detail 含行号/前值，不含文件路径）；
+  文件型 `capability_book_apply` 为
   `CAPABILITY_BOOK_APPLY` / `_FAILED`（detail 含 `plan_hash`/`sites_changed`/`unstable`/
   `rounds`/`backup_path`/`reloaded`/`from_ip`，不含 YAML 全量内容）。
 - **任务执行历史**（`task_execution_history`）：`maintenance_op_dry_run` /
@@ -496,3 +503,40 @@ dry-run/apply 幂等，走通用 ops 路由。
 - dry-run：全量（分页/分批）比对 `file_index.file_hash` 与磁盘实际 sha256，列不一致清单；
 - apply：按磁盘重算并回写 `file_hash`；审计 `HASH_TRUST_RECOMPUTE`；
 - 缺件只计 `missing`，不计 hash 不一致；不改下载/查询/归档既有行为。
+
+## 233 漂移修复 `repair_233`（0.274.20）
+
+把 0.274.17 的 233 漂移定点修复（`pilotstd/manager/repair_233.py`，离线薄壳
+`scripts/ops/repair_233.py`）暴露为维护操作，用户经 API 即可执行，无需容器 shell。
+本 op **不复制修复判据**：判据/审计仍由核心模块的 `preview_233` / `apply_233` 承担，
+`pilotstd/monitor/repair_233_op.py` 只做 `db_path` 适配、计划哈希与单事务包装。
+
+**契约字段**：`op_id=repair_233`、`mutates_db=true`、`backup_required=true`、
+`dry_run_supported=true`、`risk_level=medium`、`timeout_seconds=120`、
+`categories=("pending_missing_unmarked","favorite_stale_non_terminal")`。
+
+**两组目标**（与周巡检 `reconcile_checks` 同一实现）：
+
+- pending 组：`status='pending'`、`file_path` 非空、文件不存在且 `reason != 'file_missing'`
+  → 只 `UPDATE reason='file_missing'`（不改 `status`/`file_path`，不删行）；
+- favorite 组：仅目标编号（默认 123）的非终态行 → `status='abandoned'`、
+  `reason_code='no_adapter_for_type'`、`updated_at=datetime('now')`（不批量改其它行）。
+
+**dry-run**：只读，返回待确认组可修数（生产 232）、收藏组可修数（生产 1）、
+`drift_before`（实测）与 `drift_after`（预测）、待确认行号清单（截断上限 500，供核对不落路径）、
+计划总数（planned_updates = pending + favorite）；框架签发 `plan_token`。`plan_hash` 只覆盖
+pending 行号集合 + favorite 编号/可修性 + `stale_days`，同一数据重复 dry-run 稳定。
+
+**apply（全有或全无）**：框架重算计划比对 `plan_hash` → `BEGIN IMMEDIATE` 内**再重算**
+一次（TOCTOU 双保险）→ 调用 `apply_233`（每组先写域审计再 UPDATE）→ COMMIT。
+域审计动作沿用核心模块：`PENDING_MISSING_CONFIRMED` / `FAVORITE_UNSUPPORTED`；
+本 op **不再重复写同一动作**，框架另有包络审计。返回：
+
+- `applied_rows`（pending + favorite 实际更新数）、`before` / `after` 计数；
+- `audit_ids`（两条域审计 id，按写入顺序）与兼容字段 `audit_log_id`（最后一条）；
+- `after.drift_after`（应用后实测漂移，应为 0）；无 DELETE、无文件移动。
+
+**幂等**：第二次 dry-run 两组计划数均 0；带空计划令牌 apply 时框架直接
+`already_clean=true`（不备份、不写域审计）。**回滚**：`pending_lookup.reason` 可按域审计
+detail 的 `ids` 反写；目标收藏行按 `previous_status`/`previous_reason_code` 恢复，或用
+apply 前自动备份整体恢复（停写窗口）。

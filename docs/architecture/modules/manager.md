@@ -803,5 +803,10 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
 
 **入口**：`python scripts/ops/repair_233.py [--db PATH] [--favorite-id ID] [--stale-days N] [--json]`，
 默认干跑，`--apply` 才写库；缺件判定用 `os.path.exists`，须与周巡检同容器/同挂载执行。
+**API 入口（0.274.20）**：`pilotstd/monitor/repair_233_op.py` 把同一 `preview_233` /
+`apply_233` 注册为维护操作 `repair_233`，走通用
+`POST /api/maintenance/ops/repair_233/dry-run|apply`（admin + 令牌 + 自动备份 + 审计），
+无需容器 shell；判据/域审计仍在本模块，op 层零复制（见 `maintenance.md`）。
 **回归**：`tests/test_repair_233_027417.py`（干跑零变更 / 应用 232+1 / 行不删 / 审计内容 /
-二次应用幂等 / 审计失败不更新 / 只碰目标收藏行 / 命令行干跑）。
+二次应用幂等 / 审计失败不更新 / 只碰目标收藏行 / 命令行干跑）+
+`tests/test_repair_233_op_027417.py`（op 注册 / 令牌 / API dry-run+apply / 漂移 0 / 行不删）。
