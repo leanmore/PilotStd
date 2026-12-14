@@ -613,8 +613,12 @@ jobs:
           python -m coverage report --include="pilotstd/ui/core/handlers/*_flow_engine.py" --fail-under=95 --skip-empty
           echo "=== Handler glue layer (Qt adapters) >=20% ==="
           python -m coverage report --include="pilotstd/ui/core/handlers/*.py" --omit="pilotstd/ui/core/handlers/*_flow_engine.py" --fail-under=20 --skip-empty
-          echo "=== Overall (macro health) >=58% ==="
-          python -m coverage report --fail-under=58
+          echo "=== Overall (macro health) >=58% (full tier only) ==="
+          if [ "${{ needs.test-backend.outputs.tier }}" = "full" ]; then
+            python -m coverage report --fail-under=58
+          else
+            echo "fast tier: overall coverage threshold skipped (combined backend coverage absent)"
+          fi
 
       - name: Upload merged coverage data
         uses: actions/upload-artifact@v6
