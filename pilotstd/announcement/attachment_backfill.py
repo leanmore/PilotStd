@@ -20,6 +20,15 @@ _ATTACHMENT_SUFFIXES = (
 )
 
 
+def _fetchall(db: Any, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+    """兼容 Database.fetchall 与 sqlite3.Connection（op 用只读连接）。"""
+    if hasattr(db, "fetchall"):
+        rows = db.fetchall(sql, params)
+    else:
+        rows = db.execute(sql, params).fetchall()
+    return [dict(row) for row in rows]
+
+
 def build_plan(db: Any, root: str) -> dict[str, Any]:
     """扫描附件文件并按 announce_no 匹配公告；返回明细和计数。"""
     # 匹配键是文件名去扩展名；同一 announce_no 多行时不猜，放 ambiguous 清单。
@@ -38,7 +47,8 @@ def build_plan(db: Any, root: str) -> dict[str, Any]:
                 continue
             rel = os.path.relpath(str(path), str(base)).replace("\\", "/")
             announce_no = path.stem
-            rows = db.fetchall(
+            rows = _fetchall(
+                db,
                 "SELECT id, attachment_url FROM announcements WHERE TRIM(announce_no)=? "
                 "AND (attachment_url IS NULL OR attachment_url='')",
                 (announce_no,),

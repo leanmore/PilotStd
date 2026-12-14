@@ -50,6 +50,7 @@ ORIGINAL_OPS = {
     "hash_trust",
     "repair_233",
     "root_dirs_init",
+    "attachment_url_backfill",
 }
 
 FIXTURE_YAML = """# 测试能力书（注释用于 round-trip 断言）
