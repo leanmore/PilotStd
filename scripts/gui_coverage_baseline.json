@@ -5,12 +5,16 @@
     "generated_by": "cd web && npx vitest run --coverage --coverage.reporter=json-summary",
     "tolerance_pp": 0.5,
     "review_due": "2027-02-14",
-    "updated_at": "2026-11-25"
+    "updated_at": "2026-12-14"
   },
   "files": {
     "src/views/TaskView.vue": {
-      "lines": 74.56,
-      "note": "主线五段编排；2026-11-09 补失败/历史/恢复用例后 60.34 → 74.56"
+      "lines": 80.88,
+      "note": "主线五段编排；2026-12-14 抽出 useTaskRun 后补停止/继续/分页用例，74.56 → 80.88，同 PR 收紧基线"
+    },
+    "src/views/TaskView/useTaskRun.ts": {
+      "lines": 88.88,
+      "note": "五段编排执行器（2026-12-14 从 TaskView 抽出守 G-010）；同 PR 纳入棘轮"
     },
     "src/views/TaskView/TaskHistoryList.vue": {
       "lines": 100.0,
