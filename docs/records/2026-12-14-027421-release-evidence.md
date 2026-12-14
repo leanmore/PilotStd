@@ -39,3 +39,15 @@ Not deployed by the agent. Production `/api/health` at review time:
 Post-deploy data actions (root dirs, root relocation, attachment backfill, backup drill,
 0-byte retire verification) are pending user deployment and are listed in
 `docs/ops/2026-12-14-027421-deploy-and-data-actions.md`.
+
+## 5. Pre-deployment production baseline (read-only, 2026-12-14 21:19 +08)
+
+- `/api/health`: `08fc9c7b40508410752415695bb000d270bbe9c9`, schema `91`.
+- `/api/monitor/data-reconcile/preview`: `drift_total=0`, severity `ok`;
+  `file_index_missing_on_disk` checked 1127 / drift 0; `doc_index_missing_on_disk` checked 1392 /
+  drift 0; `duplicate_sha256` checked 2519 / drift 0; `disk_orphan_unregistered` checked 2519 /
+  drift 0.
+- Root library registrations: `file_index` 27 + `doc_index` 873 = 900 (all 900 root files
+  registered; mapping is safe).
+- `announcements` 952 rows; `attachment_url` currently filled 0; expected attachment backfill
+  total from user task is 612, distribution will be read from the deployed op dry-run.
