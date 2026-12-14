@@ -746,8 +746,8 @@ pilotstd/core/
 ## 库根归位准入目录（path_rules，2026-12-14）
 
 - 2026-12-14 用户裁定：库根 900 个文件留在库内、分目录归位；`path_rules` 新增
-  `LEGAL_DIR_NAMES = {"标准图集", "工程资料"}`，作为**额外**合法顶层目录（标准分类目录仍由
-  `get_folder_name()` 决定，二者并集使用）。
+  `LEGAL_DIR_NAMES = {"标准图集", "工程资料", "参考资料"}` 与 `LEGAL_REL_DIRS = {"工程资料/图纸"}`，
+  作为**额外**合法目录（标准分类目录仍由 `get_folder_name()` 决定，二者并集使用）。
 - 判定：`is_legal_dir(name)` 只认顶层目录名；`is_legal_rel_path(rel_path)` 按相对库根路径的
   首段准入，允许 `工程资料/图纸` 等子目录，拒绝空串、绝对路径与 `..` 越界。
 - 边界：这两项**不是**跳过目录——`@eaDir`/`.recycle` 仍只由 `SKIP_DIR_NAMES` 判定；

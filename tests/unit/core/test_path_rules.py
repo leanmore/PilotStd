@@ -2,7 +2,7 @@
 """path_rules 归位准入目录（2026-12-14 库根 900 文件分目录归位）。
 
 锁定两件事：
-1. `标准图集` / `工程资料` 是**额外**合法顶层目录，且允许其下子目录（如 `工程资料/图纸`）；
+1. `标准图集` / `工程资料` / `参考资料` 是**额外**合法顶层目录，且 `工程资料/图纸` 为允许的嵌套目录；
 2. 它们**没有**被误加进跳过目录——跳过（`@eaDir`/`.recycle`）与归位准入是两套口径。
 """
 
@@ -13,11 +13,12 @@ import pytest
 from pilotstd.core import path_rules
 
 
-def test_legal_dir_names_are_the_two_decided_dirs() -> None:
-    assert path_rules.LEGAL_DIR_NAMES == frozenset({"标准图集", "工程资料"})
+def test_legal_dir_names_are_the_decided_dirs() -> None:
+    assert path_rules.LEGAL_DIR_NAMES == frozenset({"标准图集", "工程资料", "参考资料"})
+    assert path_rules.LEGAL_REL_DIRS == frozenset({"工程资料/图纸"})
 
 
-@pytest.mark.parametrize("name", ["标准图集", "工程资料", " 工程资料 "])
+@pytest.mark.parametrize("name", ["标准图集", "工程资料", "参考资料", " 工程资料 "])
 def test_is_legal_dir_accepts_decided_dirs(name: str) -> None:
     assert path_rules.is_legal_dir(name) is True
 
@@ -34,6 +35,8 @@ def test_is_legal_dir_only_checks_top_level_name(name: str) -> None:
         "工程资料",
         "工程资料/图纸",
         r"工程资料\图纸",
+        "参考资料",
+        "参考资料/法规",
         "标准图集",
         "标准图集/SEI图集",
         " 工程资料/图纸 ",

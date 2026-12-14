@@ -465,10 +465,11 @@ register_op(DATA_REPAIR_OP)
 # 实现均拆到子模块（守 G-010）；必须在本模块契约（MaintenanceOp/RISK_*）定义完成后导入并注册，
 # 否则子模块无法取到框架类。合并导入到统一注册循环，避免逐个操作增加本文件有效行。
 # fmt: off
-from . import archive_baseline_backfill, hash_trust, pending_resolve, repair_233_op, validity_dirty_cleanup  # noqa: E402
+from . import (archive_baseline_backfill, hash_trust, pending_resolve, repair_233_op,  # noqa: E402, I001
+               root_dirs_init, validity_dirty_cleanup)
 
 for _medium_op in (
-    archive_baseline_backfill, hash_trust, pending_resolve, repair_233_op, validity_dirty_cleanup,
+    archive_baseline_backfill, hash_trust, pending_resolve, repair_233_op, root_dirs_init, validity_dirty_cleanup,
 ):
     register_op(_medium_op.build_op(MaintenanceOp, RISK_MEDIUM))
 # fmt: on
@@ -484,7 +485,6 @@ register_op(_consistency_b(MaintenanceOp, RISK_HIGH))
 from .root_consistency_repair import build_op as _repair_b  # noqa: E402
 
 register_op(_repair_b(MaintenanceOp, RISK_HIGH))
-
 
 __all__ = [
     "AUDIT_APPLY",
