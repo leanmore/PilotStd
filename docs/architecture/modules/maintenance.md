@@ -428,6 +428,8 @@ DB op 契约不变）。
 | `POST /api/maintenance/ops/{op_id}/apply` | 否（审计 + 任务历史） | 维护操作框架的观测出口是包络/域审计与 `task_execution_history`；不新增群消息（避免"点一次按钮=一条群消息"） |
 | `POST /api/monitor/data-reconcile/run` | 否（产品明确静默） | 端点 docstring 已声明"只返回结果、不额外发通知，避免噪声"；周巡检 cron 才汇总通知 |
 | `POST /api/backup/create` | 否（仅审计） | 手动备份写 `BACKUP_CREATE` / `BACKUP_CREATE_FAILED` 审计；定时 `auto_backup` 才走通知链 |
+| `POST /api/backup/restore/dry-run` | 否（只读预检） | 仅管理员；返回检查项与一次性令牌，不写库/不移动文件 |
+| `POST /api/backup/restore/apply` | 否（审计 + 回滚） | 仅管理员 + CSRF + `confirm=true` + 令牌；成功写 `BACKUP_RESTORE`，失败/回滚写 `BACKUP_RESTORE_FAILED` / `BACKUP_RESTORE_ROLLBACK`；恢复前强制安全备份 |
 
 ### 验证
 

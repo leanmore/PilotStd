@@ -157,6 +157,19 @@ class TestDrillVerdicts:
         assert report["ok"] is False
         assert report["reason"] == drill.REASON_SAMPLE_INVALID
 
+    def test_empty_standards_code_or_name_is_not_corruption(self, tmp_path):
+        """生产 714 行空 code / 14 行空 name 是合法数据态，不得把正常备份判 sample_invalid。"""
+        backup = _make_backup(tmp_path)
+        conn = sqlite3.connect(backup)
+        try:
+            conn.execute("UPDATE standards SET code='', name=''")
+            conn.commit()
+        finally:
+            conn.close()
+        report = _run(tmp_path)
+        assert report["ok"] is True
+        assert report["reason"] == drill.REASON_OK
+
     def test_restore_failure(self, tmp_path, monkeypatch):
         _make_backup(tmp_path)
 

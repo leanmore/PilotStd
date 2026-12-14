@@ -6,11 +6,12 @@ from datetime import datetime
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from pilotstd.core.audit import get_current_user_id as audit_actor_id
 from pilotstd.core.audit import write_audit
 from pilotstd.core.notification.security_notifier import client_ip
+from pilotstd.manager import backup_restore
 
 from ..auth import require_role
 from ..manager import get_manager_dep
@@ -43,6 +44,54 @@ class BackupCreateResponse(BaseModel):
 
     ok: bool
     message: str
+
+
+class BackupRestoreCheck(BaseModel):
+    """恢复预检的一项检查结果。"""
+
+    name: str
+    ok: bool
+    detail: str = ""
+
+
+class BackupRestorePreflightResponse(BaseModel):
+    """恢复预检响应（dry-run 在此之上附 plan_token）。"""
+
+    ok: bool
+    reason: str = ""
+    db_path: str = ""
+    backup_name: str = ""
+    plan_hash: str = ""
+    checks: list[BackupRestoreCheck] = Field(default_factory=list)
+    backup: dict = Field(default_factory=dict)
+    current: dict = Field(default_factory=dict)
+    plan_token: str = ""
+    expires_in_seconds: int = 0
+
+
+class BackupRestoreDryRunRequest(BaseModel):
+    """恢复预检请求：只读，选定一个 `backups/` 内的备份文件名。"""
+
+    name: str
+
+
+class BackupRestoreApplyRequest(BaseModel):
+    """恢复执行请求：必须带 dry-run 令牌并显式确认。"""
+
+    name: str
+    plan_token: str = Field(min_length=1)
+    confirm: bool = False
+
+
+class BackupRestoreApplyResponse(BaseModel):
+    """恢复执行结果（成功时返回安全备份与审计 id）。"""
+
+    ok: bool
+    backup_name: str
+    safety_backup: str
+    schema_version: int
+    audit_id: int
+    duration_ms: int
 
 
 def _get_backup_dir(mgr) -> str:
@@ -163,3 +212,93 @@ def download_backup(request: Request, name: str, mgr=Depends(get_manager_dep)):
         raise HTTPException(404, "备份文件不存在")
     return FileResponse(target, filename=name, media_type="application/octet-stream")
 
+
+# ── P2-24：生产备份恢复（预检 → 备份当前库 → 恢复 → 校验 → 审计；失败回滚旧库）──
+
+
+@router.post("/api/backup/restore/dry-run", response_model=BackupRestorePreflightResponse)
+@require_role("admin")
+def restore_dry_run(request: Request, body: BackupRestoreDryRunRequest, mgr=Depends(get_manager_dep)):
+    """只读预检并签发一次性恢复令牌（仅管理员，不写库、不移动文件）。"""
+    report = backup_restore.preflight(mgr.db.path, body.name)
+    token = ""
+    if report.get("ok"):
+        token = backup_restore.issue_restore_token(report)
+    return {
+        **report,
+        "plan_token": token,
+        "expires_in_seconds": backup_restore.PLAN_TOKEN_TTL_SECONDS if token else 0,
+    }
+
+
+@router.post("/api/backup/restore/apply", response_model=BackupRestoreApplyResponse)
+@require_role("admin")
+def restore_apply(request: Request, body: BackupRestoreApplyRequest, mgr=Depends(get_manager_dep)):
+    """执行恢复：令牌校验 → 重跑预检 → 安全备份 → 恢复 → 校验 → 审计 → 失败回滚。
+
+    恢复会覆盖当前库（含审计表）；因此成功审计写在恢复后的库里。预检/令牌类失败
+    由本端点写 `BACKUP_RESTORE_FAILED`；恢复/校验/审计失败由 `backup_restore` 模块
+    在回滚后写失败与回滚审计（避免重复）。
+    """
+    if not body.confirm:
+        raise HTTPException(422, "confirm must be true")
+    actor_id = audit_actor_id()
+    from_ip = client_ip(request)
+    audited_by_module = {
+        "backup_failed",
+        "restore_temp_failed",
+        "restored_invalid",
+        "restore_failed",
+        "verify_failed",
+        "audit_failed",
+    }
+    try:
+        record = backup_restore.consume_restore_token(body.plan_token, body.name)
+        report = backup_restore.preflight(mgr.db.path, body.name)
+        if not report.get("ok") or report.get("plan_hash") != record["plan_hash"]:
+            code = "preflight_failed" if not report.get("ok") else "plan_stale"
+            write_audit(
+                action=backup_restore.AUDIT_FAILED,
+                resource=backup_restore.AUDIT_RESOURCE,
+                detail={
+                    "from_ip": from_ip,
+                    "backup_file": body.name,
+                    "reason": code,
+                    "preflight_reason": report.get("reason", ""),
+                },
+                user_id=actor_id,
+            )
+            raise HTTPException(
+                409,
+                {
+                    "code": code,
+                    "reason": report.get("reason", ""),
+                    "checks": report.get("checks", []),
+                },
+            )
+        return backup_restore.restore_backup(
+            mgr.db.path,
+            body.name,
+            audit_db=mgr.db,
+            user_id=actor_id,
+            preflight_report=report,
+            extra_detail={"from_ip": from_ip},
+        )
+    except backup_restore.RestoreError as exc:
+        if exc.code not in audited_by_module:
+            write_audit(
+                action=backup_restore.AUDIT_FAILED,
+                resource=backup_restore.AUDIT_RESOURCE,
+                detail={"from_ip": from_ip, "backup_file": body.name, "reason": exc.code, "error": exc.detail},
+                user_id=actor_id,
+            )
+        status = {
+            "invalid_backup_name": 400,
+            "backup_not_found": 404,
+            "plan_token_invalid": 409,
+            "plan_token_expired": 409,
+            "plan_token_mismatch": 409,
+            "preflight_failed": 409,
+            "restore_in_progress": 409,
+        }.get(exc.code, 500)
+        raise HTTPException(status, {"code": exc.code, "detail": exc.detail}) from exc
