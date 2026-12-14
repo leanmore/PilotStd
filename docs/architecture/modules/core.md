@@ -743,6 +743,17 @@ pilotstd/core/
 > `ValueError: I/O operation on closed file`，导致「全绿但进程 exit 1」。契约：
 > `tests/test_scheduler_timer_drift.py::test_timer_callback_after_shutdown_is_dropped`。
 
+## 库根归位准入目录（path_rules，2026-12-14）
+
+- 2026-12-14 用户裁定：库根 900 个文件留在库内、分目录归位；`path_rules` 新增
+  `LEGAL_DIR_NAMES = {"标准图集", "工程资料"}`，作为**额外**合法顶层目录（标准分类目录仍由
+  `get_folder_name()` 决定，二者并集使用）。
+- 判定：`is_legal_dir(name)` 只认顶层目录名；`is_legal_rel_path(rel_path)` 按相对库根路径的
+  首段准入，允许 `工程资料/图纸` 等子目录，拒绝空串、绝对路径与 `..` 越界。
+- 边界：这两项**不是**跳过目录——`@eaDir`/`.recycle` 仍只由 `SKIP_DIR_NAMES` 判定；
+  扫描侧 `标准图集` 仍在 `scan.skip_folders` 中（配置口径），与本准入清单不互相替代。
+- 回归：`tests/unit/core/test_path_rules.py`。
+
 ## 文件索引启动校验（2026-11-15 加固）
 
 `FileIndexRepository.validate_paths()` 在启动后逐条检查 `file_index.file_path` 是否存在，失效则删除。
