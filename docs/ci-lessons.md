@@ -1075,3 +1075,10 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
   静态迁移链 schema 与真库 oracle 逐表逐列全等（45 表 / 451 列）。
 - 教训：凡是门禁脚本出现 `from pilotstd...` / `importlib.import_module("pilotstd...")`，
   不是「加个依赖就好」，而是**门禁设计错了**——改静态读取，不改 CI 环境。
+
+## 手工 tag 的 Windows 资产（2026-12-14，0.274.19）
+
+- CI 只在 main push 触发；手工 `git tag` 不触发 `exe` job。
+- 0.274.19 的 `PilotStd-v0.274.19-win64.zip` 由 Actions artifact 手工 `gh release upload` 补挂。
+- 保持 main-only：手工 tag 的资产必须手工上传；不要让 `Upload zip to Release` 依赖 `bumped == true` 作为唯一条件。
+- 若未来加 tag 触发，必须同时处理 concurrency 防双跑 + release 幂等（已有资产则跳过）。
