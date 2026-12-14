@@ -20,6 +20,7 @@ from ._file_index_query import (  # noqa: F401 — 由外部模块导入消费
     NETWORK_CACHE_TABLE,
     FileIndexQuery,
 )
+from .audit import write_audit
 from .db import Database
 from .file_utils import hash_file_content
 from .status import Status
@@ -233,13 +234,53 @@ class FileIndexRepository:
             self._validation_complete.set()
             return 0
         deleted = 0
+        deleted_ids: list[int] = []
+        audit_failed = 0
         for r in missing:
+            row_id = int(r["id"])
+            # P1-11：删前逐行审计（id/path/reason）。审计写失败/无 id → 保留该行不删，
+            # 避免启动校验再次"无痕删除"；其余行继续按同一规则处理。
             try:
-                self._db.execute(f"DELETE FROM {FILE_INDEX_TABLE} WHERE id=?", (r["id"],))
+                audit_id = write_audit(
+                    action="FILE_INDEX_INVALIDATE",
+                    resource="file_index.validate_paths",
+                    detail={
+                        "id": row_id,
+                        "file_path": str(r.get("file_path") or ""),
+                        "reason": "path_missing",
+                        "missing_count": len(missing),
+                        "total_count": len(rows),
+                    },
+                    db=self._db,
+                    strict=True,
+                )
+            except Exception as e:
+                audit_failed += 1
+                # i18n-allow: 内部运维日志
+                logger.warning("file_index 失效记录审计失败，保留不删: id=%s (%s)", row_id, e)
+                continue
+            if not audit_id:
+                audit_failed += 1
+                logger.warning("file_index 失效记录审计无 id，保留不删: id=%s", row_id)  # i18n-allow: 内部运维日志
+                continue
+            try:
+                self._db.execute(f"DELETE FROM {FILE_INDEX_TABLE} WHERE id=?", (row_id,))
                 deleted += 1
+                deleted_ids.append(row_id)
             except Exception as e:
                 # 删不掉就会留下脏记录，索引统计长期失真（U34 批 1 升为警告级别）
-                logger.warning("file_index 删除无效记录失败: id=%s (%s)", r["id"], e)
+                logger.warning("file_index 删除无效记录失败: id=%s (%s)", row_id, e)  # i18n-allow: 内部运维日志
+        if deleted:
+            logger.info(
+                "file_index 失效记录清理（已审计）: %d 条，ids=%s",  # i18n-allow: 内部运维日志
+                deleted,
+                deleted_ids[:50],
+            )
+        if audit_failed:
+            logger.warning(
+                "file_index 失效记录因审计失败保留: %d 条",  # i18n-allow: 内部运维日志
+                audit_failed,
+            )
         self._validation_complete.set()
         return deleted
 

@@ -753,6 +753,12 @@ pilotstd/core/
 `_MASS_DELETE_GUARD_MISSING_RATIO`（0.9）时，判定为挂载/根目录异常，**跳过删除并 WARNING**，
 交人工确认；小比例失效行仍正常清理。回归：`tests/test_file_index_validation_guard.py`。
 
+2026-12-14（P1-11）：`validate_paths()` 删除前逐行写 `audit_logs`（action
+`FILE_INDEX_INVALIDATE`，detail 含 `id` / `file_path` / `reason=path_missing` /
+`missing_count` / `total_count`）；审计写失败或无 id 时该行**保留不删**，其余行继续；
+启动日志输出被删 id 列表（前 50 条）。回归：`tests/test_p1_11_validate_paths_audit.py`
+（逐行审计 / 审计失败不删 / 单行失败不影响其他行 / mass-delete 保护不写审计）。
+
 ## 标准号登记（2026-11-15 加固，P2-11 根因）
 
 - `std_utils.build_standard_number(code, number, part, year)`：空代号/非法编号返回空串，杜绝 `" 11-2020"` 畸形键；`CANONICAL_KEY_RE` 定义规范形态。
