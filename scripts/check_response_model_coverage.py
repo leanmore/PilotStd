@@ -74,7 +74,7 @@ def main() -> int:
         for func, route in missing:
             print(f"[FAIL] {func} {route} 缺少 response_model")
         return 1
-    print("PASS: 所有 /api 路由均声明 response_model（5 个流式/文件端点豁免）")
+    print("PASS: all /api routes declare response_model (5 streaming/file exemptions)")
     return 0
 
 
