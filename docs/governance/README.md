@@ -489,3 +489,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > **PR2b（2026-12-13）**：新增 retire/AST 门禁脚本与白名单；合并后 violations=0。
 
 > **PR1（2026-12-13）**：attachment_url 关联/历史回填；backfill 发版后只跑 dry-run。
+
+> **P2-32（2026-12-14）**：docs 漂移守卫把含点号 token 一律当配置键；0.274.18 仅文档解锁，守卫本身待修。v0.274.17 为无效构建，v0.274.18 为有效版本。

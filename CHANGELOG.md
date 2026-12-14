@@ -1,4 +1,9 @@
 # CHANGELOG
+## v0.274.18 (2026-12-14)
+
+### Fixed
+- 修复 0.274.17 合并后 `core.md` 的 `audit.write_audit` 文档漂移，main CI test-backend 恢复绿。
+
 ## v0.274.17 (2026-12-13)
 
 ### Added
