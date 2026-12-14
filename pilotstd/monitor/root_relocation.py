@@ -44,7 +44,8 @@ OP_ID = "root_relocation"
 AUDIT_ACTION = "ROOT_RELOCATION_APPLY"
 AUDIT_RESOURCE = f"POST /api/maintenance/ops/{OP_ID}/apply"
 DEFAULT_TIMEOUT_SECONDS = 1800
-MAX_PUBLIC_ITEMS = 500
+# 2026-12-14 P2-17：900 条归位 dry-run 需完整列出 900 条去向（原先 500 截断）
+MAX_PUBLIC_ITEMS = 1000
 
 # 工程图号：45000CV-DP01-0002 / 45000CV-DW01-0001
 # 解析器会把 DP01/DW01 当标准号（DP0/DW0），属于误判，不是可归位标准。

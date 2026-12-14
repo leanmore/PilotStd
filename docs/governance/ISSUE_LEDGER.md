@@ -173,7 +173,7 @@
 | **修复方案** | 不改代码；在验证环境按 `人工测试方案` 的核心子集执行并记录：1.1–1.7（扫描）、2.1–2.10（查询）、3.1–3.7（下载）、5.1–5.6（归档）、6.1（一键）、6.5.1–6.5.4（缓存）、8.1–8.5（UI）。每项填结果/数字/截图路径；至少覆盖 20 个文件的一键。把“核心子集通过”作为发布门槛。 |
 | **验证** | 文档记录表由 ⬜ 变 ✅/❌ 并附证据；失败项回到本台账新增 ID。 |
 | **修后通过** | **AC-1、AC-2、AC-3、AC-5、AC-7** 的用户可见证据补齐；AC-4/AC-6 仍需接口/多用户用例。 |
-| **状态** | **推迟至用户最终验收（2026-11-13 用户裁定，对系统无影响）**：Windows 端与 Docker/CLI 共享同一引擎，引擎逻辑已由测试覆盖；未验证的只是 PyQt6 UI 层（按钮/路径），最坏是界面问题，不影响服务端与数据。不再列入未闭环阻塞项；最终交付前提醒用户本人验证。 |
+| **状态** | **推迟至用户最终验收（2026-11-13 用户裁定，对系统无影响）**：Windows 端与 Docker/CLI 共享同一引擎，引擎逻辑已由测试覆盖；未验证的只是 PyQt6 UI 层（按钮/路径），最坏是界面问题，不影响服务端与数据。不再列入未闭环阻塞项；最终交付前提醒用户本人验证。**2026-12-14 复核**：仍按用户裁定推迟，`人工测试方案` 71 项未执行，标“未验”，不伪报通过。 |
 
 ### P1-09 monitor 归档后不清理 Inbox 根下的空子目录
 
@@ -211,7 +211,7 @@
 | **影响** | 生产 `file_index` 行可被启动校验无痕删除：运维无法从审计追到 id/路径/时间；runbook 的 8 行预期变 5 行，且无法判断是正常失效清理还是误删。 |
 | **修复方案** | `validate_paths()` 删除前写审计（每行或每批一条：`action=FILE_INDEX_INVALIDATE`，detail 含 id/file_path/reason/missing 计数）；保留现有 mass-delete 保护；不改 schema。启动日志应输出被删 id 列表（至少前 N 条）。 |
 | **验证** | 临时库造 3 条路径不存在的行 + 1 条正常行：修复前 `audit_logs` 0 条、正常行保留；修复后 3 条 `FILE_INDEX_INVALIDATE`、正常行保留；mass-delete 场景仍只报告不删除。 |
-| **状态** | **待修（P1，单独立项）**。 |
+| **状态** | **已修（0.274.21，代码+副本库测试；部署后生效）**：`validate_paths()` 逐行写 `FILE_INDEX_INVALIDATE`（id/file_path/reason/missing_count/total_count），审计失败/无 id 保留不删；新增 `tests/test_p1_11_validate_paths_audit.py` 4 例（逐行审计/审计失败不删/单行失败/ mass-delete 不写审计），与既有保护回归 16 passed。 |
 
 > 备份/恢复面：备份清单可见 `pre_migration_v90_to_v91.bak` 2026-12-12 06:06:22、
 > `pilotstd_maintenance_root_consistency_20261212_061245.bak` 06:12:45、
@@ -236,9 +236,14 @@
 | **P2-09** | `/api/auto` 调 `mgr.auto_run()` 无 `root_path`；`auto_run(root_path, ...)` 必 TypeError，admin 调用 500。**状态：已修（2026-11-10）**：改用 `storage.inbox_dir`（默认 `/inbox`）传入 | `docker/api/auto.py:25`、`facade/_auto.py` 签名、`08 #13` | 暴露的 admin 端点不可用；若有人按 API 文档调用会以为系统坏了 | 传 `get_settings().storage.root_dir` 或 `get_library_root()`；若确实废弃则返回 410 并从 `20` 删除；补 API 测试 | 08 #13、入口 A7 |
 | **P2-10** | 验证底座问题：G-050 仍余 168 条（46 pass/50 return/72 debug）；`pytest` 6254 passed 但进程 exit 1（stderr 的 `UnicodeDecodeError` 被 PowerShell 包成 NativeCommandError）；`pnpm test` 354 passed 但 exit 1（同类）。**状态：批 1+2+3+4 完成（2026-11-13/14）**：批 1 非迁移 50 条（3 条升 warning：`_static_token`/备份裁剪/`.bak` 回滚；47 条 allowlist）；批 2 scripts 22 条（1 条升可见：`check_g_013` 读 commit message 失败改 stderr `[WARN]`；21 条 allowlist）；批 3 query 19 + wechat_ip 5 + scan 4 = 28 条全部 allowlist（网络/解析/浏览器回退由上层结果暴露）。基线 **168 → 164**（pass 46/return 48/debug 70，批 3 无变化），G-050 PASS；逐条理由见 `docs/debt/p2-10-silent-errors-triage.md`。**exit 1 已修（2026-11-13）**：根因是 `aggregate_buffer.py` 定时线程在 pytest 捕获关闭后仍 `logger.debug`（`ValueError: I/O operation on closed file`）；加 `_closed` 标记，shutdown 后晚到的 `_on_timer`/`_schedule_next` 直接返回，新增回归用例 `test_timer_callback_after_shutdown_is_dropped`。全量 6740 passed/12 skipped，通知相关 1248 passed。**批 4（2026-11-14）**：`pilotstd/ui/` 28 条——2 条升 warning（清理空目录扫描失败、站点规则 JSON 损坏）、26 条 allowlist（明细见 `docs/debt/p2-10-silent-errors-triage.md` §九）；基线 **164 → 162**（pass 46 / return 47 / debug 69）。**P2-10 四个批次全部完成，无剩余** | `silent_errors_baseline.json`；本次全量；`04-watch` V-2；`docs/debt/p2-10-silent-errors-triage.md` | “全绿但 exit 1”会训练人忽略退出码，真失败被漏；静默错余量让新错误混入 | 批 4：ui 28 条；另修 `aggregate_buffer` 已修，残留 subprocess GBK 解码告警待清 | G-050、V-2、本次实测 |
 | **P2-11** | v74 后仍有畸形 `standard_validity` 键无法唯一还原。**状态：数据已拿到（2026-11-13），实际 7 条（台账原记 4 条已过时）**：远程备份 `pre_migration_v75_to_v76.bak` 的 `standard_validity` 819 行，前导空格+缺代号键 7 条——` 11-2020`/` 23-2021`/` 7-2019`/` 8001-2019`/` 8002-2022`（file_index 候选均为 `TSG` 主规程 + `T/SG` 修改单，规范键 `TSG …` 已存在 ⇒ **合并到 TSG**）＋ ` 19001-2020`/` 47008-1947`（file_index 无同号同年行，`47008` 只有 2010/2017、`19001` 只有 2016 ⇒ **manual_required**）；未发现 `47013-2015` 的 part 歧义（规范键唯一）。**dry-run 脚本已就绪（2026-11-13）**：`scripts/repair_validity_keys_v2.py --db <path>`（默认 dry-run；`--apply` 先备份再写、幂等），对远程备份实跑结果 **merge 5 / manual_required 2**；3 例测试锁定 dry-run 不写、apply 备份+合并+幂等。**2026-11-15 更新**：线上快照副本（819 行）用 --source validity（内部同号/同年 canonical）实跑 **merge 5 / manual 2**，apply 后 819→814、畸形 7→2、二次 dry-run 幂等；TSG 文件查证：/inbox 35 处 + /standards 8 处（未全丢）；根因（空代号拼键）已修（build_standard_number + register 守卫）；**2026-11-15 生产 apply 已执行**：备份 pilotstd_manual_20261115_123510.bak → 819→814、distinct=814、畸形 7→2、integrity ok、FK 4 条与 11-09 备份一致（既有）；二次 dry-run 仅 2 manual。同日 33 份 TSG 归档 moved 33 / failed 0，file_index TSG 0→33，notification_log user_id=1（P1 生产验证）。` 47008-1947` 已定位为合订本识别作用域缺口（scan TextCleaner 未覆盖 parse_std_number），已修；**2026-11-15 终态**：` 47008-1947` 已按裁定删除（总数 814→813），` 19001-2020` 保留并标记为已知畸形键（无同号/同年证据、无对应文件） | 26 D-03、27 §5、`_migrate_v74`；2026-11-13 远程备份实测（`/api/backup/download`）、`scripts/repair_validity_keys_v2.py` | 这 7 条永远不被 L1/L2 正确处理，统计分母也排除它们 | 等生产窗口：`--apply` 执行（先 dry-run 留档），2 条 `manual_required` 在 UI 可见 | 26 D-03、27 §5、远程备份实测、脚本测试 |
-| **P2-12** | CLOSEOUT 遗留：明文凭证文件已删除、3 个文件已脱敏，但**凭证未轮换**（百度/腾讯/阿里云/Docker 密码） | `CLOSEOUT_REPORT.md` §四-1、`待确认清单.md` §二 | 如果这些是真实凭证，删除文件不等于失效；仍可能被已读过的进程/备份使用 | 在云控制台/Docker 轮换；轮换后更新 `config.json` 并复测通知/OCR；记录日期 | CLOSEOUT、P2-12 |
+| **P2-12** | CLOSEOUT 遗留：明文凭证文件已删除、3 个文件已脱敏，但**凭证未轮换**（百度/腾讯/阿里云/Docker 密码）。**状态：已轮换并复核（2026-12-14）**：12-13 audit_logs id `15443 PASSWORD_CHANGE`（sessions_revoked=10）、`15445 STATIC_TOKEN_REFRESH`（db_synced=true）；复核旧 token 401 / 新 token 200（只读端点）、旧密码 401 / 新密码 200；证据见 `docs/records/2026-12-14-p2-12-token-rotation-evidence.md`，不重复轮换 | `audit_logs` 15443/15445、只读 API 状态码、`docs/records/2026-12-14-p2-12-token-rotation-evidence.md` | 凭证泄露后删除文件不等于失效 | 已轮换两值；`config/docker_creds.json` 同值副本已同步；DSH 会话日志按用户裁定保留 | 2026-12-14 复核记录 |
 | **P2-14** | 远程 Docker 的 `/app/config/site_capabilities.yaml` 缺失，导致 2026-11-11 两轮 validity 批量检查各 22 条全失败（`[Errno 2] No such file or directory`）。**状态：已修 + 已部署验证（2026-11-13）**：远程 `/api/system/version` = `0.181.8`（image `ghcr.io/leanmore/pilotstd:v0.181.8`，health commit `38d04b7c`，含修复 `8ca0106b`）；`POST /api/validity/run` → 200、40s、**checked=30 / changed=8**（修复前 22/22 failed）；`/api/validity/history` 新增 `2026-11-13 checked=30 changed=8 success`（此前最高停在 11-05） | 远程 `/api/system/version`、`/api/validity/run`、`/api/validity/history`；修复前 `batch_summary` 22/0/22 | 有效性检查在远程实际不可用；22 条标准全部 failed，AC-5 生产级无法通过 | 已闭环；后续新部署按 `docker/entrypoint.sh` 的 `config-defaults` 播种逻辑验证 | 2026-11-13 远程实测、`batch_summary`、`test_docker_config_seed.py` |
 | **P2-13** | 11 个前端视图未配置 `meta.permission`（`audit_api_matrix` 的 `unguarded_views`：`AnnounceDetail`、`AnnounceView`、`FavoritesView`、`ForbiddenView`、`HomeView`、`LegacyRedirect`、`NotificationLogsView`、`OrganizeView`、`PendingView`、`RegisterView`、`StandardsStatusView`）；其中 **`OrganizeView` 的“加入有效性队列”调用 admin-only `/api/validity/enqueue`**，非 admin 点按钮会得 403。**状态：已修（2026-11-10）**：11 个路由全部补 `meta.permission`（guest/user；Organize user），Organize 的 enqueue 控件按 `role===admin` 隐藏；audit `unguarded_views=0` | `scripts/audit_api_matrix.py`：`unguarded_views=11`；`docker/api/validity.py` 的 `@require_role("admin")`；`OrganizeView.vue:77-88` | 非 admin 进入页面后点按钮得 403/空白，误以为系统坏；权限体验不一致 | 给这些路由/视图补 `meta.permission` 或按钮级 `v-if`（至少 OrganizeView 的 enqueue）；后端 403 返回可读中文；加前端路由守卫测试 | 入口 A2、API 审计 |
+
+> **2026-12-14 P2-03/P2-08/P2-11 复核**：
+> - P2-03：对 triage 清单再次 grep（mark_stale 等 13 组均有测试/公开 API/脚本消费者），**0 删除**；不盲删。
+> - P2-08：`TaskView.vue` 有效行 465 → 351（抽出 `useTaskRun.ts`）；补停止/继续/分页 3 例；TaskView 行覆盖 74.56% → 80.88%，`useTaskRun.ts` 88.88%，G-054 基线同 PR 收紧；G-054/G-034 已是阻断门禁，diff coverage 无工具/无历史数据、不设伪阈值（评估记录）。
+> - P2-11：生产只读查询 `standard_validity` 1193 行，前导空格/缺代号/WORD 畸形键 **0**（此前已知 ` 19001-2020` 已不在库）。
 
 ---
 
@@ -521,6 +526,11 @@ eason='file_missing' 的 232 行；
   apply `applied_rows=463`、意图 `done=463 / failed=0`。rollback 样本 1 条已重新 apply（`rolled_back=1`）。
   库内计数口径：**2,519**（跳过 `_quarantine`/`.recycle`）；裸递归 2,522，多出 3 个隔离旧版。
   0.274.11 增 `root_relocation_rollback`（单条/整批/dry-run，审计+幂等）。
+- **0.274.21 续（2026-12-14）**：900 条归位规则与并账代码已就绪（`root_file_rules`：工程资料 813 /
+  工程资料/图纸 41 / 标准图集 3 / 征求意见稿 11 / 吊车性能 3 / 参考资料 28 / 0 字节 retire 1；
+  `path_rules` 合法目录 + `root_dirs_init` 建目录 op）。生产索引拆分已核实：
+  `file_index` 27（26 PDF+1 DOC）与 `doc_index` 873；apply 必须同时更新对应索引。
+  **状态：代码已实现，待 0.274.21 部署后走 dry-run→apply；生产结果未验证，不写成已完成。**
 
 ### P2-18（G 项）工程图号被解析器误判为标准号（2026-12-11）
 
@@ -608,7 +618,7 @@ eason='file_missing' 的 232 行；
 - **风险**：备份可建不可用；库损坏时恢复路径只能手工拷贝，属不可逆恢复缺口。
 - **修法（0.274.16）**：提供生产恢复入口（预检 → 备份当前库 → 恢复 → 完整性校验 → 审计），
   恢复前强制备份，失败回滚当前库。
-- **状态**：**待修（0.274.16）**。
+- **状态**：**代码已实现（0.274.21），部署后复验**：`backup_restore` 预检/安全备份/临时恢复校验/在线备份写回/审计/失败回滚 + API dry-run/apply；演练抽样排除可空 `standards.code/name`，新增回归 `test_empty_standards_code_or_name_is_not_corruption`。生产演练 `ok=true` 待部署后重跑，未验证。
 
 ### P2-25（G 项）retention 机制缺失（2026-12-13）
 
@@ -618,7 +628,7 @@ eason='file_missing' 的 232 行；
   隔离区与公告附件只进不出，stale 清理直接 DELETE 无回滚。
 - **修法（0.274.16）**：新增 retention 配置 + 一个统一清理任务，覆盖隔离区、公告附件、
   指标、批次状态；清理必须走 `retire`（移隔离 + 审计），不许直接 `DELETE`。
-- **状态**：**待修（0.274.16）**。
+- **状态**：**代码已实现（0.274.21），部署后观察**：新增 `retention_groups`（隔离区/query_metrics/batch_state）与 `retention_attachments`（>5GB 或余量<20%，仅无引用/无失败附件）；调度 retention_cleanup 接入，8 例测试。生产清理量未验证。
 
 ### P2-26（G 项）附件落盘失败不可见（2026-12-13）
 
@@ -687,7 +697,7 @@ eason='file_missing' 的 232 行；
   多源同号）尚未单独量化。
 - **口径**：**只登记观察，不排期、不修复、不改变现有清理策略**；增长/重复值得
   另开一项评估（按公告/源站的行数分布、重复键来源、retention 与对账影响）。
-- **状态**：**观察（不排期）**。
+- **状态**：**观察（不排期）**。**2026-12-14 复核**：`announcement_record` 236199 行，`source_type` 仅 `网页解析` 1 种（SQL 实测）。
 
 
 ### P2-32（G 项）docs 漂移守卫把反引号含点号一律当配置键（2026-12-14）
@@ -695,7 +705,7 @@ eason='file_missing' 的 232 行；
 - **来源**：0.274.17 main test-backend 红（`core.md` 的 `write_audit` 被判 unknown_config）。
 - **现象**：`check_docs_drift.py` 只要反引号 token 含点号就按配置键查表，函数名/模块属性也被误判；0.274.18 只改文档解锁，未修守卫。
 - **修法（后续）**：按“配置表上下文 + 已知配置前缀”判键，不再按含点号一刀切；补回归用例覆盖函数名/属性名。
-- **状态**：**待修（未排期，0.274.18 仅文档解锁）**。
+- **状态**：**已修（0.274.21）**：G-052 仅对已知配置键/配置前缀或配置语境（行内/配置表头）报 `unknown_config`；新增 3 例回归；`gates.md` v2.80 + `README.md` 同批。
 
 ### 0.274.17 / 0.274.18 发版台账（2026-12-14）
 
@@ -703,6 +713,19 @@ eason='file_missing' 的 232 行；
 - **v0.274.18：无效构建**。main `510898a8` 的 repo-compliance 因 merge commit 带 `fix/` 分支名触发 G-013（版本文件不属纯文档豁免）而红；tag 保留，**禁止部署**。
 - **有效版本：v0.274.19（待发）**。G-013 改为先看 diff 纯文档/版本文件再判消息；GUI 拆 3 job + 120s 单用例超时。
 - 发版门槛：main 最新 run conclusion=success + Release 页可见 + 镜像已推；三者齐才可报“已发布”。
+
+### 0.274.21 发版台账（2026-12-14）
+
+- **代码范围**：P2-24 备份恢复/演练修复、P1-11 validate_paths 审计、P2-25 retention 扩展、
+  P2-32 docs 守卫、P2-17 根 900 归位、P2-08 TaskView/覆盖率、P2-03 复核、P2-12 轮换证据、
+  `root_dirs_init` / `attachment_url_backfill` op。
+- **测试证据**：P2-24 8 例 + 演练 54 passed；P1-11 16 passed；retention 相关 29 passed；
+  P2-17 相关 100 passed；前端 1478 passed、TaskView 12 例、G-054 通过、build 通过；
+  各提交 pre-commit 门禁通过。
+- **发版状态**：**待合并/CI/Release（未发布）**；main run success + Release 资产 + 镜像已推
+  三者齐后更新本行；部署由用户执行。
+- **部署后数据动作**：见 `docs/ops/2026-12-14-027421-deploy-and-data-actions.md`；
+  执行完再回写“库根 0 / 缺件 0 / 孤儿 0 / drift 0 / 演练 ok=true / 回填分布”。
 
 ### 归并映射
 
