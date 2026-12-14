@@ -1144,6 +1144,10 @@ jobs:
   repo-compliance:
     needs: [lint-fast]
     runs-on: ubuntu-latest
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+      PYTHONIOENCODING: utf-8
     # 定时任务不跑：本作业各步骤的范围表达式取自 push/PR 事件字段（before / base.sha），
     # schedule 下为空 → G-029 等会按"范围取值异常"判红（假红）。合规校验仍由 push/PR 覆盖。
     if: github.event_name != 'schedule'
@@ -1206,9 +1210,9 @@ jobs:
         run: python scripts/check_g_029_test_coverage.py
 
       - name: B — API response_model 全覆盖
-        env:
-          PYTHONIOENCODING: utf-8
-        run: python scripts/check_response_model_coverage.py
+        run: |
+          python -c "import sys; print('stdout encoding:', sys.stdout.encoding)"
+          python scripts/check_response_model_coverage.py
 
       # T-16 / T-25（2026-09-27 第十轮 + 第十一轮）：本步骤必须跑**两个形近脚本**，缺一即形成盲区——
       #   docs_sync_check.py：8 条触发规则 + 严格模式（告警期 exit 0；--strict-block 才阻断）
