@@ -1,4 +1,9 @@
 # CHANGELOG
+## v0.274.20 (2026-12-14)
+
+### Added
+- `repair_233` maintenance op（dry-run/apply/plan_token/审计）；API 可直接跑 232/1 修复。
+
 ## v0.274.19 (2026-12-14)
 
 ### Changed

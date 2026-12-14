@@ -316,6 +316,7 @@ def _execute_apply(
             "applied_rows": 0,
             "already_clean": True,
             "audit_log_id": 0,
+            "audit_ids": [],
             "after": view["counts"],
             "backup_file": "",
         }
@@ -338,6 +339,8 @@ def _execute_apply(
         "applied_rows": int(result.get("applied_rows") or 0),
         "already_clean": False,
         "audit_log_id": int(result.get("audit_log_id") or 0),
+        # 一个 op 可能写多条域审计（如 repair_233 的 pending/favorite 两组）；单数 id 保留兼容
+        "audit_ids": [int(item) for item in result.get("audit_ids") or []],
         "after": after["counts"],
         "backup_file": backup_file,
     }
@@ -412,6 +415,7 @@ def apply(
             "applied_rows": result["applied_rows"],
             "already_clean": result["already_clean"],
             "audit_log_id": result["audit_log_id"],
+            "audit_ids": result["audit_ids"],
             "backup_file": result["backup_file"],
             "duration_ms": elapsed_ms,
         }
@@ -457,22 +461,17 @@ DATA_REPAIR_OP = MaintenanceOp(
 )
 register_op(DATA_REPAIR_OP)
 
-# 0.259.0 新 op：待确认「本地已有」安全子集核销。实现拆到 `pending_resolve.py`（守 G-010）；
-# 必须在本模块契约（MaintenanceOp/RISK_*）定义完成后导入并注册，否则子模块无法取到框架类。
-from .pending_resolve import build_op as _build_pending_resolve_op  # noqa: E402
+# 0.259.0 起的中风险数据库操作（pending_resolve / validity / archive / hash / 0.274.20 repair_233）。
+# 实现均拆到子模块（守 G-010）；必须在本模块契约（MaintenanceOp/RISK_*）定义完成后导入并注册，
+# 否则子模块无法取到框架类。合并导入到统一注册循环，避免逐个操作增加本文件有效行。
+# fmt: off
+from . import archive_baseline_backfill, hash_trust, pending_resolve, repair_233_op, validity_dirty_cleanup  # noqa: E402
 
-PENDING_RESOLVE_LOCAL_OP = _build_pending_resolve_op(MaintenanceOp, RISK_MEDIUM)
-register_op(PENDING_RESOLVE_LOCAL_OP)
-
-# 0.267.0 新 op：standard_validity 已知损坏模式清洗（plan/apply；动作=删除无意义脏行）。
-# 实现拆到 `validity_dirty_cleanup.py`（守 G-010）；同一框架注册，复用通用 ops 端点。
-from .validity_dirty_cleanup import build_op as _build_validity_dirty_cleanup_op  # noqa: E402
-
-register_op(_build_validity_dirty_cleanup_op(MaintenanceOp, RISK_MEDIUM))
-
-from .archive_baseline_backfill import build_op as _b  # noqa: E402
-
-register_op(_b(MaintenanceOp, RISK_MEDIUM))
+for _medium_op in (
+    archive_baseline_backfill, hash_trust, pending_resolve, repair_233_op, validity_dirty_cleanup,
+):
+    register_op(_medium_op.build_op(MaintenanceOp, RISK_MEDIUM))
+# fmt: on
 
 from .root_relocation import build_op as _root_b  # noqa: E402
 
@@ -485,10 +484,6 @@ register_op(_consistency_b(MaintenanceOp, RISK_HIGH))
 from .root_consistency_repair import build_op as _repair_b  # noqa: E402
 
 register_op(_repair_b(MaintenanceOp, RISK_HIGH))
-
-from .hash_trust import build_op as _hash_b  # noqa: E402
-
-register_op(_hash_b(MaintenanceOp, RISK_MEDIUM))
 
 
 __all__ = [
