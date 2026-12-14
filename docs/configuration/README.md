@@ -117,6 +117,19 @@ interval_days = (total_weeks * 7) / execution_count
 - 同步后写入 `last_synced` 快照用于幂等；管理入口 `POST /api/notification/menu/sync?channel=...`（admin）。
 - 详细 API 字段/错误码：`docs/reference/notification-menu-apis.md`。
 
+### 保留期配置（0.274.21，P2-25）
+
+| 字段 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `retention.quarantine_days` | int | 90 | `_quarantine` 内文件保留天数；到期审计先行移除 |
+| `retention.query_metrics_days` | int | 90 | `query_metrics.recorded_at` 保留天数；删除前导出行到隔离 JSON |
+| `retention.batch_state_days` | int | 180 | `batch_state.updated_at` 保留天数；仍被指标引用时跳过 |
+| `retention.announcement_max_gb` | float | 5.0 | 公告附件总量阈值（GB）；超过即触发体积清理 |
+| `retention.announcement_min_free_ratio` | float | 0.2 | 公告附件所在盘余量比例阈值；低于即触发体积清理 |
+
+> 公告附件不设天数；只清无引用、无失败证据的附件，最旧优先，逐条审计先行后经
+> `retire_path` 移入隔离区。`docker/scheduler.py::_cleanup_retention` 每 24 小时统一执行。
+
 ## 环境变量
 
 | 变量名 | 作用 | 必填 | 默认值 | 覆盖优先级 |
