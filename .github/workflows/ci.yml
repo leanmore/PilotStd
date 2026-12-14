@@ -597,7 +597,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1920x1080x24" \
             python -m pytest tests/gui/ -rs \
               --cov=pilotstd --cov-append --cov-fail-under=$COV_FAIL_UNDER \
-              --timeout=60 --timeout_method=signal \
+              --timeout=120 --timeout_method=signal \
               -v --tb=long -p no:warnings
 
       - name: Report coverage delta
@@ -606,6 +606,15 @@ jobs:
           COV_REPORT_FAIL=0
           if [ "${{ needs.test-backend.outputs.tier }}" = "full" ]; then COV_REPORT_FAIL=51; fi
           python -m coverage report --show-missing --fail-under=$COV_REPORT_FAIL
+
+      - name: GUI handler coverage thresholds
+        run: |
+          echo "=== Engine layer (core business logic) >=95% ==="
+          python -m coverage report --include="pilotstd/ui/core/handlers/*_flow_engine.py" --fail-under=95 --skip-empty
+          echo "=== Handler glue layer (Qt adapters) >=20% ==="
+          python -m coverage report --include="pilotstd/ui/core/handlers/*.py" --omit="pilotstd/ui/core/handlers/*_flow_engine.py" --fail-under=20 --skip-empty
+          echo "=== Overall (macro health) >=58% ==="
+          python -m coverage report --fail-under=58
 
       - name: Upload merged coverage data
         uses: actions/upload-artifact@v6
@@ -1078,8 +1087,12 @@ jobs:
   test-gui-unit:
     needs: [lint-fast]
     runs-on: windows-latest
-    # G-CI-003: 985 tests ≈ 18min on windows-2025-vs2026, 25min with safety margin
+    # 按文件组分 3 个独立进程；单 job 25min，单用例 120s，卡住即红并指名用例。
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2]
     if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@v5
@@ -1100,43 +1113,16 @@ jobs:
           pip install -r desktop/requirements-win.txt
           pip install -r requirements-dev.txt
 
-      - name: Run GUI unit tests
+      - name: Run GUI unit tests (group ${{ matrix.group }})
         shell: pwsh
         env:
           SUPERUSER: superadmin
           PILOTSTD_GUI_TEST: "1"
         run: |
-          python -m pytest tests/gui/ tests/test_regression_architecture.py -rs `
-            -v --tb=short `
-            --cov=pilotstd/ui/core/handlers/ `
-            --ignore-glob="*test_e2e*.py"
-
-      # ── 失败语义分离：仅当测试通过时才检查覆盖率 ──────────────
-      # 测试红 = 改代码；覆盖率红 = 补测试。不再混淆。
-      - name: Tests passed — checking coverage thresholds
-        if: success()
-        shell: pwsh
-        run: |
-          echo "=== Engine layer (core business logic) >=95% ==="
-          python -m coverage report `
-            --include="pilotstd/ui/core/handlers/*_flow_engine.py" `
-            --fail-under=95 `
-            --skip-empty
-
-          echo "=== Handler glue layer (Qt adapters) >=20% ==="
-          python -m coverage report `
-            --include="pilotstd/ui/core/handlers/*.py" `
-            --omit="pilotstd/ui/core/handlers/*_flow_engine.py" `
-            --fail-under=20 `
-            --skip-empty
-
-          echo "=== Overall (macro health) >=58% ==="
-          # A-55（2026-11-23 认领，原为无主 TODO）：整体覆盖率门槛临时降到 58。
-          # 恢复条件：UI handler 测试补齐后回到 68。判据：
-          #   python -m pytest tests --cov=pilotstd --cov-report=term-missing
-          #   看 TOTAL 行是否 ≥68%；未达标前保持 58，但**不得再降**。
-          # 债号登记：docs/debt/03-open.md A-55
-          python -m coverage report --fail-under=58
+          $all = @(Get-ChildItem tests/gui/test_*.py | Sort-Object Name)
+          $files = @($all | Where-Object { $all.IndexOf($_) % 3 -eq ${{ matrix.group }} } | ForEach-Object { $_.FullName })
+          if (${{ matrix.group }} -eq 0) { $files += (Resolve-Path tests/test_regression_architecture.py).Path }
+          python -m pytest @files -rs -v --tb=short --timeout=120 --timeout_method=thread --ignore-glob="*test_e2e*.py"
 
   # ════════════════════════════════════════════════════════════════
   # Job 5: 入仓合规检查

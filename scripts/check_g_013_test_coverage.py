@@ -26,7 +26,7 @@ from _gate_git import ChangeScope, ChangeSetUnavailable, content_or_exit  # noqa
 from check_g_013_bugfix_rule import (  # noqa: F401  (再导出，保持既有测试与调用方可用)
     BUGFIX_PATTERN,
     _check_bugfix_rule,
-    is_docs_only,
+    is_docs_or_version_only,
     is_test_file,
 )
 

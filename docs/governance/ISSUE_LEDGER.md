@@ -697,7 +697,8 @@ eason='file_missing' 的 232 行；
 ### 0.274.17 / 0.274.18 发版台账（2026-12-14）
 
 - **v0.274.17：无效构建**。main `1e3f1a9f` 的 test-backend 因 core.md docs 漂移失败；tag 保留，**禁止部署**。
-- **有效版本：v0.274.18**（PR #207）。修复 core.md 的 `write_audit` token；VERSION/`__version__` 已 bump。
+- **v0.274.18：无效构建**。main `510898a8` 的 repo-compliance 因 merge commit 带 `fix/` 分支名触发 G-013（版本文件不属纯文档豁免）而红；tag 保留，**禁止部署**。
+- **有效版本：v0.274.19（待发）**。G-013 改为先看 diff 纯文档/版本文件再判消息；GUI 拆 3 job + 120s 单用例超时。
 - 发版门槛：main 最新 run conclusion=success + Release 页可见 + 镜像已推；三者齐才可报“已发布”。
 
 ### 归并映射
