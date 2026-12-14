@@ -495,3 +495,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > **2026-12-14 CI**：response_model 门禁步骤固定 UTF-8 stdout。
 
 > **2026-12-14**：v0.274.17/.18 无效；0.274.19 最小发版仅版本号。
+
+> **2026-12-14**：response_model 门禁 PASS 输出 ASCII 化，修复非 UTF-8 stdout 退出 1。
