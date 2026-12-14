@@ -722,8 +722,16 @@ eason='file_missing' 的 232 行；
 - **测试证据**：P2-24 8 例 + 演练 54 passed；P1-11 16 passed；retention 相关 29 passed；
   P2-17 相关 100 passed；前端 1478 passed、TaskView 12 例、G-054 通过、build 通过；
   各提交 pre-commit 门禁通过。
-- **发版状态**：**待合并/CI/Release（未发布）**；main run success + Release 资产 + 镜像已推
-  三者齐后更新本行；部署由用户执行。
+- **发版状态**：**已发布（2026-12-14）**。main run `49289727864` conclusion=success
+  （commit `60c1f58e`）；tag `v0.274.21` → `60c1f58e`；Release
+  `https://github.com/leanmore/PilotStd/releases/tag/v0.274.21` 含资产
+  `PilotStd-v0.274.21-win64.zip`（217,204,221 字节）；镜像
+  `ghcr.io/leanmore/pilotstd:v0.274.21` digest
+  `sha256:1fb0760cf4edb86ef79c9aa3fb1bedf4c0849cacee2ea9bd1cd7f37fea0186e4`。
+  首次 main run `49284746443` 因 4 个 full-tier 旧测试期望失败（test-backend），
+  PR #215 仅改测试后同一 0.274.21 重跑成功，未新增版本号。
+- **部署状态**：**待用户执行**。目前生产 `/api/health` 仍为 `08fc9c7b`、schema `91`
+  （0.274.19）；未执行任何数据动作/生产写。
 - **部署后数据动作**：见 `docs/ops/2026-12-14-027421-deploy-and-data-actions.md`；
   执行完再回写“库根 0 / 缺件 0 / 孤儿 0 / drift 0 / 演练 ok=true / 回填分布”。
 
