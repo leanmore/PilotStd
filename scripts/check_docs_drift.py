@@ -56,6 +56,23 @@ TABLE_SUFFIXES = (
 API_TOKEN_RE = re.compile(r"(?<![\w<])/api/[A-Za-z0-9_\-{}/.]+")
 CONFIG_TOKEN_RE = re.compile(r"`([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)`")
 TABLE_TOKEN_RE = re.compile(r"`([a-z][a-z0-9_]{3,})`")
+# P2-32：点号 token 只有在**配置语境**里才按配置键判定。首段命中配置命名空间
+# （如 audit.*）不代表它是配置键——`audit.write_audit()` 是函数引用。
+# 行内语境与配置表表头分开收：表头常见“默认值”但不出现“配置”二字。
+CONFIG_LINE_MARKERS = ("配置", "config", "settings", "环境变量")
+CONFIG_TABLE_MARKERS = ("配置", "config", "settings", "默认值", "环境变量")
+
+
+def _has_config_context(text: str) -> bool:
+    """文本是否出现配置语境标记（大小写不敏感）。"""
+    lowered = str(text or "").lower()
+    return any(marker in lowered for marker in CONFIG_LINE_MARKERS)
+
+
+def _has_config_table_context(text: str) -> bool:
+    """表头是否像配置表（允许只写“默认值”而不写“配置”）。"""
+    lowered = str(text or "").lower()
+    return any(marker in lowered for marker in CONFIG_TABLE_MARKERS)
 
 # 数字声明（P2-07）：文档里写死的“事实数字”必须与代码抽取一致。
 # 每条捕获的数字顺序必须与 expected() 返回顺序一致；声明被删/改到匹配不上也算失败
@@ -209,7 +226,17 @@ def scan_docs(facts: dict) -> dict:
         if path.name.endswith(".archived.md") or path.name == "technical-debt.md":
             continue
         text = path.read_text(encoding="utf-8")
-        for idx, line in enumerate(text.splitlines(), 1):
+        lines = text.splitlines()
+        config_table = False
+        for idx, line in enumerate(lines, 1):
+            stripped = line.strip()
+            if stripped.startswith("|"):
+                # 表头下一行是 |---| 分隔行；表头含“配置/默认值”时整张表都是配置语境
+                next_line = lines[idx] if idx < len(lines) else ""
+                if re.match(r"^\s*\|[\s:|-]+\|\s*$", next_line):
+                    config_table = _has_config_table_context(line)
+            else:
+                config_table = False
             for token in API_TOKEN_RE.findall(line):
                 norm = _norm_api(token)
                 if not norm.startswith("/api/"):
@@ -228,9 +255,13 @@ def scan_docs(facts: dict) -> dict:
                 if token in i18n_keys:
                     continue
                 is_group = any(k.startswith(token + ".") for k in config_keys)
-                if token not in config_keys and not is_group:
-                    violations.append({"kind": "unknown_config", "file": rel, "line": idx,
-                                       "token": token, "reason": "配置键不存在"})
+                if token in config_keys or is_group:
+                    continue
+                # 语境闸门：不是已知配置键、又不在配置语境/配置表里 → 视为代码符号
+                if not (config_table or _has_config_context(line)):
+                    continue
+                violations.append({"kind": "unknown_config", "file": rel, "line": idx,
+                                   "token": token, "reason": "配置键不存在"})
             table_context = ("数据表" in line) or ("表 `" in line) or ("table " in line.lower())
             for token in TABLE_TOKEN_RE.findall(line):
                 if not table_context or not token.endswith(TABLE_SUFFIXES):
