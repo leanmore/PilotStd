@@ -435,6 +435,9 @@ eason='file_missing' 的 232 行；
 - **来源**：0.274.0 部署后 /api/monitor/data-reconcile/run；
 - **判定**：本批前既有，不属归档管道 v2；不在本批顺手修；
 - **触发条件**：下一次 pending 专项修复窗口；修复前需 dry-run 逐行核验，不批量改。
+- **状态：已修（0.274.20，2026-12-14 生产）**：`repair_233` 维护 op
+  dry-run 报 232/1；apply 后 `applied_rows=233`、drift=0；二次 dry-run 0/0；
+  audit_ids=[16054,16055]，备份 `pilotstd_maintenance_repair_233_20261214_180004.bak`。
 
 ### P2-16 announcement_matched_without_file=220（2026-12-09 部署对账）
 
