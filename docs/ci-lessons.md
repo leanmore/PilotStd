@@ -1082,3 +1082,9 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 - 0.274.19 的 `PilotStd-v0.274.19-win64.zip` 由 Actions artifact 手工 `gh release upload` 补挂。
 - 保持 main-only：手工 tag 的资产必须手工上传；不要让 `Upload zip to Release` 依赖 `bumped == true` 作为唯一条件。
 - 若未来加 tag 触发，必须同时处理 concurrency 防双跑 + release 幂等（已有资产则跳过）。
+
+## GUI 分片与 UTF-8（2026-12-14，0.274.20）
+
+- `test-gui-unit` 按 `tests/gui/test_*.py` 排序取模拆 3 个 matrix job，单用例 120s、job 25min。
+- `repo-compliance` job 固定 `LANG/LC_ALL=C.UTF-8` + `PYTHONIOENCODING=utf-8`，response gate 打印 `sys.stdout.encoding`。
+- 修改 `.github/workflows/ci.yml` 必须同步本文件，否则 docs_sync_check strict 会红。
