@@ -1169,3 +1169,5 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 > **PR2b retire/AST 门禁（2026-12-13）**：`scripts/check_retire_ast.py` 按 ast.Call 扫描；白名单 `scripts/retire_ast_whitelist.json` 按文件+函数+理由；PR3/PR5/PR6 后 violations=0。
 
 > **PR1 P2-29（2026-12-13）**：`scripts/ops/backfill_attachment_url.py` 默认 dry-run；`--apply` 前导出逐行 JSON，仅 UPDATE attachment_url。
+
+> **2026-12-14 CI**：`B — API response_model 全覆盖` 步骤显式 `PYTHONIOENCODING=utf-8`，避免 runner ASCII stdout 把中文 PASS 打成 UnicodeEncodeError（exit 1 无输出）。
