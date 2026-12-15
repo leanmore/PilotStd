@@ -25,6 +25,8 @@
 - 独立读取 GHCR manifest：`v0.274.22` digest 仍为
   `sha256:5355a9fa8d6921701c26a6a40a72bffe21d0ebbce365e1a6523071fb62a63580`，未产生同版本镜像覆盖。
 - 说明：此 run 是 0.274.22 发布后 **首次实测** docs-only 合并不会重建镜像/exe；结果与预期一致。
+- 0.275.2 发布后 docs-only 证据 PR #222 main run `49610140591` success，`docker`/`exe` 同样 skipped；
+  `v0.275.2` digest 保持 `sha256:65a14942…` 未变，再次验证同一闸门。
 
 ## 3. A/B 副本库真实 HTTP 验收
 
@@ -54,6 +56,18 @@
   避免按公告反扫大表；原 SQL 在 264MB 备份上实测 242s）。
 - 生产 apply 尚未执行；须在用户部署后用真实 dry-run token/备份/apply 并抽查
   `expiry_date`/`std_name`、对账 `drift_total=0`。
+
+### 4.1 单公告 apply + rollback 预演（副本库）
+
+- 目标公告：`2026年第49号`（announcement id 2820，8 行）；独立 `d1copy` 目录、静态 host_paths，
+  不使用生产库。
+- apply 前：8 行，`expiry_date=''`，名称含“废止 2026-11-30 2”。
+- `announcement_reparse` apply：返回 `applied_rows=8`、`applied_announcements=1`；apply 后同一批行
+  `expiry_date='2026-11-30'`、名称清理为“室内空气中氮氧化物卫生标准”。
+- 审计/导出：导出文件 1 个；`audit_logs` 命中 `ANNOUNCEMENT_REPARSE_EXPORT` 1 条、
+  `ANNOUNCEMENT_REPARSE` 1 条。
+- rollback：用原始 2026-12-14 21:35 备份覆盖副本库，复核 8 行 `expiry_date` 回到空串、名称回到
+  脏尾巴；副本回滚成功。此预演只验证执行路径，生产全量 apply 仍需部署后 dry-run/apply。
 
 ## 5. 部署状态与下一步
 
