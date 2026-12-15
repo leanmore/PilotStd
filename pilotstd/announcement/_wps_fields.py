@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..core.status import Status
 from ..core.std_utils import STD_CODE_TOKEN_PATTERN
 
 REPLACES_PATTERN = STD_CODE_TOKEN_PATTERN
@@ -21,8 +22,8 @@ _BARE_DATE_TAIL_RE = re.compile(r"\s+\d{4}-\d{2}-\d{2}(?:\s+\d{1,3})?\s*$")
 _MODIFIER_FIELDS = {
     "废止日期": "expiry_date",  # i18n-allow: 解析关键字
     "作废日期": "expiry_date",  # i18n-allow: 解析关键字
-    "废止": "expiry_date",  # i18n-allow: 解析关键字
-    "作废": "expiry_date",  # i18n-allow: 解析关键字
+    Status.WITHDRAWN.value: "expiry_date",
+    Status.VOIDED.value: "expiry_date",
     "发布日期": "publish_date",  # i18n-allow: 解析关键字
     "批准日期": "publish_date",  # i18n-allow: 解析关键字
     "发布": "publish_date",  # i18n-allow: 解析关键字

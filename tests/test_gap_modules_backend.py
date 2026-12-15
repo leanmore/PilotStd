@@ -181,7 +181,7 @@ def test_success_writes_rows_then_header(parse_env):
     first, second = calls[1].args[1]
     assert first[:6] == (11, "ANN-1", 1, "GB/T 1-2024", "标题", "2024-01-01")
     assert second[:6] == (11, "ANN-1", 2, "GB/T 2-2024", "", "")
-    assert (first[7], first[8], first[9], second[9]) == (None, "GB/T 0-2020", 0.9, 0.0)
+    assert (first[7], first[8], first[9], second[9]) == ("", "GB/T 0-2020", 0.9, 0.0)
     assert (first[11], first[12]) == ("attachment", "附件解析")  # meta.source 缺省 / 固定来源类型
     assert first[13] == second[13] and datetime.fromisoformat(first[13]).tzinfo is not None
     # P2-30：真实 schema 的 NOT NULL 列必须带值（source_site/pid/fetched_at）
