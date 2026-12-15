@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import stat
 import time
 from datetime import datetime
 from typing import Any, Callable
@@ -119,6 +120,12 @@ def cleanup_quarantine(
         if audit_id is None:
             result["skipped_reason"] = "audit_failed"
             break
+        # 隔离区可能保存归档时的只读文件（尤其 Windows/SMB）；删除前补写位，失败仍继续尝试
+        try:
+            mode = os.stat(item["path"]).st_mode
+            os.chmod(item["path"], mode | stat.S_IWRITE | stat.S_IREAD)
+        except OSError as exc:
+            logger.warning("隔离区到期文件清除只读属性失败: %s (%s)", item["path"], exc)  # i18n-allow: 内部运维日志
         try:
             os.unlink(item["path"])
         except OSError as exc:

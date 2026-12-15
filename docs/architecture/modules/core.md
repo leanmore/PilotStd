@@ -2041,3 +2041,5 @@ helper 与 GUI 分支 mock 集成）。
   `groups`，顶层 `would_delete`/`deleted` 为汇总；配置键见 `retention.*`。
 - 回归：`tests/test_retention_groups_027421.py`（隔离区/指标/批次/附件 dry-run、审计先行、
   审计失败不删/不移、引用与失败证据保留、阈值不触发）。
+- **0.274.22 补丁**：`cleanup_quarantine` 在 `os.unlink` 前补写位，兼容归档产生的只读文件
+  （Windows/SMB）；删除失败仍按条记 `failed` 并 warning，不伪报 deleted。新增只读文件回归。
