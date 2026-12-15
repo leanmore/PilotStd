@@ -15,6 +15,12 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-15 增量（0.274.22）**：新增 **1 个测试文件 / 9 例**——
+> `tests/test_guard_checks_027422.py`（隔离区/附件一致性/目录环比/备份年龄/缓存过期/外部终态、
+> custom raw_dir、汇总与 run_reconcile 集成）；既有增补：`test_ci_workflow_contract.py` +2（bumped 门禁与
+> version outputs）、`test_backup_restore_p224.py` +1（应用 `_schema_version` 不匹配拒绝）、
+> `test_monitor_data_reconcile.py` 断言 API 返回 `guard_checks`。
+
 > **2026-12-14 增量（0.274.21）**：新增 **9 个测试文件 / 64 例**——
 > `tests/test_backup_restore_p224.py`（6：预检/恢复/回滚/审计/令牌）、
 > `tests/test_api_backup_restore_p224.py`（2：真实路由/非 admin 403）、

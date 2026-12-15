@@ -79,6 +79,18 @@ def test_attachment_consistency_counts_missing_and_orphan(tmp_path) -> None:
         db.close()
 
 
+def test_attachment_consistency_honors_configured_raw_dir(tmp_path) -> None:
+    raw = tmp_path / "custom_attachments"
+    _touch(raw / "gb" / "only.pdf")
+    db = Database(str(tmp_path / "pilotstd.db"))
+    try:
+        result = check_attachment_consistency(db, str(tmp_path), now=NOW, raw_dir=str(raw))
+        assert result["value"]["attachment_files"] == 1
+        assert result["value"]["missing_referenced"] == 0
+    finally:
+        db.close()
+
+
 def test_directory_wow_counts_delta(tmp_path) -> None:
     root = tmp_path / "standards"
     _touch(root / "A" / "a.pdf")

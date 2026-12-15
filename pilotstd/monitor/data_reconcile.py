@@ -137,6 +137,7 @@ def load_config(cfg: Any = None) -> dict[str, Any]:
         # 归档管道 v2：孤儿扫描/外部送回需要库根与 inbox 根（只读解析，不创建目录）
         "library_root": str(cfg.get("storage.root_dir", "") or ""),
         "inbox_root": str(cfg.get("storage.inbox_dir", "") or ""),
+        "announcement_raw_dir": str(cfg.get("announcement.raw_dir", "") or ""),
     }
 
 
@@ -201,6 +202,7 @@ def run_reconcile(
             inbox_root=str(settings.get("inbox_root") or ""),
             data_dir=data_dir,
             db_path=db_path,
+            announcement_raw_dir=str(settings.get("announcement_raw_dir") or ""),
             now=now,
             previous_report=load_latest_report(db=target_db),
         )

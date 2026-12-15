@@ -139,11 +139,13 @@ def check_quarantine_growth(
     return _result("quarantine_growth", value)
 
 
-def check_attachment_consistency(db: Any, data_dir: str, now: Any = None) -> dict[str, Any]:
+def check_attachment_consistency(
+    db: Any, data_dir: str, now: Any = None, raw_dir: str = ""
+) -> dict[str, Any]:
     """附件文件与 announcements.attachment_url 的现存/缺失/孤儿数。"""
     # .html 是公告正文，不算附件；.bin 保留在白名单外但纳入"非 HTML 附件"总数
-    raw_dir = os.path.join(data_dir, "announcements")
-    if not data_dir or not os.path.isdir(raw_dir):
+    raw_path = raw_dir or (os.path.join(data_dir, "announcements") if data_dir else "")
+    if not raw_path or not os.path.isdir(raw_path):
         return _result(
             "attachment_consistency",
             {
@@ -173,7 +175,7 @@ def check_attachment_consistency(db: Any, data_dir: str, now: Any = None) -> dic
     all_files: list[str] = []
     html_files = 0
     # 一次遍历同时得到总文件/HTML/附件集合；只读，不打开文件内容
-    for dirpath, _dirnames, filenames in os.walk(raw_dir):
+    for dirpath, _dirnames, filenames in os.walk(raw_path):
         for name in filenames:
             path = os.path.abspath(os.path.join(dirpath, name))
             all_files.append(path)
@@ -188,7 +190,7 @@ def check_attachment_consistency(db: Any, data_dir: str, now: Any = None) -> dic
         url = str(row.get("attachment_url") or "").strip().replace("\\", "/")
         if not url:
             continue
-        target = url if os.path.isabs(url) else os.path.join(raw_dir, url)
+        target = url if os.path.isabs(url) else os.path.join(raw_path, url)
         target_abs = os.path.abspath(target)
         key = os.path.normcase(target_abs)
         referenced.add(key)
@@ -353,6 +355,7 @@ def collect_guard_checks(
     inbox_root: str,
     data_dir: str,
     db_path: str,
+    announcement_raw_dir: str = "",
     now: Any = None,
     previous_report: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
@@ -361,7 +364,7 @@ def collect_guard_checks(
     results: list[dict[str, Any]] = []
     checks = (
         lambda: check_quarantine_growth(library_root, now, previous_report),
-        lambda: check_attachment_consistency(db, data_dir, now),
+        lambda: check_attachment_consistency(db, data_dir, now, announcement_raw_dir),
         lambda: check_directory_wow(library_root, now, previous_report),
         lambda: check_backup_age(db_path, now),
         lambda: check_cache_expiry(db, now),
