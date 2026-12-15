@@ -823,6 +823,28 @@ eason='file_missing' 的 232 行；
 - **六维盘点计划**：`docs/plans/2026-12-15-next-audit-plan.md`（用户已批准，按
   安全+并发先做、每维停审的调整执行）。
 
+### 0.275.x 发版台账（2026-12-16）
+
+- **代码范围**：A 设置归属（`scope`/`consumer`、Web 隐藏客户端项、死项清理、`use_announcement_match`
+  进 Web、服务端本地公告缓存优先）；B 聚合搜索并入本地公告缓存+公告字段+收藏/下载动作；
+  C WPS 废止日期/名称清理与写库层；D1 `announcement_reparse` 受控 op；D2 删除 `.jwt_secret`
+  落盘复用。后续 0.275.2 修复 API 批量查询路径未接本地缓存、聚合公告字段被外部结果覆盖。
+- **测试证据**：后端受影响 327 项 + 修复用例通过；Web `vitest` 1482 项；CI main 全绿；
+  G-010/G-012/G-047/G-050/G-031/G-013 等本地门禁通过。副本库真实 HTTP 验收与 D1 dry-run 见
+  `docs/records/2026-12-16-027502-release-evidence.md`。
+- **发版状态**：0.275.0 因 main `test-backend` 失败**未发布**；0.275.1 发布（main run
+  `49586289555` success，资产 `PilotStd-v0.275.1-win64.zip`）；0.275.2 为当前发布
+  （main run `49599546041` attempt 2 success，tag `v0.275.2`，资产
+  `PilotStd-v0.275.2-win64.zip`，镜像 `sha256:65a14942…`）。0.275.0 的 VERSION 已进 main
+  但无 tag/Release。
+- **docs-only 验证**：PR #218 main run `49566244082` success，`docker`/`exe` skipped，
+  `v0.274.22` digest `sha256:5355a9fa…` 未变。
+- **部署状态**：生产仍为 0.274.22（`/api/health` version `d3db3e8f…`，schema 91，2026-12-16 01:50）；
+  **待用户部署 0.275.2**。D1 生产 dry-run/apply 未执行，待部署后窗口。
+- **副本库验收**：本地 0.275.2 副本 HTTP 设置/查询/聚合/收藏路径通过；外部不可达时聚合保留
+  `公告缓存` 结果；D1 副本 dry-run 计划 183 条公告行/2410 行/哈希 `41e4a662…`/耗时 0.86s。
+- **六维盘点计划**：`docs/plans/2026-12-15-next-audit-plan.md`；尚未开始，按安全+并发先做、每维停审。
+
 ### 归并映射
 
 | 真缺口 | 台账号 |
