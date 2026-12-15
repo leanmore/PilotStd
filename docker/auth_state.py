@@ -13,7 +13,6 @@ import os
 import secrets
 import threading
 from collections import defaultdict
-from pathlib import Path
 
 from pilotstd.i18n import t
 
@@ -21,34 +20,17 @@ logger = logging.getLogger(__name__)
 
 
 def _load_or_create_secret() -> str:
-    """取 JWT 密钥：环境变量 > 落盘文件 > 新生成并落盘。
+    """取 JWT 密钥：环境变量 > 本进程随机密钥。
 
-    原实现未设环境变量时每次进程启动随机（容器重启即全员掉线）；决策 #6 由"固定/随机二选一"
-    改为落盘复用（`DATA_DIR/.jwt_secret`，权限 600），两头问题一并消除。
-    落盘失败降级为进程内随机（只告警，不阻断启动）。
+    会话不跨重启是设计，不是 bug：不把会话密钥落盘，避免密钥文件扩大会话寿命；
+    需要跨重启会话的部署显式设置 `JWT_SECRET`（可选的跨重启路径）。
     """
     env_secret = os.environ.get("JWT_SECRET")
     if env_secret:
         return env_secret
 
-    data_dir = os.environ.get("DATA_DIR", os.path.join(os.path.dirname(__file__), "..", "..", "data"))
-    secret_file = Path(data_dir) / ".jwt_secret"
-    try:
-        if secret_file.exists():
-            saved = secret_file.read_text(encoding="utf-8").strip()
-            if saved:
-                return saved
-    except OSError:
-        logger.warning(t("auth.log.secret_read_failed"), exc_info=True)
-
     generated = secrets.token_urlsafe(32)
-    try:
-        secret_file.parent.mkdir(parents=True, exist_ok=True)
-        secret_file.write_text(generated, encoding="utf-8")
-        os.chmod(secret_file, 0o600)
-        logger.info(t("auth.log.secret_generated").format(path=secret_file))
-    except OSError:
-        logger.warning(t("auth.log.secret_persist_failed"), exc_info=True)
+    logger.info(t("auth.log.secret_ephemeral"))
     return generated
 
 
@@ -122,5 +104,4 @@ def verify_api_key(token: str) -> dict | None:
         (key_hash,),
     )
     return {"key_id": row["key_id"]}
-
 

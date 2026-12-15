@@ -146,7 +146,6 @@ const activeTab = ref((route.query.tab as string) || 'storage')
 
 const TAB_LABEL_MAP: Record<string, string> = {
   storage: t('settings.tabs.storage'),
-  network: t('settings.tabs.network'),
   query: t('settings.tabs.query'),
   scan: t('settings.tabs.scan'),
   tasks: t('settings.tabs.tasks'),
@@ -212,7 +211,6 @@ provide('settingsCanWrite', currentTabCanWrite)
   // 非 Schema Tab → 各自独立组件
   const tabComponentMap: Record<string, any> = {
     storage: SettingsTabSchema,
-    network: SettingsTabSchema,
     query: SettingsTabSchema,
     scan: SettingsTabSchema,
     tasks: SettingsTabSchedule,

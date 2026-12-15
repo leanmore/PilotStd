@@ -86,25 +86,10 @@ def _scan_frontend_keys() -> set[str]:
 
 
 def _scan_schema_keys() -> set[str]:
-    """从 settings_schema.py 的 SCHEMA 列表中提取所有注册键名。"""
-    import ast
+    """从 Web schema 取出当前注册键（client 专属项不进入 Web 表单）。"""
+    from pilotstd.core.config.settings_schema import get_schema
 
-    schema_path = os.path.join(ROOT, "pilotstd", "core", "config", "settings_schema.py")
-    if not os.path.isfile(schema_path):
-        return set()
-
-    with open(schema_path, encoding="utf-8") as f:
-        source = f.read()
-    tree = ast.parse(source)
-
-    keys: set[str] = set()
-    for node in ast.walk(tree):
-        # 查找 SettingDef(key="...", ...) 调用
-        if isinstance(node, ast.Call):
-            for kw in getattr(node, "keywords", []):
-                if kw.arg == "key" and isinstance(kw.value, ast.Constant):
-                    keys.add(kw.value.value)  # type: ignore[arg-type]
-    return keys
+    return {item["key"] for item in get_schema()}
 
 
 # ── 后端扫描：解析 settings.py 的 GET 函数返回结构，提取叶节点路径 ──

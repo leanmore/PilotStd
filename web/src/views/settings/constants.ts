@@ -4,7 +4,6 @@
  */
 export const SETTINGS_TAB_KEYS = [
   'storage',
-  'network',
   'query',
   'scan',
   'tasks',

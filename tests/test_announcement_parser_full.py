@@ -483,22 +483,27 @@ class TestParseEntryFields(unittest.TestCase):
     """_parse_entry_fields 测试。"""
 
     def test_extracts_name_and_publish_date(self):
-        name, replaces, date, impl_date = _parse_entry_fields("标准化导则 第1部分 2020-03-31")
+        name, replaces, date, impl_date, expiry = _parse_entry_fields("标准化导则 第1部分 2020-03-31")
         self.assertIn("标准化导则", name)
         self.assertEqual(date, "2020-03-31")
         # 只有一个日期时，实施日期应为空
         self.assertEqual(impl_date, "")
+        self.assertEqual(expiry, "")
 
     def test_extracts_replaces_code(self):
-        name, replaces, date, impl_date = _parse_entry_fields("工作导则 第1部分 GB/T 1.1-2009 2020-03-31")
+        name, replaces, date, impl_date, expiry = _parse_entry_fields(
+            "工作导则 第1部分 GB/T 1.1-2009 2020-03-31"
+        )
         self.assertIn("工作导则", name)
         self.assertEqual(replaces, "GB/T 1.1-2009")
         self.assertEqual(date, "2020-03-31")
+        self.assertEqual(expiry, "")
 
     def test_no_date(self):
-        name, replaces, date, impl_date = _parse_entry_fields("只有名称没有日期")
+        name, replaces, date, impl_date, expiry = _parse_entry_fields("只有名称没有日期")
         self.assertEqual(date, "")
         self.assertEqual(impl_date, "")
+        self.assertEqual(expiry, "")
         self.assertIn("只有名称", name)
 
 

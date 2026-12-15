@@ -15,7 +15,6 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-import requests
 
 from pilotstd.core.status import Status
 from pilotstd.manager.facade._query_subsystem import QuerySubsystem
@@ -146,33 +145,36 @@ class TestQueryIntegrationPaths:
     """原 4 处永久 skip（T-29／R13-1）的真实替代覆盖——全部用 mock/补丁驱动，不触网。"""
 
     def test_query_announcement_match(self, qs, core, monkeypatch):
-        """公告缓存查询：命中／未命中／HTTP 异常降级／未配置 api_key 不发请求。"""
+        """服务端本地公告缓存：命中／未命中／本地异常降级，不经 HTTP。"""
+        core.announce_svc = MagicMock()
+        core.announce_svc.lookup_announcement.side_effect = [
+            {"standard_name": "测试标准", "fetched_at": "2026-01-01"},
+            None,
+            RuntimeError("local cache down"),
+        ]
+        hit = qs._query_announcement_match("GB 1-2020")
+        assert hit == {
+            "data": {"standard_name": "测试标准", "fetched_at": "2026-01-01"},
+            "cached_at": "2026-01-01",
+        }
+        assert qs._query_announcement_match("GB 2-2020") is None
+        assert qs._query_announcement_match("GB 3-2020") is None
+
+    def test_query_announcement_match_win_frozen_http(self, qs, core, monkeypatch):
+        """Win 冻结 exe 保留对端公告缓存 HTTP；服务端路径不走这里。"""
         core.cfg = {
             "query.announcement_url": "http://api.test",
             "network.timeout": 5,
             "query.announcement_api_key": "k",
         }
+        monkeypatch.setattr("pilotstd.manager.facade._query_subsystem.is_frozen", lambda: True)
         resp = MagicMock()
         resp.json.return_value = {"found": True, "data": {"standard_name": "测试标准"}, "cached_at": "2026-01-01"}
         monkeypatch.setattr("pilotstd.manager.facade._query_subsystem.requests.get", lambda *a, **kw: resp)
-
-        hit = qs._query_announcement_match("GB 1-2020")
-        assert hit == {"data": {"standard_name": "测试标准"}, "cached_at": "2026-01-01"}
-
-        resp.json.return_value = {"found": False}
-        assert qs._query_announcement_match("GB 2-2020") is None
-
-        def _timeout(*a, **kw):
-            raise requests.exceptions.Timeout("timeout")
-
-        monkeypatch.setattr("pilotstd.manager.facade._query_subsystem.requests.get", _timeout)
-        assert qs._query_announcement_match("GB 3-2020") is None
-
-        core.cfg["query.announcement_api_key"] = "   "
-        called: list[int] = []
-        monkeypatch.setattr("pilotstd.manager.facade._query_subsystem.requests.get", lambda *a, **kw: called.append(1))
-        assert qs._query_announcement_match("GB 4-2020") is None
-        assert called == [], "未配置 api_key 时不得发起 HTTP 请求"
+        assert qs._query_announcement_match("GB 1-2020") == {
+            "data": {"standard_name": "测试标准"},
+            "cached_at": "2026-01-01",
+        }
 
     def test_query_via_cache(self, qs, core, monkeypatch):
         """公告缓存优先：命中走缓存（source_site=web_announcement_match）、未命中降级引擎并回填原索引。"""

@@ -17,6 +17,20 @@ from pilotstd.core.time_utils import iso_now
 
 logger = logging.getLogger(__name__)
 
+_ANNOUNCEMENT_SELECT = (
+    "SELECT r.id AS record_id, r.standard_number, r.std_name, r.fetched_at, r.source_site, "
+    "r.announcement_id, r.status, r.superseded_by, r.expiry_date, r.implement_date, "
+    "COALESCE(a.announce_no, r.announce_no) AS announcement_no, "
+    "COALESCE(a.publish_date, r.publish_date, '') AS publish_date, "
+    "COALESCE(a.title, '') AS announcement_title "
+    "FROM announcement_record r LEFT JOIN announcements a ON a.id = ("
+    "SELECT a2.id FROM announcements a2 WHERE a2.source_site=r.source_site "
+    "AND TRIM(a2.announce_no)=TRIM(r.announce_no) ORDER BY a2.id DESC LIMIT 1) "
+)
+_ANNOUNCEMENT_ORDER = (
+    "ORDER BY publish_date DESC, r.fetched_at DESC, r.id DESC"
+)
+
 
 class AnnounceService:
     """公告检查服务 — 委托至公告子系统。"""
@@ -393,19 +407,54 @@ class AnnounceService:
         """按标准号精确匹配查询公告缓存。"""
         db = self._get_db()
         rows = db.fetchall(
-            "SELECT standard_number, source_site, std_name, fetched_at "
-            "FROM announcement_record WHERE standard_number = ? "
-            "ORDER BY fetched_at DESC LIMIT 1",
-            (number,),
+            _ANNOUNCEMENT_SELECT + "WHERE r.standard_number = ? " + _ANNOUNCEMENT_ORDER + " LIMIT 1",
+            (str(number or "").strip(),),
         )
         if not rows:
             return None
-        r = rows[0]
+        return self._announcement_payload(rows[0])
+
+    def search_announcements(self, query: str, limit: int = 50) -> list[dict[str, Any]]:
+        """按标准号/名称/公告号/标题搜索本地公告缓存，供聚合搜索并入。"""
+        q = str(query or "").strip()
+        if not q:
+            return []
+        like = f"%{q}%"
+        db = self._get_db()
+        rows = db.fetchall(
+            _ANNOUNCEMENT_SELECT
+            + "WHERE r.standard_number LIKE ? OR r.std_name LIKE ? "
+            "OR r.announce_no LIKE ? OR a.title LIKE ? "
+            + _ANNOUNCEMENT_ORDER
+            + " LIMIT ?",
+            (like, like, like, like, max(1, min(int(limit), 200))),
+        )
+        return [self._announcement_payload(row) for row in rows]
+
+    @staticmethod
+    def _announcement_payload(row: Any) -> dict[str, Any]:
+        """统一公告缓存返回字段；供查询优先与聚合搜索共用同一口径。"""
+        std_name = str(row["std_name"] or "")
+        expiry = str(row["expiry_date"] or "")
+        title = str(row["announcement_title"] or "")
+        implement = str(row["implement_date"] or "")
         return {
-            "standard_number": r["standard_number"],
-            "source_site": r["source_site"],
-            "std_name": r["std_name"],
-            "fetched_at": r["fetched_at"],
+            "record_id": int(row["record_id"]),
+            "announcement_record_id": int(row["record_id"]),
+            "standard_number": str(row["standard_number"] or ""),
+            "standard_name": std_name,
+            "std_name": std_name,
+            "announcement_no": str(row["announcement_no"] or ""),
+            "publish_date": str(row["publish_date"] or ""),
+            "abolition_date": expiry,
+            "expiry_date": expiry,
+            "implement_date": implement,
+            "implementation_date": implement,
+            "source_site": str(row["source_site"] or ""),
+            "fetched_at": str(row["fetched_at"] or ""),
+            "announcement_title": title,
+            "announcement_id": row["announcement_id"],
+            "superseded_by": str(row["superseded_by"] or ""),
         }
 
     def _get_db(self) -> Any:

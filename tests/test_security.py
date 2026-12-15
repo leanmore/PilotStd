@@ -224,8 +224,9 @@ class TestJWTSecretAutoGen:
 
         saved_secret = os.environ.pop("JWT_SECRET", None)
         try:
-            if "docker.auth" in sys.modules:
-                del sys.modules["docker.auth"]
+            for module_name in ("docker.auth", "docker.auth_state"):
+                if module_name in sys.modules:
+                    del sys.modules[module_name]
             mod = importlib.import_module("docker.auth")
             assert mod.SECRET, "SECRET 不应为空"
             # token_urlsafe(32) 约 43 字符
@@ -233,8 +234,28 @@ class TestJWTSecretAutoGen:
         finally:
             if saved_secret:
                 os.environ["JWT_SECRET"] = saved_secret
-            if "docker.auth" in sys.modules:
-                del sys.modules["docker.auth"]
+            for module_name in ("docker.auth", "docker.auth_state"):
+                if module_name in sys.modules:
+                    del sys.modules[module_name]
+
+    def test_missing_secret_is_ephemeral_and_not_persisted(self, monkeypatch, tmp_path):
+        """会话不跨重启是设计：未设环境变量不生成 .jwt_secret 落盘文件。"""
+        from docker.auth_state import _load_or_create_secret
+
+        monkeypatch.delenv("JWT_SECRET", raising=False)
+        monkeypatch.setenv("DATA_DIR", str(tmp_path))
+        first = _load_or_create_secret()
+        second = _load_or_create_secret()
+        assert len(first) >= 32 and len(second) >= 32
+        assert first != second
+        assert not (tmp_path / ".jwt_secret").exists()
+
+    def test_env_secret_is_optional_cross_restart_path(self, monkeypatch):
+        """显式 JWT_SECRET 是唯一跨重启路径。"""
+        from docker.auth_state import _load_or_create_secret
+
+        monkeypatch.setenv("JWT_SECRET", "explicit-cross-restart-secret")
+        assert _load_or_create_secret() == "explicit-cross-restart-secret"
 
 
 class TestSecureCookie:

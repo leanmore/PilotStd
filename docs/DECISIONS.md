@@ -149,6 +149,12 @@
 
 | D-60 | 通知"内容颗粒度"治理（2026-11-29）：批级汇总 / 公告双发 / 空扫描 / 链式告警 | **在发送源头按批收敛，不新造聚合器**：①`archive_complete`/`standard_first_registered` 一次归档/一批只发 1 条（批量下载链 `notify=False` 抑制逐条、由运行汇总 `batch_download_complete` 承载；单事件场景照发）；②`announce_fetch_summary`=逐站计数、`announcement_fetch_complete`=只发新增/异常（无新增无失败不发）；③`notification.suppress_nochange` **默认翻为 True**（`scan_empty`/0 新增检查默认抑制，抑制时写 info 日志留痕；**部分取代 D-38**）；④`notification_delivery_failed` 按「渠道+错误类型」1 小时窗口聚合并带失败计数，新增 `notification_delivery_recovered` 恢复通知（一次告警配一条） | **否决"只靠 aggregate_buffer 窗口兜底"**——聚合窗口默认 5 秒，跨多分钟的批量运行仍会拆成 N 条，治不了"一标准一条"；**否决"新造一套批汇总事件"**——既有 `batch_download_complete`/`archive_complete` 语义已对，只需在源头按批调用；**否决"删事件合并"**（D-02：会破坏 e2e `trigger_file` 契约），只做分工与抑制 | `docs/ops/2026-11-29-notification-granularity-audit.md`（PR #76）+ 本批测试 `tests/test_notification_granularity.py`；对话决策 2026-11-29 |
 
+## 四、会话密钥（2026-12-15）
+
+| ID | 事项 | 裁决 | 理由 / 否决方案 | 来源 |
+|---|---|---|---|---|
+| D-61 | Web 重启后是否保持登录会话 | **会话不跨重启是设计，不是 bug**：不落盘 `.jwt_secret`；未设置 `JWT_SECRET` 时每进程生成随机密钥；需要跨重启会话的部署显式设置 `JWT_SECRET` 环境变量 | 旧落盘复用（`DATA_DIR/.jwt_secret`）把密钥文件变成跨重启的会话延长器；改为显式环境变量才跨重启，安全默认；否决“继续落盘复用” | 2026-12-15 用户决定；`docker/auth_state.py` / `docker/entrypoint.sh` |
+
 ## 附录 A：已失效决策（保留编号，不占"有效决策"名额）
 
 | ID | 事项 | 原裁决 | 现状 |

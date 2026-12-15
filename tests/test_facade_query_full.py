@@ -42,6 +42,8 @@ class TestQueryHandler(unittest.TestCase):
         # 构造 ManagerCore mock
         self.core = MagicMock()
         self.core.cfg = MagicMock()
+        self.core.announce_svc = MagicMock()
+        self.core.announce_svc.lookup_announcement.return_value = None
         self.core.cfg.get = MagicMock(side_effect=lambda key, default=None: {
             "query.announcement_api_key": "test-key",
         }.get(key, default or ""))
@@ -117,8 +119,9 @@ class TestQueryHandler(unittest.TestCase):
 
     # ── _query_announcement_match ──
 
+    @patch("pilotstd.manager.facade._query_subsystem.is_frozen", return_value=True)
     @patch("pilotstd.manager.facade._query_subsystem.requests.get")
-    def test_announcement_match_disabled_no_api_key(self, mock_get):
+    def test_announcement_match_disabled_no_api_key(self, mock_get, _mock_frozen):
         self.core.cfg.get.side_effect = lambda key, default=None: {
             "query.announcement_url": "http://localhost:9028",
             "network.timeout": 30,
@@ -128,8 +131,9 @@ class TestQueryHandler(unittest.TestCase):
         self.assertIsNone(result)
         mock_get.assert_not_called()
 
+    @patch("pilotstd.manager.facade._query_subsystem.is_frozen", return_value=True)
     @patch("pilotstd.manager.facade._query_subsystem.requests.get")
-    def test_announcement_match_found(self, mock_get):
+    def test_announcement_match_found(self, mock_get, _mock_frozen):
         self.core.cfg.get.side_effect = lambda key, default=None: {
             "query.announcement_url": "http://localhost:9028",
             "network.timeout": 30,
@@ -144,8 +148,9 @@ class TestQueryHandler(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertTrue(result["data"]["standard_name"] == "测试")
 
+    @patch("pilotstd.manager.facade._query_subsystem.is_frozen", return_value=True)
     @patch("pilotstd.manager.facade._query_subsystem.requests.get")
-    def test_announcement_match_not_found(self, mock_get):
+    def test_announcement_match_not_found(self, mock_get, _mock_frozen):
         self.core.cfg.get.side_effect = lambda key, default=None: {
             "query.announcement_url": "http://localhost:9028",
             "network.timeout": 30,
@@ -159,8 +164,9 @@ class TestQueryHandler(unittest.TestCase):
         result = self.handler._query_announcement_match("GB/T 1-2020")
         self.assertIsNone(result)
 
+    @patch("pilotstd.manager.facade._query_subsystem.is_frozen", return_value=True)
     @patch("pilotstd.manager.facade._query_subsystem.requests.get")
-    def test_announcement_match_timeout(self, mock_get):
+    def test_announcement_match_timeout(self, mock_get, _mock_frozen):
         import requests as rq
 
         self.core.cfg.get.side_effect = lambda key, default=None: {
@@ -172,8 +178,9 @@ class TestQueryHandler(unittest.TestCase):
         result = self.handler._query_announcement_match("GB/T 1-2020")
         self.assertIsNone(result)
 
+    @patch("pilotstd.manager.facade._query_subsystem.is_frozen", return_value=True)
     @patch("pilotstd.manager.facade._query_subsystem.requests.get")
-    def test_announcement_match_connection_error(self, mock_get):
+    def test_announcement_match_connection_error(self, mock_get, _mock_frozen):
         import requests as rq
 
         self.core.cfg.get.side_effect = lambda key, default=None: {
@@ -184,6 +191,24 @@ class TestQueryHandler(unittest.TestCase):
         mock_get.side_effect = rq.exceptions.ConnectionError("refused")
         result = self.handler._query_announcement_match("GB/T 1-2020")
         self.assertIsNone(result)
+
+    @patch("pilotstd.manager.facade._query_subsystem.requests.get")
+    def test_announcement_match_local_does_not_use_http(self, mock_get):
+        self.core.announce_svc.lookup_announcement.return_value = {
+            "standard_name": "本地测试",
+            "fetched_at": "2026-01-01",
+        }
+        result = self.handler._query_announcement_match("GB/T 1-2020")
+        self.assertEqual(result["data"]["standard_name"], "本地测试")
+        self.assertEqual(result["cached_at"], "2026-01-01")
+        self.core.announce_svc.lookup_announcement.assert_called_once_with("GB/T 1-2020")
+        mock_get.assert_not_called()
+
+    def test_announcement_match_local_miss_and_error(self):
+        self.core.announce_svc.lookup_announcement.return_value = None
+        self.assertIsNone(self.handler._query_announcement_match("GB/T 1-2020"))
+        self.core.announce_svc.lookup_announcement.side_effect = RuntimeError("db down")
+        self.assertIsNone(self.handler._query_announcement_match("GB/T 2-2020"))
 
     # ── _query_via_engine ──
 

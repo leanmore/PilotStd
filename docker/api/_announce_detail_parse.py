@@ -201,7 +201,7 @@ def _write_parsed_records(
             item.get("std_name", ""),
             item.get("publish_date", ""),
             item.get("implementation_date", ""),
-            None,
+            item.get("expiry_date", ""),
             item.get("replaces_code", ""),
             float(item.get("confidence", 0.0)),
             item.get("raw_text", ""),

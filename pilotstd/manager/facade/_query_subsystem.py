@@ -18,6 +18,7 @@ from typing import Any, Callable, cast
 import requests
 
 from pilotstd.core import status as status_dict
+from pilotstd.core.frozen import is_frozen
 from pilotstd.core.status import Status
 
 from ...core.notification.batch import ensure_batch_key
@@ -62,7 +63,10 @@ class QuerySubsystem:
     # ══════════════════════════════════════════════════════════ 分隔
 
     def _query_announcement_match(self, standard_number: str) -> dict[str, Any] | None:
-        """向 Web 端公告缓存服务查询单个标准号。"""
+        """查公告缓存：服务端直接读本地库；Win 冻结 exe 保留对端 HTTP 通道。"""
+        if not is_frozen():
+            return self._query_announcement_match_local(standard_number)
+        # Windows 端复用群晖已抓取缓存：显式保留 query.announcement_url/api_key 的 HTTP 路径
         base_url = self._core.cfg.get("query.announcement_url", "http://localhost:9028")
         timeout = self._core.cfg.get("network.timeout", 30)
         api_key = self._core.cfg.get("query.announcement_api_key", "")
@@ -89,6 +93,24 @@ class QuerySubsystem:
             return {"data": body["data"], "cached_at": body.get("cached_at", "")}
         logger.info("公告缓存查询：%s → 未命中", standard_number)
         return None
+
+    def _query_announcement_match_local(self, standard_number: str) -> dict[str, Any] | None:
+        """服务端本地公告查询：不 HTTP 调自己，不需要 query.announcement_url/api_key。"""
+        svc = getattr(self._core, "announce_svc", None) or getattr(self._core, "_announce_svc", None)
+        if svc is None:
+            return None
+        try:
+            row = svc.lookup_announcement(standard_number)
+        except Exception as exc:  # noqa: BLE001 - 本地缓存失败只降级到实时查询
+            logger.warning("公告缓存本地查询失败: %s → %s", standard_number, exc)  # i18n-allow: 内部运维日志
+            return None
+        if not row:
+            logger.info("公告缓存查询：%s → 未命中（本地）", standard_number)  # i18n-allow: 内部运维日志
+            return None
+        if not isinstance(row, dict):
+            return None
+        logger.info("公告缓存查询：%s → 命中（本地）", standard_number)  # i18n-allow: 内部运维日志
+        return {"data": row, "cached_at": row.get("fetched_at", "")}
 
     @staticmethod
     def _build_result_from_cache(standard_number: str, cache_data: dict[str, Any]) -> QueryResult:

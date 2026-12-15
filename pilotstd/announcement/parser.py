@@ -20,6 +20,7 @@ from ._attachment_parser import (  # noqa: F401 — 重导出
     parse_attachment_text,
     parse_wps_text,
 )
+from ._wps_fields import clean_wps_name, parse_entry_fields
 
 logger = logging.getLogger(__name__)
 
@@ -172,37 +173,9 @@ def parse_html_table(html: str) -> list[dict[str, Any]]:
     return []
 
 
-def _clean_wps_name(name: str) -> str:
-    """清理 WPS 提取文本中的二进制垃圾和非表头残留。"""
-    # 页脚标记（安全网：___遗漏的在这里补刀）
-    name = re.sub(r"\s*—+\s*PAGE\s*\n?\s*MERGEFORMAT\s*\d*\s*—*\s*", " ", name, flags=re.IGNORECASE)
-    name = re.sub(r"PAGE\s*\d+\s*OF\s*\d+", " ", name, flags=re.IGNORECASE)
-    # 去除不可打印字符和控制字符（保留中英文、数字、常见标点）
-    name = re.sub(
-        r"[^一-鿿　-〿＀-￯"
-        r"a-zA-Z0-9\s\-—/\.\(\)（）\d]",
-        "",
-        name,
-    )
-    # 去除表格表头关键词残留
-    for kw in [
-        "国家标准",
-        "行业标准",
-        "地方标准",
-        "指导性技术文件",
-        "标准化指导性技术文件编号",
-        "标准化指导性技术文件名称",
-        "标准编号",
-        "标准名称",
-        "代替标准号",
-        "实施日期",
-        "发布日期",
-        "复审结论",
-        "标准废止日期",
-        "代替文件号",
-    ]:
-        name = name.replace(kw, "")
-    return name.strip()
+def _clean_wps_name(name: str, *, keep_dates: bool = False) -> str:
+    """清理 WPS 提取文本；默认去除日期尾巴，拆条时用 keep_dates=True 保留日期。"""
+    return clean_wps_name(name, keep_dates=keep_dates)
 
 
 def _find_field_text(text: str, matches: list[re.Match[str]], i: int, skip_indices: set[int]) -> tuple[str, str, int]:
@@ -228,25 +201,9 @@ def _find_field_text(text: str, matches: list[re.Match[str]], i: int, skip_indic
     return field_text, replaces_code, next_idx
 
 
-def _parse_entry_fields(field_text: str) -> tuple[str, str, str, str]:
-    """从字段文本中提取标准名称、代替号、发布日期、实施日期。
-    返回 (std_name, replaces_code, publish_date, implementation_date)。"""
-    replaces_code = ""
-    std_name = _clean_wps_name(field_text)
-
-    replaces_match = REPLACES_PATTERN.search(field_text)
-    if replaces_match:
-        rep_start = replaces_match.start()
-        std_name = _clean_wps_name(field_text[:rep_start])
-        replaces_code = replaces_match.group(0)
-        field_text = field_text[replaces_match.end() :]
-
-    dates = re.findall(r"(\d{4}-\d{2}-\d{2})", field_text)
-    publish_date = dates[0] if dates else ""
-    # 附件文本中日期按序排列：发布日期在前，实施日期在后
-    implementation_date = dates[1] if len(dates) >= 2 else ""
-
-    return std_name, replaces_code, publish_date, implementation_date
+def _parse_entry_fields(field_text: str) -> tuple[str, str, str, str, str]:
+    """返回 (std_name, replaces_code, publish_date, implementation_date, expiry_date)。"""
+    return parse_entry_fields(field_text)
 
 
 # 国家标准样品编号：04-2809-F01-2025 / GSB 03-4369-2025。
@@ -331,7 +288,8 @@ def parse_text_table(text: str) -> list[dict[str, Any]]:
       - 二进制垃圾前缀（WPS 格式头） → 正则扫描跳过非标准号内容
 
     Returns:
-        [{std_code, std_name, replaces_code, publish_date}, ...]
+        [{std_code, std_name, replaces_code, publish_date, implementation_date, expiry_date,
+          language}, ...]
     """
     results: list[dict[str, Any]] = []
     normalized = _normalize_code_text(text)
@@ -353,7 +311,9 @@ def parse_text_table(text: str) -> list[dict[str, Any]]:
         if not replaces_code_adjacent:
             replaces_code_adjacent = ""  # _find_field_text may return ""
 
-        std_name, replaces_code, publish_date, implementation_date = _parse_entry_fields(field_text)
+        std_name, replaces_code, publish_date, implementation_date, expiry_date = _parse_entry_fields(
+            field_text
+        )
         language = _extract_language(std_name)
         if language:
             for hint in _LANGUAGE_HINTS:
@@ -376,6 +336,7 @@ def parse_text_table(text: str) -> list[dict[str, Any]]:
                 "replaces_code": replaces_code,
                 "publish_date": publish_date,
                 "implementation_date": implementation_date,
+                "expiry_date": expiry_date,
                 "language": language,
             }
         )
@@ -575,5 +536,3 @@ def parse_announcement_detail(
     title = meta.get("title", "") or ""
     logger.warning("公告详情页未能解析出标准列表: %s", title[:80])  # i18n-allow: 既有日志文案，保持中文排查可读
     return [], meta
-
-
