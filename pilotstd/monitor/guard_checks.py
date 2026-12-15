@@ -329,8 +329,8 @@ def check_external_terminal(db: Any, inbox_root: str, now: Any = None) -> dict[s
     # 索引泄漏用 LIKE 粗筛（路径大小写/分隔符由后端归一，不作为漂移样本）
     try:
         for sql in (
-            "SELECT COUNT(*) AS c FROM file_index WHERE file_path LIKE '%_external%'",
-            "SELECT COUNT(*) AS c FROM doc_index WHERE path LIKE '%_external%'",
+            "SELECT COUNT(*) AS c FROM file_index WHERE instr(file_path, '_external') > 0",
+            "SELECT COUNT(*) AS c FROM doc_index WHERE instr(path, '_external') > 0",
         ):
             row = db.fetchone(sql)
             registered += int(row["c"]) if row else 0

@@ -167,6 +167,23 @@ def test_external_terminal_reports_files_and_index_leak(tmp_path) -> None:
         db.close()
 
 
+def test_external_terminal_does_not_use_like_wildcard(tmp_path) -> None:
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    db = Database(str(tmp_path / "pilotstd.db"))
+    try:
+        # `xexternal` 不应被旧 SQL LIKE '%_external%' 的 `_` 通配符误判为终态路径
+        db.execute(
+            "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, status) "
+            "VALUES (?, 'GB', 1, 2020, -1, 'x', '现行')",
+            (r"C:\data\xexternal\x.pdf",),
+        )
+        result = check_external_terminal(db, str(inbox), now=NOW)
+        assert result["value"]["registered"] == 0
+    finally:
+        db.close()
+
+
 def test_collect_guard_checks_returns_all_six(tmp_path) -> None:
     db = Database(str(tmp_path / "pilotstd.db"))
     try:
