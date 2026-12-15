@@ -26,7 +26,7 @@
 - **聚合结果**：`AggregateItem` 新字段 `announcement_no / publish_date / abolition_date / announcement_title / announcement_record_id / record_id`（公告字段与 `announcements` 表一致，废止日期取 `announcement_record.expiry_date`）；本地来源标签固定为 `公告缓存`；本地结果与外部结果合并去重排序，外部全失败仍返回本地结果。
 - **前端行动作**：合并列表与按站点分组中的行都接入 `AggregateItemActions`；收藏走 `useFavorite`（按 `record_id`），下载走 `postDownload`；Win 设置的公告密钥不出现在 Web。
 - **解析**：`_parse_entry_fields` 现为 5 元组，新增 expiry 后所有调用点一起改；WPS 独占路径补日期修饰词与名称清理，HTML 表格路径不回退。
-- **D1 重解析**：生产快照 `announcement_record.std_name` 含 `废止/作废` 或日期尾巴的候选为 **164 个公告 / 2410 行**（2026-12-15 生产只读核对；其中 `2026年第49号` 8 行）；本轮 op 把日期尾巴也纳入影响面，dry-run 以部署后实际数字为准。`announcement_record.expiry_date` 已存在，无需 schema 变更；重解析沿用 `reparse_from_source` 的导出/审计。
+- **D1 重解析**：生产备份副本（2026-12-14 21:35 维护备份）dry-run 为 **183 条公告行 / 2410 行记录**（同一公告号可能因来源站点不同对应多行；其中 `2026年第49号` 8 行；副本计划耗时 0.86s）；本轮 op 把日期尾巴也纳入影响面，部署后以实际 dry-run 数字为准。`announcement_record.expiry_date` 已存在，无需 schema 变更；重解析沿用 `reparse_from_source` 的导出/审计。
 - **D2 JWT**：删除 `DATA_DIR/.jwt_secret` 落盘复用；未设置 `JWT_SECRET` 时每进程随机，会话不跨重启是设计；`JWT_SECRET` 环境变量是唯一可选跨重启路径；入口脚本不再读 `/app/data/.jwt_secret`；`docker/api/query.py` 的 data 路径改 `get_data_dir()`；决策记录 D-61。
 - **同一模式**：设置归属与聚合/查询共享同一公告服务口径；Web API 和设置归属读写成对；JWT 环境变量是唯一跨重启入口；不做“只删一边留另一边”的半套。
 

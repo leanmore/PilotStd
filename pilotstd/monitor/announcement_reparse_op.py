@@ -41,12 +41,18 @@ def _dirty_where(alias: str = "r") -> str:
 def _plan_query(conn: Any) -> list[dict[str, Any]]:
     """只读计划：按公告聚合受影响的记录行。"""
     where = _dirty_where()
+    # 先扫 announcement_record 产出小结果集，再 join announcements；避免按公告反扫大表。
     rows = conn.execute(
+        "WITH dirty AS ("
+        "SELECT r.source_site AS source_site, TRIM(r.announce_no) AS announce_no, COUNT(*) AS affected_rows "
+        f"FROM announcement_record r WHERE {where} "
+        "GROUP BY r.source_site, TRIM(r.announce_no)"
+        ") "
         "SELECT a.id, a.announce_no, a.source_site, a.attachment_url, a.title, "
-        "a.parse_status, COUNT(r.id) AS affected_rows "
-        "FROM announcements a JOIN announcement_record r "
-        "ON r.source_site=a.source_site AND TRIM(r.announce_no)=TRIM(a.announce_no) "
-        f"WHERE {where} GROUP BY a.id ORDER BY a.id"
+        "a.parse_status, d.affected_rows "
+        "FROM announcements a JOIN dirty d "
+        "ON d.source_site=a.source_site AND d.announce_no=TRIM(a.announce_no) "
+        "ORDER BY a.id"
     ).fetchall()
     return [
         {
