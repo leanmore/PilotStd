@@ -642,7 +642,14 @@ eason='file_missing' 的 232 行；
   隔离区与公告附件只进不出，stale 清理直接 DELETE 无回滚。
 - **修法（0.274.16）**：新增 retention 配置 + 一个统一清理任务，覆盖隔离区、公告附件、
   指标、批次状态；清理必须走 `retire`（移隔离 + 审计），不许直接 `DELETE`。
-- **状态**：**代码已实现（0.274.21），生产定时清理待观察**：新增 `retention_groups`（隔离区/query_metrics/batch_state）与 `retention_attachments`（>5GB 或余量<20%，仅无引用/无失败附件）；调度 retention_cleanup 接入，8 例测试。本次部署后未手动触发 retention（由调度器周期执行）。
+- **状态**：**已修（0.274.21 代码；2026-12-15 21:28 生产调度实跑通过）**：`retention_cleanup`
+  任务 id 201198 success，`notification_cleanup` id 201200 success。删除 4 个隔离区文件
+  （audit 16686/16688/16689/16690，含 0 字节 `NB 47065.1-2018…`）、121 行 query_metrics
+  （audit 16691，导出 JSON）、257 行 notification_log（audit 16692）；batch_state 0（268 不变）、
+  audit/pipeline/validity 0、公告附件未触发。合计 4 文件 + 378 行。生产只读副本二次执行
+  `would_delete=0/deleted=0/audit_delta=0`（幂等）。证据见
+  `docs/records/2026-12-15-p2-25-retention-scheduler-evidence.md`。0.274.22 增隔离区只读文件
+  清写位兜底与回归。
 
 ### P2-26（G 项）附件落盘失败不可见（2026-12-13）
 
@@ -785,6 +792,21 @@ eason='file_missing' 的 232 行；
   - 最终 `/api/health` `60c1f58e...`/schema 91，`drift_total=0`。
 - **证据记录**：`docs/records/2026-12-14-027421-release-evidence.md` §6；执行顺序见
   `docs/ops/2026-12-14-027421-deploy-and-data-actions.md`。
+
+### 0.274.22 发版台账（2026-12-15）
+
+- **代码范围**：P2-33 发版后 docs-only 合并不再重建镜像（`docker`/`exe` 增
+  `bumped == 'true'` 条件）；P2-24 恢复入口改按 `_schema_version` 校验并补副本库
+  apply+rollback 实跑证据；P2-25 隔离区只读文件删除兜底 + 生产调度实跑证据；
+  P2-34 周巡检报告 schema 2 增六项守护指标；六维盘点计划（仅文档，待用户审阅）。
+- **测试证据**：备份恢复/演练/鉴权 57 passed；监控/备份/reconcile 相关 274 passed；
+  `test_guard_checks_027422.py` 10 例；CI 契约 36 例；各提交 pre-commit 门禁通过。
+- **发版状态**：**待合并/Release/部署（未发布）**；发版后补 main run、Release 资产、
+  tag/镜像 digest 与 docs-only 合并 docker/exe skipped 证据。
+- **P2-25 生产调度（已完成，见上）**：task 201198/201200 success；4 文件 + 121
+  query_metrics + 257 notification_log；副本二次执行幂等。**P2-24 副本实跑已完成**，
+  生产 restore apply 未执行。**P2-34 生产 6 项数值待部署后取数**。
+- **六维盘点计划**：`docs/plans/2026-12-15-next-audit-plan.md`（只出计划，未动手）。
 
 ### 归并映射
 

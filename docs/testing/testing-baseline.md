@@ -19,6 +19,7 @@
 > `tests/test_guard_checks_027422.py`（隔离区/附件一致性/目录环比/备份年龄/缓存过期/外部终态、
 > custom raw_dir、LIKE 通配符回归、汇总与 run_reconcile 集成）；既有增补：`test_ci_workflow_contract.py` +2（bumped 门禁与
 > version outputs）、`test_backup_restore_p224.py` +1（应用 `_schema_version` 不匹配拒绝）、
+> `test_retention_groups_027421.py` +1（隔离区只读文件清除后删除）、
 > `test_monitor_data_reconcile.py` 断言 API 返回 `guard_checks`。
 
 > **2026-12-14 增量（0.274.21）**：新增 **9 个测试文件 / 64 例**——

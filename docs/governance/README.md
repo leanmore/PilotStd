@@ -503,6 +503,10 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > 周巡检报告 schema 2 新增六项 `guard_checks`（隔离区增长/附件一致性/目录环比/备份年龄/缓存过期/外部终态，
 > P2-34），实现与回归见 `pilotstd/monitor/guard_checks.py` / `tests/test_guard_checks_027422.py`。
 
+> **2026-12-15（0.274.22 预发）**：P2-25 生产调度实跑（任务 201198/201200 success）删除
+> 4 隔离区文件 + 121 `query_metrics` + 257 `notification_log`，副本二次执行为 0 且无新审计；
+> 0.274.22 版本号已 bump，发布后回写 main run/Release/tag 与镜像 digest。
+
 > **2026-12-14**：v0.274.17 / v0.274.18 均为无效构建，禁止部署；v0.274.19 修复 G-013 判定顺序并拆 GUI job。
 
 > **2026-12-14（0.274.19）**：G-013 改按改动内容优先豁免；GUI 拆 3 job + 120s 超时；v0.274.17/.18 无效。
