@@ -88,8 +88,8 @@ def _safety_backup_path(db_path: str) -> str:
     return path
 
 
-def _verify_file(path: str, expected_user_version: int | None = None) -> tuple[bool, str, dict[str, Any]]:
-    """校验一个 SQLite 文件：完整性、关键表、可选 schema 版本。"""
+def _verify_file(path: str, expected_version: int | None = None) -> tuple[bool, str, dict[str, Any]]:
+    """校验一个 SQLite 文件：完整性、关键表、可选应用 schema 版本。"""
     # 完整性优先：坏文件直接返回，不再探测元数据
     integrity = _integrity_check(path)
     if integrity.strip() != "ok":
@@ -101,11 +101,12 @@ def _verify_file(path: str, expected_user_version: int | None = None) -> tuple[b
     missing = [table for table in CRITICAL_TABLES if table not in meta["tables"]]
     if missing:
         return False, "missing_tables", {"missing": missing}
-    if expected_user_version is not None and meta["user_version"] != expected_user_version:
+    actual_schema = int(meta.get("schema_version", meta["user_version"]))
+    if expected_version is not None and actual_schema != expected_version:
         return (
             False,
             "schema_version_mismatch",
-            {"version": meta["user_version"], "expected": expected_user_version},
+            {"version": actual_schema, "expected": expected_version},
         )
     return True, "", meta
 
@@ -289,7 +290,7 @@ def restore_backup(
         if not report.get("ok"):
             raise RestoreError("preflight_failed", str(report.get("reason") or "preflight not ok"))
         backup_path = str(report["backup"]["path"])
-        expected_version = int(report["backup"]["user_version"])
+        expected_version = int(report["backup"].get("schema_version", report["backup"]["user_version"]))
         base_detail = {
             "backup_file": backup_name,
             "backup_sha256": report["backup"].get("sha256", ""),

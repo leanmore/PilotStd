@@ -141,6 +141,7 @@ def _check_backup(report: dict[str, Any], backup_name: str, add: AddCheck) -> st
         {
             "sha256": hash_file_content(backup_path),
             "user_version": meta["user_version"],
+            "schema_version": meta.get("schema_version", meta["user_version"]),
             "table_count": meta["table_count"],
             "key_row_counts": meta["key_row_counts"],
         }
@@ -167,6 +168,7 @@ def _check_current(db_path: str, report: dict[str, Any], add: AddCheck) -> str:
         "path": db_path,
         "size": os.path.getsize(db_path),
         "user_version": meta["user_version"],
+        "schema_version": meta.get("schema_version", meta["user_version"]),
         "table_count": meta["table_count"],
         "key_row_counts": meta["key_row_counts"],
     }
@@ -198,8 +200,8 @@ def preflight(db_path: str, backup_name: str) -> dict[str, Any]:
     if not reason:
         reason = _check_current(db_path, report, add)
     if not reason:
-        backup_version = int(report["backup"]["user_version"])
-        current_version = int(report["current"]["user_version"])
+        backup_version = int(report["backup"].get("schema_version", report["backup"]["user_version"]))
+        current_version = int(report["current"].get("schema_version", report["current"]["user_version"]))
         if backup_version != current_version:
             # 版本不一致时禁止恢复：运行中的当前版本能否读旧 schema 无法保证
             reason = "schema_version_mismatch"

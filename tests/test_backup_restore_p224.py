@@ -65,6 +65,8 @@ def test_preflight_ok_and_restore_roundtrip(tmp_path: Path) -> None:
         report = br.preflight(db_path, name)
         assert report["ok"] is True, report
         assert report["plan_hash"]
+        assert report["backup"]["schema_version"] > 0
+        assert report["backup"]["schema_version"] == report["current"]["schema_version"]
         assert all(check["ok"] for check in report["checks"])
 
         result = br.restore_backup(db_path, name, audit_db=db, preflight_report=report)
@@ -88,6 +90,24 @@ def test_preflight_rejects_traversal_and_missing(tmp_path: Path) -> None:
         missing = br.preflight(db_path, "pilotstd_missing.bak")
         assert missing["ok"] is False
         assert missing["reason"] == "backup_not_found"
+    finally:
+        db.close_all()
+
+
+def test_preflight_rejects_schema_version_mismatch(tmp_path: Path) -> None:
+    """应用 schema 写在 `_schema_version`（PRAGMA user_version 为 0），备份版本不同必须拒绝。"""
+    db, db_path = _make_db(tmp_path, "A")
+    backup_path = _make_backup(tmp_path, db, db_path)
+    raw = sqlite3.connect(backup_path)
+    try:
+        raw.execute("INSERT INTO _schema_version (version, checksum) VALUES (999, '')")
+        raw.commit()
+    finally:
+        raw.close()
+    try:
+        report = br.preflight(db_path, _name(db_path, backup_path))
+        assert report["ok"] is False
+        assert report["reason"] == "schema_version_mismatch"
     finally:
         db.close_all()
 

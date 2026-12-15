@@ -537,9 +537,17 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
   `POST /api/backup/restore/apply`（admin + `confirm=true` + 令牌，重新预检防 stale）。
 - 审计写在**恢复后的库**（`BACKUP_RESTORE`；失败/回滚写 `BACKUP_RESTORE_FAILED` /
   `BACKUP_RESTORE_ROLLBACK`），避免旧库审计被覆盖；审计写失败视为恢复失败并回滚。
-- 边界：只接受 `backups/` 内单层 `.bak`/`.db`；schema `user_version` 必须一致；恢复为热恢复，
-  恢复期间仍应避免其他写入。回归：`tests/test_backup_restore_p224.py`（6 例）、
+- 边界：只接受 `backups/` 内单层 `.bak`/`.db`；**应用 schema（`_schema_version` 最大值）必须一致**
+  （`PRAGMA user_version` 在生产恒为 0，不能当版本判据）；恢复为热恢复，
+  恢复期间仍应避免其他写入。回归：`tests/test_backup_restore_p224.py`（7 例）、
   `tests/test_api_backup_restore_p224.py`（2 例：真实路由 dry-run→apply、非 admin 403）。
+
+> **0.274.22（P2-24 副本库实跑 + schema 修复）**：2026-12-15 用生产只读副本（当前库）跑通
+> `apply → rollback`：恢复旧备份 03:00 后 root 0→900、`attachment_url` 401→0，安全备份回滚后
+> 业务计数回到 0/401；schema 91 一致。实跑同时发现旧实现只比较 `PRAGMA user_version`（生产为 0），
+> 不能识别真正 schema 不一致；0.274.22 改为比较 `_schema_version` 最大值（`probe_metadata`
+> 增加 `schema_version`，备份演练、恢复预检与恢复校验共用），并新增版本不匹配拒绝回归。
+> 证据见 `docs/records/2026-12-15-p2-24-restore-copy-evidence.md`；生产 restore apply 未执行。
 
 **备份保留策略（2026-12-07 起）**：定时/手动 DB 备份保留数量由 4 调整为 **`BACKUP_KEEP=5`**
 （`pilotstd/manager/backup_paths.py` 唯一常量；第 6 个出现时删 mtime 最旧，`pre_migration_*`

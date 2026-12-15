@@ -4,7 +4,8 @@
 演练**只读**生产侧两类对象，绝不修改它们：
 
 1. 最近一个定时/手动备份文件（`.bak`，与数据库同级的 `backups/` 目录）；
-2. 备份文件的元数据（表数 / `PRAGMA user_version` / 关键表行数 / 页数）。
+2. 备份文件的元数据（表数 / `_schema_version` 应用 schema 版本 / `PRAGMA user_version` /
+   关键表行数 / 页数）。
 
 恢复目标固定写在 `tempfile.mkdtemp()` 创建的临时目录里，校验完成后整目录删除；
 生产数据库文件自始至终不会被打开。校验项：
@@ -107,6 +108,11 @@ def probe_metadata(db_path: str) -> dict:
         page_count = int(conn.execute("PRAGMA page_count").fetchone()[0])
         rows = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
         tables = sorted(str(row[0]) for row in rows if not str(row[0]).startswith("sqlite_"))
+        # 应用 schema 版本在 `_schema_version`（PRAGMA user_version 恒为 0，不能作为版本判据）
+        schema_version = user_version
+        if "_schema_version" in tables:
+            row = conn.execute("SELECT MAX(version) FROM _schema_version").fetchone()
+            schema_version = int(row[0] or 0) if row else 0
         key_rows: dict[str, int] = {}
         for table in CRITICAL_TABLES:
             if table in tables:
@@ -115,6 +121,7 @@ def probe_metadata(db_path: str) -> dict:
         conn.close()
     return {
         "user_version": user_version,
+        "schema_version": schema_version,
         "page_count": page_count,
         "table_count": len(tables),
         "tables": tables,
@@ -160,7 +167,7 @@ def _sample_rows(db_path: str, sample_rows: int) -> list[dict]:
 def _metadata_problems(backup_meta: dict, restored_meta: dict) -> list[str]:
     """比较备份与恢复库的元数据，返回差异描述（空列表表示完全一致）。"""
     problems: list[str] = []
-    for field in ("user_version", "page_count", "table_count"):
+    for field in ("user_version", "schema_version", "page_count", "table_count"):
         if backup_meta[field] != restored_meta[field]:
             problems.append(f"{field}: backup={backup_meta[field]} restored={restored_meta[field]}")
     if backup_meta["key_row_counts"] != restored_meta["key_row_counts"]:
