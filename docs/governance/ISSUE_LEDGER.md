@@ -737,8 +737,9 @@ eason='file_missing' 的 232 行；
   两个构建 job skipped，tag 创建步骤原本已有同一条件。
 - **状态**：**已修（0.274.22）**：`tests/test_ci_workflow_contract.py` 新增
   `test_release_build_jobs_only_run_on_version_bump` 与 `test_version_job_exports_bumped_output`；
-  `gates.md` v2.82 + `README.md` + `ci-lessons.md` 同批。待部署/发版后用一个 docs-only 合并实测
-  docker/exe skipped 与 digest 不变。
+  `gates.md` v2.82 + `README.md` + `ci-lessons.md` 同批。0.274.22 已发布/部署；
+  以 2026-12-15 这份 docs-only 证据 PR 作为首次实测对象（合并后核对 docker/exe skipped 与
+  digest `sha256:5355a9fa…` 不变）。
 
 ### P2-34 六项巡检守护指标缺失（2026-12-15）
 
@@ -747,10 +748,11 @@ eason='file_missing' 的 232 行；
 - **修法**：新增 `pilotstd/monitor/guard_checks.py`（六项只读数值，单项失败转 unavailable），
   `run_reconcile` 报告 schema 2 增 `guard_checks[]`，API 响应模型透出；`data_reconcile` 的
   `load_config` 传入 `announcement.raw_dir`，附件检查优先使用配置目录。
-- **状态**：**代码完成（0.274.22），部署后取数**：`tests/test_guard_checks_027422.py` 9 例、
+- **状态**：**已部署取数（0.274.22）**：`tests/test_guard_checks_027422.py` 10 例、
   `test_monitor_data_reconcile.py` API 字段断言；`docs/architecture/modules/monitor.md` /
-  `core.md` 已更新。生产 `monitor.data_reconcile.enabled=false`（用户配置），部署后用
-  `GET /api/monitor/data-reconcile/preview` 取六项数值；未改生产配置。
+  `core.md` 已更新。生产 `monitor.data_reconcile.enabled=false`（用户配置），部署后已用
+  `GET /api/monitor/data-reconcile/preview` 取到六项数值（见 0.274.22 发版台账与
+  `docs/records/2026-12-15-027422-release-evidence.md`）；未改生产配置。
 
 ### 0.274.17 / 0.274.18 发版台账（2026-12-14）
 
@@ -801,12 +803,25 @@ eason='file_missing' 的 232 行；
   P2-34 周巡检报告 schema 2 增六项守护指标；六维盘点计划（仅文档，待用户审阅）。
 - **测试证据**：备份恢复/演练/鉴权 57 passed；监控/备份/reconcile 相关 274 passed；
   `test_guard_checks_027422.py` 10 例；CI 契约 36 例；各提交 pre-commit 门禁通过。
-- **发版状态**：**待合并/Release/部署（未发布）**；发版后补 main run、Release 资产、
-  tag/镜像 digest 与 docs-only 合并 docker/exe skipped 证据。
+- **发版状态**：**已发布（2026-12-15）**：main run `49554092100` success（commit
+  `d3db3e8f`）；tag `v0.274.22`；Release 资产 `PilotStd-v0.274.22-win64.zip`
+  （217,222,279 字节）；镜像 digest
+  `sha256:5355a9fa8d6921701c26a6a40a72bffe21d0ebbce365e1a6523071fb62a63580`。
+- **部署状态**：**已由用户部署并独立核实（2026-12-15）**：`/api/health`
+  `version=d3db3e8f`、schema 91、`drift_total=0`；本次证据见
+  `docs/records/2026-12-15-027422-release-evidence.md`。docs-only 合并的
+  `docker`/`exe` skipped 与镜像 digest 稳定性由随后 docs-only 证据 PR 首次实测。
+- **部署后 6 项守护数值**：隔离区 0；目录 2677 文件/242 目录/47 顶层（7 天新增 34）；
+  外部终态 0；附件 1503（612 附件+891 HTML，引用 401，缺失 0，孤儿 211）；
+  备份年龄 24.86h（用户核实）/24.89h（执行岗复核）；缓存 1182 条，1057 stale/过期。
+  三个 warning 的处置见发版证据记录：备份为每周一 03:00 调度、无漏跑（下一版按调度
+  周期修 backup_age 判定，不直接改阈值）；缓存 1057 为版本批量 stale（正常）；附件 211
+  为 201 `.bin` + 10 未匹配（预期，不处理）。
 - **P2-25 生产调度（已完成，见上）**：task 201198/201200 success；4 文件 + 121
   query_metrics + 257 notification_log；副本二次执行幂等。**P2-24 副本实跑已完成**，
-  生产 restore apply 未执行。**P2-34 生产 6 项数值待部署后取数**。
-- **六维盘点计划**：`docs/plans/2026-12-15-next-audit-plan.md`（只出计划，未动手）。
+  生产 restore apply 未执行。
+- **六维盘点计划**：`docs/plans/2026-12-15-next-audit-plan.md`（用户已批准，按
+  安全+并发先做、每维停审的调整执行）。
 
 ### 归并映射
 
