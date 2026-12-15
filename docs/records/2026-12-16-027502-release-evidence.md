@@ -1,0 +1,63 @@
+# 0.275.x 发布与验收证据（2026-12-16）
+
+> 版本：0.275.0 因 main 的 `test-backend` 两个用例失败**未发布**；0.275.1 修复后发布（未部署）；
+> 0.275.2 修复真实 HTTP 验收发现的问题后发布。生产仍为 0.274.22，D1 生产 apply 待用户部署窗口。
+
+## 1. 发版三门槛
+
+| 版本 | main run | 结果 | tag / Release | 镜像 digest |
+|---|---|---|---|---|
+| 0.275.0 | `49577736098` | **失败**（test-backend retry 2 例） | 未 tag / 未发布 | 未构建 |
+| 0.275.1 | `49586289555` | success（version/docker/exe） | `v0.275.1` / `PilotStd-v0.275.1-win64.zip`（217,235,256） | `sha256:e4df1f7a8a8f53508638787789ca72758843b749f04cc666edabb9ba79cf6894` |
+| 0.275.2 | `49599546041`（attempt 1 test-backend 被 GitHub 取消；attempt 2 仅重跑失败 job） | success（test-backend/version/docker/exe） | `v0.275.2` / `PilotStd-v0.275.2-win64.zip`（217,238,250） | `sha256:65a14942c5d604857b54690d82aa749b202d7183334d1dbbcddae6135e0fe90b` |
+
+- 0.275.0 的失败用例：`test_gap_modules_backend.py::test_success_writes_rows_then_header`（缺失 expiry 写空串契约）与
+  `test_status_convergence.py::test_no_bare_status_literals_in_production`（WPS 日期修饰词裸状态字面量）。
+  修复后 VERSION 升到 0.275.1（PR #220）。
+- 0.275.2 修复真实 HTTP 验收发现的两处问题（PR #221）：`POST /api/query` 走的
+  `ScheduledService.query_by_numbers` 原未接本地公告缓存；聚合结果被外部 `QueryResult` 的
+  `publish_date/abolition_date` 覆盖。VERSION 升到 0.275.2。
+
+## 2. docs-only 合并的真正闸门结果
+
+- PR #218（docs-only）main run `49566244082` success。
+- 该 run 中 `docker` 与 `exe` job 均为 **skipped**；`version` job success。
+- 独立读取 GHCR manifest：`v0.274.22` digest 仍为
+  `sha256:5355a9fa8d6921701c26a6a40a72bffe21d0ebbce365e1a6523071fb62a63580`，未产生同版本镜像覆盖。
+- 说明：此 run 是 0.274.22 发布后 **首次实测** docs-only 合并不会重建镜像/exe；结果与预期一致。
+
+## 3. A/B 副本库真实 HTTP 验收
+
+环境：生产 2026-12-14 21:35 备份副本，独立 `config/data/logs/backups/models`，本地 uvicorn
+`127.0.0.1:19028`，本地测试超管账号；未连接生产库、未修改生产。
+
+- Web 设置 schema：27 项，`query.announcement_api_key` 不存在，无 `scope=client`，
+  `query.use_announcement_match` 存在；`/api/settings` 无 `announcement_api_key`、无 `file`/`network` 段。
+- `PUT /api/settings` 开启 `query.use_announcement_match` 后：
+  - `POST /api/query`（`GB/T 17096-1997`）返回 `source_site=web_announcement_match`（本地公告缓存），
+    不再走实时引擎；名称仍是备份中未回填的“废止 2026-11-30 2”脏尾巴（D1 后应清理）。
+  - `GET /api/query/aggregate` 返回本地公告行与外部站点的合并结果（实测 sources 含 `std_gov` 与
+    `公告缓存`）；本地公告字段为 `announcement_no=2026年第49号`、`publish_date=2026-11-30`、
+    `announcement_record_id=2326630`，`abolition_date` 为空（备份尚未 D1 reparse）。
+- 将外部代理指向不可达地址后重跑：外部站点无结果，聚合仍返回本地公告行，`sources=["公告缓存"]`，
+  证明外部不可达时本地结果不丢。
+- 收藏动作：`POST /api/favorites` → 200（`favorite_id=169/170`），`DELETE /api/favorites/{record_id}` → 200，
+  证明公告行收藏/取消接口在真实路由上可点可撤销。
+- Web 前端已有 `AggregateSearchView*.test.ts`（收藏图标切换、取消收藏、下载走 `postDownload`）。
+
+## 4. D1 副本库 dry-run
+
+在生产备份副本上执行 `announcement_reparse` 的只读计划（未发网络请求、未写库）：
+
+- 候选：**183 条公告行 / 2410 行记录**（同一公告号可因来源站点不同对应多行）。
+- 计划哈希：`41e4a66210bfe028…`；计划耗时：**0.86s**（优化为先扫 `announcement_record` 小结果集再 join，
+  避免按公告反扫大表；原 SQL 在 264MB 备份上实测 242s）。
+- 生产 apply 尚未执行；须在用户部署后用真实 dry-run token/备份/apply 并抽查
+  `expiry_date`/`std_name`、对账 `drift_total=0`。
+
+## 5. 部署状态与下一步
+
+- 当前生产 `/api/health`（2026-12-16 01:50 +08）：`version=d3db3e8f...`（0.274.22），schema 91。
+- 用户尚未部署 0.275.2。部署后执行：生产 D1 dry-run（记录数字/哈希）→ apply（备份、导出/审计）
+  → 抽查与 reconcile；随后补齐本记录的生产部署/抽查数字。
+- 六维盘点计划保持批准状态；安全+并发维度尚未开始。

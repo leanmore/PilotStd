@@ -496,6 +496,12 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 
 > **2026-12-14（0.274.21 发布与生产数据动作）**：main run `49289727864` success、tag `v0.274.21`、Release 含 `PilotStd-v0.274.21-win64.zip`、镜像已推；用户 21:31 部署后完成 root_dirs_init/root_relocation/attachment_url 回填/备份演练：库根 0、活跃根索引 0、reconcile `drift=0`、演练 `ok=true`、`attachment_url` 已填 401（612 非 HTML 复核见 `docs/records/2026-12-14-027421-release-evidence.md`）。
 
+> **2026-12-16（0.275.x）**：0.275.0 未发布（main test-backend 失败）；0.275.1 发布后因真实 HTTP 验收发现
+> API 批量查询未接本地缓存/聚合公告字段被外部覆盖，修复合入 0.275.2（main run `49599546041` attempt 2 success，
+> tag `v0.275.2`，镜像 `sha256:65a14942…`）。docs-only PR #218 的 run `49566244082` 已验证 `docker`/`exe` skipped
+> 且 `v0.274.22` digest 未变；生产仍为 0.274.22，待用户部署 0.275.2 后执行 D1 dry-run/apply。
+> 证据见 `docs/records/2026-12-16-027502-release-evidence.md`。
+
 > **2026-12-15（0.274.22）**：`docker`/`exe` job 增加 `bumped == 'true'` 条件，发版后的文档合并不再重建/覆盖同版本镜像 tag（v2.82）；CI 契约测试同步锁定。
 
 > **2026-12-15（0.274.22）**：P2-24 恢复预检/校验改用 `_schema_version`（生产 `user_version` 恒 0），
