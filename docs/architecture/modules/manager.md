@@ -845,5 +845,9 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
   `source_site + TRIM(announce_no)` 兜底关联（`announcement_id` 可能为空）。
 - `QuerySubsystem._query_announcement_match`：服务端非冻结进程直接读本地 `announce_svc`，
   不再 HTTP 调自己、不需要 announcement_url/api_key；Win 冻结 exe 保留对端 HTTP 缓存路径。
+- `ScheduledService.query_by_numbers`（API 批量查询主路径）同样在服务端优先本地公告缓存；
+  指定 `preferred_site` 或 Win 冻结进程跳过缓存，缓存命中时不调用实时引擎。
+- `pilotstd/manager/announce_cache_query.py` 统一缓存 QueryResult 构造口径，供 QuerySubsystem 与
+  ScheduledService 共用（来源标签 `web端公告缓存` / `web_announcement_match` 不变）。
 - 回归：`tests/test_announcement_local_aggregate_20261215.py`、`tests/test_facade_query_full.py`、
   `tests/unit/manager/facade/test_query_subsystem_snapshot.py`。

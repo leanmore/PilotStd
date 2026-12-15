@@ -7,8 +7,10 @@ from typing import Any, Dict, List
 
 from ..core.config import get_library_root
 from ..core.file_utils import ensure_dot_ext, hash_file_content
+from ..core.frozen import is_frozen
 from ..core.path_rules import is_skipped_dir
 from ..download.models import DownloadTask
+from .announce_cache_query import build_cached_result, standard_number_from_item
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +60,7 @@ class ScheduledService:
         file_index: Any,
         quota_tracker: Any,
         download_engine: Any,
+        announce_service: Any = None,
     ):
         """注入依赖。
 
@@ -77,6 +80,7 @@ class ScheduledService:
         self._file_index = file_index
         self._quota_tracker = quota_tracker
         self._download_engine = download_engine
+        self._announce_service = announce_service
 
     # ════════════════════════════════════════════════════════════════ 分隔
     # 扫描入库
@@ -338,16 +342,20 @@ class ScheduledService:
             items.append(build_l2_query_item(parsed))
             item_indexes.append(idx)
 
+        cache_results, miss_items, miss_indexes = self._query_local_cache(items, preferred_site)
         engine_results: list[Any] = []
-        if items:
+        if miss_items:
             engine_results = self._query_engine.query_standards(
-                items, use_parallel=True, force_refresh=force_refresh, preferred_site=preferred_site
+                miss_items, use_parallel=True, force_refresh=force_refresh, preferred_site=preferred_site
             )
-        # 全量可解析：保持旧行为（原样返回引擎结果列表，对象同一性不变）
-        if len(item_indexes) == len(inputs):
+        result_by_item = dict(cache_results)
+        for pos, result in zip(miss_indexes, engine_results):
+            result_by_item[pos] = result
+        # 无缓存命中且全量可解析时保持旧行为（原样返回引擎结果列表，对象同一性不变）
+        if not cache_results and len(item_indexes) == len(inputs):
             results = engine_results
         else:
-            by_index = {orig_idx: result for orig_idx, result in zip(item_indexes, engine_results)}
+            by_index = {orig_idx: result_by_item[pos] for pos, orig_idx in enumerate(item_indexes)}
             results = []
             for idx, query_input in enumerate(inputs):
                 if idx in by_index:
@@ -377,6 +385,33 @@ class ScheduledService:
         apply_number_input_meta(inputs, results)
         apply_guidance(results)
         return results, BatchQueryStats.from_results(results)
+
+    def _query_local_cache(
+        self, items: list[tuple[Any, ...]], preferred_site: str | None
+    ) -> tuple[dict[int, Any], list[tuple[Any, ...]], list[int]]:
+        """服务端公告缓存优先：命中先构造结果，未命中才交给实时查询引擎。"""
+        if (
+            preferred_site is not None
+            or self._announce_service is None
+            or is_frozen()
+            or not self._cfg.get("query.use_announcement_match", False)
+        ):
+            return {}, list(items), list(range(len(items)))
+        hits: dict[int, Any] = {}
+        misses: list[tuple[Any, ...]] = []
+        miss_indexes: list[int] = []
+        for pos, item in enumerate(items):
+            try:
+                std_num = standard_number_from_item(item)
+                row = self._announce_service.lookup_announcement(std_num)
+                if isinstance(row, dict):
+                    hits[pos] = build_cached_result(std_num, row)
+                    continue
+            except Exception as exc:  # noqa: BLE001 - 缓存失败只降级，不阻断查询
+                logger.warning("公告缓存本地查询失败，回退实时查询: %s", exc)  # i18n-allow: 内部运维日志
+            misses.append(item)
+            miss_indexes.append(pos)
+        return hits, misses, miss_indexes
 
     def download_by_numbers(self, numbers: List[str]) -> tuple[Any, Any]:
         """按标准号列表下载。先查询获取采标状态，采标标准给提示并跳过。

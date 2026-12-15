@@ -82,6 +82,7 @@ def create_services(mgr: Any) -> tuple[Any, Any, Any, Any, Any]:
         file_index=mgr.file_index,
         quota_tracker=mgr.quota_tracker,
         download_engine=mgr.download_engine,
+        announce_service=announce_svc,
     )
 
     return (classifier, organizer_svc, announce_svc, pending_svc, scheduled_svc)

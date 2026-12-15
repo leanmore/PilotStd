@@ -957,6 +957,7 @@ Win（同一 `QueryEngine` + 本地回填/扫描）共享本层，改动只在 C
 - `AggregationService` 支持注入 `local_source`；本地命中以固定来源标签 `公告缓存` 并入合并/排序，
   与外部站点结果去重；本地源异常只 warning 降级，外部全失败仍保留本地结果。
 - 聚合 item 输出公告字段 `announcement_no / publish_date / abolition_date / announcement_title /
-  announcement_record_id / record_id`；未改变既有字段集合与排序契约。
+  announcement_record_id / record_id`；这些字段只由本地公告缓存源贡献，外部站点 QueryResult 的
+  同名字段（publish_date/abolition_date）不得覆盖它们；未改变既有字段集合与排序契约。
 - 回归：`tests/test_announcement_local_aggregate_20261215.py`、`tests/test_query_aggregation.py`、
   `web/src/views/AggregateSearchView*.test.ts`。

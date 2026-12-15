@@ -6,7 +6,9 @@ from types import SimpleNamespace
 
 from pilotstd.core.db import Database
 from pilotstd.manager.announce_service import AnnounceService
+from pilotstd.manager.scheduled_service import ScheduledService
 from pilotstd.query.aggregation import LOCAL_SOURCE_LABEL, AggregationService
+from pilotstd.query.models import QueryResult
 
 
 def _seed(tmp_path):
@@ -85,5 +87,78 @@ def test_aggregate_keeps_local_results_when_all_external_sites_fail(tmp_path) ->
         assert item.to_dict()["sources"] == [LOCAL_SOURCE_LABEL]
         assert any(site.site == LOCAL_SOURCE_LABEL for site in result.sites)
         assert result.reason != "all_sites_failed"
+    finally:
+        db.close_all()
+
+
+def test_scheduled_query_uses_local_announcement_cache_without_engine(tmp_path) -> None:
+    """API 批量查询路径同样优先本地公告缓存；命中时不再调用实时引擎。"""
+    calls = []
+
+    class _Engine:
+        def query_standards(self, items, **kwargs):
+            calls.append((list(items), kwargs))
+            return [QueryResult(standard_number="GB/T 17096-1997", standard_name="engine") for _ in items]
+
+    class _Announce:
+        def lookup_announcement(self, number):
+            if number != "GB/T 17096-1997":
+                return None
+            return {
+                "standard_name": "本地公告",
+                "announcement_no": "2026年第49号",
+                "publish_date": "2026-11-30",
+                "abolition_date": "2026-11-30",
+            }
+
+    svc = ScheduledService(
+        cfg={"query.use_announcement_match": True},
+        scanner=None,
+        parser=None,
+        query_engine=_Engine(),
+        file_index=None,
+        quota_tracker=None,
+        download_engine=None,
+        announce_service=_Announce(),
+    )
+    results, _stats = svc.query_by_numbers(["GB/T 17096-1997"])
+    assert results[0].standard_name == "本地公告"
+    assert results[0].source_site == "web_announcement_match"
+    assert calls == []
+
+
+def test_aggregate_local_announcement_fields_win_over_external_metadata(tmp_path) -> None:
+    """站点 QueryResult 也带 publish_date/abolition_date，聚合不得覆盖本地公告字段。"""
+    db = _seed(tmp_path)
+    try:
+        svc = _service(db)
+        local_rows = [SimpleNamespace(**row) for row in svc.search_announcements("GB/T 17096-1997")]
+
+        class _ExternalAdapter:
+            site_name = "bad_site"
+
+            def _search_candidates(self, term):
+                return [
+                    QueryResult(
+                        standard_number="GB/T 17096-1997",
+                        standard_name="站点名",
+                        status="现行",
+                        publish_date="1997-11-11",
+                        abolition_date="网站无此分类",
+                    )
+                ]
+
+        service = AggregationService(
+            adapters=[_ExternalAdapter()],
+            site_order=["bad_site"],
+            config={},
+            capability_resolver=lambda *_args: False,
+            local_source=lambda _query: local_rows,
+        )
+        item = service.search("GB/T 17096-1997").items[0]
+        assert item.publish_date == "2026-11-30"
+        assert item.abolition_date == "2026-11-30"
+        assert item.announcement_no == "2026年第49号"
+        assert set(item.sources) == {"bad_site", LOCAL_SOURCE_LABEL}
     finally:
         db.close_all()
