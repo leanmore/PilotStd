@@ -301,17 +301,20 @@ class AggregationService:
                     if row_status:
                         item.status = row_status
                         item.status_key = _status_key_of(row)
-                for field_name in (
-                    "announcement_no",
-                    "publish_date",
-                    "abolition_date",
-                    "announcement_title",
-                    "announcement_record_id",
-                    "record_id",
-                ):
-                    value = getattr(row, field_name, None)
-                    if value not in (None, "") and getattr(item, field_name, None) in (None, ""):
-                        setattr(item, field_name, value)
+                # 公告字段只取本地公告缓存行；外部 QueryResult 也有 publish_date/abolition_date，
+                # 不能把站点元数据当成公告发布日期/废止日期。
+                if site == LOCAL_SOURCE_LABEL:
+                    for field_name in (
+                        "announcement_no",
+                        "publish_date",
+                        "abolition_date",
+                        "announcement_title",
+                        "announcement_record_id",
+                        "record_id",
+                    ):
+                        value = getattr(row, field_name, None)
+                        if value not in (None, "") and getattr(item, field_name, None) in (None, ""):
+                            setattr(item, field_name, value)
         items = list(merged.values())
         # sources 按候选站点顺序排序（路由链顺序），保证同一查询结果稳定可断言
         for item in items:

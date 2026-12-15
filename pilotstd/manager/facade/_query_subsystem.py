@@ -26,6 +26,7 @@ from ...core.notification.context import NotificationContext
 from ...core.std_utils import GB_CODES, classify_std_code
 from ...query.models import RESULT_KIND_SITE_FAILED, RESULT_KIND_UNRECOGNIZED, BatchQueryStats, QueryResult
 from ...query.result_meta import apply_pipeline_input_meta
+from ..announce_cache_query import build_cached_result
 from ._query_notify import build_query_failed_payloads, build_query_summary_plan
 
 logger = logging.getLogger(__name__)
@@ -115,23 +116,7 @@ class QuerySubsystem:
     @staticmethod
     def _build_result_from_cache(standard_number: str, cache_data: dict[str, Any]) -> QueryResult:
         """从 Web 公告缓存数据构建 QueryResult。"""
-        data = cache_data or {}
-        return QueryResult(
-            standard_number=standard_number,
-            standard_name=data.get("standard_name", data.get("std_name", "")),
-            status=data.get("status", data.get("effect_status", "")),
-            replaces=data.get("replaces", data.get("replaces_code", "")),
-            implementation_date=data.get("implementation_date", ""),
-            responsible_dept=data.get("responsible_dept", ""),
-            is_adopted=data.get("is_adopted", False),
-            match_status=data.get("match_status", "exact"),
-            source_site="web_announcement_match",
-            source="web端公告缓存",
-            publish_date=data.get("publish_date", ""),
-            abolition_date=data.get("abolition_date", ""),
-            hcno=data.get("hcno", ""),
-            is_downloadable=data.get("is_downloadable", True),
-        )
+        return build_cached_result(standard_number, cache_data)
 
     def _query_via_cache(
         self,
