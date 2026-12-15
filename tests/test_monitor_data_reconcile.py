@@ -441,13 +441,20 @@ def _fake_mgr() -> SimpleNamespace:
 
 
 def test_report_endpoint_admin_only() -> None:
-    report = {"available": True, "generated_at": "2026-11-29T03:00:00", "drift_total": 2, "severity": "warning"}
+    report = {
+        "available": True,
+        "generated_at": "2026-11-29T03:00:00",
+        "drift_total": 2,
+        "severity": "warning",
+        "guard_checks": [{"name": "backup_age", "status": "ok", "value": {"age_hours": 1.0}}],
+    }
     with patch("docker.api.monitor.load_latest_report", return_value=report):
         ok = _client(_fake_mgr(), admin_cookies()).get("/api/monitor/data-reconcile/report")
         denied = _client(_fake_mgr(), user_cookies()).get("/api/monitor/data-reconcile/report")
     assert ok.status_code == 200
     assert ok.json()["drift_total"] == 2
     assert ok.json()["available"] is True
+    assert ok.json()["guard_checks"][0]["name"] == "backup_age"
     assert denied.status_code == 403, "GET 报告也是 admin-only（暴露库体积/路径）"
 
 

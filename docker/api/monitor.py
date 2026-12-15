@@ -166,6 +166,7 @@ class DataReconcileReportResponse(BaseModel):
     drift_total: int = 0
     severity: str = ""
     groups: list[ReconcileGroupResponse] = []
+    guard_checks: list[dict[str, Any]] = []
     db_health: dict[str, Any] | None = None
     fixes: list[dict[str, Any]] = []
 
