@@ -500,8 +500,10 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > API 批量查询未接本地缓存/聚合公告字段被外部覆盖，修复合入 0.275.2（main run `49599546041` attempt 2 success，
 > tag `v0.275.2`，镜像 `sha256:65a14942…`）。docs-only PR #218 的 run `49566244082` 已验证 `docker`/`exe` skipped
 > 且 `v0.274.22` digest 未变；docs-only PR #222 的 run `49610140591` 同样 skipped 且 `v0.275.2` digest 未变。
-> 副本库已做单公告 apply（2026年第49号，8 行）并用原备份回滚验证；生产仍为 0.274.22，待用户部署 0.275.2
-> 后执行 D1 dry-run/apply。
+> 副本库已做单公告 apply（2026年第49号，8 行）并用原备份回滚验证。2026-12-16 06:27 已确认用户部署
+> 0.275.2（version `201345ba…`）；生产 D1
+> dry-run/apply 完成：`2026年第49号` 8 行 expiry 全 2026-11-30、名称清理，reconcile `drift_total=0`；
+> apply 后计划视图余 144 公告行/1147 行，按当前 parser 逐行检查 0 行可再改（属 C2 范围外历史表头/页脚噪声）。
 > 证据见 `docs/records/2026-12-16-027502-release-evidence.md`。
 
 > **2026-12-15（0.274.22）**：`docker`/`exe` job 增加 `bumped == 'true'` 条件，发版后的文档合并不再重建/覆盖同版本镜像 tag（v2.82）；CI 契约测试同步锁定。

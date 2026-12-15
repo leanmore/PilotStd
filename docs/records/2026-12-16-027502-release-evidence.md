@@ -71,7 +71,32 @@
 
 ## 5. 部署状态与下一步
 
-- 当前生产 `/api/health`（2026-12-16 01:50 +08）：`version=d3db3e8f...`（0.274.22），schema 91。
-- 用户尚未部署 0.275.2。部署后执行：生产 D1 dry-run（记录数字/哈希）→ apply（备份、导出/审计）
-  → 抽查与 reconcile；随后补齐本记录的生产部署/抽查数字。
+- 用户于 2026-12-16 早晨部署 0.275.2；生产 `/api/health`（06:27 +08）：
+  `version=201345ba6c246e96cd33827805dad71a984120c6`（0.275.2），schema 91。
+- 生产 `/api/settings/schema`（只读）：27 项，无 `query.announcement_api_key`，无 `scope=client`，
+  `query.use_announcement_match` 存在；`/api/settings` 无 `announcement_api_key`、无 `file`/`network` 段。
+  生产该开关当前为 `false`（未代用户开启）；副本开启后已验证本地查询路径。
+- 生产聚合只读抽查（`GB/T 17096-1997`）：`sources=["std_gov","公告缓存"]`，本地公告字段
+  `announcement_no=2026年第49号`、`publish_date=2026-11-30`、`abolition_date=2026-11-30`、
+  `standard_name=室内空气中氮氧化物卫生标准`。
 - 六维盘点计划保持批准状态；安全+并发维度尚未开始。
+
+## 6. 生产 D1 执行结果
+
+- 生产 dry-run：183 条公告行 / 2410 行，计划哈希
+  `41e4a66210bfe02866287f4824ef96e1ba6bab98cf2d61519546208242d944cd`。
+- 生产 apply：`applied_rows=47199`、`applied_announcements=183`，耗时 560,772ms；
+  apply 后计划视图为 144 条公告行 / 1147 行；生成备份
+  `/app/data/backups/pilotstd_maintenance_announcement_reparse_20261216_062756.bak`
+  （277,291,008 字节）；`audit_logs` 中 `ANNOUNCEMENT_REPARSE` 183 条、
+  `ANNOUNCEMENT_REPARSE_EXPORT` 186 条（其中 3 条为历史存量）。
+- 抽查 `2026年第49号`：8 行全部 `expiry_date=2026-11-30`、名称全部清理
+  （如 `室内空气中氮氧化物卫生标准`），`publish_date=2026-11-30`。
+- 残余 144 条公告行 / 1147 行的核查：用当前 `clean_wps_name`/`parse_entry_dates`
+  逐行检查，**0 行会被当前解析器改动**；剩余为带日期/表头/页脚的旧噪声（如日期在名称中部、
+  跨表拼接），不属于本轮 C2 规定的“废止/作废 + 日期 + 末尾行号”清理范围。说明：当前 op
+  的候选 SQL 仍会把这些历史噪声纳入下一轮 dry-run，代码层收窄候选条件未在本版追加；
+  若需彻底清退这些行，应另立解析规则并再评估，不应在本轮用重复 reparse 硬刷。
+- 对账：`GET /api/monitor/data-reconcile/preview` 返回 `drift_total=0`、`severity=ok`；
+  六项 guard_checks 中隔离区/目录环比/备份年龄/外部终态通过，缓存 warning 1057（既有），
+  附件 warning（1503 文件，孤立 140，较前次 211 下降）保持观察。

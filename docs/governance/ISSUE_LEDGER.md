@@ -840,12 +840,18 @@ eason='file_missing' 的 232 行；
 - **docs-only 验证**：PR #218 main run `49566244082` success，`docker`/`exe` skipped，
   `v0.274.22` digest `sha256:5355a9fa…` 未变；PR #222 main run `49610140591` success，
   `docker`/`exe` skipped，`v0.275.2` digest `sha256:65a14942…` 未变。
-- **部署状态**：生产仍为 0.274.22（`/api/health` version `d3db3e8f…`，schema 91，2026-12-16 01:50）；
-  **待用户部署 0.275.2**。D1 生产 dry-run/apply 未执行，待部署后窗口。
+- **部署状态**：**用户已部署 0.275.2**；生产 `/api/health`（2026-12-16 06:27）`version=201345ba…`、
+  schema 91。生产设置 schema 27 项、无 announcement key/client；聚合本地公告字段正确；
+  `query.use_announcement_match` 当前为 false（未代用户开启）。
 - **副本库验收**：本地 0.275.2 副本 HTTP 设置/查询/聚合/收藏路径通过；外部不可达时聚合保留
   `公告缓存` 结果；D1 副本 dry-run 计划 183 条公告行/2410 行/哈希 `41e4a662…`/耗时 0.86s。
   另在副本上对 `2026年第49号` 执行单公告 apply（8 行 expiry 写 2026-11-30、名称清理、导出 1 个、
-  两条 reparse 审计）并用原备份回滚验证恢复脏数据；生产全量 apply 仍需部署后窗口。
+  两条 reparse 审计）并用原备份回滚验证恢复脏数据。
+- **生产 D1**：dry-run 183 公告行/2410 行 → apply（applied_rows 47199，备份
+  `pilotstd_maintenance_announcement_reparse_20261216_062756.bak`，reparse 审计 183/导出 186）→
+  计划视图余 144 公告行/1147 行；按当前 parser 逐行检查余 0 行可再改（属 C2 范围外的历史
+  表头/页脚噪声，候选 SQL 收窄未在本版追加）。`2026年第49号` 8 行 expiry 全为 2026-11-30、
+  名称全清理；reconcile `drift_total=0`、`severity=ok`。
 - **六维盘点计划**：`docs/plans/2026-12-15-next-audit-plan.md`；尚未开始，按安全+并发先做、每维停审。
 
 ### 归并映射
