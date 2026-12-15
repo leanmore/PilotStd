@@ -1479,6 +1479,9 @@ UI 有失败站点可见区与 409 内联提示（P2 视图测试覆盖）。
   挂载异常沿用 `pilotstd/core/file_index.py` 的既有保护跳过，不误报全表缺失。
 - **周巡检编排**（`pilotstd/monitor/data_reconcile.py`）：汇总四组结果 + 数据库体检为结构化报告，
   最近报告落 `cache_config` 状态键 `monitor_state.data_reconcile_report`（非业务表）；
+  **0.274.22** 报告 schema 2 增 `guard_checks[]`（六项只读数值，实现
+  `pilotstd/monitor/guard_checks.py`，不改变 drift/severity/告警口径）：
+  隔离区增长、附件一致性、目录环比、备份年龄、缓存过期、外部终态；
   `fix_safe=True`（默认关闭）只复用 `pending_service.mark_missing_files` 标 `reason='file_missing'`
   （不删行、不改 status）。发现漂移/超阈值时经既有通知体系发**一条** `data_reconcile_alert` 汇总
   （`wechat` 为出厂默认渠道；`data_reconcile_alert` 的 EventSpec/i18n 三语/构建器按既有契约登记，

@@ -47,3 +47,18 @@
 副本库上已真实跑通 **apply → rollback**（通过生产恢复入口），rollback 后业务数据与当前副本一致；
 生产库未受影响，生产恢复入口的 `apply` 仍未执行。生产 `backup_drill` 的前一次实跑证据见
 `docs/records/2026-12-14-027421-release-evidence.md` §6.4。
+
+## 5. 强制失败后的自动回滚实跑
+
+在另一个副本上给目标备份的 `audit_logs` 添加 `BEFORE INSERT` 触发器（`audit blocked`），预检
+仍通过；执行 `restore_backup` 时恢复完成后的成功审计写入失败，触发 `audit_failed` 自动用
+apply 前的安全备份回滚：
+
+- before：root file_index 0、`attachment_url` 401、audit_logs 16627；
+- after：root file_index 0、`attachment_url` 401、audit_logs 16629，最后两条审计为
+  `BACKUP_RESTORE_ROLLBACK`、`BACKUP_RESTORE_FAILED`；
+- `business_restored=true`、`has_failed_audit=true`、`has_rollback_audit=true`。
+
+这证明不仅“手工再用安全备份恢复”可以回滚，恢复入口在审计失败时也会自动回滚旧库并留下
+失败/回滚审计。副本路径 `C:\Temp\p2_24_restore_copy_live2_20261215`，脚本
+`C:\Temp\verify_restore_copy_failure.py`；生产未执行。

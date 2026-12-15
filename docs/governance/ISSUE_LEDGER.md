@@ -627,6 +627,12 @@ eason='file_missing' 的 232 行；
 - **修法（0.274.16）**：提供生产恢复入口（预检 → 备份当前库 → 恢复 → 完整性校验 → 审计），
   恢复前强制备份，失败回滚当前库。
 - **状态**：**已修（0.274.21 生产演练通过）**：`backup_restore` 预检/安全备份/临时恢复校验/在线备份写回/审计/失败回滚 + API dry-run/apply；演练抽样排除可空 `standards.code/name`，新增回归 `test_empty_standards_code_or_name_is_not_corruption`。生产 2026-12-14 21:35 手动演练 `ok=true`、`reason=ok`、`integrity_check=ok`、table_count 56；file_index 5/0、notification_log 5/0；audit `16189`。恢复 apply 未在生产执行（破坏性），由测试/API 用例覆盖。
+- **0.274.22 实跑补证**：生产只读副本（当前库）→ 恢复 12-14 03:00 备份 → 安全备份 rollback：
+  root 0→900→0、attachment_url 401→0→401、schema 91 一致；强制 audit 失败场景也自动回滚，
+  留下 `BACKUP_RESTORE_FAILED`/`BACKUP_RESTORE_ROLLBACK` 审计。实跑发现 `PRAGMA user_version`
+  生产恒为 0，schema 实际在 `_schema_version`；已改为比较 `schema_version`（`probe_metadata`
+  增加该字段，preflight/verify/drill 共用），并新增不匹配拒绝测试。证据见
+  `docs/records/2026-12-15-p2-24-restore-copy-evidence.md`；生产 restore apply 仍未执行。
 
 ### P2-25（G 项）retention 机制缺失（2026-12-13）
 
@@ -714,6 +720,30 @@ eason='file_missing' 的 232 行；
 - **现象**：`check_docs_drift.py` 只要反引号 token 含点号就按配置键查表，函数名/模块属性也被误判；0.274.18 只改文档解锁，未修守卫。
 - **修法（后续）**：按“配置表上下文 + 已知配置前缀”判键，不再按含点号一刀切；补回归用例覆盖函数名/属性名。
 - **状态**：**已修（0.274.21）**：G-052 仅对已知配置键/配置前缀或配置语境（行内/配置表头）报 `unknown_config`；新增 3 例回归；`gates.md` v2.80 + `README.md` 同批。
+
+### P2-33 发版后 docs-only 合并触发同版本镜像重建（2026-12-15）
+
+- **现象**：0.274.21 发版后合并证据 PR #216，`version` job 判 `bumped=false`，但 `docker`/`exe`
+  仍因 `needs.version.result == 'success'` 执行；同一 `v0.274.21` 镜像 tag 被新 commit 重推
+  （digest `1fb0760c…` → `4cc037cb…`），tag 与镜像不再稳定对应。
+- **修法**：`docker`/`exe` 的 `if` 增加 `needs.version.outputs.bumped == 'true'`；docs/证据合并时
+  两个构建 job skipped，tag 创建步骤原本已有同一条件。
+- **状态**：**已修（0.274.22）**：`tests/test_ci_workflow_contract.py` 新增
+  `test_release_build_jobs_only_run_on_version_bump` 与 `test_version_job_exports_bumped_output`；
+  `gates.md` v2.82 + `README.md` + `ci-lessons.md` 同批。待部署/发版后用一个 docs-only 合并实测
+  docker/exe skipped 与 digest 不变。
+
+### P2-34 六项巡检守护指标缺失（2026-12-15）
+
+- **需求**：隔离区增长 / 附件一致性 / 目录环比 / 备份年龄 / 缓存过期 / 外部终态进入巡检报表，
+  能出数即可；不改 drift/severity/告警口径。
+- **修法**：新增 `pilotstd/monitor/guard_checks.py`（六项只读数值，单项失败转 unavailable），
+  `run_reconcile` 报告 schema 2 增 `guard_checks[]`，API 响应模型透出；`data_reconcile` 的
+  `load_config` 传入 `announcement.raw_dir`，附件检查优先使用配置目录。
+- **状态**：**代码完成（0.274.22），部署后取数**：`tests/test_guard_checks_027422.py` 9 例、
+  `test_monitor_data_reconcile.py` API 字段断言；`docs/architecture/modules/monitor.md` /
+  `core.md` 已更新。生产 `monitor.data_reconcile.enabled=false`（用户配置），部署后用
+  `GET /api/monitor/data-reconcile/preview` 取六项数值；未改生产配置。
 
 ### 0.274.17 / 0.274.18 发版台账（2026-12-14）
 
