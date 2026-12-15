@@ -1,4 +1,20 @@
 # CHANGELOG
+## v0.274.22 (2026-12-15)
+
+### Fixed
+- 发版后 docs-only 合并不再触发镜像/exe 重建：`docker`/`exe` job 增加
+  `needs.version.outputs.bumped == 'true'` 条件，同版本 tag 与镜像 digest 稳定。
+- P2-24 恢复预检/校验改按真实应用 schema（`_schema_version` 最大值）判断；生产
+  `PRAGMA user_version` 恒为 0，旧判据无法发现 schema 不匹配。
+- P2-25 隔离区到期文件删除前清除只读位（Windows/SMB 归档文件场景），删除失败按条记
+  `failed` 并告警，不伪报已删。
+
+### Added
+- 巡检报表 schema 2 新增六项只读守护指标：隔离区增长、附件一致性、目录环比、
+  备份年龄、缓存过期、外部终态（`pilotstd/monitor/guard_checks.py`）。
+- P2-24 副本库真实 apply + rollback（含强制审计失败自动回滚）证据。
+- 下一轮六维盘点计划（并发/崩溃恢复/安全/性能/升级回滚/Win 真机，仅计划）。
+
 ## v0.274.21 (2026-12-14)
 
 ### Added

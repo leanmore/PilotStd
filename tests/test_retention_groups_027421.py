@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import time
 from types import SimpleNamespace
 
@@ -61,6 +62,16 @@ def test_quarantine_audit_failure_keeps_file(tmp_path, db, monkeypatch) -> None:
     assert result["deleted"] == 0
     assert result["skipped_reason"] == "audit_failed"
     assert old.exists()
+
+
+def test_quarantine_clears_readonly_before_unlink(tmp_path, db) -> None:
+    """归档带入的只读文件也要能按保留期移除（Windows/SMB 必须清只读位）。"""
+    root = tmp_path / "lib"
+    old = _make_file(root / "_quarantine" / "dedup" / "readonly.pdf", age_days=40)
+    os.chmod(old, stat.S_IREAD)
+    result = rg.cleanup_quarantine(str(root), 30, audit_db=db)
+    assert result["deleted"] == 1
+    assert not old.exists()
 
 
 def _seed_batch(db: Database, batch_id: str, age_days: int) -> None:

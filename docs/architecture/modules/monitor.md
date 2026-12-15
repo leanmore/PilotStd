@@ -19,6 +19,7 @@
 | `data_reconcile.py` | 数据完整性周巡检编排（四组八项对账 + 库体积体检 + 单条汇总告警；默认零业务写入） |
 | `data_reconcile_ops.py` | 归档管道 v2 对账**动作层**：外部孤儿送回、每日五数报告、D1 缺件软删/30 天清理（2026-12-08 从 `data_reconcile.py` 拆出守 G-010） |
 | `reconcile_checks.py` | 对账检查组实现（只读 SELECT + 文件系统探测；2026-11-30 组 4b 口径对齐 matcher；2026-12-08 增重复/资料缺件/磁盘孤儿三组） |
+| `guard_checks.py` | 六项巡检守护指标（隔离区增长/附件一致性/目录环比/备份年龄/缓存过期/外部终态；只读出数，0.274.22） |
 | `doc_index.py` | 资料索引（非标准文件）唯一 upsert/缺失标记入口；`status=active/missing` 软删，不参与标准命中（2026-12-08） |
 | `file_registration.py` | 标准索引/doc_index 唯一登记入口（`FileRegistrationService`），同一 path 跨索引互斥（2026-12-08） |
 | `external_writes.py` | 外部写入送回终态 `inbox/_external/<日期>`、自身写入 ignore 加速集、`SENT_TO_INBOX` 持久审计（2026-12-08） |
@@ -49,6 +50,16 @@
   `docs/ops/2026-11-30-data-integrity-remediation.md`。
 - API：`GET /api/monitor/data-reconcile/report`（只读）、`POST /api/monitor/data-reconcile/run`
   （admin + 审计）、`GET /api/monitor/db-health`、`POST /api/monitor/db-health/vacuum`（admin + 守卫 + 审计）。
+- **0.274.22 守护数值**：报告 schema 2 新增 `guard_checks[]`（不改变 drift/severity/告警口径；
+  每项 `{name,label,status,value,reason}`）：
+  `quarantine_growth`（文件/字节总量、近 7 天增量与上一报告差）、
+  `attachment_consistency`（非 HTML 附件数、被引用数、缺失引用、孤儿附件）、
+  `directory_wow`（文件/目录/顶层目录、近 7 天新增与上一报告差）、
+  `backup_age`（最近 `pilotstd_*` 备份年龄/大小、24h 警告线）、
+  `cache_expiry`（`standard_info_cache` 总数、stale 数、30 天 TTL 过期数）、
+  `external_terminal`（`inbox/_external` 文件数/字节、最老年龄、被索引泄漏数）。
+  实现 `guard_checks.py`，由 `run_reconcile` 汇总；生产 `data_reconcile` cron 当前在配置中关闭时，
+  可用 `GET /api/monitor/data-reconcile/preview` 或 admin `run` 取数。
 
 ## 归档管道 v2：对账三查询 / 外部送回 / 每日五数 / D1 缺件生命周期（2026-12-08）
 

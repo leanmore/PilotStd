@@ -23,10 +23,12 @@
   标 `reason='file_missing'`（**不删行、不改 status**，与每日巡检同一实现）；
 - `VACUUM` 不在本模块：见 `pilotstd/monitor/db_health.py`，只经 admin 端点/脚本手动触发。
 
-## 报告结构（`schema=1`）
+## 报告结构（`schema=2`）
 
-`{schema, generated_at, duration_ms, drift_total, severity, groups[], db_health, fixes[]}`；
+`{schema, generated_at, duration_ms, drift_total, severity, groups[], guard_checks[], db_health, fixes[]}`；
 每个 group 为 `{group, relation, checked, drift, samples[], skipped, reason, truncated}`。
+`guard_checks` 为六项只读守护指标（0.274.22）：隔离区增长/附件一致性/目录环比/备份年龄/
+缓存过期/外部终态；实现见 `guard_checks.py`，不改 drift/severity。
 `severity` 三档：`ok`（无漂移且库体积正常）/ `warning`（有漂移或接近体积阈值）/
 `error`（库体积超过 critical 阈值）。
 
@@ -51,6 +53,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 from typing import Any
 
@@ -68,6 +71,7 @@ from pilotstd.monitor.data_reconcile_ops import (
     send_external_orphans,
 )
 from pilotstd.monitor.db_health import coerce_bool, coerce_int, collect_db_health
+from pilotstd.monitor.guard_checks import collect_guard_checks
 from pilotstd.monitor.reconcile_checks import (
     GROUP_ANNOUNCE_MISSING_FILE,
     GROUP_ANNOUNCE_UNPARSABLE,
@@ -89,7 +93,7 @@ logger = logging.getLogger("pilotstd.monitor.data_reconcile")
 # 最近报告落盘键：`monitor_state.*` 命名空间与用户配置 `monitor.*` 隔离
 # （与 `pilotstd/monitor/config.py` 的 `watermark` 口径一致，避免把运行时状态混进用户配置）。
 STATE_KEY = "monitor_state.data_reconcile_report"
-REPORT_SCHEMA = 1
+REPORT_SCHEMA = 2
 
 # 巡检配置默认值：全部可用 `monitor.data_reconcile.*` 覆盖；
 # `enabled` 默认开（周巡检是"无漂移也静默"的低噪声能力），`fix_safe` 默认关（任何修复都必须显式打开）。
@@ -133,6 +137,7 @@ def load_config(cfg: Any = None) -> dict[str, Any]:
         # 归档管道 v2：孤儿扫描/外部送回需要库根与 inbox 根（只读解析，不创建目录）
         "library_root": str(cfg.get("storage.root_dir", "") or ""),
         "inbox_root": str(cfg.get("storage.inbox_dir", "") or ""),
+        "announcement_raw_dir": str(cfg.get("announcement.raw_dir", "") or ""),
     }
 
 
@@ -189,6 +194,18 @@ def run_reconcile(
         db_health = collect_db_health(target_db, cfg)
         fixes = _apply_fix_safe(target_db, settings, groups)
         drift_total = sum(int(group["drift"]) for group in groups)
+        db_path = str(getattr(target_db, "path", "") or "")
+        data_dir = os.path.dirname(os.path.abspath(db_path)) if db_path else ""
+        guard_checks = collect_guard_checks(
+            target_db,
+            library_root=str(settings.get("library_root") or ""),
+            inbox_root=str(settings.get("inbox_root") or ""),
+            data_dir=data_dir,
+            db_path=db_path,
+            announcement_raw_dir=str(settings.get("announcement_raw_dir") or ""),
+            now=now,
+            previous_report=load_latest_report(db=target_db),
+        )
         return {
             "schema": REPORT_SCHEMA,
             "generated_at": now or iso_now(),
@@ -196,6 +213,7 @@ def run_reconcile(
             "drift_total": drift_total,
             "severity": _severity(db_health, drift_total),
             "groups": groups,
+            "guard_checks": guard_checks,
             "db_health": db_health,
             "fixes": fixes,
         }

@@ -496,6 +496,17 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 
 > **2026-12-14（0.274.21 发布与生产数据动作）**：main run `49289727864` success、tag `v0.274.21`、Release 含 `PilotStd-v0.274.21-win64.zip`、镜像已推；用户 21:31 部署后完成 root_dirs_init/root_relocation/attachment_url 回填/备份演练：库根 0、活跃根索引 0、reconcile `drift=0`、演练 `ok=true`、`attachment_url` 已填 401（612 非 HTML 复核见 `docs/records/2026-12-14-027421-release-evidence.md`）。
 
+> **2026-12-15（0.274.22）**：`docker`/`exe` job 增加 `bumped == 'true'` 条件，发版后的文档合并不再重建/覆盖同版本镜像 tag（v2.82）；CI 契约测试同步锁定。
+
+> **2026-12-15（0.274.22）**：P2-24 恢复预检/校验改用 `_schema_version`（生产 `user_version` 恒 0），
+> 副本库 apply+rollback 实跑证据入 `docs/records/2026-12-15-p2-24-restore-copy-evidence.md`；
+> 周巡检报告 schema 2 新增六项 `guard_checks`（隔离区增长/附件一致性/目录环比/备份年龄/缓存过期/外部终态，
+> P2-34），实现与回归见 `pilotstd/monitor/guard_checks.py` / `tests/test_guard_checks_027422.py`。
+
+> **2026-12-15（0.274.22 预发）**：P2-25 生产调度实跑（任务 201198/201200 success）删除
+> 4 隔离区文件 + 121 `query_metrics` + 257 `notification_log`，副本二次执行为 0 且无新审计；
+> 0.274.22 版本号已 bump，发布后回写 main run/Release/tag 与镜像 digest。
+
 > **2026-12-14**：v0.274.17 / v0.274.18 均为无效构建，禁止部署；v0.274.19 修复 G-013 判定顺序并拆 GUI job。
 
 > **2026-12-14（0.274.19）**：G-013 改按改动内容优先豁免；GUI 拆 3 job + 120s 超时；v0.274.17/.18 无效。

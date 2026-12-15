@@ -627,6 +627,12 @@ eason='file_missing' 的 232 行；
 - **修法（0.274.16）**：提供生产恢复入口（预检 → 备份当前库 → 恢复 → 完整性校验 → 审计），
   恢复前强制备份，失败回滚当前库。
 - **状态**：**已修（0.274.21 生产演练通过）**：`backup_restore` 预检/安全备份/临时恢复校验/在线备份写回/审计/失败回滚 + API dry-run/apply；演练抽样排除可空 `standards.code/name`，新增回归 `test_empty_standards_code_or_name_is_not_corruption`。生产 2026-12-14 21:35 手动演练 `ok=true`、`reason=ok`、`integrity_check=ok`、table_count 56；file_index 5/0、notification_log 5/0；audit `16189`。恢复 apply 未在生产执行（破坏性），由测试/API 用例覆盖。
+- **0.274.22 实跑补证**：生产只读副本（当前库）→ 恢复 12-14 03:00 备份 → 安全备份 rollback：
+  root 0→900→0、attachment_url 401→0→401、schema 91 一致；强制 audit 失败场景也自动回滚，
+  留下 `BACKUP_RESTORE_FAILED`/`BACKUP_RESTORE_ROLLBACK` 审计。实跑发现 `PRAGMA user_version`
+  生产恒为 0，schema 实际在 `_schema_version`；已改为比较 `schema_version`（`probe_metadata`
+  增加该字段，preflight/verify/drill 共用），并新增不匹配拒绝测试。证据见
+  `docs/records/2026-12-15-p2-24-restore-copy-evidence.md`；生产 restore apply 仍未执行。
 
 ### P2-25（G 项）retention 机制缺失（2026-12-13）
 
@@ -636,7 +642,14 @@ eason='file_missing' 的 232 行；
   隔离区与公告附件只进不出，stale 清理直接 DELETE 无回滚。
 - **修法（0.274.16）**：新增 retention 配置 + 一个统一清理任务，覆盖隔离区、公告附件、
   指标、批次状态；清理必须走 `retire`（移隔离 + 审计），不许直接 `DELETE`。
-- **状态**：**代码已实现（0.274.21），生产定时清理待观察**：新增 `retention_groups`（隔离区/query_metrics/batch_state）与 `retention_attachments`（>5GB 或余量<20%，仅无引用/无失败附件）；调度 retention_cleanup 接入，8 例测试。本次部署后未手动触发 retention（由调度器周期执行）。
+- **状态**：**已修（0.274.21 代码；2026-12-15 21:28 生产调度实跑通过）**：`retention_cleanup`
+  任务 id 201198 success，`notification_cleanup` id 201200 success。删除 4 个隔离区文件
+  （audit 16686/16688/16689/16690，含 0 字节 `NB 47065.1-2018…`）、121 行 query_metrics
+  （audit 16691，导出 JSON）、257 行 notification_log（audit 16692）；batch_state 0（268 不变）、
+  audit/pipeline/validity 0、公告附件未触发。合计 4 文件 + 378 行。生产只读副本二次执行
+  `would_delete=0/deleted=0/audit_delta=0`（幂等）。证据见
+  `docs/records/2026-12-15-p2-25-retention-scheduler-evidence.md`。0.274.22 增隔离区只读文件
+  清写位兜底与回归。
 
 ### P2-26（G 项）附件落盘失败不可见（2026-12-13）
 
@@ -715,6 +728,30 @@ eason='file_missing' 的 232 行；
 - **修法（后续）**：按“配置表上下文 + 已知配置前缀”判键，不再按含点号一刀切；补回归用例覆盖函数名/属性名。
 - **状态**：**已修（0.274.21）**：G-052 仅对已知配置键/配置前缀或配置语境（行内/配置表头）报 `unknown_config`；新增 3 例回归；`gates.md` v2.80 + `README.md` 同批。
 
+### P2-33 发版后 docs-only 合并触发同版本镜像重建（2026-12-15）
+
+- **现象**：0.274.21 发版后合并证据 PR #216，`version` job 判 `bumped=false`，但 `docker`/`exe`
+  仍因 `needs.version.result == 'success'` 执行；同一 `v0.274.21` 镜像 tag 被新 commit 重推
+  （digest `1fb0760c…` → `4cc037cb…`），tag 与镜像不再稳定对应。
+- **修法**：`docker`/`exe` 的 `if` 增加 `needs.version.outputs.bumped == 'true'`；docs/证据合并时
+  两个构建 job skipped，tag 创建步骤原本已有同一条件。
+- **状态**：**已修（0.274.22）**：`tests/test_ci_workflow_contract.py` 新增
+  `test_release_build_jobs_only_run_on_version_bump` 与 `test_version_job_exports_bumped_output`；
+  `gates.md` v2.82 + `README.md` + `ci-lessons.md` 同批。待部署/发版后用一个 docs-only 合并实测
+  docker/exe skipped 与 digest 不变。
+
+### P2-34 六项巡检守护指标缺失（2026-12-15）
+
+- **需求**：隔离区增长 / 附件一致性 / 目录环比 / 备份年龄 / 缓存过期 / 外部终态进入巡检报表，
+  能出数即可；不改 drift/severity/告警口径。
+- **修法**：新增 `pilotstd/monitor/guard_checks.py`（六项只读数值，单项失败转 unavailable），
+  `run_reconcile` 报告 schema 2 增 `guard_checks[]`，API 响应模型透出；`data_reconcile` 的
+  `load_config` 传入 `announcement.raw_dir`，附件检查优先使用配置目录。
+- **状态**：**代码完成（0.274.22），部署后取数**：`tests/test_guard_checks_027422.py` 9 例、
+  `test_monitor_data_reconcile.py` API 字段断言；`docs/architecture/modules/monitor.md` /
+  `core.md` 已更新。生产 `monitor.data_reconcile.enabled=false`（用户配置），部署后用
+  `GET /api/monitor/data-reconcile/preview` 取六项数值；未改生产配置。
+
 ### 0.274.17 / 0.274.18 发版台账（2026-12-14）
 
 - **v0.274.17：无效构建**。main `1e3f1a9f` 的 test-backend 因 core.md docs 漂移失败；tag 保留，**禁止部署**。
@@ -755,6 +792,21 @@ eason='file_missing' 的 232 行；
   - 最终 `/api/health` `60c1f58e...`/schema 91，`drift_total=0`。
 - **证据记录**：`docs/records/2026-12-14-027421-release-evidence.md` §6；执行顺序见
   `docs/ops/2026-12-14-027421-deploy-and-data-actions.md`。
+
+### 0.274.22 发版台账（2026-12-15）
+
+- **代码范围**：P2-33 发版后 docs-only 合并不再重建镜像（`docker`/`exe` 增
+  `bumped == 'true'` 条件）；P2-24 恢复入口改按 `_schema_version` 校验并补副本库
+  apply+rollback 实跑证据；P2-25 隔离区只读文件删除兜底 + 生产调度实跑证据；
+  P2-34 周巡检报告 schema 2 增六项守护指标；六维盘点计划（仅文档，待用户审阅）。
+- **测试证据**：备份恢复/演练/鉴权 57 passed；监控/备份/reconcile 相关 274 passed；
+  `test_guard_checks_027422.py` 10 例；CI 契约 36 例；各提交 pre-commit 门禁通过。
+- **发版状态**：**待合并/Release/部署（未发布）**；发版后补 main run、Release 资产、
+  tag/镜像 digest 与 docs-only 合并 docker/exe skipped 证据。
+- **P2-25 生产调度（已完成，见上）**：task 201198/201200 success；4 文件 + 121
+  query_metrics + 257 notification_log；副本二次执行幂等。**P2-24 副本实跑已完成**，
+  生产 restore apply 未执行。**P2-34 生产 6 项数值待部署后取数**。
+- **六维盘点计划**：`docs/plans/2026-12-15-next-audit-plan.md`（只出计划，未动手）。
 
 ### 归并映射
 

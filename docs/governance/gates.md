@@ -861,6 +861,7 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 | 版本 | 日期 | 变更说明 |
 |------|------|---------|
+| v2.82 | 2026-12-15 | **发版后文档合并不得重建镜像（0.274.22）**：`docker`/`exe` job 的 `if` 增加 `needs.version.outputs.bumped == 'true'`；docs-only 合并时 version job 判 `bumped=false`，两构建 job skipped，同版本 tag/镜像 digest 不被覆盖。`tests/test_ci_workflow_contract.py` 增加两条契约回归。 |
 | v2.81 | 2026-12-14 | **retire AST 白名单登记（0.274.21）**：`backup_restore.restore_backup`（恢复临时目录清理）与 `retention_groups.cleanup_quarantine`（隔离区到期移除，逐条审计先行）登记理由；门禁仍拦截未登记删除。 |
 | v2.80 | 2026-12-14 | **G-052 修复 P2-32**：`check_docs_drift.py` 不再把「反引号含点号」一律当配置键；仅当 token 是已知配置键/配置前缀，或在配置语境（行内“配置/config/settings/环境变量”或配置表表头“配置/默认值”上下文）中才报 `unknown_config`，代码符号（如 `module.func`）不再误判。受控测试 `tests/test_check_docs_drift.py` 增 3 例（代码符号不误报/配置表未知键仍报/已知键放行）。 |
 | v2.79 | 2026-12-07 | **未结事项批次（未发版）**：① 后端 #10 反代子路径（docker/middleware.py 的 X-Forwarded-Prefix/PILOTSTD_ROOT_PATH，Web VITE_BASE_PATH，只影响 URL/不影响容器路径）与 #11 非 GB 下载出口（cqis_download，DB50 地方标准 PDF；G-060 文案由「仅 openstd」改为 openstd+cqis）；#4 GB/T 713.7-2023 只读取证=在盘未索引。② 本批运维 #1 测量全链路 runner（默认 dry-run，--apply 需 --confirm）+ 脚本原生 started_at/finished_at（P1 闭环）；#2 /api/health（capability_book 字段） 陈旧字段（30 天，参照取 book_version/measured_at 较旧者）；#3 DB 与能力书 .bak 统一保留最近 5 份（迁移快照不删）。③ Win #5/#8 主题令牌生成器扩展 legacy 回滚校验（G-058）+ 四主题逐键=Web 令牌 + 布局尺寸走生成 TOKENS；#6 路由日志写数据目录；#7 Win 能力书版本比对与 Docker 同规则；#9 文件监听落盘自动归档。受控测试同批；文档 08/27 与模块文档已回写。 |

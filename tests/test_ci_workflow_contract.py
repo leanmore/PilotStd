@@ -504,3 +504,27 @@ def test_exe_onefile_zip_kept_as_troubleshooting_artifact(workflow: dict) -> Non
     assert artifact["with"]["name"] == "PilotStd-onefile-win64"
     assert "PilotStd-v${{ needs.version.outputs.version }}-win64.zip" in artifact["with"]["path"]
     assert artifact["with"]["if-no-files-found"] == "error", "zip 缺失必须显式失败，不能静默绿"
+
+
+# ────────────────────────────────────────────────────────────────
+# 10. tag 可复现：发版后的 docs-only 合并不得重建镜像（2026-12-15，0.274.22）
+# ────────────────────────────────────────────────────────────────
+def test_release_build_jobs_only_run_on_version_bump(workflow: dict) -> None:
+    """docker/exe 只在 version job 判定 bumped=true 时运行；否则 docs 合并会覆盖同版本镜像 tag。"""
+    for job in ("docker", "exe"):
+        condition = workflow["jobs"][job].get("if", "")
+        assert "github.ref == 'refs/heads/main'" in condition, f"{job} 必须仅 main 构建"
+        assert "needs.version.result == 'success'" in condition, f"{job} 必须等待 version 成功"
+        assert "needs.version.outputs.bumped == 'true'" in condition, (
+            f"{job} 缺少 bumped 条件：发版后文档合并会以同一 vX.Y.Z tag 重建并推送镜像"
+        )
+
+
+def test_version_job_exports_bumped_output(workflow: dict) -> None:
+    """`bumped` 必须是 version job 的正式 output（docker/exe 的 if 依赖它）。"""
+    outputs = workflow["jobs"]["version"].get("outputs") or {}
+    assert outputs.get("bumped") == "${{ steps.bump.outputs.bumped }}"
+    bump_run = _step(workflow, "version", "Bump version")["run"]
+    assert "scripts/version.py --release" in bump_run
+    tag_step = _step(workflow, "version", "Create and push tag")
+    assert tag_step.get("if") == "steps.bump.outputs.bumped == 'true'"
