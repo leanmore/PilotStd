@@ -496,6 +496,8 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 
 > **2026-12-14（0.274.21 发布与生产数据动作）**：main run `49289727864` success、tag `v0.274.21`、Release 含 `PilotStd-v0.274.21-win64.zip`、镜像已推；用户 21:31 部署后完成 root_dirs_init/root_relocation/attachment_url 回填/备份演练：库根 0、活跃根索引 0、reconcile `drift=0`、演练 `ok=true`、`attachment_url` 已填 401（612 非 HTML 复核见 `docs/records/2026-12-14-027421-release-evidence.md`）。
 
+> **2026-12-15（0.274.22）**：`docker`/`exe` job 增加 `bumped == 'true'` 条件，发版后的文档合并不再重建/覆盖同版本镜像 tag（v2.82）；CI 契约测试同步锁定。
+
 > **2026-12-14**：v0.274.17 / v0.274.18 均为无效构建，禁止部署；v0.274.19 修复 G-013 判定顺序并拆 GUI job。
 
 > **2026-12-14（0.274.19）**：G-013 改按改动内容优先豁免；GUI 拆 3 job + 120s 超时；v0.274.17/.18 无效。

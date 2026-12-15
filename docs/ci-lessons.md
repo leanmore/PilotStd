@@ -1088,3 +1088,13 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 - `test-gui-unit` 按 `tests/gui/test_*.py` 排序取模拆 3 个 matrix job，单用例 120s、job 25min。
 - `repo-compliance` job 固定 `LANG/LC_ALL=C.UTF-8` + `PYTHONIOENCODING=utf-8`，response gate 打印 `sys.stdout.encoding`。
 - 修改 `.github/workflows/ci.yml` 必须同步本文件，否则 docs_sync_check strict 会红。
+
+## 发版后 docs-only 合并不得重建镜像（2026-12-15，0.274.22）
+
+- 0.274.21 发版后合并证据 PR #216 时，`version` job 判 `bumped=false` 但 `docker`/`exe`
+  仍因 `needs.version.result == 'success'` 条件执行，导致同一 `v0.274.21` 镜像 tag 被
+  从新的 docs commit 重新构建（digest 从 `1fb0760c…` 变为 `4cc037cb…`），tag 与镜像不再稳定对应。
+- 修法：`docker`/`exe` 的 `if` 追加 `needs.version.outputs.bumped == 'true'`；
+  文档/证据合并时 version job 成功但两构建 job skipped；版本 tag 创建步骤原本已带同一条件。
+- 回归：`tests/test_ci_workflow_contract.py::test_release_build_jobs_only_run_on_version_bump`
+  与 `test_version_job_exports_bumped_output`；以后修改该条件必须同批更新本段。

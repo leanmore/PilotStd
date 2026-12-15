@@ -1468,7 +1468,7 @@ jobs:
   docker:
     name: docker
     needs: version
-    if: github.ref == 'refs/heads/main' && needs.version.result == 'success'
+    if: github.ref == 'refs/heads/main' && needs.version.result == 'success' && needs.version.outputs.bumped == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1541,7 +1541,7 @@ jobs:
   exe:
     name: exe
     needs: version
-    if: github.ref == 'refs/heads/main' && needs.version.result == 'success'
+    if: github.ref == 'refs/heads/main' && needs.version.result == 'success' && needs.version.outputs.bumped == 'true'
     env:
       PYTHONIOENCODING: utf-8
     runs-on: windows-latest
