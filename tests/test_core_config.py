@@ -15,7 +15,7 @@ class TestSettingsSchema(unittest.TestCase):
     def test_setting_def_defaults(self):
         from pilotstd.core.config.settings_schema import FIELD_INPUT, SettingDef
 
-        s = SettingDef(key="test.key", tab="test")
+        s = SettingDef(key="test.key", tab="test", scope="server", consumer="test")
         self.assertEqual(s.key, "test.key")
         self.assertEqual(s.tab, "test")
         self.assertEqual(s.field_type, FIELD_INPUT)
@@ -40,7 +40,7 @@ class TestSettingsSchema(unittest.TestCase):
         self.assertGreater(len(grouped), 0)
         # 验证已知 tab 存在
         self.assertIn("storage", grouped)
-        self.assertIn("network", grouped)
+        self.assertIn("query", grouped)
         self.assertIn("ocr", grouped)
 
     def test_field_constants(self):
@@ -57,9 +57,9 @@ class TestSettingsSchema(unittest.TestCase):
     def test_required_flag(self):
         from pilotstd.core.config.settings_schema import SettingDef
 
-        s = SettingDef(key="k", tab="t", required=True)
+        s = SettingDef(key="k", tab="t", scope="server", consumer="test", required=True)
         self.assertTrue(s.required)
-        s2 = SettingDef(key="k2", tab="t")
+        s2 = SettingDef(key="k2", tab="t", scope="server", consumer="test")
         self.assertFalse(s2.required)
 
 

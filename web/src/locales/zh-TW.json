@@ -571,6 +571,11 @@
     "view_grouped": "按站點分組",
     "summary": "共 {items} 條結果，來自 {ok} / {total} 個站點，用時 {ms} ms",
     "sources": "來源站點",
+    "favorite": "收藏",
+    "unfavorite": "取消收藏",
+    "download": "下載",
+    "download_submitted": "已提交下載",
+    "download_failed": "下載提交失敗",
     "query_kind": {
       "number": "識別為標準號 · 精確查詢",
       "keyword": "識別為名稱/關鍵詞 · 關鍵詞搜尋",

@@ -8,6 +8,7 @@ from fastapi import Body, Depends, HTTPException
 from fastapi.routing import APIRouter
 from pydantic import BaseModel
 
+from pilotstd.core.config import get_data_dir
 from pilotstd.core.status import status_key
 from pilotstd.query.result_meta import apply_guidance
 
@@ -18,7 +19,7 @@ router = APIRouter(tags=["query"])
 
 # 查询结果持久化文件路径
 QUERY_RESULTS_FILE = os.path.join(
-    os.environ.get("DATA_DIR", os.path.join(os.path.dirname(__file__), "..", "..", "data")),
+    get_data_dir(),
     "query_results.json",
 )
 

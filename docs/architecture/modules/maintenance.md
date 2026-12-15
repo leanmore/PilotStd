@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
+| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/announcement_reparse_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
 | 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、`docker/api/maintenance_upload.py`（`/api/maintenance/uploads/{run_id}`）、离线薄壳 `scripts/ops/data_reconcile_repair.py`、全链路 runner `scripts/ops/run_capability_measurement_round.py`（测量→转换→upload→dry-run→显式 apply） |
-| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；0.274.21 新增 `root_dirs_init`、`attachment_url_backfill`；2026-12-07 全链路 runner + 能力书备份保留 5 份） |
+| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；0.274.21 新增 `root_dirs_init`、`attachment_url_backfill`；2026-12-07 全链路 runner + 能力书备份保留 5 份；2026-12-15 新增 `announcement_reparse`） |
 
 > **为什么存在**：0.234 的离线修复脚本只能在容器内执行（`python scripts/ops/data_reconcile_repair.py`）。
 > 运维方没有 NAS 的 Docker/SSH 通道时**无法 apply**，而生产已确认有 93 项可修漂移
@@ -46,7 +46,7 @@
 `pilotstd/monitor/capability_book_apply.py` 及写层/输入层两个子模块）：**注册时机**为
 **`docker/app.py` 的 lifespan** 调 `capability_book_apply.ensure_registered()`
 （失败只 `logger.error` 继续启动，幂等），因此不启动 lifespan 的测试/工具链看到的是上述
-11 个 DB op（0.274.20 前为 8 个；0.274.21 增 `root_dirs_init`、`attachment_url_backfill`）。
+12 个 DB op（0.274.20 前为 8 个；0.274.21 增 `root_dirs_init`、`attachment_url_backfill`；2026-12-15 增 `announcement_reparse`）。
 
 ## 库根归位 `root_relocation`（0.274.9）
 
@@ -72,6 +72,15 @@
 - 事务边界：`root_relocation_intents` 写意图（pending）→ 移动（moved）→ 同事务改
   `file_index`+`standards.local_path` 或 `doc_index`（ledger_updated）→ done；失败按意图回退，
   启动前 recover `moved/ledger_updated`。回滚按 plan_hash 倒序。
+
+## 公告重解析 `announcement_reparse`（2026-12-15）
+
+- 解析器修复（WPS 废止日期、名称日期尾巴清理）发布后，对 `std_name` 含 `废止/作废` 或日期
+  尾巴的公告做 dry-run：只读查询并返回公告数、受影响行数、计划哈希与截断明细。
+- apply 逐公告先 `export_records_before_delete` 导出旧行并写 `ANNOUNCEMENT_REPARSE_EXPORT`
+  审计，再调用既有 `reparse_from_source`（其自带重解析审计/导出契约）；任一导出失败则不继续。
+- 框架仍执行写前自动备份、单飞锁、包络审计与 task history；回归：
+  `tests/test_announcement_reparse_op_20261215.py`。生产 apply 需部署后用户窗口。
 
 ## 一致性收口 `root_consistency`（0.274.13）
 

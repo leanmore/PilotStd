@@ -19,6 +19,7 @@ import { getAggregateSearch } from '@/api/queryAggregate'
 import { getDownloadCapabilities } from '@/api/downloadCapabilities'
 import { getApiErrorMessage } from '@/api/http'
 import type { AggregateItem, AggregateResponse, DownloadCapability } from '@/types/api'
+import { useAggregateActions } from '@/composables/useAggregateActions'
 import { severityOfStatusKey } from '@/utils/stdStatus'
 import { detectQueryKind } from '@/utils/queryKind'
 import { useAppToast } from '@/composables/useAppToast'
@@ -32,6 +33,7 @@ import DownloadCapabilityTag from '@/components/DownloadCapabilityTag.vue'
 import AggregateRankReason from '@/components/AggregateRankReason.vue'
 import AggregateSitesStatus from '@/components/AggregateSitesStatus.vue'
 import AggregateEmptyState from '@/components/AggregateEmptyState.vue'
+import AggregateItemActions from '@/components/AggregateItemActions.vue'
 
 /** 候选站点上限：与后端 query.aggregate.max_sites 默认一致 */
 const MAX_SITES = 6
@@ -64,6 +66,7 @@ const viewMode = ref<ViewMode>('merged')
 const result = ref<AggregateResponse | null>(null)
 /** 标准号 → 下载能力（搜索后批量标注；接口失败时为空，不渲染徽标） */
 const capabilities = ref<Record<string, DownloadCapability>>({})
+const { resetFavorites, refreshFavorites, onToggleFavorite, onDownload, itemActionProps } = useAggregateActions()
 
 const viewOptions = computed(() => [
   { label: t('aggregate_search.view_merged'), value: 'merged' },
@@ -169,19 +172,23 @@ async function runSearch(): Promise<void> {
   loading.value = true
   disabled.value = false
   capabilities.value = {}
+  resetFavorites()
   try {
     const data = await getAggregateSearch(keyword, MAX_SITES, ROUTE_TAG)
     // 请求被路由切换取消时拦截器返回 null：直接忽略，不当作结果/错误
     if (!data) return
     result.value = data
     void loadCapabilities(data.items)
+    refreshFavorites(data.items)
   } catch (err) {
     if (isDisabledError(err)) {
       disabled.value = true
       result.value = null
+      resetFavorites()
       return
     }
     result.value = null
+    resetFavorites()
     notify.error({ key: 'aggregate_search.search_failed', detail: getApiErrorMessage(err) })
   } finally {
     loading.value = false
@@ -299,6 +306,7 @@ onMounted(applyDeepLink)
               <span class="agg-hit-sites">{{ t('aggregate_search.hit_sites', { n: item.sources.length }) }}</span>
               <DownloadCapabilityTag :capability="capabilities[item.standard_number]" />
               <AggregateRankReason :reason="item.rank_reason" :score="item.rank_score" />
+              <AggregateItemActions v-bind="itemActionProps(item)" @favorite="onToggleFavorite(item)" @download="onDownload(item)" />
             </div>
             <p v-if="item.standard_name" class="agg-name">{{ item.standard_name }}</p>
             <div class="agg-sources">
@@ -335,6 +343,7 @@ onMounted(applyDeepLink)
                 <span class="agg-hit-sites">{{ t('aggregate_search.hit_sites', { n: item.sources.length }) }}</span>
                 <DownloadCapabilityTag :capability="capabilities[item.standard_number]" />
                 <AggregateRankReason :reason="item.rank_reason" :score="item.rank_score" />
+                <AggregateItemActions v-bind="itemActionProps(item)" @favorite="onToggleFavorite(item)" @download="onDownload(item)" />
               </div>
               <div v-if="!group.items.length" class="agg-group-empty">{{ t('aggregate_search.group_empty') }}</div>
             </template>

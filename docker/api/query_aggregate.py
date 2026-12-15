@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from fastapi import Depends, Query
@@ -60,6 +61,13 @@ class AggregateItemView(BaseModel):
     # full_text / metadata_only / requires_login / unsupported
     download_type: str | None = None
     requires_hcno: bool | None = None
+    # 本地公告缓存命中字段；外部站点结果为空
+    announcement_no: str = ""
+    publish_date: str = ""
+    abolition_date: str = ""
+    announcement_title: str = ""
+    announcement_record_id: int | None = None
+    record_id: int | None = None
 
 
 class AggregateSiteView(BaseModel):
@@ -137,12 +145,27 @@ def _build_service(mgr) -> AggregationService:
     except Exception as exc:  # noqa: BLE001 - 路由不可用时退回注册顺序，聚合仍可用
         logger.warning("aggregate routing init failed, fallback to site order: %s", exc)
 
+    def local_source(query: str) -> list[Any]:
+        """本地公告缓存源：查询命中转成聚合行；失败只降级，不影响外部站点。"""
+        svc = getattr(mgr, "_announce_svc", None) or getattr(mgr, "announce_svc", None)
+        if svc is None:
+            return []
+        try:
+            rows = svc.search_announcements(query)
+        except Exception as exc:  # noqa: BLE001 - 本地源失败不得阻断聚合
+            logger.warning("aggregate local source failed: %s", exc)
+            return []
+        if not isinstance(rows, (list, tuple)):
+            return []
+        return [SimpleNamespace(**row) for row in rows if isinstance(row, dict)]
+
     return AggregationService(
         routing=routing,
         config=getattr(mgr, "cfg", None),
         adapter_getter=adapter_getter,
         site_order=site_order,
         capability_resolver=_capability_resolver(mgr),
+        local_source=local_source,
     )
 
 

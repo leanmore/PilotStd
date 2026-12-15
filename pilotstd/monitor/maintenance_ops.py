@@ -466,7 +466,7 @@ register_op(DATA_REPAIR_OP)
 # 否则子模块无法取到框架类。合并导入到统一注册循环，避免逐个操作增加本文件有效行。
 # fmt: off
 from . import (archive_baseline_backfill, attachment_backfill_op, hash_trust, pending_resolve,  # noqa: E402, I001, F401
-               repair_233_op, root_dirs_init, validity_dirty_cleanup)
+               announcement_reparse_op, repair_233_op, root_dirs_init, validity_dirty_cleanup)
 
 for _medium_op in (
     archive_baseline_backfill, hash_trust, pending_resolve, repair_233_op, root_dirs_init, validity_dirty_cleanup,

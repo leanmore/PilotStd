@@ -2043,3 +2043,11 @@ helper 与 GUI 分支 mock 集成）。
   审计失败不删/不移、引用与失败证据保留、阈值不触发）。
 - **0.274.22 补丁**：`cleanup_quarantine` 在 `os.unlink` 前补写位，兼容归档产生的只读文件
   （Windows/SMB）；删除失败仍按条记 `failed` 并 warning，不伪报 deleted。新增只读文件回归。
+
+## 设置 Schema 归属（2026-12-15）
+
+- `SettingDef` 增加 `scope`（`server`/`client`/`both`）与 `consumer`（一句消费说明）；Web schema
+  仅含 `server`/`both`，客户端专属项放入 `CLIENT_SCHEMA`，不再从 Web schema/API 露出。
+- `get_client_schema()` / `get_all_schema_defs()` 供归属审计与 Win 侧引用；`validation_errors()`
+  校验 scope 合法、consumer 必填、Web schema 不得混入 client。
+- 回归：`tests/test_settings_scope_gate.py`、`tests/test_settings_e2e_consistency.py`。

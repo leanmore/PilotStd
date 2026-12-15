@@ -231,7 +231,7 @@ def test_secret_key_registry_covers_channel_credentials():
         assert secret_registry.is_secret_key(key) is False, key
 
 
-def test_settings_read_masks_ocr_and_query_secret(tmp_path):
+def test_settings_read_masks_ocr_and_hides_win_announcement_key(tmp_path):
     from docker.api.settings import get_settings
 
     path = tmp_path / "config.json"
@@ -244,7 +244,8 @@ def test_settings_read_masks_ocr_and_query_secret(tmp_path):
 
     assert payload["ocr"]["baidu_api_key"] == "***"
     assert payload["ocr"]["baidu_api_key"] != "fake-baidu-ak-003"
-    assert payload["query"]["announcement_api_key"] == "***"
+    # Web 不再回显/暴露 Win 客户端专用公告缓存密钥
+    assert "announcement_api_key" not in payload["query"]
     text = json.dumps(payload, ensure_ascii=False)
     for plaintext in ("fake-baidu-ak-003", "fake-announce-key-004"):
         assert plaintext not in text
@@ -353,28 +354,28 @@ def test_settings_secret_write_requires_admin_and_audits(tmp_path, monkeypatch, 
     assert denied.status_code == 403
     assert cfg.get("ocr.baidu_api_key") == "fake-existing-key"
 
-    # admin：掩码回显 / 留空 = 不修改
+    # admin：掩码回显 / 留空 = 不修改（以 OCR 密钥验证通用语义）
     login("admin")
     assert client.put(
         "/api/settings",
-        json={"ocr": {"baidu_api_key": "***"}, "query": {"announcement_api_key": ""}},
+        json={"ocr": {"baidu_api_key": "***"}},
     ).status_code == 200
     assert cfg.get("ocr.baidu_api_key") == "fake-existing-key"
 
     # admin：新明文 → 加密落盘 + 审计只记键名
     assert client.put(
-        "/api/settings", json={"query": {"announcement_api_key": "fake-new-announce-key"}}
+        "/api/settings", json={"ocr": {"baidu_api_key": "fake-new-ocr-key"}}
     ).status_code == 200
-    assert cfg.get("query.announcement_api_key") == "fake-new-announce-key"
+    assert cfg.get("ocr.baidu_api_key") == "fake-new-ocr-key"
     raw_text = path.read_text(encoding="utf-8")
-    assert "fake-new-announce-key" not in raw_text, "明文密钥不得落盘"
-    assert _read_raw(path)["query"]["announcement_api_key"].startswith("gAAAAA")
+    assert "fake-new-ocr-key" not in raw_text, "明文密钥不得落盘"
+    assert _read_raw(path)["ocr"]["baidu_api_key"].startswith("gAAAAA")
 
     secret_audits = [a for a in audits if a.get("action") == "SETTINGS_SECRET_WRITE"]
     assert secret_audits, "密钥写入必须留审计"
     detail = json.dumps(secret_audits[-1].get("detail"), ensure_ascii=False)
-    assert "query.announcement_api_key" in detail
-    assert "fake-new-announce-key" not in detail, "审计不得记录密钥值"
+    assert "ocr.baidu_api_key" in detail
+    assert "fake-new-ocr-key" not in detail, "审计不得记录密钥值"
 
 
 def test_settings_secret_null_clears(tmp_path, monkeypatch, clean_secret_env):
@@ -386,3 +387,35 @@ def test_settings_secret_null_clears(tmp_path, monkeypatch, clean_secret_env):
     login("admin")
     assert client.put("/api/settings", json={"ocr": {"baidu_api_key": None}}).status_code == 200
     assert cfg.get("ocr.baidu_api_key") == ""
+
+
+def test_web_settings_ownership_hides_client_and_dead_keys(tmp_path, monkeypatch, clean_secret_env):
+    """A1/A6：Web 设置/读写不暴露 Win 公告密钥与死项；use_announcement_match 可读写。"""
+    path = tmp_path / "config.json"
+    _write_config(path, {"query": {"announcement_api_key": "fake-announce-key-004"}})
+    cfg = ConfigManager(str(path))
+    client, login = _settings_client(monkeypatch, cfg)
+    login("admin")
+
+    payload = client.get("/api/settings").json()
+    assert "announcement_api_key" not in payload["query"]
+    assert "file" not in payload and "network" not in payload
+    assert "downloads_dir" not in payload["storage"]
+    assert payload["query"]["use_announcement_match"] is False
+
+    unwanted_dir = str(tmp_path / "web-downloads")
+    assert client.put(
+        "/api/settings",
+        json={
+            "query": {"announcement_api_key": "web-new-key", "use_announcement_match": True},
+            "storage": {"downloads_dir": unwanted_dir},
+            "file": {"clear_readonly": False},
+            "network": {"proxy": "http://web-proxy", "ua_rotation": False},
+        },
+    ).status_code == 200
+    assert cfg.get("query.announcement_api_key") == "fake-announce-key-004"
+    assert cfg.get("query.use_announcement_match") is True
+    assert cfg.get("storage.downloads_dir") != unwanted_dir
+    assert cfg.get("file.clear_readonly") is not False
+    assert cfg.get("network.proxy") != "http://web-proxy"
+    assert cfg.get("network.ua_rotation") is not False

@@ -82,6 +82,14 @@ export interface AggregateItem {
   /** full_text / metadata_only / requires_login / unsupported */
   download_type?: string | null
   requires_hcno?: boolean | null
+  /** 本地公告缓存命中的公告字段（外部站点结果为空） */
+  announcement_no?: string
+  publish_date?: string
+  abolition_date?: string
+  announcement_title?: string
+  announcement_record_id?: number | null
+  /** 收藏操作使用的公告记录 id（与 announcement_record_id 同值） */
+  record_id?: number | null
 }
 
 /** 单站检索摘要（ok=false 时 error 非空，供「N 个站点暂不可用」展开） */

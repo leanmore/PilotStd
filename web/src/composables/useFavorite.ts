@@ -4,7 +4,6 @@
 import { ref, type Ref } from 'vue'
 import { addFavorite, getBatchFavoriteStatus, removeFavorite, type BatchFavoriteStatus } from '@/api/announce'
 import { isFavorited } from '@/utils/downloadStatus'
-import type { AnnouncementRecord } from '@/types/api'
 import { i18n } from '@/i18n'
 import { useAppToast } from '@/composables/useAppToast'
 
@@ -13,7 +12,11 @@ function t(key: string, named?: Record<string, unknown>): string {
   return named ? (i18n.global.t as (k: string, n: Record<string, unknown>) => string)(key, named) : (i18n.global.t as (k: string) => string)(key)
 }
 
-export function useFavorite(records: Ref<AnnouncementRecord[]>) {
+export interface FavoriteTarget {
+  id: number
+}
+
+export function useFavorite(records: Ref<FavoriteTarget[]>) {
   const notify = useAppToast()
 
   // 收藏状态：recordId → isFavorited（判定只看后端是否返回收藏对象，见 isFavorited）
@@ -38,7 +41,7 @@ export function useFavorite(records: Ref<AnnouncementRecord[]>) {
     return t('favorites.op_failed', { code: err.response.status ?? t('favorites.unknown') })
   }
 
-  async function toggleFavorite(record: AnnouncementRecord) {
+  async function toggleFavorite(record: FavoriteTarget) {
     const id = record.id
     if (favLoadingMap.value[id]) return  // 防重复提交
 

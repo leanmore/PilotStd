@@ -41,7 +41,7 @@
 
 | 观察点 | 结论 | 依据 |
 |---|---|---|
-| ① 容器重启后是否掉线（JWT 持久化） | **未见掉线记录**；但未取得部署侧"重启后免登录"的实测证据 ⇒ 保持观察 | `docker/auth.py` / `docker/entrypoint.sh` 共 8 处 `jwt_secret|JWT_SECRET` 实现仍在 |
+| ① 容器重启后是否掉线（会话不跨重启为设计） | **已按 D-61 收口**：R15 落盘复用撤销；未设 `JWT_SECRET` 时会话不跨重启是设计，不是观察缺陷 | 2026-12-15 决策 D-61；`docker/auth_state.py` / `docker/entrypoint.sh` 已移除 `.jwt_secret` 读取 |
 | ② 配置自愈是否触发 | **未触发过**（好事：说明未发生配置损坏） | 自愈分支在 `pilotstd/core/config/manager.py:201-213`（写前备份 `.bak` + 回滚 + `配置解析失败，已从写前备份回滚` 日志）；全量 `logs/` 搜该文案 **0 命中**（2026-10-16 实测）；`data/config.json.bak` 存在属"每次写盘前的备份"，非损坏证据 |
 | ③ docs_sync 误报计数 | **计数未回写、条件已满足** ⇒ 见 V-1 | main 上自 2026-09-27 起 176 次 push 运行 |
 | ④ Phase 4 配置审计 / deep-gate 是否纳入 push | **Phase 4 全库无完成记录 ⇒ 视为未启动**；故"再评估"前置未完成、**未到期** | `docs/technical-debt.md` §0.4 原文仅两处提及 Phase 4，无完成记录 |

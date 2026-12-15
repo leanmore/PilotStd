@@ -571,6 +571,11 @@
     "view_grouped": "按站点分组",
     "summary": "共 {items} 条结果，来自 {ok} / {total} 个站点，用时 {ms} ms",
     "sources": "来源站点",
+    "favorite": "收藏",
+    "unfavorite": "取消收藏",
+    "download": "下载",
+    "download_submitted": "已提交下载",
+    "download_failed": "下载提交失败",
     "query_kind": {
       "number": "识别为标准号 · 精确查询",
       "keyword": "识别为名称/关键词 · 关键词搜索",

@@ -837,3 +837,13 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
 **回归**：`tests/test_repair_233_027417.py`（干跑零变更 / 应用 232+1 / 行不删 / 审计内容 /
 二次应用幂等 / 审计失败不更新 / 只碰目标收藏行 / 命令行干跑）+
 `tests/test_repair_233_op_027417.py`（op 注册 / 令牌 / API dry-run+apply / 漂移 0 / 行不删）。
+
+## 公告缓存本地查询与聚合本地源（2026-12-15）
+
+- `AnnounceService.lookup_announcement` 返回公告字段（announcement_no/publish_date/abolition_date/
+  title/record_id 等），新增 `search_announcements` 供聚合搜索并入；公告表按
+  `source_site + TRIM(announce_no)` 兜底关联（`announcement_id` 可能为空）。
+- `QuerySubsystem._query_announcement_match`：服务端非冻结进程直接读本地 `announce_svc`，
+  不再 HTTP 调自己、不需要 announcement_url/api_key；Win 冻结 exe 保留对端 HTTP 缓存路径。
+- 回归：`tests/test_announcement_local_aggregate_20261215.py`、`tests/test_facade_query_full.py`、
+  `tests/unit/manager/facade/test_query_subsystem_snapshot.py`。

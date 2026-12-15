@@ -43,7 +43,7 @@ services:
 SUPERUSER=superadmin
 # 强烈建议：超级管理员初始密码（不填则启动时随机生成并打印到日志）
 SUPERUSER_PASSWORD=your_strong_password
-# 强烈建议：JWT 签名密钥（固定后重启不会导致会话全部失效）
+# 可选：JWT 签名密钥（仅当需要跨重启会话时设置；不设置则重启后需重新登录，属设计）
 JWT_SECRET=your_random_secret
 
 # 群晖用户权限（SSH 执行 id -u / id -g 查看）
@@ -416,4 +416,3 @@ Docker 镜像已内置 CloakBrowser 依赖（定制 Chromium，不需要原版 C
 - 公告原文/附件默认开（nnouncement.save_raw_files=true），写在 data 卷内的 nnouncements/ 下，无需额外挂载；
   关掉只保留 DB 里的正文（nnouncements.raw_data）；
 - 测试产物（web/coverage*/、web/test-results/）不入仓，跑完测试可整目录删除。
-

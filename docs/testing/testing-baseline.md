@@ -15,6 +15,13 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-15 增量（0.275.0）**：新增 **4 个后端测试文件 / 16 例**——
+> `tests/test_announcement_wps_expiry_20261215.py`（5：WPS 日期修饰词/名称清理/写入层/2026年第49号夹具）、
+> `tests/test_announcement_reparse_op_20261215.py`（3：dry-run 候选/先导出再 reparse/注册）、
+> `tests/test_announcement_local_aggregate_20261215.py`（2：本地公告查询/外部全失败保留本地聚合）、
+> `tests/test_settings_scope_gate.py`（6：scope/consumer、Web 无 client、consumer grep 与反例）；
+> Web 新增 `web/src/views/AggregateSearchView.actions.test.ts`（1：收藏可点可取消、下载走 postDownload）。
+
 > **2026-12-15 增量（0.274.22）**：新增 **1 个测试文件 / 10 例**——
 > `tests/test_guard_checks_027422.py`（隔离区/附件一致性/目录环比/备份年龄/缓存过期/外部终态、
 > custom raw_dir、LIKE 通配符回归、汇总与 run_reconcile 集成）；既有增补：`test_ci_workflow_contract.py` +2（bumped 门禁与

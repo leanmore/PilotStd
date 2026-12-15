@@ -251,6 +251,13 @@ GB/DB/HB 公告头完整；详情记录缺口为 DB 9月第8号 18 条、HB 9月
 > **2026-11-19 注释语言规范化（G-012 [LANG] 收口）**：本目录注释里的英文普通词改为中文、
 > 裸小写标识符加反引号；仅注释与 docstring 变更，AST 归一化比对无代码变化（全仓 504 行，见 27 #81）。
 
+> **2026-12-15 WPS 废止日期（解析修复）**：新增 `pilotstd/announcement/_wps_fields.py`——日期按前置
+> `废止/作废/废止日期/作废日期 → expiry_date`、`发布/批准 → publish_date`、`实施 → implementation_date`
+> 归属，无修饰词才按位置兜底；`_clean_wps_name` 去掉“废止/作废 + 日期”尾巴与孤立的表格行号。
+> `parse_text_table` 返回 `expiry_date`，后台附件写层 `_write_parsed_records` 不再硬编码为空；
+> `parse_wps_text` 保留日期供表格解析、最终记录名称仍清理。回归：`tests/test_announcement_wps_expiry_20261215.py`
+> 与夹具 `tests/fixtures/announcements/2026_49_wps_text.txt`（2026年第49号，expiry 2026-11-30）。
+
 
 ## 原文与附件落盘（2026-11-20 起）
 

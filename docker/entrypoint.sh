@@ -2,15 +2,11 @@
 set -e
 
 # ── JWT_SECRET 初始化 ────────────────────────────────────────
-# 优先级：环境变量 > /app/data/.jwt_secret（由应用首次启动生成并落盘，权限 600）
-# 原实现在此每次启动随机生成 → 容器重启后全体会话失效（决策 #6，R15 修复）
+# 只认环境变量；未设置时由应用进程启动随机。会话不跨重启是设计，不是 bug。
 if [ -n "$JWT_SECRET" ]; then
     echo "[INIT] JWT_SECRET 由环境变量提供"
-elif [ -f /app/data/.jwt_secret ]; then
-    export JWT_SECRET="$(cat /app/data/.jwt_secret)"
-    echo "[INIT] JWT_SECRET 已从 /app/data/.jwt_secret 复用"
 else
-    echo "[INIT] JWT_SECRET 未设置，将由应用首次启动时生成并落盘（此后重启不再掉线）"
+    echo "[INIT] JWT_SECRET 未设置，应用将使用进程内随机密钥（会话不跨重启，符合设计）"
 fi
 
 # PUID/PGID: 修正 appuser 的 UID/GID 匹配 NAS 文件权限

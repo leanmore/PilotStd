@@ -56,6 +56,13 @@ class AggregateItem:
     # 排序可解释性（R7）：rank_score 为加权总分，rank_reason 为机器键（前端三语本地化）
     rank_score: float = 0.0
     rank_reason: str = ""
+    # 本地公告缓存命中时补充的公告字段（外部站点结果保持空）
+    announcement_no: str = ""
+    publish_date: str = ""
+    abolition_date: str = ""
+    announcement_title: str = ""
+    announcement_record_id: int | None = None
+    record_id: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """转可 JSON 序列化字典。"""
@@ -68,6 +75,12 @@ class AggregateItem:
             "sources": list(self.sources),
             "rank_score": self.rank_score,
             "rank_reason": self.rank_reason,
+            "announcement_no": self.announcement_no,
+            "publish_date": self.publish_date,
+            "abolition_date": self.abolition_date,
+            "announcement_title": self.announcement_title,
+            "announcement_record_id": self.announcement_record_id,
+            "record_id": self.record_id,
         }
 
 

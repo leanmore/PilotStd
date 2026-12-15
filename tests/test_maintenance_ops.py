@@ -182,6 +182,7 @@ def test_registry_contains_only_batch_ops_with_contract_fields() -> None:
         "repair_233",
         "root_dirs_init",
         "attachment_url_backfill",
+        "announcement_reparse",
     }, (
         "注册表只暴露本批 op：data_repair（既有）+ pending_resolve_local（0.259.0 安全子集核销）"
         " + standard_validity_dirty_cleanup（0.267.0 脏数据清洗）"
@@ -189,6 +190,7 @@ def test_registry_contains_only_batch_ops_with_contract_fields() -> None:
         " + root_consistency（0.274.13）+ hash_trust（0.274.15）+ repair_233（0.274.20）"
         " + root_dirs_init（0.274.21）"
         " + attachment_url_backfill（0.274.21）"
+        " + announcement_reparse（0.275.x）"
     )
     op = ops["data_repair"]
     assert op.mutates_db is True

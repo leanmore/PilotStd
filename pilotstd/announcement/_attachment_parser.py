@@ -73,7 +73,7 @@ def parse_wps_text(raw_bytes: bytes) -> str:
         # 去除不可打印字符，保留换行制表符
         chars = [ch for ch in entry if ch.isprintable() or ch in "\n\r\t"]
         entry = "".join(chars)
-        entry = _clean_wps_name(entry)
+        entry = _clean_wps_name(entry, keep_dates=True)
         if entry:
             cleaned.append(entry)
 

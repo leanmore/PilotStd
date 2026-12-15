@@ -48,6 +48,7 @@ CONFIG_TOTAL_BUDGET = "query.aggregate.total_budget"
 CONFIG_PER_SITE_LIMIT = "query.aggregate.per_site_limit"
 # 关键词查询的候选站点：标准号查询仍走路由链；纯关键词查询路由链不适用（可能只给 1 个特殊站）
 CONFIG_KEYWORD_SITES = "query.aggregate.keyword_sites"
+LOCAL_SOURCE_LABEL = "公告缓存"  # i18n-allow: API sources 契约标签（用户指定）
 
 _DEFAULTS: dict[str, Any] = {
     # 2026-11-29 投产：与 pilotstd/core/config/defaults.py 的默认值保持一致（默认开启）
@@ -110,6 +111,7 @@ class AggregationService:
         adapter_getter: Callable[[str], Any] | None = None,
         site_order: list[str] | None = None,
         capability_resolver: Callable[[str, str], bool] | None = None,
+        local_source: Callable[[str], list[Any]] | None = None,
     ) -> None:
         self._adapter_getter = adapter_getter
         self._adapters: dict[str, Any] = {}
@@ -123,6 +125,7 @@ class AggregationService:
         # 可下载性判定器（标准号, 来源站）→ bool：API 层注入带 DB 的 capability_service；
         # 未注入时由 `_resolver()` 懒加载，避免 `pilotstd.query` 在模块级反向依赖下载层。
         self._capability_resolver = capability_resolver
+        self._local_source = local_source
         self._interval_lock = threading.Lock()
         self._last_call: dict[str, float] = {}
 
@@ -292,6 +295,23 @@ class AggregationService:
                     row_name = str(getattr(row, "standard_name", "") or "")
                     if not item.standard_name and row_name:
                         item.standard_name = row_name
+                item = merged[key]
+                if not item.status:
+                    row_status = str(getattr(row, "status", "") or "")
+                    if row_status:
+                        item.status = row_status
+                        item.status_key = _status_key_of(row)
+                for field_name in (
+                    "announcement_no",
+                    "publish_date",
+                    "abolition_date",
+                    "announcement_title",
+                    "announcement_record_id",
+                    "record_id",
+                ):
+                    value = getattr(row, field_name, None)
+                    if value not in (None, "") and getattr(item, field_name, None) in (None, ""):
+                        setattr(item, field_name, value)
         items = list(merged.values())
         # sources 按候选站点顺序排序（路由链顺序），保证同一查询结果稳定可断言
         for item in items:
@@ -365,6 +385,7 @@ class AggregationService:
 
         outcomes: list[SiteOutcome] = []
         batches: list[tuple[str, list[Any]]] = []
+        site_rank = {name: idx for idx, name in enumerate(sites)}
         # 硬总预算：**不用** `with ThreadPoolExecutor`（退出会 join 慢线程，实测超长查询 21s 超预算）。
         # wait 超时后取消未开始的 future，再 shutdown(wait=False) 立即返回；仍在跑的单站线程
         # 在后台自然结束（结果丢弃、异常被 worker 吞并记日志），保证 API 墙钟 ≈ 总预算。
@@ -396,11 +417,13 @@ class AggregationService:
                 future.cancel()
             pool.shutdown(wait=False, cancel_futures=True)
 
+        self._append_local(query, batches, outcomes, site_rank)
+
         outcomes.sort(key=lambda o: o.site)
         # 合并顺序固定（按站点名）⇒ 同一查询多次调用时 sources[] 顺序稳定（API 契约可断言）
         batches.sort(key=lambda batch: batch[0])
         # 精确匹配用规范化查询：`number` 形态下大小写/空白变体归一后与结果编号比较
-        items = self._merge(query_input.normalized_query, batches, {name: idx for idx, name in enumerate(sites)})
+        items = self._merge(query_input.normalized_query, batches, site_rank)
         # 排序前后对比：旧顺序（合并后置信度/来源数/标准号）→ 新顺序（rank_score/标准号）
         before_order = [item.standard_number for item in items]
         items = self._rank(items)
@@ -420,3 +443,28 @@ class AggregationService:
             normalized_query=query_input.normalized_query,
             reason=reason,
         )
+
+    def _append_local(
+        self,
+        query: str,
+        batches: list[tuple[str, list[Any]]],
+        outcomes: list[SiteOutcome],
+        site_rank: dict[str, int],
+    ) -> None:
+        """本地公告缓存命中并入批次/站点摘要；本地源异常只降级不阻断外部结果。"""
+        if self._local_source is None:
+            return
+        try:
+            local_rows = list(self._local_source(query) or [])
+        except Exception as exc:  # noqa: BLE001 - 本地源失败不得阻断外部聚合
+            logger.warning("aggregate local source failed: %s", exc)
+            return
+        local_rows = [
+            row for row in local_rows
+            if row is not None and str(getattr(row, "standard_number", "") or "")
+        ]
+        if not local_rows:
+            return
+        batches.append((LOCAL_SOURCE_LABEL, local_rows))
+        outcomes.append(SiteOutcome(site=LOCAL_SOURCE_LABEL, ok=True, elapsed_ms=0, count=len(local_rows)))
+        site_rank[LOCAL_SOURCE_LABEL] = len(site_rank)

@@ -571,6 +571,11 @@
     "view_grouped": "Group by site",
     "summary": "{items} results from {ok} / {total} sites in {ms} ms",
     "sources": "Sources",
+    "favorite": "Favorite",
+    "unfavorite": "Remove favorite",
+    "download": "Download",
+    "download_submitted": "Download submitted",
+    "download_failed": "Failed to submit download",
     "query_kind": {
       "number": "Standard number detected · Exact lookup",
       "keyword": "Name/keyword detected · Keyword search",

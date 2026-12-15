@@ -449,7 +449,9 @@ class TestQueryHandlerDeep(unittest.TestCase):
             "network.timeout": 5,
         }.get(k, d)
         h = QueryHandler(self.core)
-        with patch("pilotstd.manager.facade._query_subsystem.requests.get", side_effect=requests.exceptions.Timeout()):
+        with patch("pilotstd.manager.facade._query_subsystem.is_frozen", return_value=True), patch(
+            "pilotstd.manager.facade._query_subsystem.requests.get", side_effect=requests.exceptions.Timeout()
+        ):
             result = h._query_announcement_match("GB/T 1.1")
             self.assertIsNone(result)
 
@@ -464,7 +466,7 @@ class TestQueryHandlerDeep(unittest.TestCase):
             "network.timeout": 5,
         }.get(k, d)
         h = QueryHandler(self.core)
-        with patch(
+        with patch("pilotstd.manager.facade._query_subsystem.is_frozen", return_value=True), patch(
             "pilotstd.manager.facade._query_subsystem.requests.get", side_effect=requests.exceptions.ConnectionError()
         ):
             result = h._query_announcement_match("GB/T 1.1")
@@ -481,7 +483,9 @@ class TestQueryHandlerDeep(unittest.TestCase):
         h = QueryHandler(self.core)
         mock_resp = MagicMock()
         mock_resp.json.return_value = {"found": True, "data": {"standard_name": "Test"}, "cached_at": "2024-01-01"}
-        with patch("pilotstd.manager.facade._query_subsystem.requests.get", return_value=mock_resp):
+        with patch("pilotstd.manager.facade._query_subsystem.is_frozen", return_value=True), patch(
+            "pilotstd.manager.facade._query_subsystem.requests.get", return_value=mock_resp
+        ):
             result = h._query_announcement_match("GB/T 1.1")
             self.assertIsNotNone(result)
             self.assertEqual(result["data"]["standard_name"], "Test")

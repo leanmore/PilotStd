@@ -62,8 +62,6 @@ class SystemSettingsResponse(BaseModel):
     version: str
     storage: dict[str, Any]
     organize: dict[str, Any]
-    file: dict[str, Any]
-    network: dict[str, Any]
     scan: dict[str, Any]
     query: dict[str, Any]
     tasks: dict[str, Any]
@@ -127,6 +125,8 @@ class SettingFieldSchema(BaseModel):
 
     key: str
     tab: str
+    scope: str
+    consumer: str
     field_type: str
     default: Any
     placeholder: str
@@ -149,7 +149,6 @@ TAB_SCOPES: dict[str, str] = {
     "validity": "system-read",
     "system": "system-read",
     "storage": "system-admin",
-    "network": "system-admin",
     "query": "system-admin",
     "scan": "system-admin",
     "tasks": "system-admin",
@@ -165,7 +164,6 @@ TAB_LABELS: dict[str, str] = {
     "validity": "时效性",
     "system": "系统",
     "storage": "存储",
-    "network": "网络",
     "query": "查询",
     "scan": "扫描",
     "tasks": "定时任务",
@@ -211,17 +209,11 @@ def get_settings(request: Request, mgr=Depends(get_manager_dep)):
         "storage": {
             "root_dir": cfg.get("storage.root_dir", ""),
             "expire_folder": cfg.get("storage.expire_folder", "过期作废"),
-            "downloads_dir": cfg.get("storage.downloads_dir", ""),
             "mirror_skipped_dirs": cfg.get("storage.mirror_skipped_dirs", True),
             "mirror_fallback": cfg.get("storage.mirror_fallback", True),
             "scan_paths": ["/inbox", "/standards"],
         },
         "organize": {"auto_clean_source": cfg.get("organize.auto_clean_source", False)},
-        "file": {"clear_readonly": cfg.get("file.clear_readonly", True)},
-        "network": {
-            "proxy": cfg.get("network.proxy", ""),
-            "ua_rotation": cfg.get("network.ua_rotation", True),
-        },
         "scan": {
             "skip_folders": cfg.get("scan.skip_folders", []),
             "extensions": cfg.get("scan.extensions", []),
@@ -232,8 +224,7 @@ def get_settings(request: Request, mgr=Depends(get_manager_dep)):
             "interval": (cfg.get("query.query_interval") or [0.5])[0],
             "query_interval": cfg.get("query.query_interval", [0.5, 1.5]),
             "use_cache": cfg.get("query.use_cache", True),
-            # 读接口只回掩码：查询站点密钥（对端公告缓存 API Key）绝不回明文
-            "announcement_api_key": mask_secret(resolve_secret(cfg, "query.announcement_api_key")),
+            "use_announcement_match": cfg.get("query.use_announcement_match", False),
         },
         "tasks": {
             "auto_scan_enabled": cfg.get("tasks.auto_scan_enabled", False),
@@ -321,7 +312,15 @@ def put_settings(request: Request, data: dict, mgr=Depends(get_manager_dep)):
     }
     # 密钥字段：掩码/留空 = 不修改，null = 清除；明文只进内存、由 save() 加密落盘。
     # `storage.scan_paths` 只读：返回供前端展示，不允许通过回写配置。
-    secret_report = apply_settings_payload(cfg, data, mappings, {"storage.scan_paths"})
+    readonly = {
+        "storage.scan_paths",
+        "storage.downloads_dir",
+        "file.clear_readonly",
+        "network.proxy",
+        "network.ua_rotation",
+        "query.announcement_api_key",
+    }
+    secret_report = apply_settings_payload(cfg, data, mappings, readonly)
     # 同步定时任务配置到调度器（任务表见 _SCHEDULED_JOBS）
     _sync_task_schedules(cfg, data.get("tasks", {}))
     cfg.save()

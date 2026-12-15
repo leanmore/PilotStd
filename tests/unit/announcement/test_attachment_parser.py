@@ -138,7 +138,7 @@ class TestParseWpsText:
             side_effect=lambda x, pattern: [x],
         ), patch(
             "pilotstd.announcement.parser._clean_wps_name",
-            side_effect=lambda x: x,
+            side_effect=lambda x, **_kwargs: x,
         ), patch(
             "pilotstd.announcement.parser.STD_CODE_PATTERN",
             MagicMock(),
