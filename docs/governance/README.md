@@ -506,6 +506,12 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > 回归见 `tests/test_q5_root_relocation.py`、`tests/test_archive_reconcile.py`、`tests/test_scheduler_lock_iso.py`；
 > retire AST 白名单同步到拆分后的 `_cleanup_expired_orphans`（v2.83）。
 
+> **2026-12-16（六维盘点·性能）**：第三维完成；生产只读副本 277,291,008 字节（2,519 个索引文件、
+> 236,199 条公告）＋临时根 2,519 个合成文件。全量对账 p50 0.643s / p95 0.767s，FileScanner
+> p50 0.764s，归档对账 p50 0.117s，备份创建 p50 2.339s，恢复 p50 2.268s，备份演练 p50 7.71s；
+> 新增阻断 0、新增需修 0；未测 HTTP/API、网络查询、导出/检索、多进程调度重叠与真实附件/隔离区规模。
+> 详情见 `docs/audits/2026-12-16-performance.md`，待用户审阅。
+
 > **2026-12-16（六维盘点·崩溃恢复）**：第二页完成；真实子进程 os._exit(9) 在归位移动后、状态
 > 更新前中断，意图停在 pending、两本账仍指旧源，启动对账只写 orphan 审计、_recover 不处理
 > pending → 新增需修 CR-01（P1）。存量 V4-01/03（P0）与 V4-02（P1）仍未关闭；V4-05 已由 0.275.3
