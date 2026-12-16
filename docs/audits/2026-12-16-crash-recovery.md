@@ -13,7 +13,7 @@
 | 存量 P0 复核 | **V4-01/03 仍未关闭**（归档崩溃半截；不重复立项） |
 | 存量需修复核 | **V4-02 仍未关闭**（scheduler_lock 死 PID 近期心跳仍跳过） |
 | 已验证关闭 | V4-05：0.275.3 已补 `op_locked` 审计与 skipped 任务历史 |
-| 相关测试 | **234 passed**（见 evidence/pytest-groups.md） |
+| 相关测试 | **234 passed + 4 个真实子进程 `os._exit(9)` 注入探针**（见 evidence/） |
 
 ## 2. 崩溃点矩阵
 
@@ -25,9 +25,9 @@
 | 归档目录“盘上有、索引无” | 旧 V4 审计用例 + 本轮临时探针 | **存量 V4-01/03 仍开放**：只写 `ARCHIVE_ORPHAN` 审计，不自动登记/续跑 |
 | 库根归位意图 | **真实子进程 `os._exit(9)`** 注入在文件移动后、状态更新前 | **需修 CR-01**：意图停在 pending，文件在 target，索引仍指向旧源；`_recover` 也不处理 pending |
 | 调度器互斥锁 | 假 `scheduler_lock`：PID 999999 已死、heartbeat=now | **存量 V4-02 仍开放**：不查 PID 存活；90s 内重启跳过 |
-| 维护 op apply | 事务回滚、失败审计、task history、op_locked 审计（0.275.3）；相关用例 | **通过**（异常/锁失败路径；未做进程断电注入） |
-| 备份恢复 apply | 预检/令牌/安全备份/失败回滚用例 | **通过**（异常路径；未做恢复写回中 OS kill） |
-| retention 导出/删除 | `test_retention_*`、`test_retire_*`、`test_backup_retention` | **通过**（异常路径；未做删除前 OS kill） |
+| 维护 op 事务中断 | 子进程在 `data_repair` 事务 `COMMIT` 前 `os._exit(9)` | **通过**：UPDATE/域审计整事务回滚；`local_path` 保持旧值、无域审计 |
+| 备份恢复写回中 | 子进程在 `_restore_into_live` 的 `backup()` 第 3 页后 `os._exit(9)` | **通过**：SQLite journal 回滚；`integrity=ok`、旧 marker 保留 |
+| retention 删除前 | 子进程在导出+审计后、`DELETE` 前 `os._exit(9)` | **通过**：旧行仍在，导出 JSON 与审计均存在；可重试 |
 | 任务历史 / 管线续跑 | task history、single-flight、pipeline_store/metrics、24 项测试 | **通过** |
 | `file_index` 启动失效清理 | P1-11 逐行 `FILE_INDEX_INVALIDATE` 审计（4 项） | **通过** |
 
@@ -63,8 +63,10 @@
 
 ## 4. 覆盖边界
 
-- **实际进程 kill**：只对“库根归位移动后、状态更新前”做了真实子进程 `os._exit(9)`。
-- 其余崩溃点以异常注入、失败回滚、状态重建和现有测试覆盖；**备份恢复写回中、retention 删除前、维护 op 事务中断**尚未做 OS kill 注入，本轮不写成“已验证进程级恢复”。
+- **实际进程 kill 已覆盖**：库根归位移动后/状态更新前（CR-01）、备份恢复在线写回中、
+  retention 导出+审计后/删除前、维护 `data_repair` 事务 COMMIT 前。结果见
+  `evidence/2026-12-16-crash-recovery/crash-probes.md` §1–§5。
+- 迁移、启动僵尸回收、调度锁等仍以异常/状态注入和现有测试覆盖；本轮不把它们写成进程级 kill 验证。
 - 本批未写生产；生产为 0.275.3（用户已核实部署）。
 
 ## 5. 复现
