@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import sqlite3
+
 import pytest
 
 from pilotstd.core.db import CURRENT_SCHEMA_VERSION, MIGRATIONS, Database
@@ -39,6 +41,30 @@ def test_schema_version_reaches_current(fresh_db: Database) -> None:
 def test_all_migrations_registered_and_contiguous() -> None:
     """v2~v69 连续注册（v1 为建库基线，无迁移函数）。"""
     assert sorted(MIGRATIONS) == list(range(2, CURRENT_SCHEMA_VERSION + 1))
+
+
+def test_v92_sparse_legacy_db_without_announcement_tables_does_not_crash(tmp_path) -> None:
+    """跳跃升级/稀疏库无公告表时，v92 FTS 索引不得阻断数据库打开。"""
+    db_path = tmp_path / "sparse_v92.db"
+    raw = sqlite3.connect(db_path)
+    try:
+        raw.execute(
+            "CREATE TABLE _schema_version "
+            "(version INTEGER PRIMARY KEY, checksum TEXT NOT NULL DEFAULT '')"
+        )
+        for version in range(1, 92):
+            raw.execute(
+                "INSERT OR REPLACE INTO _schema_version (version, checksum) VALUES (?, '')",
+                (version,),
+            )
+        raw.commit()
+    finally:
+        raw.close()
+    db = Database(str(db_path))
+    try:
+        assert db.schema_version == CURRENT_SCHEMA_VERSION
+    finally:
+        db.close()
 
 
 @pytest.mark.parametrize(
