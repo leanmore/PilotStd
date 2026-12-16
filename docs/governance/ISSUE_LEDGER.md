@@ -891,7 +891,7 @@ eason='file_missing' 的 232 行；
   导出/审计后/删除前、维护 `data_repair` 事务 COMMIT 前；迁移/启动回收/调度锁仍为异常/状态
   注入与现有测试，不写成进程级 kill 验证。
 
-### 性能盘点（2026-12-16，第三维，待用户审阅）
+### 性能盘点（2026-12-16，第三维，已审；PF-01 已修 v0.275.6）
 
 - **基线**：main `27420645`（0.275.5）；生产仍 `01213e2d`（0.275.3）。只读生产副本 + 临时根，
   未写生产；详见 `docs/audits/2026-12-16-performance.md`。
@@ -906,8 +906,13 @@ eason='file_missing' 的 232 行；
 - **关键接口 p95（本地 TestClient，生产副本）**：`/api/query/aggregate` p95 **31.84s**
   （本地公告搜索 31.45–31.73s，`SCAN r` + 4 列前导 `LIKE`）；data-reconcile preview 0.753s；
   tasks 0.016s； announce results 4.118s；POST /api/query 缓存命中 0.055s。
-- **新增需修 PF-01**：聚合搜索本地公告查询全表 `LIKE`，接口 p95 31.84s，超过 aggregate
-  12s 预算且本地源在站点并行结束后才执行；最小方向见审计页。
+- **PF-01（已修 v0.275.6）**：聚合搜索本地公告查询全表 `LIKE`，原接口 p95 31.84s；修复为
+  schema v92 `announcement_search_fts`（FTS5 trigram）+ 触发器，本地源与外部并行并新增
+  `query.aggregate.local_timeout`（默认 2.0s）。修复后同一副本 aggregate p95 0.35s
+  （max_sites=1，10 跑）/ 0.47s（max_sites=6），本地命中查询 0.24s；本地源人为超时仍返回
+  外部结果并标记 timeout。证据见审计页 `perf-pf01-acceptance.json` / `perf-pf01-timeout.json`。
+- **D-62**：`hash_file_content` >1MB 采样指纹（1MB 头+64KB 尾+大小）记为既有设计，不是缺陷；
+  是否在判重时补全量比对留用户决定，本轮不改。
 - **重叠**：调度器 `data_reconcile` 作业体与手动 `data_repair` apply 同时执行，分别 0.838s /
   2.763s，均成功，未观察到 `op_locked` / `database is locked` / 超时；单次样本。
 - **判定**：新增阻断 0、新增需修 1（PF-01）；备份演练 7.7s、公告列表 4.12s 列观察。

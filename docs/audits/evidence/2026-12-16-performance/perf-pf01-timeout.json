@@ -1,0 +1,25 @@
+{
+  "status": 200,
+  "items": [
+    "GB/T 32320-2015"
+  ],
+  "local_sites": [
+    {
+      "site": "公告缓存",
+      "ok": false,
+      "elapsed_ms": 50,
+      "count": 0,
+      "error": "timeout"
+    }
+  ],
+  "sites_detail_local": [
+    {
+      "site": "公告缓存",
+      "ok": false,
+      "count": 0,
+      "elapsed_ms": 50,
+      "error_kind": "timeout",
+      "error": "timeout"
+    }
+  ]
+}

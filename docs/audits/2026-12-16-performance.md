@@ -1,16 +1,16 @@
 # 六维盘点：性能（第三维一页，2026-12-16）
 
-> 基线：`main` `27420645`（0.275.5）。生产仍为 `01213e2d`（0.275.3，用户已核实）。
-> 依据：`docs/plans/2026-12-15-next-audit-plan.md` 第 4 节；生产只读副本/只读文件拷贝 + 临时根，
-> 未写生产、未重启服务。本页完成后停下等审；下一维按计划为升级回滚 → Win 真机。
+> 基线：`main` `27420645`（0.275.5）；PF-01 修复纳入 v0.275.6。生产仍为 `01213e2d`
+> （0.275.3，用户已核实）。依据：`docs/plans/2026-12-15-next-audit-plan.md` 第 4 节；
+> 生产只读副本/只读文件拷贝 + 临时根，未写生产、未重启服务。下一维按计划为升级回滚 → Win 真机。
 
 ## 1. 结论摘要
 
 | 项 | 结论 |
 |---|---|
 | 本轮新增阻断 | 0 |
-| 本轮新增需修 | **1（PF-01）** |
-| 性能回归（副本场景） | 数据对账/扫描/备份/恢复/演练均未超时；新增 PF-01 在接口层 |
+| 本轮新增需修 | **0**（PF-01 已修，v0.275.6） |
+| 性能回归（副本场景） | 数据对账/扫描/备份/恢复/演练均未超时；PF-01 修复后聚合接口 p95 < 2s |
 | 新增观察 | 公告列表 p95 4.12s；备份演练约 7.7s；大文件 hash 采样行为见 §3 |
 | 现有 perf 测试 | `tests/perf/` 5 passed（纯逻辑/PDF 基线） |
 
@@ -38,10 +38,13 @@
 - `FileScanner`（本次配置显式包含 `.rtf`，确保两个最大 RTF 参与）：10 个文件 3 次
   **0.021/0.017/0.017s**；与合成根 **2,519 个、0.66MB 文件 0.764s** 对比，文件数量/每文件
   固定开销主导小文件扫描，大文件成本被采样 hash 限制。
-- **结论**：真实大文件在本应用路径上的 hash I/O 量级约 **10.6 MiB**，不是文件总大小 1.60GB；
-  若产品需要全量字节指纹，必须另设完整 SHA-256 路径（本次未改变该设计）。
+- **结论**：真实大文件在本应用路径上的 hash I/O 量级约 **10.6 MiB**，不是文件总大小 1.60GB。
+  D-62 已记录：采样哈希是现有判重/内容指纹设计，不是缺陷；是否在判重时对大文件补全量比对，
+  留用户决定，本轮未改。
 
 ## 4. 关键接口 p95
+
+### 修复前基线（v0.275.5）
 
 | 接口 | 方法 | 样本 | p50 | p95 | 结果 |
 |---|---|---:|---:|---:|---|
@@ -51,20 +54,29 @@
 | `/api/announce/results?page=1&page_size=50` | GET | 10 | **4.090s** | **4.118s** | 200；公告列表 |
 | `POST /api/query`（5 个缓存号，`force_refresh=false`） | POST | 10 | **0.0447s** | **0.0553s** | 200；5/5 found，5/5 downloadable |
 
-### PF-01（新增，需修）聚合搜索本地公告查询全表 LIKE
+### PF-01 修复后验收（v0.275.6，同一 236,199 行副本）
 
-- `/api/query/aggregate` 在开启本地公告缓存时，`_append_local → search_announcements`
-  对 `announcement_record` + `announcements` 做 4 列 `LIKE '%...%'`（`standard_number`、
-  `std_name`、`announce_no`、`title`）并带相关子查询；`EXPLAIN QUERY PLAN` 首选
-  `SCAN r`（全表扫描）+ TEMP B-TREE。
-- 直接调用 `search_announcements("GB/T 1591-2026")`：**31.733s**；
-  `search_announcements("GB/T 32320-2015")`：**31.448s**（同一 236,199 行副本）。
-- 因此接口 p95 31.84s，且本地源在并行站点外查询完成后才执行，**不受 `query.aggregate.total_budget`
-  的 12s 预算约束**；`max_sites=1` 也挡不住该本地扫描。
-- 影响：聚合搜索用户请求会被本地缓存查询拖到 30s+；属需修性能问题。最小方向：为公告缓存建立
-  FTS5/可索引候选列，至少把 4 列前导通配符 OR 扫描从请求路径移除或设独立上限；
-  未在本轮改码。证据：`evidence/2026-12-16-performance/perf-api-local-search.md`、
-  `perf-api.json`。
+| 路径 | 样本 | p50 | p95 | 结果 |
+|---|---:|---:|---:|---|
+| `/api/query/aggregate?query=GB%2FT%201591-2026&max_sites=1` | 10 | **0.240s** | **0.350s** | 200；本地 FTS 搜索 0.017s |
+| `/api/query/aggregate?query=GB%2FT%201591-2026&max_sites=6` | 5 | **0.442s** | **0.466s** | 200；外部站点仍独立超时 |
+| `/api/query/aggregate?query=GB%2FT%2032320-2015&max_sites=1`（本地命中） | 10 | **0.180s** | **0.240s** | 200；本地 7 行 |
+
+本地源超时注入：`local_timeout=0.05s`，人为延迟 `search_announcements` 0.3s；接口返回 200，
+`items` 仍含外部结果 `["GB/T 32320-2015"]`，`sites[]`/`stats.sites_detail[]` 中 `公告缓存`
+为 `ok=false / error="timeout" / error_kind="timeout" / elapsed_ms=50`。
+
+### PF-01（v0.275.5 发现，v0.275.6 已修）聚合搜索本地公告查询全表 LIKE
+
+- 根因：`/api/query/aggregate` 的本地源 `_append_local → search_announcements` 对
+  `announcement_record` + `announcements` 做 4 列 `LIKE '%...%'` 并带相关子查询；
+  `EXPLAIN QUERY PLAN` 为 `SCAN r` + TEMP B-TREE。直接调用搜索 31.448–31.733s，接口 p95 31.84s；
+  本地源在外部站点并行结束后才执行，不受 `total_budget=12s` 约束。
+- 修复：schema v92 `announcement_search_fts`（FTS5 trigram，`rowid=announcement_record.id`）+
+  触发器同步；`search_announcements` 改走 `MATCH`。本地源改为独立线程，与外部站点并行；
+  `query.aggregate.local_timeout`（默认 2.0s）独立，超时只降级本地源。
+- 证据：`evidence/2026-12-16-performance/perf-api-local-search.md`（修复前 31s）、
+  `perf-api.json`（修复前接口）、`perf-pf01-acceptance.json`、`perf-pf01-timeout.json`（修复后）。
 
 ### 观察（不作为本轮需修）
 
@@ -94,7 +106,8 @@
 ## 6. 覆盖边界
 
 - **已测**：真实生产最大 10 文件只读拷贝的扫描/hash；5 个关键接口的本地 TestClient p95；
-  调度器巡检作业与手动数据修复 op 的一次真实重叠。
+  调度器巡检作业与手动数据修复 op 的一次真实重叠；PF-01 修复后同一副本的 aggregate 验收与
+  本地源超时注入。
 - **未测**：生产 HTTP/反代/TLS 链路、真实网络适配器延迟分布、导出/检索入口、多进程调度重叠、
   真实附件 612/隔离区批量、真实大文件全量 hash 不在应用路径内。
 - p95 样本量小（接口 3–10 次，大文件 3 次扫描，重叠 1 次）；Windows 本地临时目录与生产容器
@@ -103,6 +116,7 @@
 ## 7. 复现
 
 临时脚本：`C:\Temp\perf_audit.py`（数据对账/扫描/备份/恢复）、`perf_large_files.py` /
-`perf_large_io.py`（真实大文件）、`perf_api.py` / `perf_api_cache_timing.py`（接口）、
+`perf_large_io.py`（真实大文件）、`perf_api.py` / `perf_api_cache_timing.py`（接口基线）、
+`perf_pf01_acceptance.py` / `perf_pf01_timeout_acceptance.py`（PF-01 验收）、
 `perf_overlap.py`（调度器 + 手动 op 重叠）。原始输出：
 `docs/audits/evidence/2026-12-16-performance/`。
