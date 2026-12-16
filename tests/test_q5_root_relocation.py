@@ -207,3 +207,95 @@ def test_dry_run_conflict_dup_skipped_undecidable(tmp_path) -> None:
     assert counts["relocatable"] == 0
     assert sum(counts.values()) == 4
     db.close_all()
+
+
+def _seed_recovery_case(tmp_path, state: str, *, source_exists: bool, target_exists: bool):
+    """Seed an intent and the two ledgers for crash-recovery tests."""
+    db = _make_db(tmp_path)
+    source = tmp_path / "src" / "moved.pdf"
+    target = tmp_path / "dst" / "moved.pdf"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if source_exists:
+        source.write_bytes(b"x")
+    if target_exists:
+        target.write_bytes(b"x")
+    db.execute(
+        "INSERT INTO standards (sha256, code, name, size, scan_status, local_path)"
+        " VALUES ('sha', 'GB/T', 'x', 1, 'indexed', ?)",
+        (str(source),),
+    )
+    db.execute(
+        "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name,"
+        " file_hash, status, scanned_at, raw_number, file_status)"
+        " VALUES (?, 'GB/T', 1, 2020, -1, 'x', 'sha', '现行', '2026-12-10', '1', 'active')",
+        (str(source),),
+    )
+    db.execute(
+        "INSERT INTO root_relocation_intents"
+        " (plan_hash, source_path, target_path, ledger_kind, row_id, standard_id, sha256, size, state)"
+        " VALUES ('p', ?, ?, 'file_index', 1, 1, 'sha', 1, ?)",
+        (str(source), str(target), state),
+    )
+    return db, source, target
+
+
+def test_recover_pending_source_only_marks_rolled_back(tmp_path) -> None:
+    db, source, target = _seed_recovery_case(tmp_path, "pending", source_exists=True, target_exists=False)
+    conn = data_repair.open_connection(db.path, write=True)
+    try:
+        assert _recover(conn) == 1
+    finally:
+        conn.close()
+    assert db.fetchone("SELECT state FROM root_relocation_intents")["state"] == "rolled_back"
+    assert source.exists() and not target.exists()
+    assert db.fetchone("SELECT file_path FROM file_index")["file_path"] == str(source)
+    db.close_all()
+
+
+def test_recover_pending_target_only_moves_back_and_resets_ledger(tmp_path) -> None:
+    db, source, target = _seed_recovery_case(tmp_path, "pending", source_exists=False, target_exists=True)
+    conn = data_repair.open_connection(db.path, write=True)
+    try:
+        assert _recover(conn) == 1
+    finally:
+        conn.close()
+    assert db.fetchone("SELECT state FROM root_relocation_intents")["state"] == "rolled_back"
+    assert source.exists() and not target.exists()
+    assert db.fetchone("SELECT file_path FROM file_index")["file_path"] == str(source)
+    db.close_all()
+
+
+def test_recover_pending_both_exist_marks_failed(tmp_path) -> None:
+    db, source, target = _seed_recovery_case(tmp_path, "pending", source_exists=True, target_exists=True)
+    conn = data_repair.open_connection(db.path, write=True)
+    try:
+        assert _recover(conn) == 1
+    finally:
+        conn.close()
+    row = db.fetchone("SELECT state, error FROM root_relocation_intents")
+    assert row["state"] == "failed" and row["error"] == "ambiguous_file_state"
+    assert source.exists() and target.exists()
+    db.close_all()
+
+
+def test_recover_pending_both_missing_marks_failed(tmp_path) -> None:
+    db, source, target = _seed_recovery_case(tmp_path, "pending", source_exists=False, target_exists=False)
+    conn = data_repair.open_connection(db.path, write=True)
+    try:
+        assert _recover(conn) == 1
+    finally:
+        conn.close()
+    assert db.fetchone("SELECT state FROM root_relocation_intents")["state"] == "failed"
+    assert not source.exists() and not target.exists()
+    db.close_all()
+
+
+def test_startup_recover_pending_from_db(tmp_path) -> None:
+    from pilotstd.monitor.root_relocation_recovery import recover_pending_from_db
+
+    db, source, _target = _seed_recovery_case(tmp_path, "pending", source_exists=True, target_exists=False)
+    assert recover_pending_from_db(db.path) == 1
+    assert db.fetchone("SELECT state FROM root_relocation_intents")["state"] == "rolled_back"
+    assert source.exists()
+    db.close_all()

@@ -113,6 +113,10 @@
 
 ## 任务可观测性
 
+> **2026-12-16 V4-02**：调度器互斥锁读取 `scheduler_lock.pid` 后先用
+> `pilotstd/platform/process_liveness.py::pid_is_alive` 查存活；死 PID 即使 heartbeat
+> 新鲜也可接管，PID 存活才按 90s 心跳判断；心跳不可解析且 PID 存活时仍保守跳过。
+
 ### 记录来源
 
 `docker/scheduler.py::register_job_func()` 为调度器注册表内全部任务包一层观测装饰器，

@@ -2,7 +2,7 @@
 
 | 属性 | 值 |
 |------|-----|
-| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`maintenance_lock_audit.py`、`maintenance_data_repair.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/announcement_reparse_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
+| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`maintenance_lock_audit.py`、`maintenance_data_repair.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_relocation_recovery.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/announcement_reparse_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
 | 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、`docker/api/maintenance_upload.py`（`/api/maintenance/uploads/{run_id}`）、离线薄壳 `scripts/ops/data_reconcile_repair.py`、全链路 runner `scripts/ops/run_capability_measurement_round.py`（测量→转换→upload→dry-run→显式 apply） |
 | 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；0.274.21 新增 `root_dirs_init`、`attachment_url_backfill`；2026-12-07 全链路 runner + 能力书备份保留 5 份；2026-12-15 新增 `announcement_reparse`） |
@@ -70,8 +70,10 @@
   同一套 `build_plan`/`apply_plan`；op 只是把执行通道搬到 admin API。回归：
   `tests/test_attachment_backfill_op_027421.py`。
 - 事务边界：`root_relocation_intents` 写意图（pending）→ 移动（moved）→ 同事务改
-  `file_index`+`standards.local_path` 或 `doc_index`（ledger_updated）→ done；失败按意图回退，
-  启动前 recover `moved/ledger_updated`。回滚按 plan_hash 倒序。
+  `file_index`+`standards.local_path` 或 `doc_index`（ledger_updated）→ done；失败按意图回退。
+  恢复覆盖 `pending/moved/ledger_updated`：仅源在→rolled_back，仅目标在→回退源并改账，
+  双存在/双缺失→failed 留人工；`docker/app.py` 启动在归档对账前调用
+  `root_relocation_recovery.recover_pending_from_db`。回滚按 plan_hash 倒序。
 
 ## 公告重解析 `announcement_reparse`（2026-12-15）
 
