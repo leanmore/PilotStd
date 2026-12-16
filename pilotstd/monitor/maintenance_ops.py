@@ -38,6 +38,8 @@ from pilotstd.core.audit import write_audit
 from pilotstd.core.task_status import observe_task_run
 
 from . import data_repair
+from .maintenance_data_repair import data_repair_apply, data_repair_plan
+from .maintenance_lock_audit import record_op_locked
 
 # 审计 action（G-051：写端点必须留痕）
 AUDIT_APPLY = "MAINTENANCE_OP_APPLY"
@@ -361,7 +363,12 @@ def apply(
     if not op.mutates_db:
         raise MaintenanceError("apply_not_supported", 422, f"op does not mutate db: {op_id}")
     record = _peek_token(plan_token, op.op_id)
-    lock = _acquire_op_lock(op.op_id)
+    try:
+        lock = _acquire_op_lock(op.op_id)
+    except MaintenanceError as exc:
+        if exc.code == "op_locked":
+            record_op_locked(op, record, TASK_APPLY, user_id, audit_extra, write_audit)
+        raise
     began = time.monotonic()
     try:
         record = _pop_token(record)
@@ -423,29 +430,6 @@ def apply(
         lock.release()
 
 
-# ── 本批唯一操作：数据修复（离线 CLI 的同源操作）────────────
-def _data_repair_plan(db_path: str, timeout_seconds: int) -> dict[str, Any]:
-    """数据修复计划：两类可修 + 公告类只观察。"""
-    return data_repair.build_plan_from_db(db_path, list(data_repair.CATEGORIES), timeout_seconds)
-
-
-def _data_repair_apply(
-    db_path: str,
-    plan: dict[str, Any],
-    timeout_seconds: int,
-    user_id: int | None,
-    audit_resource: str,
-) -> dict[str, Any]:
-    """数据修复应用：域审计与 UPDATE 同事务（resource 指向 admin apply 端点）。"""
-    return data_repair.apply_plan_from_db(
-        db_path,
-        plan,
-        timeout_seconds,
-        user_id=user_id,
-        resource=audit_resource or data_repair.AUDIT_RESOURCE,
-    )
-
-
 # 本批唯一 op：data_repair（与离线 CLI 同源；写库 + 必须备份 + 支持干跑）
 DATA_REPAIR_OP = MaintenanceOp(
     op_id="data_repair",
@@ -455,9 +439,9 @@ DATA_REPAIR_OP = MaintenanceOp(
     dry_run_supported=True,
     timeout_seconds=data_repair.DEFAULT_TIMEOUT_SECONDS,
     categories=data_repair.CATEGORIES,
-    plan_fn=_data_repair_plan,
+    plan_fn=data_repair_plan,
     render_fn=data_repair.public_plan_view,
-    apply_fn=_data_repair_apply,
+    apply_fn=data_repair_apply,
 )
 register_op(DATA_REPAIR_OP)
 

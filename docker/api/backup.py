@@ -1,6 +1,7 @@
 # 容器//脚本—备份管理接口
 import logging
 import os
+import threading
 from datetime import datetime
 
 from fastapi import Depends, HTTPException, Request
@@ -104,6 +105,20 @@ def _get_backup_dir(mgr) -> str:
     return os.path.join(os.path.dirname(db_path), "backups")
 
 
+_MANUAL_BACKUP_LOCK = threading.Lock()
+
+
+def _next_manual_backup_path(backup_dir: str) -> str:
+    """Return a unique manual-backup path; append -N on same-second collisions."""
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    for index in range(1000):
+        suffix = stamp if index == 0 else f"{stamp}-{index}"
+        target = os.path.join(backup_dir, f"pilotstd_manual_{suffix}.bak")
+        if not os.path.exists(target):
+            return target
+    raise OSError("cannot find free manual backup name")
+
+
 # 说明：本模块的写操作端点（create_backup）在 L-01 接线时补入审计。
 # 读操作端点（list_backups）不写审计——只读不改变状态，无留痕价值。
 
@@ -159,9 +174,9 @@ def create_backup(request: Request, mgr=Depends(get_manager_dep)):
     actor_id = audit_actor_id()
     from_ip = client_ip(request)
     try:
-        result = mgr.db.backup(
-            os.path.join(_get_backup_dir(mgr), f"pilotstd_manual_{datetime.now().strftime('%Y%m%d_%H%M%S')}.bak")
-        )
+        # Lock spans path choice + write so concurrent same-second calls cannot share a filename.
+        with _MANUAL_BACKUP_LOCK:
+            result = mgr.db.backup(_next_manual_backup_path(_get_backup_dir(mgr)))
         if result:
             write_audit(
                 action="BACKUP_CREATE",

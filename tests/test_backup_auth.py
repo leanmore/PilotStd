@@ -271,3 +271,48 @@ class TestBackupAuthorizationGuards(unittest.TestCase):
             offenders, [],
             f"以下端点带 @require_role 但缺 `request: Request` 参数，会让 admin 也被 403：{offenders}",
         )
+
+
+class TestManualBackupNameConcurrency(unittest.TestCase):
+    """C-01：同秒并发的手动备份必须落到不同文件，不能 20 个请求共用一个名字。"""
+
+    def test_concurrent_same_second_creates_distinct_paths(self):
+        import tempfile
+        import threading
+        import time
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from docker.api import backup as backup_api
+        from tests._auth_helpers import admin_request
+
+        with tempfile.TemporaryDirectory() as td:
+            paths: list[str] = []
+            lock = threading.Lock()
+
+            def fake_backup(target: str) -> str:
+                Path(target).parent.mkdir(parents=True, exist_ok=True)
+                Path(target).write_bytes(b"x")
+                with lock:
+                    paths.append(target)
+                time.sleep(0.01)
+                return target
+
+            mgr = SimpleNamespace(db=SimpleNamespace(path=str(Path(td) / "pilotstd.db"), backup=fake_backup))
+
+            def worker() -> None:
+                backup_api.create_backup.__wrapped__(admin_request("POST", "/api/backup/create"), mgr)
+
+            with (
+                patch.object(backup_api, "write_audit", lambda **kwargs: None),
+                patch.object(backup_api, "datetime") as mock_dt,
+            ):
+                mock_dt.now.return_value = datetime(2026, 12, 16, 12, 0, 0)
+                threads = [threading.Thread(target=worker) for _ in range(20)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join(10)
+
+            self.assertEqual(len(paths), 20)
+            self.assertEqual(len(set(paths)), 20, f"同秒并发仍出现重名：{sorted(paths)[:3]}")
