@@ -415,19 +415,19 @@ class AnnounceService:
         return self._announcement_payload(rows[0])
 
     def search_announcements(self, query: str, limit: int = 50) -> list[dict[str, Any]]:
-        """按标准号/名称/公告号/标题搜索本地公告缓存，供聚合搜索并入。"""
+        """按标准号/名称/公告号/标题搜索本地公告缓存；走 FTS5 trigram，不做前导 LIKE。"""
         q = str(query or "").strip()
         if not q:
             return []
-        like = f"%{q}%"
+        match = '"' + q.replace('"', '""') + '"'
         db = self._get_db()
         rows = db.fetchall(
             _ANNOUNCEMENT_SELECT
-            + "WHERE r.standard_number LIKE ? OR r.std_name LIKE ? "
-            "OR r.announce_no LIKE ? OR a.title LIKE ? "
+            + "WHERE r.id IN (SELECT rowid FROM announcement_search_fts "
+            "WHERE announcement_search_fts MATCH ?) "
             + _ANNOUNCEMENT_ORDER
             + " LIMIT ?",
-            (like, like, like, like, max(1, min(int(limit), 200))),
+            (match, max(1, min(int(limit), 200))),
         )
         return [self._announcement_payload(row) for row in rows]
 

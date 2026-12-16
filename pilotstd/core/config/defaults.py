@@ -133,6 +133,7 @@ FACTORY_DEFAULTS = {
     "query.aggregate.max_sites": 6,
     "query.aggregate.per_site_min_interval": 0.5,
     "query.aggregate.total_budget": 12.0,
+    "query.aggregate.local_timeout": 2.0,
     "query.aggregate.per_site_limit": 10,
     "query.aggregate.keyword_sites": ["std_gov", "csres", "cssn", "dbba", "gongbiaoku", "ahbz"],
     # 站点权重（R7 排序模型）：gov/官方权威源高于 1.0、样例/商业聚合源低于 1.0；未登记站点 1.0。

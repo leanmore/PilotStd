@@ -23,6 +23,7 @@ from typing import Any, Callable
 
 from pilotstd.core.std_utils import parse_std_number
 from pilotstd.query.aggregation_input import build_stats, detect_query_input, empty_reason
+from pilotstd.query.aggregation_local import LocalSourceRunner
 from pilotstd.query.aggregation_models import AggregateItem, AggregateResult, SiteOutcome
 from pilotstd.query.aggregation_ranking import (
     CONFIG_SITE_WEIGHTS,
@@ -44,6 +45,8 @@ CONFIG_PER_SITE_TIMEOUT = "query.aggregate.per_site_timeout"
 CONFIG_MAX_SITES = "query.aggregate.max_sites"
 CONFIG_MIN_INTERVAL = "query.aggregate.per_site_min_interval"
 CONFIG_TOTAL_BUDGET = "query.aggregate.total_budget"
+# 本地公告源独立超时，与外部站点预算互不占用。
+CONFIG_LOCAL_TIMEOUT = "query.aggregate.local_timeout"
 # 每站结果上限：关键词检索单站可能返回 10-20 条，不截断会让合并结果爆炸（P1）
 CONFIG_PER_SITE_LIMIT = "query.aggregate.per_site_limit"
 # 关键词查询的候选站点：标准号查询仍走路由链；纯关键词查询路由链不适用（可能只给 1 个特殊站）
@@ -58,6 +61,7 @@ _DEFAULTS: dict[str, Any] = {
     CONFIG_MAX_SITES: 6,
     CONFIG_MIN_INTERVAL: 0.5,
     CONFIG_TOTAL_BUDGET: 12.0,
+    CONFIG_LOCAL_TIMEOUT: 2.0,
     CONFIG_PER_SITE_LIMIT: 10,
     CONFIG_KEYWORD_SITES: ["std_gov", "csres", "cssn", "dbba", "gongbiaoku", "ahbz"],
     CONFIG_SITE_WEIGHTS: dict(DEFAULT_SITE_WEIGHTS),
@@ -384,11 +388,13 @@ class AggregationService:
         sites = self._candidate_sites(query, max_sites)
         per_site_timeout = max(0.1, _to_float(self._cfg(CONFIG_PER_SITE_TIMEOUT), 8.0))
         total_budget = max(per_site_timeout, _to_float(self._cfg(CONFIG_TOTAL_BUDGET), 12.0))
+        local_timeout = max(0.05, _to_float(self._cfg(CONFIG_LOCAL_TIMEOUT), 2.0))
         concurrency = min(max(1, _to_int(self._cfg(CONFIG_MAX_CONCURRENCY), 4)), max(1, len(sites)))
 
         outcomes: list[SiteOutcome] = []
         batches: list[tuple[str, list[Any]]] = []
         site_rank = {name: idx for idx, name in enumerate(sites)}
+        local_runner = LocalSourceRunner(self._local_source, query, LOCAL_SOURCE_LABEL)
         # 硬总预算：**不用** `with ThreadPoolExecutor`（退出会 join 慢线程，实测超长查询 21s 超预算）。
         # wait 超时后取消未开始的 future，再 shutdown(wait=False) 立即返回；仍在跑的单站线程
         # 在后台自然结束（结果丢弃、异常被 worker 吞并记日志），保证 API 墙钟 ≈ 总预算。
@@ -420,7 +426,12 @@ class AggregationService:
                 future.cancel()
             pool.shutdown(wait=False, cancel_futures=True)
 
-        self._append_local(query, batches, outcomes, site_rank)
+        local_rows, local_outcome = local_runner.finish(local_timeout)
+        if local_rows:
+            batches.append((LOCAL_SOURCE_LABEL, local_rows))
+            site_rank[LOCAL_SOURCE_LABEL] = len(site_rank)
+        if local_outcome is not None:
+            outcomes.append(local_outcome)
 
         outcomes.sort(key=lambda o: o.site)
         # 合并顺序固定（按站点名）⇒ 同一查询多次调用时 sources[] 顺序稳定（API 契约可断言）
@@ -446,28 +457,3 @@ class AggregationService:
             normalized_query=query_input.normalized_query,
             reason=reason,
         )
-
-    def _append_local(
-        self,
-        query: str,
-        batches: list[tuple[str, list[Any]]],
-        outcomes: list[SiteOutcome],
-        site_rank: dict[str, int],
-    ) -> None:
-        """本地公告缓存命中并入批次/站点摘要；本地源异常只降级不阻断外部结果。"""
-        if self._local_source is None:
-            return
-        try:
-            local_rows = list(self._local_source(query) or [])
-        except Exception as exc:  # noqa: BLE001 - 本地源失败不得阻断外部聚合
-            logger.warning("aggregate local source failed: %s", exc)
-            return
-        local_rows = [
-            row for row in local_rows
-            if row is not None and str(getattr(row, "standard_number", "") or "")
-        ]
-        if not local_rows:
-            return
-        batches.append((LOCAL_SOURCE_LABEL, local_rows))
-        outcomes.append(SiteOutcome(site=LOCAL_SOURCE_LABEL, ok=True, elapsed_ms=0, count=len(local_rows)))
-        site_rank[LOCAL_SOURCE_LABEL] = len(site_rank)
