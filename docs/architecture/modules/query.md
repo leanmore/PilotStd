@@ -225,6 +225,8 @@ BaseAdapter (ABC)
 - POST /api/adapters/health/run（admin）手动触发；dapter_health 每小时调度。
 - 2026-11-17：探针按 standard_info_cache 的 exact 记录校准（10 站）；无 exact 缓存的 11 站标
   probe_pending，不计入 found/no_result，避免误报。
+- 2026-12-16：`get_last_result` 只接受 JSON 对象作为缓存结果；文件内容为列表等非对象时返回 `None`，
+  避免把非法结构当健康结果返回（mypy 2.5 类型检查补齐）。
 
 - 2026-11-17：_collect_csres_results 对“csres 后台结果晚到、idx 已有 NG 结果”改为 found 覆盖，并补 _prog_ok；修复 API stats.found 与日志评分不一致。
 
