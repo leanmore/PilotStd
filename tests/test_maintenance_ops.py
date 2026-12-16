@@ -395,6 +395,8 @@ def test_apply_aborts_when_backup_fails(db: Database, tmp_path: Path) -> None:
 # ── 单飞锁 ──────────────────────────────────────────────────
 def test_concurrent_apply_on_same_op_is_rejected(db: Database, tmp_path: Path, audits: list[dict[str, Any]]) -> None:
     """同一 op 的第二个 apply 在第一个未结束时必须 409 `op_locked`。"""
+    from pilotstd.core import task_history
+
     started = threading.Event()
     release = threading.Event()
     entered: list[str] = []
@@ -417,6 +419,7 @@ def test_concurrent_apply_on_same_op_is_rejected(db: Database, tmp_path: Path, a
         apply_fn=slow_apply,
     )
     maintenance_ops.register_op(slow_op)
+    task_history._set_db_override(db)
     tokens = [maintenance_ops.dry_run("test_slow", db.path)["plan_token"] for _ in range(2)]
     errors: list[maintenance_ops.MaintenanceError] = []
 
@@ -441,10 +444,21 @@ def test_concurrent_apply_on_same_op_is_rejected(db: Database, tmp_path: Path, a
     finally:
         release.set()
         maintenance_ops.unregister_op("test_slow")
+        task_history._set_db_override(None)
     assert errors and errors[0].code == "op_locked"
     assert errors[0].status_code == 409
     assert entered == ["apply"], "第二个请求不得进入 apply 回调"
     assert audits and audits[-1]["action"] in {maintenance_ops.AUDIT_APPLY, maintenance_ops.AUDIT_APPLY_FAILED}
+    assert any(
+        entry["action"] == maintenance_ops.AUDIT_APPLY_FAILED
+        and entry["detail"].get("error_code") == "op_locked"
+        for entry in audits
+    ), "op_locked 必须写失败审计"
+    skipped_rows = db.fetchall(
+        "SELECT status, error_message FROM task_execution_history WHERE task_name = ? AND status = 'skipped'",
+        (maintenance_ops.TASK_APPLY,),
+    )
+    assert skipped_rows and skipped_rows[0]["error_message"] == "locked"
 
 
 # ── 审计 ────────────────────────────────────────────────────

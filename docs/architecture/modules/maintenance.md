@@ -2,7 +2,7 @@
 
 | 属性 | 值 |
 |------|-----|
-| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/announcement_reparse_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
+| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`maintenance_lock_audit.py`、`maintenance_data_repair.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/announcement_reparse_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
 | 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、`docker/api/maintenance_upload.py`（`/api/maintenance/uploads/{run_id}`）、离线薄壳 `scripts/ops/data_reconcile_repair.py`、全链路 runner `scripts/ops/run_capability_measurement_round.py`（测量→转换→upload→dry-run→显式 apply） |
 | 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；0.274.21 新增 `root_dirs_init`、`attachment_url_backfill`；2026-12-07 全链路 runner + 能力书备份保留 5 份；2026-12-15 新增 `announcement_reparse`） |
@@ -318,7 +318,7 @@ DB 初始化前以 root 调用）：
 | 1 | 授权 | `@require_role("admin")`（G-051）+ 既有 CSRF 中间件（`X-CSRF-Token`） | 401 / 403 |
 | 2 | 干跑计划令牌 | `POST dry-run` 签发一次性 `plan_token`：绑定 `op_id` + `plan_hash`（sha256，只覆盖真实 UPDATE 项）+ TTL 600s | 409 `plan_token_invalid` / `plan_token_expired` / `plan_token_mismatch` |
 | 3 | 执行前重算计划 | apply 用当前库**重新生成计划**并与令牌里的 `plan_hash` 比对；不一致即数据已变 | 409 `plan_stale`（要求重新 dry-run） |
-| 4 | 单飞锁 | 同一 `op_id` 同时只允许一个 apply（进程内 `threading.Lock`，非阻塞获取） | 409 `op_locked` |
+| 4 | 单飞锁 | 同一 `op_id` 同时只允许一个 apply（进程内 `threading.Lock`，非阻塞获取）；占用时另写失败包络审计与 `skipped` 任务历史 | 409 `op_locked` |
 | 5 | apply 前自动备份 | DB op：`backup_required` 时先 `Database.backup()` 到 `<data>/backups/pilotstd_maintenance_<op>_<ts>.bak`，失败即中止；**文件型 op**：op 内 `copy2` 备份目标 YAML 为 `<yaml>.bak.<YYYYMMDDHHMMSS>`，写盘/热加载失败自动恢复 | 500 `backup_failed` / `backup_unavailable` / `backup_restore_failed` |
 | 6 | 审计 + 观测 | 包络审计 `MAINTENANCE_OP_APPLY` / `_FAILED`；域审计按 op（`DATA_RECONCILE_REPAIR` / `PENDING_RESOLVE_LOCAL` / `STANDARD_VALIDITY_DIRTY_CLEANUP` / `repair_233` 的 `PENDING_MISSING_CONFIRMED` + `FAVORITE_UNSUPPORTED`，均**与写操作同一事务**；**文件型 op** 为 `CAPABILITY_BOOK_APPLY` / `_FAILED`，op 内写、成功后含 `backup_path`/`reloaded`）；`task_execution_history` 落 `maintenance_op_dry_run` / `maintenance_op_apply`（`trigger=manual`） | — |
 
@@ -359,7 +359,8 @@ POST /api/maintenance/ops/{op_id}/apply  {plan_token, confirm:true}
   → admin + CSRF；confirm!=true → 422 confirmation_required
   → get_op(op_id) —— 未知 op → 404 op_not_found
   → _peek_token：存在/归属/TTL 校验
-  → 单飞锁（非阻塞）—— 占用则 409 op_locked（令牌未被消费，可重试）
+   → 单飞锁（非阻塞）—— 占用则 409 op_locked（令牌未被消费，可重试）；
+       并写 MAINTENANCE_OP_APPLY_FAILED 审计 + task history skipped(locked)
   → _pop_token：一次性消费（并发重复提交后到者 409）
   → observe_task_run("maintenance_op_apply")
       → op.plan_fn 重新生成计划 → plan_hash 与令牌不一致 → 409 plan_stale
@@ -372,7 +373,9 @@ POST /api/maintenance/ops/{op_id}/apply  {plan_token, confirm:true}
          audit_ids（多域审计 op，如 repair_233；单域审计 op 为空数组）, duration_ms}
 ```
 
-失败路径：令牌校验失败/锁冲突 → 409，**不写包络审计**（请求被执行前拒绝）；
+失败路径：令牌校验失败 → 409，**不写包络审计**（请求被执行前拒绝）；锁冲突 → 409，
+仍写 `MAINTENANCE_OP_APPLY_FAILED` 审计与 `task_execution_history` 的 `skipped` 记录
+（0.275.3 V4-05）；
 进入执行后的失败（数据漂移、备份失败、单事务回滚、超时）→ 500/409 + `MAINTENANCE_OP_APPLY_FAILED`
 审计 + `task_execution_history` 的 `error` 记录。
 
@@ -451,7 +454,7 @@ DB op 契约不变）。
 | `POST /api/maintenance/backup-drill/run` | 是 | 复用 `auto_backup` 事件的 `mode=drill` 分支；`ok=false` → `error`、`ok=true` → `info`。与定时演练调用同一 `run_backup_drill`，通知载荷逐字段一致 |
 | `POST /api/maintenance/ops/{op_id}/apply` | 否（审计 + 任务历史） | 维护操作框架的观测出口是包络/域审计与 `task_execution_history`；不新增群消息（避免"点一次按钮=一条群消息"） |
 | `POST /api/monitor/data-reconcile/run` | 否（产品明确静默） | 端点 docstring 已声明"只返回结果、不额外发通知，避免噪声"；周巡检 cron 才汇总通知 |
-| `POST /api/backup/create` | 否（仅审计） | 手动备份写 `BACKUP_CREATE` / `BACKUP_CREATE_FAILED` 审计；定时 `auto_backup` 才走通知链 |
+| `POST /api/backup/create` | 否（仅审计） | 手动备份写 `BACKUP_CREATE` / `BACKUP_CREATE_FAILED` 审计；同秒并发按 `-N` 后缀唯一命名（0.275.3 C-01）；定时 `auto_backup` 才走通知链 |
 | `POST /api/backup/restore/dry-run` | 否（只读预检） | 仅管理员；返回检查项与一次性令牌，不写库/不移动文件 |
 | `POST /api/backup/restore/apply` | 否（审计 + 回滚） | 仅管理员 + CSRF + `confirm=true` + 令牌；成功写 `BACKUP_RESTORE`，失败/回滚写 `BACKUP_RESTORE_FAILED` / `BACKUP_RESTORE_ROLLBACK`；恢复前强制安全备份 |
 
