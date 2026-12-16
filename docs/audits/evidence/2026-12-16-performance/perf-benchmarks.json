@@ -1,0 +1,144 @@
+{
+  "counts": {
+    "file_index": 1127,
+    "doc_index": 1392,
+    "announcement_record": 236199,
+    "db_bytes": 277291008,
+    "temp_files": 2519
+  },
+  "run_reconcile": {
+    "runs": [
+      {
+        "wall_s": 0.767,
+        "cpu_s": 0.766,
+        "rss_peak_mb": 81.0
+      },
+      {
+        "wall_s": 0.629,
+        "cpu_s": 0.625,
+        "rss_peak_mb": 81.2
+      },
+      {
+        "wall_s": 0.643,
+        "cpu_s": 0.625,
+        "rss_peak_mb": 81.1
+      },
+      {
+        "wall_s": 0.66,
+        "cpu_s": 0.656,
+        "rss_peak_mb": 81.2
+      },
+      {
+        "wall_s": 0.627,
+        "cpu_s": 0.625,
+        "rss_peak_mb": 81.2
+      }
+    ],
+    "wall_median": 0.643,
+    "wall_p95": 0.767,
+    "rss_peak_mb": 81.2
+  },
+  "file_scanner": {
+    "runs": [
+      {
+        "wall_s": 0.789,
+        "cpu_s": 0.781,
+        "rss_peak_mb": 81.3
+      },
+      {
+        "wall_s": 0.807,
+        "cpu_s": 0.797,
+        "rss_peak_mb": 80.8
+      },
+      {
+        "wall_s": 0.764,
+        "cpu_s": 0.766,
+        "rss_peak_mb": 80.9
+      },
+      {
+        "wall_s": 0.752,
+        "cpu_s": 0.75,
+        "rss_peak_mb": 80.9
+      },
+      {
+        "wall_s": 0.764,
+        "cpu_s": 0.75,
+        "rss_peak_mb": 80.9
+      }
+    ],
+    "wall_median": 0.764,
+    "wall_p95": 0.807,
+    "rss_peak_mb": 81.3
+  },
+  "reconcile_archive": {
+    "runs": [
+      {
+        "wall_s": 0.116,
+        "cpu_s": 0.125,
+        "rss_peak_mb": 80.9
+      },
+      {
+        "wall_s": 0.121,
+        "cpu_s": 0.125,
+        "rss_peak_mb": 80.9
+      },
+      {
+        "wall_s": 0.117,
+        "cpu_s": 0.109,
+        "rss_peak_mb": 80.9
+      },
+      {
+        "wall_s": 0.133,
+        "cpu_s": 0.141,
+        "rss_peak_mb": 80.9
+      },
+      {
+        "wall_s": 0.115,
+        "cpu_s": 0.125,
+        "rss_peak_mb": 80.9
+      }
+    ],
+    "wall_median": 0.117,
+    "wall_p95": 0.133,
+    "rss_peak_mb": 80.9
+  },
+  "db_backup": {
+    "runs": [
+      {
+        "wall_s": 2.61,
+        "cpu_s": 2.438,
+        "rss_peak_mb": 84.7
+      },
+      {
+        "wall_s": 2.261,
+        "cpu_s": 2.109,
+        "rss_peak_mb": 84.5
+      },
+      {
+        "wall_s": 2.339,
+        "cpu_s": 2.109,
+        "rss_peak_mb": 84.5
+      }
+    ],
+    "wall_median": 2.339,
+    "wall_p95": 2.61,
+    "rss_peak_mb": 84.7
+  },
+  "db_restore": {
+    "runs": [
+      {
+        "wall_s": 2.338,
+        "cpu_s": 2.188,
+        "rss_peak_mb": 84.5
+      },
+      {
+        "wall_s": 2.199,
+        "cpu_s": 2.047,
+        "rss_peak_mb": 84.6
+      }
+    ],
+    "wall_median": 2.268,
+    "wall_p95": 2.338,
+    "rss_peak_mb": 84.6
+  }
+}

@@ -891,6 +891,34 @@ eason='file_missing' 的 232 行；
   导出/审计后/删除前、维护 `data_repair` 事务 COMMIT 前；迁移/启动回收/调度锁仍为异常/状态
   注入与现有测试，不写成进程级 kill 验证。
 
+### 性能盘点（2026-12-16，第三维，已审；PF-01 已修 v0.275.6）
+
+- **基线**：main `27420645`（0.275.5）；生产仍 `01213e2d`（0.275.3）。只读生产副本 + 临时根，
+  未写生产；详见 `docs/audits/2026-12-16-performance.md`。
+- **负载**：副本 277,291,008 字节，2,519 索引文件（1,127 file_index + 1,392 doc_index），
+  236,199 条公告；临时根 2,519 个合成文件；对账含 11 组 + 6 guard checks。
+- **结果**：全量对账 p50 0.643s / p95 0.767s；FileScanner p50 0.764s / p95 0.807s；
+  archive reconcile p50 0.117s；备份创建 p50 2.339s / p95 2.610s；恢复 p50 2.268s；
+  备份演练 p50 7.71s。RSS 峰值 79–85 MiB（演练未单独采样）。
+- **真实大文件**：从 `Y:\standards` 只读拷贝生产最大 10 个文件（合计 1,603,591,717 字节，
+  拷贝 20.882s / 73.2 MiB/s）；应用 hash 实际读 11,141,120 字节（>1MB 采样 1MB+64KB）0.019s；
+  全量 SHA-256 对照 1.841s；FileScanner 10 文件 0.017–0.021s，对照合成 2,519 个小文件 0.764s。
+- **关键接口 p95（本地 TestClient，生产副本）**：`/api/query/aggregate` p95 **31.84s**
+  （本地公告搜索 31.45–31.73s，`SCAN r` + 4 列前导 `LIKE`）；data-reconcile preview 0.753s；
+  tasks 0.016s； announce results 4.118s；POST /api/query 缓存命中 0.055s。
+- **PF-01（已修 v0.275.6）**：聚合搜索本地公告查询全表 `LIKE`，原接口 p95 31.84s；修复为
+  schema v92 `announcement_search_fts`（FTS5 trigram）+ 触发器，本地源与外部并行并新增
+  `query.aggregate.local_timeout`（默认 2.0s）。修复后同一副本 aggregate p95 0.35s
+  （max_sites=1，10 跑）/ 0.47s（max_sites=6），本地命中查询 0.24s；本地源人为超时仍返回
+  外部结果并标记 timeout。证据见审计页 `perf-pf01-acceptance.json` / `perf-pf01-timeout.json`。
+- **D-62**：`hash_file_content` >1MB 采样指纹（1MB 头+64KB 尾+大小）记为既有设计，不是缺陷；
+  是否在判重时补全量比对留用户决定，本轮不改。
+- **重叠**：调度器 `data_reconcile` 作业体与手动 `data_repair` apply 同时执行，分别 0.838s /
+  2.763s，均成功，未观察到 `op_locked` / `database is locked` / 超时；单次样本。
+- **判定**：新增阻断 0、新增需修 1（PF-01）；备份演练 7.7s、公告列表 4.12s 列观察。
+- **边界**：未测生产 HTTP/反代/TLS、网络适配器延迟分布、导出/检索、多进程调度；API 为本地
+  TestClient，真实大文件为只读拷贝，p95 样本量小（3–10 次/1–3 次扫描/1 次重叠）。
+
 ### 归并映射
 
 | 真缺口 | 台账号 |

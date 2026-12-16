@@ -1,0 +1,190 @@
+{
+  "cached_numbers": [
+    "GB/T 32320-2015",
+    "GB/T 12777-2019",
+    "GB/T 29129-2012",
+    "GB/T 32146.1-2015",
+    "GB/T 32146.2-2015"
+  ],
+  "run_id": "aa7689bd-c6e3-49a5-b0a8-5e4afaafd5b6",
+  "query_aggregate": {
+    "path": "/api/query/aggregate?query=GB%2FT%201591-2026&max_sites=1",
+    "method": "GET",
+    "runs": 3,
+    "statuses": [
+      200,
+      200,
+      200
+    ],
+    "wall_s": [
+      31.4837,
+      31.8385,
+      31.5488
+    ],
+    "p50": 31.5488,
+    "p95": 31.8385,
+    "last_body_keys": [
+      "enabled",
+      "query",
+      "query_kind",
+      "normalized_query",
+      "reason",
+      "elapsed_ms",
+      "items",
+      "sites",
+      "stats"
+    ]
+  },
+  "reconcile_preview": {
+    "path": "/api/monitor/data-reconcile/preview",
+    "method": "GET",
+    "runs": 5,
+    "statuses": [
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "wall_s": [
+      0.6876,
+      0.7083,
+      0.7533,
+      0.7077,
+      0.7113
+    ],
+    "p50": 0.7083,
+    "p95": 0.7533,
+    "last_body_keys": [
+      "available",
+      "generated_at",
+      "duration_ms",
+      "drift_total",
+      "severity",
+      "groups",
+      "guard_checks",
+      "db_health",
+      "fixes"
+    ]
+  },
+  "task_list": {
+    "path": "/api/tasks?page=1&page_size=20",
+    "method": "GET",
+    "runs": 10,
+    "statuses": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "wall_s": [
+      0.0153,
+      0.016,
+      0.0134,
+      0.0137,
+      0.0138,
+      0.0134,
+      0.0138,
+      0.0135,
+      0.0132,
+      0.0138
+    ],
+    "p50": 0.0138,
+    "p95": 0.016,
+    "last_body_keys": [
+      "total",
+      "page",
+      "page_size",
+      "items"
+    ]
+  },
+  "announce_results": {
+    "path": "/api/announce/results?page=1&page_size=50",
+    "method": "GET",
+    "runs": 10,
+    "statuses": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "wall_s": [
+      4.1066,
+      4.1007,
+      4.0724,
+      4.0781,
+      4.1061,
+      4.057,
+      4.1177,
+      4.0955,
+      4.0554,
+      4.085
+    ],
+    "p50": 4.0902,
+    "p95": 4.1177,
+    "last_body_keys": [
+      "results",
+      "total",
+      "page",
+      "page_size"
+    ]
+  },
+  "query_post": {
+    "path": "/api/query",
+    "method": "POST",
+    "runs": 10,
+    "statuses": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "wall_s": [
+      0.0447,
+      0.0452,
+      0.0449,
+      0.0434,
+      0.0428,
+      0.0553,
+      0.0446,
+      0.0467,
+      0.0443,
+      0.0439
+    ],
+    "p50": 0.0447,
+    "p95": 0.0553,
+    "last_body_keys": [
+      "stats",
+      "results"
+    ]
+  },
+  "query_post_smoke": {
+    "status": 200,
+    "stats": {
+      "total": 5,
+      "found": 5,
+      "downloadable": 5,
+      "not_found": 0,
+      "unrecognized": 0,
+      "failed": 0
+    }
+  }
+}

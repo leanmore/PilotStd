@@ -1,0 +1,150 @@
+{
+  "source_root": "Y:\\standards",
+  "files": [
+    {
+      "source": "Y:\\standards\\TSG R0004-2009 固定式压力容器安全技术监察规程释义\\第一章\\第一章 (2).rtf",
+      "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\01\\第一章 (2).rtf",
+      "bytes": 221112651
+    },
+    {
+      "source": "Y:\\standards\\TSG R0004-2009 固定式压力容器安全技术监察规程释义\\第一章\\第一章.rtf",
+      "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\02\\第一章.rtf",
+      "bytes": 221112651
+    },
+    {
+      "source": "Y:\\standards\\吊车性能\\徐工100T吊车性能表 (2).pdf",
+      "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\03\\徐工100T吊车性能表 (2).pdf",
+      "bytes": 181527338
+    },
+    {
+      "source": "Y:\\standards\\吊车性能\\徐工100T吊车性能表.pdf",
+      "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\04\\徐工100T吊车性能表.pdf",
+      "bytes": 181527338
+    },
+    {
+      "source": "Y:\\standards\\TSG 特种设备安全技术规范\\TSG 11-2020 锅炉安全技术规程释义.pdf",
+      "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\05\\TSG 11-2020 锅炉安全技术规程释义.pdf",
+      "bytes": 148609936
+    },
+    {
+      "source": "Y:\\standards\\GB 国家标准\\过期作废\\GBT 151-2014 热交换器.pdf",
+      "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\06\\GBT 151-2014 热交换器.pdf",
+      "bytes": 141647072
+    },
+    {
+      "source": "Y:\\standards\\标准图集\\15J401钢梯 (2).pdf",
+      "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\07\\15J401钢梯 (2).pdf",
+      "bytes": 133540629
+    },
+    {
+      "source": "Y:\\standards\\标准图集\\15J401钢梯.pdf",
+      "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\08\\15J401钢梯.pdf",
+      "bytes": 133540629
+    },
+    {
+      "source": "Y:\\standards\\UL 美国保险商实验室\\UL 982-2019 April 23, 2024 可复制.pdf",
+      "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\09\\UL 982-2019 April 23, 2024 可复制.pdf",
+      "bytes": 125796446
+    },
+    {
+      "source": "Y:\\standards\\TSG R0004-2009 固定式压力容器安全技术监察规程释义\\第二章 1\\第二章 1.rtf",
+      "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\10\\第二章 1.rtf",
+      "bytes": 115177027
+    }
+  ],
+  "total_bytes": 1603591717,
+  "copy_wall_s": 20.882,
+  "copy_mb_s": 73.2,
+  "hash": {
+    "wall_s": 0.062,
+    "cpu_s": 0.031,
+    "mb_s": 24740.3,
+    "items": [
+      {
+        "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\01\\第一章 (2).rtf",
+        "bytes": 221112651,
+        "hash_s": 0.006,
+        "sha256": "8bbffbe24534645944c4c9c7b3de5bb149afb85d680337b0af70f10772ee2bb5"
+      },
+      {
+        "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\02\\第一章.rtf",
+        "bytes": 221112651,
+        "hash_s": 0.01,
+        "sha256": "2b563cd075a4b437b963031b13d9ba795c5c5e7bc1e6c86c22f7c5a8a32460d8"
+      },
+      {
+        "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\03\\徐工100T吊车性能表 (2).pdf",
+        "bytes": 181527338,
+        "hash_s": 0.009,
+        "sha256": "ee9d323db790c6e886fa3d63852f38a0c35926f2f078ef79c0a0810d40bb1796"
+      },
+      {
+        "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\04\\徐工100T吊车性能表.pdf",
+        "bytes": 181527338,
+        "hash_s": 0.007,
+        "sha256": "f59a87f4a6eeb7affe1d2445d26f6929f7a9a50e3a85b3e3bc5b9944c8fb8d70"
+      },
+      {
+        "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\05\\TSG 11-2020 锅炉安全技术规程释义.pdf",
+        "bytes": 148609936,
+        "hash_s": 0.022,
+        "sha256": "4a8c14a8cbaaa485e76e4c7ff59c8547d0fcb64c9569b723493e5e7b8d5d776f"
+      },
+      {
+        "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\06\\GBT 151-2014 热交换器.pdf",
+        "bytes": 141647072,
+        "hash_s": 0.002,
+        "sha256": "5f48f1fde59bd89e4f059fed710dad1f64703830088177b1b57ac5fb7f818b20"
+      },
+      {
+        "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\07\\15J401钢梯 (2).pdf",
+        "bytes": 133540629,
+        "hash_s": 0.002,
+        "sha256": "4cfbe0a68cb1b94b521106cb849d374716dc4500babed52d2006528f5bb1e297"
+      },
+      {
+        "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\08\\15J401钢梯.pdf",
+        "bytes": 133540629,
+        "hash_s": 0.002,
+        "sha256": "0e30d89ecac3e474bca9d2c5610e83e2c39eb1fb2f76b813fc1175135b199ace"
+      },
+      {
+        "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\09\\UL 982-2019 April 23, 2024 可复制.pdf",
+        "bytes": 125796446,
+        "hash_s": 0.002,
+        "sha256": "31a23ea30c2a4c05529f31e898e5ee1387ba98b5462951a751617c26c61eb572"
+      },
+      {
+        "copy": "C:\\Temp\\pilotstd_perf_audit\\large\\10\\第二章 1.rtf",
+        "bytes": 115177027,
+        "hash_s": 0.001,
+        "sha256": "229de2e76fa57e37c3fb7daad8d3819768281cf914619e21b549f2bd20ee08d5"
+      }
+    ]
+  },
+  "file_scanner": {
+    "times_s": [
+      0.021,
+      0.017,
+      0.017
+    ],
+    "results": [
+      {
+        "files": 10,
+        "success": 0,
+        "skipped": 0
+      },
+      {
+        "files": 10,
+        "success": 0,
+        "skipped": 0
+      },
+      {
+        "files": 10,
+        "success": 0,
+        "skipped": 0
+      }
+    ],
+    "mb_s_median": 89959.1
+  }
+}

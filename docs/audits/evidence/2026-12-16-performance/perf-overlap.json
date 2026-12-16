@@ -1,0 +1,51 @@
+{
+  "scheduler": {
+    "wall_s": 0.838,
+    "result": {
+      "generated_at": "2026-12-16T22:22:57+08:00",
+      "drift_total": 94,
+      "severity": "warning",
+      "stored": true,
+      "alerted": false
+    }
+  },
+  "manual_op": {
+    "wall_s": 2.763,
+    "result": {
+      "op_id": "data_repair",
+      "plan_hash": "1739b4089dcee53a8a8e77ee23d4805b2a58fc7946e45145108b8e29d0e56427",
+      "before": {
+        "planned_items": 92,
+        "planned_updates": 92,
+        "unresolved": 2,
+        "by_category": {
+          "favorite_done_path": 92
+        },
+        "checked": {
+          "favorite_done_path": 94,
+          "favorite_orphan_record": 0
+        }
+      },
+      "after": {
+        "planned_items": 0,
+        "planned_updates": 0,
+        "unresolved": 2,
+        "by_category": {},
+        "checked": {
+          "favorite_done_path": 94,
+          "favorite_orphan_record": 0
+        }
+      },
+      "applied_rows": 92,
+      "already_clean": false,
+      "audit_log_id": 16185,
+      "audit_ids": [],
+      "backup_file": "C:\\Temp\\pilotstd_perf_audit\\overlap\\backups\\overlap_1797430976808124300.bak",
+      "duration_ms": 2737
+    }
+  },
+  "checks": {
+    "audit_failed": 0,
+    "audit_applied": 14
+  }
+}

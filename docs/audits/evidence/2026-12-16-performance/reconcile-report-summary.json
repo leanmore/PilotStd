@@ -1,0 +1,96 @@
+﻿{
+  "drift_total": 94,
+  "groups": 11,
+  "guard_checks": 6,
+  "severity": "warning",
+  "duration_ms": 663,
+  "db_health": {
+    "generated_at": "2026-12-16T21:25:29+08:00",
+    "db_path": "C:\\Temp\\pilotstd_perf_audit\\perf.db",
+    "db_size_mb": 264.48,
+    "warn_mb": 500.0,
+    "critical_mb": 1024.0,
+    "level": "ok",
+    "tables": {
+      "top": [
+        {
+          "table": "announcement_record",
+          "rows": 236199
+        },
+        {
+          "table": "announcement_record_bak_20261125",
+          "rows": 233933
+        },
+        {
+          "table": "announcement_record_bak_20261120",
+          "rows": 232668
+        },
+        {
+          "table": "audit_logs",
+          "rows": 16184
+        },
+        {
+          "table": "task_execution_history",
+          "rows": 9342
+        },
+        {
+          "table": "daily_quota",
+          "rows": 2629
+        },
+        {
+          "table": "_bak_20261125_notification_user",
+          "rows": 2622
+        },
+        {
+          "table": "standards",
+          "rows": 1591
+        },
+        {
+          "table": "pending_lookup",
+          "rows": 1467
+        },
+        {
+          "table": "doc_index",
+          "rows": 1392
+        }
+      ],
+      "table_count": 56,
+      "total_rows": 751373
+    },
+    "retention": [
+      {
+        "table": "notification_log",
+        "rows": 1309,
+        "retention_days": 30,
+        "oldest": "2026-11-13T06:26:06+08:00",
+        "newest": "2026-12-03T01:00:31+08:00",
+        "over_retention": 348,
+        "exists": true
+      },
+      {
+        "table": "audit_logs",
+        "rows": 16184,
+        "retention_days": 180,
+        "oldest": "2026-07-30T05:13:19+08:00",
+        "newest": "2026-12-14 13:35:08",
+        "over_retention": 0,
+        "exists": true
+      },
+      {
+        "table": "pipeline_runs",
+        "rows": 112,
+        "retention_days": 90,
+        "oldest": "2026-11-02T10:57:30+08:00",
+        "newest": "2026-12-09 20:31:10",
+        "over_retention": 0,
+        "exists": true
+      },
+      {
+        "table": "query_metrics",
+        "rows": 911,
+        "exists": true
+      }
+    ]
+  }
+}
+
