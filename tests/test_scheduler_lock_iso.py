@@ -51,3 +51,8 @@ def test_dead_pid_with_fresh_heartbeat_can_be_taken_over(monkeypatch):
     monkeypatch.setattr(scheduler, "_get_db", lambda: db)
     monkeypatch.setattr(scheduler, "_STALE_TIMEOUT", 600)
     assert scheduler._acquire_scheduler_lock() is True
+
+
+def test_pid_is_alive_rejects_nonpositive_or_invalid_values():
+    assert scheduler._pid_alive(0) is False
+    assert scheduler._pid_alive("not-a-pid") is False
