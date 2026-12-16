@@ -1,4 +1,9 @@
 # CHANGELOG
+## v0.275.5 (2026-12-16)
+
+### Fixed
+- 崩溃恢复：根归位 pending/moved/ledger_updated 启动恢复（双存在/双缺失标 failed 留人工）；归档启动对账按唯一同名/同 hash 回填 `file_index`+`standards`；调度器锁增加 PID 存活检查
+
 ## v0.275.4 (2026-12-16)
 
 ### Fixed
