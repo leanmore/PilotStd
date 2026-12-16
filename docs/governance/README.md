@@ -496,6 +496,10 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 
 > **2026-12-14（0.274.21 发布与生产数据动作）**：main run `49289727864` success、tag `v0.274.21`、Release 含 `PilotStd-v0.274.21-win64.zip`、镜像已推；用户 21:31 部署后完成 root_dirs_init/root_relocation/attachment_url 回填/备份演练：库根 0、活跃根索引 0、reconcile `drift=0`、演练 `ok=true`、`attachment_url` 已填 401（612 非 HTML 复核见 `docs/records/2026-12-14-027421-release-evidence.md`）。
 
+> **2026-12-16（六维盘点·安全与并发）**：第一页完成，安全阻断 0、并发新增需修 1（C-01 手动备份创建
+> 同秒文件名碰撞：20 并发仅 1 个目标路径；底层备份 20/20 完整）；观察 O-01（G-043 82 条状态路由未登记清单）。
+> 338 项相关测试通过；详情见 `docs/audits/2026-12-16-security-concurrency.md`，待用户审阅后再开下一维。
+
 > **2026-12-16（0.275.x）**：0.275.0 未发布（main test-backend 失败）；0.275.1 发布后因真实 HTTP 验收发现
 > API 批量查询未接本地缓存/聚合公告字段被外部覆盖，修复合入 0.275.2（main run `49599546041` attempt 2 success，
 > tag `v0.275.2`，镜像 `sha256:65a14942…`）。docs-only PR #218 的 run `49566244082` 已验证 `docker`/`exe` skipped
