@@ -1,4 +1,10 @@
 # CHANGELOG
+## v0.275.6 (2026-12-16)
+
+### Fixed
+- PF-01：公告本地搜索改为 FTS5 trigram 索引（schema v92），移除 4 列前导 LIKE + 相关子查询；本地源与外部站点并行并新增独立 `query.aggregate.local_timeout`（默认 2.0s），超时降级只标记本地源
+- `hash_file_content` 采样指纹口径记为 D-62（>1MB 前 1MB + 末 64KB + 大小）；是否在判重时补全量比对留用户决定
+
 ## v0.275.5 (2026-12-16)
 
 ### Fixed
