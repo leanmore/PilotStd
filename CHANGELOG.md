@@ -1,4 +1,9 @@
 # CHANGELOG
+## v0.275.8 (2026-12-16)
+
+### Fixed
+- `health_probe.get_last_result` 对非对象 JSON 返回 `None`（mypy 最新版类型检查回归），不把列表等非法内容当结果返回
+
 ## v0.275.7 (2026-12-16)
 
 ### Fixed

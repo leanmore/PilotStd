@@ -44,6 +44,14 @@ def test_health_probe_found_and_error(monkeypatch, tmp_path):
     assert (tmp_path / "health.json").exists()
 
 
+def test_get_last_result_rejects_non_dict_json(monkeypatch, tmp_path):
+    path = tmp_path / "health.json"
+    path.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(health_probe, "_HEALTH_FILE", str(path))
+    monkeypatch.setattr(health_probe, "_last_result", None)
+    assert health_probe.get_last_result() is None
+
+
 def test_probe_one_direct_install(monkeypatch):
     monkeypatch.setattr(health_probe, "discover_probes", lambda: {})
     monkeypatch.setattr(
