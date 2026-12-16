@@ -112,7 +112,27 @@ def load_ast(path: Path) -> ast.Module | None:
     return _AST_CACHE[path]
 
 
-def route_key_of(decorator: ast.expr) -> str | None:
+def _router_prefixes(tree: ast.Module) -> dict[str, str]:
+    """Parse module-level ``router = APIRouter(prefix=...)`` bindings."""
+    prefixes: dict[str, str] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.Call):
+            continue
+        func = node.value.func
+        name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
+        if name != "APIRouter":
+            continue
+        prefix = ""
+        for kw in node.value.keywords:
+            if kw.arg == "prefix" and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+                prefix = kw.value.value
+        for target in node.targets:
+            if isinstance(target, ast.Name):
+                prefixes[target.id] = prefix
+    return prefixes
+
+
+def route_key_of(decorator: ast.expr, router_prefixes: dict[str, str] | None = None) -> str | None:
     """从 `@router.post("/x")` 形态的装饰器提取路由键 'POST /x'；非路由装饰器返回 None。"""
     if not isinstance(decorator, ast.Call):
         return None
@@ -123,7 +143,13 @@ def route_key_of(decorator: ast.expr) -> str | None:
         return None
     first = decorator.args[0]
     if isinstance(first, ast.Constant) and isinstance(first.value, str):
-        return "{} {}".format(func.attr.upper(), first.value)
+        path = first.value
+        prefix = ""
+        if router_prefixes and isinstance(func.value, ast.Name):
+            prefix = router_prefixes.get(func.value.id, "")
+        if prefix and path != prefix.rstrip("/") and not path.startswith(prefix.rstrip("/") + "/"):
+            path = prefix.rstrip("/") + "/" + path.lstrip("/")
+        return "{} {}".format(func.attr.upper(), path)
     return None
 
 
@@ -135,12 +161,13 @@ def scan_module_routes(path: Path) -> dict[str, tuple[int, ast.FunctionDef]]:
     tree = load_ast(path)
     if tree is None:
         return {}
+    prefixes = _router_prefixes(tree)
     found: dict[str, tuple[int, ast.FunctionDef]] = {}
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         for decorator in node.decorator_list:
-            key = route_key_of(decorator)
+            key = route_key_of(decorator, prefixes)
             if key is not None:
                 found.setdefault(key, (node.lineno, node))
     return found
@@ -256,6 +283,22 @@ def unregistered_routes(routes: dict[str, tuple[str, int, ast.FunctionDef, bool]
     return sorted(r for r in routes if r not in known)
 
 
+def sensitive_audit_failures(
+    routes: dict[str, tuple[str, int, ast.FunctionDef, bool]],
+) -> list[str]:
+    """Return missing/mis-wired sensitive routes (extracted for direct testing)."""
+    failures: list[str] = []
+    for route, reason in sorted(SENSITIVE_ROUTES.items()):
+        entry = routes.get(route)
+        if entry is None:
+            failures.append("敏感路由未找到（清单过期？）: {} — {}".format(route, reason))
+            continue
+        rel, lineno, _node, func_ok = entry
+        if not func_ok:
+            failures.append("{}（{}:{}）该函数不可达 write_audit — {}".format(route, rel, lineno, reason))
+    return failures
+
+
 def print_coverage(
     scan_targets: list[Path],
     routes: dict[str, tuple[str, int, ast.FunctionDef, bool]],
@@ -352,20 +395,8 @@ def main(argv: list[str]) -> int:
     # 注册表自校验：漂移必须先于路由判定报告（否则"封装失效"会被当成"路由未接线"）
     wrapper_problems = validate_wrappers()
 
-    failures: list[str] = []
+    failures = sensitive_audit_failures(routes)
     stale_exempt: list[str] = []
-
-    for route, reason in sorted(SENSITIVE_ROUTES.items()):
-        entry = routes.get(route)
-        if entry is None:
-            # 路由被改名/删除：门禁不得静默失效，必须报错提示同步本清单
-            failures.append("敏感路由未找到（清单过期？）: {} — {}".format(route, reason))
-            continue
-        rel, lineno, _node, func_ok = entry
-        if not func_ok:
-            failures.append(
-                "{}（{}:{}）该函数不可达 write_audit — {}".format(route, rel, lineno, reason)
-            )
 
     for route, reason in sorted(EXEMPT_ROUTES.items()):
         entry = routes.get(route)

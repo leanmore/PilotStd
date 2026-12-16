@@ -543,6 +543,12 @@ G-031 只校验"文档存在且映射齐全"，**不校验文档里的内容数�
 （`POST`/`PUT`/`DELETE`/`PATCH`），对命中 `SENSITIVE_ROUTES` 的路由做 **L1 函数级**判定：
 **该路由的函数必须可达 `write_audit`**；否则 FAIL。
 
+**APIRouter 前缀**：模块先解析 `router = APIRouter(prefix="/api/...")`，再按 decorator 所属
+router 变量拼接完整路径（如 `query_debug` 的 `/debug` → `/api/query/debug`、`system` 的 `/update`
+→ `/api/system/update`）。漏拼前缀会把带前缀的敏感路由误报为短路径；回归见
+`tests/test_gate_unregistered_routes.py::TestRouterPrefixPaths`（含“带前缀的敏感路由漏审计必须红”
+反例）。
+
 **函数级判定的折中（AUDIT_WRAPPERS）**：可达性不靠"展开同模块全部辅助函数"——那会因
 `trigger_cleanup → get_stats` 这类非审计调用而**假 PASS**。改为**显式注册表** `AUDIT_WRAPPERS`
 （当前 8 条，含 `write_audit` 本体），配合 `validate_wrappers()` 自校验（每条必须真调用

@@ -73,6 +73,70 @@ class TestUnregisteredRoutesHelper:
         assert out == sorted(out)
 
 
+class TestRouterPrefixPaths:
+    """G-043 必须拼 APIRouter(prefix=...)，否则前缀敏感路由会被误报为短路径。"""
+
+    def test_actual_prefixed_routes_have_full_keys(self):
+        gate = _import_gate()
+        routes, _module_level = gate.collect_routes()
+        assert "POST /api/query/debug" in routes
+        assert "POST /api/system/update" in routes
+        assert "POST /debug" not in routes
+        assert "POST /update" not in routes
+
+    def test_prefixed_route_key_is_joined(self, tmp_path):
+        gate = _import_gate()
+        module = tmp_path / "prefixed.py"
+        module.write_text(
+            "from fastapi import APIRouter\n"
+            "router = APIRouter(prefix='/api/query')\n"
+            "@router.post('/debug')\n"
+            "def debug():\n"
+            "    return None\n",
+            encoding="utf-8",
+        )
+        routes = gate.scan_module_routes(module)
+        assert "POST /api/query/debug" in routes
+        assert "POST /debug" not in routes
+
+    def test_prefixed_sensitive_route_without_audit_fails_and_with_audit_passes(self, tmp_path, monkeypatch):
+        gate = _import_gate()
+        module = tmp_path / "prefixed_sensitive.py"
+        module.write_text(
+            "from fastapi import APIRouter\n"
+            "router = APIRouter(prefix='/api/query')\n"
+            "@router.post('/debug')\n"
+            "def debug():\n"
+            "    return None\n",
+            encoding="utf-8",
+        )
+        scanned = gate.scan_module_routes(module)
+        routes = {
+            key: (str(module), lineno, node, gate.func_reaches_audit(node))
+            for key, (lineno, node) in scanned.items()
+        }
+        monkeypatch.setattr(gate, "SENSITIVE_ROUTES", {"POST /api/query/debug": "test prefixed sensitive route"})
+        failures = gate.sensitive_audit_failures(routes)
+        assert failures and "POST /api/query/debug" in failures[0]
+
+        module = tmp_path / "prefixed_sensitive_audit.py"
+        module.write_text(
+            "from fastapi import APIRouter\n"
+            "from pilotstd.core.audit import write_audit\n"
+            "router = APIRouter(prefix='/api/query')\n"
+            "@router.post('/debug')\n"
+            "def debug():\n"
+            "    write_audit(action='X', resource='r')\n",
+            encoding="utf-8",
+        )
+        scanned = gate.scan_module_routes(module)
+        routes = {
+            key: (str(module), lineno, node, gate.func_reaches_audit(node))
+            for key, (lineno, node) in scanned.items()
+        }
+        assert gate.sensitive_audit_failures(routes) == []
+
+
 class TestGateOutputContainsCompletenessHint:
     """门禁输出须显式给出未登记路由的数量与前缀明细。"""
 
