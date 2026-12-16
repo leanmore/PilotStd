@@ -49,9 +49,12 @@ class LocalSourceRunner:
         if self._source is None:
             return [], None
         timeout = max(0.0, timeout)
-        remaining = timeout - (time.monotonic() - self._started)
-        # 本地预算独立计算；即使外部站点已返回，仍按自身 deadline 判定。
-        if remaining <= 0 or not self._done.wait(remaining):
+        if not self._done.is_set():
+            remaining = timeout - (time.monotonic() - self._started)
+            # 本地预算独立计算；即使外部站点已返回，仍按自身 deadline 判定。
+            if remaining > 0:
+                self._done.wait(remaining)
+        if not self._done.is_set():
             return [], self._failure("timeout", "timeout", timeout)
         elapsed = self._finished_at - self._started
         if elapsed > timeout:

@@ -226,3 +226,28 @@ def test_aggregate_local_timeout_returns_external_and_marks_timeout() -> None:
     assert local[0].error_kind == "timeout"
     detail = [item for item in result.stats["sites_detail"] if item["site"] == LOCAL_SOURCE_LABEL]
     assert detail[0]["error_kind"] == "timeout"
+
+
+def test_local_source_finished_in_budget_survives_slow_external() -> None:
+    class _SlowExternalAdapter:
+        site_name = "slow_site"
+
+        def _search_candidates(self, term):
+            time.sleep(0.2)
+            return []
+
+    local_row = SimpleNamespace(
+        standard_number="GB/T 17096-1997", standard_name="本地结果"
+    )
+    service = AggregationService(
+        adapters=[_SlowExternalAdapter()],
+        site_order=["slow_site"],
+        config={"query.aggregate.local_timeout": 0.05},
+        capability_resolver=lambda *_args: False,
+        local_source=lambda _query: [local_row],
+    )
+    result = service.search("GB/T 17096-1997")
+    local = [site for site in result.sites if site.site == LOCAL_SOURCE_LABEL]
+    assert len(local) == 1
+    assert local[0].ok is True
+    assert result.items[0].standard_name == "本地结果"
