@@ -503,7 +503,8 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > **2026-12-16（0.275.5 崩溃恢复修复）**：CR-01 启动恢复根归位 `pending/moved/ledger_updated`
 > （双存在/双缺失标 failed 留人工）；V4-01/03 归档启动对账按唯一同名/同 hash 回填
 > `file_index`+`standards.local_path` 并写 `ARCHIVE_PATH_REPAIRED`；V4-02 调度器锁查 PID 存活。
-> 回归见 `tests/test_q5_root_relocation.py`、`tests/test_archive_reconcile.py`、`tests/test_scheduler_lock_iso.py`。
+> 回归见 `tests/test_q5_root_relocation.py`、`tests/test_archive_reconcile.py`、`tests/test_scheduler_lock_iso.py`；
+> retire AST 白名单同步到拆分后的 `_cleanup_expired_orphans`（v2.83）。
 
 > **2026-12-16（六维盘点·崩溃恢复）**：第二页完成；真实子进程 os._exit(9) 在归位移动后、状态
 > 更新前中断，意图停在 pending、两本账仍指旧源，启动对账只写 orphan 审计、_recover 不处理

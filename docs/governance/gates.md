@@ -867,6 +867,7 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 | 版本 | 日期 | 变更说明 |
 |------|------|---------|
+| v2.83 | 2026-12-16 | **retire AST 白名单跟进（0.275.5）**：归档对账的过期孤儿清理拆到 `_cleanup_expired_orphans`，白名单函数名同步；门禁仍拦截未登记删除。 |
 | v2.82 | 2026-12-15 | **发版后文档合并不得重建镜像（0.274.22）**：`docker`/`exe` job 的 `if` 增加 `needs.version.outputs.bumped == 'true'`；docs-only 合并时 version job 判 `bumped=false`，两构建 job skipped，同版本 tag/镜像 digest 不被覆盖。`tests/test_ci_workflow_contract.py` 增加两条契约回归。 |
 | v2.81 | 2026-12-14 | **retire AST 白名单登记（0.274.21）**：`backup_restore.restore_backup`（恢复临时目录清理）与 `retention_groups.cleanup_quarantine`（隔离区到期移除，逐条审计先行）登记理由；门禁仍拦截未登记删除。 |
 | v2.80 | 2026-12-14 | **G-052 修复 P2-32**：`check_docs_drift.py` 不再把「反引号含点号」一律当配置键；仅当 token 是已知配置键/配置前缀，或在配置语境（行内“配置/config/settings/环境变量”或配置表表头“配置/默认值”上下文）中才报 `unknown_config`，代码符号（如 `module.func`）不再误判。受控测试 `tests/test_check_docs_drift.py` 增 3 例（代码符号不误报/配置表未知键仍报/已知键放行）。 |

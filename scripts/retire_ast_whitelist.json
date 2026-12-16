@@ -57,7 +57,7 @@
     },
     {
       "file": "pilotstd/core/archive_reconcile.py",
-      "function": "reconcile_archive",
+      "function": "_cleanup_expired_orphans",
       "reason": "过期孤儿移入 .recycle，非删除"
     },
     {
