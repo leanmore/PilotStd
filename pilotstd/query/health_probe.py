@@ -232,9 +232,10 @@ def get_last_result() -> dict | None:
         return _last_result
     try:
         with open(_HEALTH_FILE, encoding="utf-8") as fh:
-            _last_result = json.load(fh)
+            loaded = json.load(fh)
     except (OSError, ValueError) as exc:
         # 无历史结果不是错误路径，但留日志便于排查文件损坏/权限问题
         logger.warning("adapter_health read failed: %s", exc)
         return None
+    _last_result = loaded if isinstance(loaded, dict) else None
     return _last_result
