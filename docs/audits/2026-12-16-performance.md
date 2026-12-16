@@ -18,7 +18,7 @@
 
 - 生产只读副本：`prod_copy_20261215.bak`，**277,291,008 字节**（264.48 MiB）
 - `file_index` **1,127** 行 + `doc_index` **1,392** 行 = 2,519 个索引文件
-- `announcement_record` **236,199** 行；副本共 56 张表、约 751,373 行
+- `announcement_record` **236,199** 行；副本约 751,373 行
 - 临时库根：按 `file_index`/`doc_index` 路径重建 **2,519** 个文件（路径前缀 `/standards` 改为
   临时根），文件内容为合成小文件；不是生产原件副本
 - 对账负载包含 **11 个检查分组 + 6 个 guard checks**；本次副本对账 `drift_total=94`
