@@ -496,6 +496,11 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 
 > **2026-12-14（0.274.21 发布与生产数据动作）**：main run `49289727864` success、tag `v0.274.21`、Release 含 `PilotStd-v0.274.21-win64.zip`、镜像已推；用户 21:31 部署后完成 root_dirs_init/root_relocation/attachment_url 回填/备份演练：库根 0、活跃根索引 0、reconcile `drift=0`、演练 `ok=true`、`attachment_url` 已填 401（612 非 HTML 复核见 `docs/records/2026-12-14-027421-release-evidence.md`）。
 
+> **2026-12-16（六维盘点·崩溃恢复）**：第二页完成；真实子进程 `os._exit(9)` 在归位移动后、状态
+> 更新前中断，意图停在 `pending`、两本账仍指旧源，启动对账只写 orphan 审计、`_recover` 不处理
+> pending → 新增需修 CR-01（P1）。存量 V4-01/03（P0）与 V4-02（P1）仍未关闭；V4-05 已由 0.275.3
+> 关闭；234 项相关测试通过。详情见 `docs/audits/2026-12-16-crash-recovery.md`，待用户审阅。
+
 > **2026-12-16（六维盘点·安全与并发）**：第一页完成，安全阻断 0、并发新增需修 1（C-01 手动备份创建
 > 同秒文件名碰撞：20 并发仅 1 个目标路径；底层备份 20/20 完整）；观察 O-01（G-043 82 条状态路由未登记清单）。
 > 422 项相关测试通过；用户已审阅认可，C-01/V4-05 纳入 0.275.3；O-01 补证后维持观察（82 条均有
