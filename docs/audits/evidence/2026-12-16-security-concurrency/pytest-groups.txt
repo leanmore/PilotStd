@@ -27,4 +27,7 @@ H tests/test_monitor_scheduler.py tests/test_monitor.py
 I tests/test_api_write_admin_only.py tests/test_secrets_governance.py tests/test_auth_middleware_extra.py tests/test_docker_auth.py
   39 passed in 26.97s
 
-total: 338 passed, 0 failed
+J tests/test_api_audit_register_endpoints.py tests/test_callback_verification.py tests/test_callback_endpoint.py tests/test_callback_wechat_endpoint.py tests/test_notification_test_event.py tests/test_gate_unregistered_routes.py
+  84 passed in 11.06s
+
+total: 422 passed, 0 failed
