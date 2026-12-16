@@ -20,10 +20,10 @@
 
 | 检查面 | 做法 | 结果 | 证据 |
 |---|---|---|---|
-| 后端路由 × 前端调用 × 权限 | `scripts/audit_api_matrix.py --check` | 181 路由 / 113 调用；`write_without_admin=0`、`admin_calls=58`、`unmatched=0`、`method_mismatch=0`、`unguarded_views=0` | `evidence/2026-12-16-security-concurrency/static-gates.txt` |
+| 后端路由 × 前端调用 × 权限 | `scripts/audit_api_matrix.py --check` | 181 路由 / 113 调用；`write_without_admin=0`、`admin_calls=58`、`unmatched=0`、`method_mismatch=0`、`unguarded_views=0` | `evidence/2026-12-16-security-concurrency/static-gates.md` |
 | 敏感端点审计接线 | `scripts/check_sensitive_endpoint_audit.py` | 4/4 通过、0 豁免；另有 82 条状态变更路由未登记进清单（门禁仅提示，列 O-01） | 同上 |
 | 硬编码 `admin` 判断 | `scripts/check_g_028_no_hardcoded_admin.py` | PASS | 同上 |
-| admin / user / guest 鉴权与写端点 | `pytest`（写端点/中间件/登录/安全用例） | 39 passed | `evidence/2026-12-16-security-concurrency/pytest-groups.txt` |
+| admin / user / guest 鉴权与写端点 | `pytest`（写端点/中间件/登录/安全用例） | 39 passed | `evidence/2026-12-16-security-concurrency/pytest-groups.md` |
 | 备份下载路径穿越、admin 门控 | `test_backup_auth.py`、`test_backup_download.py`、`test_api_backup_restore_p224.py` | 27 passed，`../`、编码穿越、非 admin 均拒绝 | 同上 |
 | 维护 op dry-run/apply 令牌、错误码、审计 | `test_api_maintenance_ops.py`、`test_maintenance_ops.py` | 66 passed；token 单次消费、伪造/重放 409 | 同上 |
 | 凭据脱敏/加密/日志响应 | `test_batch5_security.py`、`test_p0_security_endpoints.py`、`test_secrets_governance.py`、`test_security.py` | 加密配置、API key 只返回 `key_id`、通知 payload 不含凭据值；相关用例 pass | 同上 |
@@ -34,12 +34,12 @@
 
 | 场景 | 造场景方式 | 结果 | 证据 |
 |---|---|---|---|
-| `maintenance_ops` apply 单飞 | 20 线程同时抢同一 op 锁；另测不同 op | 1 个获取、19 个 `op_locked`；不同 op 可并行 | `concurrency-probes.txt` #2；API 用例同批通过 |
-| `task_single_flight` / cron+manual | 20 线程抢同一任务飞锁；现有 cron/manual overlap 用例 | 1 个获取、19 个拒绝；overlap 用例 pass | `concurrency-probes.txt` #1；`test_task_single_flight_runs.py` |
-| `backup_restore` apply 单飞 | 20 线程进入恢复，桩阻塞首个 preflight | 1 个进入 preflight、19 个 `restore_in_progress`；API 映射 409 | `concurrency-probes.txt` #3；27 项备份/恢复用例 |
-| `data_reconcile` 并发预览 | 20 线程对同一临时库 `run_reconcile(fix_safe=False)` | 20/20 返回报告（只读路径） | `concurrency-probes.txt` #4；12 项 reconcile 用例 |
-| `file_index` / `doc_index` 双写 | 20 线程同库各写 20 条不同路径 | 20/20 ok，`file_index_count=20`、`doc_index_count=20` | `concurrency-probes.txt` #7 |
-| `backup_create` 并发 | 20 线程调用 `create_backup`（桩 manager；不写审计）；另 20 线程 `Database.backup` 同路径 | 20 个成功响应但 **仅 1 个目标路径**；底层同路径备份 20/20、`integrity ok` | `concurrency-probes.txt` #5/#6；见 C-01 |
+| `maintenance_ops` apply 单飞 | 20 线程同时抢同一 op 锁；另测不同 op | 1 个获取、19 个 `op_locked`；不同 op 可并行 | `concurrency-probes.md` #2；API 用例同批通过 |
+| `task_single_flight` / cron+manual | 20 线程抢同一任务飞锁；现有 cron/manual overlap 用例 | 1 个获取、19 个拒绝；overlap 用例 pass | `concurrency-probes.md` #1；`test_task_single_flight_runs.py` |
+| `backup_restore` apply 单飞 | 20 线程进入恢复，桩阻塞首个 preflight | 1 个进入 preflight、19 个 `restore_in_progress`；API 映射 409 | `concurrency-probes.md` #3；27 项备份/恢复用例 |
+| `data_reconcile` 并发预览 | 20 线程对同一临时库 `run_reconcile(fix_safe=False)` | 20/20 返回报告（只读路径） | `concurrency-probes.md` #4；12 项 reconcile 用例 |
+| `file_index` / `doc_index` 双写 | 20 线程同库各写 20 条不同路径 | 20/20 ok，`file_index_count=20`、`doc_index_count=20` | `concurrency-probes.md` #7 |
+| `backup_create` 并发 | 20 线程调用 `create_backup`（桩 manager；不写审计）；另 20 线程 `Database.backup` 同路径 | 20 个成功响应但 **仅 1 个目标路径**；底层同路径备份 20/20、`integrity ok` | `concurrency-probes.md` #5/#6；见 C-01 |
 | 备份创建/恢复令牌单次性 | dry-run→apply 正常路径、伪造/重复 token | 用例 pass；恢复令牌不匹配/过期/重复拒绝 | `test_api_maintenance_ops.py`、`test_api_backup_restore_p224.py` |
 
 ## 4. 发现
@@ -60,7 +60,7 @@
   - 1 条：`POST /api/notification/test-event`，会话 + `user_id` 依赖；不在用户写白名单，非 admin 由中间件拒绝（等效 admin）；
   - 2 条：`POST /api/query/debug`、`POST /api/system/update`，均有 `@require_role("admin")`；G-043 未解析 APIRouter 前缀，误显示为 `/debug`、`/update`；
   - 3 条：设计内公开——`POST /api/auth/register`（默认关闭，开启后 5/h 限流并审计成功/失败）、`POST /api/logout`（仅清当前 cookie/session，无特权状态）、`POST /api/notification/callback/{channel}`（callback_service 验签，坏签名 401）。
-- 验证：相关 84 项测试通过（注册/回调验签/回调端点/test-event/G-043 提示用例，`pytest-groups.txt` J）。
+- 验证：相关 84 项测试通过（注册/回调验签/回调端点/test-event/G-043 提示用例，`pytest-groups.md` J）。
 - **判定**：82 条均具备会话/角色鉴权、签名校验或设计内公开控制，无“缺少角色或会话鉴权”的证据；
   维持观察。G-043 的清单/前缀解析噪声不属于本轮 0.275.3 修复范围，后续门禁治理可自动识别已鉴权路由。
 
@@ -82,7 +82,7 @@ python scripts/audit_api_matrix.py --check
 python scripts/check_sensitive_endpoint_audit.py
 python scripts/check_g_028_no_hardcoded_admin.py
 
-# 测试分组见 evidence/pytest-groups.txt；探针输出见 evidence/concurrency-probes.txt
+# 测试分组见 evidence/pytest-groups.md；探针输出见 evidence/concurrency-probes.md
 # 探针脚本为本轮临时文件（C:\Temp\audit_*_probe.py），不写生产
 ```
 
