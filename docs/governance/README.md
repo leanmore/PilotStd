@@ -505,6 +505,8 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > `file_index`+`standards.local_path` 并写 `ARCHIVE_PATH_REPAIRED`；V4-02 调度器锁查 PID 存活。
 > 回归见 `tests/test_q5_root_relocation.py`、`tests/test_archive_reconcile.py`、`tests/test_scheduler_lock_iso.py`；
 > retire AST 白名单同步到拆分后的 `_cleanup_expired_orphans`（v2.83）。
+> main run `49799666943` success，tag `v0.275.5`，Release 含 `PilotStd-v0.275.5-win64.zip`，
+> 镜像 `sha256:6de51a28c3099824ad7bfe35c9fa5085941eec5a7d75a3805445c4694f640628`；生产仍为 `01213e2d`。
 
 > **2026-12-16（六维盘点·性能）**：第三维完成；生产只读副本 277,291,008 字节（2,519 个索引文件、
 > 236,199 条公告）＋临时根 2,519 个合成文件。全量对账 p50 0.643s / p95 0.767s，FileScanner
