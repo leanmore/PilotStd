@@ -1,0 +1,83 @@
+route,file,handler,explicit_admin,role,user_scoped,user_write_allowlist,effective_auth,domain_audit,note
+DELETE /api/admin/logs,docker\api\logs.py,clear_logs,True,admin,False,False,admin (@require_role),True,
+DELETE /api/favorites/{record_id},docker\api\favorites.py,remove_favorite,False,,True,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+DELETE /api/notification/logs,docker\api\notification_logs.py,delete_notification_logs,True,admin,False,False,admin (@require_role),False,
+DELETE /api/user/preferences/{key:path},docker\api\user.py,delete_preference,False,,True,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+DELETE /api/users/{user_id},docker\api\users.py,api_delete_user,True,admin,False,False,admin (@require_role),True,
+PATCH /api/announcement-record/{record_id},docker\api\announce_detail.py,update_record,True,admin,False,False,admin (@require_role),False,
+POST /api/adapter/test,docker\api\adapter.py,test_adapter,True,admin,False,False,admin (@require_role),False,
+POST /api/adapters/health/run,docker\api\adapter_health.py,run_adapter_health,True,admin,False,False,admin (@require_role),False,
+POST /api/admin/monitor/catchup,docker\api\monitor.py,trigger_catchup,True,admin,False,False,admin (@require_role),True,
+POST /api/admin/replay-stage,docker\api\replay_stage.py,replay_stage,True,admin,False,False,admin (@require_role),True,
+POST /api/announce/check,docker\api\announce.py,api_check_announce,True,admin,False,False,admin (@require_role),False,
+POST /api/announcement-record/batch-approve,docker\api\announce_detail.py,batch_approve,True,admin,False,False,admin (@require_role),False,
+POST /api/announcements/fetch,docker\api\announcements.py,trigger_fetch,True,admin,False,False,admin (@require_role),False,
+POST /api/announcements/{announce_no}/parse,docker\api\announce_detail.py,trigger_parse,True,admin,False,False,admin (@require_role),False,
+POST /api/announcements/{announce_no}/reparse,docker\api\announce_detail.py,reparse_from_source,True,admin,False,False,admin (@require_role),False,
+POST /api/archive,docker\api\archive.py,archive_files,True,admin,False,False,admin (@require_role),True,
+POST /api/auth/register,docker\api\auth_register.py,register,False,,False,False,public_by_design,True,public by design: ENABLE_REGISTRATION=false default; rate limit 5/h; all outcomes audited
+POST /api/auto,docker\api\auto.py,auto_run,True,admin,False,False,admin (@require_role),False,
+POST /api/backup/create,docker\api\backup.py,create_backup,True,admin,False,False,admin (@require_role),True,
+POST /api/backup/restore/apply,docker\api\backup.py,restore_apply,True,admin,False,False,admin (@require_role),True,
+POST /api/backup/restore/dry-run,docker\api\backup.py,restore_dry_run,True,admin,False,False,admin (@require_role),False,
+POST /api/cache/cleanup,docker\api\cache.py,trigger_cleanup,True,admin,False,False,admin (@require_role),True,
+POST /api/clean-empty,docker\api\organize.py,clean_empty_dirs,True,admin,False,False,admin (@require_role),True,
+POST /api/download,docker\api\download.py,download_standards,True,admin,False,False,admin (@require_role),False,
+POST /api/download/failures/retry,docker\api\download.py,retry_download_failures,True,admin,False,False,admin (@require_role),True,
+POST /api/download/import,docker\api\download.py,import_downloads,True,admin,False,False,admin (@require_role),False,
+POST /api/favorites,docker\api\favorites.py,add_favorite,False,,True,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+POST /api/favorites/batch-status,docker\api\favorites.py,batch_get_favorite_status,False,,True,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+POST /api/logout,docker\auth.py,logout,False,,False,False,public_by_design,False,public by design: clears current cookie/session; no privileged state
+POST /api/maintenance/backup-drill/run,docker\api\maintenance.py,run_backup_drill_now,True,admin,False,False,admin (@require_role),True,
+POST /api/maintenance/ops/{op_id}/apply,docker\api\maintenance.py,apply_maintenance_op,True,admin,False,False,admin (@require_role),False,
+POST /api/maintenance/ops/{op_id}/dry-run,docker\api\maintenance.py,dry_run_maintenance_op,True,admin,False,False,admin (@require_role),False,
+POST /api/maintenance/root-relocation/rollback/apply,docker\api\_maintenance_rollback.py,root_relocation_rollback_apply,True,admin,False,False,admin (@require_role),False,
+POST /api/maintenance/root-relocation/rollback/dry-run,docker\api\_maintenance_rollback.py,root_relocation_rollback_dry_run,True,admin,False,False,admin (@require_role),False,
+POST /api/maintenance/uploads/{run_id},docker\api\maintenance_upload.py,upload_capability_measurement,True,admin,False,False,admin (@require_role),False,
+POST /api/monitor/data-reconcile/run,docker\api\monitor.py,post_data_reconcile_run,True,admin,False,False,admin (@require_role),True,
+POST /api/monitor/db-health/vacuum,docker\api\monitor.py,post_db_vacuum,True,admin,False,False,admin (@require_role),True,
+POST /api/monitor/reconcile/daily/run,docker\api\reconcile_actions.py,post_reconcile_daily,True,admin,False,False,admin (@require_role),True,
+POST /api/monitor/reconcile/external/run,docker\api\reconcile_actions.py,post_reconcile_external,True,admin,False,False,admin (@require_role),True,
+POST /api/monitor/reconcile/missing/run,docker\api\reconcile_actions.py,post_reconcile_missing,True,admin,False,False,admin (@require_role),True,
+POST /api/monitor/start,docker\api\monitor.py,start_monitor,True,admin,False,False,admin (@require_role),False,
+POST /api/monitor/stop,docker\api\monitor.py,stop_monitor,True,admin,False,False,admin (@require_role),False,
+POST /api/normalize,docker\api\normalize.py,normalize_files,True,admin,False,False,admin (@require_role),False,
+POST /api/notification/callback/{channel},docker\api\notification_callback.py,notification_callback,False,,False,False,public_by_design,False,public by design: channel signature verified in callback_service; bad signature 401
+POST /api/notification/menu/sync,docker\api\notification_menu.py,sync_menu,True,admin,False,False,admin (@require_role),True,
+POST /api/notification/read,docker\api\notification_logs.py,mark_notification_read,False,,True,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+POST /api/notification/test,docker\api\notification.py,test_notification,False,,False,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+POST /api/notification/test-event,docker\api\notification.py,test_event,False,,True,False,session + user_id dependency; middleware admin for non-allowlist,True,not in AuthMiddleware user write allowlist; non-admin would be 403
+POST /api/pending/mark-missing,docker\api\pending.py,mark_pending_missing,True,admin,False,False,admin (@require_role),False,
+POST /api/pending/requery,docker\api\pending.py,requery_pending,True,admin,False,False,admin (@require_role),False,
+POST /api/quality/run,docker\api\quality.py,run_quality_check,True,admin,False,False,admin (@require_role),False,
+POST /api/query,docker\api\query.py,query_standards,False,,False,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+POST /api/query/save,docker\api\query.py,save_query_results,False,,False,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+POST /api/scan,docker\api\scan.py,scan_directory,True,admin,True,False,admin (@require_role),False,
+POST /api/scan-and-index,docker\api\scan.py,scan_and_index,True,admin,False,False,admin (@require_role),False,
+POST /api/tasks,docker\api\tasks.py,create_task,True,admin,False,False,admin (@require_role),False,
+POST /api/tasks/runs/{run_id}/resume,docker\api\tasks.py,resume_pipeline_run,True,admin,False,False,admin (@require_role),False,
+POST /api/tasks/runs/{run_id}/stop,docker\api\tasks.py,stop_pipeline_run,True,admin,False,False,admin (@require_role),False,
+POST /api/tasks/{task_id}/cancel,docker\api\tasks.py,cancel_task,True,admin,False,False,admin (@require_role),False,
+POST /api/tasks/{task_id}/retry,docker\api\tasks.py,retry_task,True,admin,False,False,admin (@require_role),False,
+POST /api/upload,docker\api\upload.py,upload_file,True,admin,False,False,admin (@require_role),False,
+POST /api/users,docker\api\users.py,api_add_user,True,admin,False,False,admin (@require_role),True,
+POST /api/validity/enqueue,docker\api\validity.py,enqueue_validity_check,True,admin,False,False,admin (@require_role),False,
+POST /api/validity/name-backfill/run,docker\api\validity.py,run_name_backfill_now,True,admin,False,False,admin (@require_role),False,
+POST /api/validity/run,docker\api\validity.py,run_validity_check,True,admin,False,False,admin (@require_role),False,
+POST /api/wechat-ip/check,docker\api\wechat_ip.py,trigger_check,True,admin,False,False,admin (@require_role),False,
+POST /debug,,,,,,,public/admin (see note),False,actual route /api/query/debug; @require_role('admin'); G-043 missed APIRouter prefix
+POST /query,docker\api\admin_db.py,admin_db_query,True,admin,False,False,admin (@require_role),True,
+POST /update,,,,,,,public/admin (see note),False,actual route /api/system/update; @require_role('admin'); G-043 missed APIRouter prefix
+PUT /api/adapter/config,docker\api\adapter.py,update_adapter_config,True,admin,False,False,admin (@require_role),False,
+PUT /api/cache/config,docker\api\cache.py,put_config,True,admin,False,False,admin (@require_role),False,
+PUT /api/monitor/config,docker\api\monitor.py,put_monitor_config,True,admin,False,False,admin (@require_role),False,
+PUT /api/notification/menu/config,docker\api\notification_menu.py,put_menu_config,True,admin,False,False,admin (@require_role),True,
+PUT /api/notification/policy,docker\api\notification_policy.py,put_policy,False,,True,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+PUT /api/notification/quiet-hours,docker\api\notification_config.py,update_quiet_hours,True,admin,False,False,admin (@require_role),False,
+PUT /api/settings,docker\api\settings.py,put_settings,True,admin,False,False,admin (@require_role),True,
+PUT /api/settings/sites/{name},docker\api\settings.py,put_site,True,admin,False,False,admin (@require_role),False,
+PUT /api/user/preferences,docker\api\user.py,put_preferences_batch,False,,True,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+PUT /api/user/preferences/{key:path},docker\api\user.py,put_preference,False,,True,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+PUT /api/user/settings,docker\api\user.py,put_settings,False,,True,True,session + user_write_allowlist,False,"AuthMiddleware requires session, CSRF, and allows self-service write"
+PUT /api/validity/config,docker\api\validity.py,update_validity_config,True,admin,False,False,admin (@require_role),False,
+PUT /api/wechat-ip/config,docker\api\wechat_ip.py,put_config,True,admin,False,False,admin (@require_role),False,
