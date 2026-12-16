@@ -891,7 +891,7 @@ eason='file_missing' 的 232 行；
   导出/审计后/删除前、维护 `data_repair` 事务 COMMIT 前；迁移/启动回收/调度锁仍为异常/状态
   注入与现有测试，不写成进程级 kill 验证。
 
-### 性能盘点（2026-12-16，第三维，已审；PF-01 已修 v0.275.6）
+### 性能盘点（2026-12-16，第三维，已审；PF-01 已修 v0.275.7）
 
 - **基线**：main `27420645`（0.275.5）；生产仍 `01213e2d`（0.275.3）。只读生产副本 + 临时根，
   未写生产；详见 `docs/audits/2026-12-16-performance.md`。
@@ -906,7 +906,7 @@ eason='file_missing' 的 232 行；
 - **关键接口 p95（本地 TestClient，生产副本）**：`/api/query/aggregate` p95 **31.84s**
   （本地公告搜索 31.45–31.73s，`SCAN r` + 4 列前导 `LIKE`）；data-reconcile preview 0.753s；
   tasks 0.016s； announce results 4.118s；POST /api/query 缓存命中 0.055s。
-- **PF-01（已修 v0.275.6）**：聚合搜索本地公告查询全表 `LIKE`，原接口 p95 31.84s；修复为
+- **PF-01（已修 v0.275.7）**：聚合搜索本地公告查询全表 `LIKE`，原接口 p95 31.84s；修复为
   schema v92 `announcement_search_fts`（FTS5 trigram）+ 触发器，本地源与外部并行并新增
   `query.aggregate.local_timeout`（默认 2.0s）。修复后同一副本 aggregate p95 0.35s
   （max_sites=1，10 跑）/ 0.47s（max_sites=6），本地命中查询 0.24s；本地源人为超时仍返回
