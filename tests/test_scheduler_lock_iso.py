@@ -1,13 +1,15 @@
-"""调度器锁：带偏移 ISO 心跳可解析，超时可接管。"""
+"""调度器锁：带偏移 ISO 心跳可解析，超时或死 PID 可接管。"""
 
+import os
 from types import SimpleNamespace
 
 import docker.scheduler as scheduler
 
 
 class _DB:
-    def __init__(self, heartbeat):
+    def __init__(self, heartbeat, pid=None):
         self.heartbeat = heartbeat
+        self.pid = os.getpid() if pid is None else pid
         self.updated = None
         self.insert_attempts = 0
 
@@ -20,7 +22,7 @@ class _DB:
         return SimpleNamespace(rowcount=1)
 
     def fetchone(self, sql, params=()):
-        return {"pid": 999, "heartbeat_at": self.heartbeat}
+        return {"pid": self.pid, "heartbeat_at": self.heartbeat}
 
 
 def test_stale_iso_heartbeat_can_be_taken_over(monkeypatch):
@@ -42,3 +44,10 @@ def test_unparsable_heartbeat_blocks_second_worker(monkeypatch):
     db = _DB("not-a-time")
     monkeypatch.setattr(scheduler, "_get_db", lambda: db)
     assert scheduler._acquire_scheduler_lock() is False
+
+
+def test_dead_pid_with_fresh_heartbeat_can_be_taken_over(monkeypatch):
+    db = _DB(scheduler.iso_now(), pid=999999)
+    monkeypatch.setattr(scheduler, "_get_db", lambda: db)
+    monkeypatch.setattr(scheduler, "_STALE_TIMEOUT", 600)
+    assert scheduler._acquire_scheduler_lock() is True

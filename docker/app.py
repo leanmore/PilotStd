@@ -364,6 +364,16 @@ async def lifespan(app: FastAPI):
 
     _cron_mgr = _get_mgr()
 
+    # Recover interrupted root-relocation intents before archive reconciliation.
+    try:
+        from pilotstd.monitor.root_relocation_recovery import recover_pending_from_db
+
+        _recovered = recover_pending_from_db(_cron_mgr.db.path)
+        if _recovered:
+            logger.warning("root relocation recovered %d intent(s)", _recovered)
+    except Exception:
+        logger.exception("root relocation recovery failed (startup continues)")
+
     # 启动对账：修复“文件已移动、file_index 未更新”的悬空路径，清理过期目录孤儿
     # （`kill -9` 演练实测存在 1 条悬空 + 1 个孤儿；失败不阻断启动）
     try:

@@ -500,6 +500,11 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > `query_debug` 的 `/debug`、`system` 的 `/update` 不再被误报为短路径；新增带前缀敏感路由漏审计的反例测试
 > （`tests/test_gate_unregistered_routes.py::TestRouterPrefixPaths`）。门禁行为与规则见 `gates.md` G-043。
 
+> **2026-12-16（0.275.5 崩溃恢复修复）**：CR-01 启动恢复根归位 `pending/moved/ledger_updated`
+> （双存在/双缺失标 failed 留人工）；V4-01/03 归档启动对账按唯一同名/同 hash 回填
+> `file_index`+`standards.local_path` 并写 `ARCHIVE_PATH_REPAIRED`；V4-02 调度器锁查 PID 存活。
+> 回归见 `tests/test_q5_root_relocation.py`、`tests/test_archive_reconcile.py`、`tests/test_scheduler_lock_iso.py`。
+
 > **2026-12-16（六维盘点·安全与并发）**：第一页完成，安全阻断 0、并发新增需修 1（C-01 手动备份创建
 > 同秒文件名碰撞：20 并发仅 1 个目标路径；底层备份 20/20 完整）；观察 O-01（G-043 82 条状态路由未登记清单）。
 > 422 项相关测试通过；用户已审阅认可，C-01/V4-05 纳入 0.275.3；O-01 补证后维持观察（82 条均有

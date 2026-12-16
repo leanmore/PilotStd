@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .file_utils import hash_file_content
 from .path_rules import is_quarantine_path
 from .time_utils import iso_now
 
@@ -21,6 +22,8 @@ logger = logging.getLogger("pilotstd.core.archive_reconcile")
 
 # V4-01/03：启动对账发现“盘上有、索引无”时的可查记录
 ORPHAN_AUDIT_ACTION = "ARCHIVE_ORPHAN"
+# 归档半截恢复：把仍指向缺失源的索引改到同目录树的唯一同名文件
+REPAIR_AUDIT_ACTION = "ARCHIVE_PATH_REPAIRED"
 # 隔离区文件不登记：历史 file_index 行在启动对账时清除并留审计
 QUARANTINE_AUDIT_ACTION = "QUARANTINE_INDEX_REMOVED"
 _ORPHAN_SKIP_DIRS = {
@@ -93,6 +96,105 @@ def _purge_quarantine_registrations(db: Any, root: Path) -> int:
             continue
         removed += 1
     return removed
+
+
+def _iter_archive_files(root: Path, expire_dir: Path):
+    """Yield non-hidden files outside quarantine/recycle/expire folders."""
+    skip_dirs = set(_ORPHAN_SKIP_DIRS)
+    if expire_dir.name:
+        skip_dirs.add(expire_dir.name)
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs and not d.startswith(".")]
+        for name in filenames:
+            if name.startswith(".") or name in {"Thumbs.db", "desktop.ini"}:
+                continue
+            yield Path(dirpath) / name
+
+
+def _repair_moved_index_rows(
+    db: Any,
+    root: Path,
+    expire_dir: Path,
+    missing_rows: list[dict[str, Any]],
+) -> int:
+    """Repair missing file_index paths from a unique same-name unindexed file."""
+    if not missing_rows:
+        return 0
+    indexed = _indexed_paths(db)
+    by_name: dict[str, list[Path]] = {}
+    by_hash: dict[str, list[Path]] = {}
+    wanted_hashes = {str(row.get("file_hash") or "") for row in missing_rows} - {""}
+    for path in _iter_archive_files(root, expire_dir):
+        if _norm(str(path)) in indexed:
+            continue
+        by_name.setdefault(path.name, []).append(path)
+        if wanted_hashes:
+            digest = hash_file_content(str(path))
+            if digest and digest in wanted_hashes:
+                by_hash.setdefault(digest, []).append(path)
+    counts: dict[str, int] = {}
+    for row in missing_rows:
+        name = os.path.basename(str(row["file_path"] or ""))
+        counts[name] = counts.get(name, 0) + 1
+    repaired = 0
+    for row in missing_rows:
+        old = str(row["file_path"] or "")
+        name = os.path.basename(old)
+        file_hash = str(row.get("file_hash") or "")
+        candidates = by_hash.get(file_hash, [])
+        if not candidates:
+            candidates = by_name.get(name, []) if counts.get(name) == 1 else []
+        if len(candidates) != 1:
+            continue
+        new_path = str(candidates[0])
+        try:
+            db.execute(
+                "UPDATE standards SET local_path=?, updated_at=CURRENT_TIMESTAMP WHERE local_path=?",
+                (new_path, old),
+            )
+            db.execute(
+                "UPDATE file_index SET file_path=?, file_status='active', missing_at=NULL WHERE id=?",
+                (new_path, row["id"]),
+            )
+        except Exception as exc:  # noqa: BLE001 - 单条失败不阻断启动
+            logger.warning("archive path repair failed: old=%s new=%s err=%s", old, new_path, exc)
+            continue
+        detail = {"old_path": old, "new_path": new_path, "reason": "moved_file_same_name"}
+        try:
+            db.execute(
+                "INSERT INTO audit_logs (action, resource, detail) VALUES (?, ?, ?)",
+                (
+                    REPAIR_AUDIT_ACTION,
+                    "core://archive-reconcile",
+                    json.dumps(detail, ensure_ascii=False),
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001 - 审计失败留日志，修复本身已可查
+            logger.warning("archive path repair audit failed: old=%s err=%s", old, exc)
+        repaired += 1
+        logger.warning("archive path repaired: %s -> %s", old, new_path)
+    return repaired
+
+
+def _cleanup_expired_orphans(
+    expire_files: list[Path],
+    expire_dir: Path,
+    referenced: set[str],
+    recycle_root: Path,
+) -> int:
+    """Move unreferenced files from the expire folder into the recycle area."""
+    moved = 0
+    for item in expire_files:
+        if _norm(str(item)) in referenced:
+            continue
+        rel = item.relative_to(expire_dir)
+        dest = recycle_root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(item), str(dest))
+        moved += 1
+        # i18n-allow: 内部运维日志
+        logger.warning("归档对账清理孤儿文件: %s -> %s", item, dest)
+    return moved
 
 
 def _record_unindexed_archive_files(db: Any, root: Path, expire_dir: Path) -> int:
@@ -198,8 +300,9 @@ def reconcile_archive(
     except Exception:  # noqa: BLE001 — 清理失败不阻断启动
         logger.exception("归档对账清理隔离区登记失败（不阻断启动）")  # i18n-allow: 内部运维日志
 
-    rows = db.fetchall("SELECT id, file_path FROM file_index")
+    rows = db.fetchall("SELECT id, file_path, file_hash FROM file_index")
     referenced: set[str] = set()
+    missing_rows: list[dict[str, Any]] = []
     # 性能：原实现在「每条丢失记录」里 `expire_dir.rglob(name)` —— 丢失 N 条就要扫 N 遍目录树。
     # 改为**一次**遍历建索引（文件名 → 路径列表），丢失项查找变成字典命中；同一份列表
     # 随后复用于孤儿清理，全函数只走一遍目录树（2026-11-25，方向 C 深度扫描）。
@@ -230,20 +333,17 @@ def reconcile_archive(
             logger.warning("归档对账修复悬空路径: %s -> %s", path, new_path)
         else:
             stats["missing"] += 1
+            missing_rows.append(row)
             # i18n-allow: 内部日志/参数
             logger.warning("归档对账发现文件丢失（无法回填）: %s", path)
 
+    repaired_moved = _repair_moved_index_rows(db, root, expire_dir, missing_rows)
+    if repaired_moved:
+        stats["repaired"] += repaired_moved
+        stats["missing"] = max(0, stats["missing"] - repaired_moved)
+
     if expire_files:
-        for item in expire_files:
-            if _norm(str(item)) in referenced:
-                continue
-            rel = item.relative_to(expire_dir)
-            dest = recycle_root / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(item), str(dest))
-            stats["orphans"] += 1
-            # i18n-allow: 内部日志/参数
-            logger.warning("归档对账清理孤儿文件: %s -> %s", item, dest)
+        stats["orphans"] += _cleanup_expired_orphans(expire_files, expire_dir, referenced, recycle_root)
 
     # V4-01/03：正常归档目录里“盘上有、两索引无”的半截也留一条可查记录；
     # 只记录，不自动登记/移动/删除，不承诺 item 状态收敛。

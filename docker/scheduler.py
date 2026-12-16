@@ -20,6 +20,7 @@ from pilotstd.core.task_status import (
     observe_task_error,
 )
 from pilotstd.core.time_utils import iso_now, now, parse_iso
+from pilotstd.platform.process_liveness import pid_is_alive as _pid_alive
 
 logger = logging.getLogger(__name__)
 scheduler = BackgroundScheduler()
@@ -249,6 +250,13 @@ def _acquire_scheduler_lock() -> bool:
     except Exception:
         row = db.fetchone("SELECT pid, heartbeat_at FROM scheduler_lock WHERE id = 1")
         if row:
+            if not _pid_alive(row["pid"]):
+                db.execute(
+                    "UPDATE scheduler_lock SET pid=?, started_at=?, heartbeat_at=? WHERE id=1",
+                    (pid, now_str, now_str),
+                )
+                logger.warning("调度器互斥锁已接管（前 PID=%d 已退出）", row["pid"])
+                return True
             try:
                 heartbeat = parse_iso(row["heartbeat_at"])
                 if heartbeat is None:

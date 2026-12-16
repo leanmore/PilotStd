@@ -47,6 +47,9 @@
 
 `timestamp` 为带时区偏移的 ISO 8601（由 `pilotstd.core.time_utils.iso_now()` 生成）。
 
+调度器互斥锁接管时额外检查 PID 存活（V4-02）：死 PID 即使心跳新鲜也可接管；健康检查本表
+仍只以 `heartbeat_at` 判定 degraded。
+
 ## 三、使用方式
 
 ```bash

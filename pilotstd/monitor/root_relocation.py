@@ -338,13 +338,17 @@ def _rollback_intent(conn: Any, intent: dict[str, Any]) -> None:
 
 
 def _recover(conn: Any) -> int:
-    """apply 前恢复上次中断：moved/ledger_updated 一律回退到源路径。"""
+    """apply 前恢复上次中断：pending/moved/ledger_updated 回退；文件位置不明则标 failed。"""
     rows = conn.execute(
-        "SELECT * FROM root_relocation_intents WHERE state IN (?, ?)",
-        (STATE_MOVED, STATE_LEDGER_UPDATED),
+        "SELECT * FROM root_relocation_intents WHERE state IN (?, ?, ?)",
+        (STATE_PENDING, STATE_MOVED, STATE_LEDGER_UPDATED),
     ).fetchall()
     for row in rows:
-        _rollback_intent(conn, dict(row))
+        intent = dict(row)
+        if os.path.isfile(intent["source_path"]) == os.path.isfile(intent["target_path"]):
+            _set_state(conn, int(intent["id"]), STATE_FAILED, "ambiguous_file_state")
+            continue
+        _rollback_intent(conn, intent)
     return len(rows)
 
 

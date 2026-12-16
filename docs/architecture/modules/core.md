@@ -690,6 +690,10 @@ pilotstd/core/
 > 单轮最多 100 条；审计写失败只 WARNING，不阻断启动。同批清理 `_quarantine` 下的历史 `file_index`
 > 行（`action=QUARANTINE_INDEX_REMOVED`），隔离文件不登记；审计写失败则不删，避免新的无痕删除。
 
+> **2026-12-16 V4-01/03 修复**：启动对账对仍指向缺失路径的 `file_index` 行，若归档目录树中
+> 恰好存在唯一同名未登记文件，则把 `file_index` 与 `standards.local_path` 改到该文件并写
+> `ARCHIVE_PATH_REPAIRED` 审计；多名同名/多同名文件不猜，保留 `ARCHIVE_ORPHAN` 记录。
+
 > **2026-12-13 V4-06 路径归一**：`path_guard.normalize_path` 统一剥离 Windows
 > `\\?\`/`\\?\UNC\` 前缀后再 `realpath`，`get_allowed_roots` 与 `validate_path_in_root` 共用；
 > 修复 `/api/scan` 返回带前缀路径、回传 `/api/archive` 被判越界 400。真正的文件 I/O 仍走
