@@ -513,3 +513,15 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - 备份保留改用唯一移动原语 `pilotstd/core/retire.py::retire_path`（移入
   `_quarantine/retention/<YYYYMMDD>/`），不再直接删除；无新建表、无迁移号、
   不改变 `VERSION`/`__version__`/`CHANGELOG.md`。
+
+## Schema v92：公告本地搜索 FTS5（PF-01，2026-12-16）
+
+- 新增 `announcement_search_fts`（FTS5 trigram，`rowid=announcement_record.id`）及
+  `announcement_record` 增删改触发器；`AnnounceService.search_announcements` 改走
+  `MATCH`，移除 4 列前导 `LIKE` + 相关子查询。迁移文件
+  `pilotstd/core/db/_migrate_v92_announcement_search.py`，幂等（`IF NOT EXISTS` + 仅补缺）。
+- 回滚：停止写入后执行 `DROP TRIGGER IF EXISTS announcement_search_fts_ai/au/ad` 与
+  `DROP TABLE IF EXISTS announcement_search_fts`，再回退到 v0.275.5；旧版搜索会回落到
+  原有 `LIKE` 路径（旧代码不带 v92 迁移）；无需改业务表数据。升级前库备份仍为最终回退点。
+- 同步：`docs/architecture/modules/core.md`（schema/子模块数）、`manager.md`/`query.md`
+  （本地源与超时）、`docs/onboarding/18-schema-migrations.md` 与 `docs/DECISIONS.md`。

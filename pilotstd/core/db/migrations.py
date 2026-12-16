@@ -288,3 +288,8 @@ from ._migrate_v90_root_relocation import (  # noqa: E402, F401
 from ._migrate_v91_root_consistency import (  # noqa: E402, F401
     _migrate_v91_root_consistency_intents,
 )
+
+# 第九十二版：announcement_search_fts（公告本地搜索 FTS5，PF-01）
+from ._migrate_v92_announcement_search import (  # noqa: E402, F401
+    _migrate_v92_announcement_search,
+)

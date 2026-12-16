@@ -17,7 +17,8 @@ from typing import Any, Callable
 # v89：download_attempts 表（半套机制 B5：下载尝试台账）
 # v90：root_relocation_intents 表（账本可信度 D：库根归位意图/回滚）
 # v91：root_consistency_intents 表（P2-19 replace / P2-20 rename）
-CURRENT_SCHEMA_VERSION = 91
+# v92：announcement_search_fts（公告本地搜索 FTS5，PF-01）
+CURRENT_SCHEMA_VERSION = 92
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

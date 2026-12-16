@@ -512,6 +512,7 @@ DB11/T 1000-2020（北京）→ dbba（cqis 被排除）；GB/T 1.1-2020 与关�
 |---|---|
 | 开关 | `query.aggregate.enabled`（**默认 true**；显式关闭时零网络请求 + 409） |
 | 并发闸门 | 线程池 `max_concurrency`（默认 4）+ 单站超时 `per_site_timeout`（8s）+ `total_budget`（12s） |
+| 本地源 | FTS5 公告索引 + 独立 `local_timeout`（默认 2s），与外部站点并行；超时降级只标记本地源 |
 | 按站限速 | `per_site_min_interval`（默认 0.5s，进程内） |
 | 站点选择 | 复用 `RoutingService.get_route_chain()`；路由不可用时退回注册顺序；`max_sites` 截断（默认 6） |
 | 合并去重 | `parse_std_number` 归一后同号合并，`sources[]` 记录来源站；置信度 `exact` / `keyword` |
@@ -528,6 +529,16 @@ DB11/T 1000-2020（北京）→ dbba（cqis 被排除）；GB/T 1.1-2020 与关�
 | 每站上限 | `query.aggregate.per_site_limit`（默认 10）在合并前截断，避免关键词结果爆炸 |
 | 聚合指标 | 响应新增 `stats`（sites_total / sites_ok / sites_failed / items），供 UI 与观测使用 |
 | 24 站矩阵 | `scripts/query_aggregate_matrix.py --sites all --live`：72 次探测 0 异常，p50 453ms / p90 1942ms，见矩阵报告 §7 |
+
+### PF-01 本地公告搜索与超时（2026-12-16）
+
+- 本地公告源通过 v92 `announcement_search_fts`（FTS5 trigram）检索标准号/名称/公告号/标题，
+  不再对 4 列执行前导 `LIKE '%q%'` 与相关子查询；标题为空时使用 `announcements.title` 回退。
+- 本地源从查询开始即与外部站点并行；`query.aggregate.local_timeout`（默认 2.0s）独立于
+  `per_site_timeout`（8s）/ `total_budget`（12s）。本地超时只产生 `公告缓存` 的
+  `error_kind=timeout` 站点摘要，不丢弃外部结果。
+- 验收（236,199 行副本）：`/api/query/aggregate` p95 0.35s（`max_sites=1`）/
+  0.47s（`max_sites=6`）；本地命中查询 p95 0.24s；本地源人工延迟时仍返回外部结果并标记 timeout。
 
 
 ### 排序模型与可解释性（R7，2026-11-29）

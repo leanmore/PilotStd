@@ -851,3 +851,13 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
   ScheduledService 共用（来源标签 `web端公告缓存` / `web_announcement_match` 不变）。
 - 回归：`tests/test_announcement_local_aggregate_20261215.py`、`tests/test_facade_query_full.py`、
   `tests/unit/manager/facade/test_query_subsystem_snapshot.py`。
+
+## PF-01：公告本地搜索 FTS5（2026-12-16）
+
+- `AnnounceService.search_announcements` 改为查询迁移 v92 的 `announcement_search_fts`
+  （FTS5 trigram，按 `announcement_record.id` 关联），不再执行 4 列前导 `LIKE` + 相关子查询；
+  记录增删改由触发器同步，标题为空时写入回退 `announcements.title`。
+- 本地源由 `pilotstd/query/aggregation_local.py::LocalSourceRunner` 从聚合查询开始时并行执行；
+  `query.aggregate.local_timeout`（默认 2.0s）独立于外部站点 `per_site_timeout`/`total_budget`，
+  本地超时只产生 `公告缓存` 站点 `timeout` 摘要，外部结果照常合并。
+- 回归：`tests/test_announcement_local_aggregate_20261215.py`（FTS 增删改、标题回退、本地超时）。
