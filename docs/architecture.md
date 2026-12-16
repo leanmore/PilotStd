@@ -519,7 +519,8 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - 新增 `announcement_search_fts`（FTS5 trigram，`rowid=announcement_record.id`）及
   `announcement_record` 增删改触发器；`AnnounceService.search_announcements` 改走
   `MATCH`，移除 4 列前导 `LIKE` + 相关子查询。迁移文件
-  `pilotstd/core/db/_migrate_v92_announcement_search.py`，幂等（`IF NOT EXISTS` + 仅补缺）。
+  `pilotstd/core/db/_migrate_v92_announcement_search.py`，幂等（`IF NOT EXISTS` + 仅补缺）；
+  稀疏/跳跃升级库缺公告表或所需列时跳过触发器与回填，不阻断启动。
 - 回滚：停止写入后执行 `DROP TRIGGER IF EXISTS announcement_search_fts_ai/au/ad` 与
   `DROP TABLE IF EXISTS announcement_search_fts`，再回退到 v0.275.5；旧版搜索会回落到
   原有 `LIKE` 路径（旧代码不带 v92 迁移）；无需改业务表数据。升级前库备份仍为最终回退点。

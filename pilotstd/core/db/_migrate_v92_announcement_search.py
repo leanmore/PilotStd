@@ -89,11 +89,27 @@ FROM announcement_record
 WHERE id NOT IN (SELECT rowid FROM announcement_search_fts)
 """
 
+_REQUIRED_RECORD_COLUMNS = {
+    "id", "source_site", "standard_number", "std_name", "announce_no", "announcement_title",
+}
+
+
+def _has_record_table(db: Any) -> bool:
+    """稀疏/跳跃升级库可能没有公告表；只有所需列齐全时才建立同步触发器。"""
+    if db.fetchone(
+        "SELECT 1 AS x FROM sqlite_master WHERE type='table' AND name='announcement_record'"
+    ) is None:
+        return False
+    return _REQUIRED_RECORD_COLUMNS <= {
+        str(row["name"]) for row in db.fetchall("PRAGMA table_info(announcement_record)")
+    }
+
 
 @migration(92)
 def _migrate_v92_announcement_search(db: Any) -> None:
     db.execute(_FTS_TABLE)
-    db.execute(_BACKFILL)
-    db.execute(_TRIGGER_INSERT)
-    db.execute(_TRIGGER_UPDATE)
-    db.execute(_TRIGGER_DELETE)
+    if _has_record_table(db):
+        db.execute(_BACKFILL)
+        db.execute(_TRIGGER_INSERT)
+        db.execute(_TRIGGER_UPDATE)
+        db.execute(_TRIGGER_DELETE)
