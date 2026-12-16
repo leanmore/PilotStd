@@ -55,4 +55,4 @@
 临时基准脚本：`C:\Temp\perf_audit.py`（含副本建立、路径改写、文件生成与计时）和
 `C:\Temp\perf_audit_drill.py`（备份演练）。原始输出：
 `docs/audits/evidence/2026-12-16-performance/`（`perf-benchmarks.json`、`backup-drill.json`、
-`reconcile-report-summary.json`、`perf-tests.txt`）。
+`reconcile-report-summary.json`、`perf-tests.md`）。
