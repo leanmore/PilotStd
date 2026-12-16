@@ -1,0 +1,135 @@
+{
+  "count": 10,
+  "total_bytes": 1603591717,
+  "application_hash": {
+    "wall_s": 0.019,
+    "process_read_bytes": 11141120,
+    "items": [
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\01\\第一章 (2).rtf",
+        "size": 221112651,
+        "hash_s": 0.0018,
+        "read_bytes": 1114112,
+        "digest": "8bbffbe24534"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\02\\第一章.rtf",
+        "size": 221112651,
+        "hash_s": 0.0017,
+        "read_bytes": 1114112,
+        "digest": "2b563cd075a4"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\03\\徐工100T吊车性能表 (2).pdf",
+        "size": 181527338,
+        "hash_s": 0.0025,
+        "read_bytes": 1114112,
+        "digest": "ee9d323db790"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\04\\徐工100T吊车性能表.pdf",
+        "size": 181527338,
+        "hash_s": 0.0023,
+        "read_bytes": 1114112,
+        "digest": "f59a87f4a6ee"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\05\\TSG 11-2020 锅炉安全技术规程释义.pdf",
+        "size": 148609936,
+        "hash_s": 0.002,
+        "read_bytes": 1114112,
+        "digest": "4a8c14a8cbaa"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\06\\GBT 151-2014 热交换器.pdf",
+        "size": 141647072,
+        "hash_s": 0.0016,
+        "read_bytes": 1114112,
+        "digest": "5f48f1fde59b"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\07\\15J401钢梯 (2).pdf",
+        "size": 133540629,
+        "hash_s": 0.0015,
+        "read_bytes": 1114112,
+        "digest": "4cfbe0a68cb1"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\08\\15J401钢梯.pdf",
+        "size": 133540629,
+        "hash_s": 0.0016,
+        "read_bytes": 1114112,
+        "digest": "0e30d89ecac3"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\09\\UL 982-2019 April 23, 2024 可复制.pdf",
+        "size": 125796446,
+        "hash_s": 0.0017,
+        "read_bytes": 1114112,
+        "digest": "31a23ea30c2a"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\10\\第二章 1.rtf",
+        "size": 115177027,
+        "hash_s": 0.0016,
+        "read_bytes": 1114112,
+        "digest": "229de2e76fa5"
+      }
+    ]
+  },
+  "full_sha256_comparison": {
+    "wall_s": 1.841,
+    "items": [
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\01\\第一章 (2).rtf",
+        "size": 221112651,
+        "digest": "b56afd31a4af"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\02\\第一章.rtf",
+        "size": 221112651,
+        "digest": "31a21a3e5084"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\03\\徐工100T吊车性能表 (2).pdf",
+        "size": 181527338,
+        "digest": "e23520980ddd"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\04\\徐工100T吊车性能表.pdf",
+        "size": 181527338,
+        "digest": "d3a9f8d76b7b"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\05\\TSG 11-2020 锅炉安全技术规程释义.pdf",
+        "size": 148609936,
+        "digest": "b304d7fce9a2"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\06\\GBT 151-2014 热交换器.pdf",
+        "size": 141647072,
+        "digest": "bd2b6519f1b4"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\07\\15J401钢梯 (2).pdf",
+        "size": 133540629,
+        "digest": "4f7384b6bdfd"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\08\\15J401钢梯.pdf",
+        "size": 133540629,
+        "digest": "3966f48af106"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\09\\UL 982-2019 April 23, 2024 可复制.pdf",
+        "size": 125796446,
+        "digest": "2b77fe3b8d6a"
+      },
+      {
+        "path": "C:\\Temp\\pilotstd_perf_audit\\large\\10\\第二章 1.rtf",
+        "size": 115177027,
+        "digest": "821aa97ec9e2"
+      }
+    ]
+  }
+}
