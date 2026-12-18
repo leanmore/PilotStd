@@ -205,7 +205,13 @@ def preflight(db_path: str, backup_name: str) -> dict[str, Any]:
         if backup_version != current_version:
             # 版本不一致时禁止恢复：运行中的当前版本能否读旧 schema 无法保证
             reason = "schema_version_mismatch"
-            add("schema_version", False, f"backup={backup_version} current={current_version}")
+            add(
+                "schema_version",
+                False,
+                f"backup={backup_version} current={current_version}; "
+                "cross-schema rollback: see docs/ops/release-rollback.md section 4 "
+                "(stop writes + pre_migration backup + old image)",
+            )
         else:
             add("schema_version", True)
     if not reason:

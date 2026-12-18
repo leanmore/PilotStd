@@ -39,7 +39,14 @@
 
 - 迁移注册表只向前（`CURRENT_SCHEMA_VERSION` 单调递增），**没有 downgrade 脚本**；
 - `_schema_version` 有 checksum，禁止手改版本号“假装回滚”；
-- 唯一可靠回滚是**发布前备份恢复**；恢复后必须重跑 `/api/health` 与迁移 checksum 自检；
+- **同 schema** 的备份恢复走 restore 入口（`/api/backup/restore/dry-run → apply`）；恢复后必须重跑
+  `/api/health` 与迁移 checksum 自检；
+- **跨 schema 回滚**（例如用 v91 `pre_migration_*` 备份回到 v92 之前）：restore 入口会以
+  `schema_version_mismatch` 拒绝，**不要绕过或放开该校验**；必须先停写，覆盖
+  `data/pilotstd.db` 为 pre_migration 备份，再启动旧镜像；恢复后核对 `/api/health`、schema
+  与关键行数，升级后到备份间的写入会丢失；
+- 2026-12-18 在 v91→v92 生产副本验证：跨 schema 手动回滚（停写 + 覆盖备份 + v0.275.5 旧镜像）
+  成功，0.047s，关键行数不变；证据见 `docs/audits/2026-12-18-upgrade-rollback.md`；
 - 数据修复类迁移（回填/去重/删列）若已执行，恢复备份即回退数据，需评估丢失窗口。
 
 ## 五、失败判据（何时停）

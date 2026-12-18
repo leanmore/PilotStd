@@ -541,6 +541,9 @@ API 侧改为 4 桶互斥：`active / inactive / upcoming / unknown(=未知桶-u
   （`PRAGMA user_version` 在生产恒为 0，不能当版本判据）；恢复为热恢复，
   恢复期间仍应避免其他写入。回归：`tests/test_backup_restore_p224.py`（7 例）、
   `tests/test_api_backup_restore_p224.py`（2 例：真实路由 dry-run→apply、非 admin 403）。
+- 2026-12-18 UR-01：**不放开**跨 schema 校验；`schema_version_mismatch` 的 preflight 明细
+  指向 `docs/ops/release-rollback.md` §四。跨 schema 回滚只能停写 + 覆盖 pre_migration 备份 +
+  旧镜像；v91→v92 副本验证手动回滚 0.047s、关键行数不变。
 
 > **0.274.22（P2-24 副本库实跑 + schema 修复）**：2026-12-15 用生产只读副本（当前库）跑通
 > `apply → rollback`：恢复旧备份 03:00 后 root 0→900、`attachment_url` 401→0，安全备份回滚后

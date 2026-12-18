@@ -108,6 +108,8 @@ def test_preflight_rejects_schema_version_mismatch(tmp_path: Path) -> None:
         report = br.preflight(db_path, _name(db_path, backup_path))
         assert report["ok"] is False
         assert report["reason"] == "schema_version_mismatch"
+        detail = next(item for item in report["checks"] if item["name"] == "schema_version")
+        assert "docs/ops/release-rollback.md" in detail["detail"]
     finally:
         db.close_all()
 
