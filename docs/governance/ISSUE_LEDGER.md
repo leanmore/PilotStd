@@ -951,6 +951,23 @@ eason='file_missing' 的 232 行；
 - **回归/边界**：本地 170 passed（迁移/备份恢复/静态 schema 门禁）；未测真实容器 HTTP restore
   路由、跨多个 schema 更老备份矩阵、生产配置内容、Windows exe 原位替换（Win 真机维）。
 
+### Win 真机盘点（2026-12-18，第六维，待用户审阅）
+
+- **环境**：用户本机 Windows 11 专业版，临时 `C:\Temp\PilotStd-win-real-20261218\测试 路径\app`
+  （中文+空格）；`config/data/logs` 均在 exe 同目录，标准根为临时夹具；不接生产库/生产凭据。
+- **通过**：v0.275.9/v0.275.10 打包 `--selfcheck` 均 15/15；隔离首启创建临时目录、schema 92；
+  单实例锁（第二实例 exit 0、第一仍存活）；CLI normalize 5/5、scan 5 个夹具（跳过过期作废）、
+  move dry-run 1/1；v0.275.10 原位替换保留 config/data/fernet key，DB schema 92 / pending 2。
+- **查询**：v0.275.9 首轮 0 found / pending 2（offline、ConnectTimeout、WinError 10013）；
+  v0.275.10 重试 18.74s 得到 1/2 exact、采纳、来源 std_gov。首轮现象瞬时且未稳定复现，
+  列 WR-01 待复核；重查后 `pending_lookup` 仍含已 found 标准，列 WR-02 待复核。
+- **未验证**：CUA `getApp(PilotStd)` 返回 `APP_ACCESS_TIMED_OUT`，GUI 点击核心流程（
+  扫描→查询→下载→归档/主题/托盘/设置）未测；`download -f GB/T 1.1-2020` 为 0 成功/1 采标跳过，
+  实际文件下载/归档未验证。离线期间通知聚合续期日志放列为 WR-03（预存观察）；
+  `win32crypt` 可选依赖警告回退成功为 WR-04。
+- **Pages/证据**：`docs/audits/2026-12-18-win-real.md` + `evidence/2026-12-18-win-real/`；
+  PR 待用户审阅，未合并；未写生产。
+
 ### 归并映射
 
 | 真缺口 | 台账号 |

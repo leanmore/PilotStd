@@ -519,6 +519,12 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > 手动回滚已验证（0.047s，行数不变）。未写生产；未测真实容器 restore HTTP/多 schema 旧备份/
 > Win exe 替换。详情见 `docs/audits/2026-12-18-upgrade-rollback.md`。
 
+> **2026-12-18（六维盘点·Win 真机）**：最后一维出页待用户审阅：本机 Windows 11 + 临时中文+空格
+> 路径的 `config/data/logs`；v0.275.9→v0.275.10 原位替换、两版 selfcheck 15/15、隔离启动/单实例、
+> CLI scan/normalize 通过；v0.275.10 查询重试 1/2 找到。CUA 窗口授权超时未点 GUI；首启瞬时
+> offline 与 pending_list 语义列 WR-01/WR-02 待复核；实际下载/归档未验证。未写生产。详情见
+> `docs/audits/2026-12-18-win-real.md`。
+
 > **2026-12-16（六维盘点·性能）**：第三维完成；生产只读副本 277,291,008 字节（2,519 个索引文件、
 > 236,199 条公告）＋临时根 2,519 个合成文件。全量对账 p50 0.643s / p95 0.767s，FileScanner
 > p50 0.764s，归档对账 p50 0.117s，备份创建 p50 2.339s，恢复 p50 2.268s，备份演练 p50 7.71s；
