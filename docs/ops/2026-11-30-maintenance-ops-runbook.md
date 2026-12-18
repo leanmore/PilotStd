@@ -1,4 +1,4 @@
-﻿# 运行手册：受控远程维护操作（v0.236.0 首批 `data_repair`）
+# 运行手册：受控远程维护操作（v0.236.0 首批 `data_repair`）
 
 > 适用：**没有容器 SSH/Docker 通道**时，通过 admin API 远程执行数据完整性修复。
 > 框架与安全包络见 `docs/architecture/modules/maintenance.md`；0.234 修复语义与生产取证见

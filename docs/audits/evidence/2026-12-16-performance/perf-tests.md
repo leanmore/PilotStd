@@ -1,4 +1,4 @@
-﻿.....                                                                    [100%]
+.....                                                                    [100%]
 ============================== warnings summary ===============================
 D:\PilotStd\.venv\Lib\site-packages\_pytest\config\__init__.py:885
   D:\PilotStd\.venv\Lib\site-packages\_pytest\config\__init__.py:885: PytestAssertRewriteWarning: Module already imported so cannot be rewritten; tests.fixtures.notification_fixture

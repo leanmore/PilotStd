@@ -392,6 +392,7 @@ CI 的 NODE_VERSION 从浮动 22 固定到 22.23.4，修复 2026-10-21 Node.js �
   - 先证伪“统计错”还是“日志错”，再改代码；两者修复方向相反。
 - **落地**：csres_state_text() 按 is_found() 输出；	ests/test_csres_state.py 锁定；总表 G-01 记录“先前修复不是根因”。
 - **PowerShell 写文件编码坑**：Windows PowerShell 的 Set-Content -Encoding utf8 会写 BOM，CI 解析器报 U+FEFF 并拒绝；请用 [System.IO.File]::WriteAllText() 或 PS7 的 -Encoding utf8NoBOM。此前 27 #56~59 的 UTF-8/GBK 乱码同源，均按编码问题处理。
+- **PowerShell 5.1 编码是“按通道分别默认”的（2026-12-18）**：写文件默认带 BOM，HTTP/参数默认 ANSI；所以解决不是“记得用 UTF-8”，而是**把中文文本的通道移出 PowerShell**。约定：含中文的 PR 标题/正文一律用 `--body-file` 或 Python 先写 UTF-8 文件再发，不在 PowerShell 里直接拼字符串；commit message 用 `git commit -F <utf8-file>`。repo-compliance 已加入编码门禁：跟踪文件首 3 字节为 `EF BB BF`、PR 标题/正文或 commit message 含连续 3 个以上半角问号或 `U+FFFD` 均失败（反例测试：标题三连问号必须红，见 `tests/test_text_encoding_gate.py`）。
 
 ### 1.1 用户可感知问题的“闭合”判据（2026-11-18 加）
 
