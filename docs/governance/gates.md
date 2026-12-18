@@ -61,7 +61,7 @@
 | G-062 | 门禁只读源码硬规则 | **门禁脚本不得在运行期 import 被测业务代码**：`scripts/check_*.py`（含 `scripts/ops/check_*.py`）出现模块级/函数级 `import pilotstd…`/`from pilotstd…`/`import docker…`/`from docker…` 即违规；`importlib.import_module` / `__import__` / `runpy.run_*` / `exec` / `eval` 间接加载业务代码亦违规（仅「明显常量且非业务路径」放行）。门禁一律 AST/文本解析（标准库/工具库 import 不受限） | 任一违规（exit 1）；扫描根缺 `scripts/`/门禁脚本语法错误（exit 2） | `scripts/check_gate_ast_only.py`（`check_all.sh --fast` + CI `repo-compliance`） | ✅ 已部署（2026-12-05，v0.270.0；真实仓库 **57** 个门禁脚本 0 违规；受控测试 `tests/test_check_gate_ast_only.py` 18 例 + 5 门禁改造等价性 `tests/test_gate_ast_refactors.py` 14 例） |
 
 > G-051 在 CI 的 `repo-compliance` 作业中执行：`python scripts/audit_api_matrix.py --check`（写端点缺显式 admin 或前端死调用即失败）。
-| repo-compliance | 入仓合规检查 | 五条入仓标准 | 违规 | `.github/scripts/check-repo-compliance.sh` | ✅ 已部署 |
+| repo-compliance | 入仓合规检查 | 五条入仓标准；另含文本编码门禁：所有 git 跟踪文件不得以 UTF-8 BOM（EF BB BF）开头，PR 标题/正文与 commit message 不得含连续 3 个以上半角问号或 U+FFFD；编码检查在“无新增文件”早退之前执行（`scripts/check_text_encoding.py`，只读 git/事件，不 import 业务代码） | 违规 | `.github/scripts/check-repo-compliance.sh`、`scripts/check_text_encoding.py` | ✅ 已部署（2026-12-18 编码门禁） |
 
 ---
 
@@ -867,6 +867,7 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 | 版本 | 日期 | 变更说明 |
 |------|------|---------|
+| v2.84 | 2026-12-18 | **repo-compliance 新增文本编码门禁**：git 跟踪文件 UTF-8 BOM（EF BB BF）→ FAIL；PR 标题/正文及 commit message 连续 3 个以上半角问号或 U+FFFD → FAIL；`scripts/check_text_encoding.py` 只读 git 索引/事件 JSON，无新增文件也执行；反例测试 `tests/test_text_encoding_gate.py`（含三连问号 PR 标题必须红）；清理 17 个历史 BOM 跟踪文件。 |
 | v2.83 | 2026-12-16 | **retire AST 白名单跟进（0.275.5）**：归档对账的过期孤儿清理拆到 `_cleanup_expired_orphans`，白名单函数名同步；门禁仍拦截未登记删除。 |
 | v2.82 | 2026-12-15 | **发版后文档合并不得重建镜像（0.274.22）**：`docker`/`exe` job 的 `if` 增加 `needs.version.outputs.bumped == 'true'`；docs-only 合并时 version job 判 `bumped=false`，两构建 job skipped，同版本 tag/镜像 digest 不被覆盖。`tests/test_ci_workflow_contract.py` 增加两条契约回归。 |
 | v2.81 | 2026-12-14 | **retire AST 白名单登记（0.274.21）**：`backup_restore.restore_backup`（恢复临时目录清理）与 `retention_groups.cleanup_quarantine`（隔离区到期移除，逐条审计先行）登记理由；门禁仍拦截未登记删除。 |

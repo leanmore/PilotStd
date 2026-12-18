@@ -1,4 +1,4 @@
-﻿// web/src/config/taskLabels.test.ts — 任务 id → 三语任务名映射契约
+// web/src/config/taskLabels.test.ts — 任务 id → 三语任务名映射契约
 //
 // 锁定的用户可见行为（「调度器 / 任务监控显示内部 id」问题的回归网）：
 // - 18 个调度器任务 id 全部有映射（漏登记会让界面退化为内部 id）；

@@ -1,4 +1,4 @@
-﻿# ADR 目录索引
+# ADR 目录索引
 
 > PilotStd 架构决策记录
 > 目录：`docs/adr/`

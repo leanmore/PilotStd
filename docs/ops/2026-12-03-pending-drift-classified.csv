@@ -1,4 +1,4 @@
-﻿standard_number,name,source_site,source_known,reason_key,created_at,pending_year,local_years,category
+standard_number,name,source_site,source_known,reason_key,created_at,pending_year,local_years,category
 GB/T 3836-2010,爆炸性环境 第19部分 现场总线本质安全概念(FISCO),,False,file_missing,2026-11-13T22:04:49+08:00,2010,"2017,2019,2021,2022,2024",local_newer
 GB/T 3836-2014,爆炸性环境 第14部分-场所分类爆炸性气体环境,,False,file_missing,2026-11-13T22:04:49+08:00,2014,"2017,2019,2021,2022,2024",local_newer
 GB/T 3836.14-2014,爆炸性环境 第14部分-场所分类爆炸性气体环境,,False,already_local,2026-12-01T20:27:47+08:00,2014,"2017,2019,2021,2022,2024",local_newer
