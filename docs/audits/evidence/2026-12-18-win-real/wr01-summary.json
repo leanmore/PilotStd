@@ -1,0 +1,60 @@
+{
+  "fresh_cold_trials": [
+    {
+      "run": 1,
+      "returncode": 0,
+      "seconds": 85.514,
+      "db_counts": {
+        "schema": 92,
+        "pending_lookup": 2,
+        "standard_info_cache": 0
+      },
+      "network_errors": true
+    },
+    {
+      "run": 2,
+      "returncode": 0,
+      "seconds": 19.855,
+      "db_counts": {
+        "schema": 92,
+        "pending_lookup": 1,
+        "standard_info_cache": 1
+      },
+      "network_errors": false
+    },
+    {
+      "run": 3,
+      "returncode": 0,
+      "seconds": 85.698,
+      "db_counts": {
+        "schema": 92,
+        "pending_lookup": 2,
+        "standard_info_cache": 0
+      },
+      "network_errors": true
+    }
+  ],
+  "fresh_cold_successes": 1,
+  "fresh_cold_failures": 2,
+  "warm_retries": [
+    {
+      "run": 1,
+      "returncode": 0,
+      "seconds": 84.439,
+      "network_errors": true
+    },
+    {
+      "run": 3,
+      "returncode": 0,
+      "seconds": 20.867,
+      "network_errors": false
+    }
+  ],
+  "diag_run4": {
+    "returncode": 0,
+    "seconds": 85.4,
+    "network_error_count": 14,
+    "host_probe_count": 56,
+    "host_probe_errors": 0
+  }
+}

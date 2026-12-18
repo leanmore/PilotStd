@@ -1,0 +1,27 @@
+{
+  "moved": 1,
+  "failed": 0,
+  "skipped_exists": 0,
+  "word_mirrored": 0,
+  "skipped_source": 0,
+  "conflict_pending": 0,
+  "dedup_skipped": 0,
+  "details": [
+    "GB 2894-2025 ��ȫɫ�Ͱ�ȫ��־.pdf -> C:\\Temp\\PilotStd-win-real-20261218\\��׼�ļ�\\GB ���ұ�׼\\GB 2894-2025 ��ȫɫ�Ͱ�ȫ��־.pdf"
+  ],
+  "failed_items": [],
+  "items": [
+    {
+      "number": "GB 2894-2025",
+      "name": "��ȫɫ�Ͱ�ȫ��־",
+      "from": "\\\\?\\C:\\Temp\\PilotStd-win-real-20261218\\���� ·��\\app\\downloads\\GB 2894-2025 ��ȫɫ�Ͱ�ȫ��־.pdf",
+      "to": "C:\\Temp\\PilotStd-win-real-20261218\\��׼�ļ�\\GB ���ұ�׼\\GB 2894-2025 ��ȫɫ�Ͱ�ȫ��־.pdf",
+      "outcome": "moved",
+      "status": "archived",
+      "reason_code": "",
+      "reason": "",
+      "duration_ms": 47,
+      "at": "2026-12-18T22:40:38+08:00"
+    }
+  ]
+}

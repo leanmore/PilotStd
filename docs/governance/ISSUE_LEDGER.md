@@ -958,13 +958,18 @@ eason='file_missing' 的 232 行；
 - **通过**：v0.275.9/v0.275.10 打包 `--selfcheck` 均 15/15；隔离首启创建临时目录、schema 92；
   单实例锁（第二实例 exit 0、第一仍存活）；CLI normalize 5/5、scan 5 个夹具（跳过过期作废）、
   move dry-run 1/1；v0.275.10 原位替换保留 config/data/fernet key，DB schema 92 / pending 2。
-- **查询**：v0.275.9 首轮 0 found / pending 2（offline、ConnectTimeout、WinError 10013）；
-  v0.275.10 重试 18.74s 得到 1/2 exact、采纳、来源 std_gov。首轮现象瞬时且未稳定复现，
-  列 WR-01 待复核；重查后 `pending_lookup` 仍含已 found 标准，列 WR-02 待复核。
-- **未验证**：CUA `getApp(PilotStd)` 返回 `APP_ACCESS_TIMED_OUT`，GUI 点击核心流程（
-  扫描→查询→下载→归档/主题/托盘/设置）未测；`download -f GB/T 1.1-2020` 为 0 成功/1 采标跳过，
-  实际文件下载/归档未验证。离线期间通知聚合续期日志放列为 WR-03（预存观察）；
-  `win32crypt` 可选依赖警告回退成功为 WR-04。
+- **查询/WR-01**：全新临时根 3 次冷启动+立刻查询，1 成功（19.9s）/2 失败（85.5/85.7s）；
+  失败时打包 exe 先 ConnectTimeout 后 WinError 10013，同时主机对同一 URL 56/56 HTTP 200；
+  根因层为 Windows 对打包 exe 出站 socket 权限拒绝（非站点/主机断网/查询逻辑），具体安全规则
+  需用户侧管理员权限继续。证据 `wr01-summary.json`、`cold-runs.json`、`diag-run4.json`。
+- **WR-02**：按用户裁定“观察（设计如此）”：`_organize.py:167` 仅在归档成功后核销 pending，
+  查询/重查不自动核销；`pending_lookup=2` 属预期，不列缺陷。
+- **下载/归档**：非采标 `GB 2894-2025`（现行 exact is_adopted=False）`download -f` 44.639s
+  成功 48,295,473 字节 PDF（验证码 ddddocr 通过）；`organize` 8.025s moved=1/failed=0，
+  `file_index=1`；`GB/T 1.1-2020` 采标跳过为设计。公告全链路未测。
+- **GUI**：用户授权窗口访问后，CUA 完成“设置→界面 经典白→暗夜黑→保存→重启保持”点击验证；
+  其余 GUI 点击流程（扫描→查询→下载→归档/托盘/收藏/语言/图标）未验，不写 GUI 通过。
+  离线期间通知聚合续期日志放为 WR-03（预存观察）；`win32crypt` 警告回退成功为 WR-04。
 - **Pages/证据**：`docs/audits/2026-12-18-win-real.md` + `evidence/2026-12-18-win-real/`；
   PR 待用户审阅，未合并；未写生产。
 

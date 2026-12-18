@@ -1,0 +1,102 @@
+2026-12-18 22:26:48 [I] log.CAPABI ������汾һ�£�20261207.1�����޶���
+2026-12-18 22:26:48 [I] log.PILOTS �����������ȶ�: action=kept image=20261207.1 user=20261207.1 user_valid=True
+2026-12-18 22:26:48 [I] log.DESKTO desktop actor installed: actor=���� privilege=standard_user source=windows_account
+2026-12-18 22:26:48 [I] log.CLI [CLI] �Ự��ʼ PID=12120 ����=--storage-root
+2026-12-18 22:26:48 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:26:48 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-cold-20261218\run1\���� ·��\app\config\.fernet_key
+2026-12-18 22:26:49 [I] ����     csres.com ��֧�� HTTPS����ѯ���ݿ��ܱ������м�������
+2026-12-18 22:26:49 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:26:49 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-cold-20261218\run1\���� ·��\app\config\.fernet_key
+2026-12-18 22:26:49 [D] log._BASE ���׷�������޶����� create_default_sites() ͳһ���ڣ��� config.json UI ���ǣ�
+2026-12-18 22:26:49 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:26:49 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-cold-20261218\run1\���� ·��\app\config\.fernet_key
+2026-12-18 22:26:49 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:26:49 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-cold-20261218\run1\���� ·��\app\config\.fernet_key
+2026-12-18 22:26:49 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:26:49 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-cold-20261218\run1\���� ·��\app\config\.fernet_key
+2026-12-18 22:26:49 [D] log._CREDE �û� 1 ƾ֤�Ѵ��������ݿ⣬����Ǩ��
+2026-12-18 22:26:49 [D] log._RESUL [TRACE-A] ������Ϣ: ����=GB/T ���=1 ���=2020 ���ֺ�=1 ��׼����='' Դ����='' ���ǰ׺='' ��ź�׺='' ��չ��='' ԭʼ���='1'
+2026-12-18 22:26:49 [D] ����     ����: GB/T 1.1-2020.pdf -> GB/T GB/T 1.1-2020 (exact)
+2026-12-18 22:26:49 [D] log._RESUL [TRACE-A] ������Ϣ: ����=GB ���=19001 ���=2020 ���ֺ�=None ��׼����='' Դ����='' ���ǰ׺='' ��ź�׺='' ��չ��='' ԭʼ���='19001'
+2026-12-18 22:26:49 [D] ����     ����: GB 19001-2020.pdf -> GB GB 19001-2020 (exact)
+2026-12-18 22:26:49 [I] log._BATCH batch_state �ѳ־û�: batch-20261218-222649-12120 (status=running completed=0/2)
+2026-12-18 22:26:49 [I] log._ROUTI [v2 Router] ����=GB/T ·��=std_gov��csres��cssn
+2026-12-18 22:26:49 [I] log._ROUTI [v2 Router] ����=GB ·��=std_gov��csres��cssn
+2026-12-18 22:26:49 [I] log._BATCH [BUCKET] std_gov ����=2
+2026-12-18 22:26:49 [I] log._ROUTI [v2 Router] ����=GB/T ·��=std_gov��csres��cssn
+2026-12-18 22:26:49 [I] log._BATCH [MINI_BUCKET] std_gov ����=2 СͰ=1 ��=std_gov��csres��cssn Ȩ��=[30, 40, 25, 5]
+2026-12-18 22:26:49 [I] log._MINI_ [MINI_BUCKET] mb=1/1 վ��=std_gov ��Ŀ=2
+2026-12-18 22:26:49 [D] ����     ����: GB/T 1.1-2020 @std_gov
+2026-12-18 22:26:54 [I] log.FILE_I file_index ����У����ɣ��ӳ� 5.0s�������� 0 ��ʧЧ��¼
+2026-12-18 22:27:04 [D] ����     csres ConnectTimeout: http://www.csres.com/s.jsp?keyword=GB/T%201.1-2020 �� ������...
+2026-12-18 22:27:04 [D] ����     std_gov ConnectTimeout: https://std.samr.gov.cn/search/stdPage �� ������...
+2026-12-18 22:27:20 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB/T%201.1-2020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB/T%201.1-2020 (Caused by ConnectTimeoutError(<HTTPConnection(host='www.csres.com', port=80) at 0x2991284b8f0>, 'Connection to www.csres.com timed out. (connect timeout=15)'))
+2026-12-18 22:27:20 [D] ����     csres ConnectionError: http://www.csres.com/s.jsp?keyword=GB/T%201.1%202020 �� ������...
+2026-12-18 22:27:20 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB%2FT+1.1-2020 (Caused by ConnectTimeoutError(<HTTPSConnection(host='std.samr.gov.cn', port=443) at 0x2991284a7e0>, 'Connection to std.samr.gov.cn timed out. (connect timeout=15)'))
+2026-12-18 22:27:20 [D] ����     ����: GB/T 1.1 2020 @std_gov
+2026-12-18 22:27:20 [D] ����     std_gov ConnectionError: https://std.samr.gov.cn/search/stdPage �� ������...
+2026-12-18 22:27:21 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB/T%201.1%202020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB/T%201.1%202020 (Caused by NewConnectionError("HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�"))
+2026-12-18 22:27:21 [D] ����     csres ConnectionError: http://www.csres.com/s.jsp?keyword=GB/T%201.1 �� ������...
+2026-12-18 22:27:21 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB%2FT+1.1+2020 (Caused by NewConnectionError("HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�"))
+2026-12-18 22:27:21 [D] ����     ����: GB/T 1.1 @std_gov
+2026-12-18 22:27:21 [D] ����     std_gov ConnectionError: https://std.samr.gov.cn/search/stdPage �� ������...
+2026-12-18 22:27:22 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB/T%201.1 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB/T%201.1 (Caused by NewConnectionError("HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�"))
+2026-12-18 22:27:22 [I] log._CSRES [CSRES] idx=0 code=GB/T num=GB/T 1-2020 ״̬=δ�ҵ�
+2026-12-18 22:27:22 [I] log._CSRES [CSRES_INTERVAL] ʵ��=33.1�� Ŀ��=5.3�� ��ѯ=33.1�� ����=0.0��
+2026-12-18 22:27:22 [D] ����     csres ConnectionError: http://www.csres.com/s.jsp?keyword=GB%2019001-2020 �� ������...
+2026-12-18 22:27:22 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB%2FT+1.1 (Caused by NewConnectionError("HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�"))
+2026-12-18 22:27:22 [I] log._MINI_ ��ѯ [GB/T 1-2020] [NG]std_gov tried=std_gov
+2026-12-18 22:27:23 [D] ����     ����: GB 19001-2020 @std_gov
+2026-12-18 22:27:23 [D] ����     std_gov ConnectionError: https://std.samr.gov.cn/search/stdPage �� ������...
+2026-12-18 22:27:23 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB%2019001-2020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB%2019001-2020 (Caused by NewConnectionError("HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�"))
+2026-12-18 22:27:23 [D] ����     csres ConnectionError: http://www.csres.com/s.jsp?keyword=GB%2019001%202020 �� ������...
+2026-12-18 22:27:24 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB+19001-2020 (Caused by NewConnectionError("HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�"))
+2026-12-18 22:27:24 [D] ����     ����: GB 19001 2020 @std_gov
+2026-12-18 22:27:24 [D] ����     std_gov ConnectionError: https://std.samr.gov.cn/search/stdPage �� ������...
+2026-12-18 22:27:24 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB%2019001%202020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB%2019001%202020 (Caused by NewConnectionError("HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�"))
+2026-12-18 22:27:24 [D] ����     csres ConnectionError: http://www.csres.com/s.jsp?keyword=GB%2019001 �� ������...
+2026-12-18 22:27:25 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB+19001+2020 (Caused by NewConnectionError("HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�"))
+2026-12-18 22:27:25 [D] ����     ����: GB 19001 @std_gov
+2026-12-18 22:27:25 [D] ����     std_gov ConnectionError: https://std.samr.gov.cn/search/stdPage �� ������...
+2026-12-18 22:27:25 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB%2019001 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB%2019001 (Caused by NewConnectionError("HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�"))
+2026-12-18 22:27:25 [I] log._CSRES [CSRES] idx=1 code=GB num=GB 19001-2020 ״̬=δ�ҵ�
+2026-12-18 22:27:26 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB+19001 (Caused by NewConnectionError("HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�"))
+2026-12-18 22:27:26 [I] log._MINI_ ��ѯ [GB 19001-2020] [NG]std_gov tried=std_gov
+2026-12-18 22:27:28 [I] log._CSRES [CSRES_INTERVAL] ʵ��=5.8�� Ŀ��=5.8�� ��ѯ=3.0�� ����=2.8��
+2026-12-18 22:27:28 [I] log.CLI ��ѯ����: 1/2 (50%)
+2026-12-18 22:27:28 [I] log.CLI ��ѯ����: 2/2 (100%)
+2026-12-18 22:27:28 [I] log._ROUTI [v2 Router] ����=GB/T ·��=std_gov��csres��cssn
+2026-12-18 22:27:28 [I] log._ROUTI [v2 Router] ����=GB ·��=std_gov��csres��cssn
+2026-12-18 22:27:28 [I] log._REPOR [BUCKET] std_gov ����=2 ���=0 ���=2 ��ʱ=36.7��
+2026-12-18 22:27:28 [I] log._REPOR [TIMELINE] Ͱ��=1 ������ʱ=39.1��
+2026-12-18 22:27:28 [I] log._REPOR [OVERFLOW] �¼�=0 ��=1
+2026-12-18 22:27:28 [I] log._REPOR [OVERFLOW_CHAIN] ·��=std_gov ����=2
+2026-12-18 22:27:28 [I] log._REPOR [CSRES] �Ѵ���=2 ʧ��=0
+2026-12-18 22:27:28 [I] log._REPOR [CHAIN] #0 std_gov
+2026-12-18 22:27:28 [I] log._REPOR [CHAIN] #1 std_gov
+2026-12-18 22:27:28 [I] log._REPOR [WATER] ahbz���ʣ��=170 njbz365ʣ��=200
+2026-12-18 22:27:28 [I] log._REPOR [QUOTA] ����: ahbz=0/170 njbz365=0/200 ��ȴ����=0
+2026-12-18 22:27:28 [I] log._REPOR [RECOVERY] ��ʱ��ȴ����=0
+2026-12-18 22:27:28 [I] log._REPOR [CACHE_STATE] ����ǰ����=0 ����ʧ�ܻ���=0
+2026-12-18 22:27:28 [I] log._REPOR [FUNNEL] ����=2 �ɹ�=2 ���=2 ��ȷ��=0
+2026-12-18 22:27:28 [I] log._REPOR [TIMELINE] ��Ͱ��ѯ��� ����=2 ��ʱ=39.1��
+2026-12-18 22:27:28 [I] log._REPOR [BASELINE] ����=2 �ɹ�=2 ���=2 ��ȷ��=0 ��ʱ=39.1��
+2026-12-18 22:27:28 [I] log._BATCH [PROGRESS] �����=2 ����=2 �ɹ�=2 ����=0.1��/�� Ԥ��ʣ��=0��(���)
+2026-12-18 22:27:28 [I] log._BATCH batch_state �ѳ־û�: batch-20261218-222649-12120 (status=completed completed=2/2)
+2026-12-18 22:27:28 [I] log._METRI query_metrics �ѳ־û�: batch=batch-20261218-222649-12120 keys=4
+2026-12-18 22:27:28 [D] log.ROUTER ·��: GB/T 1.1-2020 | ״̬= match= �ɱ�=False replaces=False
+2026-12-18 22:27:28 [D] log.ROUTER ·��: GB 19001-2020 | ״̬= match= �ɱ�=False replaces=False
+2026-12-18 22:27:28 [I] log.ROUTER [ROUTER] ������: pending=2 (chain_exhausted=0) organize=0 normalize=0 download=0 manual_download=0 fallback=0
+2026-12-18 22:27:28 [I] log.ROUTER [PENDING_DETAIL] ��׼=GB/T 1.1-2020 ƥ��״̬= ��һ��= ��Ч��= Դ·��=
+2026-12-18 22:27:28 [I] log.ROUTER [PENDING_DETAIL] ��׼=GB 19001-2020 ƥ��״̬= ��һ��= ��Ч��= Դ·��=
+2026-12-18 22:27:28 [I] log._QUERY ��ѯ���: 0/2 �ҵ� (0.0%)
+2026-12-18 22:27:28 [I] log._QUERY 0 ��ȷƥ��
+2026-12-18 22:27:28 [I] log._QUERY   ����: 0/2 �ҵ� (0.0%), ���� 2 ��ȷ��
+2026-12-18 22:27:28 [I] log._QUERY   �������ض���: 0, ��Ƿ�ֹ: 0, ��ȷ��: 2  (�޿�������)
+2026-12-18 22:27:28 [W] log.MANAGE ϵͳ֪ͨ�޹���Ա��Ͷ�ݣ�������: query_empty
+
+��ѯ: 0 �ҵ�, 0 �ɱ�
+����: download=0 expire=0 pending=2
+2026-12-18 22:27:28 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 11536 and this is thread id 3700.
+2026-12-18 22:27:28 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 14968 and this is thread id 3700.
+2026-12-18 22:27:28 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 3792 and this is thread id 3700.

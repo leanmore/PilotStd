@@ -1,0 +1,41 @@
+2026-12-18 22:39:03 [D] 国标     搜索: GB 2894-2025 @std_gov
+2026-12-18 22:39:04 [I] log._MINI_ 查询 [GB 2894-2025] [OK]std_gov(exact)
+2026-12-18 22:39:04 [I] log._MINI_ [CACHE] put exact match: GB 2894-2025 → std_gov
+2026-12-18 22:39:04 [I] log.FILE_I file_index 启动校验完成（延迟 5.0s），清理 0 条失效记录
+2026-12-18 22:39:05 [I] log._CSRES [CSRES] idx=1 code=GB num=GB 2894-2025 状态=找到
+2026-12-18 22:39:10 [I] log._REPOR [QUOTA] 用量: ahbz=0/170 njbz365=0/200 冷却跳过=0
+2026-12-18 22:39:10 [I] log._REPOR [RECOVERY] 临时冷却跳过=0
+2026-12-18 22:39:10 [I] log._REPOR [FUNNEL] 总数=2 成功=2 溢出=0 待确认=0
+2026-12-18 22:39:10 [I] log._REPOR [BASELINE] 总数=2 成功=2 溢出=0 待确认=0 耗时=11.2秒
+2026-12-18 22:39:10 [I] log._BATCH [PROGRESS] 已完成=2 总数=2 成功=2 速率=0.2条/秒 预计剩余=0秒(完成)
+2026-12-18 22:39:19 [D] log._DISPA 通知功能未启用，跳过事件 replacement_not_found 的发送
+2026-12-18 22:39:19 [D] log.ROUTER 路由: GB 2894-2008 | 状态=废止 match=exact 采标=False replaces=False
+2026-12-18 22:39:19 [D] log.ROUTER 路由: GB 2894-2025 | 状态=现行 match=exact 采标=False replaces=False
+2026-12-18 22:39:19 [W] log.MANAGE 系统通知无管理员可投递，已跳过: batch_query_summary
+2026-12-18 22:39:44 [D] log._CREDE 用户 1 凭证已存在于数据库，跳过迁移
+2026-12-18 22:39:44 [D] 国标     搜索: GB 2894-2025 @std_gov
+2026-12-18 22:39:45 [I] log._CSRES [CSRES] idx=0 code=GB num=GB 2894-2025 状态=找到
+2026-12-18 22:39:47 [I] log._MINI_ 查询 [GB 2894-2025] [OK]std_gov(exact)
+2026-12-18 22:39:47 [I] log._MINI_ [CACHE] put exact match: GB 2894-2025 → std_gov
+2026-12-18 22:39:49 [I] log.FILE_I file_index 启动校验完成（延迟 5.0s），清理 0 条失效记录
+2026-12-18 22:39:49 [I] log._REPOR [QUOTA] 用量: ahbz=0/170 njbz365=0/200 冷却跳过=0
+2026-12-18 22:39:49 [I] log._REPOR [RECOVERY] 临时冷却跳过=0
+2026-12-18 22:39:49 [I] log._REPOR [FUNNEL] 总数=1 成功=1 溢出=0 待确认=0
+2026-12-18 22:39:49 [I] log._REPOR [BASELINE] 总数=1 成功=1 溢出=0 待确认=0 耗时=5.2秒
+2026-12-18 22:39:49 [I] log._BATCH [PROGRESS] 已完成=1 总数=1 成功=1 速率=0.2条/秒 预计剩余=0秒(完成)
+2026-12-18 22:39:49 [D] 引擎     下载: GB 2894-2025 | 适配器=std_gov
+2026-12-18 22:39:54 [D] log.OPENST 下载开始: GB 2894-2025 hcno=26CD7C428F2BF6AE971F84D22D7B72BB
+2026-12-18 22:40:20 [I] log.OPENST viewGb 第1轮取到全文: GB 2894-2025 hcno=26CD7C428F2BF6AE971F84D22D7B72BB bytes=48295473
+2026-12-18 22:40:20 [I] 引擎     保存成功: C:\Temp\PilotStd-win-real-20261218\测试 路径\app\downloads\GB 2894-2025 安全色和安全标志.pdf
+2026-12-18 22:40:38 [D] log._CREDE 用户 1 凭证已存在于数据库，跳过迁移
+2026-12-18 22:40:38 [D] 扫描     扫描: pending -> GB 2894-2025 安全色和安全标志.pdf
+2026-12-18 22:40:38 [D] 解析     解析: GB 2894-2025 安全色和安全标志.pdf -> GB GB 2894-2025 (exact)
+2026-12-18 22:40:38 [I] log._SCAN 扫描完成: 1/1 识别成功
+2026-12-18 22:40:38 [W] log.MANAGE 系统通知无管理员可投递，已跳过: scan_complete
+2026-12-18 22:40:38 [I] log.CACHE_ 数据源版本升级: file_index → 2026-12-18T14:40:38.590566+00:00
+2026-12-18 22:40:38 [I] log.CACHE_ 缓存失效: source=file_index version=2026-12-18T14:40:38.590566+00:00 tables=['standard_info_cache']
+2026-12-18 22:40:38 [D] 整理     移动: GB 2894-2025 安全色和安全标志.pdf → 代号=GB 号=2894 年=2025
+2026-12-18 22:40:38 [I] log.FILE_U 移动成功: \\?\C:\Temp\PilotStd-win-real-20261218\测试 路径\app\downloads\GB 2894-2025 安全色和安全标志.pdf -> C:\Temp\PilotStd-win-real-20261218\标准文件\GB 国家标准\GB 2894-2025 安全色和安全标志.pdf
+2026-12-18 22:40:38 [I] log.PERSIS 归类完成: 1 已移动 (Word: 0), 0 目标已存在(0源保留), 0 内容去重跳过, 0 失败
+2026-12-18 22:40:38 [W] log.MANAGE 系统通知无管理员可投递，已跳过: standard_first_registered
+2026-12-18 22:40:38 [W] log.MANAGE 系统通知无管理员可投递，已跳过: archive_complete

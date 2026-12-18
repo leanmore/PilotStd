@@ -1,0 +1,25 @@
+{
+  "method": "CUA window access after user authorization; mouse clicks and screenshot confirmation",
+  "settings_dialog": {
+    "opened_from": "设置 -> 偏好设置",
+    "appearance_section": "界面",
+    "theme_before": "经典白",
+    "theme_after": "暗夜黑"
+  },
+  "after_save": {
+    "dialog_text": "设置已保存并生效。",
+    "main_window_dark": true,
+    "status": "在线"
+  },
+  "after_restart": {
+    "main_window_dark": true,
+    "status": "在线"
+  },
+  "verified_scope": "仅验证主题切换、保存提示与重启持久化；未把其它 GUI 点击流程写成通过。",
+  "screenshots": [
+    "gui-theme-dark-selected.png",
+    "gui-theme-saved-confirm.png",
+    "gui-theme-dark-applied.png",
+    "gui-theme-dark-persisted.png"
+  ]
+}

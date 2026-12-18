@@ -1,0 +1,30 @@
+{
+  "dest_exists": true,
+  "dest_size": 48295473,
+  "dest_sha256": "d6050c6c0c142653f5d89caa8b54c98ddd2ba617b921e7de8a7675c65a7746b9",
+  "dest_magic": "255044462d312e36",
+  "source_exists": false,
+  "file_index_rows": 1,
+  "file_index_match": [
+    {
+      "id": 1,
+      "file_path": "C:\\Temp\\PilotStd-win-real-20261218\\标准文件\\GB 国家标准\\GB 2894-2025 安全色和安全标志.pdf",
+      "logical_code": "GB",
+      "number": 2894,
+      "year": 2025,
+      "part": -1,
+      "std_name": "安全色和安全标志",
+      "file_hash": "a8d26f7ab5a764c1a4ad10b20131d93a963491c300d7b821e061a8c6fdafef7a",
+      "status": "现行",
+      "scanned_at": "2026-12-18T22:40:38+08:00",
+      "last_checked": null,
+      "raw_number": "2894",
+      "source_version": "initial",
+      "data_state": "fresh",
+      "last_accessed_at": null,
+      "file_status": "active",
+      "missing_at": null
+    }
+  ],
+  "pending_lookup": 2
+}

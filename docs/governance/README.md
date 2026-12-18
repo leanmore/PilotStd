@@ -519,11 +519,12 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > 手动回滚已验证（0.047s，行数不变）。未写生产；未测真实容器 restore HTTP/多 schema 旧备份/
 > Win exe 替换。详情见 `docs/audits/2026-12-18-upgrade-rollback.md`。
 
-> **2026-12-18（六维盘点·Win 真机）**：最后一维出页待用户审阅：本机 Windows 11 + 临时中文+空格
+> **2026-12-18（六维盘点·Win 真机）**：最后一维补证后停下等审：本机 Windows 11 + 临时中文+空格
 > 路径的 `config/data/logs`；v0.275.9→v0.275.10 原位替换、两版 selfcheck 15/15、隔离启动/单实例、
-> CLI scan/normalize 通过；v0.275.10 查询重试 1/2 找到。CUA 窗口授权超时未点 GUI；首启瞬时
-> offline 与 pending_list 语义列 WR-01/WR-02 待复核；实际下载/归档未验证。未写生产。详情见
-> `docs/audits/2026-12-18-win-real.md`。
+> CLI scan/normalize 通过；3 次全新根冷查询 1 成功/2 失败，失败根因层为 Windows 拒绝打包 exe
+> 出站 socket（主机 56/56 HTTP 200）；WR-02 pending 按设计不自动核销。非采标 `GB 2894-2025`
+> 下载+归档成功，`GB/T 1.1-2020` 采标跳过为设计。用户授权后已点击验证主题切换+重启保持，
+> 其它 GUI 流程未验，不写 GUI 通过。未写生产。详情见 `docs/audits/2026-12-18-win-real.md`。
 
 > **2026-12-16（六维盘点·性能）**：第三维完成；生产只读副本 277,291,008 字节（2,519 个索引文件、
 > 236,199 条公告）＋临时根 2,519 个合成文件。全量对账 p50 0.643s / p95 0.767s，FileScanner

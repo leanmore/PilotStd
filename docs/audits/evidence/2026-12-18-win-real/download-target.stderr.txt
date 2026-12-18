@@ -1,0 +1,61 @@
+2026-12-18 22:39:43 [I] log.CAPABI ������汾һ�£�20261207.1�����޶���
+2026-12-18 22:39:43 [I] log.PILOTS �����������ȶ�: action=kept image=20261207.1 user=20261207.1 user_valid=True
+2026-12-18 22:39:43 [I] log.DESKTO desktop actor installed: actor=���� privilege=standard_user source=windows_account
+2026-12-18 22:39:43 [I] log.CLI [CLI] �Ự��ʼ PID=21132 ����=--storage-root
+2026-12-18 22:39:43 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:39:43 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\config\.fernet_key
+2026-12-18 22:39:44 [I] ����     csres.com ��֧�� HTTPS����ѯ���ݿ��ܱ������м�������
+2026-12-18 22:39:44 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:39:44 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\config\.fernet_key
+2026-12-18 22:39:44 [D] log._BASE ���׷�������޶����� create_default_sites() ͳһ���ڣ��� config.json UI ���ǣ�
+2026-12-18 22:39:44 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:39:44 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\config\.fernet_key
+2026-12-18 22:39:44 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:39:44 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\config\.fernet_key
+2026-12-18 22:39:44 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:39:44 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\config\.fernet_key
+2026-12-18 22:39:44 [D] log._CREDE �û� 1 ƾ֤�Ѵ��������ݿ⣬����Ǩ��
+���ļ���ȡ 1 ����׼�ţ���ʼ����...
+2026-12-18 22:39:44 [I] log._BATCH batch_state �ѳ־û�: batch-20261218-223944-21132 (status=running completed=0/1)
+2026-12-18 22:39:44 [I] log._ROUTI [v2 Router] ����=GB ·��=std_gov��csres��cssn
+2026-12-18 22:39:44 [I] log._BATCH [BUCKET] std_gov ����=1
+2026-12-18 22:39:44 [I] log._ROUTI [v2 Router] ����=GB ·��=std_gov��csres��cssn
+2026-12-18 22:39:44 [I] log._BATCH [MINI_BUCKET] std_gov ����=1 СͰ=1 ��=std_gov��csres��cssn Ȩ��=[30, 40, 25, 5]
+2026-12-18 22:39:44 [I] log._MINI_ [MINI_BUCKET] mb=1/1 վ��=std_gov ��Ŀ=1
+2026-12-18 22:39:44 [D] ����     ����: GB 2894-2025 @std_gov
+2026-12-18 22:39:45 [I] log._CSRES [CSRES] idx=0 code=GB num=GB 2894-2025 ״̬=�ҵ�
+2026-12-18 22:39:47 [I] log._MINI_ ��ѯ [GB 2894-2025] [OK]std_gov(exact)
+2026-12-18 22:39:47 [I] log._MINI_ [CACHE] put exact match: GB 2894-2025 �� std_gov
+2026-12-18 22:39:49 [I] log.FILE_I file_index ����У����ɣ��ӳ� 5.0s�������� 0 ��ʧЧ��¼
+2026-12-18 22:39:49 [I] log._CSRES [CSRES_INTERVAL] ʵ��=5.0�� Ŀ��=5.0�� ��ѯ=1.2�� ����=3.8��
+2026-12-18 22:39:49 [I] log._REPOR [BUCKET] std_gov ����=1 ���=1 ���=0 ��ʱ=3.3��
+2026-12-18 22:39:49 [I] log._REPOR [TIMELINE] Ͱ��=1 ������ʱ=5.2��
+2026-12-18 22:39:49 [I] log._REPOR [QUOTA] վ��=std_gov ����=1
+2026-12-18 22:39:49 [I] log._REPOR [OVERFLOW] �¼�=0 ��=1
+2026-12-18 22:39:49 [I] log._REPOR [OVERFLOW_CHAIN] ·��=std_gov ����=1
+2026-12-18 22:39:49 [I] log._REPOR [CSRES] �Ѵ���=1 ʧ��=0
+2026-12-18 22:39:49 [I] log._REPOR [SCORE] վ��=std_gov exact=1
+2026-12-18 22:39:49 [I] log._REPOR [CHAIN] #0 std_gov
+2026-12-18 22:39:49 [I] log._REPOR [WATER] ahbz���ʣ��=170 njbz365ʣ��=200
+2026-12-18 22:39:49 [I] log._REPOR [QUOTA] ����: ahbz=0/170 njbz365=0/200 ��ȴ����=0
+2026-12-18 22:39:49 [I] log._REPOR [RECOVERY] ��ʱ��ȴ����=0
+2026-12-18 22:39:49 [I] log._REPOR [CACHE] ����=1 δ����=0 ������=100.0%
+2026-12-18 22:39:49 [I] log._REPOR [CACHE_STATE] ����ǰ����=0 ����ʧ�ܻ���=0
+2026-12-18 22:39:49 [I] log._REPOR [FUNNEL] ����=1 �ɹ�=1 ���=0 ��ȷ��=0
+2026-12-18 22:39:49 [I] log._REPOR [TIMELINE] ��Ͱ��ѯ��� ����=1 ��ʱ=5.2��
+2026-12-18 22:39:49 [I] log._REPOR [BASELINE] ����=1 �ɹ�=1 ���=0 ��ȷ��=0 ��ʱ=5.2��
+2026-12-18 22:39:49 [I] log._BATCH [PROGRESS] �����=1 ����=1 �ɹ�=1 ����=0.2��/�� Ԥ��ʣ��=0��(���)
+2026-12-18 22:39:49 [I] log._BATCH batch_state �ѳ־û�: batch-20261218-223944-21132 (status=completed completed=1/1)
+2026-12-18 22:39:49 [I] log._METRI query_metrics �ѳ־û�: batch=batch-20261218-223944-21132 keys=3
+2026-12-18 22:39:49 [D] ����     ����: GB 2894-2025 | ������=std_gov
+2026-12-18 22:39:54 [D] log.OPENST ���ؿ�ʼ: GB 2894-2025 hcno=26CD7C428F2BF6AE971F84D22D7B72BB
+2026-12-18 22:39:54 [D] log.OPENST ȫ������ҳ: https://openstd.samr.gov.cn/bzgk/std/showGb?type=download&hcno=26CD7C428F2BF6AE971F84D22D7B72BB&request_locale=zh -> 200 len=7230
+2026-12-18 22:39:55 [I] log.OPENST ddddocr ʶ��: F2YB (��1��)
+2026-12-18 22:39:55 [I] log.OPENST verifyCode ���: success (��1��)
+2026-12-18 22:40:20 [D] log.OPENST Content-Disposition �ļ���: GB+2894-2025.pdf
+2026-12-18 22:40:20 [I] log.OPENST viewGb ��1��ȡ��ȫ��: GB 2894-2025 hcno=26CD7C428F2BF6AE971F84D22D7B72BB bytes=48295473
+2026-12-18 22:40:20 [I] ����     ����ɹ�: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\downloads\GB 2894-2025 ��ȫɫ�Ͱ�ȫ��־.pdf
+2026-12-18 22:40:20 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 6176 and this is thread id 7288.
+2026-12-18 22:40:20 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 20444 and this is thread id 7288.
+2026-12-18 22:40:20 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 21052 and this is thread id 7288.
+2026-12-18 22:40:20 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 2088 and this is thread id 7288.
