@@ -930,6 +930,27 @@ eason='file_missing' 的 232 行；
 - PR #237 标题/正文已用 UTF-8 文件通道重设；合并提交 #233/#234/#236/#238 的主题编码丢失
   已无法改历史，**内容与文件不受影响**（证据：`docs/audits/evidence/2026-12-18-encoding/merge-commit-subjects.md`）。
 
+### 升级回滚盘点（2026-12-18，第四维，已按 A 方案关闭 UR-01）
+
+- **基线**：main `0a49d227`（v0.275.8）；生产由用户确认 `version=0a49d227`、`schema=92`、
+  `drift=0`。只读 v91 生产副本 + 临时目录，未写生产、未重启；详见
+  `docs/audits/2026-12-18-upgrade-rollback.md`。
+- **v91→v92 升级**：副本 277,291,008 字节、schema 91；打开 v0.275.8 代码后 schema 92，
+  耗时 22.505s；自动生成 `pre_migration_v91_to_v92.bak`（277,291,008 字节、schema 91）；
+  关键行数不变（announcement_record 236,199 / file_index 1,127 / doc_index 1,392 /
+  announcements 952 / standard_info_cache 1,182），FTS 236,199 行；二次打开 0.033s 幂等。
+- **UR-01（已按 A 关闭）**：`/api/backup/restore` 的 `preflight` 只允许同 schema；
+  对 pre_migration v91 备份返回 `schema_version_mismatch`（backup=91 current=92），
+  `restore_backup` 报 `preflight_failed`。这不匹配 `release-rollback.md`“回滚靠发布前备份恢复”
+   的口径；按 A 不放开校验，改为 `release-rollback.md` + preflight 文案指向跨 schema 手动路径
+   （停写 + 覆盖 pre_migration 备份 + 旧镜像）；**跨 schema 手动回滚已验证（0.047s，行数不变）**。
+   保留 schema 92 的代码回滚也可打开（0.225s，但丢失 PF-01 性能修复）。
+- **版本/镜像**：tag `v0.275.8` → `0a49d227`，生产 version 一致；Release 资产
+  `PilotStd-v0.275.8-win64.zip`；镜像 digest
+  `sha256:853eb8551b5d7ed16eebce5291d8143494666f0ffe4178cdcd1cb1e6e1d22015`。
+- **回归/边界**：本地 170 passed（迁移/备份恢复/静态 schema 门禁）；未测真实容器 HTTP restore
+  路由、跨多个 schema 更老备份矩阵、生产配置内容、Windows exe 原位替换（Win 真机维）。
+
 ### 归并映射
 
 | 真缺口 | 台账号 |
