@@ -1,0 +1,65 @@
+{
+  "scan": {
+    "source": "C:\\Temp\\PilotStd-win-gui-20261218\\待扫描",
+    "result": "扫描完成: 3 个文件，3 个识别成功，0 个无法识别",
+    "screenshot": "gui-scan-3-recognized.png"
+  },
+  "query": {
+    "dialog_after_placeholder_removed": "成功 2 · 未收录 1 · 未识别 0 · 站点失败 0",
+    "buckets": "已就绪（直接归档）1 条；可下载（GB标准）1 条；待确认 1 条",
+    "screenshot": "gui-query-summary-download.png"
+  },
+  "query_enter_download": {
+    "button_enabled": true,
+    "clicked": true,
+    "download_started": false,
+    "root_cause": "QueryUIHandler.on_download_cb defaults to None; init_query_subsystem does not pass on_download_cb; _query_summary.on_download_clicked closes dialog then skips callback when None.",
+    "source_refs": [
+      "pilotstd/ui/core/handlers/_query.py:63",
+      "pilotstd/ui/core/handlers/_query_summary.py:343-347",
+      "pilotstd/ui/core/_core_init_query.py:40-55"
+    ],
+    "screenshot": "gui-query-enter-download-noop.png"
+  },
+  "import_download_fallback": {
+    "menu": "文件 -> 从文件导入下载...",
+    "file": "download-target.txt (GB 2894-2025)",
+    "result": "下载 1 成功 / 0 失败，48,295,473 字节",
+    "dialog_text": "下载总数: {} 个: 1\\n下载成功: {} 个: 1\\n下载失败: {} 个: 0",
+    "dialog_bug": "on_import_download uses download_results_total / download_results_success / download_results_failed (positional {} placeholders) then appends ': count' instead of formatting.",
+    "source_refs": [
+      "pilotstd/ui/core/handlers/_download.py:203-208",
+      "pilotstd/i18n/zh_CN.json:147-149"
+    ],
+    "screenshot": "gui-download-complete-placeholders.png"
+  },
+  "archive_after_import_download": {
+    "dialog": "已归档 1 个文件，跳过 2 个。",
+    "skipped": ["GB 2894-2025.pdf", "GBT 67890-2019.pdf"],
+    "archived_unexpected": "GBT 1.1-2020.pdf（旧查询行）",
+    "downloaded_file_left_in_downloads": true,
+    "root_cause": "on_import_download bypasses query UI state and does not replace _parsed_results; the Archive action therefore archived the old query row GBT 1.1 placeholder and skipped the downloaded GB 2894 file.",
+    "source_refs": [
+      "pilotstd/ui/core/handlers/_download.py:164-208",
+      "pilotstd/ui/core/handlers/_archive.py (archive uses parsed_results)"
+    ],
+    "screenshot": "gui-archive-wrong-old-rows.png"
+  },
+  "archive_downloaded_after_rescan": {
+    "scan": "扫描完成: 1 个文件，1 个识别成功，0 个无法识别",
+    "archive": "已归档 1 个文件，跳过 0 个。",
+    "final_library": ["GB 2894-2025 安全色和安全标志.pdf", "GBT 1.1-2020 ...pdf"],
+    "final_downloads": [],
+    "final_file_index_count": 2,
+    "screenshot": "gui-archive-downloaded-success.png"
+  },
+  "favorite": {
+    "status": "not clickable / not found in desktop GUI",
+    "evidence": "git grep -i favorite -- pilotstd/ui has 0 matches; only notification/i18n/backend references exist."
+  },
+  "tray": {
+    "minimize": "window isOnScreen=false at -31992,-32000; process alive and Responding",
+    "restore": "oldApp.launch() restored the visible window after ~5s",
+    "notification": "minimize path calls QSystemTrayIcon.showMessage, but the OS tray balloon was not captured as an app window; no independent visual proof"
+  }
+}
