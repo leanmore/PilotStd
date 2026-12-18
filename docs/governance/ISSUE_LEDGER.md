@@ -927,8 +927,8 @@ eason='file_missing' 的 232 行；
   标题必须红）；清理 17 个历史 BOM 跟踪文件。
 - 中文文本通道约定：PR 标题/正文用 `--body-file` 或 Python UTF-8 文件；commit message 用
   `git commit -F`，不在 PowerShell 直接拼字符串；教训补入 `docs/ci-lessons.md`。
-- PR #237 标题/正文已用 UTF-8 文件通道重设；合并提交 #233/#234/#236 的主题编码丢失已无法
-  改历史，**内容与文件不受影响**（证据：`docs/audits/evidence/2026-12-18-encoding/merge-commit-subjects.md`）。
+- PR #237 标题/正文已用 UTF-8 文件通道重设；合并提交 #233/#234/#236/#238 的主题编码丢失
+  已无法改历史，**内容与文件不受影响**（证据：`docs/audits/evidence/2026-12-18-encoding/merge-commit-subjects.md`）。
 
 ### 归并映射
 
