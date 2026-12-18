@@ -919,7 +919,7 @@ eason='file_missing' 的 232 行；
 - **边界**：未测生产 HTTP/反代/TLS、网络适配器延迟分布、导出/检索、多进程调度；API 为本地
   TestClient，真实大文件为只读拷贝，p95 样本量小（3–10 次/1–3 次扫描/1 次重叠）。
 
-### 升级回滚盘点（2026-12-18，第四维，待用户审阅）
+### 升级回滚盘点（2026-12-18，第四维，已按 A 方案关闭 UR-01）
 
 - **基线**：main `0a49d227`（v0.275.8）；生产由用户确认 `version=0a49d227`、`schema=92`、
   `drift=0`。只读 v91 生产副本 + 临时目录，未写生产、未重启；详见
@@ -928,11 +928,12 @@ eason='file_missing' 的 232 行；
   耗时 22.505s；自动生成 `pre_migration_v91_to_v92.bak`（277,291,008 字节、schema 91）；
   关键行数不变（announcement_record 236,199 / file_index 1,127 / doc_index 1,392 /
   announcements 952 / standard_info_cache 1,182），FTS 236,199 行；二次打开 0.033s 幂等。
-- **UR-01（新增需修，高优先级）**：`/api/backup/restore` 的 `preflight` 只允许同 schema；
+- **UR-01（已按 A 关闭）**：`/api/backup/restore` 的 `preflight` 只允许同 schema；
   对 pre_migration v91 备份返回 `schema_version_mismatch`（backup=91 current=92），
   `restore_backup` 报 `preflight_failed`。这不匹配 `release-rollback.md`“回滚靠发布前备份恢复”
-  的口径；手动停写替换 DB + v0.275.5 代码可回到 schema 91（0.047s，行数不变），
-  保留 schema 92 的代码回滚也可打开（0.225s，但丢失 PF-01 性能修复）。
+   的口径；按 A 不放开校验，改为 `release-rollback.md` + preflight 文案指向跨 schema 手动路径
+   （停写 + 覆盖 pre_migration 备份 + 旧镜像）；**跨 schema 手动回滚已验证（0.047s，行数不变）**。
+   保留 schema 92 的代码回滚也可打开（0.225s，但丢失 PF-01 性能修复）。
 - **版本/镜像**：tag `v0.275.8` → `0a49d227`，生产 version 一致；Release 资产
   `PilotStd-v0.275.8-win64.zip`；镜像 digest
   `sha256:853eb8551b5d7ed16eebce5291d8143494666f0ffe4178cdcd1cb1e6e1d22015`。

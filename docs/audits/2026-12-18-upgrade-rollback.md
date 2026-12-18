@@ -9,10 +9,10 @@
 | 项 | 结论 |
 |---|---|
 | 本轮新增阻断 | 0 |
-| 本轮新增需修 | **1（UR-01，高优先级）** |
+| 本轮新增需修 | **0（UR-01 已按方案 A 关闭）** |
 | v91 → v92 升级路径 | 通过；迁移/备份/幂等/数据不变量均有证据 |
-| 手动回滚 | pre_upgrade 备份文件替换 + 旧代码 v0.275.5 打开成功；但需停写、不是 restore API |
-| restore 入口跨 schema 回滚 | **被 preflight 拒绝（`schema_version_mismatch`）**，见 UR-01 |
+| 手动回滚 | pre_upgrade 备份文件替换 + 旧代码 v0.275.5 打开成功；跨 schema 手动回滚已验证（0.047s，行数不变）；但需停写、不是 restore API |
+| restore 入口跨 schema 回滚 | **按 A 保留拒绝（`schema_version_mismatch`）**，不放开校验；runbook/错误文案指向手动路径 |
 | 版本/标签/镜像 | tag、Release 资产、镜像 digest 与生产版本一致（见 §4） |
 
 ## 2. v91 → v92 升级路径
@@ -57,6 +57,7 @@
 
 - **手动文件回滚**：停写后把 `pre_migration_v91_to_v92.bak` 覆盖回数据库文件，再用
   **v0.275.5 代码**打开：schema 回到 **91**，关键行数不变，打开耗时 0.047s。
+  **跨 schema 手动回滚已验证（0.047s，行数不变）**。
   这绕过了 restore API，但必须同时切回旧代码；升级后到备份之间的写入会丢失（runbook 已说明）。
 - **代码回滚（保留 schema 92）**：用 v0.275.5 代码打开升级后的 schema 92 库成功
   （0.225s，报告 `db_schema=92`，关键行数不变）。但这只回退镜像/代码，不回退 v92 表；
@@ -64,15 +65,15 @@
 - 证据：`old-code-on-v92.json`、`old-code-after-manual-restore.json`、
   `upgrade-v91-to-v92.json`。
 
-### UR-01（新增，需修，高优先级）
+### UR-01（已按方案 A 关闭）
 
-跨 schema 回滚的 **restore 入口不可用**，而 runbook/验收口径要求升级前备份恢复。
-建议二选一并在发布流程中固化：
+用户 2026-12-18 选择 A：**不放开 restore 的跨 schema 校验**（放开会坏库），代码不为回滚
+增加新能力。落点三处：
 
-1. 在 `release-rollback.md` 明确“schema 升级后的回滚只能停写后手动替换 DB + 旧镜像”，
-   删除/纠正确认会误导为可直接走 restore 入口的表述；或
-2. 给 restore 增加受控的「版本回退」流程（明确需要先切旧代码、目标 schema、数据丢失窗口、
-   审计与恢复后校验），不能只放开 preflight 的同 schema 检查。
+1. `docs/ops/release-rollback.md`：同 schema 走 restore；跨 schema 走“停写 + 覆盖 pre_migration
+   备份 + 旧镜像”，并记录手动回滚已验证。
+2. restore preflight 的 `schema_version_mismatch` 明细指向该 runbook 第四节。
+3. 本页记录“跨 schema 手动回滚已验证（0.047s，行数不变）”。
 
 ## 4. 版本 / 标签 / 镜像一致性
 

@@ -509,9 +509,9 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > 镜像 `sha256:6de51a28c3099824ad7bfe35c9fa5085941eec5a7d75a3805445c4694f640628`；生产仍为 `01213e2d`。
 
 > **2026-12-18（六维盘点·升级回滚）**：第四维完成；生产 v0.275.8（0a49d227）/schema 92 已由用户
-> 确认；v91 副本升级 v92 耗时 22.505s、行数不变、二次打开幂等；新增需修 UR-01：restore 入口
-> preflight 拒绝跨 schema 的 pre_migration 备份（`schema_version_mismatch`），手动停写替换 DB +
-> 旧代码可回滚，但 runbook 与入口口径需收口。未写生产；未测真实容器 restore HTTP/多 schema 旧备份/
+> 确认；v91 副本升级 v92 耗时 22.505s、行数不变、二次打开幂等；UR-01 按方案 A 关闭：不放开 restore
+> 跨 schema 校验，runbook/preflight 文案指向“停写 + 覆盖 pre_migration 备份 + 旧镜像”，跨 schema
+> 手动回滚已验证（0.047s，行数不变）。未写生产；未测真实容器 restore HTTP/多 schema 旧备份/
 > Win exe 替换。详情见 `docs/audits/2026-12-18-upgrade-rollback.md`。
 
 > **2026-12-16（六维盘点·性能）**：第三维完成；生产只读副本 277,291,008 字节（2,519 个索引文件、
