@@ -508,6 +508,12 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > main run `49799666943` success，tag `v0.275.5`，Release 含 `PilotStd-v0.275.5-win64.zip`，
 > 镜像 `sha256:6de51a28c3099824ad7bfe35c9fa5085941eec5a7d75a3805445c4694f640628`；生产仍为 `01213e2d`。
 
+> **2026-12-18（六维盘点·升级回滚）**：第四维完成；生产 v0.275.8（0a49d227）/schema 92 已由用户
+> 确认；v91 副本升级 v92 耗时 22.505s、行数不变、二次打开幂等；新增需修 UR-01：restore 入口
+> preflight 拒绝跨 schema 的 pre_migration 备份（`schema_version_mismatch`），手动停写替换 DB +
+> 旧代码可回滚，但 runbook 与入口口径需收口。未写生产；未测真实容器 restore HTTP/多 schema 旧备份/
+> Win exe 替换。详情见 `docs/audits/2026-12-18-upgrade-rollback.md`。
+
 > **2026-12-16（六维盘点·性能）**：第三维完成；生产只读副本 277,291,008 字节（2,519 个索引文件、
 > 236,199 条公告）＋临时根 2,519 个合成文件。全量对账 p50 0.643s / p95 0.767s，FileScanner
 > p50 0.764s，归档对账 p50 0.117s，备份创建 p50 2.339s，恢复 p50 2.268s，备份演练 p50 7.71s；

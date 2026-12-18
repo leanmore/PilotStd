@@ -1,0 +1,116 @@
+{
+  "source": "C:\\Temp\\prod_copy_20261215.bak",
+  "source_schema": 91,
+  "target_code": "v0.275.8 (0a49d227)",
+  "before": {
+    "announcement_record": 236199,
+    "file_index": 1127,
+    "doc_index": 1392,
+    "announcements": 952,
+    "standard_info_cache": 1182,
+    "task_queue": 138,
+    "pipeline_runs": 112,
+    "schema_version": 91,
+    "table_count": 56,
+    "fts_table_count": 0
+  },
+  "after": {
+    "announcement_record": 236199,
+    "file_index": 1127,
+    "doc_index": 1392,
+    "announcements": 952,
+    "standard_info_cache": 1182,
+    "task_queue": 138,
+    "pipeline_runs": 112,
+    "schema_version": 92,
+    "table_count": 62,
+    "fts_table_count": 9
+  },
+  "upgrade_wall_s": 22.505,
+  "backup": {
+    "name": "pre_migration_v91_to_v92.bak",
+    "exists": true,
+    "size": 277291008,
+    "sha256": "682473b0c025f104e031e692a4fd61db63f90d71b80c2e216a29c4bae3938c96",
+    "schema": 91,
+    "announcement_record": 236199
+  },
+  "fts": {
+    "count": 236199,
+    "search_hits": 7,
+    "search_status": "ok",
+    "rows": [
+      "GB/T 32320-2015",
+      "GB/T 32320-2015",
+      "GB/T 32320-2015",
+      "GB/T 32320-2015",
+      "GB/T 32320-2015",
+      "GB/T 32320-2015",
+      "GB/T 32320-2015"
+    ]
+  },
+  "idempotent_open": {
+    "wall_s": 0.033,
+    "counts": {
+      "announcement_record": 236199,
+      "file_index": 1127,
+      "doc_index": 1392,
+      "announcements": 952,
+      "standard_info_cache": 1182,
+      "task_queue": 138,
+      "pipeline_runs": 112,
+      "schema_version": 92,
+      "table_count": 62,
+      "fts_table_count": 9
+    }
+  },
+  "restore_entry_preflight": {
+    "ok": false,
+    "reason": "schema_version_mismatch",
+    "backup_schema": 91,
+    "current_schema": 92,
+    "checks": [
+      {
+        "name": "backup_path",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "backup_stat",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "sqlite_header",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "backup_integrity",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "backup_tables",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "current_db",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "schema_version",
+        "ok": false,
+        "detail": "backup=91 current=92"
+      }
+    ]
+  },
+  "restore_entry_attempt": {
+    "ok": false,
+    "type": "RestoreError",
+    "code": "preflight_failed",
+    "detail": "schema_version_mismatch"
+  }
+}

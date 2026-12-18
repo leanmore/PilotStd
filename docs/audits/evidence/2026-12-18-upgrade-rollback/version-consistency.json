@@ -1,0 +1,18 @@
+{
+  "tags": {
+    "v0.275.5": "27420645e361aa94d8203b9809d307c74b0204f8",
+    "v0.275.8": "0a49d227a2ce9c581dc5bdb232b0f4f13068d43c"
+  },
+  "production_confirmed_by_user": {
+    "version": "0a49d227",
+    "schema_version": 92,
+    "drift_total": 0
+  },
+  "v0.275.8_release": {
+    "tag": "v0.275.8",
+    "asset": "PilotStd-v0.275.8-win64.zip",
+    "asset_size": 217249631,
+    "image_tag": "ghcr.io/leanmore/pilotstd:v0.275.8",
+    "image_digest": "sha256:853eb8551b5d7ed16eebce5291d8143494666f0ffe4178cdcd1cb1e6e1d22015"
+  }
+}

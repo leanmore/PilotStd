@@ -1,0 +1,6 @@
+{
+  "probe": "ConfigManager on old-style config missing query.aggregate.local_timeout",
+  "query.aggregate.local_timeout": 2.0,
+  "query.aggregate.enabled": true,
+  "note": "new key defaults via FACTORY_DEFAULTS; no config migration required"
+}
