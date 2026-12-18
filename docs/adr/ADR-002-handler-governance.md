@@ -1,4 +1,4 @@
-﻿# ADR-002: Handler 层混合策略治理
+# ADR-002: Handler 层混合策略治理
 
 > 日期：2026-07-16
 > 状态：✅ Accepted

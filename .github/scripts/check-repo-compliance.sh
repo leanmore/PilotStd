@@ -47,6 +47,14 @@ if [ "$RANGE_EXPECT_NONEMPTY" = "1" ] && [ "$CHANGED_COUNT" -eq 0 ]; then
   exit 1
 fi
 
+# 编码门禁必须在“无新增文件”早退之前执行：BOM 与 commit/PR 文本属于全仓/全范围属性。
+echo "--- 编码门禁（BOM / PR / commit message）---"
+PYTHON_BIN="${PYTHON:-python}"
+if ! "$PYTHON_BIN" scripts/check_text_encoding.py --repo "$PWD" --commit-range "$RANGE"; then
+  echo "❌ FAIL: 文本编码门禁不通过"
+  exit 1
+fi
+
 if [ "$NEW_COUNT" -eq 0 ]; then
   echo "PASS: 无新增文件"
   exit 0

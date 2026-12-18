@@ -1,4 +1,9 @@
 # CHANGELOG
+## v0.275.9 (2026-12-18)
+
+### Fixed
+- `backup_age` guard 警告阈值由 24h 调整为 8 天（192h）：与 `auto_backup` 每周日 03:00 的周期对齐，避免周备份前 6 天持续 warning；同步更新 guard 注释与 `monitor.md`
+
 ## v0.275.8 (2026-12-16)
 
 ### Fixed

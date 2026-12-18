@@ -1,5 +1,10 @@
 # PilotStd 治理文档中心
 
+> **2026-12-18（编码门禁）**：repo-compliance 新增文本编码门禁（[gates.md](gates.md) v2.84）：
+> 跟踪文件 UTF-8 BOM、PR 标题/正文与 commit message 连续问号或 U+FFFD 均阻断；中文 PR/commit
+> 文本统一走 UTF-8 文件通道（`--body-file` / Python / `git commit -F`），详见 `docs/ci-lessons.md`。
+> 合并提交 #233/#234/#236/#238 的主题编码丢失已留档（内容与文件不受影响）。
+
 > **2026-12-13（0.274.16）**：P2-27：`hash_trust` 默认全量分页，输出
 > checked/mismatches/sampled；修复“抽样冒充全量”的半套结论。
 >

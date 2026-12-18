@@ -1,4 +1,4 @@
-﻿# ADR-005: EventBus 事件总线重构（P9）
+# ADR-005: EventBus 事件总线重构（P9）
 
 > 日期：2026-07-16
 > 状态：✅ Accepted
