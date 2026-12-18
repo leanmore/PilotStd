@@ -120,6 +120,17 @@ def test_backup_age_and_warning(tmp_path) -> None:
     result = check_backup_age(db_path, now=NOW)
     assert result["value"]["latest"] == backup.name
     assert result["value"]["age_hours"] == 26.0
+    assert result["value"]["threshold_hours"] == 192
+    assert result["status"] == "ok"
+
+
+def test_backup_age_warns_after_eight_days(tmp_path) -> None:
+    db_path = str(tmp_path / "pilotstd.db")
+    backup = tmp_path / "backups" / "pilotstd_20261204_100000.bak"
+    _touch(backup, (datetime.fromisoformat(NOW) - timedelta(hours=193)).timestamp())
+    result = check_backup_age(db_path, now=NOW)
+    assert result["value"]["age_hours"] == 193.0
+    assert result["value"]["threshold_hours"] == 192
     assert result["status"] == "warning"
 
 

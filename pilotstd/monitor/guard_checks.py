@@ -35,7 +35,9 @@ GUARD_NAMES = (
 )
 _TERMINAL_DIRS = {"_quarantine", ".recycle", "_external"}
 _WINDOW_DAYS = 7
-_BACKUP_AGE_WARN_HOURS = 24
+# auto_backup 固定每周日 03:00 执行；阈值按一周周期给 1 天余量（8 天），
+# 避免周备份后在下一个周备份前出现 6 天 warning。
+_BACKUP_AGE_WARN_HOURS = 8 * 24
 
 _LABELS = {
     "quarantine_growth": "隔离区增长",  # i18n-allow: 巡检报表标签
@@ -238,7 +240,7 @@ def check_directory_wow(
 
 
 def check_backup_age(db_path: str, now: Any = None) -> dict[str, Any]:
-    """最近一份定时/手动备份的年龄；超过 24h 报警告。"""
+    """最近一份定时/手动备份的年龄；超过 8 天报警告（auto_backup 每周一次）。"""
     # 只看 pilotstd_* 备份，不把 pre_migration_* 快照当作日常备份
     if not db_path:
         return _result(
@@ -268,7 +270,7 @@ def check_backup_age(db_path: str, now: Any = None) -> dict[str, Any]:
             reason="backup_unreadable",
         )
     age_hours = max(0.0, (_now_dt(now).timestamp() - float(stat.st_mtime)) / 3600.0)
-    # 年龄取墙钟小时并向下取整到 2 位；超过 24h 才 warning
+    # 年龄取墙钟小时并向下取整到 2 位；超过 192h（8 天）才 warning
     value = {
         "latest": os.path.basename(latest),
         "age_hours": round(age_hours, 2),

@@ -55,7 +55,8 @@
   `quarantine_growth`（文件/字节总量、近 7 天增量与上一报告差）、
   `attachment_consistency`（非 HTML 附件数、被引用数、缺失引用、孤儿附件）、
   `directory_wow`（文件/目录/顶层目录、近 7 天新增与上一报告差）、
-  `backup_age`（最近 `pilotstd_*` 备份年龄/大小、24h 警告线）、
+  `backup_age`（最近 `pilotstd_*` 备份年龄/大小、**8 天（192h）警告线**：与
+  `auto_backup` 每周日 03:00 的周期对齐，给周备份留 1 天余量，避免一周 6 天误报 warning）、
   `cache_expiry`（`standard_info_cache` 总数、stale 数、30 天 TTL 过期数）、
   `external_terminal`（`inbox/_external` 文件数/字节、最老年龄、被索引泄漏数）。
   实现 `guard_checks.py`，由 `run_reconcile` 汇总；生产 `data_reconcile` cron 当前在配置中关闭时，
