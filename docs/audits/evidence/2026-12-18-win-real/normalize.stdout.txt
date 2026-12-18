@@ -1,0 +1,42 @@
+[
+  {
+    "source": "C:\\Temp\\PilotStd-win-real-20261218\\��׼�ļ�\\GBT 1.1-2020.pdf",
+    "logical_code": "GB/T",
+    "number": "1",
+    "year": 2020,
+    "normalized": "GBT 1.1-2020.pdf",
+    "folder": "GB ���ұ�׼"
+  },
+  {
+    "source": "C:\\Temp\\PilotStd-win-real-20261218\\��׼�ļ�\\GBT 67890-2019.pdf",
+    "logical_code": "GB/T",
+    "number": "67890",
+    "year": 2019,
+    "normalized": "GBT 67890-2019.pdf",
+    "folder": "GB ���ұ�׼"
+  },
+  {
+    "source": "C:\\Temp\\PilotStd-win-real-20261218\\��׼�ļ�\\NBT 47013-2021.pdf",
+    "logical_code": "NB/T",
+    "number": "47013",
+    "year": 2021,
+    "normalized": "NBT 47013-2021.pdf",
+    "folder": "NB ��Դ"
+  },
+  {
+    "source": "C:\\Temp\\PilotStd-win-real-20261218\\��׼�ļ�\\��Ŀ¼\\SHT 3010-2018.docx",
+    "logical_code": "SH/T",
+    "number": "3010",
+    "year": 2018,
+    "normalized": "SHT 3010-2018.docx",
+    "folder": "SH ʯ�ͻ���"
+  },
+  {
+    "source": "C:\\Temp\\PilotStd-win-real-20261218\\��׼�ļ�\\GB 19001-2020.pdf",
+    "logical_code": "GB",
+    "number": "19001",
+    "year": 2020,
+    "normalized": "GB 19001-2020.pdf",
+    "folder": "GB ���ұ�׼"
+  }
+]

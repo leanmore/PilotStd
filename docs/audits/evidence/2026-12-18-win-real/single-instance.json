@@ -1,0 +1,7 @@
+{
+  "first_pid": 2300,
+  "first_alive_before_second": true,
+  "first_alive_after_second": true,
+  "second_pid": 8284,
+  "second_returncode": 0
+}

@@ -1,0 +1,13 @@
+{
+  "phase": "before-upgrade",
+  "exe_sha256": "869d2a7d4e2f7a1fe7e20e87e6888585a0c75fc11fc5f35fb76771566a7443a9",
+  "exe_size": 218028196,
+  "db_sha256": "b4d71c3c7cdbe3e6c6879e901f7f876b153405723087a8dc99104bed3a90a7cc",
+  "schema_version": 92,
+  "pending_lookup": 2,
+  "download_queue": 0,
+  "file_index": 0,
+  "config_exists": true,
+  "fernet_exists": true,
+  "logs_bytes": 64165
+}
