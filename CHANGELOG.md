@@ -1,4 +1,11 @@
 # CHANGELOG
+## v0.275.10 (2026-12-18)
+
+### Changed
+- UR-01（方案 A）：不放开 restore 的跨 schema 校验；`schema_version_mismatch` preflight 明细指向 `docs/ops/release-rollback.md` §四
+- `release-rollback.md` 明确同 schema 走 restore、跨 schema 走“停写 + 覆盖 pre_migration 备份 + 旧镜像”；记录 v91→v92 手动回滚已验证（0.047s、关键行数不变）
+- `ci-lessons.md` 记录合并提交主题编码丢失根因是 merge 调用的 `commit_title`；合并时不传中文 `commit_title`（用 PR 标题）或传 ASCII
+
 ## v0.275.9 (2026-12-18)
 
 ### Fixed
