@@ -213,3 +213,10 @@ class DownloadFlowEngine:
         if max_size is not None and file_size > max_size:
             return {"valid": False, "message": f"文件过大({file_size}B > {max_size}B)"}
         return {"valid": True, "message": "大小合规"}
+
+    @staticmethod
+    def replace_workspace_with_import_downloads(handler: Any, tasks: Any) -> None:
+        """委托导入下载后的工作台同步（实现独立成模块，守 _download.py 的 G-010 行数）。"""
+        from ._download_import import replace_workspace_with_import_downloads
+
+        replace_workspace_with_import_downloads(handler, tasks)

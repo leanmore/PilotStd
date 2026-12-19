@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import csv
 import logging
+import os
 from typing import TYPE_CHECKING, Any, Callable
 
 from PyQt6.QtWidgets import (
@@ -23,6 +24,7 @@ from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
 
 from ....i18n import _
+from ....manager.facade._receipts import ARCHIVE_MOVED
 from ...qt_lifecycle import stop_worker_gracefully
 from ...workers import AutoWorker
 from ..event_bus import EventBus
@@ -89,6 +91,7 @@ class AutoUIHandler:
         self._download_handler = download_handler
         self._archive_handler = archive_handler
         self._auto_worker: AutoWorker | None = None
+        self._auto_processed_numbers: set[str] = set()
 
     # ── 公开方法 ─────────────────────────────────────────────
 
@@ -101,6 +104,7 @@ class AutoUIHandler:
         self._set_suppress_dialogs(True)
         self._clear_table()
         self._parsed_results.clear()
+        self._auto_processed_numbers.clear()
 
         # 创建并连接各阶段信号
         self._auto_worker = AutoWorker(self._mgr, source_dir, parent=self._parent)
@@ -161,6 +165,8 @@ class AutoUIHandler:
 
     def _on_archive_batch_ready_single(self, idx: int, status: str) -> None:
         """单条归档结果 → 批量 slot 适配转发。"""
+        if status == ARCHIVE_MOVED and 0 <= idx < len(self._parsed_results):
+            self._auto_processed_numbers.add(self._parsed_results[idx].get_full_number())
         if self._archive_handler is not None:
             self._archive_handler.on_archive_batch_ready([(idx, status)])
 
@@ -213,12 +219,15 @@ class AutoUIHandler:
 
     def _build_auto_summary_message(self, results: list[Any]) -> tuple[str, list[str]]:
         """委托 AutoFlowEngine 统计，Handler 负责 i18n 格式化。"""
-        stats = AutoFlowEngine.build_summary_stats(results)
+        available = self._available_auto_numbers(results)
+        stats = AutoFlowEngine.build_summary_stats(results, available_numbers=available)
 
         manual_all: list[str] = []
         for item in stats["manual_all"]:
             if item["reason"] == "not_found":
                 manual_all.append(f"{item['number']}  {_('auto_run_manual_row_not_found')}")
+            elif item["reason"] == "manual_download":
+                manual_all.append(f"{item['number']}  {_('auto_run_manual_row_manual_download')}")
             else:
                 manual_all.append(f"{item['number']}  {_('auto_run_manual_row_adopted')}")
 
@@ -234,6 +243,42 @@ class AutoUIHandler:
             + _("auto_run_summary_adopted").format(count=stats["adopted_count"])
         )
         return msg, manual_all
+
+    def _available_auto_numbers(self, results: list[Any]) -> set[str]:
+        """库内已有（file_index/标准库）∪ 本轮已归档的编号集合；用于待人工清单排除。"""
+        available = set(getattr(self, "_auto_processed_numbers", set()))
+        mgr = self._mgr
+        file_index = getattr(mgr, "file_index", None)
+        organizer = getattr(mgr, "_organize_handler", None)
+        for item in results:
+            number = item.get_full_number()
+            if number in available:
+                continue
+            try:
+                if file_index is not None:
+                    rows = file_index.find_by_standard(
+                        getattr(item, "logical_code", ""),
+                        getattr(item, "number", 0),
+                        getattr(item, "year", 0),
+                        getattr(item, "part", None),
+                    )
+                    if isinstance(rows, list) and any(
+                        isinstance(row, dict)
+                        and row.get("file_path")
+                        and os.path.exists(str(row["file_path"]))
+                        for row in rows
+                    ):
+                        available.add(number)
+                        continue
+            except Exception:  # noqa: BLE001 - 只读探测失败不阻断汇总展示
+                logger.info("AUTO-01 file_index lookup failed: %s", number)
+            try:
+                target = organizer.target_path(item) if organizer is not None else ""
+                if isinstance(target, str) and target and os.path.exists(target):
+                    available.add(number)
+            except Exception:  # noqa: BLE001 - 只读探测失败不阻断汇总展示
+                logger.info("AUTO-01 library target lookup failed: %s", number)
+        return available
 
     def _show_auto_summary_dialog(self, msg: str, manual_all: list[str]) -> None:
         """构建汇总弹窗：消息标签 + 待处理列表 + 导出按钮。"""

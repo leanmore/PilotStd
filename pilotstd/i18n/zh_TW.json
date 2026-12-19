@@ -946,6 +946,7 @@
   "download_toast_partial": "{success} 成功, {failed} 失敗",
   "auto_run_manual_label": "需自行處理的檔案:",
   "auto_run_manual_row_adopted": "(採標因版權原因，需自行查找下載)",
+  "auto_run_manual_row_manual_download": "(需手動下載：非GB標準，請自行取得)",
   "auto_run_manual_row_not_found": "(未查詢到)",
   "auto_run_manual_txt_header": "需自行處理的檔案:\n",
   "auto_run_summary_adopted": "採標(版權受限): {count}  個",

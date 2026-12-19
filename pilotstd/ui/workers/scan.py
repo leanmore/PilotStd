@@ -40,6 +40,7 @@ class ScanWorker(QThread):
         parsed_count = 0
         failed_count = 0
         _t_start = _time.monotonic()
+        self.unrecognized = []
         try:
             _last_log = _t_start
             _last_signal = _t_start
@@ -62,15 +63,22 @@ class ScanWorker(QThread):
                     _log_progress(logger, "扫描", cur, total, _t_start)  # i18n-allow: 进度日志标签
                     _last_log = now
 
+            def on_failed(failed_files: list[dict[str, str]]) -> None:
+                """扫描元数据回传：把 handler 已判定的不可识别路径交给结果页。"""
+                self.unrecognized = [
+                    str(item.get("path", "")) for item in failed_files if item.get("path")
+                ]
+
             parsed = self._mgr.scan_stream(
                 self._root_path,
                 on_progress=on_progress,
                 on_batch=on_batch,
+                on_failed=on_failed,
                 # 桌面单用户模式，user_id 固定 1；多用户桌面需从登录态取
                 context=NotificationContext(scope="system"),
             )
-            self.unrecognized = []
             parsed_count = len(parsed)
+            failed_count = len(self.unrecognized)
         except WorkerAborted:
             logger.info("[ScanWorker] 收到停止请求，已在中止点退出")
         except Exception as e:

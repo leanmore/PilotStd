@@ -59,6 +59,25 @@ class TestFileScanner(unittest.TestCase):
         self.assertEqual(len(result.files), 1)
         self.assertEqual(result.files[0].filename, "normal.pdf")
 
+    def test_second_scan_gets_fresh_batch_content_dedup_set(self):
+        """SCAN-01：清空工作区/连续扫描同一目录时，本批次摘要集合必须重置。"""
+        p = os.path.join(self.test_dir, "GB 2894-2025.pdf")
+        with open(p, "wb") as f:
+            f.write(b"SCAN01-unique-content")
+        first = self.scanner.scan([self.test_dir])
+        second = self.scanner.scan([self.test_dir])
+        self.assertEqual(len(first.files), 1)
+        self.assertEqual([f.filename for f in second.files], ["GB 2894-2025.pdf"])
+        self.assertEqual(self.scanner.dup_count, 0)
+
+    def test_same_scan_still_dedups_identical_content(self):
+        """同批次内两个同内容文件仍只保留第一个（不把本批去重一并删掉）。"""
+        for name in ("a.pdf", "b.pdf"):
+            with open(os.path.join(self.test_dir, name), "wb") as f:
+                f.write(b"same-content-in-one-batch")
+        result = self.scanner.scan([self.test_dir])
+        self.assertEqual(len(result.files), 1)
+
 
 class TestStandardParser(unittest.TestCase):
     def setUp(self):

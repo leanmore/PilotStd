@@ -884,3 +884,15 @@ UI 侧不再出现该 URL 字面量。
   既有 `tests/gui/test_query_four_kinds_ui.py` / `tests/gui/test_e2e_query_summary.py` /
   `tests/test_ui_core.py` 通过。GUI-02（完成弹窗占位符）与 GUI-03（导入下载后的归档状态）
   不在本修复范围，仍待汇总处理。
+
+## 2026-12-19 Stage B PR1（Win 流程类）
+
+- **UNREC-01**：`ui/workers/scan.py` 把 `ScanHandler` 的 `failed_files` 回传转换成
+  `worker.unrecognized` 路径列表与 `failed_count`，`on_scan_finished` 原样填入 UI 汇总/未识别列表。
+- **GUI-02**：`ui/core/handlers/_download.py::on_import_download` 三行 `.format(stats.*)`，不再把
+  带 `{}` 的三语模板与 `: 数字` 二次拼接；全类扫描 368 个含占位符模板仅此三处直接拼接。
+- **GUI-03**：`DownloadUIHandler` 注入 `parsed_results/clear_table/update_button_states`，导入下载返回
+  后调用 manager `adopt_import_download_results` 重建工作区并按“已下载”渲染，空结果也清掉旧行。
+- **AUTO-01**：`AutoUIHandler` 的汇总经 `available_numbers`（file_index/标准库现存 + 本轮
+  ARCHIVE_MOVED 编号）过滤；待人工清单支持 `manual_download` 原因的新三语文案。
+- 回归：`tests/gui/test_stageb_pr1_regressions.py`、`tests/gui/test_auto_flow_engine.py`。
