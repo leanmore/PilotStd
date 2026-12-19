@@ -1,10 +1,11 @@
 # Win 真机维度 — 待处理问题汇总（2026-12-19）
 
-> 范围：Win 真机核心子集 + GUI 主线（v0.275.10 补点 + v0.275.11 复验）。
-> **状态：本轮仅按用户授权修 GUI-01 并发布 v0.275.11；其余待处理项只登记、未修、未排期。**
-> Win 维度结论：v0.275.11 上 `查询→进入下载→下载→归档` 主线复验通过（GUI-01 关闭），
-> 但收藏无入口 ❌、GUI-02/03/04 等仍未收口，**整体不写 GUI 通过**；PR #241 仍 open、未合并；
-> v0.275.11 已 Release，未部署生产。详细审计见 `docs/audits/2026-12-18-win-real.md`。
+> 范围：Win 真机核心子集 + GUI 主线（v0.275.10 补点 + v0.275.11 复验）+ v0.275.12 ARCH-01 真机闭环。
+> **状态（2026-12-19 更新）：用户认可全量走查并合并 PR #241（`b01adde7`）；随后批准 ARCH-01
+> 只改 mover 消费端 → PR #243 合并 `f712e148` → Release v0.275.12 真机复验通过（ARCH-01 关闭）。
+> 其他待处理项仍只登记、未修、未排期；整体不写 GUI 通过；未部署生产。**
+> Win 维度结论：v0.275.12 正常下载→归档文件名与 `file_index` 正确；收藏无入口 ❌、
+> GUI-02/03/04 等仍未收口。详细审计见 `docs/audits/2026-12-18-win-real.md`。
 > 全量 UI 走查矩阵见 `docs/audits/2026-12-19-win-ui-full-walkthrough.md`。
 
 ## A. 新发现/待处理
@@ -21,7 +22,7 @@
 | **LANG-03** | 需修，翻译缺口 | 中文繁體界面下 `Aggregate Search` 与 `Online` 仍为英文。 | `gui-language-traditional.png`；审计页 LANG-03 |
 | **SET-01** | 观察，待确认 | English 设置窗口本次打开 bounds y=-176、高 971（屏幕 1080），顶部内容被裁切；用 UIA `Transform.Move` 移 y=0 后 8 页完整可见并可点击。是否产品布局问题待确认。 | `gui-language-icon-settings-observations.json`；审计页 SET-01 |
 | **SCAN-01** | 需修，新暴露 | v0.275.11 清空工作区后重扫，旧批次内容仍命中 `内容重复(本批次)`：同目录只识别新增 1 个，同内容新目录 0/0；换内容不同的新副本才恢复 3/3。 | `gui-027511-scan-duplicate-excerpt.out`、`gui-027511-rescan-duplicate-one.png`、`gui-027511-rescan-duplicate-zero.png`；审计页 SCAN-01 |
-| **ARCH-01** | 需修，新暴露 | v0.275.11 正常 查询→下载→归档：下载件正确（48,295,473 字节 PDF、hash d605…7746b9），但归档为 `标准库\GB 国家标准\安全色和安全标志`——无标准号前缀、无 `.pdf`；file_index 同为此无扩展名路径。 | `gui-027511-core-state.json`、`gui-027511-archive-complete-dialog.png`、`gui-027511-flow-excerpt.out`；审计页 ARCH-01 |
+| **ARCH-01** | ✅ 已修并真机关闭（v0.275.12） | v0.275.11 曾归档为无前缀/无扩展名 `安全色和安全标志`；根因 router 写裸决策名、mover 误当完整文件名。PR #243 只改 mover 消费端：以 parsed.ext 结尾（忽略大小写）当完整文件名，否则作为 std_name 重建规范名；三条测试先红后绿。v0.275.12 真机扫描→查询→进入下载→下载 1/1→归档 1，得到 `GB 2894-2025 安全色和安全标志.pdf` 且 `file_index.file_path` 同路径。 | `docs/audits/2026-12-19-win-arch01-fix.md`、`docs/audits/evidence/2026-12-19-win-arch01/real-verification.json`；旧审计页 ARCH-01 |
 | **ARCH-01-DATA** | 存量，一次性修复待做（另记，未执行） | 只读盘点 4 个已知真实跑测库：`C:\Temp\PilotStd-win-gui-20261219\标准库\GB 国家标准\安全色和安全标志` 缺前缀与扩展名（48,295,473 字节、SHA-256 d605…7746b9 与下载件一致）；对应旧库 `file_index.id=1` 同指该错名，精确路径引用仅此 1 行；其他 3 个库无同类文件。 | `docs/audits/evidence/2026-12-19-win-arch01/inventory-readonly.json` |
 | **UNREC-01** | 断，需修，新暴露 | 扫描允许扩展名但不可解析的 2 个文件：日志 `解析失败 no_match`、`扫描完成 0/2 识别成功`，UI 却报“扫描完成 0 个文件、0 无法识别”；工具→未识别文件处理显示“没有需要处理的未识别文件”。未识别文件丢失，收集入口不可用。 | `docs/audits/evidence/2026-12-19-win-full-ui/14-unrecognized-scan-zero.png`、`15-unrecognized-dialog-none.png`、`new-findings-log-excerpt.out`；走查页 UNREC-01 |
 | **AUTO-01** | 观察，需确认，新暴露 | 一键处理汇总称“采标(版权受限) 1 / 需自行处理 GB/T 1.1-2020”，但同次日志 `organize_moved=2`、主表与库中已有 GBT 1.1、`file_index=2`；汇总与实际归档矛盾。 | `22-auto-summary.png`、`23-auto-after.png`、`new-findings-log-excerpt.out`；走查页 AUTO-01 |
@@ -82,6 +83,7 @@
 
 ## D. 当前处置
 
-- 本轮仅按用户授权修 GUI-01；PR #242 已合并并发布 v0.275.11；
+- 2026-12-19 已先后按授权修 GUI-01（PR #242/v0.275.11）与 ARCH-01（PR #243/v0.275.12）；
+  ARCH-01-DATA 存量一次性修复另记、未执行；
 - 其余新暴露问题只登记，不修复；公告关系先冻结、不改代码、不排期；
-- 待用户审核 PR #241 并决定上述各项优先级/公告 5 个待定项后再逐项分析、处理。
+- 待用户决定上述各项优先级/公告 5 个待定项后再逐项分析、处理。
