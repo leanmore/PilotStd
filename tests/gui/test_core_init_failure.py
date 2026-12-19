@@ -148,6 +148,7 @@ def test_init_manager_partial_builder_failure_keeps_gui_capable(monkeypatch) -> 
     assert window.toolbar_enabled is True
     assert window.core_init_called is True
     assert window.retry_drain_called is True
+    assert not hasattr(window, "_start_announcement_auto"), "替身无公告钩子也必须安全跳过"
     assert window.tray_wired is True
     assert window._mgr._disabled_event_builders, "禁用清单应保留给诊断/自检"
     assert _FakeQMessageBox.calls == [], "单事件失败不应弹核心未初始化窗"

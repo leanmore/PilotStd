@@ -79,7 +79,8 @@ def _init_manager_components(self) -> None:
     self._core_ready = True
     # B0.6：manager 就绪后启动 Win retry drain（在线才消费失败队列）并在在线时继续离线排队下载
     self._start_retry_drain()
-    self._start_announcement_auto()
+    if hasattr(self, "_start_announcement_auto"):
+        self._start_announcement_auto()
     # 启动自检（仅在类型脚本__=1时执行）
     from ...core._self_check import run_self_check
 
