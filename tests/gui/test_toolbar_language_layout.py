@@ -43,9 +43,13 @@ def test_english_default_width_and_live_three_language_switch(window, qtbot):
     window.resize(1252, 789)
     window.show()
     qtbot.waitUntil(window.isVisible, timeout=3000)
+    # CI 虚拟屏只有1024宽，首次 show 会被 OS clamp；show 后把最小宽/尺寸钉到验收口径1252。
+    window.setMinimumWidth(1252)
+    window.resize(1252, 789)
     # 等 toolbar 先完成真实 geometry 布局再重译；CI 慢机 show 后立刻重排会按尚未展开的宽度算溢出。
     qtbot.waitUntil(
-        lambda: window.toolbar.isVisible() and window.toolbar.width() >= window.width() - 2, timeout=5000
+        lambda: window.width() >= 1252 and window.toolbar.isVisible() and window.toolbar.width() >= 1250,
+        timeout=5000,
     )
     _assert_all_visible(qtbot, window, "en", "Aggregate Search")
     _assert_all_visible(qtbot, window, "zh_CN", "聚合搜索")
