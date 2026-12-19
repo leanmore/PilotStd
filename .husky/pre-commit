@@ -10,6 +10,9 @@
 #             本仓库以直推 main 为主，CI 里 base..HEAD 恒为空，该门禁只会假绿
 bash scripts/check_all.sh --fast --guards --local || exit 1
 
+# G-064 全仓意图注释门禁（阻断级；存量按 file+代码指纹基线，只减不增）
+python scripts/check_g_064_intent_comments.py || exit 1
+
 # ── 死配置收编（2026-10-17 入口收口；体检 A-1，docs/debt/05-audit-2026-10-17.md）──
 # 以下三项原先**只**写在 .pre-commit-config.yaml 里。因 git config core.hooksPath
 # 指向 .husky，那份配置的 31 个 hook **从未执行过**（钩子从不调用 `pre-commit run`），

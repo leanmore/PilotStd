@@ -1,5 +1,6 @@
 # PilotStd 治理文档中心
 
+> **2026-12-19（注释治理阶段 B + G-064）**：4,273 候选全量 triage **A=428/B=1,236/C=2,609**；428 A 已按 A1a #252、B1 #253、B2 #254、B3 #255、B4 #256 分批只补 why，独立抽检打回项全部重写复核。新增 **G-064 分支意图注释门禁（阻断级）**：全仓 Python+Web AST 扫描，why/`无需注释:理由`/file+代码指纹基线（C+不写B，3,339唯一key，带理由、只减不增）；实跑 4,288候选（原盘点4,273+门禁自身15）**0违规**。G-012 3%仅底线，不调高、不作质量考核。四发现只登台账不修：**OBS-04** 迁移锁无心跳可误删长迁移锁；**OBS-05** 明文备份删除失败仍报 removed+migrated=True；**OBS-06** retry_drain:174 与 docstring 矛盾；**OBS-07** 前端改密<4 vs 后端≥8+字母数字。详见 `docs/audits/2026-12-19-comment-governance-stageb.md`、`ISSUE_LEDGER.md`、`gates.md` G-064。
 > **2026-12-19（v0.275.15 阶段 C 收口）**：v0.275.13 阶段 C 初次 24/25，唯一 ❌ 为 B1d/SET-01
 > 主窗口 restore clamp。最小修 PR #249→v0.275.14（frameGeometry/边距+show后QTimer+min）真机
 > 仍因 Win32 DWM 隐藏边右/下多1–2物理px；PR #250→**v0.275.15** 加2逻辑px安全余量。最终真机注入

@@ -745,6 +745,9 @@ jobs:
           rm -rf node_modules/.vite
           pnpm install --frozen-lockfile --ignore-scripts
 
+      - name: G-064 — 分支意图注释门禁（全仓，阻断级）
+        run: python scripts/check_g_064_intent_comments.py
+
       - name: Type check
         run: |
           cd web

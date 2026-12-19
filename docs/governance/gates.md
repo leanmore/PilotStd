@@ -59,6 +59,7 @@
 | G-060 | 能力矩阵文档同步 | `docs/reference/adapter-capabilities.md` 必须与 `config/site_capabilities.yaml` **逐字节一致**（由生成器产出，禁止手改；24 行矩阵 + 统计口径 + 备注表；v0.272.0 起统计口径含 `book_version` 与 `measurement_a/b` 说明） | 文档缺失或内容漂移（`gen_adapter_capability_doc.py --check` exit 1）；能力书缺失/无法解析 exit 2 | `scripts/gen_adapter_capability_doc.py --check`（`check_all.sh --fast` + CI `repo-compliance`） | ✅ 已部署（2026-12-04，v0.266.0；2026-12-07 v0.272.0 同步版本号/a-b 口径；受控测试 `tests/test_check_adapter_capability_doc.py`） |
 | G-061 | Win UI i18n 文案门禁 | `pilotstd/ui/**/*.py` 字符串字面量**不得残留未翻译的中文 UI 文案**（UI 可见文案须走 `_()/tr()` 三语键）：排除 docstring/属性 docstring、`logger.*` 等日志调用实参、`# i18n-allow` 行、被 `_()/tr()/t()/gettext()` 包裹的字符串；整文件豁免仅 4 个**非 UI** 模块（`_self_check.py` 开发自检 / `table_constants.py` 数据键 / `themes.py` QSS / `download_flow_engine.py` 阶段 2 纯逻辑，理由见 `scripts/win_ui_i18n_baseline.json`）。UI 文案三语必须同步（zh_CN/zh_TW/en 键集一致） | 任一未翻译 UI 中文文案（`check_win_ui_i18n_literals.py` exit 1）；扫描根缺失/基线不可解析/待扫文件语法错误 exit 2 | `scripts/check_win_ui_i18n_literals.py`（`check_all.sh --fast` + CI `repo-compliance`） | ✅ 已部署（2026-12-05，v0.268.0 P1-C 收口；真实仓库 0 违规；受控测试 `tests/test_check_win_ui_i18n_literals.py` 17 例） |
 | G-062 | 门禁只读源码硬规则 | **门禁脚本不得在运行期 import 被测业务代码**：`scripts/check_*.py`（含 `scripts/ops/check_*.py`）出现模块级/函数级 `import pilotstd…`/`from pilotstd…`/`import docker…`/`from docker…` 即违规；`importlib.import_module` / `__import__` / `runpy.run_*` / `exec` / `eval` 间接加载业务代码亦违规（仅「明显常量且非业务路径」放行）。门禁一律 AST/文本解析（标准库/工具库 import 不受限） | 任一违规（exit 1）；扫描根缺 `scripts/`/门禁脚本语法错误（exit 2） | `scripts/check_gate_ast_only.py`（`check_all.sh --fast` + CI `repo-compliance`） | ✅ 已部署（2026-12-05，v0.270.0；真实仓库 **57** 个门禁脚本 0 违规；受控测试 `tests/test_check_gate_ast_only.py` 18 例 + 5 门禁改造等价性 `tests/test_gate_ast_refactors.py` 14 例） |
+| G-064 | 分支意图注释门禁 | Python AST + TypeScript Compiler AST 全仓（非 diff，生产 `pilotstd/`、`docker/`、`scripts/` 与 `web/src/`）识别 guard/fallback_except/keyword_comment/config_switch/magic_constant/magic_threshold；候选须紧邻 why 注释、`# 无需注释: <理由>`，或命中 `scripts/intent_comment_baseline.json`（仅 C/决定不写 B，file+代码指纹非行号、每条带理由）。基线**只减不增**：新增须 PR 理由+评审，并设 `INTENT_BASELINE_APPROVED=1` 且新条目带 review。G-012 的 3% 密度仅防裸代码，不作质量/注释率指标，不调高 | 任一候选无 why/豁免/基线（exit 1）；基线格式/重复/无理由或相对 base-ref 增长（exit 1）；扫描器/Node+TypeScript 不可用或语法错误（exit 2） | `scripts/check_g_064_intent_comments.py` + `scripts/_intent_comments_web.cjs`（CI `test-frontend` + `.husky/pre-commit`；受控测试 `tests/test_check_g_064_intent_comments.py`） | ✅ 已部署（2026-12-19；全仓 4,288 候选 0 违规（盘点原4,273+门禁脚本自身15）；基线 3,339 唯一指纹，覆盖 C 2,609 + 不写 B 1,236 因同文件同代码指纹折叠；阻断级） |
 
 > G-051 在 CI 的 `repo-compliance` 作业中执行：`python scripts/audit_api_matrix.py --check`（写端点缺显式 admin 或前端死调用即失败）。
 | repo-compliance | 入仓合规检查 | 五条入仓标准；另含文本编码门禁：所有 git 跟踪文件不得以 UTF-8 BOM（EF BB BF）开头，PR 标题/正文与 commit message 不得含连续 3 个以上半角问号或 U+FFFD；编码检查在“无新增文件”早退之前执行（`scripts/check_text_encoding.py`，只读 git/事件，不 import 业务代码） | 违规 | `.github/scripts/check-repo-compliance.sh`、`scripts/check_text_encoding.py` | ✅ 已部署（2026-12-18 编码门禁） |
@@ -865,8 +866,18 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 ## 版本历史
 
+### G-064：分支意图注释门禁（全仓，阻断级）
+
+- **目标不是注释率**：每个 non-obvious 分支说明“为何走到/正常为何不走/后果代价”。G-012 的 3% 密度保留防裸代码，不作质量判据、不调高、不做注释率考核。
+- **候选口径**：复用阶段 A 盘点扫描器（Python AST + TypeScript Compiler AST）；全仓不为 diff，含未改旧行。guard / fallback_except（不含直接 re-raise）/ 注释关键词分支 / 配置开关 / 命名数字常量 / 内联数字阈值。
+- **通过条件**：紧邻有 why 线索注释，或显式 `# 无需注释: <理由>`（理由不能空），或基线记录 file+代码指纹（不按行号）中 decision=C/决定不写 B 且 reason 非空。新代码无基线默认失败。
+- **基线只减不增**：`scripts/intent_comment_baseline.json` 来自阶段 B 全量 triage（C 2,609 + B 1,236；同文件重复代码同指纹折叠为3,339唯一key）。相对 base-ref 新增 key 默认 exit1；维护者在 PR 明文理由、完成评审后设 `INTENT_BASELINE_APPROVED=1` 且新条目带 `review` 才允许。行内豁免同样在 PR diff 中评审，不允许空理由。
+- **接入**：CI `test-frontend`（已 pnpm install，Node+TypeScript 可用）与 `.husky/pre-commit`，任一失败阻断。默认全仓结果：candidates**4,288**（原盘点4,273+门禁脚本自身15）、comment_why**1,221**、inline_exempt**0**、baseline**3,067**、violations**0**（基线未用的已写 why 项走注释通过）。新增无 why 守卫反证 exit1；受控测试 6 passed。
+- **局限**：machine gate 只能检“有无 why 线索/是否评审豁免”，质量由独立抽检与 PR 评审；现有 608 条已有 why 线索不推倒重写，缺句补句。首次全量见 `docs/audits/2026-12-19-comment-governance-stageb.md`。
+
 | 版本 | 日期 | 变更说明 |
 |------|------|---------|
+| v2.85 | 2026-12-19 | **新增 G-064 分支意图注释门禁（全仓阻断级）**：Python AST + TS Compiler AST 全仓 4,288 候选（原盘点4,273+门禁自身15）；why 紧邻/行内无需理由基线 file+代码指纹只减不增；CI test-frontend + precommit；coding-standards/PR模板同步；四发现只登台账不改逻辑；全仓0违规。 |
 | v2.84 | 2026-12-18 | **repo-compliance 新增文本编码门禁**：git 跟踪文件 UTF-8 BOM（EF BB BF）→ FAIL；PR 标题/正文及 commit message 连续 3 个以上半角问号或 U+FFFD → FAIL；`scripts/check_text_encoding.py` 只读 git 索引/事件 JSON，无新增文件也执行；反例测试 `tests/test_text_encoding_gate.py`（含三连问号 PR 标题必须红）；清理 17 个历史 BOM 跟踪文件。 |
 | v2.83 | 2026-12-16 | **retire AST 白名单跟进（0.275.5）**：归档对账的过期孤儿清理拆到 `_cleanup_expired_orphans`，白名单函数名同步；门禁仍拦截未登记删除。 |
 | v2.82 | 2026-12-15 | **发版后文档合并不得重建镜像（0.274.22）**：`docker`/`exe` job 的 `if` 增加 `needs.version.outputs.bumped == 'true'`；docs-only 合并时 version job 判 `bumped=false`，两构建 job skipped，同版本 tag/镜像 digest 不被覆盖。`tests/test_ci_workflow_contract.py` 增加两条契约回归。 |

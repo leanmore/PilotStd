@@ -1201,3 +1201,13 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 
 - v0.274.17（docs 守卫红）、v0.274.18（G-013 红）均无效，禁止部署。
 - v0.274.19 只含版本号，最小化通过面；G-013/GUI 分片另 PR。
+
+## 注释治理阶段 B（2026-12-19）：全量 triage / 428 A / G-064 门禁
+
+- 基准 `origin/main @ 858d897f`。4,273 候选逐条 triage：**A=428 / B=1,236 / C=2,609**（4 子智能体按模块并行，执行岗复核 B 边界升 A 272 条）。只写 A：A1a #252（53 A/15文件，先红后绿并两轮抽检）；B1 #253（60A/26文件）、B2 #254（89A/48文件）、B3 #255（96A/52文件）、B4 #256（130A/68文件）。每批独立抽检 18 条；首轮泛泛+编造分别 22.2%/16.7%/11.1%/16.7%/5.56%，must-rewrite 全部重写并复核属实（无 A 改判）。Python AST before==after，Web 仅 `//`；不写 B/C，保留 triage 理由；四发现以下仅登记不改逻辑。
+- 已上线 **G-064 分支意图注释门禁（阻断级）**：`scripts/check_g_064_intent_comments.py` + `_intent_comments_web.cjs`（Python AST + TS AST，全仓非diff）；why/`无需注释:<理由>`/基线三选一。基线 `scripts/intent_comment_baseline.json` 来自 C 2,609 + 不写 B 1,236（file+代码指纹不按行号，同文件重复代码折叠为3,339唯一key，每条带理由）；只减不增，新增须PR理由+评审并设 `INTENT_BASELINE_APPROVED=1` 且带 review。实跑 4,288候选 0违规（原盘点4,273+门禁脚本自身15；comment_why1,221/baseline3,067）；新增无注释守卫反例 exit1、加why exit0。接入 CI `test-frontend` + `.husky/pre-commit`；coding-standards/PR模板/gates同步。G-012 3%仅底线，不调高、不作质量考核。
+- **OBS-04（登记，不修）迁移锁无心跳**：`pilotstd/core/db/database.py:58-80` 锁文件写 PID 即关闭，无 utime/心跳；`STALE_LOCK_SECONDS=30` 与等待 timeout 同值，>30s 长迁移锁可被后来者当陈旧锁删除接管（v57 分批回填可能超30s）。并发迁移互斥有误接管风险，根治需心跳；本批只在 A1a 注释如实披露，不改逻辑。
+- **OBS-05（登记，不修）明文备份删除失败仍报 removed/migrated=True**：`pilotstd/core/config/migrate.py:85-97`，加密备份失败后 `os.remove` 再失败只 warning，report 文案称 removed、`migrated=True`；磁盘可能残留明文凭据副本。本批只写注释点出残留，不改逻辑。
+- **OBS-06（登记，不修）retry_drain 条件与 docstring 矛盾（CG-3012）**：`pilotstd/ui/runtime/retry_drain.py:174` `snapshot is not None and not is_online` 是“拿得到快照且明确离线才跳过”，快照 None 仍消费失败队列，与同文件152-153 “未知=不消费”相反；原因待作者确认。本批 B3 只写注释标待确认，不擅改条件。
+- **OBS-07（登记，不修）前后端口令阈值不一致（CG-4267）**：`web/src/views/settings/SettingsTabUsers.vue:102` 改密只校验 `<4`，后端 `docker/users.py:23,162-169` 要 `≥8` 且字母+数字；前端只是宽松预检、真正拒绝在后端，可能误导用户。本批只注释说明，不改逻辑。
+
