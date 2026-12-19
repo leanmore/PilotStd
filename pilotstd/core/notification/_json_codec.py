@@ -57,6 +57,9 @@ def dumps(value: Any) -> str:
         return _EMPTY_SLOT
     try:
         return json.dumps(value, ensure_ascii=False)
+    # 经这里的值有 task_context、actions/attachments、channel_message_ids 等，一个坏对象只让它自己的字段落成空槽，
+    # 通知仍能落库发送。
+    # 代价是该字段整块丢失（如按钮/附件消失），warning 只有 type(value).__name__，要按写入方定位不可序列化对象。
     except (TypeError, ValueError):
         # i18n-allow: 开发者日志（与 _manager_ops / 渠道层的既有告警同口径，不进 i18n）
         logger.warning("通知字段 JSON 序列化失败，已置空: %s", type(value).__name__)
@@ -82,6 +85,8 @@ def loads_dict(raw: Any) -> dict[str, Any]:
         return {}
     try:
         parsed = json.loads(raw)
+    # 落库的 task_context 等 JSON 字典文本损坏时这里吞掉解析错误回退 {}，通知仍能从日志回读/补发。
+    # 代价是该条缺任务上下文（任务视角信息退化），warning 不带记录 id 和原文，只能按发生时间追查写入源。
     except (json.JSONDecodeError, TypeError, ValueError):
         logger.warning("通知字段 JSON 反序列化失败，已回退空字典")  # i18n-allow: 开发者日志（同上）
         return {}
@@ -114,6 +119,8 @@ def loads_list(raw: Any) -> list[dict[str, Any]]:
         return []
     try:
         parsed = json.loads(raw)
+    # actions/attachments 在通知日志回读和静默补发时经这里；文本损坏回退空列表并告警，通知其余字段照常展示。
+    # 代价是按钮整排或附件整段消失，用户看到的已不是发送时那条通知；warning 不带记录 id，需按时间追查写入源。
     except (json.JSONDecodeError, TypeError, ValueError):
         logger.warning("通知字段 JSON 反序列化失败，已回退空列表")  # i18n-allow: 开发者日志（与 loads_dict 同口径）
         return []

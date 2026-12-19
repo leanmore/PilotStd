@@ -194,6 +194,9 @@ def _count_columns(counts: Optional[dict[str, Any]]) -> tuple[Optional[int], ...
         raw = counts.get(key)
         try:
             values.append(None if raw is None else max(0, int(raw)))
+        # 调用方回报的计数可能是 None、空串或乱码文本，转 int 失败时写 NULL 表示“未知”，不能伪造成 0，
+        # 否则下游会把未上报当成真实为零。
+        # 这和缺项保持 NULL 是同一口径，统计端要能区分未知与真实 0。
         except (TypeError, ValueError):
             values.append(None)
     return tuple(values)

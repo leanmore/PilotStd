@@ -60,6 +60,8 @@ def update_log_fields(
             logger.warning("notification log update affected 0 rows (id=%s)", log_id)
             return False
         return True
+    # 回填写的是已投递通知的结果/原因码，不是发送本身；UPDATE 失败只告警返回 False，绝不重发或回滚消息。
+    # 调用方若忽略返回值，这行会停在占位状态（delivery_status 非 sent），事后统计少计送达，只剩 warning 可查。
     except Exception as e:
         # ASCII 开发者日志（G-047 只管用户可见文案走 i18n）
         logger.warning("notification log update failed (id=%s): %s", log_id, e)

@@ -510,5 +510,8 @@ class NotificationAggregator:
             from pilotstd.core.config.manager import ConfigManager
 
             return cast(bool, ConfigManager().get("notification.auto_pause", True))
+        # 读配置失败按 True（启用自动暂停）处理：继续走聚合器的分组与“30 秒 3 条警告/错误暂停 5 分钟”的防打扰路径；
+        # 若误按 False 会绕过聚合直接弹托盘，失去防刷屏。
+        # 代价是配置读故障期间没有日志，只能从行为推断。
         except Exception:
             return True

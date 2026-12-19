@@ -37,6 +37,8 @@ class LogBackedReplayGuard:
 
     def admit(self, channel: str, event_id: str, now: float | None = None) -> bool:
         """返回 True 表示首次到达；False 表示窗口内已处理过（应幂等忽略）。"""
+        # channel/event_id 缺失时无法逐事件区分：空键会让不同缺键事件共用同一幂等占位键、碰撞成“已处理”而误判重放。
+        # 因此保守按“已处理过”返回 False，调用方不执行动作也不登记；宁可拒绝一次也不冒误执行风险。
         if not channel or not event_id:
             return False
         current = time.time() if now is None else now

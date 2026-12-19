@@ -10,6 +10,9 @@ from passlib.context import CryptContext  # type: ignore[import-untyped]
 _pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # 2参数（与容器/脚本保持一致）
+# 这个迭代数用于校验 Docker 端 PBKDF2 哈希；应用层新建/改密已走 bcrypt，但容器首次初始化仍会写 PBKDF2。
+# 改值或算法必须同步生成端与校验端，否则存量/初始化哈希会验不过，所以必须与容器/脚本端同值。
+# 为何取 10 万次、是否要两端同批升级待作者确认。
 PBKDF2_ITERATIONS = 100_000
 PBKDF2_ALGORITHM = "sha256"
 

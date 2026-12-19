@@ -202,6 +202,9 @@ class NotificationManager:
         if isinstance(value, str):
             try:
                 value = json.loads(value)
+            # preference_value 不是合法 JSON 时没有值可解析，这里退化为旧式纯字符串口径：'false'/'0'/空为关、
+            # 其余非空当开，和读库失败默认开一样偏保守，避免坏值静默关掉用户通知。
+            # 是否真有旧版非 JSON 字符串数据待作者确认；'disabled' 之类脏串也会被判为开。
             except (json.JSONDecodeError, TypeError):
                 return value.strip().lower() not in ("false", "0", "")
         if isinstance(value, bool):

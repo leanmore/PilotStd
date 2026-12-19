@@ -101,6 +101,10 @@ class FeishuChannel(NotificationChannel):
                 timeout=10,
             )
             data = json.loads(resp.content.decode("utf-8"))
+        # 渠道发送以 bool+last_error 报错而不向上抛：取 tenant_access_token 的网络/解析异常只写 last_error 并返回空串，
+        # 应用消息按失败结束。
+        # 调用方见空 token 直接判失败且不重试；此处不打 warning，原因只能从最终通知日志的 error_msg
+        # 查（是否该重试待作者确认）。
         except Exception as e:
             self.last_error = str(e)
             return ""

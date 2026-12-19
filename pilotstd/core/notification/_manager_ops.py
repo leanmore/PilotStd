@@ -137,6 +137,9 @@ class NotificationOps:
                 ),
             )
             return int(getattr(cur, "lastrowid", 0) or 0) or None
+        # 两阶段发送靠这里的 INSERT 拿 log_id；写日志失败只告警返回 None，发送仍照常进行（旁路记账不能阻断真正的投递）。
+        # 代价是站内历史缺这一行，带动作的消息也拿不到按钮 token；发送后还会再试写一次日志，再失败就只能靠 warning
+        # 排查。
         except Exception as e:
             logger.warning("通知日志写入失败: %s", e)
             return None

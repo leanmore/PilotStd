@@ -248,6 +248,8 @@ class ReplayGuard:
 
     def admit(self, event_id: str, now: float | None = None) -> bool:
         """返回 True 表示首次到达（可执行动作）；False 表示窗口内已处理过。"""
+        # 空 event_id 无法在 _seen 里登记，也无法与后续重放比对；放行等于每次无 id 的请求都被当首次执行。
+        # 保守返回 False，调用方按“窗口内已处理过”处理，不执行动作。
         if not event_id:
             return False
         current = time.time() if now is None else now

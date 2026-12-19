@@ -181,6 +181,9 @@ class FileIndexRepository:
 
             try:
                 deleted = self.validate_paths()
+            # 启动校验跑在 daemon 线程里，异常外抛只会让线程静默死掉、依赖 _validation_complete 的调用方一直等不到；
+            # 这里兜住并补置完成信号。
+            # 代价是本次启动不清理任何失效索引（deleted=0），沿用旧记录直到下次启动再校验，warning 里带堆栈。
             except Exception as e:
                 logger.warning("file_index startup validation failed: %s", e, exc_info=True)
                 deleted = 0
@@ -218,6 +221,9 @@ class FileIndexRepository:
             return 0
         try:
             rows = self._db.fetchall(f"SELECT id, file_path FROM {FILE_INDEX_TABLE}")
+        # 查询 file_index 失败时没有行可用于校验，本轮直接放弃清理并把 _validation_complete 置位，
+        # 避免启动流程卡在等待完成信号。
+        # 返回 0 不是“表为空”，索引原样保留，warning 带堆栈，等下次启动再校验。
         except Exception as e:
             logger.warning("validate_paths query failed: %s", e, exc_info=True)
             self._validation_complete.set()

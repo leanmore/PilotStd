@@ -183,6 +183,8 @@ def _retry(db: Any, log_id: int, channel: str, creds: dict[str, Any]) -> bool:
     spec = spec_for(channel)
     ch_cfg = dict(creds or {})
     enabled = ch_cfg.get("enabled", True)
+    # 凭证里的 enabled 可能是字符串 'false'/'0'/''，不归一直接做真值判断会把已停用渠道当开启；重投前必须和首投同样处理。
+    # 缺省 True 与 build_channels 一致，保证手动重投不能绕过用户的关闭开关。
     if isinstance(enabled, str):
         enabled = enabled.lower() not in ("false", "0", "")
     args = tuple(str(ch_cfg.get(f) or "").strip() for f in spec.ctor)
@@ -196,6 +198,8 @@ def _retry(db: Any, log_id: int, channel: str, creds: dict[str, Any]) -> bool:
         return False
     try:
         ch = channel_class(spec)(*args)
+    # 重投按当前凭证重建渠道，构造失败只告警并返回 False，让回调端点按拒绝返回而不是 500；本次不会发送。
+    # 代价是用户点击重试只得到失败，具体异常仅在 warning，不能从返回值看出来。
     except Exception as e:
         logger.warning("notification retry: channel %s build failed: %s", channel, e)
         return False
@@ -282,6 +286,9 @@ def handle_callback(
     else:
         try:
             payload = json.loads(body.decode("utf-8") or "{}")
+        # 非企微回调要先解 JSON 才能取载荷、定位密钥并验签；解不开或不是 dict 就没有可验的载荷。
+        # 这里统一按验签失败的 401 bad_signature 拒绝（对外不细分原因），不会进入幂等/授权，和模块“验签失败一律
+        # 401”的口径一致。
         except Exception:
             return _fail(STATUS_UNAUTHORIZED, "notification.callback.bad_signature")
         if not isinstance(payload, dict):

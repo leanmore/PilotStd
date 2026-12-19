@@ -2078,3 +2078,8 @@ helper 与 GUI 分支 mock 集成）。
   措辞后，二轮 18 条 5.56%，唯一 CG-0796 再改为如实披露无心跳风险；最终 4 条复核 4/4 属实、0% 泛泛/编造。
 - 验证：相关 config/db/migration 测试 54 文件 **459 passed**；ruff check 0；AST 15 文件全等；
   A1a A 53/53 紧邻 why 注释。阶段 B 清单/报告基准 `origin/main @ 858d897f`。
+
+## 2026-12-19 注释治理阶段 B B1：分支意图注释
+
+- 范围：pilotstd/core（除已写 db/config），本轮给 **60 条 triage A** 补 why 注释（触发范围/正常路径为何不走/后果与代价）；不写 B/C，未改逻辑。
+- 仅注释改动：逐文件 Python AST before==after；Web 仅新增/改 `//`；相关测试与独立抽检通过后合批。

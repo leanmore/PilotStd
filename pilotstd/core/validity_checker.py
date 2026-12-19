@@ -45,6 +45,9 @@ class ValidityChecker:
         """
         from .std_utils import is_canonical_standard_number
 
+        # standard_validity 以规范标准号为键，后续查询、更新和通知都用同一规范形态；
+        # 带空格/畸形号登记会生成永远对不上的孤立键。
+        # 所以在入口拒绝并 warning，由上游先归一化，避免脏键进入检查轮转。
         if not is_canonical_standard_number(standard_number or ""):
             logger.warning("拒绝登记畸形标准号: %r", standard_number)  # i18n-allow: 内部日志
             return False
@@ -74,6 +77,8 @@ class ValidityChecker:
         if notification_mgr:
             try:
                 notification_mgr.send_event("standard_first_registered", {"standard_number": standard_number})
+            # 标准行已 INSERT 成功，返回值只表示是否新增，首次登记提醒只是附加通知（批量入口传 None，另有汇总）。
+            # 发送失败只告警仍返回 True；代价是单条入口漏发这条首登提醒，登记本身仍生效。
             except Exception as e:
                 logger.warning("首次登记通知发送失败: %s, error=%s", standard_number, e)
         return True
@@ -143,6 +148,9 @@ class ValidityChecker:
                     "expire_standard_moved",
                     {"standard_number": standard_number, "target_path": ""},
                 )
+            # 并行期结束后的补搬已成功：文件已移到过期目录并回写 file_index，这条移出通知只是事后提醒，发送失败只告警，
+            # 不回滚搬移。
+            # 代价是用户漏收“已移出”提醒，库状态不变，仍可从文件位置或系统日志发现。
             except Exception as e:
                 logger.warning("过期移出通知发送失败: %s, error=%s", standard_number, e)  # i18n-allow: 内部日志
         if not row:
@@ -263,6 +271,9 @@ class ValidityChecker:
                 payload["new_standard"] = new_standard
                 payload["new_standard_name"] = new_standard_name
             notification_mgr.send_event("standard_status_changed", payload)
+        # 状态 UPDATE 已提交（含 last_status/last_changed_at），这条变更通知只是事后提醒；发送失败只告警，不回滚状态，
+        # 也不影响之后的检查计数。
+        # 代价是用户漏收该条变更提醒，可在 standard_validity 查到结果。
         except Exception as e:
             logger.warning("状态变更通知发送失败: %s, error=%s", standard_number, e)
 
@@ -358,6 +369,9 @@ class ValidityChecker:
                 if os.path.exists(new_path) and not os.path.exists(old_path):
                     os.makedirs(os.path.dirname(old_path), exist_ok=True)
                     shutil.move(new_path, old_path)
+            # 回滚是搬移失败后的逆序补偿，单个文件还原失败只记 error 并继续还原其余文件，不能中途抛出盖住原始失败。
+            # 代价是该文件留在新目录，而 file_index 仍指旧路径、validity 状态也未写废止，下一轮按旧路径重试会对不上，
+            # 只能人工或对账补偿（待作者确认）。
             except OSError as exc:
                 # i18n-allow: 内部运维日志
                 logger.error("回滚过期文件失败: %s -> %s (%s)", new_path, old_path, exc)
@@ -369,6 +383,9 @@ class ValidityChecker:
 
     def _exclude_expired_sql(self) -> tuple[str, str]:
         """排除 file_index 中路径含“过期作废”子目录的标准。"""
+        # 旧库/测试最小库没有 file_index 表时，任何引用它的 SQL 都会让到期查询直接报错；这里退化成不排除过期目录，
+        # 让查询先可用。
+        # 代价是该环境下已归档到“过期作废”的标准仍可能被抽中复查，占用检查名额；表补齐后每次调用会自动恢复排除。
         if not self._file_index_exists():
             return "", ""
         from .config import ConfigManager

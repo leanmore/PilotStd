@@ -98,6 +98,8 @@ class CredentialHelper:
                 if include_env:
                     merged.update(self._env_overrides(ch_name))
                 result[ch_name] = merged
+            # 一行解密或归一失败只跳过该渠道，其他渠道凭证仍要能读出来；warning 只记渠道名、没带异常与堆栈。
+            # 若该渠道没有环境变量覆盖，它不会出现在结果里，调用方会按未配置处理，不报错也不发送。
             except Exception:
                 logger.warning("解密渠道 %s 凭证失败，跳过", ch_name)
         if include_env:
@@ -149,6 +151,9 @@ class CredentialHelper:
         try:
             decrypted = self._decrypt_credentials(cred_raw, user_id, channel)
             return normalize_credential_values(decrypted)
+        # 解密失败只告警并按“没有该记录”返回 None，让 get_channel 能回退环境变量、读取接口不因一条坏密文抛错。
+        # 但 set_channel 也把 None 当合并基准，此时保存只留本次提交的字段，其余旧字段会丢，
+        # 需整套重填（此风险待作者确认）。
         except Exception:
             logger.warning("解密渠道 %s 凭证失败", channel)
             return None
@@ -162,6 +167,9 @@ class CredentialHelper:
         # 新格式：版本号 + 指纹 + 密文三字段结构
         try:
             payload = _json.loads(cred_raw)
+        # 旧版本把 Fernet 令牌直接存成裸字符串而非 JSON；解析失败要落到下面的旧格式解密并惰性迁移，
+        # 不能当损坏丢掉已有凭据。
+        # 真正不是 Fernet 的脏数据会在下一步 decrypt 抛错，仍由调用方按解密失败处理。
         except _json.JSONDecodeError:
             payload = None
         if isinstance(payload, dict) and payload.get("v") == 1 and payload.get("ct"):
@@ -219,6 +227,9 @@ class CredentialHelper:
         # 存量值读取时已归一；这里保证既有替身/异常实现返回的脏值也不会被回写放大
         merged: dict[str, str] = normalize_credential_values(existing)
         for k, v in credentials.items():
+            # 渠道凭证整表按字符串字典加密保存（normalize_credential_values 会归一为字符串），enabled 也落成
+            # 'true'/'false'，避免同一字段混存布尔与字符串。
+            # 读取侧按字符串规则归一；写入方要传布尔，非空字符串 'false' 在这里会被真值判断写成 'true'。
             if k == "enabled":
                 merged[k] = "true" if v else "false"
             # 拦截空值（清空语义），防止覆盖真实凭据；类型安全：非 str 值转 str 写入
@@ -297,5 +308,7 @@ class CredentialHelper:
                     if cleaned:
                         result[ch_name] = cleaned
             return result if result else None
+        # 迁移前读取旧 config.json 的尽力尝试：导入、读配置或取结构任一步失败都按“没有可迁移凭据”返回 None，让启动继续。
+        # 调用方只记一条缺少有效凭证的 warning，真实异常和堆栈不会出现在这里或调用方（排障信息缺失待作者确认）。
         except Exception:
             return None
