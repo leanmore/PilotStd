@@ -399,6 +399,9 @@ def apply_plan(
                         "standard_id": item.get("standard_id", 0),
                     },
                 )
+            # 主流程已失败后 _rollback_intent 也失败：把该 intent 标 FAILED 并记下原始错误，再抛 RuntimeError
+            # 终止后续条目，避免继续写乱现场。
+            # FAILED 不在 _recover 的自动回滚状态里，文件和账本可能停在中间态，只能按 intent 表人工核对恢复。
             except Exception:
                 _set_state(conn, intent_id, STATE_FAILED, str(exc))
             raise RuntimeError(f"{item['source']}: {exc}") from exc

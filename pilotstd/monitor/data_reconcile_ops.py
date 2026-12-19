@@ -275,6 +275,8 @@ def cleanup_missing_registrations(
         logger.exception("缺件清理审计失败，跳过清理")  # i18n-allow: 内部运维日志
         result["skipped_reason"] = "audit_failed"
         return result
+    # write_audit(strict=True) 写失败会抛，但返回 0 也说明没写成审计行；缺件清理会删或恢复索引，必须先拿到 audit_id。
+    # 拿不到就按 audit_failed 整组跳过，宁可不清理也不在无审计时动数据，返回给调用方的仍是未执行的计划。
     if not audit_id:
         result["skipped_reason"] = "audit_failed"
         return result

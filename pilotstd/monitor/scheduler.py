@@ -289,6 +289,9 @@ class FileMonitorScheduler:
                         continue
                     try:
                         mtime = os.path.getmtime(path)
+                    # 补扫时单个文件 getmtime 抛 OSError（扫描间隙被删、无权限等）就直接跳过，连 warning 都没有。
+                    # 随后只要本轮没被打断就推进水位到 scan_started，该文件 mtime 便落在新水位前、不再被补扫拾起，
+                    # 只能等新事件或改 mtime；暂时性不可读也会漏。
                     except OSError:
                         continue
                     if mtime <= watermark:
@@ -297,6 +300,9 @@ class FileMonitorScheduler:
                     groups.setdefault(dirpath, []).append(path)
                 if not recursive:
                     dirnames[:] = []
+        # os.walk 默认会吞掉 scandir/权限 OSError，getmtime 也已内层捕获；此处只是防御性兜底，正常路径不可达。
+        # 若未来改用会抛错的遍历，这一返回空分组会被调用方当“无待处理文件”并推进水位，漏掉本轮存量。
+        # 要记录不可读目录需给 walk 传 onerror（改逻辑另批）。
         except OSError as e:
             logger.warning("[MONITOR] 启动补扫遍历失败，跳过本轮: %s", e)  # i18n-allow: 内部运维日志
             return {}, skipped

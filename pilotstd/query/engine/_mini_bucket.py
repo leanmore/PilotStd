@@ -162,6 +162,10 @@ class MiniBucketHandler:
         score = MATCH_SCORE.get(getattr(result, "match_status", ""), 0)
         ctx["item_chains"].setdefault(idx, []).append(assigned_site)
 
+        # MATCH_SCORE 里只有 exact=100；这里只把精确匹配当最终结果写回、计数并进缓存，newer(80)、older(50)
+        # 等低分不收敛。
+        # 低分结果留给溢出链再确认（skip_overflow 时不回补、不写结果），避免把不确定的新旧版当最终答案；
+        # 代价是这些条目要多一轮补救。
         if score >= 100:
             ctx["results"][idx] = result
             with ctx["_prog_lock"]:
@@ -264,6 +268,10 @@ class MiniBucketHandler:
                     result is not None and result.is_found(),
                     _elapsed,
                 )
+        # 单条查询期间任何异常（适配器、限流等待、rotator 记账）都只 warning 不外抛：该站记入 item_chains、指标计
+        # parse_failed，条目回溢出池交给下一站（skip_overflow 除外）。
+        # 这样一条失败不拖垮整桶；代价是网络/代码错误也被归到 parse_failed，且本条要从溢出链重试，
+        # 排障只有不含异常文本/堆栈的 warning 可看。
         except Exception:
             ctx["item_chains"].setdefault(idx, []).append(assigned_site)
             logger.warning("查询 [%s %s-%s] 异常 @%s", item[0], item[1], item[2], assigned_site)

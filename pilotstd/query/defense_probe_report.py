@@ -77,6 +77,8 @@ def save_baseline(rows: list[Any], checked_at: str, path: Path | str | None = No
         temp = target.with_suffix(target.suffix + ".tmp")
         temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         temp.replace(target)
+    # 探测基线只是下一轮对比参考，写失败只告警不影响本轮报告返回；代价是落盘基线仍是旧值，下轮会继续与旧基线比较，
+    # 可能重复告警或漏掉本应记录的跃迁，只能看 warning
     except OSError as exc:
         logger.warning("defense_probe: baseline write failed (%s)", exc)
 
@@ -87,6 +89,8 @@ def save_report(report: dict[str, Any], path: Path | str | None = None) -> None:
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 报告写盘失败只告警不影响探测返回与通知，避免存储问题阻断巡检；代价是本轮报告未落盘，运维/API
+    # 读到的还是上次文件或没有，历史也缺这一期，只能看 warning
     except OSError as exc:
         logger.warning("defense_probe: report write failed (%s)", exc)
 

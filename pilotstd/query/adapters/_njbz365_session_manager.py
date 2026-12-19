@@ -80,6 +80,10 @@ class Njz365SessionManager:
                 self._jwt = data.get("token", "")
             else:
                 logger.warning("njbz365 token 获取失败: code=%s msg=%s", data.get("code"), data.get("msg"))
+        # 取 token 的网络异常或 JSON 解析异常只记 error 不抛：_ensure_session 仍会把会话置为已初始化，
+        # 后续请求带着空或旧的 _jwt 走查询/重试分支。
+        # 这样初始化不因站点抖动中断，但后续可能被站点以鉴权失败拒绝，调用方只看到查不到；排障要先看这条 error
+        # 以区分网络抖动与凭证/响应改版。
         except (requests.RequestException, ValueError) as e:
             logger.error("njbz365 token 获取异常: %s", e)
 
@@ -103,6 +107,9 @@ class Njz365SessionManager:
                 if self._session_val:
                     self._session.cookies.set("session", self._session_val, domain=".njbz365.cn")
                 return
+            # OPTIONS 取 csrf_token/session 只在 requests 请求异常时重试，总共 3 次、前两次失败后等 1s/2s；第 3
+            # 次失败只 warning 并保留旧或空令牌继续。
+            # 这给站点抖动恢复窗口，但全失败后后续需要该令牌的请求可能失败；3 次与退避值依据待作者确认。
             except requests.RequestException as e:
                 if attempt < 2:
                     wait = 2**attempt
@@ -127,12 +134,20 @@ class Njz365SessionManager:
                 resp = self._session.request(method, url, timeout=timeout, **kwargs)
                 resp.raise_for_status()
                 return resp
+            # 只对超时/连接失败这类瞬时网络故障重试：总共最多尝试 max_retries（默认 3）次，前两次失败后按 2^attempt 等
+            # 1s、2s；HTTP 状态等其它请求异常交给下面分支立即返回 None。
+            # 重试给抖动恢复机会，但末次仍失败只记 error 返回 None，调用方拿不到异常；注意“尝试 3 次”不是失败后再重试 3
+            # 次。
             except (requests.Timeout, requests.ConnectionError) as e:
                 last_exc = e
                 if attempt < max_retries - 1:
                     wait = 2**attempt
                     logger.warning("%s失败（%d/%d），%ds后重试: %s", err_msg, attempt + 1, max_retries, wait, e)
                     time.sleep(wait)
+            # 超时/连接失败之外的 RequestException（如 raise_for_status 抛出的 4xx/5xx HTTPError）不重试，记 error
+            # 后直接返回 None。
+            # 这类失败重发同一请求通常无益，省去退避时间并交给上层按请求失败处理；代价是 5xx
+            # 这类可能暂时的状态错误也没有重试，返回 None 与重试耗尽同形，排障看 error。
             except requests.RequestException as e:
                 logger.error("%s请求异常: %s", err_msg, e)
                 return None
@@ -233,6 +248,10 @@ class Njz365SessionManager:
             try:
                 resp = self._session.post(url, json=params, headers=headers, timeout=30)
                 data = resp.json()
+            # 会话搜索 POST/解析只对超时/连接失败退避重试：最多尝试 3 次，前两次失败后等 1s、2s；JSON 解析失败和其它
+            # RequestException 在下面直接返回 None。
+            # 这样瞬时网络抖动不立刻放弃，全失败时记 error 返回 None，由调用方按本次查询失败处理；业务码 1001 等 token
+            # 过期另走下面的刷新重试分支。
             except (requests.Timeout, requests.ConnectionError) as e:
                 if attempt < 2:
                     wait = 2**attempt
@@ -242,6 +261,10 @@ class Njz365SessionManager:
                 # i18n-allow: 内部运维日志
                 logger.error("njbz365 会话请求最终失败: %s", e)
                 return None
+            # 超时/连接失败之外的 RequestException（如响应读到一半断开、重定向/URL 错误）记 error 后直接返回 None，
+            # 不消耗后两次尝试。
+            # 非瞬时故障立即交给上层当查询失败，省去空转，代价是偶发错误少一次恢复机会；这里没有 raise_for_status，HTTP
+            # 4xx/5xx 响应走正常业务码/数据分支，不靠这条重试。
             except requests.RequestException as e:
                 # i18n-allow: 内部运维日志
                 logger.error("njbz365 会话请求失败: %s", e)

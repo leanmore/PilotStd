@@ -83,6 +83,8 @@ class MIITAdapter(BaseAdapter):
         }
         try:
             resp = self._client.post(self.get_search_url(), data=body, timeout=15)
+        # MIIT 搜索 POST 抛异常时 logger.error 后返回空候选，让聚合继续其它站；代价是该站故障对调用方就是空结果。
+        # 这里没带响应状态/正文，定位要靠 error 日志和相邻的 HTTP/JSON 分支；网络错误与站点拒绝没有单独的错误返回值。
         except Exception as e:
             logger.error("MIIT 请求失败: %s", e)
             return []
@@ -93,6 +95,8 @@ class MIITAdapter(BaseAdapter):
 
         try:
             payload = resp.json()
+        # MIIT 响应为 200 但不是 JSON（错误页/改版）时，logger.error 带前 200 字符后返回空候选；避免拖垮查询，
+        # 代价是该站故障显示为无结果，改版要靠日志发现
         except ValueError:
             logger.error("MIIT JSON 解析失败: %s", resp.text[:200])
             return []

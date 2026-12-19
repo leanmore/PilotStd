@@ -112,6 +112,10 @@ class EnergyAdapter(BaseAdapter):
                     resp = self._client.get(url, params=params, timeout=15)
                     if resp.status_code == 200:
                         break
+                # 第 0 页会依次试主地址和同主机 HTTP 回退地址；某个 URL 的请求异常只记 last_exc 并 warning，
+                # 然后继续下一个。
+                # 全部地址都失败就 break，最终返回空或已有行，和真实无结果同形，只能从 warning/上层日志定位；
+                # 翻页失败另有截断告警。
                 except Exception as e:
                     last_exc = e
                     logger.warning("energy fallback 请求失败 url=%s: %s", url, e)  # i18n-allow: 内部运维日志

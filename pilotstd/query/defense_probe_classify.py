@@ -125,6 +125,9 @@ def classify_response(status_code: int, text: str) -> tuple[str, str]:
 
 def _count_json_items(payload: Any, depth: int = 0) -> int | None:
     """从 JSON 载荷里估算结果条数：列表取长度，字典取 total/count 或首个列表子项。"""
+    # 探测只从浅层包装找结果列表/计数，depth 从 0 起超过 3 就返回 None，不再往下找；上层把 None 当解析不可用归
+    # parse_error，而不是 0 条。
+    # 代价是深层嵌套的有效计数不会被采纳，会被归为解析错误；为何取 3 层待作者确认。
     if depth > 3:
         return None
     if isinstance(payload, list):

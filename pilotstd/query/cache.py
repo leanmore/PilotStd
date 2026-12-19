@@ -17,7 +17,13 @@ from .models import QueryResult
 logger = logging.getLogger(__name__)
 
 CACHE_TABLE = "standard_info_cache"
+# DEFAULT_ACTIVE_TTL_DAYS 是公告回退缓存的兜底新鲜度：expires_at 缺失或不可解析时用 cached_at 加 30 天；主查询缓存靠
+# stale/事件失效，不看它。
+# 当前实现不按标准状态区分 TTL（inactive_ttl 未被读取），变量名里的 active 并无分支含义；为何取 30 天待作者确认。
 DEFAULT_ACTIVE_TTL_DAYS = 30
+# DEFAULT_INACTIVE_TTL_DAYS 目前没有任何读取方：构造时只存进 self._inactive_ttl，而 get/_announcement_cache_fresh 只用
+# _active_ttl。
+# 所以它当前不影响缓存命中或过期；若是给非有效标准预留的短 TTL，接线方式和 7 天取值依据均待作者确认。
 DEFAULT_INACTIVE_TTL_DAYS = 7
 
 
@@ -140,6 +146,9 @@ class CacheRepository:
 
         try:
             history = _json.loads(row["status_history"]) if row["status_history"] else []
+        # 已存 status_history 不是合法 JSON（损坏/被写坏）时按空历史重新开始，随后 append 并整列 UPDATE，
+        # 会把原有可审计的状态变更记录覆盖丢掉。
+        # 不在这里抛是为了状态记录仍能写入；但旧历史无法恢复，排障/审计需知道损坏后的历史从这条新记录重新计。
         except _json.JSONDecodeError:
             history = []
         entry["changed_at"] = iso_now()

@@ -169,6 +169,10 @@ class WechatIPUpdater:
         try:
             el = self._page.query_selector(f".{LOGIN_CLASS}")
             return el is not None
+        # query_selector 抛异常（页面关闭/跳转/超时等）被当成未登录页返回 False；validate_cookie 据此把 Cookie 判有效，
+        # update_multiple 不会抛“Cookie 已失效”。
+        # 这是 fail-open：把无法确认说成已登录，代价是失效凭证要到真正改 IP 时才暴露；它是否刻意如此、
+        # 应否改为保守判失效待作者确认。
         except Exception:
             return False
 
@@ -293,6 +297,10 @@ def validate_cookie(cookie_str: str, app_url: str, cache_dir: str = DEFAULT_CACH
         page.wait_for_timeout(1000)
 
         return not updater._check_login_page()
+    # 启动浏览器、注入 Cookie、导航、探测页面任一步异常都折成 False（Cookie 无效），finally 只负责关闭浏览器；
+    # 异常不外抛保持布尔接口。
+    # 代价是浏览器缺失/超时等环境问题也会被 get_status 展示为 Cookie 失效，可能引导用户重登；这里没有日志，
+    # 是否应把环境故障与凭证失效区分开待作者确认。
     except Exception:
         return False
     finally:

@@ -129,6 +129,8 @@ class AsmeAdapter(BaseAdapter):
         }
         try:
             resp = self._session.get(self.API_URL, params=params, timeout=20)
+        # ASME 商品目录 GET 抛任何异常（不限网络）都在这里记 warning 并返回空候选，单个站点失败不阻断聚合。
+        # 代价是该站故障与真实无结果同为空列表，HTTP 非 200、JSON 失败也走下面分支归为空；排障要看 warning。
         except Exception:
             # i18n-allow: 内部运维日志
             logger.warning("asme 商品目录请求异常（designator=%s）", designator, exc_info=True)

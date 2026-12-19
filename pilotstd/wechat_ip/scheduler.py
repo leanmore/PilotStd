@@ -16,6 +16,9 @@ from .logic import build_update_result, is_ip_changed, parse_app_urls
 
 logger = logging.getLogger(__name__)
 
+# 可信 IP 定时检测的默认轮询间隔：start() 先立即跑一次，之后每 6 小时一次；管理服务实际用配置
+# wechat_ip.interval_hours（默认 6）换算后传入。
+# 调短能更快同步公网 IP 变化、但增加浏览器登录/站点请求；调长更省但旧 IP 失效窗口更久；为何默认 6 小时待作者确认。
 DEFAULT_INTERVAL = 6 * 3600
 _check_thread: Optional[threading.Thread] = None
 _stop = threading.Event()
@@ -129,6 +132,10 @@ def _get_cookie(config: Any) -> Optional[str]:
             return None
         try:
             return decrypt_cookie(encrypted, secret)
+        # 本地 encrypted_cookie 解密时密钥不符、密文损坏或解码失败只 warning 返回 None；_get_cookie 不再回退手动来源，
+        # run_check 本轮报“无法获取 Cookie”并通知失败。
+        # 吞掉异常让调度线程不因缓存坏掉而退出，代价是同一 IP 只通知一次失败、并且要重新加密缓存或手动导入才能恢复；
+        # 解密错误与缺 Cookie 同形。
         except Exception as e:
             logger.warning("Cookie 解密失败: %s", e)
     return None
@@ -160,11 +167,18 @@ def start(config: Any, interval: int = DEFAULT_INTERVAL, notify_cb: Optional[Cal
         logger.info("可信 IP 定时检测已启动 (间隔=%ds)", interval)
         try:
             run_check(config, notify_cb)
+        # start 的线程目标 loop 先立即执行一次 run_check；首轮异常若不吞，线程会在进入 while 前退出，此后可信 IP
+        # 再也不会自动更新。
+        # 这里只 logger.exception 后继续按 interval 等待下一轮；代价是首轮失败没有结果字典/通知，
+        # 只能从日志发现（run_check 内部已把多数错误转成结果通知，走到这里是意外异常）。
         except Exception:
             logger.exception("初始检测失败")  # i18n-allow: 内部运维日志
         while not _stop.wait(interval):
             try:
                 run_check(config, notify_cb)
+            # while 里的单轮 run_check 异常只 logger.exception，线程继续下一轮等待，不会因一轮错误退出定时更新。
+            # 代价是这一轮没有返回结果/失败通知，用户可能以为 IP 仍正常，只能靠日志和下一次成功更新发现；
+            # 与首轮异常的处理口径一致。
             except Exception:
                 logger.exception("定时检测异常")  # i18n-allow: 内部运维日志
 

@@ -141,6 +141,9 @@ class HbbaAdapter(BaseAdapter):
                 act_dt = datetime.strptime(act_date, "%Y-%m-%d")
                 if act_dt > datetime.now():
                     mapped = Status.UPCOMING.value
+            # 只有 mapped 为现行且 act_date 能按 YYYY-MM-DD 解析时才与今天比较；格式异常时无法判断是否未来生效，
+            # 只能保留原 mapped。
+            # 这里仅 debug 留痕，代价是未来才实施的标准可能显示为现行，且低级别日志不显眼，核对有效期要看日期字段本身。
             except ValueError as e:
                 logger.debug("hbba act_date parse failed (%s): %s", act_date, e)
 

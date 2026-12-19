@@ -79,6 +79,9 @@ def check_latest_version() -> Optional[dict[str, Any]]:
         else:
             logger.warning("GitHub API 请求失败 (HTTP %d): %s", e.code, e)
         return None
+    # 除上方已单列的 HTTP 状态错误外，DNS/连接类 URLError、响应非 JSON 或解码值非法都在这里折成 None 并 warning。
+    # 调用方 _on_check_update 拿到 None 只提示“检查更新连接失败”，不会崩也不会误报最新版，但本轮发现不了更新；
+    # 失败细节只在日志。
     except (urllib.error.URLError, json.JSONDecodeError, ValueError) as e:
         logger.warning("检查更新失败: %s", e)
         return None

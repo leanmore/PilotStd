@@ -24,6 +24,8 @@ DISPLAY_NAME = "中国标准服务网"
 
 logger = logging.getLogger(__name__)
 
+# CSSN 的客户端和每页 GET 共用 15s 超时：超过就按请求失败处理并中止后续页，慢而正常的响应会被当成故障。
+# 取值是响应完整性与占住查询线程时间之间的折中；为何是 15 秒待作者确认。
 REQUEST_TIMEOUT = 15.0
 
 
@@ -75,6 +77,8 @@ class CSSNAdapter(BaseAdapter):
 
             try:
                 resp = self._client.get(self.get_search_url(), params=params, timeout=REQUEST_TIMEOUT)
+            # 某页 GET 抛异常只记 error 就 break，保留已取的前几页、不再翻后续页；代价是结果可能不完整且没有截断标记，
+            # 调用方只能看这条 error 分辨
             except Exception as e:
                 logger.error("CSSN 请求失败 (page=%d): %s", current_page, e)
                 break
@@ -85,6 +89,8 @@ class CSSNAdapter(BaseAdapter):
 
             try:
                 payload = resp.json()
+            # 某页响应不是合法 JSON（错误页/改版）时记 error 并 break，已解析的前几页照常返回；
+            # 代价是结果不全也没有截断标志，只能靠这条 error 日志发现
             except ValueError:
                 logger.error("CSSN JSON 解析失败 (page=%d)", current_page)
                 break
