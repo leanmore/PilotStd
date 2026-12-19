@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-19",
+  "operation": "只读盘点（未移动、未改名、未写库）",
+  "scope": "已保留的本机真实跑测标准库根（来自当前/备份 config storage.root_dir）；不做全盘/生产声明",
+  "roots_scanned": [
+    {"path": "C:\\Temp\\PilotStd-win-real-20261218\\标准文件", "files": 7},
+    {"path": "C:\\Temp\\PilotStd-win-gui-20261218\\标准库", "files": 2},
+    {"path": "C:\\Temp\\PilotStd-win-gui-20261219\\标准库", "files": 2},
+    {"path": "C:\\Temp\\PilotStd-win-gui-20261219\\全量走查\\标准库", "files": 2}
+  ],
+  "rule": "归档文件名同时检查标准号前缀（合法标准代号开头）与扩展名；目录层级另记。",
+  "finding": [
+    {
+      "id": "ARCH-01-DATA",
+      "type": "一次性修复（待单独立项/审批，未执行）",
+      "path": "C:\\Temp\\PilotStd-win-gui-20261219\\标准库\\GB 国家标准\\安全色和安全标志",
+      "size": 48295473,
+      "sha256": "d6050c6c0c142653f5d89caa8b54c98ddd2ba617b921e7de8a7675c65a7746b9",
+      "defects": ["缺标准号前缀 GB 2894-2025", "缺 .pdf 扩展名"],
+      "db_reference": {
+        "db": "C:\\Temp\\PilotStd-win-real-20261218\\测试 路径\\v027511-walkthrough-prev-backup-20261219-1010\\data\\pilotstd.db",
+        "table": "file_index",
+        "row_id": 1,
+        "file_path": "C:\\Temp\\PilotStd-win-gui-20261219\\标准库\\GB 国家标准\\安全色和安全标志",
+        "exact_path_reference_count_in_db": 1
+      },
+      "suggested_one_time_repair": [
+        "先另备份该库文件与 pilotstd.db；确认 hash 仍为 d605…7746b9 且目标名不存在",
+        "将文件改名为 GB 2894-2025 安全色和安全标志.pdf",
+        "同一事务更新 file_index.id=1 的 file_path 到新路径；standard_info_cache/standards 不按路径引用（精确扫描仅 file_index 1 行命中）",
+        "复核文件 hash、路径存在、file_index 指向、无重复记录；不在本批执行存量修复"
+      ],
+      "current_v0_275_11_temp_library_has_1_affected_file": true,
+      "other_roots_affected_files": 0
+    }
+  ],
+  "other_known_files": [
+    "C:\\Temp\\PilotStd-win-real-20261218\\标准文件 下的 7 个测试文件均带前缀与扩展名（含子目录/过期作废）",
+    "C:\\Temp\\PilotStd-win-gui-20261218\\标准库 的 2 个归档文件均有前缀与扩展名",
+    "C:\\Temp\\PilotStd-win-gui-20261219\\全量走查\\标准库 的 2 个归档文件均有前缀与扩展名"
+  ]
+}
