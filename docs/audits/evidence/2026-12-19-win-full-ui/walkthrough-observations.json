@@ -45,7 +45,7 @@
     "暂停": "通：空闲可切暂停/继续；自动运行中暂停→“继续”，恢复后继续",
     "取消": "通：自动运行中点取消→状态“操作已取消”；AutoWorker 约16.5s自然退出（未在5000ms内退出时被保活，不使用 terminate）"
   },
-  "context_menus": "未验证：CUA 后台/前台右键及 Shift+F10 均未能唤出 QMenu；未把此记为产品断点",
+  "context_menus": "GUI 未验证（CUA 能力边界：systemInput=false, keyboard=['window']；后台/前台右键、工作表 Shift+F10 均未唤出 QMenu）。非 GUI 代码验证（offscreen handler 直接调用 + QMenu.exec 替身）：file_tree 1 项导入工作区触发 _run_scan；work_table 6 项含移除全部文件清表；header 列显隐 toggle；3 passed。见 context-menu-code-verification.json。",
   "tray": "未验证：托盘右键菜单/双击无法通过 CUA 窗口访问；File→退出 与激活恢复已单独验证",
   "new_findings": [
     {
@@ -63,6 +63,7 @@
     }
   ],
   "existing_issues_untouched": ["ARCH-01", "SCAN-01", "GUI-02", "GUI-03", "GUI-04", "LANG-01/02/03", "SET-01", "WR-01-I1", "Win 公告数据关系"],
+  "normalize_observation": "NORM-01（新，仅登记待定性）：取消自动运行后的混合状态点击规范化，进入查询流程（约12s后查询完成3条），未到规范化最终产物；未判定是状态没清还是按钮绑错。",
   "evidence_outputs": {
     "sheet_export.txt": 350,
     "sheet_export.csv": 244,

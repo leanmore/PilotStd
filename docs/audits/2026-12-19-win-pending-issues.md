@@ -24,6 +24,21 @@
 | **ARCH-01** | 需修，新暴露 | v0.275.11 正常 查询→下载→归档：下载件正确（48,295,473 字节 PDF、hash d605…7746b9），但归档为 `标准库\GB 国家标准\安全色和安全标志`——无标准号前缀、无 `.pdf`；file_index 同为此无扩展名路径。 | `gui-027511-core-state.json`、`gui-027511-archive-complete-dialog.png`、`gui-027511-flow-excerpt.out`；审计页 ARCH-01 |
 | **UNREC-01** | 断，需修，新暴露 | 扫描允许扩展名但不可解析的 2 个文件：日志 `解析失败 no_match`、`扫描完成 0/2 识别成功`，UI 却报“扫描完成 0 个文件、0 无法识别”；工具→未识别文件处理显示“没有需要处理的未识别文件”。未识别文件丢失，收集入口不可用。 | `docs/audits/evidence/2026-12-19-win-full-ui/14-unrecognized-scan-zero.png`、`15-unrecognized-dialog-none.png`、`new-findings-log-excerpt.out`；走查页 UNREC-01 |
 | **AUTO-01** | 观察，需确认，新暴露 | 一键处理汇总称“采标(版权受限) 1 / 需自行处理 GB/T 1.1-2020”，但同次日志 `organize_moved=2`、主表与库中已有 GBT 1.1、`file_index=2`；汇总与实际归档矛盾。 | `22-auto-summary.png`、`23-auto-after.png`、`new-findings-log-excerpt.out`；走查页 AUTO-01 |
+| **NORM-01** | 观察，待定性，新暴露 | 取消自动运行后的混合状态点击“规范化”，进入查询流程，约 12s 后“查询完成”3 条；未到规范化最终产物；待定性是状态没清还是按钮绑错。 | `new-findings-log-excerpt.out`（10:13:31 段）、`walkthrough-observations.json`；走查页 NORM-01 |
+
+### 未验证清单（单列，不进问题表）
+
+> GUI 未验证原因：CUA `systemInput=false`、`keyboard=['window']`；窗口级右键不能产生 Qt `CustomContextMenu` 所需的系统级 `WM_CONTEXTMENU`，托盘属 explorer 外壳无应用窗口/无障碍树。不记通过、不记不存在。
+
+1. 文件树右键：代码实际只有“导入工作区”1 项；**非 GUI 代码验证通过**（handler 菜单项 → `_run_scan`）。此前“6 项”对应的是工作表右键。
+2. 工作表右键 6 项：复制、离线查看、增加文件、增加文件夹、移除所选文件、移除全部文件；**非 GUI 代码验证通过**（菜单清单 + 移除全部文件清表；其余未逐个触发）。
+3. 表头右键列显隐：**非 GUI 代码验证通过**（菜单项 + hidden 切换）。
+4. 托盘右键“显示/退出”：GUI 未验证，**等用户手动点一次**；代码入口 `_ui_setup_ops.py:45-48` 存在。
+5. 待确认二次查询：未验证；本轮无待确认 CSV，仅打开选择器后取消。
+6. 设置页字段保存：未验证；8 页只打开，未逐字段改值保存。
+
+代码级证据：`docs/audits/evidence/2026-12-19-win-full-ui/context-menu-code-verification.json`
+（**非 GUI 点击**；offscreen handler 直接调用 + `QMenu.exec` 替身，3 passed in 7.79s）。
 
 ## B. Win 端公告数据关系（2026-12-19 冻结登记）
 

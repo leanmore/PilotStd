@@ -1001,8 +1001,12 @@ eason='file_missing' 的 232 行；
     检查更新/诊断信息/关于、一键处理 17.1s（scan3/query_found2/organize_moved2）。新暴露
     **UNREC-01**（断，扫描 2 个不可解析文件后 UI 报 0 文件/0 无法识别，未识别文件处理称无文件）；
     **AUTO-01**（一键处理汇总称 GBT1.1 采标需自行处理，但同次 organize_moved=2 且库中已有文件）。
-    CUA 无法唤出右键/托盘菜单，标未验证不记产品断点；待确认查询无 CSV；规范化混合状态只到
-    查询完成；均只登记未修。全量矩阵 `docs/audits/2026-12-19-win-ui-full-walkthrough.md`。
+    **NORM-01**（新，待定性：取消自动运行后点规范化进入查询流程，约12s后查询完成3条）。
+    CUA 无法唤出右键/托盘菜单是能力边界（systemInput=false）；文件树实际仅“导入工作区”1项、
+    工作表6项、表头列显隐已用非GUI代码 handler 直接验证（3 passed，见
+    `evidence/2026-12-19-win-full-ui/context-menu-code-verification.json`）；托盘右键等用户手点；
+    待确认查询无 CSV；设置页字段保存未做；均只登记未修。全量矩阵
+    `docs/audits/2026-12-19-win-ui-full-walkthrough.md`。
   离线期间通知聚合续期日志放为 WR-03（预存观察）；`win32crypt` 警告回退成功为 WR-04。
 - **Pages/证据**：`docs/audits/2026-12-18-win-real.md` + `evidence/2026-12-18-win-real/` +
   `evidence/2026-12-19-win-027511/` + `evidence/2026-12-19-win-full-ui/`；全量走查页
