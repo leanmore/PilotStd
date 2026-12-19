@@ -34,6 +34,8 @@ GUARD_NAMES = (
     "external_terminal",
 )
 _TERMINAL_DIRS = {"_quarantine", ".recycle", "_external"}
+# 隔离区增长与目录环比共用的滑动窗口：按相对 now 往前 7×24 小时内的 mtime 统计新增，不是自然周。
+# 改动会同时改变两处 new_*_7d/window_days 的口径并影响跨期可比性，历史报告要按新窗口重算。
 _WINDOW_DAYS = 7
 # auto_backup 固定每周日 03:00 执行；阈值按一周周期给 1 天余量（8 天），
 # 避免周备份后在下一个周备份前出现 6 天 warning。

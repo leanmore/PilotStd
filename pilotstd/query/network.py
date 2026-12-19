@@ -120,6 +120,10 @@ def safe_request(
             if resp.status_code >= 400:
                 _warn("%s HTTP %s: %s", site_name, resp.status_code, url)
             return resp
+        # 超时/连接失败按瞬时网络故障处理：MAX_RETRIES=1，首次失败隔 1 秒重试一次，仍失败则在循环后 record_error 并返回
+        # None。
+        # 重试可救一次抖动，代价是这类失败至少多一次站点请求和 1 秒等待；非超时/连接的 RequestException 和 4xx 不重试，
+        # 5xx 里只有 502/503/504 走状态重试。
         except (requests.Timeout, requests.ConnectionError) as e:
             if attempt < MAX_RETRIES:
                 _monitor.record_retry(site_name)

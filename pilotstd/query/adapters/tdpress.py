@@ -102,6 +102,8 @@ class TDPressAdapter(BaseAdapter):
         }
         try:
             resp = self._client.get(self.get_search_url(), params=params, timeout=15)
+        # tdpress 搜索 GET 抛异常时 logger.error 并返回空候选，不阻断其它站；代价是站点故障表现为空结果，没带
+        # URL/响应细节，需靠 error 日志定位
         except Exception as e:
             logger.error("tdpress 请求失败: %s", e)
             return []
@@ -112,6 +114,8 @@ class TDPressAdapter(BaseAdapter):
 
         try:
             payload = resp.json()
+        # tdpress 响应不是 JSON（错误页/改版）时 logger.error 带正文前 200 字符并返回空候选；避免解析异常拖垮查询，
+        # 代价是改版/错页表现为无结果，需日志发现
         except ValueError:
             logger.error("tdpress JSON 解析失败: %s", resp.text[:200])
             return []

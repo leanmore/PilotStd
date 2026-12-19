@@ -160,6 +160,9 @@ class ApiWebstoreAdapter(BaseAdapter):
             timeout=20,
             headers={"Authorization": f"Bearer {self._token}"},
         )
+        # 模块头说明公开 Coveo token 会轮换；401 通常是当前 token 失效，先从首页 JS bundle 重新解析 token，再带新
+        # Authorization 重发本请求一次。
+        # 只重试一次：刷新失败或重发仍非 200 就在下面按普通查询失败返回 None，避免 401 死循环。
         if resp is not None and resp.status_code == 401 and self._refresh_token():
             resp = safe_post(
                 self._session,
@@ -187,6 +190,9 @@ class ApiWebstoreAdapter(BaseAdapter):
         try:
             page = self._session.get(self.BASE_URL, timeout=20)
             m = _JS_BUNDLE_RE.search(page.text or "")
+            # 首页 HTML 里找不到 main.<hash>.js 的 script 引用，就无法下载 bundle 取公开 token；返回 False
+            # 让调用方沿用旧 token。
+            # 这里没有日志，代价是站点改版后 401 自愈一直失效，只能从调用方的 HTTP 401 warning 间接发现。
             if not m:
                 return False
             bundle_url = m.group(1)
@@ -194,6 +200,10 @@ class ApiWebstoreAdapter(BaseAdapter):
                 bundle_url = self.BASE_URL.rstrip("/") + bundle_url
             bundle = self._session.get(bundle_url, timeout=30)
             found = _TOKEN_RE.search(bundle.text or "")
+            # bundle 文本里匹配不到 token 的 UUID 形态正则，就不能安全刷新，返回 False 保留旧 token，
+            # 不把别的字符串当令牌。
+            # 代价是站点改版时 401 自愈持续失效；False 同时表示“token 未变”，两种原因只能靠调用方的 HTTP 401 warning
+            # 间接发现，此处无日志。
             if not found:
                 return False
             new_token = found.group(1)

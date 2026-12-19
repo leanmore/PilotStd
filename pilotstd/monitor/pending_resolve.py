@@ -92,6 +92,9 @@ def _classify_year_part(pending_year: int, pending_part: int, entries: list[tupl
     同年优先于新旧比较：本地同年同分部 = 同一版，比「本地有更新版本」更值得核销。
     """
     usable = [(year, part) for year, part in entries if year > 0]
+    # 索引行年份全缺失或为 0 时无法比同年/新旧，只能归 index_year_unknown；它不在 CANDIDATE_CATEGORIES 里，
+    # 不会被自动核销。
+    # 待确认行留在 pending 等补全年份，避免把年份未知的本地记录误当同版或确认不存在。
     if not usable:
         return CATEGORY_INDEX_YEAR_UNKNOWN
     same_year = [part for year, part in usable if year == pending_year]

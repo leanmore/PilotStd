@@ -76,6 +76,9 @@ class SPPTAdapter(BaseAdapter):
 
         try:
             resp = self._client.get(self.get_search_url(), params=params, timeout=15)
+        # sppt 搜索 GET 抛异常只 warning 并返回空候选，让该站缺结果而不影响其它站。
+        # 代价是失败与真实无结果同为空列表，需看 warning 日志；响应非 JSON 的分支在下面也有 warning
+        # 并注明“站点可能改版”。
         except Exception as e:
             # i18n-allow: 内部运维日志
             logger.warning("sppt 查询失败: %s url=%s", e, self.get_search_url())

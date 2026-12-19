@@ -93,6 +93,8 @@ def resolve_root_entry(
         return "", "", "parse_misclass"
     parsed_folder = parse_folder(parser, name)
     if parsed_folder is None:
+        # 解析不出目标目录时只有参考资料扩展名才按资料移入“参考资料”，其它名称没有安全去处，不猜目录。
+        # 后者标 parse_failed 归 undecidable、留在库根，避免把可能是标准或命名异常的文件误归档；需人工或后续处理。
         if not is_reference_file(name):
             return "", "", "parse_failed"
         folder, action = "参考资料", "move"  # i18n-allow: 业务目录名（数据值）

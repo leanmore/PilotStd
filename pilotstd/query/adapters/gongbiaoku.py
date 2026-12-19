@@ -73,6 +73,8 @@ class GongBiaoKuAdapter(BaseAdapter):
 
         try:
             resp = self._client.get(self.get_search_url(), params=params, timeout=15)
+        # gongbiaoku 搜索 GET 抛异常时只落一条 warning 并返回空列表，和其它站点的失败隔离；
+        # 代价是空列表同时表示查无结果，这一步失败只能靠日志而非返回值识别
         except Exception as e:
             # i18n-allow: 内部运维日志
             logger.warning("gongbiaoku 查询失败: %s url=%s", e, self.get_search_url())

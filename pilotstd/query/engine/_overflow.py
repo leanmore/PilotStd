@@ -102,6 +102,9 @@ class OverflowHandler:
             state["item_chains"][idx] = tried_chain
             score = MATCH_SCORE.get(getattr(result, "match_status", ""), 0)
             _td = f"{item[0]} {item[1]}-{item[2]}"
+            # 和首轮同一交付线：score>=100 只有 exact 才写回 state.results、计成功并返回 True 停止重试。
+            # newer(80)/older(50) 等低分只记 LO 后继续下一站，最终可能留待确认，避免补救轮把低置信匹配当确定答案；match
+            # 分数表改了这里要同步。
             if score >= 100:
                 state["results"][idx] = result
                 with state["_prog_lock"]:

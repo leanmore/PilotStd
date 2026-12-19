@@ -77,6 +77,10 @@ class SPPTLocalAdapter(BaseAdapter):
                     data = json.loads(match.group(1))
                     if isinstance(data, list):
                         return data
+                # dataList 可能嵌在多种 SSR 脚本模式里；某个正则命中了但片段不是合法 JSON 时 continue 试下一种模式，
+                # 全部失败才 warning 返回空。
+                # 这样单个坏片段或非列表片段不阻断其它模式，但如果所有模式都命中坏 JSON，告警文案仍说“未命中”，
+                # 改版时不能只信这句提示。
                 except json.JSONDecodeError:
                     continue
         # i18n-allow: 内部运维日志
@@ -102,6 +106,8 @@ class SPPTLocalAdapter(BaseAdapter):
 
         try:
             resp = self._client.post(self.get_search_url(), data=data, timeout=15)
+        # sppt_local 搜索 POST 抛异常只 warning 并返回空候选，单站失败不阻断聚合。
+        # 代价是空列表无法区分查无结果与站点故障，排障看 warning；会话过期时下面也按空结果返回（只有 debug 日志）。
         except Exception as e:
             # i18n-allow: 内部运维日志
             logger.warning("sppt_local 查询失败: %s url=%s", e, self.get_search_url())

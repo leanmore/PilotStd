@@ -138,6 +138,10 @@ class CqisAdapter(BaseAdapter):
             try:
                 if datetime.strptime(implement_date, "%Y-%m-%d") > datetime.now():
                     mapped = Status.UPCOMING.value
+            # 只有 map_status 映射为现行且 ActiveTime 能按 YYYY-MM-DD 解析时才与今天比较；
+            # 格式不符时无法判断是否未来生效。
+            # 这里保留 mapped 原值只记 info，代价是未来才实施的标准可能被标成现行（日期字段仍原样返回），
+            # 核对有效期要留意该字段。
             except ValueError as exc:
                 # i18n-allow: 内部运维日志
                 logger.info("cqis ActiveTime 解析失败 (%s): %s", implement_date, exc)

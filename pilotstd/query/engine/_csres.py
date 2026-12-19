@@ -139,6 +139,10 @@ class CsresHandler:
                         csres_failures[0],
                         self._CSRES_CIRCUIT_BREAK,
                     )
+            # CSRES 单条异常只累加站点失败计数并继续下一条、不重试；正常查无结果是 truthy 的 QueryResult，
+            # 会写回并清零计数，不与异常混计。
+            # 连续 5 次异常（或 adapter 返回 falsy）才在循环顶部熔断；代价是剩余池条目本轮没有 CSRES 结果，日志只有
+            # info 无堆栈。
             except Exception:
                 csres_failures[0] += 1
                 logger.info(

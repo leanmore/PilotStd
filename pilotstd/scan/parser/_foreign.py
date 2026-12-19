@@ -106,6 +106,10 @@ def _handle_special_sep(info: ParsedStdInfo, raw: str) -> None:
         m = re.search(r"\bGOST\s*(?:R\s+)?(?:ISO\s+)?(\d+(?:\.\d+)+)", raw, re.IGNORECASE)
         if m:
             parts = m.group(1).split(".")
+            # GOST 点号编号按段数分字段：至少 3 段时首段是分类前缀、第二段才是主编号、第三段是分册（如 GOST 8.417.2 得
+            # 8/417/2）。
+            # 只有两段时首段就是主编号、第二段为分册（如 GOST R 52857.1 得 52857/1）；这是外部标准号格式契约，
+            # 改分段会把 number/prefix/part 整体错位。
             if len(parts) >= 3:
                 info.num_prefix = parts[0]
                 info.number = int(parts[1])

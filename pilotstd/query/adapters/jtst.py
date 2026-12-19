@@ -81,6 +81,8 @@ class JTSTAdapter(BaseAdapter):
 
         try:
             resp = self._client.get(self.get_search_url(), params=params, timeout=15)
+        # jtst 搜索 GET 抛异常只 warning 返回空候选，不阻断其它站；代价是空列表与真实无结果同形，HTTP 非 200
+        # 也在下方返回空，排障只能看 warning
         except Exception as e:
             # i18n-allow: 内部运维日志
             logger.warning("jtst 查询失败: %s url=%s", e, self.get_search_url())

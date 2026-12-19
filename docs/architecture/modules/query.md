@@ -974,3 +974,8 @@ Win（同一 `QueryEngine` + 本地回填/扫描）共享本层，改动只在 C
   同名字段（publish_date/abolition_date）不得覆盖它们；未改变既有字段集合与排序契约。
 - 回归：`tests/test_announcement_local_aggregate_20261215.py`、`tests/test_query_aggregation.py`、
   `web/src/views/AggregateSearchView*.test.ts`。
+
+## 2026-12-19 注释治理阶段 B B2：分支意图注释
+
+- 范围：query/monitor/platform/wechat_ip/scan（query.md/scan.md同步本次touched映射），本轮给 **89 条 triage A** 补 why 注释（触发范围/正常路径为何不走/后果与代价）；不写 B/C，未改逻辑。
+- 仅注释改动：逐文件 Python AST before==after；Web 仅新增/改 `//`；相关测试与独立抽检通过后合批。

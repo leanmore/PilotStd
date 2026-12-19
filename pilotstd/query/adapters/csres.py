@@ -164,6 +164,9 @@ class CsresAdapter(BaseAdapter):
             if rows and "标准编号" in rows[0].get_text(strip=True):
                 result_table = t
                 break
+        # 正常先按首行含“标准编号”找结果表；找不到且页面有 ≥7 张表时硬取索引 6（第 7 张）兜底，不校验表头。
+        # 这个位置对页面布局很脆弱，改版导致表序变化时会把别的表当结果表（解析为空）；为何认第 7
+        # 张或是否旧版兼容待作者确认。
         if result_table is None and len(soup.find_all("table")) >= 7:
             result_table = soup.find_all("table")[6]
         if result_table is None:
@@ -287,6 +290,9 @@ class CsresAdapter(BaseAdapter):
             if rows and "标准编号" in rows[0].get_text(strip=True):
                 result_table = t
                 break
+        # 搜索页同样按表头含“标准编号”定位，失败且 ≥7 张表时硬取索引 6；与列表解析是两份独立的页面契约，这里取第 7
+        # 张表首行有效标准号。
+        # 位置依赖同样脆弱，改版时可能取错表导致本可命中的结果返回 None；为何是第 7 张待作者确认。
         if result_table is None and len(soup.find_all("table")) >= 7:
             result_table = soup.find_all("table")[6]
         if result_table is None:

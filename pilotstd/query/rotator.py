@@ -247,6 +247,8 @@ class SiteRotator:
             site.request_count += 1
             site.daily_count += 1
 
+            # 类约定连续错误累计到 3 次才处理当前 URL：未满时只计数、继续用它，给单次偶发失败留缓冲。
+            # 达到后：有备用就取队首轮换并把旧 base 排到队尾、错误清零，无备用才进冷却并落库；为何取 3 待作者确认。
             if site.consecutive_errors >= 3:
                 if site.fallback_urls:
                     new_url = site.fallback_urls.pop(0)
@@ -331,6 +333,11 @@ class SiteRotator:
             if self._db:
                 try:
                     self._db.execute("DELETE FROM adapter_state")
+                # 重置先把内存里的冷却/计数/连续错误清零，再 DELETE adapter_state；数据库删除失败只 warning，
+                # 函数照样返回。
+                # 此后 DB 里旧冷却记录仍在，新构造 SiteRotator 时 _load
+                # 会把仍在冷却期内的记录恢复回来（日志却还写“已重置”）；该接口目前只给测试用，
+                # 失败后是否要报错或回滚内存待作者确认。
                 except Exception as e:
                     # i18n-allow: 内部运维日志
                     logger.warning("站点轮转状态更新失败（adapter_state 冷却记录未清空）: %s", e)
@@ -402,6 +409,10 @@ class SiteRotator:
                         site.active_url,
                     ),
                 )
+        # _save 在运行中写 adapter_state，失败只 warning 不打断当前查询；但异常会跳出循环，后面的站点或本次更新都不会
+        # UPSERT。
+        # 内存里的冷却/日计数/active_url 本进程仍生效，代价是重启后 _load 只能恢复到上次成功落库的旧值，
+        # 刚冷却的站点可能被立刻重新请求；是否需重试补偿待作者确认。
         except Exception:
             logger.warning("持久化站点冷却状态时出错", exc_info=True)
 

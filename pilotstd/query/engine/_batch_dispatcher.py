@@ -345,6 +345,10 @@ class BatchDispatcher:
                         len(overflow),
                     )
                     all_overflow.extend(overflow)
+                # 某个桶 future 抛异常时只记堆栈并尝试 bucket_crash 指标，继续收其它桶；已写入 state 的部分结果保留，
+                # 但本桶未返回的 overflow 不会并入 all_overflow。
+                # 批次仍按正常流程 finalize，这些未完成条目不会走溢出补救，可能没有最终结果或停在待确认；
+                # 缺口只能靠异常日志/指标发现。
                 except Exception:
                     logger.exception("桶执行异常: %s", bucket_futures[future])
                     try:

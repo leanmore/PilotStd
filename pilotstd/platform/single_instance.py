@@ -168,6 +168,9 @@ class SingleInstanceGuard:
                     conn.deleteLater()
             try:
                 on_activate()  # type: ignore[operator]
+            # 第二实例连接已读掉，回调 on_activate 抛异常只 warning：不让 UI 回调错误冒到 Qt 事件循环，
+            # 保住首实例与后续激活监听。
+            # 代价是这次窗口没被唤起，用户再启动像没反应，只能看 warning；未做重试或通知的补偿待作者确认。
             except Exception as e:
                 logger.warning("activate callback failed: %s", e)
 
