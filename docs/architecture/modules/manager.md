@@ -96,6 +96,18 @@ StandardManager (BaseFacade)
   调用方显式传入 `download_adapters` 时仍完全覆盖默认装配。回归：
   `tests/test_download_engine_capability.py`、`tests/download/adapters/test_cqis_download.py`。
 - **归档预览名与冲突（2026-11-07）**：`FileMover.normalize_filename` 优先使用 `ParsedStdInfo.final_name`；`OrganizerCore` 对同名不同内容写入 `pending_lookup`（reason=archive_conflict），不覆盖、不自动改名。
+- **ARCH-01 `final_name` 双语义与 mover 消费端判定（2026-12-19）**：**双语义**——路由名称决策
+  `PipelineRouter._resolve_names` 与归档冲突弹窗 `_show_name_conflict_dialog` 把裸决策显示名（如
+  `安全色和安全标志`）写入 `ParsedStdInfo.final_name`；规范化预览则可能写入带代号/年份/扩展名的
+  完整文件名（如 `GB_T 1-2020 新预览名.pdf`）。**消费端判定**：`FileMover.normalize_filename`
+  先取 `final_name` 的 basename；若 `final_name` 非空且原 `parsed.ext` 非空、并以 `parsed.ext`
+  结尾（忽略大小写）→ 当完整归档文件名原样使用；否则视作 `std_name`（空则回退 `parsed.std_name`）
+  传给 `make_standard_filename`，补回标准号/年份/扩展名（`parsed.ext` 为空时按 `.pdf` 兜底）。
+  完整预览名行为由 `tests/test_organizer.py::TestFileMover::test_normalize_filename_uses_final_preview_name`
+  锁定；裸名重建与 router→mover 链路由 `test_normalize_filename_rebuilds_bare_final_name`、
+  `test_router_final_name_then_mover_rebuilds_archive_name` 锁定。**源头清理 TODO（另批，不动写入点）**：
+  router `_resolve_names` 与 `_archive._show_name_conflict_dialog` 仍把裸显示名写入 `final_name`，
+  需另批统一两者契约，避免继续依赖 mover 的兼容判定。
 - **auto_run 报告（2026-11-07）**：`_auto_run_impl` 增加 `organize_failed`，monitor 据此把主链归档失败计入 `failed`，不再把“解析到但搬不动”记成成功。
 - **自动管道链路指标（2026-12-01，0.244.0 T-02）**：`auto_run` / `auto_run_stream` 经
   `pilotstd/task/pipeline_metrics.py` 创建 `pipeline_runs` run 并按 scan/query/download/archive

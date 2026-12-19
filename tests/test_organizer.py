@@ -155,6 +155,50 @@ class TestFileMover(unittest.TestCase):
         )
         path = self.mover.normalize_filename(parsed)
         self.assertEqual(os.path.basename(path), "GB_T 1-2020 新预览名.pdf")
+        # ARCH-01：扩展名判定忽略大小写，完整预览名仍原样保留。
+        parsed.ext = ".pdf"
+        parsed.final_name = "GB_T 1-2020 新预览名.PDF"
+        path = self.mover.normalize_filename(parsed)
+        self.assertEqual(os.path.basename(path), "GB_T 1-2020 新预览名.PDF")
+
+    def test_normalize_filename_rebuilds_bare_final_name(self):
+        """ARCH-01：裸 final_name 是决策显示名，应作为 std_name 重建规范名。"""
+        for ext in (".pdf", ""):
+            with self.subTest(ext=ext):
+                parsed = ParsedStdInfo(
+                    raw_filename="GB 2894-2025.pdf",
+                    logical_code="GB",
+                    number=2894,
+                    year=2025,
+                    std_name="安全色和安全标志",
+                    final_name="安全色和安全标志",
+                    ext=ext,
+                )
+                path = self.mover.normalize_filename(parsed)
+                self.assertIn("GB 国家标准", path)
+                self.assertEqual(os.path.basename(path), "GB 2894-2025 安全色和安全标志.pdf")
+
+    def test_router_final_name_then_mover_rebuilds_archive_name(self):
+        """ARCH-01：router 写裸决策名后，mover 消费端仍产出带代号/年份/扩展名的归档名。"""
+        from pilotstd.pipeline.router import PipelineRouter
+
+        parsed = ParsedStdInfo(
+            raw_filename="GB 2894-2025.pdf",
+            logical_code="GB",
+            number=2894,
+            year=2025,
+            source_name="",
+            found_name="安全色和安全标志",
+            std_name="安全色和安全标志",
+            ext=".pdf",
+            effect_status="现行",
+            match_status="exact",
+            stage_status="download_ready",
+        )
+        PipelineRouter().apply_actions([parsed])
+        self.assertEqual(parsed.final_name, "安全色和安全标志")
+        path = self.mover.normalize_filename(parsed)
+        self.assertEqual(os.path.basename(path), "GB 2894-2025 安全色和安全标志.pdf")
 
     def test_archive_returns_none_when_move_fails(self):
         """safe_move 返回 False → archive 返回 None（L64）。"""

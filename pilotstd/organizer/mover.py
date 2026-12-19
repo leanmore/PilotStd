@@ -42,21 +42,27 @@ class FileMover:
         # 废止/过期标准 → 目标路径追加"过期作废"子目录
         if getattr(parsed, "effect_status", "") in self._EXPIRE_STATUSES:
             folder = os.path.join(folder, getattr(self._dirs, "expire_name", "过期作废"))
-        # #8：规范化预览名优先；只取 `basename`，禁止用用户输入跳出目标目录。
+        # #8 / ARCH-01：final_name 双语义消费端判定。只有带 parsed.ext 结尾的才是
+        # 完整文件名；裸名是名称决策，作为 std_name 交给 make_standard_filename。
+        # `basename` 限制用户输入不能跳出目标目录。
         final_name = os.path.basename(str(getattr(parsed, "final_name", "") or "").strip())
-        filename = final_name or make_standard_filename(
-            logical_code=parsed.logical_code,
-            number=parsed.number,
-            year=parsed.year,
-            std_name=parsed.std_name,
-            part=parsed.part,
-            ext=parsed.ext,
-            num_suffix=parsed.num_suffix,
-            num_prefix=parsed.num_prefix,
-            language=parsed.language,
-            file_kind=parsed.file_kind,
-            raw_number=parsed.raw_number or None,
-        )
+        source_ext = (parsed.ext or "").strip()
+        if final_name and source_ext and final_name.lower().endswith(source_ext.lower()):
+            filename = final_name
+        else:
+            filename = make_standard_filename(
+                logical_code=parsed.logical_code,
+                number=parsed.number,
+                year=parsed.year,
+                std_name=final_name or parsed.std_name,
+                part=parsed.part,
+                ext=source_ext or ".pdf",
+                num_suffix=parsed.num_suffix,
+                num_prefix=parsed.num_prefix,
+                language=parsed.language,
+                file_kind=parsed.file_kind,
+                raw_number=parsed.raw_number or None,
+            )
         return truncate_path(self._dirs.root, folder, filename)
 
     # ── 独立步骤：仅移动 ──

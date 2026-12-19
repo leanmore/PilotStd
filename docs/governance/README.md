@@ -556,6 +556,11 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > 右键/托盘是 CUA 能力边界：文件树实际 1 项、工作表 6 项、表头列显隐已用非 GUI 代码 handler
 > 直接验证（3 passed）；托盘右键等用户手点；待确认二次查询无 CSV；设置页字段保存未做。
 > 本轮仍只修 GUI-01，其余未动。矩阵 `docs/audits/2026-12-19-win-ui-full-walkthrough.md`。
+> 另记 **ARCH-01-DATA**（存量一次性修复待批，未执行）：只读盘点 4 个已知真实跑测库，发现
+> `C:\Temp\PilotStd-win-gui-20261219\标准库\GB 国家标准\安全色和安全标志` 缺前缀与扩展名
+> （48,295,473 字节、hash d605…7746b9）；旧库 `file_index.id=1` 同指该错名，精确路径仅 1 行引用；
+> 其他库无同类文件。先备份再改名并更新 file_index 的一次性修复另批，证据
+> `docs/audits/evidence/2026-12-19-win-arch01/inventory-readonly.json`。
 
 > **2026-12-16（六维盘点·性能）**：第三维完成；生产只读副本 277,291,008 字节（2,519 个索引文件、
 > 236,199 条公告）＋临时根 2,519 个合成文件。全量对账 p50 0.643s / p95 0.767s，FileScanner

@@ -1,4 +1,9 @@
 # CHANGELOG
+## v0.275.12 (2026-12-19)
+
+### Fixed
+- ARCH-01 归档文件名：`FileMover.normalize_filename` 仅在 `final_name` 以 `parsed.ext` 结尾（忽略大小写）时视为完整预览文件名；否则把裸决策名作为 `std_name` 交 `make_standard_filename`，补回标准号/年份/扩展名（`ext` 为空按 `.pdf` 兜底）。保留完整预览名原样行为，补裸名重建、完整预览名与 router→mover 链路回归测试；同步 manager.md 与源头清理 TODO（另批）。
+
 ## v0.275.11 (2026-12-19)
 
 ### Fixed
