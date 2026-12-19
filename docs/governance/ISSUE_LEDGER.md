@@ -1007,6 +1007,17 @@ eason='file_missing' 的 232 行；
     `evidence/2026-12-19-win-full-ui/context-menu-code-verification.json`）；托盘右键等用户手点；
     待确认查询无 CSV；设置页字段保存未做；均只登记未修。全量矩阵
     `docs/audits/2026-12-19-win-ui-full-walkthrough.md`。
+  - **2026-12-19 ARCH-01 最小修 + v0.275.12 真机复验（关闭）**：用户认可根因（router 把裸决策
+    显示名写入 `final_name`，mover 误当完整文件名）；只改 `FileMover.normalize_filename` 消费端：
+    `final_name` 以原 `parsed.ext` 结尾（忽略大小写）→ 原样完整文件名；否则当 `std_name` 交
+    `make_standard_filename`（ext 空按 `.pdf`）；保留完整预览名。三条测试先红后绿（3 failed→
+    3 passed/2 subtests；相关 56 passed）；manager.md 已写双语义/规则/源头清理 TODO。PR #243
+    合并 `f712e148`；Release v0.275.12（asset 217,251,362 字节，digest `sha256:3f2b33…be46c`；
+    exe SHA-256 `be9949c3…7c9e4`）。全新根真机：下载 1/1 成功→归档 1，库文件
+    `验证库\GB 国家标准\GB 2894-2025 安全色和安全标志.pdf`（48,295,473 字节，hash
+    `d6050c…7746b9`），新库 `file_index.id=1.file_path` 同路径。**ARCH-01 关闭**；未动 router/
+    冲突弹窗写入点；未部署生产。证据 `docs/audits/2026-12-19-win-arch01-fix.md` 与
+    `evidence/2026-12-19-win-arch01/real-verification.json`。
   - **2026-12-19 ARCH-01-DATA（存量一次性修复待批，未执行）**：只读盘点 4 个已知真实跑测库，
     发现 `C:\Temp\PilotStd-win-gui-20261219\标准库\GB 国家标准\安全色和安全标志` 缺前缀与扩展名
     （48,295,473 字节，SHA-256 `d6050c…7746b9` 与正确下载件一致）；对应旧库
@@ -1015,8 +1026,10 @@ eason='file_missing' 的 232 行；
     证据 `docs/audits/evidence/2026-12-19-win-arch01/inventory-readonly.json`。
   离线期间通知聚合续期日志放为 WR-03（预存观察）；`win32crypt` 警告回退成功为 WR-04。
 - **Pages/证据**：`docs/audits/2026-12-18-win-real.md` + `evidence/2026-12-18-win-real/` +
-  `evidence/2026-12-19-win-027511/` + `evidence/2026-12-19-win-full-ui/`；全量走查页
-  `docs/audits/2026-12-19-win-ui-full-walkthrough.md`；待处理汇总
+  `evidence/2026-12-19-win-027511/` + `evidence/2026-12-19-win-full-ui/` +
+  `evidence/2026-12-19-win-arch01/`；全量走查页
+  `docs/audits/2026-12-19-win-ui-full-walkthrough.md`；ARCH-01 修复页
+  `docs/audits/2026-12-19-win-arch01-fix.md`；待处理汇总
   `docs/audits/2026-12-19-win-pending-issues.md`；PR #241 已合并 `b01adde7`；未写生产。
 
 ### Win 端公告数据关系（2026-12-19 登记，先冻结，不改代码、不排期）

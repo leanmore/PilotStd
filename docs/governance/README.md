@@ -562,6 +562,16 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > 其他库无同类文件。先备份再改名并更新 file_index 的一次性修复另批，证据
 > `docs/audits/evidence/2026-12-19-win-arch01/inventory-readonly.json`。
 
+> **2026-12-19（ARCH-01 最小修 + v0.275.12 真机复验）**：用户认可根因后只改 mover 消费端：
+> `final_name` 以 `parsed.ext` 结尾（忽略大小写）当完整文件名，否则当 `std_name` 交给
+> `make_standard_filename` 补标准号/年份/扩展名；保留完整预览名；manager.md 记双语义/规则/
+> 源头清理 TODO（未改 router/冲突弹窗写入点）。测试先红（3 failed）后绿（3 passed、相关 56 passed）。
+> PR #243 合并 `f712e148`；Release **v0.275.12**（asset 217,251,362 字节，digest
+> `sha256:3f2b33…be46c`；exe SHA-256 `be9949c3…7c9e4`）。全新根真机下载 1/1→归档 1，库文件
+> `GB 2894-2025 安全色和安全标志.pdf` 48,295,473 字节 hash `d6050c…7746b9`，新库
+> `file_index.file_path` 同路径；**ARCH-01 关闭**。旧库 1 个存量错名另记 **ARCH-01-DATA**
+> （一次性修复待批，未执行）；未部署生产。详情 `docs/audits/2026-12-19-win-arch01-fix.md`。
+
 > **2026-12-16（六维盘点·性能）**：第三维完成；生产只读副本 277,291,008 字节（2,519 个索引文件、
 > 236,199 条公告）＋临时根 2,519 个合成文件。全量对账 p50 0.643s / p95 0.767s，FileScanner
 > p50 0.764s，归档对账 p50 0.117s，备份创建 p50 2.339s，恢复 p50 2.268s，备份演练 p50 7.71s；
