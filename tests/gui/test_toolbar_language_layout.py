@@ -39,7 +39,8 @@ def _assert_all_visible(qtbot, window, locale: str, expected_axis: str) -> None:
 
 def test_english_default_width_and_live_three_language_switch(window, qtbot):
     window._ui_translatable = True
-    window.resize(1000, 789)
+    # 用户口径是默认 1252×789（Qt 未缩放逻辑像素）；125% DPI 真机上面的物理宽仍是1252。
+    window.resize(1252, 789)
     window.show()
     qtbot.waitUntil(window.isVisible, timeout=3000)
     _assert_all_visible(qtbot, window, "en", "Aggregate Search")
