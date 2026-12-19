@@ -39,11 +39,11 @@ def _migrate_v18_notification_fetch_task(db: Any) -> None:
     """创建 fetch_task 和 adapter_health 表，通知日志新增已读标记。"""
     try:
         db.execute("ALTER TABLE notification_log ADD COLUMN is_read INTEGER DEFAULT 0")
-    except Exception:
+    except Exception:  # 仅重跑/上次中途失败重试时列已存在，ALTER 报重复列；忽略以保持 v18 可重入
         pass
     try:
         db.execute("CREATE INDEX IF NOT EXISTS idx_notif_is_read ON notification_log(is_read)")
-    except Exception:
+    except Exception:  # 旧库/精简库缺 notification_log 时建索引失败；不因此阻断 v18 其余建表（可容忍范围待确认）
         pass
     db.execute("""CREATE TABLE IF NOT EXISTS fetch_task (
         id TEXT PRIMARY KEY, task_type TEXT DEFAULT 'announcement', status TEXT DEFAULT 'pending',
@@ -72,7 +72,7 @@ def _migrate_v19_users(db: Any) -> None:
 def _migrate_v20_announce_since_date(db: Any) -> None:
     try:
         db.execute("ALTER TABLE fetch_checkpoint ADD COLUMN since_date_override TEXT DEFAULT ''")
-    except Exception:
+    except Exception:  # 仅重跑/上次中途失败重试时列已存在，ALTER 报重复列；忽略以保持 v20 可重入
         pass
 
 
@@ -113,51 +113,51 @@ def _migrate_v23_cache_system(db: Any) -> None:
         db.execute("INSERT OR IGNORE INTO cache_config (config_key, config_value) VALUES (?, ?)", (key, val))
     try:
         db.execute("ALTER TABLE standard_validity ADD COLUMN source_version TEXT DEFAULT 'initial'")
-    except Exception:
+    except Exception:  # 重跑已有 source_version 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE standard_validity ADD COLUMN data_state TEXT DEFAULT 'fresh'")
-    except Exception:
+    except Exception:  # 重跑已有 data_state 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE standard_validity ADD COLUMN last_accessed_at TEXT")
-    except Exception:
+    except Exception:  # 重跑已有 last_accessed_at 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE standard_info_cache ADD COLUMN source_version TEXT DEFAULT 'initial'")
-    except Exception:
+    except Exception:  # 重跑已有 source_version 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE standard_info_cache ADD COLUMN data_state TEXT DEFAULT 'fresh'")
-    except Exception:
+    except Exception:  # 重跑已有 data_state 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE standard_info_cache ADD COLUMN last_accessed_at TEXT")
-    except Exception:
+    except Exception:  # 重跑已有 last_accessed_at 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE announcement_match ADD COLUMN source_version TEXT DEFAULT 'initial'")
-    except Exception:
+    except Exception:  # 重跑已有 source_version 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE announcement_match ADD COLUMN data_state TEXT DEFAULT 'fresh'")
-    except Exception:
+    except Exception:  # 重跑已有 data_state 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE announcement_match ADD COLUMN last_accessed_at TEXT")
-    except Exception:
+    except Exception:  # 重跑已有 last_accessed_at 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE announcement_record ADD COLUMN source_version TEXT DEFAULT 'initial'")
-    except Exception:
+    except Exception:  # 重跑已有 source_version 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE announcement_record ADD COLUMN data_state TEXT DEFAULT 'fresh'")
-    except Exception:
+    except Exception:  # 重跑已有 data_state 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
     try:
         db.execute("ALTER TABLE announcement_record ADD COLUMN last_accessed_at TEXT")
-    except Exception:
+    except Exception:  # 重跑已有 last_accessed_at 时 ALTER 报重复列；忽略以保持 v23 幂等
         pass
 
 
@@ -184,7 +184,7 @@ def _migrate_v24_task_queue(db: Any) -> None:
     ]:
         try:
             db.execute(f"ALTER TABLE task_queue ADD COLUMN {col_name} {col_type}")
-        except Exception:
+        except Exception:  # 旧 task_queue 逐列补缺；重跑已有列 ALTER 报重复列，按幂等忽略以继续 v24（其他异常也被吞）
             pass
     db.execute("CREATE INDEX IF NOT EXISTS idx_task_queue_status_created ON task_queue(status, created_at)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_task_queue_status_priority ON task_queue(status, priority, created_at)")
@@ -197,11 +197,11 @@ def _migrate_v25_announcement_match_cache(db: Any) -> None:
     """announcement_match 表新增 source 和 status_history 列。"""
     try:
         db.execute("ALTER TABLE announcement_match ADD COLUMN source TEXT NOT NULL DEFAULT 'announcement'")
-    except Exception:
+    except Exception:  # 重跑已有 source 时 ALTER 报重复列；忽略以保持 v25 幂等
         pass
     try:
         db.execute("ALTER TABLE announcement_match ADD COLUMN status_history TEXT NOT NULL DEFAULT ''")
-    except Exception:
+    except Exception:  # 重跑已有 status_history 时 ALTER 报重复列；忽略以保持 v25 幂等
         pass
 
 
@@ -224,15 +224,15 @@ def _migrate_v27_notification_aggregation(db: Any) -> None:
     """notification_log 表新增聚合计数、链接和图标字段。"""
     try:
         db.execute("ALTER TABLE notification_log ADD COLUMN aggregated_count INTEGER DEFAULT 1")
-    except Exception:
+    except Exception:  # 重跑已有 aggregated_count 时 ALTER 报重复列；忽略以保持 v27 幂等
         pass
     try:
         db.execute("ALTER TABLE notification_log ADD COLUMN link TEXT")
-    except Exception:
+    except Exception:  # 重跑已有 link 时 ALTER 报重复列；忽略以保持 v27 幂等
         pass
     try:
         db.execute("ALTER TABLE notification_log ADD COLUMN icon TEXT")
-    except Exception:
+    except Exception:  # 重跑已有 icon 时 ALTER 报重复列；忽略以保持 v27 幂等
         pass
 
 

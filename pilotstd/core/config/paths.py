@@ -55,7 +55,7 @@ def get_library_root(config: Any) -> str:
         try:
             os.makedirs(root, exist_ok=True)
             _log.info("已创建库根目录: %s", root)
-        except OSError as e:
+        except OSError as e:  # 建库根失败仍返回规范路径，由自检标缺失、后续读写再报错；避免仅因建目录失败阻断启动
             _log.error("无法创建库根目录 %s: %s", root, e)
     elif not os.access(root, os.W_OK):
         _log.error("库根目录不可写: %s", root)

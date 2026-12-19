@@ -29,7 +29,7 @@ from ._constants import migration
 
 _log = logging.getLogger("pilotstd.db.migrate.v72")
 
-_CHUNK_SIZE = 1000
+_CHUNK_SIZE = 1000  # 按 id 分页每批 1000 行，限制内存与写事务时长；是性能/锁时长折中（依据待作者确认）
 
 # 参与「是否同一条记录」比对的全部解析字段（与 parser._DEDUPE_FIELDS 同口径；
 # 迁移是冻结快照，故在此显式列出，避免依赖业务层）。

@@ -101,7 +101,7 @@ def _migrate_v8_drop_expires_at(db: Any) -> None:
 def _migrate_v9_add_requery_count(db: Any) -> None:
     """pending_lookup 表新增 requery_count 列，记录重查询次数。"""
     cols = {r["name"] for r in db.fetchall("PRAGMA table_info(pending_lookup)")}
-    if not cols:
+    if not cols:  # 正常 v3 已建 pending_lookup；空列只可能库结构残缺/版本前跳，此时无可补列，跳过 v9 免 ALTER 报缺表
         return
     if "requery_count" not in cols:
         db.execute("ALTER TABLE pending_lookup ADD COLUMN requery_count INTEGER DEFAULT 0")
@@ -110,7 +110,7 @@ def _migrate_v9_add_requery_count(db: Any) -> None:
 def _migrate_v10_add_source_and_status_history(db: Any) -> None:
     """standard_info_cache 表新增 source 和 status_history 列。"""
     cols = {r["name"] for r in db.fetchall("PRAGMA table_info(standard_info_cache)")}
-    if not cols:
+    if not cols:  # 正常启动引导/查询层已建 standard_info_cache；空列仅属残缺库，跳过 v10 的补列免报错
         return
     if "source" not in cols:
         db.execute("ALTER TABLE standard_info_cache ADD COLUMN source TEXT NOT NULL DEFAULT 'network'")
@@ -122,7 +122,7 @@ def _migrate_v10_add_source_and_status_history(db: Any) -> None:
 def _migrate_v11_add_daily_limits(db: Any) -> None:
     """rotator_state 表新增每日计数和日期字段，支持日配额限制。"""
     cols = {r["name"] for r in db.fetchall("PRAGMA table_info(rotator_state)")}
-    if not cols:
+    if not cols:  # 正常 v6 建表已含 daily 列，空列仅属残缺库/版本前跳；防御性跳过 v11，免对缺表 ALTER
         return
     if "daily_count" not in cols:
         db.execute("ALTER TABLE rotator_state ADD COLUMN daily_count INTEGER NOT NULL DEFAULT 0")
@@ -141,7 +141,7 @@ def _migrate_v12_adapter_stats(db: Any) -> None:
 def _migrate_v13_adapter_stats_extend(db: Any) -> None:
     """adapter_stats 表动态补齐响应时间、冷却计数等扩展字段。"""
     cols = {r["name"] for r in db.fetchall("PRAGMA table_info(adapter_stats)")}
-    if not cols:
+    if not cols:  # 正常 v12 已建 adapter_stats；空列仅属残缺库，跳过 v13 扩展列，不让补列失败阻断升级
         return
     for col_name, col_type in [
         ("avg_response_time", "REAL DEFAULT 0"),

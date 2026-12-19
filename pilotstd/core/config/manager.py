@@ -111,6 +111,7 @@ class ConfigManager:
                     os.chmod(str(target), 0o600)
                     wrote = True
                     break
+                # 默认共尝试 3 次（间隔 0.1s 起翻倍）给瞬时 IO 失败恢复机会；末次仍失败就抛出，不假报保存
                 except (PermissionError, FileNotFoundError, OSError):
                     if attempt == retries - 1:
                         raise
@@ -136,7 +137,7 @@ class ConfigManager:
                             "config_version": self.config_version,
                         },
                     )
-                except Exception:
+                except Exception:  # 配置已落盘、审计是事后留痕：不能回滚保存，只告警；代价是该次变更没有审计记录
                     logger.warning("config audit write failed", exc_info=True)  # i18n-allow: 内部日志
 
     @property
@@ -145,7 +146,7 @@ class ConfigManager:
         value = self.get("meta.config_version", 0)
         try:
             version = int(value or 0)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError):  # 版本损坏按 0 以重新校准旧键迁移；否则读取即崩，代价是旧迁移可能重跑
             logger.warning("invalid config_version value: %r", value)  # i18n-allow: 内部日志
             version = 0
         return version

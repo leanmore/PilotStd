@@ -34,7 +34,7 @@ def compute_checksum(fn: Any) -> str:
     """计算迁移函数的源码 checksum（原始，含注释和空行）。"""
     try:
         source = inspect.getsource(fn)
-    except (OSError, TypeError):
+    except (OSError, TypeError):  # 冻结/打包环境可能取不到源码；退回 co_code/repr 只为不崩，哈希口径可能随环境变化
         source = str(fn.__code__.co_code) if hasattr(fn, "__code__") else repr(fn)
     return hashlib.sha256(source.encode()).hexdigest()
 
@@ -63,7 +63,7 @@ def norm_checksum(fn: Any) -> str:
     """计算迁移函数的标准化 checksum（剥离注释和空行后）。"""
     try:
         source = inspect.getsource(fn)
-    except (OSError, TypeError):
+    except (OSError, TypeError):  # 冻结/打包环境取不到源码时的保底源：与原始校验同样会失去“去注释”语义
         source = str(fn.__code__.co_code) if hasattr(fn, "__code__") else repr(fn)
     normalized = norm_source(source)
     return hashlib.sha256(normalized.encode()).hexdigest()

@@ -2068,3 +2068,13 @@ helper 与 GUI 分支 mock 集成）。
   `reason_message_key` 生成 `monitor_tasks.run_reason.outbound_blocked`，Web 三语 locale 同步补键。
 - 回归：`tests/test_stageb_pr3_regressions.py`、`tests/test_task_history_partial.py`、
   `tests/unit/core/test_network_errors.py`。
+## 2026-12-19 注释治理阶段 B A1a：core/config + core/db 分支意图注释
+
+- 仅补 why 注释（无任何可执行语句/格式化/重排改动；逐文件 AST before==after）：覆盖 triage 最终判 A 的
+  53 条（`core/db` + `core/config` 177 条候选中的 A 档）：配置迁移/密钥降级的安全代价、缓存/版本损坏
+  默认值、迁移裸 except 的幂等范围与广义异常被吞风险、备份空串哨兵、校验和源码缺失回退、WAL 回退、
+  迁移锁 30s 无心跳可能误删长迁移等；具体触发/正常路径/后果写在分支旁。
+- 独立抽检：首轮 18 条 22.2% 泛泛/编造→打回；重写错误“新库”断言、不可达守卫理由、v69 自愈与阈值
+  措辞后，二轮 18 条 5.56%，唯一 CG-0796 再改为如实披露无心跳风险；最终 4 条复核 4/4 属实、0% 泛泛/编造。
+- 验证：相关 config/db/migration 测试 54 文件 **459 passed**；ruff check 0；AST 15 文件全等；
+  A1a A 53/53 紧邻 why 注释。阶段 B 清单/报告基准 `origin/main @ 858d897f`。

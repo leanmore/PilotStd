@@ -54,6 +54,7 @@ def _migrate_v37_user_notification_config(db: Any) -> None:
                         ' ("user_id", "channel", "credentials") VALUES (1, ?, ?)',
                         (ch_name, encrypted),
                     )
+    # 失败被吞后仍标记已迁移；若 config 还留 channels，v69 自愈会尝试重迁，否则该渠道凭据缺失需重配。
     except Exception:
         pass
 
@@ -78,7 +79,7 @@ def _migrate_v39_announcement_source_type(db: Any) -> None:
     ]:
         try:
             db.execute(f"ALTER TABLE announcement_record ADD COLUMN {col_name} {col_def}")
-        except Exception:
+        except Exception:  # 重跑已有 source_type 时 ALTER 报重复列；忽略以保持 v39 幂等
             pass
 
     for col_name, col_def in [
@@ -86,7 +87,7 @@ def _migrate_v39_announcement_source_type(db: Any) -> None:
     ]:
         try:
             db.execute(f"ALTER TABLE announcements ADD COLUMN {col_name} {col_def}")
-        except Exception:
+        except Exception:  # 重跑已有 parse_status 时 ALTER 报重复列；忽略以保持 v39 幂等
             pass
 
 
