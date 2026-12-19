@@ -22,7 +22,7 @@
 > `tests/gui/test_announcement_source_ui.py`（1：三语来源+更新时间/Web未配置）、
 > `tests/gui/test_normalize_missing_name.py`（3：缺名称点是仅查询/补名后再规范化/点否原流程）、
 > `web/src/utils/passwordPolicy.test.ts`（6：前后端同序规则+三语提示）。
-> `tests/gui/test_toolbar_compact_layout.py`（1：隔离容器固定1252，三语sizeHint/10按钮在toolbar几何内/实时重排）。
+> `tests/gui/test_toolbar_compact_layout.py`（1：真实toolbar同机compact/regular sizeHint对比+10按钮几何在viewport内+三语实时重排）。
 > `tests/test_check_g_065_ui_test_imports.py`（4：G-065反例未守卫/正例守卫/晚守卫/仓库零违规）。
 > 既有增补：TEST-01终态waitUntil；OBS-01..07/设置/下载/重试/注册/查询旧测按批准新语义更新（未放宽断言）。
 

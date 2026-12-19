@@ -1206,4 +1206,4 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 
 - 事故：v0.276.0 PR 的 pull_request test-backend 走 fast 子集，未收集新放 tests/unit/ui 的两个 PyQt6 测试；合并后 main push/schedule full test-backend 在 collection 阶段 `ModuleNotFoundError: PyQt6`，导致 coverage/version/docker/exe 连锁 skipped、Release 缺失。
 - 修法：两条 PyQt 用例移到 `tests/gui/`（`test-gui-unit` 按 `tests/gui/test_*.py` 真收集执行）；新增 `scripts/check_g_065_ui_test_imports.py`：AST 扫描 tests/unit/ui 全部 .py，PyQt6 import 前必须在更早行有 `pytest.importorskip("PyQt6", ...)`，无 GUI 依赖的普通单测不误报。接入 `check_all.sh --fast`（pre-commit）与 CI `lint-fast` 步骤（pull_request/push/schedule 全事件）。门禁受控测试 `tests/test_check_g_065_ui_test_imports.py` 4 例；当前仓库 PASS。
-- OBS-01 补 CI 可跑回归 `tests/gui/test_toolbar_compact_layout.py`：隔离容器固定1252不受 runner 虚拟屏/窗口 show clamp 影响；English/简/繁三语断言 toolbar.sizeHint≤1252、10按钮均可见并几何在toolbar内、实时切语言重排。
+- OBS-01 补 CI 可跑回归 `tests/gui/test_toolbar_compact_layout.py`：用真实 `MainWindow.toolbar`，同机同 style 对比 compact/regular English sizeHint（断言 compact 显著变小≥8px×10按钮），将 toolbar 设为 compact sizeHint 后断言10按钮几何都在 toolbar rect 内；再切简/繁/English 实时重排。绝对1252真机证据仍由 Windows 1250×789 截图+JSON承担，避免 runner Fusion/OpenThemeData 字体度量差异造成假红。
