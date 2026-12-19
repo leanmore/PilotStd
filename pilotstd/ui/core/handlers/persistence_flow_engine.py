@@ -53,6 +53,45 @@ class PersistenceFlowEngine:
         y = max(int(available["y"]), min(int(geometry["y"]), max_y))
         return {"x": x, "y": y, "width": width, "height": height}
 
+    @staticmethod
+    def clamp_window_geometry_to_frame(
+        frame: dict[str, int],
+        geometry: dict[str, int],
+        available: dict[str, int],
+    ) -> dict[str, int]:
+        """按实际外框（frameGeometry）边距求 client geometry，使外框完整落在可用区。
+
+        Windows 的标题栏/边框在 client geometry 之外：只 clamp client 会让 y 变负、
+        right/bottom 越界。先保留 frame→geometry 的四边距，再按外框收尺寸/位置，
+        最后减去边距换算回 setGeometry 所需的 client 几何。
+        """
+        fx, fy = int(frame["x"]), int(frame["y"])
+        fw, fh = int(frame["width"]), int(frame["height"])
+        gx, gy = int(geometry["x"]), int(geometry["y"])
+        gw, gh = int(geometry["width"]), int(geometry["height"])
+        ax, ay = int(available["x"]), int(available["y"])
+        aw, ah = int(available["width"]), int(available["height"])
+        left = max(0, gx - fx)
+        top = max(0, gy - fy)
+        right = max(0, (fx + fw) - (gx + gw))
+        bottom = max(0, (fy + fh) - (gy + gh))
+        target_fw = min(max(1, fw), max(1, aw))
+        target_fh = min(max(1, fh), max(1, ah))
+        client_w = max(1, target_fw - left - right)
+        client_h = max(1, target_fh - top - bottom)
+        actual_fw = client_w + left + right
+        actual_fh = client_h + top + bottom
+        max_x = ax + aw - actual_fw
+        max_y = ay + ah - actual_fh
+        target_fx = max(ax, min(fx, max_x))
+        target_fy = max(ay, min(fy, max_y))
+        return {
+            "x": target_fx + left,
+            "y": target_fy + top,
+            "width": client_w,
+            "height": client_h,
+        }
+
     # ═══════════════════════════════════════════════════════════════ 分隔
     # 分栏尺寸
     # ═══════════════════════════════════════════════════════════════ 分隔

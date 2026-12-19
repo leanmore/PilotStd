@@ -46,7 +46,7 @@ def test_persistence_clamp_window_geometry_clamps_fully_offscreen():
     assert 0 <= result["y"] <= 700 - result["height"]
 
 
-def test_main_window_restore_geometry_clamps_offscreen(window, monkeypatch):
+def test_main_window_restore_geometry_clamps_offscreen(window, qtbot, monkeypatch):
     monkeypatch.delattr(window, "_core", raising=False)
     fake_screen = SimpleNamespace(availableGeometry=lambda: QRect(0, 0, 1024, 700))
     monkeypatch.setattr(window, "screen", lambda: fake_screen)
@@ -55,9 +55,64 @@ def test_main_window_restore_geometry_clamps_offscreen(window, monkeypatch):
         {"x": 3000, "y": -500, "width": 2200, "height": 1600},
     )
     window._restore_window_geometry()
-    geo = window.geometry()
-    assert geo.x() >= 0 and geo.y() >= 0
-    assert geo.right() <= 1024 and geo.bottom() <= 700
+    qtbot.wait(150)
+    frame = window.frameGeometry()
+    assert frame.x() >= 0 and frame.y() >= 0
+    assert frame.right() <= 1023 and frame.bottom() <= 699
+
+
+def test_main_window_restore_geometry_frame_with_core_clamps_offscreen(window, qtbot, monkeypatch):
+    assert window._core is not None
+    fake_screen = SimpleNamespace(availableGeometry=lambda: QRect(0, 0, 1536, 816))
+    monkeypatch.setattr(window, "screen", lambda: fake_screen)
+    window._config.set(
+        "appearance.window_geometry",
+        {"x": 3000, "y": -500, "width": 1300, "height": 900},
+    )
+    window._restore_window_geometry()
+    qtbot.wait(150)
+    frame = window.frameGeometry()
+    assert frame.x() >= 0 and frame.y() >= 0
+    assert frame.right() <= 1535 and frame.bottom() <= 815
+
+
+def test_main_window_restore_geometry_lowers_minimum_for_tiny_screen(window, qtbot, monkeypatch):
+    fake_screen = SimpleNamespace(availableGeometry=lambda: QRect(0, 0, 800, 500))
+    monkeypatch.setattr(window, "screen", lambda: fake_screen)
+    window._config.set(
+        "appearance.window_geometry",
+        {"x": 3000, "y": -500, "width": 1300, "height": 900},
+    )
+    window._restore_window_geometry()
+    qtbot.wait(150)
+    frame = window.frameGeometry()
+    assert frame.x() >= 0 and frame.y() >= 0
+    assert frame.right() <= 799 and frame.bottom() <= 499
+    assert window.minimumWidth() < 1000 or window.minimumHeight() < 550
+
+
+def test_b1d_injected_saved_geometry_restart_clamps_outer_frame(qapp, qtbot, tmp_path):
+    cfg = ConfigManager(filepath=str(tmp_path / "config.json"))
+    cfg.set("appearance.skip_welcome", True)
+    cfg.set("storage.root_dir", str(tmp_path / "library"))
+    cfg.set(
+        "appearance.window_geometry",
+        {"x": 3000, "y": -500, "width": 1300, "height": 900},
+    )
+    win = MainWindow(cfg, ProjectManager())
+    try:
+        win.show()
+        qtbot.waitExposed(win)
+        qtbot.wait(150)
+        frame = win.frameGeometry()
+        avail = win.screen().availableGeometry()
+        assert frame.left() >= avail.left(), (frame, avail)
+        assert frame.top() >= avail.top(), (frame, avail)
+        assert frame.right() <= avail.right(), (frame, avail)
+        assert frame.bottom() <= avail.bottom(), (frame, avail)
+    finally:
+        win.close()
+        qtbot.wait(30)
 
 
 def test_lang01_live_switch_updates_aggregate_button_and_network_label(window):

@@ -23,9 +23,18 @@ def test_main_window_title(window, qtbot):
 
 
 def test_main_window_minimum_size(window, qtbot):
-    """主窗口最小尺寸 >= 1000x550。"""
-    assert window.minimumWidth() >= 1000
-    assert window.minimumHeight() >= 550
+    """大屏保持 1000x550 下限；可用区更小时 B1d 允许先降 min 以让外框不出屏。"""
+    avail = window.screen().availableGeometry()
+    if avail.width() >= 1000:
+        assert window.minimumWidth() >= 1000
+    else:
+        assert window.minimumWidth() <= avail.width()
+        assert window.frameGeometry().right() <= avail.right()
+    if avail.height() >= 550:
+        assert window.minimumHeight() >= 550
+    else:
+        assert window.minimumHeight() <= avail.height()
+        assert window.frameGeometry().bottom() <= avail.bottom()
 
 
 def test_main_window_initial_pause_state(window, qtbot):

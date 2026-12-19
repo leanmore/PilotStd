@@ -6,6 +6,7 @@ import logging
 
 from PyQt6.QtCore import QByteArray
 
+from pilotstd.ui.core.handlers._persistence import schedule_window_frame_clamp
 from pilotstd.ui.core.handlers.persistence_flow_engine import PersistenceFlowEngine
 
 logger = logging.getLogger("pilotstd.ui")
@@ -34,6 +35,7 @@ def _restore_window_geometry(self) -> None:
                 {"x": available.x(), "y": available.y(), "width": available.width(), "height": available.height()},
             )
         self.setGeometry(result["x"], result["y"], result["width"], result["height"])
+        schedule_window_frame_clamp(self)
 
 
 def _save_window_geometry(self) -> None:

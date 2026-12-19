@@ -1,4 +1,12 @@
 # CHANGELOG
+## v0.275.14 (2026-12-19)
+
+### Fixed
+- B1d / SET-01 主窗口 restore clamp：恢复几何后按实际 `frameGeometry` 与 client 边距（左/上/右/下）
+  对外框做 `availableGeometry` clamp；`_core` 与 fallback 两路径均在 show 后用 window-owned 0ms
+  QTimer 二次校正，外框大于可用区时先收尺寸并降低最小尺寸（保证标题栏 top≥avail.top）。
+  回归改为断言 `frameGeometry()`，覆盖注入 `{x:3000,y:-500,w:1300,h:900}` 重启、小可用区降 min。
+
 ## v0.275.13 (2026-12-19)
 
 ### Fixed

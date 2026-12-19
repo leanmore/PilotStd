@@ -922,3 +922,14 @@ UI 侧不再出现该 URL 字面量。
 - **NORM-01 注释**：`_archive.on_normalize` 的缺名称提示前补兜底守卫注释，明确三条来源
   （扫描后未查询直接规范化 / 查询取消或中断 / 查询未收录未识别且文件名不含名称）、正常路径
   不经过以及点“是”调用既有查询入口的后续行为；**只改注释，不改任何可执行语句**。
+## 2026-12-19 Stage C B1d 主窗口 restore frame clamp 最小修
+- `PersistenceFlowEngine.clamp_window_geometry_to_frame(frame, geometry, available)` 纯函数：保留 Windows 外框
+  相对 client 的 left/top/right/bottom 边距；外框尺寸先 min(原外框, 可用区)，位置按外框 clamp，再减边距换回
+  `setGeometry` 的 client geometry。修复只用 `geometry()` 时标题栏越过可用区上沿、right/bottom 越界。
+- `PersistenceHandler.restore_window_geometry` 与 `_persistence_ops._restore_window_geometry` 在初设后通过
+  window-owned 0ms `QTimer`（`schedule_window_frame_clamp`）在 show 后读取真实 `frameGeometry()` 再做
+  `clamp_window_to_available_frame`；若可用区小于窗口最小尺寸，先按目标 client 尺寸调低 `minimumSize`，
+  保证外框在可用区、标题栏 top≥avail.top。既有非最大化/全屏路径不变。
+- 回归：`tests/gui/test_stageb_pr2_regressions.py` 改为断言 `frameGeometry()`（含 `_core`/fallback 两路径、
+  800×500 小可用区降 min、注入 `{x:3000,y:-500,w:1300,h:900}` 重启后 frame 完全落在 available）。先红
+  4 failed → 修后 4 passed；相关 persistence 套件 152 passed。阶段 C B1a/b/c SettingsDialog 未改。
