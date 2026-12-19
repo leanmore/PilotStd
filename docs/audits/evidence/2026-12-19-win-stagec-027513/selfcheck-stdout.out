@@ -1,0 +1,17 @@
+[SELFCHECK] OK   data:pilotstd/core/topic_index_data.json: C:\Temp\_MEI00000da02\pilotstd\core\topic_index_data.json (2526 chars)
+[SELFCHECK] OK   data:pilotstd/core/notification/user_moments_data.json: C:\Temp\_MEI00000da02\pilotstd\core\notification\user_moments_data.json (5463 chars)
+[SELFCHECK] OK   data:pilotstd/announcement/data/source_code_corrections.json: C:\Temp\_MEI00000da02\pilotstd\announcement\data\source_code_corrections.json (725 chars)
+[SELFCHECK] OK   data:config/site_capabilities.yaml: C:\Temp\_MEI00000da02\config\site_capabilities.yaml (38761 chars)
+[SELFCHECK] OK   builders:modules: 14/14: ['pilotstd.core.notification._builders_announce', 'pilotstd.core.notification._builders_archive', 'pilotstd.core.notification._builders_auto_backup', 'pilotstd.core.notification._builders_backup_drill', 'pilotstd.core.notification._builders_batch', 'pilotstd.core.notification._builders_batch_download', 'pilotstd.core.notification._builders_common', 'pilotstd.core.notification._builders_defense', 'pilotstd.core.notification._builders_monitor', 'pilotstd.core.notification._builders_system', 'pilotstd.core.notification._builders_system_health', 'pilotstd.core.notification._builders_system_security', 'pilotstd.core.notification._builders_task_results', 'pilotstd.core.notification._builders_validity']
+[SELFCHECK] OK   builders:refs: 缺失 []
+[SELFCHECK] OK   builders:resolve: 全部可解析
+[SELFCHECK] OK   import:pilotstd.manager.settings_manager: ok
+[SELFCHECK] OK   import:ctypes.wintypes: ok
+[SELFCHECK] OK   theme:qss-keys: 4 主题 / 键数 [20] / 模板占位符 23 / 尺寸 16 / 缺键 []
+[SELFCHECK] OK   theme:qss-dims: 尺寸令牌 16 / 不一致 [] / 未令牌化 px []
+[SELFCHECK] OK   theme:qss-render: 失败 []
+[SELFCHECK] OK   theme:dark-names: ['blue', 'dark']
+[SELFCHECK] OK   capability_book:version: book_version=20261207.1
+[SELFCHECK] OK   manifest:dpi: PilotStd.manifest PerMonitorV2 已声明
+[SELFCHECK] WARN 可选依赖 win32crypt 不可用: No module named 'win32crypt'
+[SELFCHECK] PASS report=C:\Temp\PilotStd-win-stageC-20261219\selfcheck-0.275.13.json

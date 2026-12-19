@@ -1,0 +1,34 @@
+{
+  "root": "C:\\Temp\\PilotStd-win-stageC-20261219",
+  "archive": "C:\\Temp\\PilotStd-v0.275.13-win64.zip",
+  "archive_sha256": "43f384bf9a2b87cdd2a8114d8df99dab2612205e69fea20fa3285b6e3bc91ee2",
+  "archive_bytes": 217258474,
+  "exe_bytes": 218036978,
+  "exe_sha256": "b407dd96806bdca03a5eae53bb176d1b4cd2d3c75b2a71858c62ea636fbc5db2",
+  "selfcheck": {
+    "exit": 0,
+    "version": "0.275.13",
+    "ok": true,
+    "frozen": true,
+    "checks": 15,
+    "builder_modules": 14
+  },
+  "initial_zh_CN_config": {
+    "language": "zh_CN",
+    "column_widths": [
+      34,
+      54,
+      93,
+      241,
+      54,
+      93,
+      60,
+      60,
+      65,
+      34,
+      70
+    ],
+    "skip_welcome": false,
+    "root_dir": "C:\\Temp\\PilotStd-win-stageC-20261219\\标准库"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "root": "C:\\Temp\\PilotStd-win-stageC-20261219",
+  "file_index": [
+    {
+      "id": 1,
+      "logical_code": "GB",
+      "number": 2894,
+      "year": 2025,
+      "std_name": "安全色和安全标志",
+      "file_path": "C:\\Temp\\PilotStd-win-stageC-20261219\\标准库\\GB 国家标准\\GB 2894-2025 安全色和安全标志.pdf",
+      "file_hash": "a8d26f7ab5a764c1a4ad10b20131d93a963491c300d7b821e061a8c6fdafef7a",
+      "status": "现行",
+      "file_status": "active"
+    }
+  ],
+  "library_files": [
+    {
+      "path": "C:\\Temp\\PilotStd-win-stageC-20261219\\标准库\\GB 国家标准\\GB 2894-2025 安全色和安全标志.pdf",
+      "size": 48295473,
+      "sha256": "d6050c6c0c142653f5d89caa8b54c98ddd2ba617b921e7de8a7675c65a7746b9"
+    }
+  ],
+  "downloads_remaining": []
+}

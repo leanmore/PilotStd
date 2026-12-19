@@ -1,0 +1,493 @@
+{
+  "appearance": {
+    "theme": "经典白",
+    "language": "zh_CN",
+    "column_visibility": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "icon_theme": "default",
+    "skip_welcome": true,
+    "hyphen_style": true,
+    "column_widths": [
+      97,
+      73,
+      93,
+      241,
+      56,
+      93,
+      76,
+      60,
+      65,
+      54,
+      490
+    ],
+    "main_splitter": [
+      200,
+      801
+    ],
+    "right_splitter": [
+      324,
+      130
+    ],
+    "header_state": "AAAA/wAAAAAAAAABAAAAAAAAAAEBAAAAAAAAAAAAAAAAAAAAAAAABXYAAAALAAEAAAAAAAABAAAAAAAAAGQAAAAeAAAAhAAAAAAAAAALAAAAYQAAAAEAAAAAAAAASQAAAAEAAAAAAAAAXQAAAAEAAAAAAAAA8QAAAAEAAAAAAAAAOAAAAAEAAAAAAAAAXQAAAAEAAAAAAAAATAAAAAEAAAAAAAAAPAAAAAEAAAAAAAAAQQAAAAEAAAAAAAAANgAAAAEAAAAAAAAB6gAAAAEAAAABAAAD6AAAAAAAAAAAAAAAAAAAAAAAAAAAAQ==",
+    "last_import_path": "C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A5_auto",
+    "window_geometry": {
+      "x": 7,
+      "y": 30,
+      "width": 1000,
+      "height": 600
+    }
+  },
+  "storage": {
+    "root_dir": "C:\\Temp\\PilotStd-win-stageC-20261219\\标准库",
+    "expire_folder": "过期作废",
+    "downloads_dir": null,
+    "inbox_dir": "/inbox",
+    "mirror_skipped_dirs": true,
+    "mirror_fallback": true,
+    "quarantine_dir": ""
+  },
+  "archive": {
+    "timeout_minutes": 120
+  },
+  "organize": {
+    "auto_clean_source": false
+  },
+  "network": {
+    "proxy": "",
+    "ua_rotation": true,
+    "timeout": 30,
+    "probe_targets": [
+      "223.5.5.5:443",
+      "1.1.1.1:443"
+    ],
+    "probe_timeout_seconds": 1.5,
+    "probe_interval_seconds": 5.0
+  },
+  "query": {
+    "site_order": [],
+    "use_cache": true,
+    "use_announcement_match": false,
+    "announcement_url": "http://localhost:9028",
+    "announcement_api_key": "",
+    "aggregate": {
+      "enabled": true,
+      "max_concurrency": 4,
+      "per_site_timeout": 8.0,
+      "max_sites": 6,
+      "per_site_min_interval": 0.5,
+      "total_budget": 12.0,
+      "local_timeout": 2.0,
+      "per_site_limit": 10,
+      "keyword_sites": [
+        "std_gov",
+        "csres",
+        "cssn",
+        "dbba",
+        "gongbiaoku",
+        "ahbz"
+      ],
+      "site_weights": {
+        "std_gov": 1.3,
+        "dbba": 1.2,
+        "hbba": 1.2,
+        "ahbz": 1.2,
+        "cqis": 1.2,
+        "mee": 1.2,
+        "miit": 1.2,
+        "ncha": 1.2,
+        "nrsis": 1.2,
+        "jtst": 1.2,
+        "jjg": 1.2,
+        "energy": 1.1,
+        "sppt": 1.1,
+        "sppt_local": 1.1,
+        "ttbz": 1.1,
+        "cssn": 1.1,
+        "iso_gov": 1.1,
+        "asme": 1.1,
+        "api_webstore": 1.1,
+        "gongbiaoku": 0.8,
+        "njbz365": 0.7,
+        "csres": 0.9,
+        "tdpress": 0.9
+      }
+    }
+  },
+  "scan": {
+    "skip_folders": [
+      "过期作废",
+      "征求意见稿",
+      "培训课件",
+      "建设项目过程资料及交工资料标准",
+      "吊车性能",
+      "标准图集"
+    ],
+    "exclude_patterns": [
+      "征求意见稿",
+      "培训课件",
+      "建设项目过程资料及交工资料标准",
+      "吊车性能",
+      "标准图集"
+    ],
+    "extensions": [
+      ".pdf",
+      ".doc",
+      ".docx",
+      ".txt"
+    ]
+  },
+  "announcement": {
+    "enabled": false,
+    "lookback_days": 7,
+    "missed_after_hours": 36,
+    "fetch_timeout_minutes": 60,
+    "save_raw_files": true,
+    "raw_dir": ""
+  },
+  "ocr": {
+    "provider": "",
+    "baidu_api_key": "",
+    "baidu_secret_key": "",
+    "tencent_secret_id": "",
+    "tencent_secret_key": "",
+    "aliyun_access_key_id": "",
+    "aliyun_access_key_secret": ""
+  },
+  "file": {
+    "clear_readonly": true
+  },
+  "watchdog": {
+    "enabled": false,
+    "auto_archive": true
+  },
+  "notification": {
+    "enabled": false,
+    "web_base_url": "",
+    "windows_tray_events": true,
+    "windows_tray_throttle": true,
+    "channels": {
+      "wechat": {
+        "enabled": true,
+        "webhook_url": ""
+      },
+      "dingtalk": {
+        "app_key": "",
+        "app_secret": "",
+        "robot_code": "",
+        "card_template_id": "",
+        "open_conversation_id": ""
+      },
+      "telegram": {
+        "enabled": false,
+        "receive_mode": "long_poll",
+        "bot_token": "",
+        "chat_id": ""
+      },
+      "feishu": {
+        "enabled": false,
+        "webhook_url": ""
+      }
+    },
+    "menus": {
+      "wechat": {
+        "enabled": false,
+        "items": [
+          {
+            "id": "work",
+            "label_key": "notification.menu.group_work",
+            "type": "group",
+            "order": 1,
+            "children": [
+              {
+                "id": "pending",
+                "label_key": "notification.menu.pending",
+                "type": "view",
+                "order": 1,
+                "url": "/pending"
+              },
+              {
+                "id": "favorites",
+                "label_key": "notification.menu.favorites",
+                "type": "view",
+                "order": 2,
+                "url": "/favorites"
+              },
+              {
+                "id": "organize",
+                "label_key": "notification.menu.organize",
+                "type": "view",
+                "order": 3,
+                "url": "/organize"
+              }
+            ]
+          },
+          {
+            "id": "info",
+            "label_key": "notification.menu.group_info",
+            "type": "group",
+            "order": 2,
+            "children": [
+              {
+                "id": "standards_status",
+                "label_key": "notification.menu.standards_status",
+                "type": "view",
+                "order": 1,
+                "url": "/standards-status"
+              },
+              {
+                "id": "notification_logs",
+                "label_key": "notification.menu.notification_logs",
+                "type": "view",
+                "order": 2,
+                "url": "/notification-logs"
+              }
+            ]
+          },
+          {
+            "id": "settings",
+            "label_key": "notification.menu.settings",
+            "type": "view",
+            "order": 3,
+            "url": "/settings"
+          }
+        ]
+      },
+      "feishu": {
+        "enabled": false,
+        "chat_id": "",
+        "items": []
+      },
+      "telegram": {
+        "enabled": false,
+        "items": [
+          {
+            "id": "pending",
+            "label_key": "notification.menu.cmd_pending",
+            "type": "command",
+            "order": 1,
+            "command": "/pending",
+            "url": "/pending"
+          },
+          {
+            "id": "logs",
+            "label_key": "notification.menu.cmd_logs",
+            "type": "command",
+            "order": 2,
+            "command": "/logs",
+            "url": "/notification-logs"
+          },
+          {
+            "id": "settings",
+            "label_key": "notification.menu.cmd_settings",
+            "type": "command",
+            "order": 3,
+            "command": "/settings",
+            "url": "/settings"
+          }
+        ]
+      },
+      "dingtalk": {
+        "enabled": false,
+        "items": []
+      }
+    },
+    "rules": {
+      "standard_status_changed": [
+        "wechat"
+      ],
+      "validity_batch_report": [
+        "wechat"
+      ],
+      "validity_round_summary": [
+        "wechat"
+      ],
+      "validity_standard_failed": [
+        "wechat"
+      ],
+      "validity_system_failed": [
+        "wechat"
+      ],
+      "date_reminder": [
+        "wechat"
+      ],
+      "auto_scan_failed": [
+        "wechat"
+      ],
+      "batch_download_complete": [
+        "wechat"
+      ],
+      "archive_complete": [
+        "wechat"
+      ],
+      "announcement_fetch_complete": [
+        "wechat"
+      ],
+      "announcement_check_complete": [
+        "wechat"
+      ],
+      "auto_backup": [
+        "wechat"
+      ],
+      "notification_delivery_failed": [
+        "wechat"
+      ],
+      "notification_delivery_recovered": [
+        "wechat"
+      ],
+      "task_progress": [
+        "wechat",
+        "dingtalk",
+        "feishu",
+        "telegram"
+      ],
+      "favorite_abandoned_summary": [
+        "wechat"
+      ],
+      "security_login_failed": [
+        "wechat"
+      ],
+      "defense_probe_alert": [
+        "wechat"
+      ],
+      "data_reconcile_alert": [
+        "wechat"
+      ]
+    },
+    "log_retention_days": 30,
+    "log_cleanup_interval_hours": 24,
+    "tiered_throttle": true,
+    "record_unconfigured_events": true,
+    "aggregate_enabled": true,
+    "suppress_nochange": true,
+    "aggregate_window_seconds": 5,
+    "aggregate_max_events": 50,
+    "delivery_health_enabled": true,
+    "delivery_health_consecutive_threshold": 5,
+    "delivery_health_rate_threshold": 0.5,
+    "delivery_health_min_samples": 10,
+    "delivery_health_window_seconds": 3600,
+    "delivery_health_alert_cooldown_seconds": 3600,
+    "quiet_hours_enabled": false,
+    "logs": {
+      "task_context_whitelist": [
+        "duration_seconds",
+        "stage_tier"
+      ]
+    },
+    "quiet_hours_start": "22:00",
+    "quiet_hours_end": "07:00"
+  },
+  "pending": {
+    "mark_missing_enabled": true,
+    "mark_missing_cron": "30 3 * * *"
+  },
+  "adapter": {
+    "circuit_breaker": {
+      "failure_threshold": 3,
+      "freeze_durations": [
+        30,
+        120,
+        360,
+        720
+      ],
+      "reset_window_hours": 24
+    }
+  },
+  "validity": {
+    "first_execution": null,
+    "total_weeks": 4,
+    "frequency_weeks": 1,
+    "first_weekday": 1,
+    "execute_time": "03:00",
+    "next_run": null,
+    "checked_count": 0,
+    "round_completed": false,
+    "batch_size": 50,
+    "batch_interval": 5,
+    "check_ratio": 25,
+    "l2_concurrency": 3,
+    "name_backfill_enabled": true,
+    "name_backfill_limit": 50,
+    "name_backfill_interval_hours": 6,
+    "auto_move_expired": true,
+    "frequency": "weekly"
+  },
+  "audit": {
+    "retention_days": 180
+  },
+  "pipeline": {
+    "retention_days": 90
+  },
+  "retention": {
+    "quarantine_days": 90,
+    "query_metrics_days": 90,
+    "batch_state_days": 180,
+    "announcement_max_gb": 5.0,
+    "announcement_min_free_ratio": 0.2
+  },
+  "monitor": {
+    "data_reconcile": {
+      "enabled": true,
+      "cron": "0 3 * * 0",
+      "daily_enabled": true,
+      "daily_cron": "30 4 * * *",
+      "fix_safe": false,
+      "lookback_days": 30,
+      "stale_days": 30,
+      "sample_limit": 10,
+      "announce_scan_limit": 5000
+    },
+    "db_size": {
+      "warn_mb": 500,
+      "critical_mb": 1024,
+      "top_n": 10
+    },
+    "defense_probe": {
+      "enabled": true,
+      "cron": "0 8 * * *",
+      "timeout_seconds": 15,
+      "sample_sites": [
+        "std_gov",
+        "cssn",
+        "csres",
+        "hbba",
+        "jjg",
+        "ttbz"
+      ],
+      "count_drop_ratio": 0.5,
+      "query": "GB/T 1.1-2020",
+      "notify_on_ok": false
+    },
+    "backup_drill": {
+      "enabled": true,
+      "cron": "0 5 1 * *"
+    }
+  },
+  "tasks": {
+    "date_reminder_enabled": false,
+    "date_reminder_cron": "0 2 * * *",
+    "auto_archive_retry_enabled": true,
+    "auto_archive_retry_cron": "0 4 * * *"
+  },
+  "download": {
+    "batch_size": 10,
+    "long_rest": 15.0,
+    "max_workers": 2,
+    "max_retries": 2,
+    "min_delay": 1.0,
+    "max_delay": 3.0
+  },
+  "meta": {
+    "config_version": 1,
+    "last_migrated_at": "2026-12-19T15:33:14"
+  }
+}

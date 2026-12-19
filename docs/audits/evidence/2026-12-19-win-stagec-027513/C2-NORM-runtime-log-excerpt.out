@@ -1,0 +1,6 @@
+2026-12-19 15:47:32 [I] log.V73 v73 时间规范化完成：15 行（offset=+08:00）
+2026-12-19 15:47:48 [I] log.QUERY [QueryWorker] elapsed=2.2s results=1
+2026-12-19 15:54:29 [I] 界面     规范化完成: 1 条
+2026-12-19 15:54:35 [W] log.MANAGE 系统通知无管理员可投递，已跳过: query_failed
+2026-12-19 15:54:35 [I] log._QUERY 查询完成: 0/1 找到 (0.0%)
+2026-12-19 15:54:35 [I] log.QUERY [QueryWorker] elapsed=6.6s results=1

@@ -1,0 +1,30 @@
+{
+  "root": "C:\\Temp\\PilotStd-win-stageC-20261219",
+  "file_index": [
+    {
+      "id": 1,
+      "logical_code": "GB",
+      "number": 2894,
+      "year": 2025,
+      "std_name": "安全色和安全标志",
+      "file_path": "C:\\Temp\\PilotStd-win-stageC-20261219\\标准库\\GB 国家标准\\GB 2894-2025 安全色和安全标志.pdf",
+      "file_status": "active"
+    },
+    {
+      "id": 2,
+      "logical_code": "GB/T",
+      "number": 1,
+      "year": 2020,
+      "std_name": "标准化工作导则 第1部分-标准化文件的结构和起草规则",
+      "file_path": "C:\\Temp\\PilotStd-win-stageC-20261219\\标准库\\GB 国家标准\\GBT 1.1-2020 标准化工作导则 第1部分-标准化文件的结构和起草规则.pdf",
+      "file_status": "active"
+    }
+  ],
+  "library": [
+    "C:\\Temp\\PilotStd-win-stageC-20261219\\标准库\\GB 国家标准\\GB 2894-2025 安全色和安全标志.pdf",
+    "C:\\Temp\\PilotStd-win-stageC-20261219\\标准库\\GB 国家标准\\GBT 1.1-2020 标准化工作导则 第1部分-标准化文件的结构和起草规则.pdf"
+  ],
+  "remaining_auto_fixture": [
+    "GBT 67890-2019.pdf"
+  ]
+}

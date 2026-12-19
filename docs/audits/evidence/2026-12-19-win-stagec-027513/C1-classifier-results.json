@@ -1,0 +1,42 @@
+{
+  "pilotstd_version": "0.275.13",
+  "pilotstd_file": "C:\\Temp\\wt-sb-pr3\\pilotstd\\__init__.py",
+  "source_file": "C:\\Temp\\wt-sb-pr3\\docs\\audits\\evidence\\2026-12-18-win-real\\cold-run1.stderr.out",
+  "source_line": 539,
+  "source_excerpt": "2026-12-18 22:23:36 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB/T%201.1%202020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB/T%201.1%202020 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+  "task_reason": {
+    "code": "outbound_blocked",
+    "message_key": "monitor_tasks.run_reason.outbound_blocked"
+  },
+  "download_failures": {
+    "code": "outbound_blocked",
+    "retryable": false,
+    "text_zh_CN": "出站被拦截，检查防火墙"
+  },
+  "network_errors": {
+    "code": "outbound_blocked",
+    "retryable": false,
+    "text_zh_CN": "出站被拦截，检查防火墙",
+    "download_reason": "outbound_blocked"
+  },
+  "legacy_checks": [
+    {
+      "input": "401",
+      "task_reason": "auth",
+      "download_failures": "auth",
+      "network_errors": "permission"
+    },
+    {
+      "input": "403",
+      "task_reason": "permission",
+      "download_failures": "auth",
+      "network_errors": "blocked"
+    },
+    {
+      "input": "timeout",
+      "task_reason": "timeout",
+      "download_failures": "network",
+      "network_errors": "timeout"
+    }
+  ]
+}

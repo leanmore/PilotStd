@@ -1,0 +1,31 @@
+{
+  "injected_saved_geometry_logical": {
+    "x": 3000,
+    "y": -500,
+    "width": 1300,
+    "height": 900
+  },
+  "actual_cua_window_bounds_physical": {
+    "x": 294,
+    "y": -38,
+    "width": 1627,
+    "height": 1059
+  },
+  "screen_physical": {
+    "width": 1920,
+    "height": 1080
+  },
+  "maximized_work_bounds_seen": {
+    "x": 0,
+    "y": 0,
+    "width": 1920,
+    "height": 1020
+  },
+  "verdict": "FAIL: y=-38; right=1921 >1920; bottom=1021 >1020",
+  "persisted_geom_after_relaunch": {
+    "x": 3000,
+    "y": -500,
+    "width": 1300,
+    "height": 900
+  }
+}
