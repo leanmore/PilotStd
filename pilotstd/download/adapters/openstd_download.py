@@ -189,6 +189,8 @@ class OpenstdDownloadAdapter(BaseDownloadAdapter):
                 },
                 timeout=30,
             )
+        # 搜索页网络异常只告警并返回空 hcno，download() 会以“无法获取下载标识(hcno)”失败。
+        # 该文案被 failures.classify_message 归为 requires_hcno（不可重试），一次网络抖动就让本任务失败且不进重试队列。
         except requests.RequestException as e:
             logger.warning("openstd 搜索 hcno 失败 (%s): %s", standard_number, e)
             return "", False
@@ -353,6 +355,8 @@ class OpenstdDownloadAdapter(BaseDownloadAdapter):
         # 校验便携文档文件头
         if content[:5] == b"%PDF-":
             return cast("bytes | None", content)
+        # 非 %PDF- 开头但超过 1000 字节、前 50 字节不含 html 的内容也放行。
+        # 但引擎 _save_file 对 .pdf 仍要求 %PDF- 头，这类内容落盘时照样被拒；放行阈值 1000/50 的依据和意图待作者确认。
         if len(content) > 1000 and b"html" not in content[:50].lower():
             return cast("bytes | None", content)
 
@@ -438,6 +442,8 @@ class OpenstdDownloadAdapter(BaseDownloadAdapter):
                 logger.info("ddddocr 识别: %s (第%d次)", captcha_text, attempt + 1)
             except ImportError:
                 logger.warning("ddddocr 未安装")
+            # ddddocr 未装或识别抛异常时只告警、captcha_text 留空，随后尝试 _captcha_callback 人工兜底。
+            # 没有回调或结果不是 4 位时首轮刷新验证码重试，第二轮仍失败就报“验证码识别失败”。
             except Exception as e:
                 logger.warning("ddddocr 失败: %s", e)
 
@@ -445,6 +451,8 @@ class OpenstdDownloadAdapter(BaseDownloadAdapter):
             if (not captcha_text or len(captcha_text) != 4) and self._captcha_callback:
                 captcha_text = self._captcha_callback(img_resp.content) or ""
 
+            # 验证码文本为空或不是 4 位就按识别失败：attempt==0 时刷新图片重试，第二次仍不合格写“验证码识别失败”；4
+            # 位是这里写死的站点契约，依据待作者确认。
             if not captcha_text or len(captcha_text) != 4:
                 if attempt == 0:
                     continue  # 刷新验证码重试
@@ -475,6 +483,9 @@ class OpenstdDownloadAdapter(BaseDownloadAdapter):
                         resp.status_code,
                         result[:120],
                     )
+            # verifyCode 请求的网络异常只告警：首轮（attempt==0）continue 换一张验证码重试，
+            # 第二轮仍异常就落到循环后的统一失败。
+            # 重试用尽与响应非 success 共用“验证码提交失败（已重试）”文案，不能只凭文案区分网络异常。
             except requests.RequestException as e:
                 logger.warning("verifyCode 请求失败: %s", e)
                 if attempt == 0:

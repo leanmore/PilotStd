@@ -245,6 +245,9 @@ class PipelineItemStore:
                 f"SELECT status, COUNT(*) AS cnt FROM {TABLE} WHERE run_id=? GROUP BY status",
                 (run_id,),
             )
+        # 按状态统计查询失败时告警并返回全 0 的固定键结构，接口不会因统计读失败而报错。
+        # 但 summary() 的总数、成功/失败计数和 batch_status 都从它派生，会显示成空分布、像没有条目一样，需凭 warning
+        # 里的 run_id 回查。
         except Exception as exc:
             logger.warning("pipeline item 状态分布读取失败 (run_id=%s): %s", run_id, exc)  # i18n-allow
             return counts

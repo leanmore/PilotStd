@@ -108,7 +108,7 @@ async function fetchLayout() {
 
   // 2. 异步拉取服务器配置（仅成功且有效时才覆盖本地）
   const raw = await usePreferencesStore().getDashboardLayout('/')
-  if (fetchVersion !== version) return
+  if (fetchVersion !== version) return  // 期间又发起了新加载时丢弃旧响应，避免旧用户布局覆盖当前界面
   if (Array.isArray(raw) && raw.length > 0) {
     layout.value = hydrateLayout(raw)
     if (uid) setUserItem(uid, LAYOUT_STORAGE_KEY, JSON.stringify(raw))

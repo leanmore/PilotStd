@@ -35,9 +35,9 @@ def parse_attachment_text(attachment_bytes: bytes, filename: str = "") -> str:
     for parser in (parse_wps_text, _parse_pdf_text, _parse_docx_text):
         try:
             text = parser(attachment_bytes)
-            if text and len(text) > 20:
+            if text and len(text) > 20:  # 仅未知后缀走此回退链；不足 20 字的输出被跳过，阈值依据待作者确认
                 return text
-        except Exception as e:
+        except Exception as e:  # 单个解析器异常只记入 errors 并继续试下一个；三种都无有效输出才返回空串
             # 解析器可能是测试替身（Mock），没有 __name__ —— 用安全取名兜底
             parser_name = getattr(parser, "__name__", None) or type(parser).__name__
             errors.append(f"{parser_name}: {type(e).__name__}: {e}")
@@ -60,6 +60,8 @@ def parse_wps_text(raw_bytes: bytes) -> str:
 
     try:
         text = raw_bytes.decode("utf-16-le", errors="ignore")
+    # 正常 bytes 用 errors="ignore" 解码不会抛，只有异常输入才走到这里；WPS 解码失败只告警并返回空串。
+    # .doc 路径会继续试 DOCX、未知后缀继续试后面的解析器；.wps 路径由调用方按空正文处理。
     except Exception as e:
         # i18n-allow: 内部运维日志
         logger.warning("附件解析失败（WPS 解码）: %s", e)
@@ -92,6 +94,8 @@ def _parse_pdf_text(raw_bytes: bytes) -> str:
             if text:
                 pages.append(text)
         return "\n".join(pages)
+    # PDF 解析异常只告警并返回空串，一个损坏文件不会打断公告解析；.pdf 附件随后还有 OCR 兜底（若配置了 provider），
+    # 未知后缀则在回退链里继续试 DOCX。
     except Exception as e:
         # i18n-allow: 内部运维日志
         logger.warning("附件解析失败（PDF）: %s", e)
@@ -172,6 +176,8 @@ def extract_content(html: str) -> str:
     candidates = [
         tag
         for tag in soup.find_all(["div", "p"])
+        # 只有详情页完全没有 <p> 时才进入这个关键词候选分支；含关键词但去空白后不足 50 字的候选会被排除，
+        # 阈值依据待作者确认（若全部被排除则返回空串）。
         if any(kw in tag.get_text() for kw in keywords) and len(tag.get_text(strip=True)) > 50
     ]
     if candidates:

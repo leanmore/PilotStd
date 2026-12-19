@@ -76,6 +76,8 @@ class LocalOcrProvider(BaseOcrProvider):
                 encoding="utf-8",
             )
             return target
+        # 模型复制到应用可写目录遇到 OSError 时告警并退回 rapidocr 包内只读模型目录，保证本地 OCR 仍能加载。
+        # 代价是这次安装/更新没有生效，实际加载的是随包模型，排障时要确认。
         except OSError as exc:
             logger.warning("local OCR model install failed, use packaged models: %s", exc)
             return source

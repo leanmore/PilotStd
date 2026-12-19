@@ -154,6 +154,8 @@ def export_records_before_delete(
         _audit.write_audit(action=action, resource=ANNOUNCEMENT_RECORD_TABLE, detail=detail)
     except Exception as exc:
         raise AuditExportError(f"audit write failed: action={action}: {exc}") from exc
+    # write_audit 按设计吞异常，返回成功不代表审计行已落库；这里回读不到带 export_id 的审计行就抛 AuditExportError。
+    # 调用方据此放弃 DELETE，旧公告行才不会在没有审计凭证时被删。
     if not _audit_row_exists(action, export_id):
         raise AuditExportError(
             f"audit row missing after write: action={action} export_id={export_id}"

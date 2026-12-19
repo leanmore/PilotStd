@@ -14,6 +14,7 @@ from ...drive_enumerator import DriveEnumerator
 
 logger = logging.getLogger("pilotstd.ui")
 
+# 单个目录只展示排序后的前 500 项，超出仅在末尾提示“还有 N 项”；上限动机与取 500 的依据待作者确认。
 _MAX_VISIBLE_ITEMS = 500
 _TREE_NODE_KEY = Qt.ItemDataRole.UserRole + 1  # 节点类型标记（用于 _retranslate_ui 纯文本更新）
 
@@ -128,12 +129,12 @@ def _populate_children(self, parent_item: QTreeWidgetItem) -> None:
         tree.setUpdatesEnabled(False)
     try:
         entries = sorted(os.scandir(parent_path), key=lambda e: (not e.is_dir(), e.name.lower()))
-    except PermissionError:
+    except PermissionError:  # 无权限目录只告警并留空节点，文件树不崩；看起来像空目录，原因只在日志
         logger.warning("无权限访问目录: %s", parent_path)
         if tree:
             tree.setUpdatesEnabled(True)
         return
-    except OSError as e:
+    except OSError as e:  # 其它读取错误同样只告警留空，一个坏目录不拖垮文件树；真实原因只在日志
         logger.warning("无法读取目录 %s: %s", parent_path, e)
         if tree:
             tree.setUpdatesEnabled(True)

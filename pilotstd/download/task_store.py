@@ -65,6 +65,8 @@ class DownloadTaskStore:
                 (task_id, status, completed, failed, now, now, payload, getattr(task, "error_message", "") or ""),
             )
             self._record_attempt(task_id, task, status)
+        # 任务状态快照落 task_queue 失败只告警，避免一次写库异常打断正在进行的下载。
+        # 代价是 status、retry_count 等仍是旧值，重启恢复和面板进度会失准，需后续 persist 覆盖或人工核对。
         except Exception as exc:
             logger.warning("下载任务持久化失败: %s (%s)", task.standard_number, exc)  # i18n-allow: 内部运维日志
 
@@ -119,6 +121,8 @@ class DownloadTaskStore:
                 "ORDER BY updated_at LIMIT ?",
                 (limit,),
             )
+        # 读取待恢复任务失败只告警并返回空列表，调用方会以为什么都不需要恢复。
+        # 代价是 pending/running/failed/retrying 的下载本轮都重建不了，只能等数据库恢复后下一次触发再重试。
         except Exception as exc:
             logger.warning("读取待重试下载任务失败: %s", exc)  # i18n-allow: 内部运维日志
             return []
@@ -126,6 +130,8 @@ class DownloadTaskStore:
         for row in rows:
             try:
                 data = json.loads(row.get("result_json") or "{}")
+            # 单条 result_json 不是合法 JSON 时静默跳过该行：一条坏数据不会让整个恢复队列中断；但这条任务不会重试，
+            # 也没有任何日志，只能靠巡检发现。
             except (TypeError, ValueError):
                 continue
             retry_count = int(data.get("retry_count", 0) or 0)
@@ -170,6 +176,8 @@ class DownloadTaskStore:
                 "ORDER BY updated_at DESC LIMIT ?",
                 (limit,),
             )
+        # 读取失败任务列表异常时只告警并返回空列表，页面会把查询失败当成“没有失败任务”；失败记录被隐藏，
+        # 界面看起来和确实没有失败任务一样，只能凭告警日志与数据库实际状态区分。
         except Exception as exc:
             logger.warning("读取下载失败任务失败: %s", exc)  # i18n-allow: 内部运维日志
             return []
@@ -187,6 +195,8 @@ class DownloadTaskStore:
                 f"WHERE task_type='download' AND task_id IN ({placeholders})",
                 tuple(ids),
             )
+        # 按 task_id 精确读取异常时只告警并返回空列表：手动重试入口会把选中的任务当成不存在、表现为没有可重试项，
+        # 实际是数据库读失败，只能从告警日志区分。
         except Exception as exc:
             logger.warning("按 id 读取下载失败任务失败: %s", exc)  # i18n-allow: 内部运维日志
             return []

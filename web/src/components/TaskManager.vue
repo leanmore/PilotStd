@@ -62,6 +62,8 @@ async function loadTasks() {
     const r = await http.get('/tasks', { params, routeTag: '/settings' })
     tasks.value = r.data.items
     total.value = r.data.total
+  // 任务列表加载失败只吞掉不提示，loading 复位后表格保留初始空表或上一次列表。
+  // 管理员会把请求失败误当成没有任务，pending/running/failed 条目都看不见，只能刷新页面重试。
   } catch { /* ignore */ }
   finally { loading.value = false }
 }

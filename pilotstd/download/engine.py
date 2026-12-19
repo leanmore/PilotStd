@@ -34,6 +34,8 @@ logger = logging.getLogger(__name__)
 
 # 字节抓取的瞬时故障重试（与原收藏链下载重试的 3 次尝试口径一致）
 _FETCH_MAX_ATTEMPTS = 3
+# 抓取失败后第 1、2 次重试前分别等 2 秒、4 秒（共 3 次尝试），给源站短暂恢复时间、避免连续重试打得太密；取 2/4
+# 秒的依据待作者确认。
 _FETCH_BACKOFF_SECONDS = (2, 4)
 
 
@@ -119,6 +121,8 @@ class DownloadEngine:
             self._session_mgr.delay()
             try:
                 content = adapter.download(task)
+            # adapter.download 抛 requests.RequestException 时记下 last_error 并继续下一轮，不提前判失败。
+            # 最多 _FETCH_MAX_ATTEMPTS 次、按退避表等待；只有适配器返回空内容/None 的业务失败才不再重试。
             except requests.RequestException as e:
                 last_error = str(e)
                 logger.warning("下载请求异常 (%d/%d): %s - %s", attempt, _FETCH_MAX_ATTEMPTS, task.standard_number, e)
@@ -133,6 +137,9 @@ class DownloadEngine:
 
     def download_single(self, task: DownloadTask, skip_adopted: bool = True) -> DownloadTask:
         """下载单个任务，返回更新后的任务对象（含状态和本地路径）。"""
+        # 查询阶段已判定为采标（采用国际标准）的任务默认直接置 SKIPPED 并跳过下载：这类标准版权受限、无全文，
+        # 反复重试无意义。
+        # 统计统一计 skipped_adopted 而非失败。
         if skip_adopted and task.query_result and getattr(task.query_result, "is_adopted", False):
             task.status = DownloadStatus.SKIPPED
             task.error_message = ADOPTED_SKIP_MESSAGE
@@ -160,6 +167,9 @@ class DownloadEngine:
 
         try:
             content = adapter.download(task)
+        # 只有 requests 的超时/连接异常归为可重试网络故障：未到 max_retries 时递增 retry_count 并置 RETRYING，用尽后置
+        # FAILED。
+        # 其它异常直接 FAILED，不占重试预算。
         except (requests.Timeout, requests.ConnectionError) as e:
             if task.retry_count < self._max_retries:
                 task.retry_count += 1
@@ -238,6 +248,8 @@ class DownloadEngine:
                     idx = futures[future]
                     try:
                         results[idx] = future.result()
+                    # 某个下载线程抛异常时在这里把它标为 FAILED、写入 error_message 并放回对应结果槽，其它任务继续；
+                    # 这样单条坏任务不会中断整批，也会照常被计入失败统计。
                     except Exception as e:
                         logger.error(f"下载线程异常: {e}")
                         task = tasks[idx]
@@ -391,6 +403,9 @@ class DownloadEngine:
                 for future in futures:
                     try:
                         results.append(future.result())
+                    # 批量调用中某个 worker 抛异常时只记 error 并在结果列表对应位置追加 None，保持结果与输入顺序对齐、
+                    # 后续批次继续跑。
+                    # None 表示该任务失败，调用方不能当空成功。
                     except Exception as e:
                         logger.error("批量任务线程异常: %s", e)
                         results.append(None)
@@ -511,6 +526,9 @@ class DownloadEngine:
                 logger.warning("拒绝入库(非PDF): %s | 前32字节=%r", final_path, content[:32])
                 task.error_message = "下载内容非 PDF（疑似错误页）"
                 return False
+            # 仅当目标文件后缀是 .doc/.docx 且内容不足 512 字节时拒绝入库。
+            # 但当前 _resolve_target_path 固定生成 .pdf，正常下载进不到这个分支（单测靠 monkeypatch 路径命中）；512
+            # 字节的依据待作者确认。
             if ext in (".doc", ".docx") and len(content) < 512:
                 logger.warning("拒绝入库(文档过小): %s (%d bytes)", final_path, len(content))
                 task.error_message = "下载内容过小，疑似无效文档"

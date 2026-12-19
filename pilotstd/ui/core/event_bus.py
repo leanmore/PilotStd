@@ -197,7 +197,7 @@ class EventBus(QObject):
         for cb in callbacks:
             try:
                 cb(data)
-            except Exception:
+            except Exception:  # 单订阅者异常只记录并继续，其它回调不受影响；该订阅者本次事件丢失
                 logger.exception("EventBus 回调异常: event=%s", event)
 
     # ── 内部辅助 ─────────────────────────────────────────────

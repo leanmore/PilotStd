@@ -300,6 +300,8 @@ def parse_text_table(text: str) -> list[dict[str, Any]]:
     skip_indices: set[int] = set()
 
     for i, match in enumerate(matches):
+        # _find_field_text 已把被判作“代替标准号”的后续匹配加入 skip_indices 并归入上一条的 replaces_code。
+        # 主循环跳过它们，避免同一标准号再被当成新条目重复记录。
         if i in skip_indices:
             continue
         std_code = text[match.start() : match.end()]

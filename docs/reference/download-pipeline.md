@@ -988,3 +988,7 @@ task ──► [1] POST {BASE}/LocalStandard/GetDB50ShareList
   三语文案为“出站被拦截，检查防火墙”。
 - 回归：`tests/test_stageb_pr3_regressions.py`（同码/不可重试/提示）与既有
   `tests/test_download_failure_classification.py`（其他原因分类与白名单不变）。
+
+## 2026-12-19 注释治理阶段 B B3 注释同步
+
+- 公告/下载链路的96条A注释批次（仅补why注释，无行为变更）。仅补分支意图 why 注释（说明触发/正常不进入/代价）；未改逻辑、格式化或重排。

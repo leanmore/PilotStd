@@ -110,6 +110,6 @@ class AnnounceWorker(QThread):
         """抓取守卫超时（秒）：配置分钟数，缺省 60 分钟。"""
         try:
             minutes = float(self._mgr.cfg.get("announcement.fetch_timeout_minutes", 60) or 60)
-        except (AttributeError, TypeError, ValueError):
+        except (AttributeError, TypeError, ValueError):  # 读配置异常回退 60 分钟，不阻断公告检查；卡住仍要等满 60 分钟
             minutes = 60.0
         return max(1.0, minutes) * 60.0

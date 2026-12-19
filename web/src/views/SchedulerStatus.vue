@@ -39,7 +39,7 @@ const fetchStatus = async (routeTag?: RouteTag) => {
   try {
     const resp = await getSchedulerStatus(routeTag ? { routeTag } : undefined)
     status.value = resp.data
-  } catch (e) {
+  } catch (e) {  // 拉取失败只报控制台，status 留初始/旧值，看起来像调度器没在运行
     console.error('获取调度器状态失败:', e) // i18n-allow: 开发者日志：调度器状态获取失败
   } finally {
     loading.value = false

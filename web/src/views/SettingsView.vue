@@ -110,6 +110,8 @@ async function uploadBg(e: Event) {
   try {
     const r = await uploadFile(file)
     setp('appearance.login_bg', r.url)
+  // 上传登录背景图失败就保留原背景：不写 appearance.login_bg、不提示，设置页其它操作照常。
+  // 用户会以为新背景已生效，发现没变后会重新选择文件重试；静默不提示的取舍依据待作者确认。
   } catch (err: any) { /* 上传失败静默处理 */ }
 }
 
