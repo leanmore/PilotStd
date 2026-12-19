@@ -23,7 +23,7 @@ def _chmod_600(path: str) -> None:
     if os.name != "nt":
         try:
             os.chmod(path, 0o600)
-        except OSError as e:
+        except OSError as e:  # chmod 0600 只是额外加固：失败不阻断迁移，但仍告警提示权限可能宽于预期
             _log.warning("chmod 600 failed for %s: %s", path, e)
 
 
@@ -63,7 +63,7 @@ def migrate_plaintext_secrets(config: Any, filepath: str) -> dict[str, Any]:
         if os.path.exists(backup):
             try:
                 os.replace(backup, filepath)
-            except OSError as restore_error:
+            except OSError as restore_error:  # 还原也失败时保留原始迁移错误并返回 error；备份仍在原处，不能假报成功
                 _log.error("secret migration rollback failed: %s", restore_error)
         report["error"] = str(e)
         return report
@@ -76,7 +76,7 @@ def migrate_plaintext_secrets(config: Any, filepath: str) -> dict[str, Any]:
     except Exception as e:
         try:
             os.replace(backup, filepath)
-        except OSError as restore_error:
+        except OSError as restore_error:  # 校验后的最后补救也失败：保留备份并返回原校验错误，不能把异常状态当成功
             _log.error("secret migration rollback failed: %s", restore_error)
         report["error"] = str(e)
         return report
@@ -90,7 +90,7 @@ def migrate_plaintext_secrets(config: Any, filepath: str) -> dict[str, Any]:
         # 目标已是密文（迁移成功）；备份加密失败则删除明文备份，避免"为了回滚反而泄露"
         try:
             os.remove(backup)
-        except OSError as remove_error:
+        except OSError as remove_error:  # 迁移已成功不能回滚；删除明文备份失败只告警，磁盘残留需人工清理
             _log.warning("plaintext backup removal failed: %s", remove_error)
         report["error"] = f"backup encryption failed; plaintext backup removed: {e}"
     report["migrated"] = True

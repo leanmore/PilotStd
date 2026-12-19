@@ -74,7 +74,7 @@ FROM announcement_record
 def _migrate_v70_announcement_record_language(db: Any) -> None:
     """重建 announcement_record，加入语种/外文名并扩展唯一键。"""
     cols = {row["name"] for row in db.fetchall("PRAGMA table_info(announcement_record)")}
-    if not cols:
+    if not cols:  # 旧库/空库尚无 announcement_record 表：无表可重建，跳过 v70 而不在此创建
         return
     # 上次失败可能留下半成品表；先清理，保证可重入
     db.execute("DROP TABLE IF EXISTS announcement_record_v70")

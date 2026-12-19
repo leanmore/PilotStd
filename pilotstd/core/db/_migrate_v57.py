@@ -46,7 +46,7 @@ _COLUMNS_BY_TABLE: dict[str, list[tuple[str, str]]] = {
 }
 
 _CHUNK_SIZE = 1000  # 分批回填 chunk_size（避免长事务锁表）
-_SLEEP_SECONDS = 0.1  # 批间节流
+_SLEEP_SECONDS = 0.1  # 每批提交后睡 0.1s 拉开写入间隔，给其他写者/CPU 让路；经验值，依据待作者确认
 
 
 def _column_exists(db: Any, table: str, col: str) -> bool:

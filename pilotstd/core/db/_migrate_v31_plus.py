@@ -21,7 +21,7 @@ def _migrate_v31_monitor_stats(db: Any) -> None:
         if row:
             try:
                 val = int(row["config_value"])
-            except (ValueError, TypeError):
+            except (ValueError, TypeError):  # 旧统计值可为空串/脏值：按 0 继续 v31，避免单值中断；代价是该日统计归零
                 val = 0
             db.execute(
                 "INSERT OR REPLACE INTO monitor_stats (stat_key, stat_value, stat_date) VALUES (?, ?, ?)",
@@ -267,7 +267,7 @@ def _v36_extend_record(db: Any) -> None:
     for col_name, col_def in _cols:
         try:
             db.execute(f"ALTER TABLE announcement_record ADD COLUMN {col_name} {col_def}")
-        except Exception:
+        except Exception:  # announcement_record 补 v36 新列；重跑已有列 ALTER 报重复列，按幂等忽略（其他异常也被吞）
             pass
 
     db.execute(

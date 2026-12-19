@@ -187,6 +187,7 @@ def is_secret_key(config_key: str) -> bool:
         return True
     if config_key.startswith("notification.channels."):
         parts = config_key.split(".")
+        # 用 >=4 而非 ==4：带尾随后缀的键仍按所属渠道字段加密，避免换形键漏保护。
         if len(parts) >= 4 and parts[2] in CHANNEL_SECRET_FIELDS:
             return parts[3] in CHANNEL_SECRET_FIELDS[parts[2]]
     return any(config_key.endswith(suffix) for suffix in _SENSITIVE_SUFFIXES)
@@ -223,7 +224,7 @@ def mask_secret(value: Any, *, url: bool = False, last4: bool = False) -> str:
         if parts.scheme and parts.netloc:
             return f"{parts.scheme}://{parts.netloc}{MASK}"
         return MASK
-    if last4 and len(text) > 4:
+    if last4 and len(text) > 4:  # len<=4 若也附尾会拼出整个短密钥；故仅 len>4 才附后四位，短值只回 ***
         return f"{MASK}{text[-4:]}"
     return MASK
 

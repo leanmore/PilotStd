@@ -102,7 +102,7 @@ def _write_new_key(key_path: str, new_key: bytes, logger: Any) -> None:
     if dpapi.is_supported():
         try:
             payload = dpapi.protect(new_key)
-        except dpapi.DPAPIError as e:
+        except dpapi.DPAPIError as e:  # 仍以明文保存并告警：保住新 key 可用；代价是只剩文件权限保护
             logger.warning("新 Fernet Key 的 DPAPI 加密失败，回退明文存储: %s", e)  # i18n-allow: 内部诊断日志
     _write_bytes_atomic(key_path, payload)
     # 权限位只对 `POSIX` 有意义；`Windows` 的访问控制由 `DPAPI` 保证（`chmod` 无效）

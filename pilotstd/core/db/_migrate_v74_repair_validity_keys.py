@@ -80,7 +80,7 @@ def _min_str(*values: Any) -> str:
 def _int(value: Any) -> int:
     try:
         return int(value or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError):  # 仅非空脏串会走到：int() 失败按 0 并告警，不让单条坏值中断整轮修键
         _log.warning("v74 非法整数，按 0 处理: %r", value)  # i18n-allow: 内部迁移日志
         return 0
 

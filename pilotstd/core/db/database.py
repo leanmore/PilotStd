@@ -49,7 +49,7 @@ class Database:
             conn.text_factory = str
             try:
                 conn.execute("PRAGMA journal_mode=WAL")
-            except sqlite3.OperationalError:
+            except sqlite3.OperationalError:  # WAL 不可用时退回 DELETE 仍能打开库，代价是并发写性能下降
                 conn.execute("PRAGMA journal_mode=DELETE")
             conn.execute("PRAGMA foreign_keys=ON")
         finally:
@@ -62,6 +62,7 @@ class Database:
         锁文件 fd 在写入 PID 后立即关闭，不持有句柄。
         检测到 mtime 超过 STALE_LOCK_SECONDS 秒的僵死锁文件会自动清理。
         """
+        # 30s 无 mtime 更新即按陈旧锁清理，与默认等锁 timeout 同值；但本实现无心跳，长于 30s 活迁移锁也可能被删后接管。
         STALE_LOCK_SECONDS = 30
         lock_path = self._db_path + ".migration_lock"
         start = time.time()
@@ -358,20 +359,20 @@ class Database:
                     if "database is locked" in str(e).lower() and attempt < 2:
                         try:
                             conn.rollback()
-                        except Exception as rollback_error:
+                        except Exception as rollback_error:  # 回滚失败只 debug 仍重试：原始 SQL 错优先；事务可能仍活动
                             logging.getLogger("pilotstd.db").debug("rollback failed: %s", rollback_error)
                         time.sleep(0.15 * (2**attempt))
                         continue
                     try:
                         conn.rollback()
-                    except Exception as rollback_error:
+                    except Exception as rollback_error:  # 回滚失败只 debug：仍抛原 SQL 的 DatabaseError，事务可能残留
                         logging.getLogger("pilotstd.db").debug("rollback failed: %s", rollback_error)
                     self._log_sql_failure(sql, e)
                     raise DatabaseError("数据库操作失败") from e
                 except (sqlite3.IntegrityError, sqlite3.DatabaseError) as e:
                     try:
                         conn.rollback()
-                    except Exception as rollback_error:
+                    except Exception as rollback_error:  # 回滚失败只 debug，不盖住原约束/DB 错；连接可能已不可复用
                         logging.getLogger("pilotstd.db").debug("rollback failed: %s", rollback_error)
                     self._log_sql_failure(sql, e)
                     raise DatabaseError("数据库操作失败") from e
@@ -437,7 +438,7 @@ class Database:
             # i18n-allow: 内部日志
             logr.info("数据库已备份至: %s", backup_path)
             return backup_path
-        except Exception as e:
+        except Exception as e:  # 备份失败只告警并返回空串哨兵：非关键备份不中断业务，迁移前检查会判空并中止
             logr = logging.getLogger("pilotstd.db")
             # i18n-allow: 内部日志
             logr.warning("数据库备份失败: %s", e)
