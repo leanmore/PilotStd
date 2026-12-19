@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 # 失败原因稳定机器键（顺序即展示/统计顺序）
 REASON_NETWORK = "network"
+REASON_OUTBOUND_BLOCKED = "outbound_blocked"
 REASON_AUTH = "auth"
 REASON_TIMEOUT = "timeout"
 REASON_DATA_MISSING = "data_missing"
@@ -42,6 +43,7 @@ SKIP_REASON_CODES: tuple[str, ...] = (REASON_LOCKED, REASON_OVERLAP, REASON_MISS
 
 ALL_REASON_CODES: tuple[str, ...] = (
     REASON_NETWORK,
+    REASON_OUTBOUND_BLOCKED,
     REASON_AUTH,
     REASON_TIMEOUT,
     REASON_DATA_MISSING,
@@ -64,6 +66,10 @@ _SUMMARY_ERROR = "task_run.summary.error"
 # 最后数据缺失；均未命中归 unknown）。中文关键词仅用于分类，不构成 UI 文案。
 # i18n-allow: 源站/异常错误文案关键词（分类依据，非 UI 文案）
 _KEYWORD_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        REASON_OUTBOUND_BLOCKED,
+        ("[winerror 10013]", "winerror 10013", "wsaeacces"),
+    ),
     (
         REASON_TIMEOUT,
         (

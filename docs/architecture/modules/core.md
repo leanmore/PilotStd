@@ -2057,3 +2057,14 @@ helper 与 GUI 分支 mock 集成）。
 - `get_client_schema()` / `get_all_schema_defs()` 供归属审计与 Win 侧引用；`validation_errors()`
   校验 scope 合法、consumer 必填、Web schema 不得混入 client。
 - 回归：`tests/test_settings_scope_gate.py`、`tests/test_settings_e2e_consistency.py`。
+
+## 2026-12-19 Stage B PR3：WinError 10013 出站被拦截原因码（WR-01-I1）
+
+- `network_errors.REASON_OUTBOUND_BLOCKED="outbound_blocked"`：`_TEXT_RULES` 最前匹配
+  `[winerror 10013]`/`winerror 10013`/`wsaeacces`，免被通用 `connection`/`权限` 规则吞掉；
+  加入 `ALL_REASONS`、`download_reason` 同码，**不列入可重试白名单**。三语 `network.reason.*`
+  文案为“出站被拦截，检查防火墙”。
+- `task_reason.REASON_OUTBOUND_BLOCKED` 加入 `_KEYWORD_RULES` 最前与 `ALL_REASON_CODES`；
+  `reason_message_key` 生成 `monitor_tasks.run_reason.outbound_blocked`，Web 三语 locale 同步补键。
+- 回归：`tests/test_stageb_pr3_regressions.py`、`tests/test_task_history_partial.py`、
+  `tests/unit/core/test_network_errors.py`。

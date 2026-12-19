@@ -31,6 +31,7 @@ from pilotstd.download.failures import (
     REASON_NO_ADAPTER,
     REASON_NOT_FOUND,
     REASON_OTHER,
+    REASON_OUTBOUND_BLOCKED,
     REASON_REQUIRES_HCNO,
     RETRY_BACKOFF_SECONDS,
     RETRYABLE_REASONS,
@@ -112,11 +113,17 @@ def test_classify_task_status_semantics() -> None:
 def test_retryable_whitelist() -> None:
     assert RETRYABLE_REASONS == frozenset({REASON_NETWORK, REASON_AUTH, REASON_OTHER})
     assert NON_RETRYABLE_REASONS == frozenset(
-        {REASON_NO_ADAPTER, REASON_REQUIRES_HCNO, REASON_ADOPTED, REASON_NOT_FOUND}
+        {REASON_NO_ADAPTER, REASON_REQUIRES_HCNO, REASON_ADOPTED, REASON_NOT_FOUND, REASON_OUTBOUND_BLOCKED}
     )
     for reason in (REASON_NETWORK, REASON_AUTH, REASON_OTHER):
         assert is_retryable(reason) is True
-    for reason in (REASON_NO_ADAPTER, REASON_REQUIRES_HCNO, REASON_ADOPTED, REASON_NOT_FOUND):
+    for reason in (
+        REASON_NO_ADAPTER,
+        REASON_REQUIRES_HCNO,
+        REASON_ADOPTED,
+        REASON_NOT_FOUND,
+        REASON_OUTBOUND_BLOCKED,
+    ):
         assert is_retryable(reason) is False
     # 未知 reason 不浪费重试预算
     assert is_retryable("weird_new_reason") is False

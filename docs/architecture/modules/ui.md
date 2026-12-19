@@ -914,3 +914,11 @@ UI 侧不再出现该 URL 字面量。
   （恢复保存宽度后）与 `_retranslate_ui`（重设三语表头后）调用，英文表头不再被中文固定槽宽截断。
 - 回归：`tests/gui/test_stageb_pr2_regressions.py`（小屏 SettingsDialog、restore clamp、
   三语 toolbar/network 刷新、英文标题、English header 宽度）。
+## 2026-12-19 Stage B PR3（诊断小项 + 注释）
+
+- **WR-01-I1 显示标签**：`query_result_semantics.failure_reason_label` 经 `task_reason.classify_error`
+  得 `outbound_blocked` 时取 `query.result.failure_reason_code.outbound_blocked`（三语“出站被拦截，
+  检查防火墙”）；`network_errors.reason_text` 同提示。原始 `error_message` 仍保留。
+- **NORM-01 注释**：`_archive.on_normalize` 的缺名称提示前补兜底守卫注释，明确三条来源
+  （扫描后未查询直接规范化 / 查询取消或中断 / 查询未收录未识别且文件名不含名称）、正常路径
+  不经过以及点“是”调用既有查询入口的后续行为；**只改注释，不改任何可执行语句**。

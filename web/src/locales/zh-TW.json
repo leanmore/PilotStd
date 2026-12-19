@@ -1394,6 +1394,7 @@
     },
     "run_reason": {
       "network": "網路故障",
+      "outbound_blocked": "出站被封鎖，請檢查防火牆",
       "auth": "驗證失敗",
       "timeout": "執行逾時",
       "data_missing": "資料缺失",

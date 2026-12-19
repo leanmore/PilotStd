@@ -32,6 +32,7 @@ from ..i18n import t
 # 稳定机器码（落 task 记录 / UI 状态 / 日志都用它，不翻译）
 REASON_TIMEOUT = "timeout"
 REASON_CONNECTION = "connection"
+REASON_OUTBOUND_BLOCKED = "outbound_blocked"
 REASON_BLOCKED = "blocked"
 REASON_PERMISSION = "permission"
 REASON_NOT_FOUND = "not_found"
@@ -42,6 +43,7 @@ REASON_UNKNOWN = "unknown"
 ALL_REASONS: tuple[str, ...] = (
     REASON_TIMEOUT,
     REASON_CONNECTION,
+    REASON_OUTBOUND_BLOCKED,
     REASON_BLOCKED,
     REASON_PERMISSION,
     REASON_NOT_FOUND,
@@ -66,6 +68,7 @@ RETRYABLE_REASONS: frozenset[str] = frozenset(
 _DOWNLOAD_REASON_MAP: dict[str, str] = {
     REASON_TIMEOUT: "network",
     REASON_CONNECTION: "network",
+    REASON_OUTBOUND_BLOCKED: "outbound_blocked",
     REASON_SERVER: "network",
     REASON_BLOCKED: "auth",
     REASON_PERMISSION: "auth",
@@ -79,6 +82,14 @@ _LABEL_PREFIX = "network.reason."
 # 文案关键词规则：顺序有意义（先判"可恢复的传输层"，再判业务拦截/终态）。
 # 关键词来自源站/requests 真实错误文案，属"分类依据"而非 UI 文案 → i18n-allow。
 _TEXT_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        REASON_OUTBOUND_BLOCKED,
+        (
+            "[winerror 10013]",
+            "winerror 10013",
+            "wsaeacces",
+        ),
+    ),
     (
         REASON_TIMEOUT,
         (

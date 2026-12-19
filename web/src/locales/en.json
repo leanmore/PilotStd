@@ -1394,6 +1394,7 @@
     },
     "run_reason": {
       "network": "Network error",
+      "outbound_blocked": "Outbound blocked — check firewall",
       "auth": "Authentication failed",
       "timeout": "Timed out",
       "data_missing": "Missing data",

@@ -268,7 +268,15 @@ class TestReasonClassification:
         assert classify_error(message) == expected
 
     def test_all_reason_codes_have_message_keys(self) -> None:
-        assert ALL_REASON_CODES == ("network", "auth", "timeout", "data_missing", "permission", "unknown")
+        assert ALL_REASON_CODES == (
+            "network",
+            "outbound_blocked",
+            "auth",
+            "timeout",
+            "data_missing",
+            "permission",
+            "unknown",
+        )
         for code in ALL_REASON_CODES:
             assert reason_message_key(code) == f"monitor_tasks.run_reason.{code}"
 
@@ -443,4 +451,3 @@ class TestHistoryCaliberUnity:
         items = monitor.get("/api/monitor/task-runs", params={"task_id": "auto_scan"}).json()["items"]
         assert [item["result"] for item in items] == ["failed", "success"]
         assert items[0]["id"] > items[1]["id"]
-
