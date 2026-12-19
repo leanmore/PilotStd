@@ -19,6 +19,7 @@ _SOURCE_KEYS = {
 
 def _start_announcement_auto(self) -> None:
     """manager 就绪后建立 Win 本地公告定时器：A 开才会真正抓取，A 关零网络。"""
+    # 已启动或 manager 未就绪直接返回，避免重复定时器/空管理器启动后台线程。
     if getattr(self, "_announcement_auto", None) is not None or getattr(self, "_mgr", None) is None:
         return
     from ...runtime.announcement_auto import AnnouncementAutoCollector

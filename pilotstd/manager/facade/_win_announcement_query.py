@@ -91,10 +91,10 @@ class WinAnnouncementBatch:
             )
             resp.raise_for_status()
             body = resp.json()
-        except (requests.exceptions.RequestException, ValueError) as exc:
+        except (requests.exceptions.RequestException, ValueError) as exc:  # 网络/响应异常仅标不可用，绝不冒充 MISS。
             logger.info("Web 公告查询不可用（%s）：%s", number, exc)  # i18n-allow: 内部运维日志
             return "unavailable", None
-        if not isinstance(body, dict):
+        if not isinstance(body, dict):  # 非对象响应当作不可用，避免把坏包误判未收录。
             return "unavailable", None
         if body.get("found") and isinstance(body.get("data"), dict):
             return "hit", {"data": body["data"], "cached_at": body.get("cached_at", "")}

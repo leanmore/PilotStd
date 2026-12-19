@@ -55,6 +55,7 @@ def fetch_stale_result(
     row = _fetch_row(cache, target, source_site, table)
     if not row:
         return None
+    # 禁用公告作用域内仅公告表/显式公告来源行被拒绝，普通网络 stale 缓存仍可回退。
     if not announcement_cache_allowed():
         if table == ANNOUNCEMENT_CACHE_TABLE or is_announcement_source_row(row):
             return None

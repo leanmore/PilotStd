@@ -122,6 +122,7 @@ class AnnounceUIHandler:
 
     def check_guard(self) -> bool:
         """前置检查：A 本地公告开关打开才允许采集；B Web 开关完全独立不互斥。"""
+        # A 关只禁止本机采集，不受 B Web 开关影响，避免把两个功能开关重新做成互斥。
         if not self._config.get("announcement.enabled", False):
             QMessageBox.information(
                 self._parent,
@@ -136,6 +137,7 @@ class AnnounceUIHandler:
 
     def run_dialog(self) -> AnnounceWorker | None:
         """构建进度对话框 + 启动后台公告检查 Worker + 模态执行。返回 Worker。"""
+        # 拿不到手动/后台共享租约就提示忙碌并返回，避免两个采集 worker 并发。
         if not try_begin_announcement_run():
             QMessageBox.information(self._parent, _("toolbar_announce"), _("announcement_fetch_busy"))
             return None

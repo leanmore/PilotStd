@@ -107,6 +107,7 @@ def register(request: Request, username: str = Form(""), password: str = Form(..
         raise HTTPException(400, "用户名至少2个字符")
     policy_error = _validate_password(password or "")
     if policy_error:
+        # 仅长度不足归 password_too_short；长度够但缺字母/数字归 weak_password，避免审计原因混用。
         reason = "password_too_short" if len(password or "") < 8 else "weak_password"
         _audit_registration(request, ok=False, username=username, reason=reason)
         raise HTTPException(400, policy_error)

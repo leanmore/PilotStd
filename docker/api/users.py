@@ -103,6 +103,7 @@ def api_add_user(request: Request, body: AddUserRequest):
     if policy_error:
         _audit_user_management(
             "USER_ADD", request, actor_id, ok=False,
+            # 仅长度不足归 password_too_short；长度够但缺字母/数字归 weak_password，避免审计原因混用。
             reason="password_too_short" if len(body.password or "") < 8 else "weak_password",
             target_username=body.username,
         )

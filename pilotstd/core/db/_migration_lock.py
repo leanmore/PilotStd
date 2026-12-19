@@ -40,7 +40,7 @@ class MigrationFileLock:
             try:
                 getattr(msvcrt, "locking")(fd, getattr(msvcrt, "LK_NBLCK"), 1)
                 return True
-            except OSError as exc:
+            except OSError as exc:  # 打开/加锁异常只记下并按 timeout 返回 False，禁止回退 mtime 清理。
                 # Windows 的并发争锁表现为 OSError；只有可重试争锁当 False，其余异常继续上抛记录。
                 if exc.errno is not None or getattr(exc, "winerror", None):
                     return False
@@ -81,7 +81,7 @@ class MigrationFileLock:
                         LOGGER.warning("migration lock owner marker write failed (%s): %s", self.path, exc)
                     return True
                 os.close(fd)
-            except OSError as exc:
+            except OSError as exc:  # 打开/加锁异常只记下并按 timeout 返回 False，避免回退 mtime 清理。
                 last_error = exc
                 if fd is not None:
                     try:

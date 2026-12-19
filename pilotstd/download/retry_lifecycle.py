@@ -19,6 +19,7 @@ def retry_pending_with_lifecycle(
     if engine._task_store is None:
         return 0
     recovered = engine._task_store.load_retryable(limit, engine._max_retries)
+    # 空队列直接返回且不触发任何回调，避免状态栏短暂闪“下载中...”。
     if not recovered:
         return 0
     logger.info("检测到 %d 个未完成下载任务，开始自动重试", len(recovered))  # i18n-allow: 既有内部运维日志

@@ -31,6 +31,7 @@ def choose_announcement_source(
     *, local_enabled: bool, local_available: bool, web_enabled: bool, web_configured: bool
 ) -> str:
     """批次源选择：Web 优先；未配置/不可用再看本机；空本机不等于可用，最终实时站点。"""
+    # B 已配且开启时 Web 整批优先；仅缺配置/不可用才降级，避免误把 A 当功能互斥。
     if web_enabled and web_configured:
         return SOURCE_WEB
     if local_enabled and local_available:

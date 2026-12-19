@@ -34,7 +34,7 @@ def local_announcements_updated_at(service: Any) -> str:
         db = _db(service)
         # fetched_at 取最近入库时间；空表返回空串交由界面显示未采集。
         row = db.fetchone("SELECT MAX(fetched_at) AS updated_at FROM announcement_record") if db else None
-        if not row:
+        if not row:  # 空表/无记录仅返回空串，由界面显示未采集，不伪造更新时间。
             return ""
         value = row["updated_at"] if hasattr(row, "__getitem__") else None
         return str(value or "")

@@ -425,6 +425,7 @@ class SettingsConfigIO:
             self._config.set(key, value)
         new_since = str(result.get("announcement.since_date", data.get("announcement.since_date", old_since)) or "")
         mw = h._parent.window() if getattr(h, "_parent", None) else None
+        # 仅存在主窗口生命周期钩子才通知后台同步；无钩子时配置已保存，避免测试替身报错。
         if mw and hasattr(mw, "_apply_announcement_settings_changed"):
             moved_earlier = bool(
                 old_since != new_since and (new_since == "" or old_since == "" or new_since < old_since)

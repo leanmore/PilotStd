@@ -61,9 +61,11 @@ class Database:
     def _acquire_migration_lock(self, timeout: float = 30) -> bool:
         """用操作系统文件锁实现跨进程排他迁移：活进程不被 mtime 抢锁，崩溃由内核释放。"""
         lock_path = self._db_path + ".migration_lock"
+        # 同一实例已持锁禁止重入，避免自己替换锁句柄导致内外层释放错乱。
         if getattr(self, "_migration_file_lock", None) is not None:
             return False
         lock = MigrationFileLock(lock_path)
+        # 拿不到内核锁只返回 False 交由迁移调用方报错，不用删锁/改阈值绕过。
         if not lock.acquire(timeout):
             return False
         self._migration_file_lock = lock

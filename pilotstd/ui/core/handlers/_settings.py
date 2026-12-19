@@ -424,6 +424,7 @@ class SettingsHandler:
         self._config.set("announcement.enabled", checked)
         self._config.save()
         mw = self._parent.window() if self._parent else None
+        # 仅真实主窗口支持生命周期钩子时通知，测试替身无此方法则只落配置避免崩。
         if mw and hasattr(mw, "_apply_announcement_settings_changed"):
             mw._apply_announcement_settings_changed()
 

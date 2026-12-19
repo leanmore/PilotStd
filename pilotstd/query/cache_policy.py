@@ -27,6 +27,7 @@ def announcement_cache_allowed() -> bool:
 
 def is_announcement_source_row(row: Any) -> bool:
     """只按写入方显式标记判定公告来源；未知旧行不猜 result_json/文本。"""
+    # 非映射行无法可靠判定来源，只返回 False 保留保守旧行为，避免模糊过滤普通网络缓存。
     if not hasattr(row, "get"):
         return False
     # 只认写入方显式 source/source_site 标记；不根据标题、结果文本猜旧行来源。

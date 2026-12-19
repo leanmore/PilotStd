@@ -321,6 +321,7 @@ class QuerySubsystem:
             results = self._win_batch().query(
                 items, result_callback, engine_progress, site, force_refresh
             )
+        # 非 Win 旧路径保持原行为；仅 Win 分支才走整批选源，避免影响 Docker/Web 服务。
         elif site or not self._core.cfg.get("query.use_announcement_match", False):
             results = self._query_via_engine(
                 items,

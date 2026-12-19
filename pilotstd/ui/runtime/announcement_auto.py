@@ -12,7 +12,7 @@ from ..qt_lifecycle import stop_worker_gracefully
 from ..workers import AnnounceWorker
 
 logger = logging.getLogger(__name__)
-ANNOUNCEMENT_AUTO_INTERVAL_MS = 3600 * 1000
+ANNOUNCEMENT_AUTO_INTERVAL_MS = 3600 * 1000  # 仅固定每小时周期，避免把采集频率与界面交互绑定。
 # 进程内租约由手动对话框与后台共享；只防并发，不保存跨进程任务状态。
 _RUN_LOCK = threading.Lock()
 
@@ -26,7 +26,7 @@ def end_announcement_run() -> None:
     """释放单飞租约；只有持有者调用，重复释放由锁自身忽略。"""
     try:
         _RUN_LOCK.release()
-    except RuntimeError as exc:
+    except RuntimeError as exc:  # 重复释放仅告警不抛出，避免退出清理二次调用打断关窗流程。
         logger.warning("announcement single-flight lease release ignored: %s", exc)
 
 
@@ -79,6 +79,7 @@ class AnnouncementAutoCollector:
 
     def start(self) -> None:
         """启动时立即检查一次并启动每小时周期；开关关闭时只挂定时器不抓取。"""
+        # 已有定时器时不重建，保证 start 幂等，避免多周期并发触发。
         if self._timer is not None:
             return
         self._stopped = False
@@ -90,9 +91,10 @@ class AnnouncementAutoCollector:
 
     def _tick(self) -> None:
         """周期触发：A 关闭/已有采集/未就绪时跳过；真正有待抓才占租约。"""
+        # 已停止/未就绪/本采集器已有 worker 都跳过，避免退出后抢跑或同路径重入。
         if self._stopped or self._mgr is None or self._worker is not None:
             return
-        if not bool(self._config.get("announcement.enabled", False)):
+        if not bool(self._config.get("announcement.enabled", False)):  # 仅 A 开才抓；A 关不产生网络。
             return
         if not try_begin_announcement_run():
             # 手动或其他后台正在采集：跳过本周期，不排队、不并发。
