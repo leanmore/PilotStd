@@ -37,6 +37,7 @@ def _is_importorskip_pyqt6(node: ast.AST) -> bool:
 def scan(root: Path) -> tuple[int, list[str]]:
     """扫描 tests/unit/ui 全部 .py；返回检查文件数、每个未守卫 PyQt6 导入的 文件:行 诊断。"""
     base = root / UI_UNIT
+    # 受控测试的临时 root 可能故意不含该目录；空范围返回0文件，不把它误判成已检查通过。
     if not base.is_dir():
         return 0, []
     checked = 0
