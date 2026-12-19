@@ -21,6 +21,42 @@ _DEFAULT_WINDOW_GEOMETRY: dict[str, int] = {"x": 0, "y": 0, "width": 800, "heigh
 _DEFAULT_COLUMN_WIDTH = 100
 
 
+def clamp_window_to_available_frame(window: QMainWindow) -> None:
+    """显示后按实际外框边距 clamp 窗口；可用区小于最小尺寸时先降低最小尺寸。"""
+    if window.isMaximized() or window.isFullScreen():
+        return
+    screen = window.screen()
+    if screen is None:
+        return
+    available = screen.availableGeometry()
+    frame = window.frameGeometry()
+    geometry = window.geometry()
+    result = PersistenceFlowEngine.clamp_window_geometry_to_frame(
+        {"x": frame.x(), "y": frame.y(), "width": frame.width(), "height": frame.height()},
+        {"x": geometry.x(), "y": geometry.y(), "width": geometry.width(), "height": geometry.height()},
+        {"x": available.x(), "y": available.y(), "width": available.width(), "height": available.height()},
+    )
+    if result["width"] < window.minimumWidth() or result["height"] < window.minimumHeight():
+        window.setMinimumSize(
+            min(window.minimumWidth(), result["width"]),
+            min(window.minimumHeight(), result["height"]),
+        )
+    window.setGeometry(result["x"], result["y"], result["width"], result["height"])
+
+
+def schedule_window_frame_clamp(window: QMainWindow) -> None:
+    """原生外框只有在 show 后才可用；用 window-owned 0ms timer 做二次 frame clamp。"""
+    from PyQt6.QtCore import QTimer
+
+    timer = getattr(window, "_window_frame_clamp_timer", None)
+    if timer is None:
+        timer = QTimer(window)
+        timer.setSingleShot(True)
+        timer.timeout.connect(lambda: clamp_window_to_available_frame(window))
+        window._window_frame_clamp_timer = timer  # type: ignore[attr-defined]
+    timer.start(0)
+
+
 class PersistenceHandler:
     """窗口几何、分栏尺寸、排序状态、列宽的本地持久化。
 
@@ -52,6 +88,7 @@ class PersistenceHandler:
                 {"x": available.x(), "y": available.y(), "width": available.width(), "height": available.height()},
             )
         window.setGeometry(result["x"], result["y"], result["width"], result["height"])
+        schedule_window_frame_clamp(window)
 
     # ── 分栏尺寸 ─────────────────────────────────────────────
 
