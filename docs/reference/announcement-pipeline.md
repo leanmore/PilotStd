@@ -396,3 +396,7 @@ dry-run 返回 matched/unmatched/ambiguous 分布，apply 带令牌/备份/审�
 `parse_status='failed'` 时返回 `failed`，成功路径保持 `completed`。
 
 契约：`tests/test_background_parse_p230_027417.py`。
+
+## 2026-12-19 注释治理阶段 B B3 注释同步
+
+- 公告/下载链路的96条A注释批次（仅补why注释，无行为变更）。仅补分支意图 why 注释（说明触发/正常不进入/代价）；未改逻辑、格式化或重排。

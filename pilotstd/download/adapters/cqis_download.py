@@ -151,6 +151,8 @@ class CqisDownloadAdapter(BaseDownloadAdapter):
             return None
 
         rows = payload.get("rows") if isinstance(payload, dict) else None
+        # rows 缺失/为空/非列表时不写 error_message，由 download() 统一补“未收录/暂无全文”的 not_found 终态。
+        # 代价是站点改版导致 rows 为空也会被当未收录、不再重试。
         if not isinstance(rows, list) or not rows:
             return None
 

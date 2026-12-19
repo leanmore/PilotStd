@@ -33,6 +33,8 @@ async function loadStats() {
     const r = await http.get('/cache/stats', { routeTag: '/settings' })
     stats.value = r.data
     maxSize.value = r.data.max_size_mb
+  // 缓存统计加载失败只吞掉不提示：界面保留初始 0.0/50 MB 或上次统计，管理员可能误当真实数据。
+  // 无独立保存按钮，只有改选容量 radio 才 saveConfig；可点“刷新统计”重新 loadStats（失败仍静默）。
   } catch { /* ignore */ }
 }
 

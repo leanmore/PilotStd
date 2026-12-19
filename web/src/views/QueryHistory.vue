@@ -30,6 +30,8 @@ const fetchHistory = async (routeTag?: RouteTag) => {
   try {
     const resp = await getQueryResults(routeTag ? { routeTag } : undefined)
     results.value = resp.data.results || []
+  // 查询历史加载失败只吞掉、不提示；loading 在 finally 复位，results 保留初始空表或上次结果，用户分不清没有记录与请求失败。
+  // 进入时自动拉取，页面刷新按钮可手动重试（fetchHistory）；失败仍静默。
   } catch { /* ignore */ } finally { loading.value = false }
 }
 

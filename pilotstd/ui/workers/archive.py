@@ -155,6 +155,8 @@ class ArchiveWorker(QThread):
         """归档守卫超时（秒）：配置分钟数，缺省 120 分钟。"""
         try:
             minutes = float(self._mgr.cfg.get("archive.timeout_minutes", 120) or 120)
+        # 读取 archive.timeout_minutes 缺失、非法或配置对象不可用时回退 120 分钟，坏配置不让归档 worker 起不来。
+        # 代价是卡住的归档要等满 2 小时才被守卫中止。
         except (AttributeError, TypeError, ValueError):
             minutes = 120.0
         return max(1.0, minutes) * 60.0

@@ -127,6 +127,8 @@ export function useFavorite(records: Ref<FavoriteTarget[]>) {
           delete favStatusMap.value[r.id]
         }
       }
+    // 批量收藏状态任一分片请求失败都会让整段 try 落到这里：所有记录统一降级为未收藏、删掉 favStatus，只留 console.warn 不给用户提示。
+    // 列表仍能打开，但已收藏项会暂时显示空心，下次加载成功才恢复。
     } catch (e) {
       console.warn('[Favorite] 批量获取状态失败，降级为未收藏', e) // i18n-allow: 开发者日志：批量状态获取失败并降级
       records.value.forEach(r => {

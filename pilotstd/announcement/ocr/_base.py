@@ -71,6 +71,8 @@ class OcrCounters:
         try:
             with open(self._path, "r", encoding="utf-8") as f:
                 data = json.load(f)
+        # 计数文件缺失或 JSON 损坏都按本月 0 次重新计数，OCR 初始化才不会因此失败。
+        # 代价是损坏当月的已用次数被清零，配额上限（百度/腾讯 800、阿里云 150）会被低估，可能多用付费额度。
         except (FileNotFoundError, json.JSONDecodeError):
             data = {"month": "", "baidu": 0, "tencent": 0, "aliyun": 0}
         current = datetime.now().strftime("%Y-%m")

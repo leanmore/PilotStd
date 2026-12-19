@@ -29,7 +29,7 @@ const runCheck = async () => {
       summary.value = data.summary || { total: 0, files_checked: 0, passed: true, failed: 0 }
       lastRun.value = new Date().toISOString()
     }
-  } catch (e) {
+  } catch (e) {  // 失败只写控制台不设错误态：首次失败仍显示空提示，之后保留旧结果，都像检查没问题
     console.error('质量检查失败:', e) // i18n-allow: 开发者日志：质量检查失败
   } finally {
     running.value = false

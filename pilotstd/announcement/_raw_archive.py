@@ -101,6 +101,9 @@ def _relative_target(root: str, std_type: str, announce_no: str, suffix: str, pa
     if path is not None:
         try:
             return os.path.relpath(str(path), root)
+        # Windows 下 path 与 root 不在同一盘符时 os.path.relpath 抛 ValueError，
+        # 于是退回按类型/公告号拼出的预期相对路径。
+        # 失败记录里仍写归档根下的相对路径，不会因这个异常漏记附件失败。
         except ValueError:
             return os.path.join(_safe_name(std_type, "unknown"), f"{_safe_name(announce_no)}{suffix}")
     return os.path.join(_safe_name(std_type, "unknown"), f"{_safe_name(announce_no)}{suffix}")

@@ -73,6 +73,8 @@ export default defineComponent({
           ignore_patterns: Array.isArray(r.data.ignore_patterns) ? r.data.ignore_patterns : [],
           auto_archive: r.data.auto_archive,
         }
+      // 监控配置加载失败只吞掉不提示，表单保留初始默认配置（enabled=true、watch_path 等）。
+      // 此时保存会把这套默认值整份 PUT 覆盖服务端真实监控配置，先刷新重试加载再改更安全。
       } catch { /* ignore */ }
     }
 
@@ -80,6 +82,8 @@ export default defineComponent({
       try {
         const r = await http.get('/monitor/status', { routeTag: '/settings' })
         status.value = r.data
+      // 监控状态拉取失败只吞掉不提示：status 保留上一次值（首次即 running=false、计数 0），看起来像监控停了，可能诱导用户重复点启动。
+      // 下一次轮询成功会更新为真实状态。
       } catch { /* ignore */ }
     }
 

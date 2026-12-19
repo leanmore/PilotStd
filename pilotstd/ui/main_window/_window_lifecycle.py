@@ -63,7 +63,7 @@ class _WindowLifecycleMixin(_MixinBase):
                 self._mgr.db.backup()
                 logger.info("数据库已备份")
                 audit_exit_backup(True)
-            except Exception:
+            except Exception:  # 备份失败只记 debug 并记失败审计，不阻止退出；本次没有新备份可恢复
                 logger.debug("数据库备份跳过（DB未初始化或已关闭）")
                 audit_exit_backup(False)
             try:

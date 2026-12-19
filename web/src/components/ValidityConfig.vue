@@ -61,7 +61,7 @@ function parseTimeToDate(v: string | undefined): Date {
 }
 
 function formatDateToTime(d: Date | null): string {
-  if (!d) return '03:00'
+  if (!d) return '03:00'  // 清空（null）回退 03:00，与后端默认 execute_time 一致，写回的仍是合法 HH:MM
   const h = String(d.getHours()).padStart(2, '0')
   const m = String(d.getMinutes()).padStart(2, '0')
   return `${h}:${m}`
@@ -105,9 +105,15 @@ const firstExecutionTime = computed(() => {
 // ✅ #43: 校验是否可保存
 const isValid = computed(() => {
   const { total_weeks, frequency_weeks } = config.value
+  // 总周期低于 4 周或为空直接判不可保存，后端 /api/validity/config 同样拒绝 total_weeks 4–52。
+  // 前端提前禁用保存按钮，避免提交后吃 422；下限取 4 的业务依据文档只写“必须≥4”，具体原因待作者确认。
   if (!total_weeks || total_weeks < 4) return false
+  // 检查频率至少 1 周一次且不能超过总周期（后端同样校验）：低于 1 或为空时 executionCount 退化为 0/非法值。
+  // 大于总周期也排不出合法调度；前端先让保存按钮保持禁用，避免提交必被拒的配置。
   if (!frequency_weeks || frequency_weeks < 1) return false
   if (frequency_weeks > total_weeks) return false
+  // 一个总周期内的执行次数（total_weeks ÷ frequency_weeks）低于 4 就直接不可保存，前后端双重拒绝：前端提前禁用保存按钮。
+  // 至少执行 4 次的业务依据文档只写“必须≥4”，具体原因待作者确认。
   if (executionCount.value < 4) return false
   return true
 })

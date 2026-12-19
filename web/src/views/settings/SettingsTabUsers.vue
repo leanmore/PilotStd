@@ -99,6 +99,8 @@ const pwdErr = ref('')
 async function doChangePwd() {
   pwdErr.value = ''
   if (!pwdForm.value.old || !pwdForm.value.new) { pwdErr.value = t('settings.users.pwd_required'); return }
+  // 前端只做最宽松的 4 位非空预检，真正强度规则（≥8 位且含字母和数字）由后端校验并在失败时回显。
+  // 这里先挡明显过短的输入、避免无谓请求；4 与后端 MIN_PASSWORD_LEN=8 不一致，取值依据待作者确认。
   if (pwdForm.value.new.length < 4) { pwdErr.value = t('settings.users.pwd_too_short'); return }
   if (pwdForm.value.new !== pwdForm.value.confirm) { pwdErr.value = t('settings.users.pwd_mismatch'); return }
   try {

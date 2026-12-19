@@ -438,7 +438,7 @@ export function useNotificationConfig() {
     try {
       // 同步写服务端 config（A-20）：否则 UI 开关只改用户偏好，静音不生效
       await putQuietHours(payload)
-    } catch (e: unknown) {
+    } catch (e: unknown) {  // 保存失败只告警不回滚 quietPrefs：界面显示已开启，但服务端仍旧、静音不生效
       console.warn('[notification] quiet hours save failed', e)
     }
   }

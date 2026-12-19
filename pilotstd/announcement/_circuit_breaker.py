@@ -12,7 +12,9 @@ logger = logging.getLogger(__name__)
 
 # ── 默认参数 ──
 _DEFAULT_FREEZE_DURATIONS = [1800, 7200, 21600, 43200]  # 秒：30m/2h/6h/12h
-_DEFAULT_FAILURE_THRESHOLD = 3
+_DEFAULT_FAILURE_THRESHOLD = 3  # 内置默认连续失败 3 次才冻结（可被配置覆盖）；取 3 的依据待作者确认
+# 内置默认 24 小时窗口：首次冻结后窗口内再次冻结才累加 freeze_count 升级冻结时长，超过窗口计数从 0 重算；取 24
+# 小时的业务依据待作者确认。
 _DEFAULT_RESET_WINDOW_HOURS = 24
 _HEALTH_TABLE = "adapter_state"
 
@@ -51,6 +53,8 @@ class CircuitBreaker:
         try:
             v = ConfigManager().get("adapter.circuit_breaker.failure_threshold")
             return v if v is not None else _DEFAULT_FAILURE_THRESHOLD
+        # 读取失败阈值配置抛异常时回退内置默认 3，熔断器不因配置读取故障失效；这里没有日志，配置坏掉期间实际生效的是 3，
+        # 排障时需知道。
         except Exception:
             return _DEFAULT_FAILURE_THRESHOLD
 
@@ -70,6 +74,8 @@ class CircuitBreaker:
         try:
             v = ConfigManager().get("adapter.circuit_breaker.reset_window_hours")
             return v if v is not None else _DEFAULT_RESET_WINDOW_HOURS
+        # 读取重置窗口配置抛异常时回退内置默认 24 小时，熔断器仍能按默认窗口解冻并归零计数；这里同样没有日志，
+        # 排障时需知道实际窗口可能是 24h 而非配置值。
         except Exception:
             return _DEFAULT_RESET_WINDOW_HOURS
 
@@ -98,6 +104,8 @@ class CircuitBreaker:
                 )
             db.close()
             self._loaded = True
+        # 读持久化健康状态失败只告警并按“未冻结”继续，本进程不会因一次读库失败停止抓取。
+        # _loaded 仍为 False、下次检查会重试加载；期间库里的冻结记录和连续失败计数不生效。
         except Exception as e:
             logger.warning("[CB] %s: 加载健康状态失败: %s", self._site, e)
 
@@ -121,6 +129,8 @@ class CircuitBreaker:
                 (self._site, self.freeze_count, ft, fu, self.fail_streak, now),
             )
             db.close()
+        # 健康状态写库失败只告警不抛出，避免数据库异常打断正在进行的请求。
+        # 代价是 fail_streak/freeze_count/frozen_until 没落库，重启后熔断升级与冻结截止会丢失，站点可能提前解冻。
         except Exception as e:
             logger.warning("[CB] %s: 保存健康状态失败: %s", self._site, e)
 

@@ -55,6 +55,8 @@ class BaiduOcrProvider(BaseOcrProvider):
             # 提前1小时过期，确保不会在请求中途失效
             self._token_expire = time.time() + expires - 3600
             return self._access_token
+        # access_token 响应结构异常时这里只告警并返回 None，调用方随即返回“access_token 获取失败”的 OCR 错误。
+        # 这样一次解析异常不会打断整条公告解析，exc_info 告警保留接口改版线索。
         except Exception:
             logger.warning("百度云 access_token 解析失败", exc_info=True)
             return None

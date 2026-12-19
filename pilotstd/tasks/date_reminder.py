@@ -11,6 +11,8 @@ from pilotstd.core.notification.context import NotificationContext
 
 logger = logging.getLogger(__name__)
 
+# 到期提醒固定在到期前 30/15/7 天和到期当天四个节点触发，别的时间不提醒。
+# 节点取值的依据待作者确认；同一节点按 date_reminder_log 去重，错过某节点不补发。
 _REMIND_DAYS = [30, 15, 7, 0]
 
 
@@ -130,7 +132,7 @@ def _process_record(rec: dict, today: date, db: Database, notification_mgr: Any,
                 context=NotificationContext(scope="user", user_id=uid) if uid > 0 else None,
             )
             stats["sent"] += 1
-        except Exception:
+        except Exception:  # 单用户发送失败只记录并继续；该用户此节点不补发，会漏掉本次到期提醒
             logger.exception("通知发送失败: uid=%s rec=%s", uid, record_id)
             continue
 
