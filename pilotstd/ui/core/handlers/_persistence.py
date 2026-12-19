@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 # ── 默认值常量 ──────────────────────────────────────────────────
 _DEFAULT_WINDOW_GEOMETRY: dict[str, int] = {"x": 0, "y": 0, "width": 800, "height": 600}
 _DEFAULT_COLUMN_WIDTH = 100
+# Win32 可枚举外框含 DWM 隐藏边（Qt frameGeometry 外再约 1–2 物理px）；留 2 逻辑px 余量。
+_FRAME_SAFETY_INSET = 2
 
 
 def clamp_window_to_available_frame(window: QMainWindow) -> None:
@@ -29,6 +31,11 @@ def clamp_window_to_available_frame(window: QMainWindow) -> None:
     if screen is None:
         return
     available = screen.availableGeometry()
+    safe_available = available.adjusted(
+        _FRAME_SAFETY_INSET, _FRAME_SAFETY_INSET, -_FRAME_SAFETY_INSET, -_FRAME_SAFETY_INSET
+    )
+    if safe_available.width() > 0 and safe_available.height() > 0:
+        available = safe_available
     frame = window.frameGeometry()
     geometry = window.geometry()
     result = PersistenceFlowEngine.clamp_window_geometry_to_frame(

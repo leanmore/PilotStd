@@ -933,3 +933,4 @@ UI 侧不再出现该 URL 字面量。
 - 回归：`tests/gui/test_stageb_pr2_regressions.py` 改为断言 `frameGeometry()`（含 `_core`/fallback 两路径、
   800×500 小可用区降 min、注入 `{x:3000,y:-500,w:1300,h:900}` 重启后 frame 完全落在 available）。先红
   4 failed → 修后 4 passed；相关 persistence 套件 152 passed。阶段 C B1a/b/c SettingsDialog 未改。
+- 真机 v0.275.14 复验进一步发现：Win32/CUA 可枚举外框含 DWM 隐藏边，比 Qt `frameGeometry()` 再外扩约1–2物理px；`clamp_window_to_available_frame` 对 `availableGeometry` 追加 `_FRAME_SAFETY_INSET=2` 逻辑px 的四边安全余量。回归收紧为 `avail.adjusted(1,1,-1,-1).contains(frame)`（先红4 failed→后绿4 passed）。

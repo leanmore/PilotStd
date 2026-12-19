@@ -57,8 +57,8 @@ def test_main_window_restore_geometry_clamps_offscreen(window, qtbot, monkeypatc
     window._restore_window_geometry()
     qtbot.wait(150)
     frame = window.frameGeometry()
-    assert frame.x() >= 0 and frame.y() >= 0
-    assert frame.right() <= 1023 and frame.bottom() <= 699
+    safe = QRect(0, 0, 1024, 700).adjusted(1, 1, -1, -1)
+    assert safe.contains(frame), (frame, safe)
 
 
 def test_main_window_restore_geometry_frame_with_core_clamps_offscreen(window, qtbot, monkeypatch):
@@ -72,8 +72,8 @@ def test_main_window_restore_geometry_frame_with_core_clamps_offscreen(window, q
     window._restore_window_geometry()
     qtbot.wait(150)
     frame = window.frameGeometry()
-    assert frame.x() >= 0 and frame.y() >= 0
-    assert frame.right() <= 1535 and frame.bottom() <= 815
+    safe = QRect(0, 0, 1536, 816).adjusted(1, 1, -1, -1)
+    assert safe.contains(frame), (frame, safe)
 
 
 def test_main_window_restore_geometry_lowers_minimum_for_tiny_screen(window, qtbot, monkeypatch):
@@ -86,8 +86,8 @@ def test_main_window_restore_geometry_lowers_minimum_for_tiny_screen(window, qtb
     window._restore_window_geometry()
     qtbot.wait(150)
     frame = window.frameGeometry()
-    assert frame.x() >= 0 and frame.y() >= 0
-    assert frame.right() <= 799 and frame.bottom() <= 499
+    safe = QRect(0, 0, 800, 500).adjusted(1, 1, -1, -1)
+    assert safe.contains(frame), (frame, safe)
     assert window.minimumWidth() < 1000 or window.minimumHeight() < 550
 
 
@@ -106,10 +106,8 @@ def test_b1d_injected_saved_geometry_restart_clamps_outer_frame(qapp, qtbot, tmp
         qtbot.wait(150)
         frame = win.frameGeometry()
         avail = win.screen().availableGeometry()
-        assert frame.left() >= avail.left(), (frame, avail)
-        assert frame.top() >= avail.top(), (frame, avail)
-        assert frame.right() <= avail.right(), (frame, avail)
-        assert frame.bottom() <= avail.bottom(), (frame, avail)
+        safe = avail.adjusted(1, 1, -1, -1)
+        assert safe.contains(frame), (frame, safe)
     finally:
         win.close()
         qtbot.wait(30)
