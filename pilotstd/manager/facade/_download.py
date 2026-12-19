@@ -194,6 +194,8 @@ class DownloadHandler:
                     },
                     context=context,
                 )
+            # 批量下载已执行完并得到 stats，完成通知只是汇总提醒；发送失败只告警，不把已完成的下载改报失败。
+            # 代价是用户漏收本次 total/success/failed/skipped 统计，仍可从日志与返回值核对。
             except Exception as e:
                 logger.warning("批量下载完成通知发送失败: %s", e)
 

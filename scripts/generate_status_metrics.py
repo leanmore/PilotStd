@@ -53,6 +53,9 @@ def _run_pytest_collect() -> int:
             m = re.search(r"(\d+)\s+tests?\s+(?:selected|collected)", line)
             if m:
                 return int(m.group(1))
+    # pytest --collect-only 超时、找不到可执行文件或 OSError 时返回 0 个用例：STATUS.md 会写后端用例数 0，与真实的 0
+    # 无法区分。
+    # 同文件覆盖率缺失时用 None 表示未知，这里为何不用未知值/不报错待作者确认。
     except (subprocess.TimeoutExpired, FileNotFoundError, OSError) as e:
         print(f"   ⚠️  pytest collect 失败: {e}")
     return 0

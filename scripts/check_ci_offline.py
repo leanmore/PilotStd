@@ -27,6 +27,9 @@ DOMAINS_TO_TEST = [
 
 def main() -> int:
     """入口：执行离线网络门禁检查，按探测结果返回退出码。"""
+    # 这些域名的阻断检查只在 CI=true 的 runner 上执行：CI 期望外网连接被拒，而本地开发机联网属正常，非 CI
+    # 显式跳过并返回 0 以免误报。
+    # 也就是说本地跑这个脚本通过不代表离线策略已验证。
     if os.environ.get("CI") != "true":
         print("⏭️  非 CI 环境，跳过网络门禁检查")
         return 0

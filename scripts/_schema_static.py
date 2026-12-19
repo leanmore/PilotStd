@@ -38,6 +38,9 @@ from pathlib import Path
 # 静态求值哨兵：表示“无法静态判定”，调用方必须显式处理而不是当空值
 _MISSING = object()
 _DDL_RE = re.compile(r"^\s*(CREATE|ALTER|DROP)\s+", re.IGNORECASE)
+# _MAX_CALL_DEPTH=8 限制静态内联同模块辅助函数的递归深度；达到上限（或遇到递归调用）时调用求值返回
+# _MISSING（无法静态判定）。
+# 防止递归/超深调用展开爆炸拖死门禁，代价是深层辅助函数的 DDL 无法被静态复算。
 _MAX_CALL_DEPTH = 8
 
 

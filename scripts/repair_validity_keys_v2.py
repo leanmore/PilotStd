@@ -133,6 +133,9 @@ def _validity_repair(
         )
     canonical = next(iter(candidates.values()))[0]
     target = existing.get(canonical)
+    # 规范化后的目标标准号已被另一行占用时不能直接 rename（standard_number 有 UNIQUE 约束，会冲突），因此标为 merge
+    # 交由 _merge 合并两条记录。
+    # _merge 对 status/时间/计数取较优值后删除畸形行，保留规范行 id。
     if target is not None and int(target["id"]) != int(row["id"]):
         return Repair(
             key,

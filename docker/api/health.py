@@ -29,7 +29,12 @@ _PRIVATE_NETWORKS = [
     ipaddress.ip_network("192.168.0.0/16"),
 ]
 
+# 数据目录磁盘剩余低于 500MB 时 _check_disk 返回 ok=False，整体健康变 degraded/207，并在 checks.disk
+# 暴露阈值供外部监控告警。
+# 留出余量避免盘满导致 SQLite/日志写入失败；500MB 的取值依据待作者确认。
 DISK_THRESHOLD_MB = 500.0
+# 调度器 heartbeat_at 距今超过 180 秒（或缺失/不可解析）即判后台任务假死，健康变 degraded/207。
+# 调度器每 30 秒写一次心跳，180 秒容忍数次写失败；为何取 180 而非其他值待作者确认。
 SCHEDULER_TIMEOUT_SECONDS = 180.0
 #: 能力书陈旧阈值（天）：30 = 主控 2026-12-07 拍板；依据与口径见
 #: `docs/ops/capability-measurements.md`「能力书陈旧告警」——能力书是路由事实源，
@@ -223,6 +228,9 @@ def _stale_annotation(payload: dict, book_version: object) -> dict:
     measured_at = _latest_measured_at(payload)
     measured_day = date.fromisoformat(measured_at) if measured_at is not None else None
     candidates = [day for day in (_book_version_date(book_version), measured_day) if day is not None]
+    # 两个日期都取不到时无法判定是否陈旧，返回 stale=None（未知）而不是 False/True；
+    # 消费方据此不把它当健康新鲜或已过期告警。
+    # 若伪报 False 会漏掉能力书过期告警，伪报 True 会误触降级。
     if not candidates:
         return {"measured_at": measured_at, "age_days": None, "stale": None}
     age_days = max(0, (date.today() - min(candidates)).days)

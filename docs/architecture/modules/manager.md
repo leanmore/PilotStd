@@ -897,3 +897,8 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
   `auto_run_manual_row_manual_download` 三语。
 - 回归：`tests/gui/test_stageb_pr1_regressions.py`、`tests/gui/test_auto_flow_engine.py`、
   `tests/test_scanner.py`。
+
+## 2026-12-19 注释治理阶段 B B4：分支意图注释
+
+- 范围：manager/docker/scripts/run_batch_tests，本轮给 **130 条 triage A** 补 why 注释（触发范围/正常路径为何不走/后果与代价）；不写 B/C，未改逻辑。
+- 仅注释改动：逐文件 Python AST before==after；Web 仅新增/改 `//`；相关测试与独立抽检通过后合批。

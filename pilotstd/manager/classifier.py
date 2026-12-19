@@ -222,6 +222,8 @@ class QueryClassifier:
                 replaces = adapter.fetch_replaces_detail(result)
                 if replaces:
                     return str(replaces)
+            # 单个来源查替代关系失败只告警并换下一来源，避免一个站点的网络或解析异常中断其他来源的补查。
+            # 若所有来源都异常，随后会按“未找到”发通知并返回空串，来源故障与真无替代只能靠 warning 区分。
             except Exception:
                 logger.warning(f"替代关系补查失败 ({site}): {standard_number}", exc_info=True)
                 continue
@@ -235,6 +237,8 @@ class QueryClassifier:
                 if standard_name:
                     payload["standard_name"] = standard_name
                 notification_mgr.send_event("replacement_not_found", payload)
+            # 查遍已搜来源仍没找到替代标准时发 replacement_not_found 提醒；通知发送异常只告警，不影响随后返回空串。
+            # 代价是用户漏收这条未找到提醒，查询结果本身不受影响。
             except Exception as e:
                 logger.warning("替代标准未找到通知发送失败: %s, error=%s", standard_number, e)
 

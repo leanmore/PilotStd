@@ -7,6 +7,7 @@ AUDIT_OK = "BACKUP_RESTORE"
 AUDIT_FAILED = "BACKUP_RESTORE_FAILED"
 AUDIT_ROLLBACK = "BACKUP_RESTORE_ROLLBACK"
 AUDIT_RESOURCE = "POST /api/backup/restore/apply"
+# 恢复预检令牌 600 秒后过期：给用户看清预检结果留出确认时间，又限制令牌留在进程内存的窗口；取值依据待作者确认。
 PLAN_TOKEN_TTL_SECONDS = 600
 SAFETY_PREFIX = "pilotstd_prerestore_"
 

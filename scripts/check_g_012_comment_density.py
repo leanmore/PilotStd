@@ -29,7 +29,12 @@ from _comment_lang_data import (
 )
 from _gate_paths import is_git_ignored
 
+# 注释行占非空行不足 3% 且逻辑行 ≥50（非豁免文件）时报 DENSITY 错误：低阈值只为兜住几乎不写注释的大文件，
+# 不要求每处都注释。
+# 3% 的取值依据待作者确认。
 MIN_COMMENT_DENSITY = 0.03  # 最低注释密度：注释行 / 非空行 ≥ 3%
+# 注释密度只统计有效代码行 ≥50 的文件：小文件分母小，一两句注释就会让比例大幅波动，容易噪声误报。
+# 代价是低于 50 行的文件即使零注释也不会因密度被拦。
 MIN_DENSITY_LOGICAL_LINES = 50  # 仅对 ≥50 逻辑行的文件检查密度
 
 # 注释里可内嵌的“代码标识符”形态（V-17，2026-11-19）：
@@ -206,6 +211,8 @@ def check_file(filepath: Path, root: Path) -> list[str]:
     except (UnicodeDecodeError, PermissionError):
         return errors
 
+    # 少于 5 行的文件整段跳过 G-012（连注释语言、标签等检查也不做）：极短文件统计不稳定，避免噪声误报。
+    # 代价是这类文件零注释或标签违规也会直接通过；5 行的取值依据待作者确认。
     if len(lines) < 5:
         return errors
 

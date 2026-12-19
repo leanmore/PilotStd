@@ -202,6 +202,9 @@ def check_announce(since_date: str = "", mgr=None, types: list[str] | None = Non
         from pilotstd.core.cache_manager import CacheManager, DataSource
 
         CacheManager(mgr.db).invalidate_by_source(DataSource.ANNOUNCEMENT)
+    # 抓取结果已落库，公告缓存失效是尽力而为：CacheManager 异常只告警，不把已成功的抓取误报为失败。
+    # CacheManager 无 TTL，靠把缓存标记 stale 失效；本次失败后旧公告缓存可能继续被命中，直到下次成功失效；
+    # 统计缓存随后仍会被无条件清空。
     except Exception as e:
         logger.warning("公告缓存失效失败: %s", e)
     # 刷新统计缓存，确保前端立即看到最新数据
@@ -217,6 +220,9 @@ def check_announce(since_date: str = "", mgr=None, types: list[str] | None = Non
             stats["failures"] = failure_count
             stats["source"] = "手动"
             notify_manual_fetch(mgr.notification_mgr, mgr.db, check_start, stats)
+        # 抓取结果已落库，随后通知只是附带提醒；无论统计查询还是发送失败都只告警，接口仍按已落库的 count/failures 返回
+        # ok=True。
+        # 代价是用户漏收这次手动检查通知。
         except Exception as e:
             logger.warning("通知发送失败: %s", e)
 
@@ -445,6 +451,9 @@ def get_announce_fetch_failures(
 
 # 统计缓存（避免频繁扫全表）
 _stats_cache: dict = {"data": None, "ts": 0}
+# _STATS_CACHE_TTL=300 让公告统计最多缓存 5 分钟，避免每次请求扫全表；代价是外部直接写库或遗漏清缓存时前端最多陈旧 5
+# 分钟。
+# 手动抓取结束时会主动把 _stats_cache 置空，因此该路径不用等 TTL。
 _STATS_CACHE_TTL = 300  # 5 分钟
 
 

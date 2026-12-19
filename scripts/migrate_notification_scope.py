@@ -60,6 +60,9 @@ def _backup(config_path: Path, db_path: Path, backup_dir: Path) -> Path:
                     cur = conn.execute(f"SELECT * FROM {table}")
                     cols = [c[0] for c in cur.description]
                     rows = [dict(zip(cols, r)) for r in cur]
+                # 备份导出 user_preferences/notification_policy 遇到 sqlite3.Error 时写空 JSON 并继续迁移：
+                # 空文件不等于表为空，按它回滚无法恢复该表原数据。
+                # 是否应改为中止迁移待作者确认；目前空回滚备份的风险被这条吞异常掩盖。
                 except sqlite3.Error:
                     rows = []
                 (target / f"{table}.json").write_text(

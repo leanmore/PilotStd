@@ -26,6 +26,8 @@ router = APIRouter(tags=["replay-admin"])
 _SRC_ROOTS = ("/inbox", "/standards", "/app/data/_quarantine")
 _DST_PREFIXES = ("/inbox/__replay_",)
 _DST_EXACT = "/app/data/_quarantine"
+# 单次投放最多 2000 条：每条都要校验并真实 copy/move 文件，封顶防一次请求长时间占用或误投大量文件；超限 400 不截断，
+# 避免只做一半。
 _MAX_ITEMS = 2000
 
 
@@ -92,8 +94,14 @@ def validate_item(source: str, target: str) -> tuple[str, str]:
     """校验并返回 (src_real, dst_real)；越界直接抛 ValueError。"""
     src = _norm(os.path.realpath(source))
     dst = _norm(os.path.realpath(target))
+    # 源路径先 realpath 再校验必须落在 /inbox、/standards 或隔离区三个根内：
+    # 防止管理投放端点被用来读取/搬运任意主机文件。
+    # 越界整条拒绝，不做部分执行。
     if not any(_under(src, root) for root in _SRC_ROOTS):
         raise ValueError(f"源路径不在允许的根目录内: {source}")  # i18n-allow: 管理端点错误
+    # 目标 realpath 后只能是 /inbox/__replay_ 前缀或 /app/data/_quarantine：回放/投放只能写测试区，
+    # 不能覆盖正式库目录里的文件。
+    # 前缀不匹配整条拒绝，避免管理操作改坏真实库文件。
     if not _dst_allowed(dst):
         raise ValueError(f"目标不在 __replay_/_app/data/_quarantine 前缀内: {target}")  # i18n-allow: 管理端点错误
     if src == dst:

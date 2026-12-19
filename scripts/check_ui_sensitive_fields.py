@@ -70,6 +70,9 @@ def _extract_vue_bindings(content: str) -> list[str]:
 def check_frontend() -> int:
     """前端检查：扫描 Vue 组件中敏感字段是否使用了 Password 保护。"""
     web_dir = ROOT / "web" / "src"
+    # web/src 不存在时整体跳过前端检查并返回 0（通过）：检出缺前端目录、路径变更或副本不完整时，所有 Vue 组件的
+    # Password 保护都不会被检查。
+    # 缺目录放行的原因待作者确认。
     if not web_dir.exists():
         print("  [前端] SKIP: web/src 不存在")
         return 0
@@ -107,6 +110,9 @@ _OCR_SENSITIVE = {
 def check_backend_ocr() -> int:
     """后端检查：验证 settings.py 中 OCR 敏感字段是否已做掩码处理。"""
     settings = ROOT / "docker" / "api" / "settings.py"
+    # docker/api/settings.py 不存在时跳过 OCR 掩码检查并返回通过：文件改名/裁剪后 OCR 敏感字段是否掩码完全未验证，
+    # 却仍显示合规。
+    # 原因待作者确认。
     if not settings.exists():
         print("  [后端OCR] SKIP: settings.py 不存在")
         return 0
@@ -145,6 +151,9 @@ _EXPECTED_OCR_FIELDS = [
 def check_ocr_consistency() -> int:
     """一致性检查：验证 SettingsView.vue OCR Tab 中所有敏感字段的 HTML 属性是否完整。"""
     fp = ROOT / "web" / "src" / "views" / "SettingsView.vue"
+    # SettingsView.vue 不存在时跳过 OCR 一致性检查并返回通过：组件改名/拆分后密码输入的 type、autocomplete
+    # 等属性回归会被静默放过。
+    # 原因待作者确认。
     if not fp.exists():
         print("  [OCR一致性] SKIP: SettingsView.vue 不存在")
         return 0
@@ -154,6 +163,8 @@ def check_ocr_consistency() -> int:
         content,
         re.DOTALL,
     )
+    # OCR 一致性依赖正则定位 v-show="activeTab === 'ocr'" 的区块；模板结构调整导致匹配失败时只打印 SKIP 并返回 0。
+    # 这样全部 OCR 敏感字段属性都不再校验且仍算通过，原因待作者确认（是否刻意降级）。
     if not ocr_match:
         print("  [OCR一致性] SKIP: 未找到 OCR Tab 区域")
         return 0

@@ -122,15 +122,23 @@ def _validate_sql(parsed: Any, confirm_dangerous: bool) -> tuple[bool, str]:
 
     # 删除表删表操作
     if stmt_type == "DROP" and "TABLE" in sql_upper:
+        # DROP TABLE 不可恢复，所以除角色鉴权外还要求调用方显式传 confirm_dangerous=true 做二次确认；默认 false
+        # 直接拒绝，防误操作或脚本把业务表删掉。
+        # 通过 confirm 之后才进入表名白名单检查。
         if not confirm_dangerous:
             return False, "DROP TABLE 必须设置 confirm_dangerous=true"
         tables = _extract_table_names(parsed)
+        # 即使带上 confirm，DROP TABLE 也只放行 _ALLOWED_TABLES 里的六张业务表；未列入的内部/迁移表（如 audit_logs、
+        # api_keys）被误删会破坏状态与留痕，故直接拒绝。
         if tables and not tables.issubset(_ALLOWED_TABLES):
             bad = tables - _ALLOWED_TABLES
             return False, f"表不在白名单内: {', '.join(sorted(bad))}"
 
     # 删除/更新必须带条件
     if stmt_type in ("DELETE", "UPDATE"):
+        # DELETE/UPDATE 必须带 WHERE：管理端点直接在业务库执行，漏写条件的语句会清空整表或改脏全部行，
+        # 因此在校验层拒绝而不是只靠错误消息提示。
+        # 没有 WHERE 的语句在这里直接校验失败，不会下发执行。
         if not _has_where_clause(parsed):
             return False, f"{stmt_type} 必须包含 WHERE 子句"
 
@@ -258,6 +266,9 @@ def admin_db_query(req: DbQueryRequest, request: Request) -> dict[str, Any]:
     # 步骤5:结果截断
     row_count = len(rows)
     truncated = False
+    # _wrap_select_limit 给 SELECT 外套 LIMIT 1001 作为截断探针：无 LIMIT 的查询最多返回 1001 行，恰好 1001
+    # 说明真实结果超过 1000。
+    # 此时置 truncated=True 并只回前 1000 行，防管理查询把超大结果整体拉进内存/响应。
     if is_select and row_count == 1001:
         truncated, rows, row_count = True, rows[:1000], 1000
 

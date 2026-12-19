@@ -33,7 +33,11 @@ except ImportError:
 
 # ── 配置 ────────────────────────────────────────────────
 DB_PATH = Path("pilotstd/data/pilotstd.db")
+# REPORT_DAYS=14 只决定离线报告观察窗，同时用于日限额使用率（quota_consumed/14/daily_limit）和命中统计，不会改线上配置。
+# 窗口太短样本波动大、太长对近期退化不敏感；14 天的取值依据待作者确认。
 REPORT_DAYS = 14  # 分析最近 N 天
+# 样本总数低于 50 时不输出路由调优建议，避免用小样本的命中率/时延去调权重或日限额；只影响建议输出。
+# 50 的取值依据待作者确认。
 MIN_SAMPLES = 50  # 最少样本数才给出建议
 CONFIDENCE_HIGH = 500  # 高置信阈值
 CONFIDENCE_MID = 100  # 中置信阈值

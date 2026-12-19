@@ -193,6 +193,9 @@ def _get_current_digest(cid: str) -> str:
         # 查询镜像的（含256哈希）
         img_inspect = _run_docker(["image", "inspect", old_image, "--format", "{{.RepoDigests}}"])
         old_digest = img_inspect.stdout.strip()
+    # 旧镜像 digest 探测异常时只告警并返回空串；_pull_and_compare 要求新旧 digest 都非空且相等才算无需更新，
+    # 任一缺失都保守判 needs_update=True。
+    # 代价是可能多拉一次镜像或提示有更新，但不把无法确认的情况误报为已最新。
     except Exception as e:
         logger.warning("Docker 镜像检查失败: %s", e)
     return old_digest
@@ -280,6 +283,8 @@ def _audit_release(
                 "error": (error or "")[:500],
             },
         )
+    # 发布动作（拉镜像、尝试重建/重启容器）此前已执行，审计只是事后留痕；写失败只告警，不能把已做的动作改报失败或回滚。
+    # 代价是本次 RELEASE_UPDATE 缺审计行，需从日志排查补证。
     except Exception as e:
         logger.warning("release audit write failed: %s", e)
 

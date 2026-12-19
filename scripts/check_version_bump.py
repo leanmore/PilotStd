@@ -71,6 +71,8 @@ def resolve_range(explicit: str) -> str:
 def needs_bump(rng: str) -> tuple[bool, list[str]]:
     """范围内是否含 feat/fix/BREAKING 提交（返回命中标题）。"""
     code, out = _git("log", rng, "--format=%s%n%b%n---")
+    # git log 失败（范围无效等）时返回 (False, [])，调用方会按“无 feat/fix/BREAKING 提交”打印 PASS 并跳过 VERSION 校验。
+    # 这把范围不可知当成了无需 bump，可能漏检必须升版的提交；是否有意降级待作者确认。
     if code != 0:
         return False, []
     hits: list[str] = []
@@ -101,11 +103,16 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     rng = resolve_range(args.range)
+    # 解析不到比较范围（如浅克隆没有 origin/main）时只打印 WARN 就 return 0：版本号校验整体被跳过，本批可能漏 bump。
+    # 为什么范围不可知时选择放行待作者确认。
     if not rng:
         print("[WARN] 无法解析比较范围（origin/main 不存在），跳过版本号校验")
         return 0
     # 范围为空（例如 `push` 第一个提交）时 `git log` 会报错；按「无变更」处理并留痕
     code, _ = _git("rev-parse", "--verify", rng.split("..")[0] or "HEAD")
+    # 范围起点 rev-parse 失败（分支不存在/浅克隆等）时只 WARN 就 return 0：与上一条同理，范围不可知不等于无需 bump，
+    # 可能漏检 VERSION 要求。
+    # 放行原因待作者确认。
     if code != 0:
         print(f"[WARN] 范围 {rng} 的起点不可解析，跳过版本号校验")
         return 0

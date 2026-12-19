@@ -28,6 +28,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 AUTO_TAG = "<!-- AUTO-GENERATED"
 LEGACY_TAG = "[legacy-manual]"
+# 首次运行赦免期按文件 mtime 判断：最近 30 天内修改过的人工层文档即使超过该类别上限也只警告不阻断，
+# 给旧文档接入检查留补写时间。
+# 30 天的取值依据待作者确认；到期后仍超期就记错误阻断。
 FIRST_RUN_GRACE_DAYS = 30
 
 # ─── 自动生成层文档 ───

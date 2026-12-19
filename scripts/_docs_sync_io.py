@@ -45,6 +45,8 @@ def _test_files_changed_significantly(staged_tuples):
                 added += 1
             elif status[0] == "D":
                 deleted += 1
+    # tests/ 下 .py 净增或净减达到 3 个才提示同步覆盖率/技术债文档：只看净变化，增删相抵或 ±1–2 个不打扰。
+    # 代价是成批移动/拆分但数量不变时不会提示，需靠评审判断。
     return abs(added - deleted) >= 3
 
 

@@ -186,6 +186,9 @@ def get_config(request: Request, mgr=Depends(get_manager_dep), user_id: int = De
                 # URL 类凭据（webhook_url/proxy_url）保留 scheme://host，其余折叠为 ***；
                 # 环境变量提供的值同样只出掩码（读接口不区分来源）。
                 result[k] = mask_secret(str(val), url=(k.endswith("_url") or k == "proxy_url"))
+            # 凭证/偏好持久化可能把布尔存成字符串；'false'、'0'、空串必须显式归 False，否则 bool('false') 为 True
+            # 会把已关闭的渠道显示为开启。
+            # 真正的 bool 原样保留，其余值按 bool(val) 处理。
             elif k == "enabled":
                 if isinstance(val, bool):
                     result[k] = val
@@ -382,6 +385,8 @@ def _persist_config_and_audit(
             # 同步写入用户偏好表：数据库为权威来源，config.json 兜底
             try:
                 mgr.user_service.save_preference(user_id, "notification.enabled", bool(value))
+            # config.json 已先写入且本进程设置已生效，数据库偏好副本 save_preference 失败只告警不阻断保存。
+            # 但数据库是读偏好的权威来源，写失败后重读可能仍是旧值（用户以为已保存），需按 warning 日志排查。
             except Exception as e:
                 logger.warning(t("notification.api.log_pref_write_failed").format(error=e))
         elif key == "channels":

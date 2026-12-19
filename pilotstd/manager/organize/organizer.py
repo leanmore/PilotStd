@@ -313,6 +313,9 @@ class OrganizerCore:
         src = getattr(p, "source_path", "")
         try:
             fhash = hash_file_content(src)
+        # 取源文件哈希失败时按无哈希继续：跳过按内容去重，文件可能作为重复件被归档；
+        # 目标同名时则落入冲突待确认而不会被去重跳过。
+        # 换来一次读取/哈希失败不阻断该文件的归档，代价是去重保护失效。
         except OSError:
             fhash = None
         if fhash and fhash in content_hashes:

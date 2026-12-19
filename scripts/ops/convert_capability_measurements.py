@@ -91,6 +91,9 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT_DIR = ROOT / "pilotstd" / "data" / "capability_measurements"
 logger = logging.getLogger("convert_capability_measurements")
 
+# 转换后的能力书必须恰好覆盖 EXPECTED_SITES=24 个生产站点，多一个少一个都抛 ConversionError（实测未覆盖全部生产适配器）
+# 。
+# 防漏测站点被写进能力书；新增/下线适配器时要同步此常量和实测产物，24 的来源与维护口径待作者确认。
 EXPECTED_SITES = 24
 ROWS_PER_SITE = 4
 NUMBER_KINDS = ("number1", "number2", "number3")

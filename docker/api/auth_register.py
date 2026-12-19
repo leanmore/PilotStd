@@ -35,7 +35,9 @@ class RegisterResponse(BaseModel):
 
 _ENABLE_REGISTRATION = os.environ.get("ENABLE_REGISTRATION", "false").lower() == "true"
 _registration_attempts: dict[str, list[float]] = {}
+# 同一 IP 每小时最多 5 次注册尝试（成功/失败都计入），超限 429 并写审计；5 次的取值依据待作者确认。
 REGISTER_MAX_ATTEMPTS = 5
+# 注册限流窗口 3600 秒：同一 IP 只把最近 1 小时内的尝试计入上限，滑出后才允许重试；取值依据待作者确认。
 REGISTER_WINDOW = 3600
 
 
@@ -74,6 +76,9 @@ def register(request: Request, username: str = Form(""), password: str = Form(..
     唯一可观测信号，失败尝试（开关关闭/限流/校验失败）与成功同样需要留痕。
     """
     # 功能开关检查
+    # 默认关闭匿名注册（ENABLE_REGISTRATION 未设或非 true 都为关），只有显式开启才开放，
+    # 避免部署后公网实例被随意创建账号。
+    # 关闭时同样写审计，探测或误开可被记录。
     if not _ENABLE_REGISTRATION:
         _audit_registration(request, ok=False, username=username, reason="registration_disabled")
         raise HTTPException(403, "注册功能未开放")

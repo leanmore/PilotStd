@@ -56,6 +56,9 @@ def _export_before_replace(db, announce_no: str, source_site: str) -> bool:
             source_site=source_site,
             reason="attachment_reparse_replace_all",
         )
+    # 导出旧行并写审计是替换前删除旧记录的唯一留痕：留痕失败就无法证明删前已备份，因此返回 False 让调用方放弃替换、
+    # 保留旧记录。
+    # 这里的异常不向上抛，而是转为“跳过本次替换”的返回值。
     except Exception as exc:
         # i18n-allow: 内部日志
         logger.error(

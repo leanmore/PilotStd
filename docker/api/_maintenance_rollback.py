@@ -87,6 +87,9 @@ def root_relocation_rollback_dry_run(
         mgr.db.path, intent_id=int(body.intent_id), plan_hash=body.plan_hash
     )
     view = root_rollback.public_plan_view(plan)
+    # 计划没有待回滚项但已回滚过（already_rolled_back 非 0）时不算不存在：仍签发令牌让后续 apply 幂等重放，
+    # 只有从未有可回滚项才 404 rollback_none。
+    # 这样重复提交/重放已完成的回滚不会误报成找不到计划。
     if not view["items"] and not view["counts"].get("already_rolled_back"):
         raise HTTPException(
             status_code=404,
@@ -146,6 +149,9 @@ def root_relocation_rollback_apply(
             intent_id=int(target.get("intent_id", 0) or 0),
             plan_hash=str(target.get("plan_hash", "") or ""),
         )
+        # 令牌记录的是用户预览时的 plan_hash；执行前按当前库重建计划并重算哈希，不一致即 PlanStaleError 拒绝，
+        # 防止预览后数据漂移仍按旧计划移文件/改账本。
+        # 令牌在这里已被弹出（一次性），被拒后需要重新 dry-run 取新令牌。
         if root_rollback.canonical_plan_hash(plan) != record.plan_hash:
             raise _http_error(maintenance_ops.PlanStaleError("rollback plan changed"))
         result = root_rollback.apply_from_db(mgr.db.path, plan, user_id=audit_actor_id())

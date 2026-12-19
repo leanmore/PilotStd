@@ -87,6 +87,8 @@ def check_file(file_path: Path) -> list[str]:
     errors: list[str] = []
     try:
         source = file_path.read_text(encoding="utf-8")
+    # 读源码失败（权限/编码等）直接返回空违规列表：该文件被当作没有任何日志标签违规而跳过，整次门禁仍可能 PASS。
+    # 这与其他读取/解析失败会记违规或告警的做法不同，静默漏检的原因待作者确认。
     except Exception:
         return errors
 

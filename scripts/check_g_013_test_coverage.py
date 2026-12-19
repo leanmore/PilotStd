@@ -53,9 +53,15 @@ BUSINESS_DIRS = [
 ]
 
 # 抽象语法树解析超时（秒）
+# 单文件 ast.parse 耗时超过 3 秒只 WARN 并返回 None；新内容侧被跳过时 has_functional_change 直接返回空变更，
+# 可能漏掉本应要求测试的改动（旧侧跳过则会把全部接口当新增）。
+# 3 秒的取值依据待作者确认。
 AST_PARSE_TIMEOUT_SEC = 3.0
 
 # 私有函数升级为阻断的阈值：函数体行数超过此值
+# 私有函数功能变更本只警告；若函数体行数超过 50 行，或含异常处理/IO 调用等高风险特征，
+# 就升级为与公共接口同样的阻断（[TEST-BLOCK]）。
+# 大函数/带异常 IO 的私有函数缺测试回归代价高；阈值依据待作者确认。
 PRIVATE_FUNC_BODY_LINE_THRESHOLD = 50
 
 
@@ -149,6 +155,9 @@ def _extract_api_signatures(tree: ast.Module) -> Dict[str, dict]:
                 elif isinstance(child.func, ast.Attribute):
                     try:
                         func_name = ast.unparse(child.func)
+                    # ast.unparse 失败时该调用的函数名留空，只 WARN 并跳过它的 IO 匹配；若它其实是 IO 调用，has_io
+                    # 可能保持 False。
+                    # 私有函数因此可能不满足高风险升级条件，只在警告路径被放过而漏要求测试，需关注 stderr 的 WARN。
                     except Exception as e:
                         print(f"[WARN] AST 解析失败，跳过该调用的 IO 判定: {e}", file=sys.stderr)
                 # 使用正则精确匹配输入输出调用
@@ -456,6 +465,8 @@ def _check_biz_file(
         api_type = info['type']
         reason = info['change_reason']
         # 删除接口已降级为，此处会进入警告流程
+        # 公共接口发生功能变更而本次未改任何测试时直接记 [TEST-BLOCK] 错误并阻断；公共契约被外部调用、回归面大。
+        # 私有接口默认只警告，达到大函数/异常/IO 阈值才升级阻断，见 _should_upgrade_private_to_block。
         if api_type == 'public':
             if not test_changed:
                 errors.append(

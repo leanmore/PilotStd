@@ -175,6 +175,8 @@ def _prune_capability_backups(volume: Path, keep: int = CAPABILITY_BACKUP_KEEP) 
     directory = volume.parent
     try:
         names = [name for name in os.listdir(directory) if name.startswith(prefix)]
+    # 备份目录不可读（权限/路径异常）时只告警并直接返回已删列表 []，宁可不删也不冒险误删。
+    # 代价是保留裁剪本轮跳过，超过 CAPABILITY_BACKUP_KEEP 的旧备份会继续占磁盘，等下次目录可读再清。
     except OSError as exc:
         # i18n-allow: 容器启动/运维日志（非 UI 文案），日志即运维证据
         logger.warning("能力书备份目录不可读，跳过保留裁剪: %s (%s)", directory, exc)

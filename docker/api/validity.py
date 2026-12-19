@@ -185,6 +185,9 @@ def update_validity_config(request: Request, body: dict, mgr=Depends(get_manager
         raw_interval = body.get("update_interval")
         if raw_interval is not None and isinstance(raw_interval, (int, float)):
             total_weeks = max(1, int(raw_interval) // 7)
+    # total_weeks 是覆盖全部标准的总周期，只接受 4–52 的整数（旧 update_interval 天数会换算成周）：周期太短会频繁复查，
+    # 超过 52 周则同一标准可能一年以上才核对一次时效，越界直接拒绝保存。
+    # 范围取值依据待作者确认。
     if total_weeks is not None and (not isinstance(total_weeks, int) or total_weeks < 4 or total_weeks > 52):
         errors.append("total_weeks 必须为 4-52 之间的整数")
 
@@ -198,6 +201,9 @@ def update_validity_config(request: Request, body: dict, mgr=Depends(get_manager
     # ✅#43:_校验（前后端双重拒绝）
     if total_weeks and frequency_weeks:
         exec_count = total_weeks / frequency_weeks
+        # 要求 total_weeks / frequency_weeks 的有效周期内至少执行 4 次：次数太少会让标准在生效/失效后长期没被重新核验；
+        # 不足时校验失败拒绝保存。
+        # 4 次的取值依据待作者确认。
         if exec_count < 4:
             errors.append(f"执行次数为 {exec_count:.1f} 次，需 >= 4 次，请调整总周期或执行频率")
 
@@ -278,6 +284,9 @@ def run_validity_check(request: Request, mgr=Depends(get_manager_dep)):
             from pilotstd.core.cache_manager import CacheManager, DataSource
 
             CacheManager(mgr.db).invalidate_by_source(DataSource.VALIDITY)
+        # 时效检查结果已落库并成功返回 ok，清 VALIDITY 缓存失败只告警，不把已完成检查改报失败。
+        # CacheManager 无 TTL；invalidate_by_source 先提升 validity 版本，再把旧 standard_validity 行标 stale。
+        # 当前读接口直接 SQL 查该表，不读 stale/版本标记；此次失败实际只影响标记未更新，其它消费方待确认。
         except Exception as e:
             logger.warning("缓存失效失败: %s", e)
         return {"ok": True, "checked": result["checked"], "changed": result["changed"]}

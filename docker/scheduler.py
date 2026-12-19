@@ -29,7 +29,13 @@ scheduler = BackgroundScheduler()
 _VALIDITY_JOB_ID = "validity_check"
 
 # 调度器互斥锁：多工作者部署时，只有一个能抢到锁并启动调度器
+# 心跳线程每 30 秒刷新一次 scheduler_lock.heartbeat_at；失联接管阈值 _STALE_TIMEOUT=90 约等于 3 个周期，
+# 给心跳偶发写失败留出重试余量。
+# 间隔太大崩溃后接管慢，太小则一次 DB 卡顿就可能让另一 worker 误判并抢锁，导致定时任务重复执行；取值依据待作者确认。
 _HEARTBEAT_INTERVAL = 30  # 心跳间隔（秒）
+# 90 秒只在旧 worker 的 PID 仍判活时才用来判“假死”：超过约 3 个心跳周期未更新才允许接管，避免一次心跳写失败就把健康
+# worker 的锁抢走。
+# 代价是 PID 仍存活但卡死的旧 worker 要被接管，至少要等心跳超过 90 秒且另有 worker 启动抢锁；取值依据待作者确认。
 _STALE_TIMEOUT = 90  # 心跳超时（秒），超过则认为前 worker 已死
 _heartbeat_stop = threading.Event()
 
@@ -247,6 +253,9 @@ def _acquire_scheduler_lock() -> bool:
         )
         logger.info("调度器互斥锁已获取 (PID=%d)", pid)
         return True
+    # INSERT 锁行失败按“可能已被其他 worker 持有”处理，改读 pid 与 heartbeat_at：旧 PID 已退出，或仍判活但心跳超过
+    # _STALE_TIMEOUT 才接管，否则本 worker 跳过。
+    # 这样多实例下只有一个调度器在跑；读不到锁行或心跳不可解析时保守返回 False，不接管。
     except Exception:
         row = db.fetchone("SELECT pid, heartbeat_at FROM scheduler_lock WHERE id = 1")
         if row:
@@ -571,6 +580,8 @@ def _get_validity_cron_kwargs():
     execute_time = config.get("validity.execute_time", "03:00")
     try:
         hour, minute = map(int, execute_time.split(":"))
+    # 配置的 validity.execute_time 解析失败时回退 03:00，不让一个坏格式把调度器启动/重排卡死。
+    # 代价是用户设的执行时刻被忽略，时效检查改在凌晨 3 点跑且无告警提示，需要修正配置。
     except (ValueError, TypeError):
         hour, minute = 3, 0
     return {"day_of_week": day_of_week, "hour": hour, "minute": minute}

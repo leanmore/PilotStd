@@ -133,6 +133,9 @@ def refresh_static_token() -> tuple[str, bool]:
                     _f.write(_line)
             if not _written:
                 _f.write(f"\nPILOTSTD_API_TOKEN={new_token}\n")
+    # 新令牌此时已写入 api_keys 且本进程已生效，.env 回写失败再抛错会让调用方误以为刷新失败；返回值 db_synced
+    # 也只反映写库结果。
+    # 代价是重启后按 .env 旧值重新初始化，刚刷新的令牌失效，需按 warning 手工更新 .env。
     except OSError:
         logger.warning("静态令牌回写 .env 失败，重启后令牌可能回退", exc_info=True)
     return new_token, db_synced

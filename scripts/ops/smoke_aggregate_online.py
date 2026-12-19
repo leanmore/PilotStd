@@ -122,6 +122,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"首条={first.get('standard_number', '-')} sources={first.get('sources', [])}"
             )
     finally:
+        # 脚本会临时开启 query.aggregate.enabled；仅当本次确实开启过（enabled=True）时 finally 把它关回 false，
+        # 并验证接口恢复 409。
+        # 这样即使中途异常也不会把线上聚合开关留在开启状态；恢复失败会记录 restored_409=False 使脚本整体判失败。
         if enabled:
             code = _set_enabled(client, False)
             print(f"[{'OK' if code == 200 else 'FAIL'}] 开关已关回 false（HTTP {code}）")

@@ -390,6 +390,10 @@ class ScheduledService:
         self, items: list[tuple[Any, ...]], preferred_site: str | None
     ) -> tuple[dict[int, Any], list[tuple[Any, ...]], list[int]]:
         """服务端公告缓存优先：命中先构造结果，未命中才交给实时查询引擎。"""
+        # 只有非冻结 exe、已注入公告服务、未指定 preferred_site 且显式开启 query.use_announcement_match
+        # 时才查本地公告缓存；否则跳过缓存直接交给实时查询引擎。
+        # 指定站点必须实时查该站、冻结 exe 不使用该缓存口径，避免把服务端公告缓存结果用错来源；默认关闭与
+        # _query_subsystem 一致。
         if (
             preferred_site is not None
             or self._announce_service is None
@@ -462,6 +466,9 @@ class ScheduledService:
                 ", ".join(adopted_skipped[:10]),
             )
 
+        # 没有任何可下载任务时返回空列表和一个带 total/success/failed/skipped_*/errors 属性的匿名空结果对象，保持与
+        # download_batch 返回形状一致。
+        # 调用方可继续按属性读取统计，不会因 None 或缺少字段报错；total 仍是输入条数，success/failed 为 0。
         if not tasks:
             return [], type(
                 "obj",
