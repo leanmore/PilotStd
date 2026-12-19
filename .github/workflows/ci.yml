@@ -70,6 +70,9 @@ jobs:
           pip install ruff mypy
           python scripts/check_g_038_legacy_errors.py
 
+      - name: G-065 — tests/unit/ui PyQt6 导入守卫（PR/push/schedule 全事件）
+        run: python scripts/check_g_065_ui_test_imports.py
+
   # ════════════════════════════════════════════════════════════════
   # Job 1: 后端测试
   #   2026-11-29（CI 提速 lane）把本作业拆成两层，**检查名称不变**（job id 与 name 都未改，

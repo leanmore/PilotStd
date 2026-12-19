@@ -1106,3 +1106,8 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 - `scripts/check_g_064_intent_comments.py` 用 Python AST + TypeScript Compiler AST（helper `_intent_comments_web.cjs`）全仓扫；Web AST 需要 `web/node_modules/typescript`。因此接在已有 setup-node + `pnpm install --frozen-lockfile` 的 `test-frontend` 作业（无额外安装），本仓库 `.husky/pre-commit` 也直接调用；失败即阻断。
 - 缺 Node/TypeScript 时门禁按扫描器错误 exit2，**不得静默跳过 Web 或降级 warning**；仅基线 C/决定不写 B 可豁免，file+代码指纹不按行号，相对 `origin/main` 新增 key 默认 exit1，维护者 approved+新条目 review 才放行。
 - 门禁脚本自身也受全仓扫描：新增的15个候选均补 why，最终 candidates4,288 / comment_why1,221 / baseline3,067 / violations0。修改 `ci.yml` 必须同步本文件（docs_sync strict）。
+
+## G-065 full-tier 收集事故与 UI 导入守卫（2026-12-20）
+
+- v0.276.0 的 PyQt6 新测试放在 `tests/unit/ui/` 却只在开发机/GUI 环境跑；PR `pull_request` 的 `test-backend` 走 fast 子集未收集它们而绿，合并后 main push/schedule 的 full `test-backend` collection 阶段 `ModuleNotFoundError: PyQt6`，后续 coverage/version/docker/exe 全部 skipped、Release 未生成。
+- 纠正：PyQt6 用例折入既有 `tests/gui/test_main_window_core.py` / `test_worker_lifecycle.py` 由 `test-gui-unit` 真执行（不新增 gui 文件，避免排序取模分组变化扰动无关用例）。门禁 `scripts/check_g_065_ui_test_imports.py` 在 lint-fast（PR/push/schedule 全事件）与 `check_all.sh --fast` 扫描 tests/unit/ui，发现 PyQt6 import 前无 `pytest.importorskip("PyQt6", ...)` 即红；不要只凭 PR fast 子集绿就认为 full collection 绿。

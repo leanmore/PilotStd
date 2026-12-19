@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2026-12-20（v0.276.0 main full CI 纠正）**：PR fast 漏收集两条新 PyQt6 单测，main full test-backend collection `ModuleNotFoundError: PyQt6`。两条移 `tests/gui/` 由 test-gui-unit 真跑，新增 **G-065** AST 守卫（lint-fast 全事件 + pre-commit）；补 OBS-01 隔离容器固定1252可跑几何回归；详见 gates.md / ci-lessons.md / testing-baseline.md。
+
 > **2026-12-19（Win 端总收尾）**：TEST-01 真因 `_ready` 把占位“查询中...”判非空→改终态 waitUntil，连跑10/10。OBS-01..07 全真缺陷已修（工具栏紧凑+重译重排；状态栏统一终态/error不覆盖；规范化Yes只查询；OS advisory迁移锁；明文备份残留如实报告；retry_drain None不消费；前后端口令同规则三语）；OBS-08 强制改密无前端流程仅登记。WIN-ANN 已实现独立 A/B、整批四组合选源、缓存隔离、后台1h/单飞/停、起始日期空默认/改早回填、三语来源+更新时间；详见 ISSUE_LEDGER 与各模块文档。
 
 > **2026-12-19（注释治理阶段 B + G-064）**：4,273 候选全量 triage **A=428/B=1,236/C=2,609**；428 A 已按 A1a #252、B1 #253、B2 #254、B3 #255、B4 #256 分批只补 why，独立抽检打回项全部重写复核。新增 **G-064 分支意图注释门禁（阻断级）**：全仓 Python+Web AST 扫描，why/`无需注释:理由`/file+代码指纹基线（C+不写B，3,339唯一key，带理由、只减不增）；实跑 4,288候选（原盘点4,273+门禁自身15）**0违规**。G-012 3%仅底线，不调高、不作质量考核。四发现只登台账不修：**OBS-04** 迁移锁无心跳可误删长迁移锁；**OBS-05** 明文备份删除失败仍报 removed+migrated=True；**OBS-06** retry_drain:174 与 docstring 矛盾；**OBS-07** 前端改密<4 vs 后端≥8+字母数字。详见 `docs/audits/2026-12-19-comment-governance-stageb.md`、`ISSUE_LEDGER.md`、`gates.md` G-064。

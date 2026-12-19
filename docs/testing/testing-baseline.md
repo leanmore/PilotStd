@@ -15,13 +15,15 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
-> **2026-12-20 增量（Win 收尾 0.276.0）**：新增 **6 个测试文件 / 24 例**——
+> **2026-12-20 增量（Win 收尾 0.276.0）**：新增/迁移 **29 例**（PyQt 用例折入既有 GUI 文件）——
 > `tests/test_db_migration_lock_advisory.py`（4：同进程线程互斥/权限超时/释放幂等、真跨进程>30s慢迁移与kill接管）、
 > `tests/test_win_announcement_source.py`（6：四组合纯策略、Web批次中止清空、11不读本机、中途断整批降级/失败、00/10/01/从未采集、缓存双堵）、
 > `tests/unit/ui/test_announcement_auto.py`（4：启动+每小时、关闭不抓/退出停、手动后台单飞、改早一次回填）、
-> `tests/unit/ui/test_announcement_source_ui.py`（1：三语来源+更新时间/Web未配置）、
-> `tests/unit/ui/test_normalize_missing_name.py`（3：缺名称点是仅查询/补名后再规范化/点否原流程）、
+> `tests/gui/test_main_window_core.py` 追加（1：三语来源+更新时间/Web未配置）、
+> `tests/gui/test_worker_lifecycle.py` 追加（3：缺名称点是仅查询/补名后再规范化/点否原流程）、
 > `web/src/utils/passwordPolicy.test.ts`（6：前后端同序规则+三语提示）。
+> `tests/gui/test_main_window_core.py` 追加（1：真实toolbar同机compact/regular sizeHint对比+10按钮几何在viewport内+三语实时重排）。
+> `tests/test_check_g_065_ui_test_imports.py`（4：G-065反例未守卫/正例守卫/晚守卫/仓库零违规）。
 > 既有增补：TEST-01终态waitUntil；OBS-01..07/设置/下载/重试/注册/查询旧测按批准新语义更新（未放宽断言）。
 
 > **2026-12-15 增量（0.275.0）**：新增 **4 个后端测试文件 / 16 例**——
