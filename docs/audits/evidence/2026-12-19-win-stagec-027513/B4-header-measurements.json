@@ -1,0 +1,188 @@
+{
+  "screenshot": "B2-live-zhCN-to-en-main.png",
+  "physical_px_window": "1252x789",
+  "dpi_scale": "125% (logical1000x631)",
+  "logical_column_widths_before_restart": [
+    34,
+    73,
+    93,
+    241,
+    54,
+    93,
+    76,
+    60,
+    65,
+    54,
+    70
+  ],
+  "labels_actual_official_en": [
+    "Seq",
+    "Work Status",
+    "Std Number",
+    "Std Name",
+    "Status",
+    "Replaces",
+    "Publish Date",
+    "Impl Date",
+    "Dept",
+    "Adopted",
+    "Input type"
+  ],
+  "visible_left_measurements_physical_px": [
+    {
+      "label": "Seq",
+      "ink_left": 259,
+      "ink_right": 283,
+      "slot": [
+        249,
+        291.5
+      ],
+      "left_gap": 10,
+      "right_gap": 8.5
+    },
+    {
+      "label": "Work Status",
+      "ink_left": 294,
+      "ink_right": 377,
+      "slot": [
+        291.5,
+        382.8
+      ],
+      "left_gap": 2.5,
+      "right_gap": 5.8
+    },
+    {
+      "label": "Std Number",
+      "ink_left": 398,
+      "ink_right": 486,
+      "slot": [
+        382.8,
+        499.0
+      ],
+      "left_gap": 15.2,
+      "right_gap": 13.0
+    },
+    {
+      "label": "Std Name",
+      "ink_left": 616,
+      "ink_right": 685,
+      "slot": [
+        499.0,
+        800.2
+      ],
+      "left_gap": 117,
+      "right_gap": 115.2
+    },
+    {
+      "label": "Status",
+      "ink_left": 811,
+      "ink_right": 858,
+      "slot": [
+        800.2,
+        867.8
+      ],
+      "left_gap": 10.8,
+      "right_gap": 9.8
+    },
+    {
+      "label": "Replaces",
+      "ink_left": 895,
+      "ink_right": 959,
+      "slot": [
+        867.8,
+        984.0
+      ],
+      "left_gap": 27.2,
+      "right_gap": 25.0
+    },
+    {
+      "label": "Publish Date",
+      "ink_left": 986,
+      "ink_right": 1076,
+      "slot": [
+        984.0,
+        1079.0
+      ],
+      "left_gap": 2.0,
+      "right_gap": 3.0
+    },
+    {
+      "label": "Impl Date",
+      "ink_left": 1083,
+      "ink_right": 1151,
+      "slot": [
+        1079.0,
+        1154.0
+      ],
+      "left_gap": 4.0,
+      "right_gap": 3.0
+    },
+    {
+      "label": "Dept",
+      "ink_left": 1180,
+      "ink_right": 1211,
+      "slot": [
+        1154.0,
+        1235.2
+      ],
+      "left_gap": 26,
+      "right_gap": 24.2
+    }
+  ],
+  "scrolled_right_screenshot": "B4-English-scrolled-right.png",
+  "scrolled_right_measurements_physical_px": [
+    {
+      "label": "Publish Date",
+      "ink": [
+        845,
+        935
+      ],
+      "slot": [
+        843.8,
+        938.8
+      ],
+      "left_gap": 1.2,
+      "right_gap": 3.8
+    },
+    {
+      "label": "Impl Date",
+      "ink": [
+        940,
+        1010
+      ],
+      "slot": [
+        938.8,
+        1013.8
+      ],
+      "left_gap": 1.2,
+      "right_gap": 3.8
+    },
+    {
+      "label": "Adopted",
+      "ink": [
+        1097,
+        1158
+      ],
+      "slot": [
+        1095,
+        1162.5
+      ],
+      "left_gap": 2.0,
+      "right_gap": 4.5
+    },
+    {
+      "label": "Input type",
+      "ink": [
+        1171,
+        1243
+      ],
+      "slot": [
+        1162.5,
+        1250
+      ],
+      "left_gap": 8.5,
+      "right_gap": 7.0
+    }
+  ],
+  "result": "all 11 headers contained; no glyph truncation/overlap; tightest ink-to-next-slot gap positive (3px right gap on Publish Date/Impl Date; 4px blank between their ink after scroll; 6px at left). Horizontal scroll required at 1252 physical."
+}

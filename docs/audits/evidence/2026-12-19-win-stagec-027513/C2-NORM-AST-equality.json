@@ -1,0 +1,7 @@
+{
+  "file": "pilotstd/ui/core/handlers/_archive.py",
+  "before_commit": "ed3af08168aef3b5d9833d3798a119ed84136414",
+  "after_commit": "27d7d081eb2851667b4dc06be9ca9b406b1670f8",
+  "ast_equal_after_docstring_strip": true,
+  "raw_ast_equal": true
+}

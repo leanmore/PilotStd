@@ -1,0 +1,23 @@
+commit 27d7d081eb2851667b4dc06be9ca9b406b1670f8
+Author: leanmore <yangguo718@outlook.com>
+Date:   Sat Dec 19 13:47:58 2026 +0800
+
+    fix(win): Stage B PR3 outbound-blocked diagnostics and NORM-01 comment
+
+diff --git a/pilotstd/ui/core/handlers/_archive.py b/pilotstd/ui/core/handlers/_archive.py
+index d2f6f032..518eca84 100644
+--- a/pilotstd/ui/core/handlers/_archive.py
++++ b/pilotstd/ui/core/handlers/_archive.py
+@@ -120,7 +120,11 @@ ArchiveUIHandler (class keyword omitted for docs-sync false-positive guard):
+             if choice == "cancel":
+                 return
+ 
+-        # 纯逻辑：查找缺失名称
++        # 兜底守卫（NORM-01，不是按钮绑错也不是状态残留）：仅当 std_name 与 found_name 同时为空才走到这里。
++        # 三条触发来源：① 扫描后未查询直接点规范化（按钮只要求有归档队列）；
++        # ② 查询被取消/中断，网站名未回填；③ 查询未收录/未识别且文件名本身不含名称。
++        # 正常完整查询且拿到名称的条目不经过此分支；走到这里先弹“缺名称”提示让用户补查
++        # （选“是”调用既有查询入口），后续冲突处理/规范化流程保持不变、不丢行。
+         missing = self._engine.find_missing_names(self._parsed_results)
+         if missing:
+             more = _("common.more_items").format(count=len(missing) - 5) if len(missing) > 5 else ""

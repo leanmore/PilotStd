@@ -1,14 +1,46 @@
 # Win 真机维度 — 待处理问题汇总（2026-12-19）
 
-> 范围：Win 真机核心子集 + GUI 主线（v0.275.10 补点 + v0.275.11 复验）+ v0.275.12 ARCH-01 真机闭环。
-> **状态（2026-12-19 更新）：用户认可全量走查并合并 PR #241（`b01adde7`）；随后批准 ARCH-01
-> 只改 mover 消费端 → PR #243 合并 `f712e148` → Release v0.275.12 真机复验通过（ARCH-01 关闭）。
-> 其他待处理项仍只登记、未修、未排期；整体不写 GUI 通过；未部署生产。**
-> Win 维度结论：v0.275.12 正常下载→归档文件名与 `file_index` 正确；收藏无入口 ❌、
-> GUI-02/03/04 等仍未收口。详细审计见 `docs/audits/2026-12-18-win-real.md`。
+> 范围：Win 真机核心子集 + GUI 主线（v0.275.10 补点 + v0.275.11 复验）+ v0.275.12 ARCH-01 真机闭环
+> + **v0.275.13 阶段 B 修复与阶段 C 真机验收**。
+> **状态（2026-12-19 最新）：v0.275.13 已由 PR #245/#246/#247 合并并发布；阶段 C 25 个叶子项
+> 24 ✅ / 1 ❌，B1d（SET-01 主窗口 restore clamp）仍越界，本批不关闭。**
+> 详细审计见 `docs/audits/2026-12-19-win-stagec-v027513.md`；历史审计见
+> `docs/audits/2026-12-18-win-real.md`。未部署生产。
 > 全量 UI 走查矩阵见 `docs/audits/2026-12-19-win-ui-full-walkthrough.md`。
 
-## A. 新发现/待处理
+## 0. v0.275.13 阶段 B/C 收口（2026-12-19 最新，优先于下文历史记录）
+
+- **版本**：v0.275.13 Release 已公开可见；asset `PilotStd-v0.275.13-win64.zip` 217,258,474 字节，
+  digest `sha256:43f384bf9a2b87cdd2a8114d8df99dab2612205e69fea20fa3285b6e3bc91ee2`；zip 解压 exe
+  SHA-256 `b407dd96…53db2`。隔离根 `C:\Temp\PilotStd-win-stageC-20261219`（解压后仅 exe，首启才生成
+  config/data/logs/标准库）；`--selfcheck` exit 0、15/15、`frozen=true`；默认 zh_CN 起步。
+- **阶段 C 实测关闭项（24/25 叶子项）**：UNREC-01（A1a/b/c）、SCAN-01（A2a/b/c）、GUI-02
+  （A3 真机无 `{}`，en/zh_TW 回归单测）、GUI-03（A4a 新下载行替换旧查询行且只归档新件正确
+  file_index；A4b 全失败旧行也清空且归档禁用）、AUTO-01（A5a 采标已归档不再列需人工，未查到
+  仍在清单，found2/organize_moved2 一致；A5b 等价单测）、主线回归 A6（查询→进入下载→
+  下载 1/1→归档，规范 `.pdf` 名、file_index 同路径、hash 同 ARCH-01 真机件）、LANG-01/02/03
+  （B2/B3/B4：英文重启标题直接英文、三语实时切换、繁體聚合搜尋/線上、English 1252×789
+  11 列头像素量测无截断重叠、拖宽列不缩回、中文默认列宽未变）、WR-01-I1（C1 归档原文三分类器
+  均 outbound_blocked/不可重试/中文防火墙提示；401/403/timeout 旧分类保持；主机未复现按等效）、
+  NORM-01（C2 diff 仅注释、AST 相等；缺名称提示→是→QueryWorker 真跑且流程继续）。
+  **ARCH-01/GUI-01 已关闭不受影响；GUI-04 能力边界冻结不重开；右键/托盘人工验证与托盘气泡未验证不重复。**
+- **仍开（唯一阶段 C ❌）— SET-01 / B1d 主窗口 restore clamp**：SettingsDialog 本身通过
+  （B1a/b：English/zh_CN/zh_TW 外框 x245 y100 752×564，8 页可点、滚动、OK/Cancel 可见；
+  B1c 用等价单测模拟小可用区）。但 B1d 真机注入
+  `appearance.window_geometry={x:3000,y:-500,width:1300,height:900}` 后重启，CUA 实际外框
+  `x294,y-38,width1627,height1059`：y=-38、right1921>1920、bottom1021>1020（最大工作区
+  1920×1020），顶部被裁。初步定位：restore clamp 用 `window.setGeometry()`（client rect）
+  未计 Windows 外框标题栏/边框；既有单测只断言 `geometry()`。阶段 C 未改码，**SET-01 不关闭，
+  v0.275.13 验收批次不关闭**。证据：`docs/audits/evidence/2026-12-19-win-stagec-027513/`
+  的 `acceptance-result.json`、`B1d-restore-clamp-result.json`、`B1d-restore-clamp-FAILED-frame-offscreen.png`。
+- **附观察（不改变清单判定，待定性）**：English 1252 宽工具条较长文案把 Aggregate Search/Pause/
+  Cancel 放入 `>>` 溢出（最大化 1920 宽后三按钮英文可见，无语言残留）；导入下载/自动重试
+  后状态栏短暂停留“下载中...”；C2 点“是”后查询与规范化预览并发完成属当前行为。
+- **下一步**：等用户决定是否就 B1d 开最小修复（含外层 frame bounds 回归）并按版本流程重发，
+  再做 C 收尾；在此之前不改验收口径、不关 SET-01、不写“全通过”。历史待处理条目（v0.275.12
+  及之前）见下文；其中已由 v0.275.13 关闭者以上述为准。
+
+## A. 历史新发现/待处理（截至 v0.275.12；当前状态见 §0）
 
 | 编号 | 类别 | 事实摘要 | 证据/位置 |
 |---|---|---|---|

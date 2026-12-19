@@ -1,0 +1,143 @@
+{
+  "version": "0.275.13",
+  "root": "C:\\Temp\\PilotStd-win-stageC-20261219",
+  "total_leaf_items": 25,
+  "pass": 24,
+  "fail": 1,
+  "equiv_only": [
+    "A5b",
+    "B1c",
+    "C1c"
+  ],
+  "failed_items": [
+    "B1d"
+  ],
+  "items": [
+    {
+      "id": "A1a",
+      "status": "PASS",
+      "actual": "2 unrecognized -> dialog 0 success/2 failed; status 2 files/0 success/2 failed; dialog lists both checked; moved both into library"
+    },
+    {
+      "id": "A1b",
+      "status": "PASS",
+      "actual": "2 recognized/1 unrecognized; dialog/status and 2 table rows"
+    },
+    {
+      "id": "A1c",
+      "status": "PASS",
+      "actual": "3/3 recognized, 0 failed; status/3 rows"
+    },
+    {
+      "id": "A2a",
+      "status": "PASS",
+      "actual": "3/3 first and after clear+rescan same dir 3/3"
+    },
+    {
+      "id": "A2b",
+      "status": "PASS",
+      "actual": "two identical-content files in one batch -> 1 row/1 success; same-batch dedup retained"
+    },
+    {
+      "id": "A2c",
+      "status": "PASS",
+      "actual": "different directory 3/3"
+    },
+    {
+      "id": "A3",
+      "status": "PASS",
+      "actual": "zh_CN real popup total3/success1/failed2, no {}; en/zh_TW via regression unit test"
+    },
+    {
+      "id": "A4a",
+      "status": "PASS",
+      "actual": "old GBT1.1 queried row replaced by only GB2894 downloaded row; archive 1/0 only; file_index path correct .pdf; old fixture untouched"
+    },
+    {
+      "id": "A4b",
+      "status": "PASS",
+      "actual": "old queried row cleared despite total2/success0/failed2 (adopted+unknown); rows empty, archive disabled"
+    },
+    {
+      "id": "A5a",
+      "status": "PASS",
+      "actual": "corrected fixtures: summary total3, found2, notfound1, adopted0; manual list only GBT67890; organize_moved2, file_index2; GBT1.1 archived not in manual list"
+    },
+    {
+      "id": "A5b",
+      "status": "PASS_EQUIV_UNIT",
+      "actual": "unavailable adopted unit tests pass (3 passed); real scene had adopted archived/available so not reproduced"
+    },
+    {
+      "id": "A6",
+      "status": "PASS",
+      "actual": "query(downloadable)->enter download->1/1 success->archive1; library name GB 2894-2025 安全色和安全标志.pdf 48,295,473 bytes SHA256 d605...; file_index same"
+    },
+    {
+      "id": "B1a",
+      "status": "PASS",
+      "actual": "English Settings bounds x245 y100 752x564, within 1920x1020 work area; 8 pages clicked; vertical scroll moved to281; OK/Cancel visible"
+    },
+    {
+      "id": "B1b",
+      "status": "PASS",
+      "actual": "zh_CN/zh_TW Settings same 752x564; 8 pages each clicked; OK/Cancel visible"
+    },
+    {
+      "id": "B1c",
+      "status": "PASS_EQUIV_UNIT",
+      "actual": "source-level regression fake 1024x768 available area passes; did not change real display resolution"
+    },
+    {
+      "id": "B1d",
+      "status": "FAIL",
+      "actual": "injected geometry 3000,-500,1300,900; relaunch actual outer bounds x294 y-38 w1627 h1059; y<0, right1921>1920, bottom1021>1020; persisted geometry not clamped"
+    },
+    {
+      "id": "B2a",
+      "status": "PASS",
+      "actual": "saved English -> relaunch title directly English before opening settings; menus/toolbar/status English"
+    },
+    {
+      "id": "B2b",
+      "status": "PASS",
+      "actual": "live zh_CN->en title/menu/status + toolbar all labels; hidden overflow buttons verified at maximized: Aggregate Search/Pause/Cancel English; at 1252 three rightmost enter >> overflow"
+    },
+    {
+      "id": "B2c",
+      "status": "PASS",
+      "actual": "en->zh_CN->zh_TW->en all live verified; English restart consistent"
+    },
+    {
+      "id": "B3",
+      "status": "PASS",
+      "actual": "zh_CN->zh_TW: toolbar 聚合搜尋 and status 線上, title/menus Trad Chinese; not English"
+    },
+    {
+      "id": "B4",
+      "status": "PASS",
+      "actual": "English 1252x789 all 11 headers contained/no overlap measured pixel gaps>0; official en labels are Seq/Work Status/Std Number/Std Name/Status/Replaces/Publish Date/Impl Date/Dept/Adopted/Input type; right side via horizontal scroll; restart preserved; dragged Seq 34->97 persisted across zh_CN switch and restart; fresh zh_CN defaults [34,54,93,241,54,93,60,60,65,34,70] unchanged"
+    },
+    {
+      "id": "C1a",
+      "status": "PASS",
+      "actual": "archived real WinError10013 line -> all 3 classifiers outbound_blocked, retryable false, zh hint present, download_reason outbound_blocked"
+    },
+    {
+      "id": "C1b",
+      "status": "PASS",
+      "actual": "401/403/timeout legacy outputs preserved; related existing tests passed"
+    },
+    {
+      "id": "C1c",
+      "status": "PASS_EQUIV",
+      "actual": "current host did not reproduce10013 (network operations succeeded); archived real-error classifier checks as equivalent"
+    },
+    {
+      "id": "C2",
+      "status": "PASS",
+      "actual": "git diff only comments; AST equal; GUI scan no-query->Normalize shows missing-name prompt -> 是 triggers QueryWorker results=1 and normalization continues; behavior unchanged"
+    }
+  ],
+  "batch_closed": false
+}

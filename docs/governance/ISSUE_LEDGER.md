@@ -1032,6 +1032,50 @@ eason='file_missing' 的 232 行；
   `docs/audits/2026-12-19-win-arch01-fix.md`；待处理汇总
   `docs/audits/2026-12-19-win-pending-issues.md`；PR #241 已合并 `b01adde7`；未写生产。
 
+### v0.275.13 阶段 B 修复与阶段 C 真机验收（2026-12-19）
+
+- **阶段 B 发布**：PR #245（UNREC-01 / SCAN-01 / GUI-02 / GUI-03 / AUTO-01）、PR #246
+  （SET-01 设置弹窗+主窗口 restore clamp、LANG-01/02/03）、PR #247（WR-01-I1、NORM-01 只注释、
+  VERSION bump）依序合并；Release **v0.275.13** 可见。asset `PilotStd-v0.275.13-win64.zip`
+  217,258,474 字节，digest `sha256:43f384bf9a2b87cdd2a8114d8df99dab2612205e69fea20fa3285b6e3bc91ee2`；
+  zip 解压 exe SHA-256 `b407dd96806bdca03a5eae53bb176d1b4cd2d3c75b2a71858c62ea636fbc5db2`。
+  全新隔离根 `C:\Temp\PilotStd-win-stageC-20261219`（仅解压 exe，首启才建 config/data/logs/标准库）；
+  `--selfcheck --report` exit 0、version 0.275.13、15/15、`frozen=true`；默认 zh_CN 起步。
+- **阶段 C 真机验收结果（2026-12-19，25 叶子项 = 24 ✅ / 1 ❌，不关闭本批）**：
+  A1a/b/c UNREC-01 通过（2 条未识别计数/列表/勾选搬迁、2 成功+1 未识别、3/3 全成功）；
+  A2a/b/c SCAN-01 通过（清空重扫 3/3、同批同内容只留一、异目录 3/3）；A3 GUI-02 真机 zh_CN
+  弹窗真机 `总数3/成功1/失败2` 无 `{}`、en/zh_TW 回归单测；A4a GUI-03 旧查询 GBT1.1 行被
+  GB2894 新下载行替换，归档仅新件 1/0，`file_index.file_path` 指向规范
+  `标准库\GB 国家标准\GB 2894-2025 安全色和安全标志.pdf`；A4b 全失败/全采标导入后旧行清空、
+  归档按钮禁用；A5a AUTO-01 真机 3 夹具汇总 found2/notfound1/adopted0，需人工仅 GBT67890，
+  `organize_moved=2`、`file_index=2`、GBT1.1 已归档不在清单；A5b 库内无采标用允许的等价单测
+  （3 passed）；A6 主线查询→进入下载→下载 1/1→归档，仍为规范 `.pdf` 名，48,295,473 字节
+  SHA-256 `d6050c6c…7746b9`，`file_index` 同路径，下载目录空、ARCH-01 未回归。
+  B2/B3/B4 语言/布局通过：English 保存重启标题直接英文；en→zh_CN→zh_TW→en 实时标题/菜单/
+  工具栏/状态均切；繁體 `聚合搜尋`/`線上`；English 1252×789 11 列头按截图像素量测每列 ink 均在
+  slot 内（最紧至少 1.2px 左/3px 右间隙，无截断/重叠；横向滚动看右端；官方英文短名
+  `Work Status/Std Number/Status/Impl Date`）；重启后仍可读；拖宽 Seq 34→97 切 zh_CN 与重启
+  均不缩回；全新 zh_CN 默认列宽 `[34,54,93,241,54,93,60,60,65,34,70]` 未变。
+  C1 WR-01-I1：归档 `[WinError 10013]` 原文喂 release 三分类器均 `outbound_blocked`、
+  retryable=false、中文含“出站被拦截，检查防火墙”；401/403/timeout 旧分类保持；当前主机
+  未复现（下载/查询成功）按清单用 C1a 等效。C2 NORM-01：diff 仅 5 行 `#` 注释替换旧注释，
+  raw AST 相等；真机缺名称提示→是→`QueryWorker elapsed=6.6s results=1` 且规范化继续。
+- **❌ 未关闭项 SET-01 / B1d 主窗口 restore clamp**：SettingsDialog 部分通过（English/
+  zh_CN/zh_TW 外框均 x245 y100 752×564，8 页可点，滚动条0→281，OK/Cancel 可见；小可用区
+  以等价单测 1024×768 覆盖）。但向隔离根 config 注入
+  `appearance.window_geometry={x:3000,y:-500,width:1300,height:900}` 后重启，CUA 实际外框
+  `{x:294,y:-38,width:1627,height:1059}`：y=-38、right=1921>1920、bottom=1021>1020；
+  顶部被裁、右/下越界1px。初步定位：restore clamp 用 `window.setGeometry()` 的 client rect，
+  Windows frame（标题栏约38物理px、宽+2/高+39）未计入；既有单测只看 `geometry()` 未捕获。
+  阶段 C 只验收未改码，SET-01 不关闭、v0.275.13 验收批次不关闭，待用户决定是否开最小修复
+  并重发。证据：`docs/audits/2026-12-19-win-stagec-v027513.md`、
+  `docs/audits/evidence/2026-12-19-win-stagec-027513/acceptance-result.json`、
+  `B1d-restore-clamp-result.json`、`B1d-restore-clamp-FAILED-frame-offscreen.png`。
+- **附观察（不改清单判定）**：English 默认1252物理宽时工具条 Aggregate Search/Pause/Cancel
+  进入 `>>` 溢出（最大化1920后三者为英文可见，无语言残留）；下载导入后自动重试状态栏短暂
+  停留“下载中...”；C2 点是后查询与规范化预览并发完成属当前行为。右键/托盘已人工验证、
+  托盘气泡未验证不重复；GUI-04 能力边界和公告关系继续冻结不重开。
+
 ### Win 端公告数据关系（2026-12-19 登记，先冻结，不改代码、不排期）
 
 - **来源/口径**：用户 2026-12-19 提供；本条目是台账登记，不是本机重新验证结论。

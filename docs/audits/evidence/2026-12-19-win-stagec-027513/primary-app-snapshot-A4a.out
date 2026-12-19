@@ -1,0 +1,1305 @@
+2026-12-19 15:33:13 [I] log.CAPABI 能力书已播种: image=C:\Temp\_MEI000022c42\config\site_capabilities.yaml -> user=C:\Temp\PilotStd-win-stageC-20261219\config\site_capabilities.yaml（book_version=20261207.1）
+2026-12-19 15:33:13 [I] log.PILOTS 能力书启动比对: action=seeded image=20261207.1 user= user_valid=True
+2026-12-19 15:33:14 [I] log.DESKTO desktop actor installed: actor=王杨 privilege=standard_user source=windows_account
+2026-12-19 15:33:14 [I] log.SINGLE single-instance lock acquired: C:\Temp\PilotStd-win-stageC-20261219\data\pilotstd.lock
+2026-12-19 15:33:14 [I] log.STARTU 配置文件不存在，库根按默认值解析: C:\Temp\PilotStd-win-stageC-20261219\config\config.json
+2026-12-19 15:33:14 [I] log.STARTU 启动自检通过: library_root=C:\Users\王杨\标准 report=C:\Temp\PilotStd-win-stageC-20261219\data\logs\startup_self_check.json
+2026-12-19 15:33:14 [W] log.CRYPTO Key 文件 C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key 不存在，正在检查 DB 中是否已有加密数据...
+2026-12-19 15:33:14 [W] log.CRYPTO 无法查询 DB（可能为全新安装）: no such table: user_credentials
+2026-12-19 15:33:14 [I] log.CRYPTO 未检测到旧加密数据，判定为全新安装，生成新 Fernet Key...
+2026-12-19 15:33:14 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:14 [I] log.CRYPTO 新 Key 已保存至 C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key（POSIX 权限 0600；Windows 为 DPAPI 密文）
+2026-12-19 15:33:14 [I] log.CRYPTO 【重要】请立即备份密钥文件 C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key（sha256 指纹 dcaf66b2a177，仅用于核对备份一致性，不可用于解密）
+2026-12-19 15:33:14 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:14 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:14 [I] 界面     Qt 翻译已加载: C:\Temp\_MEI000022c42\qt_translations\qtbase_zh_CN.qm
+2026-12-19 15:33:14 [I] 界面     Qt 翻译已加载: C:\Temp\_MEI000022c42\qt_translations\qt_zh_CN.qm
+2026-12-19 15:33:14 [D] 界面     MainWindow._parsed_results 初始化: id=2612825597056
+2026-12-19 15:33:14 [I] 界面     PilotStd 启动完成
+2026-12-19 15:33:15 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:15 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v2...
+2026-12-19 15:33:15 [I] 数据库    迁移 v2 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v3...
+2026-12-19 15:33:15 [I] 数据库    迁移 v3 完成，耗时 0.01s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v4...
+2026-12-19 15:33:15 [I] 数据库    迁移 v4 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v5...
+2026-12-19 15:33:15 [I] 数据库    迁移 v5 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v6...
+2026-12-19 15:33:15 [I] 数据库    迁移 v6 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v7...
+2026-12-19 15:33:15 [I] 数据库    迁移 v7 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v8...
+2026-12-19 15:33:15 [I] 数据库    迁移 v8 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v9...
+2026-12-19 15:33:15 [I] 数据库    迁移 v9 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v10...
+2026-12-19 15:33:15 [I] 数据库    迁移 v10 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v11...
+2026-12-19 15:33:15 [I] 数据库    迁移 v11 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v12...
+2026-12-19 15:33:15 [I] 数据库    迁移 v12 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v13...
+2026-12-19 15:33:15 [I] 数据库    迁移 v13 完成，耗时 0.01s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v14...
+2026-12-19 15:33:15 [I] 数据库    迁移 v14 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v15...
+2026-12-19 15:33:15 [I] 数据库    迁移 v15 完成，耗时 0.01s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v16...
+2026-12-19 15:33:15 [I] 数据库    迁移 v16 完成，耗时 0.01s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v17...
+2026-12-19 15:33:15 [I] 数据库    迁移 v17 完成，耗时 0.01s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v18...
+2026-12-19 15:33:15 [I] 数据库    迁移 v18 完成，耗时 0.01s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v19...
+2026-12-19 15:33:15 [I] 数据库    迁移 v19 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v20...
+2026-12-19 15:33:15 [I] 数据库    迁移 v20 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v21...
+2026-12-19 15:33:15 [I] 数据库    迁移 v21 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v22...
+2026-12-19 15:33:15 [I] 数据库    迁移 v22 完成，耗时 0.00s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v23...
+2026-12-19 15:33:15 [D] 数据库    迁移期重复列，按幂等跳过: ALTER TABLE standard_info_cache ADD COLUMN source_version TEXT DEFAULT 'initial'
+2026-12-19 15:33:15 [D] 数据库    迁移期重复列，按幂等跳过: ALTER TABLE standard_info_cache ADD COLUMN data_state TEXT DEFAULT 'fresh'
+2026-12-19 15:33:15 [D] 数据库    迁移期重复列，按幂等跳过: ALTER TABLE standard_info_cache ADD COLUMN last_accessed_at TEXT
+2026-12-19 15:33:15 [I] 数据库    迁移 v23 完成，耗时 0.03s
+2026-12-19 15:33:15 [I] 数据库    开始执行迁移 v24...
+2026-12-19 15:33:16 [I] 数据库    迁移 v24 完成，耗时 0.03s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v25...
+2026-12-19 15:33:16 [I] 数据库    迁移 v25 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v26...
+2026-12-19 15:33:16 [I] 数据库    迁移 v26 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v27...
+2026-12-19 15:33:16 [I] 数据库    迁移 v27 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v28...
+2026-12-19 15:33:16 [I] 数据库    迁移 v28 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v29...
+2026-12-19 15:33:16 [I] 数据库    迁移 v29 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v30...
+2026-12-19 15:33:16 [I] 数据库    迁移 v30 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v31...
+2026-12-19 15:33:16 [I] 数据库    迁移 v31 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v32...
+2026-12-19 15:33:16 [I] 数据库    迁移 v32 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v33...
+2026-12-19 15:33:16 [I] 数据库    迁移 v33 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v34...
+2026-12-19 15:33:16 [I] 数据库    迁移 v34 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v35...
+2026-12-19 15:33:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:16 [I] 数据库    迁移 v35 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v36...
+2026-12-19 15:33:16 [I] 数据库    迁移 v36 完成，耗时 0.06s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v37...
+2026-12-19 15:33:16 [D] 数据库    迁移期重复列，按幂等跳过: ALTER TABLE notification_policy ADD COLUMN user_id INTEGER
+2026-12-19 15:33:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:16 [I] 数据库    迁移 v37 完成，耗时 0.03s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v38...
+2026-12-19 15:33:16 [I] log._MIGRA user_settings 表创建完成
+2026-12-19 15:33:16 [I] 数据库    迁移 v38 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v39...
+2026-12-19 15:33:16 [I] 数据库    迁移 v39 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v40...
+2026-12-19 15:33:16 [I] 数据库    迁移 v40 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v41...
+2026-12-19 15:33:16 [I] 数据库    迁移 v41 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v42...
+2026-12-19 15:33:16 [I] 数据库    迁移 v42 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v43...
+2026-12-19 15:33:16 [I] 数据库    迁移 v43 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v44...
+2026-12-19 15:33:16 [I] log._MIGRA favorite_downloads 数据迁移完成，迁移行数: 0
+2026-12-19 15:33:16 [I] log._MIGRA user_favorites 归档状态清理完成，清理行数: 0
+2026-12-19 15:33:16 [I] 数据库    迁移 v44 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v45...
+2026-12-19 15:33:16 [I] 数据库    迁移 v45 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v46...
+2026-12-19 15:33:16 [I] 数据库    迁移 v46 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v47...
+2026-12-19 15:33:16 [I] 数据库    迁移 v47 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v48...
+2026-12-19 15:33:16 [I] 数据库    迁移 v48 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v49...
+2026-12-19 15:33:16 [I] 数据库    迁移 v49 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v50...
+2026-12-19 15:33:16 [I] 数据库    迁移 v50 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v51...
+2026-12-19 15:33:16 [I] 数据库    迁移 v51 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v52...
+2026-12-19 15:33:16 [I] 数据库    迁移 v52 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v53...
+2026-12-19 15:33:16 [I] 数据库    迁移 v53 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v54...
+2026-12-19 15:33:16 [I] 数据库    迁移 v54 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v55...
+2026-12-19 15:33:16 [I] 数据库    迁移 v55 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v56...
+2026-12-19 15:33:16 [D] log.V56 v56: 表 standard_info_cache 已含列 source_version，跳过
+2026-12-19 15:33:16 [D] log.V56 v56: 表 standard_info_cache 已含列 data_state，跳过
+2026-12-19 15:33:16 [D] log.V56 v56: 表 standard_info_cache 已含列 last_accessed_at，跳过
+2026-12-19 15:33:16 [I] log.V56 v56: 表 file_index 补列 source_version (TEXT DEFAULT 'initial') 完成
+2026-12-19 15:33:16 [I] log.V56 v56: 表 file_index 补列 data_state (TEXT DEFAULT 'fresh') 完成
+2026-12-19 15:33:16 [I] log.V56 v56: 表 file_index 补列 last_accessed_at (TEXT) 完成
+2026-12-19 15:33:16 [I] 数据库    迁移 v56 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v57...
+2026-12-19 15:33:16 [I] log.V57 v57: 表 announcement_record 补列 standard_type TEXT NOT NULL DEFAULT 'Unknown' 完成
+2026-12-19 15:33:16 [I] log.V57 v57: 表 user_favorites 补列 standard_type TEXT NOT NULL DEFAULT 'Unknown' 完成
+2026-12-19 15:33:16 [I] log.V57 v57: 表 user_favorites 补列 standard_number TEXT 完成
+2026-12-19 15:33:16 [I] log.V57 v57: 表 favorite_downloads 补列 standard_type TEXT NOT NULL DEFAULT 'Unknown' 完成
+2026-12-19 15:33:16 [I] log.V57 v57: 表 download_queue 补列 standard_type TEXT NOT NULL DEFAULT 'Unknown' 完成
+2026-12-19 15:33:16 [I] log.V57 v57 完成: announcement_record=0 user_favorites=0 favorite_downloads=0 download_queue=0
+2026-12-19 15:33:16 [I] 数据库    迁移 v57 完成，耗时 0.02s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v58...
+2026-12-19 15:33:16 [I] log.V58 v58: app_preferences 表已确保存在，announce_since_date 默认值已设置
+2026-12-19 15:33:16 [I] 数据库    迁移 v58 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v59...
+2026-12-19 15:33:16 [I] log.V59 v59: user_favorites 归档重试列已确保存在（本次补列: 无）
+2026-12-19 15:33:16 [I] 数据库    迁移 v59 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v60...
+2026-12-19 15:33:16 [I] log.V60 v60: user_favorites 归档重试死列清理完成（本次删除: ['archive_retry_count', 'last_archive_attempt']）
+2026-12-19 15:33:16 [I] 数据库    迁移 v60 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v61...
+2026-12-19 15:33:16 [D] log.V61 v61：file_index.status 默认值已等于枚举值 '现行'，无需重建
+2026-12-19 15:33:16 [D] log.V61 v61：standard_validity.status 默认值已等于枚举值 '未知'，无需重建
+2026-12-19 15:33:16 [I] 数据库    迁移 v61 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v62...
+2026-12-19 15:33:16 [I] 数据库    迁移 v62 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v63...
+2026-12-19 15:33:16 [I] 数据库    迁移 v63 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v64...
+2026-12-19 15:33:16 [I] 数据库    迁移 v64 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v65...
+2026-12-19 15:33:16 [I] 数据库    迁移 v65 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v66...
+2026-12-19 15:33:16 [I] 数据库    迁移 v66 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v67...
+2026-12-19 15:33:16 [I] 数据库    迁移 v67 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v68...
+2026-12-19 15:33:16 [I] log._MIGRA v68 added notification_policy.event_classes; policy rows=0 (compare with pre-migration snapshot)
+2026-12-19 15:33:16 [I] 数据库    迁移 v68 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v69...
+2026-12-19 15:33:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:16 [I] 数据库    迁移 v69 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v70...
+2026-12-19 15:33:16 [I] 数据库    迁移 v70 完成，耗时 0.05s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v71...
+2026-12-19 15:33:16 [I] 数据库    迁移 v71 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v72...
+2026-12-19 15:33:16 [I] log.V72 v72 完成: 归一化=0 全字段重复删除=0 冲突保留=0 standard_count 修正=0
+2026-12-19 15:33:16 [I] 数据库    迁移 v72 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v73...
+2026-12-19 15:33:16 [I] log.V73 v73 时间规范化完成：15 行（offset=+08:00）
+2026-12-19 15:33:16 [I] 数据库    迁移 v73 完成，耗时 0.02s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v74...
+2026-12-19 15:33:16 [I] 数据库    迁移 v74 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v75...
+2026-12-19 15:33:16 [I] 数据库    迁移 v75 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v76...
+2026-12-19 15:33:16 [I] 数据库    迁移 v76 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v77...
+2026-12-19 15:33:16 [I] 数据库    迁移 v77 完成，耗时 0.03s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v78...
+2026-12-19 15:33:16 [I] 数据库    迁移 v78 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v79...
+2026-12-19 15:33:16 [I] 数据库    迁移 v79 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v80...
+2026-12-19 15:33:16 [I] 数据库    迁移 v80 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v81...
+2026-12-19 15:33:16 [I] 数据库    迁移 v81 完成，耗时 0.03s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v82...
+2026-12-19 15:33:16 [I] log.V82 v82: added column standard_validity.std_name
+2026-12-19 15:33:16 [I] log.V82 v82: standard_validity std_name backfilled 0 row(s)
+2026-12-19 15:33:16 [I] 数据库    迁移 v82 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v83...
+2026-12-19 15:33:16 [I] log.V83 v83: added column standard_validity.name_backfill_attempted_at TEXT (nullable, NULL=never attempted)
+2026-12-19 15:33:16 [I] 数据库    迁移 v83 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v84...
+2026-12-19 15:33:16 [I] log.V84 v84: added column standard_validity.std_name_source TEXT (nullable, source marker)
+2026-12-19 15:33:16 [I] 数据库    迁移 v84 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v85...
+2026-12-19 15:33:16 [I] log._MIGRA v85: added column file_index.file_status
+2026-12-19 15:33:16 [I] log._MIGRA v85: added column file_index.missing_at
+2026-12-19 15:33:16 [I] log._MIGRA v85: doc_index + file_index missing lifecycle ready
+2026-12-19 15:33:16 [I] 数据库    迁移 v85 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v86...
+2026-12-19 15:33:16 [I] 数据库    迁移 v86 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v87...
+2026-12-19 15:33:16 [I] 数据库    迁移 v87 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v88...
+2026-12-19 15:33:16 [I] 数据库    迁移 v88 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v89...
+2026-12-19 15:33:16 [I] 数据库    迁移 v89 完成，耗时 0.00s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v90...
+2026-12-19 15:33:16 [I] 数据库    迁移 v90 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v91...
+2026-12-19 15:33:16 [I] 数据库    迁移 v91 完成，耗时 0.01s
+2026-12-19 15:33:16 [I] 数据库    开始执行迁移 v92...
+2026-12-19 15:33:16 [I] 数据库    迁移 v92 完成，耗时 0.02s
+2026-12-19 15:33:16 [I] 工标     csres.com 不支持 HTTPS，查询内容可能被网络中间人窃听
+2026-12-19 15:33:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:16 [D] log._BASE 配额追踪器日限额来自 create_default_sites() 统一出口（含 config.json UI 覆盖）
+2026-12-19 15:33:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:17 [D] log._CREDE 用户 1 凭证已存在于数据库，跳过迁移
+2026-12-19 15:33:20 [I] 网络     network state changed: offline (system_offline) failed=[]
+2026-12-19 15:33:20 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:20 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:20 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:20 [D] log.AGGREG 通知聚合发送时序: event=desktop_toast 条数=1 窗口耗时=328 ms 上界=300000 ms 偏差=-299672 ms
+2026-12-19 15:33:20 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:20 [I] 网络     network state changed: degraded (recovering) failed=[]
+2026-12-19 15:33:21 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:21 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:21 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:21 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:21 [I] log.FILE_I file_index 启动校验完成（延迟 5.0s），清理 0 条失效记录
+2026-12-19 15:33:22 [D] log.RETRY_ retry drain: network not online, skip this tick
+2026-12-19 15:33:22 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:22 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:22 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:23 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:23 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:23 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:24 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:24 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:24 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:24 [I] 网络     network state changed: online (ok) failed=[]
+2026-12-19 15:33:24 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:24 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:24 [I] log.RETRY_ retry drain: network online again, schedule a drain
+2026-12-19 15:33:25 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:25 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:25 [D] log.AGGREG 通知聚合发送时序: event=desktop_toast 条数=1 窗口耗时=297 ms 上界=300000 ms 偏差=-299703 ms
+2026-12-19 15:33:25 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:25 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:25 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:25 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:27 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:27 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:27 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:27 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:27 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:27 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:28 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:28 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:28 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:28 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:28 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:28 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:28 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:29 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:29 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:29 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:29 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:29 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:29 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:31 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:31 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:31 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:31 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:31 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:31 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:32 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:32 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:32 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:33:32 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:33:32 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:32 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:32 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:32 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:33 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:33 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:33 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:33 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:33 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:33 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:33 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:34 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:34 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:34 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:34 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:34 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:34 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:41 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:41 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:41 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:41 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:41 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:41 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:42 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:42 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:42 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:42 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:42 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:42 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:42 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:43 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:43 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:43 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:43 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:43 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:43 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:44 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:44 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:44 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:44 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:44 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:44 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:44 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:45 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:45 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:45 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:45 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:45 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:45 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:46 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:46 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:46 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:46 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:46 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:46 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:47 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:47 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:47 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:47 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:47 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:47 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:47 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:48 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:48 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:48 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:48 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:48 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:48 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:49 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:49 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:49 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:49 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:49 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:49 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:49 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:50 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:50 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:50 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:50 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:50 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:50 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:51 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:51 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:51 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:51 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:51 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:51 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:52 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:52 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:52 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:52 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:52 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:52 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:52 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:53 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:53 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:53 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:53 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:53 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:53 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:54 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:54 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:54 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:54 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:54 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:54 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:54 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:55 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:55 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:55 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:55 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:55 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:55 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:56 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:56 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:56 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:56 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:56 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:56 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:56 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:57 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:57 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:57 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:57 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:57 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:57 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:58 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:58 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:58 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:58 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:58 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:58 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:58 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:59 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:59 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:59 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:59 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:59 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:33:59 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:34:00 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:34:00 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:34:00 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:34:00 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:34:00 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已恢复 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:34:00 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:00 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:00 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:00 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:00 [D] log.AGGREG 通知聚合续期: group=2desktop_toast_网络已断开 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:34:00 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:00 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:00 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:00 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:00 [I] 数据库    数据库已备份至: C:\Temp\PilotStd-win-stageC-20261219\data\pilotstd.db.bak
+2026-12-19 15:34:00 [I] 界面     数据库已备份
+2026-12-19 15:34:00 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 12648 and this is thread id 11576.
+2026-12-19 15:34:01 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 12648 and this is thread id 11576.
+2026-12-19 15:34:01 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:34:01 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:34:23 [I] log.CAPABI 能力书版本一致（20261207.1），无动作
+2026-12-19 15:34:23 [I] log.PILOTS 能力书启动比对: action=kept image=20261207.1 user=20261207.1 user_valid=True
+2026-12-19 15:34:23 [I] log.DESKTO desktop actor installed: actor=王杨 privilege=standard_user source=windows_account
+2026-12-19 15:34:23 [I] log.SINGLE single-instance lock acquired: C:\Temp\PilotStd-win-stageC-20261219\data\pilotstd.lock
+2026-12-19 15:34:23 [I] log.STARTU 启动自检跳过: reason=library_missing
+2026-12-19 15:34:23 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:23 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:23 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:23 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:23 [I] 界面     Qt 翻译已加载: C:\Temp\_MEI000034042\qt_translations\qtbase_zh_CN.qm
+2026-12-19 15:34:23 [I] 界面     Qt 翻译已加载: C:\Temp\_MEI000034042\qt_translations\qt_zh_CN.qm
+2026-12-19 15:34:24 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:24 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:24 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:24 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:24 [D] 界面     MainWindow._parsed_results 初始化: id=2265296483136
+2026-12-19 15:34:24 [I] 界面     PilotStd 启动完成
+2026-12-19 15:34:25 [I] 工标     csres.com 不支持 HTTPS，查询内容可能被网络中间人窃听
+2026-12-19 15:34:25 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:25 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:25 [D] log._BASE 配额追踪器日限额来自 create_default_sites() 统一出口（含 config.json UI 覆盖）
+2026-12-19 15:34:25 [I] 配置     已创建库根目录: C:\Temp\PilotStd-win-stageC-20261219\标准库
+2026-12-19 15:34:25 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:25 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:25 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:25 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:25 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:34:25 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:34:25 [D] log._CREDE 用户 1 凭证已存在于数据库，跳过迁移
+2026-12-19 15:34:30 [I] log.FILE_I file_index 启动校验完成（延迟 5.0s），清理 0 条失效记录
+2026-12-19 15:35:04 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:35:04 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:35:04 [I] 界面     已选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A1a_unrec
+2026-12-19 15:35:04 [I] 界面     选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A1a_unrec
+2026-12-19 15:35:04 [I] 界面     扫描中: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A1a_unrec
+2026-12-19 15:35:04 [D] 界面     进度条: 0%
+2026-12-19 15:35:05 [D] 扫描     扫描: pending -> 会议纪要20261219.pdf
+2026-12-19 15:35:05 [D] 扫描     扫描: pending -> 普通说明文档.txt
+2026-12-19 15:35:05 [I] 解析     解析失败: path=会议纪要20261219.pdf type=.pdf error=no_match detail=9_matchers
+2026-12-19 15:35:05 [I] 解析     解析失败: path=普通说明文档.txt type=.txt error=no_match detail=9_matchers
+2026-12-19 15:35:05 [I] log._SCAN 扫描完成: 0/2 识别成功
+2026-12-19 15:35:05 [I] log.CACHE_ 数据源版本升级: file_index → 2026-12-19T07:35:05.020353+00:00
+2026-12-19 15:35:05 [I] log.CACHE_ 缓存失效: source=file_index version=2026-12-19T07:35:05.020353+00:00 tables=['standard_info_cache']
+2026-12-19 15:35:05 [I] 扫描     [ScanWorker] elapsed=0.0s success=0 failed=2
+2026-12-19 15:35:05 [D] 界面     进度条: 100%
+2026-12-19 15:35:05 [I] 界面     扫描完成: 2 个文件, 0 个识别成功, 2 个无法识别
+2026-12-19 15:35:05 [I] 任务     任务入队: a68efeca5742 [scan]
+2026-12-19 15:37:45 [I] log.FILE_U 移动成功: \\?\C:\Temp\PilotStd-win-stageC-20261219\_fixtures\A1a_unrec\会议纪要20261219.pdf -> C:\Temp\PilotStd-win-stageC-20261219\标准库\会议纪要20261219.pdf
+2026-12-19 15:37:45 [I] log._CLEAN 未识别文件已搬迁: 会议纪要20261219.pdf
+2026-12-19 15:37:45 [I] log.FILE_U 移动成功: \\?\C:\Temp\PilotStd-win-stageC-20261219\_fixtures\A1a_unrec\普通说明文档.txt -> C:\Temp\PilotStd-win-stageC-20261219\标准库\普通说明文档.txt
+2026-12-19 15:37:45 [I] log._CLEAN 未识别文件已搬迁: 普通说明文档.txt
+2026-12-19 15:38:18 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:38:18 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:38:18 [I] 界面     已选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A1b_mixed
+2026-12-19 15:38:18 [I] 界面     选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A1b_mixed
+2026-12-19 15:38:18 [I] 界面     扫描中: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A1b_mixed
+2026-12-19 15:38:18 [D] 界面     进度条: 0%
+2026-12-19 15:38:18 [D] 扫描     扫描: pending -> GB 2894-2025 安全色和安全标志.pdf
+2026-12-19 15:38:18 [D] 扫描     扫描: pending -> GBT 1.1-2020 标准化工作导则 第1部分：标准化文件的结构和起草规则.pdf
+2026-12-19 15:38:18 [D] 扫描     扫描: pending -> 项目周报20261219.pdf
+2026-12-19 15:38:18 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB 编号=2894 年份=2025 部分号=None 标准名称='安全色和安全标志' 源名称='安全色和安全标志' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='2894'
+2026-12-19 15:38:18 [D] 解析     解析: GB 2894-2025 安全色和安全标志.pdf -> GB GB 2894-2025 (exact)
+2026-12-19 15:38:18 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=1 年份=2020 部分号=1 标准名称='标准化工作导则 第1部分-标准化文件的结构和起草规则' 源名称='标准化工作导则 第1部分-标准化文件的结构和起草规则' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='1'
+2026-12-19 15:38:18 [D] 解析     解析: GB/T 1.1-2020 标准化工作导则 第1部分:标准化文件的结构和起草规则.pdf -> GB/T GB/T 1.1-2020 (exact)
+2026-12-19 15:38:18 [I] 解析     解析失败: path=项目周报20261219.pdf type=.pdf error=no_match detail=9_matchers
+2026-12-19 15:38:18 [I] log._SCAN 扫描完成: 2/3 识别成功
+2026-12-19 15:38:18 [D] 界面     [TRACE-A] _add_table_row: 行号=1 标准号='GB 2894-2025' 标准名称='安全色和安全标志' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:18 [D] 界面     [TRACE-A] _add_table_row: 行号=2 标准号='GB/T 1.1-2020' 标准名称='标准化工作导则 第1部分-标准化文件的结构和起草规则' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:18 [W] log.MANAGE 系统通知无管理员可投递，已跳过: scan_complete
+2026-12-19 15:38:18 [I] log.CACHE_ 数据源版本升级: file_index → 2026-12-19T07:38:18.478525+00:00
+2026-12-19 15:38:18 [I] log.CACHE_ 缓存失效: source=file_index version=2026-12-19T07:38:18.478525+00:00 tables=['standard_info_cache']
+2026-12-19 15:38:18 [I] 扫描     [ScanWorker] elapsed=0.0s success=2 failed=1
+2026-12-19 15:38:18 [D] 界面     进度条: 100%
+2026-12-19 15:38:18 [I] 界面     扫描完成: 3 个文件, 2 个识别成功, 1 个无法识别
+2026-12-19 15:38:18 [I] 任务     任务入队: 93ad33a2d181 [scan]
+2026-12-19 15:38:31 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:38:31 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:38:31 [I] 界面     已选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A1c_allok
+2026-12-19 15:38:31 [I] 界面     选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A1c_allok
+2026-12-19 15:38:36 [I] 界面     扫描中: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A1c_allok
+2026-12-19 15:38:36 [D] 界面     进度条: 0%
+2026-12-19 15:38:36 [D] 扫描     扫描: pending -> GBT 20000.1-2024 标准化工作指南 第1部分.pdf
+2026-12-19 15:38:36 [D] 扫描     扫描: pending -> GBT 20000.2-2024 标准化工作指南 第2部分.pdf
+2026-12-19 15:38:36 [D] 扫描     扫描: pending -> GBT 20000.3-2024 标准化工作指南 第3部分.pdf
+2026-12-19 15:38:36 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20000 年份=2024 部分号=1 标准名称='标准化工作指南 第1部分' 源名称='标准化工作指南 第1部分' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20000'
+2026-12-19 15:38:36 [D] 解析     解析: GB/T 20000.1-2024 标准化工作指南 第1部分.pdf -> GB/T GB/T 20000.1-2024 (exact)
+2026-12-19 15:38:36 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20000 年份=2024 部分号=2 标准名称='标准化工作指南 第2部分' 源名称='标准化工作指南 第2部分' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20000'
+2026-12-19 15:38:36 [D] 解析     解析: GB/T 20000.2-2024 标准化工作指南 第2部分.pdf -> GB/T GB/T 20000.2-2024 (exact)
+2026-12-19 15:38:36 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20000 年份=2024 部分号=3 标准名称='标准化工作指南 第3部分' 源名称='标准化工作指南 第3部分' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20000'
+2026-12-19 15:38:36 [D] 解析     解析: GB/T 20000.3-2024 标准化工作指南 第3部分.pdf -> GB/T GB/T 20000.3-2024 (exact)
+2026-12-19 15:38:36 [I] log._SCAN 扫描完成: 3/3 识别成功
+2026-12-19 15:38:36 [D] 界面     [TRACE-A] _add_table_row: 行号=1 标准号='GB/T 20000.1-2024' 标准名称='标准化工作指南 第1部分' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:36 [D] 界面     [TRACE-A] _add_table_row: 行号=2 标准号='GB/T 20000.2-2024' 标准名称='标准化工作指南 第2部分' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:36 [D] 界面     [TRACE-A] _add_table_row: 行号=3 标准号='GB/T 20000.3-2024' 标准名称='标准化工作指南 第3部分' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:36 [W] log.MANAGE 系统通知无管理员可投递，已跳过: scan_complete
+2026-12-19 15:38:36 [I] log.CACHE_ 数据源版本升级: file_index → 2026-12-19T07:38:36.436484+00:00
+2026-12-19 15:38:36 [I] log.CACHE_ 缓存失效: source=file_index version=2026-12-19T07:38:36.436484+00:00 tables=['standard_info_cache']
+2026-12-19 15:38:36 [I] 扫描     [ScanWorker] elapsed=0.0s success=3 failed=0
+2026-12-19 15:38:36 [D] 界面     进度条: 100%
+2026-12-19 15:38:36 [I] 界面     扫描完成: 3 个文件, 3 个识别成功, 0 个无法识别
+2026-12-19 15:38:36 [I] 任务     任务入队: 0bf335f29583 [scan]
+2026-12-19 15:38:47 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:38:47 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:38:47 [I] 界面     已选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2a_three
+2026-12-19 15:38:47 [I] 界面     选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2a_three
+2026-12-19 15:38:48 [I] 界面     扫描中: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2a_three
+2026-12-19 15:38:48 [D] 界面     进度条: 0%
+2026-12-19 15:38:48 [D] 扫描     扫描: pending -> GBT 20001.1-2024 标准编写规则 第1部分.pdf
+2026-12-19 15:38:48 [D] 扫描     扫描: pending -> GBT 20001.2-2024 标准编写规则 第2部分.pdf
+2026-12-19 15:38:48 [D] 扫描     扫描: pending -> GBT 20001.3-2024 标准编写规则 第3部分.pdf
+2026-12-19 15:38:48 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20001 年份=2024 部分号=1 标准名称='标准编写规则 第1部分' 源名称='标准编写规则 第1部分' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20001'
+2026-12-19 15:38:48 [D] 解析     解析: GB/T 20001.1-2024 标准编写规则 第1部分.pdf -> GB/T GB/T 20001.1-2024 (exact)
+2026-12-19 15:38:48 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20001 年份=2024 部分号=2 标准名称='标准编写规则 第2部分' 源名称='标准编写规则 第2部分' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20001'
+2026-12-19 15:38:48 [D] 解析     解析: GB/T 20001.2-2024 标准编写规则 第2部分.pdf -> GB/T GB/T 20001.2-2024 (exact)
+2026-12-19 15:38:48 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20001 年份=2024 部分号=3 标准名称='标准编写规则 第3部分' 源名称='标准编写规则 第3部分' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20001'
+2026-12-19 15:38:48 [D] 解析     解析: GB/T 20001.3-2024 标准编写规则 第3部分.pdf -> GB/T GB/T 20001.3-2024 (exact)
+2026-12-19 15:38:48 [I] log._SCAN 扫描完成: 3/3 识别成功
+2026-12-19 15:38:48 [D] 界面     [TRACE-A] _add_table_row: 行号=1 标准号='GB/T 20001.1-2024' 标准名称='标准编写规则 第1部分' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:48 [D] 界面     [TRACE-A] _add_table_row: 行号=2 标准号='GB/T 20001.2-2024' 标准名称='标准编写规则 第2部分' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:48 [D] 界面     [TRACE-A] _add_table_row: 行号=3 标准号='GB/T 20001.3-2024' 标准名称='标准编写规则 第3部分' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:48 [W] log.MANAGE 系统通知无管理员可投递，已跳过: scan_complete
+2026-12-19 15:38:48 [I] log.CACHE_ 数据源版本升级: file_index → 2026-12-19T07:38:48.283853+00:00
+2026-12-19 15:38:48 [I] log.CACHE_ 缓存失效: source=file_index version=2026-12-19T07:38:48.283853+00:00 tables=['standard_info_cache']
+2026-12-19 15:38:48 [I] 扫描     [ScanWorker] elapsed=0.0s success=3 failed=0
+2026-12-19 15:38:48 [D] 界面     进度条: 100%
+2026-12-19 15:38:48 [I] 界面     扫描完成: 3 个文件, 3 个识别成功, 0 个无法识别
+2026-12-19 15:38:48 [I] 任务     任务入队: 8d8b175aed7f [scan]
+2026-12-19 15:38:57 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:38:57 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:38:57 [I] 界面     已选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2a_three
+2026-12-19 15:38:57 [I] 界面     选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2a_three
+2026-12-19 15:38:58 [I] 界面     扫描中: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2a_three
+2026-12-19 15:38:58 [D] 界面     进度条: 0%
+2026-12-19 15:38:58 [D] 扫描     扫描: pending -> GBT 20001.1-2024 标准编写规则 第1部分.pdf
+2026-12-19 15:38:58 [D] 扫描     扫描: pending -> GBT 20001.2-2024 标准编写规则 第2部分.pdf
+2026-12-19 15:38:58 [D] 扫描     扫描: pending -> GBT 20001.3-2024 标准编写规则 第3部分.pdf
+2026-12-19 15:38:58 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20001 年份=2024 部分号=1 标准名称='标准编写规则 第1部分' 源名称='标准编写规则 第1部分' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20001'
+2026-12-19 15:38:58 [D] 解析     解析: GB/T 20001.1-2024 标准编写规则 第1部分.pdf -> GB/T GB/T 20001.1-2024 (exact)
+2026-12-19 15:38:58 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20001 年份=2024 部分号=2 标准名称='标准编写规则 第2部分' 源名称='标准编写规则 第2部分' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20001'
+2026-12-19 15:38:58 [D] 解析     解析: GB/T 20001.2-2024 标准编写规则 第2部分.pdf -> GB/T GB/T 20001.2-2024 (exact)
+2026-12-19 15:38:58 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20001 年份=2024 部分号=3 标准名称='标准编写规则 第3部分' 源名称='标准编写规则 第3部分' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20001'
+2026-12-19 15:38:58 [D] 解析     解析: GB/T 20001.3-2024 标准编写规则 第3部分.pdf -> GB/T GB/T 20001.3-2024 (exact)
+2026-12-19 15:38:58 [I] log._SCAN 扫描完成: 3/3 识别成功
+2026-12-19 15:38:58 [D] 界面     [TRACE-A] _add_table_row: 行号=1 标准号='GB/T 20001.1-2024' 标准名称='标准编写规则 第1部分' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:58 [D] 界面     [TRACE-A] _add_table_row: 行号=2 标准号='GB/T 20001.2-2024' 标准名称='标准编写规则 第2部分' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:58 [D] 界面     [TRACE-A] _add_table_row: 行号=3 标准号='GB/T 20001.3-2024' 标准名称='标准编写规则 第3部分' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:38:58 [W] log.MANAGE 系统通知无管理员可投递，已跳过: scan_complete
+2026-12-19 15:38:58 [I] log.CACHE_ 数据源版本升级: file_index → 2026-12-19T07:38:58.463984+00:00
+2026-12-19 15:38:58 [I] log.CACHE_ 缓存失效: source=file_index version=2026-12-19T07:38:58.463984+00:00 tables=['standard_info_cache']
+2026-12-19 15:38:58 [I] 扫描     [ScanWorker] elapsed=0.0s success=3 failed=0
+2026-12-19 15:38:58 [D] 界面     进度条: 100%
+2026-12-19 15:38:58 [I] 界面     扫描完成: 3 个文件, 3 个识别成功, 0 个无法识别
+2026-12-19 15:38:58 [I] 任务     任务入队: 69f60557022c [scan]
+2026-12-19 15:39:07 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:39:07 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:39:07 [I] 界面     已选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2b_dup
+2026-12-19 15:39:07 [I] 界面     选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2b_dup
+2026-12-19 15:39:08 [I] 界面     扫描中: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2b_dup
+2026-12-19 15:39:08 [D] 界面     进度条: 0%
+2026-12-19 15:39:08 [D] 扫描     扫描: pending -> GBT 20002.1-2024 第一.pdf
+2026-12-19 15:39:08 [D] 扫描     内容重复(本批次): \\?\C:\Temp\PilotStd-win-stageC-20261219\_fixtures\A2b_dup\GBT 20002.2-2024 第二.pdf
+2026-12-19 15:39:08 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20002 年份=2024 部分号=1 标准名称='第一' 源名称='第一' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20002'
+2026-12-19 15:39:08 [D] 解析     解析: GB/T 20002.1-2024 第一.pdf -> GB/T GB/T 20002.1-2024 (exact)
+2026-12-19 15:39:08 [D] 界面     [TRACE-A] _add_table_row: 行号=1 标准号='GB/T 20002.1-2024' 标准名称='第一' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:39:08 [I] log._SCAN 扫描完成: 1/1 识别成功
+2026-12-19 15:39:08 [W] log.MANAGE 系统通知无管理员可投递，已跳过: scan_complete
+2026-12-19 15:39:08 [I] log.CACHE_ 数据源版本升级: file_index → 2026-12-19T07:39:08.898392+00:00
+2026-12-19 15:39:08 [I] log.CACHE_ 缓存失效: source=file_index version=2026-12-19T07:39:08.898392+00:00 tables=['standard_info_cache']
+2026-12-19 15:39:08 [I] 扫描     [ScanWorker] elapsed=0.0s success=1 failed=0
+2026-12-19 15:39:08 [D] 界面     进度条: 100%
+2026-12-19 15:39:08 [I] 界面     扫描完成: 1 个文件, 1 个识别成功, 0 个无法识别
+2026-12-19 15:39:08 [I] 任务     任务入队: 1063762ba0ba [scan]
+2026-12-19 15:39:18 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:39:18 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:39:18 [I] 界面     已选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2c_other
+2026-12-19 15:39:18 [I] 界面     选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2c_other
+2026-12-19 15:39:19 [I] 界面     扫描中: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A2c_other
+2026-12-19 15:39:19 [D] 界面     进度条: 0%
+2026-12-19 15:39:19 [D] 扫描     扫描: pending -> GBT 20003.1-2024 甲.pdf
+2026-12-19 15:39:19 [D] 扫描     扫描: pending -> GBT 20003.2-2024 乙.pdf
+2026-12-19 15:39:19 [D] 扫描     扫描: pending -> GBT 20003.3-2024 丙.pdf
+2026-12-19 15:39:19 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20003 年份=2024 部分号=1 标准名称='甲' 源名称='甲' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20003'
+2026-12-19 15:39:19 [D] 解析     解析: GB/T 20003.1-2024 甲.pdf -> GB/T GB/T 20003.1-2024 (exact)
+2026-12-19 15:39:19 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20003 年份=2024 部分号=2 标准名称='乙' 源名称='乙' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20003'
+2026-12-19 15:39:19 [D] 解析     解析: GB/T 20003.2-2024 乙.pdf -> GB/T GB/T 20003.2-2024 (exact)
+2026-12-19 15:39:19 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=20003 年份=2024 部分号=3 标准名称='丙' 源名称='丙' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='20003'
+2026-12-19 15:39:19 [D] 解析     解析: GB/T 20003.3-2024 丙.pdf -> GB/T GB/T 20003.3-2024 (exact)
+2026-12-19 15:39:19 [D] 界面     [TRACE-A] _add_table_row: 行号=1 标准号='GB/T 20003.1-2024' 标准名称='甲' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:39:19 [I] log._SCAN 扫描完成: 3/3 识别成功
+2026-12-19 15:39:19 [D] 界面     [TRACE-A] _add_table_row: 行号=2 标准号='GB/T 20003.2-2024' 标准名称='乙' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:39:19 [D] 界面     [TRACE-A] _add_table_row: 行号=3 标准号='GB/T 20003.3-2024' 标准名称='丙' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:39:19 [W] log.MANAGE 系统通知无管理员可投递，已跳过: scan_complete
+2026-12-19 15:39:19 [I] log.CACHE_ 数据源版本升级: file_index → 2026-12-19T07:39:19.893664+00:00
+2026-12-19 15:39:19 [I] log.CACHE_ 缓存失效: source=file_index version=2026-12-19T07:39:19.893664+00:00 tables=['standard_info_cache']
+2026-12-19 15:39:19 [I] 扫描     [ScanWorker] elapsed=0.0s success=3 failed=0
+2026-12-19 15:39:19 [D] 界面     进度条: 100%
+2026-12-19 15:39:19 [I] 界面     扫描完成: 3 个文件, 3 个识别成功, 0 个无法识别
+2026-12-19 15:39:19 [I] 任务     任务入队: 0986415d7bb4 [scan]
+2026-12-19 15:39:40 [I] 界面     下载中...
+2026-12-19 15:39:40 [I] log._BATCH batch_state 已持久化: batch-20261219-153940-18052 (status=running completed=0/3)
+2026-12-19 15:39:40 [I] log._ROUTI [v2 Router] 代号=GB 路由=std_gov→csres→cssn
+2026-12-19 15:39:40 [I] log._ROUTI [v2 Router] 代号=GBT 路由=gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:39:40 [I] log._ROUTI [v2 Router] 代号=GBT 路由=gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:39:40 [I] log._BATCH [BUCKET] std_gov 总数=1
+2026-12-19 15:39:40 [I] log._BATCH [BUCKET] gongbiaoku 总数=2
+2026-12-19 15:39:40 [I] log._ROUTI [v2 Router] 代号=GB 路由=std_gov→csres→cssn
+2026-12-19 15:39:40 [I] log._ROUTI [v2 Router] 代号=GBT 路由=gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:39:40 [I] log._BATCH [MINI_BUCKET] std_gov 总数=1 小桶=1 链=std_gov→csres→cssn 权重=[30, 40, 25, 5]
+2026-12-19 15:39:40 [I] log._BATCH [MINI_BUCKET] gongbiaoku 总数=2 小桶=1 链=gongbiaoku→hbba→ahbz→njbz365 权重=None
+2026-12-19 15:39:40 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:39:40 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:39:40 [I] log._MINI_ [MINI_BUCKET] mb=1/1 站点=std_gov 条目=1
+2026-12-19 15:39:40 [I] log._MINI_ [MINI_BUCKET] mb=1/1 站点=gongbiaoku 条目=2
+2026-12-19 15:39:40 [I] log._CSRES [CSRES] idx=0 code=GB num=GB 2894-2025 状态=找到
+2026-12-19 15:39:41 [D] 国标     搜索: GB 2894-2025 @std_gov
+2026-12-19 15:39:41 [D] log.CONNEC connect_tcp.started host='127.0.0.1' port=7897 local_address=None timeout=15 socket_options=None
+2026-12-19 15:39:41 [D] log.CONNEC connect_tcp.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020F27AC0C20>
+2026-12-19 15:39:41 [D] log.HTTP11 send_request_headers.started request=<Request [b'CONNECT']>
+2026-12-19 15:39:41 [D] log.HTTP11 send_request_headers.complete
+2026-12-19 15:39:41 [D] log.HTTP11 send_request_body.started request=<Request [b'CONNECT']>
+2026-12-19 15:39:41 [D] log.HTTP11 send_request_body.complete
+2026-12-19 15:39:41 [D] log.HTTP11 receive_response_headers.started request=<Request [b'CONNECT']>
+2026-12-19 15:39:41 [D] log.HTTP11 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'Connection established', [])
+2026-12-19 15:39:41 [D] log.PROXY start_tls.started ssl_context=<ssl.SSLContext object at 0x0000020F1CA8EF50> server_hostname='www.gongbiaoku.com' timeout=15
+2026-12-19 15:39:41 [D] log.PROXY start_tls.complete return_value=<httpcore._backends.sync.SyncStream object at 0x0000020F27AEA000>
+2026-12-19 15:39:41 [D] log.HTTP11 send_request_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:41 [D] log.HTTP11 send_request_headers.complete
+2026-12-19 15:39:41 [D] log.HTTP11 send_request_body.started request=<Request [b'GET']>
+2026-12-19 15:39:41 [D] log.HTTP11 send_request_body.complete
+2026-12-19 15:39:41 [D] log.HTTP11 receive_response_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:41 [D] log.HTTP11 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'text/html;charset=UTF-8'), (b'Vary', b'Accept-Encoding'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Set-Cookie', b'JSESSIONID=404F89203210E9AA4B6B4FA83AB62489; Path=/; HttpOnly'), (b'Set-Cookie', b'JSESSIONID=404F89203210E9AA4B6B4FA83AB62489; Domain=gongbiaoku.com'), (b'Content-Language', b'zh-CN'), (b'Set-Cookie', b'sl-session=48zJKD6GJ2sZ5TUxRwKF3g==; SameSite=None; Secure; Path=/; Max-Age=86400; HttpOnly'), (b'Server', b'TencentEdgeOne'), (b'Content-Encoding', b'gzip'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Sat, 19 Dec 2026 07:39:41 GMT'), (b'Strict-Transport-Security', b'max-age=16070400;includeSubDomains;preload'), (b'EO-LOG-UUID', b'1419211486342637128'), (b'EO-Cache-Status', b'MISS')])
+2026-12-19 15:39:41 [I] log.HTTPX HTTP Request: GET https://www.gongbiaoku.com/search?txt=GBT+1.1-2020 "HTTP/1.1 200 OK"
+2026-12-19 15:39:41 [D] log.HTTP11 receive_response_body.started request=<Request [b'GET']>
+2026-12-19 15:39:41 [D] log.HTTP11 receive_response_body.complete
+2026-12-19 15:39:41 [D] log.HTTP11 response_closed.started
+2026-12-19 15:39:41 [D] log.HTTP11 response_closed.complete
+2026-12-19 15:39:42 [D] log.HTTP11 send_request_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:42 [D] log.HTTP11 send_request_headers.complete
+2026-12-19 15:39:42 [D] log.HTTP11 send_request_body.started request=<Request [b'GET']>
+2026-12-19 15:39:42 [D] log.HTTP11 send_request_body.complete
+2026-12-19 15:39:42 [D] log.HTTP11 receive_response_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:42 [D] log.HTTP11 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'text/html;charset=UTF-8'), (b'Vary', b'Accept-Encoding'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Set-Cookie', b'JSESSIONID=404F89203210E9AA4B6B4FA83AB62489; Domain=gongbiaoku.com'), (b'Content-Language', b'zh-CN'), (b'Server', b'TencentEdgeOne'), (b'Content-Encoding', b'gzip'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Sat, 19 Dec 2026 07:39:42 GMT'), (b'Strict-Transport-Security', b'max-age=16070400;includeSubDomains;preload'), (b'EO-LOG-UUID', b'17757804123523988623'), (b'EO-Cache-Status', b'MISS')])
+2026-12-19 15:39:42 [I] log.HTTPX HTTP Request: GET https://www.gongbiaoku.com/search?txt=GBT+1.1+2020 "HTTP/1.1 200 OK"
+2026-12-19 15:39:42 [D] log.HTTP11 receive_response_body.started request=<Request [b'GET']>
+2026-12-19 15:39:42 [D] log.HTTP11 receive_response_body.complete
+2026-12-19 15:39:42 [D] log.HTTP11 response_closed.started
+2026-12-19 15:39:42 [D] log.HTTP11 response_closed.complete
+2026-12-19 15:39:42 [D] log.HTTP11 send_request_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:42 [D] log.HTTP11 send_request_headers.complete
+2026-12-19 15:39:42 [D] log.HTTP11 send_request_body.started request=<Request [b'GET']>
+2026-12-19 15:39:42 [D] log.HTTP11 send_request_body.complete
+2026-12-19 15:39:42 [D] log.HTTP11 receive_response_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:42 [D] log.HTTP11 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'text/html;charset=UTF-8'), (b'Vary', b'Accept-Encoding'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Set-Cookie', b'JSESSIONID=404F89203210E9AA4B6B4FA83AB62489; Domain=gongbiaoku.com'), (b'Content-Language', b'zh-CN'), (b'Server', b'TencentEdgeOne'), (b'Content-Encoding', b'gzip'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Sat, 19 Dec 2026 07:39:42 GMT'), (b'Strict-Transport-Security', b'max-age=16070400;includeSubDomains;preload'), (b'EO-LOG-UUID', b'12895230082499458022'), (b'EO-Cache-Status', b'MISS')])
+2026-12-19 15:39:42 [I] log.HTTPX HTTP Request: GET https://www.gongbiaoku.com/search?txt=GBT+1.1 "HTTP/1.1 200 OK"
+2026-12-19 15:39:42 [D] log.HTTP11 receive_response_body.started request=<Request [b'GET']>
+2026-12-19 15:39:42 [D] log.HTTP11 receive_response_body.complete
+2026-12-19 15:39:42 [D] log.HTTP11 response_closed.started
+2026-12-19 15:39:42 [D] log.HTTP11 response_closed.complete
+2026-12-19 15:39:43 [I] log._MINI_ 查询 [GBT 1-2020] [NG]gongbiaoku tried=gongbiaoku
+2026-12-19 15:39:43 [I] log._MINI_ 查询 [GB 2894-2025] [OK]std_gov(exact)
+2026-12-19 15:39:43 [I] log._MINI_ [CACHE] put exact match: GB 2894-2025 → std_gov
+2026-12-19 15:39:43 [D] log.HTTP11 send_request_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:43 [D] log.HTTP11 send_request_headers.complete
+2026-12-19 15:39:43 [D] log.HTTP11 send_request_body.started request=<Request [b'GET']>
+2026-12-19 15:39:43 [D] log.HTTP11 send_request_body.complete
+2026-12-19 15:39:43 [D] log.HTTP11 receive_response_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:43 [D] log.HTTP11 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'text/html;charset=UTF-8'), (b'Vary', b'Accept-Encoding'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Set-Cookie', b'JSESSIONID=404F89203210E9AA4B6B4FA83AB62489; Domain=gongbiaoku.com'), (b'Content-Language', b'zh-CN'), (b'Server', b'TencentEdgeOne'), (b'Content-Encoding', b'gzip'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Sat, 19 Dec 2026 07:39:43 GMT'), (b'Strict-Transport-Security', b'max-age=16070400;includeSubDomains;preload'), (b'EO-LOG-UUID', b'12945305128160570803'), (b'EO-Cache-Status', b'MISS')])
+2026-12-19 15:39:43 [I] log.HTTPX HTTP Request: GET https://www.gongbiaoku.com/search?txt=GBT+67890-2019 "HTTP/1.1 200 OK"
+2026-12-19 15:39:43 [D] log.HTTP11 receive_response_body.started request=<Request [b'GET']>
+2026-12-19 15:39:43 [D] log.HTTP11 receive_response_body.complete
+2026-12-19 15:39:43 [D] log.HTTP11 response_closed.started
+2026-12-19 15:39:43 [D] log.HTTP11 response_closed.complete
+2026-12-19 15:39:43 [D] log.HTTP11 send_request_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:43 [D] log.HTTP11 send_request_headers.complete
+2026-12-19 15:39:43 [D] log.HTTP11 send_request_body.started request=<Request [b'GET']>
+2026-12-19 15:39:43 [D] log.HTTP11 send_request_body.complete
+2026-12-19 15:39:43 [D] log.HTTP11 receive_response_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:44 [D] log.HTTP11 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'text/html;charset=UTF-8'), (b'Vary', b'Accept-Encoding'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Set-Cookie', b'JSESSIONID=404F89203210E9AA4B6B4FA83AB62489; Domain=gongbiaoku.com'), (b'Content-Language', b'zh-CN'), (b'Server', b'TencentEdgeOne'), (b'Content-Encoding', b'gzip'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Sat, 19 Dec 2026 07:39:44 GMT'), (b'Strict-Transport-Security', b'max-age=16070400;includeSubDomains;preload'), (b'EO-LOG-UUID', b'2586081019800491105'), (b'EO-Cache-Status', b'MISS')])
+2026-12-19 15:39:44 [I] log.HTTPX HTTP Request: GET https://www.gongbiaoku.com/search?txt=GBT+67890+2019 "HTTP/1.1 200 OK"
+2026-12-19 15:39:44 [D] log.HTTP11 receive_response_body.started request=<Request [b'GET']>
+2026-12-19 15:39:44 [D] log.HTTP11 receive_response_body.complete
+2026-12-19 15:39:44 [D] log.HTTP11 response_closed.started
+2026-12-19 15:39:44 [D] log.HTTP11 response_closed.complete
+2026-12-19 15:39:44 [D] log.HTTP11 send_request_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:44 [D] log.HTTP11 send_request_headers.complete
+2026-12-19 15:39:44 [D] log.HTTP11 send_request_body.started request=<Request [b'GET']>
+2026-12-19 15:39:44 [D] log.HTTP11 send_request_body.complete
+2026-12-19 15:39:44 [D] log.HTTP11 receive_response_headers.started request=<Request [b'GET']>
+2026-12-19 15:39:44 [D] log.HTTP11 receive_response_headers.complete return_value=(b'HTTP/1.1', 200, b'OK', [(b'Content-Type', b'text/html;charset=UTF-8'), (b'Vary', b'Accept-Encoding'), (b'X-Content-Type-Options', b'nosniff'), (b'X-Frame-Options', b'SAMEORIGIN'), (b'Referrer-Policy', b'strict-origin-when-cross-origin'), (b'Set-Cookie', b'JSESSIONID=404F89203210E9AA4B6B4FA83AB62489; Domain=gongbiaoku.com'), (b'Content-Language', b'zh-CN'), (b'Server', b'TencentEdgeOne'), (b'Content-Encoding', b'gzip'), (b'Transfer-Encoding', b'chunked'), (b'Connection', b'keep-alive'), (b'Date', b'Sat, 19 Dec 2026 07:39:44 GMT'), (b'Strict-Transport-Security', b'max-age=16070400;includeSubDomains;preload'), (b'EO-LOG-UUID', b'7282870078322965192'), (b'EO-Cache-Status', b'MISS')])
+2026-12-19 15:39:44 [I] log.HTTPX HTTP Request: GET https://www.gongbiaoku.com/search?txt=GBT+67890 "HTTP/1.1 200 OK"
+2026-12-19 15:39:44 [D] log.HTTP11 receive_response_body.started request=<Request [b'GET']>
+2026-12-19 15:39:44 [D] log.HTTP11 receive_response_body.complete
+2026-12-19 15:39:44 [D] log.HTTP11 response_closed.started
+2026-12-19 15:39:44 [D] log.HTTP11 response_closed.complete
+2026-12-19 15:39:44 [I] log._MINI_ 查询 [GBT 67890-2019] [NG]gongbiaoku tried=gongbiaoku
+2026-12-19 15:39:46 [I] log._CSRES [CSRES_INTERVAL] 实际=5.2秒 目标=5.2秒 查询=0.1秒 休眠=5.1秒
+2026-12-19 15:39:46 [I] log._ROUTI [v2 Router] 代号=GBT 路由=gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:39:46 [I] log._ROUTI [v2 Router] 代号=GBT 路由=gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:39:46 [I] log._ROUTI [v2 Router] 代号=GBT 路由=gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:39:48 [D] 行标     hbba 无结果，去年份宽搜: GBT 1.1-2020 -> GBT 1.1
+2026-12-19 15:40:04 [I] log._OVERF 查询 [GBT 1-2020] [NG] tried=gongbiaoku→hbba→ahbz→njbz365 reason=chain_exhausted
+2026-12-19 15:40:04 [I] log._ROUTI [v2 Router] 代号=GBT 路由=gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:40:05 [D] 行标     hbba 无结果，去年份宽搜: GBT 67890-2019 -> GBT 67890
+2026-12-19 15:40:14 [I] log._OVERF 查询 [GBT 67890-2019] [NG] tried=gongbiaoku→hbba→ahbz→njbz365 reason=chain_exhausted
+2026-12-19 15:40:14 [I] log._REPOR [BUCKET] gongbiaoku 总数=2 完成=0 溢出=2 耗时=3.5秒
+2026-12-19 15:40:14 [I] log._REPOR [BUCKET] std_gov 总数=1 完成=1 溢出=0 耗时=2.4秒
+2026-12-19 15:40:14 [I] log._REPOR [TIMELINE] 桶数=2 并发耗时=34.4秒
+2026-12-19 15:40:14 [I] log._REPOR [QUOTA] 站点=std_gov 已用=1
+2026-12-19 15:40:14 [I] log._REPOR [OVERFLOW] 事件=0 链=2
+2026-12-19 15:40:14 [I] log._REPOR [OVERFLOW_CHAIN] 路径=gongbiaoku→hbba→ahbz→njbz365 次数=2
+2026-12-19 15:40:14 [I] log._REPOR [OVERFLOW_CHAIN] 路径=std_gov 次数=1
+2026-12-19 15:40:14 [I] log._REPOR [CSRES] 已处理=1 失败=0
+2026-12-19 15:40:14 [I] log._REPOR [SCORE] 站点=std_gov exact=1
+2026-12-19 15:40:14 [I] log._REPOR [CHAIN] #0 std_gov
+2026-12-19 15:40:14 [I] log._REPOR [CHAIN] #1 gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:40:14 [I] log._REPOR [CHAIN] #2 gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:40:14 [I] log._REPOR [PENDING] #1 链=gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:40:14 [I] log._REPOR [PENDING] #2 链=gongbiaoku→hbba→ahbz→njbz365
+2026-12-19 15:40:14 [I] log._REPOR [WATER] ahbz溢出剩余=168 njbz365剩余=198
+2026-12-19 15:40:14 [I] log._REPOR [QUOTA] 用量: ahbz=2/170 njbz365=2/200 冷却跳过=0
+2026-12-19 15:40:14 [I] log._REPOR [RECOVERY] 临时冷却跳过=0
+2026-12-19 15:40:14 [I] log._REPOR [CACHE] 命中=1 未命中=2 命中率=33.3%
+2026-12-19 15:40:14 [I] log._REPOR [CACHE_STATE] 请求前命中=0 网络失败回退=0
+2026-12-19 15:40:14 [I] log._REPOR [FUNNEL] 总数=3 成功=1 溢出=2 待确认=2
+2026-12-19 15:40:14 [I] log._REPOR [TIMELINE] 逐桶查询完成 总数=3 耗时=34.4秒
+2026-12-19 15:40:14 [I] log._REPOR [BASELINE] 总数=3 成功=1 溢出=2 待确认=2 耗时=34.4秒
+2026-12-19 15:40:14 [I] log._BATCH [PROGRESS] 已完成=3 总数=3 成功=1 速率=0.1条/秒 预计剩余=0秒(完成)
+2026-12-19 15:40:15 [I] log._BATCH batch_state 已持久化: batch-20261219-153940-18052 (status=completed completed=3/3)
+2026-12-19 15:40:15 [I] log._METRI query_metrics 已持久化: batch=batch-20261219-153940-18052 keys=5
+2026-12-19 15:40:15 [D] 引擎     下载: GB 2894-2025 | 适配器=std_gov
+2026-12-19 15:40:15 [D] 引擎     下载: GBT 1.1-2020 | 适配器=auto
+2026-12-19 15:40:15 [D] 引擎     下载: GBT 67890-2019 | 适配器=auto
+2026-12-19 15:40:18 [D] log.OPENST 下载开始: GB 2894-2025 hcno=26CD7C428F2BF6AE971F84D22D7B72BB
+2026-12-19 15:40:18 [D] log.OPENST 全文下载页: https://openstd.samr.gov.cn/bzgk/std/showGb?type=download&hcno=26CD7C428F2BF6AE971F84D22D7B72BB&request_locale=zh -> 200 len=7230
+2026-12-19 15:40:19 [I] log.OPENST ddddocr 识别: OMFC (第1次)
+2026-12-19 15:40:19 [I] log.OPENST verifyCode 结果: error (第1次)
+2026-12-19 15:40:19 [I] log.OPENST ddddocr 识别: MKAJ (第2次)
+2026-12-19 15:40:19 [I] log.OPENST verifyCode 结果: success (第2次)
+2026-12-19 15:40:34 [D] log.OPENST Content-Disposition 文件名: GB+2894-2025.pdf
+2026-12-19 15:40:34 [I] log.OPENST viewGb 第1轮取到全文: GB 2894-2025 hcno=26CD7C428F2BF6AE971F84D22D7B72BB bytes=48295473
+2026-12-19 15:40:34 [I] 引擎     保存成功: C:\Temp\PilotStd-win-stageC-20261219\downloads\GB 2894-2025 安全色和安全标志.pdf
+2026-12-19 15:40:34 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB 编号=2894 年份=2025 部分号=None 标准名称='' 源名称='' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='2894'
+2026-12-19 15:40:34 [D] 解析     解析: GB 2894-2025 -> GB GB 2894-2025 (exact)
+2026-12-19 15:40:34 [D] 界面     [TRACE-A] _add_table_row: 行号=1 标准号='GB 2894-2025' 标准名称='安全色和安全标志' 工作状态='已下载' 生效状态='' 是否采标=False
+2026-12-19 15:40:34 [I] 引擎     检测到 2 个未完成下载任务，开始自动重试
+2026-12-19 15:40:34 [D] 引擎     下载: GBT 1.1-2020 | 适配器=auto
+2026-12-19 15:40:34 [D] 引擎     下载: GBT 67890-2019 | 适配器=auto
+2026-12-19 15:40:34 [I] log.RETRY_ retry drain: consumed 2 pending download task(s)
+2026-12-19 15:41:21 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:41:21 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:41:21 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:41:21 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:41:21 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:41:21 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:41:21 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:41:21 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:41:21 [I] 数据库    数据库已备份至: C:\Temp\PilotStd-win-stageC-20261219\data\pilotstd.db.bak
+2026-12-19 15:41:21 [I] 界面     数据库已备份
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 22508 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 2324 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 5604 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 22084 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 22192 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 9480 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 22084 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 9952 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 4888 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 16320 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 21620 and this is thread id 20068.
+2026-12-19 15:41:21 [D] 数据库    close_all connection failed: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 12172 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 12172 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 21620 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 16320 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 4888 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 9952 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 22084 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 9480 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 22192 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 22084 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 5604 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 2324 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 22508 and this is thread id 20068.
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:41:21 [I] 数据库    conn already removed from _all_conns
+2026-12-19 15:42:14 [I] log.CAPABI 能力书版本一致（20261207.1），无动作
+2026-12-19 15:42:14 [I] log.PILOTS 能力书启动比对: action=kept image=20261207.1 user=20261207.1 user_valid=True
+2026-12-19 15:42:14 [I] log.DESKTO desktop actor installed: actor=王杨 privilege=standard_user source=windows_account
+2026-12-19 15:42:14 [I] log.SINGLE single-instance lock acquired: C:\Temp\PilotStd-win-stageC-20261219\data\pilotstd.lock
+2026-12-19 15:42:14 [I] log.STARTU 启动自检通过: library_root=C:\Temp\PilotStd-win-stageC-20261219\标准库 report=C:\Temp\PilotStd-win-stageC-20261219\data\logs\startup_self_check.json
+2026-12-19 15:42:15 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:15 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:15 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:15 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:15 [I] 界面     Qt 翻译已加载: C:\Temp\_MEI0000531c2\qt_translations\qtbase_zh_CN.qm
+2026-12-19 15:42:15 [I] 界面     Qt 翻译已加载: C:\Temp\_MEI0000531c2\qt_translations\qt_zh_CN.qm
+2026-12-19 15:42:15 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:15 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:15 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:15 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:15 [D] 界面     MainWindow._parsed_results 初始化: id=2350049605376
+2026-12-19 15:42:15 [I] 界面     PilotStd 启动完成
+2026-12-19 15:42:16 [I] 工标     csres.com 不支持 HTTPS，查询内容可能被网络中间人窃听
+2026-12-19 15:42:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:16 [D] log._BASE 配额追踪器日限额来自 create_default_sites() 统一出口（含 config.json UI 覆盖）
+2026-12-19 15:42:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:16 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:16 [D] log._CREDE 用户 1 凭证已存在于数据库，跳过迁移
+2026-12-19 15:42:21 [I] log.FILE_I file_index 启动校验完成（延迟 5.0s），清理 0 条失效记录
+2026-12-19 15:42:21 [I] 引擎     检测到 2 个未完成下载任务，开始自动重试
+2026-12-19 15:42:21 [D] 引擎     下载: GBT 1.1-2020 | 适配器=auto
+2026-12-19 15:42:21 [D] 引擎     下载: GBT 67890-2019 | 适配器=auto
+2026-12-19 15:42:21 [I] log.RETRY_ retry drain: consumed 2 pending download task(s)
+2026-12-19 15:42:27 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:27 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:27 [I] 界面     已选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A4_old
+2026-12-19 15:42:27 [I] 界面     选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A4_old
+2026-12-19 15:42:27 [I] 界面     扫描中: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A4_old
+2026-12-19 15:42:27 [D] 界面     进度条: 0%
+2026-12-19 15:42:27 [D] 扫描     扫描: pending -> GBT 1.1-2020 标准化工作导则 第1部分：标准化文件的结构和起草规则.pdf
+2026-12-19 15:42:27 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=1 年份=2020 部分号=1 标准名称='标准化工作导则 第1部分-标准化文件的结构和起草规则' 源名称='标准化工作导则 第1部分-标准化文件的结构和起草规则' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='1'
+2026-12-19 15:42:27 [D] 解析     解析: GB/T 1.1-2020 标准化工作导则 第1部分:标准化文件的结构和起草规则.pdf -> GB/T GB/T 1.1-2020 (exact)
+2026-12-19 15:42:27 [I] log._SCAN 扫描完成: 1/1 识别成功
+2026-12-19 15:42:27 [W] log.MANAGE 系统通知无管理员可投递，已跳过: scan_complete
+2026-12-19 15:42:27 [I] log.CACHE_ 数据源版本升级: file_index → 2026-12-19T07:42:27.964798+00:00
+2026-12-19 15:42:27 [D] 界面     [TRACE-A] _add_table_row: 行号=1 标准号='GB/T 1.1-2020' 标准名称='标准化工作导则 第1部分-标准化文件的结构和起草规则' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:42:27 [I] log.CACHE_ 缓存失效: source=file_index version=2026-12-19T07:42:27.964798+00:00 tables=['standard_info_cache']
+2026-12-19 15:42:27 [I] 扫描     [ScanWorker] elapsed=0.0s success=1 failed=0
+2026-12-19 15:42:27 [D] 界面     进度条: 100%
+2026-12-19 15:42:27 [I] 界面     扫描完成: 1 个文件, 1 个识别成功, 0 个无法识别
+2026-12-19 15:42:28 [I] 任务     任务入队: fb213af4809b [scan]
+2026-12-19 15:42:33 [I] log._ROUTI [v2 Router] 代号= 路由=njbz365
+2026-12-19 15:42:33 [I] 界面     查询中...
+2026-12-19 15:42:33 [D] 界面     进度条: 0%
+2026-12-19 15:42:33 [D] log._SINGL [v2 Router] 查询 [GB/T 1.1-2020] 路由=std_gov→csres→cssn
+2026-12-19 15:42:33 [D] 国标     搜索: GB/T 1.1-2020 @std_gov
+2026-12-19 15:42:33 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:33 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:35 [I] log._SINGL [v2 Router] Hit on std_gov (exact) tried=std_gov
+2026-12-19 15:42:35 [D] log.ROUTER 路由: GB/T 1.1-2020 | 状态=现行 match=exact 采标=True replaces=False
+2026-12-19 15:42:35 [I] log.ROUTER [ROUTER] 分类结果: pending=0 (chain_exhausted=0) organize=0 normalize=1 download=0 manual_download=0 fallback=0
+2026-12-19 15:42:35 [I] log._QUERY 查询完成: 1/1 找到 (100.0%)
+2026-12-19 15:42:35 [I] log._QUERY 1 精确匹配
+2026-12-19 15:42:35 [I] log._QUERY   国标: 1/1 找到 (100.0%)
+2026-12-19 15:42:35 [I] log._QUERY   站点贡献: std_gov=1
+2026-12-19 15:42:35 [I] log._QUERY   进入下载队列: 0, 标记废止: 0, 待确认: 0  (1 条因采标无法下载)
+2026-12-19 15:42:35 [W] log.MANAGE 系统通知无管理员可投递，已跳过: batch_query_summary
+2026-12-19 15:42:35 [I] log.QUERY [QueryWorker] elapsed=2.2s results=1
+2026-12-19 15:42:35 [D] 界面     进度条: 100%
+2026-12-19 15:42:35 [I] 界面     查询完成: 1 条
+2026-12-19 15:42:35 [I] 任务     任务入队: 03203363cd19 [query]
+2026-12-19 15:42:35 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:42:35 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:42:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:36 [D] log.AGGREG 通知聚合发送时序: event=desktop_toast 条数=1 窗口耗时=312 ms 上界=300000 ms 偏差=-299688 ms
+2026-12-19 15:42:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:41 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:41 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:41 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:42 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:42 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:42 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:43 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:43 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:43 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:43 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:44 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:44 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:44 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:45 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:45 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:45 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:46 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:46 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:46 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:47 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:47 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:47 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:48 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:48 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:48 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:48 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:49 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:49 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:49 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:50 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:50 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:50 [I] 界面     下载中...
+2026-12-19 15:42:50 [I] log._BATCH batch_state 已持久化: batch-20261219-154250-1752 (status=running completed=0/1)
+2026-12-19 15:42:50 [I] log._ROUTI [v2 Router] 代号=GB 路由=std_gov→csres→cssn
+2026-12-19 15:42:50 [I] log._BATCH [BUCKET] std_gov 总数=1
+2026-12-19 15:42:50 [I] log._ROUTI [v2 Router] 代号=GB 路由=std_gov→csres→cssn
+2026-12-19 15:42:50 [I] log._BATCH [MINI_BUCKET] std_gov 总数=1 小桶=1 链=std_gov→csres→cssn 权重=[30, 40, 25, 5]
+2026-12-19 15:42:50 [I] log._MINI_ [MINI_BUCKET] mb=1/1 站点=std_gov 条目=1
+2026-12-19 15:42:50 [I] log._CSRES [CSRES] idx=0 code=GB num=GB 2894-2025 状态=找到
+2026-12-19 15:42:50 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:50 [D] 国标     搜索: GB 2894-2025 @std_gov
+2026-12-19 15:42:51 [I] log._MINI_ 查询 [GB 2894-2025] [OK]std_gov(exact)
+2026-12-19 15:42:51 [I] log._MINI_ [CACHE] put exact match: GB 2894-2025 → std_gov
+2026-12-19 15:42:51 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:51 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:51 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:52 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:52 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:52 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:53 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:53 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:53 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:53 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:54 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:54 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:54 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:55 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:55 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:55 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:56 [I] log._CSRES [CSRES_INTERVAL] 实际=5.4秒 目标=5.4秒 查询=0.1秒 休眠=5.3秒
+2026-12-19 15:42:56 [I] log._REPOR [BUCKET] std_gov 总数=1 完成=1 溢出=0 耗时=0.4秒
+2026-12-19 15:42:56 [I] log._REPOR [TIMELINE] 桶数=1 并发耗时=5.4秒
+2026-12-19 15:42:56 [I] log._REPOR [QUOTA] 站点=std_gov 已用=1
+2026-12-19 15:42:56 [I] log._REPOR [OVERFLOW] 事件=0 链=1
+2026-12-19 15:42:56 [I] log._REPOR [OVERFLOW_CHAIN] 路径=std_gov 次数=1
+2026-12-19 15:42:56 [I] log._REPOR [CSRES] 已处理=1 失败=0
+2026-12-19 15:42:56 [I] log._REPOR [SCORE] 站点=std_gov exact=1
+2026-12-19 15:42:56 [I] log._REPOR [CHAIN] #0 std_gov
+2026-12-19 15:42:56 [I] log._REPOR [WATER] ahbz溢出剩余=170 njbz365剩余=200
+2026-12-19 15:42:56 [I] log._REPOR [QUOTA] 用量: ahbz=0/170 njbz365=0/200 冷却跳过=0
+2026-12-19 15:42:56 [I] log._REPOR [RECOVERY] 临时冷却跳过=0
+2026-12-19 15:42:56 [I] log._REPOR [CACHE] 命中=1 未命中=0 命中率=100.0%
+2026-12-19 15:42:56 [I] log._REPOR [CACHE_STATE] 请求前命中=0 网络失败回退=0
+2026-12-19 15:42:56 [I] log._REPOR [FUNNEL] 总数=1 成功=1 溢出=0 待确认=0
+2026-12-19 15:42:56 [I] log._REPOR [TIMELINE] 逐桶查询完成 总数=1 耗时=5.4秒
+2026-12-19 15:42:56 [I] log._REPOR [BASELINE] 总数=1 成功=1 溢出=0 待确认=0 耗时=5.5秒
+2026-12-19 15:42:56 [I] log._BATCH [PROGRESS] 已完成=1 总数=1 成功=1 速率=0.2条/秒 预计剩余=0秒(完成)
+2026-12-19 15:42:56 [I] log._BATCH batch_state 已持久化: batch-20261219-154250-1752 (status=completed completed=1/1)
+2026-12-19 15:42:56 [I] log._METRI query_metrics 已持久化: batch=batch-20261219-154250-1752 keys=3
+2026-12-19 15:42:56 [D] 引擎     下载: GB 2894-2025 | 适配器=std_gov
+2026-12-19 15:42:56 [I] 引擎     跳过已存在: GB 2894-2025 安全色和安全标志.pdf
+2026-12-19 15:42:56 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:56 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB 编号=2894 年份=2025 部分号=None 标准名称='' 源名称='' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='2894'
+2026-12-19 15:42:56 [D] 解析     解析: GB 2894-2025 -> GB GB 2894-2025 (exact)
+2026-12-19 15:42:56 [D] 界面     [TRACE-A] _add_table_row: 行号=1 标准号='GB 2894-2025' 标准名称='安全色和安全标志' 工作状态='已下载' 生效状态='' 是否采标=False
+2026-12-19 15:42:56 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:56 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:57 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:57 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:57 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:57 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:58 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:58 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:58 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:59 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:59 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:42:59 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:00 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:00 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:00 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:01 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:01 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:01 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:02 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:02 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:02 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:02 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:03 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:03 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:03 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:04 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:04 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:04 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:05 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:05 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:05 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:06 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:06 [D] 界面     进度条: 0%
+2026-12-19 15:43:06 [I] log.ARCHIV [ArchiveWorker] about to call archive_standards
+2026-12-19 15:43:06 [I] log.ORGANI 归档进度: 1/1 (100%) 已耗时 0s
+2026-12-19 15:43:06 [D] 整理     移动: GB 2894-2025 安全色和安全标志.pdf → 代号=GB 号=2894 年=2025
+2026-12-19 15:43:06 [D] 界面     进度条: 30%
+2026-12-19 15:43:06 [I] log.FILE_U 移动成功: C:\Temp\PilotStd-win-stageC-20261219\downloads\GB 2894-2025 安全色和安全标志.pdf -> C:\Temp\PilotStd-win-stageC-20261219\标准库\GB 国家标准\GB 2894-2025 安全色和安全标志.pdf
+2026-12-19 15:43:06 [I] log.PERSIS 归类完成: 1 已移动 (Word: 0), 0 目标已存在(0源保留), 0 内容去重跳过, 0 失败
+2026-12-19 15:43:06 [D] log._ORGAN archive_standards: 逐条回执 1/1 条
+2026-12-19 15:43:06 [W] log.MANAGE 系统通知无管理员可投递，已跳过: standard_first_registered
+2026-12-19 15:43:06 [W] log.MANAGE 系统通知无管理员可投递，已跳过: archive_complete
+2026-12-19 15:43:06 [I] log.ARCHIV [ArchiveWorker] archive_standards returned
+2026-12-19 15:43:06 [I] log.ARCHIV [ArchiveWorker] elapsed=0.1s
+2026-12-19 15:43:06 [D] 界面     进度条: 100%
+2026-12-19 15:43:06 [I] 界面     保存完成: 1 个文件, 跳过 0 个
+2026-12-19 15:43:06 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:06 [I] 任务     任务入队: 10d7d3b94162 [archive]
+2026-12-19 15:43:06 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:07 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:07 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:07 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:07 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:08 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:08 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:08 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:09 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:09 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:09 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:10 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:10 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:10 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:11 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:11 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:11 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:12 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:12 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:12 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:12 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:13 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:13 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:13 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:14 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:14 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:14 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:15 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:15 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:15 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:16 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:16 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:16 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:16 [I] 引擎     检测到 2 个未完成下载任务，开始自动重试
+2026-12-19 15:43:16 [D] 引擎     下载: GBT 1.1-2020 | 适配器=auto
+2026-12-19 15:43:16 [D] 引擎     下载: GBT 67890-2019 | 适配器=auto
+2026-12-19 15:43:16 [I] log.RETRY_ retry drain: consumed 2 pending download task(s)
+2026-12-19 15:43:16 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:17 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:17 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:17 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:18 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:18 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:18 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:19 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:19 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:19 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:20 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:20 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:20 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:21 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:21 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:21 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:21 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:22 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:22 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:22 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:23 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:23 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:23 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:24 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:24 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:24 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:25 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:25 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:25 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:26 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:27 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:27 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:27 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:28 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:28 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:28 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:29 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:29 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:43:29 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:43:29 [I] 界面     已选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A4_old
+2026-12-19 15:43:29 [I] 界面     选择: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A4_old
+2026-12-19 15:43:29 [I] 界面     扫描中: C:/Temp/PilotStd-win-stageC-20261219/_fixtures/A4_old
+2026-12-19 15:43:29 [D] 界面     进度条: 0%
+2026-12-19 15:43:29 [D] 扫描     扫描: pending -> GBT 1.1-2020 标准化工作导则 第1部分：标准化文件的结构和起草规则.pdf
+2026-12-19 15:43:29 [D] log._RESUL [TRACE-A] 解析信息: 代号=GB/T 编号=1 年份=2020 部分号=1 标准名称='标准化工作导则 第1部分-标准化文件的结构和起草规则' 源名称='标准化工作导则 第1部分-标准化文件的结构和起草规则' 编号前缀='' 编号后缀='' 扩展名='' 原始编号='1'
+2026-12-19 15:43:29 [D] 解析     解析: GB/T 1.1-2020 标准化工作导则 第1部分:标准化文件的结构和起草规则.pdf -> GB/T GB/T 1.1-2020 (exact)
+2026-12-19 15:43:29 [D] 界面     [TRACE-A] _add_table_row: 行号=1 标准号='GB/T 1.1-2020' 标准名称='标准化工作导则 第1部分-标准化文件的结构和起草规则' 工作状态='已扫描' 生效状态='' 是否采标=False
+2026-12-19 15:43:29 [I] log._SCAN 扫描完成: 1/1 识别成功
+2026-12-19 15:43:29 [W] log.MANAGE 系统通知无管理员可投递，已跳过: scan_complete
+2026-12-19 15:43:29 [I] log.CACHE_ 数据源版本升级: file_index → 2026-12-19T07:43:29.298471+00:00
+2026-12-19 15:43:29 [I] log.CACHE_ 缓存失效: source=file_index version=2026-12-19T07:43:29.298471+00:00 tables=['standard_info_cache']
+2026-12-19 15:43:29 [I] 扫描     [ScanWorker] elapsed=0.0s success=1 failed=0
+2026-12-19 15:43:29 [D] 界面     进度条: 100%
+2026-12-19 15:43:29 [I] 界面     扫描完成: 1 个文件, 1 个识别成功, 0 个无法识别
+2026-12-19 15:43:29 [I] 任务     任务入队: 960828671a6f [scan]
+2026-12-19 15:43:29 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:29 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:30 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:31 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:31 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:31 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:32 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:32 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:32 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:33 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:33 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:33 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:34 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:34 [I] log._ROUTI [v2 Router] 代号= 路由=njbz365
+2026-12-19 15:43:34 [I] 界面     查询中...
+2026-12-19 15:43:34 [D] 界面     进度条: 0%
+2026-12-19 15:43:34 [D] log._SINGL [v2 Router] 查询 [GB/T 1.1-2020] 路由=std_gov→csres→cssn
+2026-12-19 15:43:34 [D] 国标     搜索: GB/T 1.1-2020 @std_gov
+2026-12-19 15:43:34 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:43:34 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:43:34 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:34 [I] log._SINGL [v2 Router] Hit on std_gov (exact) tried=std_gov
+2026-12-19 15:43:34 [D] log.ROUTER 路由: GB/T 1.1-2020 | 状态=现行 match=exact 采标=True replaces=False
+2026-12-19 15:43:34 [I] log.ROUTER [ROUTER] 分类结果: pending=0 (chain_exhausted=0) organize=0 normalize=1 download=0 manual_download=0 fallback=0
+2026-12-19 15:43:34 [I] log._QUERY 查询完成: 1/1 找到 (100.0%)
+2026-12-19 15:43:34 [I] log._QUERY 1 精确匹配
+2026-12-19 15:43:34 [I] log._QUERY   国标: 1/1 找到 (100.0%)
+2026-12-19 15:43:34 [I] log._QUERY   站点贡献: std_gov=1
+2026-12-19 15:43:34 [I] log._QUERY   进入下载队列: 0, 标记废止: 0, 待确认: 0  (1 条因采标无法下载)
+2026-12-19 15:43:34 [W] log.MANAGE 系统通知无管理员可投递，已跳过: batch_query_summary
+2026-12-19 15:43:34 [I] log.QUERY [QueryWorker] elapsed=0.2s results=1
+2026-12-19 15:43:34 [D] 界面     进度条: 100%
+2026-12-19 15:43:34 [I] 界面     查询完成: 1 条
+2026-12-19 15:43:34 [I] 任务     任务入队: 26a51295d670 [query]
+2026-12-19 15:43:34 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-19 15:43:34 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\PilotStd-win-stageC-20261219\config\.fernet_key
+2026-12-19 15:43:34 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:34 [D] log.AGGREG 通知聚合发送时序: event=desktop_toast 条数=1 窗口耗时=58828 ms 上界=300000 ms 偏差=-241172 ms
+2026-12-19 15:43:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:35 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:36 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:37 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:38 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:39 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
+2026-12-19 15:43:40 [D] log.AGGREG 通知聚合续期: group=2desktop_toastquery 下次触发 300 ms 后（窗口 300 ms，硬上界 300000 ms）
