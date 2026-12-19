@@ -5,6 +5,7 @@
 > Win 维度结论：v0.275.11 上 `查询→进入下载→下载→归档` 主线复验通过（GUI-01 关闭），
 > 但收藏无入口 ❌、GUI-02/03/04 等仍未收口，**整体不写 GUI 通过**；PR #241 仍 open、未合并；
 > v0.275.11 已 Release，未部署生产。详细审计见 `docs/audits/2026-12-18-win-real.md`。
+> 全量 UI 走查矩阵见 `docs/audits/2026-12-19-win-ui-full-walkthrough.md`。
 
 ## A. 新发现/待处理
 
@@ -21,6 +22,8 @@
 | **SET-01** | 观察，待确认 | English 设置窗口本次打开 bounds y=-176、高 971（屏幕 1080），顶部内容被裁切；用 UIA `Transform.Move` 移 y=0 后 8 页完整可见并可点击。是否产品布局问题待确认。 | `gui-language-icon-settings-observations.json`；审计页 SET-01 |
 | **SCAN-01** | 需修，新暴露 | v0.275.11 清空工作区后重扫，旧批次内容仍命中 `内容重复(本批次)`：同目录只识别新增 1 个，同内容新目录 0/0；换内容不同的新副本才恢复 3/3。 | `gui-027511-scan-duplicate-excerpt.out`、`gui-027511-rescan-duplicate-one.png`、`gui-027511-rescan-duplicate-zero.png`；审计页 SCAN-01 |
 | **ARCH-01** | 需修，新暴露 | v0.275.11 正常 查询→下载→归档：下载件正确（48,295,473 字节 PDF、hash d605…7746b9），但归档为 `标准库\GB 国家标准\安全色和安全标志`——无标准号前缀、无 `.pdf`；file_index 同为此无扩展名路径。 | `gui-027511-core-state.json`、`gui-027511-archive-complete-dialog.png`、`gui-027511-flow-excerpt.out`；审计页 ARCH-01 |
+| **UNREC-01** | 断，需修，新暴露 | 扫描允许扩展名但不可解析的 2 个文件：日志 `解析失败 no_match`、`扫描完成 0/2 识别成功`，UI 却报“扫描完成 0 个文件、0 无法识别”；工具→未识别文件处理显示“没有需要处理的未识别文件”。未识别文件丢失，收集入口不可用。 | `docs/audits/evidence/2026-12-19-win-full-ui/14-unrecognized-scan-zero.png`、`15-unrecognized-dialog-none.png`、`new-findings-log-excerpt.out`；走查页 UNREC-01 |
+| **AUTO-01** | 观察，需确认，新暴露 | 一键处理汇总称“采标(版权受限) 1 / 需自行处理 GB/T 1.1-2020”，但同次日志 `organize_moved=2`、主表与库中已有 GBT 1.1、`file_index=2`；汇总与实际归档矛盾。 | `22-auto-summary.png`、`23-auto-after.png`、`new-findings-log-excerpt.out`；走查页 AUTO-01 |
 
 ## B. Win 端公告数据关系（2026-12-19 冻结登记）
 

@@ -1,0 +1,76 @@
+{
+  "date": "2026-12-19",
+  "exe_version": "0.275.11",
+  "exe_sha256": "29c161a2d66748326c351b80ead6c54e9d2c9c553a6baa115a8e2c4e48603d19",
+  "walk_root": "C:\\Temp\\PilotStd-win-gui-20261219\\全量走查",
+  "welcome": "通：首次启动显示欢迎页；开始使用 → 主窗口",
+  "file_menu": {
+    "打开单个文件": "通：选 GB 2894-2025.pdf → 1 个文件、1 个识别成功",
+    "打开文件夹": "通：选打开文件夹夹具，确认清空 → 3/3 识别成功",
+    "导出工作表-TXT": "通：sheet_export.txt 350 字节，含表头+3行",
+    "导出工作表-CSV": "通：sheet_export.csv 244 字节，含表头+3行",
+    "导出文件列表": "通：勾选包含完整路径名；file_list_export.txt 261 字节 3 项",
+    "导出文件夹层次": "通：folder_tree_export.txt 21 字节（夹具无子目录，仅根节点）",
+    "保存查询项目": "通：query-project.pilotstd 1198 字节",
+    "保存下载项目": "通：download-project.pilotstd 1281 字节",
+    "从文件导入下载": "断：文件选择框能打开；实际导入路径已有 GUI-02/03，本轮不重跑不修",
+    "打开项目": "通：选 query-project.pilotstd → 状态“项目已加载”，3 行恢复",
+    "退出": "通：文件→退出后 app.getWindows=[]，进程退出"
+  },
+  "tools_menu": {
+    "查询规则": "通：打开“网站规则配置（查询/下载）”；新增打开“编辑网站规则”；复制内置填充4条；导出JSON成功（656字节）",
+    "任务管理": "通：任务中心显示既有扫描任务，刷新可点",
+    "聚合搜索": "通：打开；输入 GB 2894-2025 → 命中10条，3/3站点成功，2094ms；合并结果/站点明细标签可切",
+    "清理空文件夹": "通：直接子空目录→确认发现1个空目录→删除→已删除1个空文件夹",
+    "未识别文件处理": "断：扫描 2 个未识别文件后入口显示“没有需要处理的未识别文件”；新问题 UNREC-01",
+    "导出诊断报告": "通：diag_report.log 18378 字节，含配置/工作区/日志",
+    "待确认查询": "不适用/未完成：无待确认 CSV；入口能打开“导入待确认清单”文件选择框，已取消"
+  },
+  "settings_pages_clicked": ["文件存储", "网络", "界面", "文件扫描", "兼容性", "通知", "OCR 识别设置", "工作表显示列"],
+  "settings_result": "通：8页逐页打开无崩溃；未改字段",
+  "help_menu": {
+    "检查更新": "通：当前版本 v0.275.11，已是最新版本",
+    "打开诊断信息": "通：显示日志目录/崩溃日志路径，并在文件管理器打开日志目录",
+    "关于": "通：显示版本 0.275.11"
+  },
+  "toolbar": {
+    "导入": "通：文件选择器→扫描；未识别夹具的结果错误见 UNREC-01",
+    "查询": "通：v0.275.11 主线已实测（成功2/未收录1）；本轮规范化也触发查询完成3条",
+    "下载": "通（同一 DownloadUIHandler.on_download；v0.275.11 经“进入下载”与自动运行覆盖；无下载队列时按设计置灰）",
+    "规范化": "入口可点并进入查询流程（约12s后查询完成3条）；本轮为取消后的混合状态，未到规范化最终结果",
+    "归档": "通：v0.275.11 主线归档弹窗“已归档2个，跳过1个”",
+    "一键处理": "通：自动运行17.1s，scan=3 query_found=2 download_success=0 organize_moved=2 organize_failed=0；见 AUTO-01 报告矛盾",
+    "公告检查": "通：打开进度对话框；实际抓取到14/14；点取消后显示“公告检查已取消”（公告数据关系仍冻结，不分析）",
+    "聚合搜索": "通：工具栏按钮打开同一聚合搜索对话框",
+    "暂停": "通：空闲可切暂停/继续；自动运行中暂停→“继续”，恢复后继续",
+    "取消": "通：自动运行中点取消→状态“操作已取消”；AutoWorker 约16.5s自然退出（未在5000ms内退出时被保活，不使用 terminate）"
+  },
+  "context_menus": "未验证：CUA 后台/前台右键及 Shift+F10 均未能唤出 QMenu；未把此记为产品断点",
+  "tray": "未验证：托盘右键菜单/双击无法通过 CUA 窗口访问；File→退出 与激活恢复已单独验证",
+  "new_findings": [
+    {
+      "id": "UNREC-01",
+      "symptom": "扫描允许扩展名但不含标准号的文件（会议纪要20261219.pdf / 普通说明文档.txt）时，日志两条解析失败 no_match、日志记 0/2 识别成功；UI 汇总却是“扫描完成: 0 个文件, 0 个识别成功, 0 个无法识别”；工具→未识别文件处理显示“没有需要处理的未识别文件”。",
+      "expected": "至少应显示 2 个无法识别（或收集列表含这 2 个文件），供未识别文件处理。",
+      "screenshots": ["14-unrecognized-scan-zero.png", "15-unrecognized-dialog-none.png"],
+      "log": "new-findings-log-excerpt.out"
+    },
+    {
+      "id": "AUTO-01",
+      "symptom": "一键处理自动运行汇总：查询成功2、未查询到1、采标(版权受限)1；需自行处理列表含 GB/T 1.1-2020（采标因版权原因，需自行查找下载）。但同次日志 report 为 organize_moved=2, organize_failed=0，主表两项已归档，library 有 GB 2894-2025…pdf 与 GBT 1.1-2020…pdf，file_index=2。",
+      "screenshot": "22-auto-summary.png",
+      "log": "new-findings-log-excerpt.out"
+    }
+  ],
+  "existing_issues_untouched": ["ARCH-01", "SCAN-01", "GUI-02", "GUI-03", "GUI-04", "LANG-01/02/03", "SET-01", "WR-01-I1", "Win 公告数据关系"],
+  "evidence_outputs": {
+    "sheet_export.txt": 350,
+    "sheet_export.csv": 244,
+    "file_list_export.txt": 261,
+    "folder_tree_export.txt": 21,
+    "query-project.pilotstd": 1198,
+    "download-project.pilotstd": 1281,
+    "rules_export.json": 656,
+    "diag_report.log": 18378
+  }
+}
