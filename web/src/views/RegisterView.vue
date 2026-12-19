@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { register } from '@/api/auth'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
+import { passwordPolicyIssue } from '@/utils/passwordPolicy'
 
 const { t } = useI18n()
 
@@ -18,6 +19,11 @@ const router = useRouter()
 async function submit() {
   if (!username.value || !password.value) {
     error.value = t('register.err_required')
+    return
+  }
+  const policyIssue = passwordPolicyIssue(password.value)
+  if (policyIssue) {
+    error.value = t(`register.${policyIssue}`)
     return
   }
   loading.value = true

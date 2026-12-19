@@ -82,6 +82,7 @@ class StandardManager(BaseFacade):
         since_date: str = "",
         on_progress: Any = None,
         on_adapter_done: Any = None,
+        backfill: bool = False,
     ) -> dict[str, Any]:
         """流式公告检查（线程安全）。逐适配器检查并通过回调通知进度。"""
         # P0（B1 实测）：原实现调 `AnnounceService._get_or_create_engine/_get_ocr_provider`，
@@ -93,14 +94,13 @@ class StandardManager(BaseFacade):
         matched_total = 0
 
         for idx, adapter in enumerate(engine.adapters):
-            if not since_date:
-                log_row = self.db.fetchone(
-                    "SELECT * FROM fetch_checkpoint WHERE source_site=?",
-                    (adapter.source_site,),
-                )
-                since = log_row["last_notice_date"] if log_row else ""
-            else:
-                since = since_date
+            log_row = self.db.fetchone(
+                "SELECT last_notice_date FROM fetch_checkpoint WHERE source_site=?",
+                (adapter.source_site,),
+            )
+            checkpoint = str(log_row["last_notice_date"] or "") if log_row else ""
+            # 普通增量取配置起始日与检查点的较晚者；显式改早回填才允许按新日期越过旧检查点一次。
+            since = str(since_date or "") if backfill else max(str(since_date or ""), checkpoint)
 
             result = engine.check_one(adapter.standard_type, since_date=since, ocr_provider=ocr)
             results[adapter.standard_type] = result

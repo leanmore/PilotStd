@@ -8,21 +8,23 @@ import pytest
 
 @pytest.mark.e2e
 def test_check_guard_returns_true_when_enabled(window, qtbot):
-    """check_guard: use_announcement_match=False → 返回 True（可继续）。
+    """check_guard: A 本机公告开启即可继续，B Web 开关不参与互斥。
 
-    mock_main_window 默认设置 use_announcement_match=False。
+    B 同时开启也必须返回 True，双开关是独立功能开关。
     """
-    window._config.set("query.use_announcement_match", False)
+    window._config.set("announcement.enabled", True)
+    window._config.set("query.use_announcement_match", True)
     handler = window._core.announce
     assert handler.check_guard() is True
 
 
 @pytest.mark.e2e
 def test_check_guard_returns_false_when_disabled(window, qtbot):
-    """check_guard: use_announcement_match=True → 弹窗 + 返回 False。
+    """check_guard: A 本机关闭 → 弹窗 + 返回 False。
 
-    Web 缓存模式启用时，本地公告检查被禁用。
+    即使 B Web 开关开启，关闭的 A 也不得抓取或使用本机公告。
     """
+    window._config.set("announcement.enabled", False)
     window._config.set("query.use_announcement_match", True)
     handler = window._core.announce
     # QMessageBox.information 已被 conftest monkeypatch 为返回 Ok

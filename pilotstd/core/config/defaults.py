@@ -180,6 +180,8 @@ FACTORY_DEFAULTS = {
     ],
     "scan.extensions": [".pdf", ".doc", ".docx", ".txt"],
     "announcement.enabled": False,
+    # Win 公告起始日期（含当日）；空=不限/从头，不自动写用户设置。
+    "announcement.since_date": "",
     # 定时抓取回看天数：覆盖晚发布/停机期间漏掉的公告。
     "announcement.lookback_days": 7,
     # 超过该小时数未成功抓取 → 判定为漏跑并在完成通知中告警。

@@ -750,6 +750,21 @@ class TestAPIEndpoints(unittest.TestCase):
         )
         self.assertEqual(r.status_code, 409)
 
+    @patch("docker.api.users.add_user")
+    def test_add_user_weak_password_rejected_by_canonical_policy(self, mock_add):
+        """管理员新增用户与改密/注册同规则：8位纯字母/纯数字/短密码都先400且不调用底层。"""
+        for password, detail in [
+            ("abcdefgh", "密码必须包含至少一个数字"),
+            ("12345678", "密码必须包含至少一个字母"),
+            ("abc1234", "密码长度不能少于 8 位"),
+        ]:
+            r = self.client.post(
+                "/api/users", json={"username": "newuser", "password": password, "role": "user"}
+            )
+            self.assertEqual(r.status_code, 400)
+            self.assertEqual(r.json()["detail"], detail)
+        mock_add.assert_not_called()
+
     @patch("docker.api.users.delete_user")
     def test_delete_user_returns_ok(self, mock_delete):
         """DELETE /api/users/{id} 删除成功返回 ok。"""

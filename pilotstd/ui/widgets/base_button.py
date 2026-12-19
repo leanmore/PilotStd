@@ -42,6 +42,7 @@ class BaseButton(QPushButton):
         size: str = "m",
         theme: str | None = None,
         parent: QWidget | None = None,
+        compact: bool = False,
     ) -> None:
         # `theme=None` = 跟随当前主题（BUG-2：此前默认硬编码 `"light"`，四主题下按钮恒浅色）
         super().__init__(text, parent)
@@ -52,6 +53,7 @@ class BaseButton(QPushButton):
         self._kind = kind
         self._size_name = size
         self._theme = resolve_theme(theme)
+        self._compact = compact
         self.setProperty("variant", kind)
         self._apply_style()
 
@@ -76,6 +78,9 @@ class BaseButton(QPushButton):
         """按层级与尺寸组装 QSS；所有色值/尺寸都来自生成令牌，缺令牌即抛错。"""
         bg_key, fg_key, border_key = _KIND_TOKENS[self._kind]
         height_key, pad_key, font_key = _SIZE_TOKENS[self._size_name]
+        # 工具栏专用紧凑水平内边距：只省空白，不缩字号/高度，也不改文案与其他页面按钮。
+        if getattr(self, "_compact", False):
+            pad_key = "space_4"
 
         bg = self._color(bg_key)
         fg = self._color(fg_key)

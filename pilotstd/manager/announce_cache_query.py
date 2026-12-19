@@ -17,7 +17,13 @@ def standard_number_from_item(item: tuple[Any, ...]) -> str:
     return f"{code} {number}{part_str}-{year}"
 
 
-def build_cached_result(standard_number: str, cache_data: dict[str, Any]) -> QueryResult:
+def build_cached_result(
+    standard_number: str,
+    cache_data: dict[str, Any],
+    *,
+    source_site: str = "web_announcement_match",
+    source_label: str = "web端公告缓存",  # i18n-allow: 查询结果来源标签（默认 Web）
+) -> QueryResult:
     """从公告缓存行构造 QueryResult；字段缺失时保持空值，不伪造有效性。"""
     data = cache_data or {}
     # 缓存来源是显式契约，供前端识别“来自本地公告缓存”而非实时站点。
@@ -30,8 +36,8 @@ def build_cached_result(standard_number: str, cache_data: dict[str, Any]) -> Que
         responsible_dept=data.get("responsible_dept", ""),
         is_adopted=data.get("is_adopted", False),
         match_status=data.get("match_status", "exact"),
-        source_site="web_announcement_match",
-        source="web端公告缓存",  # i18n-allow: 查询结果来源标签
+        source_site=source_site,
+        source=source_label,  # i18n-allow: 查询结果来源标签
         publish_date=data.get("publish_date", ""),
         abolition_date=data.get("abolition_date", ""),
         hcno=data.get("hcno", ""),

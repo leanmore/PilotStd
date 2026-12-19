@@ -96,6 +96,13 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _apply_aggregate_entry_state,
         _on_aggregate_search,
     )
+    from .parts._announcement_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）
+        _apply_announcement_settings_changed,
+        _on_announcement_source_event,
+        _refresh_announcement_source_ui,
+        _start_announcement_auto,
+        _stop_announcement_auto,
+    )
     from .parts._delegate_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）
         _on_check_announcements,
         _on_cleanup_empty_dirs,

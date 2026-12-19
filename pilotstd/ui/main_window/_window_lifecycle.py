@@ -124,6 +124,7 @@ class _WindowLifecycleMixin(_MixinBase):
         if hasattr(self, "_pause_event"):
             self._pause_event.set()
         if hasattr(self, "_core"):
+            self._stop_announcement_auto()
             self._core.announce.stop_workers()
             self._core.download.stop_workers()
             self._core.scan.stop_workers()

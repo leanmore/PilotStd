@@ -27,6 +27,7 @@ from ....platform.offline_policy import Decision
 from ...qt_lifecycle import stop_worker_gracefully
 from ...workers import DownloadWorker, RowUpdate
 from ..event_bus import EventBus
+from . import download_terminal_status as _download_status
 from .download_flow_engine import DownloadFlowEngine
 from .download_offline import OfflineDownloadCoordinator
 
@@ -111,6 +112,7 @@ class DownloadUIHandler:
         too_new_set = self.filter_too_new_standards(download_list)
 
         self._status_cb(_("download_in_progress"))
+        self._download_worker_failed = False
         # 重置表格并预填充下载列表
         self.reset_ui_for_download(download_list, total)
 
@@ -201,6 +203,7 @@ class DownloadUIHandler:
         # 使这两个阶段的通知共用同一个批次键 ⇒ 被聚合器收敛成一条（需求①"一次导入汇总成 1 条"）。
         with batch_scope("imp"):
             _tasks, stats = self._mgr.download_by_numbers(lines)
+        _download_status.emit_download_stats(self._status_cb, stats)
         self._engine.replace_workspace_with_import_downloads(self, _tasks)
         msg = (
             f"{_('download_results_total').format(stats.total)}\n"
@@ -354,7 +357,7 @@ class DownloadUIHandler:
         success_count = counts["success"]
         failed_count = counts["failed"]
 
-        self._status_cb(_("status.download_complete").format(success=success_count, total=total))
+        _download_status.finish_worker_status(self, success_count, failed_count, total)
         self._project_mark_dirty()
         # 任务中心的"跳过"= 总数 - 成功 - 失败，由 TaskInfo 派生（too_new/未排队同属"未下载"）。
         self._register_task(_("task_download"), total, success_count, failed_count)
@@ -463,11 +466,7 @@ class DownloadUIHandler:
 
     def on_download_error(self, msg: str) -> None:
         """下载错误回调。"""
-        self._status_cb(_("status.download_failed").format(error=msg))
-        logger.error(msg)
-        from ....platform.notify import NotifyService
-
-        NotifyService.get().show(_("notify.download_error"), f"download: {msg}", duration=5000)
+        _download_status.handle_download_worker_error(self, msg)
 
     # ── 事件发布 ─────────────────────────────────────────────
 

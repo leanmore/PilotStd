@@ -147,8 +147,8 @@ QMenu::item:selected {{
 QToolBar {{
     background-color: {surface};
     border-bottom: {space_1} solid {border};
-    spacing: {space_8};
-    padding: {space_6} {space_8};
+    spacing: {space_4};
+    padding: {space_6} {space_4};
 }}
 
 /* === 按钮（主色） === */

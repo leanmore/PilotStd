@@ -133,15 +133,18 @@ def test_worker_result_ready_writes_four_kind_status(window, qtbot, monkeypatch)
     qtbot.waitUntil(lambda: not worker.isRunning(), timeout=10000)
 
     table = window.work_table
+    expected_status_texts = ["已查询(mock_site)", "未收录", "未识别", "站点失败"]
 
     def _ready() -> bool:
+        # 占位“查询中.../已扫描”也是非空文本，只有四行都到期望终态才说明结果已写回表格。
         cells = [table.item(row, 1) for row in range(len(results))]
-        return all(cell is not None and bool(cell.text()) for cell in cells)
+        texts = [cell.text() if cell is not None else "" for cell in cells]
+        return texts == expected_status_texts
 
     qtbot.waitUntil(_ready, timeout=5000)
 
     status_texts = [table.item(row, 1).text() for row in range(len(results))]
-    assert status_texts == ["已查询(mock_site)", "未收录", "未识别", "站点失败"]
+    assert status_texts == expected_status_texts
 
     input_kinds = [table.item(row, COL_INPUT_KIND).text() for row in range(len(results))]
     assert input_kinds == ["编号", "名称+编号", "纯名称", "编号"]

@@ -7,7 +7,7 @@ import logging
 import os
 import sys
 import time
-from typing import Any, List, Optional
+from typing import Any, Callable, List, Optional
 
 import requests
 
@@ -27,6 +27,7 @@ from .failures import build_failure_groups, finalize_task
 from .filename_parts import build_filename_fields
 from .models import ADOPTED_SKIP_MESSAGE, BatchDownloadStats, DownloadStatus, DownloadTask
 from .part_cleanup import cleanup_stale_parts
+from .retry_lifecycle import retry_pending_with_lifecycle
 from .session import SessionManager
 from .task_store import DownloadTaskStore
 
@@ -90,16 +91,15 @@ class DownloadEngine:
         if self._task_store is not None:
             self._task_store.persist(task)
 
-    def retry_pending(self, limit: int = 20) -> int:
-        """重启后自动重试未完成下载；有次数上限，超过则保持 failed。"""
-        if self._task_store is None:
-            return 0
-        recovered = self._task_store.load_retryable(limit, self._max_retries)
-        if not recovered:
-            return 0
-        logger.info("检测到 %d 个未完成下载任务，开始自动重试", len(recovered))
-        self.download_batch(recovered)
-        return len(recovered)
+    def retry_pending(
+        self,
+        limit: int = 20,
+        *,
+        on_start: Callable[[int], None] | None = None,
+        on_finish: Callable[[BatchDownloadStats | None], None] | None = None,
+    ) -> int:
+        """重启后自动重试未完成下载；可选生命周期回调仅用于状态显示，不改变重试/结果。"""
+        return retry_pending_with_lifecycle(self, limit, on_start, on_finish)
 
     def fetch_bytes(self, task: DownloadTask) -> tuple[Optional[bytes], str]:
         """按任务路由到适配器取回内容，不落盘。返回 (内容, 错误信息)。

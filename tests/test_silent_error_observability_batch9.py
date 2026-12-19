@@ -40,11 +40,16 @@ def test_rollback_failure_logs(db, caplog) -> None:
 
 
 def test_release_migration_lock_failure_logs(db, monkeypatch, caplog) -> None:
-    db._migration_lock_path = str(__import__("pathlib").Path("no-such-dir") / "lock")
+    from pilotstd.core.db._migration_lock import MigrationFileLock
 
+    class BrokenLock(MigrationFileLock):
+        def release(self) -> None:
+            raise OSError("unlock denied")
+
+    db._migration_file_lock = BrokenLock(db._db_path + ".migration_lock")
     with caplog.at_level(logging.DEBUG, logger="pilotstd.db"):
         db._release_migration_lock()
-    assert "remove migration lock failed" in caplog.text
+    assert "release migration lock failed" in caplog.text
 
 
 def test_cached_json_invalid_logs(caplog) -> None:

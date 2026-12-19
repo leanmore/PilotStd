@@ -509,6 +509,9 @@
   },
   "register": {
     "err_required": "請填寫使用者名稱和密碼",
+    "password_too_short": "密碼長度不能少於 8 位",
+    "password_need_letter": "密碼必須包含至少一個字母",
+    "password_need_digit": "密碼必須包含至少一個數字",
     "err_exists": "使用者名稱已存在",
     "err_rate_limit": "註冊請求過於頻繁，請稍後重試",
     "err_disabled": "註冊功能未開放",
@@ -924,11 +927,11 @@
       "change_pwd_hint_before": "正在修改使用者 ",
       "change_pwd_hint_after": " 的登入密碼",
       "field_old_pwd": "舊密碼",
-      "field_new_pwd": "新密碼（至少4位）",
+      "field_new_pwd": "新密碼（至少8位，含字母和數字）",
       "field_confirm_pwd": "確認新密碼",
       "change_pwd_ok": "確認修改",
       "pwd_required": "請填寫舊密碼和新密碼",
-      "pwd_too_short": "新密碼至少4個字元",
+      "pwd_too_short": "新密碼至少8個字元",
       "pwd_mismatch": "兩次輸入的新密碼不一致",
       "pwd_changed": "密碼已修改",
       "pwd_failed": "修改失敗"

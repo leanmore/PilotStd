@@ -324,15 +324,18 @@ class TestQueryHandler(unittest.TestCase):
         items = [_make_parsed_item()]
         self.core.parsed_results = items
 
-        # mock _query_via_cache
-        with patch.object(self.handler._qs, "_query_via_cache") as mock_via_cache:
-            mock_via_cache.return_value = [QueryResult(standard_number="x", standard_name="y")]
-            # mock _finalize_query
-            with patch.object(self.handler._qs, "_finalize_query") as mock_finalize:
-                mock_finalize.return_value = ([], BatchQueryStats())
-                self.handler.query(parsed_list=items)
+        # WIN-ANN：Windows 运行时选源走 WinAnnouncementBatch.query（整批 Web/本机策略）
+        from pilotstd.manager.facade._win_announcement_query import WinAnnouncementBatch
 
-            mock_via_cache.assert_called_once()
+        with patch.object(WinAnnouncementBatch, "is_win_mode", return_value=True):
+            with patch.object(WinAnnouncementBatch, "query") as mock_batch_query:
+                mock_batch_query.return_value = [QueryResult(standard_number="x", standard_name="y")]
+            # mock _finalize_query
+                with patch.object(self.handler._qs, "_finalize_query") as mock_finalize:
+                    mock_finalize.return_value = ([], BatchQueryStats())
+                    self.handler.query(parsed_list=items)
+
+                mock_batch_query.assert_called_once()
 
     def test_query_uses_engine_with_site(self):
         items = [_make_parsed_item()]

@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2026-12-19（Win 端总收尾）**：TEST-01 真因 `_ready` 把占位“查询中...”判非空→改终态 waitUntil，连跑10/10。OBS-01..07 全真缺陷已修（工具栏紧凑+重译重排；状态栏统一终态/error不覆盖；规范化Yes只查询；OS advisory迁移锁；明文备份残留如实报告；retry_drain None不消费；前后端口令同规则三语）；OBS-08 强制改密无前端流程仅登记。WIN-ANN 已实现独立 A/B、整批四组合选源、缓存隔离、后台1h/单飞/停、起始日期空默认/改早回填、三语来源+更新时间；详见 ISSUE_LEDGER 与各模块文档。
+
 > **2026-12-19（注释治理阶段 B + G-064）**：4,273 候选全量 triage **A=428/B=1,236/C=2,609**；428 A 已按 A1a #252、B1 #253、B2 #254、B3 #255、B4 #256 分批只补 why，独立抽检打回项全部重写复核。新增 **G-064 分支意图注释门禁（阻断级）**：全仓 Python+Web AST 扫描，why/`无需注释:理由`/file+代码指纹基线（C+不写B，3,339唯一key，带理由、只减不增）；实跑 4,288候选（原盘点4,273+门禁自身15）**0违规**。G-012 3%仅底线，不调高、不作质量考核。四发现只登台账不修：**OBS-04** 迁移锁无心跳可误删长迁移锁；**OBS-05** 明文备份删除失败仍报 removed+migrated=True；**OBS-06** retry_drain:174 与 docstring 矛盾；**OBS-07** 前端改密<4 vs 后端≥8+字母数字。详见 `docs/audits/2026-12-19-comment-governance-stageb.md`、`ISSUE_LEDGER.md`、`gates.md` G-064。
 > **2026-12-19（v0.275.15 阶段 C 收口）**：v0.275.13 阶段 C 初次 24/25，唯一 ❌ 为 B1d/SET-01
 > 主窗口 restore clamp。最小修 PR #249→v0.275.14（frameGeometry/边距+show后QTimer+min）真机
@@ -635,3 +637,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > **2026-12-14**：233 已修（0.274.20 生产 op dry-run→apply→drift 0）。
 
 > 2026-12-19 注释治理阶段 B B4：`scripts/` 的130条A仅补分支 why 注释，门禁文档已同步；后续另 PR 新增 G-063 意图注释门禁。
+
+> 2026-12-19：Win 收尾同步清理 G-047 i18n 基线 1 条过期豁免（`_announce.py` 旧互斥提示已删除，只减不增）；仓库基线覆盖测试 24 passed。

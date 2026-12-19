@@ -322,6 +322,7 @@ class BaseFacade:
 
         # ---- 查询处理器 ----
         self.query = self._query_handler.query
+        self.get_announcement_source_state = self._query_handler.get_announcement_source_state
         self.query_stream = self._query_handler.query_stream
         self.set_pause_event = self._query_handler.set_pause_event
         self.get_quota_info = self._query_handler.get_quota_info

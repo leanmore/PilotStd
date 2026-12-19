@@ -16,6 +16,7 @@ from typing import Any, Optional, cast
 
 from ...core.file_index import ANNOUNCEMENT_CACHE_TABLE  # noqa: F401  (导出给调用方复用)
 from ..cache import CACHE_TABLE
+from ..cache_policy import announcement_cache_allowed, is_announcement_source_row
 from ..models import CACHE_STATE_STALE, QueryResult
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,9 @@ def fetch_stale_result(
     row = _fetch_row(cache, target, source_site, table)
     if not row:
         return None
+    if not announcement_cache_allowed():
+        if table == ANNOUNCEMENT_CACHE_TABLE or is_announcement_source_row(row):
+            return None
     payload = row.get("result_json")
     if not isinstance(payload, str):
         return None

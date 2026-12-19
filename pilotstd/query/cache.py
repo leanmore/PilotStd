@@ -12,6 +12,7 @@ from pilotstd.core.time_utils import iso_now, now, parse_iso
 
 from ..core.db import Database
 from ..core.file_index import ANNOUNCEMENT_CACHE_TABLE
+from .cache_policy import announcement_cache_allowed, is_announcement_source_row
 from .models import QueryResult
 
 logger = logging.getLogger(__name__)
@@ -56,6 +57,11 @@ class CacheRepository:
             (standard_number, source_site),
         )
         if row:
+            # 显式公告来源行在 Web 命中介入/无公告上下文都不能当实时站点缓存；不能判定的普通网络行保留。
+            if not announcement_cache_allowed() and is_announcement_source_row(row):
+                # i18n-allow: 内部缓存日志
+                logger.debug("公告来源缓存被当前选源策略禁用，跳过: %s @%s", standard_number, source_site)
+                return None
             # CacheManager 已将数据源版本变化标记为 `stale`；`stale` 不能再当命中，
             # 否则事件驱动失效对查询链路完全无效（2026-11-07 审计）。
             if row.get("data_state") == "stale":
@@ -67,6 +73,8 @@ class CacheRepository:
             return QueryResult(**data)
 
         # 不命中则回退查公告缓存
+        if not announcement_cache_allowed():
+            return None
         ann_row = self._db.fetchone(
             f"SELECT * FROM {ANNOUNCEMENT_CACHE_TABLE} WHERE standard_number=?",
             (standard_number,),

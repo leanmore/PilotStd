@@ -400,3 +400,9 @@ dry-run 返回 matched/unmatched/ambiguous 分布，apply 带令牌/备份/审�
 ## 2026-12-19 注释治理阶段 B B3 注释同步
 
 - 公告/下载链路的96条A注释批次（仅补why注释，无行为变更）。仅补分支意图 why 注释（说明触发/正常不进入/代价）；未改逻辑、格式化或重排。
+
+## WIN-ANN Win端使用层补充（2026-12-19）
+
+- 采集 A（`announcement.enabled`）是独立本机开关：Win 后台启动一次+每小时，手动与后台共享租约单飞；`announcement.since_date` 默认空=不限，`announcement_stream` 普通增量取 `max(配置起始日, checkpoint.last_notice_date)`，设置改早经 `backfill=True` 仅回填一次幂等，改晚按新边界且不入库旧数据；手动对话框不再硬编码3个月前。
+- 使用 B（`query.use_announcement_match`）只实时 HTTP `/api/announce/lookup`，不缓存；B缺url/密钥显示Web未配置不拦。00无公告数据实时站点；10只用本机（Web可达也不HTTP）；01 Web不可达/首次未配置无本机=实时站点；11 Web优先、Web未命中条目实时站点绝不读本机、中途UNAVAILABLE立即停剩余HTTP丢部分Web结果整批转本机、本机不可用则整批失败；A开从未抓过（announcement_match空）不算可用，不自动抓，本次实时站点。
+- matcher cache_rows仍只写 announcement_match；Web结果仅内存QueryResult不落 standard_info_cache/announcement_match/announcement_record。

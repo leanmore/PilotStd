@@ -67,6 +67,7 @@ EXPECTED_KEYS = {
         "network.proxy",
         "network.ua_rotation",
         "announcement.enabled",
+        "announcement.since_date",
         "query.use_cache",
         "query.use_announcement_match",
         "query.announcement_url",
@@ -94,22 +95,22 @@ def _engine_groups() -> dict[str, dict]:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# 1. 单源：30 键全部存在且 == FACTORY_DEFAULTS（深比较）
+# 1. 单源：31 键全部存在且 == FACTORY_DEFAULTS（深比较）
 # ═══════════════════════════════════════════════════════════════════
 
 
 class TestDefaultsSingleSource:
-    def test_ui_key_set_is_30_and_unchanged(self):
-        """UI 默认值键集与历史 30 键完全一致（向后兼容，不多不少）。"""
+    def test_ui_key_set_is_31_and_unchanged(self):
+        """UI 默认值键集=历史30键 + WIN-ANN 起始日期键（默认空，不自动改用户配置）。"""
         flat = set(UI_DEFAULT_KEYS)
-        assert len(UI_DEFAULT_KEYS) == 30
-        assert len(flat) == 30, "30 键跨组不得重复"
+        assert len(UI_DEFAULT_KEYS) == 31
+        assert len(flat) == 31, "31 键跨组不得重复"
         assert flat == set().union(*EXPECTED_KEYS.values())
         for group, keys in DEFAULT_KEYS.items():
             assert set(keys) == EXPECTED_KEYS[group]
 
     def test_every_ui_key_exists_in_core(self):
-        """30 键必须全部在核心 FACTORY_DEFAULTS 中（不允许 UI 私有默认值）。"""
+        """31 键必须全部在核心 FACTORY_DEFAULTS 中（不允许 UI 私有默认值）。"""
         missing = [key for key in UI_DEFAULT_KEYS if key not in FACTORY_DEFAULTS]
         assert missing == [], f"UI 默认值键在核心不存在: {missing}"
 

@@ -1197,3 +1197,7 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 ## 2026-12-19 注释治理阶段 B B4 注释同步
 
 - scripts/manager/docker的130条A注释批次（仅补why注释；本批先同步门禁文档，后续另PR新增意图注释门禁G-063）。仅补分支意图 why 注释（说明触发/正常不进入/代价）；未改逻辑、格式化或重排。
+
+### Win 收尾：G-047 过期豁免清理（2026-12-19）
+
+- 移除 `pilotstd/ui/core/handlers/_announce.py` 的旧互斥提示后，该文件不再命中硬编码中文；同步从 `scripts/i18n_hardcoded_python_baseline.json` 删除 1 条过期基线（只减不增）。`tests/test_check_i18n_hardcoded_python.py` 24 passed，仓库命中集合与基线一致。

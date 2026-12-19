@@ -19,7 +19,13 @@ from ..auth import (
     _is_https,
     get_session_store,
 )
-from ..users import add_user, get_user_by_username, get_user_role, init_users_table
+from ..users import (
+    _validate_password,
+    add_user,
+    get_user_by_username,
+    get_user_role,
+    init_users_table,
+)
 
 router = APIRouter(tags=["auth"])
 
@@ -99,9 +105,11 @@ def register(request: Request, username: str = Form(""), password: str = Form(..
     if not username or len(username) < 2:
         _audit_registration(request, ok=False, username=username, reason="username_too_short")
         raise HTTPException(400, "用户名至少2个字符")
-    if not password or len(password) < 8:
-        _audit_registration(request, ok=False, username=username, reason="password_too_short")
-        raise HTTPException(400, "密码长度不能少于 8 位")
+    policy_error = _validate_password(password or "")
+    if policy_error:
+        reason = "password_too_short" if len(password or "") < 8 else "weak_password"
+        _audit_registration(request, ok=False, username=username, reason=reason)
+        raise HTTPException(400, policy_error)
 
     # 确保用户表存在
     init_users_table()

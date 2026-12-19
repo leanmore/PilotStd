@@ -29,6 +29,7 @@ from ....i18n import _
 from ....platform.network_probe_config import probe_settings_from_config
 from ....platform.network_state import get_network_state
 from ....platform.notify import NotifyService
+from ...core.handlers.download_terminal_status import download_terminal_status
 from ...timing import FIRST_NETWORK_PROBE_DELAY_MS
 from ...widgets.network_banner import NetworkBanner
 
@@ -46,9 +47,11 @@ def _setup_network(self) -> None:
     self._network_state = service
     self._network_banner = NetworkBanner(self)
     self._network_status_label = QLabel(_("network.state.online"))
+    self._announcement_source_label = QLabel("")
     status_bar = getattr(self, "status_bar", None)
     if status_bar is not None:
         status_bar.addPermanentWidget(self._network_status_label)
+        status_bar.addPermanentWidget(self._announcement_source_label)
     # 横幅用顶部 dock 承载：不改变 centralWidget（splitter），避免影响既有布局契约
     dock = QDockWidget(self)
     dock.setObjectName("networkBannerDock")
@@ -80,9 +83,31 @@ def _start_retry_drain(self) -> None:
         return
     from ...runtime.retry_drain import RetryDrain
 
+    def _on_retry_start(_count: int) -> None:
+        """自动重试确有待处理任务才开始显示进行中，空队列不闪状态。"""
+        self.status_changed.emit(_("download_in_progress"))
+
+    def _on_retry_finish(stats: object | None) -> None:
+        """自动重试结束按同一终态 helper 收口；异常也报失败，不留下载中。"""
+        if stats is None:
+            text = _("status.download_failed").format(error=_("status.download_retry_error"))
+        else:
+            key, params = download_terminal_status(
+                success=getattr(stats, "success", 0),
+                failed=getattr(stats, "failed", 0) + getattr(stats, "errors", 0),
+                skipped=getattr(stats, "skipped_exists", 0) + getattr(stats, "skipped_adopted", 0),
+                total=getattr(stats, "total", 0),
+            )
+            text = _(key)
+            if params:
+                text = text.format(**params)
+        self.status_changed.emit(text)
+
     self._retry_drain = RetryDrain(
         network_state=self._network_state,
         engine_provider=lambda: getattr(getattr(self, "_mgr", None), "download_engine", None),
+        on_start=_on_retry_start,
+        on_finish=_on_retry_finish,
     )
     self._retry_drain.start()
     if getattr(self, "_last_network_state", "online") == "online":

@@ -59,6 +59,28 @@ class QuerySubsystem:
     def __init__(self, core):
         self._core = core
 
+    def _win_batch(self) -> Any:
+        """惰性持有 Win 公告整批编排器；旧 Web/Docker 路径不实例化也不受影响。"""
+        batch = getattr(self, "_win_announcement_batch", None)
+        if batch is None:
+            from ._win_announcement_query import WinAnnouncementBatch
+
+            batch = WinAnnouncementBatch(self)
+            self._win_announcement_batch = batch
+        return batch
+
+    def get_announcement_source_state(self) -> dict[str, Any]:
+        """界面读取当前选源/本机更新时间/Web未配置所需状态（不触发网络或抓取）。"""
+        batch = self._win_batch()
+        web_enabled = batch._web_enabled()
+        return {
+            "source": getattr(self._core, "last_announcement_source", "none"),
+            "web_unconfigured": web_enabled and not batch._web_enabled_configured(),
+            "local_enabled": batch._local_enabled(),
+            "local_available": batch._local_available(),
+            "local_updated_at": batch._local_updated_at(),
+        }
+
     # ══════════════════════════════════════════════════════════ 分隔
     # 原_方法
     # ══════════════════════════════════════════════════════════ 分隔
@@ -293,10 +315,13 @@ class QuerySubsystem:
 
             engine_progress = _engine_progress
 
-        # query.use_announcement_match 默认 false 直接走实时引擎；只有显式开启且未指定 site 时才先查公告缓存、
-        # 未命中再回退引擎。
-        # 指定 site 时不能拿缓存结果充数；注意 false 只关闭“公告缓存优先”，引擎内部仍可能经缓存回退读到公告匹配。
-        if site or not self._core.cfg.get("query.use_announcement_match", False):
+        from ._win_announcement_query import WinAnnouncementBatch
+
+        if WinAnnouncementBatch.is_win_mode():
+            results = self._win_batch().query(
+                items, result_callback, engine_progress, site, force_refresh
+            )
+        elif site or not self._core.cfg.get("query.use_announcement_match", False):
             results = self._query_via_engine(
                 items,
                 result_callback,

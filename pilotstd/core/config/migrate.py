@@ -91,8 +91,14 @@ def migrate_plaintext_secrets(config: Any, filepath: str) -> dict[str, Any]:
         try:
             os.remove(backup)
         except OSError as remove_error:  # 迁移已成功不能回滚；删除明文备份失败只告警，磁盘残留需人工清理
-            _log.warning("plaintext backup removal failed: %s", remove_error)
-        report["error"] = f"backup encryption failed; plaintext backup removed: {e}"
+            _log.warning("plaintext backup removal failed (%s): %s", backup, remove_error)
+            # 主配置已经是密文，不能谎报 removed；把明文残留路径与两个错误都交给调用方显示和人工清理。
+            report["error"] = (
+                f"backup encryption failed; 明文备份删除失败，仍留在 {backup}，需人工清理; "
+                f"plaintext backup removal failed: {remove_error}; encryption error: {e}"
+            )
+        else:
+            report["error"] = f"backup encryption failed; plaintext backup removed: {e}"
     report["migrated"] = True
     return report
 
@@ -175,7 +181,7 @@ def import_rules(config: Any, file_path: str) -> int:
     # 兼容两种格式：{"规则":[...]}或直接的列表
     imported = data.get("rules", []) if isinstance(data, dict) else data
     if not isinstance(imported, list):
-        _log.error("规则数据格式无效：期望列表或对象")
+        _log.error("规则数据格式无效：期望列表或对象")  # i18n-allow: 既有内部日志
         return -1
 
     # 读取已有规则（同样兼容字符串/列表两种存储格式）

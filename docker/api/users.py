@@ -99,12 +99,14 @@ def api_add_user(request: Request, body: AddUserRequest):
             target_username=body.username,
         )
         raise HTTPException(400, "用户名至少2个字符")
-    if len(body.password) < 8:
+    policy_error = _validate_password(body.password or "")
+    if policy_error:
         _audit_user_management(
-            "USER_ADD", request, actor_id, ok=False, reason="password_too_short",
+            "USER_ADD", request, actor_id, ok=False,
+            reason="password_too_short" if len(body.password or "") < 8 else "weak_password",
             target_username=body.username,
         )
-        raise HTTPException(400, "密码长度不能少于 8 位")
+        raise HTTPException(400, policy_error)
     try:
         if not add_user(body.username, body.password, body.role):
             _audit_user_management(
