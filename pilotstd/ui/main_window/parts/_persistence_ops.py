@@ -26,6 +26,13 @@ def _restore_window_geometry(self) -> None:
     else:
         data = self._config.get("appearance.window_geometry", _DEFAULT_WINDOW_GEOMETRY)
         result = _ENGINE.deserialize_window_geometry(data, _DEFAULT_WINDOW_GEOMETRY)
+        screen = self.screen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            result = _ENGINE.clamp_window_geometry(
+                result,
+                {"x": available.x(), "y": available.y(), "width": available.width(), "height": available.height()},
+            )
         self.setGeometry(result["x"], result["y"], result["width"], result["height"])
 
 

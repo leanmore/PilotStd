@@ -896,3 +896,21 @@ UI 侧不再出现该 URL 字面量。
 - **AUTO-01**：`AutoUIHandler` 的汇总经 `available_numbers`（file_index/标准库现存 + 本轮
   ARCHIVE_MOVED 编号）过滤；待人工清单支持 `manual_download` 原因的新三语文案。
 - 回归：`tests/gui/test_stageb_pr1_regressions.py`、`tests/gui/test_auto_flow_engine.py`。
+## 2026-12-19 Stage B PR2（界面与设置类）
+
+- **SET-01 设置弹窗**：`SettingsDialog` 用 `QScrollArea(widgetResizable=True)` 包裹 `SettingsPage`，
+  确定/取消固定在滚动区外；`showEvent` 调 `_fit_to_screen()`，按 `QScreen.availableGeometry`
+  限制宽高（宽-48/高-96，下限 480/400、初始 600×420 起）并把 frame clamp 进可用区域。
+- **SET-01 主窗口 restore clamp**：`PersistenceFlowEngine.clamp_window_geometry` 纯函数先收
+  width/height 再钳 x/y；`PersistenceHandler.restore_window_geometry` 与 MainWindow
+  `_persistence_ops` 的 `_core` 未就绪 fallback 均调用它，恢复的历史窗口几何/尺寸不再出屏。
+- **LANG-01/LANG-03**：MainWindow 构造时先 `_load_qt_translator()` 再 `setWindowTitle`，英文重启
+  标题直接为英文；`_retranslate_ui` 补 toolbar `btn_aggregate` 文本、全部工具按钮 tooltip、以及
+  `_apply_network_snapshot(self._network_state.snapshot())` 刷新状态栏/横幅。LANG-03 的
+  `Aggregate Search`/`Online` 是旧语言残留，非 zh_TW 缺键（当前 zh_TW 与 zh_CN 键数相同、无缺失），
+  随此处一起修复。
+- **LANG-02**：`_table_ops._fit_header_widths()` 用当前 header `fontMetrics().horizontalAdvance`
+  +4 像素抬升每一可见列下限（保留用户更宽列与基础 `_col_specs`），在 `_setup_work_table`
+  （恢复保存宽度后）与 `_retranslate_ui`（重设三语表头后）调用，英文表头不再被中文固定槽宽截断。
+- 回归：`tests/gui/test_stageb_pr2_regressions.py`（小屏 SettingsDialog、restore clamp、
+  三语 toolbar/network 刷新、英文标题、English header 宽度）。
