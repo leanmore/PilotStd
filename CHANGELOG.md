@@ -1,4 +1,12 @@
 # CHANGELOG
+## v0.275.15 (2026-12-19)
+
+### Fixed
+- B1d 真机复验补丁（v0.275.14 仍差1–2物理px）：Win32/CUA 可枚举外框含 DWM 隐藏边，比 Qt
+  `frameGeometry()` 再外扩；`clamp_window_to_available_frame` 对 `availableGeometry` 加
+  `_FRAME_SAFETY_INSET=2` 逻辑px 四边安全余量。回归断言收紧为
+  `avail.adjusted(1,1,-1,-1).contains(frame)`（先红4 failed→修后4 passed）。
+
 ## v0.275.14 (2026-12-19)
 
 ### Fixed
