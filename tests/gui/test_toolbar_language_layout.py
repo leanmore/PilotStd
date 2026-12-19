@@ -27,7 +27,7 @@ def _toolbar_buttons(window):
 def _assert_all_visible(qtbot, window, locale: str, expected_axis: str) -> None:
     with language(locale):
         window._retranslate_ui()
-        qtbot.waitUntil(lambda: all(b.isVisible() for b in _toolbar_buttons(window)), timeout=3000)
+        qtbot.waitUntil(lambda: all(b.isVisible() for b in _toolbar_buttons(window)), timeout=10000)
         assert window.btn_aggregate.text() == expected_axis
         visible = [b for b in _toolbar_buttons(window) if b.isVisible()]
         assert len(visible) == 10
@@ -43,6 +43,10 @@ def test_english_default_width_and_live_three_language_switch(window, qtbot):
     window.resize(1252, 789)
     window.show()
     qtbot.waitUntil(window.isVisible, timeout=3000)
+    # 等 toolbar 先完成真实 geometry 布局再重译；CI 慢机 show 后立刻重排会按尚未展开的宽度算溢出。
+    qtbot.waitUntil(
+        lambda: window.toolbar.isVisible() and window.toolbar.width() >= window.width() - 2, timeout=5000
+    )
     _assert_all_visible(qtbot, window, "en", "Aggregate Search")
     _assert_all_visible(qtbot, window, "zh_CN", "聚合搜索")
     _assert_all_visible(qtbot, window, "zh_TW", "聚合搜尋")
