@@ -87,6 +87,8 @@ _SELECT_RETRY_SQL = (
 # 每条尝试后推进轮转时间戳（按 id 精确更新本批 selected 行，不动其它行）。
 _ATTEMPTED_UPDATE_SQL = f"UPDATE {_TABLE} SET name_backfill_attempted_at=? WHERE id=?"
 _COUNT_EMPTY_SQL = f"SELECT COUNT(*) AS cnt FROM {_TABLE} WHERE COALESCE(std_name,'')=''"
+# 单轮回填的总耗时预算默认 900 秒；到点后循环 break，已尝试的行推进 attempted_at，未处理的行不推进、下一轮仍优先。
+# 这是给调度任务和外部站点查询设时间上限，具体为何取 15 分钟待作者确认。
 _DEFAULT_TIMEOUT_SECONDS = 900.0
 _MAX_SAMPLES = 10
 # L2 结果名称字段优先级（`QueryResult.standard_name` 为主；`found_name` 兼容旧结果字典）。
@@ -449,6 +451,10 @@ def run_scheduled_backfill(db: Any = None, query_engine: Any = None, config: Any
     from .config import ConfigManager
 
     cfg = config if config is not None else ConfigManager()
+    # 名称回填默认开启（defaults.py 中 validity.name_backfill_enabled=True），只补空名、不改状态；
+    # 调度器在关闭时根本不注册该任务。
+    # 直接调用本入口也会在这里提前返回 skipped='disabled' 的零统计：不查站点、不写 std_name/attempted_at，任务历史记
+    # skipped 而不是失败。
     if not bool(cfg.get("validity.name_backfill_enabled", True)):
         return {
             "skipped": "disabled",

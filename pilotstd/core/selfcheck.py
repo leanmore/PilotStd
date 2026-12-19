@@ -39,6 +39,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+# 这是自检报告 JSON 的 schema 字段值，标识报告字段布局；结构有不兼容变更时应递增，
+# 避免读取方把新报告当旧格式解析（它不是自检项结果，也与产品版本无关）。
+# 仓内目前只有测试断言相等，递增约定是否有下游消费者待作者确认。
 SELFCHECK_SCHEMA_VERSION = 1
 
 # 冻结态（onefile → sys._MEIPASS；onedir → exe 同级 `_internal`）与源码态共用的相对路径。
@@ -123,6 +126,9 @@ def _check_builders() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     checks.append(
         {
             "name": "builders:modules",
+            # builder_module_names() 返回静态名单，固定期望 14 个是防止清单漏登记或被截断；实际 import 能力由下方
+            # assert_all_builders_resolvable() 检查。
+            # 新增或删除 _builders_* 模块时要同改这个期望值和注册表名单。
             "ok": len(modules) == 14,
             "detail": f"{len(modules)}/14: {modules}",
         }
@@ -196,6 +202,8 @@ def _check_theme_artifacts() -> tuple[list[dict[str, Any]], list[str]]:
     checks.append(
         {
             "name": "theme:qss-keys",
+            # 这组硬编码是主题生成产物的固定契约：4 套主题、每套 20 个 QSS 颜色键，模板占位符还必须非空且全部有来源。
+            # 缺任一条说明 tokens/themes 生成物过期、缺键或模板漂移，对应主题会渲不完整，所以打包冒烟必须当场失败。
             "ok": len(schemes) == 4 and key_counts == {20} and bool(placeholders) and not missing,
             "detail": (
                 f"{len(schemes)} 主题 / 键数 {sorted(key_counts)} / "  # i18n-allow: 自检报告细节

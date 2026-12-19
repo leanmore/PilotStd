@@ -29,6 +29,9 @@ def build_channels(host: Any, user_id: int) -> dict[str, Any]:
             # 凭证按 `spec` 声明的构造字段顺序取值；双形态渠道需任一形态齐全
             ch_cfg = creds.get(spec.name) or {}
             enabled = ch_cfg.get("enabled", True)
+            # 凭证字典里的值都是字符串（set_channel 把 enabled 存成 'true'/'false'，环境变量也只给字符串），
+            # 不归一就做真值判断会把 'false'/'0'/'' 当成开启。
+            # 这里把三种字符串关闭值判为关闭，缺省仍开启，避免已禁用渠道继续被推送。
             if isinstance(enabled, str):
                 enabled = enabled.lower() not in ("false", "0", "")
             if not enabled:
@@ -44,6 +47,8 @@ def build_channels(host: Any, user_id: int) -> dict[str, Any]:
             ):
                 continue
             channels[spec.name] = _CHANNEL_CLASSES[spec.name](*args)
+        # 单个渠道构造抛错只跳过该渠道，不能连累同一用户其他渠道的构建；warning 带 spec.name 和异常供修配置。
+        # 代价是该渠道从返回字典里消失，后续发送不会尝试它，问题只留在 warning 里。
         except Exception as e:
             logger.warning("notification channel init failed: %s: %s", spec.name, e)
     return channels

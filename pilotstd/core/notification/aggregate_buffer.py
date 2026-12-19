@@ -80,6 +80,8 @@ DEFAULT_BATCH_SIZE = 50  # 对应 aggregate_max_events
 #   固定阈值不可用——相对 `MAX_WINDOW_SECONDS` 很小的窗口（如测试用 0.05 秒）下，
 #   固定 0.1 秒会大于窗口本身，导致提前强制发送、失去精度意义。
 # - `_MAX_TIMER_SLEEP_CAP`：比例阈值的上限，避免大窗口（生产 5 秒）下最后一轮过长。
+# 续期 delay 由剩余时间算出，可能小到近乎 0；这里把 Timer 下限压在 1ms，避免用 0/负延迟紧密重开定时器抢锁空转。
+# 它只在 delay 极小时兜底，不改变正常窗口下的发送时点；为什么取 1ms 待作者确认。
 _MIN_TIMER_SLEEP = 0.001
 _TIMER_SLEEP_RATIO = 0.1
 _MAX_TIMER_SLEEP_CAP = 0.05
@@ -396,6 +398,9 @@ class NotificationAggregator:
                 self._window * 1000,
                 MAX_WINDOW_SECONDS * 1000,
             )
+        # 续期失败时拿不到可用定时器，只能清掉 _timers 和窗口起点；已入队消息仍在 _buffers，
+        # 但本组要等下一次入队重新起算窗口，或 flush/flush_all/shutdown 才会发出。
+        # 代价是这批消息可能迟发，原来按首次入队计算的 MAX_WINDOW_SECONDS 硬上界也不再生效。
         except Exception:
             logger.warning("通知聚合续期失败，清除窗口起点以便重新起算: group=%s", group, exc_info=True)
             self._timers.pop(group, None)

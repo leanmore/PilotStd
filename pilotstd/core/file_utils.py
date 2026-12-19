@@ -120,6 +120,8 @@ def truncate_path(root_dir: str, folder: str, filename: str) -> str:
     base, ext = os.path.splitext(filename)
     reserve = len(root_dir) + len(folder) + len(ext) + len("...") + 2
     available = MAX_PATH_LENGTH - reserve
+    # 目录前缀吃满预算时仍给名称主体保底 10 个字符；否则 available 为 0 时名称会被截成空串、为负时还会按负下标误删尾部。
+    # 代价是返回路径可能超过 MAX_PATH_LENGTH=240；这个 10 的下限依据待作者确认。
     if available < 10:
         available = 10
     truncated_name = base[:available] + "..." + ext
@@ -193,6 +195,9 @@ def _retry_os(fn, attempts: int = 3, base_delay: float = 0.15):
     for i in range(attempts):
         try:
             return fn()
+        # Windows 上文件被同步盘、杀软或另一写者短暂占用时常以 PermissionError 失败，这类错误退避 0.15s/0.3s
+        # 重试三次通常能自愈。
+        # 其他 OSError（不存在、磁盘满等）不是瞬时占用，直接抛给调用方，避免把真错误拖慢三次。
         except PermissionError as e:
             last = e
             if i < attempts - 1:
@@ -336,6 +341,8 @@ def remove_dir_if_empty(dirpath: str) -> bool:
     for entry in entries:
         try:
             junk = entry.is_file(follow_symlinks=False) and is_junk_file(entry.name)
+        # entry.is_file() 失败说明不了这个条目是不是垃圾文件；这里保守当非垃圾，直接让 remove_dir_if_empty 返回 False。
+        # 代价是目录及其中垃圾全部保留、需要人工确认后再清理，换取的是一律不误删身份不明的条目。
         except OSError:
             junk = False
         if not junk:

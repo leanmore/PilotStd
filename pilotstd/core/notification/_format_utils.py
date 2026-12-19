@@ -73,6 +73,8 @@ def format_standard_status_changed_aggregated( _event_type: str, entries: list, 
                 time=changed_at.replace("T", " ")
             )
         lines.append(line)
+    # 只有前 10 条进入正文明细；超出部分不再列明细，但仍在这里扫描统计废止数，让聚合通知正文有界。
+    # 为什么截在 10 条没有代码或测试依据，待作者确认。
     if count > 10:
         for i in range(10, count):
             _msg, _ch, _ts = entries[i]
@@ -85,6 +87,8 @@ def format_standard_status_changed_aggregated( _event_type: str, entries: list, 
     else:
         header = t("notification.aggregated.status.header").format(count=count)
     body = header + "\n" + "\n".join(lines)
+    # 这里再次用 10 是沿用上方 display 的逐条展示上限：“还有 N 条”的 N 必须等于总数减已展示数，否则计数口径对不上。
+    # 改展示档位时这个 10、计数循环起点和 display 三处要同改。
     if count > 10:
         body += "\n" + t("notification.aggregated.status.and_more").format(n=count - 10)
     return body

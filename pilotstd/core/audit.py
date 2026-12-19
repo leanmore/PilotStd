@@ -72,6 +72,8 @@ def current_actor_detail() -> dict[str, Any]:
         return {}
     try:
         detail = _actor_provider()
+    # provider 只负责补充本地操作者归属；它抛错时返回空字典，审计正文照常写入，但这一条 detail 缺少操作者字段。
+    # 代价是这条审计的操作者归属缺失，事后只能凭带堆栈的 warning 定位是哪次身份探测失败。
     except Exception:
         logger.warning("本地审计操作者解析失败", exc_info=True)  # i18n-allow: 内部诊断日志
         return {}

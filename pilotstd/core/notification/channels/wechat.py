@@ -152,6 +152,8 @@ class WechatChannel(NotificationChannel):
         try:
             with self._open(f"{self._TOKEN_URL}?corpid={self._corpid}&corpsecret={self._corpsecret}") as resp:
                 body = json.loads(resp.read().decode("utf-8"))
+        # 渠道发送以 bool+last_error 报错而不向上抛：取 access_token 的网络/JSON 异常只写 last_error 并返回空串。
+        # 调用方把空 token 当作无法判定可重试的失败直接返回，瞬时令牌异常也不重试，原因只在 last_error/通知日志里。
         except Exception as e:
             self.last_error = f"{t('notification.channel.wechat.token_failed')}: {e}"
             return ""

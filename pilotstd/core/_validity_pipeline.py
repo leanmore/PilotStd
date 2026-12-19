@@ -102,6 +102,8 @@ def _enqueue_gb_replacement(db: Any, new_standard: str, new_name: str) -> None:
             " expected_available, created_at, status) VALUES (?, ?, ?, ?, ?, 'waiting')",
             (new_standard, new_name, "", now[:10], now),
         )
+    # 状态变更已经落库，自动补下只是 L2 结论后的附加动作；入队失败不能回滚或中断本轮其余标准，只记 warning。
+    # 代价是新标准没进 download_queue，状态不再变化时不会自动重试，需人工补录（是否需补偿待作者确认）。
     except Exception as e:
         logger.warning("替代标准入下载队列失败: %s, error=%s", new_standard, e)  # i18n-allow: 内部日志
 
@@ -248,6 +250,8 @@ def _apply_validity_result(
         evidence=evidence,
         standard_name=resolved_name,
     )
+    # 首次观测没有旧状态可比较，不算“变更”；重复巡检状态相同也不应反复写变更明细、抬高 changed 计数。
+    # 只有已登记旧状态且真实迁移时才进入变更历史与批次报告。
     if not old_status or old_status == new_status:
         return False
     change_detail.append(
@@ -274,6 +278,8 @@ def _notify_failed(notification_mgr: Any, db: Any, std_no: str, error: Exception
         if isinstance(failed_name, str) and failed_name:
             failed_payload["standard_name"] = failed_name
         notification_mgr.send_event("validity_standard_failed", failed_payload)
+    # 标准检查已失败并记入 failed_list，这条逐条失败提醒只是补充告知；发送再失败不能盖掉原始错误或中断本轮其余标准。
+    # 代价是用户漏收该条失败提醒，只能在批次报告的失败计数/明细里看到。
     except Exception as e2:
         logger.warning("标准检查失败通知发送失败: %s, error=%s", std_no, e2)
 
@@ -294,6 +300,8 @@ def _finalize_validity_round(
     if adapter_mgr:
         try:
             adapters_status = adapter_mgr.get_all_status()
+        # 适配器状态只是轮次总结和批次报告里的附加上下文；读取失败保持空字典，不能让状态采集故障挡住计数落账与整轮摘要。
+        # 代价是两份报告里的适配器状态段为空，无法据此判断各适配器健康。
         except Exception as e:
             logger.warning("获取适配器状态失败: %s", e)
 
@@ -342,6 +350,9 @@ def _finalize_validity_round(
                                 "round": new_round,
                             },
                         )
+                    # 此时轮次计数和 round_completed 已放进 pending 会照常落账，周期总结只是事后提醒；发送失败只告警，
+                    # 不回滚已完成的轮次记账。
+                    # 代价是用户漏收这一期周期总结，代码里没有补发路径（补偿待作者确认）。
                     except Exception as e:
                         logger.warning("时效性周期总结通知发送失败: %s", e)
         except Exception as e:
@@ -411,6 +422,9 @@ def run_validity_check(
                         "failed_detail": failed_list,
                     },
                 )
+            # 检查结果、变更明细和计数器在发报告前都已落库；批次报告只是事后汇总，发送失败不能把已成功的本轮改成失败，
+            # 只告警后照常返回 ok=True。
+            # 代价是用户漏收本批次报告且没有重发，只能从系统日志或任务记录查看本轮计数。
             except Exception as e:
                 logger.warning("时效性批次报告通知发送失败: %s", e)
 
@@ -442,6 +456,9 @@ def run_validity_check(
                     "validity_system_failed",
                     {"error": str(e)},
                 )
+            # 走到外层 except 说明整轮检查已经异常失败，失败通知只是告警渠道；通知再失败只记 warning，
+            # 不能抛出去盖住原始异常 e。
+            # 返回仍按 ok=False 处理，代价是关注该故障的用户收不到提醒，只能翻系统日志里的异常堆栈。
             except Exception as e2:
                 logger.warning("时效性系统失败通知发送失败: %s", e2)  # i18n-allow: 内部日志
         return {"ok": False, "checked": 0, "changed": 0, "error": str(e)}

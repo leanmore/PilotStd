@@ -91,6 +91,9 @@ class SuppressionQueue:
                     enabled = bool(pref.get("enabled", True))
                     start_str = pref.get("start", start_str)
                     end_str = pref.get("end", end_str)
+            # 偏好 JSON 解码失败、不是对象，或读库/取字段异常时，这里回退开头读到的全局 config；
+            # 字段类型/时间格式非法在 try 外解析，仍会外抛，不在本兜底范围。
+            # 回退沿用开头读到的全局 enabled/start/end，代价是该用户个性化设置被忽略（可能该静音时推送或反之）。
             except Exception:
                 logger.warning("quiet-hours preference invalid, fallback to config: user_id=%s", user_id)
         if not enabled:

@@ -180,6 +180,9 @@ class CacheManager:
         total_mb = self.get_total_size_mb()
         threshold_mb = self._max_mb * 0.9
 
+        # 阈值取最大容量的 90%，预留一成余量，避免缓存刚逼近上限就每次写入都触发淘汰；force=True
+        # 供显式调用绕过阈值立即清理。
+        # 低于阈值直接返回，代价是容量会先涨到 90% 才开始回收。
         if not force and total_mb < threshold_mb:
             logger.debug("缓存大小 %.1fMB < 阈值 %.1fMB，跳过清理", total_mb, threshold_mb)
             return
@@ -218,6 +221,8 @@ class CacheManager:
                 (state,),
             )
             return limit
+        # LRU 淘汰是缓存读写之外的机会式维护：单表删除失败只当本次删 0 条，不能把统计或缓存读写接口带崩。
+        # 代价是该表旧记录没有减少、容量可能持续超限，要等后续写入再次触发清理成功。
         except Exception as e:
             logger.warning("LRU 删除 %s(%s) 失败: %s", table, state, e)
             return 0
@@ -226,6 +231,8 @@ class CacheManager:
         """写入后检查大小，超阈值则清理。"""
         try:
             self.cleanup()
+        # 清理发生在 set() 成功写入之后，属于附带的容量维护；这里吞掉异常只告警，不能把已经成功的写入报成失败。
+        # 代价是容量继续高于阈值，轮到后续写入触发的清理成功或手动 cleanup(force=True) 才会回收。
         except Exception as e:
             logger.warning("缓存清理异常: %s", e)
 
@@ -351,6 +358,8 @@ class CacheManager:
         try:
             row = self._db.fetchone("SELECT config_value FROM cache_config WHERE config_key=?", (key,))
             return int(row["config_value"]) if row else default
+        # max_size_mb 读库或转 int 失败时退回调用方默认 50MB，让 CacheManager 初始化不被一条坏配置卡死。
+        # 只打 debug，实际容量上限会静默变成默认值，库里的配置在故障期不生效。
         except Exception as e:
             logger.debug("cache config %s unreadable, using default %s: %s", key, default, e)
             return default
@@ -360,6 +369,8 @@ class CacheManager:
         try:
             row = self._db.fetchone("SELECT config_value FROM cache_config WHERE config_key=?", (key,))
             return row["config_value"] == "true" if row else default
+        # auto_cleanup 读库异常时按默认 True 继续，即写入后仍会自动清理，不让缓存层因配置表故障初始化失败。
+        # 只打 debug；若用户原本设了 false，故障期间会重新按阈值自动清理。
         except Exception as e:
             logger.debug("cache config %s unreadable, using default %s: %s", key, default, e)
             return default
@@ -369,6 +380,9 @@ class CacheManager:
         try:
             row = self._db.fetchone("SELECT config_value FROM cache_config WHERE config_key=?", (key,))
             return float(row["config_value"]) if row else default
+        # cleanup_ratio 读库或转 float 失败时退回默认 0.1（每次清理各状态最久未用的一成），
+        # 保证缓存初始化不被坏配置阻断。
+        # 只打 debug，用户调过的清理比例在故障期不会生效，容量回收速度会按默认口径变化。
         except Exception as e:
             logger.debug("cache config %s unreadable, using default %s: %s", key, default, e)
             return default

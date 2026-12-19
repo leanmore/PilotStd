@@ -36,6 +36,8 @@ _ORPHAN_SKIP_DIRS = {
     "inbox",
     "output",
 }
+# 这是单轮审计写入量的上限：写满只告警并提前返回，已写路径下次按审计去重跳过，剩余文件留到后续对账。
+# 为什么是 100 未在代码或测试说明，取值依据待作者确认。
 _MAX_ORPHAN_RECORDS = 100
 
 
@@ -255,6 +257,8 @@ def _record_unindexed_archive_files(db: Any, root: Path, expire_dir: Path) -> in
                         json.dumps(detail, ensure_ascii=False),
                     ),
                 )
+            # 审计写入失败时直接结束本轮、返回已写入条数，避免逐个文件重复撞同一错误（这个取舍待作者确认）。
+            # 失败条目没有写入 audit_logs，不在去重集合里，下次对账仍会重新扫描到。
             except Exception as exc:  # noqa: BLE001 — 审计失败不阻断启动
                 logger.warning("归档不一致记录写入失败: path=%s err=%s", path, exc)  # i18n-allow: 内部运维日志
                 return recorded
