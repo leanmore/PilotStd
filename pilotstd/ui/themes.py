@@ -147,7 +147,7 @@ QMenu::item:selected {{
 QToolBar {{
     background-color: {surface};
     border-bottom: {space_1} solid {border};
-    spacing: {space_4};
+    spacing: {space_2};
     padding: {space_6} {space_4};
 }}
 

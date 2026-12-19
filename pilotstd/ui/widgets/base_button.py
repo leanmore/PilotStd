@@ -80,7 +80,7 @@ class BaseButton(QPushButton):
         height_key, pad_key, font_key = _SIZE_TOKENS[self._size_name]
         # 工具栏专用紧凑水平内边距：只省空白，不缩字号/高度，也不改文案与其他页面按钮。
         if getattr(self, "_compact", False):
-            pad_key = "space_4"
+            pad_key = "space_2"
 
         bg = self._color(bg_key)
         fg = self._color(fg_key)

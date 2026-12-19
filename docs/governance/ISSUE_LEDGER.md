@@ -1214,7 +1214,7 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 ## Win 端总收尾定性（2026-12-19，基线 main 882c556f / v0.275.15）
 
 - **TEST-01 真缺陷（测试侧，已修）**：`test_worker_result_ready_writes_four_kind_status` 的 `_ready` 用 `bool(cell.text())`，占位“查询中...”非空立即过；改 waitUntil 等到四行终态期望列表再断言，保留全部断言/无 sleep/不skip；目标单测连跑10次全过。
-- **OBS-01 真缺陷（已修）**：English 1252物理（Qt逻辑1000）toolbar sizeHint 1189>1000，缺省 m 按钮 padding 16+间距8，重译只 setText 不重排。工具栏专用 compact padding=space_4、QToolBar spacing=space_4、图标字号高度不变；重译逐按钮 updateGeometry/adjustSize + layout.invalidate/activate。GUI 测三语实时切换、英文10/10可见、很窄允许溢出；中文/繁體不回退。
+- **OBS-01 真缺陷（已修）**：English 1252物理（Qt逻辑1000）toolbar sizeHint 1189>1000，缺省 m 按钮 padding 16+间距8，重译只 setText 不重排。工具栏专用 compact padding=space_2、QToolBar spacing=space_2、图标字号高度不变；重译逐按钮 updateGeometry/adjustSize + layout.invalidate/activate。GUI 测三语实时切换、英文10/10可见、很窄允许溢出；中文/繁體不回退。
 - **OBS-02 真缺陷（已修）**：导入同步路径 `_download.py` 写下载中后无终态；worker finished 无条件“下载完成”，error 后的 finally finished 会覆盖失败；retry_drain 无生命周期状态。新增三语 key 全跳过/部分失败/全失败/自动重试异常，统一终态 helper；导入按 stats、worker 按计数且 error 标记优先、RetryDrain/engine 可选 start/finish 回调不改重试与结果。取消仍“操作已取消”。
 - **OBS-03 真缺陷（已修，选A）**：`ArchiveUIHandler.on_normalize` 缺名称 Yes 调 `_run_query_cb()` 后缺 return，规范化 worker 并发启动。补 return：只查询；查询完成再点规范化用补全名称成功；No 原流程不变。
 - **OBS-04 真缺陷（已修）**：迁移锁 O_EXCL+PID 后关闭 fd，仅mtime>30s删锁，无心跳，长迁移可被接管。改 OS advisory lock（msvcrt/fcntl）持有句柄，崩溃由内核释放；锁文件不unlink，权限异常按 timeout False 不回退mtime；同进程多线程互斥、真跨进程慢迁移>31s不被拿锁、kill后恢复迁移v92成功。无schema变更。

@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 import pytest
+from PyQt6.QtWidgets import QMessageBox
 
 from tests.gui.helpers import wait_for_worker_and_ui
 from tests.gui.helpers.predicates import table_has_rows, worker_done
@@ -70,6 +71,8 @@ def test_skip_download_after_query(window, test_data_dir, qtbot):
         )
 
         # 跳过下载 → 直接规范化
+        # WIN-ANN/OBS-03：缺名称提示选“否”才继续按现有名称规范化（选“是”本轮已改只查询并 return）。
+        window._core.archive._question_dlg = lambda *_a, **_k: QMessageBox.StandardButton.No
         window._on_normalize()
         wait_for_worker_and_ui(
             qtbot, window, "_normalize_worker",
@@ -392,6 +395,8 @@ def test_full_manual_workflow_no_auto(window, test_data_dir, qtbot):
             ui_predicate=worker_done,
         )
 
+        # OBS-03 选A后，缺名称提示选“否”继续现有规范化；选“是”只跑查询，不再并发规范化。
+        window._core.archive._question_dlg = lambda *_a, **_k: QMessageBox.StandardButton.No
         window._on_normalize()
         wait_for_worker_and_ui(
             qtbot, window, "_normalize_worker",
