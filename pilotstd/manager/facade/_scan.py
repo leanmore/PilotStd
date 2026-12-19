@@ -125,6 +125,7 @@ class ScanHandler:
         on_progress: Any = None,
         on_batch: Any = None,
         context: NotificationContext | None = None,
+        on_failed: Any = None,
     ) -> list[ParsedStdInfo]:
         """流式扫描目录（线程安全）。"""
         ctx = context or NotificationContext(scope="system")
@@ -174,6 +175,8 @@ class ScanHandler:
         logger.info("扫描完成: %d/%d 识别成功", len(parsed), total)
         failed_count = total - len(parsed) - dup_count
         failed_files = self._failed_files_with_reasons(result.files, recognized_paths)
+        if on_failed is not None:
+            on_failed(failed_files)
 
         try:
             if self._core.notification_mgr:
@@ -283,9 +286,10 @@ class ScanHandler:
         on_progress: Any = None,
         on_batch: Any = None,
         context: NotificationContext | None = None,
+        on_failed: Any = None,
     ) -> list[ParsedStdInfo]:
         """流式扫描目录（别名，保持命名一致性）。
 
         委托 scan_directory_stream，不重写逻辑。
         """
-        return self.scan_directory_stream(root_path, on_progress, on_batch, context)
+        return self.scan_directory_stream(root_path, on_progress, on_batch, context, on_failed)

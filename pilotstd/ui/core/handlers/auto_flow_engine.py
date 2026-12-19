@@ -20,7 +20,9 @@ class AutoFlowEngine:
     EXPIRED_STATUSES: frozenset[str] = status_dict.EXPIRED_STATUSES
 
     @staticmethod
-    def build_summary_stats(results: list[Any]) -> dict[str, Any]:
+    def build_summary_stats(
+        results: list[Any], available_numbers: set[str] | None = None
+    ) -> dict[str, Any]:
         """从查询结果列表构建汇总统计数据。
 
         对每条结果按标准名、效力状态、是否采标分类，
@@ -39,22 +41,34 @@ class AutoFlowEngine:
                 "manual_all": [],
             }
 
+        available = set(available_numbers or ())
         total = len(results)
-        not_found = [p for p in results if not p.std_name]
+        not_found_all = [p for p in results if not p.std_name]
+        unresolved = [p for p in results if p.get_full_number() not in available]
+        not_found = [p for p in unresolved if not p.std_name]
         expired = [p for p in results if p.effect_status in AutoFlowEngine.EXPIRED_STATUSES]
-        adopted = [p for p in results if p.is_adopted]
+        adopted = [p for p in unresolved if p.is_adopted]
+        manual_download = [
+            p
+            for p in unresolved
+            if getattr(p, "next_action", "") == "manual_download"
+            and not p.is_adopted
+            and bool(p.std_name)
+        ]
 
         manual_all: list[dict[str, str]] = []
         for p in not_found:
             manual_all.append({"number": p.get_full_number(), "reason": "not_found"})
         for p in adopted:
             manual_all.append({"number": p.get_full_number(), "reason": "adopted"})
+        for p in manual_download:
+            manual_all.append({"number": p.get_full_number(), "reason": "manual_download"})
 
         return {
             "total": total,
             "not_found_count": len(not_found),
             "expired_count": len(expired),
             "adopted_count": len(adopted),
-            "found_count": total - len(not_found),
+            "found_count": total - len(not_found_all),
             "manual_all": manual_all,
         }

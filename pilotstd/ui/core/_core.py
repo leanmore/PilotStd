@@ -174,6 +174,9 @@ class MainWindowCore:
             find_row_by_seq=self._find_row_by_seq,
             network_state=self._network_state,
         )
+        self.download._parsed_results = self._parsed_results
+        self.download._clear_table = self._clear_table
+        self.download._update_button_states = self._update_button_states
 
     # __归档—归档
     def _init_archive(self) -> None:

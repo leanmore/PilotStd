@@ -348,6 +348,7 @@ class BaseFacade:
         self.download = self._download_handler.download
         self.download_stream = self._download_handler.download_stream
         self.download_by_numbers = self._download_handler.download_by_numbers
+        self.adopt_import_download_results = self._download_handler.adopt_import_download_results
         self.enqueue_download_wait = self._download_handler.enqueue_download_wait
         self.get_due_downloads = self._download_handler.get_due_downloads
         self.remove_download_queue = self._download_handler.remove_download_queue

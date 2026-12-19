@@ -876,3 +876,24 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
   `query.aggregate.local_timeout`（默认 2.0s）独立于外部站点 `per_site_timeout`/`total_budget`，
   本地超时只产生 `公告缓存` 站点 `timeout` 摘要，外部结果照常合并。
 - 回归：`tests/test_announcement_local_aggregate_20261215.py`（FTS 增删改、标题回退、本地超时）。
+
+## 2026-12-19 Stage B PR1（Win 流程类）
+
+- **扫描失败元数据回传（UNREC-01）**：`ScanHandler.scan_directory_stream` / `scan_stream` 新增可选
+  `on_failed` 回调，在算出 `failed_files` 后回传；`ScanWorker` 用其填充 `unrecognized` 路径并把
+  `failed_count` 设为 `len(unrecognized)`，UI 汇总不再报 0/0/0。全成功/非流式路径不变。
+- **导入下载状态整体替换（GUI-03）**：`DownloadHandler.adopt_import_download_results(tasks)` 清空并
+  重建 `parsed_results` / `queried_items` / `query_results` / `download_list` / `expire_list` /
+  `pending_list` / `download_tasks`；仅保留 `saved_path` 非空的成功（或已存在）任务，用
+  `parse_standard_number(task.standard_number)` + `query_result` 补 `ext`（取自 saved_path）、
+  `std_name/found_name`、`effect_status`、日期/部门/来源等字段，并设 `next_action=archive`、
+  `stage_status=archive_ready`。`DownloadUIHandler` 通过新增可选 `parsed_results/clear_table/
+  update_button_states` 同步工作台，旧查询行不再被归档。
+- **AUTO-01 汇总口径**：`AutoFlowEngine.build_summary_stats(results, available_numbers=...)`
+  按“库内已有（file_index 命中现存路径 / 标准库目标存在）∪ 本轮已归档”排除不待处理的条目；
+  `adopted_count`、`manual_all`、`found_count`、`not_found_count` 同口径，router `manual_download`
+  桶的条目标为 `manual_download` 原因。`AutoUIHandler` 记录本轮 `ARCHIVE_MOVED` 编号，并从
+  `file_index.find_by_standard` 或 `organizer.target_path` 探测库内已有。新增 i18n
+  `auto_run_manual_row_manual_download` 三语。
+- 回归：`tests/gui/test_stageb_pr1_regressions.py`、`tests/gui/test_auto_flow_engine.py`、
+  `tests/test_scanner.py`。

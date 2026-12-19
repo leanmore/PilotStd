@@ -225,3 +225,10 @@ pilotstd/scan/
 `StandardParser.parse()` 在解析前拦截工程图号 `^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}`
 （如 `45000CV-DP01-0002`），返回 `None`，不再把 `DP01/DW01` 误判为 `DP0/DW0` 标准号。
 详见 [parser.md](parser.md)。
+
+## 批次去重集合生命周期（2026-12-19，SCAN-01）
+
+`FileScanner.scan()` 开头重置 `_seen_hashes` 与 `_dup_count`；去重集合只代表**本次扫描批次**，
+不再沿用到清空工作区后的下一次扫描。`file_index` 的跨扫描持久化去重不变；同批次同内容仍只保留
+第一个。回归：`tests/test_scanner.py::TestFileScanner::test_second_scan_gets_fresh_batch_content_dedup_set`
+与 `test_same_scan_still_dedups_identical_content`。

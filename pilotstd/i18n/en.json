@@ -165,6 +165,7 @@
   "save_results_skip": "Skipped: {}",
   "auto_run_manual_label": "Files requiring manual processing:",
   "auto_run_manual_row_adopted": "(Adopted, find manually)",
+  "auto_run_manual_row_manual_download": "(Manual download required: non-GB standard, obtain it yourself)",
   "auto_run_manual_row_not_found": "(Not found)",
   "auto_run_manual_txt_header": "Files requiring manual processing:\n\n",
   "auto_run_summary_adopted": "Adopted (find manually): {count}",

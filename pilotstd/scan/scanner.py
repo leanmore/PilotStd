@@ -46,6 +46,9 @@ class FileScanner:
         """扫描多个根目录，返回扫描结果"""
         from ..core.file_utils import ensure_long_path
 
+        # “本批次”去重集合的生命周期 = 一次 scan() 调用；上一批 hash 不能带给下一次扫描。
+        self._seen_hashes.clear()
+        self._dup_count = 0
         result = ScanResult()
         for root in root_paths:
             safe_root = ensure_long_path(root)

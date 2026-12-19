@@ -10,6 +10,8 @@ from pilotstd.core.notification.context import NotificationContext
 from pilotstd.core.status import Status
 
 from ...download.models import ADOPTED_SKIP_MESSAGE, BatchDownloadStats, DownloadTask
+from ...models import ParsedStdInfo
+from ._import_download_state import adopt_import_download_results as adopt_import_download_state
 from ._receipts import (
     DOWNLOAD_FAILED,
     DOWNLOAD_SKIPPED_ADOPTED,
@@ -207,6 +209,14 @@ class DownloadHandler:
     def download_by_numbers(self, numbers: list[str]) -> tuple[list[DownloadTask], Any]:
         """按标准号列表下载。"""
         return self._core.scheduled_svc.download_by_numbers(numbers)  # type: ignore[no-any-return]
+
+    def adopt_import_download_results(self, tasks: list[DownloadTask]) -> list[ParsedStdInfo]:
+        """导入下载完成后，用本次任务替换全部查询/下载阶段状态。
+
+        旧查询的 parsed_results / queried_items / download_list / expire_list / pending_list
+        都不可再作为后续“归档”或按钮状态的输入；只保留本次真正落到磁盘（saved_path）的任务。
+        """
+        return adopt_import_download_state(self._core, tasks)
 
     # ── 下载等待队列 ──
 

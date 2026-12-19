@@ -201,10 +201,11 @@ class DownloadUIHandler:
         # 使这两个阶段的通知共用同一个批次键 ⇒ 被聚合器收敛成一条（需求①"一次导入汇总成 1 条"）。
         with batch_scope("imp"):
             _tasks, stats = self._mgr.download_by_numbers(lines)
+        self._engine.replace_workspace_with_import_downloads(self, _tasks)
         msg = (
-            f"{_('download_results_total')}: {stats.total}\n"
-            f"{_('download_results_success')}: {stats.success}\n"
-            f"{_('download_results_failed')}: {stats.failed}"
+            f"{_('download_results_total').format(stats.total)}\n"
+            f"{_('download_results_success').format(stats.success)}\n"
+            f"{_('download_results_failed').format(stats.failed)}"
         )
         QMessageBox.information(self._parent, _("download_results_title"), msg)
         self._project_mark_dirty()
