@@ -974,10 +974,54 @@ eason='file_missing' 的 232 行；
   `_core_init_query.py:40-55`）；**GUI-02** 从文件导入下载完成弹窗显示 `{}` 占位符
   （`_download.py:203-208`）；**GUI-03** 导入下载后归档仍作用于旧查询行，误归档 GB/T 1.1
   占位文件、跳过 GB 2894 下载文件（重扫 downloads 后归档成功）；**GUI-04** 桌面 GUI 无收藏入口。
-  托盘最小化/激活恢复已验证，系统气泡无独立视觉证据；语言/图标/设置其他页未验。
+  托盘最小化/激活恢复已验证，系统气泡无独立视觉证据。
+  - **语言/图标/设置其他页（2026-12-19 补点）**：图标 默认→灯塔，保存提示
+    “Settings saved and applied.”，标题栏图标即时变化，重启后仍为灯塔；语言切到 English
+    和中文繁體均成功应用，English 重启后菜单/工具栏/状态为英文；设置 8 页
+    （File Storage / Network / Interface / File Scanning / Compatibility / Notification /
+    OCR Settings / Worksheet Display Columns）逐页点击可打开，截图已存证。
+  - **新暴露（待处理汇总，未修复）**：**LANG-01** English 重启后主窗口标题仍为
+    “PilotStd — 标准文件管理工具”，需再次应用设置才变英文；**LANG-02** English 主表列头
+    截断/重叠（如 `SEQ ORK STATI ...`、`JBLISH DAIIMPL DATE`），工具栏聚合搜索在首次
+    切换后仍显示中文/英文界面溢出到 `>>`；**LANG-03** 中文繁體下 `Aggregate Search`、
+    `Online` 仍为英文；**SET-01（观察待确认）** 设置窗口本次打开位置在屏幕上方
+    （英文 y=-176、高 971），顶部内容被裁切，移到 y=0 后可完整点击。
   离线期间通知聚合续期日志放为 WR-03（预存观察）；`win32crypt` 警告回退成功为 WR-04。
 - **Pages/证据**：`docs/audits/2026-12-18-win-real.md` + `evidence/2026-12-18-win-real/`；
-  PR 待用户审阅，未合并；未写生产。
+  待处理汇总 `docs/audits/2026-12-19-win-pending-issues.md`；PR 待用户审阅，未合并；未写生产。
+
+### Win 端公告数据关系（2026-12-19 登记，先冻结，不改代码、不排期）
+
+- **来源/口径**：用户 2026-12-19 提供；本条目是台账登记，不是本机重新验证结论。
+  状态：**先登记台账，不改代码、不排期**。
+- **设计模型（两层）**：
+  - 采集 `A=announcement.enabled`（本地公告）：Win 自己抓公告 → 解析（HTML/附件）→
+    匹配 → 写本地库（`announcements` / `announcement_record` / `announcement_match` /
+    `fetch_checkpoint` / `fetch_failures`）。
+  - 使用 `B=query.use_announcement_match`（用 Web 端公告数据）：对 Win 是**实时 HTTP**
+    `GET /api/announce/lookup`；不缓存到本机（`_query_via_cache` 无 `cache.put`）。
+  - 两个是**功能开关**，可同时开；互斥只在“使用”层：一次查询整批只认一个源。
+- **四组合**：A关B关 → 无公告数据，走实时站点；A开B关 → 本机公告数据；A关B开 → Web 实时，
+  Web 不可达 = 没有公告数据；A开B开 → Web 优先，Web 不可达 → 本机（本机采集照常后台跑）。
+- **双开硬规则**：1）选源按整批定，不逐条混；2）Web 可达时 Web 未命中 → 走实时站点，
+  **不读本机**；3）Web 不可达 → 整批降级本机；4）查询中途 Web 断开 → 整批重试换源，
+  或本次报失败（待用户定）；5）Web 查询结果不落本地公告表；6）Web 模式下降级引擎不得读
+  本地公告缓存。
+- **现状与设计不符（4 处，待修）**：
+  1. A/B 被做成互斥：`_settings.py:394-415`、`_settings_io.py:328-336`、`_actions_ops.py:166`、
+     `_announce.py:117`。
+  2. 混用漏洞：Web 未命中 → 引擎 → `CacheRepository.get` 先查 `standard_info_cache`、
+     不命中回退 `announcement_match`（按标准号、不按来源）→ 会把本机公告数据读进来
+     （`_single.py:52-66` 的 `_step_cache_lookup`）。
+  3. 单端后台抓取不存在（只有手动按钮 `on_check_announcements`）。
+  4. `announcement.enabled` 现状只用于提示文案（`_announce.py:134`）和待确认对话框的本地库
+     查询（`pending_query_dialog.py:364`），不驱动采集；“启动时检测新公告”找不到执行点。
+- **未验证（待核）**：“启动时检测新公告”到底有没有执行点；`announcement.enabled` 在 Web 端
+  是否参与调度；matcher 的 `cache_rows` 是否写 `announcement_match`；A 开但从未抓过时，
+  引擎是否把空数据当命中。
+- **待用户定**：1）双开、Web 未命中 → 实时站点不碰本机（确认）；2）查询中途 Web 断开：
+  整批重试换本机 / 报失败；3）单端首次无数据：自动抓一次再查 / 提示先抓；4）后台抓取频率；
+  5）B 开但未配 Web：报错 / 允许（等于只用本机）。
 
 ### 归并映射
 

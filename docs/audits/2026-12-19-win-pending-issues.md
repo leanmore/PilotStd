@@ -1,0 +1,64 @@
+# Win 真机维度 — 待处理问题汇总（2026-12-19）
+
+> 范围：Win 真机核心子集 + GUI 主线补点（v0.275.10 临时根）。
+> **状态：只登记，未修复、未排期；先等用户审阅/定优先级。**
+> Win 维度结论：GUI 核心链路未点通，**不写 GUI 通过**；PR #241 仍 open、未合并；
+> v0.275.10 仍不急部署。详细审计见 `docs/audits/2026-12-18-win-real.md`。
+
+## A. 新发现/待处理
+
+| 编号 | 类别 | 事实摘要 | 证据/位置 |
+|---|---|---|---|
+| **GUI-01** | 需修，核心链路阻断 | 查询完成弹窗“进入下载”enabled，点击仅关闭弹窗；无下载、无表格切换。`QueryUIHandler.on_download_cb` 默认 None，`init_query_subsystem` 未传该回调；`_query_summary.py:343-347` 静默跳过。 | `_query.py:63`、`_core_init_query.py:40-55`、`gui-query-enter-download-noop.png` |
+| **GUI-02** | 需修，文案 | “从文件导入下载”完成弹窗显示 `下载总数: {} 个: 1` / `下载成功: {} 个: 1` / `下载失败: {} 个: 0` 未格式化占位符。 | `_download.py:203-208`、`gui-download-complete-placeholders.png` |
+| **GUI-03** | 需修，状态衔接 | 导入下载 GB 2894 后点归档：显示“已归档 1，跳过 2”，却归档旧查询行的 GBT 1.1 占位文件，跳过 GB 2894 下载文件；下载件留在 `app/downloads`。重扫 downloads 再归档才成功（1 moved/0 skipped，file_index=2）。 | `_download.py:164-208`、`gui-archive-wrong-old-rows.png`、`gui-flow-state-after-old-archive.json` |
+| **GUI-04** | 能力缺口待确认 | Windows 桌面 GUI 未找到收藏入口；`pilotstd/ui` 搜索 `favorite` 0 命中，无法点验收藏。 | `git grep -i favorite -- pilotstd/ui`（0）；审计页 GUI-04 |
+| **WR-01-I1** | 小改进项（待排） | WR-01 已定论为环境出站被拒（WinError 10013），**不是产品缺陷**；用户侧放行 exe 出站是用户动作。建议将来把 WinError 10013 归类为原因码并提示“出站被拦截，检查防火墙”。 | `wr01-summary.json`、`cold-runs.json`、`diag-run4.json`；审计页 WR-01 |
+| **LANG-01** | 需修，文案/状态 | English 设置保存并即时生效；重启后菜单/工具栏/状态英文，但主窗口标题仍为 Chinese “PilotStd — 标准文件管理工具”，需再次应用设置才英文。即时切换时“聚合搜索”/“在线”也仍中文。 | `gui-language-english-live.png`、`gui-language-english-restart-icon-lighthouse.png`；审计页 LANG-01 |
+| **LANG-02** | 需修，布局 | English 主表列头截断/重叠（`SEQ ORK STATI STD NUMBER`、`JBLISH DAIIMPL DATE` 等）；工具栏英文较长时聚合搜索进入 `>>` 溢出。 | `gui-language-english-live.png`、同上；审计页 LANG-02 |
+| **LANG-03** | 需修，翻译缺口 | 中文繁體界面下 `Aggregate Search` 与 `Online` 仍为英文。 | `gui-language-traditional.png`；审计页 LANG-03 |
+| **SET-01** | 观察，待确认 | English 设置窗口本次打开 bounds y=-176、高 971（屏幕 1080），顶部内容被裁切；用 UIA `Transform.Move` 移 y=0 后 8 页完整可见并可点击。是否产品布局问题待确认。 | `gui-language-icon-settings-observations.json`；审计页 SET-01 |
+
+## B. Win 端公告数据关系（2026-12-19 冻结登记）
+
+> 用户提供，完整台账条目在 `docs/governance/ISSUE_LEDGER.md` 的
+> “Win 端公告数据关系（2026-12-19 登记，先冻结，不改代码、不排期）”。
+
+- **设计模型**：采集 `A=announcement.enabled`：本地公告，Win 自抓→解析 HTML/附件→匹配→写本地库
+  （announcements / announcement_record / announcement_match / fetch_checkpoint / fetch_failures）。
+  使用 `B=query.use_announcement_match`：用 Web 端公告数据；对 Win 是实时 HTTP
+  `GET /api/announce/lookup`；不缓存到本机（`_query_via_cache` 无 `cache.put`）。
+  两者是功能开关，可同时开；互斥只在“使用”层：一次查询整批只认一个源。
+- **四组合**：A关B关 → 无公告数据，走实时站点；A开B关 → 本机公告数据；A关B开 → Web 实时，
+  Web 不可达 = 没有公告数据；A开B开 → Web 优先，Web 不可达 → 本机（本地采集照常后台跑）。
+- **双开硬规则**：1 按整批选源，不逐条混；2 Web 可达时 Web 未命中 → 实时站点，不读本机；
+  3 Web 不可达 → 整批降级本机；4 查询中途 Web 断开 → 整批重试换源或本次报失败（待用户定）；
+  5 Web 查询结果不落本地公告表；6 Web 模式下降级引擎不得读本地公告缓存。
+- **现状与设计不符（4 处，待修）**：
+  1. A/B 被做成互斥：`_settings.py:394-415`、`_settings_io.py:328-336`、`_actions_ops.py:166`、
+     `_announce.py:117`。
+  2. 混用漏洞：Web 未命中 → 引擎 → `CacheRepository.get` 先查 `standard_info_cache`，
+     不命中回退 `announcement_match`（按标准号、不按来源）→ 会把本机公告数据读进来
+     （`_single.py:52-66` `_step_cache_lookup`）。
+  3. 单端后台抓取不存在（只有手动按钮 `on_check_announcements`）。
+  4. `announcement.enabled` 现状只用于提示文案（`_announce.py:134`）和待确认对话框的本地库查询
+     （`pending_query_dialog.py:364`），不驱动采集；“启动时检测新公告”找不到执行点。
+- **未验证（待核）**：“启动时检测新公告”有无执行点；`announcement.enabled` 在 Web 端是否参与调度；
+  matcher 的 `cache_rows` 是否写 `announcement_match`；A 开但从未抓过时引擎是否把空数据当命中。
+- **待用户定**：1 双开 Web 未命中 → 实时站点不碰本机（确认）；2 查询中途 Web 断开 → 整批重试
+  换本机 / 报失败；3 单端首次无数据 → 自动抓一次再查 / 提示先抓；4 后台抓取频率；
+  5 B 开但未配 Web → 报错 / 允许（等于只用本机）。
+
+## C. 不列入待修（已裁定/观察）
+
+- **WR-02**：pending 只在归档成功后核销（`_organize.py:167`），查询/重查不自动核销，按设计如此。
+- **WR-03**：离线通知聚合续期 debug 日志为预存观察，本轮只留证。
+- **WR-04**：`win32crypt` 可选依赖缺失，DPAPI 回退成功，不是新失败。
+- **GUI 已验证但核心未通**：扫描 3/3、查询成功 2/未收录 1；主题切换/重启保持；图标 默认→灯塔
+  即时且重启保持；设置 8 页可打开；托盘最小化/激活恢复已验证。托盘右键菜单、OS 通知视觉、
+  公告全链路仍未验证。
+
+## D. 当前处置
+
+- 新暴露问题只登记，不修复；公告关系先冻结、不改代码、不排期；
+- 待用户审核 PR #241 并决定上述各项优先级/公告 5 个待定项后再逐项分析、处理。
