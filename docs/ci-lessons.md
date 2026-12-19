@@ -1100,3 +1100,9 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
   文档/证据合并时 version job 成功但两构建 job skipped；版本 tag 创建步骤原本已带同一条件。
 - 回归：`tests/test_ci_workflow_contract.py::test_release_build_jobs_only_run_on_version_bump`
   与 `test_version_job_exports_bumped_output`；以后修改该条件必须同批更新本段。
+
+## G-064 全仓意图注释门禁接线（2026-12-19）
+
+- `scripts/check_g_064_intent_comments.py` 用 Python AST + TypeScript Compiler AST（helper `_intent_comments_web.cjs`）全仓扫；Web AST 需要 `web/node_modules/typescript`。因此接在已有 setup-node + `pnpm install --frozen-lockfile` 的 `test-frontend` 作业（无额外安装），本仓库 `.husky/pre-commit` 也直接调用；失败即阻断。
+- 缺 Node/TypeScript 时门禁按扫描器错误 exit2，**不得静默跳过 Web 或降级 warning**；仅基线 C/决定不写 B 可豁免，file+代码指纹不按行号，相对 `origin/main` 新增 key 默认 exit1，维护者 approved+新条目 review 才放行。
+- 门禁脚本自身也受全仓扫描：新增的15个候选均补 why，最终 candidates4,288 / comment_why1,221 / baseline3,067 / violations0。修改 `ci.yml` 必须同步本文件（docs_sync strict）。

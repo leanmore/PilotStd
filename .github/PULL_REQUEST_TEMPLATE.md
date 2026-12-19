@@ -20,6 +20,7 @@
 - [ ] **本地检查已通过**（`scripts/check_all.sh` 零警告）
 - [ ] **严格模式已复刻**：若改过 `.github/workflows/`、`pilotstd/ui/`、`scripts/`、`docs/architecture/modules/`（本地 `--local` 会打印"严格模式提醒" WARN），已跑 `bash scripts/check_all.sh --ci`，不把"本地绿、CI 红"带进 PR
 - [ ] **文档与代码已在同一个 commit 中提交**
+- [ ] **新增/改动的兜底分支写了 why（不是 what）**：守卫/降级/异常回退/配置特例/非显然阈值说清“何时走到、正常路径为何不走、后果或代价”；已自明项用 `# 无需注释: <理由>` 或在评审中说明（G-064 全仓阻断）
 - [ ] **已确认新增/修改的 i18n key 在所有 locale 文件中存在**（`web/src/locales/*.json` 键名对齐，无遗漏）→ 排查指南见 [i18n-troubleshooting-sop.md](docs/reference/i18n-troubleshooting-sop.md)
 
 ## 🛡️ 质量门禁自查（i18n / 安全 / 状态恢复）
