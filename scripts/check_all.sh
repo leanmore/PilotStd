@@ -111,6 +111,13 @@ run_fast() {
         log_fail "G-050 静默吞错棘轮"
     fi
 
+    # G-065: tests/unit/ui 的 PyQt6 导入必须在导入前 importorskip，防 full 后端作业收集阶段红
+    if python scripts/check_g_065_ui_test_imports.py; then
+        log_pass "G-065 UI 单测 PyQt6 导入守卫"
+    else
+        log_fail "G-065 UI 单测 PyQt6 导入守卫"
+    fi
+
     # E-5: capabilities 注册表不得残留 migrating（此前该脚本无任何调用方）
     if bash scripts/check_no_migrating.sh >/dev/null 2>&1; then
         log_pass "E-5 capabilities 无 migrating"
@@ -671,4 +678,3 @@ else
     echo -e "\n${RED}❌ 存在未通过的检查，请修复后重试。${NC}"
 fi
 exit $EXIT_CODE
-

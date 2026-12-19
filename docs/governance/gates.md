@@ -1201,3 +1201,9 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 ### Win 收尾：G-047 过期豁免清理（2026-12-19）
 
 - 移除 `pilotstd/ui/core/handlers/_announce.py` 的旧互斥提示后，该文件不再命中硬编码中文；同步从 `scripts/i18n_hardcoded_python_baseline.json` 删除 1 条过期基线（只减不增）。`tests/test_check_i18n_hardcoded_python.py` 24 passed，仓库命中集合与基线一致。
+
+### G-065：tests/unit/ui PyQt6 导入守卫（2026-12-20）
+
+- 事故：v0.276.0 PR 的 pull_request test-backend 走 fast 子集，未收集新放 tests/unit/ui 的两个 PyQt6 测试；合并后 main push/schedule full test-backend 在 collection 阶段 `ModuleNotFoundError: PyQt6`，导致 coverage/version/docker/exe 连锁 skipped、Release 缺失。
+- 修法：两条 PyQt 用例移到 `tests/gui/`（`test-gui-unit` 按 `tests/gui/test_*.py` 真收集执行）；新增 `scripts/check_g_065_ui_test_imports.py`：AST 扫描 tests/unit/ui 全部 .py，PyQt6 import 前必须在更早行有 `pytest.importorskip("PyQt6", ...)`，无 GUI 依赖的普通单测不误报。接入 `check_all.sh --fast`（pre-commit）与 CI `lint-fast` 步骤（pull_request/push/schedule 全事件）。门禁受控测试 `tests/test_check_g_065_ui_test_imports.py` 4 例；当前仓库 PASS。
+- OBS-01 补 CI 可跑回归 `tests/gui/test_toolbar_compact_layout.py`：隔离容器固定1252不受 runner 虚拟屏/窗口 show clamp 影响；English/简/繁三语断言 toolbar.sizeHint≤1252、10按钮均可见并几何在toolbar内、实时切语言重排。
