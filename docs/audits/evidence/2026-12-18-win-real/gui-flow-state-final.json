@@ -1,0 +1,51 @@
+{
+  "source_files": [
+    "待扫描\\GBT 67890-2019.pdf"
+  ],
+  "library_files": [
+    "标准库\\GB 国家标准\\GB 2894-2025 安全色和安全标志.pdf",
+    "标准库\\GB 国家标准\\GBT 1.1-2020 标准化工作导则  第1部分：标准化文件的结构和起草规则.pdf"
+  ],
+  "download_files": [],
+  "file_index_count": 2,
+  "file_index_rows": [
+    {
+      "id": 1,
+      "file_path": "C:\\Temp\\PilotStd-win-gui-20261218\\标准库\\GB 国家标准\\GBT 1.1-2020 标准化工作导则  第1部分：标准化文件的结构和起草规则.pdf",
+      "logical_code": "GB/T",
+      "number": 1,
+      "year": 2020,
+      "part": 1,
+      "std_name": "标准化工作导则  第1部分：标准化文件的结构和起草规则",
+      "file_hash": "6fcdb739e41c6d6fc14e06c1308d28f875ba633310d7b7f6b9f92f8d0f12aa5c",
+      "status": "现行",
+      "scanned_at": "2026-12-18T23:04:45+08:00",
+      "last_checked": null,
+      "raw_number": "1",
+      "source_version": "initial",
+      "data_state": "fresh",
+      "last_accessed_at": null,
+      "file_status": "active",
+      "missing_at": null
+    },
+    {
+      "id": 2,
+      "file_path": "C:\\Temp\\PilotStd-win-gui-20261218\\标准库\\GB 国家标准\\GB 2894-2025 安全色和安全标志.pdf",
+      "logical_code": "GB",
+      "number": 2894,
+      "year": 2025,
+      "part": -1,
+      "std_name": "安全色和安全标志",
+      "file_hash": "a8d26f7ab5a764c1a4ad10b20131d93a963491c300d7b821e061a8c6fdafef7a",
+      "status": "现行",
+      "scanned_at": "2026-12-18T23:07:13+08:00",
+      "last_checked": null,
+      "raw_number": "2894",
+      "source_version": "initial",
+      "data_state": "fresh",
+      "last_accessed_at": null,
+      "file_status": "active",
+      "missing_at": null
+    }
+  ]
+}

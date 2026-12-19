@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-19",
+  "evidence_type": "非 GUI 点击：Qt offscreen handler 直接调用 + QMenu.exec 替身",
+  "gui_attempt": "CUA 能力边界：systemInput=false、keyboard=['window']；此前对工作表尝试 Shift+F10/前台右键均未弹出 QMenu；未记为通过或不存在。",
+  "test_command": "python -m pytest tests/gui/test_context_menu_code_verification_tmp.py -q",
+  "result": "3 passed in 7.79s",
+  "temporary_test": "tests/gui/test_context_menu_code_verification_tmp.py（临时验证文件，未提交；验证后移除）",
+  "verified": [
+    {
+      "handler": "pilotstd.ui.main_window.parts._file_tree_ops._on_file_tree_context_menu",
+      "items": ["导入工作区"],
+      "action": "选择导入工作区 → emit status → 调用 self._run_scan(所点存在的路径)",
+      "result": "通过（非 GUI 点击）"
+    },
+    {
+      "handler": "pilotstd.ui.main_window.parts._table_ops._on_work_table_context_menu",
+      "items": ["复制", "离线查看", "增加文件", "增加文件夹", "移除所选文件", "移除全部文件"],
+      "action": "菜单含 6 项；选择移除全部文件 → 表格清空、_parsed_results 清空",
+      "result": "通过（非 GUI 点击）"
+    },
+    {
+      "handler": "pilotstd.ui.main_window.parts._table_ops._on_header_context_menu",
+      "items": ["可切换工作表列（显隐，TOGGLEABLE_COLS）"],
+      "action": "菜单含各可切换列；选择第 1 个可切换列 → isColumnHidden(col) 变 true",
+      "result": "通过（非 GUI 点击）"
+    }
+  ],
+  "still_unverified": [
+    "托盘右键（显示/退出）— 等用户手动点一次；CUA 无系统托盘访问",
+    "待确认二次查询 — 本轮无待确认 CSV，未走完",
+    "设置页字段保存 — 本轮只逐页打开，未逐字段改值保存"
+  ]
+}

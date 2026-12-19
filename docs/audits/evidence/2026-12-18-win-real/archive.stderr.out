@@ -1,0 +1,32 @@
+2026-12-18 22:40:37 [I] log.CAPABI ������汾һ�£�20261207.1�����޶���
+2026-12-18 22:40:37 [I] log.PILOTS �����������ȶ�: action=kept image=20261207.1 user=20261207.1 user_valid=True
+2026-12-18 22:40:38 [I] log.DESKTO desktop actor installed: actor=���� privilege=standard_user source=windows_account
+2026-12-18 22:40:38 [I] log.CLI [CLI] �Ự��ʼ PID=7300 ����=--storage-root
+2026-12-18 22:40:38 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:40:38 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\config\.fernet_key
+2026-12-18 22:40:38 [I] ����     csres.com ��֧�� HTTPS����ѯ���ݿ��ܱ������м�������
+2026-12-18 22:40:38 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:40:38 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\config\.fernet_key
+2026-12-18 22:40:38 [D] log._BASE ���׷�������޶����� create_default_sites() ͳһ���ڣ��� config.json UI ���ǣ�
+2026-12-18 22:40:38 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:40:38 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\config\.fernet_key
+2026-12-18 22:40:38 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:40:38 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\config\.fernet_key
+2026-12-18 22:40:38 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'
+2026-12-18 22:40:38 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\Temp\PilotStd-win-real-20261218\���� ·��\app\config\.fernet_key
+2026-12-18 22:40:38 [D] log._CREDE �û� 1 ƾ֤�Ѵ��������ݿ⣬����Ǩ��
+2026-12-18 22:40:38 [D] ɨ��     ɨ��: pending -> GB 2894-2025 ��ȫɫ�Ͱ�ȫ��־.pdf
+2026-12-18 22:40:38 [D] log._RESUL [TRACE-A] ������Ϣ: ����=GB ���=2894 ���=2025 ���ֺ�=None ��׼����='��ȫɫ�Ͱ�ȫ��־' Դ����='��ȫɫ�Ͱ�ȫ��־' ���ǰ׺='' ��ź�׺='' ��չ��='' ԭʼ���='2894'
+2026-12-18 22:40:38 [D] ����     ����: GB 2894-2025 ��ȫɫ�Ͱ�ȫ��־.pdf -> GB GB 2894-2025 (exact)
+2026-12-18 22:40:38 [I] log._SCAN ɨ�����: 1/1 ʶ��ɹ�
+2026-12-18 22:40:38 [W] log.MANAGE ϵͳ֪ͨ�޹���Ա��Ͷ�ݣ�������: scan_complete
+2026-12-18 22:40:38 [I] log.CACHE_ ����Դ�汾����: file_index �� 2026-12-18T14:40:38.590566+00:00
+2026-12-18 22:40:38 [I] log.CACHE_ ����ʧЧ: source=file_index version=2026-12-18T14:40:38.590566+00:00 tables=['standard_info_cache']
+2026-12-18 22:40:38 [I] log.CLI ɨ�����: 1 ������ʼ�鵵...
+2026-12-18 22:40:38 [I] log.ORGANI �鵵����: 1/1 (100%) �Ѻ�ʱ 0s
+2026-12-18 22:40:38 [D] ����     �ƶ�: GB 2894-2025 ��ȫɫ�Ͱ�ȫ��־.pdf �� ����=GB ��=2894 ��=2025
+2026-12-18 22:40:38 [I] log.FILE_U �ƶ��ɹ�: \\?\C:\Temp\PilotStd-win-real-20261218\���� ·��\app\downloads\GB 2894-2025 ��ȫɫ�Ͱ�ȫ��־.pdf -> C:\Temp\PilotStd-win-real-20261218\��׼�ļ�\GB ���ұ�׼\GB 2894-2025 ��ȫɫ�Ͱ�ȫ��־.pdf
+2026-12-18 22:40:38 [I] log.PERSIS �������: 1 ���ƶ� (Word: 0), 0 Ŀ���Ѵ���(0Դ����), 0 ����ȥ������, 0 ʧ��
+2026-12-18 22:40:38 [W] log.MANAGE ϵͳ֪ͨ�޹���Ա��Ͷ�ݣ�������: standard_first_registered
+2026-12-18 22:40:38 [W] log.MANAGE ϵͳ֪ͨ�޹���Ա��Ͷ�ݣ�������: archive_complete
+2026-12-18 22:40:38 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 6372 and this is thread id 5440.

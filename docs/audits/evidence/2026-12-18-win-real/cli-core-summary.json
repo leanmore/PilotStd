@@ -1,0 +1,42 @@
+[
+  {
+    "name": "normalize",
+    "returncode": 0,
+    "stdout_len": 1163,
+    "stderr_len": 18454,
+    "stdout_head": "[\r\n  {\r\n    \"source\": \"C:\\\\Temp\\\\PilotStd-win-real-20261218\\\\��׼�ļ�\\\\GBT 1.1-2020.pdf\",\r\n    \"logical_code\": \"GB/T\",\r\n    \"number\": \"1\",\r\n    \"year\": 2020,\r\n    \"normalized\": \"GBT 1.1-2020.pdf\",\r\n    \"folder\": \"GB ���ұ�׼\"\r\n  },\r\n  {\r\n    \"source\": \"C:\\\\Temp\\\\PilotStd-win-real-20261218\\\\��׼�ļ�\\\\GBT 6",
+    "stderr_tail": "�: SHT 3010-2018.docx -> SH/T SH/T 3010-2018 (exact)\r\n2026-12-18 21:27:09 [D] log._RESUL [TRACE-A] ������Ϣ: ����=GB ���=19001 ���=2020 ���ֺ�=None ��׼����='' Դ����='' ���ǰ׺='' ��ź�׺='' ��չ��='' ԭʼ���='19001'\r\n2026-12-18 21:27:09 [D] ����     ����: GB 19001-2020.pdf -> GB GB 19001-2020 (exact)\r\n2026-12-18 21:27:09 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 14896 and this is thread id 2780.\r\n"
+  },
+  {
+    "name": "scan",
+    "returncode": 0,
+    "stdout_len": 808,
+    "stderr_len": 4004,
+    "stdout_head": "[\r\n  {\r\n    \"index\": 1,\r\n    \"code\": \"GB\",\r\n    \"number\": 19001,\r\n    \"year\": 2020,\r\n    \"part\": null,\r\n    \"name\": \"\",\r\n    \"full_number\": \"GB 19001-2020\"\r\n  },\r\n  {\r\n    \"index\": 2,\r\n    \"code\": \"GB/T\",\r\n    \"number\": 1,\r\n    \"year\": 2020,\r\n    \"part\": 1,\r\n    \"name\": \"\",\r\n    \"full_number\": \"GB/T",
+    "stderr_tail": "8 21:27:17 [W] log.MANAGE ϵͳ֪ͨ�޹���Ա��Ͷ�ݣ�������: scan_complete\r\n2026-12-18 21:27:17 [I] log.CACHE_ ����Դ�汾����: file_index �� 2026-12-18T13:27:17.701009+00:00\r\n2026-12-18 21:27:17 [I] log.CACHE_ ����ʧЧ: source=file_index version=2026-12-18T13:27:17.701009+00:00 tables=['standard_info_cache']\r\n2026-12-18 21:27:17 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 12500 and this is thread id 208.\r\n"
+  },
+  {
+    "name": "pending",
+    "returncode": 0,
+    "stdout_len": 2,
+    "stderr_len": 2043,
+    "stdout_head": "[]",
+    "stderr_tail": ":27:25 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'\r\n2026-12-18 21:27:25 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\\Temp\\PilotStd-win-real-20261218\\���� ·��\\app\\config\\.fernet_key\r\n2026-12-18 21:27:25 [D] log._CREDE �û� 1 ƾ֤�Ѵ��������ݿ⣬����Ǩ��\r\n2026-12-18 21:27:25 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 20640 and this is thread id 18268.\r\n"
+  },
+  {
+    "name": "task",
+    "returncode": 0,
+    "stdout_len": 14,
+    "stderr_len": 2043,
+    "stdout_head": "���������¼��\r\n",
+    "stderr_tail": ":27:34 [I] log.DPAPI win32crypt unavailable, fallback to ctypes: No module named 'win32crypt'\r\n2026-12-18 21:27:34 [I] log.CRYPTO �Ѽ��� DPAPI ������ Fernet Key: C:\\Temp\\PilotStd-win-real-20261218\\���� ·��\\app\\config\\.fernet_key\r\n2026-12-18 21:27:34 [D] log._CREDE �û� 1 ƾ֤�Ѵ��������ݿ⣬����Ǩ��\r\n2026-12-18 21:27:34 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 18384 and this is thread id 20736.\r\n"
+  },
+  {
+    "name": "move_dry_run",
+    "returncode": 0,
+    "stdout_len": 118,
+    "stderr_len": 2274,
+    "stdout_head": "[Ԥ��ģʽ] ���ƶ� 1 ���ļ�:\r\n\r\n  GBT 1.1-2020.pdf -> C:\\Temp\\PilotStd-win-real-20261218\\��׼�ļ�\\GB ���ұ�׼\\GBT 1.1-2020.pdf\r\n",
+    "stderr_tail": "26-12-18 21:27:42 [D] log._CREDE �û� 1 ƾ֤�Ѵ��������ݿ⣬����Ǩ��\r\n2026-12-18 21:27:42 [D] log._RESUL [TRACE-A] ������Ϣ: ����=GB/T ���=1 ���=2020 ���ֺ�=1 ��׼����='' Դ����='' ���ǰ׺='' ��ź�׺='' ��չ��='' ԭʼ���='1'\r\n2026-12-18 21:27:42 [D] ����     ����: GBT 1.1-2020.pdf -> GB/T GB/T 1.1-2020 (exact)\r\n2026-12-18 21:27:42 [I] ���ݿ�    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 8396 and this is thread id 13932.\r\n"
+  }
+]

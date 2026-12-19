@@ -1,0 +1,19 @@
+2026-12-19 10:08:25 [I] 解析     解析失败: path=会议纪要20261219.pdf type=.pdf error=no_match detail=9_matchers
+2026-12-19 10:08:25 [I] 解析     解析失败: path=普通说明文档.txt type=.txt error=no_match detail=9_matchers
+2026-12-19 10:08:25 [I] log._SCAN 扫描完成: 0/2 识别成功
+2026-12-19 10:08:25 [I] 界面     扫描完成: 0 个文件, 0 个识别成功, 0 个无法识别
+2026-12-19 10:11:58 [I] 界面     已暂停 — 点击「继续」恢复
+2026-12-19 10:12:08 [D] log.ROUTER 路由: GB 2894-2025 | 状态=现行 match=exact 采标=False replaces=False
+2026-12-19 10:12:08 [D] log.ROUTER 路由: GB/T 1.1-2020 | 状态=现行 match=exact 采标=True replaces=False
+2026-12-19 10:12:08 [D] log.ROUTER 路由: GB/T 67890-2019 | 状态= match= 采标=False replaces=False
+2026-12-19 10:12:08 [I] log._QUERY   进入下载队列: 0, 标记废止: 0, 待确认: 1  (1 条因采标无法下载)
+2026-12-19 10:12:09 [I] log._AUTO 自动运行完成: {'scan': 3, 'query_found': 2, 'download_success': 0, 'organize_moved': 2, 'organize_failed': 0, 'mirror_skipped': 0, 'fallback_mirrored': 0, 'fallback_skipped_dup': 0, 'fallback_quarantined': 0}
+2026-12-19 10:12:09 [I] 界面     自动运行完成
+2026-12-19 10:12:09 [I] log.AUTO [AutoWorker] elapsed=17.1s stages=['scan', 'query_found', 'download_success', 'organize_moved', 'organize_failed', 'mirror_skipped', 'fallback_mirrored', 'fallback_skipped_dup', 'fallback_quarantined']
+2026-12-19 10:12:54 [W] log.QT_LIF Worker AutoWorker 未在 5000ms 内退出，已保活等待其自然结束（不使用 terminate）
+2026-12-19 10:12:54 [I] 界面     操作已取消
+2026-12-19 10:13:03 [I] log.AUTO [AutoWorker] 收到停止请求，已在中止点退出
+2026-12-19 10:13:03 [I] log.AUTO [AutoWorker] elapsed=16.5s stages=none
+2026-12-19 10:13:31 [D] log.ROUTER 路由: GB/T 1.1-2020 | 状态=现行 match=exact 采标=True replaces=False
+2026-12-19 10:13:31 [D] log.ROUTER 路由: GB/T 67890-2019 | 状态= match= 采标=False replaces=False
+2026-12-19 10:13:31 [I] log._QUERY   进入下载队列: 0, 标记废止: 0, 待确认: 1  (1 条因采标无法下载)

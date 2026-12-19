@@ -1,0 +1,25 @@
+2026-12-18 22:38:59 [D] 解析     解析: GB 2894-2008.pdf -> GB GB 2894-2008 (exact)
+2026-12-18 22:38:59 [D] 解析     解析: GB 2894-2025.pdf -> GB GB 2894-2025 (exact)
+2026-12-18 22:38:59 [D] 国标     搜索: GB 2894-2008 @std_gov
+2026-12-18 22:39:02 [I] log._MINI_ 查询 [GB 2894-2008] [OK]std_gov(exact)
+2026-12-18 22:39:02 [I] log._MINI_ [CACHE] put exact match: GB 2894-2008 → std_gov
+2026-12-18 22:39:03 [D] 国标     搜索: GB 2894-2025 @std_gov
+2026-12-18 22:39:04 [I] log._MINI_ 查询 [GB 2894-2025] [OK]std_gov(exact)
+2026-12-18 22:39:04 [I] log._MINI_ [CACHE] put exact match: GB 2894-2025 → std_gov
+2026-12-18 22:39:04 [I] log._CSRES [CSRES] idx=0 code=GB num=GB 2894-2008 状态=未找到
+2026-12-18 22:39:05 [I] log._CSRES [CSRES] idx=1 code=GB num=GB 2894-2025 状态=找到
+2026-12-18 22:39:14 [D] 行标     hbba 无结果，去年份宽搜: GB 2894-2008 -> GB 2894
+2026-12-18 22:39:19 [D] log.ROUTER 路由: GB 2894-2008 | 状态=废止 match=exact 采标=False replaces=False
+2026-12-18 22:39:19 [D] log.ROUTER 路由: GB 2894-2025 | 状态=现行 match=exact 采标=False replaces=False
+2026-12-18 22:39:44 [D] 国标     搜索: GB 2894-2025 @std_gov
+2026-12-18 22:39:45 [I] log._CSRES [CSRES] idx=0 code=GB num=GB 2894-2025 状态=找到
+2026-12-18 22:39:47 [I] log._MINI_ 查询 [GB 2894-2025] [OK]std_gov(exact)
+2026-12-18 22:39:47 [I] log._MINI_ [CACHE] put exact match: GB 2894-2025 → std_gov
+2026-12-18 22:39:49 [D] 引擎     下载: GB 2894-2025 | 适配器=std_gov
+2026-12-18 22:39:54 [D] log.OPENST 下载开始: GB 2894-2025 hcno=26CD7C428F2BF6AE971F84D22D7B72BB
+2026-12-18 22:40:20 [I] log.OPENST viewGb 第1轮取到全文: GB 2894-2025 hcno=26CD7C428F2BF6AE971F84D22D7B72BB bytes=48295473
+2026-12-18 22:40:20 [I] 引擎     保存成功: C:\Temp\PilotStd-win-real-20261218\测试 路径\app\downloads\GB 2894-2025 安全色和安全标志.pdf
+2026-12-18 22:40:38 [D] 扫描     扫描: pending -> GB 2894-2025 安全色和安全标志.pdf
+2026-12-18 22:40:38 [D] 解析     解析: GB 2894-2025 安全色和安全标志.pdf -> GB GB 2894-2025 (exact)
+2026-12-18 22:40:38 [D] 整理     移动: GB 2894-2025 安全色和安全标志.pdf → 代号=GB 号=2894 年=2025
+2026-12-18 22:40:38 [I] log.FILE_U 移动成功: \\?\C:\Temp\PilotStd-win-real-20261218\测试 路径\app\downloads\GB 2894-2025 安全色和安全标志.pdf -> C:\Temp\PilotStd-win-real-20261218\标准文件\GB 国家标准\GB 2894-2025 安全色和安全标志.pdf

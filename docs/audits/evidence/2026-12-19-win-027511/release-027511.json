@@ -1,0 +1,32 @@
+{
+  "version": "0.275.11",
+  "release_url": "https://github.com/leanmore/PilotStd/releases/tag/v0.275.11",
+  "release_id": 488678869,
+  "published_at": "2026-12-19T01:39:01Z",
+  "target_commit": "a6fe29fd2e771a1a2fb8b56d02f772ca43f16bb4",
+  "tag_object_sha": "72f29226c060d2835c93468087e00119b5fdfa56",
+  "asset": {
+    "name": "PilotStd-v0.275.11-win64.zip",
+    "id": 903927151,
+    "size": 217250500,
+    "digest": "sha256:83ef9eb84866c9d894e471cf94183ceb772e85a2a1807db5da0134cb72ae9013",
+    "downloaded_sha256": "83ef9eb84866c9d894e471cf94183ceb772e85a2a1807db5da0134cb72ae9013"
+  },
+  "extracted_exe": {
+    "path_in_zip": "PilotStd.exe",
+    "size": 218028151,
+    "sha256": "29c161a2d66748326c351b80ead6c54e9d2c9c553a6baa115a8e2c4e48603d19",
+    "selfcheck_exit": 0,
+    "selfcheck_report": "selfcheck-0.275.11.json",
+    "selfcheck": {"version": "0.275.11", "ok": true, "frozen": true, "checks": 15, "builder_modules": 14}
+  },
+  "normal_release_flow": {
+    "fix_pr": 242,
+    "merge_commit": "a6fe29fd2e771a1a2fb8b56d02f772ca43f16bb4",
+    "pr_checks": "all success after rerun of flaky existing GUI coverage test",
+    "main_ci_conclusion": "success",
+    "version_job": "success (tagged v0.275.11)",
+    "exe_job": "success",
+    "docker_job": "success"
+  }
+}

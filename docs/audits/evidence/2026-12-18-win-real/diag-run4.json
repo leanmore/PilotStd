@@ -1,0 +1,344 @@
+{
+  "returncode": 0,
+  "seconds": 85.4,
+  "host_results": [
+    {
+      "t": 11587.53,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.21
+    },
+    {
+      "t": 11587.65,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.13
+    },
+    {
+      "t": 11589.72,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.07
+    },
+    {
+      "t": 11589.84,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.12
+    },
+    {
+      "t": 11591.91,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.06
+    },
+    {
+      "t": 11592.13,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.22
+    },
+    {
+      "t": 11594.49,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.37
+    },
+    {
+      "t": 11595.92,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.43
+    },
+    {
+      "t": 11598.07,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.15
+    },
+    {
+      "t": 11599.46,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.39
+    },
+    {
+      "t": 11601.62,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.15
+    },
+    {
+      "t": 11603.08,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.47
+    },
+    {
+      "t": 11605.18,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.1
+    },
+    {
+      "t": 11606.13,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.94
+    },
+    {
+      "t": 11608.2,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.08
+    },
+    {
+      "t": 11609.59,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.38
+    },
+    {
+      "t": 11611.65,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.06
+    },
+    {
+      "t": 11612.65,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.0
+    },
+    {
+      "t": 11614.73,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.07
+    },
+    {
+      "t": 11616.1,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.38
+    },
+    {
+      "t": 11618.59,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.49
+    },
+    {
+      "t": 11619.96,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.37
+    },
+    {
+      "t": 11622.11,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.14
+    },
+    {
+      "t": 11623.4,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.3
+    },
+    {
+      "t": 11625.57,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.16
+    },
+    {
+      "t": 11626.95,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.39
+    },
+    {
+      "t": 11629.13,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.18
+    },
+    {
+      "t": 11629.66,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.53
+    },
+    {
+      "t": 11631.72,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.06
+    },
+    {
+      "t": 11633.08,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.36
+    },
+    {
+      "t": 11635.16,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.08
+    },
+    {
+      "t": 11636.1,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.94
+    },
+    {
+      "t": 11638.18,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.08
+    },
+    {
+      "t": 11638.45,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.27
+    },
+    {
+      "t": 11640.63,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.17
+    },
+    {
+      "t": 11641.96,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.34
+    },
+    {
+      "t": 11644.04,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.07
+    },
+    {
+      "t": 11644.63,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.6
+    },
+    {
+      "t": 11646.71,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.08
+    },
+    {
+      "t": 11648.06,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.35
+    },
+    {
+      "t": 11650.13,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.06
+    },
+    {
+      "t": 11650.91,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.78
+    },
+    {
+      "t": 11652.99,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.08
+    },
+    {
+      "t": 11654.2,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.21
+    },
+    {
+      "t": 11656.26,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.06
+    },
+    {
+      "t": 11657.53,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.27
+    },
+    {
+      "t": 11659.59,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.06
+    },
+    {
+      "t": 11660.2,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.61
+    },
+    {
+      "t": 11662.27,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.07
+    },
+    {
+      "t": 11663.6,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.33
+    },
+    {
+      "t": 11665.66,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.06
+    },
+    {
+      "t": 11666.94,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.28
+    },
+    {
+      "t": 11669.18,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.24
+    },
+    {
+      "t": 11669.96,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 0.78
+    },
+    {
+      "t": 11672.03,
+      "host": "www.csres.com",
+      "status": 200,
+      "sec": 0.07
+    },
+    {
+      "t": 11673.33,
+      "host": "std.samr.gov.cn",
+      "status": 200,
+      "sec": 1.3
+    }
+  ],
+  "network_error_count": 14,
+  "stdout": "��׼��,��׼����,״̬,ƥ��״̬,��һ��,��Դվ��,�Ƿ�ɱ�\r\r\nGB/T 1.1-2020,,,,pending,csres,��\r\r\nGB 19001-2020,,,,pending,csres,��\r\r\n"
+}

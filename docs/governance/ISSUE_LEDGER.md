@@ -951,6 +951,101 @@ eason='file_missing' 的 232 行；
 - **回归/边界**：本地 170 passed（迁移/备份恢复/静态 schema 门禁）；未测真实容器 HTTP restore
   路由、跨多个 schema 更老备份矩阵、生产配置内容、Windows exe 原位替换（Win 真机维）。
 
+### Win 真机盘点（2026-12-18，第六维，待用户审阅）
+
+- **环境**：用户本机 Windows 11 专业版，临时 `C:\Temp\PilotStd-win-real-20261218\测试 路径\app`
+  （中文+空格）；`config/data/logs` 均在 exe 同目录，标准根为临时夹具；不接生产库/生产凭据。
+- **通过**：v0.275.9/v0.275.10 打包 `--selfcheck` 均 15/15；隔离首启创建临时目录、schema 92；
+  单实例锁（第二实例 exit 0、第一仍存活）；CLI normalize 5/5、scan 5 个夹具（跳过过期作废）、
+  move dry-run 1/1；v0.275.10 原位替换保留 config/data/fernet key，DB schema 92 / pending 2。
+- **查询/WR-01（定论：环境出站被拒，不是产品缺陷）**：全新临时根 3 次冷启动+立刻查询，
+  1 成功（19.9s）/2 失败（85.5/85.7s）；失败时打包 exe 先 ConnectTimeout 后 WinError 10013，
+  同时主机对同一 URL 56/56 HTTP 200；根因层为 Windows 对打包 exe 出站 socket 权限拒绝
+  （非站点/主机断网/查询逻辑）。**用户侧放行 exe 出站是用户动作**；
+  **小改进项 WR-01-I1（待排）**：把 WinError 10013 归类为原因码并提示
+  “出站被拦截，检查防火墙”。证据 `wr01-summary.json`、`cold-runs.json`、`diag-run4.json`。
+- **WR-02**：按用户裁定“观察（设计如此）”：`_organize.py:167` 仅在归档成功后核销 pending，
+  查询/重查不自动核销；`pending_lookup=2` 属预期，不列缺陷。
+- **下载/归档**：非采标 `GB 2894-2025`（现行 exact is_adopted=False）`download -f` 44.639s
+  成功 48,295,473 字节 PDF（验证码 ddddocr 通过）；`organize` 8.025s moved=1/failed=0，
+  `file_index=1`；`GB/T 1.1-2020` 采标跳过为设计。公告全链路未测。
+- **GUI（v0.275.11 主线通过；整体仍不写 GUI 通过）**：主题切换/保存/重启保持已验证；扫描 3/3、查询成功 2/
+  未收录1 通过；但 **GUI-01** 查询完成“进入下载”点击无动作（`on_download_cb` 未接线，
+  `_core_init_query.py:40-55`）；**GUI-02** 从文件导入下载完成弹窗显示 `{}` 占位符
+  （`_download.py:203-208`）；**GUI-03** 导入下载后归档仍作用于旧查询行，误归档 GB/T 1.1
+  占位文件、跳过 GB 2894 下载文件（重扫 downloads 后归档成功）；**GUI-04** 桌面 GUI 无收藏入口。
+  托盘最小化/激活恢复已验证，系统气泡无独立视觉证据。
+  - **语言/图标/设置其他页（2026-12-19 补点）**：图标 默认→灯塔，保存提示
+    “Settings saved and applied.”，标题栏图标即时变化，重启后仍为灯塔；语言切到 English
+    和中文繁體均成功应用，English 重启后菜单/工具栏/状态为英文；设置 8 页
+    （File Storage / Network / Interface / File Scanning / Compatibility / Notification /
+    OCR Settings / Worksheet Display Columns）逐页点击可打开，截图已存证。
+  - **新暴露（待处理汇总，未修复）**：**LANG-01** English 重启后主窗口标题仍为
+    “PilotStd — 标准文件管理工具”，需再次应用设置才变英文；**LANG-02** English 主表列头
+    截断/重叠（如 `SEQ ORK STATI ...`、`JBLISH DAIIMPL DATE`），工具栏聚合搜索在首次
+    切换后仍显示中文/英文界面溢出到 `>>`；**LANG-03** 中文繁體下 `Aggregate Search`、
+    `Online` 仍为英文；**SET-01（观察待确认）** 设置窗口本次打开位置在屏幕上方
+    （英文 y=-176、高 971），顶部内容被裁切，移到 y=0 后可完整点击。
+  - **2026-12-19 GUI-01 最小修 + v0.275.11 复验**：只改 `_core_init_query.py` 传入
+    `on_download_cb=lambda: core.download.on_download()`，新增 `tests/gui/test_query_download_wiring.py`；
+    PR #242 CI 全绿合并（`a6fe29fd`），主分支 CI 发布 v0.275.11（zip 217,250,500 字节、digest
+    `sha256:83ef9e…9013`；自检 15/15）。新 exe 实测 查询→进入下载→待下载→下载 1/1 成功 14.1s
+    （48,295,473 字节，hash d605…7746b9）→归档 2 moved/1 skipped；**GUI-01 关闭**。主线中
+    新暴露 **SCAN-01**（清空工作区后重扫仍按旧批次内容判重：只出新 1/1、同内容新目录 0/0）
+    与 **ARCH-01**（正常下载→归档把 PDF 归档为 `标准库\GB 国家标准\安全色和安全标志`，
+    无编号前缀、无 `.pdf`，file_index 同路径）；收藏入口 v0.275.11 仍 0 命中 ❌；托盘最小化/
+    激活恢复 v0.275.11 复验通过。GUI-02/03 未修未复测。
+  - **2026-12-19 全量 UI 走查（v0.275.11）**：22 菜单项、10 工具栏、8 设置页、主要对话框逐项
+    走查；通过：打开单文件/文件夹、TXT/CSV 导出、文件列表/目录树/诊断报告、查询/下载项目保存与
+    打开、规则新增/复制内置/导出、任务中心、聚合搜索（10 条/3 站点/2094ms）、清理空文件夹、
+    检查更新/诊断信息/关于、一键处理 17.1s（scan3/query_found2/organize_moved2）。新暴露
+    **UNREC-01**（断，扫描 2 个不可解析文件后 UI 报 0 文件/0 无法识别，未识别文件处理称无文件）；
+    **AUTO-01**（一键处理汇总称 GBT1.1 采标需自行处理，但同次 organize_moved=2 且库中已有文件）。
+    **NORM-01**（新，待定性：取消自动运行后点规范化进入查询流程，约12s后查询完成3条）。
+    CUA 无法唤出右键/托盘菜单是能力边界（systemInput=false）；文件树实际仅“导入工作区”1项、
+    工作表6项、表头列显隐已用非GUI代码 handler 直接验证（3 passed，见
+    `evidence/2026-12-19-win-full-ui/context-menu-code-verification.json`）；托盘右键等用户手点；
+    待确认查询无 CSV；设置页字段保存未做；均只登记未修。全量矩阵
+    `docs/audits/2026-12-19-win-ui-full-walkthrough.md`。
+  离线期间通知聚合续期日志放为 WR-03（预存观察）；`win32crypt` 警告回退成功为 WR-04。
+- **Pages/证据**：`docs/audits/2026-12-18-win-real.md` + `evidence/2026-12-18-win-real/` +
+  `evidence/2026-12-19-win-027511/` + `evidence/2026-12-19-win-full-ui/`；全量走查页
+  `docs/audits/2026-12-19-win-ui-full-walkthrough.md`；待处理汇总
+  `docs/audits/2026-12-19-win-pending-issues.md`；PR #241 待用户审阅，未合并；未写生产。
+
+### Win 端公告数据关系（2026-12-19 登记，先冻结，不改代码、不排期）
+
+- **来源/口径**：用户 2026-12-19 提供；本条目是台账登记，不是本机重新验证结论。
+  状态：**先登记台账，不改代码、不排期**。
+- **设计模型（两层）**：
+  - 采集 `A=announcement.enabled`（本地公告）：Win 自己抓公告 → 解析（HTML/附件）→
+    匹配 → 写本地库（`announcements` / `announcement_record` / `announcement_match` /
+    `fetch_checkpoint` / `fetch_failures`）。
+  - 使用 `B=query.use_announcement_match`（用 Web 端公告数据）：对 Win 是**实时 HTTP**
+    `GET /api/announce/lookup`；不缓存到本机（`_query_via_cache` 无 `cache.put`）。
+  - 两个是**功能开关**，可同时开；互斥只在“使用”层：一次查询整批只认一个源。
+- **四组合**：A关B关 → 无公告数据，走实时站点；A开B关 → 本机公告数据；A关B开 → Web 实时，
+  Web 不可达 = 没有公告数据；A开B开 → Web 优先，Web 不可达 → 本机（本机采集照常后台跑）。
+- **双开硬规则**：1）选源按整批定，不逐条混；2）Web 可达时 Web 未命中 → 走实时站点，
+  **不读本机**；3）Web 不可达 → 整批降级本机；4）查询中途 Web 断开 → 整批重试换源，
+  或本次报失败（待用户定）；5）Web 查询结果不落本地公告表；6）Web 模式下降级引擎不得读
+  本地公告缓存。
+- **现状与设计不符（4 处，待修）**：
+  1. A/B 被做成互斥：`_settings.py:394-415`、`_settings_io.py:328-336`、`_actions_ops.py:166`、
+     `_announce.py:117`。
+  2. 混用漏洞：Web 未命中 → 引擎 → `CacheRepository.get` 先查 `standard_info_cache`、
+     不命中回退 `announcement_match`（按标准号、不按来源）→ 会把本机公告数据读进来
+     （`_single.py:52-66` 的 `_step_cache_lookup`）。
+  3. 单端后台抓取不存在（只有手动按钮 `on_check_announcements`）。
+  4. `announcement.enabled` 现状只用于提示文案（`_announce.py:134`）和待确认对话框的本地库
+     查询（`pending_query_dialog.py:364`），不驱动采集；“启动时检测新公告”找不到执行点。
+- **未验证（待核）**：“启动时检测新公告”到底有没有执行点；`announcement.enabled` 在 Web 端
+  是否参与调度；matcher 的 `cache_rows` 是否写 `announcement_match`；A 开但从未抓过时，
+  引擎是否把空数据当命中。
+- **待用户定**：1）双开、Web 未命中 → 实时站点不碰本机（确认）；2）查询中途 Web 断开：
+  整批重试换本机 / 报失败；3）单端首次无数据：自动抓一次再查 / 提示先抓；4）后台抓取频率；
+  5）B 开但未配 Web：报错 / 允许（等于只用本机）。
+
 ### 归并映射
 
 | 真缺口 | 台账号 |

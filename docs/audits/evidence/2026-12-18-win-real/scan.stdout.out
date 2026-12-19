@@ -1,0 +1,47 @@
+[
+  {
+    "index": 1,
+    "code": "GB",
+    "number": 19001,
+    "year": 2020,
+    "part": null,
+    "name": "",
+    "full_number": "GB 19001-2020"
+  },
+  {
+    "index": 2,
+    "code": "GB/T",
+    "number": 1,
+    "year": 2020,
+    "part": 1,
+    "name": "",
+    "full_number": "GB/T 1.1-2020"
+  },
+  {
+    "index": 3,
+    "code": "GB/T",
+    "number": 67890,
+    "year": 2019,
+    "part": null,
+    "name": "",
+    "full_number": "GB/T 67890-2019"
+  },
+  {
+    "index": 4,
+    "code": "NB/T",
+    "number": 47013,
+    "year": 2021,
+    "part": null,
+    "name": "",
+    "full_number": "NB/T 47013-2021"
+  },
+  {
+    "index": 5,
+    "code": "SH/T",
+    "number": 3010,
+    "year": 2018,
+    "part": null,
+    "name": "",
+    "full_number": "SH/T 3010-2018"
+  }
+]

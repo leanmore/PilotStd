@@ -1,0 +1,86 @@
+[
+  {
+    "run": 1,
+    "root": "C:\\Temp\\PilotStd-win-cold-20261218\\run1\\测试 路径\\app",
+    "fresh_before": [
+      "PilotStd.exe"
+    ],
+    "returncode": 0,
+    "seconds": 85.514,
+    "exe_sha256": "d1b568a9a2d94a8d26dd6c02ff7067576c99bc2ab47f89219a27b6f612a42e27",
+    "db_counts": {
+      "schema": 92,
+      "pending_lookup": 2,
+      "standard_info_cache": 0
+    },
+    "network_error_lines": [
+      "2026-12-18 22:23:19 [D] ����     csres ConnectTimeout: http://www.csres.com/s.jsp?keyword=GB/T%201.1-2020 �� ������...",
+      "2026-12-18 22:23:19 [D] ����     std_gov ConnectTimeout: https://std.samr.gov.cn/search/stdPage �� ������...",
+      "2026-12-18 22:23:35 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB/T%201.1-2020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB/T%201.1-2020 (Caused by ConnectTimeoutError(<HTTPConnection(host='www.csres.com', port=80) at 0x1180eb4b860>, 'Connection to www.csres.com timed out. (connect timeout=15)'))",
+      "2026-12-18 22:23:35 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB%2FT+1.1-2020 (Caused by ConnectTimeoutError(<HTTPSConnection(host='std.samr.gov.cn', port=443) at 0x1180eb67ef0>, 'Connection to std.samr.gov.cn timed out. (connect timeout=15)'))",
+      "2026-12-18 22:23:36 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB/T%201.1%202020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB/T%201.1%202020 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:23:36 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB%2FT+1.1+2020 (Caused by NewConnectionError(\"HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:23:37 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB/T%201.1 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB/T%201.1 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:23:37 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB%2FT+1.1 (Caused by NewConnectionError(\"HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:23:38 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB%2019001-2020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB%2019001-2020 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:23:38 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB+19001-2020 (Caused by NewConnectionError(\"HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:23:39 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB%2019001%202020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB%2019001%202020 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:23:39 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB+19001+2020 (Caused by NewConnectionError(\"HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:23:40 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB%2019001 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB%2019001 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:23:40 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB+19001 (Caused by NewConnectionError(\"HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))"
+    ],
+    "query_result_lines": [],
+    "stdout": "��׼��,��׼����,״̬,ƥ��״̬,��һ��,��Դվ��,�Ƿ�ɱ�\r\r\nGB/T 1.1-2020,,,,pending,csres,��\r\r\nGB 19001-2020,,,,pending,csres,��\r\r\n"
+  },
+  {
+    "run": 2,
+    "root": "C:\\Temp\\PilotStd-win-cold-20261218\\run2\\测试 路径\\app",
+    "fresh_before": [
+      "PilotStd.exe"
+    ],
+    "returncode": 0,
+    "seconds": 19.855,
+    "exe_sha256": "d1b568a9a2d94a8d26dd6c02ff7067576c99bc2ab47f89219a27b6f612a42e27",
+    "db_counts": {
+      "schema": 92,
+      "pending_lookup": 1,
+      "standard_info_cache": 1
+    },
+    "network_error_lines": [],
+    "query_result_lines": [],
+    "stdout": "��׼��,��׼����,״̬,ƥ��״̬,��һ��,��Դվ��,�Ƿ�ɱ�\r\r\nGB/T 1.1-2020,��׼����������  ��1���֣���׼���ļ��Ľṹ����ݹ���,����,exact,download,std_gov,��\r\r\nGB 19001-2020,,,,pending,csres,��\r\r\n"
+  },
+  {
+    "run": 3,
+    "root": "C:\\Temp\\PilotStd-win-cold-20261218\\run3\\测试 路径\\app",
+    "fresh_before": [
+      "PilotStd.exe"
+    ],
+    "returncode": 0,
+    "seconds": 85.698,
+    "exe_sha256": "d1b568a9a2d94a8d26dd6c02ff7067576c99bc2ab47f89219a27b6f612a42e27",
+    "db_counts": {
+      "schema": 92,
+      "pending_lookup": 2,
+      "standard_info_cache": 0
+    },
+    "network_error_lines": [
+      "2026-12-18 22:25:05 [D] ����     csres ConnectTimeout: http://www.csres.com/s.jsp?keyword=GB/T%201.1-2020 �� ������...",
+      "2026-12-18 22:25:05 [D] ����     std_gov ConnectTimeout: https://std.samr.gov.cn/search/stdPage �� ������...",
+      "2026-12-18 22:25:21 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB/T%201.1-2020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB/T%201.1-2020 (Caused by ConnectTimeoutError(<HTTPConnection(host='www.csres.com', port=80) at 0x23e4e5c7590>, 'Connection to www.csres.com timed out. (connect timeout=15)'))",
+      "2026-12-18 22:25:21 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB%2FT+1.1-2020 (Caused by ConnectTimeoutError(<HTTPSConnection(host='std.samr.gov.cn', port=443) at 0x23e4e5e39b0>, 'Connection to std.samr.gov.cn timed out. (connect timeout=15)'))",
+      "2026-12-18 22:25:22 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB/T%201.1%202020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB/T%201.1%202020 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:25:22 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB%2FT+1.1+2020 (Caused by NewConnectionError(\"HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:25:23 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB/T%201.1 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB/T%201.1 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:25:23 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB%2FT+1.1 (Caused by NewConnectionError(\"HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:25:24 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB%2019001-2020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB%2019001-2020 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:25:24 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB+19001-2020 (Caused by NewConnectionError(\"HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:25:25 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB%2019001%202020 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB%2019001%202020 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:25:25 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB+19001+2020 (Caused by NewConnectionError(\"HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:25:26 [W] ����     csres �����쳣(������): http://www.csres.com/s.jsp?keyword=GB%2019001 �� HTTPConnectionPool(host='www.csres.com', port=80): Max retries exceeded with url: /s.jsp?keyword=GB%2019001 (Caused by NewConnectionError(\"HTTPConnection(host='www.csres.com', port=80): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))",
+      "2026-12-18 22:25:26 [W] ����     std_gov �����쳣(������): https://std.samr.gov.cn/search/stdPage �� HTTPSConnectionPool(host='std.samr.gov.cn', port=443): Max retries exceeded with url: /search/stdPage?q=GB+19001 (Caused by NewConnectionError(\"HTTPSConnection(host='std.samr.gov.cn', port=443): Failed to establish a new connection: [WinError 10013] ��һ�ַ���Ȩ�޲������ķ�ʽ����һ�������׽��ֵĳ��ԡ�\"))"
+    ],
+    "query_result_lines": [],
+    "stdout": "��׼��,��׼����,״̬,ƥ��״̬,��һ��,��Դվ��,�Ƿ�ɱ�\r\r\nGB/T 1.1-2020,,,,pending,csres,��\r\r\nGB 19001-2020,,,,pending,csres,��\r\r\n"
+  }
+]

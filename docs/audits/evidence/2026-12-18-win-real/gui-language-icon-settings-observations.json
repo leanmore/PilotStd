@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-19",
+  "build": "v0.275.10",
+  "root": "C:\\Temp\\PilotStd-win-real-20261218\\测试 路径\\app",
+  "settings_pages_clicked": [
+    "File Storage",
+    "Network",
+    "Interface",
+    "File Scanning",
+    "Compatibility",
+    "Notification",
+    "OCR Settings",
+    "Worksheet Display Columns"
+  ],
+  "language": {
+    "zh_CN": "initial",
+    "en": "selected via Interface Language combo, applied; immediate English labels; after restart menus/toolbars/status English but window title Chinese until settings applied again; table headers truncated/overlapped",
+    "zh_TW": "applied; title/menu/toolbar Traditional; Aggregate Search and Online remained English",
+    "findings": ["LANG-01", "LANG-02", "LANG-03"]
+  },
+  "icon": {
+    "default": "Default",
+    "selected": "Lighthouse",
+    "confirmation": "Settings saved and applied.",
+    "persisted_after_restart": true,
+    "config_value": "lighthouse_folder"
+  },
+  "settings_dialog_observation": {
+    "id": "SET-01",
+    "english_bounds": {"x": 180, "y": -176, "width": 905, "height": 971},
+    "note": "top clipped; moved to y=0 via UIA Transform.Move and all pages became fully visible",
+    "pending_confirmation": true
+  },
+  "screenshots": [
+    "gui-language-english-live.png",
+    "gui-language-english-restart-icon-lighthouse.png",
+    "gui-language-traditional.png",
+    "gui-icon-lighthouse-applied.png",
+    "gui-settings-interface.png",
+    "gui-settings-file-storage.png",
+    "gui-settings-network.png",
+    "gui-settings-file-scanning.png",
+    "gui-settings-compatibility.png",
+    "gui-settings-notification.png",
+    "gui-settings-ocr.png",
+    "gui-settings-worksheet.png",
+    "gui-settings-pages-contact.png"
+  ]
+}
