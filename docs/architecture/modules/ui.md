@@ -874,3 +874,13 @@ UI 侧不再出现该 URL 字面量。
   `useTaskRun.ts` **88.88%**；`scripts/gui_coverage_baseline.json` 同 PR 收紧并纳入新文件。
 - 覆盖率评估：G-054 单文件棘轮与 G-034 后端阈值均为阻断门禁；diff coverage 无工具/无历史数据，
   不设无依据阈值（台账 P2-08 记录）。
+
+## GUI-01 查询“进入下载”回调接线（0.275.11）
+
+- `core/_core_init_query.py` 构造 `QueryUIHandler` 时传入
+  `on_download_cb=lambda: core.download.on_download()`，复用工具栏已有下载入口；
+  “进入下载”点击不再因回调为 `None` 静默无动作。
+- 回归：`tests/gui/test_query_download_wiring.py`（按钮 enabled → 点击调用下载入口）+
+  既有 `tests/gui/test_query_four_kinds_ui.py` / `tests/gui/test_e2e_query_summary.py` /
+  `tests/test_ui_core.py` 通过。GUI-02（完成弹窗占位符）与 GUI-03（导入下载后的归档状态）
+  不在本修复范围，仍待汇总处理。

@@ -50,5 +50,6 @@ def init_query_subsystem(core) -> None:
         suppress_dialogs=core._suppress_dialogs,
         project_mark_dirty=core._project_mark_dirty,
         network_state=getattr(core, "_network_state", None),
+        on_download_cb=lambda: core.download.on_download(),
         open_aggregate_cb=core._open_aggregate_cb,
     )

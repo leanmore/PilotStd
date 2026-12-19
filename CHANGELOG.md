@@ -1,4 +1,9 @@
 # CHANGELOG
+## v0.275.11 (2026-12-19)
+
+### Fixed
+- Win GUI 查询完成弹窗“进入下载”未接线、点击无动作：现调用现有 `DownloadUIHandler.on_download()` 下载入口，并补 GUI 回归测试
+
 ## v0.275.10 (2026-12-18)
 
 ### Changed
