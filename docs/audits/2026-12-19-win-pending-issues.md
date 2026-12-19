@@ -1,23 +1,26 @@
 # Win 真机维度 — 待处理问题汇总（2026-12-19）
 
-> 范围：Win 真机核心子集 + GUI 主线补点（v0.275.10 临时根）。
-> **状态：只登记，未修复、未排期；先等用户审阅/定优先级。**
-> Win 维度结论：GUI 核心链路未点通，**不写 GUI 通过**；PR #241 仍 open、未合并；
-> v0.275.10 仍不急部署。详细审计见 `docs/audits/2026-12-18-win-real.md`。
+> 范围：Win 真机核心子集 + GUI 主线（v0.275.10 补点 + v0.275.11 复验）。
+> **状态：本轮仅按用户授权修 GUI-01 并发布 v0.275.11；其余待处理项只登记、未修、未排期。**
+> Win 维度结论：v0.275.11 上 `查询→进入下载→下载→归档` 主线复验通过（GUI-01 关闭），
+> 但收藏无入口 ❌、GUI-02/03/04 等仍未收口，**整体不写 GUI 通过**；PR #241 仍 open、未合并；
+> v0.275.11 已 Release，未部署生产。详细审计见 `docs/audits/2026-12-18-win-real.md`。
 
 ## A. 新发现/待处理
 
 | 编号 | 类别 | 事实摘要 | 证据/位置 |
 |---|---|---|---|
-| **GUI-01** | 需修，核心链路阻断 | 查询完成弹窗“进入下载”enabled，点击仅关闭弹窗；无下载、无表格切换。`QueryUIHandler.on_download_cb` 默认 None，`init_query_subsystem` 未传该回调；`_query_summary.py:343-347` 静默跳过。 | `_query.py:63`、`_core_init_query.py:40-55`、`gui-query-enter-download-noop.png` |
+| **GUI-01** | ✅ 已修并复验（关闭） | PR #242 最小修：`_core_init_query.py` 传入 `on_download_cb=lambda: core.download.on_download()`；新增 GUI 回归测试。v0.275.11 实测 `进入下载` → 表切 `待下载` → 14.1s 下载 1/1 成功 → 归档 2 moved/1 skipped。 | `gui-027511-query-download-ready.png`、`gui-027511-enter-download-clicked.png`、`gui-027511-download-complete-dialog.png`；审计页 §3.6 |
 | **GUI-02** | 需修，文案 | “从文件导入下载”完成弹窗显示 `下载总数: {} 个: 1` / `下载成功: {} 个: 1` / `下载失败: {} 个: 0` 未格式化占位符。 | `_download.py:203-208`、`gui-download-complete-placeholders.png` |
 | **GUI-03** | 需修，状态衔接 | 导入下载 GB 2894 后点归档：显示“已归档 1，跳过 2”，却归档旧查询行的 GBT 1.1 占位文件，跳过 GB 2894 下载文件；下载件留在 `app/downloads`。重扫 downloads 再归档才成功（1 moved/0 skipped，file_index=2）。 | `_download.py:164-208`、`gui-archive-wrong-old-rows.png`、`gui-flow-state-after-old-archive.json` |
-| **GUI-04** | 能力缺口待确认 | Windows 桌面 GUI 未找到收藏入口；`pilotstd/ui` 搜索 `favorite` 0 命中，无法点验收藏。 | `git grep -i favorite -- pilotstd/ui`（0）；审计页 GUI-04 |
+| **GUI-04** | 能力缺口待确认 | Windows 桌面 GUI 未找到收藏入口；v0.275.11 工具菜单仍无收藏项，`pilotstd/ui` 搜索 `favorite` 0 命中，无法点验收藏。 | `git grep -i favorite -- pilotstd/ui`（0）、`gui-027511-tools-menu.png`；审计页 GUI-04 |
 | **WR-01-I1** | 小改进项（待排） | WR-01 已定论为环境出站被拒（WinError 10013），**不是产品缺陷**；用户侧放行 exe 出站是用户动作。建议将来把 WinError 10013 归类为原因码并提示“出站被拦截，检查防火墙”。 | `wr01-summary.json`、`cold-runs.json`、`diag-run4.json`；审计页 WR-01 |
 | **LANG-01** | 需修，文案/状态 | English 设置保存并即时生效；重启后菜单/工具栏/状态英文，但主窗口标题仍为 Chinese “PilotStd — 标准文件管理工具”，需再次应用设置才英文。即时切换时“聚合搜索”/“在线”也仍中文。 | `gui-language-english-live.png`、`gui-language-english-restart-icon-lighthouse.png`；审计页 LANG-01 |
 | **LANG-02** | 需修，布局 | English 主表列头截断/重叠（`SEQ ORK STATI STD NUMBER`、`JBLISH DAIIMPL DATE` 等）；工具栏英文较长时聚合搜索进入 `>>` 溢出。 | `gui-language-english-live.png`、同上；审计页 LANG-02 |
 | **LANG-03** | 需修，翻译缺口 | 中文繁體界面下 `Aggregate Search` 与 `Online` 仍为英文。 | `gui-language-traditional.png`；审计页 LANG-03 |
 | **SET-01** | 观察，待确认 | English 设置窗口本次打开 bounds y=-176、高 971（屏幕 1080），顶部内容被裁切；用 UIA `Transform.Move` 移 y=0 后 8 页完整可见并可点击。是否产品布局问题待确认。 | `gui-language-icon-settings-observations.json`；审计页 SET-01 |
+| **SCAN-01** | 需修，新暴露 | v0.275.11 清空工作区后重扫，旧批次内容仍命中 `内容重复(本批次)`：同目录只识别新增 1 个，同内容新目录 0/0；换内容不同的新副本才恢复 3/3。 | `gui-027511-scan-duplicate-excerpt.out`、`gui-027511-rescan-duplicate-one.png`、`gui-027511-rescan-duplicate-zero.png`；审计页 SCAN-01 |
+| **ARCH-01** | 需修，新暴露 | v0.275.11 正常 查询→下载→归档：下载件正确（48,295,473 字节 PDF、hash d605…7746b9），但归档为 `标准库\GB 国家标准\安全色和安全标志`——无标准号前缀、无 `.pdf`；file_index 同为此无扩展名路径。 | `gui-027511-core-state.json`、`gui-027511-archive-complete-dialog.png`、`gui-027511-flow-excerpt.out`；审计页 ARCH-01 |
 
 ## B. Win 端公告数据关系（2026-12-19 冻结登记）
 
@@ -54,11 +57,12 @@
 - **WR-02**：pending 只在归档成功后核销（`_organize.py:167`），查询/重查不自动核销，按设计如此。
 - **WR-03**：离线通知聚合续期 debug 日志为预存观察，本轮只留证。
 - **WR-04**：`win32crypt` 可选依赖缺失，DPAPI 回退成功，不是新失败。
-- **GUI 已验证但核心未通**：扫描 3/3、查询成功 2/未收录 1；主题切换/重启保持；图标 默认→灯塔
-  即时且重启保持；设置 8 页可打开；托盘最小化/激活恢复已验证。托盘右键菜单、OS 通知视觉、
-  公告全链路仍未验证。
+- **GUI 已验证**：v0.275.11 主线 查询→进入下载→下载→归档 已通过；v0.275.10 已点扫描 3/3、
+  查询成功 2/未收录 1、主题切换/重启保持、图标默认→灯塔即时且重启保持、设置 8 页打开；
+  v0.275.11 复验托盘最小化/激活恢复。托盘右键菜单、OS 通知视觉、公告全链路仍未验证。
 
 ## D. 当前处置
 
-- 新暴露问题只登记，不修复；公告关系先冻结、不改代码、不排期；
+- 本轮仅按用户授权修 GUI-01；PR #242 已合并并发布 v0.275.11；
+- 其余新暴露问题只登记，不修复；公告关系先冻结、不改代码、不排期；
 - 待用户审核 PR #241 并决定上述各项优先级/公告 5 个待定项后再逐项分析、处理。

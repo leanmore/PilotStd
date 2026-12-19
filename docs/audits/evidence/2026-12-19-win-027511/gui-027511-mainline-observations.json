@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-19",
+  "exe_version": "0.275.11",
+  "exe_path": "C:\\Temp\\PilotStd-win-real-20261218\\测试 路径\\app\\PilotStd.exe",
+  "exe_sha256": "29c161a2d66748326c351b80ead6c54e9d2c9c553a6baa115a8e2c4e48603d19",
+  "fixture_root": "C:\\Temp\\PilotStd-win-gui-20261219",
+  "steps": [
+    {
+      "name": "scan",
+      "result": "3 个文件，3 个识别成功，0 个无法识别（最终内容唯一的待扫描C）",
+      "screenshot": "gui-027511-scan-3.png"
+    },
+    {
+      "name": "query_with_placeholder",
+      "result": "成功 2 · 未收录 1 · 未识别 0 · 站点失败 0；已就绪（直接归档）2 条；待确认 1 条；无下载桶",
+      "screenshot": "gui-027511-query-with-placeholder.png"
+    },
+    {
+      "name": "query_after_placeholder_removed",
+      "result": "成功 2 · 未收录 1 · 未识别 0 · 站点失败 0；已就绪（直接归档）1 条；待确认 1 条；可下载（GB标准）1 条 GB 2894-2025.pdf；进入下载 enabled",
+      "screenshot": "gui-027511-query-download-ready.png"
+    },
+    {
+      "name": "enter_download_clicked",
+      "result": "按钮点击后弹窗关闭，主表切为 1 行 待下载 GB 2894-2025，状态栏下载中；证明 GUI-01 修复生效",
+      "screenshot": "gui-027511-enter-download-clicked.png",
+      "log": "09:43:20 下载中...；09:43:20 _add_table_row 待下载 GB 2894-2025"
+    },
+    {
+      "name": "download_complete",
+      "result": "下载完成 1/1 成功，耗时 14.1s；下载完成弹窗文本正常：下载总数 1 个 / 下载成功 1 个 / 下载失败 0 个",
+      "screenshot": "gui-027511-download-complete-dialog.png",
+      "main_screenshot": "gui-027511-downloaded-row.png",
+      "file": "app/downloads/GB 2894-2025 安全色和安全标志.pdf",
+      "bytes": 48295473,
+      "sha256": "d6050c6c0c142653f5d89caa8b54c98ddd2ba617b921e7de8a7675c65a7746b9",
+      "magic": "%PDF-1.6"
+    },
+    {
+      "name": "archive_clicked",
+      "result": "保存完成对话框：已归档 2 个文件，跳过 1 个（跳过 GBT 67890-2019.pdf）",
+      "screenshot": "gui-027511-archive-complete-dialog.png",
+      "main_screenshot": "gui-027511-after-archive.png"
+    },
+    {
+      "name": "about_version",
+      "result": "关于对话框显示 版本 0.275.11",
+      "screenshot": "gui-027511-about.png"
+    },
+    {
+      "name": "tools_menu_no_favorite",
+      "result": "工具菜单：查询规则、任务管理、聚合搜索、清理空文件夹、未识别文件处理、导出诊断报告、待确认查询；无收藏入口。代码 git grep -i favorite -- pilotstd/ui 为 0 命中；GUI-04 仍为 ❌",
+      "screenshot": "gui-027511-tools-menu.png"
+    },
+    {
+      "name": "tray",
+      "result": "最小化后 window isOnScreen=false（-31992,-32000）、进程存活；再次激活后恢复 isOnScreen=true；v0.275.11 复验通过",
+      "screenshot": "gui-027511-tray-restored.png"
+    }
+  ],
+  "core_state_after_archive": {
+    "file_index_count": 2,
+    "library": [
+      {"path": "GB 国家标准\\GBT 1.1-2020 标准化工作导则  第1部分：标准化文件的结构和起草规则.pdf", "size": 18, "sha256": "a300439b938c9dbe21ccd7f9991ac8138e35a9e681a9610cdd7c5c4a2ee6968d"},
+      {"path": "GB 国家标准\\安全色和安全标志", "size": 48295473, "sha256": "d6050c6c0c142653f5d89caa8b54c98ddd2ba617b921e7de8a7675c65a7746b9", "magic": "%PDF-1.6"}
+    ],
+    "downloads": [],
+    "evidence_file": "gui-027511-core-state.json"
+  },
+  "new_findings": [
+    {
+      "id": "SCAN-01",
+      "summary": "清空工作区后重新扫描，扫描器仍把之前批次已见内容视为“内容重复(本批次)”：同目录加入第 3 个文件再清空重扫只识别新增 1 个；新的同内容目录重扫 0/0；换成内容不同的副本才恢复 3/3。",
+      "steps": "先扫待扫描(2)：2/2；加入 GB 2894 placeholder；导入同目录选「是」清空重扫：1/1，仅 GB 2894；导入同内容新目录待扫描B：0/0（日志三条内容重复本批次）；导入内容不同的待扫描C：3/3。",
+      "screenshots": ["gui-027511-rescan-duplicate-one.png", "gui-027511-rescan-duplicate-zero.png"]
+    },
+    {
+      "id": "ARCH-01",
+      "summary": "正常 查询→进入下载→下载→归档 路径把下载件归档为 标准库\\GB 国家标准\\安全色和安全标志（无标准号前缀、无 .pdf 扩展名）；file_index.file_path 同为此无扩展名路径。PDF 内容正确（hash d605…）。旧路径/文件导入后重扫归档曾得到带编号+扩展名的名字。",
+      "screenshot": "gui-027511-archive-complete-dialog.png",
+      "log": "09:43:46 FILE_U 移动成功: ...downloads\\GB 2894-2025 安全色和安全标志.pdf -> ...标准库\\GB 国家标准\\安全色和安全标志"
+    }
+  ],
+  "unchanged_findings": [
+    "GUI-02（从文件导入下载弹窗 {}）与 GUI-03（导入下载后归档旧查询行）本轮未修改、未复测；等汇总排期。",
+    "GUI-04（桌面收藏入口）在本轮 v0.275.11 仍无入口。"
+  ]
+}

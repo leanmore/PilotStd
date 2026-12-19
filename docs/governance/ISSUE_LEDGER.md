@@ -969,7 +969,7 @@ eason='file_missing' 的 232 行；
 - **下载/归档**：非采标 `GB 2894-2025`（现行 exact is_adopted=False）`download -f` 44.639s
   成功 48,295,473 字节 PDF（验证码 ddddocr 通过）；`organize` 8.025s moved=1/failed=0，
   `file_index=1`；`GB/T 1.1-2020` 采标跳过为设计。公告全链路未测。
-- **GUI（未点通，不写 GUI 通过）**：主题切换/保存/重启保持已验证；扫描 3/3、查询成功 2/
+- **GUI（v0.275.11 主线通过；整体仍不写 GUI 通过）**：主题切换/保存/重启保持已验证；扫描 3/3、查询成功 2/
   未收录1 通过；但 **GUI-01** 查询完成“进入下载”点击无动作（`on_download_cb` 未接线，
   `_core_init_query.py:40-55`）；**GUI-02** 从文件导入下载完成弹窗显示 `{}` 占位符
   （`_download.py:203-208`）；**GUI-03** 导入下载后归档仍作用于旧查询行，误归档 GB/T 1.1
@@ -986,9 +986,19 @@ eason='file_missing' 的 232 行；
     切换后仍显示中文/英文界面溢出到 `>>`；**LANG-03** 中文繁體下 `Aggregate Search`、
     `Online` 仍为英文；**SET-01（观察待确认）** 设置窗口本次打开位置在屏幕上方
     （英文 y=-176、高 971），顶部内容被裁切，移到 y=0 后可完整点击。
+  - **2026-12-19 GUI-01 最小修 + v0.275.11 复验**：只改 `_core_init_query.py` 传入
+    `on_download_cb=lambda: core.download.on_download()`，新增 `tests/gui/test_query_download_wiring.py`；
+    PR #242 CI 全绿合并（`a6fe29fd`），主分支 CI 发布 v0.275.11（zip 217,250,500 字节、digest
+    `sha256:83ef9e…9013`；自检 15/15）。新 exe 实测 查询→进入下载→待下载→下载 1/1 成功 14.1s
+    （48,295,473 字节，hash d605…7746b9）→归档 2 moved/1 skipped；**GUI-01 关闭**。主线中
+    新暴露 **SCAN-01**（清空工作区后重扫仍按旧批次内容判重：只出新 1/1、同内容新目录 0/0）
+    与 **ARCH-01**（正常下载→归档把 PDF 归档为 `标准库\GB 国家标准\安全色和安全标志`，
+    无编号前缀、无 `.pdf`，file_index 同路径）；收藏入口 v0.275.11 仍 0 命中 ❌；托盘最小化/
+    激活恢复 v0.275.11 复验通过。GUI-02/03 未修未复测。
   离线期间通知聚合续期日志放为 WR-03（预存观察）；`win32crypt` 警告回退成功为 WR-04。
-- **Pages/证据**：`docs/audits/2026-12-18-win-real.md` + `evidence/2026-12-18-win-real/`；
-  待处理汇总 `docs/audits/2026-12-19-win-pending-issues.md`；PR 待用户审阅，未合并；未写生产。
+- **Pages/证据**：`docs/audits/2026-12-18-win-real.md` + `evidence/2026-12-18-win-real/` +
+  `evidence/2026-12-19-win-027511/`；待处理汇总
+  `docs/audits/2026-12-19-win-pending-issues.md`；PR #241 待用户审阅，未合并；未写生产。
 
 ### Win 端公告数据关系（2026-12-19 登记，先冻结，不改代码、不排期）
 
