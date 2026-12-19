@@ -1,19 +1,24 @@
 # Win 真机维度 — 待处理问题汇总（2026-12-19）
 
 > 范围：Win 真机核心子集 + GUI 主线（v0.275.10 补点 + v0.275.11 复验）+ v0.275.12 ARCH-01 真机闭环
-> + **v0.275.13 阶段 B 修复与阶段 C 真机验收**。
-> **状态（2026-12-19 最新）：v0.275.13 已由 PR #245/#246/#247 合并并发布；阶段 C 25 个叶子项
-> 24 ✅ / 1 ❌，B1d（SET-01 主窗口 restore clamp）仍越界，本批不关闭。**
-> 详细审计见 `docs/audits/2026-12-19-win-stagec-v027513.md`；历史审计见
-> `docs/audits/2026-12-18-win-real.md`。未部署生产。
+> + **v0.275.13 阶段 B 修复与阶段 C 真机验收 → v0.275.15 B1d 收口**。
+> **状态（2026-12-19 最新）：v0.275.13 阶段 C 初次 24/25，B1d 最小修经 v0.275.14（DWM 隐藏边残差
+> 1–2px）→ v0.275.15 加安全余量，真机 B1d ✅、B1a/b/c 设置弹窗与启动冒烟 ✅ → 阶段 C 本批关闭
+> （25/25）。** 详细审计见 `docs/audits/2026-12-19-win-stagec-v027513.md` 与收口页
+> `docs/audits/2026-12-19-win-stagec-b1d-close.md`；历史审计见 `docs/audits/2026-12-18-win-real.md`。
+> 未部署生产。
 > 全量 UI 走查矩阵见 `docs/audits/2026-12-19-win-ui-full-walkthrough.md`。
 
-## 0. v0.275.13 阶段 B/C 收口（2026-12-19 最新，优先于下文历史记录）
+## 0. v0.275.13→v0.275.15 阶段 B/C 收口（2026-12-19 最新，优先于下文历史记录）
 
 - **版本**：v0.275.13 Release 已公开可见；asset `PilotStd-v0.275.13-win64.zip` 217,258,474 字节，
   digest `sha256:43f384bf9a2b87cdd2a8114d8df99dab2612205e69fea20fa3285b6e3bc91ee2`；zip 解压 exe
   SHA-256 `b407dd96…53db2`。隔离根 `C:\Temp\PilotStd-win-stageC-20261219`（解压后仅 exe，首启才生成
   config/data/logs/标准库）；`--selfcheck` exit 0、15/15、`frozen=true`；默认 zh_CN 起步。
+  B1d 后续：v0.275.14（PR #249，asset 217,263,168 字节 digest `sha256:c0c82844…5473`）真机仍有
+  DWM 隐藏边 1–2px 残差，**未关闭**；最终 **v0.275.15**（PR #250，Release id489008337，asset
+  `PilotStd-v0.275.15-win64.zip` 217,263,446 字节 digest `sha256:b4e69b6c…37b3`；exe 218,040,922
+  字节 SHA-256 `b68f0584…d9aac`）`--selfcheck` exit0/15/15/frozen=true。
 - **阶段 C 实测关闭项（24/25 叶子项）**：UNREC-01（A1a/b/c）、SCAN-01（A2a/b/c）、GUI-02
   （A3 真机无 `{}`，en/zh_TW 回归单测）、GUI-03（A4a 新下载行替换旧查询行且只归档新件正确
   file_index；A4b 全失败旧行也清空且归档禁用）、AUTO-01（A5a 采标已归档不再列需人工，未查到
@@ -24,21 +29,24 @@
   均 outbound_blocked/不可重试/中文防火墙提示；401/403/timeout 旧分类保持；主机未复现按等效）、
   NORM-01（C2 diff 仅注释、AST 相等；缺名称提示→是→QueryWorker 真跑且流程继续）。
   **ARCH-01/GUI-01 已关闭不受影响；GUI-04 能力边界冻结不重开；右键/托盘人工验证与托盘气泡未验证不重复。**
-- **仍开（唯一阶段 C ❌）— SET-01 / B1d 主窗口 restore clamp**：SettingsDialog 本身通过
-  （B1a/b：English/zh_CN/zh_TW 外框 x245 y100 752×564，8 页可点、滚动、OK/Cancel 可见；
-  B1c 用等价单测模拟小可用区）。但 B1d 真机注入
-  `appearance.window_geometry={x:3000,y:-500,width:1300,height:900}` 后重启，CUA 实际外框
-  `x294,y-38,width1627,height1059`：y=-38、right1921>1920、bottom1021>1020（最大工作区
-  1920×1020），顶部被裁。初步定位：restore clamp 用 `window.setGeometry()`（client rect）
-  未计 Windows 外框标题栏/边框；既有单测只断言 `geometry()`。阶段 C 未改码，**SET-01 不关闭，
-  v0.275.13 验收批次不关闭**。证据：`docs/audits/evidence/2026-12-19-win-stagec-027513/`
-  的 `acceptance-result.json`、`B1d-restore-clamp-result.json`、`B1d-restore-clamp-FAILED-frame-offscreen.png`。
-- **附观察（不改变清单判定，待定性）**：English 1252 宽工具条较长文案把 Aggregate Search/Pause/
-  Cancel 放入 `>>` 溢出（最大化 1920 宽后三按钮英文可见，无语言残留）；导入下载/自动重试
-  后状态栏短暂停留“下载中...”；C2 点“是”后查询与规范化预览并发完成属当前行为。
-- **下一步**：等用户决定是否就 B1d 开最小修复（含外层 frame bounds 回归）并按版本流程重发，
-  再做 C 收尾；在此之前不改验收口径、不关 SET-01、不写“全通过”。历史待处理条目（v0.275.12
-  及之前）见下文；其中已由 v0.275.13 关闭者以上述为准。
+- **B1d / SET-01 主窗口 restore clamp — ✅ 已修并真机关闭（v0.275.15）**：初次失败为
+  clamp 只约束 client geometry 未计外框；PR #249 增加 `clamp_window_geometry_to_frame` + show 后
+  0ms QTimer 重新按 `frameGeometry` 边距 clamp、外框超可用区时降 min。v0.275.14 真机注入
+  `{x:3000,y:-500,width:1300,height:900}` 后 CUA `x294,y0,w1627,h1022` 仍因 Win32 DWM 隐藏边
+  右/下多1–2px；PR #250 加 `_FRAME_SAFETY_INSET=2` 逻辑px 安全余量，测试断言收紧为
+  `avail.adjusted(1,1,-1,-1).contains(frame)`（先红4 failed→后绿4 passed；相关10 passed）。
+  **最终 v0.275.15 真机注入后重启 CUA 外框 `{x:292,y:2,w:1627,h:1017}`：right=1919≤1920、
+  bottom=1019≤1020，标题栏可见，B1d ✅；SET-01 关闭。** B1a/b/c 设置弹窗与启动冒烟在 v0.275.15
+  再次通过（SettingsDialog 三语 8 页、OK/Cancel、bounds x717 y216 752×564；English 配置启动首屏
+  title/menus/toolbar/Online 保持）；其余 24 项按用户授权不重测。证据
+  `docs/audits/evidence/2026-12-19-win-stagec-027515/v027515-b1d-final-verification.json`、
+  `v027515-B1d-final-injected-bounds-pass.png`、收口页 `2026-12-19-win-stagec-b1d-close.md`。
+- **OBS 仅登记，本批不修**：OBS-01 English 1252 宽工具条 Aggregate Search/Pause/Cancel 进 `>>`
+  溢出（最大化 1920 宽后三按钮英文可见，无语言残留）；OBS-02 导入下载/自动重试期间状态栏
+  短暂/持续“下载中...”待定性；OBS-03 NORM-01 点“是”后 QueryWorker 与规范化预览并发完成，
+  是否应等查询完成待定性。均见收口页 §4 与 `ISSUE_LEDGER.md`。
+- **下一步**：阶段 C（最终 v0.275.15）**25/25 ✅ → 本批收口关闭**；OBS-01/02/03 仅台账待排/待定性，
+  本批不修；其他历史待处理项（v0.275.12 及之前）见下文，已由 v0.275.13+关闭者以上述为准。
 
 ## A. 历史新发现/待处理（截至 v0.275.12；当前状态见 §0）
 

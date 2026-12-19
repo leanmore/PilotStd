@@ -1,0 +1,35 @@
+{
+  "version": "0.275.15-target",
+  "previous_attempt": "0.275.14",
+  "selfcheck": {
+    "exit": 0,
+    "version": "0.275.14",
+    "ok": true,
+    "frozen": true,
+    "checks": 15
+  },
+  "injected_saved_geometry_logical": {
+    "x": 3000,
+    "y": -500,
+    "width": 1300,
+    "height": 900
+  },
+  "cua_window_bounds_physical": {
+    "x": 294,
+    "y": 0,
+    "width": 1627,
+    "height": 1022
+  },
+  "screen_physical": {
+    "width": 1920,
+    "height": 1080
+  },
+  "maximized_work_bounds_seen": {
+    "x": 0,
+    "y": 0,
+    "width": 1920,
+    "height": 1020
+  },
+  "verdict": "FAIL residual: right=294+1627=1921>1920; bottom=1022>1020 (Qt frameGeometry was inside available, but Win32/CUA enumerates DWM hidden border 1-2px outside)",
+  "next_action": "v0.275.15 adds 2 logical px safety inset and re-verifies"
+}
