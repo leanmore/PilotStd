@@ -43,7 +43,12 @@ if str(common.ROOT) not in sys.path:
 # 扫描根缺省值：与 `pilotstd/core/config/defaults.py` 的 `storage` 默认一致（取不到配置时兜底）
 DEFAULT_ROOTS = ("/inbox", "/standards")
 # 挂载保护判据的来源：`pilotstd/core/file_index.py` 的同名常量（复用函数而非复制阈值）
+# 挂载保护的最小总行数：总行数不足 50 时不判批量缺失，避免小库被误判为卷未挂载。
+# 实际判定 import 生产的 _is_mass_delete_anomaly，这两个常量只用于报告文案，改阈值需与其 _MASS_DELETE_GUARD_* 保持一致。
 GUARD_MIN_ROWS = 50
+# 挂载保护的缺失比例门槛：与总行数 ≥50 同时满足才整轮跳过 mark_missing，防卷未挂载时把全库误标为 file_missing。
+# 实际判定 import 生产的 _is_mass_delete_anomaly；此常量只用于报告文案，改它不影响判定，仍需与 file_index
+# 的同名阈值同步。
 GUARD_MISSING_RATIO = 0.9
 
 

@@ -11,6 +11,9 @@ _ROOT = Path(__file__).resolve().parent.parent
 
 def main() -> int:
     compose = _ROOT / "docker-compose.yml"
+    # docker-compose.yml 不存在时只打印 SKIP 并返回 0：挂载约束其实一项都没检查，缺文件不等于合规，可能漏掉误挂 /app
+    # 的配置。
+    # 该放行依据待作者确认。
     if not compose.exists():
         print("[G-026] SKIP: docker-compose.yml 不存在")
         return 0

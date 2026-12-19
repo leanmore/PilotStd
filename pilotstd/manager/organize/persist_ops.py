@@ -126,6 +126,8 @@ def record_archive_conflict(org: Any, p: Any, src: str, dst: str) -> None:
                 iso_now(),
             ),
         )
+    # 归档冲突已确认且源文件保留时，写 pending_lookup 台账失败只告警不回滚归档流程。
+    # 代价是这条冲突缺待确认记录，待确认页/SQL 看不到它，需从 warning 日志人工补查。
     except Exception as exc:
         logger.warning("记录归档冲突失败: %s (%s)", src, exc)  # i18n-allow: 内部运维日志
 
@@ -160,5 +162,7 @@ def log_organize_summary(org: Any, result: dict) -> None:
                     "failed_items": failed_items,
                 },
             )
+    # 归档已执行完并生成 result，失败数大于 0 时发 archive_failed 明细提醒；发送异常只告警，不影响归档统计返回。
+    # 代价是用户漏收逐条失败明细，需从日志/返回值核对。
     except Exception as e:
         logger.warning("归档失败通知发送失败: %s", e)  # i18n-allow: 内部运维日志

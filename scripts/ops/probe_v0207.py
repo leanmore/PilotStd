@@ -168,6 +168,9 @@ def run(options: argparse.Namespace, session: object | None = None) -> common.Re
         fi_total = int(rows[0]["c"]) if rows else -1
         report.add(
             "stats.expired_after_c3",
+            # 该验收探针要求 /api/stats 的 expired ≥170 才 PASS，但同一行提示文案写“A1 后应 ≥174”：
+            # 阈值与文案不一致（部署前基线 116）。
+            # 验收以哪一个为准、为何取 170 而不是 174 待作者确认。
             common.STATUS_PASS if expired >= 170 else common.STATUS_FAIL,
             f"/api/stats expired={expired}（部署前 116；A1 后应 ≥174）",
         )

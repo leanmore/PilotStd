@@ -19,6 +19,9 @@ def schedule_defense_probe(cfg, add_cron_job, job_funcs) -> bool:
     - cron 非法 ⇒ 回退默认并留痕（一条坏配置不能让整个调度器启动失败）；
     - 执行函数未注册 ⇒ 告警留痕。
     """
+    # 抗造防线巡检默认开启，只有显式配置 monitor.defense_probe.enabled=false 才不注册；部署后默认每日 08:00 跑只读 HTTP
+    # 巡检，正常静默、异常或状态跃迁才告警。
+    # 关闭它只停这一路巡检，不影响其他定时任务；默认开启的取舍依据待作者确认。
     if not bool(cfg.get("monitor.defense_probe.enabled", True)):
         logger.info("抗造防线巡检已关闭（monitor.defense_probe.enabled=false）")  # i18n-allow: 内部调度日志
         return False

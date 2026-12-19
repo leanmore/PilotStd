@@ -105,6 +105,9 @@ class ScanHandler:
                 elif failed_count == 0:
                     # P1 批 B-4：补「对象」——告诉用户扫的是哪个根目录（便于判断路径配错）
                     self._core.notification_mgr.send_event("scan_empty", {"path": root_path}, context=ctx)
+        # 扫描已经完成并产出 parsed，scan_complete/scan_empty 只是汇总提醒；发送异常只告警，
+        # 不阻断随后缓存失效与结果返回。
+        # 代价是用户漏收本轮扫描汇总（失败文件明细也随通知一起缺失）。
         except Exception as e:
             logger.warning("扫描完成通知发送失败: %s", e)
 
@@ -194,6 +197,8 @@ class ScanHandler:
                 elif failed_count == 0:
                     # P1 批 B-4：补「对象」——告诉用户扫的是哪个根目录（便于判断路径配错）
                     self._core.notification_mgr.send_event("scan_empty", {"path": root_path}, context=ctx)
+        # 流式扫描已把 parsed 交付并返回，收尾的 scan_complete/scan_empty 提醒发送失败只告警，不影响结果与后续缓存失效。
+        # 代价是用户漏收本轮流式扫描的汇总提示。
         except Exception as e:
             logger.warning("扫描完成通知发送失败: %s", e)
 
@@ -234,6 +239,9 @@ class ScanHandler:
                             {"path": get_library_root(self._core.cfg)},
                             context=NotificationContext(scope="system"),
                         )
+            # 定时扫描的通知（scan_complete/scan_empty）发送异常只告警，随后仍 return result，
+            # 不让提醒故障把已完成扫描变成失败。
+            # 代价是用户漏收这轮定时扫描的汇总或空扫描提示。
             except Exception as e:
                 logger.warning("定时扫描通知发送失败: %s", e)
             return result
@@ -271,6 +279,8 @@ class ScanHandler:
                 logger.info("增量文件监控已启动: %s", paths)
         except ImportError:
             logger.warning("watchdog 未安装，跳过增量监控")
+        # 文件监控启动异常只告警不阻断已启动的定时扫描/其余服务，增量监控因此未生效，新文件只能等下次定时扫描。
+        # 若是 start() 抛错，_file_watcher 已是非 None，后续 start_watching 不会重试，通常需重启进程。
         except Exception:
             logger.warning("启动文件监控失败", exc_info=True)
 

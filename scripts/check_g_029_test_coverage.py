@@ -66,6 +66,9 @@ def _is_zero_before(range_spec: str) -> bool:
 def get_changed_files() -> tuple[list[str], str] | None:
     """返回 (变更文件列表, 本次使用的 git 范围)；显式范围为空时返回 None（调用方判 FAIL）。"""
     explicit = os.environ.get(RANGE_ENV, "").strip()
+    # 显式传入的 git range 若 before 是全 0 SHA（新分支/首次推送）就没有可比基线，忽略它并回退默认 origin/main...HEAD
+    # 或 HEAD~1..HEAD，避免拿空基线做覆盖率门禁判定。
+    # 回退范围与调用方显式指定的范围可能不同，实际检查的变更文件以回退范围为准。
     if explicit and ".." in explicit and not _is_zero_before(explicit):
         files = _diff(explicit)
         return (files, explicit) if files else None

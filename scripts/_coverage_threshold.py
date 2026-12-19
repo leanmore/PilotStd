@@ -16,6 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PYPROJECT = ROOT / "pyproject.toml"
 
+# 仅当 pyproject 读不到、没有 fail_under 或值非法时兜底；当前 fail_under=51，正常路径以 pyproject 为准，兜底 45
+# 更宽松需留意同步。
 FALLBACK_THRESHOLD = 45.0
 
 

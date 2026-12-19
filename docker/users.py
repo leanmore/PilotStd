@@ -20,6 +20,8 @@ from .session_store import get_session_store
 logger = logging.getLogger(__name__)
 
 SALT_BYTES = 32
+# MIN_PASSWORD_LEN 是密码下限，注册、改密与管理员重置都走同一校验规则，再配合字母+数字要求。
+# 调高会挡住沿用更短口令的用户改密/注册，调低削弱强度；8 位的取值依据待作者确认。
 MIN_PASSWORD_LEN = 8  # 最小密码长度
 _db_instance: Database | None = None  # 缓存的 Database 实例
 
@@ -84,6 +86,9 @@ def _ensure_superuser(db: Database, username: str) -> None:
         (username,),
     )
 
+    # 只在超级用户不存在时才创建并按 SUPERUSER_PASSWORD（兼容 ADMIN_PASSWORD）或随机密码初始化，已有账号不覆盖
+    # password_hash/salt，避免每次重启重置用户已改的密码。
+    # 已存在时下面只校准 role 与弱密码标记，不会重置口令。
     if not existing:
         # 优先 SUPERUSER_PASSWORD（compose/文档口径）；ADMIN_PASSWORD 保留为旧版兼容
         env_pass = os.environ.get("SUPERUSER_PASSWORD") or os.environ.get("ADMIN_PASSWORD")

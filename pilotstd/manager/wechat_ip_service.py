@@ -44,6 +44,8 @@ class WechatIPService:
             self._mgr.notification_mgr.send_event(
                 "trust_ip_update", {"title": title, "body": body, "status": status}
             )
+        # 可信 IP 变更/检测已成功并发出通知后，通知发送异常只告警，不改变配置操作结果。
+        # 代价是管理员漏收这条安全相关提醒，仍可从日志查到。
         except Exception as e:
             logger.warning("可信IP更新通知发送失败: %s", e)
 

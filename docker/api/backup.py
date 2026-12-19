@@ -270,6 +270,9 @@ def restore_apply(request: Request, body: BackupRestoreApplyRequest, mgr=Depends
     try:
         record = backup_restore.consume_restore_token(body.plan_token, body.name)
         report = backup_restore.preflight(mgr.db.path, body.name)
+        # plan_token 绑定预检时的备份内容与当前库状态的 plan_hash；执行前重跑预检并比对，不一致（plan_stale）
+        # 或预检失败就写审计并 409 拒绝。
+        # 令牌已被一次性消费，被拒后需要重新 dry-run 取新令牌，避免按已漂移的计划覆盖当前库。
         if not report.get("ok") or report.get("plan_hash") != record["plan_hash"]:
             code = "preflight_failed" if not report.get("ok") else "plan_stale"
             write_audit(

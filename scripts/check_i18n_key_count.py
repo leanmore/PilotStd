@@ -26,7 +26,11 @@ import sys
 from pathlib import Path
 
 LOCALE_DIR = Path("web/src/locales")
+# 单个 locale 顶层 key 数达 50 时发出 ::warning（仍继续执行、不阻断），提示开始评估 i18n key 校验自动化方案；
+# 阈值依据待作者确认。
 WARN_THRESHOLD = 50  # 发出警告
+# 单个 locale 顶层 key 数达 60 时直接 return 1 阻断，错误信息要求立即实施 i18n key
+# 一致性自动化检查（docs/technical-debt.md 第 3 项）；60 的取值依据待作者确认。
 FAIL_THRESHOLD = 60  # 阻断，强制启动自动化检查
 
 

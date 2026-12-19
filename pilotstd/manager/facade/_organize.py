@@ -279,6 +279,8 @@ class OrganizeHandler:
                         "trigger": "core",
                     },
                 )
+            # 只有无请求上下文（context is None）的 core 归档路径写这条审计；文件此时已实际移动，写审计失败无法回滚。
+            # 因此只告警并照常返回归档统计，缺失的审计记录需从日志人工补查。
             except Exception:
                 logger.warning("core archive audit failed", exc_info=True)  # i18n-allow: 内部运维日志
         # 收藏链路逐条归档完成事件由收藏下载任务中的下载完成事件覆盖
@@ -494,6 +496,8 @@ class OrganizeHandler:
                     {"total": total, "success": len(results), "failed": 0, "failed_items": [],
                      "correlation_id": normalize_batch_key},
                 )
+        # results 已生成并即将返回，normalize_complete 只是整批规范化完成后的汇总通知；发送异常只告警，不影响结果。
+        # 代价是用户漏收整批汇总提醒。
         except Exception as e:
             logger.warning("规范化完成通知发送失败: %s", e)  # i18n-allow: 内部日志
 

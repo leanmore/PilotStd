@@ -69,6 +69,9 @@ def main() -> int:
     }
     print("root", root, "rows", rows, "drift", drift)
     ok = (
+        # 修复验收要求 /standards 根登记数恰好回到 900（现场基线），同时三类漂移为 0；换库或基线不同时该断言不再适用，
+        # 不是通用阈值。
+        # 900 的来源与适用范围待作者确认（文档记录的是 root 0→900）。
         root == 900
         and drift.get("file_index_missing_on_disk") == 0
         and drift.get("disk_orphan_unregistered") == 0

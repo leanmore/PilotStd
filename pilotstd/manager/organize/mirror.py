@@ -292,6 +292,8 @@ class OrganizerMirror:
                 "INSERT INTO audit_logs(action, resource, detail, timestamp) VALUES (?, ?, ?, ?)",
                 (QUARANTINE_ACTION, strip_long_path(src), json.dumps(detail, ensure_ascii=False), iso_now()),
             )
+        # 重复文件此时已实际移入隔离区，写隔离审计失败无法回滚文件移动，因此只告警并继续统计。
+        # 代价是 audit_logs 缺这条 dup_of/隔离路径记录，重启后无法凭库核对，需要从 warning 日志人工补查。
         except Exception as exc:
             logger.warning("隔离审计写入失败: %s (%s)", src, exc)  # i18n-allow: 内部日志
 
@@ -323,6 +325,8 @@ class OrganizerMirror:
         try:
             if self._db is not None:
                 self._db.execute("DELETE FROM doc_index WHERE path=?", (dst,))
+        # 登记失败的回滚先删 doc_index 的 dst 行，删除失败只记 ERROR 仍继续把文件移回源处。
+        # 这样库内可能残留指向已不在库内路径的幽灵登记，需后续对账清理。
         except Exception as cleanup_exc:
             logger.error("回滚清理 doc_index 失败: %s (%s)", dst, cleanup_exc)  # i18n-allow: 内部日志
         try:

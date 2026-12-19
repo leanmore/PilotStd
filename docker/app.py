@@ -127,6 +127,9 @@ def _migrate_user_settings_to_preferences(db) -> int:
 
         # 检查旧表是否存在且有数据
         exists = db.fetchone("SELECT name FROM sqlite_master WHERE type='table' AND name='user_settings'")
+        # 旧 user_settings 表根本不存在时也写 _migration_v49_done 并按完成返回：确认没有旧数据后就永久关闭本次迁移，
+        # 后续启动不再重复探测旧表。
+        # 这是幂等守卫：没有旧数据的部署也记完成。
         if not exists:
             db.execute(
                 "INSERT OR IGNORE INTO user_preferences (user_id, preference_key, preference_value) "
@@ -136,6 +139,9 @@ def _migrate_user_settings_to_preferences(db) -> int:
             return 0
 
         rows = db.fetchall("SELECT user_id, settings FROM user_settings")
+        # 旧 user_settings 表为空也写 _migration_v49_done 并返回 0：空表没有可迁数据，记录完成后后续启动直接短路，
+        # 不再每次扫描空表。
+        # 代价是迁移只跑一次：标记写入后再往旧表写的数据不会自动迁移。
         if not rows:
             db.execute(
                 "INSERT OR IGNORE INTO user_preferences (user_id, preference_key, preference_value) "
@@ -148,6 +154,8 @@ def _migrate_user_settings_to_preferences(db) -> int:
         for row_data in rows:
             try:
                 settings = json.loads(row_data["settings"])
+            # 某个用户的旧 settings JSON 写坏时只跳过该用户并继续，避免一条脏数据挡住其他用户的偏好迁移。
+            # 最终仍会写入完成标记，被跳过的用户不会自动重试，升级后回到默认偏好，需按 warning 日志人工补迁。
             except (json.JSONDecodeError, TypeError):
                 logger.warning("user_id=%s settings JSON 解析失败，跳过", row_data["user_id"])
                 continue
@@ -162,6 +170,8 @@ def _migrate_user_settings_to_preferences(db) -> int:
                         (row_data["user_id"], key, json.dumps(value, ensure_ascii=False)),
                     )
                     migrated += 1
+                # 单个偏好 key 写入失败只记录并继续迁移其他 key，不因一条坏数据回滚整轮。
+                # 但循环结束后完成标记仍会写入，失败 key 不会在下次启动自动重试，需按日志人工补迁。
                 except Exception:
                     logger.exception("迁移偏好失败: user_id=%s, key=%s", row_data["user_id"], key)
 
@@ -172,6 +182,9 @@ def _migrate_user_settings_to_preferences(db) -> int:
         )
         logger.info("user_settings → user_preferences 迁移完成，共迁移 %d 条记录", migrated)
         return migrated
+    # 迁移过程中途抛异常（如 DB 读写失败）时返回 -1 并故意不写 _migration_v49_done，让下次启动重新跑一遍；已写入的 key
+    # 由 INSERT OR REPLACE 覆盖，重跑幂等。
+    # 调用方忽略返回值，重试语义完全依赖“异常路径不写标记”这个约定。
     except Exception:
         logger.exception("user_settings 自动迁移异常")
         return -1
@@ -274,15 +287,24 @@ def _start_all_schedulers(_cron_mgr) -> None:
         from pilotstd.monitor.config import get_monitor_stats
 
         get_monitor_stats().load_today()
+    # 这里的 try 包住 start_scheduler() 与 monitor_stats.load_today()：任一失败只告警不阻断容器启动（与上方任务调度器
+    # fail-fast 不同），其余服务照常起来。
+    # 若 start_scheduler() 失败，本进程的目录监控后台线程不会运行；若只是 load_today() 失败，
+    # 线程可能已启动但当天的内存统计未从库里恢复，需按 warning 排查后重启。
     except Exception:
         logger.warning("文件监控启动失败", exc_info=True)
 
     # 企业微信可信自动更新（独立线程，不占用）
     try:
+        # wechat_ip.enabled 默认 False，只有显式开启才启动可信 IP 定时更新：该后台任务会调用企业微信接口改写可信 IP
+        # 列表并依赖已配置的凭证，默认不让部署产生外部写动作。
+        # 关闭只是不启动该定时线程，不影响企业微信通知等其他功能。
         if _cron_mgr.cfg.get("wechat_ip.enabled", False):
             _cron_mgr.wechat_ip_service.start_scheduler()
             interval = int(_cron_mgr.cfg.get("wechat_ip.interval_hours", 6))
             logger.info("可信 IP 自动更新已启动 (间隔=%dh)", interval)
+    # 已显式开启 wechat_ip 后启动定时线程失败仍只告警、继续启动其他服务。
+    # 后果是后台自动更新不运行，企业微信出口 IP 变化后可信列表不会自动同步，相关通知可能被拒；需按 warning 排查并重启。
     except Exception as e:
         logger.warning("wechat_ip scheduler start failed: %s", e, exc_info=True)
 
@@ -298,6 +320,8 @@ def _shutdown_cleanup(_cron_mgr) -> None:
         from pilotstd.monitor.config import get_monitor_stats
 
         get_monitor_stats().flush_and_close()
+    # 监控统计平时只在内存累加，关闭时由 flush_and_close 批量落库；这里失败只告警，避免退出流程被统计落盘卡住。
+    # 代价是当天 monitor_stats 未能写入（内存脏计数丢失），重启后库里停在旧值或缺失当天行。
     except Exception:
         logger.warning("文件监控关闭失败", exc_info=True)
 
@@ -371,6 +395,8 @@ async def lifespan(app: FastAPI):
         _recovered = recover_pending_from_db(_cron_mgr.db.path)
         if _recovered:
             logger.warning("root relocation recovered %d intent(s)", _recovered)
+    # 根目录迁移的待完成意图恢复失败只记 exception 并继续启动，避免一条坏意图让整个服务起不来。
+    # 代价是本轮没有重放恢复，中断迁移留下的半状态文件/意图未被处理，需按日志人工修复；随后仍会进入归档对账。
     except Exception:
         logger.exception("root relocation recovery failed (startup continues)")
 

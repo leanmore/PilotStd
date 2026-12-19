@@ -175,6 +175,9 @@ def parse_backend(public_prefixes: tuple[str, ...]) -> list[Route]:
     for file in ROUTER_FILES:
         try:
             tree = ast.parse(file.read_text(encoding="utf-8"), filename=str(file))
+        # 路由文件读不了或语法解析失败时直接跳过，不中断全量扫描；但该文件的端点因此不进 API 矩阵与鉴权缺口统计，
+        # 审计可能少报。
+        # 这里没有任何告警或计数留痕，为什么选择静默跳过待作者确认。
         except (SyntaxError, OSError):
             continue
         prefix = _router_prefix(tree)

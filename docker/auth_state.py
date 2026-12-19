@@ -38,6 +38,9 @@ SECRET = _load_or_create_secret()
 
 # 应用启动时确保用户表存在
 
+# JWT 的 exp 与会话存储 TTL 都取自 TOKEN_EXPIRE_HOURS，必须共用同一个值，
+# 否则会出现令牌未过期但会话已清或反之的登录态不一致。
+# 当前注释所称的环境变量覆盖在代码中并不存在：改有效期只能改此常量，2 小时的取值依据待作者确认。
 TOKEN_EXPIRE_HOURS = 2  # jwt 过期时间（小时），可通过 TOKEN_EXPIRE_HOURS 环境变量覆盖
 COOKIE_NAME = "pilotstd_token"
 CSRF_HEADER = "X-CSRF-Token"

@@ -133,6 +133,8 @@ def main() -> int:
     try:
         ref_schema = _build_reference_schema()
         print(f"  生产表: {len(ref_schema)}, 列: {sum(len(c) for c in ref_schema.values())}")
+    # 构建参考 Schema 抛异常时打印 FAIL 却 return 0（通过），门禁不会失败，测试文件也不会继续比对。
+    # 原因待作者确认；若真失败会被下游当成通过。
     except Exception as e:
         print(f"  FAIL: {e}")
         return 0

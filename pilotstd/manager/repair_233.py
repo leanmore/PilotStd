@@ -49,6 +49,8 @@ logger = logging.getLogger("pilotstd.manager.repair_233")
 
 # ── 修复目标与状态取值（沿用既有状态机字符串，不新增枚举）───────────────
 DEFAULT_FAVORITE_ID = 123
+# 只把 updated_at 超过 30 天仍未推进的 pending/failed 收藏行纳入放弃修复；取值依据待作者确认，
+# 调小会把近期仍在重试的任务提前判废。
 DEFAULT_STALE_DAYS = 30
 PENDING_REASON = "file_missing"
 FAVORITE_STATUS = "abandoned"

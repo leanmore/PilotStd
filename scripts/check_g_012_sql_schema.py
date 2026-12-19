@@ -113,6 +113,9 @@ def main() -> int:
         if d.exists():
             py_files.extend(d.rglob("*.py"))
 
+    # 扫描目录下一个 .py 都没找到时只打印提示并 return 0（通过）：SCAN_DIRS 配错或目录缺失也会被当成合规，SQL schema
+    # 门禁静默失效。
+    # 空扫描放行的原因待作者确认。
     if not py_files:
         print("  未找到 Python 文件")
         return 0

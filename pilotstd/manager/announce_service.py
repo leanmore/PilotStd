@@ -204,6 +204,8 @@ class AnnounceService:
         if self._mgr is not None:
             try:
                 lookback = int(self._mgr.cfg.get("announcement.lookback_days", 7) or 0)
+            # announcement.lookback_days 不是数字时回看窗口按 0 继续本轮抓取，避免一个配置笔误让整轮公告检查失败。
+            # 代价是回看窗口比预期短、可能漏抓历史公告；调用方显式传入的 lookback_days 仍会在下方参与取较大值。
             except (TypeError, ValueError):
                 lookback = 0
         if lookback_days is not None:

@@ -117,6 +117,10 @@ def wait_for_completion(output_file, timeout=600):
                         content = f.read()
                     if re.search(r'=+\s+\d+\s+passed', content):
                         return 0
+                    # wait_for_completion 每 2 秒轮询一次，输出文件大小连续 15 次不变（约 30 秒无新增）就 return 0
+                    # 提前结束等待，不再等满 600 秒总超时。
+                    # 返回 0 只表示子进程可以收了（随后等 10 秒并 kill），不代表测试通过；成功与否由 _classify_result
+                    # 按输出里的 passed/failed 判定。
                     if stall_count >= 15:
                         return 0
                 except Exception:
@@ -221,6 +225,9 @@ def _classify_result(batch, name, console_file, log_file, ret):
             content = f.read()
         with open(log_file, 'w', encoding='utf-8') as f:
             f.write(content)
+    # 控制台输出读不了或日志转存失败时 content 置空：后面的阻断关键词和 passed/failed 检测都找不到任何标记。
+    # 本批会按普通非阻断失败归类继续跑其余批次，不会触发阻断停工；真实失败原因只留在子进程输出/文件系统错误里，
+    # 需要排查。
     except Exception:
         content = ""
 
@@ -303,6 +310,8 @@ def main():
             progress["consecutive_failures"] += 1
             progress["last_updated"] = datetime.now(timezone.utc).isoformat()
             save_progress(progress)
+            # 连续 3 个批次落在非阻断失败分支后 sys.exit(1) 停掉整轮，避免系统性故障时把剩余批次全刷成失败。
+            # 成功一批会清零计数，阻断错误走上方立即退出的分支不进入此计数；进度已保存，修复后可续跑。
             if progress["consecutive_failures"] >= 3:
                 print(f"\n[WARN] {progress['consecutive_failures']} consecutive failures, stopping")
                 sys.exit(1)

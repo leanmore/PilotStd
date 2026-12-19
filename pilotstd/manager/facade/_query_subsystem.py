@@ -246,6 +246,8 @@ class QuerySubsystem:
             if self._core.notification_mgr:
                 for payload in build_query_failed_payloads(results):
                     self._core.notification_mgr.send_event("query_failed", payload, context=ctx)
+        # 逐条 query_failed 提醒发送失败只告警，不让通知故障打断后续的分类、待确认登记和汇总；代价是用户漏收失败明细。
+        # 整个 for 循环共用一个 try：一旦某条 send_event 抛错，本轮剩余的失败明细提醒也会被跳过，随后仍会尝试发汇总。
         except Exception as e:
             logger.warning("查询失败通知发送失败: %s", e)
 
@@ -263,6 +265,8 @@ class QuerySubsystem:
                     self._core.notification_mgr.send_event("query_empty", plan.payload, context=ctx)
                 else:
                     self._core.notification_mgr.send_event("batch_query_summary", plan.payload, context=ctx)
+        # 查询结果与 stats 已生成并会在下方返回，通知只是汇总提醒；发送异常只告警，不把已完成查询报失败。
+        # 代价是用户漏收 batch_query_summary 或 query_empty 提醒，结果仍可从前端返回值读到。
         except Exception as e:
             logger.warning("查询汇总通知发送失败: %s", e)
         return results, stats
@@ -289,6 +293,9 @@ class QuerySubsystem:
 
             engine_progress = _engine_progress
 
+        # query.use_announcement_match 默认 false 直接走实时引擎；只有显式开启且未指定 site 时才先查公告缓存、
+        # 未命中再回退引擎。
+        # 指定 site 时不能拿缓存结果充数；注意 false 只关闭“公告缓存优先”，引擎内部仍可能经缓存回退读到公告匹配。
         if site or not self._core.cfg.get("query.use_announcement_match", False):
             results = self._query_via_engine(
                 items,

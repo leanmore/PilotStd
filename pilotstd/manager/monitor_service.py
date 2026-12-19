@@ -44,6 +44,9 @@ class MonitorService:
                     "监控服务已重启: trace_id=%s source_type=monitor_service target_chat_id=-",
                     _log_trace_id(),
                 )
+            # 配置已经写入且 scheduler.stop() 可能已执行：start() 失败也只记 ERROR，接口仍返回 ok=True，
+            # 调用方会把配置保存成功当成监控已恢复。
+            # 实际后台监控可能已停或未重启，响应无法分辨，需要查 ERROR 日志或 get_status 确认。
             except Exception:
                 logger.error(
                     "监控服务重启失败: trace_id=%s source_type=monitor_service target_chat_id=-",

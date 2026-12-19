@@ -55,6 +55,8 @@ DEFAULT_OUT = REPO_ROOT / "tests" / "fixtures" / "adapters"
 MAX_FIXTURE_BYTES = 300 * 1024
 DEFAULT_TIMEOUT = 20.0
 MIN_INTERVAL_FLOOR = 1.0  # 限速下限：不允许把间隔调到 1s 以下
+# 默认请求间隔 1 秒，且 --min-interval 低于下限 1 秒时也按 1 秒执行：降低高频采集触发源站限流/风控、影响线上抓取的概率；
+# 下限依据待作者确认。
 DEFAULT_MIN_INTERVAL = 1.0
 GEN_FILE = "capture_meta.json"
 

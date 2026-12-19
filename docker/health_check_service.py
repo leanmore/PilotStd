@@ -20,6 +20,8 @@ _ANNOUNCE_ADAPTERS = {
     "db": "https://std.samr.gov.cn/noc/search/nocDBPage",
 }
 
+# _HEALTH_TIMEOUT 是每个站点单次探活的请求超时，经 _probe 传入探活调用，超时即把该站点记为 down 并参与状态变化告警。
+# 10 秒的取值依据待作者确认：过短会误判慢站点，过长会拖慢每小时一轮的全量巡检。
 _HEALTH_TIMEOUT = 10  # 探活超时秒数
 
 
@@ -116,6 +118,9 @@ def run_health_check() -> dict[str, Any]:
     # 查询适配器：从站点配置读取主页地址，逐一探活
     try:
         sites = create_default_sites()
+    # 加载查询站点配置失败时把 sites 置空并记异常，本轮只继续探测公告适配器；查询适配器全部不刷新，数据库里沿用上一次的
+    # up/down。
+    # 因此故障站点可能仍显示为健康，返回的 stats 也不含这些站点，需要看 exception 日志。
     except Exception:
         logger.exception("[health] 加载查询站点配置失败")
         sites = []

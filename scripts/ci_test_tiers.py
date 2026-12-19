@@ -64,7 +64,12 @@ IGNORED_GLOBS: tuple[str, ...] = ("*test_ui*.py",)
 
 # PR fast 预算（秒，pytest 累计耗时口径）与文件数粗护栏。CI 侧由 ci_timing_summary 的
 # fast 预算判定（step summary 可见）；超限时改这里必须重新测时并说明理由。
+# FAST_BUDGET_SECONDS=360 是 PR fast 档 pytest 累计耗时的观测预算：超限只在 ci_timing_summary 生成的 step summary 标 ❌
+# 提示，不是 pytest 或流程失败。
+# 调预算必须重新测时并说明理由，防止快档越拖越慢；360 秒的取值依据待作者确认。
 FAST_BUDGET_SECONDS = 360
+# PR fast 档选中的测试文件超过 320 个时，--check 静态校验直接报错（errors → 非零退出），要求重新测时/裁剪后再上调护栏。
+# 它是耗时预算之外的粗护栏，防选择器误扩把 fast 拖成全量；320 的取值依据待作者确认。
 FAST_MAX_FILES = 320
 
 

@@ -29,6 +29,8 @@ _MAGIC_SIGNATURES = {
     b"GIF89a": "image/gif",
     b"RIFF": "image/webp",  # RIFF....WEBP，需进一步验证
 }
+# _MAX_SIZE=10MB 在整块读取请求体后立即校验，超限直接 400：图片会整块进内存再落盘，限制大小防超大上传占满内存/上传目录。
+# 10MB 的取值依据待作者确认。
 _MAX_SIZE = 10 * 1024 * 1024  # 10MB
 
 

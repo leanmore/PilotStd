@@ -81,6 +81,9 @@ def _http_error(status_code: int, code: str, detail: str) -> HTTPException:
 def validate_run_id(run_id: str) -> str:
     """校验 `run_id` 白名单并返回；非法 → 422 `run_id_invalid`。"""
     value = str(run_id or "").strip()
+    # run_id 会直接拼成 capability_measurements 下的落盘文件名；限制字符集、200 字符并拒绝 '..'
+    # 是防路径穿越与超长文件名的安全边界，非法直接 422。
+    # 避免调用方借 run_id 把测量 JSON 写出目录或落到别的路径。
     if not value or len(value) > 200 or not RUN_ID_RE.match(value) or ".." in value:
         raise _http_error(422, "run_id_invalid", "run_id must match [A-Za-z0-9._-]+ and must not contain '..'")
     return value
@@ -126,6 +129,9 @@ def _parse_payload(run_id: str, raw: bytes) -> dict:
     if not isinstance(payload, dict):
         raise _http_error(422, "measurement_invalid", "body root must be a mapping")
     body_run_id = payload.get("run_id")
+    # 测量 JSON 按 URL 路径的 run_id 落盘并供能力书回写读取；body 自报另一个 run_id 就 422，防止把一次实测数据挂到别的
+    # run_id 名下。
+    # 路径是权威标识，body 的 run_id 可省略但不能与路径不一致。
     if body_run_id is not None and str(body_run_id) != run_id:
         raise _http_error(422, "run_id_mismatch", f"body run_id={body_run_id!r} != path run_id={run_id!r}")
     return payload
@@ -177,10 +183,15 @@ async def upload_capability_measurement(run_id: str, request: Request):
     try:
         directory.mkdir(parents=True, exist_ok=True)
         target = (directory / f"{run_id}.json").resolve()
+        # 即使 run_id 已过字符白名单，也把目标路径 resolve 后确认父目录正是 capability_measurements：
+        # 防符号链接或今后正则放宽时仍把文件写到目录外。
+        # 不一致按 run_id_invalid 422 拒绝。
         if target.parent != directory.resolve():
             raise _http_error(422, "run_id_invalid", "run_id escapes capability_measurements/")
         if target.is_file():
             existing = hashlib.sha256(target.read_bytes()).hexdigest()
+            # 同一 run_id 的测量文件按不可变证据处理：内容哈希相同视为幂等重复上传（不重写），哈希不同则 409 拒绝覆盖。
+            # 避免已发布能力书引用的实测结果被静默改写；要更正只能换 run_id 或人工处理。
             if existing != digest:
                 raise _http_error(
                     409,

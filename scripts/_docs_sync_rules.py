@@ -93,6 +93,8 @@ def _match_trigger_rules(staged_files, diff_text, commit_msg):
                 matched = fn(staged_files, diff_text)
             else:
                 matched = fn(staged_files)
+        # 单条 docs-sync 规则抛异常只打印 ⚠ 并继续评估其余规则，避免一条坏规则拖垮整轮提醒。
+        # 但该规则本次等同于未触发，对应文档提醒会漏；stdout 里的 ⚠ 是唯一信号，需要人工查看。
         except Exception as e:
             print(f"  ⚠ 规则「{rule['name']}」异常: {e}")
             continue

@@ -1182,3 +1182,7 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 > **PR1 P2-29（2026-12-13）**：`scripts/ops/backfill_attachment_url.py` 默认 dry-run；`--apply` 前导出逐行 JSON，仅 UPDATE attachment_url。
 
 > **2026-12-14（0.274.19）**：G-013 判定顺序改为“先看 diff 是否纯文档/版本文件，再看 fix 关键词”；GUI 单测拆 3 个 matrix job，单用例 120s、job 25min 超时。
+
+## 2026-12-19 注释治理阶段 B B4 注释同步
+
+- scripts/manager/docker的130条A注释批次（仅补why注释；本批先同步门禁文档，后续另PR新增意图注释门禁G-063）。仅补分支意图 why 注释（说明触发/正常不进入/代价）；未改逻辑、格式化或重排。
