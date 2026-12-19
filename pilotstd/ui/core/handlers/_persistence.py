@@ -44,6 +44,13 @@ class PersistenceHandler:
         """从配置恢复窗口位置和大小。"""
         data = self._config.get("appearance.window_geometry", _DEFAULT_WINDOW_GEOMETRY)
         result = self._engine.deserialize_window_geometry(data, _DEFAULT_WINDOW_GEOMETRY)
+        screen = window.screen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            result = self._engine.clamp_window_geometry(
+                result,
+                {"x": available.x(), "y": available.y(), "width": available.width(), "height": available.height()},
+            )
         window.setGeometry(result["x"], result["y"], result["width"], result["height"])
 
     # ── 分栏尺寸 ─────────────────────────────────────────────

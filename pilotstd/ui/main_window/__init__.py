@@ -179,6 +179,7 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _copy_selected_cells,
         _enforce_min_column_width,
         _find_row_by_seq,
+        _fit_header_widths,
         _get_column_visibility,
         _get_visible_cols,
         _load_column_visibility,
@@ -229,6 +230,8 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         set_theme_from_config(config)
         self._current_project_path: Optional[str] = None
 
+        # 标题也必须在配置语言生效后创建；否则英文重启会把构造期默认 zh_CN 标题固定下来。
+        self._load_qt_translator()
         self.setWindowTitle(_("app.title"))
         self._paused: bool = False  # 暂停状态（须在 _setup_log_handler 之前初始化）
         self._pause_event = threading.Event()  # 暂停事件，供 Worker 检查
@@ -239,9 +242,6 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         self._restore_window_geometry()
         self._menu_selected_path: str = ""  # 文件菜单选择的路径（独立于文件树）
         self._suppress_dialogs: bool = False  # 自动运行时抑制中间弹窗
-
-        # 界面框架翻译器须在控件创建前安装，否则内置右键菜单无法翻译
-        self._load_qt_translator()
 
         self._setup_menu()
         self._file_menu.setEnabled(False)  # _core 就绪前禁用 File 菜单

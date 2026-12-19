@@ -121,17 +121,28 @@ def _retranslate_ui(self) -> None:
     self.setWindowTitle(_("app.title"))
     self.file_tree.setHeaderLabel(_("file_nav"))
     self.btn_select.setText(_("toolbar_import"))
+    self.btn_select.setToolTip(_("menu.tip.import_folder_to_project"))
     self.btn_query.setText(_("toolbar_query"))
+    self.btn_query.setToolTip(_("toolbar.tip.query"))
     self.btn_download.setText(_("toolbar_download"))
+    self.btn_download.setToolTip(_("toolbar.tip.download"))
     self.btn_normalize.setText(_("toolbar_normalize"))
+    self.btn_normalize.setToolTip(_("toolbar.tip.normalize"))
     self.btn_save.setText(_("toolbar_save"))
+    self.btn_save.setToolTip(_("toolbar.tip.save"))
     self.btn_auto.setText(_("toolbar_auto"))
+    self.btn_auto.setToolTip(_("toolbar.tip.auto"))
     self.btn_announce.setText(_("toolbar_announce"))
+    self.btn_announce.setToolTip(_("toolbar.tip.announce"))
+    self.btn_aggregate.setText(_("toolbar_aggregate"))
+    self.btn_aggregate.setToolTip(_("toolbar_aggregate_tooltip"))
     if self._paused:
         self.btn_pause.setText(_("toolbar_continue"))
     else:
         self.btn_pause.setText(_("toolbar_pause"))
+    self.btn_pause.setToolTip(_("toolbar.tip.pause_resume"))
     self.btn_cancel.setText(_("toolbar_cancel"))
+    self.btn_cancel.setToolTip(_("toolbar.tip.cancel"))
     self.status_bar.showMessage(_("ready"))
     if hasattr(self, "_log_label"):
         self._log_label.setText(_("work_log"))
@@ -153,3 +164,6 @@ def _retranslate_ui(self) -> None:
         _("col_input_kind"),
     ]
     self.work_table.setHorizontalHeaderLabels(cols)
+    self._fit_header_widths()
+    if hasattr(self, "_network_state"):
+        self._apply_network_snapshot(self._network_state.snapshot())

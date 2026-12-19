@@ -39,6 +39,20 @@ class PersistenceFlowEngine:
         except (ValueError, TypeError):
             return default
 
+    @staticmethod
+    def clamp_window_geometry(
+        geometry: dict[str, int],
+        available: dict[str, int],
+    ) -> dict[str, int]:
+        """把窗口几何 clamp 到可用屏幕区域：先收尺寸，再保证完整落在区域内。"""
+        width = min(int(geometry["width"]), int(available["width"]))
+        height = min(int(geometry["height"]), int(available["height"]))
+        max_x = int(available["x"]) + int(available["width"]) - width
+        max_y = int(available["y"]) + int(available["height"]) - height
+        x = max(int(available["x"]), min(int(geometry["x"]), max_x))
+        y = max(int(available["y"]), min(int(geometry["y"]), max_y))
+        return {"x": x, "y": y, "width": width, "height": height}
+
     # ═══════════════════════════════════════════════════════════════ 分隔
     # 分栏尺寸
     # ═══════════════════════════════════════════════════════════════ 分隔

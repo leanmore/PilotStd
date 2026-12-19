@@ -309,6 +309,7 @@ def _setup_work_table(self) -> None:
     header.customContextMenuRequested.connect(self._on_header_context_menu)
     self._load_column_visibility()
     self._restore_column_widths()
+    self._fit_header_widths()
     self._restore_sort_state()
     self.work_table.setAlternatingRowColors(True)
     self.work_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)

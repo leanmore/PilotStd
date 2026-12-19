@@ -291,6 +291,25 @@ def _enforce_min_column_width(self, col: int, _old: int, new: int) -> None:
     self._save_column_widths()
 
 
+def _fit_header_widths(self) -> None:
+    """按当前语言表头文字抬高列宽下限，避免英文/繁體表头被固定中文槽位截断。"""
+    header = self.work_table.horizontalHeader()
+    metrics = header.fontMetrics()
+    specs = getattr(self, "_col_specs", {})
+    for col in range(len(WORK_COLUMNS)):
+        if self.work_table.isColumnHidden(col):
+            continue
+        item = self.work_table.horizontalHeaderItem(col)
+        if item is None:
+            continue
+        # 4px 为既有 header 文本余量口径；默认中文窄列（序号34/工作状态54）保持原值不动。
+        required = metrics.horizontalAdvance(item.text()) + 4
+        base_width = specs.get(col, (30, 30))[0] if isinstance(specs, dict) else 30
+        target = max(self.work_table.columnWidth(col), required, base_width)
+        if target > self.work_table.columnWidth(col):
+            header.resizeSection(col, target)
+
+
 # ── 键盘事件 ──
 
 
