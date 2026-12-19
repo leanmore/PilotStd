@@ -1,0 +1,84 @@
+{
+  "version": "0.275.15",
+  "injected_saved_geometry": {
+    "x": 3000,
+    "y": -500,
+    "width": 1300,
+    "height": 900
+  },
+  "restart_cua_outer_bounds": {
+    "x": 292,
+    "y": 2,
+    "width": 1627,
+    "height": 1017
+  },
+  "right": 1919,
+  "bottom": 1019,
+  "limits": {
+    "x_ge": 0,
+    "y_ge": 0,
+    "right_le": 1920,
+    "bottom_le": 1020
+  },
+  "pass": true,
+  "title": "PilotStd — Standards File Manager",
+  "language": "en",
+  "settings_reverify": {
+    "en": {
+      "title": "Settings",
+      "bounds": {
+        "x": 717,
+        "y": 216,
+        "width": 752,
+        "height": 564
+      },
+      "pages_clicked": 8,
+      "buttons": [
+        "OK",
+        "Cancel"
+      ]
+    },
+    "zh_CN": {
+      "title": "设置",
+      "bounds": {
+        "x": 717,
+        "y": 216,
+        "width": 752,
+        "height": 564
+      },
+      "pages_clicked": 8,
+      "buttons": [
+        "确定",
+        "取消"
+      ]
+    },
+    "zh_TW": {
+      "title": "設定",
+      "bounds": {
+        "x": 717,
+        "y": 216,
+        "width": 752,
+        "height": 564
+      },
+      "pages_clicked": 8,
+      "buttons": [
+        "確定",
+        "取消"
+      ]
+    },
+    "restored_english": true
+  },
+  "startup_smoke": {
+    "pass": true,
+    "bounds": {
+      "x": 292,
+      "y": 2,
+      "width": 1627,
+      "height": 1017
+    },
+    "title_english": true,
+    "toolbar_all_english": true,
+    "status": "Ready",
+    "online": "Online"
+  }
+}

@@ -1075,6 +1075,34 @@ eason='file_missing' 的 232 行；
   进入 `>>` 溢出（最大化1920后三者为英文可见，无语言残留）；下载导入后自动重试状态栏短暂
   停留“下载中...”；C2 点是后查询与规范化预览并发完成属当前行为。右键/托盘已人工验证、
   托盘气泡未验证不重复；GUI-04 能力边界和公告关系继续冻结不重开。
+- **2026-12-19 后续 B1d 最小修 + 最终收口（v0.275.15，✅ 关闭）**：只改这一处+测试。
+  PR #249（`55ee8375` fix `clamp_window_geometry_to_frame` + `_core`/fallback show后0ms QTimer
+  frameGeometry clamp + 超可用区降 min；`06c8e74f` 修正 CI 小屏下 `test_main_window_minimum_size`
+  允许降 min；`37592966` bump v0.275.14）合并 `7cffed29`；先红4 failed→修后4 passed，相关
+  persistence/settings/window/coverage 152 passed。v0.275.14 真机 B1a/b/c+启动通过，
+  但 B1d 注入 `{x:3000,y:-500,w:1300,h:900}` 重启 CUA外框 `x294,y0,w1627,h1022`：Qt frame已
+  在 available 内，但 Win32/CUA 含 DWM 隐藏边比 Qt 外扩1–2物理px → right1921>1920、
+  bottom1022>1020，**未关闭**。PR #250（`7aec049f` 对 `availableGeometry` 加
+  `_FRAME_SAFETY_INSET=2` 逻辑px 安全余量；测试收紧 `avail.adjusted(1,1,-1,-1).contains(frame)`
+  先红4 failed→后绿4 passed，连 min size 共10 passed；`7a6d4603` bump **v0.275.15**）合并
+  `d85cd60a`；Release v0.275.15 id489008337 公开可见，asset `PilotStd-v0.275.15-win64.zip`
+  217,263,446 字节 digest `sha256:b4e69b6cb7c1bdc29f9a578135c737d33db7ccd405e5e4f021af958dd2a237b3`，
+  exe SHA-256 `b68f0584…d9aac`，`--selfcheck` exit0/15/15/frozen=true。**最终真机 v0.275.15**：
+  注入同上 geometry 重启 CUA外框 `{x292,y2,w1627,h1017}`：right=1919≤1920、bottom=1019≤1020，
+  x/y≥0、标题栏可见；B1d ✅，SET-01 关闭；B1a/b/c SettingsDialog 三语8页/OK Cancel仍通过
+  （v0.275.15 复验 bounds x717 y216 752×564），启动冒烟 English title/菜单/工具栏10项/Online
+  保留；未重测其余24项（用户授权）。**阶段 C 最终 25/25 ✅、本批收口关闭**。收口页
+  `docs/audits/2026-12-19-win-stagec-b1d-close.md`，证据
+  `docs/audits/evidence/2026-12-19-win-stagec-027515/`（含 v0.275.14 残差失败 JSON/截图）。
+- **OBS-01（登记，本批不修）**：English 默认1252物理宽工具栏长文案把 Aggregate Search/Pause/
+  Cancel 收进右侧 `>>` 溢出；最大化1920后三者为英文可见，不是语言残留/功能缺失。阶段 C
+  `B2-live-zhCN-to-en-main.png`、`B2-en-maximized-all-toolbar-labels-English.webp`。状态：待排，未修。
+- **OBS-02（登记，本批不修）**：导入下载/自动重试期间状态栏短暂或持续显示“下载中...”；阶段 C
+  `A3-after-import-only-GB2894-downloaded.png`、`A4-after-allfail-old-row-cleared-archive-disabled.png`。
+  状态：待定性，未修。
+- **OBS-03（登记，本批不修）**：NORM-01 点“是”后 QueryWorker 与规范化预览并发完成；是否应等
+  查询完成后再规范化待定性，属当前行为；阶段 C `C2-after-yes-normalize-result.png`、
+  `C2-after-yes-query-completion.png`、`C2-NORM-runtime-log-excerpt.out`。状态：待定性，未修。
 
 ### Win 端公告数据关系（2026-12-19 登记，先冻结，不改代码、不排期）
 

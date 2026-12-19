@@ -1,0 +1,34 @@
+{
+  "version": "0.275.15",
+  "archive_sha256": "b4e69b6cb7c1bdc29f9a578135c737d33db7ccd405e5e4f021af958dd2a237b3",
+  "archive_bytes": 217263446,
+  "exe_bytes": 218040922,
+  "exe_sha256": "b68f058469c8cda0a8e3bf722d682990adef57dfa31cff9762893b1a3b0d9aac",
+  "selfcheck": {
+    "exit": 0,
+    "version": "0.275.15",
+    "ok": true,
+    "frozen": true,
+    "checks": 15
+  },
+  "startup_smoke": {
+    "title": "PilotStd — Standards File Manager",
+    "language": "en",
+    "bounds": {
+      "x": 292,
+      "y": 2,
+      "width": 1627,
+      "height": 1017
+    },
+    "right": 1919,
+    "bottom": 1019,
+    "status": "Ready",
+    "online": "Online"
+  },
+  "config_before_inject": {
+    "x": 236,
+    "y": 30,
+    "width": 1300,
+    "height": 786
+  }
+}

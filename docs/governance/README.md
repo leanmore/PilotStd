@@ -1,15 +1,16 @@
 # PilotStd 治理文档中心
 
-> **2026-12-19（v0.275.13 阶段 C 真机验收）**：Release `v0.275.13` 公开可见（asset
-> 217,258,474 字节，digest `sha256:43f384bf…c91ee2`）；阶段 C 25 个叶子项 **24 ✅ / 1 ❌**，
-> **本批不关闭**。关闭项：A 组 UNREC-01/SCAN-01/GUI-02/GUI-03/AUTO-01/主线回归、B 组
-> LANG-01/02/03 与布局、C 组 WR-01-I1/NORM-01 注释等效验证。唯一 ❌：**B1d / SET-01 主窗口
-> restore clamp**——注入 `{x:3000,y:-500,width:1300,height:900}` 重启后 CUA 外框
-> `{x:294,y:-38,width:1627,height:1059}`，顶部被裁且右/下各越界；定位为 clamp 只约束 client
-> geometry 未计 Windows 外框。阶段 C 未改产品代码；SET-01 仍开，待用户决定修复/重发。
-> 审计页 `docs/audits/2026-12-19-win-stagec-v027513.md`、证据
-> `docs/audits/evidence/2026-12-19-win-stagec-027513/`、台账 `ISSUE_LEDGER.md` §v0.275.13
-> 阶段 B/C、待处理汇总 `docs/audits/2026-12-19-win-pending-issues.md` §0。
+> **2026-12-19（v0.275.15 阶段 C 收口）**：v0.275.13 阶段 C 初次 24/25，唯一 ❌ 为 B1d/SET-01
+> 主窗口 restore clamp。最小修 PR #249→v0.275.14（frameGeometry/边距+show后QTimer+min）真机
+> 仍因 Win32 DWM 隐藏边右/下多1–2物理px；PR #250→**v0.275.15** 加2逻辑px安全余量。最终真机注入
+> `{x:3000,y:-500,w:1300,h:900}` 重启 CUA外框 `{x292,y2,w1627,h1017}`（right1919≤1920、
+> bottom1019≤1020），B1d ✅；B1a/b/c SettingsDialog 三语8页仍通过、English启动冒烟通过；
+> 其余24项按授权不重测。**阶段 C 最终 25/25 ✅、本批关闭**。Release v0.275.15（id489008337，
+> asset 217,263,446字节 digest `sha256:b4e69b6c…37b3`，selfcheck 15/15）。另登记 OBS-01/02/03
+> （仅台账，不修）：English 1252宽工具栏溢出 `>>`、导入/重试状态栏“下载中...”停留、NORM-01
+> 点是后查询与规范化并发完成。收口页 `docs/audits/2026-12-19-win-stagec-b1d-close.md`，证据
+> `docs/audits/evidence/2026-12-19-win-stagec-027515/`，台账 `ISSUE_LEDGER.md` §v0.275.13+，
+> 待处理汇总 `docs/audits/2026-12-19-win-pending-issues.md` §0。
 
 > **2026-12-18（编码门禁）**：repo-compliance 新增文本编码门禁（[gates.md](gates.md) v2.84）：
 > 跟踪文件 UTF-8 BOM、PR 标题/正文与 commit message 连续问号或 U+FFFD 均阻断；中文 PR/commit

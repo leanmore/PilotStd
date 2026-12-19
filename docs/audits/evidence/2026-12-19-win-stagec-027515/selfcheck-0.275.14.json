@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "ok": true,
+  "version": "0.275.14",
+  "frozen": true,
+  "python": "3.12.10",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "executable": "C:\\Temp\\PilotStd-win-stageC-20261219\\PilotStd.exe",
+  "bundle_root": "C:\\Temp\\_MEI000020d42",
+  "checks": [
+    {
+      "name": "data:pilotstd/core/topic_index_data.json",
+      "ok": true,
+      "detail": "C:\\Temp\\_MEI000020d42\\pilotstd\\core\\topic_index_data.json (2526 chars)"
+    },
+    {
+      "name": "data:pilotstd/core/notification/user_moments_data.json",
+      "ok": true,
+      "detail": "C:\\Temp\\_MEI000020d42\\pilotstd\\core\\notification\\user_moments_data.json (5463 chars)"
+    },
+    {
+      "name": "data:pilotstd/announcement/data/source_code_corrections.json",
+      "ok": true,
+      "detail": "C:\\Temp\\_MEI000020d42\\pilotstd\\announcement\\data\\source_code_corrections.json (725 chars)"
+    },
+    {
+      "name": "data:config/site_capabilities.yaml",
+      "ok": true,
+      "detail": "C:\\Temp\\_MEI000020d42\\config\\site_capabilities.yaml (38761 chars)"
+    },
+    {
+      "name": "builders:modules",
+      "ok": true,
+      "detail": "14/14: ['pilotstd.core.notification._builders_announce', 'pilotstd.core.notification._builders_archive', 'pilotstd.core.notification._builders_auto_backup', 'pilotstd.core.notification._builders_backup_drill', 'pilotstd.core.notification._builders_batch', 'pilotstd.core.notification._builders_batch_download', 'pilotstd.core.notification._builders_common', 'pilotstd.core.notification._builders_defense', 'pilotstd.core.notification._builders_monitor', 'pilotstd.core.notification._builders_system', 'pilotstd.core.notification._builders_system_health', 'pilotstd.core.notification._builders_system_security', 'pilotstd.core.notification._builders_task_results', 'pilotstd.core.notification._builders_validity']"
+    },
+    {
+      "name": "builders:refs",
+      "ok": true,
+      "detail": "缺失 []"
+    },
+    {
+      "name": "builders:resolve",
+      "ok": true,
+      "detail": "全部可解析"
+    },
+    {
+      "name": "import:pilotstd.manager.settings_manager",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "name": "import:ctypes.wintypes",
+      "ok": true,
+      "detail": "ok"
+    },
+    {
+      "name": "theme:qss-keys",
+      "ok": true,
+      "detail": "4 主题 / 键数 [20] / 模板占位符 23 / 尺寸 16 / 缺键 []"
+    },
+    {
+      "name": "theme:qss-dims",
+      "ok": true,
+      "detail": "尺寸令牌 16 / 不一致 [] / 未令牌化 px []"
+    },
+    {
+      "name": "theme:qss-render",
+      "ok": true,
+      "detail": "失败 []"
+    },
+    {
+      "name": "theme:dark-names",
+      "ok": true,
+      "detail": "['blue', 'dark']"
+    },
+    {
+      "name": "capability_book:version",
+      "ok": true,
+      "detail": "book_version=20261207.1"
+    },
+    {
+      "name": "manifest:dpi",
+      "ok": true,
+      "detail": "PilotStd.manifest PerMonitorV2 已声明"
+    }
+  ],
+  "warnings": [
+    "可选依赖 win32crypt 不可用: No module named 'win32crypt'"
+  ],
+  "builder_modules": [
+    "pilotstd.core.notification._builders_announce",
+    "pilotstd.core.notification._builders_archive",
+    "pilotstd.core.notification._builders_auto_backup",
+    "pilotstd.core.notification._builders_backup_drill",
+    "pilotstd.core.notification._builders_batch",
+    "pilotstd.core.notification._builders_batch_download",
+    "pilotstd.core.notification._builders_common",
+    "pilotstd.core.notification._builders_defense",
+    "pilotstd.core.notification._builders_monitor",
+    "pilotstd.core.notification._builders_system",
+    "pilotstd.core.notification._builders_system_health",
+    "pilotstd.core.notification._builders_system_security",
+    "pilotstd.core.notification._builders_task_results",
+    "pilotstd.core.notification._builders_validity"
+  ],
+  "missing_builder_refs": []
+}
