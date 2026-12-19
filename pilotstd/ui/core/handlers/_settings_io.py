@@ -6,6 +6,8 @@
 
 from typing import Any
 
+from PyQt6.QtCore import QDate
+
 from ....i18n import _
 from .settings_io_flow_engine import LANG_CODES, OCR_CREDENTIAL_FIELDS, SettingsConfigIOEngine
 
@@ -286,6 +288,9 @@ class SettingsConfigIO:
             "announcement.enabled": self._config.get(
                 "announcement.enabled", self._engine.DEFAULT_ADVANCED["announcement.enabled"]
             ),
+            "announcement.since_date": self._config.get(
+                "announcement.since_date", self._engine.DEFAULT_ADVANCED["announcement.since_date"]
+            ),
             "query.use_cache": self._config.get("query.use_cache", self._engine.DEFAULT_ADVANCED["query.use_cache"]),
         }
         if h._announce_cache_cb:
@@ -313,6 +318,16 @@ class SettingsConfigIO:
         h._announcement_cb.blockSignals(True)
         h._announcement_cb.setChecked(data["announcement.enabled"])
         h._announcement_cb.blockSignals(False)
+        if h._announce_since_unlimited_cb and h._announce_since_date:
+            since = str(data.get("announcement.since_date", "") or "")
+            h._announce_since_date.blockSignals(True)
+            h._announce_since_unlimited_cb.blockSignals(True)
+            h._announce_since_unlimited_cb.setChecked(not since)
+            parsed = QDate.fromString(since, "yyyy-MM-dd") if since else QDate(1900, 1, 1)
+            h._announce_since_date.setDate(parsed if parsed.isValid() else QDate(1900, 1, 1))
+            h._announce_since_date.setEnabled(bool(since))
+            h._announce_since_unlimited_cb.blockSignals(False)
+            h._announce_since_date.blockSignals(False)
 
         h._cache_cb.setChecked(data["query.use_cache"])
 
@@ -325,15 +340,8 @@ class SettingsConfigIO:
         if h._announce_api_key_edit:
             h._announce_api_key_edit.setText(data["query.announcement_api_key"])
 
-        # 脏数据仲裁：公告和公告缓存不能同时开启
-        if h._announcement_cb.isChecked() and h._announce_cache_cb and h._announce_cache_cb.isChecked():
-            h._announce_cache_cb.blockSignals(True)
-            h._announce_cache_cb.setChecked(False)
-            h._announce_cache_cb.blockSignals(False)
-            if h._announce_url_edit:
-                h._announce_url_edit.setEnabled(False)
-            self._config.set("query.use_announcement_match", False)
-            self._config.save()
+        if h._announce_url_edit and h._announce_cache_cb:
+            h._announce_url_edit.setEnabled(h._announce_cache_cb.isChecked())
 
         # 文字识别密钥占位符（不加载实际值到文本框，只显示提示）
         if h._ocr_provider_combo is not None:
@@ -364,6 +372,12 @@ class SettingsConfigIO:
             data["network.ua_rotation"] = h._ua_cb.isChecked()
         if h._announcement_cb:
             data["announcement.enabled"] = h._announcement_cb.isChecked()
+        if h._announce_since_unlimited_cb and h._announce_since_date:
+            data["announcement.since_date"] = (
+                ""
+                if h._announce_since_unlimited_cb.isChecked()
+                else h._announce_since_date.date().toString("yyyy-MM-dd")
+            )
         if h._cache_cb:
             data["query.use_cache"] = h._cache_cb.isChecked()
         if h._announce_cache_cb:
@@ -405,6 +419,15 @@ class SettingsConfigIO:
                 w.clear()
                 w.setPlaceholderText(_(_hint))
 
+        old_since = str(self._config.get("announcement.since_date", "") or "")
         result = self._engine.serialize_advanced(data)
         for key, value in result.items():
             self._config.set(key, value)
+        new_since = str(result.get("announcement.since_date", data.get("announcement.since_date", old_since)) or "")
+        mw = h._parent.window() if getattr(h, "_parent", None) else None
+        # 仅存在主窗口生命周期钩子才通知后台同步；无钩子时配置已保存，避免测试替身报错。
+        if mw and hasattr(mw, "_apply_announcement_settings_changed"):
+            moved_earlier = bool(
+                old_since != new_since and (new_since == "" or old_since == "" or new_since < old_since)
+            )
+            mw._apply_announcement_settings_changed(backfill_since=new_since if moved_earlier else None)

@@ -79,6 +79,8 @@ def _init_manager_components(self) -> None:
     self._core_ready = True
     # B0.6：manager 就绪后启动 Win retry drain（在线才消费失败队列）并在在线时继续离线排队下载
     self._start_retry_drain()
+    if hasattr(self, "_start_announcement_auto"):
+        self._start_announcement_auto()
     # 启动自检（仅在类型脚本__=1时执行）
     from ...core._self_check import run_self_check
 
@@ -164,10 +166,9 @@ def _set_toolbar_enabled(self, enabled: bool) -> None:
 
 
 def _apply_announce_cache_mode(self, enabled: bool | None = None) -> None:
-    """根据公告缓存模式启用/禁用公告按钮。"""
-    if enabled is None:
-        enabled = self._config.get("query.use_announcement_match", False)
-    self.btn_announce.setEnabled(not enabled)
+    """A/B 是独立功能开关：Web 模式不再禁用本机公告按钮，仅由管理器就绪控制可用。"""
+    if hasattr(self, "btn_announce") and getattr(self, "_mgr_ready", False):
+        self.btn_announce.setEnabled(True)
 
 
 # ── 阶段切换 ──

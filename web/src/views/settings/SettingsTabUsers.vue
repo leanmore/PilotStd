@@ -16,6 +16,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppDialog from '@/components/ui/AppDialog.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
+import { passwordPolicyIssue } from '@/utils/passwordPolicy'
 
 const ADMIN_ROLE = 'admin'
 
@@ -46,6 +47,11 @@ async function loadUsers() {
 async function doAdd() {
   if (newUser.value.username.toLowerCase() === 'admin') {
     userErr.value = t('settings.users.username_reserved')
+    return
+  }
+  const addIssue = passwordPolicyIssue(newUser.value.password)
+  if (addIssue) {
+    userErr.value = t(`register.${addIssue}`)
     return
   }
   try {
@@ -99,9 +105,9 @@ const pwdErr = ref('')
 async function doChangePwd() {
   pwdErr.value = ''
   if (!pwdForm.value.old || !pwdForm.value.new) { pwdErr.value = t('settings.users.pwd_required'); return }
-  // 前端只做最宽松的 4 位非空预检，真正强度规则（≥8 位且含字母和数字）由后端校验并在失败时回显。
-  // 这里先挡明显过短的输入、避免无谓请求；4 与后端 MIN_PASSWORD_LEN=8 不一致，取值依据待作者确认。
-  if (pwdForm.value.new.length < 4) { pwdErr.value = t('settings.users.pwd_too_short'); return }
+  // 与后端 _validate_password 同规则同顺序：至少8位 + 字母 + 数字，先于一致性和请求拦截。
+  const policyIssue = passwordPolicyIssue(pwdForm.value.new)
+  if (policyIssue) { pwdErr.value = t(`register.${policyIssue}`); return }
   if (pwdForm.value.new !== pwdForm.value.confirm) { pwdErr.value = t('settings.users.pwd_mismatch'); return }
   try {
     await changePassword(pwdForm.value.old, pwdForm.value.new)

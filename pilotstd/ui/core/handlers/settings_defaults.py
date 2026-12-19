@@ -61,6 +61,7 @@ DEFAULT_KEYS: dict[str, tuple[str, ...]] = {
         "network.proxy",
         "network.ua_rotation",
         "announcement.enabled",
+        "announcement.since_date",
         "query.use_cache",
         "query.use_announcement_match",
         "query.announcement_url",

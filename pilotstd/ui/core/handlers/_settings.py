@@ -7,6 +7,7 @@ from typing import Any, Optional
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QDateEdit,
     QFileDialog,
     QFormLayout,
     QGridLayout,
@@ -73,6 +74,8 @@ class SettingsHandler:
         self._proxy: Optional[QLineEdit] = None
         self._ua_cb: Optional[QCheckBox] = None
         self._announcement_cb: Optional[QCheckBox] = None
+        self._announce_since_unlimited_cb: Optional[QCheckBox] = None
+        self._announce_since_date: Optional[QDateEdit] = None
         self._cache_cb: Optional[QCheckBox] = None
         self._announce_cache_cb: Optional[QCheckBox] = None
         self._announce_url_edit: Optional[QLineEdit] = None
@@ -210,6 +213,18 @@ class SettingsHandler:
         self._announcement_cb = QCheckBox(_("announcement_checkbox"))
         self._announcement_cb.toggled.connect(self._on_announcement_toggled)
         form.addRow(self._announcement_cb)
+        self._announce_since_unlimited_cb = QCheckBox(_("announcement_since_unlimited"))
+        since_date_widget = QDateEdit()
+        self._announce_since_date = since_date_widget
+        since_date_widget.setCalendarPopup(True)
+        since_date_widget.setDisplayFormat("yyyy-MM-dd")
+        since_row = QHBoxLayout()
+        since_row.addWidget(self._announce_since_unlimited_cb)
+        since_row.addWidget(since_date_widget)
+        form.addRow(_("announcement_since_label"), since_row)
+        self._announce_since_unlimited_cb.toggled.connect(
+            lambda checked: since_date_widget.setEnabled(not checked)
+        )
         layout.addWidget(gb)
         # 查询规则
         query_gb = QGroupBox(_("query_rules"))
@@ -390,30 +405,28 @@ class SettingsHandler:
             self._downloads_dir.setText(path)
 
     def _on_announce_cache_toggled(self, checked: bool) -> None:
-        """Web 端公告缓存切换：与本地公告检查互斥。"""
+        """B Web 实时公告开关独立保存；不再取消 A 本机采集或禁用公告按钮。"""
         if not self._config or not self._announcement_cb or not self._announce_url_edit:
             return
-        if checked:
-            self._announcement_cb.blockSignals(True)
-            self._announcement_cb.setChecked(False)
-            self._announcement_cb.blockSignals(False)
         self._announce_url_edit.setEnabled(checked)
         self._config.set("query.use_announcement_match", checked)
         self._config.save()
         mw = self._parent.window() if self._parent else None
         if mw and hasattr(mw, "_apply_announce_cache_mode"):
             mw._apply_announce_cache_mode(checked)
+        if mw and hasattr(mw, "_refresh_announcement_source_ui"):
+            mw._refresh_announcement_source_ui()
 
     def _on_announcement_toggled(self, checked: bool) -> None:
-        """本地公告检查切换：与 Web 端公告缓存互斥。"""
+        """A 本机公告采集/使用开关独立保存；调用主窗口同步后台采集生命周期。"""
         if not self._config or not self._announce_cache_cb:
             return
-        if checked:
-            self._announce_cache_cb.blockSignals(True)
-            self._announce_cache_cb.setChecked(False)
-            self._announce_cache_cb.blockSignals(False)
         self._config.set("announcement.enabled", checked)
         self._config.save()
+        mw = self._parent.window() if self._parent else None
+        # 仅真实主窗口支持生命周期钩子时通知，测试替身无此方法则只落配置避免崩。
+        if mw and hasattr(mw, "_apply_announcement_settings_changed"):
+            mw._apply_announcement_settings_changed()
 
     def _on_announce_url_changed(self, text: str) -> None:
         """地址输入框变化：即时写入配置。"""
@@ -421,6 +434,9 @@ class SettingsHandler:
             return
         self._config.set("query.announcement_url", sanitize_setting_value(text))
         self._config.save()
+        mw = self._parent.window() if self._parent else None
+        if mw and hasattr(mw, "_refresh_announcement_source_ui"):
+            mw._refresh_announcement_source_ui()
 
     def _on_announce_api_key_changed(self, text: str) -> None:
         """API Key 输入框变化：即时写入配置。"""
@@ -428,6 +444,9 @@ class SettingsHandler:
             return
         self._config.set("query.announcement_api_key", sanitize_setting_value(text))
         self._config.save()
+        mw = self._parent.window() if self._parent else None
+        if mw and hasattr(mw, "_refresh_announcement_source_ui"):
+            mw._refresh_announcement_source_ui()
 
     def _on_auto_pause_toggled(self, checked: bool) -> None:
         """自动暂停开关变化。"""

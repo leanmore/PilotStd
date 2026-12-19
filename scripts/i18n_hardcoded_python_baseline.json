@@ -193,7 +193,6 @@
   "pilotstd/tasks/favorite_download.py": 19,
   "pilotstd/ui/core/_self_check.py": 12,
   "pilotstd/ui/core/event_bus.py": 1,
-  "pilotstd/ui/core/handlers/_announce.py": 1,
   "pilotstd/ui/core/handlers/_auto.py": 1,
   "pilotstd/ui/core/handlers/_cleanup.py": 6,
   "pilotstd/ui/core/handlers/_download.py": 2,

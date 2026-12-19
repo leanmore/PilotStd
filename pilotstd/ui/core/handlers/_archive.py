@@ -134,6 +134,7 @@ class ArchiveUIHandler:
             )
             if reply == QMessageBox.StandardButton.Yes:
                 self._run_query_cb()
+                return
 
         # 名称冲突检测
         conflicts = [p for p in self._parsed_results if getattr(p, "stage_status", "") == "name_conflict"]

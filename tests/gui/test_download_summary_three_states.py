@@ -130,3 +130,55 @@ def test_too_new_and_unqueueable_not_counted_as_failed() -> None:
     _title, message = handler._show_stage_dialog.call_args.args[:2]
     assert "暂不可下载: 1 个" in message
     assert "下载失败: 1 个" in message
+
+
+def test_obs02_finished_status_covers_success_partial_all_failed_all_skipped() -> None:
+    """OBS-02：worker finished 不再无条件写下载完成；各终态对应准确文案。"""
+    cases = [
+        ([DOWNLOAD_SUCCESS, DOWNLOAD_SUCCESS], "下载完成: 2/2 成功"),
+        ([DOWNLOAD_SUCCESS, DOWNLOAD_FAILED], "下载结束: 1 成功, 1 失败, 0 跳过"),
+        ([DOWNLOAD_FAILED, DOWNLOAD_FAILED], "下载失败: 2/2 项失败"),
+        ([DOWNLOAD_SKIPPED_EXISTS, DOWNLOAD_SKIPPED_ADOPTED], "下载结束: 全部 2/2 项跳过"),
+    ]
+    for statuses, expected in cases:
+        handler = _make_handler(statuses)
+        handler._download_worker_failed = False
+        handler.on_download_finished([(i, _parsed(i)) for i in range(len(statuses))], set(), total=len(statuses))
+        assert expected in handler._status_cb.call_args.args[0]
+
+
+def test_obs02_error_then_finished_does_not_overwrite_failure() -> None:
+    """worker error 后 finally 的 finished 仍到达：状态栏必须保留失败，不再写下载完成。"""
+    handler = _make_handler([])
+    handler.on_download_error("boom")
+    assert "下载失败: boom" in handler._status_cb.call_args.args[0]
+    handler._status_cb.reset_mock()
+    handler.on_download_finished([], set(), total=0)
+    handler._status_cb.assert_not_called()
+
+
+def test_obs02_import_download_emits_terminal_after_stats(tmp_path, monkeypatch) -> None:
+    """导入下载：进行中保留下载中，同步下载返回后必须写成功/部分失败等终态。"""
+    from unittest.mock import patch
+
+    handler = _make_handler([])
+    handler._parent = None
+    handler._project_mark_dirty = MagicMock()
+    handler._engine = MagicMock()
+    mgr = MagicMock()
+    mgr.download_by_numbers.return_value = (
+        [],
+        SimpleNamespace(total=2, success=1, failed=1, skipped_exists=0, skipped_adopted=0, errors=0),
+    )
+    handler._mgr = mgr
+    txt = tmp_path / "import.txt"
+    txt.write_text("GB 1-2020\nGB 2-2020\n", encoding="utf-8")
+    with (
+        patch("pilotstd.ui.core.handlers._download.QFileDialog.getOpenFileName", return_value=(str(txt), "")),
+        patch("pilotstd.ui.core.handlers._download.QMessageBox.information"),
+    ):
+        handler.on_import_download()
+    texts = [c.args[0] for c in handler._status_cb.call_args_list]
+    assert texts[0] == "下载中..."
+    assert "下载结束: 1 成功, 1 失败, 0 跳过" in texts[-1]
+    assert not texts[-1].startswith("下载中")

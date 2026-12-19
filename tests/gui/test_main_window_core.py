@@ -207,10 +207,10 @@ def test_set_toolbar_enabled_true(window, qtbot):
 
 
 def test_apply_announce_cache_mode(window, qtbot):
-    """_apply_announce_cache_mode 根据配置设置公告按钮状态。"""
+    """WIN-ANN：B Web实时开启不再禁用 A 本机公告按钮，按钮可用仅由管理器就绪控制。"""
     window._config.set("query.use_announcement_match", True)
     window._apply_announce_cache_mode()
-    assert not window.btn_announce.isEnabled()
+    assert window.btn_announce.isEnabled()
 
     window._config.set("query.use_announcement_match", False)
     window._apply_announce_cache_mode()

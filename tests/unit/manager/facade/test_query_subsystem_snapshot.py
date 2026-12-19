@@ -247,12 +247,15 @@ class TestQueryIntegrationPaths:
         core.parsed_results = [item]
         captured: dict[str, Any] = {}
 
-        def _cache(items, result_callback, progress_callback=None):
+        from pilotstd.manager.facade._win_announcement_query import WinAnnouncementBatch
+
+        def _win_query(items, result_callback, progress_callback, site, force_refresh):
             captured["items"] = items
             captured["progress"] = progress_callback
             return [QueryResult(standard_number="GB 1-2020", standard_name="缓存")]
 
-        monkeypatch.setattr(qs, "_query_via_cache", _cache)
+        monkeypatch.setattr(WinAnnouncementBatch, "is_win_mode", classmethod(lambda cls: True))
+        monkeypatch.setattr(WinAnnouncementBatch, "query", lambda self, *args, **kwargs: _win_query(*args))
         progress: list[tuple[int, int]] = []
         results, stats = qs.query(progress_callback=lambda c, t: progress.append((c, t)))
 

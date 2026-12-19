@@ -509,6 +509,9 @@
   },
   "register": {
     "err_required": "Please fill in username and password",
+    "password_too_short": "Password must be at least 8 characters",
+    "password_need_letter": "Password must contain at least one letter",
+    "password_need_digit": "Password must contain at least one digit",
     "err_exists": "Username already exists",
     "err_rate_limit": "Too many registration attempts, please retry later",
     "err_disabled": "Registration is not open",
@@ -924,11 +927,11 @@
       "change_pwd_hint_before": "Changing the login password for ",
       "change_pwd_hint_after": "",
       "field_old_pwd": "Old Password",
-      "field_new_pwd": "New Password (min 4 chars)",
+      "field_new_pwd": "New Password (min 8 chars, letters and digits)",
       "field_confirm_pwd": "Confirm New Password",
       "change_pwd_ok": "Change Password",
       "pwd_required": "Please fill in both the old and new password",
-      "pwd_too_short": "New password must be at least 4 characters",
+      "pwd_too_short": "New password must be at least 8 characters",
       "pwd_mismatch": "The two new passwords do not match",
       "pwd_changed": "Password changed",
       "pwd_failed": "Change failed"

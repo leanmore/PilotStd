@@ -992,3 +992,7 @@ task ──► [1] POST {BASE}/LocalStandard/GetDB50ShareList
 ## 2026-12-19 注释治理阶段 B B3 注释同步
 
 - 公告/下载链路的96条A注释批次（仅补why注释，无行为变更）。仅补分支意图 why 注释（说明触发/正常不进入/代价）；未改逻辑、格式化或重排。
+
+## Win 收尾同步（2026-12-19）
+
+- `download/engine.retry_pending` 新增可选 `on_start/on_finish` 生命周期回调，逻辑抽到 `download/retry_lifecycle.py`：仅当确有可重试任务才通知开始，结束把原 `BatchDownloadStats` 或失败 `None` 交回调；重试策略/顺序/每轮结果不变。`ui/runtime/retry_drain` 只有 online 才消费并接线回调，状态栏终态统一由 `download_terminal_status` 决定。

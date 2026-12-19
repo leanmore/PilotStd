@@ -16,6 +16,7 @@ from ._migration_checksum import (
     norm_source,
     verify_migration_checksums,
 )
+from ._migration_lock import MigrationFileLock
 
 # 迁移前引导用表名（R-009：动态表名必须同文件全大写常量）
 STANDARD_INFO_CACHE_TABLE = "standard_info_cache"
@@ -30,6 +31,8 @@ class Database:
         self._write_lock = threading.Lock()
         self._local = threading.local()
         self._all_conns: list[Any] = []
+        self._migration_file_lock: MigrationFileLock | None = None
+        self._migration_lock_path = ""
         os.makedirs(os.path.dirname(self._db_path), exist_ok=True)
         # 初始化→执行迁移，顺序不可颠倒
         self._init_pragma()
@@ -56,49 +59,30 @@ class Database:
             conn.close()
 
     def _acquire_migration_lock(self, timeout: float = 30) -> bool:
-        """用 lock 文件实现跨进程排他锁，防止并发迁移。
-
-        使用 os.O_CREAT|O_EXCL 原子创建锁文件，写入当前 PID。
-        锁文件 fd 在写入 PID 后立即关闭，不持有句柄。
-        检测到 mtime 超过 STALE_LOCK_SECONDS 秒的僵死锁文件会自动清理。
-        """
-        # 30s 无 mtime 更新即按陈旧锁清理，与默认等锁 timeout 同值；但本实现无心跳，长于 30s 活迁移锁也可能被删后接管。
-        STALE_LOCK_SECONDS = 30
+        """用操作系统文件锁实现跨进程排他迁移：活进程不被 mtime 抢锁，崩溃由内核释放。"""
         lock_path = self._db_path + ".migration_lock"
-        start = time.time()
-        # 轮询获取文件锁，超时或僵死锁自动清理
-        while True:
-            try:
-                fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                os.write(fd, str(os.getpid()).encode())
-                os.close(fd)  # fd 已关闭，仅用文件存在性做锁标记
-                self._migration_lock_path = lock_path
-                return True
-            except FileExistsError:
-                try:
-                    if time.time() - os.path.getmtime(lock_path) > STALE_LOCK_SECONDS:
-                        os.remove(lock_path)
-                        continue
-                except OSError as e:
-                    # 锁文件不可读/不可删（权限、被占用、路径异常）：
-                    # **不能 `continue`** —— 那会跳过下面的超时判断直接回到 `while` True，
-                    # 一旦锁文件持续不可读就变成死循环、永不返回 False（NEW-02）。
-                    # 这里只记录并落到超时判断，让调用方拿到明确的"拿不到锁"。
-                    logging.getLogger("pilotstd.db").warning(
-                        "migration lock cleanup failed (%s): %s", lock_path, e
-                    )
-                if time.time() - start > timeout:
-                    return False
-                time.sleep(0.5)
+        # 同一实例已持锁禁止重入，避免自己替换锁句柄导致内外层释放错乱。
+        if getattr(self, "_migration_file_lock", None) is not None:
+            return False
+        lock = MigrationFileLock(lock_path)
+        # 拿不到内核锁只返回 False 交由迁移调用方报错，不用删锁/改阈值绕过。
+        if not lock.acquire(timeout):
+            return False
+        self._migration_file_lock = lock
+        self._migration_lock_path = lock_path
+        return True
 
     def _release_migration_lock(self) -> None:
-        """释放迁移锁文件。"""
-        p = getattr(self, "_migration_lock_path", "")
-        if p:
-            try:
-                os.remove(p)
-            except OSError as e:
-                logging.getLogger("pilotstd.db").debug("remove migration lock failed (%s): %s", p, e)
+        """解锁持有的迁移锁；锁文件保留下次复用，不删除别人可能正在等待的路径。"""
+        lock = getattr(self, "_migration_file_lock", None)
+        if lock is None:
+            return
+        try:
+            lock.release()
+        except OSError as e:
+            logging.getLogger("pilotstd.db").warning("release migration lock failed (%s): %s", lock.path, e)
+        finally:
+            self._migration_file_lock = None
             self._migration_lock_path = ""
 
 

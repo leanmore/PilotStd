@@ -25,10 +25,19 @@ class AnnounceWorker(QThread):
     finished_signal = pyqtSignal()
     error = pyqtSignal(str)
 
-    def __init__(self, mgr: Any, since_date: Any = None, pause_event: Any = None, parent: Any = None) -> None:
+    def __init__(
+        self,
+        mgr: Any,
+        since_date: Any = None,
+        pause_event: Any = None,
+        parent: Any = None,
+        *,
+        backfill: bool = False,
+    ) -> None:
         super().__init__(parent)
         self._mgr = mgr
         self._since_date = since_date
+        self._backfill = backfill
         self._stopped = False
         # 失败明细随信号携带给 UI；`_error` 保留最后一条错误文案（兼容既有调用方）
         self._error = ""
@@ -81,6 +90,7 @@ class AnnounceWorker(QThread):
                 try:
                     self._mgr.announce_stream(
                         since_date=self._since_date or "",
+                        backfill=self._backfill,
                         on_progress=on_progress,
                         on_adapter_done=on_adapter_done,
                     )

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+from typing import Any
 
 from PyQt6.QtCore import QLibraryInfo, QTranslator
 from PyQt6.QtGui import QIcon
@@ -143,6 +144,7 @@ def _retranslate_ui(self) -> None:
     self.btn_pause.setToolTip(_("toolbar.tip.pause_resume"))
     self.btn_cancel.setText(_("toolbar_cancel"))
     self.btn_cancel.setToolTip(_("toolbar.tip.cancel"))
+    _relayout_toolbar(self.toolbar)
     self.status_bar.showMessage(_("ready"))
     if hasattr(self, "_log_label"):
         self._log_label.setText(_("work_log"))
@@ -167,3 +169,18 @@ def _retranslate_ui(self) -> None:
     self._fit_header_widths()
     if hasattr(self, "_network_state"):
         self._apply_network_snapshot(self._network_state.snapshot())
+
+
+def _relayout_toolbar(toolbar: Any) -> None:
+    """重译后丢弃旧文本的尺寸缓存并重新布局；不重建/隐藏按钮，保证切换语言立即生效。"""
+    for action in toolbar.actions():
+        widget = toolbar.widgetForAction(action)
+        if widget is not None:
+            widget.updateGeometry()
+            widget.adjustSize()
+    layout = toolbar.layout()
+    if layout is not None:
+        layout.invalidate()
+        layout.activate()
+    toolbar.updateGeometry()
+    toolbar.update()

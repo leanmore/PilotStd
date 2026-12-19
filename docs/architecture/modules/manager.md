@@ -902,3 +902,7 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
 
 - 范围：manager/docker/scripts/run_batch_tests，本轮给 **130 条 triage A** 补 why 注释（触发范围/正常路径为何不走/后果与代价）；不写 B/C，未改逻辑。
 - 仅注释改动：逐文件 Python AST before==after；Web 仅新增/改 `//`；相关测试与独立抽检通过后合批。
+
+## Win 收尾同步（2026-12-19）
+
+- `facade/announcement_source.py` + `_win_announcement_query.py`：WIN-ANN 两功能开关独立（A=`announcement.enabled` 本机采集/使用，B=`query.use_announcement_match` Web实时 HTTP），一次查询整批单源；Web命中不写本地公告表，Web未命中/中途断不读本机（中途断丢弃部分Web整批转本机，本机不可用整批失败）。`facade/__init__.py announce_stream` 普通增量 `since=max(起始日,checkpoint.last_notice_date)`，显式改早回填一次。

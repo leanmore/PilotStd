@@ -78,3 +78,29 @@ def test_retry_pending_stops_at_max_retries():
 
     assert engine.retry_pending() == 0
     engine.download_batch.assert_not_called()
+
+
+def test_retry_pending_lifecycle_callbacks_do_not_change_result():
+    """OBS-02：重试有任务时回调 start/finish(统计)，返回条数与重试结果保持不变。"""
+    from types import SimpleNamespace
+
+    payload = json.dumps({"standard_number": "GB/T 9-2021", "retry_count": 0, "max_retries": 3})
+    engine = _engine(_Db([{"task_id": "download:z", "status": "failed", "result_json": payload, "error_log": "x"}]))
+    stats = SimpleNamespace(total=1, success=0, failed=1, errors=0, skipped_exists=0, skipped_adopted=0)
+    engine.download_batch = MagicMock(return_value=([], stats))
+    events = []
+    assert engine.retry_pending(on_start=lambda n: events.append(("start", n)), on_finish=events.append) == 1
+    assert events[0] == ("start", 1) and events[1] is stats
+
+
+def test_retry_pending_exception_reports_failure_and_reraises():
+    payload = json.dumps({"standard_number": "GB/T 10-2021", "retry_count": 0, "max_retries": 3})
+    engine = _engine(_Db([{"task_id": "download:q", "status": "failed", "result_json": payload, "error_log": "x"}]))
+    engine.download_batch = MagicMock(side_effect=RuntimeError("network down"))
+    events = []
+    try:
+        engine.retry_pending(on_start=lambda n: events.append(("start", n)), on_finish=events.append)
+        raise AssertionError("必须保留原异常")
+    except RuntimeError as exc:
+        assert "network down" in str(exc)
+    assert events == [("start", 1), None]

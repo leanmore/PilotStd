@@ -70,6 +70,10 @@ class QueryHandler:
     def _query_announcement_match(self, standard_number: str) -> dict[str, Any] | None:
         return self._qs._query_announcement_match(standard_number)
 
+    def get_announcement_source_state(self) -> dict[str, Any]:
+        """WIN-ANN 界面读取当前来源/本机更新时间/Web未配置状态。"""
+        return self._qs.get_announcement_source_state()
+
     def _classify_after_query(self, parsed_list, query_results) -> None:
         self._qs._classify_after_query(parsed_list, query_results)
 

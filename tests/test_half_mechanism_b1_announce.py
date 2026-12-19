@@ -118,3 +118,34 @@ def test_win_announce_stream_records_failure(tmp_path) -> None:
     assert row["source_site"] == "announcement_gb"
     assert row["reason_code"] == "network"
     database.close_all()
+
+
+def test_win_announce_stream_since_is_max_of_config_and_checkpoint_with_explicit_backfill(tmp_path) -> None:
+    """WIN-ANN: 普通增量取起始日/检查点较晚者；仅改早回填允许按更早日期越过检查点一次。"""
+    from pilotstd.core.config.manager import ConfigManager
+    from pilotstd.manager.facade import StandardManager
+
+    class _RecordingEngine(_Engine):
+        def __init__(self):
+            super().__init__({"matched": 0, "last_notice_date": ""})
+            self.since_seen = []
+            self.adapters = [_Adapter()]
+        def check_one(self, *args, **kwargs):
+            self.since_seen.append(kwargs.get("since_date"))
+            return dict(self._result)
+
+    cfg = ConfigManager(str(tmp_path / "config.json"))
+    database = Database(str(tmp_path / "win_since.db"))
+    mgr = StandardManager(config=cfg, db=database, query_adapters=[], download_adapters=[])
+    rec = _RecordingEngine()
+    mgr._announce_svc.crawler._engine = rec
+    mgr.db.execute(
+        "INSERT OR REPLACE INTO fetch_checkpoint (source_site,last_notice_date) VALUES (?,?)",
+        ("announcement_gb", "2026-12-10"),
+    )
+    mgr.announce_stream(since_date="2026-12-01")
+    mgr.announce_stream(since_date="", backfill=False)
+    mgr.announce_stream(since_date="2026-12-01", backfill=True)
+    mgr.announce_stream(backfill=True)
+    assert rec.since_seen == ["2026-12-10", "2026-12-10", "2026-12-01", ""]
+    database.close_all()

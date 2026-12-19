@@ -284,13 +284,13 @@ class TestDatabase(unittest.TestCase):
             shutil.rmtree(os.path.join(self.tmp, "test_v2.db"), ignore_errors=True)
 
     def test_migration_lock_acquire_and_release(self):
-        """文件锁获取后创建 lock 文件，释放后清理。"""
+        """OS 文件锁获取后创建 lock 文件，释放后保留路径供下一次复用。"""
         lock_path = self.db._db_path + ".migration_lock"
         result = self.db._acquire_migration_lock(timeout=1)
         self.assertTrue(result)
         self.assertTrue(os.path.exists(lock_path))
         self.db._release_migration_lock()
-        self.assertFalse(os.path.exists(lock_path))
+        self.assertTrue(os.path.exists(lock_path))
 
     def test_migration_lock_blocks_second_acquirer(self):
         """第二个获取者在锁未释放时获取失败。"""
@@ -304,7 +304,7 @@ class TestDatabase(unittest.TestCase):
             self.db._release_migration_lock()
 
     def test_migration_lock_stale_cleanup(self):
-        """过期锁文件（mtime > timeout）被自动清理后成功获取。"""
+        """旧版残留的锁文件没有活的内核锁：mtime 再旧也无需删除，可直接加锁复用。"""
         lock_path = self.db._db_path + ".migration_lock"
         with open(lock_path, "w") as f:
             f.write("99999")
@@ -313,6 +313,7 @@ class TestDatabase(unittest.TestCase):
         result = self.db._acquire_migration_lock(timeout=1)
         self.assertTrue(result)
         self.db._release_migration_lock()
+        self.assertTrue(os.path.exists(lock_path))
 
     def test_checksum_empty_skips_verification(self):
         """旧迁移 checksum 为空时跳过校验（向后兼容）。"""

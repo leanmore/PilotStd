@@ -171,6 +171,32 @@ class TestTicks:
         assert drain.ticks == 1
         assert drain.drained == 3
 
+    def test_lifecycle_callbacks_passed_to_retry_pending(self) -> None:
+        """OBS-02：有队列时 start 报进行中；finish 收到统计供 UI 写终态。"""
+        class _StatusEngine(FakeEngine):
+            def retry_pending(self, *, on_start=None, on_finish=None):
+                self.calls += 1
+                if on_start is not None:
+                    on_start(1)
+                if on_finish is not None:
+                    on_finish("stats-sentinel")
+                return 1
+
+        events = []
+        timer = FakeTimer()
+        drain = RetryDrain(
+            network_state=FakeNetworkState(),
+            engine_provider=lambda: _StatusEngine(),
+            timer_factory=lambda: timer,
+            on_start=lambda n: events.append(("start", n)),
+            on_finish=lambda stats: events.append(("finish", stats)),
+        )
+        drain.start()
+        assert timer.periodic is not None
+        timer.periodic[1]()
+        assert events == [("start", 1), ("finish", "stats-sentinel")]
+        assert drain.ticks == 1 and drain.drained == 1
+
     def test_offline_tick_skips(self) -> None:
         """离线 tick 不调用引擎（暂停消费，不发网络请求）。"""
         engine = FakeEngine()
@@ -179,6 +205,37 @@ class TestTicks:
         timer.periodic[1]()
         assert engine.calls == 0
         assert drain.ticks == 0
+
+    def test_unknown_snapshot_none_tick_skips(self) -> None:
+        """未知（snapshot=None）按 docstring 的未知=不消费：绝不调用 retry_pending。"""
+        class _UnknownNetwork(FakeNetworkState):
+            def snapshot(self) -> Any:
+                return None
+
+        engine = FakeEngine()
+        drain, timer = _drain(engine, _UnknownNetwork())
+        assert timer.periodic is not None
+        timer.periodic[1]()
+        assert engine.calls == 0
+        assert drain.ticks == 0
+
+    def test_three_network_states_only_online_drains(self) -> None:
+        """显式三态矩阵：None/False 不调用；只有 True 调用 retry_pending。"""
+        cases = [
+            (None, 0),
+            (NetworkSnapshot(state=NetworkState.OFFLINE), 0),
+            (NetworkSnapshot(state=NetworkState.ONLINE), 1),
+        ]
+        for snapshot, expected in cases:
+            class _StateNetwork(FakeNetworkState):
+                def snapshot(self) -> Any:
+                    return snapshot
+
+            engine = FakeEngine(count=1)
+            drain, timer = _drain(engine, _StateNetwork())
+            assert timer.periodic is not None
+            timer.periodic[1]()
+            assert engine.calls == expected
 
     def test_engine_not_ready_skips(self) -> None:
         """引擎未就绪时安全跳过。"""

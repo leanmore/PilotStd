@@ -1211,3 +1211,16 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 - **OBS-06（登记，不修）retry_drain 条件与 docstring 矛盾（CG-3012）**：`pilotstd/ui/runtime/retry_drain.py:174` `snapshot is not None and not is_online` 是“拿得到快照且明确离线才跳过”，快照 None 仍消费失败队列，与同文件152-153 “未知=不消费”相反；原因待作者确认。本批 B3 只写注释标待确认，不擅改条件。
 - **OBS-07（登记，不修）前后端口令阈值不一致（CG-4267）**：`web/src/views/settings/SettingsTabUsers.vue:102` 改密只校验 `<4`，后端 `docker/users.py:23,162-169` 要 `≥8` 且字母+数字；前端只是宽松预检、真正拒绝在后端，可能误导用户。本批只注释说明，不改逻辑。
 
+## Win 端总收尾定性（2026-12-19，基线 main 882c556f / v0.275.15）
+
+- **TEST-01 真缺陷（测试侧，已修）**：`test_worker_result_ready_writes_four_kind_status` 的 `_ready` 用 `bool(cell.text())`，占位“查询中...”非空立即过；改 waitUntil 等到四行终态期望列表再断言，保留全部断言/无 sleep/不skip；目标单测连跑10次全过。
+- **OBS-01 真缺陷（已修）**：English 1252物理（Qt逻辑1000）toolbar sizeHint 1189>1000，缺省 m 按钮 padding 16+间距8，重译只 setText 不重排。工具栏专用 compact padding=space_2、QToolBar spacing=space_2、图标字号高度不变；重译逐按钮 updateGeometry/adjustSize + layout.invalidate/activate。GUI 测三语实时切换、英文10/10可见、很窄允许溢出；中文/繁體不回退。
+- **OBS-02 真缺陷（已修）**：导入同步路径 `_download.py` 写下载中后无终态；worker finished 无条件“下载完成”，error 后的 finally finished 会覆盖失败；retry_drain 无生命周期状态。新增三语 key 全跳过/部分失败/全失败/自动重试异常，统一终态 helper；导入按 stats、worker 按计数且 error 标记优先、RetryDrain/engine 可选 start/finish 回调不改重试与结果。取消仍“操作已取消”。
+- **OBS-03 真缺陷（已修，选A）**：`ArchiveUIHandler.on_normalize` 缺名称 Yes 调 `_run_query_cb()` 后缺 return，规范化 worker 并发启动。补 return：只查询；查询完成再点规范化用补全名称成功；No 原流程不变。
+- **OBS-04 真缺陷（已修）**：迁移锁 O_EXCL+PID 后关闭 fd，仅mtime>30s删锁，无心跳，长迁移可被接管。改 OS advisory lock（msvcrt/fcntl）持有句柄，崩溃由内核释放；锁文件不unlink，权限异常按 timeout False 不回退mtime；同进程多线程互斥、真跨进程慢迁移>31s不被拿锁、kill后恢复迁移v92成功。无schema变更。
+- **OBS-05 真缺陷（已修）**：`config/migrate.py` 加密备份失败且remove再失败仍报plaintext backup removed。改error如实含“明文备份删除失败，仍留在 <路径>，需人工清理”+两错误且无removed；migrated=True保留；删除成功原行为；测试覆盖两分支。
+- **OBS-06 真缺陷（已修）**：`retry_drain._tick` None仍消费与docstring“未知=不消费”相反。改 `snapshot is None or not online: return`；None/False不调retry_pending，True才调；启动在线延迟/离线不排/恢复排首tick不变。
+- **OBS-07 真缺陷（已修）**：前端改密只<4与后端≥8+字母+数字不一致，三语占位/短密码仍写4。新增前端共享 `passwordPolicy` 与后端同序（长度→字母→数字），改密/管理员添加/注册前端复用三语提示；`auth_register`/管理员添加前置统一调 `_validate_password`，后端最终规则未放松；后端改密已走同函数。有效规则注册/管理员添加原本经add_user完整校验，缺陷是前置提示/审计reason不统一，已对齐。
+- **OBS-08（登记，本轮不做）**：后端登录 `docker/auth.py:375,382` 返回 `must_change_password`，但 Web `LoginView.vue` 登录后直接 push('/')，无强制改密页面/调用；本轮仅登记缺口，不新建流程。
+- **WIN-ANN 已实现（六决定不回退）**：A/B独立开关不互斥；使用层整批选源，四组合+边界：00无公告实时站点；10本机(Web可达也不HTTP)，miss实时站点；01 Web实时不可达/未配置无本机→实时站点；11 Web优先，Web未命中→实时站点不读本机，中途UNAVAILABLE立即停剩余HTTP、丢部分Web结果整批转本机，本机不可用整批失败；A开从未抓过announcement_match空不当命中、不提示不自动抓→实时站点。Web命中仅内存不写本地公告表；CacheRepository.get/stale回退双堵announcement_match+显式公告来源standard_info_cache行（只按source/source_site显式标记，不模糊猜旧行），普通network缓存保留。
+- **WIN-ANN A采集/D日期/E界面**：启动一次+每1h、退出/关A停、手动和后台共享租约单飞；默认 `announcement.since_date`空=不限、手动去3月硬编码；普通since=max(配置起始,检查点)，改早显式backfill一次幂等、改晚按边界已入库不动；本机读取走 `lookup_local_announcement`；状态栏显示Web/本机/无/Web未配置+本机更新时间；三语文案与说明更新；未改Web端现有调度/行为、未改schema、不自动改用户开关。

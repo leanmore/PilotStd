@@ -134,6 +134,23 @@ def test_register_short_password_returns_400(client: TestClient, registration) -
     assert "不能少于 8 位" in r.json()["detail"]
 
 
+@pytest.mark.parametrize(
+    ("password", "detail", "reason"),
+    [
+        ("abcdefgh", "密码必须包含至少一个数字", "weak_password"),
+        ("12345678", "密码必须包含至少一个字母", "weak_password"),
+        ("abc1234", "密码长度不能少于 8 位", "password_too_short"),
+    ],
+)
+def test_register_weak_password_precheck_uses_canonical_policy(
+    client: TestClient, registration, password: str, detail: str, reason: str
+) -> None:
+    r = client.post("/api/auth/register", data={"username": "alice", "password": password})
+    assert r.status_code == 400
+    assert r.json()["detail"] == detail
+    assert auth_register.write_audit.call_args.kwargs["detail"]["reason"] == reason
+
+
 def test_register_rate_limited_after_five_attempts(client: TestClient, registration, monkeypatch) -> None:
     now = time.time()
     monkeypatch.setattr(auth_register, "_registration_attempts", {"testclient": [now - i for i in range(5)]})

@@ -104,11 +104,42 @@ describe('SettingsTabUsers 用户管理', () => {
     expect(wrapper.text()).toContain('请填写旧密码和新密码')
     vm.pwdForm = { old: 'old', new: 'abc', confirm: 'abc' }
     await vm.doChangePwd()
-    expect(wrapper.text()).toContain('新密码至少')
-    vm.pwdForm = { old: 'old', new: 'newpass', confirm: 'different' }
+    expect(wrapper.text()).toContain('密码长度不能少于 8 位')
+    vm.pwdForm = { old: 'old', new: 'newpass1', confirm: 'different' }
     await vm.doChangePwd()
     expect(wrapper.text()).toContain('两次输入的新密码不一致')
     expect(changePassword).not.toHaveBeenCalled()
+  })
+
+  it('改密前端先拦 3位/8位纯字母/8位纯数字，合格混合密码才发请求', async () => {
+    const wrapper = mountTab()
+    await flushPromises()
+    await buttons(wrapper).find((b) => b.text().trim() === '修改密码')!.trigger('click')
+    const vm = vmOf(wrapper)
+    for (const [password, expected] of [
+      ['abc', '密码长度不能少于 8 位'],
+      ['abcdefgh', '密码必须包含至少一个数字'],
+      ['12345678', '密码必须包含至少一个字母'],
+    ]) {
+      vm.pwdForm = { old: 'oldpass1', new: password, confirm: password }
+      await vm.doChangePwd()
+      expect(wrapper.text()).toContain(expected)
+      expect(changePassword).not.toHaveBeenCalled()
+    }
+    vm.pwdForm = { old: 'oldpass1', new: 'abcd1234', confirm: 'abcd1234' }
+    await vm.doChangePwd()
+    expect(changePassword).toHaveBeenCalledWith('oldpass1', 'abcd1234')
+  })
+
+  it('添加用户也复用同一强度校验：弱密码不发请求', async () => {
+    const wrapper = mountTab()
+    await flushPromises()
+    await buttons(wrapper).find((b) => b.text().trim() === '添加')!.trigger('click')
+    const vm = vmOf(wrapper)
+    vm.newUser = { username: 'carol', password: 'abcdefgh', role: 'user' }
+    await vm.doAdd()
+    expect(wrapper.text()).toContain('密码必须包含至少一个数字')
+    expect(addUser).not.toHaveBeenCalled()
   })
 
   it('改密成功：changePassword(old,new) 严格传参并提示已修改', async () => {

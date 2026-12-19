@@ -979,3 +979,7 @@ Win（同一 `QueryEngine` + 本地回填/扫描）共享本层，改动只在 C
 
 - 范围：query/monitor/platform/wechat_ip/scan（query.md/scan.md同步本次touched映射），本轮给 **89 条 triage A** 补 why 注释（触发范围/正常路径为何不走/后果与代价）；不写 B/C，未改逻辑。
 - 仅注释改动：逐文件 Python AST before==after；Web 仅新增/改 `//`；相关测试与独立抽检通过后合批。
+
+## Win 收尾同步（2026-12-19）
+
+- `query/cache_policy.py` 增加公告缓存禁用作用域；`CacheRepository.get` 与 `_stale_cache.fetch_stale_result` 在 Win 实时/本机 miss 降级时同时拒绝 `announcement_match` 与显式公告来源的 `standard_info_cache` 行。普通 network 缓存不受影响；旧行只按写入方 source/source_site 标记，不猜文本。

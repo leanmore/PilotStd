@@ -73,6 +73,18 @@ describe('RegisterView 注册表单', () => {
     expect(register).toHaveBeenCalledTimes(1)
   })
 
+  it('注册弱密码在前端先拦：8位纯字母/纯数字都不发请求', async () => {
+    const { wrapper } = await mountView()
+    await wrapper.find('input[name="username"]').setValue('alice')
+    await wrapper.find('input[name="password"]').setValue('abcdefgh')
+    await wrapper.findAll('button')[0].trigger('click')
+    expect(wrapper.text()).toContain('密码必须包含至少一个数字')
+    await wrapper.find('input[name="password"]').setValue('12345678')
+    await wrapper.findAll('button')[0].trigger('click')
+    expect(wrapper.text()).toContain('密码必须包含至少一个字母')
+    expect(register).not.toHaveBeenCalled()
+  })
+
   it('409 映射为「用户名已存在」，403 映射为「注册功能未开放」', async () => {
     const conflict = await mountView()
     vi.mocked(register).mockRejectedValueOnce(httpError(409))

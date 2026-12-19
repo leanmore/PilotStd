@@ -33,10 +33,10 @@ def settings_page(qapp, cfg):
 
 
 class TestDirtyDataArbitration:
-    """脏数据仲裁：配置双 True 时加载后自动修正。"""
+    """WIN-ANN：双 True 是两个独立功能开关的合法组合，不再仲裁改用户配置。"""
 
     def test_double_true_arbitrates_to_local_only(self, qapp, cfg):
-        """双 True 脏数据 → Web 缓存被强制关闭，URL 输入框同步禁用。"""
+        """双 True 原样保留：A 本机采集与 B Web实时可同时开，只有使用层整批互斥。"""
         cfg.set("announcement.enabled", True)
         cfg.set("query.use_announcement_match", True)
         cfg.save()
@@ -47,11 +47,11 @@ class TestDirtyDataArbitration:
         h = page._handler
         try:
             assert h._announcement_cb.isChecked() is True
-            assert h._announce_cache_cb.isChecked() is False
-            assert h._announce_url_edit.isEnabled() is False
+            assert h._announce_cache_cb.isChecked() is True
+            assert h._announce_url_edit.isEnabled() is True
             assert h._announcement_cb.isEnabled() is True
             assert h._announce_cache_cb.isEnabled() is True
-            assert cfg.get("query.use_announcement_match") is False
+            assert cfg.get("query.use_announcement_match") is True
         finally:
             page.close()
             page.deleteLater()
@@ -69,7 +69,7 @@ class TestDirtyDataArbitration:
 
 
 class TestAutoToggle:
-    """自动互切：勾选一方自动取消对方。"""
+    """WIN-ANN：勾选一方不再取消另一方。"""
 
     def test_check_cache_auto_unchecks_local(self, settings_page):
         """勾选 Web 缓存 → 本地公告自动取消。"""
@@ -80,7 +80,7 @@ class TestAutoToggle:
 
         h._announce_cache_cb.click()
 
-        assert h._announcement_cb.isChecked() is False
+        assert h._announcement_cb.isChecked() is True
         assert h._announce_cache_cb.isChecked() is True
         assert h._announce_url_edit.isEnabled() is True
 
@@ -93,7 +93,7 @@ class TestAutoToggle:
 
         h._announcement_cb.click()
 
-        assert h._announce_cache_cb.isChecked() is False
+        assert h._announce_cache_cb.isChecked() is True
         assert h._announcement_cb.isChecked() is True
 
 
@@ -137,3 +137,18 @@ class TestConfigPersistence:
         settings_page._handler._on_announcement_toggled(True)
 
         assert cfg.get("announcement.enabled") is True
+
+    def test_announcement_start_date_default_empty_and_roundtrip(self, settings_page, cfg):
+        """WIN-ANN：起始日期默认空=不限；显式设日再清空可保存往返，不改无关开关。"""
+        h = settings_page._handler
+        h._io.load_all_configs()
+        assert cfg.get("announcement.since_date") == ""
+        assert h._announce_since_unlimited_cb.isChecked() is True
+        assert h._announce_since_date.isEnabled() is False
+        h._announce_since_unlimited_cb.setChecked(False)
+        h._announce_since_date.setDate(__import__("PyQt6.QtCore", fromlist=["QDate"]).QDate(2026, 1, 15))
+        h._io.save_all_configs()
+        assert cfg.get("announcement.since_date") == "2026-01-15"
+        h._announce_since_unlimited_cb.setChecked(True)
+        h._io.save_all_configs()
+        assert cfg.get("announcement.since_date") == ""

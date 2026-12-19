@@ -12,6 +12,7 @@
 
 import json
 import logging
+import os
 import sqlite3
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -193,6 +194,79 @@ def test_migration_rollback_on_write_failure(tmp_path, monkeypatch):
     assert report["error"]
     restored = _read_raw(path)
     assert restored["ocr"]["baidu_api_key"] == "fake-rollback-ak", "失败必须回滚到原文件"
+
+
+def test_migration_backup_encrypt_failure_and_remove_failure_reports_residual(
+    tmp_path, monkeypatch, clean_secret_env
+):
+    """OBS-05：加密备份失败且删除明文也失败 → migrated=True 但 error 如实报残留路径，不写 removed。"""
+    path = tmp_path / "config.json"
+    _write_config(path, PLAINTEXT_CONFIG)
+    import pilotstd.core.config.migrate as migrate_mod
+
+    real_migrate = migrate_mod.migrate_plaintext_secrets
+    monkeypatch.setattr(
+        migrate_mod,
+        "migrate_plaintext_secrets",
+        lambda *_a, **_k: {"migrated": False, "noop": True, "backup": None, "error": None},
+    )
+    cfg = ConfigManager(str(path))
+    monkeypatch.setattr(migrate_mod, "migrate_plaintext_secrets", real_migrate)
+    real_write = __import__("pilotstd.core.config.migrate", fromlist=["_write_atomic_json"])._write_atomic_json
+    real_remove = os.remove
+
+    def fail_backup(path_arg: str, data: dict, **kwargs: object) -> None:
+        if str(path_arg).endswith(".bak"):
+            raise OSError("encrypt backup denied")
+        real_write(path_arg, data)
+
+    def deny_remove(path_arg: str) -> None:
+        if str(path_arg).endswith(".bak"):
+            raise PermissionError("backup file is locked")
+        real_remove(path_arg)
+
+    monkeypatch.setattr("pilotstd.core.config.migrate._write_atomic_json", fail_backup)
+    monkeypatch.setattr("pilotstd.core.config.migrate.os.remove", deny_remove)
+    report = migrate_plaintext_secrets(cfg, str(path))
+    backups = list(tmp_path.glob("config.json.pre-secrets.*.bak"))
+    assert report["migrated"] is True
+    assert isinstance(report["error"], str)
+    assert "明文备份删除失败" in report["error"] and "需人工清理" in report["error"]
+    assert str(backups[0]) in report["error"]
+    assert "removed" not in report["error"]
+    assert len(backups) == 1 and backups[0].exists(), "删失败必须如实留下明文备份供人工清理"
+    assert not has_plaintext_sensitive(_read_raw(path)), "主配置仍是密文"
+
+
+def test_migration_backup_encrypt_failure_with_successful_remove_keeps_original_report(
+    tmp_path, monkeypatch, clean_secret_env
+):
+    """加密备份失败但删除成功：保留原行为/原文案 migrated=True，且明文备份确已删除。"""
+    path = tmp_path / "config.json"
+    _write_config(path, PLAINTEXT_CONFIG)
+    import pilotstd.core.config.migrate as migrate_mod
+
+    real_migrate = migrate_mod.migrate_plaintext_secrets
+    monkeypatch.setattr(
+        migrate_mod,
+        "migrate_plaintext_secrets",
+        lambda *_a, **_k: {"migrated": False, "noop": True, "backup": None, "error": None},
+    )
+    cfg = ConfigManager(str(path))
+    monkeypatch.setattr(migrate_mod, "migrate_plaintext_secrets", real_migrate)
+    real_write = __import__("pilotstd.core.config.migrate", fromlist=["_write_atomic_json"])._write_atomic_json
+
+    def fail_backup(path_arg: str, data: dict, **kwargs: object) -> None:
+        if str(path_arg).endswith(".bak"):
+            raise OSError("encrypt backup denied")
+        real_write(path_arg, data)
+
+    monkeypatch.setattr("pilotstd.core.config.migrate._write_atomic_json", fail_backup)
+    report = migrate_plaintext_secrets(cfg, str(path))
+    assert report["migrated"] is True
+    assert report["error"] == "backup encryption failed; plaintext backup removed: encrypt backup denied"
+    assert not list(tmp_path.glob("config.json.pre-secrets.*.bak"))
+    assert not has_plaintext_sensitive(_read_raw(path))
 
 
 # ══════════════════════════════════════════════════════════════════════

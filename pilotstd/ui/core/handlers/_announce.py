@@ -27,6 +27,11 @@ from pilotstd.ui.widgets.base_dialog import BaseDialog
 
 from ....i18n import _
 from ...qt_lifecycle import stop_worker_gracefully
+from ...runtime.announcement_auto import (
+    announcement_run_active,
+    end_announcement_run,
+    try_begin_announcement_run,
+)
 from ...workers import AnnounceWorker
 from .announce_flow_engine import AnnounceFlowEngine
 
@@ -76,6 +81,8 @@ class AnnounceUIHandler:
         if not self.check_guard():
             return
         worker = self.run_dialog()
+        if worker is None:
+            return
         self.show_result(worker)
 
     def _offline_skipped(self) -> bool:
@@ -114,19 +121,26 @@ class AnnounceUIHandler:
         return self._engine.filter_by_status(items, status)
 
     def check_guard(self) -> bool:
-        """前置检查：Manager 就绪 + Web 公告缓存互斥。返回 True 表示可继续。"""
-        if self._config.get("query.use_announcement_match", False):
-            logger.info("本地公告检查被禁用（use_announcement_match=True）")
+        """前置检查：A 本地公告开关打开才允许采集；B Web 开关完全独立不互斥。"""
+        # A 关只禁止本机采集，不受 B Web 开关影响，避免把两个功能开关重新做成互斥。
+        if not self._config.get("announcement.enabled", False):
             QMessageBox.information(
                 self._parent,
                 _("toolbar_announce"),
-                _("archive.web_cache_enabled"),
+                _("announcement_disabled"),
             )
+            return False
+        if announcement_run_active():
+            QMessageBox.information(self._parent, _("toolbar_announce"), _("announcement_fetch_busy"))
             return False
         return True
 
-    def run_dialog(self) -> AnnounceWorker:
+    def run_dialog(self) -> AnnounceWorker | None:
         """构建进度对话框 + 启动后台公告检查 Worker + 模态执行。返回 Worker。"""
+        # 拿不到手动/后台共享租约就提示忙碌并返回，避免两个采集 worker 并发。
+        if not try_begin_announcement_run():
+            QMessageBox.information(self._parent, _("toolbar_announce"), _("announcement_fetch_busy"))
+            return None
         dlg = BaseDialog(self._parent)
         dlg.setWindowTitle(_("announcement_check"))
         dlg.setMinimumWidth(450)
@@ -142,7 +156,12 @@ class AnnounceUIHandler:
         date_layout.addWidget(QLabel(_("start_date")))
         self._ann_start_date = QDateEdit()
         self._ann_start_date.setCalendarPopup(True)
-        self._ann_start_date.setDate(QDate.currentDate().addMonths(-3))
+        min_date = QDate(1900, 1, 1)
+        self._ann_start_date.setMinimumDate(min_date)
+        self._ann_start_date.setSpecialValueText(_("announcement_since_unlimited"))
+        configured = str(self._config.get("announcement.since_date", "") or "")
+        parsed_date = QDate.fromString(configured, "yyyy-MM-dd") if configured else min_date
+        self._ann_start_date.setDate(parsed_date if parsed_date.isValid() else min_date)
         date_layout.addWidget(self._ann_start_date)
         date_layout.addStretch()
         layout.addLayout(date_layout)
@@ -155,15 +174,21 @@ class AnnounceUIHandler:
         btn_layout.addWidget(cancel_btn)
         layout.addLayout(btn_layout)
 
-        since_date = self._ann_start_date.date().toString("yyyy-MM-dd")
-        self._ann_worker = AnnounceWorker(
-            self._mgr, since_date=since_date, pause_event=self._pause_event, parent=self._parent
-        )
-        self._ann_worker.progress.connect(self._on_progress)
-        self._ann_worker.finished_signal.connect(dlg.accept)
-        self._ann_worker.error.connect(self._on_worker_error)
-        cancel_btn.clicked.connect(self._ann_worker.stop)
-        self._ann_worker.start()
+        chosen = self._ann_start_date.date()
+        since_date = "" if chosen == min_date else chosen.toString("yyyy-MM-dd")
+        try:
+            self._ann_worker = AnnounceWorker(
+                self._mgr, since_date=since_date, pause_event=self._pause_event, parent=self._parent
+            )
+            self._ann_worker.progress.connect(self._on_progress)
+            self._ann_worker.finished_signal.connect(dlg.accept)
+            self._ann_worker.finished_signal.connect(end_announcement_run)
+            self._ann_worker.error.connect(self._on_worker_error)
+            cancel_btn.clicked.connect(self._ann_worker.stop)
+            self._ann_worker.start()
+        except Exception:
+            end_announcement_run()
+            raise
         dlg.exec()
         return self._ann_worker
 

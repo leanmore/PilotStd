@@ -939,3 +939,10 @@ UI 侧不再出现该 URL 字面量。
 
 - 范围：announcement/announce/download/ui/web/tasks/task/i18n/quality，本轮给 **96 条 triage A** 补 why 注释（触发范围/正常路径为何不走/后果与代价）；不写 B/C，未改逻辑。
 - 仅注释改动：逐文件 Python AST before==after；Web 仅新增/改 `//`；相关测试与独立抽检通过后合批。
+
+
+## Win 收尾同步（2026-12-19）
+
+- 工具栏 `BaseButton(compact=True)` 仅收紧水平 padding（space_2）+ QToolBar spacing space_2，token 字号/文案/按钮数不变；`_retranslate_ui` 对按钮 updateGeometry/adjustSize 并激活 toolbar layout。
+- 新增 `runtime/announcement_auto.py` 后台本机公告采集（启动一次+每小时、手动/后台共享单飞、A关/退出即停、改早一次回填）；`main_window/parts/_announcement_ops.py` 接线并在状态栏显示来源（Web/本机/无/Web未配置）+ 本机公告更新时间。设置页新增可清空的公告起始日期（默认空=不限），移除A/B互斥/仲裁；仅Win。
+- 下载状态栏 `download_terminal_status.py` 统一终态（全部成功/部分失败/全失败/全跳过/error/取消），error后finished不覆盖失败；自动重试生命周期回调只读统计。`runtime/retry_drain._tick` None与offline均不消费、online才调 retry_pending。`ArchiveUIHandler.on_normalize` 缺名称点“是”只 `_run_query_cb(); return`，点“否”原流程。
