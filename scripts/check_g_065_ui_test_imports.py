@@ -26,6 +26,7 @@ def _is_pyqt6_import(node: ast.AST) -> bool:
 
 def _is_importorskip_pyqt6(node: ast.AST) -> bool:
     """识别 pytest.importorskip("PyQt6", ...) 或 from pytest import importorskip 后的直接调用。"""
+    # 仅调用表达式且首参为常量才可能是守卫；其他节点/动态参数直接返回 False，避免误认跳过。
     if not isinstance(node, ast.Call) or not node.args or not isinstance(node.args[0], ast.Constant):
         return False
     func = node.func
