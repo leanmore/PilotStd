@@ -979,3 +979,12 @@ task ──► [1] POST {BASE}/LocalStandard/GetDB50ShareList
   `DOWNLOAD_OUTLET` 文案同步两出口（`docs/governance/gates.md` v2.79）。
 - **站点风险**：纯 HTTP（无 TLS，与查询适配器同源结论）；平台接口字段/路径改版会让本适配器
   以 `other` 失败（日志含"站点可能改版"），届时按 §十二 链路重新侦察，禁止凭记忆改端点。
+
+## 2026-12-19 WR-01-I1 失败分类补充
+
+- `download.failures` 新增 `REASON_OUTBOUND_BLOCKED="outbound_blocked"`，位于 `_MESSAGE_RULES` 最前，
+  匹配 `[winerror 10013]`/`winerror 10013`/`wsaeacces`，不再落入旧 `auth` 的“权限”关键词；
+  不加入 `RETRYABLE_REASONS`，不消耗重试预算。`notification.failure_reason.outbound_blocked`
+  三语文案为“出站被拦截，检查防火墙”。
+- 回归：`tests/test_stageb_pr3_regressions.py`（同码/不可重试/提示）与既有
+  `tests/test_download_failure_classification.py`（其他原因分类与白名单不变）。

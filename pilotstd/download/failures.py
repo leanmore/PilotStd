@@ -39,6 +39,7 @@ REASON_NO_ADAPTER = "no_adapter"
 REASON_REQUIRES_HCNO = "requires_hcno"
 REASON_ADOPTED = "adopted"
 REASON_NETWORK = "network"
+REASON_OUTBOUND_BLOCKED = "outbound_blocked"
 REASON_AUTH = "auth"
 REASON_NOT_FOUND = "not_found"
 REASON_OTHER = "other"
@@ -49,6 +50,7 @@ ALL_REASONS: tuple[str, ...] = (
     REASON_REQUIRES_HCNO,
     REASON_ADOPTED,
     REASON_NETWORK,
+    REASON_OUTBOUND_BLOCKED,
     REASON_AUTH,
     REASON_NOT_FOUND,
     REASON_OTHER,
@@ -73,6 +75,7 @@ _REASON_LABEL_PREFIX = "notification.failure_reason."
 # 注意 `viewGb 返回空内容（会话未通过验证码，或该标准暂无全文）` 同时含"验证码/暂无全文"，
 # 归 `auth`（可重试）：空内容常因会话授权未落地，直接判 not_found 会过早放弃。
 _MESSAGE_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (REASON_OUTBOUND_BLOCKED, ("[winerror 10013]", "winerror 10013", "wsaeacces")),
     (REASON_ADOPTED, ("采标", "版权受限", "adopted")),  # i18n-allow: 源站错误文案关键词（分类依据，非 UI 文案）
     (REASON_REQUIRES_HCNO, ("hcno", "下载标识")),  # i18n-allow: 源站错误文案关键词
     (REASON_NO_ADAPTER, ("无下载适配器", "适配器未注册", "没有匹配的下载适配器")),  # i18n-allow: 源站错误文案关键词

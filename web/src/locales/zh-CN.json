@@ -1394,6 +1394,7 @@
     },
     "run_reason": {
       "network": "网络故障",
+      "outbound_blocked": "出站被拦截，检查防火墙",
       "auth": "鉴权失败",
       "timeout": "执行超时",
       "data_missing": "数据缺失",
