@@ -260,6 +260,8 @@ def _resolve_download_target(mgr: Any, db: Database, favorite_id: int, standard_
     类别闸/版权闸命中时抛 `FavoriteSkip`（业务终态，重试无意义）。
     """
     std_type = _get_standard_type(favorite_id, db)
+    # 分类为空（v57 前旧收藏或未分类）时不做拦截，避免升级后历史收藏被整批当成非国标直接终态。
+    # 已有分类且非国标的仍抛 FavoriteSkip，因为自动下载只支持国标、重试无意义。
     if std_type and std_type != "NationalStd":
         raise FavoriteSkip(f"非国标标准（{std_type}），自动下载仅支持国标")
 

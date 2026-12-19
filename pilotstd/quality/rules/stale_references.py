@@ -33,6 +33,8 @@ class StaleReferencesRule:
         try:
             with open(filepath, "r", encoding="utf-8") as f:
                 tree = ast.parse(f.read())
+        # 扫描文件语法错误或不是 UTF-8 时直接返回空违规且不记日志：解析不了的文件不能拖垮整次质量检查；
+        # 代价是该文件的陈旧引用被静默漏检，不会出现在报告里。
         except (SyntaxError, UnicodeDecodeError):
             return violations
 

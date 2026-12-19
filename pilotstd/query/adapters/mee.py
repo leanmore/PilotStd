@@ -97,6 +97,8 @@ class MEEAdapter(BaseAdapter):
 
         try:
             resp = self._session.get(self.get_search_url(), params=params, timeout=15)
+        # mee 搜索 GET 抛异常只 warning 并返回空候选，保证单站失败不拖垮聚合；代价是网络故障被表现为无结果，
+        # 调用方只能从返回值之外看 warning/监控
         except Exception as e:
             # i18n-allow: 内部运维日志
             logger.warning("mee 查询失败: %s url=%s", e, self.get_search_url())

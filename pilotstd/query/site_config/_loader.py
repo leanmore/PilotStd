@@ -46,6 +46,10 @@ def _load_site_overrides() -> dict[str, Any]:
 
         sites = get_shared_config().get("query.sites", {})
         return sites if isinstance(sites, dict) else {}
+    # 读 query.sites 覆盖失败（含导入/配置后端异常）就静默返回空映射，create_default_sites 继续用硬编码默认值，
+    # 不阻断启动。
+    # 代价是用户调过的 daily_limit/window_limit/cooling_seconds/request_interval 全失效，
+    # 可能按比配置更激进的默认配额请求站点，而且这里没有日志留痕。
     except Exception:
         return {}
 

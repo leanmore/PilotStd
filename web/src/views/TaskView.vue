@@ -157,6 +157,8 @@ function saveHistory(status: 'success'|'partial'|'fail'|'stopped') {
     steps: JSON.parse(JSON.stringify(steps.value)),
   }
   history.value.unshift(record)
+  // 本地任务历史只保留最近 50 条，unshift 后超过就截掉最旧记录再写 localStorage。
+  // 更早的本地历史被永久丢弃，界面只能回看最近 50 条；取 50 的依据待作者确认。
   if (history.value.length > 50) history.value = history.value.slice(0, 50)
   localStorage.setItem('pilotstd_tasks', JSON.stringify(history.value))
 }

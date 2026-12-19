@@ -103,12 +103,17 @@ def _classify(path: Path, root: Path, rules: dict[str, Any], parser: StandardPar
     """返回 (kind, reason, parsed)；kind ∈ standard/doc/manual。"""
     try:
         rel = str(path.relative_to(root))
+    # 正常 os.walk(root) 的路径都在库根下；仅路径不在 root 下或形态不同（如跨盘）才会走到这，退回文件名会让 rule_for
+    # 丢失目录段、skip_folders 失效。
+    # 分类依据因此变弱、本应跳过的目录内文件可能被登记；异常为何需要这层兜底待作者确认。
     except Exception:
         rel = path.name
     if rule_for(rel, path.name, rules):
         return "doc", "skip_rule", None
     try:
         parsed = parser.parse(path.name)
+    # 解析器自身抛异常也被当成解析不出文件名，按存量 parse_failed_existing 归入 doc_index；这样单条坏文件名不阻断回填。
+    # 代价是解析器 bug 或映射缺失会被记成资料、标准可能漏登记，排障需另行查看解析错误。
     except Exception:
         parsed = None
     if parsed is not None:
@@ -159,6 +164,8 @@ def build_plan(conn: sqlite3.Connection) -> dict[str, Any]:
             try:
                 digest = hash_file_content(sp)
                 size = path.stat().st_size
+            # 哈希或 stat 失败（权限/占用/已删）时不猜能否解析，记 manual/unreadable 且不自动登记，保证整批继续；
+            # 这些路径只列为计划的 manual 项，本轮不会回填
             except OSError:
                 counts["manual"] += 1
                 items.append({"path": sp, "kind": "manual", "reason": "unreadable", "sha256": "", "size": 0})

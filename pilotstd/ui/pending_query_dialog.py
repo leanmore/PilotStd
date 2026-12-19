@@ -113,6 +113,8 @@ class PendingQueryDialog(BaseDialog):
                 continue
             try:
                 parsed = self._mgr.parse_standard_number(number + ".pdf")
+            # 待确认行标准号解析失败只 warning 后 continue：一条脏文件名不能阻断其余待确认行构造二次查询目标。
+            # 但这条不会进本次解析列表或查询目标，用户也看不到失败清单，只能查日志后手工处理。
             except Exception as e:
                 logger.warning("待确认标准号解析失败: %s — %s", number, e)
                 continue
@@ -402,6 +404,8 @@ class PendingQueryDialog(BaseDialog):
                 confirmed_items.append(parsed)
             else:
                 new_count = self._mgr.increment_requery_count(num)
+                # 同一标准号累计二次查询失败达到 3 次就置为 manual_required、移出 pending 自动循环，之后由用户手动处理；
+                # 取 3 次的业务依据待作者确认。
                 if new_count >= 3:
                     self._mgr.mark_manual_required(num)
 

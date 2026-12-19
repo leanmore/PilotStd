@@ -356,6 +356,8 @@ class AggregateSearchDialog(BaseDialog):
         """收到聚合结果：落状态行/结果表/站点明细/三态空状态。"""
         self._set_searching(False)
         self.last_result = result
+        # enabled 缺失时 default=True 按启用渲染；显式 falsy（False/None/0 等）才显示“功能已关闭”空态。
+        # 生产 AggregateResult.enabled 是必填 bool，正常路径不会缺字段；这里只是防御性兜底，目的待作者确认。
         if not getattr(result, "enabled", True):
             self._show_disabled()
             return

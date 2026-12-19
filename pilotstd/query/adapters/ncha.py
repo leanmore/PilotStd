@@ -48,6 +48,8 @@ def _format_date(date_str: str) -> str:
     for fmt in _DATE_FORMATS:
         try:
             return datetime.strptime(date_str, fmt).strftime("%Y-%m-%d")
+        # NCHA 的日期串格式不定，逐个 strptime；某个格式不匹配就继续下一个，全部失败才 warning 返回空串。
+        # 这样只丢该日期字段、不影响同条标准的其它字段；代价是实施/发布日期缺失，需靠告警排查数据格式。
         except (ValueError, TypeError):
             continue
     logger.warning("NCHA 日期解析失败: %r", date_str)
@@ -123,6 +125,9 @@ class NCHAAdapter(BaseAdapter):
         body = self._build_body(keyword)
         try:
             resp = self._client.post(self.get_search_url(), json=body, timeout=15)
+        # NCHA 搜索 POST 抛异常时 logger.error 并返回空候选，让其它站/聚合继续。
+        # 代价是网络故障输出为无结果，调用方无法分辨，排障靠这条 error 日志；HTTP 非 200 与 JSON 失败在下面另有 error
+        # 分支。
         except Exception as e:
             logger.error("NCHA 请求失败: %s", e)
             return []
@@ -133,6 +138,8 @@ class NCHAAdapter(BaseAdapter):
 
         try:
             payload = resp.json()
+        # NCHA 响应不是 JSON（错误页/改版）时 logger.error 带正文前 200 字符并返回空候选；避免解析异常拖垮查询，
+        # 代价是改版导致的失败表现为无结果，需靠日志发现
         except ValueError:
             logger.error("NCHA JSON 解析失败: %s", resp.text[:200])
             return []

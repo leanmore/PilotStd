@@ -232,3 +232,8 @@ pilotstd/scan/
 不再沿用到清空工作区后的下一次扫描。`file_index` 的跨扫描持久化去重不变；同批次同内容仍只保留
 第一个。回归：`tests/test_scanner.py::TestFileScanner::test_second_scan_gets_fresh_batch_content_dedup_set`
 与 `test_same_scan_still_dedups_identical_content`。
+
+## 2026-12-19 注释治理阶段 B B2：分支意图注释
+
+- 范围：query/monitor/platform/wechat_ip/scan（query.md/scan.md同步本次touched映射），本轮给 **89 条 triage A** 补 why 注释（触发范围/正常路径为何不走/后果与代价）；不写 B/C，未改逻辑。
+- 仅注释改动：逐文件 Python AST before==after；Web 仅新增/改 `//`；相关测试与独立抽检通过后合批。

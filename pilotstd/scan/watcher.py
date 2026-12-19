@@ -118,6 +118,10 @@ class FileWatchHandler(PatternMatchingEventHandler):
         except OSError as e:
             # 注意：不能引用 file_hash（计算哈希本身就可能抛 OSError，此时它未绑定）
             logger.debug("watcher index file failed (locked/deleted, %s): %s", path, e)
+        # OSError（占用/已删）在上面单独按 debug 降级；到这里是其余异常（解析器、索引 SQL 等）：只 warning 留堆栈，
+        # 不让它冒到监听回调。
+        # finally 仍会调度自动归档（不可解析也回调），所以代价是本条索引/哈希可能没更新，而不是归档被取消；
+        # 归档入口会再记录失败原因。
         except Exception:
             # i18n-allow: 内部运维日志
             logger.warning("watcher 文件事件处理失败: %s", path, exc_info=True)
@@ -151,6 +155,9 @@ class FileWatchHandler(PatternMatchingEventHandler):
             return
         try:
             self._archive_callback(path)
+        # 归档回调在去抖 timer 线程里执行，异常只 warning 并带 trace 标识、不外抛，避免一次归档失败影响后续事件和监听。
+        # 代价是这次自动归档未确认完成，文件可能仍在 inbox 或只被部分处理，没有自动重试，
+        # 只能看日志后人工核对或等新事件再次触发。
         except Exception:
             # i18n-allow: 内部运维日志
             logger.warning(

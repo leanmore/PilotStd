@@ -165,3 +165,7 @@ StandardParser (入口)
 `StandardParser.parse()` 首行拦截工程图号 `^\d{5}[A-Z]{2}-[A-Z]{2}\d{2}-\d{4}`
 （如 `45000CV-DP01-0002`），直接返回 `None`，不再把 `DP01/DW01` 误判为 `DP0/DW0` 标准号。
 `get_folder_name("T")` 同步改为 `T 团体标准`（P2-20）。
+
+## 2026-12-19 注释治理阶段 B B2 注释同步
+
+- scan.parser 的89条A注释批次（本批还含query/monitor/platform等；parser仅注释同步）。仅补分支意图 why 注释（说明触发/正常不进入/代价）；未改逻辑、格式化或重排。

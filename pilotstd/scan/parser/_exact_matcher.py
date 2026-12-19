@@ -307,6 +307,10 @@ class ExactMatcher:
             return None
         year = year_candidates[-1]
 
+        # 定位原始文件名里的年份：1900s 用两位尾数 rfind，2000+ 用四位整年；year_pos 之前的部分再找最靠后的 3–6
+        # 位数字作顺序号。
+        # 用两位时更容易命中更靠后的同数字串，属于宽松启发式，改定位串会改变 before_year 切分、可能影响 number/part；
+        # 为何按世纪分界待作者确认。
         str_year = str(year)[-2:] if year < 2000 else str(year)
         year_pos = raw_name.rfind(str_year)
         before_year = raw_name[:year_pos] if year_pos > 0 else raw_name

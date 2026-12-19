@@ -70,6 +70,8 @@ def set_attachment_url(
         finally:
             if own:
                 target.close()
+    # 附件此时已经落盘成功，回写 announcements.attachment_url 失败只告警不再抛，归档仍按成功返回。
+    # 代价是关联字段留空或旧值，公告与附件的证据链要等后续回写或巡检补齐。
     except Exception:
         logger.warning(  # i18n-allow: 内部归档日志
             "公告附件关联回写失败: announce_no=%s", announce_no, exc_info=True

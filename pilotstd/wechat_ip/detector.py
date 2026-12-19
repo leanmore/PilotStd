@@ -51,6 +51,10 @@ def _fetch_one(url: str, extractor: Callable[[str], object]) -> Optional[str]:
             logger.debug("IP检测源 %s → %s", url, ip)
             return ip
         return None
+    # 单个检测源超时、HTTP/解析异常或取到非法 IP 都折成 None，异常不外抛；detect_ip 只收集非空源，
+    # 还有任何源返回就取众数并返回（只剩 1 个源也采用）。
+    # 代价是失败源被静默剔除，可能只剩一个源甚至不一致的众数决定 IP（只留 warning）；只有全部源失败才返回 None 让
+    # run_check 报“IP 检测失败”。
     except Exception as e:
         logger.warning("IP probe source failed: %s (%s)", url, e)
         return None

@@ -80,6 +80,8 @@ def _build_cloud_provider(config: dict[str, Any], data_dir: str = "") -> Optiona
     tencent_slot = OcrSlot("tencent", tencent, 10, counters, cooling) if tencent else None
     aliyun_slot = OcrSlot("aliyun", aliyun, 10, counters, cooling) if aliyun else None
 
+    # OcrScheduler 的常规槽位只收百度/腾讯，阿里云仅作为槽内应急备胎，两个常规槽都没有时它没有可调度槽位（会空等）。
+    # 所以仅阿里云可用时在这里直接把阿里云槽当 provider 返回。
     if not baidu_slot and not tencent_slot:
         if aliyun_slot:
             logger.warning("仅阿里云可用，百度云和腾讯云均未配置")

@@ -14,7 +14,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 # ── 常量 ──────────────────────────────────────────────────────
-DEFAULT_THRESHOLD_DAYS = 28
+DEFAULT_THRESHOLD_DAYS = 28  # 发布后 28 个自然日（≈20 个工作日）下载站才有正式全文，过早会拿到草案或空结果
 """默认的'过新'判定阈值（天）：发布日期在此天数内的标准视为过新，暂不下载。"""
 
 
@@ -115,7 +115,7 @@ class DownloadFlowEngine:
         try:
             reader = csv.DictReader(io.StringIO(csv_content))
             return [row for row in reader if any(v.strip() for v in row.values())]
-        except Exception as e:
+        except Exception as e:  # CSV 解析异常返回空列表，界面显示为无任务；坏文件被当成空文件，只留 warning
             # i18n-allow: 内部运维日志
             logger.warning("下载 CSV 解析失败（本次返回空列表，UI 显示为无任务）: %s", e)
             return []

@@ -70,6 +70,9 @@ def _decrypt_cookiecloud_aes(data_b64: str, key_b64: str) -> str:
         ciphertext = raw[16:-16]
         aesgcm = AESGCM(key)
         return cast(str, aesgcm.decrypt(iv, ciphertext + tag, None).decode("utf-8"))
+    # base64/AESGCM 解密或 UTF-8 解码任一步异常（密钥不匹配、密文/tag 损坏、编码非法）都记 warning 返回空串，交给
+    # fetch_cookiecloud 判为拿不到 Cookie。
+    # 这样调用方不因一次解密异常中断，代价是分不清密钥错、密文坏还是数据非法，只能从 warning 文本排查。
     except Exception as e:
         logger.warning("CookieCloud AES 解密失败: %s", e)
         return ""
@@ -84,6 +87,10 @@ def fetch_cookiecloud(server_url: str, user_key: str, password: str = "") -> Opt
     try:
         resp = requests.get(url, timeout=COOKIECLOUD_TIMEOUT)
         data = resp.json()
+    # CookieCloud 的 HTTP 请求或响应 JSON 解析异常都只 warning 返回 None；_get_cookie 继续尝试本地缓存，最终无 Cookie
+    # 时 run_check 本轮报“无法获取 Cookie”。
+    # 不在 HTTP 层抛出，避免一次远端/网络故障中断定时更新线程；代价是本轮可信 IP 不更新，同一 IP 的失败通知只在首次发，
+    # 排障看 warning。
     except Exception as e:
         logger.warning("CookieCloud 请求失败: %s", e)
         return None
@@ -144,6 +151,8 @@ def fetch_cookiecloud(server_url: str, user_key: str, password: str = "") -> Opt
 
 def mask_cookie(cookie: str) -> str:
     """脱敏显示 Cookie。"""
+    # 前 12 后 8 的展示对长度 ≤20 的 Cookie 会覆盖整串（12+8=20），等于明文回显，所以短串整体打码；
+    # 阈值与保留头尾长度耦合，改掩码格式要同步
     if len(cookie) <= 20:
         return "***"
     return cookie[:12] + "***" + cookie[-8:]

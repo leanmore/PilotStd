@@ -54,6 +54,9 @@ class NRSISAdapter(BaseAdapter):
     # 空结果判定关键词
     EMPTY_RESULT_KEYWORDS = ["暂无数据", "未找到", "没有找到"]
 
+    # query_standards 遇异常时共用这个总尝试次数（不是失败后再重试 3 次）：加上 RETRY_BASE_DELAY=1 的 2^attempt 等待
+    # 1s、2s，合计最多 3 次 GET。
+    # 取 3 次是为临时故障留恢复机会又避免无限重试拖慢查询，最后一次失败 warning 后返回空；具体为何是 3/1s 待作者确认。
     MAX_RETRIES = 3
     RETRY_BASE_DELAY = 1  # 指数退避基数（秒）
 
@@ -129,6 +132,10 @@ class NRSISAdapter(BaseAdapter):
                 # 站点不响应时查询会无限挂起（重试循环也跟着挂）。
                 resp = self._client.get(self.get_search_url(), params=params, timeout=15)
                 break
+            # 查询 GET 抛出的任何 Exception（不限超时/连接）都记 last_error 并计入重试：前两次失败后等 1s、2s，
+            # 第三次仍失败 warning 后返回空列表。
+            # 这样瞬时错误有恢复机会，但确定性的代码/参数异常也会空耗 3 次；HTTP 非 200 在循环外只 warning 不重试，
+            # 最终空结果只能靠日志分辨。
             except Exception as e:
                 last_error = e
                 if attempt == self.MAX_RETRIES - 1:

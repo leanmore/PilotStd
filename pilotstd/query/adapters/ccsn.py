@@ -41,6 +41,8 @@ class CCSNAdapter(BaseAdapter):
     # 空结果/错误关键词
     NO_RESULT_KEYWORDS = ["没有找到", "暂无数据", "无相关标准"]
 
+    # 首屏另算，下面的 range(1, MAX_PAGES) 最多再翻 4 页，合计 5 页；这是防止异常分页把单次查询拖死的上限。
+    # 达到上限会静默截断、不告警，后面的标准当轮看不到；为何取 5 待作者确认。
     MAX_PAGES = 5  # 安全阀
 
     def __init__(self, client: httpx.Client | None = None):
@@ -100,6 +102,8 @@ class CCSNAdapter(BaseAdapter):
                     first = cols[0].text.strip()
                     if first.isdigit():
                         valid_rows.append(r)
+            # CCSN 页面含多张布局表；这里要求至少 3 条“5 列且首列纯数字”的数据行才认作结果表，用来排除布局表噪声。
+            # 代价是真实结果只有 1–2 条时会整表被跳过、返回空；3 这个经验值依据待作者确认。
             if len(valid_rows) >= 3:
                 return valid_rows
         return []
@@ -115,6 +119,8 @@ class CCSNAdapter(BaseAdapter):
         # 第1页：搜索
         try:
             resp = self._client.get(self.get_search_url(), params={"KeyWord": keyword}, timeout=15)
+        # CCSN 首页搜索 GET 抛任何异常都在这里 warning 并返回空候选，让单站故障不阻断其它来源/聚合。
+        # 代价是异常与真实无结果同为空列表，调用方无从分辨，排障依赖这条 warning；翻页失败另有截断告警。
         except Exception as e:
             # i18n-allow: 内部运维日志
             logger.warning("ccsn.org.cn GET 搜索失败: %s url=%s", e, self.get_search_url())

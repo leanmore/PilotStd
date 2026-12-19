@@ -282,6 +282,8 @@ class CleanupHandler:
             for fpath in suffix_files:
                 try:
                     rel = os.path.relpath(fpath, scan_root)
+                # Windows 下 fpath 与 scan_root 跨盘符时 relpath 抛 ValueError，退回 basename 当相对路径。
+                # 这样该项会丢失子目录层级、扁平落到目标根目录（同名按 skip 跳过），但整棵树仍能构建完。
                 except ValueError:
                     rel = os.path.basename(fpath)
                 src_dir = os.path.dirname(fpath)
@@ -308,6 +310,8 @@ class CleanupHandler:
                 continue
             try:
                 rel = os.path.relpath(src, scan_root)
+            # 收集勾选文件时跨盘 ValueError 同样退回 basename：搬迁目标被压平到标准库根目录、丢失原目录层级。
+            # 同名项因 on_exists="skip" 不会覆盖；换来整批选择不会因一项路径计算失败。
             except ValueError:
                 rel = os.path.basename(src)
             selected.append((src, rel))

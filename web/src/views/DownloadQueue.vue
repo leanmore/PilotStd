@@ -61,6 +61,8 @@ const fetchTasks = async (routeTag?: RouteTag) => {
   try {
     const resp = await getTasks(routeTag ? { routeTag } : undefined)
     tasks.value = resp.data.items || []
+  // 下载队列加载失败只吞掉，loading 在 finally 复位但 tasks 保留初始空表或旧数据。
+  // 用户会把失败当成队列为空、看不到排队任务，而页面只在 onMounted 拉一次，只能刷新或重新进入重试。
   } catch { /* ignore */ } finally { loading.value = false }
 }
 
@@ -68,6 +70,7 @@ const cancelTask = async (id: string) => {
   try {
     await cancelTaskApi(id)
     fetchTasks('/download-queue')
+  // 取消任务抛异常只吞掉、不提示也不刷新（只有成功才 fetchTasks）：条目还在就说明没取消成功，用户可再点一次；失败不可见，任务其实仍留在后端队列。
   } catch { /* ignore */ }
 }
 

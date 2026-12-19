@@ -118,7 +118,7 @@ export function useTaskRun(ctx: TaskRunContext) {
           // 后端已解析字段优先（year=0 是合法产物），仅在缺失时回退到前端正则（批次10 B-13）
           const parsed = resolveScanFields(f)
 
-          if (!parsed) {
+          if (!parsed) {  // 解析不出就 warn 并跳过，单条脏文件名不阻断整批；该文件会漏掉本轮规范化与归档
             console.warn('[Normalize] 跳过无法解析的标准号:', f.standard_number, '| 文件:', f.full_path) // i18n-allow: 开发者日志：跳过无法解析的标准号
             return null
           }

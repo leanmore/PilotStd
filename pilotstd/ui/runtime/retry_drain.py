@@ -171,6 +171,8 @@ class RetryDrain:
         if self._stopped or self._draining:
             return
         snapshot = self._snapshot()
+        # 只有快照存在且明确 is_online=False 才跳过本轮；快照为 None（状态服务未就绪或读取失败）仍继续消费失败队列。
+        # 这与 _snapshot docstring 的“未知=不消费”相反，是有意还是漏判待作者确认；代价是离线时也可能尝试重试。
         if snapshot is not None and not getattr(snapshot, "is_online", False):
             logger.debug("retry drain: network not online, skip this tick")
             return

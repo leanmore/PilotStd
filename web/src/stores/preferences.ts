@@ -82,7 +82,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
     try {
       await http.put(`/user/preferences/${encodeURIComponent(key)}`, { value })
       pendingSync.value[key] = false
-    } catch {
+    } catch {  // 失败保留本地新值并标 pendingSync，但无重试消费方；服务端仍是旧值，刷新或换端后丢失
       pendingSync.value[key] = true
     }
   }
@@ -93,7 +93,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
     }
     try {
       await http.put('/user/preferences', { preferences })
-    } catch {
+    } catch {  // 批量失败同样只标 pendingSync 不回滚；服务端仍为旧值且无重试，刷新或换端后这批修改丢失
       for (const k of Object.keys(preferences)) pendingSync.value[k] = true
     }
   }

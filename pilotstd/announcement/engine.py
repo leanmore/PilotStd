@@ -97,6 +97,9 @@ class AnnounceEngine:
         except Exception:
             logger.exception("公告适配器 %s 抓取异常", adapter.source_site)
             return {"matched": 0, "updated": 0, "total_announcements": 0, "last_notice_date": "", "error": "抓取异常"}
+        # items 为空时直接返回无 error 的全零结果，与上面的“抓取异常”分支区分。
+        # 但列表为空、全部已完全解析或详情全失败都会得到空 items，调用方仍按成功记入适配器结果并解决站点历史失败，
+        # 排障要结合熔断计数和日志。
         if not items:
             return {"matched": 0, "updated": 0, "total_announcements": 0, "last_notice_date": ""}
         # 交叉比对：将公告清单与本地_索引匹配，更新缓存
@@ -123,6 +126,8 @@ class AnnounceEngine:
             earliest = min(d for d in failed_dates if d)
             try:
                 safe_date = (date.fromisoformat(earliest) - timedelta(days=1)).isoformat()
+            # 失败日期无法解析成 ISO 时把 safe_date 置空、仍设 checkpoint_force；write_checkpoint 见空日期直接返回。
+            # 所以本轮检查点不会前移也不会写成猜测日期，下轮仍从旧检查点重抓、有机会覆盖失败公告，代价是多翻页。
             except ValueError:
                 safe_date = ""
             result["last_notice_date"] = safe_date

@@ -327,6 +327,8 @@ class AutoUIHandler:
                         f.write(_("auto_run_manual_txt_header"))
                         f.write("\n".join(manual_all))
                 self._status_cb(_("status.exported").format(path=path))
+            # 导出汇总写文件抛 OSError 时只记 error，不再给状态栏或弹窗提示：异常不会打断已展示的自动运行汇总对话框，
+            # 但文件没生成用户也看不到失败，容易误以为已保存。
             except OSError as e:
                 logger.error("导出汇总失败: %s", e)
 

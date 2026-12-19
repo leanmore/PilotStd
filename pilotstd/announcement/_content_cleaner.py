@@ -204,6 +204,9 @@ def _is_table_entry(stripped: str) -> bool:
         return True
     if stripped.startswith("中文名称：") or stripped.startswith("中文名称:"):
         return True
+    # 普通正文只出现一两个统计列名不会命中；同一行含至少 3 个不同统计列名才判为表格入口，从该行起整段内容被丢弃直到
+    # _is_table_exit 命中。
+    # 阈值取 3 的依据待作者确认。
     if sum(1 for kw in _STATS_COLUMN_KEYWORDS if kw in stripped) >= 3:
         return True
     return False
@@ -215,8 +218,12 @@ def _is_table_exit(stripped: str) -> bool:
         return True
     if _DATE_LINE_PATTERN.match(stripped):
         return True
+    # 这个退出判断只在已处于表格状态时生效；带序号但长度不超过 10 的行不会结束表格状态，仍会被当表格内容丢弃，阈值 10
+    # 的依据待作者确认。
     if re.match(r"^[一二三四五六七八九十\d]+[、．.]", stripped) and len(stripped) > 10:
         return True
+    # 同样只在表格状态内判断；无制表符、含句读但长度不超过 20 的行不会结束表格，仍被当表格内容丢弃，阈值 20
+    # 的依据待作者确认。
     if "\t" not in stripped and re.search(r"[。；，、]", stripped) and len(stripped) > 20:
         return True
     return False

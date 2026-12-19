@@ -20,6 +20,8 @@ logger = logging.getLogger(__name__)
 # 逐条详情抓取间隔（秒），多线程模式下仅在线程间抖动
 FETCH_DELAY_RANGE = (0.5, 1.0)
 # 详情获取最大并发数
+# 详情抓取线程池同时最多跑 3 条任务，调大就会提高对公告源站的并发；取 3 是否为了避免源站限流/封禁待作者确认，
+# 调大前应先评估源站承受能力。
 _MAX_DETAIL_WORKERS = 3
 
 
@@ -141,6 +143,8 @@ class BaseAnnounceCrawler(ABC):
                     break
                 try:
                     data = resp.json()
+                # 响应不是合法 JSON（错误页/截断/改版）时这里只记 error 就 break，未翻的后续页不再抓。
+                # 已抓到的前几页仍作为本轮结果返回，调用方看不到部分失败，检查点还可能按其中的最新日期继续推进。
                 except Exception as e:
                     logger.error("%s公告响应解析失败: %s", self.standard_type.upper(), e)
                     break
@@ -346,6 +350,8 @@ class BaseAnnounceCrawler(ABC):
     ) -> list[dict[str, Any]]:
         """处理单条公告：取详情 → 解析。线程安全。"""
         raw = self._fetch_detail(ann["pid"])
+        # 详情拿不到时除告警外还把该公告的发布日期记入 failed_notice_dates。
+        # 引擎在 items 非空时会据此把下轮检查点强制回退到最早失败日前一天以便重试，避免失败公告被增量窗口永久跳过。
         if not raw:
             logger.warning(
                 "公告详情获取失败: type=%s pid=%s code=%s",
@@ -453,6 +459,8 @@ class BaseAnnounceCrawler(ABC):
             for future in concurrent.futures.as_completed(futures):
                 try:
                     items.extend(future.result())
+                # 某条详情任务抛未预期异常时只 logger.exception 并继续收其它 future，不让单条故障拖垮整批。
+                # 但这条不进 failed_notice_dates，checkpoint 可能越过它而漏抓，补偿待作者确认。
                 except Exception:
                     logger.exception("公告处理异常")  # i18n-allow: 既有日志文案
         return items
@@ -476,6 +484,9 @@ class BaseAnnounceCrawler(ABC):
 
         try:
             ann_list = self._fetch_list(since_date, page_size)
+            # 空列表也记一次成功清零 fail_streak，避免“本期没有新公告”这种健康结果把旧的连续失败计数带下去、
+            # 让下一次失败更早触发熔断。
+            # 但 _fetch_list 首屏请求或 JSON 解析失败同样返回空列表，此时也会被记成成功。
             if not ann_list:
                 self._cb_record_success()
                 return []
@@ -493,6 +504,9 @@ class BaseAnnounceCrawler(ABC):
                     )
                 ann_list = remaining
 
+            # 列表非空但全部被 complete_pids 过滤也要记成功清零 fail_streak：这些公告已完全解析、不是抓取失败，
+            # 本轮只是跳过详情请求。
+            # 漏记会保留之前的连续失败计数，下一次失败可能提前触发熔断。
             if not ann_list:
                 self._cb_record_success()
                 return []

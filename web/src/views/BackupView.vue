@@ -38,6 +38,8 @@ const fetchBackups = async (routeTag?: RouteTag) => {
     const resp = await getBackupList(routeTag ? { routeTag } : undefined)
     backups.value = resp.data.items || []
     if (backups.value.length > 0) lastBackup.value = backups.value[0].created_at
+  // 备份列表加载失败只吞掉不提示，loading 复位后 backups 保留初始空表或上一次列表。
+  // 管理员分不清“真的没有备份/列表未更新”与“请求失败”，可能误判备份状态，刷新才会再拉。
   } catch { /* ignore */ }
   finally { loading.value = false }
 }
@@ -47,6 +49,8 @@ const createBackup = async () => {
   try {
     const resp = await createBackupApi()
     if (resp.data.ok) await fetchBackups('/backup')
+  // 创建备份的 POST 抛异常时完全静默：不提示、也不刷新列表（只有成功才 fetchBackups），管理员会以为已创建。
+  // 实际未生成备份，只能重新点击创建或刷新列表确认；这里没有任何提示或日志。
   } catch { /* ignore */ }
   finally { creating.value = false }
 }

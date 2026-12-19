@@ -51,6 +51,8 @@ def _load() -> None:
                 _translations[lang] = json.load(f)
         except FileNotFoundError:
             _translations[lang] = {}
+        # 某语言翻译 JSON 解析失败时记 error 并把该语言置空表，其余语言照常加载，坏一个语言包不让程序启动/界面崩掉。
+        # 代价是该语言所有 t()/_() 都回退显示 key 原文，修复文件重启后恢复。
         except json.JSONDecodeError as e:
             logger.error("i18n 翻译文件 JSON 解析失败: %s — %s", path, e)
             _translations[lang] = {}

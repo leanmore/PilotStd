@@ -30,6 +30,8 @@ function list(v: unknown): unknown[] {
 export function restoreResultsFromStepResults(raw: unknown): RestoredResults {
   let sr: Record<string, unknown> = {}
   if (typeof raw === 'string') {
+    // step_results 字符串不是合法 JSON 时静默退回空对象 {}：恢复出的各步骤结果为空、resumeStartFrom 会返回 0。
+    // 用户点“续跑”会从 scan 重新开始，前面已完成的查询/下载可能重做；这里没有日志。
     try { sr = JSON.parse(raw) as Record<string, unknown> } catch { sr = {} }
   } else if (raw && typeof raw === 'object') {
     sr = raw as Record<string, unknown>

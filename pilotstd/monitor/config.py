@@ -89,6 +89,8 @@ def _get_state(key: str) -> str:
         db = _db()
         row = db.fetchone("SELECT config_value FROM cache_config WHERE config_key=?", (key,))
         return str(row["config_value"]) if row and row["config_value"] is not None else ""
+    # cache_config 读失败按未存过处理：水位读成 0 会让本轮补扫全部存量，last_processed 读成空串；不阻断启动，
+    # 重扫耗时与状态页空白由 warning 留痕
     except Exception as e:
         logger.warning("monitor state read failed (%s): %s", key, e)
         return ""
@@ -103,6 +105,9 @@ def _set_state(key: str, value: str) -> None:
             "VALUES (?, ?, datetime('now', 'localtime'))",
             (key, value),
         )
+    # 状态写 cache_config 失败只告警：水位/最后处理路径不落库，重启后水位仍是旧值、可能重新补扫存量，last_processed
+    # 也停在旧值。
+    # 不因状态持久化失败打断监控主流程，但失败的那次更新没有补偿，需看 warning。
     except Exception as e:
         logger.warning("monitor state save failed (%s): %s", key, e)
 
@@ -191,6 +196,8 @@ class MonitorStats:
                 "SELECT stat_key, stat_value FROM monitor_stats WHERE stat_date=?",
                 (date.today().isoformat(),),
             )
+        # 读失败时内存当天计数从 0 起步，不阻断启动；但之后落盘会用这份从 0 累计的快照覆盖当日行，
+        # 重启前已持久化的统计会丢
         except Exception as e:
             logger.warning("monitor stats restore failed: %s", e)
             return
