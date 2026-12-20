@@ -822,3 +822,23 @@ def test_wg_standard_status_dialog_and_four_bucket_mapper(window, qtbot, qapp):
     assert all(label.text() for label in dialog.cards.values())
     assert dialog.table.columnCount() == 4
     dialog.reject()
+
+
+# WG-05 本机通知日志只读页：真实Dialog显示托盘桌面成功行和正文，无账号过滤
+def test_wg_notification_log_dialog_shows_desktop_success(window, qtbot, qapp):
+    """真实ops写一条desktop成功日志，Dialog全库读取显示并回看正文。"""
+    from pilotstd.core.notification.channel import NotificationMessage
+    from pilotstd.ui.pages.notification_log_dialog import NotificationLogDialog
+
+    msg = NotificationMessage(title="托盘成功测试", body="本地通知正文", event_type="worker_error")
+    window._mgr.notification_mgr._log("worker_error", "desktop", msg, "success", "", "2020-01-01T00:00:00")
+    dialog = NotificationLogDialog(window._mgr, window)
+    qtbot.addWidget(dialog)
+    qapp.processEvents()
+    row = next(r for r in range(dialog.table.rowCount()) if dialog.table.item(r, 4).text() == "托盘成功测试")
+    assert dialog.table.item(row, 1).text() == "desktop" and dialog.table.item(row, 3).text() == "success"
+    dialog.table.selectRow(row)
+    qapp.processEvents()
+    dialog._on_selected()
+    assert "本地通知正文" in dialog.detail.toPlainText()
+    dialog.reject()

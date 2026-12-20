@@ -952,3 +952,5 @@ UI 侧不再出现该 URL 字面量。
 - **WG-06 查询历史UI（v0.278+进行中）**：新增 `pilotstd/ui/pages/query_history_dialog.py`（工具菜单“查询历史（本机）”，三语）；只读本机历史列表（时间/输入/结果数/站点/批次标识）与详情回看；未收录/站点失败快照保留错误原文。查询完成后有结果对象就记录，正常零结果或异常中断不记录。
 
 - **WG-07 标准状态统计UI（v0.279+进行中）**：新增 `pilotstd/ui/pages/standard_status_dialog.py`（工具菜单入口，三语）；四卡复用`StandardService.get_stats()`的`file_index.status`口径，未知=`未知桶-upcoming`，不是`standard_validity`；关键词/状态筛选分页列表只读，不触发时效检查。
+
+- **WG-05 通知日志UI（v0.279+进行中）**：新增 `pilotstd/ui/pages/notification_log_dialog.py`（工具菜单入口，三语）；只读`notification_mgr.ops.get_logs(user_id=None,include_system=True)`全库日志，渠道/状态筛选，表格时间/渠道/事件/状态/标题/错误/级别，详情显示正文/错误/原因码；不按账号过滤、不读敏感诊断扩展字段。

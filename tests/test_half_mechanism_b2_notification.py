@@ -74,7 +74,7 @@ def test_local_sink_failure_is_logged_with_reason(tmp_path) -> None:
 
     class _Host:
         _local_sink = staticmethod(lambda _msg: (_ for _ in ()).throw(RuntimeError("connection refused")))
-        _enabled = False
+        _enabled = True
         _channels = {}
         _user_id = 1
         _policy = SimpleNamespace(get_channels_for_event=lambda *a, **k: [])
@@ -94,4 +94,3 @@ def test_local_sink_failure_is_logged_with_reason(tmp_path) -> None:
     assert args[1] == "desktop"
     assert args[3] == "failed"
     assert kwargs.get("reason_code") == "network"
-

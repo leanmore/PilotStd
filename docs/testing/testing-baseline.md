@@ -589,3 +589,5 @@
 > **WG-06 UI补充**：`tests/gui/test_main_window_core.py::test_wg_query_history_dialog_lists_batch_and_keeps_error_results` passed（真实Dialog列表+未收录/站点失败错误原文详情回看）；组合后端3例共4 passed。
 
 > **WG-07增量**：`tests/gui/test_main_window_core.py::test_wg_standard_status_dialog_and_four_bucket_mapper` passed（四桶互斥映射+真实Dialog四卡渲染/4列表列/三语标签）。
+
+> **WG-05增量**：`tests/test_wg05_local_notification.py`4例（仅本地sink单owner兜底/无sink不绕过、desktop成功/失败原因码、关闭只skipped）+既有通知管理回归共33 passed；真实Dialog `test_wg_notification_log_dialog_shows_desktop_success` passed。

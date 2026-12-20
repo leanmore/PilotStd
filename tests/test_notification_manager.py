@@ -131,16 +131,15 @@ class TestLogMethods:
 class TestLocalSink:
     """W2：桌面端本地信号出口（按端分流）——与渠道开关解耦。"""
 
-    def test_local_sink_receives_event_when_channels_disabled(self, mgr):
-        """`_enabled=False`（桌面默认）时，事件仍要落到本地信号，而不是"两头都不落"。"""
+    def test_local_sink_is_not_sent_when_notifications_disabled(self, mgr):
+        """WG-05：通知关闭只写skipped，本地托盘也不得伪报sent或继续投递。"""
         got: list = []
         mgr._enabled = False
         mgr.set_local_sink(got.append)
 
         mgr.send_event("worker_error", {"worker": "W", "error": "E"})
 
-        assert len(got) == 1
-        assert got[0].event_type == "worker_error"
+        assert got == []
 
     def test_without_local_sink_nothing_is_built(self, mgr):
         """未注入出口时行为不变：渠道关闭即早退（不构建消息）。"""

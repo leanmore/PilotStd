@@ -2088,3 +2088,5 @@ helper 与 GUI 分支 mock 集成）。
 ## Win 收尾同步（2026-12-19）
 
 - `core/db/_migration_lock.py`（+1 子模块）OS advisory 迁移锁：msvcrt/fcntl 持句柄，进程死亡内核释放；锁文件持久不 unlink，权限/打开异常按 timeout 失败，不再按 mtime 删锁。`core/config/migrate.py` 明文备份删除失败改为如实报残留路径和“需人工清理”；`core/config/defaults.py` 新增 `announcement.since_date` 默认空（仅配置默认，无 DB schema 变更）。
+
+- **WG-05 Win本地通知兜底（v0.279+）**：`notification/manager.py send_event`仅当`_local_sink`存在且system无管理员时使用本地单owner投递；无本地sink的Web仍拒绝不绕过管理员权限、不建账号。`_dispatcher.py`仅在通知启用时投本地托盘，sink成功记`desktop/success`、异常记`desktop/failed+原因码`；通知关闭只走既有skipped不投托盘不写sent。

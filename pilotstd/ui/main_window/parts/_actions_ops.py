@@ -304,6 +304,16 @@ def _on_standard_status(self) -> None:
     dlg.exec()
 
 
+def _on_notification_log(self) -> None:
+    """打开本机通知日志只读页（WG-05）；不按账号过滤、不修改日志。"""
+    if not self._mgr_ready:
+        return
+    from ...pages.notification_log_dialog import NotificationLogDialog
+
+    dlg = NotificationLogDialog(self._mgr, self)
+    dlg.exec()
+
+
 # ── 设置 ──
 
 
