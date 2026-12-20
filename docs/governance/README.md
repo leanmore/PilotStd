@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2026-12-20 WG批3收口（v0.280.0）**：PR #268合并main421e8187，push CI 15/15 success；Release v0.280.0公开；新exe隔离副本冒烟PASS：WG-11公告管理第三tab统计/对账、WG-10独立只读下载队列、WG-09本机只读仪表盘。WG-09..11全部完成销项；此前批1/2、OBS-08、schedule复验均已完成。
+
 > **2026-12-20 WG批3代码完成（v0.280.0待收口）**：WG-11公告统计/对账第三tab（明确无声明未检查组）、WG-10下载队列独立只读页（全量摘要/坏负载保留）、WG-09固定只读本机仪表盘（共享标准四桶/WG11概览/WG10摘要/WG06收藏活动，异常不显示假0）；N0三点已获批，单PR/单版本待CI/新exe冒烟。
 
 > **2026-12-20 schedule复验已销项**：修复workflow_dispatch下repo-compliance范围假红（PR #266），修复后手动dispatch main run50613883629 attempt1 completed/success（12 success/3 skipped/0 failure，full测试层）。不再等待自然cron；dispatch非发布，v0.279.0 Release不变。

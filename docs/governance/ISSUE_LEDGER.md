@@ -1245,9 +1245,9 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 | WG-06 | P1 | 查询历史 | **已立项**（待批2方案） | 批2 |
 | WG-07 | P1 | 标准状态统计 | **已立项**（待批2方案） | 批2 |
 | WG-08 | P1 | 本地备份/恢复管理 | **已立项**（待批2方案） | 批2 |
-| WG-09 | P2 | 首页/仪表盘 | **已实施 v0.280.0**（待CI/新exe验收） | 批3 |
-| WG-10 | P2 | 下载队列独立页 | **已实施 v0.280.0**（待CI/新exe验收） | 批3 |
-| WG-11 | P2 | 公告统计/对账 | **已实施 v0.280.0**（待CI/新exe验收） | 批3，按用户决定随后并进WG-01公告管理面 |
+| WG-09 | P2 | 首页/仪表盘 | **已完成 v0.280.0**（PR268+真实exe冒烟PASS） | 批3 |
+| WG-10 | P2 | 下载队列独立页 | **已完成 v0.280.0**（PR268+真实exe冒烟PASS） | 批3 |
+| WG-11 | P2 | 公告统计/对账 | **已完成 v0.280.0**（PR268+真实exe冒烟PASS） | 批3，按用户决定随后并进WG-01公告管理面 |
 | OBS-08 | 安全 | 强制改密缺口（Web） | **已验证**（实现已合并 v0.278.0；真实浏览器 E2E 通过） | 与批1并行；后端权威拦截+前端双保险；证据 `docs/audits/evidence/2026-12-20-obs08-e2e/result.json`、`docs/audits/2026-12-20-obs08-forced-password-change.md` |
 | schedule复验 | — | full CI schedule 绿后销项 | **已销项（2026-12-20）**（不立项） | 手动workflow_dispatch full CI run50613883629 completed/success（attempt1，12 success/3 skipped/0 failure；与schedule同full测试层）。详见尾部销项记录 |
 
@@ -1277,3 +1277,9 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 - WG-10：新local_queue_view仅task_type=download、坏负载保留计bad_payload、全量摘要独立于筛选、可重试失败用现有failure_queue口径、无取消/重试/删除按钮。
 - WG-09：dashboard_snapshot复用WG-11/10/07/06共享口径；WG-07四桶映射移到manager.standard_stats旧回归仍green；固定总览异常标—并报错不显示假0，快捷只打开既有本地页。
 - 新增后端7例+真实Qt GUI3例（另WG-07旧映射回归1）组合11 passed；详见审计页与测试基线；待单PR CI/合并/main push/Release/新exe冒烟后销项。
+
+### 2026-12-20 WG批3收口（v0.280.0）
+
+- PR #268 单PR CI 13 success/3 skipped；main `421e81875260a69bbafe707cf1924cf540b1ee0a` push CI run `50625750651` completed/success，15/15 success。Release v0.280.0 id490024730公开（asset 217,385,522 bytes，SHA256 C973CE...28A0）。
+- 新exe隔离副本启动selfcheck ok=true/schema94；真实GUI冒烟：WG-10独立只读队列（含失败详情、坏负载保留、success/skipped分列、无写按钮）；WG-09固定只读仪表盘五区+快捷入口真实打开公告管理；WG-11公告管理第三tab四卡/覆盖（已检查1、无声明未检查1）/差异A-280 3→2 diff-1。证据 `docs/audits/evidence/2026-12-20-wg-batch3-exe/`，验收页 `2026-12-20-wg-batch3-exe-acceptance.md`。
+- **WG-09/WG-10/WG-11 已完成并验收销项**。

@@ -1,0 +1,66 @@
+{
+  "release": {
+    "tag": "v0.280.0",
+    "id": 490024730,
+    "published_at": "2026-12-20T12:57:33Z",
+    "asset_id": 910685883,
+    "asset": "PilotStd-v0.280.0-win64.zip",
+    "asset_size": 217385522,
+    "sha256": "C973CE4141530ECA38F1672854540A3168F836D66A32A37EC2CB7FD43D7F28A0"
+  },
+  "source_zip": "user browser-downloaded zip shows identical size+SHA256 as independently downloaded official asset",
+  "main_sha": "421e81875260a69bbafe707cf1924cf540b1ee0a",
+  "pr": 268,
+  "exe_size": 218164563,
+  "isolated_dir": "C:\\Temp\\wg280-smoke\\app",
+  "schema_version": 94,
+  "startup_self_check": {
+    "ok": true,
+    "report": "startup_self_check.json"
+  },
+  "seeded": {
+    "file_index": 4,
+    "announcements": 3,
+    "announcement_record": 3,
+    "win_announcement_favorites": 1,
+    "win_query_history": 1,
+    "initial_task_queue_download_rows": 4
+  },
+  "real_gui": {
+    "01-download-queue.png": "Tools独立只读下载队列；启动自动重试新增1条失败行后全量摘要5条：running1/failed2/skipped1/success1/retryable_failed2/bad_payload1；摘要为全量独立于筛选",
+    "02-download-queue-detail.png": "选中失败行只读详情：task/status/standard/error/reason/retryable/next_retry/path/payload_valid",
+    "03-home-dashboard.png": "仪表盘五区：标准四桶1/1/1/1；公告3记录3匹配2今日3待解析1失败0、对账差异1已检查1未声明未检查1；下载全量5；查询历史1批/收藏1；快捷入口；快照时间；异常/只读提示",
+    "04-announcement-list-quicklink.png": "从仪表盘快捷入口真实打开既有公告管理，列表3条、收藏★1",
+    "05-announcement-stats-reconcile.png": "公告管理第三tab统计/对账：四卡3/3/2/3；来源GB1/2 HF2/1 DB0/0；解析completed/pending/failed2/1/0；覆盖已检查1/无声明未检查1/不一致1；差异行A-280 declared3 actual2 diff-1"
+  },
+  "final_db": {
+    "schema_version": 94,
+    "file_index": 4,
+    "announcements": 3,
+    "announcement_record": 3,
+    "win_announcement_favorites": 1,
+    "win_query_history": 1,
+    "task_queue": 5,
+    "queue_statuses": {
+      "failed": 2,
+      "running": 1,
+      "skipped": 1,
+      "success": 1
+    },
+    "favorites": [
+      [
+        "GB 280-2020",
+        28011
+      ]
+    ],
+    "history": [
+      [
+        1,
+        1,
+        "manual"
+      ]
+    ]
+  },
+  "note": "v0.280.0应用启动时既有自动重试逻辑对隔离种子中1条失败retryable任务发起重试并新增1条失败记录，故真实队列摘要为5行；属隔离副本与应用既有行为，非WG-10写操作。页面本身无取消/重试/删除按钮；测试与页面未调用任何写入口。",
+  "result": "PASS WG-11 third tab / WG-10 read-only queue / WG-09 dashboard real exe smoke"
+}
