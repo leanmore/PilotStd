@@ -1261,3 +1261,7 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 ### 2026-12-20 WG批2 v0.279.0 新exe真机验收
 
 - v0.279.0 Release已公开（id489701730），main8564f649 push CI 15/15 success。新exe selfcheck PASS；隔离副本真实窗口逐页验收公告管理/查询历史/通知日志/标准状态四卡/受管备份含手动创建→预检ok→确认恢复→应用退出→新实例重启，prerestore安全备份生成、旧根.bak字节未变。证据见 `docs/audits/evidence/2026-12-20-wg-batch2-exe/` 与验收页；WG-01..08/OBS-08至本行闭环。
+
+- **WG-03新exe重验纠正**：在标准明细表选中GB/T 279-2020后按钮启用→点击→列表★1/明细★；重启exe后 `win_announcement_favorites` 仍 `('GB/T 279-2020',711)`。前次未持久是验收点击落在按钮上边界之外，非产品缺陷；证据 `15-favorite-persisted.png`/acceptance.json。
+- **main1a0c7d15 push CI复验**：attempt1 test-gui-unit(1) 超时（test_auto_pipeline_emits_events60s+两worker_lifecycle连坐）；按指令 rerun-failed-jobs，attempt2 completed success/run success，按flake记，不改代码；代码发布SHA8564f649与PR264 CI均green。
+
