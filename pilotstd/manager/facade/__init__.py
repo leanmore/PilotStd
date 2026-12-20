@@ -106,9 +106,7 @@ class StandardManager(BaseFacade):
             results[adapter.standard_type] = result
             if isinstance(result, dict) and "error" in result:
                 # B1：Win 流式抓取与定时/手动同口径登记失败（此前只进内存 + JSON 文件）
-                self._announce_svc.persistence.record_failure(
-                    adapter.source_site, str(result.get("error", ""))
-                )
+                self._announce_svc.persistence.record_failure(adapter.source_site, str(result.get("error", "")))
             elif isinstance(result, dict):
                 # 成功：推进 checkpoint（Win 此前只读不写）并核销历史失败
                 self._announce_svc.persistence.write_checkpoint(
@@ -125,6 +123,56 @@ class StandardManager(BaseFacade):
                 on_progress(idx + 1, total, matched_total)
 
         return {"matched": matched_total, "results": results}
+
+    # ===== WG-01..04 本机公告管理（不触网、不写Web账号表）=====
+
+    def list_local_announcements(self, **filters: Any) -> dict[str, Any]:
+        """本机公告头分页/筛选；委托纯本地查询，列表永不自动抓取。"""
+        from pilotstd.announce.local_management import list_local_announcements
+
+        return list_local_announcements(self.db, **filters)
+
+    def get_local_announcement(self, announce_no: str, source_site: str = "") -> dict[str, Any] | None:
+        """本机公告详情/明细/有效状态；同号多来源未指定时抛确定性错误。"""
+        from pilotstd.announce.local_management import get_local_announcement
+
+        return get_local_announcement(self.db, announce_no, source_site)
+
+    def list_announcement_failures(self, **filters: Any) -> dict[str, Any]:
+        """fetch_failures 本地分页；只读不做公告级归因。"""
+        from pilotstd.announce.local_management import list_failure_records
+
+        return list_failure_records(self.db, **filters)
+
+    def resolve_announcement_failure(self, failure_id: int) -> int:
+        """人工标记失败已解决：仅 resolved=1，非重试、不删行。"""
+        from pilotstd.announce.local_management import resolve_failure_record
+
+        return resolve_failure_record(self.db, failure_id)
+
+    def list_local_favorites(self) -> list[dict[str, Any]]:
+        """本机收藏清单（标准号主键）；与 Web 收藏不互通。"""
+        from pilotstd.announce.local_management import list_local_favorites
+
+        return list_local_favorites(self.db)
+
+    def add_local_favorite(self, standard_number: str) -> bool:
+        """幂等收藏标准号；空号/本机无记录拒绝。"""
+        from pilotstd.announce.local_management import add_local_favorite
+
+        return add_local_favorite(self.db, standard_number)
+
+    def remove_local_favorite(self, standard_number: str) -> bool:
+        """幂等取消本机收藏标准号。"""
+        from pilotstd.announce.local_management import remove_local_favorite
+
+        return remove_local_favorite(self.db, standard_number)
+
+    def run_local_reparse(self, announce_no: str, source_site: str) -> dict[str, Any]:
+        """Win 后台来源重解析任务体；复用旧导出/审计内核并保持失败旧数据。"""
+        from pilotstd.announce.local_tasks import run_local_reparse
+
+        return run_local_reparse(self, announce_no, source_site)
 
 
 __all__ = ["StandardManager"]

@@ -1224,3 +1224,30 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 - **OBS-08（登记，本轮不做）**：后端登录 `docker/auth.py:375,382` 返回 `must_change_password`，但 Web `LoginView.vue` 登录后直接 push('/')，无强制改密页面/调用；本轮仅登记缺口，不新建流程。
 - **WIN-ANN 已实现（六决定不回退）**：A/B独立开关不互斥；使用层整批选源，四组合+边界：00无公告实时站点；10本机(Web可达也不HTTP)，miss实时站点；01 Web实时不可达/未配置无本机→实时站点；11 Web优先，Web未命中→实时站点不读本机，中途UNAVAILABLE立即停剩余HTTP、丢部分Web结果整批转本机，本机不可用整批失败；A开从未抓过announcement_match空不当命中、不提示不自动抓→实时站点。Web命中仅内存不写本地公告表；CacheRepository.get/stale回退双堵announcement_match+显式公告来源standard_info_cache行（只按source/source_site显式标记，不模糊猜旧行），普通network缓存保留。
 - **WIN-ANN A采集/D日期/E界面**：启动一次+每1h、退出/关A停、手动和后台共享租约单飞；默认 `announcement.since_date`空=不限、手动去3月硬编码；普通since=max(配置起始,检查点)，改早显式backfill一次幂等、改晚按边界已入库不动；本机读取走 `lookup_local_announcement`；状态栏显示Web/本机/无/Web未配置+本机更新时间；三语文案与说明更新；未改Web端现有调度/行为、未改schema、不自动改用户开关。
+
+## Win 端功能缺口 WG-01..11 立项（2026-12-20，基线 main 73057766 / v0.276.0）
+
+> **口径更新**：清单从“候选”转“已立项”，尚未写码；每批先只读分析+方案交用户审，通过后才实施。历史审计页里“GUI-04 能力边界冻结/不重开”的旧口径归档不回改；自本行起 **GUI-04 并入 WG-03**，不再写“能力边界/不修”。
+
+| 编号 | P | 功能 | 状态 | 批次/依赖 |
+|---|---|---|---|---|
+| WG-01 | P0 | 公告列表（本地） | **已实施 v0.277.0**（待CI/真机验收） | 批1，WG-11随后并进 |
+| WG-02 | P0 | 公告详情（解析状态/重解析） | **已实施 v0.277.0**（待CI/真机验收） | 批1，WG-03依赖其详情定位 |
+| WG-03 | P0 | 收藏（本地） | **已实施 v0.277.0**（待CI/真机验收；GUI-04并入，不再记能力边界） | 批1，依赖WG-01/02 |
+| WG-04 | P0 | 公告抓取/解析失败明细 | **已实施 v0.277.0**（待CI/真机验收） | 批1，同时废止旧“以Web公告页/DB为准、不做Win失败明细”边界（实施时改文档） |
+| WG-05 | P1 | 通知日志 | **已立项**（待批2方案） | 批2 |
+| WG-06 | P1 | 查询历史 | **已立项**（待批2方案） | 批2 |
+| WG-07 | P1 | 标准状态统计 | **已立项**（待批2方案） | 批2 |
+| WG-08 | P1 | 本地备份/恢复管理 | **已立项**（待批2方案） | 批2 |
+| WG-09 | P2 | 首页/仪表盘 | **已立项**（待批3方案） | 批3 |
+| WG-10 | P2 | 下载队列独立页 | **已立项**（待批3方案） | 批3 |
+| WG-11 | P2 | 公告统计/对账 | **已立项**（待批3方案） | 批3，按用户决定随后并进WG-01公告管理面 |
+| OBS-08 | 安全 | 强制改密缺口（Web） | **已立项**（并行小包；待核实/方案审） | 与批1并行，前置后端拦截+前端引导双保险，不新建大功能 |
+| schedule复验 | — | full CI schedule 绿后销项 | **待销项**（不立项） | 下一次schedule自然跑或手动workflow_dispatch full绿后关闭 |
+
+- 固定边界：Win单机无账号、本地收藏不分user_id、不做跨端同步（除非另批）；不搬Web服务端运维/管理/调度/监控/质量/系统资源页；不删功能/不降级；**不改schema须先报批**；每条先失败测试→最小改→一次真机验收；文档同步台账+审计页+架构/模块文档。
+- 批1专项待审已核实：WG01读本地 announcements表头+announcement_record；现有 get_announcement_sources 是DISTINCT标准行摘要不是公告头清单。WG02解析状态来自 announcements.parse_status+记录数，reparse_from_source在本地crawler_service但同步网络需worker；附件解析实现在docker层需抽共享内核或另批。WG03建议新本地表以标准号为稳定key、record_id仅快照不强绑，需schema审批；严禁复用/同步Web user_favorites/favorite_downloads。WG04 fetch_failures字段/写入已核（含附件解析attachment_*码；无announce_no不可硬归因）。OBS08登录仅返回must_change_password，中间件未拦截、/api/auth/me不回flag、Web登录直接进主页。详见审计页 `docs/audits/2026-12-20-wg-batch1-proposal.md`。
+
+### 2026-12-20 WG-01..04 实施完成（v0.277.0，待CI/真机验收）
+
+- 用户已审并批准四项决策；在基线73057766之后实现：**WG-01**本地公告头列表/筛选；**WG-02**详情+共享附件解析内核+reparse后台单飞（Docker旧回归53 passed）；**WG-03**`win_announcement_favorites(standard_number PK,last_record_id非FK快照)` schema v93 备份回滚测试；**WG-04**失败明细+仅resolved=1标记（不重试不删行/不加归因字段）；旧边界 `08-known-boundaries.md` 半套B1已加改判注记。新增纯后端/GUI测试7 passed；OBS-08由并行分支实施，合并后回写。

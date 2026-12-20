@@ -166,6 +166,7 @@ def _setup_menu(self) -> None:
     rule_action = tool_menu.addAction(_("query_rules"), self._on_rule_query)
     rule_action.setToolTip(_("menu.tip.rules"))
     tool_menu.addAction(_("task_center"), self._on_task_center)
+    tool_menu.addAction(_("announcement.center_title"), self._on_announcement_center)
     # B2：聚合搜索入口（管理器就绪后按 query.aggregate.enabled 启用；见 _apply_aggregate_entry_state）
     self._aggregate_action = tool_menu.addAction(_("menu_aggregate_search"), lambda: self._on_aggregate_search())
     self._aggregate_action.setToolTip(_("toolbar_aggregate_tooltip"))
