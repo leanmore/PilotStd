@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2026-12-20 WG批2 v0.279.0 真机验收完成**：main8564f648 push CI 15/15 success、v0.279.0 Release公开；新exe隔离副本逐页验收公告管理/查询历史/通知日志/标准状态四卡/备份创建预检恢复退出重启，证据见docs/audits/evidence/2026-12-20-wg-batch2-exe。
+
 > **2026-12-20 WG批2代码完成（v0.279.0待收口）**：WG-06真本机查询历史（schema v94/手动成功有结果才记/200批/UI）、WG-05仅本地托盘单owner兜底+desktop成败日志+通知日志UI、WG-07 file_index四卡统计UI、WG-08受管backups手动/退出+旧根只读不可恢复+预检令牌恢复停worker关库重启不prune；详见模块/审计/测试基线。批2 PR/CI/main/新exe验收尚待完成，不写已发布。
 
 > **2026-12-20 WG 批2进行中（v94）**：用户四项决策已定；WG-06真查询历史已落本地表（仅用户主动查询/无user_id/最多200批/migration+回滚测试），WG-05/07/08待实施；WG-01..04已合并main ad12c4e7、OBS-08 PR261同步待合并，发布以Release页为准。
