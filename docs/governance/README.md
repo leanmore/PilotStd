@@ -656,3 +656,16 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > 用新密码重新登录。证据：`docs/audits/2026-12-20-obs08-forced-password-change.md`；后端新增 11 passed、既有鉴权
 > 回归 68 passed、i18n/API 回归 87 passed；前端 vitest 174 files / 1518 tests passed（exit 0）；vue-tsc、changed ESLint
 > （0 errors）、vite build、ruff、G-010/G-012/G-047/G-055/G-064 通过（未做真实浏览器 E2E、未跑全量后端 pytest、未部署/未合并）。
+
+> **2026-12-20（OBS-08 强制改密：实现已合并 → 已验证）**：PR #261 已合并到 main（merge
+> `5b637eb0a1656cc6bd05ee48cc410ecf687fc1a0`，版本 v0.278.0）。在隔离运行时副本
+> `C:\Temp\obs08-e2e-runtime-20261220`（独立临时 data/library/logs；未触碰生产 DB）用 Playwright Chromium
+> `151.0.7922.34` 对真实 `uvicorn docker.app:app` 跑通端到端 **21/21 断言 PASS**：弱密码登录后先进入
+> `/change-password`（无 AppLayout、仅改密/退出两动作），期间 `GET /api/auth/me` 200 且 flag=true、
+> 其他受保护 `GET /api/stats` 返回 403 `{code:"password_change_required",message_key:"auth.password_change_required",detail:"为保障账号安全，请先修改密码"}`；
+> 表单改密 200（`sessions_revoked=1`）后回 `/login?password_changed=1` 显示重登提示，旧会话 `/api/auth/me` 401；
+> 新密码重登 200 flag=false 进入 `/` 主界面（`.layout .topbar` 渲染），`/api/stats` 恢复 200。
+> 证据：`docs/audits/evidence/2026-12-20-obs08-e2e/result.json`、4 张截图 `01-login-weak-password-filled.png` /
+> `02-forced-password-change-page.png` / `03-login-relogin-notice.png` / `04-main-ui-after-relogin.png` 与脱敏
+> `server-access-evidence.md`；脚本 `web/scripts/obs08-e2e-real-browser.mjs`（密码仅经环境变量传入）。OBS-08 标签由
+> “实现已合并，端到端待验证”更新为 **已验证**；未部署生产、未跑全量后端 pytest。
