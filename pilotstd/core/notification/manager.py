@@ -259,8 +259,12 @@ class NotificationManager:
         elif ctx.scope == "system":
             owners = self._admin_user_ids()
             if not owners:
-                logger.warning("系统通知无管理员可投递，已跳过: %s", event_type)
-                return
+                # 仅 Win 本地注入托盘出口时才启用单 owner 兜底；Web 无本地出口仍按管理员权限拒绝。
+                if self._local_sink is not None:
+                    owners = [self._user_id]
+                else:
+                    logger.warning("系统通知无管理员可投递，已跳过: %s", event_type)
+                    return
         else:
             assert ctx.user_id is not None
             owners = [ctx.user_id]

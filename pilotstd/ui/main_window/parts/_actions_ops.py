@@ -284,6 +284,76 @@ def _on_announcement_center(self) -> None:
     dlg.exec()
 
 
+def _on_query_history(self) -> None:
+    """打开本机查询历史只读页（WG-06）；不发起查询、不改历史快照。"""
+    if not self._mgr_ready:
+        return
+    from ...pages.query_history_dialog import QueryHistoryDialog
+
+    dlg = QueryHistoryDialog(self._mgr, self)
+    dlg.exec()
+
+
+def _on_standard_status(self) -> None:
+    """打开标准状态只读统计页（WG-07）；复用标准服务四卡口径，不触发时效检查。"""
+    if not self._mgr_ready:
+        return
+    from ...pages.standard_status_dialog import StandardStatusDialog
+
+    dlg = StandardStatusDialog(self._mgr, self)
+    dlg.exec()
+
+
+def _on_notification_log(self) -> None:
+    """打开本机通知日志只读页（WG-05）；不按账号过滤、不修改日志。"""
+    if not self._mgr_ready:
+        return
+    from ...pages.notification_log_dialog import NotificationLogDialog
+
+    dlg = NotificationLogDialog(self._mgr, self)
+    dlg.exec()
+
+
+def _on_backup_manager(self) -> None:
+    """打开受管备份/恢复页（WG-08）；恢复回调先停worker再关连接，成功后强制退出要求重启。"""
+    if not self._mgr_ready:
+        return
+    from PyQt6.QtWidgets import QApplication, QMessageBox
+
+    from pilotstd.manager.backup_admin import BackupAdminError, restore_managed_backup
+    from pilotstd.manager.backup_restore_preflight import preflight
+
+    from ...pages.backup_manager_dialog import BackupManagerDialog
+
+    db_path = str(getattr(self._mgr.db, "_db_path", ""))
+
+    def restore(name: str) -> bool:
+        """确认后执行：预检→停全部worker→关闭管理器/DB→恢复→强制退出；失败自动回滚后也退出。"""
+        app = QApplication.instance()
+        try:
+            report = preflight(db_path, name)
+            # 预检未通过不允许进入停worker/关库阶段，避免打断正常使用却没有恢复计划。
+            if not report.get("ok"):
+                raise BackupAdminError(str(report.get("reason") or "preflight_failed"))
+            self._stop_workers()
+            self._mgr.shutdown()
+            restore_managed_backup(db_path, name)
+        # 恢复前已停worker/关库；失败时内核回滚原库，仍强制退出重启以免界面复用已关闭连接。
+        except Exception as exc:
+            logger.warning("本机备份恢复失败: %s", exc, exc_info=True)  # i18n-allow: 内部运维日志
+            QMessageBox.critical(
+                self, _("backup.restore_failed_title"), _("backup.restore_failed_restart").format(error=str(exc))
+            )
+        else:
+            QMessageBox.information(self, _("backup.restore_success_title"), _("backup.restore_success_restart"))
+        if app is not None:
+            app.quit()
+        return True
+
+    dlg = BackupManagerDialog(self._mgr, self, on_restore=restore)
+    dlg.exec()
+
+
 # ── 设置 ──
 
 

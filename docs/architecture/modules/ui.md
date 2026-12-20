@@ -948,3 +948,11 @@ UI 侧不再出现该 URL 字面量。
 - 下载状态栏 `download_terminal_status.py` 统一终态（全部成功/部分失败/全失败/全跳过/error/取消），error后finished不覆盖失败；自动重试生命周期回调只读统计。`runtime/retry_drain._tick` None与offline均不消费、online才调 retry_pending。`ArchiveUIHandler.on_normalize` 缺名称点“是”只 `_run_query_cb(); return`，点“否”原流程。
 
 - **WG-01..04 公告管理面（v0.277.0）**：新增 `pilotstd/ui/pages/announcement_center.py` 工具菜单入口，三语；本机公告列表（关键词/来源/有效解析状态/仅收藏）+详情标准明细/原文摘要+标准号收藏星标+重新解析来源后台动作（附件触发解析仅Docker，Win不做）；失败页签默认未解决、任务类型筛选、人工“标记已解决”（只resolved=1）。`ui/runtime/announcement_management_worker.py` 与抓取共用单飞租约，运行中禁关窗/禁重复；A关仍可看已有本地数据但reparse禁用。
+
+- **WG-06 查询历史UI（v0.278+进行中）**：新增 `pilotstd/ui/pages/query_history_dialog.py`（工具菜单“查询历史（本机）”，三语）；只读本机历史列表（时间/输入/结果数/站点/批次标识）与详情回看；未收录/站点失败快照保留错误原文。查询完成后有结果对象就记录，正常零结果或异常中断不记录。
+
+- **WG-07 标准状态统计UI（v0.279+进行中）**：新增 `pilotstd/ui/pages/standard_status_dialog.py`（工具菜单入口，三语）；四卡复用`StandardService.get_stats()`的`file_index.status`口径，未知=`未知桶-upcoming`，不是`standard_validity`；关键词/状态筛选分页列表只读，不触发时效检查。
+
+- **WG-05 通知日志UI（v0.279+进行中）**：新增 `pilotstd/ui/pages/notification_log_dialog.py`（工具菜单入口，三语）；只读`notification_mgr.ops.get_logs(user_id=None,include_system=True)`全库日志，渠道/状态筛选，表格时间/渠道/事件/状态/标题/错误/级别，详情显示正文/错误/原因码；不按账号过滤、不读敏感诊断扩展字段。
+
+- **WG-08 备份/恢复UI（v0.279.0）**：`ui/pages/backup_manager_dialog.py`工具菜单三语页：受管快照清单、旧根只读提示、手动创建、预检报告、确认恢复回调。`_window_lifecycle._quit_app`改用`create_exit_backup`写`backups/pilotstd_exit_*`。`_actions_ops._on_backup_manager`恢复回调：预检通过→`_stop_workers()`→`mgr.shutdown()`关库→恢复→无论成功/失败都`app.quit()`要求重启（失败内核回滚并提示）。

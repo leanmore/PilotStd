@@ -174,5 +174,23 @@ class StandardManager(BaseFacade):
 
         return run_local_reparse(self, announce_no, source_site)
 
+    def record_local_query_history(self, inputs: list[Any], results: list[Any], **meta: Any) -> int:
+        """仅手动查询 worker 完成时调用：保存本机查询历史快照。"""
+        from pilotstd.query.local_history import record_local_query_history
+
+        return record_local_query_history(self.db, inputs, results, **meta)
+
+    def list_local_query_history(self, **filters: Any) -> dict[str, Any]:
+        """分页读本机查询历史头（WG-06）。"""
+        from pilotstd.query.local_history import list_local_query_history
+
+        return list_local_query_history(self.db, **filters)
+
+    def get_local_query_history(self, history_id: int) -> dict[str, Any] | None:
+        """读本机查询历史详情/逐条结果快照（WG-06）。"""
+        from pilotstd.query.local_history import get_local_query_history
+
+        return get_local_query_history(self.db, history_id)
+
 
 __all__ = ["StandardManager"]

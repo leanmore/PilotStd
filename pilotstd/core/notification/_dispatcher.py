@@ -42,9 +42,7 @@ def _record_when_disabled() -> bool:
     return raw.strip().lower() not in ("v0", "0", "false", "off")
 
 
-def _log_skipped(
-    host: Any, event_type: str, event_data: dict, user_id: int = 0, delivery: int = 0
-) -> None:
+def _log_skipped(host: Any, event_type: str, event_data: dict, user_id: int = 0, delivery: int = 0) -> None:
     """关闭投递时写"仅记录"行：每订阅渠道一行。
 
     无订阅渠道时不写（避免为"没有收件人"的事件凭空造行——那不是可观测性而是噪声）。
@@ -72,6 +70,39 @@ def _log_skipped(
         host._log(event_type, ch_name, msg, "skipped", reason, sent_at)
 
 
+def _deliver_local_sink(
+    host: Any, event_type: str, event_data: dict[str, Any], log_user_id: int, delivery: int
+) -> None:
+    """通知启用时投本地托盘并记desktop日志；成功/失败均为实际投递尝试，关闭路径不会调用本函数。"""
+    # 通知关闭已在上方只写 skipped；启用后托盘是独立本地渠道，成功/失败都记 desktop 日志。
+    if host._local_sink is not None:
+        local_msg = host._build_message(event_type, event_data)
+        local_msg.user_id = log_user_id
+        local_msg.delivery_user_id = delivery
+        try:
+            host._local_sink(local_msg)
+        except Exception as exc:  # noqa: BLE001 — 本地托盘失败不得阻断渠道投递/业务
+            # 失败落稳定原因码，供 Win 日志页/排障看到，而不是只留进程 warning。
+            logger.warning("本地通知投递失败: %s", exc)  # i18n-allow: 内部运维日志
+            try:
+                host._log(
+                    event_type,
+                    "desktop",
+                    local_msg,
+                    "failed",
+                    str(exc),
+                    iso_now(),
+                    reason_code=classify_error(str(exc)),
+                )
+            except Exception:
+                logger.warning("本地通知失败日志写入失败", exc_info=True)  # i18n-allow: 内部日志
+        else:
+            try:
+                host._log(event_type, "desktop", local_msg, "success", "", iso_now(), reason_code="")
+            except Exception:
+                logger.warning("本地通知成功日志写入失败", exc_info=True)  # i18n-allow: 内部日志
+
+
 def send_event(
     host: Any,
     event_type: str,
@@ -97,30 +128,6 @@ def send_event(
         if delivery_user_id is not None
         else (ctx.user_id if ctx.user_id is not None else host._user_id)
     )
-    # W2（共享事件按端分流）：桌面端把事件落到**本地信号**（托盘气泡）。
-    # 必须在 `_enabled` 早退**之前**——渠道开关（默认关闭）与"本端是否可见"是两件事；
-    # 若先早退，这些事件在 Windows 端就"两头都不落"（Docker 端的渠道/Web 由那边的管理器负责）。
-    # 本地信号看的是**构建器原始产出**（不施加三层模型投影，那是渠道侧阶段）。
-    if host._local_sink is not None:
-        local_msg = host._build_message(event_type, event_data)
-        try:
-            host._local_sink(local_msg)
-        except Exception as exc:  # noqa: BLE001 — 本地托盘失败不得阻断渠道投递/业务
-            # B2：本地投递也是“一次投递”；失败落一行日志（含稳定原因码），
-            # 供 Win 日志页/排障看到，而不是只留进程 warning。
-            logger.warning("本地通知投递失败: %s", exc)  # i18n-allow: 内部运维日志
-            try:
-                host._log(
-                    event_type,
-                    "desktop",
-                    local_msg,
-                    "failed",
-                    str(exc),
-                    iso_now(),
-                    reason_code=classify_error(str(exc)),
-                )
-            except Exception:
-                logger.warning("本地通知失败日志写入失败", exc_info=True)  # i18n-allow: 内部日志
     if not host._enabled:
         # D（可见性解耦）：关闭投递 **不等于**"无事发生"——Web 端仍要能查到历史。
         # 只写库、**不调用渠道 send()**，且不参与投递健康统计（status="skipped"）。
@@ -129,6 +136,7 @@ def send_event(
             _log_skipped(host, event_type, event_data, log_user_id, delivery)
         logger.debug(t("notification.manager.skip_disabled").format(event=event_type))
         return
+    _deliver_local_sink(host, event_type, event_data, log_user_id, delivery)
     if target_channels is None:
         target_channels = host._policy.get_channels_for_event(delivery, event_type, event_data)
     if not target_channels:
@@ -244,8 +252,6 @@ def _throttled(host: Any, msg: NotificationMessage) -> bool:
 _QUIET_BYPASS_LEVELS = frozenset({"warning", "error"})
 
 
-
-
 def _quiet(host: Any) -> bool:
     """按宿主绑定的 user_id 判定静音（接口 B：显式传参）。"""
     return bool(host._is_quiet_hours(getattr(host, "_user_id", None)))
@@ -262,9 +268,7 @@ def do_send(
     # 短阶段与警告不受影响（警告本就走 `bypass`）；节流是正常行为 ⇒ 只记调试，不写日志行
     # （写行会污染投递健康统计，且让"被节流"看起来像"投递失败"）。
     if not bypass_aggregation and _throttled(host, msg):
-        logger.debug(
-            t("notification.tiered.throttled").format(event=msg.event_type, topic=msg.target_id or "-")
-        )
+        logger.debug(t("notification.tiered.throttled").format(event=msg.event_type, topic=msg.target_id or "-"))
         return
     if _quiet(host) and msg.level not in _QUIET_BYPASS_LEVELS:
         host._enqueue_notification(msg, target_channels)
@@ -377,8 +381,7 @@ def send_now(host: Any, msg: NotificationMessage, target_channels: list[str]) ->
                 err_msg = ""
             else:
                 err_msg = redact_secrets(
-                    getattr(channel, "last_error", "")
-                    or t("notification.manager.send_failed_no_detail")
+                    getattr(channel, "last_error", "") or t("notification.manager.send_failed_no_detail")
                 )
             # ③ 回填结果（失败只告警，不回滚/重发）
             _record_send_outcome(host, log_id, event_type, ch_name, msg, sent_at, ok, err_msg)
@@ -409,9 +412,7 @@ def record_delivery(host: Any, channel: str, ok: bool, error_type: str = "") -> 
     host._send_delivery_alert(channel, reason, samples, failures)
 
 
-def send_delivery_alert(
-    host: Any, channel: str, reason: str, samples: int, failures: int
-) -> None:
+def send_delivery_alert(host: Any, channel: str, reason: str, samples: int, failures: int) -> None:
     """投递"通知投递失败"告警。
 
     目标渠道：**除故障渠道外的所有已启用渠道**——故障渠道很可能是问题本身，
@@ -432,9 +433,7 @@ def send_delivery_alert(
                 "reason": reason,
                 "samples": samples,
                 "failures": failures,
-                "consecutive": host.delivery_health.consecutive(channel)
-                if host.delivery_health
-                else 0,
+                "consecutive": host.delivery_health.consecutive(channel) if host.delivery_health else 0,
                 # 2026-11-29 P1：「渠道 + 错误类型」聚合维度进告警正文（网络/鉴权/限流/其他）
                 "error_type": error_type,
             },

@@ -583,3 +583,13 @@
 > `tests/test_monitor_task_runs.py` / `tests/test_task_history_partial.py` / 维护 op 套件全绿。
 
 > **2026-12-20 WG-01..04 / v0.277.0 增量**：`tests/test_local_announcement_management.py`（6：公告头列表/来源筛选/有效状态、同号多来源详情、标准号收藏幂等与重解析保留、失败筛选与仅resolved不删改、v93升级/回滚/重放、Win reparse委托/缺目标拒绝）；`tests/gui/test_main_window_core.py` 追加（1：真实Dialog列表/收藏/失败标记+worker单飞租约）；原 Docker 附件解析/审计回归53 passed。
+
+> **2026-12-20 WG-06 增量（进行中）**：`tests/test_local_query_history.py` 3 passed：v94迁移/回滚保留旧表、输入/结果JSON快照与仅manual来源、205批只保最新200批；UI记录钩子只挂用户主动QueryWorker，失败仅告警不破坏查询。
+
+> **WG-06 UI补充**：`tests/gui/test_main_window_core.py::test_wg_query_history_dialog_lists_batch_and_keeps_error_results` passed（真实Dialog列表+未收录/站点失败错误原文详情回看）；组合后端3例共4 passed。
+
+> **WG-07增量**：`tests/gui/test_main_window_core.py::test_wg_standard_status_dialog_and_four_bucket_mapper` passed（四桶互斥映射+真实Dialog四卡渲染/4列表列/三语标签）。
+
+> **WG-05增量**：`tests/test_wg05_local_notification.py`4例（仅本地sink单owner兜底/无sink不绕过、desktop成功/失败原因码、关闭只skipped）+既有通知管理回归共33 passed；真实Dialog `test_wg_notification_log_dialog_shows_desktop_success` passed。
+
+> **WG-08增量**：`tests/test_wg08_backup_admin.py`2 passed（受管手动/退出目录与旧根字节不变/唯一命名；真实备份→修改→预检→令牌恢复→数据还原+prerestore安全备份，旧根/路径穿越拒绝）；真实Dialog `test_wg_backup_manager_dialog_creates_managed_backup_and_confirms_restore` passed。

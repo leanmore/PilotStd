@@ -19,7 +19,8 @@ from typing import Any, Callable
 # v91：root_consistency_intents 表（P2-19 replace / P2-20 rename）
 # v92：announcement_search_fts（公告本地搜索 FTS5，PF-01）
 # v93：win_announcement_favorites（Win 单机公告收藏，主键标准号、无 user_id）
-CURRENT_SCHEMA_VERSION = 93
+# v94：win_query_history（仅用户主动查询的本地历史，最多保留最近200批）
+CURRENT_SCHEMA_VERSION = 94
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

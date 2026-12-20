@@ -772,3 +772,102 @@ def test_wg_announcement_center_local_list_favorite_failures_and_worker(window, 
         end_announcement_run()
     assert announcement_run_active() is False
     dialog.reject()
+
+
+# WG-06 本机查询历史列表+详情回归（既有GUI文件，保分片集合稳定）
+def test_wg_query_history_dialog_lists_batch_and_keeps_error_results(window, qtbot, qapp):
+    """真实Dialog：用户主动查询快照可见，未收录/站点失败错误原文仍回看；不发起查询。"""
+    from pilotstd.ui.pages.query_history_dialog import QueryHistoryDialog
+
+    hid = window._mgr.record_local_query_history(
+        ["bad-input"],
+        [
+            {
+                "standard_number": "",
+                "standard_name": "未收录",
+                "status": "",
+                "result_kind": "unrecognized",
+                "error_message": "站点查询失败: timeout",
+            }
+        ],
+        site="std_gov",
+    )
+    dialog = QueryHistoryDialog(window._mgr, window)
+    qtbot.addWidget(dialog)
+    qtbot.waitUntil(lambda: dialog.table.rowCount() >= 1, timeout=3000)
+    row = next(r for r in range(dialog.table.rowCount()) if dialog.table.item(r, 4).text() == str(hid))
+    assert dialog.table.item(row, 0).text()
+    dialog.table.selectRow(row)
+    qapp.processEvents()
+    dialog._on_selected()
+    text = dialog.detail.toPlainText()
+    assert "bad-input" in text and "站点查询失败: timeout" in text and "unrecognized" in text
+    dialog.reject()
+
+
+# WG-07 标准状态统计：复用 file_index 四卡口径的真实Dialog回归
+def test_wg_standard_status_dialog_and_four_bucket_mapper(window, qtbot, qapp):
+    """四桶互斥unknown=未知桶-upcoming；Dialog只读真实standard_service可打开且不调用validity。"""
+    from pilotstd.ui.pages.standard_status_dialog import StandardStatusDialog, four_status_counts
+
+    assert four_status_counts({"by_status": {"现行": 3, "已废止": 2, "未知": 5}, "upcoming": 1}) == {
+        "active": 3,
+        "inactive": 2,
+        "upcoming": 1,
+        "unknown": 4,
+    }
+    dialog = StandardStatusDialog(window._mgr, window)
+    qtbot.addWidget(dialog)
+    qapp.processEvents()
+    assert all(label.text() for label in dialog.cards.values())
+    assert dialog.table.columnCount() == 4
+    dialog.reject()
+
+
+# WG-05 本机通知日志只读页：真实Dialog显示托盘桌面成功行和正文，无账号过滤
+def test_wg_notification_log_dialog_shows_desktop_success(window, qtbot, qapp):
+    """真实ops写一条desktop成功日志，Dialog全库读取显示并回看正文。"""
+    from pilotstd.core.notification.channel import NotificationMessage
+    from pilotstd.ui.pages.notification_log_dialog import NotificationLogDialog
+
+    msg = NotificationMessage(title="托盘成功测试", body="本地通知正文", event_type="worker_error")
+    window._mgr.notification_mgr._log("worker_error", "desktop", msg, "success", "", "2020-01-01T00:00:00")
+    dialog = NotificationLogDialog(window._mgr, window)
+    qtbot.addWidget(dialog)
+    qapp.processEvents()
+    row = next(r for r in range(dialog.table.rowCount()) if dialog.table.item(r, 4).text() == "托盘成功测试")
+    assert dialog.table.item(row, 1).text() == "desktop" and dialog.table.item(row, 3).text() == "success"
+    dialog.table.selectRow(row)
+    qapp.processEvents()
+    dialog._on_selected()
+    assert "本地通知正文" in dialog.detail.toPlainText()
+    dialog.reject()
+
+
+# WG-08 受管备份真实Dialog：手动快照落入backups、预检通过、确认后仅回调受管名
+def test_wg_backup_manager_dialog_creates_managed_backup_and_confirms_restore(window, qtbot, qapp, monkeypatch):
+    """真实Dialog用临时库创建手动快照/预检并确认回调；实际停worker恢复由MainWindow集成测试覆盖。"""
+    from PyQt6.QtWidgets import QMessageBox
+
+    from pilotstd.manager import backup_admin as ba
+    from pilotstd.ui.pages.backup_manager_dialog import BackupManagerDialog
+
+    called = []
+    dialog = BackupManagerDialog(window._mgr, window, on_restore=lambda name: called.append(name) or True)
+    qtbot.addWidget(dialog)
+    before = len([x for x in ba.list_managed_backups(str(window._mgr.db._db_path)) if x["restorable"]])
+    dialog.create_backup()
+    qapp.processEvents()
+    rows = [x for x in ba.list_managed_backups(str(window._mgr.db._db_path)) if x["restorable"]]
+    assert len(rows) == before + 1
+    managed_row = next(r for r in range(dialog.table.rowCount()) if dialog.table.item(r, 0).text() == rows[0]["name"])
+    dialog.table.selectRow(managed_row)
+    qapp.processEvents()
+    dialog._on_selected()
+    report = dialog.run_preflight()
+    assert report is not None and report["ok"] is True
+    assert dialog.btn_restore.isEnabled()
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes))
+    dialog._restore()
+    assert called == [rows[0]["name"]]
+    dialog.reject()
