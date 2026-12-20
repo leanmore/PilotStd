@@ -108,7 +108,9 @@ Win 桌面如果开启 `watchdog.enabled`，启动的是 `pilotstd/scan/watcher.
 
 - `docker/app.py` 注册路由；
 - `docker/api/` 下按域拆分：`scan.py`、`query.py`、`download.py`、`normalize.py`、`archive.py`、`monitor.py`、`validity.py`、`notification*.py`、`settings.py` 等；
-- 鉴权：`docker/auth.py`、`docker/auth_middleware.py`；
+- 鉴权：`docker/auth.py`、`docker/auth_middleware.py`；OBS-08 起中间件对 cookie 会话每请求按 DB
+  `users.must_change_password` 拦截 flag=1（仅放行改密/登出/`/api/auth/me`，其余受保护 `/api` 403
+  `password_change_required`），`/api/auth/me` 返回该标记；API Key、公开登录白名单、flag=0 普通用户不受影响；
 - 管道状态：`pipeline_runs` 表，`docker/api/_pipeline.py::safe_update_step`。
 
 ### 调度器

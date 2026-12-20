@@ -36,7 +36,12 @@ vi.mock('axios', () => {
   }
 })
 
-import { getApiErrorMessage, setNetworkErrorNotifier, setUnauthorizedHandler } from '@/api/http'
+import {
+  getApiErrorMessage,
+  setNetworkErrorNotifier,
+  setPasswordChangeRequiredHandler,
+  setUnauthorizedHandler,
+} from '@/api/http'
 
 describe('http 401 拦截器与 setUnauthorizedHandler', () => {
   beforeEach(() => {
@@ -249,5 +254,59 @@ describe('http 403 与统一错误契约', () => {
     const err: any = { response: { status: 400, data: { detail: '密码长度不能少于 8 位' } }, config: {} }
     await expect(rejected(err)).rejects.toBeTruthy()
     expect(getApiErrorMessage(err)).toBe('密码长度不能少于 8 位')
+  })
+})
+
+describe('http 403 password_change_required 拦截器', () => {
+  beforeEach(() => {
+    setPasswordChangeRequiredHandler(() => {})
+    vi.clearAllMocks()
+  })
+
+  it('403 + code=password_change_required → 触发强制改密 handler 并继续 reject', async () => {
+    const handler = vi.fn()
+    setPasswordChangeRequiredHandler(handler)
+    const rejected = responseRejectedHandlers[0]
+    const err: {
+      response: { status: number; data: { code: string; message_key: string; detail: string } }
+      config: Record<string, unknown>
+      userMessage?: string
+    } = {
+      response: {
+        status: 403,
+        data: {
+          code: 'password_change_required',
+          message_key: 'auth.password_change_required',
+          detail: '请先修改密码',
+        },
+      },
+      config: {},
+    }
+    await expect(rejected(err)).rejects.toBe(err)
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(err.userMessage).toBeTruthy()
+  })
+
+  it('403 + code=forbidden → 不触发强制改密 handler', async () => {
+    const handler = vi.fn()
+    setPasswordChangeRequiredHandler(handler)
+    const rejected = responseRejectedHandlers[0]
+    await expect(
+      rejected({ response: { status: 403, data: { code: 'forbidden', message_key: 'auth.api.forbidden' } }, config: {} }),
+    ).rejects.toBeTruthy()
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('skipGlobalAuthRedirect=true 的 403 password_change_required 仍触发 handler（只豁免 401 登出）', async () => {
+    const handler = vi.fn()
+    setPasswordChangeRequiredHandler(handler)
+    const rejected = responseRejectedHandlers[0]
+    await expect(
+      rejected({
+        response: { status: 403, data: { code: 'password_change_required' } },
+        config: { skipGlobalAuthRedirect: true },
+      }),
+    ).rejects.toBeTruthy()
+    expect(handler).toHaveBeenCalledTimes(1)
   })
 })

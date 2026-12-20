@@ -641,3 +641,14 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > 2026-12-19 注释治理阶段 B B4：`scripts/` 的130条A仅补分支 why 注释，门禁文档已同步；后续另 PR 新增 G-063 意图注释门禁。
 
 > 2026-12-19：Win 收尾同步清理 G-047 i18n 基线 1 条过期豁免（`_announce.py` 旧互斥提示已删除，只减不增）；仓库基线覆盖测试 24 passed。
+
+> **2026-12-20（OBS-08 强制改密安全包，分支 feat/obs08-forced-password-change-20261220）**：后端
+> `docker/auth_middleware.py` 对 cookie 会话每个请求实时查 DB `users.must_change_password`：flag=1 仅放行
+> `PUT /api/users/password`、`POST /api/logout`、`GET /api/auth/me`，其余受保护 `/api`（GET 与写）返回 403
+> `password_change_required`（`message_key=auth.password_change_required`，detail 走 `t()`）；API Key、flag=0
+> 普通用户/管理员、公开登录白名单零变化，弱密码与旧密码校验未放宽，改密成功仍清 flag+撤销全部会话，无 schema 变更。
+> `/api/auth/me` 返回 DB 的 `must_change_password`。Web store/router 守卫/AppLayout/403 拦截器双保险，新增
+> `/change-password` 专用页（旧/新/确认、复用 passwordPolicy、三语、可退出、无跳过），成功后清 store 回登录页提示
+> 用新密码重新登录。证据：`docs/audits/2026-12-20-obs08-forced-password-change.md`；后端新增 11 passed、既有鉴权
+> 回归 68 passed、i18n/API 回归 87 passed；前端 vitest 174 files / 1518 tests passed（exit 0）；vue-tsc、changed ESLint
+> （0 errors）、vite build、ruff、G-010/G-012/G-047/G-055/G-064 通过（未做真实浏览器 E2E、未跑全量后端 pytest、未部署/未合并）。

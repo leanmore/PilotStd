@@ -3663,3 +3663,22 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - `health_probe.py` 固定探针仍只覆盖 21/24 站（cqis/api_webstore/asme 未纳入），本批只修正
   docstring 口径，未改探针清单。
 - 能力书 712 行（v2 386 行）：字段显式化必然变长；生成文档把人工阅读面收敛到 91 行矩阵。
+
+## 2026-12-20 OBS-08 强制改密（Web 安全小包）
+
+- 分支 `feat/obs08-forced-password-change-20261220`，基线 `origin/main 73057766`；无 schema 变更。
+- 后端权威：`docker/auth_middleware.py` 每请求按 DB 查 `users.must_change_password`，flag=1 仅放行
+  `PUT /api/users/password`、`POST /api/logout`、`GET /api/auth/me`，其余受保护 `/api` 返回 403
+  `{code:"password_change_required",message_key:"auth.password_change_required",detail:t()}`；API Key 不套 flag，
+  flag=0/公开白名单零变化。`docker/auth.py` 的 `AuthMeResponse`/`/api/auth/me` 补 DB `must_change_password`；
+  `pilotstd/i18n/{zh_CN,zh_TW,en}.json` 补 `auth.password_change_required`。未改 `docker/users.py` 的弱密码策略、
+  旧密码校验与改密清 flag+撤销全部会话逻辑。
+- 前端双保险：store `mustChangePassword`（登录/`auth/me` 写入、`clearUser` 清零）；`router.ts` `/change-password`
+  守卫拦任意业务深链；`App.vue` flag=1 不渲染 `AppLayout`；`api/http.ts` 403 code 拦截器 + bootstrap 处理器置位改道；
+  `LoginView.vue` flagged 登录先跳强制页、带 `password_changed=1` 显示重登成功提示；新增
+  `views/ForcePasswordChangeView.vue`（旧/新/确认、复用 `passwordPolicy.ts`、三语、仅提交/退出、无跳过），成功后清
+  store 回 `/login`；三语 Web locale 补 `auth.*`。
+- 证据：新增后端 `tests/test_obs08_forced_password_change.py` 11 passed（先红后绿）；鉴权回归 68 passed；
+  i18n/API 回归 87 passed（4 subtests）；前端全量 Vitest 174 files / 1518 tests passed（exit 0）；vue-tsc（`--noEmit`、
+  `-b`）、vite build、changed-files ESLint（0 errors）、ruff、G-010/G-012/G-047/G-055/G-064 通过。未做真实浏览器 E2E、
+  未跑全量后端 pytest、未部署/未合并；详情见 `docs/audits/2026-12-20-obs08-forced-password-change.md`。

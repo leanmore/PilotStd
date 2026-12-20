@@ -175,6 +175,14 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
   unauthorizedHandler = handler
 }
 
+// OBS-08：后端权威拦截的客户端第二道保险（由 bootstrap 注册，避免 http.ts 反向依赖 store/router）。
+type PasswordChangeRequiredHandler = () => void | Promise<void>
+let passwordChangeRequiredHandler: PasswordChangeRequiredHandler | null = null
+
+export function setPasswordChangeRequiredHandler(handler: PasswordChangeRequiredHandler | null): void {
+  passwordChangeRequiredHandler = handler
+}
+
 // [FIX-401] 开始：断网/超时提示器（由 bootstrap 注册，避免 http.ts 静态依赖 UI 组件）
 type NetworkErrorNotifier = (message: string) => void
 let networkErrorNotifier: NetworkErrorNotifier | null = null
@@ -198,6 +206,16 @@ function _isAuthExpired401(err: AxiosError): boolean {
     }
   }
   return false
+}
+
+/** 仅后端明确返回 403 + code=password_change_required 才改道；普通 403 权限不足保持原处理。 */
+function _isPasswordChangeRequired(err: AxiosError): boolean {
+  // 后端契约固定为 403 + code；其他状态（含业务 400/401）沿原路径 reject，不能误改道。
+  if (err.response?.status !== 403) return false
+  const data = (err.response as { data?: unknown } | undefined)?.data
+  // 仅对象体可能携带 code；字符串/空响应按普通 403 处理，避免把权限不足误判成强制改密。
+  if (!data || typeof data !== 'object') return false
+  return (data as { code?: unknown }).code === 'password_change_required'
 }
 
 /** 从后端错误体提取用户可读文案：message_key 优先走 i18n，其次 detail/error。 */
@@ -253,6 +271,11 @@ http.interceptors.response.use(
     const message = _apiMessage(err.response?.data)
     if (message) {
       ;(err as unknown as { userMessage?: string }).userMessage = message
+    }
+    // OBS-08：被后端强制改密拦截（含旧客户端深链/旧会话）时先置 store 标记并改道，
+    // 与 401 登出互斥（状态码 403），且不受 skipGlobalAuthRedirect 影响——它只豁免 401。
+    if (_isPasswordChangeRequired(err)) {
+      await passwordChangeRequiredHandler?.()
     }
     // 仅鉴权类 401 触发全局登出；登录/身份接口与“登录前发出的旧请求”必须豁免，
     // 否则重新登录瞬间的并发 401 会再次把用户踢回 /login（2026-11-05 E2E 实测）。

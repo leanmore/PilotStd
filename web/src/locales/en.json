@@ -1513,5 +1513,22 @@
     "download_retry_drain": "Download retry drain",
     "maintenance_op_dry_run": "Maintenance dry run",
     "maintenance_op_apply": "Maintenance apply"
+  },
+  "auth": {
+    "password_change_required": "Please change your password before continuing",
+    "force_password": {
+      "title": "Change your password",
+      "hint": "Your account must change its login password before you can continue.",
+      "old_password": "Current password",
+      "new_password": "New password",
+      "confirm_password": "Confirm new password",
+      "policy_hint": "At least 8 characters, including both letters and digits.",
+      "submit": "Change password",
+      "logout": "Log out",
+      "err_required": "Please enter your current password, new password and confirmation",
+      "err_mismatch": "The new passwords do not match",
+      "err_rejected": "The current password is incorrect or the new password does not meet the requirements",
+      "success_relogin": "Password changed. Please log in again with your new password."
+    }
   }
 }
