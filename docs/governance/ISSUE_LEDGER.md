@@ -1221,15 +1221,15 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 - **OBS-05 真缺陷（已修）**：`config/migrate.py` 加密备份失败且remove再失败仍报plaintext backup removed。改error如实含“明文备份删除失败，仍留在 <路径>，需人工清理”+两错误且无removed；migrated=True保留；删除成功原行为；测试覆盖两分支。
 - **OBS-06 真缺陷（已修）**：`retry_drain._tick` None仍消费与docstring“未知=不消费”相反。改 `snapshot is None or not online: return`；None/False不调retry_pending，True才调；启动在线延迟/离线不排/恢复排首tick不变。
 - **OBS-07 真缺陷（已修）**：前端改密只<4与后端≥8+字母+数字不一致，三语占位/短密码仍写4。新增前端共享 `passwordPolicy` 与后端同序（长度→字母→数字），改密/管理员添加/注册前端复用三语提示；`auth_register`/管理员添加前置统一调 `_validate_password`，后端最终规则未放松；后端改密已走同函数。有效规则注册/管理员添加原本经add_user完整校验，缺陷是前置提示/审计reason不统一，已对齐。
-- **OBS-08 真缺陷（已修，2026-12-20）**：后端登录 `docker/auth.py:375,382` 返回 `must_change_password`，但原中间件未拦截、Web `LoginView.vue` 登录后直接 push('/')，无强制改密页面/调用。已按批准方案完成后端权威拦截 + 前端双保险（详见本文件末尾“OBS-08 强制改密收口”与 `docs/audits/2026-12-20-obs08-forced-password-change.md`）。
+- **OBS-08 真缺陷（已验证，2026-12-20）**：后端登录 `docker/auth.py:375,382` 返回 `must_change_password`，但原中间件未拦截、Web `LoginView.vue` 登录后直接 push('/')，无强制改密页面/调用。已按批准方案完成后端权威拦截 + 前端双保险；PR #261 已合并（v0.278.0），真实浏览器 E2E 通过（证据 `docs/audits/evidence/2026-12-20-obs08-e2e/result.json`）。详见本文件末尾“OBS-08 强制改密收口”与 `docs/audits/2026-12-20-obs08-forced-password-change.md`。
 - **WIN-ANN 已实现（六决定不回退）**：A/B独立开关不互斥；使用层整批选源，四组合+边界：00无公告实时站点；10本机(Web可达也不HTTP)，miss实时站点；01 Web实时不可达/未配置无本机→实时站点；11 Web优先，Web未命中→实时站点不读本机，中途UNAVAILABLE立即停剩余HTTP、丢部分Web结果整批转本机，本机不可用整批失败；A开从未抓过announcement_match空不当命中、不提示不自动抓→实时站点。Web命中仅内存不写本地公告表；CacheRepository.get/stale回退双堵announcement_match+显式公告来源standard_info_cache行（只按source/source_site显式标记，不模糊猜旧行），普通network缓存保留。
 - **WIN-ANN A采集/D日期/E界面**：启动一次+每1h、退出/关A停、手动和后台共享租约单飞；默认 `announcement.since_date`空=不限、手动去3月硬编码；普通since=max(配置起始,检查点)，改早显式backfill一次幂等、改晚按边界已入库不动；本机读取走 `lookup_local_announcement`；状态栏显示Web/本机/无/Web未配置+本机更新时间；三语文案与说明更新；未改Web端现有调度/行为、未改schema、不自动改用户开关。
 
-## OBS-08 强制改密收口（2026-12-20，基线 origin/main 73057766）
+## OBS-08 强制改密收口（2026-12-20，基线 origin/main 73057766；已合并 v0.278.0，已验证）
 
 - **后端权威拦截**：`docker/auth_middleware.py` 在 cookie 会话认证后每个请求实时查 `users.must_change_password`；flag=1 仅放行 `PUT /api/users/password`、`POST /api/logout`、`GET /api/auth/me`，其余受保护 `/api`（读/写）返回 403 `{code:"password_change_required", message_key:"auth.password_change_required", detail:t(...)}`；API Key 分支不受影响、flag=0 普通用户/管理员与公开登录白名单零变化；审计尽力写 `ACCESS_DENIED`（reason=`password_change_required`）不改变拒绝。`docker/auth.py` 的 `AuthMeResponse` 补 `must_change_password`，`/api/auth/me` 从 DB 返回真实标记；三语 `pilotstd/i18n/{zh_CN,zh_TW,en}.json` 补 `auth.password_change_required`。未改 `docker/users.py`（弱密码策略、旧密码校验、改密清 flag+撤销全部会话原样保留），无 schema 变更。
 - **前端双保险**：`web/src/stores/app.ts` 增 `mustChangePassword`（登录响应与 `/auth/me` 写入、`clearUser` 重置、flag=1 跳过偏好接口）；`router.ts` 新增强制路由 `/change-password` 并守卫 flagged 用户直达 `/` 或任意受保护深链改道该页（普通用户 `/settings` 等不受影响）；`App.vue` flagged 不渲染 `AppLayout`；`api/http.ts` 识别 403 `password_change_required` 置 flag 并改道（`bootstrap/registerHttpHandlers.ts` 处理器，已在强制页不重复 push）；`LoginView.vue` flagged 先跳强制页而非 `/`，带 `password_changed=1` 显示重登提示；新增 `views/ForcePasswordChangeView.vue`（旧/新/确认、复用 `passwordPolicy`、三语、仅提交/退出、无跳过/稍后/进入主界面），成功后清 store 回 `/login` 并要求用新密码重新登录；三语 Web locale 增 `auth.password_change_required` 与 `auth.force_password.*`。
-- **测试证据**：后端新增 `tests/test_obs08_forced_password_change.py` **11 passed**（先红后绿）；既有鉴权回归 **68 passed**；i18n+相关 API 回归 **87 passed（4 subtests）**；前端全量 Vitest **174 files / 1518 tests passed，exit 0**；`vue-tsc --noEmit`、`vue-tsc -b`、`vite build`、changed-files ESLint（0 errors）、Ruff、G-010/G-012/G-047/G-055/G-064 均通过。证据/边界详见 `docs/audits/2026-12-20-obs08-forced-password-change.md`（未做真实浏览器/真机 E2E、未跑全量后端 pytest、未部署/未合并）。
+- **测试证据**：后端新增 `tests/test_obs08_forced_password_change.py` **11 passed**（先红后绿）；既有鉴权回归 **68 passed**；i18n+相关 API 回归 **87 passed（4 subtests）**；前端全量 Vitest **174 files / 1518 tests passed，exit 0**；`vue-tsc --noEmit`、`vue-tsc -b`、`vite build`、changed-files ESLint（0 errors）、Ruff、G-010/G-012/G-047/G-055/G-064 均通过。**真实浏览器 E2E（2026-12-20，隔离运行时副本 + Playwright Chromium）21/21 断言 PASS**：弱密码登录 → `/change-password`、其他受保护 `GET /api/stats` 403 `password_change_required`、改密成功 `sessions_revoked=1`、旧会话 `/api/auth/me` 401、新密码重登进入 `/` 主界面且 `/api/stats` 200。证据：`docs/audits/evidence/2026-12-20-obs08-e2e/`（`result.json`、4 张截图、`server-access-log.txt`）。边界详见 `docs/audits/2026-12-20-obs08-forced-password-change.md`（未跑全量后端 pytest；未部署生产）。
 
 ## Win 端功能缺口 WG-01..11 立项（2026-12-20，基线 main 73057766 / v0.276.0）
 
@@ -1248,7 +1248,7 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 | WG-09 | P2 | 首页/仪表盘 | **已立项**（待批3方案） | 批3 |
 | WG-10 | P2 | 下载队列独立页 | **已立项**（待批3方案） | 批3 |
 | WG-11 | P2 | 公告统计/对账 | **已立项**（待批3方案） | 批3，按用户决定随后并进WG-01公告管理面 |
-| OBS-08 | 安全 | 强制改密缺口（Web） | **已修 v0.278.0**（由并行分支实施并在本批合并前回写） | 与批1并行；后端权威拦截+前端双保险；证据 `docs/audits/2026-12-20-obs08-forced-password-change.md` |
+| OBS-08 | 安全 | 强制改密缺口（Web） | **已验证**（实现已合并 v0.278.0；真实浏览器 E2E 通过） | 与批1并行；后端权威拦截+前端双保险；证据 `docs/audits/evidence/2026-12-20-obs08-e2e/result.json`、`docs/audits/2026-12-20-obs08-forced-password-change.md` |
 | schedule复验 | — | full CI schedule 绿后销项 | **待销项**（不立项） | 下一次schedule自然跑或手动workflow_dispatch full绿后关闭 |
 
 - 固定边界：Win单机无账号、本地收藏不分user_id、不做跨端同步（除非另批）；不搬Web服务端运维/管理/调度/监控/质量/系统资源页；不删功能/不降级；**不改schema须先报批**；每条先失败测试→最小改→一次真机验收；文档同步台账+审计页+架构/模块文档。

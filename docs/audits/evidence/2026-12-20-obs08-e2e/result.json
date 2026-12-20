@@ -1,0 +1,153 @@
+{
+  "startedAt": "2026-12-20T02:59:24.091Z",
+  "baseUrl": "http://127.0.0.1:18908",
+  "runtime": "isolated temp copy; no production DB or network secrets used",
+  "steps": [
+    {
+      "step": "flagged weak-password login returns HTTP 200 ok=true",
+      "ok": true
+    },
+    {
+      "step": "login response says must_change_password=true",
+      "ok": true
+    },
+    {
+      "step": "flagged login is routed to /change-password before /",
+      "ok": true
+    },
+    {
+      "step": "normal AppLayout is not rendered on the forced password-change page",
+      "ok": true
+    },
+    {
+      "step": "forced page exposes only change-password and logout actions (no skip/later)",
+      "ok": true
+    },
+    {
+      "step": "GET /api/auth/me is allowed while flagged and returns DB must_change_password=true",
+      "ok": true
+    },
+    {
+      "step": "other protected API GET /api/stats returns HTTP 403 while flagged",
+      "ok": true
+    },
+    {
+      "step": "blocked API body code is password_change_required",
+      "ok": true
+    },
+    {
+      "step": "blocked API body message_key is auth.password_change_required",
+      "ok": true
+    },
+    {
+      "step": "blocked API body detail is localized via t()",
+      "ok": true
+    },
+    {
+      "step": "PUT /api/users/password succeeds with HTTP 200 ok=true",
+      "ok": true
+    },
+    {
+      "step": "backend reports at least one revoked session after password change",
+      "ok": true
+    },
+    {
+      "step": "success routes to /login with password_changed=1",
+      "ok": true
+    },
+    {
+      "step": "login page shows re-login-with-new-password notice",
+      "ok": true
+    },
+    {
+      "step": "session used for the password change is revoked (GET /api/auth/me returns 401)",
+      "ok": true
+    },
+    {
+      "step": "re-login with new password returns HTTP 200 ok=true",
+      "ok": true
+    },
+    {
+      "step": "re-login response says must_change_password=false",
+      "ok": true
+    },
+    {
+      "step": "flag=0 re-login lands on the main route /",
+      "ok": true
+    },
+    {
+      "step": "normal AppLayout is rendered after re-login",
+      "ok": true
+    },
+    {
+      "step": "GET /api/auth/me after re-login returns must_change_password=false",
+      "ok": true
+    },
+    {
+      "step": "protected API GET /api/stats is accessible again after re-login",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    "01-login-weak-password-filled.png",
+    "02-forced-password-change-page.png",
+    "03-login-relogin-notice.png",
+    "04-main-ui-after-relogin.png"
+  ],
+  "passed": true,
+  "browserVersion": "151.0.7922.34",
+  "login": {
+    "status": 200,
+    "must_change_password": true,
+    "role": "user"
+  },
+  "whileFlagged": {
+    "authMe": {
+      "status": 200,
+      "must_change_password": true
+    },
+    "protectedStats": {
+      "status": 403,
+      "body": {
+        "code": "password_change_required",
+        "message_key": "auth.password_change_required",
+        "detail": "为保障账号安全，请先修改密码"
+      }
+    },
+    "actionLabels": [
+      "修改密码",
+      "退出登录"
+    ],
+    "appLayoutRendered": false
+  },
+  "changePassword": {
+    "status": 200,
+    "ok": true,
+    "sessions_revoked": 1
+  },
+  "afterChange": {
+    "urlPath": "/login",
+    "notice": "密码已修改，请使用新密码重新登录。",
+    "oldSessionAuthMeStatus": 401
+  },
+  "afterRelogin": {
+    "login": {
+      "status": 200,
+      "must_change_password": false
+    },
+    "urlPath": "/",
+    "appLayoutRendered": true,
+    "authMe": {
+      "status": 200,
+      "must_change_password": false
+    },
+    "protectedStatsStatus": 200
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "finishedAt": "2026-12-20T02:59:30.502Z"
+}
