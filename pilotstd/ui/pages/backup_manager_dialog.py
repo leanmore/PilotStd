@@ -85,6 +85,7 @@ class BackupManagerDialog(BaseDialog):
         """返回当前选中的备份清单项；未选择返回空，不猜测恢复目标。"""
         model = self.table.selectionModel()
         rows = model.selectedRows() if model is not None else []
+        # 未选中项返回空，避免猜测恢复目标导致误恢复。
         if not rows:
             return None
         row = rows[0].row()
@@ -120,6 +121,7 @@ class BackupManagerDialog(BaseDialog):
         """在<data>/backups新建手动快照并刷新；失败弹错不伪报成功。"""
         try:
             path = create_managed_backup(self._mgr.db, prefix="pilotstd_manual_")
+        # 新建失败必须弹错并保留原清单，不能把失败伪报成成功。
         except Exception as exc:
             QMessageBox.warning(self, _("backup.title"), _("backup.create_failed").format(error=str(exc)))
             return
@@ -130,6 +132,7 @@ class BackupManagerDialog(BaseDialog):
     def run_preflight(self) -> dict[str, Any] | None:
         """只读预检选中受管备份并展示报告；只有ok后才启用恢复按钮。"""
         item = self._selected()
+        # 未选受管项不执行预检，旧根项永远不能进入恢复流程。
         if not item or not item.get("restorable"):
             return None
         report = preflight(self._db_path, str(item["name"]))
@@ -142,12 +145,15 @@ class BackupManagerDialog(BaseDialog):
     def _restore(self) -> None:
         """仅在受管项预检通过且用户确认后回调；回调负责停worker/关连接/强制重启。"""
         item = self._selected()
+        # 仅受管项且报告通过才允许确认，防止绕过预检或误恢复旧根。
         if not item or not item.get("restorable") or not self._report or not self._report.get("ok"):
             return
         name = str(item["name"])
+        # 确认前校验报告绑定同一备份名，避免切换目标后沿用旧报告。
         if self._report.get("backup_name") != name:
             return
         answer = QMessageBox.question(self, _("backup.restore_confirm_title"), _("backup.restore_confirm_text"))
+        # 用户未明确确认则不回调恢复，避免误触破坏性操作。
         if answer != QMessageBox.StandardButton.Yes:
             return
         if self._on_restore is not None:

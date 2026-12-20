@@ -983,3 +983,8 @@ Win（同一 `QueryEngine` + 本地回填/扫描）共享本层，改动只在 C
 ## Win 收尾同步（2026-12-19）
 
 - `query/cache_policy.py` 增加公告缓存禁用作用域；`CacheRepository.get` 与 `_stale_cache.fetch_stale_result` 在 Win 实时/本机 miss 降级时同时拒绝 `announcement_match` 与显式公告来源的 `standard_info_cache` 行。普通 network 缓存不受影响；旧行只按写入方 source/source_site 标记，不猜文本。
+
+### WG-06 Win本机查询历史（v0.279.0，schema v94）
+
+- `pilotstd/query/local_history.py`：`win_query_history`只存用户主动QueryWorker正常完成且有结果对象的批次（未收录/站点失败结果对象照记；异常/取消/空结果不记）；source固定manual、无user_id/不写Web。输入/逐条结果JSON快照，列表只读头、详情才解完整；应用层硬上限最近200批，超限只剪最旧。
+- `facade.record_local_query_history/list_local_query_history/get_local_query_history`委托；`ui/pages/query_history_dialog.py`工具菜单三语只读列表+详情。迁移v94幂等建表/索引，`downgrade_v94`只删本表/索引，测试覆盖迁移回滚/上限200。

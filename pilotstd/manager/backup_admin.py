@@ -24,6 +24,7 @@ def managed_backup_dir(db_path: str) -> str:
 def _legacy_root_entries(db_path: str) -> list[dict[str, Any]]:
     """旧根数据库旁.bak不删不改名：只读列出并明确restorable=False，不进入恢复候选。"""
     legacy = db_path + ".bak"
+    # 仅旧根文件实际存在才只读列出，避免不存在文件被当成可恢复备份。
     if not os.path.isfile(legacy):
         return []
     stat = os.stat(legacy)
@@ -64,10 +65,12 @@ def _new_backup_path(db_path: str, prefix: str) -> str:
 def create_managed_backup(db: Any, prefix: str = "pilotstd_manual_") -> str:
     """在受管目录创建新快照；底层返回空串失败哨兵时抛错，确保界面不会伪报成功。"""
     db_path = str(getattr(db, "_db_path", ""))
+    # 无数据库路径无法确定受管目录，拒绝并避免备份写到未知位置。
     if not db_path:
         raise BackupAdminError("backup_path_unknown")
     target = _new_backup_path(db_path, prefix)
     result = db.backup(target)
+    # 底层空串是失败哨兵，必须转异常避免界面伪报成功。
     if not result or not os.path.isfile(result):
         raise BackupAdminError("backup_create_failed")
     return str(result)
@@ -82,9 +85,11 @@ def create_exit_backup(db: Any) -> str:
 # 只接受受管项，旧根/路径穿越都拒绝；预检后一次性令牌防重复恢复。
 def restore_managed_backup(db_path: str, name: str) -> dict[str, Any]:
     """只允许受管目录项；预检通过→一次性令牌→恢复（安全备份/失败回滚由既有内核负责）。"""
+    # 只接受受管目录项，旧根/路径穿越/未知名称拒绝以免恢复非受管文件。
     if not any(p["name"] == name and p.get("restorable") for p in list_managed_backups(db_path)):
         raise BackupAdminError("legacy_or_unknown_backup_not_restorable")
     report = preflight(db_path, name)
+    # 预检失败不签发令牌，防止不完整备份覆盖当前库。
     if not report.get("ok"):
         raise BackupAdminError(f"preflight_failed:{report.get('reason', '')}")
     token = issue_restore_token(report)
