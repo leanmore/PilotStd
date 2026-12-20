@@ -284,6 +284,16 @@ def _on_announcement_center(self) -> None:
     dlg.exec()
 
 
+def _on_query_history(self) -> None:
+    """打开本机查询历史只读页（WG-06）；不发起查询、不改历史快照。"""
+    if not self._mgr_ready:
+        return
+    from ...pages.query_history_dialog import QueryHistoryDialog
+
+    dlg = QueryHistoryDialog(self._mgr, self)
+    dlg.exec()
+
+
 # ── 设置 ──
 
 

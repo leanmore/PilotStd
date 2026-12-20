@@ -81,6 +81,7 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _on_cancel,
         _on_check_update,
         _on_pause_toggle,
+        _on_query_history,
         _on_rule_download,
         _on_rule_query,
         _on_settings,

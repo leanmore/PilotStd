@@ -1422,5 +1422,16 @@
   "announcement.action_running": "正在背景處理，請稍候…",
   "announcement.action_done": "處理完成：{status}",
   "announcement.action_failed": "處理失敗：{error}",
-  "announcement.action_busy": "已有公告抓取或解析任務在執行，本次未執行。"
+  "announcement.action_busy": "已有公告抓取或解析任務在執行，本次未執行。",
+  "query_history.title": "查詢歷史（本機）",
+  "query_history.col_time": "查詢時間",
+  "query_history.col_inputs": "輸入",
+  "query_history.col_results": "結果數",
+  "query_history.col_site": "站點",
+  "query_history.col_id": "批次編號",
+  "query_history.refresh": "重新整理",
+  "query_history.select_hint": "選擇一批歷史查看輸入與逐條結果；僅儲存本機使用者主動查詢。",
+  "query_history.count": "本機查詢歷史：{total} 批（最多保留最近200批）",
+  "query_history.empty_results": "該批沒有結果快照。",
+  "query_history.error": "錯誤"
 }

@@ -1422,5 +1422,16 @@
   "announcement.action_running": "Running in the background…",
   "announcement.action_done": "Completed: {status}",
   "announcement.action_failed": "Failed: {error}",
-  "announcement.action_busy": "Another announcement task is already running; this request was skipped."
+  "announcement.action_busy": "Another announcement task is already running; this request was skipped.",
+  "query_history.title": "Query History (Local)",
+  "query_history.col_time": "Queried at",
+  "query_history.col_inputs": "Inputs",
+  "query_history.col_results": "Results",
+  "query_history.col_site": "Site",
+  "query_history.col_id": "Batch ID",
+  "query_history.refresh": "Refresh",
+  "query_history.select_hint": "Select a batch to review inputs and per-item results. Only local user-initiated queries are stored.",
+  "query_history.count": "Local query history: {total} batches (latest 200 retained)",
+  "query_history.empty_results": "This batch has no result snapshot.",
+  "query_history.error": "Error"
 }

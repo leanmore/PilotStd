@@ -102,13 +102,15 @@ class QueryWorker(QThread):
                 # 桌面单用户模式，user_id 固定 1；多用户桌面需从登录态取
                 context=NotificationContext(scope="system"),
             )
-            try:
-                self._mgr.record_local_query_history(
-                    self.parsed_list, results, site=self._site or "", force_refresh=self._force_refresh
-                )
-            except Exception:
-                # 历史只是附加能力，落库失败只告警，不能让已完成的查询回报成失败。
-                logger.warning("本机查询历史写入失败", exc_info=True)  # i18n-allow: 内部日志
+            # 只有正常跑完且至少有一条结果快照才记录；未收录/站点失败也是结果对象，照记。
+            if results:
+                try:
+                    self._mgr.record_local_query_history(
+                        self.parsed_list, results, site=self._site or "", force_refresh=self._force_refresh
+                    )
+                except Exception:
+                    # 历史只是附加能力，落库失败只告警，不能让已完成的查询回报成失败。
+                    logger.warning("本机查询历史写入失败", exc_info=True)  # i18n-allow: 内部日志
         except WorkerAborted:
             logger.info("[QueryWorker] 收到停止请求，已在中止点退出")
         except Exception as e:

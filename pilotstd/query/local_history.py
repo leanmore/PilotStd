@@ -8,6 +8,7 @@ from typing import Any
 
 from pilotstd.core.time_utils import iso_now
 
+# 保留上限固定为最近200批：仅裁剪最旧历史，确保库有界且不丢最近查询。
 MAX_LOCAL_QUERY_HISTORY = 200
 
 
@@ -26,6 +27,7 @@ def _input_text(item: Any) -> str:
 # 只保存可序列化的展示快照字段，复杂对象转字符串，不能把Qt对象写进库。
 def _result_dict(item: Any) -> dict[str, Any]:
     """结果只存可JSON化快照；dataclass统一转字典，其他对象保守转字符串。"""
+    # dataclass实例统一转字典；其他类型走后续保守快照，避免直接序列化失败。
     if dataclasses.is_dataclass(item) and not isinstance(item, type):
         data = dataclasses.asdict(item)
         return {str(k): v if isinstance(v, (str, int, float, bool, type(None))) else str(v) for k, v in data.items()}

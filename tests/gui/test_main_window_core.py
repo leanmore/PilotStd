@@ -772,3 +772,34 @@ def test_wg_announcement_center_local_list_favorite_failures_and_worker(window, 
         end_announcement_run()
     assert announcement_run_active() is False
     dialog.reject()
+
+
+# WG-06 本机查询历史列表+详情回归（既有GUI文件，保分片集合稳定）
+def test_wg_query_history_dialog_lists_batch_and_keeps_error_results(window, qtbot, qapp):
+    """真实Dialog：用户主动查询快照可见，未收录/站点失败错误原文仍回看；不发起查询。"""
+    from pilotstd.ui.pages.query_history_dialog import QueryHistoryDialog
+
+    hid = window._mgr.record_local_query_history(
+        ["bad-input"],
+        [
+            {
+                "standard_number": "",
+                "standard_name": "未收录",
+                "status": "",
+                "result_kind": "unrecognized",
+                "error_message": "站点查询失败: timeout",
+            }
+        ],
+        site="std_gov",
+    )
+    dialog = QueryHistoryDialog(window._mgr, window)
+    qtbot.addWidget(dialog)
+    qtbot.waitUntil(lambda: dialog.table.rowCount() >= 1, timeout=3000)
+    row = next(r for r in range(dialog.table.rowCount()) if dialog.table.item(r, 4).text() == str(hid))
+    assert dialog.table.item(row, 0).text()
+    dialog.table.selectRow(row)
+    qapp.processEvents()
+    dialog._on_selected()
+    text = dialog.detail.toPlainText()
+    assert "bad-input" in text and "站点查询失败: timeout" in text and "unrecognized" in text
+    dialog.reject()
