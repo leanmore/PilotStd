@@ -72,7 +72,7 @@
 | i18n + 相关 API 回归 | `pytest tests/unit/test_i18n.py tests/unit/test_i18n_completeness.py tests/test_i18n_key_count.py tests/test_i18n_thread_safety.py tests/test_api_audit_register_endpoints.py tests/test_login_background_api.py tests/test_api_snapshot.py -q` | **87 passed, 4 subtests passed** |
 | 前端全量 | `node node_modules/vitest/vitest.mjs run` | **174 files passed / 1518 tests passed**，exit 0 |
 | 类型检查 | `node node_modules/vue-tsc/bin/vue-tsc.js -p tsconfig.app.json --noEmit`；`vue-tsc.js -b` | 均 exit 0 |
-| ESLint（改动文件） | `node node_modules/eslint/bin/eslint.js <changed web ts/vue>` | **0 errors**，26 warnings（仓库既有 no-explicit-any/no-unused-vars 风格） |
+| ESLint（改动文件） | `node node_modules/eslint/bin/eslint.js <changed web ts/vue>` | **0 errors**，25 warnings（仓库既有 no-explicit-any/no-unused-vars 风格） |
 | 构建 | `node node_modules/vite/bin/vite.js build` | **built**，exit 0 |
 | Ruff（改动 Python + 新测试） | `ruff check docker/auth.py docker/auth_middleware.py tests/test_obs08_forced_password_change.py` | All checks passed |
 | 门禁 | `check_g_010_code_size.py`、`check_g_012_comment_density.py`、`check_g_012_sql_schema.py`、`check_i18n_hardcoded_python.py`、`check_design_tokens.py`、`check_g_064_intent_comments.py` | 均 exit 0（G-064 `violations=0`；G-055 A=0；G-012 SQL 102 条 0 不一致） |
