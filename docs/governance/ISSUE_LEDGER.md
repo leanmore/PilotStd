@@ -1257,3 +1257,7 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 ### 2026-12-20 WG-01..04 实施完成（v0.277.0，待CI/真机验收）
 
 - 用户已审并批准四项决策；在基线73057766之后实现：**WG-01**本地公告头列表/筛选；**WG-02**详情+共享附件解析内核+reparse后台单飞（Docker旧回归53 passed）；**WG-03**`win_announcement_favorites(standard_number PK,last_record_id非FK快照)` schema v93 备份回滚测试；**WG-04**失败明细+仅resolved=1标记（不重试不删行/不加归因字段）；旧边界 `08-known-boundaries.md` 半套B1已加改判注记。新增纯后端/GUI测试7 passed；OBS-08由并行分支实施完成并已回写（v0.278.0，见 `docs/audits/2026-12-20-obs08-forced-password-change.md`）。
+
+### 2026-12-20 WG批2 v0.279.0 新exe真机验收
+
+- v0.279.0 Release已公开（id489701730），main8564f649 push CI 15/15 success。新exe selfcheck PASS；隔离副本真实窗口逐页验收公告管理/查询历史/通知日志/标准状态四卡/受管备份含手动创建→预检ok→确认恢复→应用退出→新实例重启，prerestore安全备份生成、旧根.bak字节未变。证据见 `docs/audits/evidence/2026-12-20-wg-batch2-exe/` 与验收页；WG-01..08/OBS-08至本行闭环。

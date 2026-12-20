@@ -1,0 +1,16 @@
+{
+  "exe": "PilotStd-v0.279.0-win64.zip / PilotStd.exe",
+  "selfcheck": "PASS",
+  "schema_version": 94,
+  "counts": {
+    "announcements": 3,
+    "announcement_record": 2,
+    "fetch_failures": 3,
+    "win_announcement_favorites": 0,
+    "win_query_history": 1,
+    "notification_log": 2,
+    "file_index": 4
+  },
+  "legacy_root_bytes": "LEGACY-ROOT-BACKUP-KEEP-UNMODIFIED",
+  "restore_safety_backups": []
+}
