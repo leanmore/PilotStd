@@ -411,3 +411,7 @@ dry-run 返回 matched/unmatched/ambiguous 分布，apply 带令牌/备份/审�
 
 - Win 必需件只有本地公告详情/有效解析状态/来源重解析：`pilotstd/announce/local_tasks.py:run_local_reparse` 直接复用已有 `AnnounceCrawler.reparse_from_source`（导出+审计+失败不替换旧记录），`announcement_management_worker.py` 后台线程+公告单飞租约。共享附件解析内核抽取不当前置，Win不提供附件触发解析按钮。
 - 只读统计（不写库、不迁移；`mode=ro&immutable=1`）：D:\PilotStd\data\pilotstd.db schema v91、下载包 `C:\Users\王杨\Downloads\PilotStd\data\pilotstd.db`、工作树本地库 schema v92：announcements均为0、announcement_record均0；pending/failed且无明细且有附件=0。真实本地数据无该需求，按用户补充口径不做Win附件触发解析并记边界；Docker原后台流程/共享内核抽取保持原样不动。后续若真实数据增长再另开评估。
+
+## WG-11 本机公告统计/对账（v0.280.0）
+- `pilotstd/announce/local_stats.py:announcement_overview` 只读announcements/announcement_record：头数、记录数、matched、今日新增、来源分布、有效解析状态、最近更新时间；不SUM standard_count。
+- `announcement_reconcile`复用`find_announcement_count_mismatches`声明/实际口径，额外返回checked_groups/unchecked_groups；无声明组绝不算对平或差异；不写库/不修复/无缓存。UI为公告管理第三tab。

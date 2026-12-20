@@ -871,3 +871,192 @@ def test_wg_backup_manager_dialog_creates_managed_backup_and_confirms_restore(wi
     dialog._restore()
     assert called == [rows[0]["name"]]
     dialog.reject()
+
+
+# WG-11 公告管理第三tab统计/对账真实Dialog回归（既有GUI文件保持分片集合稳定）
+def test_wg11_announcement_stats_third_tab_cards_coverage_and_mismatch(window, qtbot, qapp):
+    """真实公告管理：第三tab显示四卡/来源解析分布/unchecked覆盖/差异行，不写库。"""
+    from pilotstd.ui.pages.announcement_center import AnnouncementCenterDialog
+
+    db = window._mgr.db
+    db.execute("DELETE FROM announcement_record WHERE id IN (27911,27912,27931)")
+    db.execute("DELETE FROM announcements WHERE id IN (2791,2792,2793)")
+    db.execute(
+        "INSERT INTO announcements(id,source_site,pid,announce_no,title,publish_date,parse_status,"
+        "updated_at,created_at) VALUES"
+        "(2791,'announcement_gb','wg11p','A-279','甲乙公告','2020-01-01','completed','2026-12-20T09:00:00','2020-01-01'),"
+        "(2792,'announcement_hb','wg11q','B-279','待解析公告','2020-02-01','pending','2026-12-19T09:00:00','2020-02-01'),"
+        "(2793,'announcement_hb','wg11r','D-279','无声明公告','2020-04-01','completed','2026-12-20T08:00:00','2020-04-01')"
+    )
+    db.execute(
+        "INSERT INTO announcement_record(id,announcement_id,announce_no,source_site,pid,row_index,"
+        "standard_number,std_name,matched,standard_count,fetched_at) VALUES"
+        "(27911,2791,'A-279','announcement_gb','wg11p',1,'GB 2791-2020','标准一',1,3,'2026-12-20T08:00:00'),"
+        "(27912,2791,'A-279','announcement_gb','wg11p',2,'GB 2792-2020','标准二',0,3,'2026-12-20T08:00:00'),"
+        "(27931,2793,'D-279','announcement_hb','wg11r',1,'HB 2793-2020','标准四',1,NULL,'2026-12-20T08:00:00')"
+    )
+    dialog = AnnouncementCenterDialog(window._mgr, window)
+    qtbot.addWidget(dialog)
+    dialog.refresh_all()
+    qapp.processEvents()
+    assert dialog.tabs.count() == 3 and dialog.tabs.tabText(2) == "统计 / 对账"
+    panel = dialog.stats_panel
+    overview = window._mgr.local_announcement_overview()
+    reconciliation = window._mgr.local_announcement_reconcile()
+    for key, label in [
+        ("total_announcements", "本机公告"),
+        ("total_records", "标准记录"),
+        ("matched_records", "已匹配记录"),
+        ("today_new_records", "今日新增记录"),
+    ]:
+        assert f"{label}：{overview[key]}" in panel.cards[key].text()
+    ps = overview["by_parse_status"]
+    gb = overview["by_source"]["announcement_gb"]
+    assert f"GB: {gb['announcements']}/{gb['standards']}" in panel.distribution.text()
+    assert f"completed/pending/failed：{ps['completed']}/{ps['pending']}/{ps['failed']}" in panel.distribution.text()
+    assert f"已检查 {reconciliation['checked_groups']} 组" in panel.coverage.text()
+    assert f"无声明未检查 {reconciliation['unchecked_groups']} 组" in panel.coverage.text()
+    rows = [[panel.table.item(r, c).text() for c in range(5)] for r in range(panel.table.rowCount())]
+    assert ["announcement_gb", "A-279", "3", "2", "-1"] in rows
+    dialog.reject()
+
+
+# WG-10 下载队列独立只读Dialog真实回归
+def test_wg10_download_queue_dialog_summary_filter_detail_and_readonly(window, qtbot, qapp):
+    """真实Dialog：全量摘要/筛选/错误详情/坏负载保留；无写按钮且task_queue前后完全不变。"""
+    import json
+
+    from pilotstd.ui.pages.download_queue_dialog import DownloadQueueDialog
+
+    db = window._mgr.db
+    db.execute("DELETE FROM task_queue WHERE task_id IN ('wg10:fail','wg10:skip','wg10:bad')")
+    for tid, status, payload, err in [
+        (
+            "wg10:fail",
+            "failed",
+            {
+                "standard_number": "HB 102-2020",
+                "standard_name": "下载失败行",
+                "reason_code": "network",
+                "error_message": "timeout while downloading",
+                "retry_count": 1,
+                "max_retries": 3,
+                "queue_attempts": 1,
+                "next_retry_at": "2026-12-20T10:00:00",
+            },
+            "",
+        ),
+        (
+            "wg10:skip",
+            "skipped",
+            {"standard_number": "GB 101-2020", "standard_name": "采标跳过行", "reason_code": "adopted"},
+            "",
+        ),
+        ("wg10:bad", "running", "{broken", "raw broken payload"),
+    ]:
+        raw = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+        db.execute(
+            "INSERT INTO task_queue(task_id,task_type,status,total_items,completed_items,failed_items,"
+            "created_at,updated_at,"
+            "result_json,error_log) VALUES(?, 'download', ?, 1, ?, 1, '2026-12-20T08:00:00','2026-12-20T09:00:00',?,?)",
+            (tid, status, 1 if status in ("success", "skipped") else 0, raw, err),
+        )
+    before = [tuple(dict(r).items()) for r in db.fetchall("SELECT * FROM task_queue ORDER BY task_id")]
+    summary = window._mgr.download_queue_summary()
+    dialog = DownloadQueueDialog(window._mgr, window)
+    qtbot.addWidget(dialog)
+    qapp.processEvents()
+    assert f"全量下载条目：{summary['total']}" in dialog.summary.text()
+    assert f"skipped: {summary['by_status']['skipped']}" in dialog.summary.text()
+    assert f"可重试失败：{summary['failed_retryable']}" in dialog.summary.text()
+    assert f"异常负载：{summary['bad_payload']}" in dialog.summary.text()
+    assert not any(hasattr(dialog, n) for n in ("btn_cancel", "btn_retry", "btn_delete"))
+    dialog.status.setCurrentIndex(dialog.status.findData("failed"))
+    qapp.processEvents()
+    assert any(dialog.table.item(r, 1).text() == "HB 102-2020" for r in range(dialog.table.rowCount()))
+    dialog.keyword.setText("HB 102")
+    dialog.refresh()
+    qapp.processEvents()
+    assert dialog.table.rowCount() == 1
+    assert dialog.summary.text().startswith(f"全量下载条目：{summary['total']}")
+    dialog.table.selectRow(0)
+    qapp.processEvents()
+    dialog._on_selected()
+    assert "timeout while downloading" in dialog.detail.toPlainText() and "network" in dialog.detail.toPlainText()
+    dialog.status.setCurrentIndex(dialog.status.findData(""))
+    dialog.keyword.setText("wg10:bad")
+    dialog.refresh()
+    qapp.processEvents()
+    assert dialog.table.rowCount() == 1 and dialog.table.item(0, 0).text() == "running"
+    dialog.table.selectRow(0)
+    qapp.processEvents()
+    dialog._on_selected()
+    assert "payload_valid=False" in dialog.detail.toPlainText() and "raw broken payload" in dialog.detail.toPlainText()
+    after = [tuple(dict(r).items()) for r in db.fetchall("SELECT * FROM task_queue ORDER BY task_id")]
+    assert after == before
+    dialog.reject()
+
+
+# WG-09 本机只读首页/仪表盘真实Dialog回归
+def test_wg09_home_dashboard_cards_quick_links_and_error_not_zero(window, qtbot, qapp, tmp_path, monkeypatch):
+    """真实Dashboard：消费本地快照显示五区、快捷入口只调既有opener、读取异常显示错误不显示0。"""
+    from types import SimpleNamespace
+
+    from pilotstd.ui.pages.home_dashboard_dialog import HomeDashboardDialog
+
+    db = window._mgr.db
+    db.execute("DELETE FROM announcement_record WHERE id=9011")
+    db.execute("DELETE FROM announcements WHERE id=901")
+    db.execute("DELETE FROM file_index WHERE id BETWEEN 901 AND 904")
+    for i, (code, status) in enumerate([("GB", "现行"), ("HB", "已废止"), ("DB", "即将实施"), ("GB", "未知")], 1):
+        fp = tmp_path / f"wg09-{i}.pdf"
+        fp.write_bytes(b"x")
+        db.execute(
+            "INSERT INTO file_index(id,file_path,logical_code,number,year,part,std_name,status,file_status) "
+            "VALUES(?,?,?,?,?,?,?,?,'active')",
+            (900 + i, str(fp), code, str(900 + i), 2020, "", f"仪表盘标准{i}", status),
+        )
+    db.execute(
+        "INSERT INTO announcements(id,source_site,pid,announce_no,title,publish_date,parse_status,updated_at,"
+        "created_at) VALUES(901,'announcement_gb','wg09p','A-901','首页公告','2020-01-01','completed',"
+        "'2026-12-20T09:00:00','2020-01-01')"
+    )
+    db.execute(
+        "INSERT INTO announcement_record(id,announcement_id,announce_no,source_site,pid,row_index,standard_number,"
+        "std_name,"
+        "matched,standard_count,fetched_at) VALUES(9011,901,'A-901','announcement_gb','wg09p',1,'GB 901-2020',"
+        "'仪表盘标准1',1,1,'2026-12-20T08:00:00')"
+    )
+    window._mgr.add_local_favorite("GB 901-2020")
+    window._mgr.record_local_query_history(["GB 901-2020"], [{"standard_number": "GB 901-2020", "status": "现行"}])
+    snap = window._mgr.get_local_dashboard_snapshot()
+    dialog = HomeDashboardDialog(window._mgr, window)
+    qtbot.addWidget(dialog)
+    qapp.processEvents()
+    std = snap["standards"]
+    assert f"现行：{std['active']}" in dialog.standards_label.text() and "已废止：" in dialog.standards_label.text()
+    assert "即将实施：" in dialog.standards_label.text() and "未知：" in dialog.standards_label.text()
+    ann = snap["announcements"]
+    assert f"公告：{ann['total_announcements']}" in dialog.announcements_label.text()
+    assert f"已匹配：{ann['matched_records']}" in dialog.announcements_label.text()
+    assert f"对账差异：{ann['mismatch_total']}" in dialog.announcements_label.text()
+    assert f"已检查：{ann['checked_groups']}" in dialog.announcements_label.text()
+    assert f"全部条目：{snap['downloads']['total']}" in dialog.downloads_label.text()
+    act = snap["activity"]
+    assert f"查询历史：{act['query_history_total']} 批" in dialog.activity_label.text()
+    assert f"本机收藏标准：{act['favorites_count']}" in dialog.activity_label.text()
+    assert "快照时间：" in dialog.generated_label.text() and dialog.error_label.text() == ""
+    assert set(dialog.buttons) == {"announcement", "queue", "history", "notifications", "status", "backup"}
+    called = []
+    monkeypatch.setattr(window, "_on_download_queue", lambda: called.append("queue"))
+    dialog._open_section("queue")
+    assert called == ["queue"]
+    dialog.reject()
+
+    def broken():
+        raise RuntimeError("local stats unavailable")
+
+    err = HomeDashboardDialog(SimpleNamespace(get_local_dashboard_snapshot=broken), window)
+    qtbot.addWidget(err)
+    assert "读取本机统计失败" in err.error_label.text() and "local stats unavailable" in err.error_label.text()
+    assert err.standards_label.text() == "—" and err.standards_label.text() != "0"

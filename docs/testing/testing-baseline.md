@@ -593,3 +593,5 @@
 > **WG-05增量**：`tests/test_wg05_local_notification.py`4例（仅本地sink单owner兜底/无sink不绕过、desktop成功/失败原因码、关闭只skipped）+既有通知管理回归共33 passed；真实Dialog `test_wg_notification_log_dialog_shows_desktop_success` passed。
 
 > **WG-08增量**：`tests/test_wg08_backup_admin.py`2 passed（受管手动/退出目录与旧根字节不变/唯一命名；真实备份→修改→预检→令牌恢复→数据还原+prerestore安全备份，旧根/路径穿越拒绝）；真实Dialog `test_wg_backup_manager_dialog_creates_managed_backup_and_confirms_restore` passed。
+
+> **2026-12-20 WG批3 / v0.280.0 增量**：`tests/test_wg11_announcement_stats.py`（3：统计四计数/来源/有效解析状态/今日注入/只读；声明实际对账+checked/unchecked；零记录不算差异）；`tests/test_wg10_download_queue.py`（2：仅download、成功/跳过/可重试失败分别、坏JSON保留、全量摘要不随筛选、只读；非字典负载保留）；`tests/test_wg09_dashboard_snapshot.py`（2：消费WG11/10/07/06真口径与全库只读；读取异常不吞成0）。既有GUI文件追加3：WG-11第三tab四卡/覆盖/差异行、WG-10真实队列摘要/筛选/详情/无写按钮、WG-09五区/快捷opener/异常显示破折号与错误；WG-07共享映射旧回归保持green。组合11 passed。

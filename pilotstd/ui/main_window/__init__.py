@@ -153,6 +153,10 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _populate_quick_access,
         _retranslate_file_tree,
     )
+    from .parts._local_pages_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）
+        _on_download_queue,
+        _on_home_dashboard,
+    )
     from .parts._network_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）
         _apply_network_snapshot,
         _network_banner_text,

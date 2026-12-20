@@ -7,27 +7,12 @@ from typing import Any
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QTableWidgetItem, QVBoxLayout
 
-from pilotstd.core.status import Status
 from pilotstd.i18n import _
+from pilotstd.manager.standard_stats import four_status_counts
 from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
 from pilotstd.ui.widgets.base_input import BaseInput, BaseSelect
 from pilotstd.ui.widgets.base_table import BaseTable
-
-
-# 四桶映射集中一处，防止界面另行推导未知数量造成与接口口径漂移。
-def four_status_counts(stats: dict[str, Any]) -> dict[str, int]:
-    """与Web API同口径四桶互斥：现行/已废止/即将实施/未知；不从validity状态簿统计。"""
-    # 服务层状态桶键是中文业务值；即将实施另列，故未知桶要减去它才是展示四卡互斥值。
-    by_status = stats.get("by_status", {})
-    upcoming = int(stats.get("upcoming", 0) or 0)
-    unknown_bucket = int(by_status.get(Status.UNKNOWN.value, 0) or 0)
-    return {
-        "active": int(by_status.get(Status.ACTIVE.value, 0) or 0),
-        "inactive": int(by_status.get(Status.WITHDRAWN_NORMALIZED.value, 0) or 0),
-        "upcoming": upcoming,
-        "unknown": max(unknown_bucket - upcoming, 0),
-    }
 
 
 class StandardStatusDialog(BaseDialog):

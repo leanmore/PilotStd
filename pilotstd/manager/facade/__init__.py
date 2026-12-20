@@ -192,5 +192,35 @@ class StandardManager(BaseFacade):
 
         return get_local_query_history(self.db, history_id)
 
+    def local_announcement_overview(self, **kwargs: Any) -> dict[str, Any]:
+        """WG-11 本机公告概览只读统计；供公告管理统计页与仪表盘共用同一口径。"""
+        from pilotstd.announce.local_stats import announcement_overview
+
+        return announcement_overview(self.db, **kwargs)
+
+    def local_announcement_reconcile(self) -> dict[str, Any]:
+        """WG-11 只读对账：复用现有声明/实际差异内核，并返回 checked/unchecked 覆盖。"""
+        from pilotstd.announce.local_stats import announcement_reconcile
+
+        return announcement_reconcile(self.db)
+
+    def download_queue_summary(self) -> dict[str, Any]:
+        """WG-10 全量download摘要只读统计；筛选不改变摘要口径。"""
+        from pilotstd.download.local_queue_view import download_queue_summary
+
+        return download_queue_summary(self.db)
+
+    def list_download_queue(self, **filters: Any) -> dict[str, Any]:
+        """WG-10 下载队列只读分页/筛选；不取消/不重试/不改预算。"""
+        from pilotstd.download.local_queue_view import list_download_queue
+
+        return list_download_queue(self.db, **filters)
+
+    def get_local_dashboard_snapshot(self, **kwargs: Any) -> dict[str, Any]:
+        """WG-09 本机只读仪表盘快照：复用WG-11/10/07/06统计，不触发网络/后台任务。"""
+        from pilotstd.manager.dashboard_snapshot import get_dashboard_snapshot
+
+        return get_dashboard_snapshot(self, **kwargs)
+
 
 __all__ = ["StandardManager"]
