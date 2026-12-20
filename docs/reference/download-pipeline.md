@@ -996,3 +996,8 @@ task ──► [1] POST {BASE}/LocalStandard/GetDB50ShareList
 ## Win 收尾同步（2026-12-19）
 
 - `download/engine.retry_pending` 新增可选 `on_start/on_finish` 生命周期回调，逻辑抽到 `download/retry_lifecycle.py`：仅当确有可重试任务才通知开始，结束把原 `BatchDownloadStats` 或失败 `None` 交回调；重试策略/顺序/每轮结果不变。`ui/runtime/retry_drain` 只有 online 才消费并接线回调，状态栏终态统一由 `download_terminal_status` 决定。
+
+## WG-10 本地下载队列只读视图（v0.280.0）
+
+- `pilotstd/download/local_queue_view.py`仅读`task_queue WHERE task_type='download'`；列字段+`result_json`负载投影。坏/非字典JSON不丢弃，payload_valid=False并计bad_payload；success与skipped分开；可重试失败只调用既有failure_queue.classify_message/is_retryable不重算预算。
+- `download_queue_summary`始终统计全量，`list_download_queue`状态/关键词筛选只影响子集；纯读不取消/重试/删除/改预算。UI工具菜单独立只读Dialog。

@@ -919,3 +919,7 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
 ### WG-08 受管备份/恢复（v0.279.0）
 
 - `pilotstd/manager/backup_admin.py`：`managed_backup_dir=<data>/backups`；手动`pilotstd_manual_*`、退出`pilotstd_exit_*`唯一命名进入同目录；旧根`pilotstd.db.bak`只读列出`restorable=False`且恢复函数拒绝，不删不改名；`restore_managed_backup`仅受管项→`preflight`→一次性token→既有`restore_backup`（安全备份/失败回滚/审计）。本轮不调用`prune_old_backups`，保留策略另批。
+
+### WG批3本机总览读服务（v0.280.0）
+- `pilotstd/manager/standard_stats.py:four_status_counts` 从WG-07 UI移到服务侧，WG-09与`StandardStatusDialog`共用，未知=未知桶-upcoming口径不变。
+- `pilotstd/manager/dashboard_snapshot.py:get_dashboard_snapshot` 纯只读聚合WG-11公告概览/对账、WG-10下载摘要、WG-07标准四桶、WG-06查询历史/收藏；facade `get_local_dashboard_snapshot`，不访问网络/不缓存/异常不吞。`announcement_overview/announcement_reconcile`与`download_queue_summary/list_download_queue`由facade委托纯读模块。

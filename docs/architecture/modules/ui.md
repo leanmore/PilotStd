@@ -956,3 +956,5 @@ UI 侧不再出现该 URL 字面量。
 - **WG-05 通知日志UI（v0.279+进行中）**：新增 `pilotstd/ui/pages/notification_log_dialog.py`（工具菜单入口，三语）；只读`notification_mgr.ops.get_logs(user_id=None,include_system=True)`全库日志，渠道/状态筛选，表格时间/渠道/事件/状态/标题/错误/级别，详情显示正文/错误/原因码；不按账号过滤、不读敏感诊断扩展字段。
 
 - **WG-08 备份/恢复UI（v0.279.0）**：`ui/pages/backup_manager_dialog.py`工具菜单三语页：受管快照清单、旧根只读提示、手动创建、预检报告、确认恢复回调。`_window_lifecycle._quit_app`改用`create_exit_backup`写`backups/pilotstd_exit_*`。`_actions_ops._on_backup_manager`恢复回调：预检通过→`_stop_workers()`→`mgr.shutdown()`关库→恢复→无论成功/失败都`app.quit()`要求重启（失败内核回滚并提示）。
+
+- **WG批3本地只读总览（v0.280.0）**：`announcement_stats_panel.py` 并入公告管理第3tab统计/对账（四卡、来源/解析状态、对账覆盖/差异）；`download_queue_dialog.py` 工具菜单独立只读下载队列（无写按钮、摘要全量、坏负载提示）；`home_dashboard_dialog.py` 工具菜单固定只读本机仪表盘（标准四卡、公告、下载、活动、快捷入口；异常显示—并报错，不显示假0；不拖拽/不替换启动页）。新opener在`parts/_local_pages_ops.py`。

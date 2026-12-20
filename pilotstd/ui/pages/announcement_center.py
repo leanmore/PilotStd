@@ -104,6 +104,10 @@ class AnnouncementCenterDialog(BaseDialog):
         root.addWidget(self.tabs, 1)
         self._build_announcement_tab()
         self._build_failure_tab()
+        from .announcement_stats_panel import AnnouncementStatsPanel
+
+        self.stats_panel = AnnouncementStatsPanel(mgr)
+        self.tabs.addTab(self.stats_panel, _("announcement_stats.tab"))
         self.footer_status = QLabel("")
         root.addWidget(self.footer_status)
         close = BaseButton(_("btn_close"), kind="ghost")
@@ -212,6 +216,9 @@ class AnnouncementCenterDialog(BaseDialog):
         """刷新本地列表/失败页并更新未解决角标；不触发抓取或解析。"""
         self.refresh_list()
         self.refresh_failures()
+        # 公告统计/对账第三tab与列表/失败页同源只读刷新；显式刷新避免展示旧快照。
+        if hasattr(self, "stats_panel"):
+            self.stats_panel.refresh()
 
     # 公告头列表按筛选只读本机库，显示有效状态与本机收藏数。
     def refresh_list(self) -> None:
