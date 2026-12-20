@@ -1144,9 +1144,9 @@ jobs:
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
       PYTHONIOENCODING: utf-8
-    # 定时任务不跑：本作业各步骤的范围表达式取自 push/PR 事件字段（before / base.sha），
-    # schedule 下为空 → G-029 等会按"范围取值异常"判红（假红）。合规校验仍由 push/PR 覆盖。
-    if: github.event_name != 'schedule'
+    # 定时与手动全量都不跑：各步范围取自 push/PR 的 before/base.sha，schedule/dispatch 为空会触发G-029假红；
+    # 手动dispatch用于复验full测试层，合规校验仍由每次push/PR覆盖。
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v5
         with:

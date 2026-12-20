@@ -1111,3 +1111,7 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 
 - v0.276.0 的 PyQt6 新测试放在 `tests/unit/ui/` 却只在开发机/GUI 环境跑；PR `pull_request` 的 `test-backend` 走 fast 子集未收集它们而绿，合并后 main push/schedule 的 full `test-backend` collection 阶段 `ModuleNotFoundError: PyQt6`，后续 coverage/version/docker/exe 全部 skipped、Release 未生成。
 - 纠正：PyQt6 用例折入既有 `tests/gui/test_main_window_core.py` / `test_worker_lifecycle.py` 由 `test-gui-unit` 真执行（不新增 gui 文件，避免排序取模分组变化扰动无关用例）。门禁 `scripts/check_g_065_ui_test_imports.py` 在 lint-fast（PR/push/schedule 全事件）与 `check_all.sh --fast` 扫描 tests/unit/ui，发现 PyQt6 import 前无 `pytest.importorskip("PyQt6", ...)` 即红；不要只凭 PR fast 子集绿就认为 full collection 绿。
+
+## workflow_dispatch full 复验与 schedule 同口径（2026-12-20）
+
+- 手动 dispatch main（run50609570129）复验 schedule 等价的full层时，repo-compliance 因 `github.event.before/base.sha` 在 workflow_dispatch 为空，G-029显式范围0文件失败；该作业本就标注 schedule 不跑（无范围事件），但漏排 workflow_dispatch。修复：`repo-compliance.if` 同时排除 schedule 与 workflow_dispatch；push/PR 合规范围覆盖不变。其他full测试作业按 dispatch 运行；release构建由 version job规则决定，不把dispatch当发布。

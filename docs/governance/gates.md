@@ -1213,3 +1213,7 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 - 新增 `pilotstd/announce/local_management.py:remove_local_favorite` 白名单：用户主动取消本机收藏只删标准号收藏行，不删公告记录；理由登记为业务删除非retention。WG-02按补充指令未上移附件解析，Docker原删除白名单/路径不变。
 
 - WG-06新增 `pilotstd/query/local_history.py:record_local_query_history` SQL裁剪白名单：仅删除超过最近200批的本机历史旧快照，新查询保留，非公告/下载/审计数据retention。
+
+### workflow_dispatch full复验：repo-compliance仅push/PR（2026-12-20）
+
+- 手动dispatch main用于复验schedule等价full层；repo-compliance的G-029/版本/文档范围依赖push或PR载荷，dispatch无before/base会假红。`.github/workflows/ci.yml`该job条件改为同时排除schedule与workflow_dispatch，push/PR合规校验范围与阻断不变；详见ci-lessons。
