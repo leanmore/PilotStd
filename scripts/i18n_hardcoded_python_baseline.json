@@ -1,6 +1,5 @@
 {
   "docker/_static_token.py": 2,
-  "docker/api/_announce_detail_parse.py": 7,
   "docker/api/adapter.py": 13,
   "docker/api/admin_db.py": 8,
   "docker/api/announce.py": 10,
