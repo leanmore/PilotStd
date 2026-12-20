@@ -755,15 +755,15 @@ def test_wg_announcement_center_local_list_favorite_failures_and_worker(window, 
     row = db.fetchone("SELECT resolved,error_message FROM fetch_failures WHERE id=721")
     assert row["resolved"] == 1 and row["error_message"] == "bad attachment"
     assert announcement_run_active() is False
-    fake_mgr = SimpleNamespace(run_local_attachment_parse=lambda no, src: {"status": "parsed", "announce_no": no})
-    worker = AnnouncementTaskWorker(fake_mgr, "parse", "WG-1", "announcement_gb")
+    fake_mgr = SimpleNamespace(run_local_reparse=lambda no, src: {"status": "reparsed", "announce_no": no})
+    worker = AnnouncementTaskWorker(fake_mgr, "reparse", "WG-1", "announcement_gb")
     with qtbot.waitSignal(worker.done_signal, timeout=3000) as sig:
         worker.start()
     worker.wait(3000)
-    assert sig.args == [{"status": "parsed", "announce_no": "WG-1"}]
+    assert sig.args == [{"status": "reparsed", "announce_no": "WG-1"}]
     assert announcement_run_active() is False
     assert try_begin_announcement_run() is True
-    busy = AnnouncementTaskWorker(fake_mgr, "parse", "WG-1", "announcement_gb")
+    busy = AnnouncementTaskWorker(fake_mgr, "reparse", "WG-1", "announcement_gb")
     try:
         with qtbot.waitSignal(busy.busy_occurred, timeout=3000):
             busy.start()

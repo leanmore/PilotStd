@@ -947,4 +947,4 @@ UI 侧不再出现该 URL 字面量。
 - 新增 `runtime/announcement_auto.py` 后台本机公告采集（启动一次+每小时、手动/后台共享单飞、A关/退出即停、改早一次回填）；`main_window/parts/_announcement_ops.py` 接线并在状态栏显示来源（Web/本机/无/Web未配置）+ 本机公告更新时间。设置页新增可清空的公告起始日期（默认空=不限），移除A/B互斥/仲裁；仅Win。
 - 下载状态栏 `download_terminal_status.py` 统一终态（全部成功/部分失败/全失败/全跳过/error/取消），error后finished不覆盖失败；自动重试生命周期回调只读统计。`runtime/retry_drain._tick` None与offline均不消费、online才调 retry_pending。`ArchiveUIHandler.on_normalize` 缺名称点“是”只 `_run_query_cb(); return`，点“否”原流程。
 
-- **WG-01..04 公告管理面（v0.277.0）**：新增 `pilotstd/ui/pages/announcement_center.py` 工具菜单入口，三语；本机公告列表（关键词/来源/有效解析状态/仅收藏）+详情标准明细/原文摘要+标准号收藏星标+解析附件/重新解析来源后台动作；失败页签默认未解决、任务类型筛选、人工“标记已解决”（只resolved=1）。`ui/runtime/announcement_management_worker.py` 与抓取共用单飞租约，运行中禁关窗/禁重复；A关仍可看已有本地数据但解析/reparse禁用。
+- **WG-01..04 公告管理面（v0.277.0）**：新增 `pilotstd/ui/pages/announcement_center.py` 工具菜单入口，三语；本机公告列表（关键词/来源/有效解析状态/仅收藏）+详情标准明细/原文摘要+标准号收藏星标+重新解析来源后台动作（附件触发解析仅Docker，Win不做）；失败页签默认未解决、任务类型筛选、人工“标记已解决”（只resolved=1）。`ui/runtime/announcement_management_worker.py` 与抓取共用单飞租约，运行中禁关窗/禁重复；A关仍可看已有本地数据但reparse禁用。

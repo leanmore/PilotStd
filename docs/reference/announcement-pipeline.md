@@ -407,7 +407,7 @@ dry-run 返回 matched/unmatched/ambiguous 分布，apply 带令牌/备份/审�
 - 使用 B（`query.use_announcement_match`）只实时 HTTP `/api/announce/lookup`，不缓存；B缺url/密钥显示Web未配置不拦。00无公告数据实时站点；10只用本机（Web可达也不HTTP）；01 Web不可达/首次未配置无本机=实时站点；11 Web优先、Web未命中条目实时站点绝不读本机、中途UNAVAILABLE立即停剩余HTTP丢部分Web结果整批转本机、本机不可用则整批失败；A开从未抓过（announcement_match空）不算可用，不自动抓，本次实时站点。
 - matcher cache_rows仍只写 announcement_match；Web结果仅内存QueryResult不落 standard_info_cache/announcement_match/announcement_record。
 
-## WG-02 共享附件解析内核与 Win 后台任务（v0.277.0）
+## WG-02 Win详情/reparse与附件触发解析边界（v0.277.0，补充指令调整）
 
-- 原 Docker `_announce_detail_parse.py` 纯逻辑迁入 `pilotstd/announce/attachment_parse.py`（下载→解析→完成/失败状态、导出旧记录+审计、失败原因码/`fetch_failures`），Docker 仅薄包装注入 manager/logger/旧导出回调；旧签名、日志名、审计/原因码及53条相关回归保持passed。Win `local_tasks.run_local_attachment_parse` 调同一内核，`reparse_from_source` 复用旧删前导出/审计/保留引用行；失败不删除旧记录、不编造公告级失败归因。已有明细按 completed 不重跑。
-- `announcement_management_worker.py` 用QThread跑网络/解析，持公告单飞租约；UI只读DB并等终态刷新。
+- Win 必需件只有本地公告详情/有效解析状态/来源重解析：`pilotstd/announce/local_tasks.py:run_local_reparse` 直接复用已有 `AnnounceCrawler.reparse_from_source`（导出+审计+失败不替换旧记录），`announcement_management_worker.py` 后台线程+公告单飞租约。共享附件解析内核抽取不当前置，Win不提供附件触发解析按钮。
+- 只读统计（不写库、不迁移；`mode=ro&immutable=1`）：D:\PilotStd\data\pilotstd.db schema v91、下载包 `C:\Users\王杨\Downloads\PilotStd\data\pilotstd.db`、工作树本地库 schema v92：announcements均为0、announcement_record均0；pending/failed且无明细且有附件=0。真实本地数据无该需求，按用户补充口径不做Win附件触发解析并记边界；Docker原后台流程/共享内核抽取保持原样不动。后续若真实数据增长再另开评估。

@@ -1208,7 +1208,6 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 - 修法：两条 PyQt 用例折入既有 `tests/gui/test_main_window_core.py` 与 `tests/gui/test_worker_lifecycle.py`（`test-gui-unit` 真收集执行；不新增文件避免改排序取模分组导致无关 test_table 列宽用例状态漂移）；新增 `scripts/check_g_065_ui_test_imports.py`：AST 扫描 tests/unit/ui 全部 .py，PyQt6 import 前必须在更早行有 `pytest.importorskip("PyQt6", ...)`，无 GUI 依赖的普通单测不误报。接入 `check_all.sh --fast`（pre-commit）与 CI `lint-fast` 步骤（pull_request/push/schedule 全事件）。门禁受控测试 `tests/test_check_g_065_ui_test_imports.py` 4 例；当前仓库 PASS。
 - OBS-01 补 CI 可跑回归，合入既有 `tests/gui/test_main_window_core.py`（不新增 tests/gui 文件，避免打散 test-gui-unit 的排序取模分组）：用真实 `MainWindow.toolbar`，同机同 style 对比 compact/regular English sizeHint（compact 至少省 8px×10按钮），将 toolbar 设为 compact sizeHint 后断言10按钮几何都在 toolbar rect 内；再切简/繁/English 实时重排。绝对1252真机证据仍由 Windows 1250×789 截图+JSON承担，避免 runner Fusion/OpenThemeData 字体度量差异假红。
 
-### 退役 AST SQL DELETE 白名单随 WG-02/03 调整（v0.277.0）
+### 退役 AST SQL DELETE 白名单随 WG-03 调整（v0.277.0）
 
-- 附件解析的删旧记录前导出+审计代码从 `docker/api/_announce_detail_parse.py:_parse_attachment_bg` 迁到 `pilotstd/announce/attachment_parse.py:parse_attachment_bg`，白名单随路径迁移（理由不变：导出全行+审计失败则不删）；Docker薄包装不再直接执行删除。
-- 新增 `pilotstd/announce/local_management.py:remove_local_favorite` 白名单：用户主动取消本机收藏只删标准号收藏行，不删公告记录；审计/保留逻辑不在收藏表，理由登记为业务删除非retention。
+- 新增 `pilotstd/announce/local_management.py:remove_local_favorite` 白名单：用户主动取消本机收藏只删标准号收藏行，不删公告记录；理由登记为业务删除非retention。WG-02按补充指令未上移附件解析，Docker原删除白名单/路径不变。

@@ -157,9 +157,8 @@ class AnnouncementCenterDialog(BaseDialog):
         dl.addWidget(self.record_table)
         actions = QHBoxLayout()
         self.btn_favorite = BaseButton(_("announcement.favorite_add"), kind="ghost")
-        self.btn_parse = BaseButton(_("announcement.parse_attachment"), kind="ghost")
         self.btn_reparse = BaseButton(_("announcement.reparse_source"), kind="ghost")
-        for btn in (self.btn_favorite, self.btn_parse, self.btn_reparse):
+        for btn in (self.btn_favorite, self.btn_reparse):
             btn.setEnabled(False)
             actions.addWidget(btn)
         dl.addLayout(actions)
@@ -169,7 +168,6 @@ class AnnouncementCenterDialog(BaseDialog):
         layout.addWidget(split)
         self.tabs.addTab(page, _("announcement.tab_list"))
         self.btn_favorite.clicked.connect(self._toggle_favorite)
-        self.btn_parse.clicked.connect(lambda: self._start_action("parse"))
         self.btn_reparse.clicked.connect(lambda: self._start_action("reparse"))
 
     # 失败页只读本地失败表，筛选变化仅重查，不自动重试。
@@ -248,7 +246,7 @@ class AnnouncementCenterDialog(BaseDialog):
         self.detail_label.setText(_("announcement.select_hint"))
         self.raw_text.clear()
         self.record_table.setRowCount(0)
-        for btn in (self.btn_favorite, self.btn_parse, self.btn_reparse):
+        for btn in (self.btn_favorite, self.btn_reparse):
             btn.setEnabled(False)
 
     # 列表选择按来源与公告号共同定位，不凭裸公告号猜来源。
@@ -295,7 +293,6 @@ class AnnouncementCenterDialog(BaseDialog):
                 self.record_table.setItem(r, c, _cell(value))
         local_enabled = bool(self._mgr.get_announcement_source_state().get("local_enabled", True))
         running = self._worker is not None and self._worker.isRunning()
-        self.btn_parse.setEnabled(local_enabled and not running and detail["effective_status"] != "completed")
         self.btn_reparse.setEnabled(local_enabled and not running)
         self._on_select_record()
 
@@ -356,7 +353,6 @@ class AnnouncementCenterDialog(BaseDialog):
         worker.failed_signal.connect(self._on_action_failed)
         worker.busy_occurred.connect(self._on_action_busy)
         worker.finished.connect(self._on_worker_finished)
-        self.btn_parse.setEnabled(False)
         self.btn_reparse.setEnabled(False)
         self.footer_status.setText(_("announcement.action_running"))
         worker.start()

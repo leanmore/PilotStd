@@ -32,10 +32,7 @@ class AnnouncementTaskWorker(QThread):
             self.busy_occurred.emit()
             return
         try:
-            if self._action == "parse":
-                result = self._mgr.run_local_attachment_parse(self._announce_no, self._source_site)
-            else:
-                result = self._mgr.run_local_reparse(self._announce_no, self._source_site)
+            result = self._mgr.run_local_reparse(self._announce_no, self._source_site)
             self.done_signal.emit(result)
         # 后台异常转为可读失败信号，不能让线程异常吞掉旧数据保留结果。
         except Exception as exc:

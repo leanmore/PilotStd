@@ -109,33 +109,23 @@ def test_wg03_v93_migration_and_controlled_downgrade(db):
     assert lm.list_local_favorites(db) == []
 
 
-def test_wg02_win_attachment_parse_uses_shared_kernel_and_reparse_delegates(db, monkeypatch):
+def test_wg02_reparse_delegates_and_rejects_missing_target(db):
     from types import SimpleNamespace
 
     from pilotstd.announce import local_tasks
-    from pilotstd.announcement import parser as announcement_parser
 
-    db.execute("UPDATE announcements SET attachment_url='http://example/a.wps' WHERE id=2")
-    monkeypatch.setattr(announcement_parser, "download_attachment", lambda url: b"att")
-    monkeypatch.setattr(
-        announcement_parser,
-        "parse_announcement_detail",
-        lambda **kwargs: ([{"std_code": "HB 9-2020", "std_name": "行标", "confidence": 0.9}], {"source": "attachment"}),
-    )
-    mgr = SimpleNamespace(db=db)
-    result = local_tasks.run_local_attachment_parse(mgr, "HB-2", "announcement_hb")
-    assert result == {"status": "parsed", "parse_status": "completed", "record_count": 1}
-    detail = lm.get_local_announcement(db, "HB-2", "announcement_hb")
-    assert detail["records"][0]["standard_number"] == "HB 9-2020"
-    assert local_tasks.run_local_attachment_parse(mgr, "HB-2", "announcement_hb")["status"] == "already_parsed"
-    db.execute("UPDATE announcements SET attachment_url='' WHERE id=3")
-    with pytest.raises(ValueError, match="no attachment"):
-        local_tasks.run_local_attachment_parse(mgr, "2020-1", "announcement_hb")
-    calls: list[tuple[str, str]] = []
-    mgr._announce_svc = SimpleNamespace(
-        crawler=SimpleNamespace(
-            reparse_from_source=lambda no, src: calls.append((no, src)) or {"status": "reparsed", "records": 1}
+    calls = []
+    mgr = SimpleNamespace(
+        db=db,
+        _announce_svc=SimpleNamespace(
+            crawler=SimpleNamespace(
+                reparse_from_source=lambda no, src: calls.append((no, src)) or {"status": "reparsed", "records": 1}
+            )
         )
     )
     assert local_tasks.run_local_reparse(mgr, "2020-1", "announcement_gb")["status"] == "reparsed"
     assert calls == [("2020-1", "announcement_gb")]
+    with pytest.raises(lm.AnnouncementNotFoundError):
+        local_tasks.run_local_reparse(mgr, "missing", "announcement_gb")
+    mgr._announce_svc.crawler = SimpleNamespace(reparse_from_source=lambda no, src: {"error": "offline"})
+    assert local_tasks.run_local_reparse(mgr, "2020-1", "announcement_hb") == {"status": "failed", "error": "offline"}

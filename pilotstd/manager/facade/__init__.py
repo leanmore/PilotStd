@@ -168,12 +168,6 @@ class StandardManager(BaseFacade):
 
         return remove_local_favorite(self.db, standard_number)
 
-    def run_local_attachment_parse(self, announce_no: str, source_site: str) -> dict[str, Any]:
-        """Win 后台附件解析任务体；UI worker负责单飞/线程，调用方不得在UI线程直接跑。"""
-        from pilotstd.announce.local_tasks import run_local_attachment_parse
-
-        return run_local_attachment_parse(self, announce_no, source_site)
-
     def run_local_reparse(self, announce_no: str, source_site: str) -> dict[str, Any]:
         """Win 后台来源重解析任务体；复用旧导出/审计内核并保持失败旧数据。"""
         from pilotstd.announce.local_tasks import run_local_reparse

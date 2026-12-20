@@ -4,7 +4,7 @@
 
 ## 变更
 - WG-01：`pilotstd/announce/local_management.py` + facade 委托；头表分页/来源/有效状态/仅收藏，本机数据永不因Web开关变源；工具菜单三语管理面。
-- WG-02：`pilotstd/announce/attachment_parse.py` 抽取共享附件解析内核；Docker `_announce_detail_parse.py` 薄包装保留旧签名/logger/导出回调；`local_tasks.py` Win解析/reparse任务体；`ui/runtime/announcement_management_worker.py` QThread+公告单飞租约；失败保留旧记录。
+- WG-02：必需件本地详情/有效状态/reparse；`local_tasks.py`直接复用旧reparse，`announcement_management_worker.py`后台单飞。按补充指令先只读统计真实本地库（schema91/92）announcements=0、record=0、pending/failed无明细有附件=0；故附件触发解析暂不做并记边界，之前预抽共享内核已回退，Docker原文件/测试不变。
 - WG-03：schema v93 `win_announcement_favorites` 标准号主键、last_record_id仅快照非外键、无user_id；`downgrade_v93`仅删新表；收藏/空号拒绝/幂等/重解析后仍保留。
 - WG-04：失败表分页筛选、仅resolved=1人工标记不重试不删行；旧边界 `docs/onboarding/08-known-boundaries.md` 半套B1加改判；不加归因字段。
 - 版本 v0.276.0→v0.277.0，CHANGELOG 新增；schema92→93。

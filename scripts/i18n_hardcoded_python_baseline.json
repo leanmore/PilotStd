@@ -227,5 +227,6 @@
   "pilotstd/wechat_ip/browser.py": 15,
   "pilotstd/wechat_ip/cookie_mgr.py": 7,
   "pilotstd/wechat_ip/detector.py": 6,
-  "pilotstd/wechat_ip/scheduler.py": 13
+  "pilotstd/wechat_ip/scheduler.py": 13,
+  "docker/api/_announce_detail_parse.py": 7
 }
