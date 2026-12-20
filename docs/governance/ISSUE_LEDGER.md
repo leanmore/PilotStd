@@ -1249,7 +1249,7 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 | WG-10 | P2 | 下载队列独立页 | **已立项**（待批3方案） | 批3 |
 | WG-11 | P2 | 公告统计/对账 | **已立项**（待批3方案） | 批3，按用户决定随后并进WG-01公告管理面 |
 | OBS-08 | 安全 | 强制改密缺口（Web） | **已验证**（实现已合并 v0.278.0；真实浏览器 E2E 通过） | 与批1并行；后端权威拦截+前端双保险；证据 `docs/audits/evidence/2026-12-20-obs08-e2e/result.json`、`docs/audits/2026-12-20-obs08-forced-password-change.md` |
-| schedule复验 | — | full CI schedule 绿后销项 | **待销项**（不立项） | 下一次schedule自然跑或手动workflow_dispatch full绿后关闭 |
+| schedule复验 | — | full CI schedule 绿后销项 | **已销项（2026-12-20）**（不立项） | 手动workflow_dispatch full CI run50613883629 completed/success（attempt1，12 success/3 skipped/0 failure；与schedule同full测试层）。详见尾部销项记录 |
 
 - 固定边界：Win单机无账号、本地收藏不分user_id、不做跨端同步（除非另批）；不搬Web服务端运维/管理/调度/监控/质量/系统资源页；不删功能/不降级；**不改schema须先报批**；每条先失败测试→最小改→一次真机验收；文档同步台账+审计页+架构/模块文档。
 - 批1专项待审已核实：WG01读本地 announcements表头+announcement_record；现有 get_announcement_sources 是DISTINCT标准行摘要不是公告头清单。WG02解析状态来自 announcements.parse_status+记录数，reparse_from_source在本地crawler_service但同步网络需worker；附件解析实现在docker层需抽共享内核或另批。WG03建议新本地表以标准号为稳定key、record_id仅快照不强绑，需schema审批；严禁复用/同步Web user_favorites/favorite_downloads。WG04 fetch_failures字段/写入已核（含附件解析attachment_*码；无announce_no不可硬归因）。OBS08登录仅返回must_change_password，中间件未拦截、/api/auth/me不回flag、Web登录直接进主页。详见审计页 `docs/audits/2026-12-20-wg-batch1-proposal.md`。
@@ -1265,3 +1265,7 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 - **WG-03新exe重验纠正**：在标准明细表选中GB/T 279-2020后按钮启用→点击→列表★1/明细★；重启exe后 `win_announcement_favorites` 仍 `('GB/T 279-2020',711)`。前次未持久是验收点击落在按钮上边界之外，非产品缺陷；证据 `15-favorite-persisted.png`/acceptance.json。
 - **main1a0c7d15 push CI复验**：attempt1 test-gui-unit(1) 超时（test_auto_pipeline_emits_events60s+两worker_lifecycle连坐）；按指令 rerun-failed-jobs，attempt2 completed success/run success，按flake记，不改代码；代码发布SHA8564f649与PR264 CI均green。
 
+### 2026-12-20 schedule复验销项
+
+- 首次手动dispatch run50609570129 (head14b8537b) 因repo-compliance依赖push/PR范围字段在dispatch无before/base触发G-029假红；已PR #266仅让该范围型合规job同时跳过schedule/workflow_dispatch（push/PR覆盖不变），main `36feed81628502bf911ac4d2659e50116b866df0` push CI success。
+- 修复后重新手动workflow_dispatch main：**run50613883629 event=workflow_dispatch status=completed conclusion=success attempt=1**；test-backend、test-frontend、test-gui-unit(0/1/2)、test-gui-coverage、test-e2e、e2e-coverage、frontend-e2e、security-scan、lint-fast、deep-gate-check均success；repo-compliance/version/exe/docker按规则skipped；0 failure。与schedule相同的full测试层已验证，销项不等待自然cron；不把dispatch当发布，v0.279.0 Release仍为既有main8564f649资产。

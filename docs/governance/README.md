@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2026-12-20 schedule复验已销项**：修复workflow_dispatch下repo-compliance范围假红（PR #266），修复后手动dispatch main run50613883629 attempt1 completed/success（12 success/3 skipped/0 failure，full测试层）。不再等待自然cron；dispatch非发布，v0.279.0 Release不变。
+
 > **2026-12-20 workflow_dispatch复验CI修正**：repo-compliance范围型合规仅push/PR运行，schedule/workflow_dispatch不跑；手动dispatch full复验走与schedule相同full测试层。
 
 > **2026-12-20 WG批2 v0.279.0 真机验收完成**：代码发布SHA8564f649 push CI 15/15 success、v0.279.0 Release公开；新exe隔离副本逐页验收公告管理/查询历史/通知日志/标准状态四卡/备份创建预检恢复退出重启，证据见docs/audits/evidence/2026-12-20-wg-batch2-exe。WG-03重验：明细表选中标准后收藏→★显示→重启仍在DB；前次未持久为验收点偏按钮边界。main docs合并1a0c7d15 push attempt1 GUI shard flake，rerun attempt2 success（不据单次绿回溯改代码）。
