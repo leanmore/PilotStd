@@ -216,7 +216,11 @@ def test_schedule_skips_event_scoped_jobs(workflow: dict) -> None:
         "repo-compliance",
     )
     for job in skipped:
-        assert workflow["jobs"][job].get("if") == "github.event_name != 'schedule'", (
+        expected = "github.event_name != 'schedule'"
+        if job == "repo-compliance":
+            # 手动dispatch是schedule等价的full测试复验，没有push/PR范围字段，也必须跳过范围型合规作业。
+            expected = "github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'"
+        assert workflow["jobs"][job].get("if") == expected, (
             f"{job} 在 schedule 下必须跳过：其输入来自 push/PR 事件字段"
         )
 
