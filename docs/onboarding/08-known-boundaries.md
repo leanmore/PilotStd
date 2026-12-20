@@ -1923,3 +1923,11 @@ location /pilotstd/ {
   `standards.local_path`（或 `doc_index.path`），写 `ROOT_RELOCATION_ROLLBACK` 审计。
 - 整批按 intent id 倒序；中途失败即停，已回滚条目保持 `rolled_back`，可再次执行。
 - 系统**不做**跨卷回滚/覆盖：source 已存在且内容不同时拒绝并报错。
+
+
+## 法规合规扩展 P1-A 边界（2026-12-21）
+
+- flk 详情接口的 `content.children` 只有章/条标题目录，不含条文正文；新近条例实测 `content=null` 但官方 DOCX 仍可下载。正文只以官方 DOCX/PDF 解析为准，不能用目录节点或 `content=null` 判失败；未经多类样本验证前不宣称解析全覆盖。
+- 法规源不注册为标准查询适配器：不加入 `ALL_ADAPTERS`/能力书/标准路由；标准查询链的站点数、排序、匹配与下载出口均未变。法规采集只写新增 `legal_*` 表。
+- 迁移版本不得写死：本次分支临时为 v95，整合前须按最新 main 的 `CURRENT_SCHEMA_VERSION`/`MIGRATIONS` 重新分配；旧迁移不可改。`legal_sync_run`/`legal_ingest_job` 及断点/增量调度留 P1-B，本批未建。
+- 法规页/条款解析、1 QPS 持续吞吐与退避、其他类别文书及制度扫描件 OCR 复用均为未验证项，不写成已验证。

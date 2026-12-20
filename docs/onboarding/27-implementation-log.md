@@ -3687,3 +3687,15 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
   `/api/stats` 200）；证据 `docs/audits/evidence/2026-12-20-obs08-e2e/`（result.json、4 截图、访问日志），脚本
   `web/scripts/obs08-e2e-real-browser.mjs`。OBS-08 标签更新为 **已验证**；未跑全量后端 pytest、未部署生产；详情见
   `docs/audits/2026-12-20-obs08-forced-password-change.md`。
+
+
+## 2026-12-21 法规合规扩展 P1-A：法规域基础表与 flk 官方正文采集核心（feat(legal)）
+
+- 分支 `feat/legal-compliance-p1`，基线 `origin/main@04105a65`（schema 94）；隔离 worktree；未 push、未写生产。方案 v5.1 与 P1-A 任务包分析见 `docs/plans/2026-12-21-legal-compliance-p1a-task-package.md`。
+- 迁移：新增 `pilotstd/core/db/_migrate_legal_domain.py`（文件名不带版本；当前分支临时分配 `@migration(95)`，`CURRENT_SCHEMA_VERSION` 94→95，合入前若 main 再推进须 rebase 重新分配，不改旧迁移）；只在法规域新增 `legal_document`/`legal_version`/`legal_clause`/`legal_validity`/`legal_source_snapshot` 五表及索引。`legal_document` 含 `jurisdiction`/`applicability_tags_json`/`content_status`/`raw_file_sha256` 等可追溯字段。
+- 新包 `pilotstd/legal/`（已加入 `scripts/check_arch_layers.py::CORE_PACKAGES`）：`models.py`、`normalization.py`、`docx_clauses.py`、`flk_client.py`、`repository.py`、`collector.py`。不注册 `ALL_ADAPTERS`/标准路由/能力书；标准查询链未动；不复用被 1000 上限限制的 `DailyQuotaTracker`，日配额按 `legal_source_snapshot` 按日统计。
+- flk 采集口径：列表/详情走官方公开接口；详情 `content.children` 仅目录无正文、`content=null` 不判无正文；正文由 `/law-search/download/pc?format=docx&bbbs=...` 取签名链接并下载 official DOCX，python-docx 按“第X条/第X条之一”聚合续段与表格；无条结构的决定类按序号分块/全文保留；下载对象路径须与 `ossFile.ossWordPath` 一致（`ossFile` 无哈希，`raw_file_sha256` 由下载字节本地计算）。
+- 验收（真实 HTTP，1 QPS，临时库）：标题检索《中华人民共和国安全生产法》→ 列表 3 条 → 选中 bbbs `ff8081817a66b816017a7956b7db0ad4` → 详情（content=null）→ 链接 → DOCX → 入库。4 次请求全 200，4.72s；`legal_document` 1 行（content_status=parsed、validity=现行）、`legal_clause` 119 条（第一条至第一百一十九条）、`legal_version` 2 条、快照 4 条（list/detail/download_link/download_file）。证据：`docs/audits/evidence/2026-12-21-legal-p1a/live-smoke-result.json` 与同目录 README。
+- 迁移验收（副本库）：基线 v94 代码在 %TEMP% 建真实副本库 → 用本分支打开自动迁移到 95 → 5 张 legal 表及列存在；迁移前自动备份 `pre_migration_v94_to_v95.bak` → 以备份恢复 rollback.db → schema 回到 94 且无 legal_* 表；旧表 57 张/28 行及 schema 对象在 apply 后与 rollback 后完全未变。证据：`docs/audits/evidence/2026-12-21-legal-p1a/migration-accept-result.json`。
+- 测试与门禁：`tests/unit/legal` 30 passed（实现前 29 failed 的红基线）；`tests/test_migrations_latest_schema.py` + `tests/test_migrations_full.py` 127 passed；`tests/test_gate_ast_refactors.py` + `tests/test_arch_layers_gate.py` 与迁移/法规模块回归合计 182 passed（并把两处硬编码统计断言改为从 real_schema 动态推导）；ruff check/format 通过；G-010/G-012 SQL 与注释密度/G-047（新代码 0 新增）/G-050/G-057/G-064/G-048（core 子模块数 194）/G-031/G-052 等目标门禁通过。`check_all.sh --fast --guards --local` 起始失败为 vue-tsc：共享 node_modules 的 pnpm junction 指向已删 worktree；在本隔离 worktree 内用 `pnpm install --frozen-lockfile --prefer-offline` 重装前端依赖后 `npx vue-tsc -p tsconfig.app.json --noEmit` exit 0，重跑 `scripts/check_all.sh --fast --guards --local` **exit 0（所有检查通过）**；未改任何前端源码/门禁脚本绕过。
+- 边界/未做：P1-B（全量 run/断点续抓/定时增量/CLI 入口）、P1-A 之外的 compliance/llm 表与业务均未做；本次仅 1 篇法律样本的真实 HTTP 验证，1 QPS 长跑、其它法规类别 DOCX 解析覆盖率、部委/规范性文件/强制国标、LLM 指标仍未验证；不把本次说成全部完成。

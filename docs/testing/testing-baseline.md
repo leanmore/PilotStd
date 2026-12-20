@@ -15,6 +15,12 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-21 增量（法规合规 P1-A）**：新增 **4 个测试文件 / 30 例**——
+> `tests/unit/legal/test_normalization.py`、`test_docx_clauses.py`、`test_flk_client.py`、`test_legal_collector_sqlite.py`
+> （状态映射/高亮清洗/版本当前版；真实 DOCX 解析续段/表格/回退；httpx.MockTransport 客户端与瞬态/协议错；
+> 真实 Database 迁移/采集器/快照/307 重试/对象路径不一致/日配额）；另 `tests/test_gate_ast_refactors.py` 两处 schema
+> 计数断言改为由 `real_schema` 动态推导（不再写死旧值）。证据见 `docs/audits/evidence/2026-12-21-legal-p1a/`。
+
 > **2026-12-20 增量（Win 收尾 0.276.0）**：新增/迁移 **29 例**（PyQt 用例折入既有 GUI 文件）——
 > `tests/test_db_migration_lock_advisory.py`（4：同进程线程互斥/权限超时/释放幂等、真跨进程>30s慢迁移与kill接管）、
 > `tests/test_win_announcement_source.py`（6：四组合纯策略、Web批次中止清空、11不读本机、中途断整批降级/失败、00/10/01/从未采集、缓存双堵）、

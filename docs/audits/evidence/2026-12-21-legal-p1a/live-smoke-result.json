@@ -1,0 +1,104 @@
+{
+  "when": "2026-12-21T00:40:01+08:00",
+  "work_dir": "C:\\Temp\\legal-p1a-smoke-if5k4ve3",
+  "db_path": "C:\\Temp\\legal-p1a-smoke-if5k4ve3\\smoke.db",
+  "schema_version": 95,
+  "page_total": 3,
+  "page_rows": 3,
+  "selected_bbbs": "ff8081817a66b816017a7956b7db0ad4",
+  "selected_title": "中华人民共和国安全生产法",
+  "result": {
+    "source_doc_id": "ff8081817a66b816017a7956b7db0ad4",
+    "document_id": 1,
+    "status": "ok",
+    "clause_count": 119,
+    "validity_changed": false,
+    "content_changed": true,
+    "error": ""
+  },
+  "elapsed_seconds": 4.72,
+  "document": {
+    "id": 1,
+    "source_doc_id": "ff8081817a66b816017a7956b7db0ad4",
+    "title": "中华人民共和国安全生产法",
+    "validity_status": "现行",
+    "raw_status_code": "3",
+    "doc_type": "法律",
+    "publish_date": "2021-06-10",
+    "effective_date": "2021-09-01",
+    "content_status": "parsed",
+    "content_hash": "87351e9eee04bf58871f23787c31e3414387bab2da60f1bbcf29a42fdde5de06",
+    "raw_file_sha256": "3c83acf841ebaacae3ea4fdcd798c24a8dfe2454c8f45f4d5ad05662fd557035"
+  },
+  "validity": {
+    "status": "现行",
+    "evidence": "flk sxx=3; source=list",
+    "check_count": 1
+  },
+  "clause_count": 119,
+  "first_clause": {
+    "clause_no": "第一条",
+    "text": "第一条 为了加强安全生产工作，防止和减少生产安全事故，保障人民群众生命和财产安全，促进经济社会持续健康发展，制定本法。"
+  },
+  "last_clause": {
+    "clause_no": "第一百一十九条",
+    "text": "第一百一十九条 本法自2002年11月1日起施行。"
+  },
+  "versions": [
+    {
+      "version_key": "ff8081817a66b816017a7956b7db0ad4",
+      "is_current": 1,
+      "status": "现行"
+    },
+    {
+      "version_key": "2c909fdd678bf17901678bf76e990735",
+      "is_current": 0,
+      "status": ""
+    }
+  ],
+  "snapshots": [
+    {
+      "fetch_mode": "list",
+      "http_status": 200,
+      "hash_len": 64
+    },
+    {
+      "fetch_mode": "detail",
+      "http_status": 200,
+      "hash_len": 64
+    },
+    {
+      "fetch_mode": "download_link:docx",
+      "http_status": 200,
+      "hash_len": 64
+    },
+    {
+      "fetch_mode": "download_file:docx",
+      "http_status": 200,
+      "hash_len": 64
+    }
+  ],
+  "docx_sha256_from_download": "3c83acf841ebaacae3ea4fdcd798c24a8dfe2454c8f45f4d5ad05662fd557035",
+  "checks": {
+    "result_status_ok": true,
+    "clauses_gt_100": true,
+    "first_clause_has_article": true,
+    "last_clause_is_final": true,
+    "validity_active": true,
+    "content_parsed": true,
+    "snapshot_count": 4,
+    "snapshot_modes": [
+      "list",
+      "detail",
+      "download_link:docx",
+      "download_file:docx"
+    ],
+    "snapshot_statuses": [
+      200,
+      200,
+      200,
+      200
+    ],
+    "list_snapshot_present": true
+  }
+}

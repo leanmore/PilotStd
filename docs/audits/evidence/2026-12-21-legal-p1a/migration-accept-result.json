@@ -1,0 +1,94 @@
+{
+  "work_dir": "C:\\Temp\\legal-p1a-migration-hao5jz6u",
+  "baseline_code": "C:\\Temp\\pilotstd-ref-04105a65",
+  "baseline_schema": 94,
+  "applied_schema_version": 95,
+  "current_schema_constant": 95,
+  "applied_ok": true,
+  "legal_tables": [
+    "legal_clause",
+    "legal_document",
+    "legal_source_snapshot",
+    "legal_validity",
+    "legal_version"
+  ],
+  "legal_table_columns": {
+    "legal_clause": [
+      "id",
+      "legal_document_id",
+      "clause_no",
+      "parent_id",
+      "text",
+      "text_hash",
+      "source_url",
+      "ordinal"
+    ],
+    "legal_document": [
+      "id",
+      "source_site",
+      "source_doc_id",
+      "title",
+      "doc_no",
+      "doc_type",
+      "issuing_authority",
+      "publish_date",
+      "effective_date",
+      "validity_status",
+      "raw_status_code",
+      "source_url",
+      "flfg_code_id",
+      "jurisdiction",
+      "applicability_tags_json",
+      "content_hash",
+      "raw_file_sha256",
+      "content_status",
+      "evidence_level",
+      "meta_json",
+      "ingested_at",
+      "updated_at"
+    ],
+    "legal_source_snapshot": [
+      "id",
+      "source_site",
+      "request_url",
+      "method",
+      "request_params_json",
+      "response_sha256",
+      "http_status",
+      "fetched_at",
+      "fetch_mode"
+    ],
+    "legal_validity": [
+      "legal_document_id",
+      "status",
+      "last_status",
+      "evidence",
+      "evidence_level",
+      "last_checked_at",
+      "next_check_at",
+      "check_count",
+      "manual_confirmed_at"
+    ],
+    "legal_version": [
+      "id",
+      "legal_document_id",
+      "version_key",
+      "title",
+      "publish_date",
+      "status",
+      "is_current",
+      "source_doc_id"
+    ]
+  },
+  "backup_files": [
+    "pre_migration_v94_to_v95.bak"
+  ],
+  "backup_restore_schema": 94,
+  "rollback_ok": true,
+  "old_table_counts_unchanged_after_apply": true,
+  "old_schema_objects_unchanged_after_apply": true,
+  "old_table_counts_equal_after_rollback": true,
+  "old_schema_objects_equal_after_rollback": true,
+  "old_table_count": 57,
+  "old_row_total": 28
+}

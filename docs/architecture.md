@@ -535,3 +535,10 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 ## Schema v94：Win 本机查询历史（WG-06，2026-12-20，进行中）
 
 - `win_query_history(id INTEGER PK AUTOINCREMENT, queried_at, source='manual', site, force_refresh, input_count, result_count, inputs_json, results_json)`；无user_id/不写Web。仅用户主动查询worker完成后写一批，详情可离线回看；应用层`DELETE`裁剪到最近200批，受控回滚`downgrade_v94`仅删本表/索引。迁移前备份与回滚后旧表留存由副本测试覆盖（`tests/test_local_query_history.py`）。
+
+## Schema v95：法规域基础表（法规合规 P1-A，2026-12-21）
+
+- 新增 `legal_document`（`UNIQUE(source_site, source_doc_id)`）、`legal_version`、`legal_clause`、`legal_validity`、`legal_source_snapshot`；仅落法规域，不改 `standards`/`file_index`/`standard_validity` 既有权重与唯一键。
+- 迁移 `pilotstd/core/db/_migrate_legal_domain.py`（幂等 `CREATE TABLE/INDEX IF NOT EXISTS`；版本号按当时 `CURRENT_SCHEMA_VERSION` 分配，本次分支基线为 95）。本批用 `pilotstd/legal/` 纯逻辑包采集；flk 正文来自官方 DOCX 下载解析，不把详情目录节点当正文。
+- 回滚：新增表不参与标准链，回退到迁移前自动备份恢复即可（`Database` 迁移前 `backups/pre_migration_v*_to_v*.bak`）；不存在自动删表迁移。
+- 同步：`docs/architecture/modules/core.md` 子模块数（新增迁移文件 +1）；`docs/onboarding/27-implementation-log.md` 记本批验证与边界。
