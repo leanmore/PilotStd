@@ -216,4 +216,9 @@ graph TD
   `password_change_required` 置 flag 并通过 `bootstrap/registerHttpHandlers.ts` 改道。`LoginView.vue` flagged 登录
   先跳强制页，flag=0 仍进 `/`；`views/ForcePasswordChangeView.vue` 只提供旧/新/确认、按 `passwordPolicy.ts`
   前端预检、三语提示与退出，成功后清 store 回 `/login?password_changed=1` 提示用新密码重新登录（无跳过/稍后）。
+- **已合并 + 已验证（2026-12-20）**：PR #261 已合并 main（v0.278.0）。隔离运行时副本 + Playwright Chromium
+  `151.0.7922.34` 真实浏览器 E2E **21/21 断言 PASS**：弱密码登录先进入 `/change-password`（无 AppLayout），
+  其他受保护 `GET /api/stats` 返回 403 `password_change_required`，改密成功 `sessions_revoked=1`、旧会话
+  `/api/auth/me` 401，新密码重登进入 `/` 主界面且 `/api/stats` 恢复 200；证据
+  `docs/audits/evidence/2026-12-20-obs08-e2e/result.json` 与 4 张截图、脱敏访问日志。
 - 详细实施/测试/边界见 `docs/audits/2026-12-20-obs08-forced-password-change.md`。

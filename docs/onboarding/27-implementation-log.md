@@ -3680,5 +3680,10 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
   store 回 `/login`；三语 Web locale 补 `auth.*`。
 - 证据：新增后端 `tests/test_obs08_forced_password_change.py` 11 passed（先红后绿）；鉴权回归 68 passed；
   i18n/API 回归 87 passed（4 subtests）；前端全量 Vitest 174 files / 1518 tests passed（exit 0）；vue-tsc（`--noEmit`、
-  `-b`）、vite build、changed-files ESLint（0 errors）、ruff、G-010/G-012/G-047/G-055/G-064 通过。未做真实浏览器 E2E、
-  未跑全量后端 pytest、未部署/未合并；详情见 `docs/audits/2026-12-20-obs08-forced-password-change.md`。
+  `-b`）、vite build、changed-files ESLint（0 errors）、ruff、G-010/G-012/G-047/G-055/G-064 通过。PR #261 已合并
+  main（v0.278.0，merge `5b637eb0`）。**2026-12-20 补真实浏览器 E2E：隔离运行时副本 + Playwright Chromium
+  `151.0.7922.34` 对真实 uvicorn 应用 21/21 断言 PASS**（弱密码登录→`/change-password`、`GET /api/stats` 403
+  `password_change_required`、改密 `sessions_revoked=1`→旧会话 `/api/auth/me` 401→新密码重登 `/` 主界面且
+  `/api/stats` 200）；证据 `docs/audits/evidence/2026-12-20-obs08-e2e/`（result.json、4 截图、访问日志），脚本
+  `web/scripts/obs08-e2e-real-browser.mjs`。OBS-08 标签更新为 **已验证**；未跑全量后端 pytest、未部署生产；详情见
+  `docs/audits/2026-12-20-obs08-forced-password-change.md`。

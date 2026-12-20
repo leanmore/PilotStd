@@ -76,6 +76,7 @@
 | 构建 | `node node_modules/vite/bin/vite.js build` | **built**，exit 0 |
 | Ruff（改动 Python + 新测试） | `ruff check docker/auth.py docker/auth_middleware.py tests/test_obs08_forced_password_change.py` | All checks passed |
 | 门禁 | `check_g_010_code_size.py`、`check_g_012_comment_density.py`、`check_g_012_sql_schema.py`、`check_i18n_hardcoded_python.py`、`check_design_tokens.py`、`check_g_064_intent_comments.py` | 均 exit 0（G-064 `violations=0`；G-055 A=0；G-012 SQL 102 条 0 不一致） |
+| 真实浏览器 E2E（隔离副本） | `node web/scripts/obs08-e2e-real-browser.mjs`（Playwright Chromium 151.0.7922.34，`127.0.0.1:18908`） | **21/21 断言 PASS，exit 0**；证据见下 §4 与 `docs/audits/evidence/2026-12-20-obs08-e2e/` |
 
 新增前端测试文件/断言（`web/src/...`）：
 `stores/app-auth.test.ts`（flag 复位、/auth/me 恢复、默认/普通 false）、
@@ -102,8 +103,41 @@ flag=1 可 logout 且旧会话失效；成功改密后 flag=0、`sessions_revoke
 - 已做差异自审：后端仅 `docker/auth.py`、`docker/auth_middleware.py`、三语后端 i18n；未触碰
   `docker/users.py`、未改 schema/migration/密码策略；前端仅 OBS-08 相关 store/router/App/LoginView/http/
   registerHttpHandlers/新强制页/常量/三语 locale 与测试；未提交 `node_modules`、`dist` 或 pnpm 自动生成的临时文件。
-- 验证边界（如实）：**未做真实浏览器/真机 E2E 截图**；本次以 FastAPI `TestClient` 走完整中间件+真实
-  users/auth 路由（含 bcrypt 校验与会话撤销）及 Vue Router/Pinia/组件挂载的 Vitest 覆盖“真实入口”的
-  HTTP 与渲染路径。**未跑全量后端 pytest**（仅跑了上列 166 个相关用例）；**未部署、未合并 PR**。
-- 后续动作：按仓库钩子提交并推送 `feat/obs08-forced-password-change-20261220`，由 PR CI 复核；合并/发布
-  需另按治理流程与用户授权，不把本页当“已合并/已发布”证据。
+- 验证边界（如实）：原仅以 FastAPI `TestClient` 与 Vue Router/Pinia/组件挂载的 Vitest 覆盖 HTTP 与渲染路径；
+  **2026-12-20 已补真实浏览器 E2E（见 §4，通过）**。**未跑全量后端 pytest**（仅跑了上列 166 个相关用例）；
+  **未部署生产**；PR #261 已合并到 main，发布/部署另按治理流程与用户授权。
+- 后续动作：合并后状态标签为 **已验证**（实现已合并 v0.278.0 + 真实浏览器 E2E 通过）；发布/部署不属于本证据页范围。
+
+## 4. 真实浏览器端到端验证（2026-12-20，通过）
+
+- **合并状态**：PR #261 已合并，`origin/main` merge commit `5b637eb0a1656cc6bd05ee48cc410ecf687fc1a0`，版本 **v0.278.0**；
+  本证据分支 `docs/obs08-e2e-evidence-20261220` 从该 main 建独立 worktree `C:\Temp\wt-obs08-e2e-20261220`。
+- **隔离运行环境**：`C:\Temp\obs08-e2e-runtime-20261220`（`git archive` of main + 构建后的 `web/dist`），
+  仅以运行时副本的 `data/`、`library/`、`logs/` 为数据目录；使用 `uvicorn docker.app:app --host 127.0.0.1 --port 18908`
+  启动真实 FastAPI 应用（health `schema_version=93`；VERSION/pilotstd `0.278.0`）。临时设置 `SUPERUSER`、
+  随机 `SUPERUSER_PASSWORD`/`JWT_SECRET`（不写入证据/不打印）、`STANDARD_ROOT` 指向副本 `library/`、
+  `PILOTSTD_SECURITY_NOTIFY_ENABLED=false`。仅在副本库种入测试账号（`must_change_password=1`），**未触碰生产 DB**。
+- **浏览器/脚本**：Playwright `@playwright/test` 启动 Chromium `151.0.7922.34` headless（1366×900，zh-CN），
+  脚本 `web/scripts/obs08-e2e-real-browser.mjs`；测试账号密码仅通过 `OBS08_OLD_PASSWORD` / `OBS08_NEW_PASSWORD`
+  环境变量传入，脚本与证据 JSON 不记录 cookie/token/密码。
+- **实测链路（21/21 断言通过，exit 0）**：
+  1. 弱密码账号登录（`POST /api/login`）→ HTTP 200、`ok=true`、`must_change_password=true`；浏览器路由落到
+     `/change-password`（不是 `/`）；此时 DOM 中 `.layout` 数量为 0（未渲染正常 AppLayout）；页面仅有
+     “修改密码”“退出登录”两个动作，无跳过/稍后入口。
+  2. 强制页期间 `GET /api/auth/me` → 200、`must_change_password=true`（放行且读 DB）；其他受保护 API
+     `GET /api/stats` → **403**，响应体 `{"code":"password_change_required","message_key":"auth.password_change_required","detail":"为保障账号安全，请先修改密码"}`。
+  3. 在强制页填写旧/新/确认并通过表单提交 `PUT /api/users/password` → HTTP 200、`ok=true`、`sessions_revoked=1`；
+     页面回到 `/login?password_changed=1`，`role=status` 成功提示为 “密码已修改，请使用新密码重新登录。”；
+     原会话再请求 `GET /api/auth/me` → **401**（会话已撤销）。
+  4. 使用新密码重新登录 → HTTP 200、`must_change_password=false`；路由进入 `/`，`.layout .topbar` 正常渲染；
+     `GET /api/auth/me` → 200 且 `must_change_password=false`；`GET /api/stats` → **200**（受保护 API 恢复可访问）。
+- **截图/JSON/日志证据**（均在 `docs/audits/evidence/2026-12-20-obs08-e2e/`）：
+  - `result.json`：21 条断言全部 `ok:true`、各 HTTP 响应状态/脱敏响应体、浏览器版本与时间戳。
+  - `01-login-weak-password-filled.png`（登录页，密码掩码）、`02-forced-password-change-page.png`（强制改密页，
+    无导航/仅两动作）、`03-login-relogin-notice.png`（改密成功后重登提示）、`04-main-ui-after-relogin.png`
+    （新密码重登后的主界面，系统状态显示 v0.278.0）。
+  - `server-access-evidence.md`：运行时 uvicorn 访问日志摘录（仅路径/状态码，已扫描无 cookie/token/密码）。
+  - 说明：`result.json.consoleErrors` 仅记录刻意探测 401/403 时的浏览器网络状态日志，不是应用异常。
+- **复现方式**：在隔离副本准备好 flagged 测试账号并启动服务后，设置 `OBS08_BASE_URL`、`OBS08_EVIDENCE_DIR`、
+  `OBS08_USERNAME`、`OBS08_OLD_PASSWORD`、`OBS08_NEW_PASSWORD` 环境变量，运行
+  `node scripts/obs08-e2e-real-browser.mjs`（工作目录 `web/`）。脚本不硬编码密码、不打印 cookie/token。
