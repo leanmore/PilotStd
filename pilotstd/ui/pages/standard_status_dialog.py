@@ -115,8 +115,8 @@ class StandardStatusDialog(BaseDialog):
                 row.get("status", ""),
                 str(row.get("last_checked_at") or "-"),
             ]
-            for c, value in enumerate(vals):
-                item = QTableWidgetItem(str(value))
+            for c, cell_value in enumerate(vals):
+                item = QTableWidgetItem(str(cell_value))
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.table.setItem(r, c, item)
         total = int(data.get("total", 0) or 0)
