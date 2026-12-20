@@ -136,7 +136,7 @@ flag=1 可 logout 且旧会话失效；成功改密后 flag=0、`sessions_revoke
   - `01-login-weak-password-filled.png`（登录页，密码掩码）、`02-forced-password-change-page.png`（强制改密页，
     无导航/仅两动作）、`03-login-relogin-notice.png`（改密成功后重登提示）、`04-main-ui-after-relogin.png`
     （新密码重登后的主界面，系统状态显示 v0.278.0）。
-  - `server-access-evidence.txt`：运行时 uvicorn 访问日志摘录（仅路径/状态码，已扫描无 cookie/token/密码）。
+  - `server-access-evidence.md`：运行时 uvicorn 访问日志摘录（仅路径/状态码，已扫描无 cookie/token/密码）。
   - 说明：`result.json.consoleErrors` 仅记录刻意探测 401/403 时的浏览器网络状态日志，不是应用异常。
 - **复现方式**：在隔离副本准备好 flagged 测试账号并启动服务后，设置 `OBS08_BASE_URL`、`OBS08_EVIDENCE_DIR`、
   `OBS08_USERNAME`、`OBS08_OLD_PASSWORD`、`OBS08_NEW_PASSWORD` 环境变量，运行

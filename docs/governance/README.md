@@ -667,5 +667,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > 新密码重登 200 flag=false 进入 `/` 主界面（`.layout .topbar` 渲染），`/api/stats` 恢复 200。
 > 证据：`docs/audits/evidence/2026-12-20-obs08-e2e/result.json`、4 张截图 `01-login-weak-password-filled.png` /
 > `02-forced-password-change-page.png` / `03-login-relogin-notice.png` / `04-main-ui-after-relogin.png` 与脱敏
-> `server-access-evidence.txt`；脚本 `web/scripts/obs08-e2e-real-browser.mjs`（密码仅经环境变量传入）。OBS-08 标签由
+> `server-access-evidence.md`；脚本 `web/scripts/obs08-e2e-real-browser.mjs`（密码仅经环境变量传入）。OBS-08 标签由
 > “实现已合并，端到端待验证”更新为 **已验证**；未部署生产、未跑全量后端 pytest。

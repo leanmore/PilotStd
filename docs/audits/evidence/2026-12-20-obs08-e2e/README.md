@@ -27,7 +27,7 @@
 - `02-forced-password-change-page.png`：强制改密页（三输入、两动作，无 AppLayout）。
 - `03-login-relogin-notice.png`：改密成功后登录页的重登提示。
 - `04-main-ui-after-relogin.png`：新密码重登后的主界面（系统状态显示 v0.278.0）。
-- `server-access-evidence.txt`：运行时 uvicorn 访问日志摘录（仅路径/状态码；已扫描无 cookie/token/密码）。
+- `server-access-evidence.md`：运行时 uvicorn 访问日志摘录（仅路径/状态码；已扫描无 cookie/token/密码）。
 
 > `consoleErrors` 中的 401/403 条目来自刻意探测的未登录/被拦截请求，属于预期网络状态日志，不是应用异常。
 > 本证据仅证明本地隔离副本的真实浏览器链路；不等于生产部署验证。未跑全量后端 pytest，未部署生产。
