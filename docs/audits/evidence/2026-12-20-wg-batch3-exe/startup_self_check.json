@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "checked_at": "2026-12-20T21:25:32+08:00",
+  "library_root": "C:\\Users\\王杨\\标准",
+  "skipped": false,
+  "skip_reason": "",
+  "ok": true,
+  "checks": [
+    {
+      "name": "library:path",
+      "result": "ok",
+      "detail": "C:\\Users\\王杨\\标准",
+      "skip_reason": ""
+    },
+    {
+      "name": "library:exists",
+      "result": "ok",
+      "detail": "C:\\Users\\王杨\\标准",
+      "skip_reason": ""
+    },
+    {
+      "name": "library:readable",
+      "result": "ok",
+      "detail": "可列举",
+      "skip_reason": ""
+    },
+    {
+      "name": "library:writable",
+      "result": "ok",
+      "detail": "可写",
+      "skip_reason": ""
+    }
+  ],
+  "report_path": "C:\\Temp\\wg280-smoke\\app\\data\\logs\\startup_self_check.json",
+  "report_written": true
+}
