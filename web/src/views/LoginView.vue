@@ -1,13 +1,14 @@
 <script setup lang="ts">
 defineOptions({ name: 'LoginView' })
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { login, getLoginBackground } from '@/api'
 import { notifyAuthChanged, withAppBase } from '@/api/http'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
+import { FORCE_PASSWORD_CHANGE_PATH } from '@/constants/auth'
 
 const { t } = useI18n()
 
@@ -16,7 +17,10 @@ const password = ref('')
 const error = ref('')
 const bgUrl = ref('')
 const router = useRouter()
+const route = useRoute()
 const store = useAppStore()
+// 改密成功后由强制改密页跳回 /login?password_changed=1；该参数只控制成功提示，不影响认证。
+const passwordChanged = computed(() => route.query.password_changed === '1')
 
 // 背景图两阶段加载（解耦 + 提前）：
 // 阶段1 拉取背景图 URL —— 走公开接口 /api/login-background（白名单放行，无 token 可用），
@@ -45,10 +49,13 @@ async function submit() {
     const r = await login(username.value, password.value)
     // 登录成功后让“登录前发出”的在途请求失效，避免它们 401 时把页面踢回 /login
     notifyAuthChanged()
+    const mustChange = Boolean(r.must_change_password)
+    // 先写 flag 再置 loggedIn：避免 watcher 对 flagged 会话去拉会被后端 403 的偏好接口。
+    store.mustChangePassword = mustChange
     store.loggedIn = true
     store.username = username.value
     store.role = r.role || 'user'
-    router.push('/')
+    router.push(mustChange ? FORCE_PASSWORD_CHANGE_PATH : '/')
   } catch { error.value = t('login.err_invalid') }
 }
 </script>
@@ -57,6 +64,7 @@ async function submit() {
   <div class="login-page" :style="bgUrl ? { backgroundImage: `url(${bgUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' } : {}">
     <div class="login-card">
       <div class="login-brand"><span class="brand-icon">&#9678;</span><h1>PilotStd</h1></div>
+      <p v-if="passwordChanged" class="success" role="status">{{ t('auth.force_password.success_relogin') }}</p>
       <p class="hint">{{ t('login.hint') }}</p>
       <!-- name 属性必须保留：e2e（announce-pagination.mjs / audit-ui-behavior.spec.ts）依赖 input[name=username] -->
       <AppInput v-model="username" name="username" size="l" :placeholder="t('login.username')" class="login-input" @keyup.enter="submit" />
@@ -86,4 +94,5 @@ async function submit() {
 /* 布局只留尺寸/间距；输入框的四态与内边距由 <AppInput size="l"> 承担（ui-system.md §11.4） */
 .login-input { width: 100%; margin-top: var(--space-12); box-sizing: border-box; }
 .error { color: var(--danger); font-size: var(--font-size-13); margin-top: var(--space-8); }
+.success { color: var(--success-text); font-size: var(--font-size-13); margin-bottom: var(--space-8); }
 </style>

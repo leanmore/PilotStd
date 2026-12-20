@@ -792,6 +792,7 @@
   "auth.api.forbidden": "權限不足",
   "auth.api.session_expired": "工作階段已過期，請重新登入",
   "auth.api.rate_limited": "請求過於頻繁，請稍後重試",
+  "auth.password_change_required": "為保障帳號安全，請先修改密碼",
   "auth.log.session_cleanup": "工作階段清理: 移除 {count} 筆過期",
   "auth.log.secret_ephemeral": "JWT_SECRET 未設定：使用行程內隨機金鑰（工作階段不跨重啟，符合設計）",
   "notification.aggregator.paused_title": "通知已暫停",

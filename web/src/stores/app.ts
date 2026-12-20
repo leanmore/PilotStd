@@ -19,12 +19,15 @@ export const useAppStore = defineStore('app', () => {
   const username = ref('')
   const role = ref('user')
   const dashboardLocked = ref(true)
+  const mustChangePassword = ref(false)
   const _initialized = ref(false)
 
   /** 从后端拉取偏好并覆盖本地（登录后调用） */
   async function loadPreferences() {
     if (!loggedIn.value) return
     if (_initialized.value) return
+    // DB 标记为 1 时后端只允许改密/登出/me；跳过偏好接口，避免必被 403 的请求与拦截器重入。
+    if (mustChangePassword.value) return
 
     try {
       await loadFromBackend()
@@ -50,6 +53,8 @@ export const useAppStore = defineStore('app', () => {
       if (data.username) {
         username.value = data.username
       }
+      // 后端每次请求按 DB 重查，这里以 /auth/me 的数据库值为准刷新客户端双保险状态。
+      mustChangePassword.value = Boolean(data.must_change_password)
     } catch { /* 未登录或 token 过期，保持默认值 */ }
     _initialized.value = true
   }
@@ -64,6 +69,7 @@ export const useAppStore = defineStore('app', () => {
     username.value = ''
     role.value = 'user'
     dashboardLocked.value = true
+    mustChangePassword.value = false
     _initialized.value = false
   }
 
@@ -105,5 +111,5 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
-  return { theme, locale, loggedIn, userId, username, role, dashboardLocked, loadPreferences, clearUser, toggleDashboardLock, disposeSystemThemeListener }
+  return { theme, locale, loggedIn, userId, username, role, dashboardLocked, mustChangePassword, loadPreferences, clearUser, toggleDashboardLock, disposeSystemThemeListener }
 })

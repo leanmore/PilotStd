@@ -10,12 +10,27 @@ import zhCN from '@/locales/zh-CN.json'
 import zhTW from '@/locales/zh-TW.json'
 import en from '@/locales/en.json'
 
+const httpMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), notifyAuthChanged: vi.fn() }))
+
 vi.mock('@/api', () => ({
   login: vi.fn(),
   getLoginBackground: vi.fn(),
 }))
+vi.mock('@/api/http', () => ({
+  default: { get: httpMock.get, post: httpMock.post },
+  notifyAuthChanged: httpMock.notifyAuthChanged,
+  withAppBase: (url: string) => url,
+}))
+vi.mock('@/composables/useUserPreferences', () => ({
+  useUserPreferences: () => ({
+    theme: { value: 'light' },
+    locale: { value: 'zh-CN' },
+    loadFromBackend: vi.fn().mockResolvedValue(undefined),
+  }),
+}))
 
-import { getLoginBackground } from '@/api'
+import { getLoginBackground, login } from '@/api'
+import { useAppStore } from '@/stores/app'
 
 // 可控的 Image 桩：jsdom 不执行真实图片加载，通过捕获实例手动触发 onload/onerror
 let lastImage: { onload: (() => void) | null; onerror: (() => void) | null; src: string } | null = null
@@ -36,15 +51,25 @@ function makeI18n(locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN') {
   return createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en } })
 }
 
-function mountLogin(locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN') {
-  setActivePinia(createPinia())
+function mountLoginState(locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN') {
+  const pinia = createPinia()
+  setActivePinia(pinia)
   const router = createRouter({
     history: createWebHistory(),
-    routes: [{ path: '/login', component: LoginView }, { path: '/', component: { template: '<div>Home</div>' } }],
+    routes: [
+      { path: '/login', component: LoginView },
+      { path: '/', component: { template: '<div>Home</div>' } },
+      { path: '/change-password', component: { template: '<div>Force</div>' } },
+    ],
   })
-  return mount(LoginView, {
-    global: { plugins: [createPinia(), router, PrimeVue, makeI18n(locale)] },
+  const wrapper = mount(LoginView, {
+    global: { plugins: [pinia, router, PrimeVue, makeI18n(locale)] },
   })
+  return { wrapper, router, store: useAppStore() }
+}
+
+function mountLogin(locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN') {
+  return mountLoginState(locale).wrapper
 }
 
 function bgStyle(wrapper: ReturnType<typeof mountLogin>) {
@@ -55,6 +80,10 @@ beforeEach(() => {
   lastImage = null
   vi.mocked(getLoginBackground).mockReset()
   vi.mocked(getLoginBackground).mockResolvedValue({ url: '' })
+  vi.mocked(login).mockReset()
+  httpMock.get.mockReset()
+  httpMock.get.mockResolvedValue({ data: { id: 2, username: 'user', role: 'user', must_change_password: false } })
+  httpMock.notifyAuthChanged.mockClear()
 })
 
 afterEach(() => {
@@ -152,5 +181,57 @@ describe('LoginView 背景图两阶段加载', () => {
     expect(getLoginBackground).toHaveBeenCalledTimes(1)
     expect(lastImage).toBeNull()
     expect(bgStyle(wrapper)).toBe('')
+  })
+})
+
+describe('LoginView OBS-08 强制改密路由', () => {
+  async function submitLogin(username: string, password: string) {
+    const state = mountLoginState()
+    const inputs = state.wrapper.findAll('input')
+    await inputs[0].setValue(username)
+    await inputs[1].setValue(password)
+    await state.wrapper.find('button').trigger('click')
+    await flushPromises()
+    return state
+  }
+
+  it('flag=true 登录后先进入强制改密页而不是主界面', async () => {
+    vi.mocked(login).mockResolvedValue({
+      ok: true, username: 'weakuser', role: 'user', must_change_password: true,
+    })
+    const { router, store } = await submitLogin('weakuser', 'OldPass123')
+    expect(store.mustChangePassword).toBe(true)
+    expect(store.loggedIn).toBe(true)
+    expect(router.currentRoute.value.path).toBe('/change-password')
+    expect(httpMock.notifyAuthChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('flag=false 登录后仍进入主界面 /，mustChangePassword=false', async () => {
+    vi.mocked(login).mockResolvedValue({
+      ok: true, username: 'normal', role: 'user', must_change_password: false,
+    })
+    const { router, store } = await submitLogin('normal', 'OldPass123')
+    expect(store.mustChangePassword).toBe(false)
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it('带 password_changed=1 返回登录页时显示“请用新密码重新登录”的成功提示', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = createRouter({
+      history: createWebHistory(),
+      routes: [
+        { path: '/login', component: LoginView },
+        { path: '/', component: { template: '<div>Home</div>' } },
+      ],
+    })
+    await router.push('/login?password_changed=1')
+    await router.isReady()
+    const wrapper = mount(LoginView, {
+      global: { plugins: [pinia, router, PrimeVue, makeI18n('zh-CN')] },
+    })
+    expect(wrapper.text()).toContain('密码已修改')
+    expect(wrapper.text()).toContain('重新登录')
+    expect(wrapper.find('.success').exists()).toBe(true)
   })
 })

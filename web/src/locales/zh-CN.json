@@ -1513,5 +1513,22 @@
     "download_retry_drain": "下载重试",
     "maintenance_op_dry_run": "维护操作干跑",
     "maintenance_op_apply": "维护操作执行"
+  },
+  "auth": {
+    "password_change_required": "为保障账号安全，请先修改密码",
+    "force_password": {
+      "title": "请修改密码",
+      "hint": "当前账号需要先修改登录密码，完成后才能继续使用系统。",
+      "old_password": "旧密码",
+      "new_password": "新密码",
+      "confirm_password": "确认新密码",
+      "policy_hint": "新密码至少 8 位，且同时包含字母和数字。",
+      "submit": "修改密码",
+      "logout": "退出登录",
+      "err_required": "请填写旧密码、新密码和确认新密码",
+      "err_mismatch": "两次输入的新密码不一致",
+      "err_rejected": "旧密码不正确或新密码不符合要求",
+      "success_relogin": "密码已修改，请使用新密码重新登录。"
+    }
   }
 }

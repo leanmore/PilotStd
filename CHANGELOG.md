@@ -1,4 +1,9 @@
 # CHANGELOG
+## v0.278.0 (2026-12-20)
+
+### Fixed
+- OBS-08 强制改密（Web 安全）：auth 中间件每个请求按 DB `users.must_change_password` 拦截 flag=1 cookie 会话（仅放行 `PUT /api/users/password`、`POST /api/logout`、`GET /api/auth/me`，其余受保护 `/api` 返回 403 `password_change_required`），`/api/auth/me`/`AuthMeResponse` 返回该标记；API Key、公开登录白名单与 flag=0 用户不受影响，弱密码策略/旧密码校验/改密后撤销全部会话保持原样，无 schema 变更。Web 增 store flag、路由守卫（仅 `/change-password` 可停留）、AppLayout 条件、403 响应拦截与强制改密页（旧/新/确认，复用 passwordPolicy、三语、可退出、无跳过），成功后清 store 回 `/login?password_changed=1` 提示用新密码重新登录；后端/Web 三语与审计证据同步。
+
 ## v0.277.0 (2026-12-20)
 
 ### Added

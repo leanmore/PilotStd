@@ -885,6 +885,7 @@
   "auth.api.forbidden": "权限不足",
   "auth.api.session_expired": "会话已过期，请重新登录",
   "auth.api.rate_limited": "请求过于频繁，请稍后重试",
+  "auth.password_change_required": "为保障账号安全，请先修改密码",
   "auth.log.session_cleanup": "会话清理: 移除 {count} 条过期",
   "auth.log.secret_ephemeral": "JWT_SECRET 未设置：使用进程内随机密钥（会话不跨重启，符合设计）",
   "notification.aggregator.paused_title": "通知已暂停",

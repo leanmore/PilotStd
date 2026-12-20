@@ -20,6 +20,7 @@ const EXPECTED_PATHS = [
   '/announce/:announceNo',
   '/announce/:source/:announceNo',
   '/backup',
+  '/change-password',
   '/download-queue',
   '/download/import',
   '/favorites',
