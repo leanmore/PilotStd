@@ -842,3 +842,32 @@ def test_wg_notification_log_dialog_shows_desktop_success(window, qtbot, qapp):
     dialog._on_selected()
     assert "本地通知正文" in dialog.detail.toPlainText()
     dialog.reject()
+
+
+# WG-08 受管备份真实Dialog：手动快照落入backups、预检通过、确认后仅回调受管名
+def test_wg_backup_manager_dialog_creates_managed_backup_and_confirms_restore(window, qtbot, qapp, monkeypatch):
+    """真实Dialog用临时库创建手动快照/预检并确认回调；实际停worker恢复由MainWindow集成测试覆盖。"""
+    from PyQt6.QtWidgets import QMessageBox
+
+    from pilotstd.manager import backup_admin as ba
+    from pilotstd.ui.pages.backup_manager_dialog import BackupManagerDialog
+
+    called = []
+    dialog = BackupManagerDialog(window._mgr, window, on_restore=lambda name: called.append(name) or True)
+    qtbot.addWidget(dialog)
+    before = len([x for x in ba.list_managed_backups(str(window._mgr.db._db_path)) if x["restorable"]])
+    dialog.create_backup()
+    qapp.processEvents()
+    rows = [x for x in ba.list_managed_backups(str(window._mgr.db._db_path)) if x["restorable"]]
+    assert len(rows) == before + 1
+    managed_row = next(r for r in range(dialog.table.rowCount()) if dialog.table.item(r, 0).text() == rows[0]["name"])
+    dialog.table.selectRow(managed_row)
+    qapp.processEvents()
+    dialog._on_selected()
+    report = dialog.run_preflight()
+    assert report is not None and report["ok"] is True
+    assert dialog.btn_restore.isEnabled()
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Yes))
+    dialog._restore()
+    assert called == [rows[0]["name"]]
+    dialog.reject()

@@ -170,6 +170,7 @@ def _setup_menu(self) -> None:
     tool_menu.addAction(_("query_history.title"), self._on_query_history)
     tool_menu.addAction(_("standard_status.title"), self._on_standard_status)
     tool_menu.addAction(_("notification_log.title"), self._on_notification_log)
+    tool_menu.addAction(_("backup.title"), self._on_backup_manager)
     # B2：聚合搜索入口（管理器就绪后按 query.aggregate.enabled 启用；见 _apply_aggregate_entry_state）
     self._aggregate_action = tool_menu.addAction(_("menu_aggregate_search"), lambda: self._on_aggregate_search())
     self._aggregate_action.setToolTip(_("toolbar_aggregate_tooltip"))

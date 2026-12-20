@@ -954,3 +954,5 @@ UI 侧不再出现该 URL 字面量。
 - **WG-07 标准状态统计UI（v0.279+进行中）**：新增 `pilotstd/ui/pages/standard_status_dialog.py`（工具菜单入口，三语）；四卡复用`StandardService.get_stats()`的`file_index.status`口径，未知=`未知桶-upcoming`，不是`standard_validity`；关键词/状态筛选分页列表只读，不触发时效检查。
 
 - **WG-05 通知日志UI（v0.279+进行中）**：新增 `pilotstd/ui/pages/notification_log_dialog.py`（工具菜单入口，三语）；只读`notification_mgr.ops.get_logs(user_id=None,include_system=True)`全库日志，渠道/状态筛选，表格时间/渠道/事件/状态/标题/错误/级别，详情显示正文/错误/原因码；不按账号过滤、不读敏感诊断扩展字段。
+
+- **WG-08 备份/恢复UI（v0.279.0）**：`ui/pages/backup_manager_dialog.py`工具菜单三语页：受管快照清单、旧根只读提示、手动创建、预检报告、确认恢复回调。`_window_lifecycle._quit_app`改用`create_exit_backup`写`backups/pilotstd_exit_*`。`_actions_ops._on_backup_manager`恢复回调：预检通过→`_stop_workers()`→`mgr.shutdown()`关库→恢复→无论成功/失败都`app.quit()`要求重启（失败内核回滚并提示）。

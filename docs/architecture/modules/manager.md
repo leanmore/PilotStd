@@ -915,3 +915,7 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
 ### WG-06 本机查询历史（v0.278+，进行中）
 
 - `facade/__init__.py` 新增 `record_local_query_history/list_local_query_history/get_local_query_history` 委托 `pilotstd/query/local_history.py`；仅 `ui/workers/query.py:QueryWorker` 用户主动查询成功后调用，异常只告警不回滚查询结果；列表头分页、详情读输入与结果JSON快照，最多保最近200批。当前已落数据层/记录钩子；Win历史页面待批2余项一并验收。
+
+### WG-08 受管备份/恢复（v0.279.0）
+
+- `pilotstd/manager/backup_admin.py`：`managed_backup_dir=<data>/backups`；手动`pilotstd_manual_*`、退出`pilotstd_exit_*`唯一命名进入同目录；旧根`pilotstd.db.bak`只读列出`restorable=False`且恢复函数拒绝，不删不改名；`restore_managed_backup`仅受管项→`preflight`→一次性token→既有`restore_backup`（安全备份/失败回滚/审计）。本轮不调用`prune_old_backups`，保留策略另批。

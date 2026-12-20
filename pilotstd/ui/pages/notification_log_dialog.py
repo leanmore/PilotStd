@@ -124,10 +124,12 @@ class NotificationLogDialog(BaseDialog):
         """选中日志显示正文/错误/原因码；无选择时清空，不读取诊断敏感扩展字段。"""
         model = self.table.selectionModel()
         rows = model.selectedRows() if model is not None else []
+        # 未选中任何日志时清空详情，避免继续展示上一条正文造成误读。
         if not rows:
             self.detail.clear()
             return
         row = rows[0].row()
+        # 刷新后旧选择行可能越界，越界直接忽略以避免读取不存在的日志记录。
         if not (0 <= row < len(self._rows)):
             return
         item = self._rows[row]

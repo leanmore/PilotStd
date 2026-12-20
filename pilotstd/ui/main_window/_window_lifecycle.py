@@ -60,7 +60,10 @@ class _WindowLifecycleMixin(_MixinBase):
         """备份数据库、关闭管理器、隐藏托盘并退出应用。"""
         if self._mgr_ready:
             try:
-                self._mgr.db.backup()
+                from pilotstd.manager.backup_admin import create_exit_backup
+
+                # WG-08：退出快照也进入受管backups目录；不覆盖旧根.bak，失败仍不阻断退出。
+                create_exit_backup(self._mgr.db)
                 logger.info("数据库已备份")
                 audit_exit_backup(True)
             except Exception:  # 备份失败只记 debug 并记失败审计，不阻止退出；本次没有新备份可恢复
