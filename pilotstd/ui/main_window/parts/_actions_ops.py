@@ -274,6 +274,16 @@ def _on_task_center(self) -> None:
     dlg.exec()
 
 
+def _on_announcement_center(self) -> None:
+    """打开本机公告管理面（WG-01..04）；窗口只读本地库，抓取/解析动作不在此自动触发。"""
+    if not self._mgr_ready:
+        return
+    from ...pages.announcement_center import AnnouncementCenterDialog
+
+    dlg = AnnouncementCenterDialog(self._mgr, self)
+    dlg.exec()
+
+
 # ── 设置 ──
 
 

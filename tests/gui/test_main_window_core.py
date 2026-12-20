@@ -694,3 +694,81 @@ def test_source_labels_and_local_update_in_three_languages():
             _refresh_announcement_source_ui(obj)
             text = obj._announcement_source_label.setText.call_args.args[0]
             assert uncon_text in text
+
+
+# WG-01..04 本机公告管理面回归（放既有GUI文件，保持test-gui-unit分片文件集合不变）
+def test_wg_announcement_center_local_list_favorite_failures_and_worker(window, qtbot, qapp):
+    """真实Dialog：header列表/详情/标准号收藏/失败明细resolved；worker租约互斥且释放。"""
+    from types import SimpleNamespace
+
+    from pilotstd.ui.pages.announcement_center import AnnouncementCenterDialog
+    from pilotstd.ui.runtime.announcement_auto import (
+        announcement_run_active,
+        end_announcement_run,
+        try_begin_announcement_run,
+    )
+    from pilotstd.ui.runtime.announcement_management_worker import AnnouncementTaskWorker
+
+    db = window._mgr.db
+    db.execute(
+        "INSERT INTO announcements(id,source_site,pid,announce_no,title,publish_date,parse_status,"
+        "updated_at,created_at) VALUES(701,'announcement_gb','wg1','WG-1','本机公告测试','2020-01-01',"
+        "'completed','2020-01-02','2020-01-01')"
+    )
+    db.execute(
+        "INSERT INTO announcement_record(id,announcement_id,announce_no,source_site,pid,row_index,"
+        "standard_number,std_name,fetched_at) VALUES(711,701,'WG-1','announcement_gb','wg1',1,"
+        "'GB/T 9999-2020','测试标准','2020-01-02')"
+    )
+    db.execute(
+        "INSERT INTO fetch_failures(id,task_type,source_site,since_date,error_message,reason_code,created_at) "
+        "VALUES(721,'attachment_parse','announcement_gb','','bad attachment','attachment_parse_failed','2020-01-02')"
+    )
+    dialog = AnnouncementCenterDialog(window._mgr, window)
+    qtbot.addWidget(dialog)
+
+    def wait_until(cond):
+        """GUI异步布局/刷新以事件循环等条件，不固定sleep。"""
+        qtbot.waitUntil(cond, timeout=3000)
+
+    wait_until(lambda: dialog.list_table.rowCount() == 1)
+    assert dialog.list_table.item(0, 2).text() == "WG-1"
+    dialog.load_detail("WG-1", "announcement_gb")
+    assert dialog.record_table.rowCount() == 1
+    dialog.record_table.selectRow(0)
+    dialog._on_select_record()
+    dialog._toggle_favorite()
+    favs = window._mgr.list_local_favorites()
+    assert [x["standard_number"] for x in favs] == ["GB/T 9999-2020"]
+    wait_until(lambda: dialog.list_table.item(0, 0).text() == "★1")
+    dialog.favorite_only.setChecked(True)
+    wait_until(lambda: dialog.list_table.rowCount() == 1)
+    dialog.refresh_failures()
+    wait_until(lambda: dialog.failure_table.rowCount() >= 1)
+    failure_row = next(
+        r for r in range(dialog.failure_table.rowCount()) if dialog.failure_table.item(r, 0).text() == "2020-01-02"
+    )
+    dialog.failure_table.selectRow(failure_row)
+    dialog._on_failure_selected()
+    assert dialog.btn_resolve.isEnabled()
+    dialog._resolve_selected()
+    row = db.fetchone("SELECT resolved,error_message FROM fetch_failures WHERE id=721")
+    assert row["resolved"] == 1 and row["error_message"] == "bad attachment"
+    assert announcement_run_active() is False
+    fake_mgr = SimpleNamespace(run_local_reparse=lambda no, src: {"status": "reparsed", "announce_no": no})
+    worker = AnnouncementTaskWorker(fake_mgr, "reparse", "WG-1", "announcement_gb")
+    with qtbot.waitSignal(worker.done_signal, timeout=3000) as sig:
+        worker.start()
+    worker.wait(3000)
+    assert sig.args == [{"status": "reparsed", "announce_no": "WG-1"}]
+    assert announcement_run_active() is False
+    assert try_begin_announcement_run() is True
+    busy = AnnouncementTaskWorker(fake_mgr, "reparse", "WG-1", "announcement_gb")
+    try:
+        with qtbot.waitSignal(busy.busy_occurred, timeout=3000):
+            busy.start()
+        busy.wait(3000)
+    finally:
+        end_announcement_run()
+    assert announcement_run_active() is False
+    dialog.reject()

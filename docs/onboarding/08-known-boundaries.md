@@ -1808,8 +1808,7 @@ location /pilotstd/ {
 
 - **公告失败只认 `fetch_failures`**：手动/定时/Win 流式三条路径都在失败出口写同一张表，
   `reason_code` 为 `network|auth|timeout|data_missing|permission|unknown`；系统**不再写**
-  `data/announce_failures.json`（该文件无读侧，已删除写入）。Win 弹窗只给失败条数与原因标签，
-  逐条明细以 Web 公告页/DB 为准——**系统不做 Win 端失败明细列表**。
+  `data/announce_failures.json`（该文件无读侧，已删除写入）。~~Win 弹窗只给失败条数与原因标签，逐条明细以 Web 公告页/DB 为准——系统不做 Win 端失败明细列表。~~ **2026-12-20 WG-04 改判（v0.277.0）**：Win 公告管理面提供本机 `fetch_failures` 分页/筛选失败明细（含抓取与附件解析原因码），可人工标记已解决（仅 resolved=1，非重试、不删行）；无公告号字段故只按全局/来源/任务类型展示，不做公告级归因。
 - **抓取超时只收敛、不强杀**：`fetch_task` 运行中超过 `announcement.fetch_timeout_minutes`
   （默认 60）由读侧置 `failed + reason_code=timeout`；Win 抓取线程守卫超时后只停止等待，
   后台 daemon 线程会在网络返回后自行退出——**系统不强制终止阻塞中的网络调用**。

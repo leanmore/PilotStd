@@ -4,6 +4,12 @@
 ### Fixed
 - OBS-08 强制改密（Web 安全）：auth 中间件每个请求按 DB `users.must_change_password` 拦截 flag=1 cookie 会话（仅放行 `PUT /api/users/password`、`POST /api/logout`、`GET /api/auth/me`，其余受保护 `/api` 返回 403 `password_change_required`），`/api/auth/me`/`AuthMeResponse` 返回该标记；API Key、公开登录白名单与 flag=0 用户不受影响，弱密码策略/旧密码校验/改密后撤销全部会话保持原样，无 schema 变更。Web 增 store flag、路由守卫（仅 `/change-password` 可停留）、AppLayout 条件、403 响应拦截与强制改密页（旧/新/确认，复用 passwordPolicy、三语、可退出、无跳过），成功后清 store 回 `/login?password_changed=1` 提示用新密码重新登录；后端/Web 三语与审计证据同步。
 
+## v0.277.0 (2026-12-20)
+
+### Added
+- WG-01..04 Win 本机公告管理面：本地公告头分页/筛选与详情（解析状态/标准明细）；来源重解析后台单飞 worker（复用已有 AnnounceCrawler，不扩附件触发解析）；`win_announcement_favorites` 以标准号为主键的本地收藏（schema v93，无 user_id/不写 Web 表/不跨端同步）；抓取/附件解析失败明细与人工标记已解决（不重试、不删行）。
+- OBS-08 Web 弱密码强制改密：登录/me 返回 must_change_password，后端 session 中间件默认拒绝除改密/登出/me 外的受保护 API（403 password_change_required，API key 不受影响），前端路由守卫与强制改密页双保险，成功后撤会话重新登录。
+
 ## v0.276.0 (2026-12-20)
 
 ### Fixed

@@ -1230,3 +1230,30 @@ V4-01~V4-12、V4-14、V4-15 为新缺口；V3-T1301/T1601 仍按原映射并入 
 - **后端权威拦截**：`docker/auth_middleware.py` 在 cookie 会话认证后每个请求实时查 `users.must_change_password`；flag=1 仅放行 `PUT /api/users/password`、`POST /api/logout`、`GET /api/auth/me`，其余受保护 `/api`（读/写）返回 403 `{code:"password_change_required", message_key:"auth.password_change_required", detail:t(...)}`；API Key 分支不受影响、flag=0 普通用户/管理员与公开登录白名单零变化；审计尽力写 `ACCESS_DENIED`（reason=`password_change_required`）不改变拒绝。`docker/auth.py` 的 `AuthMeResponse` 补 `must_change_password`，`/api/auth/me` 从 DB 返回真实标记；三语 `pilotstd/i18n/{zh_CN,zh_TW,en}.json` 补 `auth.password_change_required`。未改 `docker/users.py`（弱密码策略、旧密码校验、改密清 flag+撤销全部会话原样保留），无 schema 变更。
 - **前端双保险**：`web/src/stores/app.ts` 增 `mustChangePassword`（登录响应与 `/auth/me` 写入、`clearUser` 重置、flag=1 跳过偏好接口）；`router.ts` 新增强制路由 `/change-password` 并守卫 flagged 用户直达 `/` 或任意受保护深链改道该页（普通用户 `/settings` 等不受影响）；`App.vue` flagged 不渲染 `AppLayout`；`api/http.ts` 识别 403 `password_change_required` 置 flag 并改道（`bootstrap/registerHttpHandlers.ts` 处理器，已在强制页不重复 push）；`LoginView.vue` flagged 先跳强制页而非 `/`，带 `password_changed=1` 显示重登提示；新增 `views/ForcePasswordChangeView.vue`（旧/新/确认、复用 `passwordPolicy`、三语、仅提交/退出、无跳过/稍后/进入主界面），成功后清 store 回 `/login` 并要求用新密码重新登录；三语 Web locale 增 `auth.password_change_required` 与 `auth.force_password.*`。
 - **测试证据**：后端新增 `tests/test_obs08_forced_password_change.py` **11 passed**（先红后绿）；既有鉴权回归 **68 passed**；i18n+相关 API 回归 **87 passed（4 subtests）**；前端全量 Vitest **174 files / 1518 tests passed，exit 0**；`vue-tsc --noEmit`、`vue-tsc -b`、`vite build`、changed-files ESLint（0 errors）、Ruff、G-010/G-012/G-047/G-055/G-064 均通过。证据/边界详见 `docs/audits/2026-12-20-obs08-forced-password-change.md`（未做真实浏览器/真机 E2E、未跑全量后端 pytest、未部署/未合并）。
+
+## Win 端功能缺口 WG-01..11 立项（2026-12-20，基线 main 73057766 / v0.276.0）
+
+> **口径更新**：清单从“候选”转“已立项”，尚未写码；每批先只读分析+方案交用户审，通过后才实施。历史审计页里“GUI-04 能力边界冻结/不重开”的旧口径归档不回改；自本行起 **GUI-04 并入 WG-03**，不再写“能力边界/不修”。
+
+| 编号 | P | 功能 | 状态 | 批次/依赖 |
+|---|---|---|---|---|
+| WG-01 | P0 | 公告列表（本地） | **已实施 v0.277.0**（待CI/真机验收） | 批1，WG-11随后并进 |
+| WG-02 | P0 | 公告详情（解析状态/重解析） | **已实施 v0.277.0**（待CI/真机验收） | 批1，WG-03依赖其详情定位 |
+| WG-03 | P0 | 收藏（本地） | **已实施 v0.277.0**（待CI/真机验收；GUI-04并入，不再记能力边界） | 批1，依赖WG-01/02 |
+| WG-04 | P0 | 公告抓取/解析失败明细 | **已实施 v0.277.0**（待CI/真机验收） | 批1，同时废止旧“以Web公告页/DB为准、不做Win失败明细”边界（实施时改文档） |
+| WG-05 | P1 | 通知日志 | **已立项**（待批2方案） | 批2 |
+| WG-06 | P1 | 查询历史 | **已立项**（待批2方案） | 批2 |
+| WG-07 | P1 | 标准状态统计 | **已立项**（待批2方案） | 批2 |
+| WG-08 | P1 | 本地备份/恢复管理 | **已立项**（待批2方案） | 批2 |
+| WG-09 | P2 | 首页/仪表盘 | **已立项**（待批3方案） | 批3 |
+| WG-10 | P2 | 下载队列独立页 | **已立项**（待批3方案） | 批3 |
+| WG-11 | P2 | 公告统计/对账 | **已立项**（待批3方案） | 批3，按用户决定随后并进WG-01公告管理面 |
+| OBS-08 | 安全 | 强制改密缺口（Web） | **已修 v0.278.0**（由并行分支实施并在本批合并前回写） | 与批1并行；后端权威拦截+前端双保险；证据 `docs/audits/2026-12-20-obs08-forced-password-change.md` |
+| schedule复验 | — | full CI schedule 绿后销项 | **待销项**（不立项） | 下一次schedule自然跑或手动workflow_dispatch full绿后关闭 |
+
+- 固定边界：Win单机无账号、本地收藏不分user_id、不做跨端同步（除非另批）；不搬Web服务端运维/管理/调度/监控/质量/系统资源页；不删功能/不降级；**不改schema须先报批**；每条先失败测试→最小改→一次真机验收；文档同步台账+审计页+架构/模块文档。
+- 批1专项待审已核实：WG01读本地 announcements表头+announcement_record；现有 get_announcement_sources 是DISTINCT标准行摘要不是公告头清单。WG02解析状态来自 announcements.parse_status+记录数，reparse_from_source在本地crawler_service但同步网络需worker；附件解析实现在docker层需抽共享内核或另批。WG03建议新本地表以标准号为稳定key、record_id仅快照不强绑，需schema审批；严禁复用/同步Web user_favorites/favorite_downloads。WG04 fetch_failures字段/写入已核（含附件解析attachment_*码；无announce_no不可硬归因）。OBS08登录仅返回must_change_password，中间件未拦截、/api/auth/me不回flag、Web登录直接进主页。详见审计页 `docs/audits/2026-12-20-wg-batch1-proposal.md`。
+
+### 2026-12-20 WG-01..04 实施完成（v0.277.0，待CI/真机验收）
+
+- 用户已审并批准四项决策；在基线73057766之后实现：**WG-01**本地公告头列表/筛选；**WG-02**详情+共享附件解析内核+reparse后台单飞（Docker旧回归53 passed）；**WG-03**`win_announcement_favorites(standard_number PK,last_record_id非FK快照)` schema v93 备份回滚测试；**WG-04**失败明细+仅resolved=1标记（不重试不删行/不加归因字段）；旧边界 `08-known-boundaries.md` 半套B1已加改判注记。新增纯后端/GUI测试7 passed；OBS-08由并行分支实施完成并已回写（v0.278.0，见 `docs/audits/2026-12-20-obs08-forced-password-change.md`）。

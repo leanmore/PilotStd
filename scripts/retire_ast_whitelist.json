@@ -259,6 +259,11 @@
       "file": "pilotstd/ui/workers/update_download.py",
       "function": "run",
       "reason": "更新器临时文件清理"
+    },
+    {
+      "file": "pilotstd/announce/local_management.py",
+      "function": "remove_local_favorite",
+      "reason": "用户主动取消本机公告收藏；只删win_announcement_favorites标准号，不删公告记录/审计保留，非retention"
     }
   ]
 }
