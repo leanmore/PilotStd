@@ -85,6 +85,7 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _on_rule_download,
         _on_rule_query,
         _on_settings,
+        _on_standard_status,
         _on_task_center,
         _prompt_restart,
         _set_toolbar_enabled,

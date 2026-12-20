@@ -950,3 +950,5 @@ UI 侧不再出现该 URL 字面量。
 - **WG-01..04 公告管理面（v0.277.0）**：新增 `pilotstd/ui/pages/announcement_center.py` 工具菜单入口，三语；本机公告列表（关键词/来源/有效解析状态/仅收藏）+详情标准明细/原文摘要+标准号收藏星标+重新解析来源后台动作（附件触发解析仅Docker，Win不做）；失败页签默认未解决、任务类型筛选、人工“标记已解决”（只resolved=1）。`ui/runtime/announcement_management_worker.py` 与抓取共用单飞租约，运行中禁关窗/禁重复；A关仍可看已有本地数据但reparse禁用。
 
 - **WG-06 查询历史UI（v0.278+进行中）**：新增 `pilotstd/ui/pages/query_history_dialog.py`（工具菜单“查询历史（本机）”，三语）；只读本机历史列表（时间/输入/结果数/站点/批次标识）与详情回看；未收录/站点失败快照保留错误原文。查询完成后有结果对象就记录，正常零结果或异常中断不记录。
+
+- **WG-07 标准状态统计UI（v0.279+进行中）**：新增 `pilotstd/ui/pages/standard_status_dialog.py`（工具菜单入口，三语）；四卡复用`StandardService.get_stats()`的`file_index.status`口径，未知=`未知桶-upcoming`，不是`standard_validity`；关键词/状态筛选分页列表只读，不触发时效检查。

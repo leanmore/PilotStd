@@ -124,10 +124,12 @@ class QueryHistoryDialog(BaseDialog):
     def _on_selected(self) -> None:
         """选择历史批后按标识读取详情快照；已不存在时只清空详情不报错。"""
         selected = _selected_rows(self.table)
+        # 没有选中历史行时清空详情，避免继续展示上一批内容造成误读。
         if not selected:
             self.detail.clear()
             return
         row = selected[0]
+        # 列表刚刷新时选择行可能越界，越界直接忽略以免读取错误批次。
         if not (0 <= row < len(self._rows)):
             return
         detail = self._mgr.get_local_query_history(int(self._rows[row]["id"]))

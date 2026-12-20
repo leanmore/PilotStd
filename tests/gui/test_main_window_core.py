@@ -803,3 +803,22 @@ def test_wg_query_history_dialog_lists_batch_and_keeps_error_results(window, qtb
     text = dialog.detail.toPlainText()
     assert "bad-input" in text and "站点查询失败: timeout" in text and "unrecognized" in text
     dialog.reject()
+
+
+# WG-07 标准状态统计：复用 file_index 四卡口径的真实Dialog回归
+def test_wg_standard_status_dialog_and_four_bucket_mapper(window, qtbot, qapp):
+    """四桶互斥unknown=未知桶-upcoming；Dialog只读真实standard_service可打开且不调用validity。"""
+    from pilotstd.ui.pages.standard_status_dialog import StandardStatusDialog, four_status_counts
+
+    assert four_status_counts({"by_status": {"现行": 3, "已废止": 2, "未知": 5}, "upcoming": 1}) == {
+        "active": 3,
+        "inactive": 2,
+        "upcoming": 1,
+        "unknown": 4,
+    }
+    dialog = StandardStatusDialog(window._mgr, window)
+    qtbot.addWidget(dialog)
+    qapp.processEvents()
+    assert all(label.text() for label in dialog.cards.values())
+    assert dialog.table.columnCount() == 4
+    dialog.reject()

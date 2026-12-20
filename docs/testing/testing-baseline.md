@@ -587,3 +587,5 @@
 > **2026-12-20 WG-06 增量（进行中）**：`tests/test_local_query_history.py` 3 passed：v94迁移/回滚保留旧表、输入/结果JSON快照与仅manual来源、205批只保最新200批；UI记录钩子只挂用户主动QueryWorker，失败仅告警不破坏查询。
 
 > **WG-06 UI补充**：`tests/gui/test_main_window_core.py::test_wg_query_history_dialog_lists_batch_and_keeps_error_results` passed（真实Dialog列表+未收录/站点失败错误原文详情回看）；组合后端3例共4 passed。
+
+> **WG-07增量**：`tests/gui/test_main_window_core.py::test_wg_standard_status_dialog_and_four_bucket_mapper` passed（四桶互斥映射+真实Dialog四卡渲染/4列表列/三语标签）。

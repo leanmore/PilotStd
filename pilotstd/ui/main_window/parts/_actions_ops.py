@@ -294,6 +294,16 @@ def _on_query_history(self) -> None:
     dlg.exec()
 
 
+def _on_standard_status(self) -> None:
+    """打开标准状态只读统计页（WG-07）；复用标准服务四卡口径，不触发时效检查。"""
+    if not self._mgr_ready:
+        return
+    from ...pages.standard_status_dialog import StandardStatusDialog
+
+    dlg = StandardStatusDialog(self._mgr, self)
+    dlg.exec()
+
+
 # ── 设置 ──
 
 
