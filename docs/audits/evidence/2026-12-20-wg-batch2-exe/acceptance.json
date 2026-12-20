@@ -6,11 +6,18 @@
     "announcements": 3,
     "announcement_record": 2,
     "fetch_failures": 3,
-    "win_announcement_favorites": 0,
+    "win_announcement_favorites": 1,
     "win_query_history": 1,
     "notification_log": 2,
     "file_index": 4
   },
   "legacy_root_bytes": "LEGACY-ROOT-BACKUP-KEEP-UNMODIFIED",
-  "restore_safety_backups": []
+  "restore_safety_backups": [],
+  "favorite_after_restart": {
+    "standard_number": "GB/T 279-2020",
+    "last_record_id": 711,
+    "ui": "15-favorite-persisted.png shows list ★1 and record ★",
+    "db_after_exe_restart": "[(\"GB/T 279-2020\",711)]"
+  },
+  "ci_flake_note": "main docs push run50601080178 attempt1 test-gui-unit(1) failed; rerun failed jobs attempt2 completed success, classified flake"
 }
