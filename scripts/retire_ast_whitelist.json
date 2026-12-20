@@ -264,6 +264,11 @@
       "file": "pilotstd/announce/local_management.py",
       "function": "remove_local_favorite",
       "reason": "用户主动取消本机公告收藏；只删win_announcement_favorites标准号，不删公告记录/审计保留，非retention"
+    },
+    {
+      "file": "pilotstd/query/local_history.py",
+      "function": "record_local_query_history",
+      "reason": "仅裁剪超过最近200批的本机查询历史旧快照；用户主动查询新行保留，非公告/下载/审计数据retention"
     }
   ]
 }

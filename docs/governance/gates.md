@@ -1211,3 +1211,5 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 ### 退役 AST SQL DELETE 白名单随 WG-03 调整（v0.277.0）
 
 - 新增 `pilotstd/announce/local_management.py:remove_local_favorite` 白名单：用户主动取消本机收藏只删标准号收藏行，不删公告记录；理由登记为业务删除非retention。WG-02按补充指令未上移附件解析，Docker原删除白名单/路径不变。
+
+- WG-06新增 `pilotstd/query/local_history.py:record_local_query_history` SQL裁剪白名单：仅删除超过最近200批的本机历史旧快照，新查询保留，非公告/下载/审计数据retention。

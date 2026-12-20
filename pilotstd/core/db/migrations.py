@@ -296,3 +296,6 @@ from ._migrate_v92_announcement_search import (  # noqa: E402, F401
 from ._migrate_v93_win_favorites import (  # noqa: E402, F401
     _migrate_v93_win_favorites,
 )
+from ._migrate_v94_win_query_history import (  # noqa: E402, F401
+    _migrate_v94_win_query_history,
+)

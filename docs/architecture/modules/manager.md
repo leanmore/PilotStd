@@ -911,3 +911,7 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
 
 - `facade/__init__.py` 新增 `list_local_announcements/get_local_announcement/list_announcement_failures/resolve_announcement_failure/list_local_favorites/add_local_favorite/remove_local_favorite/run_local_reparse` 委托纯本地模块；列表始终读本机 `announcements` 头，不因 Web 开关/可达性改单端双端取数。
 - `pilotstd/announce/local_management.py`：公告头分页/有效状态、同号多来源必须带来源的详情、`fetch_failures` 分页/筛选/仅置resolved、标准号主键收藏幂等；失败表无announce_no故不做公告级归因。`local_tasks.py` 只承载 Win reparse任务体，直接复用已有 `AnnounceCrawler.reparse_from_source`（导出+审计+失败不替换）；不扩大附件触发解析。UI worker持进程级公告单飞锁。
+
+### WG-06 本机查询历史（v0.278+，进行中）
+
+- `facade/__init__.py` 新增 `record_local_query_history/list_local_query_history/get_local_query_history` 委托 `pilotstd/query/local_history.py`；仅 `ui/workers/query.py:QueryWorker` 用户主动查询成功后调用，异常只告警不回滚查询结果；列表头分页、详情读输入与结果JSON快照，最多保最近200批。当前已落数据层/记录钩子；Win历史页面待批2余项一并验收。
