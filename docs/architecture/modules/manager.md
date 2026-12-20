@@ -906,3 +906,8 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
 ## Win 收尾同步（2026-12-19）
 
 - `facade/announcement_source.py` + `_win_announcement_query.py`：WIN-ANN 两功能开关独立（A=`announcement.enabled` 本机采集/使用，B=`query.use_announcement_match` Web实时 HTTP），一次查询整批单源；Web命中不写本地公告表，Web未命中/中途断不读本机（中途断丢弃部分Web整批转本机，本机不可用整批失败）。`facade/__init__.py announce_stream` 普通增量 `since=max(起始日,checkpoint.last_notice_date)`，显式改早回填一次。
+
+### WG-01..04 Win 本机公告管理（2026-12-20，v0.277.0）
+
+- `facade/__init__.py` 新增 `list_local_announcements/get_local_announcement/list_announcement_failures/resolve_announcement_failure/list_local_favorites/add_local_favorite/remove_local_favorite/run_local_attachment_parse/run_local_reparse` 委托纯本地模块；列表始终读本机 `announcements` 头，不因 Web 开关/可达性改单端双端取数。
+- `pilotstd/announce/local_management.py`：公告头分页/有效状态、同号多来源必须带来源的详情、`fetch_failures` 分页/筛选/仅置resolved、标准号主键收藏幂等；失败表无announce_no故不做公告级归因。`local_tasks.py` 为 Win解析/reparse任务体；UI worker持进程级公告单飞锁，失败旧记录由共享内核保留。

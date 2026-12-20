@@ -406,3 +406,8 @@ dry-run 返回 matched/unmatched/ambiguous 分布，apply 带令牌/备份/审�
 - 采集 A（`announcement.enabled`）是独立本机开关：Win 后台启动一次+每小时，手动与后台共享租约单飞；`announcement.since_date` 默认空=不限，`announcement_stream` 普通增量取 `max(配置起始日, checkpoint.last_notice_date)`，设置改早经 `backfill=True` 仅回填一次幂等，改晚按新边界且不入库旧数据；手动对话框不再硬编码3个月前。
 - 使用 B（`query.use_announcement_match`）只实时 HTTP `/api/announce/lookup`，不缓存；B缺url/密钥显示Web未配置不拦。00无公告数据实时站点；10只用本机（Web可达也不HTTP）；01 Web不可达/首次未配置无本机=实时站点；11 Web优先、Web未命中条目实时站点绝不读本机、中途UNAVAILABLE立即停剩余HTTP丢部分Web结果整批转本机、本机不可用则整批失败；A开从未抓过（announcement_match空）不算可用，不自动抓，本次实时站点。
 - matcher cache_rows仍只写 announcement_match；Web结果仅内存QueryResult不落 standard_info_cache/announcement_match/announcement_record。
+
+## WG-02 共享附件解析内核与 Win 后台任务（v0.277.0）
+
+- 原 Docker `_announce_detail_parse.py` 纯逻辑迁入 `pilotstd/announce/attachment_parse.py`（下载→解析→完成/失败状态、导出旧记录+审计、失败原因码/`fetch_failures`），Docker 仅薄包装注入 manager/logger/旧导出回调；旧签名、日志名、审计/原因码及53条相关回归保持passed。Win `local_tasks.run_local_attachment_parse` 调同一内核，`reparse_from_source` 复用旧删前导出/审计/保留引用行；失败不删除旧记录、不编造公告级失败归因。已有明细按 completed 不重跑。
+- `announcement_management_worker.py` 用QThread跑网络/解析，持公告单飞租约；UI只读DB并等终态刷新。

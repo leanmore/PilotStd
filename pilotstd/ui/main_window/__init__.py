@@ -77,6 +77,7 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _download_update_file,
         _init_manager,
         _on_about,
+        _on_announcement_center,
         _on_cancel,
         _on_check_update,
         _on_pause_toggle,

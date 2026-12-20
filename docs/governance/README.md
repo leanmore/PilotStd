@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2026-12-20 WG-01..04 已实施（v0.277.0）**：本机公告列表/详情/解析重解析/标准号主键本地收藏(schema v93)/失败明细与人工标记已解决；旧“不做Win失败明细”边界已改判；测试与真机/CI证据见审计页与测试基线。OBS-08并行分支核实强制改密；WG-05..11仍待批2/3。
+
 > **2026-12-20（WG-01..11 立项，基线 main73057766/v0.276.0）**：清单已从候选转**已立项**，尚未写码；P0批1 WG-01公告列表→WG-02详情/解析状态重解析→WG-03本地收藏（**GUI-04并入，不作能力边界**）→WG-04抓取/解析失败明细（旧“以Web公告页/DB为准”边界待实施时改）；P1批2 WG-05..08、P2批3 WG-09..11均已立项；WG-11随后并进WG-01。**OBS-08强制改密已立项**；**schedule复验=待销项**（full绿后关闭）。逐条先只读方案审→失败测试→最小改→真机验。详见 ISSUE_LEDGER 与 `docs/audits/2026-12-20-wg-batch1-proposal.md`。
 
 > **2026-12-20（v0.276.0 main full CI 纠正）**：PR fast 漏收集两条新 PyQt6 单测，main full test-backend collection `ModuleNotFoundError: PyQt6`。两条移 `tests/gui/` 由 test-gui-unit 真跑，新增 **G-065** AST 守卫（lint-fast 全事件 + pre-commit）；补 OBS-01 隔离容器固定1252可跑几何回归；详见 gates.md / ci-lessons.md / testing-baseline.md。

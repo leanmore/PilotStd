@@ -1,4 +1,10 @@
 # CHANGELOG
+## v0.277.0 (2026-12-20)
+
+### Added
+- WG-01..04 Win 本机公告管理面：本地公告头分页/筛选与详情（解析状态/标准明细）；附件解析共享内核与来源重解析后台单飞 worker；`win_announcement_favorites` 以标准号为主键的本地收藏（schema v93，无 user_id/不写 Web 表/不跨端同步）；抓取/附件解析失败明细与人工标记已解决（不重试、不删行）。
+- OBS-08 Web 弱密码强制改密：登录/me 返回 must_change_password，后端 session 中间件默认拒绝除改密/登出/me 外的受保护 API（403 password_change_required，API key 不受影响），前端路由守卫与强制改密页双保险，成功后撤会话重新登录。
+
 ## v0.276.0 (2026-12-20)
 
 ### Fixed

@@ -293,3 +293,6 @@ from ._migrate_v91_root_consistency import (  # noqa: E402, F401
 from ._migrate_v92_announcement_search import (  # noqa: E402, F401
     _migrate_v92_announcement_search,
 )
+from ._migrate_v93_win_favorites import (  # noqa: E402, F401
+    _migrate_v93_win_favorites,
+)

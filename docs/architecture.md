@@ -526,3 +526,8 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
   原有 `LIKE` 路径（旧代码不带 v92 迁移）；无需改业务表数据。升级前库备份仍为最终回退点。
 - 同步：`docs/architecture/modules/core.md`（schema/子模块数）、`manager.md`/`query.md`
   （本地源与超时）、`docs/onboarding/18-schema-migrations.md` 与 `docs/DECISIONS.md`。
+
+## Schema v93：Win 本机公告收藏（WG-03，2026-12-20）
+
+- `win_announcement_favorites(standard_number TEXT PRIMARY KEY NOT NULL, std_name, source_site, announcement_no, last_record_id INTEGER, created_at, updated_at)`；无 user_id、无外键。 `last_record_id` 仅最近展示快照，公告重解析删除/重建记录后收藏不丢；按标准号关联当前记录，暂时无记录仍保留可取消。
+- 迁移 `pilotstd/core/db/_migrate_v93_win_favorites.py` 幂等 `CREATE TABLE IF NOT EXISTS`；`CURRENT_SCHEMA_VERSION=93`。受控回滚 `downgrade_v93(db)` 只 DROP 本机收藏新表，不触碰旧公告/`user_favorites`/`favorite_downloads`；副本库升级→收藏→回滚→重放验证见 `tests/test_local_announcement_management.py`。
