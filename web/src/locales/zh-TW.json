@@ -1513,5 +1513,22 @@
     "download_retry_drain": "下載重試",
     "maintenance_op_dry_run": "維護操作乾跑",
     "maintenance_op_apply": "維護操作執行"
+  },
+  "auth": {
+    "password_change_required": "為保障帳號安全，請先修改密碼",
+    "force_password": {
+      "title": "請修改密碼",
+      "hint": "目前帳號需要先修改登入密碼，完成後才能繼續使用系統。",
+      "old_password": "舊密碼",
+      "new_password": "新密碼",
+      "confirm_password": "確認新密碼",
+      "policy_hint": "新密碼至少 8 位，且同時包含字母和數字。",
+      "submit": "修改密碼",
+      "logout": "登出",
+      "err_required": "請填寫舊密碼、新密碼和確認新密碼",
+      "err_mismatch": "兩次輸入的新密碼不一致",
+      "err_rejected": "舊密碼不正確或新密碼不符合要求",
+      "success_relogin": "密碼已修改，請使用新密碼重新登入。"
+    }
   }
 }

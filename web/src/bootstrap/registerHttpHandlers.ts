@@ -1,9 +1,9 @@
 // web/src/bootstrap/registerHttpHandlers.ts — 注册 http 全局处理器（401 登出 / 断网超时提示），打破 http ↔ stores/app 循环依赖
 import type { App } from 'vue'
-import { setNetworkErrorNotifier, setUnauthorizedHandler } from '@/api/http'
+import { setNetworkErrorNotifier, setPasswordChangeRequiredHandler, setUnauthorizedHandler } from '@/api/http'
 import { useAppStore } from '@/stores/app'
 import { appToast } from '@/composables/useAppToast'
-import router from '@/router'
+import router, { FORCE_PASSWORD_CHANGE_PATH } from '@/router'
 
 export function registerHttpHandlers(app: App): void {
   // 保留形参（调用方签名不变）；本文件当前不需要 app 实例，
@@ -16,6 +16,15 @@ export function registerHttpHandlers(app: App): void {
     const appStore = useAppStore()
     appStore.clearUser()
     router.push('/login')
+  })
+
+  // OBS-08：后端 403 password_change_required 到达任何页面都置标记并改道强制改密页；
+  // 已在改密页时不重复 push，避免提交中途因并发 403 被再次导航丢状态。
+  setPasswordChangeRequiredHandler(() => {
+    const appStore = useAppStore()
+    appStore.mustChangePassword = true
+    if (router.currentRoute.value.path === FORCE_PASSWORD_CHANGE_PATH) return
+    router.push(FORCE_PASSWORD_CHANGE_PATH)
   })
 
   // [FIX-401] 断网/超时由全局拦截器统一提示。

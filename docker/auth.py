@@ -62,6 +62,7 @@ class AuthMeResponse(BaseModel):
     id: int
     username: str
     role: str
+    must_change_password: bool = False
 
 
 class LogoutResponse(BaseModel):
@@ -415,11 +416,16 @@ def auth_me(request: Request):
 
             db = Database(get_db_path())
             row = db.fetchone(
-                "SELECT id, username, role FROM users WHERE id = ?",
+                "SELECT id, username, role, must_change_password FROM users WHERE id = ?",
                 (user_id,),
             )
             if row:
-                return {"id": row["id"], "username": row["username"], "role": row["role"]}
+                return {
+                    "id": row["id"],
+                    "username": row["username"],
+                    "role": row["role"],
+                    "must_change_password": bool(row["must_change_password"]),
+                }
         except Exception as e:
             logging.getLogger(__name__).debug("resolve_audit_identity db lookup failed: %s", e)
 
@@ -427,7 +433,13 @@ def auth_me(request: Request):
     fallback_id = get_current_user_id(request)
     fallback_user = get_user_by_id(fallback_id) if fallback_id else None
     role = get_user_role(fallback_user["username"]) if fallback_user else ""
-    return {"username": fallback_user["username"] if fallback_user else "", "role": role or ""}
+    must_change = check_must_change_password(fallback_user["username"]) if fallback_user else False
+    return {
+        "id": fallback_id,
+        "username": fallback_user["username"] if fallback_user else "",
+        "role": role or "",
+        "must_change_password": must_change,
+    }
 
 
 @router.post("/api/logout", response_model=LogoutResponse)
@@ -440,5 +452,4 @@ def logout(request: Request):
     resp.delete_cookie(COOKIE_NAME, path="/")
     resp.delete_cookie("csrf_token", path="/")
     return resp
-
 

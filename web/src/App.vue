@@ -8,6 +8,7 @@ import AppLayout from '@/components/AppLayout.vue'
 import { useThemeSync } from '@/composables/useThemeSync'
 import { bindAppToast } from '@/composables/useAppToast'
 import { useAppStore } from '@/stores/app'
+import { FORCE_PASSWORD_CHANGE_PATH } from '@/constants/auth'
 
 const route = useRoute()
 const store = useAppStore()
@@ -28,7 +29,8 @@ onMounted(() => {
 <template>
   <!-- DS 模块四：Toast 宿主统一走 AppToast（渲染口径收口在组件内） -->
   <AppToast />
-  <AppLayout v-if="route.path !== '/login'">
+  <!-- OBS-08：flag=1 时不渲染正常 AppLayout（导航/快捷操作全部隔离），只留强制改密页或 guest 页 -->
+  <AppLayout v-if="route.path !== '/login' && route.path !== FORCE_PASSWORD_CHANGE_PATH && !store.mustChangePassword">
     <router-view v-slot="{ Component, route: routeParam }">
       <!-- 页面切换过渡统一走 .page 类（定义在本文件 style，全站唯一一份）。
            2026-11-25 修复：包一层单根 `.page-host` 再交给 <Transition>。

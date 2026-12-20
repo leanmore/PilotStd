@@ -57,6 +57,10 @@ _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 _AUDIT_SKIP = {"/api/query", "/api/favorites/batch-status", "/api/notification/read"}
 # API Key 强只读：仅放行这一个只读 POST（查询），其余写方法一律 403。
 _API_KEY_ALLOWED_POST = frozenset({"/api/query"})
+# OBS-08：flag=1 的 cookie 会话只允许自助改密、登出与读取自身标记；其余受保护 API 一律拒绝。
+_PASSWORD_CHANGE_ALLOWED = frozenset(
+    {("PUT", "/api/users/password"), ("POST", "/api/logout"), ("GET", "/api/auth/me")}
+)
 
 
 def _user_may_write(path: str) -> bool:
@@ -70,6 +74,23 @@ def _error_response(code: str, message_key: str, status: int) -> JSONResponse:
         {"code": code, "message_key": message_key, "detail": t(message_key)},
         status_code=status,
     )
+
+
+def _password_change_is_required(user_id: int | None) -> bool:
+    """按 users.id 实时读取 must_change_password；登录时的旧值、JWT 与客户端状态都不算权威。"""
+    if user_id is None:
+        return False
+    try:
+        from pilotstd.core.config import get_db_path
+        from pilotstd.core.db import Database
+
+        row = Database(get_db_path()).fetchone(
+            "SELECT must_change_password FROM users WHERE id = ?", (user_id,)
+        )
+    except Exception as exc:  # noqa: BLE001 — 最小鉴权测试可能没有 users 表；查询失败保持原鉴权链并留 warning
+        logger.warning("password-change flag lookup failed: %s", exc)
+        return False
+    return bool(row and row["must_change_password"])
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
@@ -161,6 +182,26 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
         return cast("dict[Any, Any]", payload)
 
+    def _password_change_block(self, request, path: str, user_id: int | None) -> JSONResponse | None:
+        """flag=1 时拦截未列入自助白名单的受保护 API（读/写同一口径），不依赖前端隐藏入口。"""
+        if (request.method, path) in _PASSWORD_CHANGE_ALLOWED:
+            return None
+        # flag=0 的正常用户保持原鉴权链与响应，仅 flagged 会话被拦截。
+        if not _password_change_is_required(user_id):
+            return None
+        try:
+            from pilotstd.core.audit import write_audit
+
+            write_audit(
+                action="ACCESS_DENIED",
+                resource=f"{request.method} {path}",
+                detail={"reason": "password_change_required"},
+                user_id=user_id,
+            )
+        except Exception as exc:  # noqa: BLE001 — 审计失败不改变拒绝结果，但必须留痕
+            logger.warning("audit write failed on password-change gate: %s", exc)
+        return _error_response("password_change_required", "auth.password_change_required", 403)
+
     async def dispatch(self, request, call_next):
         path = request.url.path
 
@@ -205,6 +246,12 @@ class AuthMiddleware(BaseHTTPMiddleware):
             row = db.fetchone("SELECT id FROM users WHERE username = ?", (sub,))
             if row:
                 user_id = row["id"]
+
+        # 必须先于管理员写限制判断：flagged 用户的读/写都应得到统一改密错误码，而不是 forbidden。
+        password_gate = self._password_change_block(request, path, user_id)
+        # 命中即返回改密错误码，确保 flagged 读写先于写角色校验被拒绝。
+        if password_gate is not None:
+            return password_gate
 
         # 写操作统一要求 admin（D5-1，2026-11-04）：默认拒绝，仅用户自有数据例外。
         role = str(payload.get("role", "user"))

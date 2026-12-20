@@ -198,3 +198,22 @@ graph TD
 3. **双配额体系**：`SiteRotator`(轮转冷却) + `DailyQuotaTracker`(日配额)，互不耦合
 4. **进程级全局冷却**：[SiteRotator._sites](pilotstd/query/rotator.py#L53) 单例 + `threading.Lock`，跨批次实时影响
 5. **收藏归档表级解耦**：v44 迁移将 `favorite_downloads` 独立，`user_favorites` 回归纯粹收藏
+
+## Web 强制改密（OBS-08，2026-12-20）
+
+- **后端唯一权威**：`docker/auth_middleware.py::AuthMiddleware` 对 cookie-session 认证后的每个请求实时查
+  `users.must_change_password`（不信任 JWT 载荷或客户端状态）。flag=1 仅放行 `PUT /api/users/password`、
+  `POST /api/logout`、`GET /api/auth/me`；其余受保护 `/api` 在进入路由前返回 403
+  `{code:"password_change_required", message_key:"auth.password_change_required", detail:t(...)}`。公开登录白名单与
+  API Key 认证分支在该闸门之前放行，不受影响；flag=0 正常用户走原角色写校验与业务路由。`GET /api/auth/me` 的
+  `AuthMeResponse` 增 `must_change_password`（DB 读取）；三语 `auth.password_change_required` 在 `pilotstd/i18n/`。
+- **自助路径不扩权**：`docker/api/users.py::api_change_password` 与 `docker/users.py::change_password` 未改：仍校验
+  旧密码、`_validate_password`（≥8 位+字母+数字）、成功后 `clear_must_change_password` 并
+  `SessionStore.remove_by_user` 撤销全部会话（含当前）。无 schema/迁移变更。
+- **前端双保险**：`web/src/stores/app.ts` 的 `mustChangePassword` 由登录响应与 `/auth/me` 写入、`clearUser` 清零；
+  `web/src/router.ts` 守卫 flagged 用户只能停留在 `/change-password`（直达 `/` 或任意业务深链均改道，guest 页保留）；
+  `web/src/App.vue` 对该标记不渲染正常 `AppLayout`；`web/src/api/http.ts` 对 403
+  `password_change_required` 置 flag 并通过 `bootstrap/registerHttpHandlers.ts` 改道。`LoginView.vue` flagged 登录
+  先跳强制页，flag=0 仍进 `/`；`views/ForcePasswordChangeView.vue` 只提供旧/新/确认、按 `passwordPolicy.ts`
+  前端预检、三语提示与退出，成功后清 store 回 `/login?password_changed=1` 提示用新密码重新登录（无跳过/稍后）。
+- 详细实施/测试/边界见 `docs/audits/2026-12-20-obs08-forced-password-change.md`。

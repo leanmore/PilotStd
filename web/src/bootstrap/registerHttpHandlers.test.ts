@@ -15,38 +15,44 @@ const h = vi.hoisted(() => ({
   clearUser: vi.fn(),
   toastError: vi.fn(),
   setUnauthorizedHandler: vi.fn(),
+  setPasswordChangeRequiredHandler: vi.fn(),
   setNetworkErrorNotifier: vi.fn(),
   useAppStore: vi.fn(),
 }))
 
 vi.mock('@/api/http', () => ({
   setUnauthorizedHandler: h.setUnauthorizedHandler,
+  setPasswordChangeRequiredHandler: h.setPasswordChangeRequiredHandler,
   setNetworkErrorNotifier: h.setNetworkErrorNotifier,
 }))
 vi.mock('@/stores/app', () => ({ useAppStore: h.useAppStore }))
 vi.mock('@/composables/useAppToast', () => ({ appToast: { error: h.toastError } }))
 vi.mock('@/router', () => ({
   default: { currentRoute: { value: h.route }, push: h.push },
+  FORCE_PASSWORD_CHANGE_PATH: '/change-password',
 }))
 
 import { registerHttpHandlers } from './registerHttpHandlers'
 
 /** 取注册进去的 401 处理器 / 断网提示器（每次注册应只调用一次 setter） */
 const unauthorizedHandler = () => h.setUnauthorizedHandler.mock.calls[0][0] as () => void | Promise<void>
+const passwordChangeHandler = () => h.setPasswordChangeRequiredHandler.mock.calls[0][0] as () => void | Promise<void>
 const networkNotifier = () => h.setNetworkErrorNotifier.mock.calls[0][0]
 
 describe('registerHttpHandlers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     h.route.path = '/dashboard'
-    h.useAppStore.mockReturnValue({ clearUser: h.clearUser })
+    h.useAppStore.mockReturnValue({ clearUser: h.clearUser, mustChangePassword: false })
     registerHttpHandlers({} as App)
   })
 
   it('注册 401 处理器与断网提示器各一次', () => {
     expect(h.setUnauthorizedHandler).toHaveBeenCalledTimes(1)
+    expect(h.setPasswordChangeRequiredHandler).toHaveBeenCalledTimes(1)
     expect(h.setNetworkErrorNotifier).toHaveBeenCalledTimes(1)
     expect(typeof unauthorizedHandler()).toBe('function')
+    expect(typeof passwordChangeHandler()).toBe('function')
     expect(typeof networkNotifier()).toBe('function')
   })
 
@@ -98,5 +104,27 @@ describe('registerHttpHandlers', () => {
     networkNotifier()('请求超时，请稍后重试')
 
     expect(h.toastError).toHaveBeenCalledWith({ summary: '请求超时，请稍后重试' })
+  })
+
+  it('403 强制改密处理器：置 store.mustChangePassword=true 并跳转 /change-password', async () => {
+    const appStore = { clearUser: h.clearUser, mustChangePassword: false }
+    h.useAppStore.mockReturnValue(appStore)
+    h.route.path = '/settings'
+
+    await passwordChangeHandler()()
+
+    expect(appStore.mustChangePassword).toBe(true)
+    expect(h.push).toHaveBeenCalledWith('/change-password')
+  })
+
+  it('403 强制改密处理器：已在 /change-password 时不重复 push', async () => {
+    const appStore = { clearUser: h.clearUser, mustChangePassword: false }
+    h.useAppStore.mockReturnValue(appStore)
+    h.route.path = '/change-password'
+
+    await passwordChangeHandler()()
+
+    expect(appStore.mustChangePassword).toBe(true)
+    expect(h.push).not.toHaveBeenCalled()
   })
 })

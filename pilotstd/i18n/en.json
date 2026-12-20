@@ -874,6 +874,7 @@
   "auth.api.forbidden": "Forbidden",
   "auth.api.session_expired": "Session expired; please log in again",
   "auth.api.rate_limited": "Too many requests; please retry later",
+  "auth.password_change_required": "Please change your password before continuing",
   "auth.log.session_cleanup": "Session cleanup: removed {count} expired entries",
   "auth.log.secret_ephemeral": "JWT_SECRET is not set; using an in-process random key (sessions do not survive restarts by design)",
   "notification.aggregator.paused_title": "Notifications paused",

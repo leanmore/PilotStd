@@ -4,11 +4,19 @@ import http, { cancelByRouteTag } from './api/http'
 // 登录页静态导入（不懒加载）：消除路由懒加载对首屏组件挂载的延迟，
 // 确保背景图两阶段请求（/api/login-background → new Image() 预加载）在页面打开时即刻发起
 import LoginView from './views/LoginView.vue'
+import { FORCE_PASSWORD_CHANGE_PATH } from './constants/auth'
+
+export { FORCE_PASSWORD_CHANGE_PATH } from './constants/auth'
 
 const routes = [
   { path: '/login', component: LoginView, meta: { guest: true, permission: 'guest' } },
   { path: '/403', component: () => import('./views/ForbiddenView.vue'), meta: { guest: true, permission: 'guest' } },
   { path: '/register', component: () => import('./views/RegisterView.vue'), meta: { guest: true, permission: 'guest' } },
+  {
+    path: FORCE_PASSWORD_CHANGE_PATH,
+    component: () => import('./views/ForcePasswordChangeView.vue'),
+    meta: { permission: 'user' },
+  },
   {
     path: '/',
     component: () => import('./views/HomeView.vue'),
@@ -176,12 +184,23 @@ router.beforeEach(async (to, from, next) => {
   const store = useAppStore()
   if (!store.loggedIn) {
     try {
-      await http.get('/stats', { skipGlobalAuthRedirect: true })
+      const { data } = await http.get('/auth/me', { skipGlobalAuthRedirect: true })
       store.loggedIn = true
+      // 强制改密以 DB 为准：硬刷新/旧客户端先取 /auth/me 的 must_change_password，不能只看 login 响应。
+      store.mustChangePassword = Boolean(data?.must_change_password)
     } catch {
       return next('/login')
     }
   }
+  // flag=1 只能停留在强制改密页；/login、/403、/register 等 guest 页已在前段放行以便退出/重新认证。
+  if (store.mustChangePassword) {
+    // 仅强制改密页可停留；其余目标（含 / 与所有业务深链）一律改道，已在目标页则交由下方放行。
+    if (to.path !== FORCE_PASSWORD_CHANGE_PATH) return next(FORCE_PASSWORD_CHANGE_PATH)
+    // 不调用 prepareRoute/偏好接口：flag=1 时偏好接口会被后端 403，身份与标记由 /auth/me 负责。
+    return next()
+  }
+  // 无需强制改密的用户手动访问该页直接回主界面，保持既有普通用户路由行为不变。
+  if (to.path === FORCE_PASSWORD_CHANGE_PATH) return next('/')
   // 首屏异步加载角色：进入任何页面都先补齐身份，避免 / 页面按默认 user 渲染
   // （否则 admin 的 quick action 会在刷新后消失，也会误判 /task 等管理页为 403）
   try {
