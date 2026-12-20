@@ -7,11 +7,9 @@ from typing import Any
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -24,6 +22,8 @@ from PyQt6.QtWidgets import (
 from pilotstd.i18n import _
 from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
+from pilotstd.ui.widgets.base_input import BaseInput, BaseSelect
+from pilotstd.ui.widgets.base_table import BaseTable
 
 
 # 只读纯文本单元，公告数据不被当作富文本解释。
@@ -37,7 +37,7 @@ def _cell(text: Any) -> QTableWidgetItem:
 # 统一只读单选表格，列宽可调并隐藏无关纵表头。
 def _table(headers: list[str]) -> QTableWidget:
     """统一只读选择行表格；列宽可拖动，隐藏纵表头节省宽度。"""
-    table = QTableWidget(0, len(headers))
+    table = BaseTable(0, len(headers))
     table.setHorizontalHeaderLabels(headers)
     table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -77,9 +77,9 @@ class AnnouncementCenterDialog(BaseDialog):
         self.resize(1180, 760)
         root = QVBoxLayout(self)
         filters = QHBoxLayout()
-        self.keyword = QLineEdit()
+        self.keyword = BaseInput()
         self.keyword.setPlaceholderText(_("announcement.filter_keyword"))
-        self.source = QComboBox()
+        self.source = BaseSelect()
         for text, value in [
             (_("announcement.filter_all_sources"), ""),
             ("GB", "announcement_gb"),
@@ -87,7 +87,7 @@ class AnnouncementCenterDialog(BaseDialog):
             ("DB", "announcement_db"),
         ]:
             self.source.addItem(text, value)
-        self.status = QComboBox()
+        self.status = BaseSelect()
         for key, value in [
             ("announcement.filter_all_status", ""),
             ("announcement.status_pending", "pending"),
@@ -180,7 +180,7 @@ class AnnouncementCenterDialog(BaseDialog):
         top = QHBoxLayout()
         self.fail_unresolved = QCheckBox(_("announcement.failures_unresolved_only"))
         self.fail_unresolved.setChecked(True)
-        self.fail_type = QComboBox()
+        self.fail_type = BaseSelect()
         self.fail_type.addItem(_("announcement.failures_all_types"), "")
         self.fail_type.addItem(_("announcement.failures_fetch"), "scheduled")
         self.fail_type.addItem(_("announcement.failures_parse"), "attachment_parse")
