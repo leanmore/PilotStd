@@ -15,7 +15,7 @@
 ## 2. 副本库 apply + rollback（`migration-accept-result.json`）
 
 - 用基线 v94 代码在 `%TEMP%` 创建真实副本库 `base_v94.db`，复制为 `apply.db`，用本分支 `Database` 打开触发迁移（自动备份 `pre_migration_v94_to_v95.bak`）。
-- apply：schema 94 → 95；新增 5 张 `legal_*` 表及列/索引，见 JSON。旧表（57 张、28 行）行数与 schema 对象全部不变（排除仅追加记录的 `_schema_version`）。
+- apply：schema 94 → 95；新增 5 张 `legal_*` 表及列/索引，见 JSON。旧表行数与 schema 对象全部不变（排除仅追加记录的 `_schema_version`；行数合计 28，见 JSON）。
 - rollback：用迁移前备份恢复到独立 `rollback.db` → schema 回到 94，无任何 `legal_*` 表；旧表行数与 schema 对象与基线完全相等。
 
 ## 3. 离线测试与目标门禁
