@@ -1,4 +1,11 @@
 # CHANGELOG
+## v0.281.0 (2026-12-21)
+
+### Added
+- 法规合规 P1-A：新增法规域基础表与 `pilotstd/legal` 采集核心，flk 正文走官方 DOCX 下载解析；测试 30 例，真实样本 119 条条款。
+- 法规合规 P1-B：新增 `legal_sync_run` / `legal_ingest_job` 同步台账、全量分页续抓、`gbrq` 日期窗口增量、reconcile 只补缺失 bbbs、`legal sync/runs` CLI 与默认关闭的调度；测试 13 例，真实 gbrq 小样本 60 条条款。
+- 新增 `legal.*` 配置默认值（incremental/reconcile 均默认关闭，不设 full_sync_on_init）；版本 bump 至 0.281.0。
+
 ## v0.280.0 (2026-12-20)
 
 ### Added
