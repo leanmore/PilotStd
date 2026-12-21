@@ -104,10 +104,17 @@ class FlkCollector:
         *,
         search_content: str = "",
         search_type: int = 1,
+        filters: Mapping[str, Any] | None = None,
     ) -> FlkPage:
         """取一页列表（经同一限速/留痕/重试管道）；空关键词即无过滤全量页。"""
         return self._call(
-            lambda: self._client.list_page(page_num, page_size, search_content=search_content, search_type=search_type)
+            lambda: self._client.list_page(
+                page_num,
+                page_size,
+                search_content=search_content,
+                search_type=search_type,
+                filters=filters,
+            )
         )
 
     @staticmethod

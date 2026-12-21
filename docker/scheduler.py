@@ -45,6 +45,7 @@ _job_funcs: dict[str, Callable] = {}
 # 进程级数据库连接缓存，避免四个函数各自
 _scheduler_db: Optional[Database] = None
 
+
 def _get_db() -> Database:
     """返回 scheduler 复用的 Database 实例（惰性创建）。"""
     global _scheduler_db
@@ -52,8 +53,10 @@ def _get_db() -> Database:
         _scheduler_db = Database(get_db_path())
     return _scheduler_db
 
+
 # 不接入统一异常捕获的任务（已有独立异常处理链路）
 _EXCLUDED_FROM_CAPTURE = {"validity_check", "auto_backup"}
+
 
 def register_job_func(job_id: str, func: Callable):
     """注册定时任务执行函数。app.py 启动时调用，将业务函数与 job_id 绑定。
@@ -73,6 +76,7 @@ def register_job_func(job_id: str, func: Callable):
     else:
         _job_funcs[job_id] = func
 
+
 def _add_interval_job(job_id: str, interval_seconds: int):
     """向调度器添加 interval 定时任务（唤醒模式）。"""
     from apscheduler.triggers.interval import IntervalTrigger
@@ -80,6 +84,7 @@ def _add_interval_job(job_id: str, interval_seconds: int):
     func = _job_funcs.get(job_id)
     if func:
         scheduler.add_job(func, IntervalTrigger(seconds=interval_seconds), id=job_id, replace_existing=True)
+
 
 def _add_cron_job(job_id: str, cron_expr: str):
     """向调度器添加一个 cron 定时任务。若已存在则替换。"""
@@ -137,8 +142,10 @@ def _backup_database(notification_mgr=None):
             except Exception as e:
                 logger.warning("自动备份失败通知发送失败: %s", e)
 
+
 # 注册自动备份任务（每周日凌晨 3 点执行）
 register_job_func("auto_backup", _backup_database)
+
 
 def _run_backup_drill(notification_mgr=None):
     """备份可恢复性演练：从最近备份恢复到临时目录校验（只读生产库与备份）。"""
@@ -174,7 +181,9 @@ def _date_reminder_wrapper(notification_mgr=None):
         logger.exception("日期提醒任务异常")
         raise
 
+
 register_job_func("date_reminder", _date_reminder_wrapper)
+
 
 def _cleanup_retention(dry_run: bool = False) -> dict[str, Any]:
     """按保留期清理 `audit_logs` / `pipeline_runs`（D6-3，2026-11-04）。
@@ -216,7 +225,9 @@ def _cleanup_retention(dry_run: bool = False) -> dict[str, Any]:
         base["audit_id"] = extra["audit_ids"][-1]
     return base
 
+
 register_job_func("retention_cleanup", _cleanup_retention)
+
 
 def _release_suppressed_notifications(notification_mgr=None):
     """每5分钟检查并补发静音时段暂存的通知。"""
@@ -231,7 +242,9 @@ def _release_suppressed_notifications(notification_mgr=None):
     except Exception:
         logger.exception("[release] 补发压制通知失败")
 
+
 register_job_func("release_suppressed", _release_suppressed_notifications)
+
 
 def _acquire_scheduler_lock() -> bool:
     """尝试获取调度器互斥锁。返回 True=获取成功，False=已有其他 worker 在运行。"""
@@ -284,6 +297,7 @@ def _acquire_scheduler_lock() -> bool:
                 logger.warning("scheduler lock heartbeat unparsable: %s", e)
         return False
 
+
 def _heartbeat_loop() -> None:
     """心跳线程：定期更新 heartbeat_at 表示本 worker 存活。"""
     db = _get_db()
@@ -296,8 +310,7 @@ def _heartbeat_loop() -> None:
             if result.rowcount == 0:
                 # 兜底：=1记录被_调度器清理后，重建并更新
                 db.execute(
-                    "INSERT OR IGNORE INTO scheduler_lock (id, pid, started_at, heartbeat_at) "
-                    "VALUES (1, 0, ?, ?)",
+                    "INSERT OR IGNORE INTO scheduler_lock (id, pid, started_at, heartbeat_at) VALUES (1, 0, ?, ?)",
                     (iso_now(), iso_now()),
                 )
                 db.execute(
@@ -307,6 +320,7 @@ def _heartbeat_loop() -> None:
         except Exception as e:
             # 心跳写失败说明 DB 不可用；继续循环等恢复，但必须可观测
             logger.warning("scheduler heartbeat update failed: %s", e)
+
 
 from .scheduler_events import register_scheduler_listeners  # noqa: E402
 
@@ -329,6 +343,7 @@ def _drain_validity_queue():
             )
     except Exception:
         logger.exception("[validity-queue] 队列消费失败")
+
 
 register_job_func("validity_queue_drain", _drain_validity_queue)
 
@@ -376,6 +391,7 @@ def _drain_download_retries():
 
 
 register_job_func("download_retry_drain", _drain_download_retries)
+
 
 def start_scheduler():
     """启动调度器：获取互斥锁 → 注册定时任务 → 启动心跳线程。"""
@@ -427,6 +443,8 @@ def start_scheduler():
     if bool(cfg.get("monitor.backup_drill.enabled", True)):
         _add_cron_job("backup_drill", cfg.get("monitor.backup_drill.cron", "0 5 1 * *"))
 
+    _schedule_legal_jobs(cfg)
+
     # 抗造防线（2026-11-29）：每日巡检；实现拆到 defense_scheduler.py（守单文件上限）
     from .defense_scheduler import schedule_defense_probe as _schedule
 
@@ -442,7 +460,9 @@ def start_scheduler():
     )
     logger.info(
         "已注册 validity_check: CronTrigger(day_of_week=%d, hour=%d, minute=%d UTC)",
-        v_kwargs["day_of_week"], v_kwargs["hour"], v_kwargs["minute"],
+        v_kwargs["day_of_week"],
+        v_kwargs["hour"],
+        v_kwargs["minute"],
     )
 
     # 适配器健康检查：每小时对 21 个适配器发固定探针（结果写日志 + /app/data）
@@ -477,6 +497,16 @@ def start_scheduler():
     threading.Thread(target=_retry_download_tasks, daemon=True, name="download-retry-startup").start()
     logger.info("APScheduler 已启动")
 
+
+def _schedule_legal_jobs(cfg: Any) -> None:
+    """按配置注册法规增量/对账调度；默认关闭，避免启动即发起网络全量/增量。"""
+    specs = (("legal_flk_incremental", "incremental", "0 2 * * *"), ("legal_flk_reconcile", "reconcile", "0 3 * * 0"))
+    for job_id, name, default_cron in specs:
+        # 仅当对应开关启用才注册；默认关闭以免部署时意外发起法规网络请求。
+        if bool(cfg.get(f"legal.{name}.enabled", False)):
+            _add_cron_job(job_id, cfg.get(f"legal.{name}.cron", default_cron))
+
+
 def _retry_download_tasks() -> None:
     """启动补跑：重试上次进程遗留的未完成下载任务（有次数上限）。"""
     try:
@@ -487,6 +517,7 @@ def _retry_download_tasks() -> None:
             logger.info("[download-retry] 已触发 %d 个未完成任务", count)  # i18n-allow: 内部运维日志
     except Exception as exc:
         logger.warning("下载任务启动补跑失败: %s", exc)  # i18n-allow: 内部运维日志
+
 
 def _check_validity_schedule(notification_mgr=None, adapter_mgr=None, query_engine=None):
     """定时调度器定时触发器唤醒函数：直接执行时效性检查。
@@ -538,8 +569,10 @@ def _check_validity_schedule(notification_mgr=None, adapter_mgr=None, query_engi
             config.update("validity.next_run", next_fire.isoformat())
     logger.info("validity 检查完成，下次执行时间: %s", config.get("validity.next_run"))  # i18n-allow: 内部调度日志
 
+
 # 注册时效性检查任务执行函数
 register_job_func(_VALIDITY_JOB_ID, _check_validity_schedule)
+
 
 def _check_pending_missing() -> None:
     """定时任务：标记“路径已不存在”的 pending 行（带挂载保护，不删行）。
@@ -568,6 +601,7 @@ def _check_pending_missing() -> None:
     if stats.get("updated"):
         logger.info("pending 缺失标记完成: 更新 %d 条", stats["updated"])  # i18n-allow: 内部运维日志
 
+
 register_job_func("pending_missing_check", _check_pending_missing)
 
 
@@ -585,6 +619,7 @@ def _get_validity_cron_kwargs():
     except (ValueError, TypeError):
         hour, minute = 3, 0
     return {"day_of_week": day_of_week, "hour": hour, "minute": minute}
+
 
 def reschedule_validity_job():
     """第四十三号：配置变更后更新调度器定时触发器。异常向上抛出，由调用方处理。"""
@@ -606,6 +641,7 @@ def reschedule_validity_job():
         kwargs["minute"],
     )
 
+
 def get_validity_next_run() -> Optional[str]:
     """返回时效性检查的下次执行时间（ISO 字符串）。
 
@@ -621,6 +657,7 @@ def get_validity_next_run() -> Optional[str]:
     # G-038（静态类型门禁）的"返回任意类型"告警（返回值语义上就是字符串）
     return cast(str, job.next_run_time.isoformat())
 
+
 def stop_scheduler():
     """优雅关闭调度器：停止心跳 → 等待任务完成 → 释放互斥锁。"""
     _heartbeat_stop.set()
@@ -631,6 +668,7 @@ def stop_scheduler():
         # 关停路径：锁残留会被下一进程按超时接管，但不能静默
         logger.warning("release scheduler lock failed: %s", e)
     logger.info("APScheduler 已停止")  # i18n-allow: 内部运维日志
+
 
 def update_job(job_id: str, cron: str, enabled: bool):
     """根据启用状态动态更新定时任务：启用时添加/更新 cron，禁用时移除。"""

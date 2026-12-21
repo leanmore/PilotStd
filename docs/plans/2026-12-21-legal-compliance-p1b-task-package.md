@@ -1,6 +1,6 @@
 # 任务包分析：法规合规扩展 P1-B（同步运行台账、续抓、增量与真实入口）
 
-> 2026-12-21 12:04（Asia/Shanghai）｜ 状态：**只读分析/方案，待审；本文件通过前不写 P1-B 代码**
+> 2026-12-21 12:04（Asia/Shanghai）｜ 状态：**已审通过（用户 2026-12-21 六项已决）；按 B0→B1→…→B7 串行实施**
 > 依据：方案 v5.1；`AGENTS.md`；P1-A 已收提交 `01338f4e`（分支 `feat/legal-compliance-p1`，worktree `D:\PilotStd-wt\legal-compliance-p1`）
 > 基线：`origin/main@04105a65`（本地 `origin/main` 仍为该 commit；网络 `ls-remote` 本次 fails，以用户确认“main 仍 04105a65”和本地 ref 为准；开工前再取最新）
 > P1-A 的 `CURRENT_SCHEMA_VERSION=95` 是分支基线临时分配值；合并前仍须 rebase 最新 main 后重分。
@@ -94,7 +94,7 @@ P1-B 必须持久化运行与逐条任务状态；不把状态塞进 `adapter_st
 
 - 每轮选 `pending` job（`ORDER BY id`，本期单线程串行）：`UPDATE job SET status='running', attempts=attempts+1, updated_at=now`；加载 `row_json`，调 `FlkCollector.collect_document(row)`。
 - 结果映射：`DocumentSyncResult.status in ('ok','unchanged')` → job=`done`；`content_failed`/`empty_content`/`failed` 或抛出 `FlkError`/`ValueError`/`OSError`（除 `DailyCapReached`）→ job=`failed`，`last_error` 写类型+消息（不回滚已写元数据/快照；P1-A 已保留原始哈希与状态）；`DailyCapReached` → job 回 `pending`（本次不算失败；若已部分写则幂等重试），run=`paused` 并退出；run 再次可续。
-- **恢复**：`--resume <run_id>` / 调度续跑时，先把该 run 的 stale `running` jobs 重置为 `pending` 并记 `notes_json.recovered_running += n`，再按 `list_complete` 决定从列表继续（`/listing`）还是直接进 `ingesting`。`done` jobs 永不重做；`failed` jobs 不自动重试，除非显式 `--retry-failed`（重试时复位 pending 并保留 attempts/last_error 审计/清零？约定：attempts 累加不清零，last_error 清空，旧错误留 notes 或日志）。
+- **恢复**：`--resume <run_id>` / 调度续跑时，先把该 run 的 stale `running` jobs 重置为 `pending` 并记 `notes_json.recovered_running += n`，再按 `list_complete` 决定从列表继续（`/listing`）还是直接进 `ingesting`。`done` jobs 永不重做；`failed` jobs 不自动重试，除非显式 `--retry-failed`。**`--retry-failed` 语义固定**：只把本 run 的 `status='failed'` jobs 复位为 `pending`；`attempts` **不减少、不清零**（后续开始执行时继续 +1），`last_error` **立即置为空串**，并在 `notes_json.retried_failed` 记录本次重试 job 数；旧错误文本不保留在 job 行。
 - **崩溃/中断**：进程被 kill 后可能留下 `status=running` 的 job 与 `listing/ingesting` run；`Database` 的每 SQL 自动提交保证台账持久；恢复逻辑只重放一个 job/一页的最坏代价，不重复已 `done` 的正文；写 `legal_clause` 的 `content_hash` 未变时不重写。
 - **顺序**：不并发多 job，无多线程写 SQLite；`single_flight` 进程级锁防同进程重入；run 级活跃检查防误开新 run。
 
@@ -103,10 +103,10 @@ P1-B 必须持久化运行与逐条任务状态；不把状态塞进 `adapter_st
 - 只改 `FlkClient/FlkCollector` 的列表调用参数，不新增抓取协议：`filters={"gbrq": ["YYYY-MM-DD", "YYYY-MM-DD"]}` 传给 `list_page`（P1-A 客户端 `filters` 已存在，只差 collector 透传）；`searchContent=""`、`searchType=1`，日期闭区间。
 - **窗口口径**（写入 run 的 `window_start`/`window_end`，并作为调度幂等依据）：
   - 无历史成功增量时：`window_end = 今天（本地日期）`，`window_start = 今天 - lookback_days`（配置默认暂拟 30 天，可按实测改；不写死常量）。
-  - 有历史成功增量（`status IN ('completed','completed_with_failures')` 且 `window_end` 非空）时：`window_start = 上次 window_end - overlap_days + 1`（重叠默认 30 天，捕获迟发/修正/状态变化；配置名待审核），`window_end = 今天`；若算得 `window_start > window_end` 则钳到 window_end（单日）。
+  - 有历史成功增量（**只认 `status='completed'`** 且 `window_end` 非空）时：`window_start = 上次 window_end - overlap_days + 1`（`overlap_days=30`，捕获迟发/修正/状态变化），`window_end = 今天`；若算得 `window_start > window_end` 则钳到 window_end（单日）。
   - 不因“整页 bbbs 已知”提前停；按**窗口首响应 total** 的快照枚举到 `ceil(total_at_start/page_size)`，否则日期排序窗口中的新条目/已知混排会漏。窗口内每行同样写 job/row_json；已存在文档由 P1-A 幂等 upsert 更新 `sxx`/元数据，正文哈希未变不重写。
   - `gbrq` 为 null 的行不在日期窗口：不丢弃不误判；**必须靠 B6 的周期全量 bbbs 对账（无日期过滤）兜底**；本批如实登记此边界，不能把日期增量说成必然抓全。
-- `completed_with_failures` 的 run 是否作为“历史成功水位”推进：**不推进水位**（取最近一个 `completed` 的 incremental run 的 window_end），失败项仍保留失败清单，由显式 retry 或后续窗口覆盖；若找不到 completed 才用 lookback。这样不因有失败悄悄跳过。
+- 增量水位只取最近一个 `completed` 的 incremental run 的 `window_end`；`completed_with_failures`、`paused`、`failed` 均不推进水位；失败项仍保留失败清单，由显式 retry 或后续窗口覆盖；若找不到 completed 才用 lookback。
 - 定时调度：新增 `run_scheduled_incremental()`（纯逻辑，不直接依赖 docker）：检查 `legal.collector.enabled` 与 `legal.incremental.enabled`；进程级单飞锁；若同来源存在 `paused` 未完成 run 则优先续跑（跨天配额停），否则新建 incremental run；不自动启动全量（全量由 CLI 显式触发，避免部署/启动时无提示打 3.2 万次请求——如要改默认行为单独请审）。
 - Docker 接线：`docker/app.py::_start_all_schedulers` 注册 job 函数（`register_job_func("legal_flk_incremental", ...)`，函数内懒导入 `pilotstd.legal`，不拖启动依赖）；`docker/scheduler.py::start_scheduler` 在 `cfg.get("legal.incremental.enabled", False)` 时用 `_add_cron_job("legal_flk_incremental", cfg.get("legal.incremental.cron", ...))` 挂载。沿用现有 APScheduler 捕获/任务历史；只加新 job，不改既有 job 触发时间。
 
@@ -123,7 +123,7 @@ P1-B 必须持久化运行与逐条任务状态；不把状态塞进 `adapter_st
 - `--max-jobs N` 仅用于有界运行/冒烟/配额控制：处理 N 个 job 后暂停并保留 pending，后续 `--resume` 继续；缺省由日配额自然停。可按需省略 `--max-jobs`（reviewer 可删）。
 - `--mode incremental` 默认窗口按 §3.4；`--window-start/--window-end` 只给人工回填/有界验证用（校验日期、start≤end、不能越过今天），并在 run.filters/notes 留痕；默认调用不接受非法日期。
 - 输出：run id、mode、status、total_at_start、counts（done/pending/failed）、是否有未完成原因；`--format json` 给脚本/测试用。
-- 退出码提案：0=`completed`；2=`paused`/仍有 pending（可 resume）；1=`failed`/`completed_with_failures`/参数错误；`runs` 查询 0。`main()` 派发沿用现有 argparse `args.func(args)`，不改变既有命令返回语义。
+- 退出码：0=`completed`；2=`paused`/仍有 pending（可 resume）；1=`failed`/`completed_with_failures`/参数错误；`runs` 查询 0。**`legal` 子命令的 argparse 解析错误必须显式返回 1（覆盖 argparse 默认 exit 2，避免与 paused=2 冲突）**；其他既有命令的解析错误行为不改。`main()` 派发沿用现有 argparse `args.func(args)`。
 - 真实 DB 路径：CLI 走既有 `get_db_path()`/`Database`；**验收必须用临时库**（测试中 `host_paths.configure_static(PathSet(...))` 或等价隔离），不碰仓库 `data/pilotstd.db`/生产。不得给用户入口加隐式生产写入。
 
 ### 3.6 并发、配额与边界

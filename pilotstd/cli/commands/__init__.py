@@ -11,6 +11,7 @@ from .announce import cmd_announce, cmd_validity
 from .auto import cmd_auto
 from .download import cmd_download
 from .expire import cmd_expire
+from .legal import cmd_legal
 from .move import cmd_move
 from .normalize import cmd_normalize
 from .organize import cmd_organize
@@ -27,6 +28,7 @@ __all__ = [
     "cmd_auto",
     "cmd_download",
     "cmd_expire",
+    "cmd_legal",
     "cmd_move",
     "cmd_normalize",
     "cmd_organize",
@@ -112,6 +114,44 @@ def _add_file_ops_subparsers(sub: argparse._SubParsersAction) -> None:
     p.set_defaults(func=cmd_validity)
 
 
+def _add_legal_subparsers(sub: argparse._SubParsersAction) -> None:
+    """法规数据域：同步运行与查看运行台账（P1-B）。"""
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定（基线见 31 条）
+    p = sub.add_parser("legal", help="法规数据域")
+    legal_sub = p.add_subparsers(dest="legal_command", required=True)
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    sync = legal_sub.add_parser("sync", help="运行法规同步（full/incremental；或 --resume）")
+    sync.add_argument("--source", choices=["flk"], default="flk")
+    sync.add_argument("--mode", choices=["full", "incremental"], default="full")
+    sync.add_argument("--resume", type=int, metavar="RUN_ID")
+    sync.add_argument("--retry-failed", action="store_true")
+    sync.add_argument("--window-start", metavar="YYYY-MM-DD")
+    sync.add_argument("--window-end", metavar="YYYY-MM-DD")
+    sync.add_argument("--max-jobs", type=int)
+    sync.add_argument("--format", choices=["text", "json"], default="text")
+    sync.set_defaults(func=cmd_legal)
+
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    runs = legal_sub.add_parser("runs", help="查看法规同步运行台账")
+    runs.add_argument("--source", default="flk")
+    runs.add_argument("--limit", type=int, default=20)
+    runs.add_argument("--format", choices=["text", "json"], default="text")
+    runs.set_defaults(func=cmd_legal)
+
+
+def _is_legal_invocation(argv: list[str]) -> bool:
+    """判断 argv 的第一个非选项命令是否 legal（跳过全局 --storage-root 的值）。"""
+    it = iter(argv)
+    for token in it:
+        if token in ("--storage-root", "-r"):
+            next(it, None)
+            continue
+        if token.startswith("-"):
+            continue
+        return token == "legal"
+    return False
+
+
 def build_parser() -> argparse.ArgumentParser:
     """构建 CLI 参数解析器，注册所有子命令。"""
     parser = argparse.ArgumentParser(prog="pilotstd", description="PilotStd CLI")
@@ -121,6 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_core_subparsers(sub)
     _add_pipeline_subparsers(sub)
     _add_file_ops_subparsers(sub)
+    _add_legal_subparsers(sub)
 
     return parser
 
@@ -134,7 +175,13 @@ def main() -> int:
         sys.argv[1] if len(sys.argv) > 1 else "?",
     )
     parser = build_parser()
-    args = parser.parse_args()
+    try:
+        args = parser.parse_args()
+    except SystemExit as exc:
+        # argparse 参数错误默认 exit 2；legal 的 2 保留给 paused，故仅对 legal 显式改为返回 1。
+        if exc.code == 2 and _is_legal_invocation(sys.argv[1:]):
+            return 1
+        raise
     if not args.command:
         parser.print_help()
         return 0
@@ -149,6 +196,7 @@ class CLI:
     cmd_auto = staticmethod(cmd_auto)
     cmd_download = staticmethod(cmd_download)
     cmd_expire = staticmethod(cmd_expire)
+    cmd_legal = staticmethod(cmd_legal)
     cmd_move = staticmethod(cmd_move)
     cmd_normalize = staticmethod(cmd_normalize)
     cmd_organize = staticmethod(cmd_organize)

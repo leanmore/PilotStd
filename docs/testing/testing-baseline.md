@@ -15,6 +15,10 @@
 | E2E + Integration 总耗时 | 16.0s | 2026-08-03 | — |
 | 合计行覆盖率 | **12.4%** | 2026-08-03 | 678b246 |
 
+> **2026-12-21 增量（法规合规 P1-B）**：新增 **2 个测试文件 / 13 例**——
+> `tests/unit/legal/test_sync_p1b.py`（同步台账/全量分页/动态 total 备注/暂停续抓/stale running/retry-failed attempts 累加与 last_error 清空/增量只认 completed 水位与 gbrq 透传/reconcile 只补缺失/定时任务开关与 paused 续跑）；
+> `tests/cli/test_legal_cli.py`（legal sync/runs parser、legal 参数错 exit 1 不撞 paused=2、runs JSON 临时库）。
+
 > **2026-12-21 增量（法规合规 P1-A）**：新增 **4 个测试文件 / 30 例**——
 > `tests/unit/legal/test_normalization.py`、`test_docx_clauses.py`、`test_flk_client.py`、`test_legal_collector_sqlite.py`
 > （状态映射/高亮清洗/版本当前版；真实 DOCX 解析续段/表格/回退；httpx.MockTransport 客户端与瞬态/协议错；

@@ -1931,3 +1931,10 @@ location /pilotstd/ {
 - 法规源不注册为标准查询适配器：不加入 `ALL_ADAPTERS`/能力书/标准路由；标准查询链的站点数、排序、匹配与下载出口均未变。法规采集只写新增 `legal_*` 表。
 - 迁移版本不得写死：本次分支临时为 v95，整合前须按最新 main 的 `CURRENT_SCHEMA_VERSION`/`MIGRATIONS` 重新分配；旧迁移不可改。`legal_sync_run`/`legal_ingest_job` 及断点/增量调度留 P1-B，本批未建。
 - 法规页/条款解析、1 QPS 持续吞吐与退避、其他类别文书及制度扫描件 OCR 复用均为未验证项，不写成已验证。
+
+## 法规合规扩展 P1-B 边界（2026-12-21）
+
+- `legal_sync_run`/`legal_ingest_job` 仅为法规同步台账；不启用默认调度（`legal.incremental.enabled`/`legal.reconcile.enabled` 默认 false），不设 full_sync_on_init；Docker 调度只读配置是否注册，不在部署时自动跑全量。
+- 增量水位只认 `completed` 的 incremental run；`completed_with_failures`/paused/failed 不推进。`gbrq` 为空的历史条目由 reconcile 只补缺失 bbbs 兜底，不保证已知文档状态全部刷新。
+- 同进程 single-flight 锁不提供跨进程互斥（单实例单调度器假设）；多副本需 DB lease 另案。`--retry-failed` 只重置 failed→pending、attempts 不清零、last_error 清空并记 notes。
+- 真实 gbrq 样本仅 1 篇（生产安全事故隐患排查治理条例，4 次请求）；1 QPS 长跑、其他类别/决定类 DOCX 覆盖、部委来源、强制国标依据、LLM 仍未验证。
