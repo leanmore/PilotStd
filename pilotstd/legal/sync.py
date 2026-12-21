@@ -420,7 +420,7 @@ def _service_from_config(
 
 
 def _run_scheduled_job(
-    config_key: str, job_name: str, runner: str, *, db: Any = None, config: Any = None, **kwargs: Any
+    config_key: str, runner: str, *, db: Any = None, config: Any = None, **kwargs: Any
 ) -> dict[str, Any] | None:
     """调度包装：检查 enabled、进程单飞锁、打开临时/默认 db；runner 为服务方法名。"""
     cfg = config
@@ -456,7 +456,6 @@ def run_scheduled_incremental_job(db: Any = None, config: Any = None, **kwargs: 
     """APScheduler 入口：legal.incremental.enabled 时执行增量（paused run 优先续跑）。"""
     return _run_scheduled_job(
         "legal.incremental.enabled",
-        "legal_flk_incremental",
         "run_scheduled_incremental",
         db=db,
         config=config,
@@ -466,6 +465,4 @@ def run_scheduled_incremental_job(db: Any = None, config: Any = None, **kwargs: 
 
 def run_scheduled_reconcile_job(db: Any = None, config: Any = None, **kwargs: Any) -> dict[str, Any] | None:
     """APScheduler 入口：legal.reconcile.enabled 时执行只补缺失 bbbs 的对账。"""
-    return _run_scheduled_job(
-        "legal.reconcile.enabled", "legal_flk_reconcile", "run_scheduled_reconcile", db=db, config=config, **kwargs
-    )
+    return _run_scheduled_job("legal.reconcile.enabled", "run_scheduled_reconcile", db=db, config=config, **kwargs)

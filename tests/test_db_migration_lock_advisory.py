@@ -12,11 +12,11 @@ import time
 from pathlib import Path
 from unittest.mock import patch
 
-from pilotstd.core.db import Database
+from pilotstd.core.db import CURRENT_SCHEMA_VERSION, Database
 from pilotstd.core.db._migration_lock import MigrationFileLock
 
 ROOT = Path(__file__).resolve().parent.parent
-TARGET = 94
+TARGET = CURRENT_SCHEMA_VERSION
 
 
 def _fresh_migrated_db(tmp_path: Path) -> tuple[str, Database]:
@@ -114,7 +114,7 @@ def test_release_is_idempotent_and_clears_owned_fd(tmp_path):
 
 
 def test_real_cross_process_slow_migration_survives_over_30s_then_kill_allows_recovery(tmp_path):
-    """真迁移函数睡眠35s：>30s 仍活锁、第二进程拿不到；kill 后新进程接管并完成 v94。"""
+    """真迁移函数睡眠35s：>30s 仍活锁、第二进程拿不到；kill 后新进程接管并完成当前版本。"""
     db_path, db = _fresh_migrated_db(tmp_path)
     _drop_latest_version(db_path, db)
     slow_script = f"""
