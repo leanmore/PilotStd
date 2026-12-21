@@ -373,4 +373,15 @@ FACTORY_DEFAULTS = {
     # 演练只读备份文件并在临时目录恢复校验，不打开生产库、不改生产库
     "monitor.backup_drill.enabled": True,
     "monitor.backup_drill.cron": "0 5 1 * *",
+    # ── 法规合规扩展（P1-B；不设置 full_sync_on_init，全量只能显式 CLI 触发）──
+    "legal.collector.enabled": True,
+    "legal.flk.qps": 1,
+    "legal.flk.daily_cap": 5000,
+    "legal.flk.page_size": 50,
+    "legal.incremental.enabled": False,
+    "legal.incremental.cron": "0 2 * * *",
+    "legal.incremental.lookback_days": 30,
+    "legal.incremental.overlap_days": 30,
+    "legal.reconcile.enabled": False,
+    "legal.reconcile.cron": "0 3 * * 0",
 }

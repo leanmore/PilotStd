@@ -535,3 +535,17 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 ## Schema v94：Win 本机查询历史（WG-06，2026-12-20，进行中）
 
 - `win_query_history(id INTEGER PK AUTOINCREMENT, queried_at, source='manual', site, force_refresh, input_count, result_count, inputs_json, results_json)`；无user_id/不写Web。仅用户主动查询worker完成后写一批，详情可离线回看；应用层`DELETE`裁剪到最近200批，受控回滚`downgrade_v94`仅删本表/索引。迁移前备份与回滚后旧表留存由副本测试覆盖（`tests/test_local_query_history.py`）。
+
+## Schema v95：法规域基础表（法规合规 P1-A，2026-12-21）
+
+- 新增 `legal_document`（`UNIQUE(source_site, source_doc_id)`）、`legal_version`、`legal_clause`、`legal_validity`、`legal_source_snapshot`；仅落法规域，不改 `standards`/`file_index`/`standard_validity` 既有权重与唯一键。
+- 迁移 `pilotstd/core/db/_migrate_legal_domain.py`（幂等 `CREATE TABLE/INDEX IF NOT EXISTS`；版本号按当时 `CURRENT_SCHEMA_VERSION` 分配，本次分支基线为 95）。本批用 `pilotstd/legal/` 纯逻辑包采集；flk 正文来自官方 DOCX 下载解析，不把详情目录节点当正文。
+- 回滚：新增表不参与标准链，回退到迁移前自动备份恢复即可（`Database` 迁移前 `backups/pre_migration_v*_to_v*.bak`）；不存在自动删表迁移。
+- 同步：`docs/architecture/modules/core.md` 子模块数（新增迁移文件 +1）；`docs/onboarding/27-implementation-log.md` 记本批验证与边界。
+
+## Schema v96：法规同步台账（法规合规 P1-B，2026-12-21）
+
+- 新增 `legal_sync_run`（运行级：source_site/mode/status/window_start/window_end/total_at_start/page_size/next_page/list_complete/notes_json/last_error）与 `legal_ingest_job`（逐文档：run_id/source_doc_id/row_json/status/attempts/last_error，`UNIQUE(run_id, source_doc_id)`）；两索引 `idx_legal_sync_run_source_status`、`idx_legal_ingest_job_run_status`。只新增，不改 v95 五表。
+- 迁移 `pilotstd/core/db/_migrate_legal_sync.py`（幂等）；版本号在整合时按最新 `CURRENT_SCHEMA_VERSION` 分配，本分支基于 P1-A 的 95 暂用 96，合入前 rebase 重分。
+- 同步语义：全量/增量按 total_at_start 快照枚举列表、入队前页内去重；`DailyCapReached`/列表瞬态→paused 可续；`--retry-failed` 只把 failed→pending、attempts 不清零、last_error 清空并记 notes；增量水位只认 `completed` 的 incremental 的 window_end；`reconcile` 只补缺失 bbbs。CLI `legal sync` / `legal runs`；Docker 调度 `legal_flk_incremental` / `legal_flk_reconcile` 默认均关闭。
+- 回滚：停调度后从迁移前 `backups/pre_migration_v*_to_v*.bak` 恢复；不存在自动删表迁移。

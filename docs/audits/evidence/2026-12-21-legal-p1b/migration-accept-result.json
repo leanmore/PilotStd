@@ -1,0 +1,54 @@
+{
+  "work_dir": "C:\\Temp\\legal-p1b-migration-m9ezxbjt",
+  "baseline_code": "C:\\Temp\\pilotstd-ref-01338f4e",
+  "baseline_schema": 95,
+  "applied_schema_version": 96,
+  "current_schema_constant": 96,
+  "applied_ok": true,
+  "new_tables": [
+    "legal_ingest_job",
+    "legal_sync_run"
+  ],
+  "new_table_columns": {
+    "legal_ingest_job": [
+      "id",
+      "run_id",
+      "source_site",
+      "source_doc_id",
+      "row_json",
+      "status",
+      "attempts",
+      "last_error",
+      "created_at",
+      "updated_at"
+    ],
+    "legal_sync_run": [
+      "id",
+      "source_site",
+      "mode",
+      "status",
+      "started_at",
+      "updated_at",
+      "finished_at",
+      "window_start",
+      "window_end",
+      "total_at_start",
+      "page_size",
+      "next_page",
+      "list_complete",
+      "notes_json",
+      "last_error"
+    ]
+  },
+  "backup_files": [
+    "pre_migration_v95_to_v96.bak"
+  ],
+  "rollback_schema": 95,
+  "rollback_ok": true,
+  "old_table_counts_unchanged_after_apply": true,
+  "old_schema_objects_unchanged_after_apply": true,
+  "old_table_counts_equal_after_rollback": true,
+  "old_schema_objects_equal_after_rollback": true,
+  "old_table_count": 62,
+  "old_row_total": 28
+}

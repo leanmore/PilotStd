@@ -269,6 +269,16 @@
       "file": "pilotstd/query/local_history.py",
       "function": "record_local_query_history",
       "reason": "仅裁剪超过最近200批的本机查询历史旧快照；用户主动查询新行保留，非公告/下载/审计数据retention"
+    },
+    {
+      "file": "pilotstd/legal/repository.py",
+      "function": "replace_versions",
+      "reason": "法规域版本列表整体重建（按 document_id 先删旧版本再插当前 lsyg 快照）；非文件保留期清理，上游已校验来源，行级变更保留哈希/审计快照"
+    },
+    {
+      "file": "pilotstd/legal/repository.py",
+      "function": "replace_clauses",
+      "reason": "法规正文条款整体重建（仅正文哈希变化时按 document_id 替换当前官方 DOCX 解析结果）；非保留期删除，历史依据由审查快照表保存"
     }
   ]
 }
