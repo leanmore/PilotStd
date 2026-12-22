@@ -388,4 +388,20 @@ FACTORY_DEFAULTS = {
     "legal.reconcile_period_days": 7,
     "legal.detail_rotation_days": 30,
     "legal.reconcile.detail_confirm_ratio": 0.1,
+    # ── 法规合规 P2 部委来源（默认关闭，不自动开启；首期 SAMR 四个官方栏目）──
+    "legal.ministry.enabled": False,
+    "legal.ministry.incremental.enabled": False,
+    "legal.ministry.incremental.cron": "0 3 * * *",
+    "legal.ministry.reconcile.enabled": False,
+    "legal.ministry.reconcile.cron": "0 4 * * 0",
+    "legal.ministry.qps": 1,
+    "legal.ministry.daily_cap": 5000,
+    "legal.ministry.page_size": 50,
+    "legal.ministry.max_retries": 3,
+    "legal.ministry.enabled_sources": [
+        "samr_gz_zjh",
+        "samr_gz_zjq",
+        "samr_gz_lhzd",
+        "samr_normative",
+    ],
 }

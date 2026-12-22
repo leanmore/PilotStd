@@ -116,18 +116,21 @@ def _add_file_ops_subparsers(sub: argparse._SubParsersAction) -> None:
 
 def _add_legal_subparsers(sub: argparse._SubParsersAction) -> None:
     """法规数据域：同步运行与查看运行台账（P1-B）。"""
+    from pilotstd.legal.sources.registry import available_sources
+
     # i18n-allow: CLI 帮助文案沿用既有中文命令约定（基线见 31 条）
     p = sub.add_parser("legal", help="法规数据域")
     legal_sub = p.add_subparsers(dest="legal_command", required=True)
     # i18n-allow: CLI 帮助文案沿用既有中文命令约定
     sync = legal_sub.add_parser("sync", help="运行法规同步（full/incremental；或 --resume）")
-    sync.add_argument("--source", choices=["flk"], default="flk")
-    sync.add_argument("--mode", choices=["full", "incremental"], default="full")
+    sync.add_argument("--source", choices=available_sources(), default="flk")
+    sync.add_argument("--mode", choices=["full", "incremental", "batch"], default="full")
     sync.add_argument("--resume", type=int, metavar="RUN_ID")
     sync.add_argument("--retry-failed", action="store_true")
     sync.add_argument("--window-start", metavar="YYYY-MM-DD")
     sync.add_argument("--window-end", metavar="YYYY-MM-DD")
     sync.add_argument("--max-jobs", type=int)
+    sync.add_argument("--manifest", metavar="PATH")
     sync.add_argument("--format", choices=["text", "json"], default="text")
     sync.set_defaults(func=cmd_legal)
 
@@ -137,6 +140,16 @@ def _add_legal_subparsers(sub: argparse._SubParsersAction) -> None:
     runs.add_argument("--limit", type=int, default=20)
     runs.add_argument("--format", choices=["text", "json"], default="text")
     runs.set_defaults(func=cmd_legal)
+
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    sources = legal_sub.add_parser("sources", help="列出已登记的法规来源")
+    sources.add_argument("--format", choices=["text", "json"], default="text")
+    sources.set_defaults(func=cmd_legal)
+
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    enrich = legal_sub.add_parser("validity-enrich", help="用 SAMR 官方规章目录回写有效性证据")
+    enrich.add_argument("--format", choices=["text", "json"], default="text")
+    enrich.set_defaults(func=cmd_legal)
 
 
 def _is_legal_invocation(argv: list[str]) -> bool:

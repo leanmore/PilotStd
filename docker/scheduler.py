@@ -443,7 +443,9 @@ def start_scheduler():
     if bool(cfg.get("monitor.backup_drill.enabled", True)):
         _add_cron_job("backup_drill", cfg.get("monitor.backup_drill.cron", "0 5 1 * *"))
 
-    _schedule_legal_jobs(cfg)
+    from .legal_scheduler import schedule_legal_jobs
+
+    schedule_legal_jobs(cfg, _add_cron_job)
 
     # 抗造防线（2026-11-29）：每日巡检；实现拆到 defense_scheduler.py（守单文件上限）
     from .defense_scheduler import schedule_defense_probe as _schedule
@@ -496,15 +498,6 @@ def start_scheduler():
     threading.Thread(target=_drain_validity_queue, daemon=True, name="validity-queue-startup").start()
     threading.Thread(target=_retry_download_tasks, daemon=True, name="download-retry-startup").start()
     logger.info("APScheduler 已启动")
-
-
-def _schedule_legal_jobs(cfg: Any) -> None:
-    """按配置注册法规增量/对账调度；默认关闭，避免启动即发起网络全量/增量。"""
-    specs = (("legal_flk_incremental", "incremental", "0 2 * * *"), ("legal_flk_reconcile", "reconcile", "0 3 * * 0"))
-    for job_id, name, default_cron in specs:
-        # 仅当对应开关启用才注册；默认关闭以免部署时意外发起法规网络请求。
-        if bool(cfg.get(f"legal.{name}.enabled", False)):
-            _add_cron_job(job_id, cfg.get(f"legal.{name}.cron", default_cron))
 
 
 def _retry_download_tasks() -> None:
