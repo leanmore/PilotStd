@@ -3737,3 +3737,11 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 真实 HTTP 小样本（2026-12-22 21:26）：真实 CLI incremental 单日窗口 2026-12-09、临时库、1 QPS、**4 次请求**（4 snapshot、budget used=4）；完成 1 job、60 条款；`detail_at` 写、`next_check_at=2027-01-01`、witness detail generation0 可用；evidence `live-gbrq-v2-result.json`。
 - 门禁：`check_all.sh --fast --guards --local` exit 0、`--ci` exit 0、G-064 0 违规；文档回写 architecture/08/27/testing-baseline/18/README/core 计数。
 - P2 **未启动**（P1 验收矩阵全过后按任务包才进 P2；本轮用户只要求补齐 P1 1–6）。未验证照旧：全量 3.2 万/1 QPS 长跑/其他类别 DOCX/lsyg xgwj/部委来源/LLM；多源同降只有纯分配与单来源实测，多源真实未验；worker/抽样/告警为可调用服务与单测，未开生产调度、未做真实长周期漂移。
+## 2026-12-23 法规合规 P2-A：SAMR 部委来源 + 标准依据提供器（feat/legal-compliance-p1）
+
+- Task 0：SAMR 官网四栏目真实取证（128/107/45/336 动态 count；官方 CMS unit API pageNo/pageSize=50；详情 HTML 正文/附件/PubDate）；`sjfg` 官方规章库 `getLawStore.do` 289 行/`timeValid` 2001 现行/2002 未生效 可作有效性目录。Schema 无需新增（原 cursor/total_known 草案撤回）。
+- 新增：`pilotstd/legal/sources/{base,http,registry,samr,samr_validity}.py`；`source_sync.py`（非 flk `SourceSyncService`）；`source_jobs.py`；`docker/legal_scheduler.py`；`standard_basis.py`；`test_samr_p2_v64.py` 6、`test_samr_validity_v64.py` 2、`test_standard_basis_v64.py` 3；CLI 追加 2 例；`docx_clauses.parse_text_clauses` 公共入口。
+- 真实小样本（2026-12-23 00:17）：临时库、1 QPS、`--source samr_gz_zjh`（4 请求）与 `samr_normative`（8 请求）各 `--max-jobs 1` 完成 1 job 后 paused（exit 2）；共 12 snapshot、budget used=12；文档 17/29 条；`validity_status=待确认`/L1；证据 `docs/audits/evidence/2026-12-23-legal-p2a/live-samr-result.json`。A6 真实目录：287 唯一标题，现有规章样本未匹配→保持待确认；`validity-enrich-real-result.json`。
+- 标准依据提供器：单见证 `standard`，只读 `standard_validity`，不套 drift_mode；`next_check_at` 为 usable_until，空则远期；generation bump/disabled 与同一 `evaluate_basis_gate`；边界：旧公告链路未自动 bump。
+- 测试：法务+CLI 86 passed；其它回归/门禁与最终提交状态回写证据 README。
+- 边界：SAMR 全量 616/长跑/长周期未验；部委无 sxx 漂移采样；A5 local_path 未实现；规范性文件无状态目录；未开生产调度、未合并 main、未部署。

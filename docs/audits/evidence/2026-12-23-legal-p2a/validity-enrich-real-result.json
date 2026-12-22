@@ -1,0 +1,11 @@
+{
+  "source": "samr_law_db getLawStore.do validLevel=规章",
+  "page_size": 50,
+  "directory_titles": 287,
+  "total": 1,
+  "updated": 0,
+  "unmatched": 1,
+  "conflict": 0,
+  "unknown_status": 0,
+  "note": "真实目录读取成功（官方库返回 289 行、规范化去重 287 标题）；现有唯一规章样本《涉企收费违法行为处理办法》未在该目录唯一匹配，按规则保持待确认；未伪造现行。"
+}

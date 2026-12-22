@@ -147,6 +147,22 @@ def parse_docx_clauses(data: bytes) -> list[ParsedClause]:
     return clauses or _parse_fallback(lines)
 
 
+def parse_text_clauses(lines: Iterable[str]) -> list[ParsedClause]:
+    """从已抽取的文本行解析条款（HTML/PDF 正文共用；规则与 DOCX 一致）。"""
+    cleaned: list[str] = []
+    for raw in lines:
+        line = _clean(str(raw))
+        # HTML 段落可能把“第一条”和正文连在同一文本节点；补一个空格才能被条号正则识别。
+        line = re.sub(rf"^(第(?:{_NUM})条(?:之(?:{_NUM}))?)(?=\S)", r"\1 ", line)  # i18n-allow: 中文法规条号语法正则
+        line = re.sub(rf"^(第(?:{_NUM})[编章节])(?=\S)", r"\1 ", line)  # i18n-allow: 中文法规章节语法正则
+        if line:
+            cleaned.append(line)
+    # 空正文直接返回空，由调用方标 unparsed；不能伪造全文一条。
+    if not cleaned:
+        return []
+    return _parse_articles(cleaned) or _parse_fallback(cleaned)
+
+
 def clauses_text_hash(clauses: Iterable[ParsedClause]) -> str:
     """整篇文档规范化正文的 SHA-256（用于内容变更检测）。"""
     joined = "\n".join(f"{c.clause_no}\n{c.text}" for c in clauses)

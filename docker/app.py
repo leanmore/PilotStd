@@ -267,11 +267,10 @@ def _start_all_schedulers(_cron_mgr) -> None:
         "data_reconcile_daily",
         lambda: _run_data_reconcile_daily(notification_mgr=_cron_mgr.notification_mgr),
     )
-    # 法规合规 P1-B：只注册调度函数；是否启用与 cron 由 docker/scheduler.py 读配置决定。
-    from pilotstd.legal.sync import run_scheduled_incremental_job, run_scheduled_reconcile_job
+    # 法规 P1/P2 注册与启用判断拆到 legal_scheduler，避免启动函数超 G-010 行数档位。
+    from .legal_scheduler import register_legal_job_funcs
 
-    register_job_func("legal_flk_incremental", run_scheduled_incremental_job)
-    register_job_func("legal_flk_reconcile", run_scheduled_reconcile_job)
+    register_legal_job_funcs(register_job_func)
     start_scheduler()
 
     # 任务调度器自动启动（失败必须 fail-fast：否则服务在线但任务永不执行）

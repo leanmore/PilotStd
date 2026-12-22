@@ -570,3 +570,12 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - 运行期模块：在既有 `sync.py`/`sync_jobs.py` 之外新增 `sync_runtime.py`（调度入口、暂停收尾、完成收口，守 G-010）、`catchup.py`（追平两阶段）、`detail_recheck.py`（统一 detail 队列 worker + 抽样）、`monitor.py`（stale reconcile / degraded grace 告警）、`basis_gate.py`（使用层闸门服务单查询读 witness 行+当前 generation）、`budget.py`、`alerts.py`、`feed_contract.py`。
 - 行为补齐：`reconcile` 已存在 sxx 比对/漂移→待核→detail 确认、null-sxx 进 detail、degraded 时暂停 sxx 比对、pending_healthy 恢复比对；detail 成功才写 status/evidence/detail_at；sxx=4 到期复检可转现行；抽样只写 last_sampled_at；滚动 4 周/200 样本/连续 2 窗自动 degraded→pending_healthy→healthy 与回流；熔断 `pause_reason=circuit_break`、不自动 resume；`compute_incremental_window` 与 `run_new('incremental')` 双重要求 completed full 与追平完成。
 - 回滚：停调度后从迁移前自动备份 `backups/pre_migration_v97_to_v98.bak` 恢复；不自动删表/列。P1 验收逐条与真实小样本见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`。
+
+## 法规合规 P2-A：SAMR 部委来源 + 标准依据提供器（2026-12-23，schema 仍 98）
+
+- **无新迁移**：Task 0 实测 SAMR 官方栏目由 pageNo + 精确 count 分页、run 复用 `next_page/total_at_start/notes_json`、job 复用 `row_json`，故原草案 `cursor_json/total_known` 追加撤回；schema 保持 98，不碰 P1 旧迁移。
+- **来源适配层**：新增 `pilotstd/legal/sources/`（`base.py` SourcePage/SourceResult/Protocol、`http.py` 1 QPS+共享日预算+每响应 snapshot、`registry.py`、`samr.py` 四官方栏目、`samr_validity.py` 官方规章有效性目录）；`source_sync.py::SourceSyncService` 负责非 flk 来源的 full/incremental/reconcile/batch、pause/resume、source_state/witness/generation；`source_jobs.py` 装配与调度入口；`docker/legal_scheduler.py` 注册/挂 cron。P1 `LegalSyncService` 与 flk 路径未改。
+- **SAMR 来源**：`samr_gz_zjh`（128）、`samr_gz_zjq`（107）、`samr_gz_lhzd`（45）、`samr_normative`（336，动态 count）；正文来自官方详情 HTML（`parse_text_clauses` 与 DOCX 共用）；默认 `待确认`/L1；`legacy` 状态字段仅由 `samr_validity.py` 用 `sjfg` 官方库 `timeValid`（2001 现行有效/2002 尚未生效）唯一匹配回写 L2，冲突/无匹配不倒推。
+- **标准依据提供器**：`pilotstd/legal/standard_basis.py` 只读 `standard_validity`，单一 `standard` 见证，`usable_until=next_check_at`（无则远期），不进入 drift_mode 三态；`legal_source_state(standard_basis)` 只用 task_state/generation，`set_standard_basis_enabled`/`bump_standard_basis_generation` 显式 bump；仍过 `evaluate_basis_gate`。
+- **配置/默认关闭**：`legal.ministry.enabled`、`legal.ministry.incremental.enabled`、`legal.ministry.reconcile.enabled` 默认 false；`--source` 动态列 flk+SAMR 四栏目；`legal.ministry.enabled_sources` 列四栏目；未开启生产调度。
+- **边界**：全量 616 未跑（仅 12 请求小样本）、长跑/全量目录/长周期漂移未验；部委无 sxx 状态漂移采样（仅复用列表/详情见证与 generation）；规范性文件无官方现行目录保持待确认；A5 仅官方 URL manifest（local_path 未实现）；标准公告旧链路未自动回调 generation bump。详见 `docs/audits/evidence/2026-12-23-legal-p2a/README.md`。

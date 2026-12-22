@@ -1955,3 +1955,9 @@ location /pilotstd/ {
 - 已补齐 P1：双见证/generation/闸门服务、reconcile 漂移、统一 detail worker、周抽样生命周期、full 后 fill→sxx 两阶段追平、原子日预算、连续限流熔断与告警、多源轮转分配纯函数、property/feed 全枚举测试；证据见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`。
 - 仍不得写已验证：全量 3.2 万未跑、1 QPS 长跑未验、其他类别/决定类 DOCX、lsyg/xgwj 全语义随旧账；P2 部委来源 0 个、Task 0 未取证、标准依据提供器未接；多源同降只有分配纯函数与单来源实测，多源真实降级顺延未验；worker/抽样/告警未接生产调度、真实长周期抽样与事件驱动重审未验；LLM/P4 未做。
 - 本批只提交 feat 分支（不合并 main、不部署、不写生产、不开调度）；P1 已发布版本仍 v0.281.0（main 4d55d4ef）。
+## 法规合规 P2-A SAMR + 标准依据提供器边界（2026-12-23）
+
+- 已实现并单测：SAMR 四官方栏目列表/详情/正文（Task 0 真实取证）；`SourceHttp` 1 QPS/共享日预算/每响应 snapshot；`SourceSyncService` full/incremental/reconcile/batch、pause/resume/max_jobs、source_state/witness/generation；官方规章有效性目录唯一匹配（L2）与冲突/无匹配保持待确认；CLI `legal sources`/`--source` 动态/`--mode batch --manifest`/`legal validity-enrich`；Docker 调度入口（默认关）；标准依据单见证 provider（`standard_basis.py`）与 generation bump/disabled。
+- 未验证/挂账：SAMR 全量 616 未跑、1 QPS 长跑未验、真实有效目录全量/匹配率未验；部委来源无 sxx，未启用 drift 三态采样（只写 list/detail 见证与 source_state）；`local_path` 批次未实现；规范性文件无状态目录保持待确认；标准公告旧链路未自动调用 `bump_standard_basis_generation`（需在刷新入口显式接线）；标准线仍无强制国标/P4/LLM。
+- 默认关闭：`legal.ministry.enabled=false`、`legal.ministry.incremental.enabled=false`、`legal.ministry.reconcile.enabled=false`；未开启生产调度；P1 flk 配置/行为不变。
+- 本批只在 `feat/legal-compliance-p1` 开发，不合并 main、不部署、不写生产；P1 已发布版本仍 v0.281.0（main 4d55d4ef，schema 96）。
