@@ -33,7 +33,7 @@ def _load_config() -> Any:
 
 
 def _build_service(db: Any, args: argparse.Namespace) -> Any:
-    from pilotstd.legal.sync import _service_from_config
+    from pilotstd.legal.sync_jobs import _service_from_config
 
     return _service_from_config(db, _load_config())
 

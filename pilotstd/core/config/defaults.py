@@ -384,4 +384,7 @@ FACTORY_DEFAULTS = {
     "legal.incremental.overlap_days": 30,
     "legal.reconcile.enabled": False,
     "legal.reconcile.cron": "0 3 * * 0",
+    "legal.reconcile_period_days": 7,
+    "legal.detail_rotation_days": 30,
+    "legal.reconcile.detail_confirm_ratio": 0.1,
 }

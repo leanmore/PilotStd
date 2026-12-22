@@ -3717,3 +3717,13 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - **缺陷**：v0.281.0 已发布 Win exe 只带 ddddocr；`desktop/requirements-win.txt` 无 rapidocr-onnxruntime/pypdfium2，`PilotStd.spec` 只 collect ddddocr；设置页下载模型成功但 `announcement/ocr/_create_local` find_spec 失败返回 None（日志 `local OCR dependencies not installed`、`无可用OCR提供商`），本地 OCR 永远不可用（仅云端）。真实 exe（SHA256 对 Release 资产）+ 本地公告域扫描 PDF 夹具证实；公告域解析 0 条。
 - **修复**：Win requirements 补 `rapidocr-onnxruntime==1.2.3`、`pypdfium2==5.14.0`（与 Docker 一致）；spec collect_all RapidOCR/ONNX Runtime/PDFium 并入 datas/binaries/hiddenimports，缺依赖构建期 FATAL；`tests/test_win_ocr_packaging.py` 锁回归；本地重打包并用真实新 exe 重测扫描 PDF OCR 出文本。
 - 文档：announcement-pipeline/ui-components/08-known-boundaries/本日志；证据 `docs/audits/evidence/2026-12-23-win-local-ocr/`。T1 PR 停合并前等放行；不合并/不 Release。
+## 2026-12-22 法规合规 v6.4 P1 修正（部分完成，feat/legal-compliance-p1）
+
+- 基线：`origin/main@4d55d4ef`（v0.281.0，schema 96）；分支 rebase 后临时 schema **97**；不改旧迁移、不动 main、不部署/不写生产/不开调度。
+- 新增 `_migrate_legal_freshness.py`：`legal_validity` 追加 list_at/detail_at/last_sampled_at/coverage_annotation，`legal_sync_run` 追加 pause_reason，新表 `legal_source_state`（generation 同源态单 UPDATE +1）与 `legal_witness_conclusion`（usable_until 单标量 + based_on_generation）。
+- 新增 `legal/freshness.py`（双见证折算/使用层四闸纯函数/state_generation 协议）、`reconcile.py`（reconcile sxx/sxrq 比对、null-safe、漂移置待核；不刷 detail 证据）、`detail_queue.py`（四类 detail 队列优先级、sxx=4 优先、drift 10% 配额、抽样/确认写入）、`drift_sampler.py`（滚动 4 周/200 样本/连续 2 窗建议）、`sync_jobs.py`（调度装配拆出守 G-010）。
+- `sync.py`：增量必须有 completed full 基线（无基线拒绝；删掉无基线首次覆盖假退路）、reconcile 已存在文档不再一律 continue、full/reconcile 终态刷新见证、task_state/pause_reason/generation 联动、circuit_break 不自动 resume、调度无 full 基线返回 skipped。
+- `collector.py`/`repository.py`：full 成功写 detail_at；sxx=4 写 next_check_at；detail 成功清 coverage_annotation；upsert_validity 支持 detail_at。config 增 reconcile_period_days=7/detail_rotation_days=30/detail_confirm_ratio=0.1；增量/对账默认 false 未改。
+- 迁移验收：v96 真实副本库 apply→97、自动备份 pre_migration_v96_to_v97.bak、回滚到 96 后旧表行数/schema 对象不变（`docs/audits/evidence/2026-12-22-legal-v64-p1/migration-accept-result.json`）。
+- 测试：新增 `tests/unit/legal/test_freshness_v64.py` 14 例（含 mode×task_state×sxx-null×见证×generation property 矩阵）；legal+CLI 57 passed、含迁移/gate 回归合计 209 passed；P1-B 测试先补 completed full 基线，旧用例保持。
+- **未完成/未验证（照任务包 §2.4）**：全量后追平与两类峰值分日编排、完整 property 枚举、detail worker/自动抽样采集/告警、总预算/熔断/多源同降自动接线、完整 P4 使用层、P2 全部（部委来源/标准依据提供器）未开始。逐条矩阵见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`；本批不能称 P1 验收全过或已发布。

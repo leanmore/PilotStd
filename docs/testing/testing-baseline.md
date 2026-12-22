@@ -19,6 +19,8 @@
 > `tests/unit/legal/test_sync_p1b.py`（同步台账/全量分页/动态 total 备注/暂停续抓/stale running/retry-failed attempts 累加与 last_error 清空/增量只认 completed 水位与 gbrq 透传/reconcile 只补缺失/定时任务开关与 paused 续跑）；
 > `tests/cli/test_legal_cli.py`（legal sync/runs parser、legal 参数错 exit 1 不撞 paused=2、runs JSON 临时库）。
 
+> **2026-12-22 增量（法规合规 v6.4 P1 修正）**：新增 **1 个测试文件 / 14 例**——`tests/unit/legal/test_freshness_v64.py`（v97 schema/幂等、state_generation 同变更、双见证窗口、degraded 宽限与旧代 stale、pending_healthy flips、使用层四闸与 coverage_annotation、断供、持久化 generation 刷新、增量基线拒绝、reconcile sxx 3→1 漂移/null-safe、detail 队列优先级与 10% 配额、抽样不污染 detail/evidence、滚动 4 周抽样判定、mode×task_state×sxx-null×见证×generation property 矩阵）。
+
 > **2026-12-21 增量（法规合规 P1-A）**：新增 **4 个测试文件 / 30 例**——
 > `tests/unit/legal/test_normalization.py`、`test_docx_clauses.py`、`test_flk_client.py`、`test_legal_collector_sqlite.py`
 > （状态映射/高亮清洗/版本当前版；真实 DOCX 解析续段/表格/回退；httpx.MockTransport 客户端与瞬态/协议错；

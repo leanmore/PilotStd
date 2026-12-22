@@ -1944,3 +1944,9 @@ location /pilotstd/ {
 - **已发布 v0.281.0 缺陷**：Win exe 缺 `rapidocr-onnxruntime`/`pypdfium2`，设置页可装模型但 `_create_local` 返回 None（仅 warning），本地 OCR 永远不可用（仅云端）；已用 Release 资产 SHA256 核对 + 真实 exe 设置/日志/公告域扫描 PDF 证实，修复分支 `fix/win-local-ocr`（基于 main）。
 - **修复**：Win requirements 补 `rapidocr-onnxruntime==1.2.3`、`pypdfium2==5.14.0`（Docker 同版本）；spec 对 RapidOCR/ONNX Runtime/PDFium `collect_all`（datas/binaries/hiddenimports），缺依赖构建期失败；真实新 exe 重测公告域扫描 PDF 输出 OCR 文本；体积增量与证据见 `docs/audits/evidence/2026-12-23-win-local-ocr/`。仅修 Win 打包；Docker/Web 未变；仍不启用制度 OCR（T2 另案质量门决定）。
 - Win 设置页“模型已安装”不等于运行库可用；排障看 `logs/app.log` 的 `local OCR dependencies not installed`。真实公告来源/扫码质量/长文档/多页耗时边界以 T1 证据为准，不声称全量 OCR 质量。
+## 法规合规 v6.4 P1 修正边界（2026-12-22，部分完成）
+
+- 已实现的是抓取层事实/新鲜度合同与使用层闸门纯函数；**未实现**全量后追平批次编排、队列 worker、自动抽样/告警、总预算/熔断自动转人工、多源同降排降级；不得写“P1 验收全过”。
+- `usable_until` 是唯一新鲜度出口；`legal_witness_conclusion` 每文档每见证一行保证单行原子读；`state_generation` 任何 drift_mode/task_state/周期变化在同 UPDATE bump，旧代结论 stale；X3 首建 gen0 首批 gen0。
+- 未新增/未执行 P2：部委来源 0 个、标准依据提供器未接；全量/1 QPS 长跑/其他类别 DOCX/lsyg xgwj/LLM 未验证照旧挂账。
+- 本批未 push/未合 main/未发版；生产仍是既有版本。任务包要求 P1 验收全过才进 P2，故 P2 未启动。

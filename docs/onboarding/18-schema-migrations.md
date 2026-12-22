@@ -1,7 +1,7 @@
 # 18 · 全表 Schema 与迁移清单
 
 > 来源：`C:\Temp\pilotstd_live_logs\prebatch.bak` 的 `sqlite_master` / `PRAGMA table_info`，2026-11-07 只读实测。
-> 当前 schema **v96**（2026-12-21 法规合规 P1-B 新增 2 张 `legal_sync_run` / `legal_ingest_job` 同步台账；P1-A 新增 5 张 `legal_*` 基础表）；迁移可解析业务表 **60 张**；SQLite 业务表 **62 张**（含 2 张迁移解析不到的运行时表）；迁移模块 **52 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
+> 当前 schema **v97**（2026-12-22 法规合规 v6.4 P1 修正新增 `legal_source_state` / `legal_witness_conclusion` 两表及 `legal_validity`/`legal_sync_run` 追加列；2026-12-21 P1-B 新增 `legal_sync_run` / `legal_ingest_job`；P1-A 新增 5 张 `legal_*` 基础表）；迁移可解析业务表 **62 张**；SQLite 业务表 **64 张**（含 2 张迁移解析不到的运行时表）；迁移模块 **53 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
 
 ## 一、表清单（历史快照 41 个表，非现行；当前口径见上文）
 
