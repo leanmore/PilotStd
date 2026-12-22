@@ -85,6 +85,15 @@ def _job_rows(db, run_id):
     return db.fetchall("SELECT * FROM legal_ingest_job WHERE run_id=? ORDER BY id", (run_id,))
 
 
+def _seed_completed_full(db) -> int:
+    """v6.4 增量前置：先有一条 completed full 基线（不是 paused/failed/reconcile）。"""
+    from pilotstd.legal.sync_repository import create_run, update_run
+
+    run_id = create_run(db, "flk", "full", page_size=2, now=NOW)
+    update_run(db, run_id, status="completed", finished_at=NOW, total_at_start=0, list_complete=1, next_page=1, now=NOW)
+    return run_id
+
+
 def test_sync_tables_exist_and_current_migration_is_idempotent(tmp_path) -> None:
     from pilotstd.core.db import CURRENT_SCHEMA_VERSION, MIGRATIONS
 
@@ -239,6 +248,7 @@ def test_incremental_window_uses_only_completed_and_passes_gbrq(tmp_path) -> Non
     fake = FakeFlk({1: rows}, total=1)
     db = _fresh_db(tmp_path)
     try:
+        _seed_completed_full(db)
         svc = _service(db, fake, page_size=2, lookback_days=30, overlap_days=30)
         first = svc.run_new("incremental")
         assert first["status"] == "completed"
@@ -296,6 +306,7 @@ def test_scheduled_incremental_disabled_does_not_request_and_unfinished_resume(t
     fake = FakeFlk({1: rows}, total=2)
     db = _fresh_db(tmp_path)
     try:
+        _seed_completed_full(db)
         http = httpx.Client(transport=httpx.MockTransport(fake.handler))
         cfg = {"legal.collector.enabled": True, "legal.incremental.enabled": False}
         assert (
@@ -329,6 +340,6 @@ def test_scheduled_incremental_disabled_does_not_request_and_unfinished_resume(t
             now_provider=lambda: NOW,
         )
         assert result["status"] == "completed"
-        assert db.fetchone("SELECT COUNT(*) AS n FROM legal_sync_run")["n"] == 1
+        assert db.fetchone("SELECT COUNT(*) AS n FROM legal_sync_run WHERE mode='incremental'")["n"] == 1
     finally:
         db.close()

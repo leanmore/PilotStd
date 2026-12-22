@@ -3711,3 +3711,13 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 迁移验收（副本库）：用 P1-A commit 01338f4e 的代码建 v95 真实副本库 → 本分支打开迁到 96，新增两台账；自动备份 `pre_migration_v95_to_v96.bak` → 用备份恢复 rollback.db → schema 回 95 且无 sync 表；旧表（含 P1-A legal 五表）行数与 schema 对象在 apply 后、rollback 后完全未变。证据：`docs/audits/evidence/2026-12-21-legal-p1b/migration-accept-result.json`。
 - 测试：`tests/unit/legal` + `tests/cli/test_legal_cli.py` 43 passed（P1-A 30 + P1-B 新增 13；P1-B 先红后绿）；`tests/test_migrations_latest_schema.py` + `tests/test_migrations_full.py` 127 passed；ruff、G-010、G-012 SQL/注释、G-047、G-050、G-057、G-064、G-048/G-052/G-031 等目标门禁通过；`check_all.sh --fast --guards --local` 与 `--ci` 严格模式 exit 0（最终结果见证据 README）。
 - 边界：P1-B 仍未验证 1 QPS 长跑、其他法规类别/决定类 DOCX 覆盖、部委规章/规范性文件（P2-A）、强制国标依据（P4-A）、LLM/合规审查；全量后端/前端测试到整合点再跑；不把本次说成整个法规合规扩展完成。
+## 2026-12-22 法规合规 v6.4 P1 修正（部分完成，feat/legal-compliance-p1）
+
+- 基线：`origin/main@4d55d4ef`（v0.281.0，schema 96）；分支 rebase 后临时 schema **97**；不改旧迁移、不动 main、不部署/不写生产/不开调度。
+- 新增 `_migrate_legal_freshness.py`：`legal_validity` 追加 list_at/detail_at/last_sampled_at/coverage_annotation，`legal_sync_run` 追加 pause_reason，新表 `legal_source_state`（generation 同源态单 UPDATE +1）与 `legal_witness_conclusion`（usable_until 单标量 + based_on_generation）。
+- 新增 `legal/freshness.py`（双见证折算/使用层四闸纯函数/state_generation 协议）、`reconcile.py`（reconcile sxx/sxrq 比对、null-safe、漂移置待核；不刷 detail 证据）、`detail_queue.py`（四类 detail 队列优先级、sxx=4 优先、drift 10% 配额、抽样/确认写入）、`drift_sampler.py`（滚动 4 周/200 样本/连续 2 窗建议）、`sync_jobs.py`（调度装配拆出守 G-010）。
+- `sync.py`：增量必须有 completed full 基线（无基线拒绝；删掉无基线首次覆盖假退路）、reconcile 已存在文档不再一律 continue、full/reconcile 终态刷新见证、task_state/pause_reason/generation 联动、circuit_break 不自动 resume、调度无 full 基线返回 skipped。
+- `collector.py`/`repository.py`：full 成功写 detail_at；sxx=4 写 next_check_at；detail 成功清 coverage_annotation；upsert_validity 支持 detail_at。config 增 reconcile_period_days=7/detail_rotation_days=30/detail_confirm_ratio=0.1；增量/对账默认 false 未改。
+- 迁移验收：v96 真实副本库 apply→97、自动备份 pre_migration_v96_to_v97.bak、回滚到 96 后旧表行数/schema 对象不变（`docs/audits/evidence/2026-12-22-legal-v64-p1/migration-accept-result.json`）。
+- 测试：新增 `tests/unit/legal/test_freshness_v64.py` 14 例（含 mode×task_state×sxx-null×见证×generation property 矩阵）；legal+CLI 57 passed、含迁移/gate 回归合计 209 passed；P1-B 测试先补 completed full 基线，旧用例保持。
+- **未完成/未验证（照任务包 §2.4）**：全量后追平与两类峰值分日编排、完整 property 枚举、detail worker/自动抽样采集/告警、总预算/熔断/多源同降自动接线、完整 P4 使用层、P2 全部（部委来源/标准依据提供器）未开始。逐条矩阵见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`；本批不能称 P1 验收全过或已发布。

@@ -1,0 +1,26 @@
+{
+  "work_dir": "C:\\Temp\\legal-v64-migration-5u5z08ka",
+  "baseline_schema": 96,
+  "applied_schema": 97,
+  "current_schema_constant": 97,
+  "new_tables": [
+    "legal_source_state",
+    "legal_witness_conclusion"
+  ],
+  "validity_new_columns": [
+    "coverage_annotation",
+    "detail_at",
+    "last_sampled_at",
+    "list_at"
+  ],
+  "sync_run_pause_reason": true,
+  "backup_files": [
+    "pre_migration_v96_to_v97.bak"
+  ],
+  "rollback_schema": 96,
+  "old_table_counts_unchanged_after_apply": true,
+  "old_schema_objects_unchanged_after_apply": true,
+  "old_table_counts_equal_after_rollback": true,
+  "rollback_has_new_tables": false,
+  "old_table_count": 64
+}

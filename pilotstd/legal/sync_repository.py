@@ -31,6 +31,7 @@ _RUN_FIELDS = {
     "list_complete",
     "notes_json",
     "last_error",
+    "pause_reason",
 }
 _JOB_STATUSES = ("pending", "running", "done", "failed")
 
@@ -145,6 +146,25 @@ def latest_completed_window_end(db: Any, source_site: str) -> str:
         (source_site,),
     )
     return str(row["window_end"]) if row and row["window_end"] else ""
+
+
+def has_completed_full(db: Any, source_site: str) -> bool:
+    """增量前置：该来源必须有 completed full；失败/暂停/reconcile 均不算基线。"""
+    row = db.fetchone(
+        "SELECT 1 AS x FROM legal_sync_run WHERE source_site=? AND mode='full' AND status='completed' LIMIT 1",
+        (source_site,),
+    )
+    return row is not None
+
+
+def latest_completed_full_started_at(db: Any, source_site: str) -> str:
+    """最近一个 completed full 的开始日期（YYYY-MM-DD），供追平窗口起点。"""
+    row = db.fetchone(
+        "SELECT started_at FROM legal_sync_run WHERE source_site=? AND mode='full' AND status='completed' "
+        "ORDER BY id DESC LIMIT 1",
+        (source_site,),
+    )
+    return str(row["started_at"])[:10] if row and row["started_at"] else ""
 
 
 def count_jobs(db: Any, run_id: int) -> int:

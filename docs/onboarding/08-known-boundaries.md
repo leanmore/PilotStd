@@ -1938,3 +1938,9 @@ location /pilotstd/ {
 - 增量水位只认 `completed` 的 incremental run；`completed_with_failures`/paused/failed 不推进。`gbrq` 为空的历史条目由 reconcile 只补缺失 bbbs 兜底，不保证已知文档状态全部刷新。
 - 同进程 single-flight 锁不提供跨进程互斥（单实例单调度器假设）；多副本需 DB lease 另案。`--retry-failed` 只重置 failed→pending、attempts 不清零、last_error 清空并记 notes。
 - 真实 gbrq 样本仅 1 篇（生产安全事故隐患排查治理条例，4 次请求）；1 QPS 长跑、其他类别/决定类 DOCX 覆盖、部委来源、强制国标依据、LLM 仍未验证。
+## 法规合规 v6.4 P1 修正边界（2026-12-22，部分完成）
+
+- 已实现的是抓取层事实/新鲜度合同与使用层闸门纯函数；**未实现**全量后追平批次编排、队列 worker、自动抽样/告警、总预算/熔断自动转人工、多源同降排降级；不得写“P1 验收全过”。
+- `usable_until` 是唯一新鲜度出口；`legal_witness_conclusion` 每文档每见证一行保证单行原子读；`state_generation` 任何 drift_mode/task_state/周期变化在同 UPDATE bump，旧代结论 stale；X3 首建 gen0 首批 gen0。
+- 未新增/未执行 P2：部委来源 0 个、标准依据提供器未接；全量/1 QPS 长跑/其他类别 DOCX/lsyg xgwj/LLM 未验证照旧挂账。
+- 本批未 push/未合 main/未发版；生产仍是既有版本。任务包要求 P1 验收全过才进 P2，故 P2 未启动。

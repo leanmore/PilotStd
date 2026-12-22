@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, TypeVar
 
+from pilotstd.core.status import Status
+
 from .docx_clauses import DocxParseError, clauses_text_hash, parse_docx_clauses
 from .flk_client import (
     FlkClient,
@@ -33,6 +35,7 @@ from .normalization import (
 )
 from .repository import (
     count_snapshots_for_day,
+    mark_detail_at,
     now_iso,
     record_snapshot,
     replace_clauses,
@@ -141,6 +144,11 @@ class FlkCollector:
             evidence=f"flk sxx={rec.raw_status_code}; source=list",
             evidence_level="L2",
             checked_at=self._now(),
+            next_check_at=(
+                f"{rec.effective_date}T00:00:00+08:00"
+                if rec.validity_status == Status.UPCOMING.value and rec.effective_date
+                else ""
+            ),
         )
         detail = self._call(lambda: self._client.detail(rec.source_doc_id)).data
         versions = versions_from_detail(detail, rec.source_doc_id, today=date.fromisoformat(self._today()))
@@ -149,7 +157,11 @@ class FlkCollector:
         download = self._call(
             lambda: self._client.download_document(rec.source_doc_id, "docx", expected_object_path=expected_path)
         )
-        return self._store_download(rec, up.document_id, up.previous_content_hash, validity_changed, download)
+        result = self._store_download(rec, up.document_id, up.previous_content_hash, validity_changed, download)
+        # 仅完整下载成功才写 detail_at；坏档/空正文不得产出“新鲜”的 detail 见证。
+        if result.status in ("ok", "unchanged"):
+            mark_detail_at(self._db, up.document_id, self._now())
+        return result
 
     def _store_download(
         self,

@@ -549,3 +549,14 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - 迁移 `pilotstd/core/db/_migrate_legal_sync.py`（幂等）；版本号在整合时按最新 `CURRENT_SCHEMA_VERSION` 分配，本分支基于 P1-A 的 95 暂用 96，合入前 rebase 重分。
 - 同步语义：全量/增量按 total_at_start 快照枚举列表、入队前页内去重；`DailyCapReached`/列表瞬态→paused 可续；`--retry-failed` 只把 failed→pending、attempts 不清零、last_error 清空并记 notes；增量水位只认 `completed` 的 incremental 的 window_end；`reconcile` 只补缺失 bbbs。CLI `legal sync` / `legal runs`；Docker 调度 `legal_flk_incremental` / `legal_flk_reconcile` 默认均关闭。
 - 回滚：停调度后从迁移前 `backups/pre_migration_v*_to_v*.bak` 恢复；不存在自动删表迁移。
+
+## Schema v97：法规 v6.4 P1 修正（双见证新鲜度 / 来源态 / 每见证结论，2026-12-22）
+
+- 新增迁移 `pilotstd/core/db/_migrate_legal_freshness.py`（幂等补列/建表；整合时按最新 `CURRENT_SCHEMA_VERSION` 动态分配，本分支为 97；不改 v95/v96 旧迁移）。
+- `legal_validity` 追加 `list_at`（reconcile 列表 sxx 成功比对时刻）、`detail_at`（detail+官方正文成功时刻）、`last_sampled_at`（校验性抽样命中，仅审计）、`coverage_annotation`（覆盖标注，detail 复检成功清空）；旧行默认空串，不伪造新鲜度。
+- `legal_sync_run` 追加 `pause_reason`（daily_cap / max_jobs / circuit_break 等）；`circuit_break` 禁止自动 resume。
+- 新表 `legal_source_state`（source_site PK、drift_mode、task_state、state_generation、degraded_at、reconcile_period_days=7、detail_rotation_days=30、last_successful_reconcile_at、sample_state_json 等）：任何来源态/窗口变化在同一 UPDATE 里 `state_generation += 1`。
+- 新表 `legal_witness_conclusion`（`legal_document_id + witness_type` 主键，usable_until / at / coverage_annotation / based_on_generation）：使用层唯一新鲜度出口，`usable_until` 单标量；generation 落后即 stale 不可信。首建 state generation=0，首批结论 `based_on_generation=0`（X3）。
+- 纯逻辑模块：`pilotstd/legal/freshness.py`（窗口/降级宽限/pending_healthy flip/断供折算与使用层闸门）、`reconcile.py`（列表 sxx 漂移与 null-safe）、`detail_queue.py`（统一复检队列、drift 10% 配额、抽样/确认写入）、`drift_sampler.py`（滚动 4 周/200 样本/连续 2 窗降级建议）。新增 `sync_jobs.py` 为调度装配（从 sync.py 拆出守 G-010）。
+- **当前实现边界**：P1 修正核心（schema/新鲜度/闸门/漂移检测/队列）已落代码与单测；全量后追平批次编排、运行期预算/熔断自动接线、统一队列消费 worker、完整 P2 来源仍为待办，详见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`。
+- 回滚：停调度后从迁移前自动备份 `backups/pre_migration_v96_to_v97.bak` 恢复；不自动删表/列。

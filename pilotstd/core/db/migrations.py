@@ -111,6 +111,9 @@ migration(53)(_migrate_v53_announce_record_pagination_index)
 from ._migrate_legal_domain import (  # noqa: E402, F401
     _migrate_legal_domain,
 )
+from ._migrate_legal_freshness import (  # noqa: E402, F401
+    _migrate_legal_freshness,
+)
 from ._migrate_legal_sync import (  # noqa: E402, F401
     _migrate_legal_sync,
 )
