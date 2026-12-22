@@ -107,3 +107,89 @@ def test_fetch_and_apply_rule_validity_directory(tmp_path) -> None:
         assert db.fetchone("SELECT COUNT(*) AS n FROM legal_source_snapshot")["n"] == 1
     finally:
         db.close()
+
+
+def test_validity_directory_periodic_rerun_breaks_old_generation(tmp_path) -> None:
+    from pilotstd.legal.basis_gate import check_document_basis
+    from pilotstd.legal.freshness import read_witness_conclusions, refresh_source_conclusions, witness_fresh
+    from pilotstd.legal.models import ParsedClause
+    from pilotstd.legal.repository import replace_clauses, update_document_content
+    from pilotstd.legal.source_jobs import run_scheduled_ministry_validity_refresh_job
+    from pilotstd.legal.sources.samr_validity import run_samr_rule_validity_enrichment
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        rows = [["l1", "测试办法一", "规章", 2001, "类别", "2026-01-01"]]
+        return httpx.Response(200, json={"page": {"pageNo": 1, "pageSize": 50, "count": 1, "result": rows}})
+
+    db = _fresh_db(tmp_path)
+    try:
+        doc_id = _doc(db, "d1", "测试办法一")
+        db.execute("UPDATE legal_validity SET list_at=?, detail_at=? WHERE legal_document_id=?", (NOW, NOW, doc_id))
+        replace_clauses(
+            db,
+            doc_id,
+            [ParsedClause(clause_no="第一条", text="第一条 测试。", ordinal=0)],
+            "https://www.samr.gov.cn/d1.html",
+        )
+        update_document_content(db, doc_id, content_status="parsed", content_hash="h1", raw_file_sha256="", now=NOW)
+        refresh_source_conclusions(db, "samr_gz_zjh", now=NOW)
+        old_witnesses, old_gen = read_witness_conclusions(db, "samr_gz_zjh", doc_id, now=NOW)
+        assert old_gen == 0 and old_witnesses
+        assert not check_document_basis(db, doc_id, now=NOW).allowed  # 尚未拿到现行目录证据
+        http = httpx.Client(transport=httpx.MockTransport(handler))
+        cfg = {"legal.ministry.qps": 0, "legal.ministry.daily_cap": 100}
+        result = run_samr_rule_validity_enrichment(
+            db,
+            http=http,
+            config=cfg,
+            now=NOW,
+            page_size=50,
+            today_provider=lambda: TODAY,
+            now_provider=lambda: NOW,
+            sleep=lambda _s: None,
+        )
+        assert result["changed"] == 1 and result["generation_bumped"] == ["samr_gz_zjh"]
+        assert witness_fresh(old_witnesses[0], now=NOW, current_generation=1) is False
+        new_witnesses, new_gen = read_witness_conclusions(db, "samr_gz_zjh", doc_id, now=NOW)
+        assert new_gen == 1 and all(w.based_on_generation == 1 for w in new_witnesses)
+        decision = check_document_basis(db, doc_id, now=NOW)
+        assert decision.allowed
+        # 第二次目录重跑幂等：状态/证据未变，不 bump、不无故失效新见证。
+        again = run_samr_rule_validity_enrichment(
+            db,
+            http=http,
+            config=cfg,
+            now=NOW,
+            page_size=50,
+            today_provider=lambda: TODAY,
+            now_provider=lambda: NOW,
+            sleep=lambda _s: None,
+        )
+        assert again["changed"] == 0 and again["generation_bumped"] == []
+        assert (
+            db.fetchone("SELECT state_generation FROM legal_source_state WHERE source_site='samr_gz_zjh'")[
+                "state_generation"
+            ]
+            == 1
+        )
+        assert check_document_basis(db, doc_id, now=NOW).allowed
+        # 定期入口默认关闭；开启后走同一目录刷新链。
+        assert run_scheduled_ministry_validity_refresh_job(db=db, config={"legal.ministry.enabled": False}) is None
+        scheduled = run_scheduled_ministry_validity_refresh_job(
+            db=db,
+            config={
+                "legal.ministry.enabled": True,
+                "legal.ministry.validity_refresh.enabled": True,
+                "legal.ministry.qps": 0,
+                "legal.ministry.daily_cap": 100,
+            },
+            http=http,
+            now=NOW,
+            page_size=50,
+            today_provider=lambda: TODAY,
+            now_provider=lambda: NOW,
+            sleep=lambda _s: None,
+        )
+        assert scheduled["status"] == "completed" and scheduled["changed"] == 0
+    finally:
+        db.close()

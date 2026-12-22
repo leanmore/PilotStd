@@ -24,7 +24,7 @@ from .freshness import (
     transition_source_state,
 )
 from .repository import now_iso
-from .sources.base import SourceAdapter, SourceError, SourcePage
+from .sources.base import SourceAdapter, SourceError, SourcePage, is_official_gov_url
 from .sources.http import SourceDailyCapReached, SourceHttpError
 
 FLK = "flk"
@@ -146,13 +146,25 @@ class SourceSyncService:
             if source != self._source:
                 raise ValueError(f"manifest source_site {source!r} != {self._source!r}")
             source_doc_id = str(entry.get("source_doc_id") or "").strip()
-            url = str(entry.get("url") or entry.get("source_url") or "").strip()
-            # 缺稳定 ID 或官方 URL 的条目拒收，不能靠标题猜地址。
-            if not source_doc_id or not url:
+            url = str(entry.get("url") or entry.get("source_url") or entry.get("evidence_url") or "").strip()
+            local_path = str(entry.get("local_path") or "").strip()
+            # 本地文件条目必须绑定官方 gov.cn 凭证并带标题，不能只凭本地文件名入库当官方依据。
+            if local_path:
+                # 缺官方 gov.cn 来源凭证的本地文件不得入库，避免把私有文件冒充官方依据。
+                if not is_official_gov_url(url):
+                    raise ValueError("local_path entry requires official gov.cn source_url/evidence_url")
+                # 缺标题不能靠本地文件名猜元数据，必须由 manifest 显式提供。
+                if not str(entry.get("title") or "").strip():
+                    raise ValueError("local_path entry requires title metadata")
+            # 无 local_path 的条目仍要求稳定 ID + 官方 URL；缺任一不能靠标题猜地址。
+            elif not source_doc_id or not url:
                 raise ValueError("manifest entry requires source_doc_id and url/source_url")
             row = dict(entry)
             row["source_doc_id"] = source_doc_id
             row["url"] = url
+            row["batch_id"] = str(batch_id)
+            row["operator"] = str(operator)
+            row["manifest_sha256"] = str(manifest_sha256)
             docs.append((source_doc_id, json.dumps(row, ensure_ascii=False, separators=(",", ":"))))
         # 空清单不能创建一次“完成”的批次，避免把未采集误报为成功。
         if not docs:
@@ -164,6 +176,7 @@ class SourceSyncService:
             "operator": str(operator),
             "manifest_sha256": str(manifest_sha256),
             "batch_entries": len(docs),
+            "local_path_entries": sum(1 for e in entries if str(e.get("local_path") or "").strip()),
         }
         repo.update_run(
             self._db,

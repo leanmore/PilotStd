@@ -32,6 +32,7 @@ from ..repository import (
 )
 from .base import SourceError, SourcePage, SourceResult
 from .http import SourceHttp
+from .samr_local import collect_local
 
 logger = logging.getLogger(__name__)
 
@@ -284,6 +285,10 @@ class SamrAdapter:
         # 缺稳定 ID 或官方 URL 时拒绝采集，避免写出不可追溯文档。
         if not source_doc_id or not url:
             raise SourceError("samr row missing source_doc_id/url")
+        local_path = str(row.get("local_path") or "").strip()
+        # 本地官方文件批次不走 HTTP 详情，但复用同一解析/入库/见证路径并额外校验凭证。
+        if local_path:
+            return collect_local(self, row, local_path, window_start=window_start, window_end=window_end, now=now)
         soup, raw_bytes = self._detail(url)
         meta = self._meta(soup)
         publish_date = self._publish_date(meta.get("PubDate", ""))
@@ -351,6 +356,9 @@ class SamrAdapter:
             "attachments": attachments,
             "raw_source": "official_html",
             "status_note": "SAMR detail has no machine-readable validity; pending until official evidence",
+            "batch_id": str(row.get("batch_id") or ""),
+            "operator": str(row.get("operator") or ""),
+            "manifest_sha256": str(row.get("manifest_sha256") or ""),
         }
         rec = LegalDocumentRecord(
             source_site=self.source_site,
@@ -382,6 +390,9 @@ class SamrAdapter:
         content_hash: str,
         raw_hash: str,
         stamp: str,
+        *,
+        evidence: str = "",
+        error: str = "",
     ) -> SourceResult:
         """落库文档/待确认有效性/条款，并写 detail_at/list_at 见证。"""
         # 先 upsert 文档再写 validity；正文为空时仍保留元数据但标 unparsed。
@@ -391,7 +402,7 @@ class SamrAdapter:
             self._db,
             up.document_id,
             Status.PENDING.value,
-            evidence=f"samr official detail; column={self._label}; status not machine-readable",
+            evidence=evidence or f"samr official detail; column={self._label}; status not machine-readable",
             evidence_level="L1",
             checked_at=stamp,
             next_check_at="",
@@ -424,7 +435,10 @@ class SamrAdapter:
             now=stamp,
         )
         return SourceResult(
-            source_doc_id, up.document_id, "empty_content", error="no clauses parsed from official HTML"
+            source_doc_id,
+            up.document_id,
+            "content_failed" if error else "empty_content",
+            error=error or "no clauses parsed from official HTML",
         )
 
 

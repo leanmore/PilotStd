@@ -394,6 +394,8 @@ FACTORY_DEFAULTS = {
     "legal.ministry.incremental.cron": "0 3 * * *",
     "legal.ministry.reconcile.enabled": False,
     "legal.ministry.reconcile.cron": "0 4 * * 0",
+    "legal.ministry.validity_refresh.enabled": False,
+    "legal.ministry.validity_refresh.cron": "0 5 * * 1",
     "legal.ministry.qps": 1,
     "legal.ministry.daily_cap": 5000,
     "legal.ministry.page_size": 50,

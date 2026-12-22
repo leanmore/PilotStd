@@ -115,3 +115,44 @@ def run_scheduled_ministry_incremental_job(db: Any = None, config: Any = None, *
 def run_scheduled_ministry_reconcile_job(db: Any = None, config: Any = None, **kwargs: Any) -> dict[str, Any] | None:
     """APScheduler 入口：legal.ministry.enabled + reconcile.enabled 时逐个来源对账。"""
     return _run_scheduled("legal.ministry.reconcile.enabled", "run_scheduled_reconcile", db, config, **kwargs)
+
+
+def run_scheduled_ministry_validity_refresh_job(
+    db: Any = None, config: Any = None, **kwargs: Any
+) -> dict[str, Any] | None:
+    """APScheduler 入口：定期重拉 SAMR 官方规章有效性目录并换代失效旧见证。"""
+    cfg = config
+    if cfg is None:
+        from pilotstd.core.config import ConfigManager
+
+        cfg = ConfigManager()
+    # 总开关或有效性刷新开关关闭时不访问官网，默认部署不得自动发起目录抓取。
+    if not bool(cfg.get("legal.ministry.enabled", False)) or not bool(
+        cfg.get("legal.ministry.validity_refresh.enabled", False)
+    ):
+        return None
+    from pilotstd.core.task_single_flight import acquire, release
+
+    # 与其它法规任务共用 single-flight，避免目录刷新与同步并发写同一合法性台账。
+    if not acquire(LEGAL_SYNC_LOCK):
+        return {"status": "skipped_locked"}
+    close_db = False
+    try:
+        if db is None:
+            from pilotstd.core.config import get_db_path
+            from pilotstd.core.db import Database
+
+            db = Database(get_db_path())
+            close_db = True
+        from .sources.samr_validity import run_samr_rule_validity_enrichment
+
+        result = run_samr_rule_validity_enrichment(db, config=cfg, **kwargs)
+        return {"status": "completed", **result}
+    # 定期目录刷新失败必须留告警并返回错误摘要，不能静默当“无变化”。
+    except Exception as exc:  # noqa: BLE001 — 调度隔离边界
+        record_alert(db, "samr_law_db", "validity_refresh_error", f"{type(exc).__name__}: {exc}")
+        return {"status": "error", "error": f"{type(exc).__name__}: {exc}"}
+    finally:
+        if close_db:
+            db.close()
+        release(LEGAL_SYNC_LOCK)

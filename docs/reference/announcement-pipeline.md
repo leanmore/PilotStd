@@ -417,3 +417,10 @@ dry-run 返回 matched/unmatched/ambiguous 分布，apply 带令牌/备份/审�
 ## WG-11 本机公告统计/对账（v0.280.0）
 - `pilotstd/announce/local_stats.py:announcement_overview` 只读announcements/announcement_record：头数、记录数、matched、今日新增、来源分布、有效解析状态、最近更新时间；不SUM standard_count。
 - `announcement_reconcile`复用`find_announcement_count_mismatches`声明/实际口径，额外返回checked_groups/unchecked_groups；无声明组绝不算对平或差异；不写库/不修复/无缓存。UI为公告管理第三tab。
+
+## 法规合规 P2-A 收口：标准公告刷新同事务 bump 标准依据 generation（2026-12-23）
+
+- `pilotstd/announcement/_persist.py::persist_batch` 在公告三写（`announcement_record` / `announcements.parse_status` / `announcement_match`）的同一 `BEGIN IMMEDIATE` 事务内调用 `standard_basis.bump_standard_basis_generation_on_conn`：公告刷新成功提交时 `legal_source_state(standard_basis).state_generation` 原子 +1；公告/缓存写失败回滚时 generation 一并不前进，避免“公告没刷新却让旧标准依据全失效”或“公告已刷新但旧结论仍按旧代放行”。
+- 旧 `legal_witness_conclusion` 以 `based_on_generation` 落后于当前 generation 判 stale；标准依据提供器重算/新读后才恢复可用。`standard_basis` 仍为单一见证、不进入 drift_mode 三态。
+- 测试：`tests/unit/legal/test_standard_announcement_bump_v64.py`（成功 bump + 旧见证 stale + 缓存写失败回滚）；公告既有回归 `tests/test_announcement_matcher_full.py` / `tests/test_announce_reparse_audit_027417.py` / `tests/announce` 通过。
+- 边界：无 `connect()` 的测试替身走既有降级分支（不做事务 bump）；生产 `Database` 始终有 `connect()`。

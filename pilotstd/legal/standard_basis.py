@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 
@@ -20,6 +21,18 @@ from .repository import now_iso
 
 STANDARD_BASIS_SOURCE = "standard_basis"
 FAR_FUTURE = "9999-12-31T23:59:59+08:00"
+MANDATORY_SCOPE = "mandatory"
+RECOMMENDED_SCOPE = "recommended"
+UNKNOWN_SCOPE = "unknown"
+ADOPTION_BASES = frozenset(
+    {
+        "law_reference",
+        "mandatory_standard_reference",
+        "enterprise_declaration",
+        "contract",
+        "enterprise_document",
+    }
+)
 
 
 def ensure_standard_basis_state(db: Any, *, now: str | None = None) -> int:
@@ -45,6 +58,22 @@ def bump_standard_basis_generation(
     return int(row["state_generation"]) if row else 0
 
 
+def bump_standard_basis_generation_on_conn(conn: Any, *, now: str | None = None) -> int:
+    """公告落库事务内 bump standard basis generation；与公告写入同成同败。"""
+    stamp = now or now_iso()
+    # 首次公告刷新即从 1 开始：旧 gen0 结论立即 stale；已有行原子 +1。
+    conn.execute(
+        "INSERT INTO legal_source_state (source_site, state_generation, created_at, updated_at) "
+        "VALUES (?, 1, ?, ?) ON CONFLICT(source_site) DO UPDATE SET "
+        "state_generation=state_generation+1, updated_at=excluded.updated_at",
+        (STANDARD_BASIS_SOURCE, stamp, stamp),
+    )
+    row = conn.execute(
+        "SELECT state_generation FROM legal_source_state WHERE source_site=?", (STANDARD_BASIS_SOURCE,)
+    ).fetchone()
+    return int(row["state_generation"]) if row is not None else 0
+
+
 def set_standard_basis_enabled(db: Any, enabled: bool, *, now: str | None = None) -> int:
     """来源配置启用/禁用：task_state 只允许 scheduled/disabled，并 bump generation。"""
     stamp = now or now_iso()
@@ -60,6 +89,48 @@ def set_standard_basis_enabled(db: Any, enabled: bool, *, now: str | None = None
         (new_state, stamp, STANDARD_BASIS_SOURCE),
     )
     return ensure_standard_basis_state(db, now=stamp)
+
+
+def classify_standard_scope(standard_number: str) -> str:
+    """按标准号前缀判定 P2-B 范围：GB 强制、GB/T 与 GB/Z 推荐，其余未确认。"""
+    compact = re.sub(r"\s+", "", str(standard_number or "")).upper()
+    # GB/T、GB/Z 是推荐性；先判再判 GB 强制，避免把推荐性误当强制。
+    if compact.startswith(("GB/T", "GB/Z")):
+        return RECOMMENDED_SCOPE
+    if re.match(r"^GB\d", compact):
+        return MANDATORY_SCOPE
+    return UNKNOWN_SCOPE
+
+
+def resolve_standard_scope(
+    standard_number: str,
+    *,
+    scope_override: str = "",
+    scope_evidence: str = "",
+    adoption_basis: str = "",
+    adoption_evidence: str = "",
+) -> tuple[bool, str]:
+    """确认强制/被引用范围；推荐性必须带被引用/采用依据，未知范围必须带范围证据。"""
+    override = str(scope_override or "").strip().lower()
+    # 人工/外部证据覆盖标准号前缀时必须给范围证据，不能无凭证把未知标准说成强制。
+    if override:
+        # scope_override 必须附范围证据，避免无凭证把未知标准说成强制。
+        if not str(scope_evidence or "").strip():
+            return False, "scope_evidence_missing"
+        if override not in (MANDATORY_SCOPE, RECOMMENDED_SCOPE):
+            return False, "scope_unverifiable"
+        scope = override
+    else:
+        scope = classify_standard_scope(standard_number)
+    if scope == MANDATORY_SCOPE:
+        return True, "mandatory"
+    if scope == RECOMMENDED_SCOPE:
+        # 推荐性标准仅在“被法规/强标引用、声明采用、合同约定或企业文件引用”且有凭证时可用。
+        if adoption_basis in ADOPTION_BASES and str(adoption_evidence or "").strip():
+            return True, "adopted_recommended"
+        return False, "recommended_not_referenced"
+    # 非 GB/GB-T 标准无法仅凭编号确认强制或被引用，保持 unverifiable。
+    return False, "scope_unverifiable"
 
 
 def derive_standard_usable_until(row: Any) -> str | None:
@@ -107,12 +178,26 @@ def check_standard_basis(
     applicability_match: bool = True,
     enabled_source: bool = True,
     live_status: str | None = None,
+    scope_override: str = "",
+    scope_evidence: str = "",
+    adoption_basis: str = "",
+    adoption_evidence: str = "",
 ) -> GateDecision:
-    """标准依据使用层闸门：status 现行 + L2 证据 + fresh standard witness + 适用性。"""
+    """标准依据使用层闸门：强制/被引用范围 + status + L2 证据 + witness + 适用性。"""
     witness, generation, row = build_standard_witness(db, standard_number, now=now)
     # 无 validity 行不能当现行；显式 not_found，不伪造 L2 证据。
     if row is None or witness is None:
         return GateDecision(False, "not_found")
+    scope_ok, scope_reason = resolve_standard_scope(
+        standard_number,
+        scope_override=scope_override,
+        scope_evidence=scope_evidence,
+        adoption_basis=adoption_basis,
+        adoption_evidence=adoption_evidence,
+    )
+    # 强制或被引用范围未确认时拒绝；不能仅凭标准现行就把它当强制依据放行。
+    if not scope_ok:
+        return GateDecision(False, scope_reason)
     status = normalize_status(str(row["status"] or ""))
     # 标准依据来源被配置禁用时，闸门必须拒绝；disabled 是唯一被 provider 读取的 task_state。
     state = get_source_state(db, STANDARD_BASIS_SOURCE)

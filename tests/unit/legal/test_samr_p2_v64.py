@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 
@@ -247,5 +249,106 @@ def test_source_sync_batch_manifest_records_provenance_and_dedupes(tmp_path) -> 
                 batch_id="bad",
                 manifest_sha256="x",
             )
+    finally:
+        db.close()
+
+
+def test_source_sync_batch_local_path_html_evidence_and_same_path(tmp_path) -> None:
+    from pilotstd.legal.freshness import read_witness_conclusions
+    from pilotstd.legal.source_sync import SourceSyncService
+
+    state = {"total": 0, "rows": []}
+    db = _fresh_db(tmp_path)
+    try:
+        adapter = _adapter(db, state)
+        doc = _doc("local1", "本地测试办法", "2026-12-22")
+        url = "https://www.samr.gov.cn/zw/zfxxgk/zc/xzgfxwj/art/2026/art_local1.html"
+        local_file = tmp_path / "local1.html"
+        local_file.write_text(_detail_html(doc, "normative"), encoding="utf-8")
+        import hashlib
+
+        local_sha = hashlib.sha256(local_file.read_bytes()).hexdigest()
+        entries = [
+            {
+                "source_doc_id": "art_local1",
+                "title": doc["title"],
+                "source_url": url,
+                "local_path": str(local_file),
+                "publish_date": "2026-12-22",
+                "doc_no": doc["gztz"],
+            }
+        ]
+        svc = SourceSyncService(db, adapter, page_size=50, today_provider=lambda: TODAY, now_provider=lambda: NOW)
+        result = svc.run_batch(entries, operator="alice", batch_id="batch-local-01", manifest_sha256="manifest-sha")
+        assert result["status"] == "completed" and result["jobs"]["done"] == 1
+        assert result["notes"]["local_path_entries"] == 1
+        row = db.fetchone("SELECT * FROM legal_document")
+        assert row["source_url"] == url and row["content_status"] == "parsed"
+        meta = json.loads(row["meta_json"])
+        assert meta["raw_source"] == "local_file" and meta["local_path"] == str(local_file)
+        assert meta["local_file_sha256"] == local_sha and meta["credential_url"] == url
+        assert meta["batch_id"] == "batch-local-01" and meta["operator"] == "alice"
+        assert meta["manifest_sha256"] == "manifest-sha"
+        v = db.fetchone("SELECT * FROM legal_validity WHERE legal_document_id=?", (row["id"],))
+        assert v["status"] == Status.PENDING.value and v["evidence_level"] == "L1"
+        assert local_sha in v["evidence"] and url in v["evidence"]
+        assert v["detail_at"] == NOW and v["list_at"] == NOW
+        assert db.fetchone("SELECT COUNT(*) AS n FROM legal_clause WHERE legal_document_id=?", (row["id"],))["n"] == 2
+        snap = db.fetchone("SELECT * FROM legal_source_snapshot")
+        assert snap["fetch_mode"] == "local_file" and snap["http_status"] == 0
+        assert snap["method"] == "LOCAL" and snap["response_sha256"] == local_sha
+        assert snap["request_url"] == url
+        # 本地文件不消耗共享 HTTP 日预算。
+        assert db.fetchone("SELECT COUNT(*) AS n FROM legal_daily_budget")["n"] == 0
+        witnesses, gen = read_witness_conclusions(db, "samr_normative", row["id"], now=NOW)
+        assert gen == 0 and {w.witness_type for w in witnesses} == {"list", "detail"}
+        assert db.fetchone("SELECT COUNT(*) AS n FROM legal_source_snapshot")["n"] == 1
+    finally:
+        db.close()
+
+
+def test_source_sync_batch_local_path_docx_and_rejects_missing_credential(tmp_path) -> None:
+    from docx import Document
+
+    from pilotstd.legal.source_sync import SourceSyncService
+
+    state = {"total": 0, "rows": []}
+    db = _fresh_db(tmp_path)
+    try:
+        adapter = _adapter(db, state, kind="rules", source="samr_gz_zjh")
+        svc = SourceSyncService(db, adapter, page_size=50, today_provider=lambda: TODAY, now_provider=lambda: NOW)
+        docx_path = tmp_path / "local.docx"
+        d = Document()
+        d.add_paragraph("第一条 为规范测试，制定本办法。")
+        d.add_paragraph("第二条 本办法自2027年1月1日起施行。")
+        d.save(docx_path)
+        base = {
+            "source_doc_id": "art_local_docx",
+            "title": "本地规章测试办法",
+            "source_url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/fgs/art/2026/art_local_docx.html",
+            "local_path": str(docx_path),
+        }
+        with pytest.raises(ValueError):
+            svc.run_batch([{**base, "source_url": ""}], operator="alice", batch_id="b1", manifest_sha256="h")
+        with pytest.raises(ValueError):
+            svc.run_batch(
+                [{**base, "source_url": "https://example.com/x.html"}],
+                operator="alice",
+                batch_id="b2",
+                manifest_sha256="h",
+            )
+        with pytest.raises(ValueError):
+            svc.run_batch([{**base, "title": ""}], operator="alice", batch_id="b3", manifest_sha256="h")
+        ok = svc.run_batch([base], operator="alice", batch_id="b4", manifest_sha256="h")
+        assert ok["status"] == "completed" and ok["jobs"]["done"] == 1
+        row = db.fetchone("SELECT * FROM legal_document")
+        assert row["doc_type"] == "部门规章" and row["content_status"] == "parsed"
+        assert db.fetchone("SELECT COUNT(*) AS n FROM legal_clause")["n"] == 2
+        assert db.fetchone("SELECT fetch_mode FROM legal_source_snapshot")["fetch_mode"] == "local_file"
+        # 哈希不符的 manifest 条目必须失败，不产生文档。
+        bad = {**base, "source_doc_id": "art_local_bad", "local_file_sha256": "deadbeef"}
+        failed = svc.run_batch([bad], operator="alice", batch_id="b5", manifest_sha256="h")
+        assert failed["status"] == "completed_with_failures" and failed["jobs"]["failed"] == 1
+        assert db.fetchone("SELECT COUNT(*) AS n FROM legal_document")["n"] == 1
     finally:
         db.close()

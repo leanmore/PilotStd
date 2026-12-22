@@ -1961,3 +1961,7 @@ location /pilotstd/ {
 - 未验证/挂账：SAMR 全量 616 未跑、1 QPS 长跑未验、真实有效目录全量/匹配率未验；部委来源无 sxx，未启用 drift 三态采样（只写 list/detail 见证与 source_state）；`local_path` 批次未实现；规范性文件无状态目录保持待确认；标准公告旧链路未自动调用 `bump_standard_basis_generation`（需在刷新入口显式接线）；标准线仍无强制国标/P4/LLM。
 - 默认关闭：`legal.ministry.enabled=false`、`legal.ministry.incremental.enabled=false`、`legal.ministry.reconcile.enabled=false`；未开启生产调度；P1 flk 配置/行为不变。
 - 本批只在 `feat/legal-compliance-p1` 开发，不合并 main、不部署、不写生产；P1 已发布版本仍 v0.281.0（main 4d55d4ef，schema 96）。
+## 法规合规 P2-A 收口补口边界（2026-12-23）
+
+- 本轮已补：A5 local_path（HTML/DOCX 单测+CLI manifest 测；PDF 解析实现但未做真实 PDF 样本）；标准公告刷新同事务 bump（成功/回滚测试）；SAMR 有效性目录定期重跑与 generation 失效链（单测覆盖 changed bump/幂等/门放行，默认调度关闭）；P2-B 强制/被引用范围口径与 provider 门（单测）。
+- 仍挂账：本地 PDF 官方样件实测、真实公告刷新运行期长跑、目录全量真实定期任务、引用/采用证据自动抽取（P2-B 目前由调用方提供并留档）、P4 事件驱动重审；SAMR 全量 616 与 1 QPS 长跑、部委无 sxx 漂移采样；未开生产调度、未合并 main、未部署。

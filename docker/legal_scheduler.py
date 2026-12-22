@@ -14,6 +14,7 @@ def register_legal_job_funcs(register_job_func: Callable[[str, Any], None]) -> N
     from pilotstd.legal.source_jobs import (
         run_scheduled_ministry_incremental_job,
         run_scheduled_ministry_reconcile_job,
+        run_scheduled_ministry_validity_refresh_job,
     )
     from pilotstd.legal.sync import run_scheduled_incremental_job, run_scheduled_reconcile_job
 
@@ -21,6 +22,7 @@ def register_legal_job_funcs(register_job_func: Callable[[str, Any], None]) -> N
     register_job_func("legal_flk_reconcile", run_scheduled_reconcile_job)
     register_job_func("legal_ministry_incremental", run_scheduled_ministry_incremental_job)
     register_job_func("legal_ministry_reconcile", run_scheduled_ministry_reconcile_job)
+    register_job_func("legal_ministry_validity_refresh", run_scheduled_ministry_validity_refresh_job)
 
 
 def schedule_legal_jobs(cfg: Any, add_cron_job: Callable) -> None:
@@ -41,3 +43,9 @@ def schedule_legal_jobs(cfg: Any, add_cron_job: Callable) -> None:
         # 仅对账模式开关启用才注册对账任务，防止默认开启后台抓取。
         if bool(cfg.get("legal.ministry.reconcile.enabled", False)):
             add_cron_job("legal_ministry_reconcile", cfg.get("legal.ministry.reconcile.cron", "0 4 * * 0"))
+        # 仅有效性目录定期重跑开关启用才挂 cron，避免默认部署访问官方法规库。
+        if bool(cfg.get("legal.ministry.validity_refresh.enabled", False)):
+            add_cron_job(
+                "legal_ministry_validity_refresh",
+                cfg.get("legal.ministry.validity_refresh.cron", "0 5 * * 1"),
+            )

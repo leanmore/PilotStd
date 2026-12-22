@@ -8,9 +8,13 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+from urllib.parse import urlparse
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,3 +64,15 @@ class SourceAdapter(Protocol):
 
 class SourceError(Exception):
     """来源协议/结构异常（显式失败，不静默当空列表）。"""
+
+
+def is_official_gov_url(url: str) -> bool:
+    """local_path 条目的来源凭证必须是官方 gov.cn 的 http(s) 链接。"""
+    try:
+        parsed = urlparse(url)
+    # 非法 URL 解析异常只判非官方凭证，避免把坏输入当官方链接。
+    except ValueError:
+        logger.warning("invalid official url: %r", url)
+        return False
+    host = (parsed.hostname or "").lower()
+    return parsed.scheme in ("http", "https") and (host == "gov.cn" or host.endswith(".gov.cn"))
