@@ -44,6 +44,7 @@ class SourceState:
     reconcile_period_days: int = 7
     detail_rotation_days: int = 30
     last_successful_reconcile_at: str = ""
+    catchup_state: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,7 +211,10 @@ def evaluate_basis_gate(
         return GateDecision(False, "scope_not_matched")
     # 状态不是抓取层仲裁后的现行就必须拒绝，使用层不得自行放宽。
     if status != Status.ACTIVE.value:
-        return GateDecision(False, "status_not_current")
+        reason = (
+            "unverifiable_status" if status in (Status.SUPERSEDED.value, Status.UNKNOWN.value) else "status_not_current"
+        )
+        return GateDecision(False, reason)
     # 证据闸只判存在性：必须 L2 正面证据；不在此看 detail_at 是否过期（交新鲜闸）。
     if evidence_level != "L2" or not has_l2_positive_evidence:
         return GateDecision(False, "no_l2_positive_evidence")
@@ -258,6 +262,28 @@ def get_source_state(db: Any, source_site: str) -> SourceState:
         reconcile_period_days=int(row["reconcile_period_days"] or 7),
         detail_rotation_days=int(row["detail_rotation_days"] or 30),
         last_successful_reconcile_at=str(row["last_successful_reconcile_at"] or ""),
+        catchup_state=str(row["catchup_state"] or ""),
+    )
+
+
+def set_catchup_state(db: Any, source_site: str, value: str, *, now: str | None = None) -> SourceState:
+    """更新 full 后追平阶段；它不影响 usable_until，因此不 bump generation。"""
+    ensure_source_state(db, source_site, now=now)
+    db.execute(
+        "UPDATE legal_source_state SET catchup_state=?, updated_at=? WHERE source_site=?",
+        (value, now or now_iso(), source_site),
+    )
+    return get_source_state(db, source_site)
+
+
+def mark_reconcile_success(db: Any, source_site: str, *, now: str | None = None) -> None:
+    """reconcile completed 时记成功时刻，供 1.5×周期无成功 reconcile 告警判断。"""
+    stamp = now or now_iso()
+    ensure_source_state(db, source_site, now=stamp)
+    db.execute(
+        "UPDATE legal_source_state SET last_reconcile_at=?, last_successful_reconcile_at=?, updated_at=? "
+        "WHERE source_site=?",
+        (stamp, stamp, stamp, source_site),
     )
 
 
@@ -356,14 +382,17 @@ def refresh_source_conclusions(
 def read_witness_conclusions(
     db: Any, source_site: str, document_id: int, *, now: str | None = None
 ) -> tuple[list[WitnessConclusion], int]:
-    """单次查询出当前 generation 与两见证行；调用方须用同一结果判，不拆字段另读。"""
+    """单次 JOIN 查询当前 generation 与两见证行；不拆字段分次读，避免状态翻转撕裂。"""
     state = ensure_source_state(db, source_site, now=now)
     rows = db.fetchall(
-        "SELECT c.witness_type, c.usable_until, c.at, c.coverage_annotation, c.based_on_generation "
-        "FROM legal_witness_conclusion c JOIN legal_document d ON d.id=c.legal_document_id "
+        "SELECT c.witness_type, c.usable_until, c.at, c.coverage_annotation, c.based_on_generation, "
+        "s.state_generation AS current_generation FROM legal_witness_conclusion c "
+        "JOIN legal_document d ON d.id=c.legal_document_id "
+        "JOIN legal_source_state s ON s.source_site=d.source_site "
         "WHERE d.source_site=? AND c.legal_document_id=?",
         (source_site, document_id),
     )
+    generation = int(rows[0]["current_generation"]) if rows else state.state_generation
     return (
         [
             WitnessConclusion(
@@ -375,5 +404,5 @@ def read_witness_conclusions(
             )
             for r in rows
         ],
-        state.state_generation,
+        generation,
     )

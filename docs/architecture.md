@@ -560,3 +560,13 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - 纯逻辑模块：`pilotstd/legal/freshness.py`（窗口/降级宽限/pending_healthy flip/断供折算与使用层闸门）、`reconcile.py`（列表 sxx 漂移与 null-safe）、`detail_queue.py`（统一复检队列、drift 10% 配额、抽样/确认写入）、`drift_sampler.py`（滚动 4 周/200 样本/连续 2 窗降级建议）。新增 `sync_jobs.py` 为调度装配（从 sync.py 拆出守 G-010）。
 - **当前实现边界**：P1 修正核心（schema/新鲜度/闸门/漂移检测/队列）已落代码与单测；全量后追平批次编排、运行期预算/熔断自动接线、统一队列消费 worker、完整 P2 来源仍为待办，详见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`。
 - 回滚：停调度后从迁移前自动备份 `backups/pre_migration_v96_to_v97.bak` 恢复；不自动删表/列。
+
+## Schema v98：法规 v6.4 P1 运行期补齐（追平态 / 来源告警 / 日请求预算，2026-12-22）
+
+- 新增迁移 `pilotstd/core/db/_migrate_legal_runtime.py`（幂等；分支 schema 98，整合时按最新 `CURRENT_SCHEMA_VERSION` 动态分配；不改 v95–v97 旧迁移）。
+- `legal_source_state` 追加 `catchup_state`（'' / `fill_pending` / `sxx_pending` / `done`）：full completed 后先 fill（只补缺失）再 sxx（列表 sxx 对比）的两类一次性追平阶段，按既有 daily_cap 分日/续跑；它不影响 `usable_until`，不 bump generation。
+- 新表 `legal_source_alert`（source_site、kind、message、payload_json、created_at、resolved_at）：熔断、降级/恢复、reconcile paused/failed/skipped、无成功 reconcile 超 1.5×周期、degraded 宽限上界等告警留痕；熔断开放时抑制 stale reconcile 告警。
+- 新表 `legal_daily_budget`（day+scope PK、used、updated_at）：单条 UPSERT 原子占用日请求额度，所有运行共享 `scope=all`；flk 采集 `before_request` 用它替代先数后决定，增量/reconcile/复检/抽样同池。
+- 运行期模块：在既有 `sync.py`/`sync_jobs.py` 之外新增 `sync_runtime.py`（调度入口、暂停收尾、完成收口，守 G-010）、`catchup.py`（追平两阶段）、`detail_recheck.py`（统一 detail 队列 worker + 抽样）、`monitor.py`（stale reconcile / degraded grace 告警）、`basis_gate.py`（使用层闸门服务单查询读 witness 行+当前 generation）、`budget.py`、`alerts.py`、`feed_contract.py`。
+- 行为补齐：`reconcile` 已存在 sxx 比对/漂移→待核→detail 确认、null-sxx 进 detail、degraded 时暂停 sxx 比对、pending_healthy 恢复比对；detail 成功才写 status/evidence/detail_at；sxx=4 到期复检可转现行；抽样只写 last_sampled_at；滚动 4 周/200 样本/连续 2 窗自动 degraded→pending_healthy→healthy 与回流；熔断 `pause_reason=circuit_break`、不自动 resume；`compute_incremental_window` 与 `run_new('incremental')` 双重要求 completed full 与追平完成。
+- 回滚：停调度后从迁移前自动备份 `backups/pre_migration_v97_to_v98.bak` 恢复；不自动删表/列。P1 验收逐条与真实小样本见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`。

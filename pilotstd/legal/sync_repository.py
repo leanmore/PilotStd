@@ -167,6 +167,16 @@ def latest_completed_full_started_at(db: Any, source_site: str) -> str:
     return str(row["started_at"])[:10] if row and row["started_at"] else ""
 
 
+def latest_completed_total(db: Any, source_site: str) -> int | None:
+    """取最近完成 full/reconcile 的 total_at_start，供 reconcile total 对账。"""
+    row = db.fetchone(
+        "SELECT total_at_start FROM legal_sync_run WHERE source_site=? AND mode IN ('full','reconcile') "
+        "AND status='completed' AND total_at_start>0 ORDER BY id DESC LIMIT 1",
+        (source_site,),
+    )
+    return int(row["total_at_start"]) if row else None
+
+
 def count_jobs(db: Any, run_id: int) -> int:
     """该 run 的 job 总数（含重复行已去重）。"""
     row = db.fetchone("SELECT COUNT(*) AS n FROM legal_ingest_job WHERE run_id=?", (run_id,))

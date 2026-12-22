@@ -1,0 +1,20 @@
+{
+  "work_dir": "C:\\Temp\\legal-v64-v98-migration-7eisie3w",
+  "baseline_schema": 97,
+  "applied_schema": 98,
+  "current_schema_constant": 98,
+  "new_tables": [
+    "legal_daily_budget",
+    "legal_source_alert"
+  ],
+  "source_state_catchup_column": true,
+  "backup_files": [
+    "pre_migration_v97_to_v98.bak"
+  ],
+  "rollback_schema": 97,
+  "old_table_counts_unchanged_after_apply": true,
+  "old_schema_objects_unchanged_after_apply": true,
+  "old_table_counts_equal_after_rollback": true,
+  "rollback_has_new_tables": false,
+  "old_table_count": 66
+}

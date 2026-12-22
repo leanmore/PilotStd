@@ -23,7 +23,8 @@ from typing import Any, Callable
 # v95：法规域基础表（legal_document / version / clause / validity / source_snapshot）
 # v96：法规同步台账（legal_sync_run / legal_ingest_job）
 # v97：法规 v6.4 P1 修正（双见证时间、来源态 state_generation、每见证结论）
-CURRENT_SCHEMA_VERSION = 97
+# v98：法规 v6.4 P1 运行期（追平态、来源告警、日请求预算台账）
+CURRENT_SCHEMA_VERSION = 98
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

@@ -114,6 +114,9 @@ from ._migrate_legal_domain import (  # noqa: E402, F401
 from ._migrate_legal_freshness import (  # noqa: E402, F401
     _migrate_legal_freshness,
 )
+from ._migrate_legal_runtime import (  # noqa: E402, F401
+    _migrate_legal_runtime,
+)
 from ._migrate_legal_sync import (  # noqa: E402, F401
     _migrate_legal_sync,
 )

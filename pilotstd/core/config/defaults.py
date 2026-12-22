@@ -378,6 +378,7 @@ FACTORY_DEFAULTS = {
     "legal.flk.qps": 1,
     "legal.flk.daily_cap": 5000,
     "legal.flk.page_size": 50,
+    "legal.flk.circuit_break_threshold": 5,
     "legal.incremental.enabled": False,
     "legal.incremental.cron": "0 2 * * *",
     "legal.incremental.lookback_days": 30,

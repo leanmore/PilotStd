@@ -16,3 +16,8 @@
 
 - 已落：schema 97、v6.4 双见证折算/使用层闸门纯函数、reconcile 漂移/null-safe、detail 队列/配额、抽样滚动判定、状态 generation 同事务协议（单 UPDATE）、freshness 持久化/读取、同步基线前置与 task_state 联动、14 例新测试（含 property 矩阵）、迁移副本 apply+rollback。
 - 未落（不得写已验证）：全量后追平批次与两类峰值分日编排、expected_type/喂养活性全属性矩阵、队列 worker/自动抽样采集与告警、总预算/熔断多源同降自动接线、完整 P4 使用层服务、P2 全部。
+
+## 补齐后（2026-12-22 21:36）
+
+- 上述未落项已补齐：full 后 fill→sxx 追平（`catchup.py`/`sync_runtime.py`）、统一 detail worker+周抽样（`detail_recheck.py`）、预算/熔断/告警/多源轮转分配（`budget.py`/`flk_client.py`/`alerts.py`/`monitor.py`）、expected_type/喂养活性 property 与 transition/lifecycle 测试、真实 gbrq 小样本（4 请求）重跑。schema 最终 **98**；法务+CLI 74 passed、含迁移/gate 226 passed；local/CI 门禁通过。
+- P2 仍**未启动**（用户本轮要求只补 P1 1–6；任务包 P1 验收全过后才进 P2）。未验证边界见 evidence README §6 与 08。

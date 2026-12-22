@@ -159,6 +159,8 @@ def test_gate_rejections_and_annotation_obligation(tmp_path) -> None:
     }
     assert evaluate_basis_gate(**base).allowed
     assert not evaluate_basis_gate(**{**base, "status": Status.PENDING.value}).allowed
+    superseded = evaluate_basis_gate(**{**base, "status": Status.SUPERSEDED.value})
+    assert not superseded.allowed and superseded.reason == "unverifiable_status"
     assert not evaluate_basis_gate(**{**base, "evidence_level": "L1"}).allowed
     assert not evaluate_basis_gate(**{**base, "has_l2_positive_evidence": False}).allowed
     assert not evaluate_basis_gate(**{**base, "now": "2027-02-01T00:00:00+08:00"}).allowed
@@ -322,6 +324,9 @@ def test_detail_queue_priority_and_drift_budget(tmp_path) -> None:
         _add_doc(db, "drift2", raw="3", status=Status.PENDING.value, next_check=NOW)
         null_doc = _add_doc(db, "null", raw="", status=Status.PENDING.value, next_check=NOW)
         degraded_doc = _add_doc(db, "rot", raw="3", status=Status.ACTIVE.value, detail_at="2026-12-01T00:00:00+08:00")
+        # aging：同为 degraded 轮转档时，detail_at 更早的文档排在前面，避免高 id 长期饿死。
+        rot_old = _add_doc(db, "z_rot_old", raw="3", status=Status.ACTIVE.value, detail_at="2026-11-01T00:00:00+08:00")
+        rot_new = _add_doc(db, "a_rot_new", raw="3", status=Status.ACTIVE.value, detail_at="2026-12-19T00:00:00+08:00")
         q = build_detail_queue(db, "flk", now=NOW)
         assert q[0]["legal_document_id"] == sxx4 and q[0]["kind"] == "sxx4_due"
         kinds = {item["legal_document_id"]: item["kind"] for item in q}
@@ -331,6 +336,8 @@ def test_detail_queue_priority_and_drift_budget(tmp_path) -> None:
         transition_source_state(db, "flk", drift_mode="degraded", degraded_at=NOW, now=NOW)
         q2 = build_detail_queue(db, "flk", now=NOW)
         assert any(i["legal_document_id"] == degraded_doc and i["kind"] == "degraded_rotation" for i in q2)
+        rotation_order = [i["legal_document_id"] for i in q2 if i["kind"] == "degraded_rotation"]
+        assert rotation_order.index(rot_old) < rotation_order.index(rot_new)
         selected = plan_detail_batch(q2, daily_cap=10, drift_ratio=0.10)
         assert len([i for i in selected if i["kind"] == "drift_confirm"]) <= 1
         assert selected[0]["kind"] == "sxx4_due"

@@ -3721,3 +3721,13 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 迁移验收：v96 真实副本库 apply→97、自动备份 pre_migration_v96_to_v97.bak、回滚到 96 后旧表行数/schema 对象不变（`docs/audits/evidence/2026-12-22-legal-v64-p1/migration-accept-result.json`）。
 - 测试：新增 `tests/unit/legal/test_freshness_v64.py` 14 例（含 mode×task_state×sxx-null×见证×generation property 矩阵）；legal+CLI 57 passed、含迁移/gate 回归合计 209 passed；P1-B 测试先补 completed full 基线，旧用例保持。
 - **未完成/未验证（照任务包 §2.4）**：全量后追平与两类峰值分日编排、完整 property 枚举、detail worker/自动抽样采集/告警、总预算/熔断/多源同降自动接线、完整 P4 使用层、P2 全部（部委来源/标准依据提供器）未开始。逐条矩阵见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`；本批不能称 P1 验收全过或已发布。
+
+## 2026-12-22 法规合规 v6.4 P1 修正补齐（最终，feat/legal-compliance-p1）
+
+- 在 `939fc376` 之上补齐运行期：schema **98**（`_migrate_legal_runtime.py`：`legal_source_alert`、`legal_daily_budget`、`legal_source_state.catchup_state`）；旧迁移 v95–v98 不改；整合时按最新 main 重分配。
+- 新增/补齐：`sync_runtime.py`（调度入口/暂停收尾/终态收口，拆出守 G-010）、`catchup.py`（full 后 fill 只补缺→sxx 对比两阶段、分日由 daily_cap 暂停续跑、追平未完拒绝增量）、`detail_recheck.py`（统一 detail 队列 worker + 周抽样）、`budget.py`（原子日预算 scope=all、预算估算、多源降级分配）、`alerts.py`/`monitor.py`（熔断/降级/恢复/reconcile 异常/1.5×周期 stale/degraded 宽限上界）、`basis_gate.py`（使用层服务单 JOIN 读 witness 行+当前 generation）、`feed_contract.py`（expected_type/喂养活性）、`flk_client.py` 连续限流/封禁熔断（307/429/403/空响应，默认阈值 5 可配）、`collector.py` detail 复检与抽样（坏档不伪造，抽样只写 last_sampled_at）、`drift_sampler.py`（分层 30+20 抽样、4 周滚动、degraded→pending_healthy→healthy、flip、回流）、`reconcile` 升级（sxx 比对/null-safe/待核+next_check 同 UPDATE/degraded 停比对/ pending 恢复/total 对账 notes）、`sync.py`/`sync_repository.py` 增量双基线闸与状态联动、`config/defaults.py` 新增 `legal.flk.circuit_break_threshold` 等。
+- 测试：法务+CLI **74 passed**（P1-A 30 + P1-B 13 + v6.4 31）；含迁移/gate 回归 **226 passed**。新增 `test_runtime_v64.py`（8）、`test_detail_recheck_v64.py`（5）、`test_lifecycle_v64.py`（4），加上 `test_freshness_v64.py`（14）；property 覆盖 witness×generation（freshness）+ expected_type×喂养活性全枚举（lifecycle）。
+- 迁移验收：v96→v97 与 v97→v98 两个副本库 apply+备份恢复 rollback 通过；旧表行数与 schema 对象未变（证据 `migration-accept-result.json`、`migration-accept-v98-result.json`）。
+- 真实 HTTP 小样本（2026-12-22 21:26）：真实 CLI incremental 单日窗口 2026-12-09、临时库、1 QPS、**4 次请求**（4 snapshot、budget used=4）；完成 1 job、60 条款；`detail_at` 写、`next_check_at=2027-01-01`、witness detail generation0 可用；evidence `live-gbrq-v2-result.json`。
+- 门禁：`check_all.sh --fast --guards --local` exit 0、`--ci` exit 0、G-064 0 违规；文档回写 architecture/08/27/testing-baseline/18/README/core 计数。
+- P2 **未启动**（P1 验收矩阵全过后按任务包才进 P2；本轮用户只要求补齐 P1 1–6）。未验证照旧：全量 3.2 万/1 QPS 长跑/其他类别 DOCX/lsyg xgwj/部委来源/LLM；多源同降只有纯分配与单来源实测，多源真实未验；worker/抽样/告警为可调用服务与单测，未开生产调度、未做真实长周期漂移。
