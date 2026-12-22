@@ -3739,3 +3739,10 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 标准依据提供器：单见证 `standard`，只读 `standard_validity`，不套 drift_mode；`next_check_at` 为 usable_until，空则远期；generation bump/disabled 与同一 `evaluate_basis_gate`；边界：旧公告链路未自动 bump。
 - 测试：法务+CLI 86 passed；其它回归/门禁与最终提交状态回写证据 README。
 - 边界：SAMR 全量 616/长跑/长周期未验；部委无 sxx 漂移采样；A5 local_path 未实现；规范性文件无状态目录；未开生产调度、未合并 main、未部署。
+## 2026-12-23 法规合规 P2-A 收口补口（A5 local_path / 标准公告 bump / 目录定期重跑 / P2-B）
+
+- A5：`SourceSyncService.run_batch` 支持 `local_path`；官方 gov.cn 凭证+标题+source_doc_id 必填、可选 sha256 固定；新增 `sources/samr_local.py`（DOCX/PDF/HTML 解析、local snapshot、同路径入库）；`meta_json` 留 local_path/sha/credential/batch/operator/manifest sha；本地文件不占 HTTP 日预算。
+- 标准公告刷新：`announcement/_persist.py::persist_batch` 同事务 bump standard basis generation；新增 `test_standard_announcement_bump_v64.py`（成功 stale + 失败回滚），实际 `AnnouncementMatcher` 路径复用同 `persist_batch`。
+- SAMR 目录：`apply_directory_to_rules` 事务化（状态/evidence/changed 来源 generation bump 同事务），提交后 refresh conclusions；`test_samr_validity_v64.py` 新增 generation 失效/幂等/gate 放行与周期入口测试；`legal_ministry_validity_refresh` 调度默认关闭。
+- P2-B：`standard_basis.py` 加 `classify_standard_scope`/`resolve_standard_scope`，推荐性必须 adoption_basis+evidence、未知编号必须 scope_override+evidence；口径文档 `docs/plans/2026-12-23-legal-p2b-standard-scope.md`；单测覆盖。
+- 测试/门禁与提交状态：见 `docs/audits/evidence/2026-12-23-legal-p2a/README.md` 最终回填；未合并 main、未部署。

@@ -13,8 +13,11 @@ logger = logging.getLogger(__name__)
 
 
 def persist_batch(
-    matcher: Any, log_rows: list[tuple[Any, ...]], cache_rows: list[tuple[Any, ...]],
-    now: str, update_existing: bool,
+    matcher: Any,
+    log_rows: list[tuple[Any, ...]],
+    cache_rows: list[tuple[Any, ...]],
+    now: str,
+    update_existing: bool,
 ) -> tuple[int, int]:
     """三写同事务；任一失败回滚全部，返回 (inserted, ignored)。"""
     if not log_rows and not cache_rows:
@@ -40,12 +43,12 @@ def persist_batch(
     try:
         conn.execute("BEGIN IMMEDIATE")
         if log_rows:
-            inserted, ignored = matcher._bulk_insert_records(
-                log_rows, update_existing=update_existing, conn=conn
-            )
+            inserted, ignored = matcher._bulk_insert_records(log_rows, update_existing=update_existing, conn=conn)
             logger.info(
                 "announcement_record 入库: inserted=%d duplicates=%d (items=%d)",  # i18n-allow: 内部入库日志
-                inserted, ignored, len(log_rows),
+                inserted,
+                ignored,
+                len(log_rows),
             )
             announce_nos = {row[2] for row in log_rows}
             if announce_nos:
@@ -55,6 +58,11 @@ def persist_batch(
                 )
         if cache_rows:
             matcher._bulk_upsert_cache(cache_rows, conn=conn)
+        # 标准公告刷新入口：同一公告事务内 bump 标准依据 generation，旧结论立即 stale；
+        # 公告写回滚时 generation 也一并回滚，不能出现“公告没刷新但旧结论全失效/反之”。
+        from pilotstd.legal.standard_basis import bump_standard_basis_generation_on_conn
+
+        bump_standard_basis_generation_on_conn(conn, now=now)
         conn.commit()
     except Exception:
         conn.rollback()

@@ -15,12 +15,58 @@ from typing import Any
 
 from pilotstd.core.status import Status
 
+from ..freshness import refresh_source_conclusions
 from .http import SourceHttp
 
 SAMR_LAW_LIST_API = "https://sjfg.samr.gov.cn/law/law_search/getLawStore.do"
 SAMR_LAW_REFERER = "https://sjfg.samr.gov.cn/law/pageInfo/main.main"
 SAMR_RULE_SOURCES = ("samr_gz_zjh", "samr_gz_zjq", "samr_gz_lhzd")
 TIME_VALID_STATUS = {2001: Status.ACTIVE.value, 2002: Status.UPCOMING.value}
+
+
+def _apply_one_rule_directory_conn(
+    conn: Any,
+    doc: Any,
+    directory: Mapping[str, Mapping[str, Any]],
+    now: str,
+    summary: dict[str, Any],
+    changed_sources: set[str],
+) -> None:
+    """在目录事务内处理一条已有规章；无匹配/冲突保持待确认并只计数。"""
+    entry = directory.get(normalize_title(str(doc["title"] or "")))
+    # 无目录条目/标题不唯一匹配：保持待确认，不能猜现行。
+    if entry is None:
+        summary["unmatched"] += 1
+        return
+    if entry.get("conflict"):
+        summary["conflict"] += 1
+        return
+    status = str(entry.get("status") or "")
+    if status not in (Status.ACTIVE.value, Status.UPCOMING.value):
+        summary["unknown_status"] += 1
+        return
+    evidence = (
+        f"samr law DB timeValid={entry.get('time_valid')}; lawId={entry.get('law_id')}; source=official_directory"
+    )
+    changed = (
+        str(doc["old_status"] or "") != status
+        or str(doc["old_evidence"] or "") != evidence
+        or str(doc["old_level"] or "") != "L2"
+    )
+    conn.execute(
+        "UPDATE legal_validity SET status=?, last_status=?, evidence=?, evidence_level=?, last_checked_at=? "
+        "WHERE legal_document_id=?",
+        (status, status, evidence, "L2", now, int(doc["id"])),
+    )
+    conn.execute(
+        "UPDATE legal_document SET validity_status=?, raw_status_code=?, updated_at=? WHERE id=?",
+        (status, str(entry.get("time_valid") or ""), now, int(doc["id"])),
+    )
+    summary["updated"] += 1
+    # 仅事实确实变化才记 changed 并触发来源 generation bump，避免例行重跑无端失效旧见证。
+    if changed:
+        summary["changed"] += 1
+        changed_sources.add(str(doc["source_site"]))
 
 
 def normalize_title(value: str) -> str:
@@ -148,41 +194,51 @@ def apply_directory_to_rules(
     *,
     now: str,
     rule_sources: Iterable[str] = SAMR_RULE_SOURCES,
-) -> dict[str, int]:
+) -> dict[str, Any]:
     """把唯一匹配的官方目录状态写回现有规章 validity；不匹配/冲突保持待确认。"""
     sources = tuple(rule_sources)
     placeholders = ",".join("?" * len(sources))
-    docs = db.fetchall(
-        f"SELECT d.id, d.title, d.validity_status FROM legal_document d WHERE d.source_site IN ({placeholders})",
-        sources,
-    )
-    summary = {"total": len(docs), "updated": 0, "unmatched": 0, "conflict": 0, "unknown_status": 0}
-    for doc in docs:
-        entry = directory.get(normalize_title(str(doc["title"] or "")))
-        # 无目录条目/标题不唯一匹配：保持待确认，不能猜现行。
-        if entry is None:
-            summary["unmatched"] += 1
-            continue
-        if entry.get("conflict"):
-            summary["conflict"] += 1
-            continue
-        status = str(entry.get("status") or "")
-        if status not in (Status.ACTIVE.value, Status.UPCOMING.value):
-            summary["unknown_status"] += 1
-            continue
-        evidence = (
-            f"samr law DB timeValid={entry.get('time_valid')}; lawId={entry.get('law_id')}; source=official_directory"
-        )
-        db.execute(
-            "UPDATE legal_validity SET status=?, last_status=?, evidence=?, evidence_level=?, last_checked_at=? "
-            "WHERE legal_document_id=?",
-            (status, status, evidence, "L2", now, int(doc["id"])),
-        )
-        db.execute(
-            "UPDATE legal_document SET validity_status=?, raw_status_code=?, updated_at=? WHERE id=?",
-            (status, str(entry.get("time_valid") or ""), now, int(doc["id"])),
-        )
-        summary["updated"] += 1
+    summary: dict[str, Any] = {
+        "total": 0,
+        "updated": 0,
+        "changed": 0,
+        "unmatched": 0,
+        "conflict": 0,
+        "unknown_status": 0,
+        "generation_bumped": [],
+    }
+    changed_sources: set[str] = set()
+    conn = db.connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        docs = conn.execute(
+            "SELECT d.id, d.title, d.source_site, v.status AS old_status, v.evidence AS old_evidence, "
+            "v.evidence_level AS old_level FROM legal_document d "
+            f"LEFT JOIN legal_validity v ON v.legal_document_id=d.id WHERE d.source_site IN ({placeholders})",
+            sources,
+        ).fetchall()
+        summary["total"] = len(docs)
+        for doc in docs:
+            _apply_one_rule_directory_conn(conn, doc, directory, now, summary, changed_sources)
+        for source_site in sorted(changed_sources):
+            # 目录事实变化与来源 generation bump 同事务，避免状态已变而旧见证仍按旧代放行。
+            conn.execute(
+                "INSERT INTO legal_source_state (source_site, state_generation, created_at, updated_at) "
+                "VALUES (?, 1, ?, ?) ON CONFLICT(source_site) DO UPDATE SET "
+                "state_generation=state_generation+1, updated_at=excluded.updated_at",
+                (source_site, now, now),
+            )
+            summary["generation_bumped"].append(source_site)
+        conn.commit()
+    # 写回/换代任一失败必须整体回滚，避免状态只写一半却仍推进 generation。
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    # 提交后按新 generation 重算受影响来源的双见证；提交到重算之间旧见证 stale，安全。
+    for source_site in sorted(changed_sources):
+        refresh_source_conclusions(db, source_site, now=now)
     return summary
 
 
