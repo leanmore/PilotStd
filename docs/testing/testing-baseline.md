@@ -21,6 +21,11 @@
 
 > **2026-12-22 增量（法规合规 v6.4 P1 修正）**：新增 **1 个测试文件 / 14 例**——`tests/unit/legal/test_freshness_v64.py`（v97 schema/幂等、state_generation 同变更、双见证窗口、degraded 宽限与旧代 stale、pending_healthy flips、使用层四闸与 coverage_annotation、断供、持久化 generation 刷新、增量基线拒绝、reconcile sxx 3→1 漂移/null-safe、detail 队列优先级与 10% 配额、抽样不污染 detail/evidence、滚动 4 周抽样判定、mode×task_state×sxx-null×见证×generation property 矩阵）。
 
+> **2026-12-22 增量（法规合规 v6.4 P1 运行期补齐）**：新增 **3 个测试文件 / 17 例**——
+> `tests/unit/legal/test_runtime_v64.py`（预算原子占用/多源分配、307 连续熔断与不自动 resume、full 后 fill→sxx 追平与增量阻断、reconcile 漂移率≥5% 自动 degraded、stale reconcile 告警与熔断抑制、sxx=4 next_check、degraded 停 sxx 比对、采集器共享日预算）；
+> `tests/unit/legal/test_detail_recheck_v64.py`（统一 detail worker：sxx=4 到期转现行、漂移确认清待核/coverage、坏档不伪造成功、抽样只写 last_sampled_at、basis_gate 单快照读与 generation stale 拒放）；
+> `tests/unit/legal/test_lifecycle_v64.py`（分层抽样/池不足退化、4 周滚动 degraded→pending_healthy→healthy、flip 逐文档、宽限上界告警、pending 回流、expected_type/喂养活性全枚举）。
+
 > **2026-12-21 增量（法规合规 P1-A）**：新增 **4 个测试文件 / 30 例**——
 > `tests/unit/legal/test_normalization.py`、`test_docx_clauses.py`、`test_flk_client.py`、`test_legal_collector_sqlite.py`
 > （状态映射/高亮清洗/版本当前版；真实 DOCX 解析续段/表格/回退；httpx.MockTransport 客户端与瞬态/协议错；

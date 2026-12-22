@@ -1950,3 +1950,8 @@ location /pilotstd/ {
 - `usable_until` 是唯一新鲜度出口；`legal_witness_conclusion` 每文档每见证一行保证单行原子读；`state_generation` 任何 drift_mode/task_state/周期变化在同 UPDATE bump，旧代结论 stale；X3 首建 gen0 首批 gen0。
 - 未新增/未执行 P2：部委来源 0 个、标准依据提供器未接；全量/1 QPS 长跑/其他类别 DOCX/lsyg xgwj/LLM 未验证照旧挂账。
 - 本批未 push/未合 main/未发版；生产仍是既有版本。任务包要求 P1 验收全过才进 P2，故 P2 未启动。
+## 法规合规 v6.4 P1 修正补齐边界（2026-12-22 最终）
+
+- 已补齐 P1：双见证/generation/闸门服务、reconcile 漂移、统一 detail worker、周抽样生命周期、full 后 fill→sxx 两阶段追平、原子日预算、连续限流熔断与告警、多源轮转分配纯函数、property/feed 全枚举测试；证据见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`。
+- 仍不得写已验证：全量 3.2 万未跑、1 QPS 长跑未验、其他类别/决定类 DOCX、lsyg/xgwj 全语义随旧账；P2 部委来源 0 个、Task 0 未取证、标准依据提供器未接；多源同降只有分配纯函数与单来源实测，多源真实降级顺延未验；worker/抽样/告警未接生产调度、真实长周期抽样与事件驱动重审未验；LLM/P4 未做。
+- 本批只提交 feat 分支（不合并 main、不部署、不写生产、不开调度）；P1 已发布版本仍 v0.281.0（main 4d55d4ef）。

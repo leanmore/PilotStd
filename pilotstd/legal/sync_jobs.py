@@ -22,6 +22,7 @@ def _service_from_config(
     max_jobs: int | None = None,
     today_provider: Any = None,
     now_provider: Any = None,
+    circuit_break_threshold: int | None = None,
 ) -> Any:
     """从配置构造同步服务；显式参数优先，默认值遵循 v6.4 §8。"""
     from .sync import LegalSyncService
@@ -34,6 +35,11 @@ def _service_from_config(
         "overlap_days": int(cfg.get("legal.incremental.overlap_days", 30)),
         "reconcile_period_days": int(cfg.get("legal.reconcile_period_days", 7)),
         "detail_rotation_days": int(cfg.get("legal.detail_rotation_days", 30)),
+        "circuit_break_threshold": (
+            int(cfg.get("legal.flk.circuit_break_threshold", 5))
+            if circuit_break_threshold is None
+            else circuit_break_threshold
+        ),
         "max_jobs": max_jobs,
     }
     if http is not None:

@@ -57,7 +57,9 @@ def build_detail_queue(db: Any, source_site: str, *, now: str | None = None) -> 
         annotation = str(row["coverage_annotation"] or "")
         status = str(row["status"] or "")
         next_check = str(row["next_check_at"] or "")
+        list_at = str(row["list_at"] or "")
         detail_at = str(row["detail_at"] or "")
+        list_dt = _dt(list_at)
         detail_dt = _dt(detail_at)
         degraded_dt = _dt(state.degraded_at)
         next_dt = _dt(next_check)
@@ -73,10 +75,13 @@ def build_detail_queue(db: Any, source_site: str, *, now: str | None = None) -> 
         # 3) reconcile 列表不一致已把 status 置待核并置 next_check_at：detail 确认后才可回写。
         elif status == Status.PENDING.value and next_check and _due(next_check, now_dt):
             item = {"kind": "drift_confirm", "priority": 1, "next_check_at": next_check}
-        # 4) degraded/pending_healthy 轮转：未被首轮 detail 覆盖的文档走 bulk 档。
-        elif state.drift_mode in (DEGRADED, PENDING_HEALTHY) and (
+        # 4) degraded 轮转：未被首轮 detail 覆盖的文档走 bulk 档。
+        elif state.drift_mode == DEGRADED and (
             detail_dt is None or (state.degraded_at and degraded_dt is not None and detail_dt < degraded_dt)
         ):
+            item = {"kind": "degraded_rotation", "priority": 2, "next_check_at": next_check or stamp}
+        # 5) pending_healthy 双跑：未 flip 文档继续 detail 轮转；flip 后改由 list。
+        elif state.drift_mode == PENDING_HEALTHY and (list_dt is None or detail_dt is None or list_dt <= detail_dt):
             item = {"kind": "degraded_rotation", "priority": 2, "next_check_at": next_check or stamp}
         if item is None:
             continue
@@ -84,7 +89,7 @@ def build_detail_queue(db: Any, source_site: str, *, now: str | None = None) -> 
             {
                 "legal_document_id": doc_id,
                 "source_site": source_site,
-                "list_at": str(row["list_at"] or ""),
+                "list_at": list_at,
                 "detail_at": detail_at,
                 "next_check_at": str(row["next_check_at"] or ""),
             }
@@ -93,7 +98,12 @@ def build_detail_queue(db: Any, source_site: str, *, now: str | None = None) -> 
             queue[doc_id] = item
     return sorted(
         queue.values(),
-        key=lambda i: (int(i["priority"]), str(i["next_check_at"]), int(i["legal_document_id"])),
+        key=lambda i: (
+            int(i["priority"]),
+            str(i["next_check_at"]),
+            str(i.get("detail_at") or ""),
+            int(i["legal_document_id"]),
+        ),
     )
 
 
