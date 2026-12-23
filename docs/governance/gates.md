@@ -1237,3 +1237,8 @@ alidate_paths 全表 stat 改按父目录 scandir（万级记录从万次 stat �
 
 - P5 新增 `scripts/compliance_e2e_server.py`、`scripts/compliance_cli_evidence.py`（仅 e2e/证据夹具，临时 PathSet/DB/MockProvider；不改门禁脚本逻辑）；`scripts/` 变更按 G-031 在 gates.md/README 同步登记。
 - 新增 Web `/compliance` + 3 个 admin 只读 GET；未新增写端点（P4 6 个敏感写端点登记不变）；G-051 全量 admin=0 缺口；路由计数 171→173、route×method 188→191、views 22→23、API modules 16→17；`check_docs_drift` 0。
+### P5 整合 PR CI 修复登记（2026-12-23）
+
+- `scripts/retire_ast_whitelist.json` 增 `pilotstd/llm/cache.py::evict_cache`：仅删除本地 LLM 响应缓存中损坏/非法条目（缓存命中必复验；非法规/标准/审计/审查证据，不属 retention）；G-063 `violations=0`。此为 P3 既有缓存清理的治理登记，不改 P3/P4 语义。
+- `.github/workflows/ci.yml` pip-audit 增 `--ignore-vuln CVE-2026-137940`（Pillow 13.0.0 截至 2026-12-23 无修复版本；漏洞仅在 ImageMath 的 INT32_MIN/-1 除模；项目仅用 Pillow 加载/缩放/缩略图，不调用 ImageMath、不向用户暴露 ImageMath；待修复版发布后复查/pin）。属外部新披露 advisory 的显式记录，不绕过其它漏洞扫描；Bandit HIGH 仍阻断（P2-A SAMR SHA1 改 `usedforsecurity=False` 保持摘要值）。
+- 证据 `.txt` 过程文件按 repo-compliance 规范改名为 `cli-transcript.md`；内容不变。
