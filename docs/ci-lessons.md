@@ -528,7 +528,8 @@ continue/break 识别、新增 G-056 死链扫描），CI 严格模式拦了两�
 
 ## 2026-11-25 版本号不升级 + 孤儿 tag：CI 直推受保护分支被静默吞掉
 
-**现象**：合并 46 提交并部署后，`/api/health 的 ersion 字段` 是新 sha，但 `/api/system/version` 仍是
+**现象**：合并 46 提交并部署后，`/api/health 的 
+ersion 字段` 是新 sha，但 `/api/system/version` 仍是
 `0.206.0`；远端存在 `v0.206.1`/`v0.207.0` 两个 tag，指向**不在 main 上**的 bump 提交（孤儿 tag）。
 
 **根因**：`main` 启用了 ruleset `main-protection`（`pull_request` 必填 + 必需状态检查 +
@@ -548,7 +549,8 @@ continue/break 识别、新增 G-056 死链扫描），CI 严格模式拦了两�
 ## 2026-11-25 发布 tag 步骤：浅克隆下 origin/main 远端引用可能不存在
 
 **现象**：版本号流程修复后的首次发布（main c5867460，VERSION 0.207.0），
-ersion job 的「Create and push tag」失败 → docker 被跳过（**没有产出镜像**）。
+
+ersion job 的「Create and push tag」失败 → docker 被跳过（**没有产出镜像**）。
 
 **根因**：ctions/checkout@v5 默认浅克隆，且**不保证创建 origin/main 远端引用**；
 新加的防孤儿 tag 校验 git merge-base --is-ancestor " origin/main 因此拿到
@@ -579,11 +581,13 @@ push 路径由 version job 的 `bump_version.py --check` 校验「VERSION == 按
 
 ## 2026-11-26 tag 步骤：annotated tag 需要 committer 身份
 
-**现象**：main 79f10ed1 的 ersion job 仍在「Create and push tag」失败 → docker 依旧 skipped。
+**现象**：main 79f10ed1 的 
+ersion job 仍在「Create and push tag」失败 → docker 依旧 skipped。
 
 **根因**：git tag -a（annotated tag）需要 tagger 身份；原先 git config user.name/email 写在
 **已删除**的「Commit version bump」步骤里，tag 步骤因此没有身份 → CI 上报
-atal: unable to auto-detect email address。浅克隆 fetch 是前一个坑，身份丢失是这一个。
+
+atal: unable to auto-detect email address。浅克隆 fetch 是前一个坑，身份丢失是这一个。
 
 **修复**：tag 步骤开头显式 git config user.name/email（bot 身份）。
 
@@ -597,7 +601,8 @@ push 路径由 version job 的 `bump_version.py --check` 校验「VERSION == 按
 **排查结论（已做的取证）**：
 - 全量串行（17 分钟）与并行（9 分钟）本地都绿；失败 run 的 **job 日志 API 返回 404**
   （Actions 日志下载端点需要额外权限，仓库 token 只能读 check-run 注解）；
-- 已有 Backend failures summary 步骤会把失败用例转 check-run 注解，但只对 ailure() 生效且
+- 已有 Backend failures summary 步骤会把失败用例转 check-run 注解，但只对 
+ailure() 生效且
   注解数量为 0 的 run 占多数（步骤可能未跑到/注解被丢弃）。
 
 **处置（本条落地）**：
@@ -974,7 +979,8 @@ _builders_monitor`，次生工具栏全失效。源码测试、CI 全绿——**
   步骤红（UnicodeEncodeError: 'charmap' codec can't encode ...）；日志同时显示 PYZ 校验已完成
   uilder modules (14/14)、PYZ modules=1705 —— **校验逻辑通过，仅中文 [VERIFY] 标签打印失败**。
 - 根因：GitHub Windows runner 的 Python stdout 默认 cp1252；脚本内中文标签无法编码。
-- 修复：erify_win_bundle.py 启动 _force_utf8_stdio() 强制 stdout/stderr UTF-8（不可重配时 WARN）；
+- 修复：
+erify_win_bundle.py 启动 _force_utf8_stdio() 强制 stdout/stderr UTF-8（不可重配时 WARN）；
   CI exe job 增加 job 级 env: PYTHONIOENCODING: utf-8；补 cp1252 控制台回归测试。
 - 教训：交付脚本里的中文诊断输出必须先固定 UTF-8，再谈断言；CI 红不等于产物坏，先看校验是否已完成。
 
@@ -1121,3 +1127,8 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 - **Pillow 新 advisory**：T1 从 main 开分支，`security-scan` 的 pip-audit 同样命中 `CVE-2026-137940`（Pillow 13.0.0 无修复版本；仅 ImageMath INT32_MIN/-1 路径，项目未使用）。按既有 ignore 模式显式登记理由（与 P5 整合分支一致），待修复版发布后复查/pin；非代码绕过。
 - **repo-compliance 过程文件**：证据目录的 `.txt`（树/日志摘要）命中 `*.txt` 过程文件模式，改名 `.md` 后通过；`.log`/`.png` 保留。以后证据树/日志摘要直接用 `.md`。
 - **PR 基于 main 的独立 CI**：T1 分支必须自行带该 advisory 例外与文档（main 自身同样会命中）；`docs_sync_check --strict-block` 要求 `.github/workflows/ci.yml` 变更同步本文件。
+## 2026-12-23 · P5 整合 PR CI（Pillow 新增 advisory 与 P3 缓存白名单）
+
+- **现象**：叠放分支首次开 PR 后，`security-scan` 的 pip-audit 新披露 `CVE-2026-137940`（Pillow 13.0.0，当下无修复版本），Bandit 另报 P2-A `samr.py` 路径标识 SHA1 `B324`；`repo-compliance` G-063 报 P3 `llm/cache.py::evict_cache` 的缓存 `DELETE` 未登记。
+- **处置**：Bandit 用 `usedforsecurity=False` 保留摘要值（路径稳定标识，非安全用途）；`evict_cache` 仅清损坏/非法本地 LLM 缓存（缓存命中必复验，非证据/retention），登记 `retire_ast_whitelist.json`；pip-audit 按既有 ignore 模式显式登记 `CVE-2026-137940` 理由（仅 ImageMath 路径、项目未用；无修复版），待修复版发布后复查/pin；证据 `.txt` 改 `.md`；文档同步 `gates.md`/README/本文件。
+- **教训**：叠放分支不发 PR → 门禁不跑；首次开 PR 要把“外部新 advisory”与“P1–P4 既有门禁逃逸”同批清零，不能用 noqa/skip 掩盖。`docs_sync_check --strict-block` 要求 CI 工作流变更同步 `docs/ci-lessons.md`；repo-compliance 拦截 `*.txt` 过程文件。GUI `test-gui-unit (0)` 的 `QStandardItemModel deleted` 为既有 Qt 事件循环 flake（与 P5 文件无交集）；按失败重跑处理，若持续失败再查 Qt 生命周期。
