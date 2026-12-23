@@ -66,4 +66,9 @@
 
 ## 8. 整合准备与 PR 状态
 
-（P5 提交后建 `feat/legal-compliance-integration`、版本 bump、单 PR 与 CI 结果在此回填；不合并 main、不 Release。）
+- **P5 分支**：`feat/legal-p5-entry@438642c9`（基于 P4 `1ea7c060`），已 push。
+- **整合分支**：`feat/legal-compliance-integration`（从 `origin/main@4d55d4ef` 建并 fast-forward/重放 P5；main 未动；6 个 stacked 提交已在链上，无需 schema 重编号；若 main 再前进需按最新重验）。
+- **版本准备**：`scripts/bump_version.py --apply` → `0.282.0`；`bump_version --check --base 0.281.0` 通过（VERSION/`pilotstd/__init__.py`/CHANGELOG 三处一致）；整合分支提交 `9058937b`（证据更新后以 PR head 为准）。
+- **单个 PR**：[PR #271](https://github.com/leanmore/PilotStd/pull/271) `feat/legal-compliance-integration → main`；未合并、未 tag、未 Release；等最终放行。
+- **PR CI**：已触发（check-runs 观察中；结果回填于最终汇报；不把 queued/in_progress 当绿）。
+- **合并纪律**：合并前确认当前 `main` push CI 已跑完、无并发取消；本 P5 收口不执行合并/Release；`已发布` 只以 Release 页可见为准。
