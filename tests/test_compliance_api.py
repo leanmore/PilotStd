@@ -149,3 +149,70 @@ def test_http_uploads_pdf_and_txt_and_invalid_upload_error(tmp_path, monkeypatch
         assert annual.status_code == 200 and "due_count" in annual.json()
     finally:
         db.close()
+
+
+def test_http_p5_read_adapters_list_due_status_and_admin_only(tmp_path, monkeypatch) -> None:
+    client, login, audits, db = _app(tmp_path, monkeypatch)
+    try:
+        login("admin")
+        up = client.post(
+            "/api/compliance/policies",
+            files={"file": ("p5.txt", h.make_txt([h.POLICY_TEXT]), "text/plain")},
+        ).json()
+        rep = client.post(
+            "/api/compliance/reviews",
+            json={"policy_document_id": up["policy_document_id"], "scope": {"industry": ["manufacturing"]}},
+        ).json()
+        rid = rep["review"]["id"]
+        # 列表：安全摘要，不含原文/密钥/路径。
+        listed = client.get("/api/compliance/reviews")
+        assert listed.status_code == 200
+        rows = listed.json()["reviews"]
+        assert rows and rows[0]["id"] == rid and rows[0]["total_items"] == 1
+        assert "policy_text" not in listed.text and "stored_path" not in listed.text
+        assert "llm.api_key" not in listed.text and str(tmp_path) not in listed.text
+        # 状态：只读就绪，无密钥/base_url/路径；无调度/义务标灰/金集 missing。
+        status = client.get("/api/compliance/admin/status")
+        assert status.status_code == 200
+        body = status.json()
+        assert body["schema_version"] >= 100 and body["llm_enabled"] is True
+        assert body["llm_provider"] == "mock" and body["obligations_enabled"] is False
+        assert body["scheduler_registered"] is False and body["gold_set_status"] == "missing"
+        assert "api_key" not in status.text and "base_url" not in status.text and str(tmp_path) not in status.text
+        # 年度：刚完成不到 365 天 → 空；改旧后返回并带最近 scope 建议。
+        assert client.get("/api/compliance/admin/annual-due").json()["due"] == []
+        db.execute("UPDATE compliance_review SET completed_at='2025-01-01T00:00:00+08:00' WHERE id=?", (rid,))
+        due = client.get("/api/compliance/admin/annual-due").json()["due"]
+        assert len(due) == 1 and due[0]["has_scope"] is True
+        assert due[0]["suggested_scope"]["industry"] == ["manufacturing"]
+        annual = client.post(
+            "/api/compliance/reviews",
+            json={
+                "policy_document_id": up["policy_document_id"],
+                "scope": due[0]["suggested_scope"],
+                "trigger_type": "annual",
+            },
+        )
+        assert annual.status_code == 200 and annual.json()["review"]["trigger_type"] == "annual"
+        # 非 admin 全部 403（真实鉴权）。
+        login("user")
+        for path in ("/api/compliance/reviews", "/api/compliance/admin/annual-due", "/api/compliance/admin/status"):
+            assert client.get(path).status_code == 403
+    finally:
+        db.close()
+
+
+def test_http_p5_annual_due_without_history_has_no_scope(tmp_path, monkeypatch) -> None:
+    client, login, _audits, db = _app(tmp_path, monkeypatch)
+    try:
+        login("admin")
+        up = client.post(
+            "/api/compliance/policies",
+            files={"file": ("never.txt", h.make_txt([h.POLICY_TEXT]), "text/plain")},
+        ).json()
+        due = client.get("/api/compliance/admin/annual-due").json()["due"]
+        assert len(due) == 1 and due[0]["policy_document_id"] == up["policy_document_id"]
+        assert due[0]["has_scope"] is False and due[0]["suggested_scope"] == {}
+        assert due[0]["reason"] == "never_completed"
+    finally:
+        db.close()

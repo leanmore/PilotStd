@@ -621,3 +621,6 @@
 ## 2026-12-23 法规合规 P4 合规审查 MVP（feat/legal-p4-mvp）
 
 - 新增 `tests/unit/compliance/`（迁移 v100、上传/解析、依据闸门/快照、P3 映射/二次核对/人工复核/报告完整性/防泄密、事件/年度）+ `tests/test_compliance_api.py`（真实 FastAPI 路由+AuthMiddleware+CSRF+临时库+真实 DOCX/PDF/TXT 上传→审查→报告→人工复核→审计）；Task0 样例/模板/探针；证据见 `docs/audits/evidence/2026-12-23-legal-p4/README.md`。
+## 2026-12-23 法规合规 P5 入口与收尾（feat/legal-p5-entry）
+
+- 新增 Web：`web/src/api/compliance.ts`、`web/src/utils/complianceErrors.ts`、`web/src/views/ComplianceView.vue`、`web/src/components/compliance/*`、三语 locale、router `/compliance`；测试 API/error/ReportPanel/View/router 与全量 Vitest；Playwright `e2e/compliance-review.spec.ts` + `playwright.compliance.config.ts` + `scripts/compliance_e2e_server.py`（真实浏览器完整链路 + disabled/incomplete 截图）；CLI `pilotstd/cli/commands/compliance.py` + `tests/cli/test_compliance_cli.py` + `scripts/compliance_cli_evidence.py`；后端 3 只读 GET + P5 tests；P4 32/综合回归保持。证据见 `docs/audits/evidence/2026-12-23-legal-p5/README.md`。

@@ -1978,3 +1978,10 @@ location /pilotstd/ {
 - 义务反查标灰：`legal_obligation`/`compliance_obligation_check` 空表、MVP 不抽取/不检查；`obligation_missing`/`procedure_gap` 即使 P3 枚举允许，P4 二次核对也拒绝落库/不计覆盖；报告标 `grey_not_verified`。
 - 未验证/挂账：真实用户制度金集（当前 missing，质量 unverified，不宣称 80%/20%）、OCR 复用、真实标准 adoption 来源、真实云端质量、多进程/超大批量/长跑、真实浏览器/P5 UI、部署/生产迁移演练；P4 完成不等于 P5/合规审查上线。
 - 仍不合并 main、不部署、不写生产、不注册调度；P4 API 不接 P5 UI/Win。
+## 法规合规 P5 入口与收尾边界（2026-12-23）
+
+- Web `/compliance` 为完整 admin 入口；CLI `compliance ...` 为无头真实入口；**Win 本批不做合规 UI**（避免第二套入口/PyQt6 打包负担；Web+CLI 覆盖真实路径；后续离线桌面需求单独立项）。
+- 仅 3 个 admin 只读 GET 适配；无新迁移/设置键/调度/写端点语义；P4 写/校验/预算/快照/报告结构不变；仅修 P4 默认 API/CLI 构造兼容 ConfigManager 的缺陷（非语义变更，P4 回归全绿）。
+- 真实浏览器 e2e 用临时 PathSet/DB/seed 法规/MockProvider；真实 app 启动会运行既有应用调度/监控线程（临时 DB；不含任何 compliance 调度；不写生产/不联网采集）；MockProvider 由 e2e 夹具注入（生产仍默认 disabled）；真实云端/OCR/adoption/金集/长跑未验证。
+- 报告固定：completed=流程完整≠合规；reviewed_ok≠通过；无金集质量未验证；义务灰显不计覆盖；invalid_output/incomplete/basis_outdated/partial 可见且不可误读。
+- 未合并 main、未部署、未写生产、未 Release、不接 P5 以外的 Win UI；Release 只以 Release 页可见为准。

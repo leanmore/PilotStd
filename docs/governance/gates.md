@@ -1233,3 +1233,7 @@ alidate_paths 全表 stat 改按父目录 scandir（万级记录从万次 stat �
 
 - `scripts/check_arch_layers.py::CORE_PACKAGES` 增 `compliance`（纯逻辑包 G-057 约束）；`scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 增 6 个 `/api/compliance/*` 写端点（制度上传/审查启动/重试/人工复核/依据反查/年度建单）；对应路由均 `@require_role("admin")` + 直接 `write_audit`（只记 ID/hash/动作/数量，不记原文/密钥），满足 G-051/G-043。
 - 配套测试：`tests/unit/compliance/` + `tests/test_compliance_api.py`；`docs/architecture/modules/core.md` 199→200；schema v100 9 表，文档计数 76/78/56 由 `check_docs_drift` 核对；Task0 证据 `docs/audits/evidence/2026-12-23-legal-p4-task0/`；不注册调度、不改 P1/P2 抓取表/写入。
+### P5 入口与收尾门禁联动（2026-12-23）
+
+- P5 新增 `scripts/compliance_e2e_server.py`、`scripts/compliance_cli_evidence.py`（仅 e2e/证据夹具，临时 PathSet/DB/MockProvider；不改门禁脚本逻辑）；`scripts/` 变更按 G-031 在 gates.md/README 同步登记。
+- 新增 Web `/compliance` + 3 个 admin 只读 GET；未新增写端点（P4 6 个敏感写端点登记不变）；G-051 全量 admin=0 缺口；路由计数 171→173、route×method 188→191、views 22→23、API modules 16→17；`check_docs_drift` 0。

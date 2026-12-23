@@ -694,3 +694,7 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 
 > **2026-12-23 法规合规 P3 LLM 接口**：`scripts/check_arch_layers.py::CORE_PACKAGES` 增 `llm`（纯逻辑包 G-057 约束）；`scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 增 `PUT /api/settings`（LLM API Key/OCR/通知敏感设置写入须审计）；`docs/governance/gates.md` 同步；其余门禁语义未改。
 > **2026-12-23 法规合规 P4 合规审查 MVP**：`scripts/check_arch_layers.py::CORE_PACKAGES` 增 `compliance`；`scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 增 6 个 `/api/compliance/*` 写端点；`docs/governance/gates.md` 同步；其余门禁语义未改。
+
+> **2026-12-23 法规合规 P3 LLM 接口**：`scripts/check_arch_layers.py::CORE_PACKAGES` 增 `llm`（纯逻辑包 G-057 约束）；`scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 增 `PUT /api/settings`（LLM API Key/OCR/通知敏感设置写入须审计）；`docs/governance/gates.md` 同步；其余门禁语义未改。
+> **2026-12-23 法规合规 P4 合规审查 MVP**：`scripts/check_arch_layers.py::CORE_PACKAGES` 增 `compliance`；`scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 增 6 个 `/api/compliance/*` 写端点；`docs/governance/gates.md` 同步；其余门禁语义未改。
+> **2026-12-23 法规合规 P5 入口与收尾**：新增 Web `/compliance`、CLI `compliance` 与 3 个 admin 只读 GET；新增 e2e/CLI 证据夹具脚本（`scripts/compliance_e2e_server.py`、`scripts/compliance_cli_evidence.py`，不改门禁脚本逻辑）；`docs/governance/gates.md` 同步；其余门禁未改。

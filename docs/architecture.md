@@ -602,3 +602,11 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - 报告/完整性：`completed` 仅当解析成功、≥1 条款、每条款恰一 item、全部 item 终态且无未完成；否则 `incomplete`；finding 初始 pending，仅人工 `confirmed/rejected/fixed`，rejected/fixed 不回退 `reviewed_ok`、不改 item `finding`、不影响 review completed；`partial_coverage` finding confidence 每档降 0.1 且强制人工；无金集质量 `unverified`；不输出终局法律结论。
 - 事件/年度：`reconcile_basis_outdated` 从快照反查 review，状态/generation/文本/闸门变化→标 `basis_outdated_at/needs_rereview`，不改快照/报告；旧 review 禁止 retry；重审新建 review（`supersedes_review_id`）；年度 365 天清单 + 建 pending 新 review；**不注册调度**，不改 P1/P2 抓取写入。
 - 回滚：停 P4 写入后从 v99 备份恢复；副本库测试 apply + backup rollback，旧表行数不变；不自动 DROP 证据表。
+## P5 入口与收尾（2026-12-23）
+
+- Web 完整入口：`/compliance`（admin-only；侧边栏 8.5；`ComplianceView` + `components/compliance/{UploadCard,ReportPanel,FindingCard,AnnualPanel}`）；上传/范围/审查/报告/人工复核/重试/重审/年度/健康状态；错误码统一映射、不显示 `[object Object]`；报告固定免责声明（completed=流程完整≠合规；无金集质量未验证；义务灰显）。
+- CLI 真实无头入口：`python -m pilotstd.cli.commands compliance {review,report,retry,finding,annual-due,reconcile-basis,status}`；复用 P4 服务；写操作审计；0/2/1 退出码；临时 host_paths 证据。
+- 仅增 3 个 admin 只读 GET：`GET /api/compliance/reviews`、`GET /api/compliance/admin/annual-due`（附 `suggested_scope`/`has_scope`）、`GET /api/compliance/admin/status`（无密钥/base_url/路径）；不改 P4 写/校验/报告语义；年度按最近 scope 走既有 `POST /reviews`（`trigger_type=annual`）；不改 P4 `POST /admin/annual-review` 语义；不新增迁移/设置键/调度/Win UI。
+- 真实浏览器 e2e：`web/playwright.compliance.config.ts` + `web/e2e/compliance-review.spec.ts` + `scripts/compliance_e2e_server.py`（临时 PathSet/DB/seed admin+法规/MockProvider；真实 Vite+uvicorn+Chromium；覆盖 completed/finding 人工确认 + disabled/incomplete；截图证据）；真实 CLI 证据 `scripts/compliance_cli_evidence.py`。
+- 仅修 P4 默认 API/CLI 构造兼容 `ConfigManager`（`ComplianceService` 不再 `dict(ConfigManager)`；`_public_llm_config` 不再用 `in` 判定）；不改变已验证业务语义；P4 32/综合回归保持。
+- 整合：P5 终态 = 整合分支 + 一个 PR + 版本 bump 准备 + CI 绿；**不合并 main/不 tag/不 Release/不部署**，等最终放行。使用说明见 `docs/onboarding/33-legal-compliance-usage.md`。

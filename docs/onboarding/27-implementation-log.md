@@ -3764,3 +3764,8 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - API：`docker/api/compliance.py` 6 个 admin-only 写端点+GET 报告；G-051 admin/G-043 审计；不接 P5 UI/Win；`SENSITIVE_ROUTES`+gates 同步。
 - Task0：样例/金集模板/OCR 探针/adoption 来源记录（无用户金集 → quality unverified；OCR 不启用；真实 adoption/在线未验证）。
 - 证据：`docs/audits/evidence/2026-12-23-legal-p4/README.md`；未合并 main、未部署、未写生产、不开调度；P4≠P5/合规审查上线。
+## 2026-12-23 法规合规 P5 入口与收尾（feat/legal-p5-entry，基于 1ea7c060）
+
+- Web `/compliance`（admin-only；上传/scope/审查/报告/人工复核/重试/重审/年度/健康；三语；报告措辞/错误态/无金集/义务灰显）；仅 3 个 admin 只读 GET（reviews/annual-due/status）；CLI `compliance` 7 子命令（真实入口、退出码 0/2/1、审计）；Win 本批不做（边界写明）；真实浏览器 Playwright（真实 Vite+uvicorn+临时 DB/MockProvider，confirmed + disabled/incomplete 截图）与 CLI 真实 transcript；仅修 P4 默认 API/CLI 构造兼容 ConfigManager。
+- 文档：`docs/onboarding/33-legal-compliance-usage.md`（使用/免责/健康/边界/故障）；架构/08/19/20/27/03/testing-baseline/24-ui-action-matrix/gates/README/capabilities；证据 `docs/audits/evidence/2026-12-23-legal-p5/`。
+- 整合：P5 终态停在 `feat/legal-compliance-integration` + 单 PR + 版本 bump 准备 + CI 绿；**不合并 main、不 Release**，等最终放行。

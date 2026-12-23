@@ -114,6 +114,14 @@ const routes = [
       showInSidebar: true, permission: 'user', sidebarOrder: 9,
     },
   },
+  {
+    path: '/compliance',
+    component: () => import('./views/ComplianceView.vue'),
+    meta: {
+      titleKey: 'nav.compliance', icon: 'pi pi-file-check', color: 'var(--info)',
+      showInSidebar: true, sidebarOrder: 8.5, permission: 'admin',
+    },
+  },
   { path: '/scheduler', component: () => import('./views/SchedulerStatus.vue'), meta: {
     titleKey: 'nav.scheduler', icon: 'pi pi-clock', color: 'var(--text-dim)',
     showInSidebar: true, sidebarOrder: 10, permission: 'admin',
