@@ -64,6 +64,8 @@
 - 公告页“刷新列表”现在会先触发一次源站同步（等同立即抓取），再重载列表；零记录公告头也会显示。
 
 > 2026-10-23：Windows 设置 → OCR 增加“识别方式”（云端优先/本地优先）与“下载本地 OCR 模型”；模型从 RapidOCR 官方 wheel 下载并校验 SHA256，安装到 `<PilotStd 根目录>/models/ocr/rapidocr/1.2.3`。Windows 与 Web/Docker 使用同一套 ONNX 模型。
+>
+> **2026-12-23 修正**：仅“下载本地 OCR 模型”不够——模型是纯数据 wheel，不提供 Python 运行库。v0.281.0 Win exe 未打包 `rapidocr_onnxruntime` / `pypdfium2` / `onnxruntime`，下载模型后本地 OCR 仍静默降级为不可用；已在 `desktop/requirements-win.txt` + `desktop/PilotStd.spec` 修复，并在 `tests/test_win_ocr_packaging.py` 加回归。设置页“已安装”仅代表模型文件存在；运行时是否可用取决于 exe 是否带运行库（新 exe 真实扫描 PDF 测试见证据）。
 
 > **2026-11-05 路由权限与错误提示契约**：管理页（`/task`、`/scheduler`、`/quality`、`/backup`、
 > `/resources`、`/query-history`、`/download-queue`、`/download/import`）在 `router.ts` 标注

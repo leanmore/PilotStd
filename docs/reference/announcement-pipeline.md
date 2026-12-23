@@ -159,6 +159,8 @@ GB/DB/HB 公告头完整；详情记录缺口为 DB 9月第8号 18 条、HB 9月
 > 2026-10-22：reparse 清理范围从 (pid, source_site) 扩展为 (source_site, announce_no)，清掉源站 PID 变更留下的旧 pid 残留，避免新旧记录并存导致 reconcile 偏差。
 
 > 2026-10-23：Windows 本地 OCR 模型由设置页从 RapidOCR 官方 wheel 下载并 SHA256 校验，安装到 models/ocr。
+>
+> **2026-12-23 修复（v0.281.0 Win 已发布缺陷）**：v0.281.0 的 `desktop/requirements-win.txt` 只有根 requirements/PyQt6/responses，`PilotStd.spec` 只收集 ddddocr；虽然设置页能把模型 wheel 解到 `models/ocr/rapidocr/1.2.3`，但运行时 `announcement/ocr/_create_local` 的 `find_spec("rapidocr_onnxruntime")`/`find_spec("pypdfium2")` 失败并 **warning 后返回 None**，Win 本地 OCR 永远不可用（仅云端）。修复：`desktop/requirements-win.txt` 补 `rapidocr-onnxruntime==1.2.3`、`pypdfium2==5.14.0`（与 Docker 同版本）；`desktop/PilotStd.spec` 对 `rapidocr_onnxruntime`/`pypdfium2`/`onnxruntime` 做 `collect_all` 并并入 datas/binaries/hiddenimports，缺依赖构建期 FATAL；`tests/test_win_ocr_packaging.py` 锁版本/打包回归。已用新 exe 真实公告域扫描 PDF 重测（证据 `docs/audits/evidence/2026-12-23-win-local-ocr/`）。
 
 > 2026-10-23：DB 公告附件增加 dbba downloadRnAtt 链接识别；.doc 按 UTF-16 文本提取；附件行数多于网页表格时以附件为主，2014年第4号地方标准由52行补齐为223行。
 

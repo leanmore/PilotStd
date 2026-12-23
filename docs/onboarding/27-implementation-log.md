@@ -3711,3 +3711,9 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 迁移验收（副本库）：用 P1-A commit 01338f4e 的代码建 v95 真实副本库 → 本分支打开迁到 96，新增两台账；自动备份 `pre_migration_v95_to_v96.bak` → 用备份恢复 rollback.db → schema 回 95 且无 sync 表；旧表（含 P1-A legal 五表）行数与 schema 对象在 apply 后、rollback 后完全未变。证据：`docs/audits/evidence/2026-12-21-legal-p1b/migration-accept-result.json`。
 - 测试：`tests/unit/legal` + `tests/cli/test_legal_cli.py` 43 passed（P1-A 30 + P1-B 新增 13；P1-B 先红后绿）；`tests/test_migrations_latest_schema.py` + `tests/test_migrations_full.py` 127 passed；ruff、G-010、G-012 SQL/注释、G-047、G-050、G-057、G-064、G-048/G-052/G-031 等目标门禁通过；`check_all.sh --fast --guards --local` 与 `--ci` 严格模式 exit 0（最终结果见证据 README）。
 - 边界：P1-B 仍未验证 1 QPS 长跑、其他法规类别/决定类 DOCX 覆盖、部委规章/规范性文件（P2-A）、强制国标依据（P4-A）、LLM/合规审查；全量后端/前端测试到整合点再跑；不把本次说成整个法规合规扩展完成。
+
+## 2026-12-23 合并前验证批 V1 · T1 Win 本地 OCR 缺陷修复（fix/win-local-ocr）
+
+- **缺陷**：v0.281.0 已发布 Win exe 只带 ddddocr；`desktop/requirements-win.txt` 无 rapidocr-onnxruntime/pypdfium2，`PilotStd.spec` 只 collect ddddocr；设置页下载模型成功但 `announcement/ocr/_create_local` find_spec 失败返回 None（日志 `local OCR dependencies not installed`、`无可用OCR提供商`），本地 OCR 永远不可用（仅云端）。真实 exe（SHA256 对 Release 资产）+ 本地公告域扫描 PDF 夹具证实；公告域解析 0 条。
+- **修复**：Win requirements 补 `rapidocr-onnxruntime==1.2.3`、`pypdfium2==5.14.0`（与 Docker 一致）；spec collect_all RapidOCR/ONNX Runtime/PDFium 并入 datas/binaries/hiddenimports，缺依赖构建期 FATAL；`tests/test_win_ocr_packaging.py` 锁回归；本地重打包并用真实新 exe 重测扫描 PDF OCR 出文本。
+- 文档：announcement-pipeline/ui-components/08-known-boundaries/本日志；证据 `docs/audits/evidence/2026-12-23-win-local-ocr/`。T1 PR 停合并前等放行；不合并/不 Release。
