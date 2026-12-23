@@ -1,7 +1,7 @@
 # 18 · 全表 Schema 与迁移清单
 
 > 来源：`C:\Temp\pilotstd_live_logs\prebatch.bak` 的 `sqlite_master` / `PRAGMA table_info`，2026-11-07 只读实测。
-> 当前 schema **v98**（2026-12-22 法规合规 v6.4 P1 运行期新增 `legal_source_alert` / `legal_daily_budget` 两表与 `legal_source_state.catchup_state`；v97 新增 `legal_source_state` / `legal_witness_conclusion` 两表及 `legal_validity`/`legal_sync_run` 追加列；2026-12-21 P1-B 新增 `legal_sync_run` / `legal_ingest_job`；P1-A 新增 5 张 `legal_*` 基础表）；迁移可解析业务表 **64 张**；SQLite 业务表 **66 张**（含 2 张迁移解析不到的运行时表）；迁移模块 **54 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
+> 当前 schema **v99**（2026-12-23 法规合规 P3 LLM 接口层新增 `llm_call_log` / `llm_daily_budget` / `llm_cache` 三表与迁移 `_migrate_llm.py`；2026-12-22 法规合规 v6.4 P1 运行期新增 `legal_source_alert` / `legal_daily_budget` 两表与 `legal_source_state.catchup_state`；v97 新增 `legal_source_state` / `legal_witness_conclusion` 两表及 `legal_validity`/`legal_sync_run` 追加列；2026-12-21 P1-B 新增 `legal_sync_run` / `legal_ingest_job`；P1-A 新增 5 张 `legal_*` 基础表）；迁移可解析业务表 **67 张**；SQLite 业务表 **69 张**（含 2 张迁移解析不到的运行时表）；迁移模块 **55 个 `_migrate*.py`**（另有 `migrations.py` / `_migration_checksum.py` 两个基础设施文件）。
 
 ## 一、表清单（历史快照 41 个表，非现行；当前口径见上文）
 
@@ -122,3 +122,7 @@
 
 - 本文是“表/迁移清单”；字段语义/读写方见 `04-data-model.md`。
 - 任何 Schema 变更都要同步 `docs/architecture.md`（AGENTS §8.2）并跑 `generate_capabilities.py`。
+
+## 2026-12-23 P3 LLM 接口层（schema v99）
+
+- 新增迁移模块 `_migrate_llm.py`（v99）：`llm_call_log`（调用元数据，无正文/密钥）、`llm_daily_budget`（day+scope 双预算台账）、`llm_cache`（仅校验通过模型输出；本地缓存非日志）；旧表/旧迁移不动；P4 表未建。

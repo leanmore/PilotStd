@@ -687,3 +687,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > `02-forced-password-change-page.png` / `03-login-relogin-notice.png` / `04-main-ui-after-relogin.png` 与脱敏
 > `server-access-evidence.md`；脚本 `web/scripts/obs08-e2e-real-browser.mjs`（密码仅经环境变量传入）。OBS-08 标签由
 > “实现已合并，端到端待验证”更新为 **已验证**；未部署生产、未跑全量后端 pytest。
+
+> **2026-12-23 法规合规 P3 LLM 接口**：`scripts/check_arch_layers.py::CORE_PACKAGES` 增 `llm`（纯逻辑包 G-057 约束）；`scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 增 `PUT /api/settings`（LLM API Key/OCR/通知敏感设置写入须审计）；`docs/governance/gates.md` 同步；其余门禁语义未改。

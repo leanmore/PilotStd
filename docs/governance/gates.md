@@ -1218,3 +1218,9 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 ### workflow_dispatch full复验：repo-compliance仅push/PR（2026-12-20）
 
 - 手动dispatch main用于复验schedule等价full层；repo-compliance的G-029/版本/文档范围依赖push或PR载荷，dispatch无before/base会假红。`.github/workflows/ci.yml`该job条件改为同时排除schedule与workflow_dispatch，push/PR合规校验范围与阻断不变；详见ci-lessons。
+
+### P3 LLM 接口门禁联动（2026-12-23）
+
+- `scripts/check_arch_layers.py::CORE_PACKAGES` 新增 `llm`（新纯逻辑包受 G-057 禁 PyQt6/FastAPI/docker/pilotstd.ui/pilotstd.platform 约束）；无新基线豁免。
+- `scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 新增 `PUT /api/settings`：LLM API Key/OCR/通知等敏感设置写入必须可达 `write_audit`（只记键名/类别，不记值）；原设置端点已审计，本轮纳入门禁防回退。
+- 配套：`tests/test_secrets_governance.py` 增 LLM 掩码/加密/审计三例；`scripts/check_g_064_intent_comments.py` / G-010 / G-012 / G-047 / G-048 / G-052 回归保持；不改变其它门禁语义。

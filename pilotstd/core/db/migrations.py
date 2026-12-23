@@ -120,6 +120,9 @@ from ._migrate_legal_runtime import (  # noqa: E402, F401
 from ._migrate_legal_sync import (  # noqa: E402, F401
     _migrate_legal_sync,
 )
+from ._migrate_llm import (  # noqa: E402, F401
+    _migrate_llm,
+)
 from ._migrate_v56 import _migrate_v56_ensure_cache_version_columns  # noqa: E402, F401
 
 # 第五十七版：收藏分类 standard_type 列 + 存量回填（批次7，函数自带注册装饰器）

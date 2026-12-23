@@ -35,6 +35,15 @@ def strip_highlight(value: Any) -> str:
     return html.unescape(_TAG_RE.sub("", str(value))).strip()
 
 
+_QUOTE_WS_RE = re.compile(r"\s+")
+
+
+def normalize_quote_text(value: Any) -> str:
+    """引文/快照共用空白规范化：只折叠空白，不删标点、不做字符级或模糊替换。"""
+    text = str(value or "").replace("\u3000", " ").replace("\xa0", " ").replace("\r\n", "\n").replace("\r", "\n")
+    return _QUOTE_WS_RE.sub(" ", text).strip()
+
+
 def parse_flk_date(value: Any) -> str:
     """把 flk 的日期值转成 `YYYY-MM-DD`；空值/非法值返回空串（不猜测）。"""
     if value is None:

@@ -9,6 +9,8 @@
 from dataclasses import dataclass, field
 from typing import Any
 
+from .settings_schema_llm import build_llm_schema
+
 # 控件类型：前端根据此字段选择渲染的用户界面组件
 # 归属口径：server=仅服务端读取；client=仅 Win 客户端读取；both=两端都读取。
 # Web 表单只渲染 server/both；client 项放 CLIENT_SCHEMA，不能回到 Web 表单。
@@ -318,6 +320,7 @@ SCHEMA: list[SettingDef] = [
     # ──界面──
     # 说明：──文字识别──
 ]
+SCHEMA.extend(build_llm_schema(SettingDef, FIELD_INPUT, FIELD_SELECT, FIELD_PASSWORD, FIELD_NUMBER, FIELD_TOGGLE))
 
 CLIENT_SCHEMA: list[SettingDef] = [
     SettingDef(

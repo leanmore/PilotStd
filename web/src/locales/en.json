@@ -807,7 +807,8 @@
       "circuit": "Circuit Breaker",
       "notification": "Notifications",
       "validity": "Validity",
-      "system": "System"
+      "system": "System",
+      "llm": "LLM"
     },
     "tasks": {
       "scan": "Auto Scan Standards",
@@ -886,7 +887,8 @@
       "network": "Network Settings",
       "query": "Query Settings",
       "scan": "Scan Settings",
-      "ocr": "OCR Settings"
+      "ocr": "OCR Settings",
+      "llm": "LLM Settings"
     },
     "system": {
       "cache_title": "Cache Management",

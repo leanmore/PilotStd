@@ -153,6 +153,7 @@ const TAB_LABEL_MAP: Record<string, string> = {
   tasks: t('settings.tabs.tasks'),
   ui: t('settings.tabs.ui'),
   ocr: t('settings.tabs.ocr'),
+  llm: t('settings.tabs.llm'),
   sites: t('settings.tabs.sites'),
   users: t('settings.tabs.users'),
   token: t('settings.tabs.token'),
@@ -217,6 +218,7 @@ provide('settingsCanWrite', currentTabCanWrite)
     scan: SettingsTabSchema,
     tasks: SettingsTabSchedule,
     ocr: SettingsTabSchema,
+    llm: SettingsTabSchema,
     ui: SettingsTabAppearanceMixed,
     sites: SettingsTabSites,
     users: SettingsTabUsers,
@@ -232,7 +234,7 @@ provide('settingsCanWrite', currentTabCanWrite)
     const key = activeTab.value
     const base = { canWrite: currentTabCanWrite.value }
     // Schema 驱动的 Tab：传递 tabKey（组件 prop 标识符，非 i18n 翻译键）
-    if (['storage', 'network', 'query', 'scan', 'ocr', 'tasks'].includes(key)) {
+    if (['storage', 'network', 'query', 'scan', 'ocr', 'llm', 'tasks'].includes(key)) {
       return { ...base, tabKey: key }
     }
     switch (key) {

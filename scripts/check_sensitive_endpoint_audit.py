@@ -58,6 +58,7 @@ API_DIR = API_DIRS[0]  # 兼容既有引用
 
 # 敏感端点判定标准（S1 凭证生命周期 / S2 权限与身份边界 / S3 不可逆批量销毁）
 SENSITIVE_ROUTES: dict[str, str] = {
+    "PUT /api/settings": "S1 敏感设置写入（LLM API Key/OCR/通知等凭据；写审计只记键名）",
     "PUT /api/notification/config": "S1 通知渠道凭证变更（含先通知旧渠道的顺序要求）",
     "PUT /api/users/password": "S1 账号密码变更（自助）",
     "POST /api/settings/token/refresh": "S1 静态 API 令牌轮换",

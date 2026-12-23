@@ -1959,3 +1959,8 @@ location /pilotstd/ {
 
 - 本轮已补：A5 local_path（HTML/DOCX 单测+CLI manifest 测；PDF 解析实现但未做真实 PDF 样本）；标准公告刷新同事务 bump（成功/回滚测试）；SAMR 有效性目录定期重跑与 generation 失效链（单测覆盖 changed bump/幂等/门放行，默认调度关闭）；P2-B 强制/被引用范围口径与 provider 门（单测）。
 - 仍挂账：本地 PDF 官方样件实测、真实公告刷新运行期长跑、目录全量真实定期任务、引用/采用证据自动抽取（P2-B 目前由调用方提供并留档）、P4 事件驱动重审；SAMR 全量 616 与 1 QPS 长跑、部委无 sxx 漂移采样；未开生产调度、未合并 main、未部署。
+## 法规合规 P3 LLM 接口层边界（2026-12-23）
+
+- 已实现：`pilotstd/llm/` 契约/Provider/JSON 硬校验/双预算/缓存/日志/设置页/密钥；v99 三表；默认关闭时出站 0；MockProvider 零网络；OpenAI 兼容 base_url 仅配置切换；测试只到 MockTransport，**未真实调用任何云端 LLM**；P3 不建 P4 表、不做 `compliance_review_item.state=invalid_output` 映射实现/报告状态机（仅提供 outcome 状态+错误码）。
+- 边界：token 估算为保守字符上界、非精确 tokenizer；单次外部 Provider 不守 max_tokens 时可超预占（后续调用受预算门约束）；单进程/SQLite 事务保证预占不超卖，多进程需另案；缓存无 TTL（键含版本/哈希/模型配置，配置变即失效）；`obligation_missing`/`procedure_gap` 保留枚举但 P4 未验证前标灰不启用；`llm_cache.payload_json` 是本地模型输出缓存（可能含制度引文），不是日志，`llm_call_log` 严格不含 payload/原文/变量/密钥。
+- 未验证/挂账：真实云端/本地 Ollama 兼容服务 smoke 未做；真实 LLM 输出质量/标注金集（P4）；生产设置页真实浏览器手工验收/长期双预算；P4 接入与报告完整性；不合并 main、不部署、不写生产、不开调度。

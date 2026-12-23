@@ -807,7 +807,8 @@
       "circuit": "熔斷",
       "notification": "通知",
       "validity": "時效性",
-      "system": "系統"
+      "system": "系統",
+      "llm": "LLM 介面"
     },
     "tasks": {
       "scan": "自動掃描標準庫",
@@ -886,7 +887,8 @@
       "network": "網路設定",
       "query": "查詢設定",
       "scan": "掃描設定",
-      "ocr": "OCR 設定"
+      "ocr": "OCR 設定",
+      "llm": "LLM 介面設定"
     },
     "system": {
       "cache_title": "快取管理",

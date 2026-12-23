@@ -24,7 +24,8 @@ from typing import Any, Callable
 # v96：法规同步台账（legal_sync_run / legal_ingest_job）
 # v97：法规 v6.4 P1 修正（双见证时间、来源态 state_generation、每见证结论）
 # v98：法规 v6.4 P1 运行期（追平态、来源告警、日请求预算台账）
-CURRENT_SCHEMA_VERSION = 98
+# v99：法规 P3 LLM 接口层（调用日志、双预算台账、校验后响应缓存）
+CURRENT_SCHEMA_VERSION = 99
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}
