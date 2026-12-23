@@ -216,3 +216,12 @@ def test_http_p5_annual_due_without_history_has_no_scope(tmp_path, monkeypatch) 
         assert due[0]["reason"] == "never_completed"
     finally:
         db.close()
+
+
+def test_all_compliance_routes_declare_response_model() -> None:
+    """P4/P5 合规路由（含只读 GET）必须声明 response_model，合同覆盖门禁不回退。"""
+    from docker.api.compliance import router
+
+    routes = [r for r in router.routes if hasattr(r, "response_model")]
+    assert len(routes) == 10
+    assert all(r.response_model is not None for r in routes)

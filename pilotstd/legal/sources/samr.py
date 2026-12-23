@@ -179,7 +179,8 @@ class SamrAdapter:
         match = re.search(r"(art_[0-9a-fA-F]+)\.html", href)
         if match:
             return match.group(1)
-        return "path_" + hashlib.sha1(href.encode("utf-8")).hexdigest()[:24]
+        # 仅作路径稳定标识、非安全摘要；显式 usedforsecurity=False 避免 Bandit 误判 HIGH，不改变摘要值。
+        return "path_" + hashlib.sha1(href.encode("utf-8"), usedforsecurity=False).hexdigest()[:24]
 
     @staticmethod
     def _attachments(scope: Any) -> list[dict[str, str]]:
