@@ -1,0 +1,26 @@
+{
+  "mode": "run",
+  "real_call": false,
+  "no_network": true,
+  "synthetic_only": true,
+  "endpoint": {
+    "kind": "invalid",
+    "host": "",
+    "port": ""
+  },
+  "model": "",
+  "credential_present": false,
+  "credential_source": "",
+  "budget": {
+    "max_calls_per_day": 10,
+    "max_tokens_per_day": 200000,
+    "max_output_tokens": 1024
+  },
+  "missing": [
+    "base_url",
+    "model"
+  ],
+  "status": "blocked",
+  "next": "waiting for user endpoint/model/credential",
+  "requested_mode": "run"
+}
