@@ -11,7 +11,7 @@ from typing import Any
 from pilotstd.legal.repository import now_iso
 from pilotstd.llm.service import LlmService
 
-from . import events
+from . import events, p5_read
 from . import report as report_mod
 from . import repository as repo
 from .basis import BasisRetriever
@@ -52,7 +52,8 @@ class ComplianceService:
     ) -> None:
         self._db = db
         self._storage = PolicyStorage(storage_root)
-        self._llm_config = dict(llm_config or {})
+        # 兼容 ConfigManager（真实 API/CLI 默认注入）与普通 dict（测试）；ConfigManager 不可 dict() 展开。
+        self._llm_config = dict(llm_config) if isinstance(llm_config, dict) else (llm_config or {})
         self._llm = llm_service or LlmService(db, self._llm_config)
         self._standard_provider = standard_provider
         self._online_provider = online_provider
@@ -366,6 +367,19 @@ class ComplianceService:
         """读取报告；无金集质量一律 unverified；不修改状态。"""
         return report_mod.build_report(self._db, review_id, gold_set=gold_set)
 
+    def list_reviews(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        """P5 只读历史列表（p5_read 实现）；不改任何状态。"""
+        return p5_read.list_reviews(self._db, limit=limit)
+
+    def annual_due_entries(self, *, now: str | None = None) -> list[dict[str, Any]]:
+        """P5 年度清单 + 最近 scope 建议；无历史 scope 时 has_scope=false。"""
+        return p5_read.annual_due_entries(self._db, now=now or self._now())
+
+    def status(self) -> dict[str, Any]:
+        """P5 只读健康（p5_read 实现）；不回显 key/base_url/内部路径。"""
+        root = getattr(self._storage, "_root", "")
+        return p5_read.build_status(self._llm, self._llm_config, root)
+
     def reconcile_basis_outdated(self, *, now: str | None = None) -> dict[str, Any]:
         """事件入口：反查快照并标 basis_outdated；不注册调度、不改快照/抓取表。"""
         return events.reconcile_basis_outdated(self._db, now=now or self._now())
@@ -406,4 +420,8 @@ class ComplianceService:
         cfg = getattr(self._llm, "_cfg", None)
         source = cfg if isinstance(cfg, dict) else self._llm_config
         keys = ("llm.provider", "llm.base_url", "llm.model", "llm.temperature", "llm.max_tokens")
-        return {key: source.get(key) for key in keys if key in source}
+        # ConfigManager 不支持 `in`/迭代；用 get 的 None 判断缺键，避免只读配置时崩。
+        if not hasattr(source, "get"):
+            return {}
+        values = {key: source.get(key) for key in keys if source.get(key) is not None}
+        return values

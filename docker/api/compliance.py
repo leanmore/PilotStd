@@ -140,6 +140,30 @@ def get_review(request: Request, review_id: int, mgr=Depends(get_manager_dep)):
         raise _http_error(exc) from exc
 
 
+@router.get("/api/compliance/reviews")
+@require_role("admin")
+def list_reviews(request: Request, limit: int = 50, mgr=Depends(get_manager_dep)):
+    """P5 历史审查列表（只读安全摘要）；无正文/密钥/路径，不改 P4 语义。"""
+    svc = _service(request, mgr)
+    return {"reviews": svc.list_reviews(limit=limit)}
+
+
+@router.get("/api/compliance/admin/annual-due")
+@require_role("admin")
+def annual_due(request: Request, mgr=Depends(get_manager_dep)):
+    """P5 年度到期清单（只读）；附最近 review scope 建议，无历史则 has_scope=false。"""
+    svc = _service(request, mgr)
+    return {"due": svc.annual_due_entries()}
+
+
+@router.get("/api/compliance/admin/status")
+@require_role("admin")
+def compliance_status(request: Request, mgr=Depends(get_manager_dep)):
+    """P5 只读就绪/健康：schema、LLM 开关/公开 provider、存储，无密钥/路径。"""
+    svc = _service(request, mgr)
+    return svc.status()
+
+
 @router.post("/api/compliance/reviews/{review_id}/retry")
 @require_role("admin")
 async def retry_review(request: Request, review_id: int, mgr=Depends(get_manager_dep)):

@@ -166,3 +166,5 @@ flowchart LR
 - 代码/行为变化时，优先更新 [`02-file-journey.md`](02-file-journey.md)、[`03-architecture.md`](03-architecture.md)、[`08-known-boundaries.md`](08-known-boundaries.md)；
 - 已知缺口如果被修复，从 [`08-known-boundaries.md`](08-known-boundaries.md) 移除，并在 commit 里注明；
 - 不要在 onboarding 文档里复制大段代码，只保留入口路径和判断依据。
+
+> **2026-12-23 法规合规 P5**：使用说明见 [33-legal-compliance-usage.md](33-legal-compliance-usage.md)；Web `/compliance` + CLI `compliance`；Win 不做合规 UI；证据 `docs/audits/evidence/2026-12-23-legal-p5/`。

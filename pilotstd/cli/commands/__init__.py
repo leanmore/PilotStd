@@ -165,6 +165,19 @@ def _is_legal_invocation(argv: list[str]) -> bool:
     return False
 
 
+def _is_compliance_invocation(argv: list[str]) -> bool:
+    """判断 argv 的第一个非选项命令是否 compliance（参数错返回 1，避免与 incomplete 的 2 混淆）。"""
+    it = iter(argv)
+    for token in it:
+        if token in ("--storage-root", "-r"):
+            next(it, None)
+            continue
+        if token.startswith("-"):
+            continue
+        return token == "compliance"
+    return False
+
+
 def build_parser() -> argparse.ArgumentParser:
     """构建 CLI 参数解析器，注册所有子命令。"""
     parser = argparse.ArgumentParser(prog="pilotstd", description="PilotStd CLI")
@@ -175,6 +188,9 @@ def build_parser() -> argparse.ArgumentParser:
     _add_pipeline_subparsers(sub)
     _add_file_ops_subparsers(sub)
     _add_legal_subparsers(sub)
+    from pilotstd.cli.commands.compliance import register_compliance_subparsers
+
+    register_compliance_subparsers(sub)
 
     return parser
 
@@ -191,8 +207,8 @@ def main() -> int:
     try:
         args = parser.parse_args()
     except SystemExit as exc:
-        # argparse 参数错误默认 exit 2；legal 的 2 保留给 paused，故仅对 legal 显式改为返回 1。
-        if exc.code == 2 and _is_legal_invocation(sys.argv[1:]):
+        # argparse 参数错误默认 exit 2；legal 的 2 保留给 paused，compliance 的 2 保留给 incomplete。
+        if exc.code == 2 and (_is_legal_invocation(sys.argv[1:]) or _is_compliance_invocation(sys.argv[1:])):
             return 1
         raise
     if not args.command:

@@ -3,6 +3,8 @@
 # 约定：所有写入走白名单列/参数绑定，禁止调用方拼 SQL；历史证据表只增不改。
 # 约定：review/item 的关联 id 必须先建；snapshot/finding 用外键限制删除，保留审计链。
 # 约定：返回 Any 的 DB 行由 _one/_many 收窄，门禁 mypy 不靠忽略。
+# 约定：P5 只读列表/年度辅助只读计数与摘要，不把制度原文/依据/prompt/密钥带出到列表。
+# 约定：snapshot/finding 的写入只接收已校验/冻结字段；P5 不修改既有写入语义。
 
 from __future__ import annotations
 
@@ -378,3 +380,31 @@ def last_ok_log_id(db: Any, review_id: int, item_id: int) -> int | None:
         (review_id, item_id),
     )
     return int(row["id"]) if row is not None else None
+
+
+def list_review_summaries(db: Any, limit: int = 50) -> list[dict[str, Any]]:
+    """P5 只读历史列表：仅安全摘要/计数，不含制度原文、依据、prompt、密钥或路径。"""
+    rows = _many(
+        db,
+        "SELECT r.id,r.policy_document_id,r.status,r.trigger_type,r.supersedes_review_id,"
+        "r.basis_outdated_at,r.needs_rereview,r.total_items,r.created_at,r.completed_at,"
+        "p.title AS policy_title,p.original_filename,"
+        "(SELECT COUNT(*) FROM compliance_finding f WHERE f.review_id=r.id) AS findings_count,"
+        "(SELECT COUNT(*) FROM compliance_finding f WHERE f.review_id=r.id AND f.review_status='pending') "
+        "AS pending_findings "
+        "FROM compliance_review r JOIN policy_document p ON p.id=r.policy_document_id "
+        "ORDER BY r.id DESC LIMIT ?",
+        (max(1, min(int(limit), 200)),),
+    )
+    return rows
+
+
+def latest_review_for_policy(db: Any, policy_document_id: int) -> dict[str, Any] | None:
+    """取某制度最近一次 review（任意状态）；用于 P5 年度清单建议 scope 只读展示。"""
+    row = _one(
+        db,
+        "SELECT id,scope_json,status,completed_at FROM compliance_review WHERE policy_document_id=? "
+        "ORDER BY id DESC LIMIT 1",
+        (int(policy_document_id),),
+    )
+    return row

@@ -1,0 +1,1 @@
+{"api_ready": true, "schema_version": 100, "llm_enabled": true, "llm_provider": "mock", "llm_model": "", "storage_ready": true, "obligations_enabled": false, "scheduler_registered": false, "gold_set_status": "missing", "quality": "unverified"}
