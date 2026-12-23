@@ -48,6 +48,8 @@ class ComplianceService:
         llm_service: LlmService | None = None,
         standard_provider: Any = None,
         online_provider: Any = None,
+        ocr_config: Any = None,
+        ocr_data_dir: str = "",
         now_provider: Any = now_iso,
     ) -> None:
         self._db = db
@@ -57,6 +59,9 @@ class ComplianceService:
         self._llm = llm_service or LlmService(db, self._llm_config)
         self._standard_provider = standard_provider
         self._online_provider = online_provider
+        # OCR 默认不注入（保持 P4 扫描件 unverifiable）；真实 API/CLI 显式传本机 ocr.* 配置才尝试。
+        self._ocr_config = ocr_config
+        self._ocr_data_dir = ocr_data_dir
         self._now = now_provider
 
     def upload_policy(self, filename: str, content: bytes, *, title: str = "") -> dict[str, Any]:
@@ -67,7 +72,7 @@ class ComplianceService:
         # 同内容重复上传直接复用既有文档，避免重复条款树/审查对象。
         if existing is not None:
             return {**self._policy_summary(existing), "deduplicated": True}
-        parsed = parse_policy(filename, content)
+        parsed = parse_policy(filename, content, ocr_config=self._ocr_config, ocr_data_dir=self._ocr_data_dir)
         stored_path = self._storage.save(content, sha, ext)
         now = self._now()
         clauses = [

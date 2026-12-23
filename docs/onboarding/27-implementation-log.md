@@ -3769,3 +3769,11 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - Web `/compliance`（admin-only；上传/scope/审查/报告/人工复核/重试/重审/年度/健康；三语；报告措辞/错误态/无金集/义务灰显）；仅 3 个 admin 只读 GET（reviews/annual-due/status）；CLI `compliance` 7 子命令（真实入口、退出码 0/2/1、审计）；Win 本批不做（边界写明）；真实浏览器 Playwright（真实 Vite+uvicorn+临时 DB/MockProvider，confirmed + disabled/incomplete 截图）与 CLI 真实 transcript；仅修 P4 默认 API/CLI 构造兼容 ConfigManager。
 - 文档：`docs/onboarding/33-legal-compliance-usage.md`（使用/免责/健康/边界/故障）；架构/08/19/20/27/03/testing-baseline/24-ui-action-matrix/gates/README/capabilities；证据 `docs/audits/evidence/2026-12-23-legal-p5/`。
 - 整合：P5 终态停在 `feat/legal-compliance-integration` + 单 PR + 版本 bump 准备 + CI 绿；**不合并 main、不 Release**，等最终放行。
+
+## 2026-12-23 法规合规 T2 · 制度 OCR 接通（feat/legal-p5-entry，基于 P5 438642c9）
+
+- 新增 `pilotstd/compliance/policy_ocr.py`：既有 `ocr.*` 配置 → 公告域 `create_ocr_provider`/回退/`_ocr_pdf`；300dpi/4000；超时 120s；页眉页脚/重复行清理 + 附表/附件边界截断；短码 `ocr_unavailable/ocr_failed/ocr_timeout/ocr_empty/ocr_quality_insufficient`（unverifiable、0 条款、无原文/密钥泄漏）。
+- `parse_policy` 无文本层 PDF 分支显式 OCR；`ComplianceService`/Web API/CLI 透传；无 OCR 配置保持 P4 `no_text_or_clauses`；未新增迁移/设置键/API 路由/调度。
+- 质量门（真实 RapidOCR，2 页 300dpi 合成扫描 + 页眉页脚/附表表格/红色公章）：结构 6/6、逐字引文 6/6（既有 normalize_quote_text，不放松）、条款内干扰 0、中位 11.74s（≤30s）；`service_smoke` parsed/6 条款；证据 `docs/audits/evidence/2026-12-23-legal-p5-ocr/`。
+- 测试先红后绿：旧实现 collection error → 新实现 `test_p4_ocr` + `test_p4_input` 18 passed；`test_p4_input` 扫描负例改为触发 OCR 并断言质量闸 `ocr_quality_insufficient`。Win 在 T1 修复前仅云端/不可用（不宣称可用）；真实多样扫描/金集/云端 OCR 未验证；未合并/未发布。
+

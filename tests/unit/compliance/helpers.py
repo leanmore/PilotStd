@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import time
 
 from pilotstd.compliance.service import ComplianceService
 from pilotstd.core.db import Database
@@ -202,7 +203,15 @@ def make_provider(verdict: str = "potential_issue", *, issue_type: str = "confli
 
 
 def make_service(
-    db, tmp_path, provider=None, *, config=None, standard_provider=None, online_provider=None, max_retries=1
+    db,
+    tmp_path,
+    provider=None,
+    *,
+    config=None,
+    standard_provider=None,
+    online_provider=None,
+    max_retries=1,
+    ocr_config=None,
 ):
     """构造 P4 服务；固定时钟/临时存储；LLM 仅注入 MockProvider（不真实联网）。"""
     cfg = config if config is not None else llm_config()
@@ -221,8 +230,34 @@ def make_service(
         llm_config=cfg,
         standard_provider=standard_provider,
         online_provider=online_provider,
+        ocr_config=ocr_config,
+        ocr_data_dir=str(tmp_path / "ocr-data"),
         now_provider=lambda: NOW,
     )
+
+
+class FakeOcrProvider:
+    """测试用公告 OCR provider 形状；full_pdf=True 保证整份只调用一次，不启动模型。"""
+
+    full_pdf = True
+    name = "fake"
+
+    def __init__(self, text: str = "", error: Exception | None = None, delay: float = 0.0) -> None:
+        self.text = text
+        self.error = error
+        self.delay = delay
+        self.calls = 0
+
+    def recognize_pdf(self, pdf_bytes: bytes, page_num: int = 1):
+        """返回预置 OCR 文本或抛预置异常；由 policy_ocr 收敛短码。"""
+        from pilotstd.announcement.ocr._base import OcrResult
+
+        self.calls += 1
+        if self.delay:
+            time.sleep(self.delay)
+        if self.error is not None:
+            raise self.error
+        return OcrResult(text=self.text)
 
 
 def make_docx(paragraphs: list[str]) -> bytes:

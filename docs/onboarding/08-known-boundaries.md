@@ -1930,7 +1930,7 @@ location /pilotstd/ {
 - flk 详情接口的 `content.children` 只有章/条标题目录，不含条文正文；新近条例实测 `content=null` 但官方 DOCX 仍可下载。正文只以官方 DOCX/PDF 解析为准，不能用目录节点或 `content=null` 判失败；未经多类样本验证前不宣称解析全覆盖。
 - 法规源不注册为标准查询适配器：不加入 `ALL_ADAPTERS`/能力书/标准路由；标准查询链的站点数、排序、匹配与下载出口均未变。法规采集只写新增 `legal_*` 表。
 - 迁移版本不得写死：本次分支临时为 v95，整合前须按最新 main 的 `CURRENT_SCHEMA_VERSION`/`MIGRATIONS` 重新分配；旧迁移不可改。`legal_sync_run`/`legal_ingest_job` 及断点/增量调度留 P1-B，本批未建。
-- 法规页/条款解析、1 QPS 持续吞吐与退避、其他类别文书及制度扫描件 OCR 复用均为未验证项，不写成已验证。
+- 法规页/条款解析、1 QPS 持续吞吐与退避、其他类别文书及制度扫描件 OCR 复用均为未验证项（**2026-12-23 T2 另案已接通制度扫描件 OCR**；见下节），不写成已验证。
 
 ## 法规合规扩展 P1-B 边界（2026-12-21）
 
@@ -1976,7 +1976,7 @@ location /pilotstd/ {
 - 标准依据：仅当有官方全文+URL+scope/adoption 证据且过 `check_standard_basis` 才冻结；默认无标准 provider/在线 provider 注入（不自动联网）；真实 adoption 来源未验证（Task 0 已记录）。
 - 在线现查：仅显式注入 `OnlineBasisProvider` 且本地无可用依据时触发；成功只写 P4 snapshot(live)，不回写抓取层；不占抓取层 daily_cap；真实在线适配器未启用/未验证。
 - 义务反查标灰：`legal_obligation`/`compliance_obligation_check` 空表、MVP 不抽取/不检查；`obligation_missing`/`procedure_gap` 即使 P3 枚举允许，P4 二次核对也拒绝落库/不计覆盖；报告标 `grey_not_verified`。
-- 未验证/挂账：真实用户制度金集（当前 missing，质量 unverified，不宣称 80%/20%）、OCR 复用、真实标准 adoption 来源、真实云端质量、多进程/超大批量/长跑、真实浏览器/P5 UI、部署/生产迁移演练；P4 完成不等于 P5/合规审查上线。
+- 未验证/挂账：真实用户制度金集（当前 missing，质量 unverified，不宣称 80%/20%）、OCR 复用（**2026-12-23 T2 已按质量门另案接通**，真实多样扫描仍挂账；见下节）、真实标准 adoption 来源、真实云端质量、多进程/超大批量/长跑、真实浏览器/P5 UI、部署/生产迁移演练；P4 完成不等于 P5/合规审查上线。
 - 仍不合并 main、不部署、不写生产、不注册调度；P4 API 不接 P5 UI/Win。
 ## 法规合规 P5 入口与收尾边界（2026-12-23）
 
@@ -1985,3 +1985,11 @@ location /pilotstd/ {
 - 真实浏览器 e2e 用临时 PathSet/DB/seed 法规/MockProvider；真实 app 启动会运行既有应用调度/监控线程（临时 DB；不含任何 compliance 调度；不写生产/不联网采集）；MockProvider 由 e2e 夹具注入（生产仍默认 disabled）；真实云端/OCR/adoption/金集/长跑未验证。
 - 报告固定：completed=流程完整≠合规；reviewed_ok≠通过；无金集质量未验证；义务灰显不计覆盖；invalid_output/incomplete/basis_outdated/partial 可见且不可误读。
 - 未合并 main、未部署、未写生产、未 Release、不接 P5 以外的 Win UI；Release 只以 Release 页可见为准。
+
+## 法规合规 T2 · 制度扫描件 OCR 接通（2026-12-23，feat/legal-p5-entry）
+
+- **已接通（质量门通过）**：无文本层 PDF 在显式 OCR 配置下复用公告域 `create_ocr_provider`/回退（Web API/CLI 传本机 `ocr.*`；库默认不注入保持 P4 `unverifiable`）；制度默认 300dpi/最长边 4000，清理页眉页脚/重复短行，在 `附表/附件/附录` 边界截断；仅当至少一个第X条/点分编号结构才 `parsed`；否则 `unverifiable` + `ocr_unavailable/ocr_failed/ocr_timeout/ocr_empty/ocr_quality_insufficient`，0 条款、不可开审。证据 `docs/audits/evidence/2026-12-23-legal-p5-ocr/`（合成 2 页扫描：结构 6/6、逐字引文 6/6、干扰 0、中位 11.74s，门槛 ≤30s）。
+- **引文硬校验未放松**：沿用 `normalize_quote_text` 仅折叠空白；不删标点、不做字符级/模糊替换；OCR 猜测/模糊纠错不回写。
+- **Win 条件**：T1 修复发布前打包 exe 缺本地 OCR 依赖 → 仅云端 OCR（配置了凭据）可用，否则 `ocr_unavailable`；T1 修复并发布后本地恢复。本批不宣称 Win 已可用。Web/Docker 本地 OCR 可用。
+- **未验证**：真实手机拍/倾斜/低分辨率/重压缩、公章遮挡正文且无附表标记、跨页表格、手写/多栏/竖排、>2 页长文、云端 OCR 付费额度/真实调用、真实用户金集；无金集仍质量 unverified；P4 Task0 历史“OCR 未验证”由本 T2 另案覆盖，仅限上述质量门范围。
+- **不改**：P1–P4 已验证语义（仅按 T2 授权启用扫描件 OCR 路径）；无新迁移/设置键/调度/API 路由；LLM/Mock/预算/报告/义务灰显/年度边界不变；未合并 main、未 Release、不写生产。
