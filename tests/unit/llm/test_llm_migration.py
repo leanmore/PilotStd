@@ -89,10 +89,12 @@ def test_v99_apply_then_restore_backup_rolls_back_new_tables(tmp_path) -> None:
         raw.close()
     backup = tmp_path / "pre_v99.bak"
     shutil.copy2(path, backup)
-    # apply：重新打开 Database 会从 98 迁到当前 v99。
+    # 后续 schema（v100+）可能已在当前库；直接重放 v99 迁移验证 apply/rollback 本身，
+    # 不依赖“v99 是当前最新版本”（版本动态后仍成立）。
     db = Database(str(path))
     try:
         assert db.schema_version == CURRENT_SCHEMA_VERSION
+        _migrate_llm(db)
         for table in ("llm_call_log", "llm_daily_budget", "llm_cache"):
             assert db.fetchone("SELECT name FROM sqlite_master WHERE type='table' AND name=?", (table,))
     finally:
@@ -103,7 +105,8 @@ def test_v99_apply_then_restore_backup_rolls_back_new_tables(tmp_path) -> None:
     try:
         tables = {row[0] for row in raw.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert not {"llm_call_log", "llm_daily_budget", "llm_cache"} & tables
-        assert raw.execute("SELECT MAX(version) FROM _schema_version").fetchone()[0] == 98
+        versions = {row[0] for row in raw.execute("SELECT version FROM _schema_version")}
+        assert 99 not in versions
         assert raw.execute("SELECT COUNT(*) FROM standard_validity").fetchone()[0] == old_count
     finally:
         raw.close()

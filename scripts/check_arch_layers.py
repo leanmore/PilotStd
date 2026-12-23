@@ -53,6 +53,7 @@ CORE_PACKAGES: tuple[str, ...] = (
     "constants",
     "legal",
     "llm",
+    "compliance",
 )
 
 # 各层禁止的顶层模块前缀：命中 "xxx" 或 "xxx.yyy" 均算违规
