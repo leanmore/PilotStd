@@ -37,7 +37,11 @@ def _service(db: Any, cfg: Any) -> ComplianceService:
     """按本机 DB/配置构建 P4 服务；存储根与 Web 一致（DB 所在目录/compliance）。"""
     from pilotstd.core.config import get_db_path
 
-    return ComplianceService(db, storage_root=Path(get_db_path()).parent / "compliance", llm_config=cfg)
+    db_dir = Path(get_db_path()).parent
+    # 真实 CLI 传本机 ocr.* 配置（默认云端优先/本地回退）；测试/库调用不传则保持 P4 不触发 OCR。
+    return ComplianceService(
+        db, storage_root=db_dir / "compliance", llm_config=cfg, ocr_config=cfg, ocr_data_dir=str(db_dir)
+    )
 
 
 def _audit(db: Any, action: str, detail: dict[str, Any]) -> None:

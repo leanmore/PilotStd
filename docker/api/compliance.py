@@ -65,6 +65,8 @@ def _service(request: Request, mgr: Any = None) -> ComplianceService:
         db,
         storage_root=db_file.parent / "compliance",
         llm_config=getattr(mgr, "cfg", {}) if mgr is not None else {},
+        ocr_config=getattr(mgr, "cfg", {}) if mgr is not None else None,
+        ocr_data_dir=str(db_file.parent),
     )
     request.app.state.compliance_service = service
     return service

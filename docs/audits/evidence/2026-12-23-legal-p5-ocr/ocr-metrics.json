@@ -1,0 +1,143 @@
+{
+  "generated_at": "2026-12-23T20:28:31+0800",
+  "sample": {
+    "path": "tests/fixtures/compliance/policies/scan_policy_sample.pdf",
+    "sha256": "5655540d9cb3ac4b68aab105fe2204e3ab8c2e5a15fe0ac4b515a63f5ad6dab5",
+    "size_bytes": 680444,
+    "pages": 2,
+    "note": "合成制度；300dpi 图像型 PDF（无文本层）；含页眉/页脚/页码/附表表格/红色公章；不含真实公司数据"
+  },
+  "ocr_config": {
+    "provider": "local",
+    "local_scale": 4.166666666666667,
+    "local_max_side": 4000
+  },
+  "raw_ocr": {
+    "detected_header": true,
+    "detected_footer": true,
+    "detected_table": true,
+    "detected_seal": true,
+    "raw_chars": 360,
+    "raw_elapsed_seconds": 12.039
+  },
+  "cleanup": {
+    "removed_furniture_lines": 5,
+    "attachment_lines_dropped": 14,
+    "truncated_at_attachment_marker": true
+  },
+  "structure": {
+    "expected_clause_numbers": [
+      "第一条",
+      "第二条",
+      "第三条",
+      "第四条",
+      "第五条",
+      "第六条"
+    ],
+    "recovered_clause_numbers": [
+      "第一条",
+      "第二条",
+      "第三条",
+      "第四条",
+      "第五条",
+      "第六条"
+    ],
+    "structure_exact_order": true,
+    "structure_recovery_rate": 1.0,
+    "false_clause_headers": []
+  },
+  "quote_verbatim": {
+    "normalization": "既有 normalize_quote_text：仅折叠空白，不删标点、不做字符级或模糊替换",
+    "expected_sentences": 6,
+    "supported_verbatim": 6,
+    "support_rate": 1.0,
+    "per_clause": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "garbled_quote_rejected": true
+  },
+  "sampled_quotes": [
+    {
+      "clause_no": "第一条",
+      "expected": "为加强安全生产管理，落实安全生产责任，制定本制度。",
+      "ocr_clause": "第一条\n为加强安全生产管理，落实安全生产责任，制定本制度。",
+      "expected_sentence_exact": true,
+      "similarity_expected_sentence": 0.9259
+    },
+    {
+      "clause_no": "第二条",
+      "expected": "公司应当依法取得生产许可，方可从事生产活动。",
+      "ocr_clause": "第二条\n公司应当依法取得生产许可，方可从事生产活动。",
+      "expected_sentence_exact": true,
+      "similarity_expected_sentence": 0.9167
+    },
+    {
+      "clause_no": "第三条",
+      "expected": "公司应当建立安全生产责任制，明确各岗位责任人员。",
+      "ocr_clause": "第三条\n公司应当建立安全生产责任制，明确各岗位责任人员。",
+      "expected_sentence_exact": true,
+      "similarity_expected_sentence": 0.9231
+    },
+    {
+      "clause_no": "第四条",
+      "expected": "公司应当定期开展安全检查，及时发现并消除事故隐患。",
+      "ocr_clause": "第四条\n公司应当定期开展安全检查，及时发现并消除事故隐患。\n公司各部门及全体员工应当遵守本制度，并接受安全生产管理部门的监督检查。\n违反本制度规定的，依照公司有关奖惩规定处理。",
+      "expected_sentence_exact": true,
+      "similarity_expected_sentence": 0.4425
+    },
+    {
+      "clause_no": "第五条",
+      "expected": "公司应当如实记录安全检查情况，记录保存期限不少于三年。",
+      "ocr_clause": "第五条\n公司应当如实记录安全检查情况，记录保存期限不少于三年。",
+      "expected_sentence_exact": true,
+      "similarity_expected_sentence": 0.931
+    },
+    {
+      "clause_no": "第六条",
+      "expected": "本制度自发布之日起施行。",
+      "ocr_clause": "第六条\n本制度自发布之日起施行。",
+      "expected_sentence_exact": true,
+      "similarity_expected_sentence": 0.8571
+    }
+  ],
+  "interference": {
+    "clauses_with_furniture_tokens": [],
+    "furniture_token_count_in_clauses": 0,
+    "table_or_seal_became_clause": false,
+    "note": "附表/表格/公章行被 OCR 识别（公章的“章”误识别为“事”）但在附表边界截断；主文 6 条无污染；若公章遮挡正文且无附件标记，未验证"
+  },
+  "latency": {
+    "runs_seconds": [
+      11.668,
+      11.819
+    ],
+    "median_seconds": 11.744,
+    "gate_seconds": 30.0
+  },
+  "parse_result": {
+    "parse_status": "parsed",
+    "error_code": "",
+    "clause_count": 6
+  },
+  "quality_gate": {
+    "G1_structure_100pct": true,
+    "G2_quote_verbatim_100pct": true,
+    "G3_no_furniture_in_clauses": true,
+    "G4_no_false_clause_headers": true,
+    "G5_latency_le_30s_two_pages_300dpi": true,
+    "G6_parsed": true,
+    "thresholds_basis": "两页 A4 制度在 CPU 300dpi 交互上传；structure/verbatim 必须 100%，零干扰，耗时≤30s（实测中位数 11.74s，留约 2-3x 余量）",
+    "passed": true
+  },
+  "service_smoke": {
+    "parse_status": "parsed",
+    "parse_error": "",
+    "clause_count": 6,
+    "db_policy_clause_rows": 6
+  }
+}

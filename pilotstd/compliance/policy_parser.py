@@ -1,4 +1,4 @@
-"""制度解析：docx/pdf/txt → 条款树（确定性规则；扫描件只标不可解析，不造条款）。"""
+"""制度解析：docx/pdf/txt → 条款树；无文本层 PDF 仅在显式 OCR 配置下复用公告 OCR，质量不够不造条款。"""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from pilotstd.legal.docx_clauses import DocxParseError, parse_docx_clauses, parse_text_clauses
 
+from .policy_ocr import OCR_TIMEOUT_SECONDS, has_clause_structure, run_policy_ocr
 from .storage import safe_basename
 
 logger = logging.getLogger(__name__)
@@ -84,19 +85,34 @@ def _from_docx(content: bytes) -> list[PolicyClauseData]:
     return [PolicyClauseData(clause_no=c.clause_no, text=c.text, ordinal=c.ordinal) for c in parsed]
 
 
-def _from_pdf(content: bytes) -> list[PolicyClauseData]:
-    """PDF 逐页抽文本；无文本层（扫描件）返回空列表，不调用 OCR。"""
+def _from_pdf(
+    content: bytes, *, ocr_config: object = None, ocr_data_dir: str = "", ocr_timeout: float = OCR_TIMEOUT_SECONDS
+) -> tuple[list[PolicyClauseData], str]:
+    """PDF 逐页抽文本；无文本层时仅在 ocr_config 非 None 时尝试 OCR；返回条款与错误短码。"""
     from pypdf import PdfReader
 
     reader = PdfReader(io.BytesIO(content))
     chunks: list[str] = []
     for page in reader.pages:
         chunks.extend(_lines(page.extract_text() or ""))
-    # 无文本层说明是扫描件/图像 PDF，MVP 只标 unverifiable，不造条款。
+    # 无文本层说明是扫描件/图像 PDF；未注入 OCR 配置时保持 P4 的 unverifiable 语义，不造条款。
     if not chunks:
-        return []
+        if ocr_config is None:
+            return [], "no_text_or_clauses"
+        attempt = run_policy_ocr(content, ocr_config=ocr_config, data_dir=ocr_data_dir, timeout=ocr_timeout)
+        # OCR 不可用/失败/超时/空文本统一保留 unverifiable 短码，不把猜测当条款。
+        if attempt.error_code:
+            return [], attempt.error_code
+        ocr_lines = _lines(attempt.text)
+        # 质量闸：没有条款结构（第X条/点分编号）的 OCR 文本绝不能兜底成“全文一条”。
+        if not has_clause_structure(ocr_lines):
+            return [], "ocr_quality_insufficient"
+        ocr_clauses = _numbered_clauses(ocr_lines) or _from_legal_parser(ocr_lines)
+        if not ocr_clauses:
+            return [], "ocr_quality_insufficient"
+        return ocr_clauses, ""
     numbered = _numbered_clauses(chunks)
-    return numbered or _from_legal_parser(chunks)
+    return (numbered or _from_legal_parser(chunks)), ""
 
 
 def _build_tree(clauses: list[PolicyClauseData]) -> list[PolicyClauseData]:
@@ -133,16 +149,26 @@ def _build_tree(clauses: list[PolicyClauseData]) -> list[PolicyClauseData]:
     return result
 
 
-def parse_policy(filename: str, content: bytes) -> PolicyParseResult:
+def parse_policy(
+    filename: str,
+    content: bytes,
+    *,
+    ocr_config: object = None,
+    ocr_data_dir: str = "",
+    ocr_timeout: float = OCR_TIMEOUT_SECONDS,
+) -> PolicyParseResult:
     """按扩展名解析；任何异常都转短码，不把底层异常文本/堆栈带进响应。"""
     base = safe_basename(filename)
     ext = base.rsplit(".", 1)[-1].lower() if "." in base else ""
+    pdf_error = ""
     try:
         # 按已验证扩展名走确定性解析器；未知格式由上传校验先拒。
         if ext == "docx":
             clauses = _from_docx(content)
         elif ext == "pdf":
-            clauses = _from_pdf(content)
+            clauses, pdf_error = _from_pdf(
+                content, ocr_config=ocr_config, ocr_data_dir=ocr_data_dir, ocr_timeout=ocr_timeout
+            )
         elif ext == "txt":
             lines = _lines(_decode_txt(content))
             clauses = _numbered_clauses(lines) or _from_legal_parser(lines)
@@ -157,6 +183,9 @@ def parse_policy(filename: str, content: bytes) -> PolicyParseResult:
         return PolicyParseResult(
             clauses=(), parse_status="failed", error_code=f"policy_parse_failed:{type(exc).__name__}"
         )
+    if pdf_error:
+        # PDF 无文本层/OCR 不可用/失败/质量不足都标 unverifiable；不创建任何条款。
+        return PolicyParseResult(clauses=(), parse_status="unverifiable", error_code=pdf_error)
     if not clauses:
         # 无可抽取正文（扫描 PDF/空文档）只标 unverifiable，不能造全文条款。
         return PolicyParseResult(clauses=(), parse_status="unverifiable", error_code="no_text_or_clauses")

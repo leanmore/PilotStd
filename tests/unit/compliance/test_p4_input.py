@@ -59,14 +59,18 @@ def test_numeric_clause_tree_parent_level_path(tmp_path) -> None:
     assert by["1.1.1"].path == "1.1/1.1.1"
 
 
-def test_scanned_pdf_and_corrupt_docx_no_fabricated_clauses(tmp_path) -> None:
+def test_scanned_pdf_and_corrupt_docx_no_fabricated_clauses(monkeypatch, tmp_path) -> None:
     db = h.fresh_db(tmp_path)
     try:
-        svc = h.make_service(db, tmp_path)
-        # 无文本层 PDF：unverifiable、0 条款、不造全文。
+        # 扫描件现在触发公告 OCR；质量闸判定无条款结构 → 仍 unverifiable、0 条款、不造全文。
+        provider = h.FakeOcrProvider("XX公司文件\n公司应当依法取得生产许可。\n")
+        monkeypatch.setattr("pilotstd.announcement.ocr.create_ocr_provider", lambda config, data_dir="": provider)
+        svc = h.make_service(db, tmp_path, ocr_config={"provider": "local"})
         scan = h.make_pdf([])
         up = svc.upload_policy("scan.pdf", scan)
         assert up["parse_status"] == "unverifiable" and up["clause_count"] == 0
+        assert up["parse_error"] == "ocr_quality_insufficient"
+        assert provider.calls == 1
         assert db.fetchone("SELECT COUNT(*) AS n FROM policy_clause")["n"] == 0
         # 扫描件/未解析不能开审，也不能 completed。
         with pytest.raises(ComplianceError) as excinfo:

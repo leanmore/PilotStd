@@ -624,3 +624,10 @@
 ## 2026-12-23 法规合规 P5 入口与收尾（feat/legal-p5-entry）
 
 - 新增 Web：`web/src/api/compliance.ts`、`web/src/utils/complianceErrors.ts`、`web/src/views/ComplianceView.vue`、`web/src/components/compliance/*`、三语 locale、router `/compliance`；测试 API/error/ReportPanel/View/router 与全量 Vitest；Playwright `e2e/compliance-review.spec.ts` + `playwright.compliance.config.ts` + `scripts/compliance_e2e_server.py`（真实浏览器完整链路 + disabled/incomplete 截图）；CLI `pilotstd/cli/commands/compliance.py` + `tests/cli/test_compliance_cli.py` + `scripts/compliance_cli_evidence.py`；后端 3 只读 GET + P5 tests；P4 32/综合回归保持。证据见 `docs/audits/evidence/2026-12-23-legal-p5/README.md`。
+
+## 2026-12-23 法规合规 T2 制度 OCR 接通（feat/legal-p5-entry）
+
+- 新增 `tests/unit/compliance/test_p4_ocr.py`（OCR 触发/清理/结构/引文严格性/错误短码/质量闸/服务上传/配置映射）；改 `test_p4_input.py` 扫描件负例为触发 OCR 并断言质量闸；旧实现先红（collection error）→ 实现后 18 passed（`test_p4_ocr` + `test_p4_input`）。
+- 真实 OCR 质量证据（非单测）：`docs/audits/evidence/2026-12-23-legal-p5-ocr/run_ocr_benchmark.py` + `ocr-metrics.json` + `ocr-raw.md`/`ocr-cleaned.md`；样本 `tests/fixtures/compliance/policies/scan_policy_sample.pdf`（合成 2 页 300dpi，无文本层，含页眉页脚/附表表格/红色公章）；结构 6/6、引文 6/6、干扰 0、中位 11.74s；`ComplianceService` 真实服务上传 parsed/6 条。
+- 回归：P4/P5 合规/OCR/API/CLI 相关测试；无新迁移/设置键/API；详见证据 README。
+
