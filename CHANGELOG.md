@@ -1,4 +1,17 @@
 # CHANGELOG
+## v0.282.0 (2026-12-23)
+
+### Added
+- 法规合规 P1 运行期（schema 96→98）：双见证新鲜度、漂移检测/复检队列、追平与预算熔断、来源告警；`legal sync/runs` 与默认关闭的调度。
+- 法规合规 P2-A：部委来源（SAMR 四栏目）+ 标准依据提供器；标准/法规统一闸门与 `legal_source_state` generation 失效协议。
+- 法规合规 P3（schema 99）：LLM 内部接口层（契约/Provider/硬校验/双预算/缓存/日志/设置密钥），默认关闭、Mock 零出站；`llm.*` 设置与 LLM tab。
+- 法规合规 P4（schema 100）：合规审查 MVP 后端（上传/解析、依据检索+四闸、内容寻址快照、P3 集成、pending findings/人工复核/报告完整性、事件/年度标灰边界）。
+- 法规合规 P5：Web `/compliance` 完整管理入口 + CLI `compliance` 无头入口 + 3 个只读 admin GET；真实浏览器 e2e/CLI 证据；使用说明与免责声明/健康检查文档。
+
+### Verification
+- P5/P4 后端 39 passed；综合回归 498 passed；Web 178 files/1530 tests；真实浏览器 1 passed；local/CI 门禁 exit 0。
+- 未验证边界照旧：无用户金集（质量 unverified）、OCR 未启用、真实标准 adoption/在线/云端未验证、义务反查标灰、Win 无合规 UI。
+
 ## v0.281.0 (2026-12-21)
 
 ### Added
