@@ -687,3 +687,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > `02-forced-password-change-page.png` / `03-login-relogin-notice.png` / `04-main-ui-after-relogin.png` 与脱敏
 > `server-access-evidence.md`；脚本 `web/scripts/obs08-e2e-real-browser.mjs`（密码仅经环境变量传入）。OBS-08 标签由
 > “实现已合并，端到端待验证”更新为 **已验证**；未部署生产、未跑全量后端 pytest。
+
+> **2026-12-23 T1 Win OCR 修复 CI**：`ci.yml` pip-audit 增 `CVE-2026-137940` 有理由 ignore（Pillow 无修复版/未用 ImageMath）；证据 `.txt` 改 `.md`；详见 gates.md/ci-lessons.md。

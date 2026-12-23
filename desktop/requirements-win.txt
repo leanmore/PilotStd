@@ -1,3 +1,8 @@
 -r ../requirements.txt
 PyQt6==6.11.0
 responses>=0.25.0
+# Win 本地 OCR 运行库（与 docker/requirements-docker.txt 同版本；模型由 RapidOCR wheel 内置，
+# 设置页“下载本地 OCR 模型”只解 wheel 内模型）。缺这两项时 announcement/ocr/_create_local
+# 会静默返回 None，导致已发布的 Win exe 本地 OCR 永远不可用（仅云端）；必须随 Win 依赖安装。
+rapidocr-onnxruntime==1.2.3
+pypdfium2==5.14.0

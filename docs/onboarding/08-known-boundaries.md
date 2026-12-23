@@ -1938,3 +1938,9 @@ location /pilotstd/ {
 - 增量水位只认 `completed` 的 incremental run；`completed_with_failures`/paused/failed 不推进。`gbrq` 为空的历史条目由 reconcile 只补缺失 bbbs 兜底，不保证已知文档状态全部刷新。
 - 同进程 single-flight 锁不提供跨进程互斥（单实例单调度器假设）；多副本需 DB lease 另案。`--retry-failed` 只重置 failed→pending、attempts 不清零、last_error 清空并记 notes。
 - 真实 gbrq 样本仅 1 篇（生产安全事故隐患排查治理条例，4 次请求）；1 QPS 长跑、其他类别/决定类 DOCX 覆盖、部委来源、强制国标依据、LLM 仍未验证。
+
+## Win 本地 OCR 打包边界（2026-12-23 修复）
+
+- **已发布 v0.281.0 缺陷**：Win exe 缺 `rapidocr-onnxruntime`/`pypdfium2`，设置页可装模型但 `_create_local` 返回 None（仅 warning），本地 OCR 永远不可用（仅云端）；已用 Release 资产 SHA256 核对 + 真实 exe 设置/日志/公告域扫描 PDF 证实，修复分支 `fix/win-local-ocr`（基于 main）。
+- **修复**：Win requirements 补 `rapidocr-onnxruntime==1.2.3`、`pypdfium2==5.14.0`（Docker 同版本）；spec 对 RapidOCR/ONNX Runtime/PDFium `collect_all`（datas/binaries/hiddenimports），缺依赖构建期失败；真实新 exe 重测公告域扫描 PDF 输出 OCR 文本；体积增量与证据见 `docs/audits/evidence/2026-12-23-win-local-ocr/`。仅修 Win 打包；Docker/Web 未变；仍不启用制度 OCR（T2 另案质量门决定）。
+- Win 设置页“模型已安装”不等于运行库可用；排障看 `logs/app.log` 的 `local OCR dependencies not installed`。真实公告来源/扫码质量/长文档/多页耗时边界以 T1 证据为准，不声称全量 OCR 质量。

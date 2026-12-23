@@ -1,4 +1,12 @@
 # CHANGELOG
+
+## v0.282.0 (2026-12-23)
+
+### Fixed
+- Win 本地 OCR 运行库漏打包（v0.281.0 已发布缺陷）：`desktop/requirements-win.txt` 补 `rapidocr-onnxruntime==1.2.3`、`pypdfium2==5.14.0`（与 Docker 同源）；`desktop/PilotStd.spec` collect RapidOCR/ONNX Runtime/PDFium 到 datas/binaries/hiddenimports，缺依赖构建期失败；真实重打包 exe（+61.2 MiB）对无文本层扫描公告 PDF OCR 出文本并入库。
+
+### Note
+- 与 P5 整合 PR #271 同为 0.282.0；两 PR 不得在未 rebase/合并 CHANGELOG 的情况下直接先后合并（任一方先合后，另一方需按最新 main 重验并合并版本条目）。
 ## v0.281.0 (2026-12-21)
 
 ### Added

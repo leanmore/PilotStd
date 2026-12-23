@@ -1218,3 +1218,8 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 ### workflow_dispatch full复验：repo-compliance仅push/PR（2026-12-20）
 
 - 手动dispatch main用于复验schedule等价full层；repo-compliance的G-029/版本/文档范围依赖push或PR载荷，dispatch无before/base会假红。`.github/workflows/ci.yml`该job条件改为同时排除schedule与workflow_dispatch，push/PR合规校验范围与阻断不变；详见ci-lessons。
+
+### T1 Win OCR 修复的 CI 例外登记（2026-12-23）
+
+- `.github/workflows/ci.yml` pip-audit 增 `--ignore-vuln CVE-2026-137940`：Pillow 13.0.0 截至 2026-12-23 无修复版本；仅 ImageMath INT32_MIN/-1 路径，项目未用 ImageMath；待修复版发布后复查/pin。与 P5 整合分支同口径显式登记理由，不绕过其它扫描。
+- 证据 `.txt` 树/日志摘要按 repo-compliance 规则改 `.md`；`docs/ci-lessons.md` 已同步；仅为 T1（fix/win-local-ocr，基于 main）独立 PR 的 CI 修复，无运行时行为变更。

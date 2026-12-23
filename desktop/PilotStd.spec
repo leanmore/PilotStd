@@ -32,7 +32,7 @@ _PROJECT_ROOT = _SPEC_DIR.parent
 sys.path.insert(0, str(_PROJECT_ROOT))
 
 import PyQt6
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 block_cipher = None
 _ONEDIR = os.environ.get("PILOTSTD_ONEDIR") == "1"
@@ -146,6 +146,26 @@ try:
 except Exception:
     pass
 
+# Win 本地 OCR：RapidOCR + ONNX Runtime + PDFium（公告域本地 OCR 复用，与 Docker 同版本）。
+# 缺依赖必须构建期失败，避免再次产出“设置页可下载模型、运行时 _create_local 静默 None”的 exe。
+import importlib.util
+
+_WIN_OCR_PACKAGES = ("rapidocr_onnxruntime", "pypdfium2", "onnxruntime")
+_missing_win_ocr = [p for p in _WIN_OCR_PACKAGES if importlib.util.find_spec(p) is None]
+if _missing_win_ocr:
+    raise SystemExit(
+        f"[BUILD][FATAL] Win 本地 OCR 依赖缺失: {_missing_win_ocr}；"
+        "请先 pip install -r desktop/requirements-win.txt（rapidocr-onnxruntime==1.2.3 / pypdfium2==5.14.0）"
+    )
+_ocr_datas: list = []
+_ocr_binaries: list = []
+for _ocr_pkg in _WIN_OCR_PACKAGES:
+    _d, _b, _h = collect_all(_ocr_pkg)
+    _ocr_datas += _d
+    _ocr_binaries += _b
+    hiddenimports += _h
+    print(f"[BUILD] Win OCR collect_all({_ocr_pkg}): datas={len(_d)} binaries={len(_b)} hidden={len(_h)}")
+
 hiddenimports = list(dict.fromkeys(hiddenimports))
 
 # ── 4. 数据文件（全部绝对路径，避免 cwd 假设）─────────────────────────────────────
@@ -174,6 +194,9 @@ datas = [
     # v0.263.0：QSS 配色回滚快照（PILOTSTD_LEGACY_QSS=1 时 themes.py 按模块同级读取）。
     (str(_PROJECT_ROOT / "pilotstd" / "ui" / "legacy_qss_colors.json"), "pilotstd/ui"),
 ]
+# Win 本地 OCR 的模型/配置（rapidocr wheel 内置 onnx）+ onnxruntime/pdfium 动态库；
+# 统一并入 Analysis 的 datas/binaries，onefile 会把它们打进 exe，运行时按包路径定位。
+datas += _ocr_datas
 # data/ 首次运行数据目录：CI 会预创建；本地缺失时跳过（不因空目录阻塞构建），存在则带上。
 if (_PROJECT_ROOT / "data").is_dir():
     datas.append((str(_PROJECT_ROOT / "data"), "data"))
@@ -191,7 +214,7 @@ except Exception:
 a = Analysis(
     [str(_PROJECT_ROOT / "main.py")],
     pathex=[str(_PROJECT_ROOT)],
-    binaries=[],
+    binaries=_ocr_binaries,
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],

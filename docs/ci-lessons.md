@@ -1115,3 +1115,9 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 ## workflow_dispatch full 复验与 schedule 同口径（2026-12-20）
 
 - 手动 dispatch main（run50609570129）复验 schedule 等价的full层时，repo-compliance 因 `github.event.before/base.sha` 在 workflow_dispatch 为空，G-029显式范围0文件失败；该作业本就标注 schedule 不跑（无范围事件），但漏排 workflow_dispatch。修复：`repo-compliance.if` 同时排除 schedule 与 workflow_dispatch；push/PR 合规范围覆盖不变。其他full测试作业按 dispatch 运行；release构建由 version job规则决定，不把dispatch当发布。
+
+## 2026-12-23 · T1 Win OCR 修复 PR 的 CI 经验
+
+- **Pillow 新 advisory**：T1 从 main 开分支，`security-scan` 的 pip-audit 同样命中 `CVE-2026-137940`（Pillow 13.0.0 无修复版本；仅 ImageMath INT32_MIN/-1 路径，项目未使用）。按既有 ignore 模式显式登记理由（与 P5 整合分支一致），待修复版发布后复查/pin；非代码绕过。
+- **repo-compliance 过程文件**：证据目录的 `.txt`（树/日志摘要）命中 `*.txt` 过程文件模式，改名 `.md` 后通过；`.log`/`.png` 保留。以后证据树/日志摘要直接用 `.md`。
+- **PR 基于 main 的独立 CI**：T1 分支必须自行带该 advisory 例外与文档（main 自身同样会命中）；`docs_sync_check --strict-block` 要求 `.github/workflows/ci.yml` 变更同步本文件。
