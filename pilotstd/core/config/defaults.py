@@ -406,4 +406,14 @@ FACTORY_DEFAULTS = {
         "samr_gz_lhzd",
         "samr_normative",
     ],
+    # ── 法规 P3 LLM 接口层（默认关闭：任何路径不出站；显式 enabled=true 才可用）──
+    "llm.enabled": False,
+    "llm.provider": "mock",
+    "llm.base_url": "",
+    "llm.model": "",
+    "llm.api_key": "",
+    "llm.temperature": 0,
+    "llm.max_tokens": 4096,
+    "llm.max_calls_per_day": 200,
+    "llm.max_tokens_per_day": 2000000,
 }

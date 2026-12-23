@@ -1128,7 +1128,8 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 > **2026-11-23 方向C 批次5（后端性能）**：
 ecord_pending N+1 消除（500 条从 500 次 SELECT
-> 降到 1 次）、alidate_paths 全表 stat 改按父目录 scandir（万级记录从万次 stat 降到
+> 降到 1 次）、
+alidate_paths 全表 stat 改按父目录 scandir（万级记录从万次 stat 降到
 > 目录数次）、update_container 的同步 subprocess 包进 run_in_threadpool
 > （原会阻塞事件循环最长 300s）。capabilities_registry.md 同批重新生成。
 
@@ -1223,3 +1224,8 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 
 - `.github/workflows/ci.yml` pip-audit 增 `--ignore-vuln CVE-2026-137940`：Pillow 13.0.0 截至 2026-12-23 无修复版本；仅 ImageMath INT32_MIN/-1 路径，项目未用 ImageMath；待修复版发布后复查/pin。与 P5 整合分支同口径显式登记理由，不绕过其它扫描。
 - 证据 `.txt` 树/日志摘要按 repo-compliance 规则改 `.md`；`docs/ci-lessons.md` 已同步；仅为 T1（fix/win-local-ocr，基于 main）独立 PR 的 CI 修复，无运行时行为变更。
+### P3 LLM 接口门禁联动（2026-12-23）
+
+- `scripts/check_arch_layers.py::CORE_PACKAGES` 新增 `llm`（新纯逻辑包受 G-057 禁 PyQt6/FastAPI/docker/pilotstd.ui/pilotstd.platform 约束）；无新基线豁免。
+- `scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 新增 `PUT /api/settings`：LLM API Key/OCR/通知等敏感设置写入必须可达 `write_audit`（只记键名/类别，不记值）；原设置端点已审计，本轮纳入门禁防回退。
+- 配套：`tests/test_secrets_governance.py` 增 LLM 掩码/加密/审计三例；`scripts/check_g_064_intent_comments.py` / G-010 / G-012 / G-047 / G-048 / G-052 回归保持；不改变其它门禁语义。

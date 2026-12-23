@@ -614,3 +614,7 @@
 > **2026-12-20 WG批3 / v0.280.0 增量**：`tests/test_wg11_announcement_stats.py`（3：统计四计数/来源/有效解析状态/今日注入/只读；声明实际对账+checked/unchecked；零记录不算差异）；`tests/test_wg10_download_queue.py`（2：仅download、成功/跳过/可重试失败分别、坏JSON保留、全量摘要不随筛选、只读；非字典负载保留）；`tests/test_wg09_dashboard_snapshot.py`（2：消费WG11/10/07/06真口径与全库只读；读取异常不吞成0）。既有GUI文件追加3：WG-11第三tab四卡/覆盖/差异行、WG-10真实队列摘要/筛选/详情/无写按钮、WG-09五区/快捷opener/异常显示破折号与错误；WG-07共享映射旧回归保持green。组合11 passed。
 
 > **2026-12-20 WG批3新exe冒烟**：v0.280.0 Release资产（SHA256 C973CE…28A0）隔离副本启动selfcheck ok/schema94；真实窗口WG-10独立只读队列（全量摘要/失败详情/坏负载保留/无写按钮）、WG-09仪表盘五区+快捷入口打开公告管理、WG-11公告第三tab统计/对账（checked1/unchecked1/mismatch1）。页面本身只读；应用既有启动自动重试给隔离种子新增1条失败记录已在验收页说明。证据 `docs/audits/evidence/2026-12-20-wg-batch3-exe/`。
+
+## 2026-12-23 法规合规 P3 LLM 接口层（feat/legal-p3-llm）
+
+- 新增 `tests/unit/llm/`：契约/provider（base_url 切换、Mock 零网络）、结构化硬校验（verdict×findings 相容、null legal_clause_id 不免快照/引文、终局词只扫 verdict、引文空白规范化逐字子串、非法 corpus）、预算原子预占/双上限/重试各 attempt 记账、缓存键/命中复验、llm_call_log 脱敏、v99 迁移 apply+rollback；`tests/test_secrets_governance.py` 增 LLM api_key 加密/掩码/env/审计、设置 schema password、G-018、G-043；`tests/test_settings_*` 回归。证据见 `docs/audits/evidence/2026-12-23-legal-p3/README.md`。

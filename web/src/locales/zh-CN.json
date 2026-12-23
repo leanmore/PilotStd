@@ -807,7 +807,8 @@
       "circuit": "熔断",
       "notification": "通知",
       "validity": "时效性",
-      "system": "系统"
+      "system": "系统",
+      "llm": "LLM 接口"
     },
     "tasks": {
       "scan": "自动扫描标准库",
@@ -886,7 +887,8 @@
       "network": "网络设置",
       "query": "查询设置",
       "scan": "扫描设置",
-      "ocr": "OCR 设置"
+      "ocr": "OCR 设置",
+      "llm": "LLM 接口设置"
     },
     "system": {
       "cache_title": "缓存管理",

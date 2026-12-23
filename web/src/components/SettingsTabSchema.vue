@@ -25,6 +25,7 @@ const LABEL_KEYS: Record<string, string> = {
   query: 'settings.schema.query',
   scan: 'settings.schema.scan',
   ocr: 'settings.schema.ocr',
+  llm: 'settings.schema.llm',
 }
 
 const fields = computed(() => schemaTabs.value[props.tabKey] || [])

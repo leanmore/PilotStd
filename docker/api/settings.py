@@ -12,28 +12,15 @@ from pilotstd.core.audit import write_audit
 from pilotstd.core.config.secrets import apply_settings_payload, mask_secret, resolve_secret
 from pilotstd.core.notification.security_notifier import client_ip, notify_security_event
 from pilotstd.i18n import t
-from pilotstd.query.adapters.registry import ALL_ADAPTERS
 
 from .._static_token import get_static_token, refresh_static_token
 from ..auth import get_current_user_id, require_role
 from ..manager import get_manager_dep
+from ._settings_sites import build_site_config
 
 logger = logging.getLogger(__name__)
 
 
-def _build_site_labels() -> dict[str, str]:
-    """从 registry 构建 name → 中文标签映射（实例化一次，进程级缓存）。"""
-    labels: dict[str, str] = {}
-    for _name, _cls in ALL_ADAPTERS.items():
-        try:
-            _label = _cls().site_label
-            labels[_name] = _label if isinstance(_label, str) and _label.strip() else _name.title()
-        except Exception:
-            labels[_name] = _name.title()
-    return labels
-
-
-_SITE_LABELS = _build_site_labels()
 router = APIRouter(tags=["settings"])
 
 
@@ -67,6 +54,7 @@ class SystemSettingsResponse(BaseModel):
     tasks: dict[str, Any]
     appearance: dict[str, Any]
     ocr: dict[str, Any]
+    llm: dict[str, Any]
 
 
 class OkResponse(BaseModel):
@@ -140,6 +128,7 @@ class SettingsSchemaResponse(BaseModel):
 
     tabs: dict[str, list[SettingFieldSchema]]
 
+
 # ═══════════════════════════════════════════════════════════════ 分隔
 # 版本三0:定义（单一数据源）
 # ═══════════════════════════════════════════════════════════════ 分隔
@@ -153,6 +142,7 @@ TAB_SCOPES: dict[str, str] = {
     "scan": "system-admin",
     "tasks": "system-admin",
     "ocr": "system-admin",
+    "llm": "system-admin",
     "users": "system-admin",
     "token": "system-admin",
     "notification": "system-admin",
@@ -168,6 +158,7 @@ TAB_LABELS: dict[str, str] = {
     "scan": "扫描",
     "tasks": "定时任务",
     "ocr": "OCR",
+    "llm": "LLM",
     "users": "用户",
     "token": "API 令牌",
     "notification": "通知",
@@ -258,6 +249,17 @@ def get_settings(request: Request, mgr=Depends(get_manager_dep)):
             "aliyun_access_key_id": mask_secret(resolve_secret(cfg, "ocr.aliyun_access_key_id")),
             "aliyun_access_key_secret": mask_secret(resolve_secret(cfg, "ocr.aliyun_access_key_secret")),
         },
+        "llm": {
+            "enabled": cfg.get("llm.enabled", False),
+            "provider": cfg.get("llm.provider", "mock"),
+            "base_url": cfg.get("llm.base_url", ""),
+            "model": cfg.get("llm.model", ""),
+            "api_key": mask_secret(resolve_secret(cfg, "llm.api_key")),
+            "temperature": cfg.get("llm.temperature", 0),
+            "max_tokens": cfg.get("llm.max_tokens", 4096),
+            "max_calls_per_day": cfg.get("llm.max_calls_per_day", 200),
+            "max_tokens_per_day": cfg.get("llm.max_tokens_per_day", 2000000),
+        },
     }
 
 
@@ -308,6 +310,7 @@ def put_settings(request: Request, data: dict, mgr=Depends(get_manager_dep)):
         "tasks": "tasks",
         "appearance": "appearance",
         "ocr": "ocr",
+        "llm": "llm",
         "announcement": "announcement",
     }
     # 密钥字段：掩码/留空 = 不修改，null = 清除；明文只进内存、由 save() 加密落盘。
@@ -355,43 +358,6 @@ class SiteConfigUpdate(BaseModel):
     request_interval: float = Field(ge=0.1, le=10.0, description="单次查询间隔（秒）")
 
 
-def _build_site_config(name: str, mgr) -> dict | None:
-    """聚合单个适配器的 9 字段配置。label 动态导入容错，单个适配器异常不影响整体。"""
-    try:
-        remaining_quota = mgr.adapter_manager._quota.get_remaining(name) if mgr.adapter_manager._quota else 0
-        cooling_remaining = (
-            mgr.adapter_manager._rotator.get_cooldown_remaining(name) if mgr.adapter_manager._rotator else 0
-        )
-
-        # 静态标签映射（避免 importlib 动态导入）
-        label = _SITE_LABELS.get(name, name.title())
-
-        # 从轮转器获取
-        site_state = mgr.adapter_manager._rotator._sites.get(name) if mgr.adapter_manager._rotator else None
-        url = site_state.active_url if site_state else ""
-        priority = list(mgr.adapter_manager._rotator._sites.keys()).index(name) + 1 if site_state else 0
-        max_requests = site_state.max_requests if site_state else 200
-        cooling_seconds = site_state.cooldown_seconds if site_state else 600
-        daily_limit = mgr.adapter_manager._quota._limits.get(name, 800) if mgr.adapter_manager._quota else 800
-        request_interval = site_state.request_interval if site_state else 0.5
-
-        return {
-            "name": name,
-            "label": label,
-            "url": url,
-            "priority": priority,
-            "maxRequests": max_requests,
-            "dailyLimit": daily_limit,
-            "coolingSeconds": cooling_seconds,
-            "requestInterval": request_interval,
-            "remainingQuota": remaining_quota,
-            "coolingRemaining": int(cooling_remaining),
-        }
-    except Exception:
-        logger.warning("站点配置聚合失败: %s", name, exc_info=True)
-        return None
-
-
 @router.get("/api/settings/sites", response_model=SiteConfigListResponse)
 @require_role("admin")
 def get_sites(request: Request, mgr=Depends(get_manager_dep)):
@@ -400,7 +366,7 @@ def get_sites(request: Request, mgr=Depends(get_manager_dep)):
     health_map = {r["adapter_name"]: r for r in mgr.adapter_manager.get_all_health()}
     sites = []
     for name in names:
-        cfg = _build_site_config(name, mgr)
+        cfg = build_site_config(name, mgr)
         if cfg:
             h = health_map.get(name, {})
             cfg["last_health_check"] = h.get("last_health_check")
@@ -459,7 +425,7 @@ def put_site(request: Request, name: str, data: SiteConfigUpdate, mgr=Depends(ge
         raise HTTPException(status_code=500, detail=f"热更新失败: {e}")
 
     # 返回更新后的完整配置
-    updated = _build_site_config(name, mgr)
+    updated = build_site_config(name, mgr)
     return {"success": True, "site": updated}
 
 

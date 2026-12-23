@@ -97,9 +97,7 @@ def test_channel_env_overrides_precede_encrypted_db(tmp_path, monkeypatch, clean
     monkeypatch.setattr("pilotstd.core.config.paths.get_db_path", lambda: str(empty_db))
     helper = CredentialHelper(MagicMock(), str(tmp_path))
     db = helper._db
-    encrypted = helper._fernet.encrypt(
-        json.dumps({"bot_token": "fake-db-token", "chat_id": "100"}).encode()
-    ).decode()
+    encrypted = helper._fernet.encrypt(json.dumps({"bot_token": "fake-db-token", "chat_id": "100"}).encode()).decode()
     db.fetchone.return_value = {"credentials": encrypted}
     db.fetchall.return_value = [{"channel": "telegram", "credentials": encrypted}]
 
@@ -196,9 +194,7 @@ def test_migration_rollback_on_write_failure(tmp_path, monkeypatch):
     assert restored["ocr"]["baidu_api_key"] == "fake-rollback-ak", "失败必须回滚到原文件"
 
 
-def test_migration_backup_encrypt_failure_and_remove_failure_reports_residual(
-    tmp_path, monkeypatch, clean_secret_env
-):
+def test_migration_backup_encrypt_failure_and_remove_failure_reports_residual(tmp_path, monkeypatch, clean_secret_env):
     """OBS-05：加密备份失败且删除明文也失败 → migrated=True 但 error 如实报残留路径，不写 removed。"""
     path = tmp_path / "config.json"
     _write_config(path, PLAINTEXT_CONFIG)
@@ -280,9 +276,9 @@ def test_mask_secret_forms():
     assert secret_registry.mask_secret("fake-token") == "***"
     assert secret_registry.mask_secret("fake-token") == secret_registry.MASKED_VALUE
     assert secret_registry.mask_secret("fake-token", last4=True) == "***oken"
-    assert secret_registry.mask_secret(
-        "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=fake", url=True
-    ) == ("https://qyapi.weixin.qq.com***")
+    assert secret_registry.mask_secret("https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=fake", url=True) == (
+        "https://qyapi.weixin.qq.com***"
+    )
     # 幂等：已掩码值原样返回，避免二次掩码/前端误判
     assert secret_registry.mask_secret("***") == "***"
     assert secret_registry.mask_secret("***1234") == "***1234"
@@ -300,8 +296,12 @@ def test_secret_key_registry_covers_channel_credentials():
     declared = set().union(*secret_registry.CHANNEL_SECRET_FIELDS.values())
     assert declared == set(masked_field_names())
     # 标识类不是密钥：不得被加密/掩码误伤
-    for key in ("notification.channels.wechat.corpid", "notification.channels.telegram.chat_id",
-                "notification.web_base_url", "storage.root_dir"):
+    for key in (
+        "notification.channels.wechat.corpid",
+        "notification.channels.telegram.chat_id",
+        "notification.web_base_url",
+        "storage.root_dir",
+    ):
         assert secret_registry.is_secret_key(key) is False, key
 
 
@@ -430,16 +430,17 @@ def test_settings_secret_write_requires_admin_and_audits(tmp_path, monkeypatch, 
 
     # admin：掩码回显 / 留空 = 不修改（以 OCR 密钥验证通用语义）
     login("admin")
-    assert client.put(
-        "/api/settings",
-        json={"ocr": {"baidu_api_key": "***"}},
-    ).status_code == 200
+    assert (
+        client.put(
+            "/api/settings",
+            json={"ocr": {"baidu_api_key": "***"}},
+        ).status_code
+        == 200
+    )
     assert cfg.get("ocr.baidu_api_key") == "fake-existing-key"
 
     # admin：新明文 → 加密落盘 + 审计只记键名
-    assert client.put(
-        "/api/settings", json={"ocr": {"baidu_api_key": "fake-new-ocr-key"}}
-    ).status_code == 200
+    assert client.put("/api/settings", json={"ocr": {"baidu_api_key": "fake-new-ocr-key"}}).status_code == 200
     assert cfg.get("ocr.baidu_api_key") == "fake-new-ocr-key"
     raw_text = path.read_text(encoding="utf-8")
     assert "fake-new-ocr-key" not in raw_text, "明文密钥不得落盘"
@@ -478,18 +479,139 @@ def test_web_settings_ownership_hides_client_and_dead_keys(tmp_path, monkeypatch
     assert payload["query"]["use_announcement_match"] is False
 
     unwanted_dir = str(tmp_path / "web-downloads")
-    assert client.put(
-        "/api/settings",
-        json={
-            "query": {"announcement_api_key": "web-new-key", "use_announcement_match": True},
-            "storage": {"downloads_dir": unwanted_dir},
-            "file": {"clear_readonly": False},
-            "network": {"proxy": "http://web-proxy", "ua_rotation": False},
-        },
-    ).status_code == 200
+    assert (
+        client.put(
+            "/api/settings",
+            json={
+                "query": {"announcement_api_key": "web-new-key", "use_announcement_match": True},
+                "storage": {"downloads_dir": unwanted_dir},
+                "file": {"clear_readonly": False},
+                "network": {"proxy": "http://web-proxy", "ua_rotation": False},
+            },
+        ).status_code
+        == 200
+    )
     assert cfg.get("query.announcement_api_key") == "fake-announce-key-004"
     assert cfg.get("query.use_announcement_match") is True
     assert cfg.get("storage.downloads_dir") != unwanted_dir
     assert cfg.get("file.clear_readonly") is not False
     assert cfg.get("network.proxy") != "http://web-proxy"
     assert cfg.get("network.ua_rotation") is not False
+
+
+def test_llm_api_key_registry_encryption_and_env_priority(tmp_path, monkeypatch, clean_secret_env):
+    assert "llm.api_key" in secret_registry.EXPLICIT_SECRET_KEYS
+    assert secret_registry.ENV_NAMES["llm.api_key"] == ("PILOTSTD_LLM_API_KEY", "OPENAI_API_KEY")
+    assert secret_registry.is_secret_key("llm.api_key") is True
+    path = tmp_path / "config.json"
+    _write_config(path, {"llm": {"api_key": "fake-llm-key-007", "enabled": True, "provider": "mock"}})
+    cfg = ConfigManager(str(path))
+    # 配置明文在读取侧兼容，但写入时必须加密落盘；env 覆盖不回写 config。
+    assert secret_registry.resolve_secret(cfg, "llm.api_key") == "fake-llm-key-007"
+    monkeypatch.setenv("PILOTSTD_LLM_API_KEY", "fake-env-llm-key-008")
+    monkeypatch.setenv("OPENAI_API_KEY", "fake-openai-key-009")
+    assert secret_registry.resolve_secret(cfg, "llm.api_key") == "fake-env-llm-key-008"
+    monkeypatch.delenv("PILOTSTD_LLM_API_KEY")
+    assert secret_registry.resolve_secret(cfg, "llm.api_key") == "fake-openai-key-009"
+    # 新明文经 ConfigManager 加密落盘，文件不出现明文；env 值不写入文件。
+    cfg.set("llm.api_key", "fake-llm-key-010")
+    cfg.save()
+    raw_text = path.read_text(encoding="utf-8")
+    assert "fake-llm-key-010" not in raw_text and "fake-openai-key-009" not in raw_text
+    assert _read_raw(path)["llm"]["api_key"].startswith("gAAAAA")
+
+
+def test_llm_settings_schema_masks_key_and_has_password_field(tmp_path, clean_secret_env):
+    from docker.api.settings import TAB_SCOPES, get_settings
+    from pilotstd.core.config.settings_schema import get_schema
+
+    defs = {item["key"]: item for item in get_schema()}
+    llm_keys = {
+        "llm.enabled",
+        "llm.provider",
+        "llm.base_url",
+        "llm.model",
+        "llm.api_key",
+        "llm.temperature",
+        "llm.max_tokens",
+        "llm.max_calls_per_day",
+        "llm.max_tokens_per_day",
+    }
+    assert llm_keys <= set(defs)
+    assert defs["llm.api_key"]["field_type"] == "password"
+    assert all(defs[key]["tab"] == "llm" and defs[key]["scope"] == "server" for key in llm_keys)
+    assert TAB_SCOPES["llm"] == "system-admin"
+    path = tmp_path / "config.json"
+    _write_config(path, {"llm": {"enabled": True, "provider": "openai_compatible", "api_key": "fake-llm-key-011"}})
+    cfg = ConfigManager(str(path))
+    mgr = MagicMock()
+    mgr.cfg = cfg
+    payload = get_settings.__wrapped__(request=MagicMock(), mgr=mgr)
+    assert payload["llm"]["api_key"] == "***"
+    assert payload["llm"]["enabled"] is True
+    assert "llm.max_calls_per_day" in defs
+    text = json.dumps(payload, ensure_ascii=False)
+    assert "fake-llm-key-011" not in text
+
+
+def test_llm_settings_write_admin_audits_without_plaintext(tmp_path, monkeypatch, clean_secret_env):
+    path = tmp_path / "config.json"
+    _write_config(path, {"llm": {"enabled": False, "provider": "mock"}})
+    cfg = ConfigManager(str(path))
+    audits: list[dict] = []
+    monkeypatch.setattr("pilotstd.core.audit.write_audit", lambda **kw: audits.append(kw))
+    client, login = _settings_client(monkeypatch, cfg)
+
+    login("user")
+    denied = client.put(
+        "/api/settings",
+        json={"llm": {"enabled": True, "api_key": "fake-llm-key-012"}},
+    )
+    assert denied.status_code == 403
+    assert cfg.get("llm.api_key", "") == ""
+
+    login("admin")
+    ok = client.put(
+        "/api/settings",
+        json={
+            "llm": {
+                "enabled": True,
+                "provider": "openai_compatible",
+                "base_url": "https://api.example.com/v1",
+                "model": "model-x",
+                "api_key": "fake-llm-key-012",
+                "max_calls_per_day": 7,
+                "max_tokens_per_day": 12345,
+            }
+        },
+    )
+    assert ok.status_code == 200
+    assert cfg.get("llm.api_key") == "fake-llm-key-012"
+    assert cfg.get("llm.max_calls_per_day") == 7
+    raw_text = path.read_text(encoding="utf-8")
+    assert "fake-llm-key-012" not in raw_text
+    assert _read_raw(path)["llm"]["api_key"].startswith("gAAAAA")
+    masked = client.get("/api/settings")
+    assert masked.status_code == 200
+    assert masked.json()["llm"]["api_key"] == "***"
+    assert "fake-llm-key-012" not in masked.text
+    secret_audits = [a for a in audits if a.get("action") == "SETTINGS_SECRET_WRITE"]
+    assert secret_audits
+    detail = json.dumps(secret_audits[-1].get("detail"), ensure_ascii=False)
+    assert "llm.api_key" in detail and "fake-llm-key-012" not in detail
+    # 掩码/空串不修改已保存密钥；null 才清除。
+    assert client.put("/api/settings", json={"llm": {"api_key": "***"}}).status_code == 200
+    assert cfg.get("llm.api_key") == "fake-llm-key-012"
+    assert client.put("/api/settings", json={"llm": {"api_key": None}}).status_code == 200
+    assert cfg.get("llm.api_key", "") == ""
+
+
+def test_g043_sensitive_routes_includes_settings_write(monkeypatch):
+    from pathlib import Path
+
+    scripts_dir = Path(__file__).resolve().parents[1] / "scripts"
+    monkeypatch.syspath_prepend(str(scripts_dir))
+    from check_sensitive_endpoint_audit import SENSITIVE_ROUTES
+
+    assert "PUT /api/settings" in SENSITIVE_ROUTES
+    assert "llm" in SENSITIVE_ROUTES["PUT /api/settings"].lower()

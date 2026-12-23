@@ -9,6 +9,7 @@ export const SETTINGS_TAB_KEYS = [
   'tasks',
   'ui',
   'ocr',
+  'llm',
   'sites',
   'users',
   'token',

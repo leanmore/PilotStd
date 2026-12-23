@@ -3752,3 +3752,8 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - SAMR 目录：`apply_directory_to_rules` 事务化（状态/evidence/changed 来源 generation bump 同事务），提交后 refresh conclusions；`test_samr_validity_v64.py` 新增 generation 失效/幂等/gate 放行与周期入口测试；`legal_ministry_validity_refresh` 调度默认关闭。
 - P2-B：`standard_basis.py` 加 `classify_standard_scope`/`resolve_standard_scope`，推荐性必须 adoption_basis+evidence、未知编号必须 scope_override+evidence；口径文档 `docs/plans/2026-12-23-legal-p2b-standard-scope.md`；单测覆盖。
 - 测试/门禁与提交状态：见 `docs/audits/evidence/2026-12-23-legal-p2a/README.md` 最终回填；未合并 main、未部署。
+## 2026-12-23 法规合规 P3 LLM 接口层（feat/legal-p3-llm，基于 202d808a）
+
+- schema **99**：新增 `_migrate_llm.py`（`llm_call_log`/`llm_daily_budget`/`llm_cache`），不改 legal/标准表；副本 apply + 备份 rollback 测试通过。
+- 新增 `pilotstd/llm/`：契约/Disabled/Mock/OpenAICompatible、版本化 prompt、结构化硬校验（verdict×findings 相容、null legal_clause_id 不免快照/引文、终局词只扫 verdict、引文仅空白规范化后逐字子串）、预算事务预占/结算、缓存键、日志/outcomes/service；`config/defaults/settings_schema/secrets` 增 9 个 `llm.*` 键与 `llm.api_key`（加密/掩码/`PILOTSTD_LLM_API_KEY`）；Docker `/api/settings` 增 llm 分区与 G-043 `PUT /api/settings` 敏感登记；Web 设置页 LLM tab/三语。
+- 验收：`tests/unit/llm` 62 + secrets/settings 30（见证据 README）；web type-check/lint/test/build 通过；真实路径只用临时库 + MockProvider/MockTransport，无真实云端；不合并 main、不部署、不写生产、不开调度；P4 未实现不宣称合规审查上线。
