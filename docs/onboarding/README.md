@@ -168,3 +168,4 @@ flowchart LR
 - 不要在 onboarding 文档里复制大段代码，只保留入口路径和判断依据。
 
 > **2026-12-23 法规合规 P5**：使用说明见 [33-legal-compliance-usage.md](33-legal-compliance-usage.md)；Web `/compliance` + CLI `compliance`；Win 不做合规 UI；证据 `docs/audits/evidence/2026-12-23-legal-p5/`。
+> **2026-12-23 T3 真实 LLM 冒烟（准备）**：见 [34-llm-real-smoke.md](34-llm-real-smoke.md)；脚本/preflight/mock 自检已备，真实调用等用户提供 Ollama 地址/模型名或云端凭据；证据 `docs/audits/evidence/2026-12-23-llm-real-smoke/`。

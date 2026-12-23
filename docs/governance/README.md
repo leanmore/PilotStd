@@ -692,3 +692,4 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > **2026-12-23 法规合规 P4 合规审查 MVP**：`scripts/check_arch_layers.py::CORE_PACKAGES` 增 `compliance`；`scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 增 6 个 `/api/compliance/*` 写端点；`docs/governance/gates.md` 同步；其余门禁语义未改。
 > **2026-12-23 法规合规 P5 入口与收尾**：新增 Web `/compliance`、CLI `compliance` 与 3 个 admin 只读 GET；新增 e2e/CLI 证据夹具脚本（`scripts/compliance_e2e_server.py`、`scripts/compliance_cli_evidence.py`，不改门禁脚本逻辑）；`docs/governance/gates.md` 同步；其余门禁未改。
 > **2026-12-23 P5 整合 PR CI 修复**：`retire_ast_whitelist.json` 登记 `pilotstd/llm/cache.py::evict_cache`（仅本地 LLM 缓存损坏项清理，非证据/retention）；`ci.yml` pip-audit 增 `CVE-2026-137940` 有理由 ignore（Pillow 无修复版本、未用 ImageMath，待修复版复查）；证据 `.txt` 改 `.md`；详见 gates.md。
+> **2026-12-23 T3 真实 LLM 冒烟（准备）**：新增 `scripts/compliance_llm_real_smoke.py`（临时库/合成 fixture/默认零网络/preflight+mock 自检；不接生产/调度；真实调用 blocked 等用户凭据）与单测；`docs/governance/gates.md` 同步；其余门禁未改。
