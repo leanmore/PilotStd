@@ -1115,3 +1115,9 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 ## workflow_dispatch full 复验与 schedule 同口径（2026-12-20）
 
 - 手动 dispatch main（run50609570129）复验 schedule 等价的full层时，repo-compliance 因 `github.event.before/base.sha` 在 workflow_dispatch 为空，G-029显式范围0文件失败；该作业本就标注 schedule 不跑（无范围事件），但漏排 workflow_dispatch。修复：`repo-compliance.if` 同时排除 schedule 与 workflow_dispatch；push/PR 合规范围覆盖不变。其他full测试作业按 dispatch 运行；release构建由 version job规则决定，不把dispatch当发布。
+
+## 2026-12-23 · P5 整合 PR CI（Pillow 新增 advisory 与 P3 缓存白名单）
+
+- **现象**：叠放分支首次开 PR 后，`security-scan` 的 pip-audit 新披露 `CVE-2026-137940`（Pillow 13.0.0，当下无修复版本），Bandit 另报 P2-A `samr.py` 路径标识 SHA1 `B324`；`repo-compliance` G-063 报 P3 `llm/cache.py::evict_cache` 的缓存 `DELETE` 未登记。
+- **处置**：Bandit 用 `usedforsecurity=False` 保留摘要值（路径稳定标识，非安全用途）；`evict_cache` 仅清损坏/非法本地 LLM 缓存（缓存命中必复验，非证据/retention），登记 `retire_ast_whitelist.json`；pip-audit 按既有 ignore 模式显式登记 `CVE-2026-137940` 理由（仅 ImageMath 路径、项目未用；无修复版），待修复版发布后复查/pin；证据 `.txt` 改 `.md`；文档同步 `gates.md`/README/本文件。
+- **教训**：叠放分支不发 PR → 门禁不跑；首次开 PR 要把“外部新 advisory”与“P1–P4 既有门禁逃逸”同批清零，不能用 noqa/skip 掩盖。`docs_sync_check --strict-block` 要求 CI 工作流变更同步 `docs/ci-lessons.md`；repo-compliance 拦截 `*.txt` 过程文件。GUI `test-gui-unit (0)` 的 `QStandardItemModel deleted` 为既有 Qt 事件循环 flake（与 P5 文件无交集）；按失败重跑处理，若持续失败再查 Qt 生命周期。
