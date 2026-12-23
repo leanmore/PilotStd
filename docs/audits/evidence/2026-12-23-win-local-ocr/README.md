@@ -38,7 +38,7 @@
   - `attachment 1 rows > HTML 0 rows; use attachment as primary`
   - `公告解析成功: type=gb code=2026年第1号 items=1`
   - `announcement_record 入库: inserted=1 duplicates=0 (items=1)`
-- 隔离 DB 的 `announcement_record` = 1：`standard_number=GB/T99999-2026`、`std_name=测试标准 ...`、`source_site=announcement_gb`（`10-fixed-exe-announcement_record.json`）；截图 `10-fixed-exe-scan-pdf-ocr-success.png`，日志/树 `10-fixed-exe-app.log`/`10-fixed-exe-tree.txt`，代理请求 `10-fixed-exe-proxy-requests.log`。
+- 隔离 DB 的 `announcement_record` = 1：`standard_number=GB/T99999-2026`、`std_name=测试标准 ...`、`source_site=announcement_gb`（`10-fixed-exe-announcement_record.json`）；截图 `10-fixed-exe-scan-pdf-ocr-success.png`，日志/树 `10-fixed-exe-app.log`/`10-fixed-exe-tree.md`，代理请求 `10-fixed-exe-proxy-requests.log`。
 - 结论：**修复有效**——同一“无文本层扫描公告 PDF”路径，旧 exe 0 条且 provider 缺失，新 exe OCR 出 110 chars 并解析出 1 条公告记录。该测试仅证明 Win 打包+本地 OCR 链路可用，不声称 OCR 质量/全量公告；制度 OCR 质量门见 T2 证据。
 
 ## 4. 边界 / 未验证
