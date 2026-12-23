@@ -618,3 +618,6 @@
 ## 2026-12-23 法规合规 P3 LLM 接口层（feat/legal-p3-llm）
 
 - 新增 `tests/unit/llm/`：契约/provider（base_url 切换、Mock 零网络）、结构化硬校验（verdict×findings 相容、null legal_clause_id 不免快照/引文、终局词只扫 verdict、引文空白规范化逐字子串、非法 corpus）、预算原子预占/双上限/重试各 attempt 记账、缓存键/命中复验、llm_call_log 脱敏、v99 迁移 apply+rollback；`tests/test_secrets_governance.py` 增 LLM api_key 加密/掩码/env/审计、设置 schema password、G-018、G-043；`tests/test_settings_*` 回归。证据见 `docs/audits/evidence/2026-12-23-legal-p3/README.md`。
+## 2026-12-23 法规合规 P4 合规审查 MVP（feat/legal-p4-mvp）
+
+- 新增 `tests/unit/compliance/`（迁移 v100、上传/解析、依据闸门/快照、P3 映射/二次核对/人工复核/报告完整性/防泄密、事件/年度）+ `tests/test_compliance_api.py`（真实 FastAPI 路由+AuthMiddleware+CSRF+临时库+真实 DOCX/PDF/TXT 上传→审查→报告→人工复核→审计）；Task0 样例/模板/探针；证据见 `docs/audits/evidence/2026-12-23-legal-p4/README.md`。

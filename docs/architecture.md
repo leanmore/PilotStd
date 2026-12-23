@@ -594,3 +594,11 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - 默认/出站：`llm.enabled=false` 默认，disabled 或 mock 时出站 0；只有显式 enabled=true + openai_compatible + base_url/model 才出站；无 LLM 调度/导入时联网。
 - 标准/法规边界：P3 不写 `compliance_*`/不确认 finding/不判报告完成；不改 `legal_*`/标准表；`llm_call_log` 只写元数据；`llm_cache` 本地缓存含引文/模型输出、不是日志。
 - 回滚：停调度/人工后从迁移前备份恢复（v98）；迁移测试验证 apply + 备份恢复 rollback，旧表行数不变。
+## Schema v100：法规 P4 合规审查 MVP（2026-12-23）
+
+- 新迁移 `pilotstd/core/db/_migrate_compliance_p4.py`（v100，动态下一号）：新增 P4 表 `policy_document` / `policy_clause` / `compliance_review` / `compliance_review_item` / `compliance_finding` / `compliance_basis_snapshot` / `compliance_basis_text` / `legal_obligation` / `compliance_obligation_check`；不改 `llm_*`/`legal_*`/标准表/旧迁移；不建 P5 表。`legal_obligation`/`compliance_obligation_check` MVP 标灰空表，不计覆盖。
+- 新纯逻辑包 `pilotstd/compliance/`（加入 G-057 `CORE_PACKAGES`）：`constants`/`errors`/`models`/`scope`/`storage`/`policy_parser`/`snapshot`/`online`/`basis`/`reviewer`/`repository`/`service`/`report`/`events`。`docker/api/compliance.py` 为最小 admin-only 后端 API（`/api/compliance/*`，TestClient e2e；不接 P5 UI/Win）；写端点 G-051 admin + G-043 审计（只记 ID/hash/动作/数量，不记原文/密钥）。
+- 数据流转：上传 DOCX/PDF/TXT → PolicyParser 条款树（扫描件/损坏只标 unverifiable/failed，0 条款不造）；review + 每条款 pending item；`BasisRetriever` 本地法规优先，标准/在线 provider 显式注入（默认不注入/不联网）→ `check_document_basis`/`check_standard_basis` 四闸 → canonical 文本内容寻址 `compliance_basis_text` + 冻结 `compliance_basis_snapshot`；`ValidationContext` 仅由真实 DB + 本次冻结快照构建，调用 P3 `LlmService`；P4 二次核对 finding 的 snapshot/引文/URL/status/legal_clause_id，全部通过才落 pending finding；`ok/cache_hit` 按 verdict 映射，非法/预算/Provider/disabled/config 失败非终态可重试。
+- 报告/完整性：`completed` 仅当解析成功、≥1 条款、每条款恰一 item、全部 item 终态且无未完成；否则 `incomplete`；finding 初始 pending，仅人工 `confirmed/rejected/fixed`，rejected/fixed 不回退 `reviewed_ok`、不改 item `finding`、不影响 review completed；`partial_coverage` finding confidence 每档降 0.1 且强制人工；无金集质量 `unverified`；不输出终局法律结论。
+- 事件/年度：`reconcile_basis_outdated` 从快照反查 review，状态/generation/文本/闸门变化→标 `basis_outdated_at/needs_rereview`，不改快照/报告；旧 review 禁止 retry；重审新建 review（`supersedes_review_id`）；年度 365 天清单 + 建 pending 新 review；**不注册调度**，不改 P1/P2 抓取写入。
+- 回滚：停 P4 写入后从 v99 备份恢复；副本库测试 apply + backup rollback，旧表行数不变；不自动 DROP 证据表。

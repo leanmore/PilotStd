@@ -108,6 +108,9 @@ migration(52)(_migrate_v52_ensure_user_favorites_publish_date)
 migration(53)(_migrate_v53_announce_record_pagination_index)
 # 第五十六版：缓存/索引表版本化三列幂等补列（D-1 修复，函数自带注册装饰器）
 # 法规域基础表（分支基线 04105a65 的下一个可用版本 95；合入前按最新 main 重新核对）
+from ._migrate_compliance_p4 import (  # noqa: E402, F401
+    _migrate_compliance_p4,
+)
 from ._migrate_legal_domain import (  # noqa: E402, F401
     _migrate_legal_domain,
 )

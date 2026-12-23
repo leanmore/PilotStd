@@ -1229,3 +1229,7 @@ alidate_paths 全表 stat 改按父目录 scandir（万级记录从万次 stat �
 - `scripts/check_arch_layers.py::CORE_PACKAGES` 新增 `llm`（新纯逻辑包受 G-057 禁 PyQt6/FastAPI/docker/pilotstd.ui/pilotstd.platform 约束）；无新基线豁免。
 - `scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 新增 `PUT /api/settings`：LLM API Key/OCR/通知等敏感设置写入必须可达 `write_audit`（只记键名/类别，不记值）；原设置端点已审计，本轮纳入门禁防回退。
 - 配套：`tests/test_secrets_governance.py` 增 LLM 掩码/加密/审计三例；`scripts/check_g_064_intent_comments.py` / G-010 / G-012 / G-047 / G-048 / G-052 回归保持；不改变其它门禁语义。
+### P4 合规审查 MVP 门禁联动（2026-12-23）
+
+- `scripts/check_arch_layers.py::CORE_PACKAGES` 增 `compliance`（纯逻辑包 G-057 约束）；`scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 增 6 个 `/api/compliance/*` 写端点（制度上传/审查启动/重试/人工复核/依据反查/年度建单）；对应路由均 `@require_role("admin")` + 直接 `write_audit`（只记 ID/hash/动作/数量，不记原文/密钥），满足 G-051/G-043。
+- 配套测试：`tests/unit/compliance/` + `tests/test_compliance_api.py`；`docs/architecture/modules/core.md` 199→200；schema v100 9 表，文档计数 76/78/56 由 `check_docs_drift` 核对；Task0 证据 `docs/audits/evidence/2026-12-23-legal-p4-task0/`；不注册调度、不改 P1/P2 抓取表/写入。

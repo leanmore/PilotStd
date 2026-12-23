@@ -1970,3 +1970,11 @@ location /pilotstd/ {
 - 已实现：`pilotstd/llm/` 契约/Provider/JSON 硬校验/双预算/缓存/日志/设置页/密钥；v99 三表；默认关闭时出站 0；MockProvider 零网络；OpenAI 兼容 base_url 仅配置切换；测试只到 MockTransport，**未真实调用任何云端 LLM**；P3 不建 P4 表、不做 `compliance_review_item.state=invalid_output` 映射实现/报告状态机（仅提供 outcome 状态+错误码）。
 - 边界：token 估算为保守字符上界、非精确 tokenizer；单次外部 Provider 不守 max_tokens 时可超预占（后续调用受预算门约束）；单进程/SQLite 事务保证预占不超卖，多进程需另案；缓存无 TTL（键含版本/哈希/模型配置，配置变即失效）；`obligation_missing`/`procedure_gap` 保留枚举但 P4 未验证前标灰不启用；`llm_cache.payload_json` 是本地模型输出缓存（可能含制度引文），不是日志，`llm_call_log` 严格不含 payload/原文/变量/密钥。
 - 未验证/挂账：真实云端/本地 Ollama 兼容服务 smoke 未做；真实 LLM 输出质量/标注金集（P4）；生产设置页真实浏览器手工验收/长期双预算；P4 接入与报告完整性；不合并 main、不部署、不写生产、不开调度。
+## 法规合规 P4 合规审查 MVP 边界（2026-12-23）
+
+- 已实现：P4 后端闭环（上传/解析→依据检索+四闸→冻结快照→P3 LlmService→findings pending→人工复核→报告完整性→事件/年度）；9 表 v100；TestClient 真实路由 e2e；P4 测试只用 MockProvider/MockTransport/临时库/seed 法规/标准/在线 provider 夹具，**未真实调用云端/Ollama，未联网验证真实标准 adoption，未调用真实 OCR**。
+- 标准依据：仅当有官方全文+URL+scope/adoption 证据且过 `check_standard_basis` 才冻结；默认无标准 provider/在线 provider 注入（不自动联网）；真实 adoption 来源未验证（Task 0 已记录）。
+- 在线现查：仅显式注入 `OnlineBasisProvider` 且本地无可用依据时触发；成功只写 P4 snapshot(live)，不回写抓取层；不占抓取层 daily_cap；真实在线适配器未启用/未验证。
+- 义务反查标灰：`legal_obligation`/`compliance_obligation_check` 空表、MVP 不抽取/不检查；`obligation_missing`/`procedure_gap` 即使 P3 枚举允许，P4 二次核对也拒绝落库/不计覆盖；报告标 `grey_not_verified`。
+- 未验证/挂账：真实用户制度金集（当前 missing，质量 unverified，不宣称 80%/20%）、OCR 复用、真实标准 adoption 来源、真实云端质量、多进程/超大批量/长跑、真实浏览器/P5 UI、部署/生产迁移演练；P4 完成不等于 P5/合规审查上线。
+- 仍不合并 main、不部署、不写生产、不注册调度；P4 API 不接 P5 UI/Win。

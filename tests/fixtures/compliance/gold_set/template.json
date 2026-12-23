@@ -1,0 +1,31 @@
+{
+  "schema_version": "compliance_gold_set_v1",
+  "status": "missing",
+  "note": "User gold set is not available. This is an input template only; no recall/precision claim may be derived from it.",
+  "policy_document": {
+    "title": "",
+    "sha256": "",
+    "label_version": ""
+  },
+  "labels": [
+    {
+      "clause_no": "",
+      "clause_text_sha256": "",
+      "expected_issue": false,
+      "issue_types": [],
+      "basis_refs": [
+        {
+          "basis_kind": "legal",
+          "legal_clause_id": null,
+          "standard_number": null,
+          "source_url": "",
+          "quote_legal": ""
+        }
+      ],
+      "rationale": "",
+      "annotator": "",
+      "reviewer": "",
+      "labeled_at": ""
+    }
+  ]
+}

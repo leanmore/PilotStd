@@ -59,6 +59,24 @@ API_DIR = API_DIRS[0]  # 兼容既有引用
 # 敏感端点判定标准（S1 凭证生命周期 / S2 权限与身份边界 / S3 不可逆批量销毁）
 SENSITIVE_ROUTES: dict[str, str] = {
     "PUT /api/settings": "S1 敏感设置写入（LLM API Key/OCR/通知等凭据；写审计只记键名）",
+    "POST /api/compliance/policies": (
+        "S2 合规制度原文上传（商业秘密；写审计只记 ID/hash/状态）",  # i18n-allow: 门禁说明
+    ),
+    "POST /api/compliance/reviews": (
+        "S2 合规审查启动/人工结论生成入口（写审计只记 ID/状态）",  # i18n-allow: 门禁说明
+    ),
+    "POST /api/compliance/reviews/{review_id}/retry": (
+        "S2 合规审查重试/状态变更（写审计只记 ID/状态）",  # i18n-allow: 门禁说明
+    ),
+    "PATCH /api/compliance/findings/{finding_id}/review": (
+        "S2 人工复核 finding 状态变更（写审计只记 ID/动作）",  # i18n-allow: 门禁说明
+    ),
+    "POST /api/compliance/admin/reconcile-basis": (
+        "S2 依据过期批量标记（写审计只记命中数量）",  # i18n-allow: 门禁说明
+    ),
+    "POST /api/compliance/admin/annual-review": (
+        "S2 年度复核建单（写审计只记数量）",  # i18n-allow: 门禁说明
+    ),
     "PUT /api/notification/config": "S1 通知渠道凭证变更（含先通知旧渠道的顺序要求）",
     "PUT /api/users/password": "S1 账号密码变更（自助）",
     "POST /api/settings/token/refresh": "S1 静态 API 令牌轮换",
@@ -309,9 +327,7 @@ def print_coverage(
     独立成函数：`main()` 须守住 G-010 的逻辑行上限。数据取自既有清单与扫描结果，
     不新增收集逻辑。
     """
-    scope = "、".join(
-        str(d.relative_to(PROJECT_ROOT)).replace("\\", "/") + "/**/*.py" for d in API_DIRS if d.is_dir()
-    )
+    scope = "、".join(str(d.relative_to(PROJECT_ROOT)).replace("\\", "/") + "/**/*.py" for d in API_DIRS if d.is_dir())
     if AUTH_MODULE.exists():
         scope += "、" + str(AUTH_MODULE.relative_to(PROJECT_ROOT)).replace("\\", "/")
     unregistered = unregistered_routes(routes)
@@ -325,12 +341,8 @@ def print_coverage(
         notes=(
             "需函数可达 write_audit 的路由 -> {} 项（SENSITIVE_ROUTES）".format(len(SENSITIVE_ROUTES)),
             "显式豁免的路由 -> {} 项（EXEMPT_ROUTES，逐条见下）".format(len(EXEMPT_ROUTES)),
-            "审计封装注册表 -> {} 条（AUDIT_WRAPPERS，已验证各自直接调用 write_audit）".format(
-                len(AUDIT_WRAPPERS)
-            ),
-            "**未登记进任何清单的状态变更路由 -> {} 项**（清单完备性，仅提示不阻断）".format(
-                len(unregistered)
-            ),
+            "审计封装注册表 -> {} 条（AUDIT_WRAPPERS，已验证各自直接调用 write_audit）".format(len(AUDIT_WRAPPERS)),
+            "**未登记进任何清单的状态变更路由 -> {} 项**（清单完备性，仅提示不阻断）".format(len(unregistered)),
         ),
         uncovered=(
             "判定为**函数级 L1（函数可达 write_audit）**：不做 L2 出口覆盖——"
@@ -373,9 +385,7 @@ def print_compare(routes: dict[str, tuple[str, int, ast.FunctionDef, bool]], mod
             diffs += 1
             kind = "判定更严格/真遗漏" if (module_ok and not func_ok) else "判定实现可疑"
             print(
-                "  [差异] {}  ({}:{})  模块级={} 函数级={}  -> {}".format(
-                    route, rel, lineno, module_ok, func_ok, kind
-                )
+                "  [差异] {}  ({}:{})  模块级={} 函数级={}  -> {}".format(route, rel, lineno, module_ok, func_ok, kind)
             )
     if diffs == 0:
         print("  无差异：两套判定结论一致。")
@@ -437,8 +447,10 @@ def main(argv: list[str]) -> int:
             print("{} 项敏感端点审计接线缺失:".format(len(failures)))
             for item in failures:
                 print("  [G-043] FAIL: {}".format(item))
-        print("FAIL: 请为上述端点补 write_audit（或登记其审计封装进 AUDIT_WRAPPERS），"
-              "或显式登记进 EXEMPT_ROUTES（须带理由）。")
+        print(
+            "FAIL: 请为上述端点补 write_audit（或登记其审计封装进 AUDIT_WRAPPERS），"
+            "或显式登记进 EXEMPT_ROUTES（须带理由）。"
+        )
         return 1
     print("✅ G-043 通过：{} 个敏感端点的函数均可达 write_audit".format(len(SENSITIVE_ROUTES)))
     print_coverage(scan_targets, routes)

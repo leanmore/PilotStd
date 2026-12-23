@@ -3757,3 +3757,10 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - schema **99**：新增 `_migrate_llm.py`（`llm_call_log`/`llm_daily_budget`/`llm_cache`），不改 legal/标准表；副本 apply + 备份 rollback 测试通过。
 - 新增 `pilotstd/llm/`：契约/Disabled/Mock/OpenAICompatible、版本化 prompt、结构化硬校验（verdict×findings 相容、null legal_clause_id 不免快照/引文、终局词只扫 verdict、引文仅空白规范化后逐字子串）、预算事务预占/结算、缓存键、日志/outcomes/service；`config/defaults/settings_schema/secrets` 增 9 个 `llm.*` 键与 `llm.api_key`（加密/掩码/`PILOTSTD_LLM_API_KEY`）；Docker `/api/settings` 增 llm 分区与 G-043 `PUT /api/settings` 敏感登记；Web 设置页 LLM tab/三语。
 - 验收：`tests/unit/llm` 62 + secrets/settings 30（见证据 README）；web type-check/lint/test/build 通过；真实路径只用临时库 + MockProvider/MockTransport，无真实云端；不合并 main、不部署、不写生产、不开调度；P4 未实现不宣称合规审查上线。
+## 2026-12-23 法规合规 P4 合规审查 MVP（feat/legal-p4-mvp，基于 b287f638）
+
+- schema **100**：新增 `_migrate_compliance_p4.py` 九表（policy_document/policy_clause/compliance_review/compliance_review_item/compliance_finding/compliance_basis_snapshot/compliance_basis_text/legal_obligation/compliance_obligation_check）；不改 llm/legal/标准表；`legal_obligation`/`compliance_obligation_check` 标灰空表；副本 apply+备份 rollback。
+- `pilotstd/compliance/` 全链路：上传/解析（docx/pdf/txt；扫描件/坏文件不造条款）、scope、basis 检索+四闸（法规/标准/在线显式 provider）、内容寻址快照、P3 LlmService 集成（`ValidationContext` 只从真实 DB+冻结快照；verdict 映射；P4 二次核对）、finding pending/人工复核/报告/完整性/防泄密、事件反查/年度（不注册调度）。
+- API：`docker/api/compliance.py` 6 个 admin-only 写端点+GET 报告；G-051 admin/G-043 审计；不接 P5 UI/Win；`SENSITIVE_ROUTES`+gates 同步。
+- Task0：样例/金集模板/OCR 探针/adoption 来源记录（无用户金集 → quality unverified；OCR 不启用；真实 adoption/在线未验证）。
+- 证据：`docs/audits/evidence/2026-12-23-legal-p4/README.md`；未合并 main、未部署、未写生产、不开调度；P4≠P5/合规审查上线。

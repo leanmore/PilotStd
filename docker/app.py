@@ -32,6 +32,7 @@ from .api.auth_register import router as auth_register_router
 from .api.auto import router as auto_router
 from .api.backup import router as backup_router
 from .api.cache import router as cache_router
+from .api.compliance import router as compliance_router
 from .api.download import router as download_router
 from .api.export import router as export_router
 from .api.favorites import router as favorites_router
@@ -504,6 +505,7 @@ app.include_router(pending_router)
 app.include_router(validity_router)
 app.include_router(wechat_ip_router)
 app.include_router(cache_router)
+app.include_router(compliance_router)
 
 # ── 系统与监控 ──
 app.include_router(system_router)
