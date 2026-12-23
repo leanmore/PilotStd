@@ -9,7 +9,7 @@
 |---|---|---|
 | 脚本 | `scripts/compliance_llm_real_smoke.py`（preflight/mock_selfcheck/run；临时 PathSet/DB；固定合成 fixture；预算 10 calls / 200000 tokens；凭据只从 env 读） | 代码 + `tests/cli/test_llm_smoke_script.py`（6 passed） |
 | 步骤文档 | `docs/onboarding/34-llm-real-smoke.md` | 用法/安全/证据/人工质量评/边界 |
-| 本地 Ollama | **不可达**（`URLError`）；只 GET `127.0.0.1:11434/api/tags`，未发送制度/提示/密钥 | `preflight.json` → `ollama_probe.reachable=false` |
+| 本地 Ollama | **不可达**（`URLError`）；只 GET `127.0.0.1:11434` 的本机 tags 探测，未发送制度/提示/密钥 | `preflight.json` → `ollama_probe.reachable=false` |
 | 凭据 | `LLM_SMOKE_BASE_URL`/`LLM_SMOKE_MODEL`/`PILOTSTD_LLM_API_KEY`/`OPENAI_API_KEY` 均未设置（只检查存在性） | `preflight.json` / `run-blocked.json` |
 | `preflight` | exit 2 / **blocked**；缺 `base_url`、`model`；`no_network=true`、`real_call=false` | `preflight.json`、`transcript.md` |
 | `run`（无凭据） | exit 2 / **blocked**；`real_call=false`；未创建 review、未调用 provider、未写 `llm_call_log` | `run-blocked.json` |
@@ -23,7 +23,7 @@
 - 固定 `tests/fixtures/compliance/policies/smoke_policy_synthetic.txt`，**脚本无 `--file` 参数**；云端只可能收到合成样例；不接受真实制度。
 - 凭据只从进程环境 `PILOTSTD_LLM_API_KEY`/`OPENAI_API_KEY` 读取（本地 Ollama 可无 key）；临时 `config.json` 的 `llm.api_key` 为空；不读取生产 `config.json`。
 - 证据不写凭据值、不写完整 base_url（只 host/port/kind）、不写 prompt/响应正文；`llm_call_log` 只输出短元数据。测试用假 key 验证 stdout/JSON 均不含该值、无 `api_key` 字段。
-- `--probe-ollama` 仅 GET 本机 `/api/tags`；默认 `preflight` 零网络；`run` 无凭据时直接 blocked，不回退 mock。
+- `--probe-ollama` 仅 GET 本机 本机 Ollama tags 探测地址；默认 `preflight` 零网络；`run` 无凭据时直接 blocked，不回退 mock。
 
 ## 3. 待用户提供（唯一阻塞项）
 

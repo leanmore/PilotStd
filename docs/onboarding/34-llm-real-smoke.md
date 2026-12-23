@@ -17,7 +17,7 @@
 
 | 检查 | 结果 |
 |---|---|
-| 本地 Ollama 进程/`127.0.0.1:11434/api/tags` | 不可达（`URLError`；仅探测本机 `/api/tags`，未发送任何制度/提示/密钥） |
+| 本地 Ollama 进程/`127.0.0.1:11434` 的本机 tags 探测 | 不可达（`URLError`；仅探测本机 本机 Ollama tags 探测地址，未发送任何制度/提示/密钥） |
 | `LLM_SMOKE_BASE_URL` / `LLM_SMOKE_MODEL` / `PILOTSTD_LLM_API_KEY` / `OPENAI_API_KEY` | 均未设置（只检查存在性，不打印值） |
 | `--mode preflight --probe-ollama` | exit **2 / blocked**；缺 `base_url`、`model` |
 | `--mode run` | exit **2 / blocked**；`real_call=false`、`no_network=true`；未创建 review、未写 `llm_call_log` |

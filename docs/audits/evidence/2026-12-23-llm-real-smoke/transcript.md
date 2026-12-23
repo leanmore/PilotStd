@@ -19,7 +19,7 @@ python scripts/compliance_llm_real_smoke.py --mode mock_selfcheck --out docs/aud
 - status: **blocked**；real_call: **false**；no_network: **false**
 - missing: `base_url, model`
 - credential_present: `false`；endpoint.kind: `invalid`
-- 本地 Ollama 探测（仅 GET `/api/tags`，未发送制度/提示/密钥）: reachable=`false`, error_type=`URLError`
+- 本地 Ollama 探测（仅 GET 本机 Ollama tags 探测地址，未发送制度/提示/密钥）: reachable=`false`, error_type=`URLError`
 - 预算上限: max_calls_per_day=`10`, max_tokens_per_day=`200000`, max_output_tokens=`1024`
 
 ## run 阻塞摘要

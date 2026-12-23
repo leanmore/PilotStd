@@ -16,9 +16,11 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# 公告域 OCR 可能在远端/本地库卡住；上传同步最多等 120s，超时返回短码避免请求无限挂起。
 OCR_TIMEOUT_SECONDS = 120.0
 # 制度扫描件正文较小，300dpi 比公告默认 150dpi 更能保住句末标点；不新增设置键，沿用 provider 渲染参数。
 POLICY_LOCAL_SCALE = 300 / 72
+# 最长边 4000px：避免小字句末标点被裁掉，也避免过大拖慢 CPU OCR（可由 provider 渲染参数覆盖）。
 POLICY_LOCAL_MAX_SIDE = 4000
 _FOOTER_RE = re.compile(r"^第\d+页(共\d+页)?$")  # i18n-allow: OCR 页码结构，不是界面文案
 _CLAUSE_LINE_RE = re.compile(r"^(第[一二三四五六七八九十百千零〇两0-9]+条|\d+(?:\.\d+)+)")  # i18n-allow: 条款标记
@@ -52,6 +54,7 @@ class OcrAttempt:
 def ocr_config_from_settings(source: Any) -> dict[str, Any] | None:
     """从 ConfigManager/dict 取既有 ocr.* 键；None 表示未启用（保持 P4 不触发 OCR）。"""
     get = getattr(source, "get", None)
+    # 非 ConfigManager/dict（如 None/坏对象）按“未配置 OCR”处理，避免属性错误扩散到上传。
     if not callable(get):
         return None
     cfg: dict[str, Any] = {
@@ -79,8 +82,10 @@ def ocr_config_from_settings(source: Any) -> dict[str, Any] | None:
 
 def _normalize_config(ocr_config: Any) -> dict[str, Any] | None:
     """把 Mapping/ConfigManager 归一为 provider dict；None 保持未启用。"""
+    # 显式 None 表示调用方未启用 OCR，必须保持 P4 原 unverifiable 语义而不是尝试连云端。
     if ocr_config is None:
         return None
+    # 直接传 dict 的调用方（测试/CLI）补默认本地渲染参数，避免缺键导致 provider 用错分辨率。
     if isinstance(ocr_config, Mapping):
         cfg = dict(ocr_config)
         cfg.setdefault("local_scale", POLICY_LOCAL_SCALE)
@@ -106,6 +111,7 @@ def clean_ocr_text(text: str) -> OcrCleanResult:
     raw_lines = [line.strip() for line in str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")]
     lines = [line for line in raw_lines if line]
     counts = Counter(
+        # 40 字符短行阈值：避免把重复长正文误当页眉删除；仅短的非条款行参与重复计数。
         _furniture_key(line) for line in lines if len(_furniture_key(line)) <= 40 and not _is_clause_line(line)
     )
     cleaned: list[str] = []
@@ -141,7 +147,7 @@ def _ocr_worker(pdf_bytes: bytes, provider: Any, box: dict[str, Any]) -> None:
         from pilotstd.announcement.parser import _ocr_pdf
 
         box["text"] = _ocr_pdf(pdf_bytes, provider)
-    # OCR 适配器/网络库异常统一收短码；不把异常消息（可能含端点/密钥片段）带出。
+    # 避免异常消息（可能含端点/密钥片段）带出；统一收类型名短码，不中断整份解析。
     except Exception as exc:  # noqa: BLE001
         box["error_type"] = type(exc).__name__
         logger.warning("policy OCR provider failed: %s", type(exc).__name__)
@@ -178,6 +184,7 @@ def run_policy_ocr(
         return OcrAttempt(error_code="ocr_failed", provider=str(getattr(provider, "name", "")), elapsed_ms=elapsed_ms)
     raw_text = str(box.get("text") or "")
     cleaned = clean_ocr_text(raw_text)
+    # OCR 返回空/清理后无正文按 ocr_empty 处理，绝不能把空文本送进条款结构闸或造条款。
     if not cleaned.lines:
         return OcrAttempt(
             error_code="ocr_empty",

@@ -27,7 +27,7 @@
 
 ## 3. 实现与接入点
 
-- 新增 `pilotstd/compliance/policy_ocr.py`：从既有 `ocr.*` 配置构造公告域 provider（`create_ocr_provider`，沿用 provider/回退/预算计数语义），调用公告域 `_ocr_pdf`；默认 300dpi / max_side 4000（制度小字保标点；可用 `ocr.local_scale`/`ocr.local_max_side` 覆盖，不新增设置键）；**超时 120s** 线程等待 + 异常/超时/空文本/不可用收敛短码；清理页眉/页脚/重复短行，在 `附表/附件/附录` 边界截断；不联网、不下载模型（模型随 RapidOCR wheel）。
+- 新增 `pilotstd/compliance/policy_ocr.py`：从既有 `ocr.*` 配置构造公告域 provider（`create_ocr_provider`，沿用 provider/回退/预算计数语义），调用公告域 `_ocr_pdf`；默认 300dpi / max_side 4000（制度小字保标点；沿用公告域 OCR provider 的渲染参数，**不新增设置键**）；**超时 120s** 线程等待 + 异常/超时/空文本/不可用收敛短码；清理页眉/页脚/重复短行，在 `附表/附件/附录` 边界截断；不联网、不下载模型（模型随 RapidOCR wheel）。
 - `policy_parser.parse_policy(..., ocr_config=None, ocr_data_dir="", ocr_timeout=120)`：仅“无文本层 PDF”分支调用；`ocr_config=None` 保持 P4 原语义（`unverifiable/no_text_or_clauses`）；OCR 成功且通过结构闸（至少一个第X条/点分编号）才 `parsed`；否则 `unverifiable` + OCR 短码，0 条款。
 - `ComplianceService` 增可选 `ocr_config`/`ocr_data_dir`（默认 None → P4 行为）；`upload_policy` 透传。真实 Web API `_service` 与 CLI `_service` 显式传本机 `ConfigManager`，复用既有 `ocr.*` 配置与云/本地回退；未新增迁移/设置键/API 路由/调度。
 - 错误短码：`ocr_unavailable`（无 provider）、`ocr_failed`（异常，仅类型名，不带消息/密钥/路径）、`ocr_timeout`、`ocr_empty`、`ocr_quality_insufficient`（无条款结构）；均为 `parse_status=unverifiable`、0 条款、不可开审。日志只记 provider/字符数/耗时/清理计数，不记原文/密钥。

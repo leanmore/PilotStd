@@ -97,6 +97,7 @@ def _from_pdf(
         chunks.extend(_lines(page.extract_text() or ""))
     # 无文本层说明是扫描件/图像 PDF；未注入 OCR 配置时保持 P4 的 unverifiable 语义，不造条款。
     if not chunks:
+        # None 表示未注入 OCR 配置（P4 默认），保持 unverifiable/no_text_or_clauses，不触发 OCR。
         if ocr_config is None:
             return [], "no_text_or_clauses"
         attempt = run_policy_ocr(content, ocr_config=ocr_config, data_dir=ocr_data_dir, timeout=ocr_timeout)
@@ -108,6 +109,7 @@ def _from_pdf(
         if not has_clause_structure(ocr_lines):
             return [], "ocr_quality_insufficient"
         ocr_clauses = _numbered_clauses(ocr_lines) or _from_legal_parser(ocr_lines)
+        # 结构闸后仍解析不出条款时维持质量不足短码，不把 OCR 文本兜底成单条条款。
         if not ocr_clauses:
             return [], "ocr_quality_insufficient"
         return ocr_clauses, ""
