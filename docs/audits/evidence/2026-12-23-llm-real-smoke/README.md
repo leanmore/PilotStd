@@ -1,54 +1,58 @@
-# T3 · 真实 LLM 冒烟准备证据（2026-12-23）
+# T3 · 真实 LLM 冒烟（DeepSeek）证据（2026-12-23 准备 / 2026-12-24 实跑）
 
-> **结论：T3 准备完成（脚本/步骤文档/测试/preflight/mock 逻辑自检）；真实 LLM 冒烟未执行，阻塞于用户提供 Ollama 地址+模型名或云端凭据。不宣称真实输出质量。**
-> 任务包 V1 三线之一；T1（Win OCR）与 T2（制度 OCR）独立，不在本目录。
+> **结论：真实 LLM 冒烟已执行并通过（仅仓库合成样例）：DeepSeek `deepseek-chat`、`temperature=0`、`https://api.deepseek.com` → review completed、2 条 finding 全部过硬校验、预算/日志/结算一致；无金集、真实制度质量仍未验证。**
+> 凭据只在进程环境变量中短暂存在，未写入本目录/日志/仓库；证据只记录 base_url 的 host 与 model，不含 key。
+> 任务包 V1 三线之一；T1（Win OCR 发布）与 T2（制度 OCR）不在本目录。
 
-## 1. 本批实际结果
+## 1. 真实运行摘要（r4，最终证据）
 
-| 项 | 结果 | 证据 |
-|---|---|---|
-| 脚本 | `scripts/compliance_llm_real_smoke.py`（preflight/mock_selfcheck/run；临时 PathSet/DB；固定合成 fixture；预算 10 calls / 200000 tokens；凭据只从 env 读） | 代码 + `tests/cli/test_llm_smoke_script.py`（6 passed） |
-| 步骤文档 | `docs/onboarding/34-llm-real-smoke.md` | 用法/安全/证据/人工质量评/边界 |
-| 本地 Ollama | **不可达**（`URLError`）；只 GET `127.0.0.1:11434` 的本机 tags 探测，未发送制度/提示/密钥 | `preflight.json` → `ollama_probe.reachable=false` |
-| 凭据 | `LLM_SMOKE_BASE_URL`/`LLM_SMOKE_MODEL`/`PILOTSTD_LLM_API_KEY`/`OPENAI_API_KEY` 均未设置（只检查存在性） | `preflight.json` / `run-blocked.json` |
-| `preflight` | exit 2 / **blocked**；缺 `base_url`、`model`；`no_network=true`、`real_call=false` | `preflight.json`、`transcript.md` |
-| `run`（无凭据） | exit 2 / **blocked**；`real_call=false`；未创建 review、未调用 provider、未写 `llm_call_log` | `run-blocked.json` |
-| `mock_selfcheck` | exit 0；provider=mock、`real_call=false`；合成 fixture 解析 2 条款；2 条 `llm_call_log`；预算 `calls_used=2`、`tokens_used=30`；`completed=true`（**仅流程/逻辑自检**） | `mock-selfcheck.json` |
-| 真实 LLM 调用 | **未执行（阻塞：等用户提供 Ollama 地址/模型名或云端 key）** | `run-blocked.json` |
-| 输出质量人工评 | **pending（未评）**；模板已备，不能伪造 pass | `manual-quality-review.template.json` |
+- 脚本：`scripts/compliance_llm_real_smoke.py --mode run --max-calls 10 --out …/real-deepseek-2026-12-24-r4.json`
+- 临时 PathSet/DB/存储；不启动 app/调度/采集；`temporary_env=true`、`production_writes=false`、`scheduler_started=false`。
+- endpoint host `api.deepseek.com`（`https://api.deepseek.com`；P3 拼 `/chat/completions`，未重复 `/v1`）；model `deepseek-chat`；provider `openai_compatible`；temperature 0；预算 `max_calls_per_day=10`、`max_tokens_per_day=200000`、`max_output_tokens=1024`。
+- 合成 fixture：`tests/fixtures/compliance/policies/smoke_policy_synthetic.txt`，sha256 `3ba5f995…f55756`，2 条款（**合成冲突样例**：公司无需许可即可生产 / 未取得许可也可生产且无需责令改正）。
+- 结果：`status=completed`、`real_call=true`、`review_status=completed`、`completed=true`、`incomplete_reasons=[]`。
+- 覆盖：`total_items=2`、`finding=2`、`reviewed_ok=0`、`unverifiable=0`、`invalid_output=0`、`failed=0`、`pending=0`、`terminal=2`。
+- findings：2 条 `conflict`、`severity=high`、`review_status=pending`、`confidence_raw=0.95`、`confidence_effective=0.95`、`partial_coverage=false`；quote_policy/quote_legal 逐字匹配制度/冻结依据，`source_url` 与快照一致。
+- `llm_call_log`（每次调用 1 行）：2 行 `status=ok`、`error_code=""`、`usage_source=provider`、`cached=0`；input tokens `621/625`，output `194/203`；latency `2961/3347 ms`。
+- 预算：`llm_daily_budget` → `calls_used=2`、`tokens_used=1643`（= 621+194+625+203），上限 calls 10 / tokens 200000；无 `budget_exceeded`；预占按字符估算 `2816/2822` tokens（含 max_output 1024），结算回实际 1643；口径见 `token-estimate.json`。
+- 缓存：临时新库首次调用 `cached=false`（符合设计：无既有缓存条目；未测 cache-hit；本次未把缓存命中当通过条件）。
+- 人工质量评（AI-assisted，非独立人工签字）：`manual-quality-review-deepseek.json` → 2/2 finding 判读正确、引文逐字、无越界引用、建议可操作；**overall pass（仅合成冒烟）**；无金集，召回/精确/误报仍 `unverified`。
 
-## 2. 安全与防泄漏
+## 2. 真实运行过程与无效输出处理（如实记录）
 
-- 临时 `PathSet`/临时 DB/临时存储；不 import `docker.app`、不启动调度/采集；`scheduler_started=false`、`production_writes=false`。
-- 固定 `tests/fixtures/compliance/policies/smoke_policy_synthetic.txt`，**脚本无 `--file` 参数**；云端只可能收到合成样例；不接受真实制度。
-- 凭据只从进程环境 `PILOTSTD_LLM_API_KEY`/`OPENAI_API_KEY` 读取（本地 Ollama 可无 key）；临时 `config.json` 的 `llm.api_key` 为空；不读取生产 `config.json`。
-- 证据不写凭据值、不写完整 base_url（只 host/port/kind）、不写 prompt/响应正文；`llm_call_log` 只输出短元数据。测试用假 key 验证 stdout/JSON 均不含该值、无 `api_key` 字段。
-- `--probe-ollama` 仅 GET 本机 本机 Ollama tags 探测地址；默认 `preflight` 零网络；`run` 无凭据时直接 blocked，不回退 mock。
+| 运行 | fixture / prompt | 结果 | 说明 |
+|---|---|---|---|
+| r1 `real-deepseek-2026-12-24.json` | 旧 fixture（两条均为合规表述，非冲突） / v1 | completed；2 ok；reviewed_ok=1、unverifiable=1、finding=0 | 流程/预算/日志通过，但**没有 finding**，无法验证 finding 硬校验；说明旧合成样例不含冲突，不是放宽校验的理由 |
+| r2 `…-r2.json` | 合成冲突 fixture / v1 | incomplete；`invalid_output=2`、`policy_clause_not_found`（2/2） | **invalid_output 率 100%**：v1 prompt 只给 `policy_clause` 文本与 `basis_snapshots`，没有给 `policy_clause_id`；模型只能猜测 → P3 硬校验拒绝。**属于 prompt/schema 缺陷，不是模型能力结论；未放宽硬校验** |
+| r3 `…-r3.json` | 合成冲突 fixture / **v2** | completed；2 ok；finding=2、invalid_output=0；2 条 conflict | 修复后通过；finding 过硬校验 |
+| r4 `…-r4.json` | 合成冲突 fixture / v2；证据补充 finding 文本字段 | completed；2 ok；finding=2、invalid_output=0 | **最终证据**；人工质量评依据 |
 
-## 3. 待用户提供（唯一阻塞项）
+### prompt 修复（在分支上，不改硬校验）
+- 新增 `pilotstd/llm/prompts/review_basis_v2.json`（v1 保留给既有通用测试/历史）：`required_variables` 增 `policy_clause_id`；system 明确要求 `findings[].policy_clause_id` 必须逐字等于 `data.policy_clause_id`，snapshot/legal/source_url 必须取自对应快照。
+- `pilotstd/compliance/reviewer.py`：`PROMPT_VERSION="v2"`；`build_request` variables 增 `policy_clause_id=str(policy_clause["id"])`；新 review 的 `prompt_set_version=review_basis@v2`，旧 review 的 v1 历史不变。
+- 新增回归 `tests/unit/compliance/test_p4_prompt_v2.py`：锁真实 ID 进入变量、prompt 版本 v2、渲染内容含 ID；`test_p4_review.py` 等通过。
+- **未改** P3 结构化硬校验/P4 二次核对/quote 逐字规则/预算/日志语义。
 
-二选一：
+## 3. 安全与防泄漏
 
-1. **本地 Ollama**：`LLM_SMOKE_BASE_URL=http://127.0.0.1:11434/v1` + `LLM_SMOKE_MODEL=<已拉取模型名>`（无需 key；建议先预热，provider 默认单请求 60s 超时）。
-2. **云端 OpenAI 兼容端点**：base_url + model + 通过环境变量 `PILOTSTD_LLM_API_KEY` 提供凭据（不要贴到对话/证据/仓库）；**只发送合成 fixture**。
+- 凭据仅 `PILOTSTD_LLM_API_KEY` 环境变量（运行命令时临时设置，结束即 unset）；未写入 config（临时 `config.json` 的 `llm.api_key=""`）、未写本目录/日志/transcript/回复；证据只记 endpoint host `api.deepseek.com` 与 model。
+- 只发送仓库固定合成 fixture；脚本无 `--file` 参数；不发送真实制度/生产数据；云端仅收到合成制度 + 测试 seed 法规文本。
+- 临时 PathSet/DB/存储；不 import `docker.app`、不启动任何调度/采集、不写生产。
+- 证据中 finding 文本只来自合成 fixture/合成依据；不含 prompt 全文、响应原文或密钥。测试用假 key 与本次实跑均验证无 `api_key` 字段/值落盘。
+- 调用统计：r1–r4 合计 8 次真实请求（每次独立临时库、每库上限 10 calls；合计低于 10）；合计 provider tokens 5786（r1 1058 + r2 1433 + r3 1652 + r4 1643）。无超额/无生产调用。
 
-拿到后执行（步骤见 `docs/onboarding/34-llm-real-smoke.md`）：
+## 4. 证据文件
 
-```powershell
-python scripts/compliance_llm_real_smoke.py --mode run --out docs/audits/evidence/2026-12-23-llm-real-smoke/real-<endpoint>.json
-```
+- `preflight-deepseek.json`：preflight ready（credential_present=true、host=api.deepseek.com、model=deepseek-chat、no_network=true）。
+- `real-deepseek-2026-12-24.json`（r1 无 finding）、`…-r2.json`（v1 invalid_output）、`…-r3.json`（v2 通过）、`…-r4.json`（最终，含 finding 文本）。
+- `manual-quality-review-deepseek.json`：填充后的质量评（reviewer=AI-assisted，非独立人工；合成冒烟范围）。
+- `token-estimate.json`：离线估算 vs 实际 provider usage 对照（无网络）。
+- `transcript.md`：命令/退出码/结果摘要（无密钥）。
+- `preflight.json`/`run-blocked.json`/`mock-selfcheck.json`/`manual-quality-review.template.json`：准备阶段证据（保留）。
+- 代码/测试：`scripts/compliance_llm_real_smoke.py`（增 finding 文本字段，合成专用）、`pilotstd/compliance/reviewer.py`、`pilotstd/llm/prompts/review_basis_v2.json`、`tests/unit/compliance/test_p4_prompt_v2.py`、fixture 更新为冲突样例。
 
-再人工填 `manual-quality-review.json`（四项 pass/notes + overall；不达标如实写）。
+## 5. 未验证 / 边界
 
-## 4. 复跑与测试
-
-- `python -m pytest tests/cli/test_llm_smoke_script.py -q` → **6 passed**（无真实网络；fake key 防泄漏；mock 自检；无凭据 blocked；预算参数校验）。
-- `preflight`/`run` 无凭据输出见 `transcript.md`；原始 JSON 即证据。
-- 未新增设置键/迁移/调度；不改 VERSION/CHANGELOG；不合并/PR（由 root 合并回写）。
-
-## 5. 未验证 / 风险
-
-- 真实 LLM 调用、真实输出结构化校验通过率、真实质量、延迟/超时、长文/多条款、云端计费与数据保留政策、多进程预算并发均 **未验证**。
-- mock 自检只证明脚本接线/临时环境/日志/预算/模板工作；**不是真实 LLM 质量证据**。
-- 60s 单请求超时为 P3 既有默认；本地 Ollama 冷启动可能超时（文档建议预热）；若真实端点需要更长超时，需另案评估（本批不新增设置键）。
-- T3 的 blocked 不阻塞 T1/T2；也不得以本准备状态替代 T1/T2 的任何结论。
+- **无用户金集**：真实制度召回率/精确率/误报率仍 `unverified`；本次 2/2 仅是对合成样例的冒烟判读，不代表真实制度质量，不宣称准确率。
+- 真实长文/多条款/多轮重试/超时/限流/云端错误码、云端计费与数据保留、提示注入对抗、缓存命中（本次仅 cache miss）、多进程预算并发未验证。
+- DeepSeek 真实调用已发生（合成数据）；生产仍 `llm.enabled=false`，未部署、未开调度；本轮证据不改变生产默认关闭边界。

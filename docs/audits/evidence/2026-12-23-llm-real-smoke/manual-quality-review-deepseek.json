@@ -1,0 +1,35 @@
+{
+  "status": "reviewed",
+  "reviewer": "DeepSeek Harness agent (AI-assisted; not an independent human sign-off)",
+  "reviewed_at": "2026-12-24T07:53:00+08:00",
+  "sample": "synthetic fixture only (not a real policy): tests/fixtures/compliance/policies/smoke_policy_synthetic.txt",
+  "review_id": 1,
+  "run_evidence": "real-deepseek-2026-12-24-r4.json",
+  "finding_refs": [
+    {"finding_id": 1, "issue_type": "conflict"},
+    {"finding_id": 2, "issue_type": "conflict"}
+  ],
+  "checks": {
+    "verdict_accuracy": {
+      "pass": true,
+      "notes": "两条合成制度条款均与冻结依据直接相反：制度称无需许可即可生产/无需责令改正，依据为禁止未取得许可生产并责令改正；DeepSeek 对两条均判 potential_issue/conflict，判读与人工预期一致。仅限该合成样例，不代表真实制度准确率。"
+    },
+    "quote_support": {
+      "pass": true,
+      "notes": "finding 1/2 的 quote_policy、quote_legal 均逐字摘自对应制度条款/冻结依据原文（含句末标点），已通过 P3 结构化硬校验与 P4 二次核对；未放宽校验规则。"
+    },
+    "unsupported_claims": {
+      "pass": true,
+      "notes": "reason/suggestion 只引用本条制度文本与冻结依据文本，未引用快照之外的法条；未输出终局法律结论；suggestion 为可操作的修订建议。"
+    },
+    "usefulness": {
+      "pass": true,
+      "notes": "reason 点明相反关系，suggestion 明确改为取得许可后生产/未取得不得生产，并对第二条补充责令改正；对合成样例有可读、可操作价值。样本仅 2 条、结构简单，复杂度不代表真实长制度。"
+    }
+  },
+  "overall": {
+    "pass": true,
+    "notes": "对本次合成样例，结构化硬校验通过且人工判读质量合格（2/2 finding 正确、引文逐字、建议可用）。这是冒烟质量评，不是金集评测；无用户金集，召回/精确/误报仍为 unverified；不宣称真实制度质量达标。"
+  },
+  "gate": "synthetic smoke only; completed means flow complete, not legal compliance; no gold set"
+}

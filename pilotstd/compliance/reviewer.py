@@ -19,7 +19,7 @@ from .errors import ComplianceError
 from .snapshot import snapshot_set_hash
 
 PROMPT_KEY = "review_basis"
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 RESPONSE_SCHEMA = "review_finding_v1"
 
 
@@ -72,6 +72,8 @@ def build_request(
         for s in snapshots
     ]
     variables = {
+        # v2 修复：模型必须拿到真实 policy_clause_id 才能带回 finding；v1 仅给文本导致真实模型编造 ID 被硬校验拒绝。
+        "policy_clause_id": str(policy_clause["id"]),
         "policy_clause": str(policy_clause["text"]),
         "basis_snapshots": json.dumps(basis_for_prompt, ensure_ascii=False, sort_keys=True),
     }

@@ -283,6 +283,16 @@ def _collect_evidence(report: dict[str, Any], db: Any) -> dict[str, Any]:
             {
                 "finding_id": f.get("finding_id"),
                 "issue_type": f.get("issue_type"),
+                "severity": f.get("severity"),
+                # 仅合成制度/合成法规文本的审查输出；记录用于人工质量评，不含密钥/真实制度。
+                "quote_policy": f.get("quote_policy"),
+                "quote_legal": f.get("quote_legal"),
+                "reason": f.get("reason"),
+                "suggestion": f.get("suggestion"),
+                "source_url": f.get("source_url"),
+                "confidence_raw": f.get("confidence_raw"),
+                "confidence_effective": f.get("confidence_effective"),
+                "partial_coverage": f.get("partial_coverage"),
                 "review_status": f.get("review_status"),
             }
             for f in report.get("findings", [])

@@ -1,7 +1,7 @@
-# 34 · 合规真实 LLM 冒烟（T3 准备；真实调用待用户提供端点/模型/凭据）
+# 34 · 合规真实 LLM 冒烟（T3；2026-12-24 DeepSeek 真实冒烟已通过合成样例）
 
-> 本页是 **P3/P4 真实 LLM 冒烟的准备手册**，不是“真实 LLM 已验收”的声明。  
-> 当前批次：**真实调用未执行（blocked）**——本机没有 Ollama 地址/模型，也没有提供云端凭据；只完成脚本/preflight/mock 逻辑自检。证据见 `docs/audits/evidence/2026-12-23-llm-real-smoke/`。
+> 本页是 **P3/P4 真实 LLM 冒烟的操作手册与实测记录**，不是“真实制度质量已验收”的声明。  
+> 2026-12-24：用户提供 DeepSeek 端点/模型/凭据后，已用**仓库合成冲突样例**真实运行一次并通过硬校验（2/2 finding、0 invalid_output、2 次 ok 调用、预算/日志/结算一致）；**无金集，真实制度质量仍未验证**。详见 `docs/audits/evidence/2026-12-23-llm-real-smoke/README.md`。下方 §2 保留 2026-12-23 准备阶段的 blocked 记录。
 
 ## 1. 目的与红线
 
@@ -22,7 +22,7 @@
 | `--mode preflight --probe-ollama` | exit **2 / blocked**；缺 `base_url`、`model` |
 | `--mode run` | exit **2 / blocked**；`real_call=false`、`no_network=true`；未创建 review、未写 `llm_call_log` |
 | `--mode mock_selfcheck` | exit **0**；`real_call=false`、`provider=mock`；合成 fixture 解析 2 条款、2 条 `llm_call_log`、预算 `calls_used=2`；**仅逻辑自检，非真实模型质量** |
-| 真实 LLM 质量 | **未验证 / 等用户提供**（无 Ollama 地址/模型名或云端凭据） |
+| 真实 LLM 质量 | 准备阶段未验证；2026-12-24 DeepSeek 合成样例实跑见 §6（真实制度质量/金集仍未验证） |
 
 ## 3. 使用步骤（拿到凭据后）
 
@@ -93,3 +93,21 @@ python scripts/compliance_llm_real_smoke.py --mode mock_selfcheck `
 - 脚本不新增设置键/迁移/调度；不改 P3/P4/P5 业务语义；不把真实制度发送到云端；不读取生产密钥/配置。
 - 未验证：真实端点延迟/超时、模型上下文长度、长制度/多条款、多进程预算并发、真实云端计费与数据保留政策、人工质量评本身。
 - T1（Win 本地 OCR）与 T2（制度 OCR）独立推进；T3 不阻塞它们，也不以 T3 的准备状态替代它们的结果。
+
+## 6. 2026-12-24 真实 DeepSeek 冒烟实测
+
+- 端点：`https://api.deepseek.com`（P3 派生 `/chat/completions`；已核 `chat_completions_url` 不重复 `/v1`）；model `deepseek-chat`；`temperature=0`；provider `openai_compatible`；凭据仅运行期 `PILOTSTD_LLM_API_KEY` 环境变量，结束即 unset，不落文件/证据/日志。
+- 合成样例：`tests/fixtures/compliance/policies/smoke_policy_synthetic.txt` 已改为**明确冲突的合成条款**（无需许可即可生产 / 未取得许可也可生产且无需责令改正），仍仅 2 条、仅仓库合成 fixture；不含任何真实制度。
+- 过程：r1（旧非冲突样例/v1）completed 但 finding=0，不能证明 finding 硬校验；r2（冲突样例/v1）**2/2 invalid_output `policy_clause_not_found`**——v1 prompt 未给 `policy_clause_id`，模型只能猜 ID，被硬校验拒绝；**未放宽硬校验**，新增 `review_basis_v2`（必填 `policy_clause_id`、system 规定逐字用真实 ID），`PROMPT_VERSION=v2`，并加 `test_p4_prompt_v2.py`；r3/r4（v2）**completed、2 条 finding、0 invalid_output**。
+- 最终证据 r4：`review_status=completed`、coverage total 2/finding 2/invalid_output 0/failed 0/pending 0/terminal 2；llm_call_log 2 行 `status=ok`、`usage_source=provider`、input 621/625、output 194/203、latency 2961/3347ms、cached=false；预算 calls 2/10、tokens 1643/200000（=621+194+625+203）；估算预占 2816/2822 tokens（含 max_output 1024），结算回实际 1643；详见 `token-estimate.json`。
+- 人工质量评：`manual-quality-review-deepseek.json` 由 **AI-assisted（非独立人工签字）** 填：2/2 finding 判读正确、引文逐字、无越界引用、建议可操作、overall pass（仅合成冒烟）。无用户金集，召回/精确/误报仍 unverified；真实制度质量未验证。
+- 复跑命令（key 只占位，不要写进文件）：
+```powershell
+$env:PILOTSTD_LLM_API_KEY = "<key>"   # 仅进程环境
+$env:LLM_SMOKE_BASE_URL = "https://api.deepseek.com"
+$env:LLM_SMOKE_MODEL = "deepseek-chat"
+python scripts/compliance_llm_real_smoke.py --mode run --max-calls 10 --out docs/audits/evidence/2026-12-23-llm-real-smoke/real-deepseek-<date>.json
+Remove-Item Env:PILOTSTD_LLM_API_KEY
+```
+- 安全：云端只收到合成 fixture + 测试 seed 法规文本；不发送真实制度/生产数据；临时 PathSet/DB；不启动调度/采集；不写生产；调用合计 r1–r4 = 8 次（每库独立上限 10）。证据仅记 host/model/finding 合成文本，无 key。
+- 未验证：长文/多条款/多轮重试/超时/限流/云端错误码、云端计费与数据保留、提示注入对抗、缓存命中（本次仅 cache miss）、多进程预算并发；真实制度/金集质量；生产默认仍 `llm.enabled=false`、未部署。

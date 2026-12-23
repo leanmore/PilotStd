@@ -1,0 +1,22 @@
+{
+  "mode": "preflight",
+  "synthetic_only": true,
+  "real_call": false,
+  "no_network": true,
+  "endpoint": {
+    "kind": "cloud",
+    "host": "api.deepseek.com",
+    "port": ""
+  },
+  "model": "deepseek-chat",
+  "credential_present": true,
+  "credential_source": "env",
+  "budget": {
+    "max_calls_per_day": 10,
+    "max_tokens_per_day": 200000,
+    "max_output_tokens": 1024
+  },
+  "missing": [],
+  "status": "ready",
+  "next": "ready to run synthetic-only real smoke"
+}
