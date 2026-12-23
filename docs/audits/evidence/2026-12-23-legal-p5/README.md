@@ -20,7 +20,7 @@
   - `browser-report-pending.png`（报告 + 待复核 finding）
   - `browser-finding-confirmed.png`（人工确认后）
   - `browser-disabled-incomplete.png`（disabled/incomplete 真实态）
-- **CLI 真实入口**（`scripts/compliance_cli_evidence.py` 临时 host_paths/DB/MockProvider；真实 `pilotstd.cli.commands.main()`）：review exit 0；report/status/annual-due exit 0；`cli-review.json`/`cli-report.json`/`cli-status.json`/`cli-annual-due.json`，**不含 api_key/stored_path**；transcript `cli-transcript.txt`。
+- **CLI 真实入口**（`scripts/compliance_cli_evidence.py` 临时 host_paths/DB/MockProvider；真实 `pilotstd.cli.commands.main()`）：review exit 0；report/status/annual-due exit 0；`cli-review.json`/`cli-report.json`/`cli-status.json`/`cli-annual-due.json`，**不含 api_key/stored_path**；transcript `cli-transcript.md`。
 - **说明**：e2e 夹具启动真实 app 会运行既有应用调度/监控线程（临时 DB/config，P1/P2/任务开关关闭；无任何 compliance 调度）；夹具注入动态 MockProvider 仅用于产生 finding；生产仍默认 disabled、真实云端未调用；上述不是生产/上线证据。
 
 ## 3. 报告措辞/错误态验收（三条钉死）
@@ -58,7 +58,7 @@
 - **综合回归**：P4/P3/法务/CLI/迁移/公告/gate AST + P5 新增 → **498 passed**（295.66s）；P4 原 32 + 综合 491 保持（新增 P5 API 2 + CLI 5）。
 - **Web 四件套**：`vue-tsc -p tsconfig.app.json --noEmit` exit 0；`eslint src` exit 0（0 errors）；`vitest run` **178 files / 1530 tests passed**（131.34s）；`vite build` exit 0。
 - **真实浏览器**：`playwright test --config playwright.compliance.config.ts e2e/compliance-review.spec.ts` → **1 passed**（47.2s；真实 Vite+uvicorn+Chromium；截图三张）。
-- **CLI 真实入口**：`scripts/compliance_cli_evidence.py` → review/report/status/annual-due 全部 exit 0；无 api_key/stored_path；输出见本目录 `cli-*.json`/`cli-transcript.txt`。
+- **CLI 真实入口**：`scripts/compliance_cli_evidence.py` → review/report/status/annual-due 全部 exit 0；无 api_key/stored_path；输出见本目录 `cli-*.json`/`cli-transcript.md`。
 - **Local 门禁**：`check_all.sh --fast --guards --local` → exit **0**。
 - **CI 严格模式**：`check_all.sh --fast --guards --ci` → exit **0**。
 - **专项**：G-064 0 违规；G-055 PASS（A=0，B/C 基线内）；G-010 PASS；G-012 阻断 0；G-027 通过；G-047 0 新增；G-050 通过；G-048=200；G-052 0 违规（路由 173/表 76/配置键 226/事件 47）；G-043 不回归；G-051 `write_without_admin=0`；mypy 769 files 无问题；提交钩子通过。

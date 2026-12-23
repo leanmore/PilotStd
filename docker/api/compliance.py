@@ -70,7 +70,7 @@ def _service(request: Request, mgr: Any = None) -> ComplianceService:
     return service
 
 
-@router.post("/api/compliance/policies")
+@router.post("/api/compliance/policies", response_model=dict[str, Any])
 @require_role("admin")
 async def upload_policy(
     request: Request, file: UploadFile = File(...), title: str = Form(""), mgr=Depends(get_manager_dep)
@@ -98,7 +98,7 @@ async def upload_policy(
     return result
 
 
-@router.post("/api/compliance/reviews")
+@router.post("/api/compliance/reviews", response_model=dict[str, Any])
 @require_role("admin")
 async def create_review(request: Request, body: ReviewCreateRequest, mgr=Depends(get_manager_dep)):
     """创建 review（默认同步跑完）；未解析/0 条款/未配置 LLM 有显式状态，不假完成。"""
@@ -129,7 +129,7 @@ async def create_review(request: Request, body: ReviewCreateRequest, mgr=Depends
     return report
 
 
-@router.get("/api/compliance/reviews/{review_id}")
+@router.get("/api/compliance/reviews/{review_id}", response_model=dict[str, Any])
 @require_role("admin")
 def get_review(request: Request, review_id: int, mgr=Depends(get_manager_dep)):
     """读取可复现报告；无金集时质量字段为 unverified。"""
@@ -140,7 +140,7 @@ def get_review(request: Request, review_id: int, mgr=Depends(get_manager_dep)):
         raise _http_error(exc) from exc
 
 
-@router.get("/api/compliance/reviews")
+@router.get("/api/compliance/reviews", response_model=dict[str, Any])
 @require_role("admin")
 def list_reviews(request: Request, limit: int = 50, mgr=Depends(get_manager_dep)):
     """P5 历史审查列表（只读安全摘要）；无正文/密钥/路径，不改 P4 语义。"""
@@ -148,7 +148,7 @@ def list_reviews(request: Request, limit: int = 50, mgr=Depends(get_manager_dep)
     return {"reviews": svc.list_reviews(limit=limit)}
 
 
-@router.get("/api/compliance/admin/annual-due")
+@router.get("/api/compliance/admin/annual-due", response_model=dict[str, Any])
 @require_role("admin")
 def annual_due(request: Request, mgr=Depends(get_manager_dep)):
     """P5 年度到期清单（只读）；附最近 review scope 建议，无历史则 has_scope=false。"""
@@ -156,7 +156,7 @@ def annual_due(request: Request, mgr=Depends(get_manager_dep)):
     return {"due": svc.annual_due_entries()}
 
 
-@router.get("/api/compliance/admin/status")
+@router.get("/api/compliance/admin/status", response_model=dict[str, Any])
 @require_role("admin")
 def compliance_status(request: Request, mgr=Depends(get_manager_dep)):
     """P5 只读就绪/健康：schema、LLM 开关/公开 provider、存储，无密钥/路径。"""
@@ -164,7 +164,7 @@ def compliance_status(request: Request, mgr=Depends(get_manager_dep)):
     return svc.status()
 
 
-@router.post("/api/compliance/reviews/{review_id}/retry")
+@router.post("/api/compliance/reviews/{review_id}/retry", response_model=dict[str, Any])
 @require_role("admin")
 async def retry_review(request: Request, review_id: int, mgr=Depends(get_manager_dep)):
     """只重跑非终态 item；旧 review 已 basis_outdated 时 409，不改写历史。"""
@@ -183,7 +183,7 @@ async def retry_review(request: Request, review_id: int, mgr=Depends(get_manager
     return report
 
 
-@router.patch("/api/compliance/findings/{finding_id}/review")
+@router.patch("/api/compliance/findings/{finding_id}/review", response_model=dict[str, Any])
 @require_role("admin")
 def review_finding(request: Request, finding_id: int, body: FindingReviewRequest, mgr=Depends(get_manager_dep)):
     """人工复核 finding（pending→confirmed/rejected/fixed）；审计只记 ID/动作。"""
@@ -203,7 +203,7 @@ def review_finding(request: Request, finding_id: int, body: FindingReviewRequest
     return report
 
 
-@router.post("/api/compliance/admin/reconcile-basis")
+@router.post("/api/compliance/admin/reconcile-basis", response_model=dict[str, Any])
 @require_role("admin")
 def reconcile_basis(request: Request, mgr=Depends(get_manager_dep)):
     """按当前权威事实反查快照并标 basis_outdated；不注册调度、不改快照/抓取表。"""
@@ -219,7 +219,7 @@ def reconcile_basis(request: Request, mgr=Depends(get_manager_dep)):
     return result
 
 
-@router.post("/api/compliance/admin/annual-review")
+@router.post("/api/compliance/admin/annual-review", response_model=dict[str, Any])
 @require_role("admin")
 def annual_review(request: Request, body: AnnualReviewRequest, mgr=Depends(get_manager_dep)):
     """年度到期清单建 pending 新 review；默认不运行 LLM；不注册调度。"""
