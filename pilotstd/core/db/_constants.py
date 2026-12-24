@@ -22,7 +22,11 @@ from typing import Any, Callable
 # v94：win_query_history（仅用户主动查询的本地历史，最多保留最近200批）
 # v95：法规域基础表（legal_document / version / clause / validity / source_snapshot）
 # v96：法规同步台账（legal_sync_run / legal_ingest_job）
-CURRENT_SCHEMA_VERSION = 96
+# v97：法规 v6.4 P1 修正（双见证时间、来源态 state_generation、每见证结论）
+# v98：法规 v6.4 P1 运行期（追平态、来源告警、日请求预算台账）
+# v99：法规 P3 LLM 接口层（调用日志、双预算台账、校验后响应缓存）
+# v100：法规 P4 合规审查 MVP（policy/compliance 九表；不改 llm_*/legal_*/标准表）
+CURRENT_SCHEMA_VERSION = 100
 
 # 迁移注册表：版本号→迁移函数（接收实例）
 MIGRATIONS: dict[int, Callable[..., Any]] = {}

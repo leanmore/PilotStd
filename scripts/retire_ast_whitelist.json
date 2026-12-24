@@ -279,6 +279,11 @@
       "file": "pilotstd/legal/repository.py",
       "function": "replace_clauses",
       "reason": "法规正文条款整体重建（仅正文哈希变化时按 document_id 替换当前官方 DOCX 解析结果）；非保留期删除，历史依据由审查快照表保存"
+    },
+    {
+      "file": "pilotstd/llm/cache.py",
+      "function": "evict_cache",
+      "reason": "仅删除本地 LLM 响应缓存中的损坏/非法条目（缓存键含版本/哈希/模型配置，命中必复验；非法规/标准/审计/审查证据数据，不属retention范围）"
     }
   ]
 }

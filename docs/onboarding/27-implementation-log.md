@@ -3717,3 +3717,63 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - **缺陷**：v0.281.0 已发布 Win exe 只带 ddddocr；`desktop/requirements-win.txt` 无 rapidocr-onnxruntime/pypdfium2，`PilotStd.spec` 只 collect ddddocr；设置页下载模型成功但 `announcement/ocr/_create_local` find_spec 失败返回 None（日志 `local OCR dependencies not installed`、`无可用OCR提供商`），本地 OCR 永远不可用（仅云端）。真实 exe（SHA256 对 Release 资产）+ 本地公告域扫描 PDF 夹具证实；公告域解析 0 条。
 - **修复**：Win requirements 补 `rapidocr-onnxruntime==1.2.3`、`pypdfium2==5.14.0`（与 Docker 一致）；spec collect_all RapidOCR/ONNX Runtime/PDFium 并入 datas/binaries/hiddenimports，缺依赖构建期 FATAL；`tests/test_win_ocr_packaging.py` 锁回归；本地重打包并用真实新 exe 重测扫描 PDF OCR 出文本。
 - 文档：announcement-pipeline/ui-components/08-known-boundaries/本日志；证据 `docs/audits/evidence/2026-12-23-win-local-ocr/`。T1 PR 停合并前等放行；不合并/不 Release。
+## 2026-12-22 法规合规 v6.4 P1 修正（部分完成，feat/legal-compliance-p1）
+
+- 基线：`origin/main@4d55d4ef`（v0.281.0，schema 96）；分支 rebase 后临时 schema **97**；不改旧迁移、不动 main、不部署/不写生产/不开调度。
+- 新增 `_migrate_legal_freshness.py`：`legal_validity` 追加 list_at/detail_at/last_sampled_at/coverage_annotation，`legal_sync_run` 追加 pause_reason，新表 `legal_source_state`（generation 同源态单 UPDATE +1）与 `legal_witness_conclusion`（usable_until 单标量 + based_on_generation）。
+- 新增 `legal/freshness.py`（双见证折算/使用层四闸纯函数/state_generation 协议）、`reconcile.py`（reconcile sxx/sxrq 比对、null-safe、漂移置待核；不刷 detail 证据）、`detail_queue.py`（四类 detail 队列优先级、sxx=4 优先、drift 10% 配额、抽样/确认写入）、`drift_sampler.py`（滚动 4 周/200 样本/连续 2 窗建议）、`sync_jobs.py`（调度装配拆出守 G-010）。
+- `sync.py`：增量必须有 completed full 基线（无基线拒绝；删掉无基线首次覆盖假退路）、reconcile 已存在文档不再一律 continue、full/reconcile 终态刷新见证、task_state/pause_reason/generation 联动、circuit_break 不自动 resume、调度无 full 基线返回 skipped。
+- `collector.py`/`repository.py`：full 成功写 detail_at；sxx=4 写 next_check_at；detail 成功清 coverage_annotation；upsert_validity 支持 detail_at。config 增 reconcile_period_days=7/detail_rotation_days=30/detail_confirm_ratio=0.1；增量/对账默认 false 未改。
+- 迁移验收：v96 真实副本库 apply→97、自动备份 pre_migration_v96_to_v97.bak、回滚到 96 后旧表行数/schema 对象不变（`docs/audits/evidence/2026-12-22-legal-v64-p1/migration-accept-result.json`）。
+- 测试：新增 `tests/unit/legal/test_freshness_v64.py` 14 例（含 mode×task_state×sxx-null×见证×generation property 矩阵）；legal+CLI 57 passed、含迁移/gate 回归合计 209 passed；P1-B 测试先补 completed full 基线，旧用例保持。
+- **未完成/未验证（照任务包 §2.4）**：全量后追平与两类峰值分日编排、完整 property 枚举、detail worker/自动抽样采集/告警、总预算/熔断/多源同降自动接线、完整 P4 使用层、P2 全部（部委来源/标准依据提供器）未开始。逐条矩阵见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`；本批不能称 P1 验收全过或已发布。
+
+## 2026-12-22 法规合规 v6.4 P1 修正补齐（最终，feat/legal-compliance-p1）
+
+- 在 `939fc376` 之上补齐运行期：schema **98**（`_migrate_legal_runtime.py`：`legal_source_alert`、`legal_daily_budget`、`legal_source_state.catchup_state`）；旧迁移 v95–v98 不改；整合时按最新 main 重分配。
+- 新增/补齐：`sync_runtime.py`（调度入口/暂停收尾/终态收口，拆出守 G-010）、`catchup.py`（full 后 fill 只补缺→sxx 对比两阶段、分日由 daily_cap 暂停续跑、追平未完拒绝增量）、`detail_recheck.py`（统一 detail 队列 worker + 周抽样）、`budget.py`（原子日预算 scope=all、预算估算、多源降级分配）、`alerts.py`/`monitor.py`（熔断/降级/恢复/reconcile 异常/1.5×周期 stale/degraded 宽限上界）、`basis_gate.py`（使用层服务单 JOIN 读 witness 行+当前 generation）、`feed_contract.py`（expected_type/喂养活性）、`flk_client.py` 连续限流/封禁熔断（307/429/403/空响应，默认阈值 5 可配）、`collector.py` detail 复检与抽样（坏档不伪造，抽样只写 last_sampled_at）、`drift_sampler.py`（分层 30+20 抽样、4 周滚动、degraded→pending_healthy→healthy、flip、回流）、`reconcile` 升级（sxx 比对/null-safe/待核+next_check 同 UPDATE/degraded 停比对/ pending 恢复/total 对账 notes）、`sync.py`/`sync_repository.py` 增量双基线闸与状态联动、`config/defaults.py` 新增 `legal.flk.circuit_break_threshold` 等。
+- 测试：法务+CLI **74 passed**（P1-A 30 + P1-B 13 + v6.4 31）；含迁移/gate 回归 **226 passed**。新增 `test_runtime_v64.py`（8）、`test_detail_recheck_v64.py`（5）、`test_lifecycle_v64.py`（4），加上 `test_freshness_v64.py`（14）；property 覆盖 witness×generation（freshness）+ expected_type×喂养活性全枚举（lifecycle）。
+- 迁移验收：v96→v97 与 v97→v98 两个副本库 apply+备份恢复 rollback 通过；旧表行数与 schema 对象未变（证据 `migration-accept-result.json`、`migration-accept-v98-result.json`）。
+- 真实 HTTP 小样本（2026-12-22 21:26）：真实 CLI incremental 单日窗口 2026-12-09、临时库、1 QPS、**4 次请求**（4 snapshot、budget used=4）；完成 1 job、60 条款；`detail_at` 写、`next_check_at=2027-01-01`、witness detail generation0 可用；evidence `live-gbrq-v2-result.json`。
+- 门禁：`check_all.sh --fast --guards --local` exit 0、`--ci` exit 0、G-064 0 违规；文档回写 architecture/08/27/testing-baseline/18/README/core 计数。
+- P2 **未启动**（P1 验收矩阵全过后按任务包才进 P2；本轮用户只要求补齐 P1 1–6）。未验证照旧：全量 3.2 万/1 QPS 长跑/其他类别 DOCX/lsyg xgwj/部委来源/LLM；多源同降只有纯分配与单来源实测，多源真实未验；worker/抽样/告警为可调用服务与单测，未开生产调度、未做真实长周期漂移。
+## 2026-12-23 法规合规 P2-A：SAMR 部委来源 + 标准依据提供器（feat/legal-compliance-p1）
+
+- Task 0：SAMR 官网四栏目真实取证（128/107/45/336 动态 count；官方 CMS unit API pageNo/pageSize=50；详情 HTML 正文/附件/PubDate）；`sjfg` 官方规章库 `getLawStore.do` 289 行/`timeValid` 2001 现行/2002 未生效 可作有效性目录。Schema 无需新增（原 cursor/total_known 草案撤回）。
+- 新增：`pilotstd/legal/sources/{base,http,registry,samr,samr_validity}.py`；`source_sync.py`（非 flk `SourceSyncService`）；`source_jobs.py`；`docker/legal_scheduler.py`；`standard_basis.py`；`test_samr_p2_v64.py` 6、`test_samr_validity_v64.py` 2、`test_standard_basis_v64.py` 3；CLI 追加 2 例；`docx_clauses.parse_text_clauses` 公共入口。
+- 真实小样本（2026-12-23 00:17）：临时库、1 QPS、`--source samr_gz_zjh`（4 请求）与 `samr_normative`（8 请求）各 `--max-jobs 1` 完成 1 job 后 paused（exit 2）；共 12 snapshot、budget used=12；文档 17/29 条；`validity_status=待确认`/L1；证据 `docs/audits/evidence/2026-12-23-legal-p2a/live-samr-result.json`。A6 真实目录：287 唯一标题，现有规章样本未匹配→保持待确认；`validity-enrich-real-result.json`。
+- 标准依据提供器：单见证 `standard`，只读 `standard_validity`，不套 drift_mode；`next_check_at` 为 usable_until，空则远期；generation bump/disabled 与同一 `evaluate_basis_gate`；边界：旧公告链路未自动 bump。
+- 测试：法务+CLI 86 passed；其它回归/门禁与最终提交状态回写证据 README。
+- 边界：SAMR 全量 616/长跑/长周期未验；部委无 sxx 漂移采样；A5 local_path 未实现；规范性文件无状态目录；未开生产调度、未合并 main、未部署。
+## 2026-12-23 法规合规 P2-A 收口补口（A5 local_path / 标准公告 bump / 目录定期重跑 / P2-B）
+
+- A5：`SourceSyncService.run_batch` 支持 `local_path`；官方 gov.cn 凭证+标题+source_doc_id 必填、可选 sha256 固定；新增 `sources/samr_local.py`（DOCX/PDF/HTML 解析、local snapshot、同路径入库）；`meta_json` 留 local_path/sha/credential/batch/operator/manifest sha；本地文件不占 HTTP 日预算。
+- 标准公告刷新：`announcement/_persist.py::persist_batch` 同事务 bump standard basis generation；新增 `test_standard_announcement_bump_v64.py`（成功 stale + 失败回滚），实际 `AnnouncementMatcher` 路径复用同 `persist_batch`。
+- SAMR 目录：`apply_directory_to_rules` 事务化（状态/evidence/changed 来源 generation bump 同事务），提交后 refresh conclusions；`test_samr_validity_v64.py` 新增 generation 失效/幂等/gate 放行与周期入口测试；`legal_ministry_validity_refresh` 调度默认关闭。
+- P2-B：`standard_basis.py` 加 `classify_standard_scope`/`resolve_standard_scope`，推荐性必须 adoption_basis+evidence、未知编号必须 scope_override+evidence；口径文档 `docs/plans/2026-12-23-legal-p2b-standard-scope.md`；单测覆盖。
+- 测试/门禁与提交状态：见 `docs/audits/evidence/2026-12-23-legal-p2a/README.md` 最终回填；未合并 main、未部署。
+## 2026-12-23 法规合规 P3 LLM 接口层（feat/legal-p3-llm，基于 202d808a）
+
+- schema **99**：新增 `_migrate_llm.py`（`llm_call_log`/`llm_daily_budget`/`llm_cache`），不改 legal/标准表；副本 apply + 备份 rollback 测试通过。
+- 新增 `pilotstd/llm/`：契约/Disabled/Mock/OpenAICompatible、版本化 prompt、结构化硬校验（verdict×findings 相容、null legal_clause_id 不免快照/引文、终局词只扫 verdict、引文仅空白规范化后逐字子串）、预算事务预占/结算、缓存键、日志/outcomes/service；`config/defaults/settings_schema/secrets` 增 9 个 `llm.*` 键与 `llm.api_key`（加密/掩码/`PILOTSTD_LLM_API_KEY`）；Docker `/api/settings` 增 llm 分区与 G-043 `PUT /api/settings` 敏感登记；Web 设置页 LLM tab/三语。
+- 验收：`tests/unit/llm` 62 + secrets/settings 30（见证据 README）；web type-check/lint/test/build 通过；真实路径只用临时库 + MockProvider/MockTransport，无真实云端；不合并 main、不部署、不写生产、不开调度；P4 未实现不宣称合规审查上线。
+## 2026-12-23 法规合规 P4 合规审查 MVP（feat/legal-p4-mvp，基于 b287f638）
+
+- schema **100**：新增 `_migrate_compliance_p4.py` 九表（policy_document/policy_clause/compliance_review/compliance_review_item/compliance_finding/compliance_basis_snapshot/compliance_basis_text/legal_obligation/compliance_obligation_check）；不改 llm/legal/标准表；`legal_obligation`/`compliance_obligation_check` 标灰空表；副本 apply+备份 rollback。
+- `pilotstd/compliance/` 全链路：上传/解析（docx/pdf/txt；扫描件/坏文件不造条款）、scope、basis 检索+四闸（法规/标准/在线显式 provider）、内容寻址快照、P3 LlmService 集成（`ValidationContext` 只从真实 DB+冻结快照；verdict 映射；P4 二次核对）、finding pending/人工复核/报告/完整性/防泄密、事件反查/年度（不注册调度）。
+- API：`docker/api/compliance.py` 6 个 admin-only 写端点+GET 报告；G-051 admin/G-043 审计；不接 P5 UI/Win；`SENSITIVE_ROUTES`+gates 同步。
+- Task0：样例/金集模板/OCR 探针/adoption 来源记录（无用户金集 → quality unverified；OCR 不启用；真实 adoption/在线未验证）。
+- 证据：`docs/audits/evidence/2026-12-23-legal-p4/README.md`；未合并 main、未部署、未写生产、不开调度；P4≠P5/合规审查上线。
+## 2026-12-23 法规合规 P5 入口与收尾（feat/legal-p5-entry，基于 1ea7c060）
+
+- Web `/compliance`（admin-only；上传/scope/审查/报告/人工复核/重试/重审/年度/健康；三语；报告措辞/错误态/无金集/义务灰显）；仅 3 个 admin 只读 GET（reviews/annual-due/status）；CLI `compliance` 7 子命令（真实入口、退出码 0/2/1、审计）；Win 本批不做（边界写明）；真实浏览器 Playwright（真实 Vite+uvicorn+临时 DB/MockProvider，confirmed + disabled/incomplete 截图）与 CLI 真实 transcript；仅修 P4 默认 API/CLI 构造兼容 ConfigManager。
+- 文档：`docs/onboarding/33-legal-compliance-usage.md`（使用/免责/健康/边界/故障）；架构/08/19/20/27/03/testing-baseline/24-ui-action-matrix/gates/README/capabilities；证据 `docs/audits/evidence/2026-12-23-legal-p5/`。
+- 整合：P5 终态停在 `feat/legal-compliance-integration` + 单 PR + 版本 bump 准备 + CI 绿；**不合并 main、不 Release**，等最终放行。
+
+## 2026-12-23 法规合规 T2 · 制度 OCR 接通（feat/legal-p5-entry，基于 P5 438642c9）
+
+- 新增 `pilotstd/compliance/policy_ocr.py`：既有 `ocr.*` 配置 → 公告域 `create_ocr_provider`/回退/`_ocr_pdf`；300dpi/4000；超时 120s；页眉页脚/重复行清理 + 附表/附件边界截断；短码 `ocr_unavailable/ocr_failed/ocr_timeout/ocr_empty/ocr_quality_insufficient`（unverifiable、0 条款、无原文/密钥泄漏）。
+- `parse_policy` 无文本层 PDF 分支显式 OCR；`ComplianceService`/Web API/CLI 透传；无 OCR 配置保持 P4 `no_text_or_clauses`；未新增迁移/设置键/API 路由/调度。
+- 质量门（真实 RapidOCR，2 页 300dpi 合成扫描 + 页眉页脚/附表表格/红色公章）：结构 6/6、逐字引文 6/6（既有 normalize_quote_text，不放松）、条款内干扰 0、中位 11.74s（≤30s）；`service_smoke` parsed/6 条款；证据 `docs/audits/evidence/2026-12-23-legal-p5-ocr/`。
+- 测试先红后绿：旧实现 collection error → 新实现 `test_p4_ocr` + `test_p4_input` 18 passed；`test_p4_input` 扫描负例改为触发 OCR 并断言质量闸 `ocr_quality_insufficient`。Win 在 T1 修复前仅云端/不可用（不宣称可用）；真实多样扫描/金集/云端 OCR 未验证；未合并/未发布。
+

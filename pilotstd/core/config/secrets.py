@@ -45,6 +45,7 @@ EXPLICIT_SECRET_KEYS = frozenset(
         "wechat_ip.encrypt_secret",
         "wechat_ip.cookiecloud_key",
         "wechat_ip.cookiecloud_password",
+        "llm.api_key",
     }
 )
 
@@ -88,6 +89,7 @@ ENV_NAMES: dict[str, tuple[str, ...]] = {
     "wechat_ip.encrypt_secret": ("PILOTSTD_WECHAT_IP_ENCRYPT_SECRET", "WECHAT_IP_ENCRYPT_SECRET"),
     "wechat_ip.cookiecloud_key": ("PILOTSTD_WECHAT_IP_COOKIECLOUD_KEY",),
     "wechat_ip.cookiecloud_password": ("PILOTSTD_WECHAT_IP_COOKIECLOUD_PASSWORD",),
+    "llm.api_key": ("PILOTSTD_LLM_API_KEY", "OPENAI_API_KEY"),
 }
 
 # 敏感键后缀（沿用历史口径并补全实测渠道字段；下划线写法是项目主流命名）。
@@ -118,10 +120,7 @@ _SENSITIVE_SUFFIXES = (
 
 def channel_env_vars(channel: str) -> dict[str, str]:
     """渠道 → {字段名: 环境变量名}（`PILOTSTD_<CHANNEL>_<FIELD>` 约定）。"""
-    return {
-        field: f"PILOTSTD_{channel.upper()}_{field.upper()}"
-        for field in CHANNEL_ENV_FIELDS.get(channel, ())
-    }
+    return {field: f"PILOTSTD_{channel.upper()}_{field.upper()}" for field in CHANNEL_ENV_FIELDS.get(channel, ())}
 
 
 def _first_env(names: tuple[str, ...]) -> str:

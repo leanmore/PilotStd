@@ -1128,7 +1128,8 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 > **2026-11-23 方向C 批次5（后端性能）**：
 ecord_pending N+1 消除（500 条从 500 次 SELECT
-> 降到 1 次）、alidate_paths 全表 stat 改按父目录 scandir（万级记录从万次 stat 降到
+> 降到 1 次）、
+alidate_paths 全表 stat 改按父目录 scandir（万级记录从万次 stat 降到
 > 目录数次）、update_container 的同步 subprocess 包进 run_in_threadpool
 > （原会阻塞事件循环最长 300s）。capabilities_registry.md 同批重新生成。
 
@@ -1223,3 +1224,25 @@ ecord_pending N+1 消除（500 条从 500 次 SELECT
 
 - `.github/workflows/ci.yml` pip-audit 增 `--ignore-vuln CVE-2026-137940`：Pillow 13.0.0 截至 2026-12-23 无修复版本；仅 ImageMath INT32_MIN/-1 路径，项目未用 ImageMath；待修复版发布后复查/pin。与 P5 整合分支同口径显式登记理由，不绕过其它扫描。
 - 证据 `.txt` 树/日志摘要按 repo-compliance 规则改 `.md`；`docs/ci-lessons.md` 已同步；仅为 T1（fix/win-local-ocr，基于 main）独立 PR 的 CI 修复，无运行时行为变更。
+### P3 LLM 接口门禁联动（2026-12-23）
+
+- `scripts/check_arch_layers.py::CORE_PACKAGES` 新增 `llm`（新纯逻辑包受 G-057 禁 PyQt6/FastAPI/docker/pilotstd.ui/pilotstd.platform 约束）；无新基线豁免。
+- `scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 新增 `PUT /api/settings`：LLM API Key/OCR/通知等敏感设置写入必须可达 `write_audit`（只记键名/类别，不记值）；原设置端点已审计，本轮纳入门禁防回退。
+- 配套：`tests/test_secrets_governance.py` 增 LLM 掩码/加密/审计三例；`scripts/check_g_064_intent_comments.py` / G-010 / G-012 / G-047 / G-048 / G-052 回归保持；不改变其它门禁语义。
+### P4 合规审查 MVP 门禁联动（2026-12-23）
+
+- `scripts/check_arch_layers.py::CORE_PACKAGES` 增 `compliance`（纯逻辑包 G-057 约束）；`scripts/check_sensitive_endpoint_audit.py::SENSITIVE_ROUTES` 增 6 个 `/api/compliance/*` 写端点（制度上传/审查启动/重试/人工复核/依据反查/年度建单）；对应路由均 `@require_role("admin")` + 直接 `write_audit`（只记 ID/hash/动作/数量，不记原文/密钥），满足 G-051/G-043。
+- 配套测试：`tests/unit/compliance/` + `tests/test_compliance_api.py`；`docs/architecture/modules/core.md` 199→200；schema v100 9 表，文档计数 76/78/56 由 `check_docs_drift` 核对；Task0 证据 `docs/audits/evidence/2026-12-23-legal-p4-task0/`；不注册调度、不改 P1/P2 抓取表/写入。
+### P5 入口与收尾门禁联动（2026-12-23）
+
+- P5 新增 `scripts/compliance_e2e_server.py`、`scripts/compliance_cli_evidence.py`（仅 e2e/证据夹具，临时 PathSet/DB/MockProvider；不改门禁脚本逻辑）；`scripts/` 变更按 G-031 在 gates.md/README 同步登记。
+- 新增 Web `/compliance` + 3 个 admin 只读 GET；未新增写端点（P4 6 个敏感写端点登记不变）；G-051 全量 admin=0 缺口；路由计数 171→173、route×method 188→191、views 22→23、API modules 16→17；`check_docs_drift` 0。
+### P5 整合 PR CI 修复登记（2026-12-23）
+
+- `scripts/retire_ast_whitelist.json` 增 `pilotstd/llm/cache.py::evict_cache`：仅删除本地 LLM 响应缓存中损坏/非法条目（缓存命中必复验；非法规/标准/审计/审查证据，不属 retention）；G-063 `violations=0`。此为 P3 既有缓存清理的治理登记，不改 P3/P4 语义。
+- `.github/workflows/ci.yml` pip-audit 增 `--ignore-vuln CVE-2026-137940`（Pillow 13.0.0 截至 2026-12-23 无修复版本；漏洞仅在 ImageMath 的 INT32_MIN/-1 除模；项目仅用 Pillow 加载/缩放/缩略图，不调用 ImageMath、不向用户暴露 ImageMath；待修复版发布后复查/pin）。属外部新披露 advisory 的显式记录，不绕过其它漏洞扫描；Bandit HIGH 仍阻断（P2-A SAMR SHA1 改 `usedforsecurity=False` 保持摘要值）。
+- 证据 `.txt` 过程文件按 repo-compliance 规范改名为 `cli-transcript.md`；内容不变。
+### T3 真实 LLM 冒烟（准备）门禁联动（2026-12-23）
+
+- 新增 `scripts/compliance_llm_real_smoke.py`（仅冒烟准备夹具：临时 PathSet/DB、固定合成 fixture、默认零网络、无凭据 run=blocked；不接生产/不开调度/不新增设置键/迁移）；新增 `tests/cli/test_llm_smoke_script.py` 覆盖 blocked/mock/防泄漏；不改任何门禁脚本逻辑，`scripts/` 变更按 G-031 在此与 README 登记。
+- 步骤文档 `docs/onboarding/34-llm-real-smoke.md`、证据 `docs/audits/evidence/2026-12-23-llm-real-smoke/`；T3 只准备，真实 LLM 调用未执行（等用户凭据）。

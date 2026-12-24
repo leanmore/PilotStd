@@ -32,6 +32,7 @@ from .api.auth_register import router as auth_register_router
 from .api.auto import router as auto_router
 from .api.backup import router as backup_router
 from .api.cache import router as cache_router
+from .api.compliance import router as compliance_router
 from .api.download import router as download_router
 from .api.export import router as export_router
 from .api.favorites import router as favorites_router
@@ -267,11 +268,10 @@ def _start_all_schedulers(_cron_mgr) -> None:
         "data_reconcile_daily",
         lambda: _run_data_reconcile_daily(notification_mgr=_cron_mgr.notification_mgr),
     )
-    # 法规合规 P1-B：只注册调度函数；是否启用与 cron 由 docker/scheduler.py 读配置决定。
-    from pilotstd.legal.sync import run_scheduled_incremental_job, run_scheduled_reconcile_job
+    # 法规 P1/P2 注册与启用判断拆到 legal_scheduler，避免启动函数超 G-010 行数档位。
+    from .legal_scheduler import register_legal_job_funcs
 
-    register_job_func("legal_flk_incremental", run_scheduled_incremental_job)
-    register_job_func("legal_flk_reconcile", run_scheduled_reconcile_job)
+    register_legal_job_funcs(register_job_func)
     start_scheduler()
 
     # 任务调度器自动启动（失败必须 fail-fast：否则服务在线但任务永不执行）
@@ -505,6 +505,7 @@ app.include_router(pending_router)
 app.include_router(validity_router)
 app.include_router(wechat_ip_router)
 app.include_router(cache_router)
+app.include_router(compliance_router)
 
 # ── 系统与监控 ──
 app.include_router(system_router)

@@ -19,6 +19,13 @@
 > `tests/unit/legal/test_sync_p1b.py`（同步台账/全量分页/动态 total 备注/暂停续抓/stale running/retry-failed attempts 累加与 last_error 清空/增量只认 completed 水位与 gbrq 透传/reconcile 只补缺失/定时任务开关与 paused 续跑）；
 > `tests/cli/test_legal_cli.py`（legal sync/runs parser、legal 参数错 exit 1 不撞 paused=2、runs JSON 临时库）。
 
+> **2026-12-22 增量（法规合规 v6.4 P1 修正）**：新增 **1 个测试文件 / 14 例**——`tests/unit/legal/test_freshness_v64.py`（v97 schema/幂等、state_generation 同变更、双见证窗口、degraded 宽限与旧代 stale、pending_healthy flips、使用层四闸与 coverage_annotation、断供、持久化 generation 刷新、增量基线拒绝、reconcile sxx 3→1 漂移/null-safe、detail 队列优先级与 10% 配额、抽样不污染 detail/evidence、滚动 4 周抽样判定、mode×task_state×sxx-null×见证×generation property 矩阵）。
+
+> **2026-12-22 增量（法规合规 v6.4 P1 运行期补齐）**：新增 **3 个测试文件 / 17 例**——
+> `tests/unit/legal/test_runtime_v64.py`（预算原子占用/多源分配、307 连续熔断与不自动 resume、full 后 fill→sxx 追平与增量阻断、reconcile 漂移率≥5% 自动 degraded、stale reconcile 告警与熔断抑制、sxx=4 next_check、degraded 停 sxx 比对、采集器共享日预算）；
+> `tests/unit/legal/test_detail_recheck_v64.py`（统一 detail worker：sxx=4 到期转现行、漂移确认清待核/coverage、坏档不伪造成功、抽样只写 last_sampled_at、basis_gate 单快照读与 generation stale 拒放）；
+> `tests/unit/legal/test_lifecycle_v64.py`（分层抽样/池不足退化、4 周滚动 degraded→pending_healthy→healthy、flip 逐文档、宽限上界告警、pending 回流、expected_type/喂养活性全枚举）。
+
 > **2026-12-21 增量（法规合规 P1-A）**：新增 **4 个测试文件 / 30 例**——
 > `tests/unit/legal/test_normalization.py`、`test_docx_clauses.py`、`test_flk_client.py`、`test_legal_collector_sqlite.py`
 > （状态映射/高亮清洗/版本当前版；真实 DOCX 解析续段/表格/回退；httpx.MockTransport 客户端与瞬态/协议错；
@@ -607,3 +614,20 @@
 > **2026-12-20 WG批3 / v0.280.0 增量**：`tests/test_wg11_announcement_stats.py`（3：统计四计数/来源/有效解析状态/今日注入/只读；声明实际对账+checked/unchecked；零记录不算差异）；`tests/test_wg10_download_queue.py`（2：仅download、成功/跳过/可重试失败分别、坏JSON保留、全量摘要不随筛选、只读；非字典负载保留）；`tests/test_wg09_dashboard_snapshot.py`（2：消费WG11/10/07/06真口径与全库只读；读取异常不吞成0）。既有GUI文件追加3：WG-11第三tab四卡/覆盖/差异行、WG-10真实队列摘要/筛选/详情/无写按钮、WG-09五区/快捷opener/异常显示破折号与错误；WG-07共享映射旧回归保持green。组合11 passed。
 
 > **2026-12-20 WG批3新exe冒烟**：v0.280.0 Release资产（SHA256 C973CE…28A0）隔离副本启动selfcheck ok/schema94；真实窗口WG-10独立只读队列（全量摘要/失败详情/坏负载保留/无写按钮）、WG-09仪表盘五区+快捷入口打开公告管理、WG-11公告第三tab统计/对账（checked1/unchecked1/mismatch1）。页面本身只读；应用既有启动自动重试给隔离种子新增1条失败记录已在验收页说明。证据 `docs/audits/evidence/2026-12-20-wg-batch3-exe/`。
+
+## 2026-12-23 法规合规 P3 LLM 接口层（feat/legal-p3-llm）
+
+- 新增 `tests/unit/llm/`：契约/provider（base_url 切换、Mock 零网络）、结构化硬校验（verdict×findings 相容、null legal_clause_id 不免快照/引文、终局词只扫 verdict、引文空白规范化逐字子串、非法 corpus）、预算原子预占/双上限/重试各 attempt 记账、缓存键/命中复验、llm_call_log 脱敏、v99 迁移 apply+rollback；`tests/test_secrets_governance.py` 增 LLM api_key 加密/掩码/env/审计、设置 schema password、G-018、G-043；`tests/test_settings_*` 回归。证据见 `docs/audits/evidence/2026-12-23-legal-p3/README.md`。
+## 2026-12-23 法规合规 P4 合规审查 MVP（feat/legal-p4-mvp）
+
+- 新增 `tests/unit/compliance/`（迁移 v100、上传/解析、依据闸门/快照、P3 映射/二次核对/人工复核/报告完整性/防泄密、事件/年度）+ `tests/test_compliance_api.py`（真实 FastAPI 路由+AuthMiddleware+CSRF+临时库+真实 DOCX/PDF/TXT 上传→审查→报告→人工复核→审计）；Task0 样例/模板/探针；证据见 `docs/audits/evidence/2026-12-23-legal-p4/README.md`。
+## 2026-12-23 法规合规 P5 入口与收尾（feat/legal-p5-entry）
+
+- 新增 Web：`web/src/api/compliance.ts`、`web/src/utils/complianceErrors.ts`、`web/src/views/ComplianceView.vue`、`web/src/components/compliance/*`、三语 locale、router `/compliance`；测试 API/error/ReportPanel/View/router 与全量 Vitest；Playwright `e2e/compliance-review.spec.ts` + `playwright.compliance.config.ts` + `scripts/compliance_e2e_server.py`（真实浏览器完整链路 + disabled/incomplete 截图）；CLI `pilotstd/cli/commands/compliance.py` + `tests/cli/test_compliance_cli.py` + `scripts/compliance_cli_evidence.py`；后端 3 只读 GET + P5 tests；P4 32/综合回归保持。证据见 `docs/audits/evidence/2026-12-23-legal-p5/README.md`。
+
+## 2026-12-23 法规合规 T2 制度 OCR 接通（feat/legal-p5-entry）
+
+- 新增 `tests/unit/compliance/test_p4_ocr.py`（OCR 触发/清理/结构/引文严格性/错误短码/质量闸/服务上传/配置映射）；改 `test_p4_input.py` 扫描件负例为触发 OCR 并断言质量闸；旧实现先红（collection error）→ 实现后 18 passed（`test_p4_ocr` + `test_p4_input`）。
+- 真实 OCR 质量证据（非单测）：`docs/audits/evidence/2026-12-23-legal-p5-ocr/run_ocr_benchmark.py` + `ocr-metrics.json` + `ocr-raw.md`/`ocr-cleaned.md`；样本 `tests/fixtures/compliance/policies/scan_policy_sample.pdf`（合成 2 页 300dpi，无文本层，含页眉页脚/附表表格/红色公章）；结构 6/6、引文 6/6、干扰 0、中位 11.74s；`ComplianceService` 真实服务上传 parsed/6 条。
+- 回归：P4/P5 合规/OCR/API/CLI 相关测试；无新迁移/设置键/API；详见证据 README。
+

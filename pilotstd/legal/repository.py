@@ -123,26 +123,36 @@ def upsert_validity(
     evidence_level: str = "L2",
     checked_at: str | None = None,
     next_check_at: str = "",
+    detail_at: str | None = None,
 ) -> bool:
-    """写 `legal_validity`；返回已有记录的状态是否发生变化。"""
+    """写 `legal_validity`；detail_at 仅由完整 detail 成功路径写入，list 观察不冒充实证。"""
     existing = db.fetchone("SELECT status FROM legal_validity WHERE legal_document_id=?", (document_id,))
     stamp = checked_at or now_iso()
     if existing is None:
         db.execute(
             "INSERT INTO legal_validity (legal_document_id, status, last_status, evidence, "
-            "evidence_level, last_checked_at, next_check_at, check_count, manual_confirmed_at) "
-            "VALUES (?, ?, '', ?, ?, ?, ?, 1, '')",
-            (document_id, status, evidence, evidence_level, stamp, next_check_at),
+            "evidence_level, last_checked_at, next_check_at, check_count, manual_confirmed_at, detail_at) "
+            "VALUES (?, ?, '', ?, ?, ?, ?, 1, '', ?)",
+            (document_id, status, evidence, evidence_level, stamp, next_check_at, detail_at or ""),
         )
         return False
     old = str(existing["status"] or "")
     db.execute(
         "UPDATE legal_validity SET status=?, last_status=?, evidence=?, evidence_level=?, "
-        "last_checked_at=?, next_check_at=?, check_count=check_count+1 "
+        "last_checked_at=?, next_check_at=?, check_count=check_count+1, "
+        "detail_at=CASE WHEN ?<>'' THEN ? ELSE detail_at END "
         "WHERE legal_document_id=?",
-        (status, old, evidence, evidence_level, stamp, next_check_at, document_id),
+        (status, old, evidence, evidence_level, stamp, next_check_at, detail_at or "", detail_at or "", document_id),
     )
     return old != status
+
+
+def mark_detail_at(db: Any, document_id: int, at: str) -> None:
+    """完整 detail+官方正文成功时写 detail_at；失败路径不得调用，避免伪造 L2 新鲜度。"""
+    db.execute(
+        "UPDATE legal_validity SET detail_at=?, last_checked_at=?, coverage_annotation='' WHERE legal_document_id=?",
+        (at, at, document_id),
+    )
 
 
 def replace_versions(db: Any, document_id: int, versions: list[LegalVersionRecord]) -> int:

@@ -47,6 +47,10 @@ class FlkRateLimited(FlkTransientError):
     """疑似限流：307 跳转、429 或空响应。"""
 
 
+class CircuitBreakError(FlkError):
+    """连续限流/封禁达到阈值：来源熔断，必须暂停并转人工，不自动重试。"""
+
+
 class FlkProtocolError(FlkError):
     """协议/字段异常（非瞬态，应显式失败并留痕）。"""
 
@@ -142,6 +146,7 @@ class FlkClient:
         before_request: Callable[[], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        circuit_break_threshold: int = 5,
     ) -> None:
         self._owns_http = http is None
         self._http = http or httpx.Client(
@@ -152,6 +157,17 @@ class FlkClient:
         self._gate = _RateGate(1.0 / qps if qps > 0 else 0.0, clock=clock, sleep=sleep)
         self._on_response = on_response
         self._before_request = before_request
+        self._circuit_break_threshold = int(circuit_break_threshold)
+        self._consecutive_rate_limited = 0
+
+    def _note_rate_limited(self, reason: str) -> None:
+        """累计连续限流/封禁；达阈值转 CircuitBreakError，不交给普通重试。"""
+        self._consecutive_rate_limited += 1
+        if self._circuit_break_threshold > 0 and self._consecutive_rate_limited >= self._circuit_break_threshold:
+            raise CircuitBreakError(
+                f"circuit break after {self._consecutive_rate_limited} consecutive rate-limit/ban responses: {reason}"
+            )
+        raise FlkRateLimited(reason)
 
     def close(self) -> None:
         """只关闭自己创建的 httpx 客户端，外部注入的连接由注入方管理。"""
@@ -196,16 +212,20 @@ class FlkClient:
                 fetch_mode=fetch_mode,
             )
         )
-        # 实测连续快速请求后官方以 307/空响应限流，故必须归入可退避瞬态，不能当普通协议错。
-        if response.status_code in (301, 302, 303, 307, 308) or response.status_code == 429:
-            raise FlkRateLimited(f"redirect/rate-limited HTTP {response.status_code}")
+        # 实测连续快速请求后官方以 307/空响应限流；403 可能是封禁，纳入连续熔断计数。
+        if response.status_code in (301, 302, 303, 307, 308, 403, 429):
+            self._note_rate_limited(f"redirect/rate-limited HTTP {response.status_code}")
+        # 5xx 属于服务端瞬态，避免当协议错误或成功空页，交退避重试处理。
         if response.status_code >= 500:
             raise FlkTransientError(f"upstream HTTP {response.status_code}")
+        # 其余非 200 不能当成功数据继续解析，显式协议失败避免污染本地库。
         if response.status_code != 200:
             raise FlkProtocolError(f"unexpected HTTP {response.status_code}")
         # 空响应实测为限流症状之一，归入可重试瞬态，避免当成功空页继续。
         if not response.content:
-            raise FlkRateLimited("empty response body")
+            self._note_rate_limited("empty response body")
+        # 成功收到非空 200 响应即打断连续限流计数；失败/瞬态不会清零。
+        self._consecutive_rate_limited = 0
         return response, digest
 
     @staticmethod

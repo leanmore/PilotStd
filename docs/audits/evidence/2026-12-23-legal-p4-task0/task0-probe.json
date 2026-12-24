@@ -1,0 +1,86 @@
+{
+  "note": "离线 Task0 探针；不联网、不调用付费 OCR；scan_probe.pdf 为无文本层 PDF 负例。",
+  "announcement_attachment_parser_on_scan": {
+    "text_len": 0,
+    "empty": true
+  },
+  "files": [
+    {
+      "file": "sample_policy.docx",
+      "sha256": "371e01488d0a1ef63aaf7e423959c721c1d87dc671c6752879e08c7c38c99dad",
+      "bytes": 35467,
+      "parse_status": "parsed",
+      "error_code": "",
+      "clauses": [
+        {
+          "clause_no": "第一条",
+          "level": 0,
+          "path": "第一条",
+          "parent_ordinal": null
+        },
+        {
+          "clause_no": "第二条",
+          "level": 0,
+          "path": "第二条",
+          "parent_ordinal": null
+        },
+        {
+          "clause_no": "第三条",
+          "level": 0,
+          "path": "第三条",
+          "parent_ordinal": null
+        }
+      ]
+    },
+    {
+      "file": "sample_policy.pdf",
+      "sha256": "745ca3d65ef229864c39712c4321efe0b63e05c722fba9f4e78836a58b928e9b",
+      "bytes": 722,
+      "parse_status": "parsed",
+      "error_code": "",
+      "clauses": [
+        {
+          "clause_no": "全文",
+          "level": 0,
+          "path": "全文",
+          "parent_ordinal": null
+        }
+      ]
+    },
+    {
+      "file": "sample_policy.txt",
+      "sha256": "970f639b4dac399c7de52b148a9e63f8bc4a4d591e798847eeee17a6b6665617",
+      "bytes": 147,
+      "parse_status": "parsed",
+      "error_code": "",
+      "clauses": [
+        {
+          "clause_no": "1.1",
+          "level": 0,
+          "path": "1.1",
+          "parent_ordinal": null
+        },
+        {
+          "clause_no": "1.2",
+          "level": 0,
+          "path": "1.2",
+          "parent_ordinal": null
+        },
+        {
+          "clause_no": "2.1",
+          "level": 0,
+          "path": "2.1",
+          "parent_ordinal": null
+        }
+      ]
+    },
+    {
+      "file": "scan_probe.pdf",
+      "sha256": "6adf25dcd6f7b711f658b9a155d9cfcb4bb22ce09f93c7a53aec9c910a185fc5",
+      "bytes": 570,
+      "parse_status": "unverifiable",
+      "error_code": "no_text_or_clauses",
+      "clauses": []
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "status": "pending",
+  "reviewer": "",
+  "reviewed_at": "",
+  "sample": "synthetic fixture only (not a real policy)",
+  "review_id": 1,
+  "finding_refs": [],
+  "checks": {
+    "verdict_accuracy": {
+      "pass": null,
+      "notes": ""
+    },
+    "quote_support": {
+      "pass": null,
+      "notes": ""
+    },
+    "unsupported_claims": {
+      "pass": null,
+      "notes": ""
+    },
+    "usefulness": {
+      "pass": null,
+      "notes": ""
+    }
+  },
+  "overall": {
+    "pass": null,
+    "notes": ""
+  },
+  "gate": "manual quality review is pending; completed only means the flow finished",
+  "note": "No real LLM call was executed in this batch: no Ollama endpoint/model and no cloud credential were provided. Fill after a real run with a synthetic sample only; never paste API keys or real policy text."
+}

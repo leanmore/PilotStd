@@ -1,0 +1,96 @@
+{
+  "work_dir": "C:\\Temp\\p4-smoke-ei8kww8_",
+  "upload": {
+    "policy_document_id": 1,
+    "title": "离线证据制度",
+    "original_filename": "sample_policy.docx",
+    "file_ext": "docx",
+    "file_sha256": "371e01488d0a1ef63aaf7e423959c721c1d87dc671c6752879e08c7c38c99dad",
+    "parse_status": "parsed",
+    "parse_error": "",
+    "clause_count": 3,
+    "deduplicated": false
+  },
+  "review": {
+    "id": 1,
+    "status": "completed",
+    "completed": true,
+    "coverage": {
+      "total_items": 3,
+      "pending": 0,
+      "reviewed_ok": 0,
+      "finding": 2,
+      "unverifiable": 1,
+      "invalid_output": 0,
+      "failed": 0,
+      "terminal": 3,
+      "incomplete": 0,
+      "obligations": {
+        "enabled": false,
+        "status": "grey_not_verified",
+        "counted_in_coverage": false
+      },
+      "findings": 2,
+      "finding_review_status": {
+        "pending": 2,
+        "confirmed": 0,
+        "rejected": 0,
+        "fixed": 0
+      }
+    },
+    "findings_before": [
+      {
+        "id": 1,
+        "review_status": "pending",
+        "raw": 0.8
+      },
+      {
+        "id": 2,
+        "review_status": "pending",
+        "raw": 0.8
+      }
+    ],
+    "quality": {
+      "gold_set_status": "missing",
+      "recall": "unverified",
+      "precision": "unverified",
+      "false_positive_rate": "unverified",
+      "note": "No user gold set; recall/false-positive not verified. Not a regulatory benchmark."
+    }
+  },
+  "human_review_rejected": {
+    "item_states_after": [
+      "finding",
+      "finding",
+      "unverifiable"
+    ],
+    "review_status": "completed"
+  },
+  "reconcile_after_status_flip": {
+    "marked": {
+      "now": "2026-12-23T12:00:00+08:00",
+      "marked_count": 1,
+      "marked_reviews": [
+        {
+          "review_id": 1,
+          "reason": "legal_status_changed"
+        }
+      ]
+    },
+    "basis_outdated_at": "2026-12-23T12:00:00+08:00",
+    "needs_rereview": true,
+    "snapshot_unchanged": true,
+    "retry_blocked": "basis_outdated_review"
+  },
+  "disabled": {
+    "status": "incomplete",
+    "item_state": "failed",
+    "item_error": "llm_disabled",
+    "findings": 0,
+    "cache_count": 0,
+    "log_statuses": [
+      "disabled"
+    ]
+  },
+  "note": "全部离线/临时库/MockProvider；无真实云端/网络；未写生产；P4≠P5/合规审查上线。"
+}

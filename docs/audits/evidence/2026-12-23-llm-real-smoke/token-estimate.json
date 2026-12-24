@@ -1,0 +1,27 @@
+{
+  "method": "offline reproduction with temp DB + Mock provider; same fixture/legal seed and prompt v2; no API call, no key",
+  "estimator": "pilotstd.llm.tokens.estimate_tokens = len(text) (conservative characters; budget pre-reserve only)",
+  "prompt_version": "v2",
+  "max_output_tokens": 1024,
+  "items": [
+    {
+      "item_id": 1,
+      "message_chars": 1606,
+      "estimated_prompt_tokens": 1606,
+      "reserved_tokens_including_max_output": 2816
+    },
+    {
+      "item_id": 2,
+      "message_chars": 1612,
+      "estimated_prompt_tokens": 1612,
+      "reserved_tokens_including_max_output": 2822
+    }
+  ],
+  "actual_provider_usage_r4": {
+    "item_1": {"input_tokens": 621, "output_tokens": 194, "total": 815},
+    "item_2": {"input_tokens": 625, "output_tokens": 203, "total": 828},
+    "total_input_output": 1643,
+    "budget_tokens_used_after_settle": 1643
+  },
+  "conclusion": "Estimator is a conservative upper bound (not tokenizer): reserved 2816/2822 tokens per call; provider usage authoritative (621/625 input + 194/203 output); budget settled from reserved to actual = 1643 tokens, matching sum; calls_used=2 / 10. Provider usage_source='provider'."
+}

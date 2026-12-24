@@ -116,18 +116,21 @@ def _add_file_ops_subparsers(sub: argparse._SubParsersAction) -> None:
 
 def _add_legal_subparsers(sub: argparse._SubParsersAction) -> None:
     """法规数据域：同步运行与查看运行台账（P1-B）。"""
+    from pilotstd.legal.sources.registry import available_sources
+
     # i18n-allow: CLI 帮助文案沿用既有中文命令约定（基线见 31 条）
     p = sub.add_parser("legal", help="法规数据域")
     legal_sub = p.add_subparsers(dest="legal_command", required=True)
     # i18n-allow: CLI 帮助文案沿用既有中文命令约定
     sync = legal_sub.add_parser("sync", help="运行法规同步（full/incremental；或 --resume）")
-    sync.add_argument("--source", choices=["flk"], default="flk")
-    sync.add_argument("--mode", choices=["full", "incremental"], default="full")
+    sync.add_argument("--source", choices=available_sources(), default="flk")
+    sync.add_argument("--mode", choices=["full", "incremental", "batch"], default="full")
     sync.add_argument("--resume", type=int, metavar="RUN_ID")
     sync.add_argument("--retry-failed", action="store_true")
     sync.add_argument("--window-start", metavar="YYYY-MM-DD")
     sync.add_argument("--window-end", metavar="YYYY-MM-DD")
     sync.add_argument("--max-jobs", type=int)
+    sync.add_argument("--manifest", metavar="PATH")
     sync.add_argument("--format", choices=["text", "json"], default="text")
     sync.set_defaults(func=cmd_legal)
 
@@ -137,6 +140,16 @@ def _add_legal_subparsers(sub: argparse._SubParsersAction) -> None:
     runs.add_argument("--limit", type=int, default=20)
     runs.add_argument("--format", choices=["text", "json"], default="text")
     runs.set_defaults(func=cmd_legal)
+
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    sources = legal_sub.add_parser("sources", help="列出已登记的法规来源")
+    sources.add_argument("--format", choices=["text", "json"], default="text")
+    sources.set_defaults(func=cmd_legal)
+
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    enrich = legal_sub.add_parser("validity-enrich", help="用 SAMR 官方规章目录回写有效性证据")
+    enrich.add_argument("--format", choices=["text", "json"], default="text")
+    enrich.set_defaults(func=cmd_legal)
 
 
 def _is_legal_invocation(argv: list[str]) -> bool:
@@ -152,6 +165,19 @@ def _is_legal_invocation(argv: list[str]) -> bool:
     return False
 
 
+def _is_compliance_invocation(argv: list[str]) -> bool:
+    """判断 argv 的第一个非选项命令是否 compliance（参数错返回 1，避免与 incomplete 的 2 混淆）。"""
+    it = iter(argv)
+    for token in it:
+        if token in ("--storage-root", "-r"):
+            next(it, None)
+            continue
+        if token.startswith("-"):
+            continue
+        return token == "compliance"
+    return False
+
+
 def build_parser() -> argparse.ArgumentParser:
     """构建 CLI 参数解析器，注册所有子命令。"""
     parser = argparse.ArgumentParser(prog="pilotstd", description="PilotStd CLI")
@@ -162,6 +188,9 @@ def build_parser() -> argparse.ArgumentParser:
     _add_pipeline_subparsers(sub)
     _add_file_ops_subparsers(sub)
     _add_legal_subparsers(sub)
+    from pilotstd.cli.commands.compliance import register_compliance_subparsers
+
+    register_compliance_subparsers(sub)
 
     return parser
 
@@ -178,8 +207,8 @@ def main() -> int:
     try:
         args = parser.parse_args()
     except SystemExit as exc:
-        # argparse 参数错误默认 exit 2；legal 的 2 保留给 paused，故仅对 legal 显式改为返回 1。
-        if exc.code == 2 and _is_legal_invocation(sys.argv[1:]):
+        # argparse 参数错误默认 exit 2；legal 的 2 保留给 paused，compliance 的 2 保留给 incomplete。
+        if exc.code == 2 and (_is_legal_invocation(sys.argv[1:]) or _is_compliance_invocation(sys.argv[1:])):
             return 1
         raise
     if not args.command:

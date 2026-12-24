@@ -21,11 +21,17 @@ import json
 import time
 from collections.abc import Callable, Mapping
 from datetime import date, timedelta
-from typing import Any, cast
+from typing import Any
 
 from . import sync_repository as repo
 from .collector import DailyCapReached, FlkCollector, build_flk_collector
-from .flk_client import FlkError, FlkPage, FlkProtocolError, FlkTransientError
+from .flk_client import CircuitBreakError, FlkError, FlkPage, FlkProtocolError, FlkTransientError
+from .freshness import (
+    get_source_state,
+    refresh_source_conclusions,
+    transition_source_state,
+)
+from .reconcile import reconcile_existing_row
 from .repository import now_iso
 
 LEGAL_SYNC_LOCK = "legal_flk_sync"
@@ -59,6 +65,9 @@ def compute_incremental_window(
     source_site: str = FLK,
 ) -> tuple[str, str]:
     """返回 (window_start, window_end)；水位只认 completed 的 incremental。"""
+    # 无 completed full 基线时拒绝计算首次覆盖窗口，避免把 today-lookback 当兜底假完整。
+    if not repo.has_completed_full(db, source_site):
+        raise ValueError("incremental window requires a completed full baseline")
     end = _as_date(today or date.today().isoformat())
     last_end = repo.latest_completed_window_end(db, source_site)
     if last_end:
@@ -91,6 +100,9 @@ class LegalSyncService:
         now_provider: Callable[[], str] = now_iso,
         lookback_days: int = 30,
         overlap_days: int = 30,
+        reconcile_period_days: int = 7,
+        detail_rotation_days: int = 30,
+        circuit_break_threshold: int = 5,
         source_site: str = FLK,
         max_jobs: int | None = None,
         collector_factory: Callable[[], FlkCollector] | None = None,
@@ -107,6 +119,9 @@ class LegalSyncService:
         self._now = now_provider
         self._lookback_days = lookback_days
         self._overlap_days = overlap_days
+        self._reconcile_period_days = int(reconcile_period_days)
+        self._detail_rotation_days = int(detail_rotation_days)
+        self._circuit_break_threshold = int(circuit_break_threshold)
         self._source = source_site
         self._default_max_jobs = max_jobs
         self._collector: FlkCollector | None = None
@@ -128,6 +143,7 @@ class LegalSyncService:
                     sleep=self._sleep,
                     max_retries=self._max_retries,
                     backoff_base=self._backoff_base,
+                    circuit_break_threshold=self._circuit_break_threshold,
                 )
         return self._collector
 
@@ -143,6 +159,7 @@ class LegalSyncService:
         window_start: str | None = None,
         window_end: str | None = None,
         max_jobs: int | None = None,
+        notes: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """新建 run 并执行到 completed/paused/failed 之一。"""
         if mode not in _MODES:
@@ -151,6 +168,15 @@ class LegalSyncService:
         # 未完成 run 只允许续跑，禁止新建并发 run 以免重复入队与消耗配额。
         if unfinished is not None:
             raise SyncBusyError(f"unfinished run {unfinished['id']} status={unfinished['status']}; use --resume")
+        # 增量必须已有 completed full 基线；失败/暂停/reconcile 不算基线，绝不退回 lookback 首次覆盖。
+        if mode == "incremental" and not repo.has_completed_full(self._db, self._source):
+            raise ValueError("incremental requires a completed full baseline; run --mode full first")
+        # 全量后追平尚未完成时禁止直接进日常增量，避免把填充期缺口当稳定基线。
+        if mode == "incremental" and get_source_state(self._db, self._source).catchup_state in (
+            "fill_pending",
+            "sxx_pending",
+        ):
+            raise ValueError("full catch-up is pending; run post-full catch-up before incremental")
         if mode == "incremental":
             if window_start is None and window_end is None:
                 window_start, window_end = compute_incremental_window(
@@ -179,6 +205,8 @@ class LegalSyncService:
             window_end=window_end,
             now=self._now(),
         )
+        if notes:
+            repo.update_run(self._db, run_id, notes_json=notes, now=self._now())
         effective_jobs = self._default_max_jobs if max_jobs is None else max_jobs
         return self._execute(run_id, effective_jobs)
 
@@ -198,6 +226,9 @@ class LegalSyncService:
             raise ValueError("run already completed")
         if status == "failed":
             raise ValueError("failed run cannot be resumed; start a new run")
+        # circuit_break 是人工熔断：禁止自动/CLI 直接 resume，必须人工确认后再新建/处理。
+        if run.get("pause_reason") == "circuit_break":
+            raise ValueError("run paused by circuit_break; manual confirmation is required")
         # 有失败任务时必须显式 --retry-failed 才续跑，避免悄悄重试失败项。
         if status == "completed_with_failures" and not retry_failed:
             raise ValueError("run has failed jobs; pass --retry-failed to retry")
@@ -214,44 +245,34 @@ class LegalSyncService:
         if latest is None:
             raise ValueError(f"run not found: {run_id}")
         next_status = "ingesting" if int(latest["list_complete"]) else "listing"
-        repo.update_run(self._db, run_id, status=next_status, now=self._now())
+        repo.update_run(self._db, run_id, status=next_status, pause_reason="", now=self._now())
+        transition_source_state(self._db, self._source, task_state="scheduled", now=self._now())
+        refresh_source_conclusions(self._db, self._source, now=self._now())
         return self._execute(run_id, max_jobs)
 
     def run_scheduled_incremental(self) -> dict[str, Any]:
         """调度入口：有 paused 未完成 run 优先续跑，否则新建增量；不新建 full。"""
-        unfinished = repo.find_unfinished_run(self._db, self._source)
-        # 已有未完成 run 时调度只续跑或报忙，禁止新建并发 run 以免重复抓取。
-        if unfinished is not None:
-            if unfinished["status"] == "paused":
-                return self.resume_run(unfinished["id"])
-            summary = repo.run_summary(self._db, unfinished["id"])
-            summary["busy"] = True
-            return summary
-        start, end = compute_incremental_window(
-            self._db,
-            today=self._today(),
-            lookback_days=self._lookback_days,
-            overlap_days=self._overlap_days,
-            source_site=self._source,
-        )
-        return self.run_new("incremental", window_start=start, window_end=end)
+        from .sync_runtime import run_scheduled_incremental
+
+        return run_scheduled_incremental(self)
+
+    def run_post_full_catchup(self, *, max_jobs: int | None = None) -> dict[str, Any]:
+        """full completed 后的一次性追平入口；先填充追平再首次 sxx 对比。"""
+        from .catchup import run_post_full_catchup
+
+        return run_post_full_catchup(self, max_jobs=max_jobs)
 
     def run_scheduled_reconcile(self) -> dict[str, Any]:
         """调度入口：无未完成 run 时新建 reconcile 对账；有则返回 busy 不新建。"""
-        unfinished = repo.find_unfinished_run(self._db, self._source)
-        # 同来源有未完成 run 时只返回忙，不新建对账以免与全量/增量并发。
-        if unfinished is not None:
-            summary = repo.run_summary(self._db, unfinished["id"])
-            summary["busy"] = True
-            return summary
-        return self.run_new("reconcile")
+        from .sync_runtime import run_scheduled_reconcile
 
-    def _stop_run(self, run_id: int, status: str, reason: str) -> dict[str, Any]:
+        return run_scheduled_reconcile(self)
+
+    def _stop_run(self, run_id: int, status: str, reason: str, pause_reason: str = "") -> dict[str, Any]:
         """把 run 置为 paused（保留可续）或 failed（终止），写原因并返回汇总。"""
-        now = self._now()
-        finished = "" if status == "paused" else now
-        repo.update_run(self._db, run_id, status=status, last_error=str(reason)[:2000], finished_at=finished, now=now)
-        return repo.run_summary(self._db, run_id)
+        from .sync_runtime import stop_run
+
+        return stop_run(self, run_id, status, reason, pause_reason)
 
     def _execute(self, run_id: int, max_jobs: int | None) -> dict[str, Any]:
         """执行 run：先完成列表枚举，再按顺序消费 pending 任务直至终态或暂停。"""
@@ -269,7 +290,7 @@ class LegalSyncService:
             counts = repo.job_counts(self._db, run_id)
             # 达到调用方 --max-jobs 上限且仍有 pending 时只暂停，确保后续可续而非丢任务。
             if max_jobs is not None and processed >= max_jobs and counts.get("pending", 0):
-                return self._stop_run(run_id, "paused", f"max_jobs {max_jobs} reached")
+                return self._stop_run(run_id, "paused", f"max_jobs {max_jobs} reached", "max_jobs")
             job = repo.next_pending_job(self._db, run_id)
             if job is None:
                 break
@@ -279,12 +300,17 @@ class LegalSyncService:
                 return repo.run_summary(self._db, run_id)
         counts = repo.job_counts(self._db, run_id)
         if counts.get("pending", 0):
-            return self._stop_run(run_id, "paused", "pending jobs remain")
+            return self._stop_run(run_id, "paused", "pending jobs remain", "pending")
         status = (
             "completed" if counts.get("failed", 0) == 0 and counts.get("running", 0) == 0 else "completed_with_failures"
         )
-        repo.update_run(self._db, run_id, status=status, finished_at=self._now(), last_error="", now=self._now())
-        return repo.run_summary(self._db, run_id)
+        repo.update_run(
+            self._db, run_id, status=status, finished_at=self._now(), last_error="", pause_reason="", now=self._now()
+        )
+        # 终态收口统一交给 sync_runtime：刷新双见证、full→追平、reconcile 成功/漂移率。
+        from .sync_runtime import finalize_run
+
+        return finalize_run(self, run_id, status)
 
     def _list_phase(self, run_id: int) -> dict[str, Any] | None:
         """枚举列表直到完成；返回 summary 表示因错误/配额提前停止，None 表示列表完成。"""
@@ -301,10 +327,13 @@ class LegalSyncService:
                 finished = self._apply_list_page(run, page)
             # 日配额耗尽只暂停 run 并保留 next_page 游标，不能把截断列表当完成。
             except DailyCapReached as exc:
-                return self._stop_run(run_id, "paused", f"daily cap: {exc}")
+                return self._stop_run(run_id, "paused", f"daily cap: {exc}", "daily_cap")
+            # 连续限流/封禁触发熔断：暂停来源并转人工，不自动 resume。
+            except CircuitBreakError as exc:
+                return self._stop_run(run_id, "paused", f"circuit break: {exc}", "circuit_break")
             # 列表网络瞬态错误暂停并保留游标，避免整轮从头重翻。
             except FlkTransientError as exc:
-                return self._stop_run(run_id, "paused", f"list transient: {exc}")
+                return self._stop_run(run_id, "paused", f"list transient: {exc}", "transient")
             # 协议错或列表不完整直接失败，绝不能把残缺结果当抓满。
             except (FlkProtocolError, ListIncompleteError, ValueError) as exc:
                 return self._stop_run(run_id, "failed", f"{type(exc).__name__}: {exc}")
@@ -321,6 +350,12 @@ class LegalSyncService:
         if page_num == 1:
             total = int(page.total)
             repo.update_run(self._db, run_id, total_at_start=total, now=now)
+            if run["mode"] == "reconcile":
+                previous_total = repo.latest_completed_total(self._db, self._source)
+                if previous_total is not None:
+                    # reconcile 兼 total 对账：记录差值与基线；变化只留痕不追跑。
+                    repo.set_note(self._db, run_id, "previous_total", previous_total, now=now)
+                    repo.set_note(self._db, run_id, "total_delta", total - previous_total, now=now)
         elif int(page.total) != total:
             repo.set_note(self._db, run_id, "last_seen_total", int(page.total), now=now)
         expected_pages = (total + page_size - 1) // page_size if total > 0 else 0
@@ -331,6 +366,13 @@ class LegalSyncService:
             )
         docs: list[tuple[str, str]] = []
         invalid = 0
+        drift = 0
+        null_rows = 0
+        checked = 0
+        notes = json.loads(run["notes_json"] or "{}")
+        skip_compare = (
+            notes.get("catchup_phase") == "fill" or get_source_state(self._db, self._source).drift_mode == "degraded"
+        )
         for row in rows:
             bbbs = str(row.get("bbbs") or "").strip()
             if not bbbs:
@@ -341,6 +383,18 @@ class LegalSyncService:
                     "SELECT 1 AS x FROM legal_document WHERE source_site=? AND source_doc_id=?",
                     (self._source, bbbs),
                 )
+                # fill 追平只补缺；degraded 时停用 sxx 比对；pending_healthy 双跑恢复比对。
+                if exists is not None and not skip_compare:
+                    outcome = reconcile_existing_row(
+                        self._db, source_site=self._source, row=row, now=now, today=self._today()
+                    )
+                    checked += 1
+                    # 已存在文档只做状态比对；只有本地缺失的 bbbs 才进入补抓任务。
+                    if outcome == "drift":
+                        drift += 1
+                    elif outcome == "null":
+                        null_rows += 1
+                    continue
                 if exists is not None:
                     continue
             docs.append((bbbs, json.dumps(row, ensure_ascii=False, separators=(",", ":"))))
@@ -349,6 +403,12 @@ class LegalSyncService:
             repo.increment_note(self._db, run_id, "invalid_rows", invalid, now=now)
         if ignored:
             repo.increment_note(self._db, run_id, "duplicate_rows", ignored, now=now)
+        if drift:
+            repo.increment_note(self._db, run_id, "drift_detected", drift, now=now)
+        if null_rows:
+            repo.increment_note(self._db, run_id, "null_sxx_queued", null_rows, now=now)
+        if checked:
+            repo.increment_note(self._db, run_id, "drift_checked", checked, now=now)
         next_page = page_num + 1
         complete = 1 if page_num >= expected_pages else 0
         repo.update_run(self._db, run_id, next_page=next_page, list_complete=complete, now=now)
@@ -371,7 +431,12 @@ class LegalSyncService:
         # 日配额到限只把当前 job 退回 pending 并暂停，保留已写快照可继续。
         except DailyCapReached as exc:
             repo.requeue_job_pending(self._db, job_id, now=self._now())
-            self._stop_run(run_id, "paused", f"daily cap: {exc}")
+            self._stop_run(run_id, "paused", f"daily cap: {exc}", "daily_cap")
+            return "paused"
+        # 熔断不按普通失败处理：当前 job 回 pending、run 暂停并保留人工确认门。
+        except CircuitBreakError as exc:
+            repo.requeue_job_pending(self._db, job_id, now=self._now())
+            self._stop_run(run_id, "paused", f"circuit break: {exc}", "circuit_break")
             return "paused"
         # 单任务协议或解析异常记为 failed 并保留原因，不能拖垮已完成的 job。
         except (FlkError, ValueError, OSError) as exc:
@@ -384,85 +449,5 @@ class LegalSyncService:
         return "failed"
 
 
-def _service_from_config(
-    db: Any,
-    cfg: Any,
-    *,
-    http: Any | None = None,
-    qps: float | None = None,
-    daily_cap: int | None = None,
-    sleep: Callable[[float], None] | None = None,
-    max_retries: int | None = None,
-    max_jobs: int | None = None,
-    today_provider: Callable[[], str] | None = None,
-    now_provider: Callable[[], str] | None = None,
-) -> LegalSyncService:
-    """从配置构造同步服务；参数显式给出时优先（测试/调度注入）。"""
-    kwargs: dict[str, Any] = {
-        "qps": float(cfg.get("legal.flk.qps", 1.0)) if qps is None else qps,
-        "daily_cap": int(cfg.get("legal.flk.daily_cap", 5000)) if daily_cap is None else daily_cap,
-        "page_size": int(cfg.get("legal.flk.page_size", 50)),
-        "lookback_days": int(cfg.get("legal.incremental.lookback_days", 30)),
-        "overlap_days": int(cfg.get("legal.incremental.overlap_days", 30)),
-        "max_jobs": max_jobs,
-    }
-    if http is not None:
-        kwargs["http"] = http
-    if sleep is not None:
-        kwargs["sleep"] = sleep
-    if max_retries is not None:
-        kwargs["max_retries"] = max_retries
-    if today_provider is not None:
-        kwargs["today_provider"] = today_provider
-    if now_provider is not None:
-        kwargs["now_provider"] = now_provider
-    return LegalSyncService(db, **kwargs)
-
-
-def _run_scheduled_job(
-    config_key: str, runner: str, *, db: Any = None, config: Any = None, **kwargs: Any
-) -> dict[str, Any] | None:
-    """调度包装：检查 enabled、进程单飞锁、打开临时/默认 db；runner 为服务方法名。"""
-    cfg = config
-    if cfg is None:
-        from pilotstd.core.config import ConfigManager
-
-        cfg = ConfigManager()
-    # 总开关与对应模式开关都启用才运行，默认关闭以免部署后自动发起网络请求。
-    if not bool(cfg.get("legal.collector.enabled", True)) or not bool(cfg.get(config_key, False)):
-        return None
-    from pilotstd.core.task_single_flight import acquire, release
-
-    # 同进程内已有同步任务运行时明确跳过，避免网络请求与数据库写入重叠。
-    if not acquire(LEGAL_SYNC_LOCK):
-        return {"status": "skipped_locked"}
-    close_db = False
-    try:
-        if db is None:
-            from pilotstd.core.config import get_db_path
-            from pilotstd.core.db import Database
-
-            db = Database(get_db_path())
-            close_db = True
-        service = _service_from_config(db, cfg, **kwargs)
-        return cast("dict[str, Any] | None", getattr(service, runner)())
-    finally:
-        if close_db:
-            db.close()
-        release(LEGAL_SYNC_LOCK)
-
-
-def run_scheduled_incremental_job(db: Any = None, config: Any = None, **kwargs: Any) -> dict[str, Any] | None:
-    """APScheduler 入口：legal.incremental.enabled 时执行增量（paused run 优先续跑）。"""
-    return _run_scheduled_job(
-        "legal.incremental.enabled",
-        "run_scheduled_incremental",
-        db=db,
-        config=config,
-        **kwargs,
-    )
-
-
-def run_scheduled_reconcile_job(db: Any = None, config: Any = None, **kwargs: Any) -> dict[str, Any] | None:
-    """APScheduler 入口：legal.reconcile.enabled 时执行只补缺失 bbbs 的对账。"""
-    return _run_scheduled_job("legal.reconcile.enabled", "run_scheduled_reconcile", db=db, config=config, **kwargs)
+# 调度入口从独立模块导出：保持 P1 的 `from pilotstd.legal.sync import run_scheduled_*` 兼容。
+from .sync_jobs import run_scheduled_incremental_job, run_scheduled_reconcile_job  # noqa: E402, F401

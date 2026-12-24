@@ -1,12 +1,29 @@
 # CHANGELOG
+## v0.283.0 (2026-12-24)
+
+### Added
+- 法规合规 P1 运行期（schema 96→98）：双见证新鲜度、漂移检测/复检队列、追平与预算熔断、来源告警；`legal sync/runs` 与默认关闭的调度。
+- 法规合规 P2-A：部委来源（SAMR 四栏目）+ 标准依据提供器；标准/法规统一闸门与 `legal_source_state` generation 失效协议。
+- 法规合规 P3（schema 99）：LLM 内部接口层（契约/Provider/硬校验/双预算/缓存/日志/设置密钥），默认关闭、Mock 零出站；`llm.*` 设置与 LLM tab。
+- 法规合规 P4（schema 100）：合规审查 MVP 后端（上传/解析、依据检索+四闸、内容寻址快照、P3 集成、pending findings/人工复核/报告完整性、事件/年度标灰边界）。
+- 法规合规 P5：Web `/compliance` 完整 admin 入口 + CLI `compliance` 无头入口 + 3 个只读 admin GET；三语/免责声明/错误态/年度/健康；真实浏览器 e2e 与 CLI 证据。
+- 合规制度扫描 PDF OCR（T2）：复用公告域 `create_ocr_provider`/`_ocr_pdf`；无文本层 PDF 才触发，结构闸 + 超时/异常短码；2 页 300dpi 合成扫描制度质量门通过（结构 6/6、逐字 6/6、干扰 0、中位 11.74s）；无新设置键/迁移/调度。
+- 真实 LLM 冒烟（T3）：DeepSeek `deepseek-chat` 合成样例实跑通过（2/2 finding 过硬校验、0 invalid_output、2 次 ok 调用、预算/日志/结算一致）；人工质量评仅合成冒烟且为 AI-assisted，无金集仍 unverified。
+
+### Fixed
+- 合规审查 prompt v2：`review_basis_v2` 将真实 `policy_clause_id` 作为必填变量并要求 finding 逐字使用；修复真实模型因 v1 缺 ID 导致 2/2 `invalid_output/policy_clause_not_found`（**不放宽硬校验**）。
+- 整合 PR CI 收口：P4/P5 路由 `response_model`；P2-A SAMR 路径 SHA1 `usedforsecurity=False`；G-063 缓存清理白名单；Pillow `CVE-2026-137940` 显式例外登记；GUI teardown 事件过滤器最小加固；T2/T3 注释与 docs drift 修正。
+- Win 本地 OCR 修复已随 **v0.282.0** 发布（见下）；本版本整合包含该修复。
+
+### Verification
+- P4/P5 后端 39 passed；T2 相关合规/OCR 69 passed；T3 脚本/CLI 11 passed；Web 178 files/1530 tests；真实浏览器 e2e 1 passed；local/CI gates exit 0；DeepSeek 真实冒烟 2 条 finding 过硬校验（合成样例）。
+- 未验证边界：无用户金集（质量 unverified、不宣称召回/误报）；真实制度 OCR 仅 2 页合成样本、真实手机拍/倾斜/长文/云端未验；真实 LLM 仅合成样例、长文/重试/限流/缓存命中未验；真实标准 adoption/在线未验；义务反查灰显；Win 合规 UI 范围内不做；未部署生产/未写生产/未开调度。
 
 ## v0.282.0 (2026-12-23)
 
 ### Fixed
-- Win 本地 OCR 运行库漏打包（v0.281.0 已发布缺陷）：`desktop/requirements-win.txt` 补 `rapidocr-onnxruntime==1.2.3`、`pypdfium2==5.14.0`（与 Docker 同源）；`desktop/PilotStd.spec` collect RapidOCR/ONNX Runtime/PDFium 到 datas/binaries/hiddenimports，缺依赖构建期失败；真实重打包 exe（+61.2 MiB）对无文本层扫描公告 PDF OCR 出文本并入库。
+- Win 本地 OCR 运行库漏打包（v0.281.0 已发布缺陷）：`desktop/requirements-win.txt` 补 `rapidocr-onnxruntime==1.2.3`、`pypdfium2==5.14.0`（与 Docker 同源）；`desktop/PilotStd.spec` collect RapidOCR/ONNX Runtime/PDFium 到 datas/binaries/hiddenimports，缺依赖构建期失败；真实重打包 exe（+61.2 MiB）对无文本层扫描公告 PDF OCR 出文本并入库（Release asset `PilotStd-v0.282.0-win64.zip`）。
 
-### Note
-- 与 P5 整合 PR #271 同为 0.282.0；两 PR 不得在未 rebase/合并 CHANGELOG 的情况下直接先后合并（任一方先合后，另一方需按最新 main 重验并合并版本条目）。
 ## v0.281.0 (2026-12-21)
 
 ### Added
@@ -358,7 +375,8 @@
 - Admin 单次入口：POST /api/monitor/reconcile/{daily,external,missing}/run，默认 dry-run，显式 apply 才写。
 
 ### Fixed
-- v85 稀疏/跳跃升级库不 ALTER 不存在的 ile_index；登记状态改用 Status.ACTIVE.value。
+- v85 稀疏/跳跃升级库不 ALTER 不存在的 
+ile_index；登记状态改用 Status.ACTIVE.value。
 
 ## v0.274.0 (2026-12-09)
 
@@ -539,7 +557,9 @@
 ### Added
 - **feat(gate) 门禁只读源码硬规则 G-062（0.270.0）**：新增 scripts/check_gate_ast_only.py
   （纯标准库 AST），扫描 scripts/check_*.py（含 scripts/ops/check_*.py）的
-  import pilotstd…/rom pilotstd…/import docker…/rom docker…（模块级/函数级/try 内）
+  import pilotstd…/
+rom pilotstd…/import docker…/
+rom docker…（模块级/函数级/try 内）
   与 importlib.import_module/__import__/
 unpy.run_*/exec/eval 间接加载（保守判定：
   仅「实参全是字符串字面量且不含 pilotstd/docker」放行）。违规 exit 1、扫描根缺失或门禁脚本

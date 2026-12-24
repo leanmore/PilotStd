@@ -16,6 +16,7 @@ const EXPECTED_ORDER = [
   'tasks',
   'ui',
   'ocr',
+  'llm',
   'sites',
   'users',
   'token',
@@ -37,8 +38,8 @@ function tabLabel(messages: unknown, key: string): unknown {
 }
 
 describe('SETTINGS_TAB_KEYS 设置页 Tab 键表', () => {
-  it('共 12 个 Tab，且顺序固定（顺序决定 tab-bar 的渲染次序）', () => {
-    expect(SETTINGS_TAB_KEYS.length).toBe(12)
+  it('共 13 个 Tab，且顺序固定（顺序决定 tab-bar 的渲染次序）', () => {
+    expect(SETTINGS_TAB_KEYS.length).toBe(13)
     expect([...SETTINGS_TAB_KEYS]).toEqual([...EXPECTED_ORDER])
   })
 

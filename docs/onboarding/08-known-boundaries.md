@@ -1930,7 +1930,7 @@ location /pilotstd/ {
 - flk 详情接口的 `content.children` 只有章/条标题目录，不含条文正文；新近条例实测 `content=null` 但官方 DOCX 仍可下载。正文只以官方 DOCX/PDF 解析为准，不能用目录节点或 `content=null` 判失败；未经多类样本验证前不宣称解析全覆盖。
 - 法规源不注册为标准查询适配器：不加入 `ALL_ADAPTERS`/能力书/标准路由；标准查询链的站点数、排序、匹配与下载出口均未变。法规采集只写新增 `legal_*` 表。
 - 迁移版本不得写死：本次分支临时为 v95，整合前须按最新 main 的 `CURRENT_SCHEMA_VERSION`/`MIGRATIONS` 重新分配；旧迁移不可改。`legal_sync_run`/`legal_ingest_job` 及断点/增量调度留 P1-B，本批未建。
-- 法规页/条款解析、1 QPS 持续吞吐与退避、其他类别文书及制度扫描件 OCR 复用均为未验证项，不写成已验证。
+- 法规页/条款解析、1 QPS 持续吞吐与退避、其他类别文书及制度扫描件 OCR 复用均为未验证项（**2026-12-23 T2 另案已接通制度扫描件 OCR**；见下节），不写成已验证。
 
 ## 法规合规扩展 P1-B 边界（2026-12-21）
 
@@ -1944,3 +1944,52 @@ location /pilotstd/ {
 - **已发布 v0.281.0 缺陷**：Win exe 缺 `rapidocr-onnxruntime`/`pypdfium2`，设置页可装模型但 `_create_local` 返回 None（仅 warning），本地 OCR 永远不可用（仅云端）；已用 Release 资产 SHA256 核对 + 真实 exe 设置/日志/公告域扫描 PDF 证实，修复分支 `fix/win-local-ocr`（基于 main）。
 - **修复**：Win requirements 补 `rapidocr-onnxruntime==1.2.3`、`pypdfium2==5.14.0`（Docker 同版本）；spec 对 RapidOCR/ONNX Runtime/PDFium `collect_all`（datas/binaries/hiddenimports），缺依赖构建期失败；真实新 exe 重测公告域扫描 PDF 输出 OCR 文本；体积增量与证据见 `docs/audits/evidence/2026-12-23-win-local-ocr/`。仅修 Win 打包；Docker/Web 未变；仍不启用制度 OCR（T2 另案质量门决定）。
 - Win 设置页“模型已安装”不等于运行库可用；排障看 `logs/app.log` 的 `local OCR dependencies not installed`。真实公告来源/扫码质量/长文档/多页耗时边界以 T1 证据为准，不声称全量 OCR 质量。
+## 法规合规 v6.4 P1 修正边界（2026-12-22，部分完成）
+
+- 已实现的是抓取层事实/新鲜度合同与使用层闸门纯函数；**未实现**全量后追平批次编排、队列 worker、自动抽样/告警、总预算/熔断自动转人工、多源同降排降级；不得写“P1 验收全过”。
+- `usable_until` 是唯一新鲜度出口；`legal_witness_conclusion` 每文档每见证一行保证单行原子读；`state_generation` 任何 drift_mode/task_state/周期变化在同 UPDATE bump，旧代结论 stale；X3 首建 gen0 首批 gen0。
+- 未新增/未执行 P2：部委来源 0 个、标准依据提供器未接；全量/1 QPS 长跑/其他类别 DOCX/lsyg xgwj/LLM 未验证照旧挂账。
+- 本批未 push/未合 main/未发版；生产仍是既有版本。任务包要求 P1 验收全过才进 P2，故 P2 未启动。
+## 法规合规 v6.4 P1 修正补齐边界（2026-12-22 最终）
+
+- 已补齐 P1：双见证/generation/闸门服务、reconcile 漂移、统一 detail worker、周抽样生命周期、full 后 fill→sxx 两阶段追平、原子日预算、连续限流熔断与告警、多源轮转分配纯函数、property/feed 全枚举测试；证据见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`。
+- 仍不得写已验证：全量 3.2 万未跑、1 QPS 长跑未验、其他类别/决定类 DOCX、lsyg/xgwj 全语义随旧账；P2 部委来源 0 个、Task 0 未取证、标准依据提供器未接；多源同降只有分配纯函数与单来源实测，多源真实降级顺延未验；worker/抽样/告警未接生产调度、真实长周期抽样与事件驱动重审未验；LLM/P4 未做。
+- 本批只提交 feat 分支（不合并 main、不部署、不写生产、不开调度）；P1 已发布版本仍 v0.281.0（main 4d55d4ef）。
+## 法规合规 P2-A SAMR + 标准依据提供器边界（2026-12-23）
+
+- 已实现并单测：SAMR 四官方栏目列表/详情/正文（Task 0 真实取证）；`SourceHttp` 1 QPS/共享日预算/每响应 snapshot；`SourceSyncService` full/incremental/reconcile/batch、pause/resume/max_jobs、source_state/witness/generation；官方规章有效性目录唯一匹配（L2）与冲突/无匹配保持待确认；CLI `legal sources`/`--source` 动态/`--mode batch --manifest`/`legal validity-enrich`；Docker 调度入口（默认关）；标准依据单见证 provider（`standard_basis.py`）与 generation bump/disabled。
+- 未验证/挂账：SAMR 全量 616 未跑、1 QPS 长跑未验、真实有效目录全量/匹配率未验；部委来源无 sxx，未启用 drift 三态采样（只写 list/detail 见证与 source_state）；`local_path` 批次未实现；规范性文件无状态目录保持待确认；标准公告旧链路未自动调用 `bump_standard_basis_generation`（需在刷新入口显式接线）；标准线仍无强制国标/P4/LLM。
+- 默认关闭：`legal.ministry.enabled=false`、`legal.ministry.incremental.enabled=false`、`legal.ministry.reconcile.enabled=false`；未开启生产调度；P1 flk 配置/行为不变。
+- 本批只在 `feat/legal-compliance-p1` 开发，不合并 main、不部署、不写生产；P1 已发布版本仍 v0.281.0（main 4d55d4ef，schema 96）。
+## 法规合规 P2-A 收口补口边界（2026-12-23）
+
+- 本轮已补：A5 local_path（HTML/DOCX 单测+CLI manifest 测；PDF 解析实现但未做真实 PDF 样本）；标准公告刷新同事务 bump（成功/回滚测试）；SAMR 有效性目录定期重跑与 generation 失效链（单测覆盖 changed bump/幂等/门放行，默认调度关闭）；P2-B 强制/被引用范围口径与 provider 门（单测）。
+- 仍挂账：本地 PDF 官方样件实测、真实公告刷新运行期长跑、目录全量真实定期任务、引用/采用证据自动抽取（P2-B 目前由调用方提供并留档）、P4 事件驱动重审；SAMR 全量 616 与 1 QPS 长跑、部委无 sxx 漂移采样；未开生产调度、未合并 main、未部署。
+## 法规合规 P3 LLM 接口层边界（2026-12-23）
+
+- 已实现：`pilotstd/llm/` 契约/Provider/JSON 硬校验/双预算/缓存/日志/设置页/密钥；v99 三表；默认关闭时出站 0；MockProvider 零网络；OpenAI 兼容 base_url 仅配置切换；测试只到 MockTransport，**未真实调用任何云端 LLM**；P3 不建 P4 表、不做 `compliance_review_item.state=invalid_output` 映射实现/报告状态机（仅提供 outcome 状态+错误码）。
+- 边界：token 估算为保守字符上界、非精确 tokenizer；单次外部 Provider 不守 max_tokens 时可超预占（后续调用受预算门约束）；单进程/SQLite 事务保证预占不超卖，多进程需另案；缓存无 TTL（键含版本/哈希/模型配置，配置变即失效）；`obligation_missing`/`procedure_gap` 保留枚举但 P4 未验证前标灰不启用；`llm_cache.payload_json` 是本地模型输出缓存（可能含制度引文），不是日志，`llm_call_log` 严格不含 payload/原文/变量/密钥。
+- 未验证/挂账：真实云端/本地 Ollama 兼容服务 smoke 未做；真实 LLM 输出质量/标注金集（P4）；生产设置页真实浏览器手工验收/长期双预算；P4 接入与报告完整性；不合并 main、不部署、不写生产、不开调度。
+## 法规合规 P4 合规审查 MVP 边界（2026-12-23）
+
+- 已实现：P4 后端闭环（上传/解析→依据检索+四闸→冻结快照→P3 LlmService→findings pending→人工复核→报告完整性→事件/年度）；9 表 v100；TestClient 真实路由 e2e；P4 测试只用 MockProvider/MockTransport/临时库/seed 法规/标准/在线 provider 夹具，**未真实调用云端/Ollama，未联网验证真实标准 adoption，未调用真实 OCR**。
+- 标准依据：仅当有官方全文+URL+scope/adoption 证据且过 `check_standard_basis` 才冻结；默认无标准 provider/在线 provider 注入（不自动联网）；真实 adoption 来源未验证（Task 0 已记录）。
+- 在线现查：仅显式注入 `OnlineBasisProvider` 且本地无可用依据时触发；成功只写 P4 snapshot(live)，不回写抓取层；不占抓取层 daily_cap；真实在线适配器未启用/未验证。
+- 义务反查标灰：`legal_obligation`/`compliance_obligation_check` 空表、MVP 不抽取/不检查；`obligation_missing`/`procedure_gap` 即使 P3 枚举允许，P4 二次核对也拒绝落库/不计覆盖；报告标 `grey_not_verified`。
+- 未验证/挂账：真实用户制度金集（当前 missing，质量 unverified，不宣称 80%/20%）、OCR 复用（**2026-12-23 T2 已按质量门另案接通**，真实多样扫描仍挂账；见下节）、真实标准 adoption 来源、真实云端质量、多进程/超大批量/长跑、真实浏览器/P5 UI、部署/生产迁移演练；P4 完成不等于 P5/合规审查上线。
+- 仍不合并 main、不部署、不写生产、不注册调度；P4 API 不接 P5 UI/Win。
+## 法规合规 P5 入口与收尾边界（2026-12-23）
+
+- Web `/compliance` 为完整 admin 入口；CLI `compliance ...` 为无头真实入口；**Win 本批不做合规 UI**（避免第二套入口/PyQt6 打包负担；Web+CLI 覆盖真实路径；后续离线桌面需求单独立项）。
+- 仅 3 个 admin 只读 GET 适配；无新迁移/设置键/调度/写端点语义；P4 写/校验/预算/快照/报告结构不变；仅修 P4 默认 API/CLI 构造兼容 ConfigManager 的缺陷（非语义变更，P4 回归全绿）。
+- 真实浏览器 e2e 用临时 PathSet/DB/seed 法规/MockProvider；真实 app 启动会运行既有应用调度/监控线程（临时 DB；不含任何 compliance 调度；不写生产/不联网采集）；MockProvider 由 e2e 夹具注入（生产仍默认 disabled）；真实云端/OCR/adoption/金集/长跑未验证。
+- 报告固定：completed=流程完整≠合规；reviewed_ok≠通过；无金集质量未验证；义务灰显不计覆盖；invalid_output/incomplete/basis_outdated/partial 可见且不可误读。
+- 未合并 main、未部署、未写生产、未 Release、不接 P5 以外的 Win UI；Release 只以 Release 页可见为准。
+
+## 法规合规 T2 · 制度扫描件 OCR 接通（2026-12-23，feat/legal-p5-entry）
+
+- **已接通（质量门通过）**：无文本层 PDF 在显式 OCR 配置下复用公告域 `create_ocr_provider`/回退（Web API/CLI 传本机 `ocr.*`；库默认不注入保持 P4 `unverifiable`）；制度默认 300dpi/最长边 4000，清理页眉页脚/重复短行，在 `附表/附件/附录` 边界截断；仅当至少一个第X条/点分编号结构才 `parsed`；否则 `unverifiable` + `ocr_unavailable/ocr_failed/ocr_timeout/ocr_empty/ocr_quality_insufficient`，0 条款、不可开审。证据 `docs/audits/evidence/2026-12-23-legal-p5-ocr/`（合成 2 页扫描：结构 6/6、逐字引文 6/6、干扰 0、中位 11.74s，门槛 ≤30s）。
+- **引文硬校验未放松**：沿用 `normalize_quote_text` 仅折叠空白；不删标点、不做字符级/模糊替换；OCR 猜测/模糊纠错不回写。
+- **Win 条件**：T1 修复发布前打包 exe 缺本地 OCR 依赖 → 仅云端 OCR（配置了凭据）可用，否则 `ocr_unavailable`；T1 修复并发布后本地恢复。本批不宣称 Win 已可用。Web/Docker 本地 OCR 可用。
+- **未验证**：真实手机拍/倾斜/低分辨率/重压缩、公章遮挡正文且无附表标记、跨页表格、手写/多栏/竖排、>2 页长文、云端 OCR 付费额度/真实调用、真实用户金集；无金集仍质量 unverified；P4 Task0 历史“OCR 未验证”由本 T2 另案覆盖，仅限上述质量门范围。
+- **不改**：P1–P4 已验证语义（仅按 T2 授权启用扫描件 OCR 路径）；无新迁移/设置键/调度/API 路由；LLM/Mock/预算/报告/义务灰显/年度边界不变；未合并 main、未 Release、不写生产。

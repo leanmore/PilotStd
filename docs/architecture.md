@@ -549,3 +549,64 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - 迁移 `pilotstd/core/db/_migrate_legal_sync.py`（幂等）；版本号在整合时按最新 `CURRENT_SCHEMA_VERSION` 分配，本分支基于 P1-A 的 95 暂用 96，合入前 rebase 重分。
 - 同步语义：全量/增量按 total_at_start 快照枚举列表、入队前页内去重；`DailyCapReached`/列表瞬态→paused 可续；`--retry-failed` 只把 failed→pending、attempts 不清零、last_error 清空并记 notes；增量水位只认 `completed` 的 incremental 的 window_end；`reconcile` 只补缺失 bbbs。CLI `legal sync` / `legal runs`；Docker 调度 `legal_flk_incremental` / `legal_flk_reconcile` 默认均关闭。
 - 回滚：停调度后从迁移前 `backups/pre_migration_v*_to_v*.bak` 恢复；不存在自动删表迁移。
+
+## Schema v97：法规 v6.4 P1 修正（双见证新鲜度 / 来源态 / 每见证结论，2026-12-22）
+
+- 新增迁移 `pilotstd/core/db/_migrate_legal_freshness.py`（幂等补列/建表；整合时按最新 `CURRENT_SCHEMA_VERSION` 动态分配，本分支为 97；不改 v95/v96 旧迁移）。
+- `legal_validity` 追加 `list_at`（reconcile 列表 sxx 成功比对时刻）、`detail_at`（detail+官方正文成功时刻）、`last_sampled_at`（校验性抽样命中，仅审计）、`coverage_annotation`（覆盖标注，detail 复检成功清空）；旧行默认空串，不伪造新鲜度。
+- `legal_sync_run` 追加 `pause_reason`（daily_cap / max_jobs / circuit_break 等）；`circuit_break` 禁止自动 resume。
+- 新表 `legal_source_state`（source_site PK、drift_mode、task_state、state_generation、degraded_at、reconcile_period_days=7、detail_rotation_days=30、last_successful_reconcile_at、sample_state_json 等）：任何来源态/窗口变化在同一 UPDATE 里 `state_generation += 1`。
+- 新表 `legal_witness_conclusion`（`legal_document_id + witness_type` 主键，usable_until / at / coverage_annotation / based_on_generation）：使用层唯一新鲜度出口，`usable_until` 单标量；generation 落后即 stale 不可信。首建 state generation=0，首批结论 `based_on_generation=0`（X3）。
+- 纯逻辑模块：`pilotstd/legal/freshness.py`（窗口/降级宽限/pending_healthy flip/断供折算与使用层闸门）、`reconcile.py`（列表 sxx 漂移与 null-safe）、`detail_queue.py`（统一复检队列、drift 10% 配额、抽样/确认写入）、`drift_sampler.py`（滚动 4 周/200 样本/连续 2 窗降级建议）。新增 `sync_jobs.py` 为调度装配（从 sync.py 拆出守 G-010）。
+- **当前实现边界**：P1 修正核心（schema/新鲜度/闸门/漂移检测/队列）已落代码与单测；全量后追平批次编排、运行期预算/熔断自动接线、统一队列消费 worker、完整 P2 来源仍为待办，详见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`。
+- 回滚：停调度后从迁移前自动备份 `backups/pre_migration_v96_to_v97.bak` 恢复；不自动删表/列。
+
+## Schema v98：法规 v6.4 P1 运行期补齐（追平态 / 来源告警 / 日请求预算，2026-12-22）
+
+- 新增迁移 `pilotstd/core/db/_migrate_legal_runtime.py`（幂等；分支 schema 98，整合时按最新 `CURRENT_SCHEMA_VERSION` 动态分配；不改 v95–v97 旧迁移）。
+- `legal_source_state` 追加 `catchup_state`（'' / `fill_pending` / `sxx_pending` / `done`）：full completed 后先 fill（只补缺失）再 sxx（列表 sxx 对比）的两类一次性追平阶段，按既有 daily_cap 分日/续跑；它不影响 `usable_until`，不 bump generation。
+- 新表 `legal_source_alert`（source_site、kind、message、payload_json、created_at、resolved_at）：熔断、降级/恢复、reconcile paused/failed/skipped、无成功 reconcile 超 1.5×周期、degraded 宽限上界等告警留痕；熔断开放时抑制 stale reconcile 告警。
+- 新表 `legal_daily_budget`（day+scope PK、used、updated_at）：单条 UPSERT 原子占用日请求额度，所有运行共享 `scope=all`；flk 采集 `before_request` 用它替代先数后决定，增量/reconcile/复检/抽样同池。
+- 运行期模块：在既有 `sync.py`/`sync_jobs.py` 之外新增 `sync_runtime.py`（调度入口、暂停收尾、完成收口，守 G-010）、`catchup.py`（追平两阶段）、`detail_recheck.py`（统一 detail 队列 worker + 抽样）、`monitor.py`（stale reconcile / degraded grace 告警）、`basis_gate.py`（使用层闸门服务单查询读 witness 行+当前 generation）、`budget.py`、`alerts.py`、`feed_contract.py`。
+- 行为补齐：`reconcile` 已存在 sxx 比对/漂移→待核→detail 确认、null-sxx 进 detail、degraded 时暂停 sxx 比对、pending_healthy 恢复比对；detail 成功才写 status/evidence/detail_at；sxx=4 到期复检可转现行；抽样只写 last_sampled_at；滚动 4 周/200 样本/连续 2 窗自动 degraded→pending_healthy→healthy 与回流；熔断 `pause_reason=circuit_break`、不自动 resume；`compute_incremental_window` 与 `run_new('incremental')` 双重要求 completed full 与追平完成。
+- 回滚：停调度后从迁移前自动备份 `backups/pre_migration_v97_to_v98.bak` 恢复；不自动删表/列。P1 验收逐条与真实小样本见 `docs/audits/evidence/2026-12-22-legal-v64-p1/README.md`。
+
+## 法规合规 P2-A：SAMR 部委来源 + 标准依据提供器（2026-12-23，schema 仍 98）
+
+- **无新迁移**：Task 0 实测 SAMR 官方栏目由 pageNo + 精确 count 分页、run 复用 `next_page/total_at_start/notes_json`、job 复用 `row_json`，故原草案 `cursor_json/total_known` 追加撤回；schema 保持 98，不碰 P1 旧迁移。
+- **来源适配层**：新增 `pilotstd/legal/sources/`（`base.py` SourcePage/SourceResult/Protocol、`http.py` 1 QPS+共享日预算+每响应 snapshot、`registry.py`、`samr.py` 四官方栏目、`samr_validity.py` 官方规章有效性目录）；`source_sync.py::SourceSyncService` 负责非 flk 来源的 full/incremental/reconcile/batch、pause/resume、source_state/witness/generation；`source_jobs.py` 装配与调度入口；`docker/legal_scheduler.py` 注册/挂 cron。P1 `LegalSyncService` 与 flk 路径未改。
+- **SAMR 来源**：`samr_gz_zjh`（128）、`samr_gz_zjq`（107）、`samr_gz_lhzd`（45）、`samr_normative`（336，动态 count）；正文来自官方详情 HTML（`parse_text_clauses` 与 DOCX 共用）；默认 `待确认`/L1；`legacy` 状态字段仅由 `samr_validity.py` 用 `sjfg` 官方库 `timeValid`（2001 现行有效/2002 尚未生效）唯一匹配回写 L2，冲突/无匹配不倒推。
+- **标准依据提供器**：`pilotstd/legal/standard_basis.py` 只读 `standard_validity`，单一 `standard` 见证，`usable_until=next_check_at`（无则远期），不进入 drift_mode 三态；`legal_source_state(standard_basis)` 只用 task_state/generation，`set_standard_basis_enabled`/`bump_standard_basis_generation` 显式 bump；仍过 `evaluate_basis_gate`。
+- **配置/默认关闭**：`legal.ministry.enabled`、`legal.ministry.incremental.enabled`、`legal.ministry.reconcile.enabled` 默认 false；`--source` 动态列 flk+SAMR 四栏目；`legal.ministry.enabled_sources` 列四栏目；未开启生产调度。
+- **边界**：全量 616 未跑（仅 12 请求小样本）、长跑/全量目录/长周期漂移未验；部委无 sxx 状态漂移采样（仅复用列表/详情见证与 generation）；规范性文件无官方现行目录保持待确认；A5 仅官方 URL manifest（local_path 未实现）；标准公告旧链路未自动回调 generation bump。详见 `docs/audits/evidence/2026-12-23-legal-p2a/README.md`。
+## 法规合规 P2-A 收口补口（2026-12-23：A5 local_path / 标准公告 bump / 目录定期重跑 / P2-B）
+
+- **A5 local_path 批次**：`SourceSyncService.run_batch` 接受 `local_path` 条目；必须带官方 `gov.cn` 凭证 URL（`source_url`/`url`/`evidence_url`）、标题、`source_doc_id`；可选固定 `local_file_sha256` 校验。`SamrLocalMixin` 读 DOCX/PDF/HTML，复用 `parse_docx_clauses`/`parse_text_clauses`/`SamrAdapter._persist_collected`，与 URL 批次同一 validity=PENDING/L1、条款/见证/幂等路径；每本地文件写 `legal_source_snapshot(method=LOCAL, http_status=0, fetch_mode=local_file, response_sha256=本地文件 sha)`，`meta_json` 记 local_path/本地 sha/credential/batch/operator/manifest sha；不消耗 HTTP 日预算，不入 Git 大文件。
+- **标准公告刷新 bump**：`pilotstd/announcement/_persist.py::persist_batch` 在同一 `BEGIN IMMEDIATE` 公告事务内调用 `bump_standard_basis_generation_on_conn`；公告/缓存写失败回滚时 generation 一并回滚；`test_standard_announcement_bump_v64.py` 覆盖成功 bump、旧见证 stale、失败回滚。
+- **SAMR 有效性目录定期重跑**：`run_samr_rule_validity_enrichment` 在同事务内回写 status/evidence 并对 changed 的规章来源 bump generation，提交后 `refresh_source_conclusions`；幂等重跑不变不 bump；新增 `legal_ministry_validity_refresh`（`legal.ministry.validity_refresh.enabled=false`、cron 默认 `0 5 * * 1`）调度入口，默认关闭，走共享日预算/snapshot/single-flight。
+- **P2-B 范围口径**：`standard_basis.py` 区分强制 GB 与推荐 GB/T、GB/Z；推荐性需 adoption_basis（法规/强标引用、企业声明、合同、企业制度）+ adoption_evidence，非 GB 编号需 scope_override+scope_evidence，无法确认不引用；详见 `docs/plans/2026-12-23-legal-p2b-standard-scope.md`。
+## Schema v99：法规 P3 LLM 接口层（调用日志 / 双预算 / 校验后缓存，2026-12-23）
+
+- 新增迁移 `pilotstd/core/db/_migrate_llm.py`（幂等；分支 schema 98→99，整合时按最新 `CURRENT_SCHEMA_VERSION` 动态分配；不改旧迁移）；**未新增 P4 `compliance_*` 表**。
+- 新表：`llm_call_log`（`review_id/review_item_id` nullable 占位、`attempt`、provider/model/prompt_key/version/hash、basis_snapshot_hash、cache_key、cached、input/output_tokens、usage_source、latency_ms、status、error_code、created_at`；不存 payload/prompt 原文/变量/响应体/密钥）；`llm_daily_budget`（`day+scope` 主键、`calls_used`/`tokens_used`/`updated_at`，独立于 `legal_daily_budget`）；`llm_cache`（`cache_key` 主键、prompt/basis/provider/model 元数据、`payload_json` 仅存硬校验通过的模型输出、`created_at/last_used_at/hit_count`）。
+- 新增纯逻辑包 `pilotstd/llm/`（加入 `scripts/check_arch_layers.py::CORE_PACKAGES`，受 G-057 约束）：`models.py`（LlmRequest/LlmResponse/LlmCallOutcome/ValidationContext）、`provider.py`（Protocol + DisabledProvider）、`mock.py`（零网络）、`openai_compatible.py`（base_url 切换、单次出站、错误短码）、`registry.py`、`prompts.py` + `prompts/review_basis_v1.json`、`structured.py`（review_finding_v1 硬校验）、`budget.py`（事务原子预占/结算）、`cache.py`、`audit.py`、`outcomes.py`、`service.py`（配置门→缓存→双预算→Provider 重试→硬校验→缓存/留痕）。
+- 结构化：`verdict ∈ {no_issue,potential_issue,unverifiable}` 与 findings 相容（no_issue 空 / potential_issue 至少1 / unverifiable 空或仅 unverifiable 类）；`legal_clause_id=null` 仍必须 `basis_snapshot_id` + 逐字 `quote_legal`；终局词仅扫 `verdict`；引文仅 `normalize_quote_text` 空白折叠后的逐字连续子串；未知/未授权字段拒绝；任一错误整条 invalid_output。
+- 默认/出站：`llm.enabled=false` 默认，disabled 或 mock 时出站 0；只有显式 enabled=true + openai_compatible + base_url/model 才出站；无 LLM 调度/导入时联网。
+- 标准/法规边界：P3 不写 `compliance_*`/不确认 finding/不判报告完成；不改 `legal_*`/标准表；`llm_call_log` 只写元数据；`llm_cache` 本地缓存含引文/模型输出、不是日志。
+- 回滚：停调度/人工后从迁移前备份恢复（v98）；迁移测试验证 apply + 备份恢复 rollback，旧表行数不变。
+## Schema v100：法规 P4 合规审查 MVP（2026-12-23）
+
+- 新迁移 `pilotstd/core/db/_migrate_compliance_p4.py`（v100，动态下一号）：新增 P4 表 `policy_document` / `policy_clause` / `compliance_review` / `compliance_review_item` / `compliance_finding` / `compliance_basis_snapshot` / `compliance_basis_text` / `legal_obligation` / `compliance_obligation_check`；不改 `llm_*`/`legal_*`/标准表/旧迁移；不建 P5 表。`legal_obligation`/`compliance_obligation_check` MVP 标灰空表，不计覆盖。
+- 新纯逻辑包 `pilotstd/compliance/`（加入 G-057 `CORE_PACKAGES`）：`constants`/`errors`/`models`/`scope`/`storage`/`policy_parser`/`snapshot`/`online`/`basis`/`reviewer`/`repository`/`service`/`report`/`events`。`docker/api/compliance.py` 为最小 admin-only 后端 API（`/api/compliance/*`，TestClient e2e；不接 P5 UI/Win）；写端点 G-051 admin + G-043 审计（只记 ID/hash/动作/数量，不记原文/密钥）。
+- 数据流转：上传 DOCX/PDF/TXT → PolicyParser 条款树（扫描件/损坏只标 unverifiable/failed，0 条款不造）；review + 每条款 pending item；`BasisRetriever` 本地法规优先，标准/在线 provider 显式注入（默认不注入/不联网）→ `check_document_basis`/`check_standard_basis` 四闸 → canonical 文本内容寻址 `compliance_basis_text` + 冻结 `compliance_basis_snapshot`；`ValidationContext` 仅由真实 DB + 本次冻结快照构建，调用 P3 `LlmService`；P4 二次核对 finding 的 snapshot/引文/URL/status/legal_clause_id，全部通过才落 pending finding；`ok/cache_hit` 按 verdict 映射，非法/预算/Provider/disabled/config 失败非终态可重试。
+- 报告/完整性：`completed` 仅当解析成功、≥1 条款、每条款恰一 item、全部 item 终态且无未完成；否则 `incomplete`；finding 初始 pending，仅人工 `confirmed/rejected/fixed`，rejected/fixed 不回退 `reviewed_ok`、不改 item `finding`、不影响 review completed；`partial_coverage` finding confidence 每档降 0.1 且强制人工；无金集质量 `unverified`；不输出终局法律结论。
+- 事件/年度：`reconcile_basis_outdated` 从快照反查 review，状态/generation/文本/闸门变化→标 `basis_outdated_at/needs_rereview`，不改快照/报告；旧 review 禁止 retry；重审新建 review（`supersedes_review_id`）；年度 365 天清单 + 建 pending 新 review；**不注册调度**，不改 P1/P2 抓取写入。
+- 回滚：停 P4 写入后从 v99 备份恢复；副本库测试 apply + backup rollback，旧表行数不变；不自动 DROP 证据表。
+## P5 入口与收尾（2026-12-23）
+
+- Web 完整入口：`/compliance`（admin-only；侧边栏 8.5；`ComplianceView` + `components/compliance/{UploadCard,ReportPanel,FindingCard,AnnualPanel}`）；上传/范围/审查/报告/人工复核/重试/重审/年度/健康状态；错误码统一映射、不显示 `[object Object]`；报告固定免责声明（completed=流程完整≠合规；无金集质量未验证；义务灰显）。
+- CLI 真实无头入口：`python -m pilotstd.cli.commands compliance {review,report,retry,finding,annual-due,reconcile-basis,status}`；复用 P4 服务；写操作审计；0/2/1 退出码；临时 host_paths 证据。
+- 仅增 3 个 admin 只读 GET：`GET /api/compliance/reviews`、`GET /api/compliance/admin/annual-due`（附 `suggested_scope`/`has_scope`）、`GET /api/compliance/admin/status`（无密钥/base_url/路径）；不改 P4 写/校验/报告语义；年度按最近 scope 走既有 `POST /reviews`（`trigger_type=annual`）；不改 P4 `POST /admin/annual-review` 语义；不新增迁移/设置键/调度/Win UI。
+- 真实浏览器 e2e：`web/playwright.compliance.config.ts` + `web/e2e/compliance-review.spec.ts` + `scripts/compliance_e2e_server.py`（临时 PathSet/DB/seed admin+法规/MockProvider；真实 Vite+uvicorn+Chromium；覆盖 completed/finding 人工确认 + disabled/incomplete；截图证据）；真实 CLI 证据 `scripts/compliance_cli_evidence.py`。
+- 仅修 P4 默认 API/CLI 构造兼容 `ConfigManager`（`ComplianceService` 不再 `dict(ConfigManager)`；`_public_llm_config` 不再用 `in` 判定）；不改变已验证业务语义；P4 32/综合回归保持。
+- 整合：P5 终态 = 整合分支 + 一个 PR + 版本 bump 准备 + CI 绿；**不合并 main/不 tag/不 Release/不部署**，等最终放行。使用说明见 `docs/onboarding/33-legal-compliance-usage.md`。

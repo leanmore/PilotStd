@@ -256,11 +256,16 @@ class SmartDialogInterceptor(QObject):
         self._handled: set[int] = set()
 
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:  # type: ignore[override]
-        if event.type() == QEvent.Type.Show:
-            if isinstance(obj, (QDialog, QMessageBox)) and id(obj) not in self._handled:
-                self._handled.add(id(obj))
-                QTimer.singleShot(50, lambda: self._process(obj))
-        return super().eventFilter(obj, event)
+        # 用例 teardown 后 Qt 仍可能向已删除包装对象投递事件；仅此处吞掉该竞态，不隐藏业务异常。
+        try:
+            if event.type() == QEvent.Type.Show:
+                if isinstance(obj, (QDialog, QMessageBox)) and id(obj) not in self._handled:
+                    self._handled.add(id(obj))
+                    QTimer.singleShot(50, lambda: self._process(obj))
+            return super().eventFilter(obj, event)
+        # 包装对象已删除属 Qt teardown 竞态（如 PendingQueryDialog 的 model），忽略该事件即可。
+        except RuntimeError:
+            return False
 
     def _process(self, dialog: QDialog) -> None:
         """分发处理。"""

@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, TypeVar
 
+from pilotstd.core.status import Status
+
 from .docx_clauses import DocxParseError, clauses_text_hash, parse_docx_clauses
 from .flk_client import (
     FlkClient,
@@ -29,10 +31,12 @@ from .models import LegalDocumentRecord
 from .normalization import (
     FLK_SOURCE_SITE,
     document_from_list_row,
+    map_flk_status,
+    parse_flk_date,
     versions_from_detail,
 )
 from .repository import (
-    count_snapshots_for_day,
+    mark_detail_at,
     now_iso,
     record_snapshot,
     replace_clauses,
@@ -141,6 +145,11 @@ class FlkCollector:
             evidence=f"flk sxx={rec.raw_status_code}; source=list",
             evidence_level="L2",
             checked_at=self._now(),
+            next_check_at=(
+                f"{rec.effective_date}T00:00:00+08:00"
+                if rec.validity_status == Status.UPCOMING.value and rec.effective_date
+                else ""
+            ),
         )
         detail = self._call(lambda: self._client.detail(rec.source_doc_id)).data
         versions = versions_from_detail(detail, rec.source_doc_id, today=date.fromisoformat(self._today()))
@@ -149,7 +158,82 @@ class FlkCollector:
         download = self._call(
             lambda: self._client.download_document(rec.source_doc_id, "docx", expected_object_path=expected_path)
         )
-        return self._store_download(rec, up.document_id, up.previous_content_hash, validity_changed, download)
+        result = self._store_download(rec, up.document_id, up.previous_content_hash, validity_changed, download)
+        # 仅完整下载成功才写 detail_at；坏档/空正文不得产出“新鲜”的 detail 见证。
+        if result.status in ("ok", "unchanged"):
+            mark_detail_at(self._db, up.document_id, self._now())
+        return result
+
+    def _detail_status(self, detail: Mapping[str, Any]) -> tuple[str, str, str]:
+        """把 detail 官方 sxx/sxrq 映射为状态；sxx=4 已过生效日按到期转现行重判。"""
+        raw = detail.get("sxx")
+        raw_code = "" if raw is None else str(raw)
+        effective = parse_flk_date(detail.get("sxrq"))
+        today = date.fromisoformat(self._today())
+        observed = map_flk_status(raw, effective, today)
+        # 到期复检：sxx 仍为 4 但生效日已到，按重判转现行；在生效日前不改。
+        if raw_code == "4" and effective:
+            try:
+                if date.fromisoformat(effective) <= today:
+                    observed = Status.ACTIVE.value
+            # 日期不可解析时不能误转现行；降为待确认并保留原始 sxx 证据。
+            except ValueError:
+                observed = Status.PENDING.value
+        return observed, raw_code, effective
+
+    def recheck_document(self, document_id: int) -> DocumentSyncResult:
+        """统一 detail 复检：detail+官方 DOCX 成功后才写 status/evidence/detail_at。"""
+        row = self._db.fetchone("SELECT * FROM legal_document WHERE id=?", (document_id,))
+        # 本地文档不存在说明队列脏数据，显式失败，不凭空创建文档。
+        if row is None:
+            raise FlkError(f"document not found: {document_id}")
+        bbbs = str(row["source_doc_id"] or "")
+        detail = self._call(lambda: self._client.detail(bbbs)).data
+        observed, raw_code, effective = self._detail_status(detail)
+        rec = document_from_list_row(detail, today=date.fromisoformat(self._today()))
+        expected_path = self._expected_word_path(detail)
+        download = self._call(lambda: self._client.download_document(bbbs, "docx", expected_object_path=expected_path))
+        result = self._store_download(rec, document_id, str(row["content_hash"] or ""), False, download)
+        # 只有完整 detail+官方正文成功才写状态/证据/detail_at；坏档/空正文保持待核或旧值。
+        if result.status in ("ok", "unchanged"):
+            up = upsert_document(self._db, rec, now=self._now())
+            versions = versions_from_detail(detail, bbbs, today=date.fromisoformat(self._today()))
+            replace_versions(self._db, up.document_id, versions)
+            next_check = f"{effective}T00:00:00+08:00" if observed == Status.UPCOMING.value and effective else ""
+            upsert_validity(
+                self._db,
+                document_id,
+                observed,
+                evidence=f"flk detail sxx={raw_code}; source=detail",
+                evidence_level="L2",
+                checked_at=self._now(),
+                next_check_at=next_check,
+            )
+            mark_detail_at(self._db, document_id, self._now())
+        return result
+
+    def sample_detail_status(self, document_id: int) -> dict[str, Any]:
+        """校验性抽样：只读 detail 状态并写 last_sampled_at，绝不改 status/evidence/detail_at。"""
+        from .detail_queue import mark_detail_sampled
+
+        row = self._db.fetchone("SELECT * FROM legal_document WHERE id=?", (document_id,))
+        # 无文档可抽样则显式报错，不能让调用方把缺失当一致。
+        if row is None:
+            raise FlkError(f"document not found: {document_id}")
+        validity = self._db.fetchone("SELECT status FROM legal_validity WHERE legal_document_id=?", (document_id,))
+        detail = self._call(lambda: self._client.detail(str(row["source_doc_id"]))).data
+        observed, raw_code, _effective = self._detail_status(detail)
+        stamp = self._now()
+        mark_detail_sampled(self._db, document_id, at=stamp)
+        local_status = str(validity["status"] or "") if validity else ""
+        return {
+            "document_id": document_id,
+            "observed_status": observed,
+            "raw_status_code": raw_code,
+            "local_status": local_status,
+            "inconsistent": observed != local_status,
+            "at": stamp,
+        }
 
     def _store_download(
         self,
@@ -249,6 +333,7 @@ def build_flk_collector(
     sleep: Callable[[float], None] = time.sleep,
     max_retries: int = 3,
     backoff_base: float = 5.0,
+    circuit_break_threshold: int = 5,
 ) -> FlkCollector:
     """组装带每日快照留痕与日配额守卫的 flk 采集器。"""
 
@@ -256,9 +341,10 @@ def build_flk_collector(
         record_snapshot(db, event, fetched_at=now_provider())
 
     def before_request() -> None:
-        used = count_snapshots_for_day(db, FLK_SOURCE_SITE, today_provider())
-        if used >= daily_cap:
-            # 日配额按每个 HTTP 响应计数；达上限就显式中断，避免静默少抓后谎称抓满。
+        from .budget import reserve_daily_request
+
+        # 总请求池原子占用（增量/reconcile/复检/抽样共享）；不能各自先数后决定。
+        if not reserve_daily_request(db, day=today_provider(), cap=daily_cap, scope="all", now=now_provider()):
             raise DailyCapReached(f"daily cap {daily_cap} reached for {today_provider()}")
 
     client = FlkClient(
@@ -267,6 +353,7 @@ def build_flk_collector(
         on_response=on_response,
         before_request=before_request,
         sleep=sleep,
+        circuit_break_threshold=circuit_break_threshold,
     )
     return FlkCollector(
         client,

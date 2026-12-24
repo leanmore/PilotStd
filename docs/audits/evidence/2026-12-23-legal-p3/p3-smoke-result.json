@@ -1,0 +1,101 @@
+{
+  "work_dir": "C:\\Temp\\p3-smoke-t_clamd0",
+  "disabled": {
+    "status": "disabled",
+    "error_code": "llm_disabled",
+    "outbound_attempts": 0
+  },
+  "mock_ok": {
+    "status": "ok",
+    "clauses": 1
+  },
+  "cache_hit": {
+    "status": "cache_hit",
+    "cached": true
+  },
+  "invalid_output": {
+    "status": "invalid_output",
+    "error_code": "missing_required_field",
+    "has_payload": false,
+    "errors": [
+      "missing_required_field",
+      "quote_legal_not_substring"
+    ]
+  },
+  "base_url_switch": [
+    {
+      "base_url": "http://127.0.0.1:11434/v1",
+      "url_seen": "http://127.0.0.1:11434/v1/chat/completions",
+      "verdict": "no_issue"
+    },
+    {
+      "base_url": "https://api.openai.com/v1",
+      "url_seen": "https://api.openai.com/v1/chat/completions",
+      "verdict": "no_issue"
+    }
+  ],
+  "cache_count": 1,
+  "log_rows": [
+    {
+      "attempt": 1,
+      "provider": "disabled",
+      "model": "",
+      "status": "disabled",
+      "error_code": "llm_disabled",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "usage_source": "none",
+      "cached": 0,
+      "review_id": 7,
+      "review_item_id": 11
+    },
+    {
+      "attempt": 1,
+      "provider": "mock",
+      "model": "mock",
+      "status": "ok",
+      "error_code": "",
+      "input_tokens": 3,
+      "output_tokens": 4,
+      "usage_source": "provider",
+      "cached": 0,
+      "review_id": 7,
+      "review_item_id": 11
+    },
+    {
+      "attempt": 1,
+      "provider": "mock",
+      "model": "mock",
+      "status": "cache_hit",
+      "error_code": "",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "usage_source": "cache",
+      "cached": 1,
+      "review_id": 7,
+      "review_item_id": 11
+    },
+    {
+      "attempt": 1,
+      "provider": "mock",
+      "model": "mock",
+      "status": "invalid_output",
+      "error_code": "missing_required_field",
+      "input_tokens": 10,
+      "output_tokens": 5,
+      "usage_source": "provider",
+      "cached": 0,
+      "review_id": 7,
+      "review_item_id": 11
+    }
+  ],
+  "budget_rows": [
+    {
+      "day": "2026-12-21",
+      "scope": "all",
+      "calls_used": 2,
+      "tokens_used": 22
+    }
+  ],
+  "note": "全部离线/MockTransport；无真实云端请求；llm_call_log 只含元数据。"
+}

@@ -145,7 +145,7 @@ flowchart LR
 | [`15-query-adapter-matrix.md`](15-query-adapter-matrix.md) | 24 个查询适配器逐站能力/配额矩阵 |
 | [`16-notification-matrix.md`](16-notification-matrix.md) | 47 个通知事件 × 4 渠道矩阵 |
 | [`17-validity-state-machine.md`](17-validity-state-machine.md) | 有效性 L1/L2/L3 状态机 |
-| [`18-schema-migrations.md`](18-schema-migrations.md) | 60 张表 + 52 个迁移模块清单 |
+| [`18-schema-migrations.md`](18-schema-migrations.md) | 76 张表 + 56 个迁移模块清单 |
 | [`19-web-win-inventory.md`](19-web-win-inventory.md) | Web/Win/CLI 功能与分支清单 |
 | [`20-api-route-inventory.md`](20-api-route-inventory.md) | 132 个 API 路由全量清单 |
 | [`21-notification-builders.md`](21-notification-builders.md) | 47 个通知事件的 builder/payload 明细 |
@@ -166,3 +166,6 @@ flowchart LR
 - 代码/行为变化时，优先更新 [`02-file-journey.md`](02-file-journey.md)、[`03-architecture.md`](03-architecture.md)、[`08-known-boundaries.md`](08-known-boundaries.md)；
 - 已知缺口如果被修复，从 [`08-known-boundaries.md`](08-known-boundaries.md) 移除，并在 commit 里注明；
 - 不要在 onboarding 文档里复制大段代码，只保留入口路径和判断依据。
+
+> **2026-12-23 法规合规 P5**：使用说明见 [33-legal-compliance-usage.md](33-legal-compliance-usage.md)；Web `/compliance` + CLI `compliance`；Win 不做合规 UI；证据 `docs/audits/evidence/2026-12-23-legal-p5/`。
+> **2026-12-23 T3 真实 LLM 冒烟（准备）**：见 [34-llm-real-smoke.md](34-llm-real-smoke.md)；脚本/preflight/mock 自检已备，真实调用等用户提供 Ollama 地址/模型名或云端凭据；证据 `docs/audits/evidence/2026-12-23-llm-real-smoke/`。

@@ -21,6 +21,7 @@ const EXPECTED_PATHS = [
   '/announce/:source/:announceNo',
   '/backup',
   '/change-password',
+  '/compliance',
   '/download-queue',
   '/download/import',
   '/favorites',
@@ -74,6 +75,7 @@ describe('router 路由表结构', () => {
     expect(adminPaths).toEqual([
       '/__action/scan_and_index',
       '/backup',
+      '/compliance',
       '/download-queue',
       '/download/import',
       '/monitor/tasks',
@@ -91,7 +93,7 @@ describe('router 路由表结构', () => {
   it('侧边栏路由 sidebarOrder 唯一且为正数（AppLayout 排序依赖）', () => {
     const sidebar = routes.filter((r) => r.meta.showInSidebar)
     const orders = sidebar.map((r) => r.meta.sidebarOrder as number)
-    expect(sidebar.length).toBe(13)
+    expect(sidebar.length).toBe(14)
     expect(new Set(orders).size).toBe(orders.length)
     expect(orders.every((o) => typeof o === 'number' && o > 0)).toBe(true)
   })
