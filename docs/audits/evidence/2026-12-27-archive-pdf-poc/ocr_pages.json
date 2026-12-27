@@ -1,0 +1,800 @@
+{
+  "dpi": 200,
+  "pages": [
+    {
+      "id": "S01",
+      "page_no": 1,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S01_p001.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 7
+    },
+    {
+      "id": "S01",
+      "page_no": 2,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S01_p002.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 7
+    },
+    {
+      "id": "S01",
+      "page_no": 3,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S01_p003.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 7
+    },
+    {
+      "id": "S01",
+      "page_no": 4,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S01_p004.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 7
+    },
+    {
+      "id": "S01",
+      "page_no": 5,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S01_p005.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 7
+    },
+    {
+      "id": "S01",
+      "page_no": 6,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S01_p006.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 7
+    },
+    {
+      "id": "S01",
+      "page_no": 7,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S01_p007.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 7
+    },
+    {
+      "id": "S02",
+      "page_no": 1,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S02_p001.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S02",
+      "page_no": 2,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S02_p002.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S02",
+      "page_no": 3,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S02_p003.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S02",
+      "page_no": 4,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S02_p004.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S02",
+      "page_no": 5,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S02_p005.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S02",
+      "page_no": 6,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S02_p006.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S02",
+      "page_no": 7,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S02_p007.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S02",
+      "page_no": 8,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S02_p008.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S03",
+      "page_no": 1,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S03_p001.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 9
+    },
+    {
+      "id": "S03",
+      "page_no": 2,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S03_p002.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 9
+    },
+    {
+      "id": "S03",
+      "page_no": 3,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S03_p003.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 9
+    },
+    {
+      "id": "S03",
+      "page_no": 4,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S03_p004.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 9
+    },
+    {
+      "id": "S03",
+      "page_no": 5,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S03_p005.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 9
+    },
+    {
+      "id": "S03",
+      "page_no": 6,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S03_p006.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 9
+    },
+    {
+      "id": "S03",
+      "page_no": 7,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S03_p007.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 9
+    },
+    {
+      "id": "S03",
+      "page_no": 8,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S03_p008.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 9
+    },
+    {
+      "id": "S03",
+      "page_no": 9,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S03_p009.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.260009765625,
+        841.8599853515625
+      ],
+      "rotation": 0,
+      "page_count": 9
+    },
+    {
+      "id": "S04",
+      "page_no": 1,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S04_p001.png",
+      "pix_w": 4792,
+      "pix_h": 6783,
+      "page_rect": [
+        0.0,
+        0.0,
+        1724.800048828125,
+        2441.60009765625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S04",
+      "page_no": 2,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S04_p002.png",
+      "pix_w": 4792,
+      "pix_h": 6783,
+      "page_rect": [
+        0.0,
+        0.0,
+        1724.800048828125,
+        2441.60009765625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S04",
+      "page_no": 3,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S04_p003.png",
+      "pix_w": 4792,
+      "pix_h": 6783,
+      "page_rect": [
+        0.0,
+        0.0,
+        1724.800048828125,
+        2441.60009765625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S04",
+      "page_no": 4,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S04_p004.png",
+      "pix_w": 4792,
+      "pix_h": 6783,
+      "page_rect": [
+        0.0,
+        0.0,
+        1724.800048828125,
+        2441.60009765625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S04",
+      "page_no": 5,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S04_p005.png",
+      "pix_w": 4792,
+      "pix_h": 6783,
+      "page_rect": [
+        0.0,
+        0.0,
+        1724.800048828125,
+        2441.60009765625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S04",
+      "page_no": 6,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S04_p006.png",
+      "pix_w": 4792,
+      "pix_h": 6783,
+      "page_rect": [
+        0.0,
+        0.0,
+        1724.800048828125,
+        2441.60009765625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S04",
+      "page_no": 7,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S04_p007.png",
+      "pix_w": 4792,
+      "pix_h": 6783,
+      "page_rect": [
+        0.0,
+        0.0,
+        1724.800048828125,
+        2441.60009765625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S04",
+      "page_no": 8,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S04_p008.png",
+      "pix_w": 4792,
+      "pix_h": 6783,
+      "page_rect": [
+        0.0,
+        0.0,
+        1724.800048828125,
+        2441.60009765625
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S05",
+      "page_no": 1,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S05_p001.png",
+      "pix_w": 6664,
+      "pix_h": 9653,
+      "page_rect": [
+        0.0,
+        0.0,
+        2399.0,
+        3475.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S05",
+      "page_no": 2,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S05_p002.png",
+      "pix_w": 6642,
+      "pix_h": 9648,
+      "page_rect": [
+        0.0,
+        0.0,
+        2391.0,
+        3473.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S05",
+      "page_no": 3,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S05_p003.png",
+      "pix_w": 6642,
+      "pix_h": 9648,
+      "page_rect": [
+        0.0,
+        0.0,
+        2391.0,
+        3473.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S05",
+      "page_no": 4,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S05_p004.png",
+      "pix_w": 6642,
+      "pix_h": 9648,
+      "page_rect": [
+        0.0,
+        0.0,
+        2391.0,
+        3473.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S05",
+      "page_no": 5,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S05_p005.png",
+      "pix_w": 6609,
+      "pix_h": 9642,
+      "page_rect": [
+        0.0,
+        0.0,
+        2379.0,
+        3471.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S05",
+      "page_no": 6,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S05_p006.png",
+      "pix_w": 6609,
+      "pix_h": 9642,
+      "page_rect": [
+        0.0,
+        0.0,
+        2379.0,
+        3471.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S05",
+      "page_no": 7,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S05_p007.png",
+      "pix_w": 6609,
+      "pix_h": 9642,
+      "page_rect": [
+        0.0,
+        0.0,
+        2379.0,
+        3471.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S05",
+      "page_no": 8,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S05_p008.png",
+      "pix_w": 6609,
+      "pix_h": 9642,
+      "page_rect": [
+        0.0,
+        0.0,
+        2379.0,
+        3471.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S06",
+      "page_no": 1,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S06_p001.png",
+      "pix_w": 2656,
+      "pix_h": 3762,
+      "page_rect": [
+        0.0,
+        0.0,
+        956.0,
+        1354.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S06",
+      "page_no": 2,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S06_p002.png",
+      "pix_w": 2656,
+      "pix_h": 3762,
+      "page_rect": [
+        0.0,
+        0.0,
+        956.0,
+        1354.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S06",
+      "page_no": 3,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S06_p003.png",
+      "pix_w": 3762,
+      "pix_h": 2656,
+      "page_rect": [
+        0.0,
+        0.0,
+        1354.0,
+        956.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S06",
+      "page_no": 4,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S06_p004.png",
+      "pix_w": 3762,
+      "pix_h": 2656,
+      "page_rect": [
+        0.0,
+        0.0,
+        1354.0,
+        956.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S06",
+      "page_no": 5,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S06_p005.png",
+      "pix_w": 3762,
+      "pix_h": 2656,
+      "page_rect": [
+        0.0,
+        0.0,
+        1354.0,
+        956.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S06",
+      "page_no": 6,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S06_p006.png",
+      "pix_w": 3762,
+      "pix_h": 2656,
+      "page_rect": [
+        0.0,
+        0.0,
+        1354.0,
+        956.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S06",
+      "page_no": 7,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S06_p007.png",
+      "pix_w": 3762,
+      "pix_h": 2656,
+      "page_rect": [
+        0.0,
+        0.0,
+        1354.0,
+        956.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S06",
+      "page_no": 8,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S06_p008.png",
+      "pix_w": 2656,
+      "pix_h": 3762,
+      "page_rect": [
+        0.0,
+        0.0,
+        956.0,
+        1354.0
+      ],
+      "rotation": 0,
+      "page_count": 8
+    },
+    {
+      "id": "S07",
+      "page_no": 2,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S07_p002.png",
+      "pix_w": 3306,
+      "pix_h": 4673,
+      "page_rect": [
+        0.0,
+        0.0,
+        1190.0,
+        1682.0
+      ],
+      "rotation": 0,
+      "page_count": 6
+    },
+    {
+      "id": "S07",
+      "page_no": 4,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S07_p004.png",
+      "pix_w": 3306,
+      "pix_h": 4673,
+      "page_rect": [
+        0.0,
+        0.0,
+        1190.0,
+        1682.0
+      ],
+      "rotation": 0,
+      "page_count": 6
+    },
+    {
+      "id": "S08",
+      "page_no": 1,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S08_p001.png",
+      "pix_w": 458,
+      "pix_h": 639,
+      "page_rect": [
+        0.0,
+        0.0,
+        164.64999389648438,
+        229.9040069580078
+      ],
+      "rotation": 0,
+      "page_count": 5
+    },
+    {
+      "id": "S09",
+      "page_no": 2,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S09_p002.png",
+      "pix_w": 1654,
+      "pix_h": 2339,
+      "page_rect": [
+        0.0,
+        0.0,
+        595.2999877929688,
+        841.9000244140625
+      ],
+      "rotation": 0,
+      "page_count": 10
+    },
+    {
+      "id": "S10",
+      "page_no": 1,
+      "image": "C:\\Temp\\archive-pdf-poc-20261227\\work\\ocr_pages\\S10_p001.png",
+      "pix_w": 596,
+      "pix_h": 848,
+      "page_rect": [
+        0.0,
+        0.0,
+        214.39999389648438,
+        305.2489929199219
+      ],
+      "rotation": 0,
+      "page_count": 9
+    }
+  ]
+}
