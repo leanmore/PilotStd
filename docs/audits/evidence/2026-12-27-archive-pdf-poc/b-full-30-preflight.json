@@ -1,0 +1,458 @@
+{
+  "checked_at": "2026-12-27T21:17:58+08:00",
+  "manifest_sha256": "113e7775bd17fd8cc5e11eab67a2b071dc4d11f9b52197893fa142f37601bbaa",
+  "threshold_v2_sha256": "e44e2f5d31d0e0943191ae3434023c4b5a67c0d9d72374ac67b580789fa58a0c",
+  "samples_dir": "C:\\Temp\\archive-pdf-poc-20261227\\samples",
+  "samples_count": 30,
+  "pages_total": 630,
+  "reference_pages_total": 630,
+  "reference_page_kind_counts": {
+    "BLANK": 8,
+    "COVER": 21,
+    "DRAWING": 174,
+    "MIXED": 5,
+    "OTHER": 70,
+    "SCAN": 45,
+    "TABLE": 19,
+    "TEXT": 288
+  },
+  "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+  "config": {
+    "ocr_dpi": 200,
+    "ocr_max_side": 2400,
+    "ocr_max_pages": 200,
+    "min_ocr_score": 0.5,
+    "effective_chars_min": 50,
+    "coverage_min": 0.01
+  },
+  "dependencies": {
+    "pypdfium2": true,
+    "rapidocr_onnxruntime": true,
+    "psutil": true
+  },
+  "samples": [
+    {
+      "id": "S01",
+      "standard_number": "AQ 9004-2025",
+      "pages": 7,
+      "copy_filename": "S01.pdf",
+      "source_rel_path": "AQ 安全生产\\AQ 9004-2025 企业安全文化建设指南.pdf",
+      "sha256": "6d0b64b987b15a904f51b46822582f6282b74b1dc9bf9b74dd2d49532b4d95e3",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S01.pdf",
+      "size": 1765706
+    },
+    {
+      "id": "S02",
+      "standard_number": "AQ 3072-2026",
+      "pages": 8,
+      "copy_filename": "S02.pdf",
+      "source_rel_path": "AQ 安全生产\\AQ 3072-2026 危险化学品重大危险源安全包保责任管理要求.pdf",
+      "sha256": "349abb8d697cdfae1d299a99879767e6cc07c8171796fa0f80768497202fe509",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S02.pdf",
+      "size": 1773894
+    },
+    {
+      "id": "S03",
+      "standard_number": "AQ 3067-2026",
+      "pages": 9,
+      "copy_filename": "S03.pdf",
+      "source_rel_path": "AQ 安全生产\\AQ 3067-2026 化工和危险化学品生产经营企业重大生产安全事故隐患判定准则.pdf",
+      "sha256": "b2df271f61ac0b121e952b0fe890adaa85751df677a986de60fb7fa927016b89",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S03.pdf",
+      "size": 2344023
+    },
+    {
+      "id": "S04",
+      "standard_number": "GB 24543-2009",
+      "pages": 8,
+      "copy_filename": "S04.pdf",
+      "source_rel_path": "GB 24543-2009 坠落防护 安全绳.pdf",
+      "sha256": "61c6da13a201fcba625dfb0a99868f6f110d68dcbbef2de9fb32b422b34cecff",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S04.pdf",
+      "size": 8984708
+    },
+    {
+      "id": "S05",
+      "standard_number": "GB/T 4272-2008",
+      "pages": 8,
+      "copy_filename": "S05.pdf",
+      "source_rel_path": "GB 国家标准\\过期作废\\GBT 4272-2008 设备及管道绝热技术通则.pdf",
+      "sha256": "e8780aaa060e430bc224d111fcd1707421dac08354aa4b8193a7a19301316292",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S05.pdf",
+      "size": 524743
+    },
+    {
+      "id": "S06",
+      "standard_number": "—（吊车性能表）",
+      "pages": 8,
+      "copy_filename": "S06.pdf",
+      "source_rel_path": "吊车性能\\徐工50T吊车性能表.pdf",
+      "sha256": "92f294913deddc34fd7b95cfff23d0453f0832ff709c52ffdaab341d6b23252a",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S06.pdf",
+      "size": 1995566
+    },
+    {
+      "id": "S07",
+      "standard_number": "GB/T 1047-2019",
+      "pages": 6,
+      "copy_filename": "S07.pdf",
+      "source_rel_path": "GB 国家标准\\GBT 1047-2019 管道元件 公称尺寸的定义和选用.pdf",
+      "sha256": "e64db49f1e6829851647a7e5ad6ee8671e9f6ee6d805be22f20b65972962f4c6",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S07.pdf",
+      "size": 373738
+    },
+    {
+      "id": "S08",
+      "standard_number": "HG/T 20646.4-1999",
+      "pages": 5,
+      "copy_filename": "S08.pdf",
+      "source_rel_path": "HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+      "sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S08.pdf",
+      "size": 114268
+    },
+    {
+      "id": "S09",
+      "standard_number": "—（征求意见稿）",
+      "pages": 10,
+      "copy_filename": "S09.pdf",
+      "source_rel_path": "征求意见稿\\危险化学品企业重大危险源安全包保责任管理要求 （征求意见稿）.pdf",
+      "sha256": "6feb302059663b25c90f928e7f65b28c5d9b2d21c5631b8215c2ee6d9855dd87",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S09.pdf",
+      "size": 220858
+    },
+    {
+      "id": "S10",
+      "standard_number": "SHS 1011-2004",
+      "pages": 9,
+      "copy_filename": "S10.pdf",
+      "source_rel_path": "SH 石油化工\\SHS 1011-2004 钢制圆筒形常压容器维护检修规程.pdf",
+      "sha256": "b716cb2d5d3b38e1942e6c022b3494ac94723b8932ca0cbb7072690defa57152",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S10.pdf",
+      "size": 471835
+    },
+    {
+      "id": "S11",
+      "standard_number": "GB/T 3274-2017",
+      "pages": 5,
+      "copy_filename": "S11.pdf",
+      "source_rel_path": "GB 国家标准\\GBT 3274-2017 碳素结构钢和低合金结构钢热轧钢板和钢带.pdf",
+      "sha256": "d0bc418307c3d6d18021ec97eeba4432324494232a55a0d9abcf35c350d38c5e",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S11.pdf",
+      "size": 543471
+    },
+    {
+      "id": "S12",
+      "standard_number": "GB/T 9019-2015",
+      "pages": 6,
+      "copy_filename": "S12.pdf",
+      "source_rel_path": "GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+      "sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S12.pdf",
+      "size": 156766
+    },
+    {
+      "id": "S13",
+      "standard_number": "—（图集 01R405）",
+      "pages": 23,
+      "copy_filename": "S13.pdf",
+      "source_rel_path": "标准图集\\01R405-压力表安装图集.PDF",
+      "sha256": "78975c30214ea44dad9ec9ab2b4957347b7484e9305aba9c63c13a73220554bb",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S13.pdf",
+      "size": 3117920
+    },
+    {
+      "id": "S14",
+      "standard_number": "—（图集 05G359-3）",
+      "pages": 90,
+      "copy_filename": "S14.pdf",
+      "source_rel_path": "标准图集\\05G359-3悬挂运输设备轨道.pdf",
+      "sha256": "35b04829408599d09507de7305b11fe07d98aa507204b1f8cff7ef42a006c431",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S14.pdf",
+      "size": 4400181
+    },
+    {
+      "id": "S15",
+      "standard_number": "—（图集 08K132）",
+      "pages": 61,
+      "copy_filename": "S15.pdf",
+      "source_rel_path": "标准图集\\08K132金属、非金属风管支吊架.pdf",
+      "sha256": "ea432adc379983c86411c6d6e698ca0e21efe2fdb2fee73103678979cc395352",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S15.pdf",
+      "size": 6038652
+    },
+    {
+      "id": "S16",
+      "standard_number": "—（汽车吊性能表）",
+      "pages": 15,
+      "copy_filename": "S16.pdf",
+      "source_rel_path": "吊车性能\\20吨至500吨各型汽车式吊车起重性能表.pdf",
+      "sha256": "6199d0c0482882944ff578462db62d387c43a82d5613b14c3a61afc3015c2a97",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S16.pdf",
+      "size": 2244829
+    },
+    {
+      "id": "S17",
+      "standard_number": "—（25T 汽车吊性能表）",
+      "pages": 2,
+      "copy_filename": "S17.pdf",
+      "source_rel_path": "吊车性能\\25T汽车吊性能表.pdf",
+      "sha256": "fa8e41620472d4b1740faea8fbc2023437c12e992d0c14dbef28ec1436f4f48b",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S17.pdf",
+      "size": 322003
+    },
+    {
+      "id": "S18",
+      "standard_number": "—（70T 汽车起重机性能表）",
+      "pages": 2,
+      "copy_filename": "S18.pdf",
+      "source_rel_path": "吊车性能\\70吨汽车起重机性能表.pdf",
+      "sha256": "1c76b4534716a184de5e13063c43eb5a3c5c9cb2e19385893d3d3f895ca46f4a",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S18.pdf",
+      "size": 42276
+    },
+    {
+      "id": "S19",
+      "standard_number": "GB 6441（征求意见稿，未标年份）",
+      "pages": 63,
+      "copy_filename": "S19.pdf",
+      "source_rel_path": "征求意见稿\\GB 6441 生产安全事故分类与编码 征求意见稿.pdf",
+      "sha256": "597c775feb581d8e906ca74628335b991a0f12f2b31d6c78f65d1e53d0c61952",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S19.pdf",
+      "size": 1398966
+    },
+    {
+      "id": "S20",
+      "standard_number": "GB/T 16425（征求意见稿，未标年份）",
+      "pages": 58,
+      "copy_filename": "S20.pdf",
+      "source_rel_path": "征求意见稿\\GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+      "sha256": "530267e24bc6f46f4e6442ba6c810e623f0a10e7df7031e28aa84a1c99948139",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S20.pdf",
+      "size": 2902623
+    },
+    {
+      "id": "S21",
+      "standard_number": "AQ/T 3034-2022（培训课件 10）",
+      "pages": 27,
+      "copy_filename": "S21.pdf",
+      "source_rel_path": "培训课件\\AQT3034-2022化工过程安全管理导则培训课件\\10.设备完好性管理.pdf",
+      "sha256": "b5063bf15d823b2cc7ea4719e9daee2cc15a6d39c331e0e7220c0e7437cd7baa",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S21.pdf",
+      "size": 3444949
+    },
+    {
+      "id": "S22",
+      "standard_number": "AQ/T 3034-2022（培训课件 15）",
+      "pages": 21,
+      "copy_filename": "S22.pdf",
+      "source_rel_path": "培训课件\\AQT3034-2022化工过程安全管理导则培训课件\\15.变更管理.pdf",
+      "sha256": "1da9c1075b6713c560a7a74708e02993736fc9ff55de5c391dcf97283d3db0ef",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S22.pdf",
+      "size": 2993191
+    },
+    {
+      "id": "S23",
+      "standard_number": "AQ/T 3034-2022（培训课件 2）",
+      "pages": 22,
+      "copy_filename": "S23.pdf",
+      "source_rel_path": "培训课件\\AQT3034-2022化工过程安全管理导则培训课件\\2.安全生产责任制.pdf",
+      "sha256": "f8d1a5b9c497abef02b94f1a6388df213541facaec85bc3478c538d2c1f5e384",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S23.pdf",
+      "size": 2851736
+    },
+    {
+      "id": "S24",
+      "standard_number": "SH 3012-2011",
+      "pages": 32,
+      "copy_filename": "S24.pdf",
+      "source_rel_path": "SH 石油化工\\SH 3012-2011 石油化工金属管道布置设计规范.pdf",
+      "sha256": "0f3dcd6893b0fa09013d9be4e7a6008427fb6b4db6d99b6f694197872c17a24c",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S24.pdf",
+      "size": 4945953
+    },
+    {
+      "id": "S25",
+      "standard_number": "AQ 3058-2023",
+      "pages": 15,
+      "copy_filename": "S25.pdf",
+      "source_rel_path": "AQ 安全生产\\AQ 3058-2023 内浮顶储罐检修安全规范.pdf",
+      "sha256": "049ca7981df0596159a26004806df52358e2d8692ec1ca1b59e9b4694fdcea4b",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S25.pdf",
+      "size": 1363742
+    },
+    {
+      "id": "S26",
+      "standard_number": "SHS 1002-2004",
+      "pages": 21,
+      "copy_filename": "S26.pdf",
+      "source_rel_path": "SH 石油化工\\SHS 1002-2004 石油化工设备润滑管理制度.pdf",
+      "sha256": "e1a391ac1f49f283a419b6a7e99f9562afa1bb4d3a39ccc2e4ea038f07d85c73",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S26.pdf",
+      "size": 1312947
+    },
+    {
+      "id": "S27",
+      "standard_number": "HG 20202-2014",
+      "pages": 39,
+      "copy_filename": "S27.pdf",
+      "source_rel_path": "HG 化工\\HG 20202-2014 脱脂工程施工及验收规范.pdf",
+      "sha256": "9c42af8f895df4f0fe97b36bdd2e1dcf16452819dfe9b2c7fd7557bdc2aa013e",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S27.pdf",
+      "size": 1699203
+    },
+    {
+      "id": "S28",
+      "standard_number": "GB 11120-2011",
+      "pages": 16,
+      "copy_filename": "S28.pdf",
+      "source_rel_path": "GB 国家标准\\GB 11120-2011 涡轮机油.pdf",
+      "sha256": "00296d35d50913ad24cd56d3fb50fd0ccb31405afe621bfdced138a876c95e90",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S28.pdf",
+      "size": 1485766
+    },
+    {
+      "id": "S29",
+      "standard_number": "GB 12514.1-2005",
+      "pages": 7,
+      "copy_filename": "S29.pdf",
+      "source_rel_path": "GB 国家标准\\GB 12514.1-2005 消防接口 第1部分-消防接口通用技术条件.pdf",
+      "sha256": "122fc804b68cb3f44330fa776d969421a0c22546b351573bbd49711710d577b2",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S29.pdf",
+      "size": 124344
+    },
+    {
+      "id": "S30",
+      "standard_number": "—（特种设备安全监察条例 2009 修订版）",
+      "pages": 27,
+      "copy_filename": "S30.pdf",
+      "source_rel_path": "特种设备安全监察条例 2009年修订版.pdf",
+      "sha256": "9c22d590bb7617feee02b1e4784a67b4effda742269edb753f1982123d936cfd",
+      "path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S30.pdf",
+      "size": 282143
+    }
+  ],
+  "reference_kinds_by_sample": {
+    "S01": {
+      "COVER": 1,
+      "SCAN": 6
+    },
+    "S02": {
+      "COVER": 1,
+      "SCAN": 7
+    },
+    "S03": {
+      "COVER": 1,
+      "SCAN": 8
+    },
+    "S04": {
+      "COVER": 1,
+      "SCAN": 7
+    },
+    "S05": {
+      "COVER": 1,
+      "SCAN": 7
+    },
+    "S06": {
+      "COVER": 1,
+      "SCAN": 7
+    },
+    "S07": {
+      "BLANK": 2,
+      "COVER": 1,
+      "TEXT": 3
+    },
+    "S08": {
+      "COVER": 1,
+      "TEXT": 4
+    },
+    "S09": {
+      "BLANK": 1,
+      "COVER": 1,
+      "TEXT": 8
+    },
+    "S10": {
+      "COVER": 1,
+      "TEXT": 8
+    },
+    "S11": {
+      "COVER": 1,
+      "TEXT": 4
+    },
+    "S12": {
+      "COVER": 1,
+      "TEXT": 5
+    },
+    "S13": {
+      "DRAWING": 23
+    },
+    "S14": {
+      "DRAWING": 90
+    },
+    "S15": {
+      "DRAWING": 61
+    },
+    "S16": {
+      "TABLE": 15
+    },
+    "S17": {
+      "TABLE": 2
+    },
+    "S18": {
+      "TABLE": 2
+    },
+    "S19": {
+      "BLANK": 3,
+      "COVER": 1,
+      "MIXED": 1,
+      "TEXT": 58
+    },
+    "S20": {
+      "BLANK": 2,
+      "COVER": 1,
+      "TEXT": 55
+    },
+    "S21": {
+      "OTHER": 27
+    },
+    "S22": {
+      "OTHER": 21
+    },
+    "S23": {
+      "OTHER": 22
+    },
+    "S24": {
+      "COVER": 1,
+      "MIXED": 1,
+      "TEXT": 30
+    },
+    "S25": {
+      "COVER": 1,
+      "MIXED": 2,
+      "SCAN": 1,
+      "TEXT": 11
+    },
+    "S26": {
+      "COVER": 1,
+      "TEXT": 20
+    },
+    "S27": {
+      "COVER": 1,
+      "MIXED": 1,
+      "TEXT": 37
+    },
+    "S28": {
+      "COVER": 1,
+      "SCAN": 2,
+      "TEXT": 13
+    },
+    "S29": {
+      "COVER": 1,
+      "TEXT": 6
+    },
+    "S30": {
+      "COVER": 1,
+      "TEXT": 26
+    }
+  }
+}

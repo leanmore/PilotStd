@@ -1,0 +1,1133 @@
+"""B 全量 30 样本 / 页型豁免评估执行器（评估轮，不改生产行为）。
+
+父进程按样本串行启动子进程；子进程使用独立临时 DB 调用现有 `index_pdf`，只读样本、
+不修改 B 规则。父进程负责超时/内存看门狗、逐样本检查点、断点跳过、脱敏证据与候选页型
+离线分析；候选豁免仅写入证据 JSON，不写 DB/索引。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import traceback
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+WT_DEFAULT = Path(r"D:\PilotStd-wt\archive-pdf-model")
+SAMPLES_DEFAULT = Path(r"C:\Temp\archive-pdf-poc-20261227\samples")
+OUT_DEFAULT = Path(r"C:\Temp\archive-pdf-b-full30-20261227")
+EVIDENCE_REL = Path("docs/audits/evidence/2026-12-27-archive-pdf-poc")
+CHECKPOINT_NAME = "b-full-30-progress-checkpoint.json"
+RESULT_NAME = "b-full-30-samples-result.json"
+SAMPLE_COUNT = 30
+TOTAL_PAGES = 630
+TIMEOUT_DEFAULT = 1500.0
+MEM_LIMIT_MB_DEFAULT = 2048.0
+CANDIDATE_KINDS = ("DRAWING", "TABLE", "FORM", "OTHER")
+CANDIDATE_SET = frozenset(CANDIDATE_KINDS)
+CONTROL_KINDS = ("COVER", "BLANK", "TEXT", "SCAN", "MIXED")
+ALLOWED_REF_KINDS = CANDIDATE_SET | frozenset(CONTROL_KINDS)
+FORBIDDEN_KEYS = frozenset({"text", "snippet", "content", "ocr_text", "raw_text", "body", "pdf_bytes"})
+# 与附录 A 一致的标识映射：无标准号的表/图集/征求意见稿等使用可读标识。
+STD_OVERRIDES = {
+    "S06": "—（吊车性能表）",
+    "S09": "—（征求意见稿）",
+    "S13": "—（图集 01R405）",
+    "S14": "—（图集 05G359-3）",
+    "S15": "—（图集 08K132）",
+    "S16": "—（汽车吊性能表）",
+    "S17": "—（25T 汽车吊性能表）",
+    "S18": "—（70T 汽车起重机性能表）",
+    "S19": "GB 6441（征求意见稿，未标年份）",
+    "S20": "GB/T 16425（征求意见稿，未标年份）",
+    "S21": "AQ/T 3034-2022（培训课件 10）",
+    "S22": "AQ/T 3034-2022（培训课件 15）",
+    "S23": "AQ/T 3034-2022（培训课件 2）",
+    "S30": "—（特种设备安全监察条例 2009 修订版）",
+}
+
+
+class EvalStop(RuntimeError):
+    """评估级/完整性异常：立即停止，保留已完成证据。"""
+
+
+def now_iso() -> str:
+    """本地时区 ISO 时间（与既有证据一致）。"""
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def sha256_file(path: Path) -> str:
+    """流式计算文件 SHA-256。"""
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def read_json(path: Path) -> Any:
+    """读取 UTF-8 JSON。"""
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def atomic_write_json(path: Path, data: Any) -> None:
+    """原子写 JSON：临时文件 + replace，避免中断留下半份证据。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _forbidden_keys(node: Any, found: set[str]) -> None:
+    """递归查找证据中禁止出现的正文字段键。"""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            # 大小写敏感：页型键 "TEXT" 是分类名，不是正文字段；正文字段键均为小写。
+            if str(key) in FORBIDDEN_KEYS:
+                found.add(str(key))
+            _forbidden_keys(value, found)
+    elif isinstance(node, list):
+        for item in node:
+            _forbidden_keys(item, found)
+
+
+def _load_app(worktree: Path) -> None:
+    """把工作树放到 sys.path，延迟导入应用模块。"""
+    text = str(worktree)
+    if text not in sys.path:
+        sys.path.insert(0, text)
+
+
+def _standard_numbers(samples: list[dict[str, Any]], worktree: Path) -> dict[str, str]:
+    """按文件名解析标准号；特殊样本使用固定标识（与附录 A 一致）。"""
+    _load_app(worktree)
+    from pilotstd.organizer.industry_lookup import build_code_mapping
+    from pilotstd.scan.parser import StandardParser
+
+    parser = StandardParser(build_code_mapping())
+    mapping: dict[str, str] = {}
+    for sample in samples:
+        sid = str(sample["id"])
+        if sid in STD_OVERRIDES:
+            mapping[sid] = STD_OVERRIDES[sid]
+            continue
+        filename = str(sample["source_rel_path"]).split("\\")[-1]
+        parsed = parser.parse(filename)
+        mapping[sid] = parsed.get_full_number() if parsed else "—"
+    return mapping
+
+
+def preflight(args: argparse.Namespace) -> dict[str, Any]:
+    """运行前完整性/依赖/参考标签预检；任何失败即停止。"""
+    worktree = Path(args.worktree)
+    evidence_dir = worktree / EVIDENCE_REL
+    samples_dir = Path(args.samples_dir)
+    manifest_path = evidence_dir / "sample-manifest.json"
+    manifest_checksum_path = evidence_dir / "sample-manifest.sha256"
+    threshold_path = evidence_dir / "threshold-v2-result.json"
+    if not manifest_path.is_file() or not threshold_path.is_file():
+        raise EvalStop("缺少冻结清单或阈值 v2 参考证据")
+    manifest = read_json(manifest_path)
+    expected_manifest_sha = manifest_checksum_path.read_text(encoding="utf-8").split()[0]
+    manifest_sha = sha256_file(manifest_path)
+    if manifest_sha != expected_manifest_sha:
+        raise EvalStop(f"sample-manifest SHA 不匹配：{manifest_sha} != {expected_manifest_sha}")
+    samples = list(manifest.get("samples") or [])
+    if len(samples) != SAMPLE_COUNT or int(manifest.get("sample_count", 0)) != SAMPLE_COUNT:
+        raise EvalStop(f"样本数不是 {SAMPLE_COUNT}：{len(samples)}")
+    if sum(int(s["pages"]) for s in samples) != TOTAL_PAGES:
+        raise EvalStop("样本总页数不是 630")
+
+    threshold = read_json(threshold_path)
+    labels: dict[tuple[str, int], str] = {}
+    for row in threshold.get("pages_records") or []:
+        key = (str(row.get("id")), int(row.get("page_no")))
+        kind = str(row.get("page_kind") or "")
+        if kind not in ALLOWED_REF_KINDS:
+            raise EvalStop(f"参考页型不在允许集合：{key} -> {kind!r}")
+        if key in labels:
+            raise EvalStop(f"参考标签重复：{key}")
+        labels[key] = kind
+    expected_keys = {
+        (str(s["id"]), page_no) for s in samples for page_no in range(1, int(s["pages"]) + 1)
+    }
+    if set(labels) != expected_keys:
+        raise EvalStop(f"参考标签与 30 样本页集合不一致：缺 {len(expected_keys - set(labels))}，多 {len(set(labels) - expected_keys)}")
+    if sum(1 for k in labels.values() if k == "FORM") != 0:
+        raise EvalStop("参考标签中 FORM 页数不是 0；与冻结口径不一致，需人工确认")
+
+    missing: list[str] = []
+    bad_sha: list[str] = []
+    sample_meta: list[dict[str, Any]] = []
+    for sample in samples:
+        sid = str(sample["id"])
+        path = samples_dir / str(sample["copy_filename"])
+        if not path.is_file():
+            missing.append(f"{sid}:{path}")
+            continue
+        actual_sha = sha256_file(path)
+        if actual_sha != str(sample["sha256"]):
+            bad_sha.append(sid)
+        sample_meta.append(
+            {
+                "id": sid,
+                "standard_number": "",
+                "pages": int(sample["pages"]),
+                "copy_filename": str(sample["copy_filename"]),
+                "source_rel_path": str(sample["source_rel_path"]),
+                "sha256": str(sample["sha256"]),
+                "path": str(path),
+                "size": int(sample["size_bytes"]),
+            }
+        )
+    if missing:
+        raise EvalStop(f"冻结样本副本缺失：{missing[:3]}")
+    if bad_sha:
+        raise EvalStop(f"冻结样本副本 SHA 不符：{bad_sha}")
+
+    for name in ("pypdfium2", "rapidocr_onnxruntime", "psutil"):
+        if importlib.util.find_spec(name) is None:
+            raise EvalStop(f"缺少评估依赖：{name}")
+
+    _load_app(worktree)
+    from pilotstd.archive_pdf.b_settings import config_from_settings
+
+    config = config_from_settings(None)
+    config_hash = config.snapshot_hash()
+    std_numbers = _standard_numbers(samples, worktree)
+    for meta in sample_meta:
+        meta["standard_number"] = std_numbers.get(meta["id"], "—")
+
+    ref_by_sample: dict[str, dict[str, int]] = {}
+    for meta in sample_meta:
+        counter = Counter(
+            labels[(meta["id"], page_no)] for page_no in range(1, meta["pages"] + 1)
+        )
+        ref_by_sample[meta["id"]] = dict(sorted(counter.items()))
+
+    preflight_data = {
+        "checked_at": now_iso(),
+        "manifest_sha256": manifest_sha,
+        "threshold_v2_sha256": sha256_file(threshold_path),
+        "samples_dir": str(samples_dir),
+        "samples_count": len(sample_meta),
+        "pages_total": sum(m["pages"] for m in sample_meta),
+        "reference_pages_total": len(labels),
+        "reference_page_kind_counts": dict(sorted(Counter(labels.values()).items())),
+        "config_snapshot_hash": config_hash,
+        "config": {
+            "ocr_dpi": config.ocr_dpi,
+            "ocr_max_side": config.ocr_max_side,
+            "ocr_max_pages": config.ocr_max_pages,
+            "min_ocr_score": config.min_ocr_score,
+            "effective_chars_min": config.effective_chars_min,
+            "coverage_min": config.coverage_min,
+        },
+        "dependencies": {"pypdfium2": True, "rapidocr_onnxruntime": True, "psutil": True},
+        "samples": sample_meta,
+        "reference_kinds_by_sample": ref_by_sample,
+    }
+    return {
+        "manifest": manifest,
+        "labels": labels,
+        "preflight": preflight_data,
+        "samples": sample_meta,
+        "config_hash": config_hash,
+    }
+
+
+def child_main(args: argparse.Namespace) -> int:
+    """子进程：独立临时 DB 调现有 index_pdf，输出脱敏页级实际结果。"""
+    _load_app(Path(args.worktree))
+    from pilotstd.archive_pdf.b_channel import index_pdf
+    from pilotstd.archive_pdf.b_settings import config_from_settings
+    from pilotstd.core.db import Database
+
+    temp_dir = Path(args.temp_dir)
+    temp_dir.mkdir(parents=True, exist_ok=True)
+    result_path = Path(args.child_result)
+    payload: dict[str, Any] = {"sample_id": args.sample_id}
+    db: Any = None
+    try:
+        config = config_from_settings(None)
+        if config.snapshot_hash() != args.expected_config_hash:
+            payload.update({"error_type": "config_hash", "error": "config snapshot hash mismatch"})
+            atomic_write_json(result_path, payload)
+            return 3
+        db_path = temp_dir / "pilotstd.db"
+        for suffix in ("", ".migration_lock"):
+            candidate = Path(str(db_path) + suffix)
+            if candidate.exists():
+                candidate.unlink()
+        db = Database(str(db_path))
+        started = time.monotonic()
+        res = index_pdf(db, args.sample_file, config, batch_id=f"b-eval-{args.sample_id}")
+        elapsed = time.monotonic() - started
+        job = db.fetchone(
+            "SELECT j.*, l.current_sha256, l.current_path, l.current_size, l.file_status, "
+            "l.original_sha256 FROM archive_pdf_job j JOIN archive_pdf_lineage l "
+            "ON l.lineage_id=j.lineage_id WHERE j.job_id=?",
+            (res.job_id,),
+        )
+        if job is None:
+            raise RuntimeError("B job not found after index_pdf")
+        attempt_id = job.get("last_attempt_id") or res.attempt_id
+        page_rows = (
+            db.fetchall(
+                "SELECT page_no, page_kind, effective_chars, coverage_ratio, decision, "
+                "exempt_reason, ocr_attempted, ocr_status, indexed, error_code "
+                "FROM archive_pdf_page_result WHERE attempt_id=? ORDER BY page_no",
+                (attempt_id,),
+            )
+            if attempt_id
+            else []
+        )
+        text_rows = db.fetchall(
+            "SELECT page_no, text FROM archive_pdf_text_index "
+            "WHERE lineage_id=? AND current_sha256=? AND index_version=?",
+            (res.lineage_id, str(job["current_sha256"]), res.index_version),
+        )
+        text_by_page: dict[int, str] = {int(r["page_no"]): str(r["text"] or "") for r in text_rows}
+        pages: list[dict[str, Any]] = []
+        for row in page_rows:
+            page_no = int(row["page_no"])
+            indexed_text = text_by_page.get(page_no, "")
+            decision = str(row["decision"])
+            pages.append(
+                {
+                    "page_no": page_no,
+                    "b_page_kind": str(row["page_kind"]),
+                    "b_decision": decision,
+                    "exempt_reason": row["exempt_reason"],
+                    "ocr_attempted": bool(int(row["ocr_attempted"] or 0)),
+                    "ocr_status": str(row["ocr_status"]),
+                    "indexed": bool(int(row["indexed"] or 0)),
+                    "error_code": row["error_code"],
+                    "effective_chars": int(row["effective_chars"] or 0),
+                    "coverage_ratio": float(row["coverage_ratio"] or 0.0),
+                    "index_chars": len(indexed_text),
+                    "ocr_line_count": (
+                        len([line for line in indexed_text.split("\n") if line.strip()])
+                        if decision == "OCR_REQUIRED"
+                        else 0
+                    ),
+                }
+            )
+        payload.update(
+            {
+                "elapsed_s": round(elapsed, 3),
+                "b": {
+                    "status": res.status,
+                    "result_type": res.result_type,
+                    "index_state": res.index_state,
+                    "skip_reason": res.skip_reason,
+                    "failure_code": res.failure_code,
+                    "failure_kind": res.failure_kind,
+                    "reused": res.reused,
+                    "pages_total": res.pages_total,
+                    "pages_indexed": res.pages_indexed,
+                    "pages_ocr": res.pages_ocr,
+                    "pages_exempt": res.pages_exempt,
+                    "pages_failed": res.pages_failed,
+                    "index_version": res.index_version,
+                    "config_snapshot_hash": res.config_snapshot_hash,
+                },
+                "job": {
+                    "status": job["status"],
+                    "result_type": job["result_type"],
+                    "index_state": job["index_state"],
+                    "skip_reason": job["skip_reason"],
+                    "failure_code": job["failure_code"],
+                    "failure_kind": job["failure_kind"],
+                    "attempt_count": int(job["attempt_count"] or 0),
+                    "last_attempt_id": job["last_attempt_id"],
+                    "current_sha256": str(job["current_sha256"]),
+                    "file_status": str(job["file_status"]),
+                    "original_sha256": str(job["original_sha256"]),
+                },
+                "pages": pages,
+                "index_rows": len(text_rows),
+                "index_chars": sum(len(text) for text in text_by_page.values()),
+                "config_snapshot_hash": res.config_snapshot_hash,
+            }
+        )
+        atomic_write_json(result_path, payload)
+        return 0
+    except Exception as exc:  # noqa: BLE001 — 评估器需要把子进程异常转成证据
+        payload.update(
+            {
+                "error_type": "child_exception",
+                "error": f"{type(exc).__name__}: {exc}",
+                "traceback": traceback.format_exc(),
+            }
+        )
+        try:
+            atomic_write_json(result_path, payload)
+        except Exception:
+            pass
+        print(traceback.format_exc(), file=sys.stderr)
+        return 1
+    finally:
+        if db is not None:
+            try:
+                db.close_all()
+            except Exception:
+                pass
+
+
+def _kill_child(proc: subprocess.Popen[bytes], reason: str) -> None:
+    """杀掉子进程（先尝试子进程树，再 kill），用于超时/内存看门狗。"""
+    try:
+        import psutil
+
+        parent = psutil.Process(proc.pid)
+        for child in parent.children(recursive=True):
+            try:
+                child.kill()
+            except Exception:
+                pass
+        parent.kill()
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    try:
+        proc.wait(timeout=30)
+    except Exception:
+        pass
+
+
+def _run_child(
+    args: argparse.Namespace,
+    sample_meta: dict[str, Any],
+    scratch: Path,
+    out_dir: Path,
+) -> dict[str, Any]:
+    """父进程启动并看护单样本子进程；返回子进程结果或评估级失败记录。"""
+    import psutil
+
+    sample_id = sample_meta["id"]
+    sample_path = Path(sample_meta["path"])
+    scratch.mkdir(parents=True, exist_ok=True)
+    child_result = scratch / "child-result.json"
+    stdout_log = scratch / "child.stdout.log"
+    stderr_log = scratch / "child.stderr.log"
+    cmd = [
+        sys.executable,
+        "-X",
+        "utf8",
+        str(Path(__file__).resolve()),
+        "--child",
+        "--worktree",
+        str(args.worktree),
+        "--sample-id",
+        sample_id,
+        "--sample-file",
+        str(sample_path),
+        "--temp-dir",
+        str(scratch),
+        "--child-result",
+        str(child_result),
+        "--expected-config-hash",
+        args.expected_config_hash,
+    ]
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    timeout_s = float(args.timeout_s)
+    mem_limit = float(args.mem_limit_mb) * 1024 * 1024
+    started = time.monotonic()
+    peak_rss = 0
+    kill_reason = ""
+    with stdout_log.open("wb") as out_fh, stderr_log.open("wb") as err_fh:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=out_fh,
+            stderr=err_fh,
+            cwd=str(args.worktree),
+            env=env,
+        )
+        ps: Any = None
+        try:
+            ps = psutil.Process(proc.pid)
+        except Exception:
+            ps = None
+        while proc.poll() is None:
+            elapsed = time.monotonic() - started
+            try:
+                rss = ps.memory_info().rss if ps is not None else 0
+                if ps is not None:
+                    rss += sum(c.memory_info().rss for c in ps.children(recursive=True))
+                peak_rss = max(peak_rss, rss)
+            except Exception:
+                rss = 0
+            if elapsed > timeout_s:
+                kill_reason = "EVAL_TIMEOUT"
+                _kill_child(proc, kill_reason)
+                break
+            if rss > mem_limit:
+                kill_reason = "EVAL_OOM"
+                _kill_child(proc, kill_reason)
+                break
+            time.sleep(0.5)
+        if not kill_reason and proc.poll() is None:
+            _kill_child(proc, "watchdog")
+        returncode = proc.wait()
+    elapsed = round(time.monotonic() - started, 3)
+    peak_mb = round(peak_rss / (1024 * 1024), 1)
+    stderr_tail = ""
+    if stderr_log.is_file():
+        stderr_text = stderr_log.read_text(encoding="utf-8", errors="replace")
+        stderr_tail = "\n".join(stderr_text.splitlines()[-8:])
+    if kill_reason:
+        return {
+            "ok": False,
+            "eval_status": kill_reason,
+            "elapsed_s": elapsed,
+            "peak_rss_mb": peak_mb,
+            "error": kill_reason,
+            "stderr_tail": stderr_tail,
+        }
+    payload: dict[str, Any] | None = None
+    if child_result.is_file():
+        try:
+            payload = read_json(child_result)
+        except Exception as exc:
+            return {
+                "ok": False,
+                "eval_status": "EVAL_ERROR",
+                "elapsed_s": elapsed,
+                "peak_rss_mb": peak_mb,
+                "error": f"子进程结果读取失败：{type(exc).__name__}",
+                "stderr_tail": stderr_tail,
+            }
+    if payload and payload.get("error_type") == "config_hash":
+        raise EvalStop("子进程配置快照哈希不匹配")
+    if returncode != 0 or payload is None:
+        error = (payload or {}).get("error", f"child exit {returncode}")
+        return {
+            "ok": False,
+            "eval_status": "EVAL_ERROR",
+            "elapsed_s": elapsed,
+            "peak_rss_mb": peak_mb,
+            "error": str(error),
+            "stderr_tail": stderr_tail,
+        }
+    payload["ok"] = True
+    payload["eval_status"] = "COMPLETED"
+    payload["elapsed_s"] = elapsed
+    payload["peak_rss_mb"] = peak_mb
+    payload["stderr_tail"] = stderr_tail
+    return payload
+
+
+def _build_sample_result(
+    sample_meta: dict[str, Any],
+    child: dict[str, Any],
+    preflight_data: dict[str, Any],
+    labels: dict[tuple[str, int], str],
+    expected_hash: str,
+    source_sha_after: str,
+) -> dict[str, Any]:
+    """把子进程实际结果 + 参考标签 + 候选规则装配成脱敏样本证据。"""
+    sid = sample_meta["id"]
+    pages = child.get("pages") or []
+    b = child.get("b") or {}
+    expected_pages = int(sample_meta["pages"])
+    if len(pages) != expected_pages:
+        raise EvalStop(
+            f"{sid} 页数不一致：B 页结果 {len(pages)}，manifest {expected_pages}"
+        )
+    for page in pages:
+        key = (sid, int(page["page_no"]))
+        if key not in labels:
+            raise EvalStop(f"{sid} 缺少参考页型：page={page['page_no']}")
+        ref_kind = labels[key]
+        page["reference_kind"] = ref_kind
+        candidate = ref_kind in CANDIDATE_SET and page["b_decision"] == "OCR_REQUIRED"
+        page["candidate_would_exempt"] = candidate
+        page["candidate_reason"] = (
+            f"reference_kind:{ref_kind}+B_decision:OCR_REQUIRED" if candidate else None
+        )
+    pages.sort(key=lambda p: int(p["page_no"]))
+    ref_counter = Counter(page["reference_kind"] for page in pages)
+    candidate_pages = [p for p in pages if p["candidate_would_exempt"]]
+    candidate_by_kind = Counter(p["reference_kind"] for p in candidate_pages)
+    indexed_pages = sum(1 for p in pages if p["indexed"])
+    ocr_attempted_pages = sum(1 for p in pages if p["ocr_attempted"])
+    ocr_required_pages = sum(1 for p in pages if p["b_decision"] == "OCR_REQUIRED")
+    ocr_ok_pages = sum(1 for p in pages if p["ocr_status"] == "OK")
+    ocr_failed_pages = sum(1 for p in pages if p["ocr_status"] == "FAILED")
+    exempted_pages = sum(1 for p in pages if p["b_decision"] == "EXEMPT")
+    page_errors = sum(1 for p in pages if p["error_code"])
+    index_chars = sum(int(p["index_chars"]) for p in pages)
+    candidate_index_chars = sum(int(p["index_chars"]) for p in candidate_pages)
+
+    # 与子进程 B 摘要交叉核对，避免 DB 汇总与页级证据静默分叉。
+    checks = {
+        "pages_total": (len(pages), int(b.get("pages_total", -1))),
+        "pages_indexed": (indexed_pages, int(b.get("pages_indexed", -1))),
+        "pages_ocr": (ocr_attempted_pages, int(b.get("pages_ocr", -1))),
+        "pages_exempt": (exempted_pages, int(b.get("pages_exempt", -1))),
+        "pages_failed": (page_errors, int(b.get("pages_failed", -1))),
+    }
+    for name, (actual, reported) in checks.items():
+        if actual != reported:
+            raise EvalStop(f"{sid} {name} 页级汇总不一致：{actual} != B 摘要 {reported}")
+    if str(child.get("config_snapshot_hash")) != expected_hash:
+        raise EvalStop(f"{sid} 配置快照哈希不一致")
+    if str(child.get("job", {}).get("current_sha256")) != source_sha_after:
+        raise EvalStop(f"{sid} B 记录当前 SHA 与运行后源文件 SHA 不一致")
+
+    exempt_reasons = sorted({str(p["exempt_reason"]) for p in pages if p["exempt_reason"]})
+    return {
+        "sample_id": sid,
+        "standard_number": sample_meta["standard_number"],
+        "total_pages": expected_pages,
+        "indexed_pages": indexed_pages,
+        "ocr_pages": ocr_attempted_pages,
+        "ocr_required_pages": ocr_required_pages,
+        "exempted_pages": exempted_pages,
+        "exempted_types": exempt_reasons,
+        "index_chars": index_chars,
+        "duration_seconds": round(float(child.get("elapsed_s", 0.0)), 2),
+        "status": b.get("status") or child.get("job", {}).get("status"),
+        "result_type": b.get("result_type"),
+        "index_state": b.get("index_state"),
+        "failure_code": b.get("failure_code"),
+        "failure_kind": b.get("failure_kind"),
+        "skip_reason": b.get("skip_reason"),
+        "eval_status": "COMPLETED",
+        "source_sha_unchanged": True,
+        "frozen_sha_match": True,
+        "config_snapshot_hash": expected_hash,
+        "index_version": b.get("index_version"),
+        "b_pages": {
+            "total": int(b.get("pages_total", 0)),
+            "indexed": int(b.get("pages_indexed", 0)),
+            "ocr": int(b.get("pages_ocr", 0)),
+            "exempt": int(b.get("pages_exempt", 0)),
+            "failed": int(b.get("pages_failed", 0)),
+        },
+        "ocr_attempted_pages": ocr_attempted_pages,
+        "ocr_ok_pages": ocr_ok_pages,
+        "ocr_failed_pages": ocr_failed_pages,
+        "page_error_pages": page_errors,
+        "reference_page_kinds": dict(sorted(ref_counter.items())),
+        "candidate": {
+            "would_exempt_pages": len(candidate_pages),
+            "would_exempt_ocr_pages": len(candidate_pages),
+            "index_chars_at_risk": candidate_index_chars,
+            "by_kind": dict(sorted(candidate_by_kind.items())),
+            "candidate_ocr_failed_pages": sum(
+                1 for p in candidate_pages if p["ocr_status"] == "FAILED"
+            ),
+            "candidate_ocr_empty_pages": sum(
+                1 for p in candidate_pages if p["error_code"] == "OCR_EMPTY_UNEXPECTED"
+            ),
+        },
+        "peak_rss_mb": float(child.get("peak_rss_mb", 0.0)),
+        "pages": pages,
+    }
+
+
+def _eval_incomplete_result(
+    sample_meta: dict[str, Any],
+    child: dict[str, Any],
+    preflight_data: dict[str, Any],
+    expected_hash: str,
+    source_sha_after: str,
+) -> dict[str, Any]:
+    """子进程超时/OOM/崩溃时的评估级记录：不给伪造的 B 页结果。"""
+    sid = sample_meta["id"]
+    ref_kinds = preflight_data["reference_kinds_by_sample"].get(sid, {})
+    source_sha_unchanged = source_sha_after == sample_meta["sha256"]
+    return {
+        "sample_id": sid,
+        "standard_number": sample_meta["standard_number"],
+        "total_pages": int(sample_meta["pages"]),
+        "indexed_pages": 0,
+        "ocr_pages": 0,
+        "ocr_required_pages": 0,
+        "exempted_pages": 0,
+        "exempted_types": [],
+        "index_chars": 0,
+        "duration_seconds": round(float(child.get("elapsed_s", 0.0)), 2),
+        "status": None,
+        "result_type": None,
+        "index_state": None,
+        "failure_code": None,
+        "failure_kind": None,
+        "skip_reason": None,
+        "eval_status": child.get("eval_status", "EVAL_ERROR"),
+        "source_sha_unchanged": source_sha_unchanged,
+        "frozen_sha_match": source_sha_unchanged,
+        "config_snapshot_hash": expected_hash,
+        "index_version": None,
+        "reference_page_kinds": ref_kinds,
+        "candidate": {
+            "would_exempt_pages": 0,
+            "would_exempt_ocr_pages": 0,
+            "index_chars_at_risk": 0,
+            "by_kind": {},
+            "candidate_ocr_failed_pages": 0,
+            "candidate_ocr_empty_pages": 0,
+        },
+        "peak_rss_mb": float(child.get("peak_rss_mb", 0.0)),
+        "eval_error": child.get("error", ""),
+        "stderr_tail": child.get("stderr_tail", ""),
+        "pages": [],
+    }
+
+
+def _sample_result_path(out_dir: Path, sid: str) -> Path:
+    return out_dir / "results" / f"{sid}.json"
+
+
+def _update_checkpoint(
+    checkpoint_path: Path,
+    samples: list[dict[str, Any]],
+    results_dir: Path,
+    preflight_data: dict[str, Any],
+    expected_hash: str,
+) -> dict[str, Any]:
+    """按已完成样本结果写检查点（每个样本落一次）。"""
+    completed: list[dict[str, Any]] = []
+    stats = Counter()
+    for meta in samples:
+        sid = meta["id"]
+        path = results_dir / f"{sid}.json"
+        if not path.is_file():
+            continue
+        result = read_json(path)
+        completed.append(
+            {
+                "sample_id": sid,
+                "eval_status": result.get("eval_status"),
+                "status": result.get("status"),
+                "total_pages": result.get("total_pages"),
+                "result_sha256": sha256_file(path),
+            }
+        )
+        stats["completed"] += 1
+        stats["indexed_pages"] += int(result.get("indexed_pages", 0))
+        stats["ocr_pages"] += int(result.get("ocr_pages", 0))
+        stats["index_chars"] += int(result.get("index_chars", 0))
+        stats["candidate_pages"] += int(
+            (result.get("candidate") or {}).get("would_exempt_pages", 0)
+        )
+        stats["eval_incomplete"] += int(result.get("eval_status") != "COMPLETED")
+    completed_ids = {row["sample_id"] for row in completed}
+    data = {
+        "schema_version": 1,
+        "updated_at": now_iso(),
+        "manifest_sha256": preflight_data["manifest_sha256"],
+        "config_snapshot_hash": expected_hash,
+        "completed_count": len(completed),
+        "completed": completed,
+        "current_stats": dict(stats),
+        "remaining": [m["id"] for m in samples if m["id"] not in completed_ids],
+    }
+    atomic_write_json(checkpoint_path, data)
+    return data
+
+
+def _resume_completed(
+    checkpoint_path: Path,
+    samples: list[dict[str, Any]],
+    results_dir: Path,
+    preflight_data: dict[str, Any],
+    expected_hash: str,
+) -> set[str]:
+    """校验既有检查点/样本结果；只跳过完整有效的已完成样本（不静默重跑）。"""
+    if not checkpoint_path.is_file():
+        return set()
+    cp = read_json(checkpoint_path)
+    if cp.get("manifest_sha256") != preflight_data["manifest_sha256"]:
+        raise EvalStop("检查点 manifest SHA 与当前冻结清单不一致")
+    if cp.get("config_snapshot_hash") != expected_hash:
+        raise EvalStop("检查点配置快照与当前配置不一致")
+    done: set[str] = set()
+    for entry in cp.get("completed") or []:
+        sid = str(entry.get("sample_id"))
+        path = results_dir / f"{sid}.json"
+        if not path.is_file():
+            raise EvalStop(f"检查点声称已完成 {sid}，但样本结果文件缺失；请保留旧证据并人工确认")
+        if sha256_file(path) != entry.get("result_sha256"):
+            raise EvalStop(f"检查点中 {sid} 的结果校验和不一致；请保留旧证据并人工确认")
+        result = read_json(path)
+        meta = next((m for m in samples if m["id"] == sid), None)
+        if meta is None or int(result.get("total_pages", -1)) != int(meta["pages"]):
+            raise EvalStop(f"检查点样本 {sid} 结果与清单不一致")
+        done.add(sid)
+    return done
+
+
+def _kind_summary(samples_rows: list[dict[str, Any]], labels: dict[tuple[str, int], str]) -> dict[str, Any]:
+    """按参考页型汇总 B 实际处置与候选影响。"""
+    kinds = sorted(ALLOWED_REF_KINDS)
+    summary: dict[str, dict[str, int]] = {
+        kind: {
+            "reference_pages": 0,
+            "b_has_text": 0,
+            "b_ocr_required": 0,
+            "b_exempt": 0,
+            "ocr_attempted_pages": 0,
+            "ocr_ok_pages": 0,
+            "ocr_failed_pages": 0,
+            "indexed_pages": 0,
+            "index_chars": 0,
+            "candidate_pages": 0,
+            "candidate_index_chars": 0,
+            "candidate_ocr_failed_pages": 0,
+            "candidate_ocr_empty_pages": 0,
+        }
+        for kind in kinds
+    }
+    for sample in samples_rows:
+        for page in sample.get("pages") or []:
+            kind = str(page.get("reference_kind"))
+            bucket = summary.setdefault(kind, {})
+            for key in summary["TEXT"]:
+                bucket.setdefault(key, 0)
+            bucket["reference_pages"] += 1
+            if page.get("b_decision") == "HAS_TEXT":
+                bucket["b_has_text"] += 1
+            elif page.get("b_decision") == "OCR_REQUIRED":
+                bucket["b_ocr_required"] += 1
+            elif page.get("b_decision") == "EXEMPT":
+                bucket["b_exempt"] += 1
+            if page.get("ocr_attempted"):
+                bucket["ocr_attempted_pages"] += 1
+            if page.get("ocr_status") == "OK":
+                bucket["ocr_ok_pages"] += 1
+            if page.get("ocr_status") == "FAILED":
+                bucket["ocr_failed_pages"] += 1
+            if page.get("indexed"):
+                bucket["indexed_pages"] += 1
+            bucket["index_chars"] += int(page.get("index_chars", 0))
+            if page.get("candidate_would_exempt"):
+                bucket["candidate_pages"] += 1
+                bucket["candidate_index_chars"] += int(page.get("index_chars", 0))
+                if page.get("ocr_status") == "FAILED":
+                    bucket["candidate_ocr_failed_pages"] += 1
+                if page.get("error_code") == "OCR_EMPTY_UNEXPECTED":
+                    bucket["candidate_ocr_empty_pages"] += 1
+    return {kind: summary.get(kind, {}) for kind in kinds}
+
+
+def build_result(
+    samples: list[dict[str, Any]],
+    preflight_data: dict[str, Any],
+    labels: dict[tuple[str, int], str],
+    expected_hash: str,
+    args: argparse.Namespace,
+    started_at: str,
+) -> dict[str, Any]:
+    """聚合已完成样本并执行完整性子检查；仅写脱敏元数据。"""
+    rows: list[dict[str, Any]] = []
+    missing: list[str] = []
+    for meta in samples:
+        path = _sample_result_path(Path(args.out_dir), meta["id"])
+        if not path.is_file():
+            missing.append(meta["id"])
+            continue
+        rows.append(read_json(path))
+    if not args.allow_partial and (missing or len(rows) != SAMPLE_COUNT):
+        raise EvalStop(f"最终结果不完整：缺少 {missing}")
+    if not args.allow_partial:
+        if sum(int(r.get("total_pages", 0)) for r in rows) != TOTAL_PAGES:
+            raise EvalStop("最终结果页数合计不是 630")
+        if any(r.get("eval_status") != "COMPLETED" for r in rows):
+            bad = [r["sample_id"] for r in rows if r.get("eval_status") != "COMPLETED"]
+            raise EvalStop(f"存在评估级未完成样本（需查看原因后再决定）：{bad}")
+
+    forbidden: set[str] = set()
+    _forbidden_keys(rows, forbidden)
+    if forbidden:
+        raise EvalStop(f"证据中出现禁止的正文字段键：{sorted(forbidden)}")
+    if any(not r.get("source_sha_unchanged") or not r.get("frozen_sha_match") for r in rows):
+        raise EvalStop("存在源文件 SHA 校验失败样本")
+
+    kind_summary = _kind_summary(rows, labels)
+    b_status = Counter(str(r.get("status")) for r in rows if r.get("status") is not None)
+    b_result_types = Counter(
+        str(r.get("result_type")) for r in rows if r.get("result_type") is not None
+    )
+    b_index_states = Counter(
+        str(r.get("index_state")) for r in rows if r.get("index_state") is not None
+    )
+    eval_status = Counter(str(r.get("eval_status")) for r in rows)
+    pages_total = sum(int(r.get("total_pages", 0)) for r in rows)
+    pages_has_text = sum(int(v["b_has_text"]) for v in kind_summary.values())
+    pages_ocr_required = sum(int(v["b_ocr_required"]) for v in kind_summary.values())
+    pages_exempt = sum(int(v["b_exempt"]) for v in kind_summary.values())
+    pages_indexed = sum(int(v["indexed_pages"]) for v in kind_summary.values())
+    ocr_attempted = sum(int(v["ocr_attempted_pages"]) for v in kind_summary.values())
+    ocr_ok = sum(int(v["ocr_ok_pages"]) for v in kind_summary.values())
+    ocr_failed = sum(int(v["ocr_failed_pages"]) for v in kind_summary.values())
+    page_errors = sum(int(r.get("page_error_pages", 0)) for r in rows)
+    index_chars = sum(int(v["index_chars"]) for v in kind_summary.values())
+    candidate_pages = sum(int(v["candidate_pages"]) for v in kind_summary.values())
+    candidate_chars = sum(int(v["candidate_index_chars"]) for v in kind_summary.values())
+    candidate_by_kind = {
+        kind: int(kind_summary[kind]["candidate_pages"]) for kind in CANDIDATE_KINDS
+    }
+    candidate_by_sample = {
+        r["sample_id"]: int((r.get("candidate") or {}).get("would_exempt_pages", 0))
+        for r in rows
+        if int((r.get("candidate") or {}).get("would_exempt_pages", 0))
+    }
+    candidate_ocr_failed = sum(
+        int(v["candidate_ocr_failed_pages"]) for v in kind_summary.values()
+    )
+    candidate_ocr_empty = sum(
+        int(v["candidate_ocr_empty_pages"]) for v in kind_summary.values()
+    )
+    reference_counts = Counter(labels.values())
+    summary = {
+        "schema_version": 1,
+        "created_at": now_iso(),
+        "started_at": started_at,
+        "finished_at": now_iso(),
+        "spec_version": "v1.1",
+        "spec_commit": "78241b11",
+        "code_baseline": "3c4649b2",
+        "execution_mode": "test-partial" if args.allow_partial else "full-30",
+        "manifest_sha256": preflight_data["manifest_sha256"],
+        "config_snapshot_hash": expected_hash,
+        "config": preflight_data["config"],
+        "samples_count": len(rows),
+        "pages_total_expected": TOTAL_PAGES,
+        "pages_total": pages_total,
+        "reference_page_kinds_total": dict(sorted(reference_counts.items())),
+        "b_summary": {
+            "eval_status_counts": dict(sorted(eval_status.items())),
+            "b_status_counts": dict(sorted(b_status.items())),
+            "b_result_type_counts": dict(sorted(b_result_types.items())),
+            "b_index_state_counts": dict(sorted(b_index_states.items())),
+            "pages_has_text": pages_has_text,
+            "pages_ocr_required": pages_ocr_required,
+            "pages_exempt": pages_exempt,
+            "pages_indexed": pages_indexed,
+            "pages_ocr_attempted": ocr_attempted,
+            "pages_ocr_ok": ocr_ok,
+            "pages_ocr_failed": ocr_failed,
+            "page_error_pages": page_errors,
+            "index_chars": index_chars,
+        },
+        "candidate_summary": {
+            "rule": "reference_kind in {DRAWING,TABLE,FORM,OTHER} and B decision == OCR_REQUIRED",
+            "candidate_pages": candidate_pages,
+            "candidate_by_kind": candidate_by_kind,
+            "candidate_by_sample": candidate_by_sample,
+            "index_chars_at_risk": candidate_chars,
+            "share_of_index_chars": (
+                round(candidate_chars / index_chars, 6) if index_chars else 0.0
+            ),
+            "candidate_ocr_failed_pages": candidate_ocr_failed,
+            "candidate_ocr_empty_pages": candidate_ocr_empty,
+            "remaining_ocr_pages_if_exempt": max(0, ocr_attempted - candidate_pages),
+            "note": "候选豁免仅为离线假设；实际 B 结果与索引保持不变",
+        },
+        "kind_summary": kind_summary,
+        "warnings": [],
+        "samples": rows,
+        "run": {
+            "timeout_s": args.timeout_s,
+            "mem_limit_mb": args.mem_limit_mb,
+            "out_dir": str(args.out_dir),
+            "checkpoint": str(args.checkpoint),
+        },
+    }
+    if args.allow_partial:
+        summary["warnings"].append("测试/部分运行：未执行完整 30 样本后检")
+    if candidate_pages != 179:
+        summary["warnings"].append(
+            f"候选页数为 {candidate_pages}，与预检估计 179 不同（需在报告中说明）"
+        )
+    return summary
+
+
+def parent_main(args: argparse.Namespace) -> int:
+    """父进程：预检、逐样本串行、看门狗、检查点、最终汇总。"""
+    args.worktree = Path(args.worktree)
+    args.samples_dir = Path(args.samples_dir)
+    args.out_dir = Path(args.out_dir)
+    args.checkpoint = Path(args.checkpoint)
+    args.result = Path(args.result)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    (args.out_dir / "results").mkdir(parents=True, exist_ok=True)
+    (args.out_dir / "scratch").mkdir(parents=True, exist_ok=True)
+    started_at = now_iso()
+    print(f"[preflight] worktree={args.worktree} samples={args.samples_dir}", flush=True)
+    data = preflight(args)
+    args.expected_config_hash = data["config_hash"]
+    preflight_data = data["preflight"]
+    samples = data["samples"]
+    labels = data["labels"]
+    print(
+        "[preflight] OK samples=%d pages=%d refs=%d config=%s"
+        % (
+            preflight_data["samples_count"],
+            preflight_data["pages_total"],
+            preflight_data["reference_pages_total"],
+            preflight_data["config_snapshot_hash"][:16],
+        ),
+        flush=True,
+    )
+    (args.out_dir / "preflight.json").write_text(
+        json.dumps(preflight_data, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    done = _resume_completed(
+        args.checkpoint, samples, args.out_dir / "results", preflight_data, args.expected_config_hash
+    )
+    if done:
+        print(f"[resume] 已完成 {len(done)} 个样本，跳过：{sorted(done)}", flush=True)
+    targets = [m for m in samples if m["id"] not in done]
+    if args.only_sample:
+        targets = [m for m in targets if m["id"] == args.only_sample]
+        if not targets:
+            print(f"[test] 指定样本 {args.only_sample} 已在检查点完成或不存在", flush=True)
+    consecutive_eval_failures = 0
+    for index, meta in enumerate(targets, start=1):
+        sid = meta["id"]
+        print(
+            f"[{index}/{len(targets)}] {sid} start pages={meta['pages']} file={meta['copy_filename']}",
+            flush=True,
+        )
+        before_sha = sha256_file(Path(meta["path"]))
+        if before_sha != meta["sha256"]:
+            raise EvalStop(f"{sid} 运行前 SHA 不符")
+        scratch = args.out_dir / "scratch" / sid
+        if scratch.exists():
+            shutil.rmtree(scratch)
+        scratch.mkdir(parents=True, exist_ok=True)
+        child = _run_child(args, meta, scratch, args.out_dir)
+        after_sha = sha256_file(Path(meta["path"]))
+        if after_sha != meta["sha256"]:
+            raise EvalStop(f"{sid} 运行后源文件 SHA 变化，停止评估")
+        if child.get("ok"):
+            sample_result = _build_sample_result(
+                meta, child, preflight_data, labels, args.expected_config_hash, after_sha
+            )
+            consecutive_eval_failures = 0
+            status_text = (
+                f"B={sample_result['status']}/{sample_result['result_type']}/"
+                f"{sample_result['index_state']} eval={sample_result['eval_status']}"
+            )
+        else:
+            sample_result = _eval_incomplete_result(
+                meta, child, preflight_data, args.expected_config_hash, after_sha
+            )
+            consecutive_eval_failures += 1
+            status_text = f"eval={sample_result['eval_status']} error={child.get('error', '')}"
+        result_path = _sample_result_path(args.out_dir, sid)
+        atomic_write_json(result_path, sample_result)
+        cp = _update_checkpoint(
+            args.checkpoint,
+            samples,
+            args.out_dir / "results",
+            preflight_data,
+            args.expected_config_hash,
+        )
+        print(
+            f"[{index}/{len(targets)}] {sid} done {status_text} "
+            f"elapsed={sample_result['duration_seconds']}s peak_rss={sample_result['peak_rss_mb']}MB "
+            f"indexed={sample_result['indexed_pages']} ocr={sample_result['ocr_pages']} "
+            f"exempt={sample_result['exempted_pages']} chars={sample_result['index_chars']} "
+            f"candidate={sample_result['candidate']['would_exempt_pages']} "
+            f"cp={cp['completed_count']}/30",
+            flush=True,
+        )
+        shutil.rmtree(scratch, ignore_errors=True)
+        if consecutive_eval_failures >= 3:
+            raise EvalStop(f"连续 {consecutive_eval_failures} 个评估级失败，停止评估")
+        if args.only_sample:
+            break
+
+    final = build_result(
+        samples, preflight_data, labels, args.expected_config_hash, args, started_at
+    )
+    atomic_write_json(args.result, final)
+    _update_checkpoint(
+        args.checkpoint,
+        samples,
+        args.out_dir / "results",
+        preflight_data,
+        args.expected_config_hash,
+    )
+    print(
+        "[done] samples=%d pages=%d indexed=%d ocr=%d exempt=%d candidate=%d chars=%d result=%s"
+        % (
+            final["samples_count"],
+            final["pages_total"],
+            final["b_summary"]["pages_indexed"],
+            final["b_summary"]["pages_ocr_attempted"],
+            final["b_summary"]["pages_exempt"],
+            final["candidate_summary"]["candidate_pages"],
+            final["b_summary"]["index_chars"],
+            args.result,
+        ),
+        flush=True,
+    )
+    print("[done] " + json.dumps(final["warnings"], ensure_ascii=False), flush=True)
+    return 0
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="B full-30 page-type exemption evaluation")
+    parser.add_argument("--child", action="store_true", help="run one sample child")
+    parser.add_argument("--worktree", default=str(WT_DEFAULT))
+    parser.add_argument("--samples-dir", default=str(SAMPLES_DEFAULT))
+    parser.add_argument("--out-dir", default=str(OUT_DEFAULT))
+    parser.add_argument("--checkpoint", default="")
+    parser.add_argument("--result", default="")
+    parser.add_argument("--only-sample", default="", help="test mode: only this sample id")
+    parser.add_argument("--allow-partial", action="store_true", help="test mode: skip 30-sample postcheck")
+    parser.add_argument("--timeout-s", type=float, default=TIMEOUT_DEFAULT)
+    parser.add_argument("--mem-limit-mb", type=float, default=MEM_LIMIT_MB_DEFAULT)
+    parser.add_argument("--sample-id", default="")
+    parser.add_argument("--sample-file", default="")
+    parser.add_argument("--temp-dir", default="")
+    parser.add_argument("--child-result", default="")
+    parser.add_argument("--expected-config-hash", default="")
+    args = parser.parse_args(argv)
+    if not args.checkpoint:
+        args.checkpoint = str(Path(args.worktree) / EVIDENCE_REL / CHECKPOINT_NAME)
+    if not args.result:
+        args.result = str(Path(args.worktree) / EVIDENCE_REL / RESULT_NAME)
+    return args
+
+
+def main() -> int:
+    args = parse_args()
+    if args.child:
+        return child_main(args)
+    try:
+        return parent_main(args)
+    except EvalStop as exc:
+        print(f"[STOP] {exc}", flush=True)
+        return 2
+    except KeyboardInterrupt:
+        print("[STOP] interrupted", flush=True)
+        return 130
+    except Exception as exc:  # noqa: BLE001 — 评估器顶层兜底，保留已完成检查点
+        print(f"[ERROR] {type(exc).__name__}: {exc}", flush=True)
+        traceback.print_exc()
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

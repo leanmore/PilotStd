@@ -1,8 +1,9 @@
 # 任务包 · 归档 PDF B 通道（只读文本索引）落地
 
 - 日期：2026-12-27
-- 状态：**第一实现切片已实现（2026-12-27）**；B 为默认落地路径（原文件不动，不依赖增量写入器/字体嵌入）；未接检索/调度/生产
-- 依据：方案 v1.16、契约 v0.3（`archive_pdf_text_index`/lineage/状态模型已具备）；schema v101 骨架已提交（55fef0ea）
+- 版本：v0.2（2026-12-27；v0.1 为第一实现切片；v0.2 追加 B 全量 30 样本页型豁免评估）
+- 状态：**第一实现切片已实现；B 全量 30 样本页型豁免评估完成（不采纳页型豁免）**；B 为默认落地路径（原文件不动，不依赖增量写入器/字体嵌入）；未实施页型豁免/未接生产
+- 依据：方案 v1.22、契约 v0.6（`archive_pdf_text_index`/lineage/状态模型已具备）；schema v101 骨架已提交（55fef0ea）；评估执行边界 v1.1（完成版 v1.2）
 - 边界：不改归档 PDF、不引入 PyMuPDF 生产依赖；不写真实库/DB/配置；先开发机测试库，后按实例验证。
 
 ## 1. 目标
@@ -66,3 +67,13 @@
 - guard：GS-01/02/03 均检出签名（`render_allowed=true`；23 页，索引 19/20/18，空白豁免 4/3/5，OCR 0）；GE-01/02 均检出加密并空口令允许提取/渲染（`render_allowed=true`；173/10 页全部索引，GE-01 OCR 11）。
 - 差异：B 在 A_POC 上 OCR 53 页（v2 OCR 42 + 6 个扫描封面 + S12 5 个低文字页），原因是封面不豁免与 B 的 PDFium 文本行统计；真实样本未覆盖需口令/禁提取/仅提取禁渲染/部分失败（单测夹具覆盖）。
 - 证据：`docs/audits/evidence/2026-12-27-archive-pdf-poc/b-channel-slice-result.json`、`b-channel-slice-report.md`、`b-channel-slice-run.log.txt`、`scripts/run_b_slice.py.txt`；试跑用临时 DB/副本，未写真实库/配置/生产。
+
+## 7. B 全量 30 样本页型豁免评估（v0.2，2026-12-27）
+
+- **性质与边界**：评估轮；不改生产代码/schema/契约语义/配置/归档命名；B 实际行为保持现行规则（仅空白 `blank_page` 豁免、非空白低文字页 OCR/索引、COVER 不豁免）；候选页型豁免只写脱敏证据 JSON，不写 DB/索引，不删索引；未写真实库/配置/生产，不 push/合并。
+- **方法**：30 份冻结副本/630 页；参考页型来自阈值 v2 PoC（不是 B 输出、不是生产分类器；FORM=0）；每样本独立子进程 + 独立临时 DB 串行调用现有 `index_pdf`（默认配置 `dfeda4fb8c2fe7dc...`）；单样本超时 1500s、RSS 2GB、总耗时 3600s 告警/7200s 上限；每完成 1 个样本写检查点；不启用 worker/队列（v1.21 已单独验证）。
+- **实际结果**：**30/30 评估完成**（0 超时/0 OOM/0 EVAL_ERROR）；B **28 COMPLETED + 2 PARTIAL**，全部 `result_type=B`，28 `INDEXED` + 2 `PARTIALLY_INDEXED`；630 页中 `HAS_TEXT=385`、`OCR_REQUIRED=237`、OCR 尝试 237/成功 234/失败 3、空白豁免 8、索引页 **619**、索引字符 **514,226**。S25 p5、S28 p2/p4 为 SCAN 页 `OCR_EMPTY_UNEXPECTED`，S25/S28 为 `PARTIAL/B/PARTIALLY_INDEXED`（job failure 字段 NULL，原因在页级）；逐样本耗时和 1,266.07s、墙钟 21m07s；最大 S14 461.65s、最大 RSS 919.5MB。
+- **候选分析**：**179 页** = DRAWING 174（S13 23/S14 90/S15 61）+ TABLE 4（S16）+ OTHER 1（S23）+ FORM 0；候选页全部 OCR 成功、全部索引、无 0 行（字符 112–2,369，中位 682）；若豁免将移除 **154,890 字符（30.12%）**、索引页 619→440、字符 514,226→359,336、OCR 页 237→58，但 3 个 SCAN 失败仍在；DRAWING 174 页 OCR 文本 153,725 字符（页均 883.5）；TABLE 15/19、OTHER 69/70 已有正文。
+- **结论**：**不采纳 DRAWING/TABLE/FORM/OTHER 页型豁免，维持现行 B**。候选页全部成功且含可观文本，豁免不会解决 OCR 失败、反而删除约三成索引字符；无生产页型分类器、参考标签为 PoC 口径；FORM=0 不结论。若未来重访，另立分类器/标注样本/相关性评估/损失门槛任务。
+- **测试/门禁**：新增 `tests/unit/archive_pdf/test_archive_pdf_b_full30_evidence.py` 4 例；`tests/unit/archive_pdf` **99 passed**；`tests/test_query_aggregate_local.py` **5 passed**；所选检索/归档回归 **178 passed**；迁移回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）；`git diff --name-only 3c4649b2 -- pilotstd docker web scripts` 为空。
+- **证据**：`b-full-30-samples-result.json`、`b-full-30-samples-report.md`、`b-full-30-progress-checkpoint.json`、`b-full-30-preflight.json`、`b-full-30-run.log.txt`、`scripts/run_b_full30_exemption_eval.py.txt`；方案 v1.22 §5.7、契约 v0.6 §9、证据 README §13、执行边界 v1.2。

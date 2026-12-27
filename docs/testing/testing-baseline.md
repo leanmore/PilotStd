@@ -25,6 +25,8 @@
 
 > **2026-12-27 增量（归档 PDF 完整归档→入队→worker 端到端验证，feat/archive-pdf-model，v1.21）**：`tests/unit/archive_pdf/` 合计 **95 passed**（新增 **1 例**：`test_archive_pdf_archive_e2e.py` 用真实 `OrganizerService` 搬移、真实 `file_index`、真实 `archive_standards` 归档钩子入队 PENDING、`drain_pending_jobs` 消费与 `search_local_pdf_text` 元数据 join）；所选检索/归档回归 **174 passed**；迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）。真实验证：临时实例中真实 `StandardManager.scan_directory` + `archive_standards(notify=False)` 搬移 4 份冻结样本 → 自动入队 4 个 PENDING（0 attempt）→ worker 真实 RapidOCR 72.03s 完成 4/4 COMPLETED/B/INDEXED；41 页索引 37、OCR 12、空白豁免 4；检索/聚合/4 个本地 PDF 路由均通过，`file_index` 元数据 join 生效。证据 `docs/audits/evidence/2026-12-27-archive-pdf-poc/archive-e2e-*`。
 
+> **2026-12-27 增量（B 全量 30 样本页型豁免评估，feat/archive-pdf-model，v1.22）**：`tests/unit/archive_pdf/` 合计 **99 passed**（新增 **4 例**：`test_archive_pdf_b_full30_evidence.py` 校验 30 样本/630 页证据契约、B 现行页型/空白规则、候选规则复算与无正文键泄漏；不测试未实现的页型豁免）；`tests/test_query_aggregate_local.py` **5 passed**；所选检索/归档回归 **178 passed**；迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）。评估结论：30/30 完成；B 28 COMPLETED + 2 PARTIAL；索引 619 页/514,226 字符；候选 179 页全部 OCR 成功并索引，若豁免将移除 154,890 字符（30.12%）且不消除 3 个 SCAN 失败 → 不采纳页型豁免。证据 `docs/audits/evidence/2026-12-27-archive-pdf-poc/b-full-30-*`。
+
 > **2026-12-22 增量（法规合规 v6.4 P1 修正）**：新增 **1 个测试文件 / 14 例**——`tests/unit/legal/test_freshness_v64.py`（v97 schema/幂等、state_generation 同变更、双见证窗口、degraded 宽限与旧代 stale、pending_healthy flips、使用层四闸与 coverage_annotation、断供、持久化 generation 刷新、增量基线拒绝、reconcile sxx 3→1 漂移/null-safe、detail 队列优先级与 10% 配额、抽样不污染 detail/evidence、滚动 4 周抽样判定、mode×task_state×sxx-null×见证×generation property 矩阵）。
 
 > **2026-12-22 增量（法规合规 v6.4 P1 运行期补齐）**：新增 **3 个测试文件 / 17 例**——

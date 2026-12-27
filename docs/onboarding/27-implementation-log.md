@@ -3812,3 +3812,14 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 测试/门禁：所选检索/归档回归 **174 passed**；迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅剩 2 条既有 LANG 警告）。
 - 边界：仍为临时实例；走 `notify=False` 批量归档路径（默认路径共用同一钩子调用点；通知发送未验证）；`/aggregate` 外部站点为空替身、本地 TestClient 未挂全局认证中间件；未覆盖目标部署实例、Win 真实入口、Web 构建产物、FTS、合并排序/高亮、队列自动重试、PROCESSING lease、全量 30 样本、真实库/配置/生产部署；不 push/合并。
 - 证据：`docs/audits/evidence/2026-12-27-archive-pdf-poc/archive-e2e-{result.json,report.md,run.log.txt}`、`scripts/run_archive_queue_e2e_validation.py.txt`；方案 v1.21 §5.6、契约 v0.5 验证注记、任务包 §6、证据 README §12、`docs/architecture.md` B 检索/队列小节已回写。
+
+## 2026-12-27 B 全量 30 样本页型豁免评估（feat/archive-pdf-model，v1.22）
+
+- 依据：用户审核通过的 `EXECUTION_BOUNDARY.md` v1.1（评估轮、不实施页型豁免）；代码基线 `3c4649b2`；本轮不改生产代码/schema/契约语义/配置/归档命名，不写真实库/配置/生产，不 push/合并。
+- 执行器：每样本独立子进程 + 独立临时 DB 串行调用现有 `index_pdf`（不启 worker/队列）；超时 1500s、RSS 2GB、总 3600s 告警/7200s 上限；每完成 1 个样本写检查点；候选豁免仅写证据 JSON，不写 DB/索引；证据无正文。
+- 实际结果：30/30 评估完成（0 超时/0 OOM/0 EVAL_ERROR）；B **28 COMPLETED + 2 PARTIAL**、全部 `result_type=B`、28 `INDEXED` + 2 `PARTIALLY_INDEXED`；630 页中 `HAS_TEXT=385`、`OCR_REQUIRED=237`、OCR 尝试 237/成功 234/失败 3、空白豁免 8、索引页 **619**、索引字符 **514,226**。失败页：S25 p5、S28 p2/p4，均 SCAN、`OCR_EMPTY_UNEXPECTED`，对应 S25/S28 PARTIAL（job failure NULL、原因页级）。墙钟 21m07s；逐样本耗时和 1,266.07s；最大 S14 461.65s；最大 RSS 919.5MB（S04）；样本 SHA 全部不变。
+- 候选页型评估：参考页型来自阈值 v2 PoC（非 B 输出/非生产分类器；FORM=0）；候选规则 `reference_kind ∈ {DRAWING,TABLE,FORM,OTHER}` 且 B `OCR_REQUIRED`，共 **179 页**（DRAWING 174、TABLE 4、OTHER 1、FORM 0；S13/S14/S15/S16/S23）；候选页全部 OCR 成功、全部索引、无 0 行（112–2,369 字符，中位 682）。若假设豁免：索引页 619→440、索引字符 514,226→359,336（−154,890，−30.12%）、OCR 页 237→58，但 3 个 SCAN 失败仍在。DRAWING 174 页 153,725 字符（页均 883.5）；TABLE 15/19、OTHER 69/70 已有正文。
+- 结论：**不采纳 DRAWING/TABLE/FORM/OTHER 页型豁免，维持现行 B**；候选页全部成功且文本量可观，豁免不会解决 OCR 失败且会删除约三成索引字符；无生产页型分类器、参考标签非生产口径；FORM 无样本不结论；后续若重访另立分类器/标注/相关性/损失门槛任务。
+- 测试/门禁：新增 `tests/unit/archive_pdf/test_archive_pdf_b_full30_evidence.py` 4 例；`tests/unit/archive_pdf` **99 passed**；`tests/test_query_aggregate_local.py` **5 passed**；所选检索/归档回归 **178 passed**；迁移回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）；`git diff --name-only 3c4649b2 -- pilotstd docker web scripts` 为空。
+- 版本升级：执行边界 v1.1→v1.2（完成记录）；方案 v1.21→v1.22（§5.7）；契约 v0.5→v0.6（仅追加验证记录，数据模型语义未变）；B 任务包 v0.1→v0.2（§7）；证据 README §13、测试基线已同步。
+- 证据：`docs/audits/evidence/2026-12-27-archive-pdf-poc/b-full-30-{samples-result.json,samples-report.md,progress-checkpoint.json,preflight.json,run.log.txt}`、`scripts/run_b_full30_exemption_eval.py.txt`；未 push/合并。

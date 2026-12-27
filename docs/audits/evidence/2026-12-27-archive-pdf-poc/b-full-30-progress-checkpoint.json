@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-27T21:39:05+08:00",
+  "manifest_sha256": "113e7775bd17fd8cc5e11eab67a2b071dc4d11f9b52197893fa142f37601bbaa",
+  "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+  "completed_count": 30,
+  "completed": [
+    {
+      "sample_id": "S01",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 7,
+      "result_sha256": "8ddde3e293f0abc07d84c42b15d43948f55e4b21557abeda9d9322b4cbe74a36"
+    },
+    {
+      "sample_id": "S02",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 8,
+      "result_sha256": "62e6937e2d15bd79876d8db3da6400688140ad92ad37b9fb515c10259b6d8ed3"
+    },
+    {
+      "sample_id": "S03",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 9,
+      "result_sha256": "3d23ba4458034d17ede207a08caa71bdefb6e7001b4380cbf0813236ca17a572"
+    },
+    {
+      "sample_id": "S04",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 8,
+      "result_sha256": "9a3ba557952936cb242d85b7c1d909d4c2598b21e44d26fdd40ba97992aa7b9c"
+    },
+    {
+      "sample_id": "S05",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 8,
+      "result_sha256": "cc03e902eda54df02a2d38b92f62f0e81547853546958a4279a191b92a15333f"
+    },
+    {
+      "sample_id": "S06",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 8,
+      "result_sha256": "4826bd5375aaefc5421b73917422f6a3191cc0f0daa1eca134d656d20c2c82e5"
+    },
+    {
+      "sample_id": "S07",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 6,
+      "result_sha256": "7e43a65042269b54a4bad6526ceaeddac24853283884336e76fcbe0fece8c325"
+    },
+    {
+      "sample_id": "S08",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 5,
+      "result_sha256": "2acc362031e3e80aabb1efd6df199f8bc963fc29dd4a8f598e192aa8bc364b0c"
+    },
+    {
+      "sample_id": "S09",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 10,
+      "result_sha256": "3445da32ed7c701d89bdae9a982a366d3f03c67e2605d5e8937e7cf1e7e02297"
+    },
+    {
+      "sample_id": "S10",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 9,
+      "result_sha256": "f842d56e734fd12137e366ad120b08e0b1ce0e3c528972c55aeafd959ef46ac6"
+    },
+    {
+      "sample_id": "S11",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 5,
+      "result_sha256": "c0b62cef3109f1963b8f0340a9bda3ab1d8f1232815f50306247c4237dac0d8d"
+    },
+    {
+      "sample_id": "S12",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 6,
+      "result_sha256": "9de0ee6a99fc745911a6c61393986f95a9c3ff6b9a43efee9d1c094315dda4e4"
+    },
+    {
+      "sample_id": "S13",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 23,
+      "result_sha256": "22cc8ccfec15e5b63910454b0a575ea29a49992871e1061d569638c6d7f63184"
+    },
+    {
+      "sample_id": "S14",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 90,
+      "result_sha256": "b2ac6dadf01928c77682cd67993406eda29ad0ad8d52096c1ab99e31367a20a0"
+    },
+    {
+      "sample_id": "S15",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 61,
+      "result_sha256": "41a5fdf02502f5021191af4132053a9c2c63a55b04240577b0ba9e68c63ebe0e"
+    },
+    {
+      "sample_id": "S16",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 15,
+      "result_sha256": "d4e27c3b49941a111ccf8a10c589f2259f8f1d91d142f768c2c0faa0c1e73c5c"
+    },
+    {
+      "sample_id": "S17",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 2,
+      "result_sha256": "33b5bdac5d43620cca5981eee9297263395a66ebed0dc386e902a176d3ca6f4f"
+    },
+    {
+      "sample_id": "S18",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 2,
+      "result_sha256": "5ffdadfedd492f73a0cef04dc608e2d4d1e9cf7cf02da043a1c91a60f092028d"
+    },
+    {
+      "sample_id": "S19",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 63,
+      "result_sha256": "b9be1c0fcb04f8e40dd11dbb9416e31fd926a08817ad35023e3f1f5438b021fa"
+    },
+    {
+      "sample_id": "S20",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 58,
+      "result_sha256": "cf6e143213030906a910327cc1650e19ece90a74dc6cbb8d9702a63d2530984a"
+    },
+    {
+      "sample_id": "S21",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 27,
+      "result_sha256": "91296279514559f30ec2c0f98745c6fe6f23dee2c016107314ab34113813e831"
+    },
+    {
+      "sample_id": "S22",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 21,
+      "result_sha256": "a234f2baa05f0675683881a2e43412a2810366b0b4be0f5c4bf9b2f5ea004dca"
+    },
+    {
+      "sample_id": "S23",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 22,
+      "result_sha256": "17fe97f23902a36d5e72b014cf4f55ccd03dd983b4d0223b7810c441525d8c7e"
+    },
+    {
+      "sample_id": "S24",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 32,
+      "result_sha256": "c55a7bd124b725c8495d6f4b87f2a250d1370d6049ba39750591bdb76a650b99"
+    },
+    {
+      "sample_id": "S25",
+      "eval_status": "COMPLETED",
+      "status": "PARTIAL",
+      "total_pages": 15,
+      "result_sha256": "c8a0e6f7bbdb4ef9d270d231ea6890146914b4b749284d696ffbd25cc73540d5"
+    },
+    {
+      "sample_id": "S26",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 21,
+      "result_sha256": "5909e139ccbf3e747789390f204a3671389d63c035b926429f534db2b8c9dba7"
+    },
+    {
+      "sample_id": "S27",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 39,
+      "result_sha256": "4cc8ebba8d7afb3185f98c6c477c476c99e14b26b451dfdb8d2c97651fa102ab"
+    },
+    {
+      "sample_id": "S28",
+      "eval_status": "COMPLETED",
+      "status": "PARTIAL",
+      "total_pages": 16,
+      "result_sha256": "2da7cbf6585f80ee983bd020cb0fcea24c181c68c82921acdbf161c99dffef2d"
+    },
+    {
+      "sample_id": "S29",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 7,
+      "result_sha256": "82c571f4a34994e15a1f6d555e15a3dc7301afbb207563600c69482a8d4324c2"
+    },
+    {
+      "sample_id": "S30",
+      "eval_status": "COMPLETED",
+      "status": "COMPLETED",
+      "total_pages": 27,
+      "result_sha256": "98e2071859d28b4c19060e3d075dee68a91c579859b35b555256e8d223a5c1c9"
+    }
+  ],
+  "current_stats": {
+    "completed": 30,
+    "indexed_pages": 619,
+    "ocr_pages": 237,
+    "index_chars": 514226,
+    "candidate_pages": 179,
+    "eval_incomplete": 0
+  },
+  "remaining": []
+}

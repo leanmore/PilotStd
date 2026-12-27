@@ -1,8 +1,8 @@
-# 归档 PDF 双层化与检索 · 数据模型契约（v0.5 草案）
+# 归档 PDF 双层化与检索 · 数据模型契约（v0.6 草案）
 
 - 日期：2026-12-27（Asia/Shanghai）
-- 状态：**契约 v0.5（v0.4 + 本地正文检索/归档后异步队列口径；schema v101 已实现；未新增迁移；完整归档→入队→worker 链路临时实例验证通过；未生产部署）**
-- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.21）
+- 状态：**契约 v0.6（v0.5 + B 全量 30 样本页型豁免评估验证记录；数据模型/字段/状态/索引语义未变；schema v101；未新增迁移；未生产部署）**
+- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.22）
 - 说明：本文的实体/字段名是**契约层命名**，最终 SQL 表名/列名在迁移设计中确定；本文先冻结语义、键、枚举、组合与空值规则。
 - 本轮纳入：稳定血缘键、三维度合法组合表、幂等键/重试、阈值快照、空值与缺省语义（5 点全部纳入）。
 - v0.2 增补（评审建议）：`lineage_id`/`job_id`/`attempt_id` 采用 **ULID**；`job_key` 唯一索引落 DB；增加状态迁移白名单；修正旧混合指纹长度为 64 hex（不是 128）。
@@ -10,6 +10,7 @@
 - v0.4 增补（2026-12-27）：B 通道第一实现切片（只读抽取/OCR/文本索引/状态收口）落库口径见 §7；不新增迁移；签名/加密 guard、配置快照字段、失败分类、索引文本来源与重试语义均以 §7 为准。
 - v0.5 增补（2026-12-27）：本地正文检索入口（Web `/aggregate`）与归档后异步队列口径见 §8；队列复用 `archive_pdf_job` PENDING 行，不新增表/迁移；新增配置键集中在 `FACTORY_DEFAULTS`。
 - v0.5 验证（2026-12-27，v1.21）：§8 口径未变；临时实例上真实 `archive_standards`→自动入队→worker→本地检索/聚合/本地 PDF 打开已通过，详见方案 v1.21 §5.6 与 `archive-e2e-*` 证据；契约层字段/状态/语义无修改。
+- v0.6 验证（2026-12-27，v1.22）：B 全量 30 样本/630 页页型豁免评估完成；**不采纳 DRAWING/TABLE/FORM/OTHER 页型豁免**，维持 §7 现行 B；候选分析仅离线证据、不写 DB/索引；数据模型/字段/状态/索引/空白豁免口径均无变化。见 §9 与方案 v1.22 §5.7。
 
 ## 0. 不变量（Contract Invariants）
 
@@ -338,3 +339,11 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 - 失败/跳过：入队后源缺失 → PENDING job 收口 `SKIPPED/NA/NOT_NEEDED`、`skip_reason=source_unavailable`；血缘冲突 → `skip_reason=lineage_conflict`；未预期异常保留 PENDING 下轮重试。队列不自动重试 `FAILED(RETRYABLE)`/`PARTIAL`（仍需显式再次调用 `index_pdf`）；不做 `PROCESSING` 崩溃/lease 接管。
 - 配置：`archive_pdf.queue.enabled`（true）、`archive_pdf.queue.worker_enabled`（true）、`archive_pdf.queue.poll_interval_seconds`（5.0）、`archive_pdf.queue.batch_size`（10）；B 阈值 14 键仍由 `config_from_settings` 组装，`BChannelConfig` 无代码默认值；`CONFIG_DEFAULTS` 与 `FACTORY_DEFAULTS` 同键同值。
 - 本切片不做：检索入口合并/排序/高亮/FTS、队列管理页面、历史回填、A 生产写入器、真实库/配置/生产部署。
+
+## 9. B 全量 30 样本页型豁免评估验证记录（v0.6，2026-12-27）
+
+- **验证性质**：评估轮，不改数据模型/schema/字段/状态/索引语义；候选页型豁免仅写入脱敏证据 JSON，不写 `archive_pdf_page_result`/`archive_pdf_text_index`，不删除索引；B 实际行为保持 §7 现行规则（仅空白页 `OTHER+EXEMPT+blank_page`；非空白低文字页 OCR/索引；封面不豁免）。
+- **实际结果**：30/30 评估完成；B 28 `COMPLETED` + 2 `PARTIAL`（S25 p5、S28 p2/p4，SCAN 页 `OCR_EMPTY_UNEXPECTED`）；630 页中 `HAS_TEXT=385`、`OCR_REQUIRED=237`、OCR 尝试 237/成功 234/失败 3、空白豁免 8、索引页 619、索引字符 514,226；`result_type=B`、`INDEXED`/`PARTIALLY_INDEXED` 组合均符合 §7；PARTIAL 的 job/attempt failure 字段为 NULL，原因在页级。
+- **候选分析**：参考页型来自阈值 v2 PoC（非 B 输出/非生产分类器）；候选 `reference_kind ∈ {DRAWING,TABLE,FORM,OTHER}` 且 B `OCR_REQUIRED` 共 179 页，全部 OCR 成功并索引；若假设豁免将移除 154,890 字符（30.12%）且不消除 3 个 SCAN 失败；FORM=0 页、未验证。
+- **结论**：**不采纳页型豁免**；`page_kind`/`decision`/`exempt_reason`/`index_state` 组合与现有索引文本规则不变；无新增迁移/配置键。未来若实施页型豁免，须另立契约/实现评审（含生产分类器、样本与损失门槛），不能沿用本轮 PoC 参考标签直接上线。
+- **证据**：`b-full-30-samples-result.json`、`b-full-30-samples-report.md`、`b-full-30-progress-checkpoint.json`、`b-full-30-run.log.txt`、`scripts/run_b_full30_exemption_eval.py.txt`；方案 v1.22 §5.7；执行边界 v1.1/v1.2；B 任务包 v0.2 §7。

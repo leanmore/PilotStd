@@ -137,3 +137,14 @@
 - 回归：新增 `tests/unit/archive_pdf/test_archive_pdf_archive_e2e.py`（真实 OrganizerService + 归档钩子 + 队列消费 + 检索；1 passed）；`tests/unit/archive_pdf` 合计 **95 passed**。
 - 验证边界：仍为临时实例；本次走 `notify=False` 批量归档路径（默认路径共用同一钩子调用点，通知发送不在验证范围）；`/aggregate` 外部站点为空替身、未挂真实认证中间件；未覆盖目标部署实例、Win 真实入口、Web 构建产物、FTS、合并排序/高亮、队列自动重试、PROCESSING lease、全量 30 样本、真实库/配置/生产部署；不 push/合并。
 - 产物：`archive-e2e-result.json`、`archive-e2e-report.md`、`archive-e2e-run.log.txt`、`scripts/run_archive_queue_e2e_validation.py.txt`；方案 v1.21 §5.6。
+
+## 13. B 全量 30 样本 / 页型豁免评估（2026-12-27，v1.22）
+
+- 性质：评估轮，不改生产代码/schema/契约语义/配置/索引；B 实际行为保持现行规则；候选页型豁免只写证据 JSON，不写 DB/索引。
+- 方法：30 份冻结副本（630 页）、阈值 v2 参考页型；每样本独立子进程 + 独立临时 DB 串行调用现有 `index_pdf`；超时 1500s、RSS 2GB、总耗时 3600s 告警/7200s 上限；每样本落检查点；无 worker/队列（v1.21 已单独验证）。
+- 实际结果：**30/30 评估完成**（0 超时/0 OOM/0 EVAL_ERROR）；B **28 COMPLETED + 2 PARTIAL**，全部 `result_type=B`；630 页中 `HAS_TEXT=385`、`OCR_REQUIRED=237`、OCR 尝试 237/成功 234/失败 3、空白豁免 8、索引页 **619**、索引字符 **514,226**；S25 p5、S28 p2/p4 为 SCAN 页 `OCR_EMPTY_UNEXPECTED`，对应 S25/S28 `PARTIAL/B/PARTIALLY_INDEXED`。
+- 候选：**179 页** = DRAWING 174（S13 23/S14 90/S15 61）+ TABLE 4（S16）+ OTHER 1（S23）+ FORM 0；候选页全部 OCR 成功、全部索引、无 0 行；若假设豁免会移除 **154,890 字符（30.12%）**、索引页 619→440、索引字符 514,226→359,336、OCR 页 237→58，但 3 个 SCAN 失败仍在；候选字符中位 682、最小 112、最大 2,369。
+- 结论：**不采纳页型豁免，维持现行 B 行为**；DRAWING/TABLE/OTHER 不豁免，FORM 样本 0 页不结论；无生产页型分类器，参考标签为 PoC 口径；后续若重访需独立任务（分类器 + 标注样本 + 相关性/损失门槛 + FORM 补样）。详见 `b-full-30-samples-report.md`。
+- 运行资源：逐样本耗时和 1,266.07s、墙钟 21m07s；最大 S14 461.65s；最大 RSS 919.5MB（S04），未触发超时/OOM；源文件 SHA 全部不变。
+- 测试/门禁：新增 `tests/unit/archive_pdf/test_archive_pdf_b_full30_evidence.py` 4 例；`tests/unit/archive_pdf` **99 passed**；所选检索/归档回归 **178 passed**；迁移回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）；`git diff --name-only 3c4649b2 -- pilotstd docker web scripts` 为空。
+- 产物：`b-full-30-samples-result.json`（395KB，无正文）、`b-full-30-samples-report.md`、`b-full-30-progress-checkpoint.json`、`b-full-30-preflight.json`、`b-full-30-run.log.txt`、`scripts/run_b_full30_exemption_eval.py.txt`；方案 v1.22 §5.7、契约 v0.6 验证记录、B 任务包 v0.2 §7、执行边界 v1.2。
