@@ -89,3 +89,13 @@
 - 本证据只冻结样本；**尚未运行 A PoC 或阈值原型**；未改代码/配置/库/DB；未引入 PyMuPDF。
 - 任务包：`docs/plans/2026-12-27-archive-pdf-a-poc-task-package.md`、`2026-12-27-archive-pdf-threshold-prototype-task-package.md`。
 - 样本来自开发机候选库；若后续在 Web/其他实例做验证，须按该实例配置另行只读取样并重新冻结，不沿用本机路径/数量。
+
+## 8. 残余验证产物（2026-12-27 后续，v1.16）
+
+- `a-poc-result.run1.json` / `a-poc-result.json`：A PoC 诊断失败与最终 PASS（8 PASS + 2 NOOP + 2 NOOP_OCR_EMPTY；guard 5/5）。
+- `threshold-result.json` / `threshold-report.md`：阈值 v1（30 PDF/630 页；HAS_TEXT 391 / EXEMPT 184 / OCR_REQUIRED 55）。
+- `threshold-v2-result.json` / `threshold-v2-report.md`：阈值 v2 `body_text_line_union_v2` + 空白页规则（HAS_TEXT 390 / EXEMPT 185 / OCR_REQUIRED 47 / EXEMPT_BLANK 8；8 空白页、S18 p2 纠正；OTHER 26 低文字页仍 HAS_TEXT）。
+- `typography-probe-result.json` / `typography-probe-report.md` / `typography-fill-width-visual.json`：选择框排版探针（fill_width 中位 IoU 0.38→0.58；fit/copy/search/600 DPI 视觉无退化；仍 <0.7；1/149 竖排边界例外）。
+- `font-subset-result.json` / `font-subset-report.md`：完整 A_POC 字体子集化（增长 +9.75–10.11MB → +0.13–0.53MB；前缀/视觉/copy/search/选中/嵌入通过；SimHei 授权仍待确认）。
+- `scripts/*.py.txt`：PoC/阈值 v1/v2/排版/子集化脚本快照（文本，非生产代码；因仓库 G-010/G-012 对 .py 的约束归档为 .txt，避免误当生产模块）。
+- 当前路径：B 先落地（任务包 `docs/plans/2026-12-27-archive-pdf-b-channel-task-package.md`，待实现）；A 保持 PoC/条件准入；生产写入器/授权/产品确认并行，不作为上述技术验证前置；未写真实库/DB/配置。

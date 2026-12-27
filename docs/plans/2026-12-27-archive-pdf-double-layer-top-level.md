@@ -1,6 +1,6 @@
-# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.15）
+# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.16）
 
-- 日期：2026-12-27（Asia/Shanghai；本轮回写 v1.15）
+- 日期：2026-12-27（Asia/Shanghai；本轮回写 v1.16）
 - 状态：**方案讨论中，不是实施阶段**
 - 维护约定：本文是当前唯一方案稿；**每次讨论形成结论后回写本文件**，不把结论留在对话里。
 - **未实施边界**：未改代码、未改 schema、未加依赖、未改配置、未扫描/修改实际标准库、未写 DB/生产；未做 PyMuPDF PoC。唯一读取动作是 2026-12-27 对 `开发机另一候选目录（非当前配置）` 的只读签名/加密结构统计（见 §9），不是实施。
@@ -74,22 +74,22 @@
 
 28. **N 不可配置化（v1.10 评审补充纠偏）**：A 硬门槛里的“前 N 字节”中的 **N 必须等于该文件记录的 `original_size`（原始字节数）**，是每文件的数据，不是实例配置阈值。理由：N < original_size 会漏验原始字节；N > original_size 会把追加内容算入或无法匹配原始 SHA；任何“全局 N”都会破坏硬门槛。原始大小随文件记录在血缘中；校验必须覆盖整个原始文件（`sha256(new[:original_size]) == original_sha256`）并按该大小截断恢复。**可配置项**是验证 DPI、视觉像素差异阈值（如 0.5%）、样本量、文字层阈值/豁免策略等；这些走实例配置且记录版本。不要将 original_size/N 放入阈值配置。
 
-29. **数据模型契约五点已确认并落盘（v1.15）**：稳定血缘键（`original_sha256+original_size`，路径仅 locator）、三维度合法组合表、处理幂等键/批次/attempt、每次处理实际阈值快照、空值/缺省语义；首版契约草案见 `docs/plans/2026-12-27-archive-pdf-data-model-contract-v0.1.md`。契约草案中给出：`PARTIALLY_INDEXED` 新增索引状态（用于部分成功）、`SKIPPED` 规范为 `NA + NOT_NEEDED`、`result_type` 未终态可 NULL/终态用 NA、`job_key` + attempt 幂等、A 替换 CAS/恢复、页级判定表；待确认小项见契约 §5。**契约/迁移尚未实施。**
+29. **数据模型契约五点已确认并落盘（v1.16）**：稳定血缘键（`original_sha256+original_size`，路径仅 locator）、三维度合法组合表、处理幂等键/批次/attempt、每次处理实际阈值快照、空值/缺省语义；首版契约草案见 `docs/plans/2026-12-27-archive-pdf-data-model-contract-v0.1.md`。契约草案中给出：`PARTIALLY_INDEXED` 新增索引状态（用于部分成功）、`SKIPPED` 规范为 `NA + NOT_NEEDED`、`result_type` 未终态可 NULL/终态用 NA、`job_key` + attempt 幂等、A 替换 CAS/恢复、页级判定表；待确认小项见契约 §5。**契约/迁移尚未实施。**
 30. **PyMuPDF 中文文字层验收注意（已补）**：PyMuPDF `insert_text` 不显式指定非保留中文字体时可能静默回落 Base-14 Helvetica，中文变占位符且搜索/复制失效；内置 CJK 字体可搜但不嵌入；嵌入 TTF 体积会增大。PoC 验收必须显式验证“中文复制不乱码、与注入 OCR 一致、选中位置对齐、字体嵌入/显示正确”，不能只以“能搜到”判通过（已属 §0-25 验收项）。
 
-31. **契约两个小项确认（v1.15）**：接受新增 `PARTIALLY_INDEXED`；接受 `SKIPPED` 规范为 `NA + NOT_NEEDED`（`NOT_INDEXED` 表示应建未建，两者不混用；UI 可派生显示未索引）。契约 v0.2 已定。
-32. **三条 schema 建议纳入（v1.15）**：
+31. **契约两个小项确认（v1.16）**：接受新增 `PARTIALLY_INDEXED`；接受 `SKIPPED` 规范为 `NA + NOT_NEEDED`（`NOT_INDEXED` 表示应建未建，两者不混用；UI 可派生显示未索引）。契约 v0.2 已定。
+32. **三条 schema 建议纳入（v1.16）**：
     - `lineage_id`/`job_id`/`attempt_id` 明确用 **ULID**（26 位 Crockford Base32、时间前缀可排序；生成器 `pilotstd/archive_pdf/ids.py`）；
     - `job_key` 在 **DB 层建唯一索引/唯一约束**（最终兜底；应用重复插入捕获后复用已有 job）；
     - 补**状态迁移白名单**（`PENDING→PROCESSING`；`PROCESSING→COMPLETED/PARTIAL/SKIPPED/FAILED`；`FAILED(RETRYABLE)→PROCESSING`、`PARTIAL→PROCESSING` 重试；`COMPLETED/SKIPPED` 不自动重试；attempt 创建 `PROCESSING`→终态，旧 attempt 不复活；非法迁移拒绝 + 告警/审计）。
-33. **旧混合指纹长度纠错（v1.15）**：`hash_file_content()` 输出实际是 **64 位 hex**（代码注释中“128”是错的；已实测 README 哈希长度 64）；契约已改为 64 hex，`original_legacy_file_hash`/`current_legacy_file_hash` 按 64 位校验；仍不是标准 SHA-256（>1MB 采样）。
+33. **旧混合指纹长度纠错（v1.16）**：`hash_file_content()` 输出实际是 **64 位 hex**（代码注释中“128”是错的；已实测 README 哈希长度 64）；契约已改为 64 hex，`original_legacy_file_hash`/`current_legacy_file_hash` 按 64 位校验；仍不是标准 SHA-256（>1MB 采样）。
 
-34. **A PoC + 阈值原型样本集冻结（v1.15）**：
+34. **A PoC + 阈值原型样本集冻结（v1.16）**：
     - 证据：`docs/audits/evidence/2026-12-27-archive-pdf-poc/`（README、`sample-manifest.json`、`guard-manifest.json`、`samples.sha256`、`guard-samples.sha256`）；`sample-manifest.json` SHA-256 `113e7775bd17fd8cc5e11eab67a2b071dc4d11f9b52197893fa142f37601bbaa`；`guard-manifest.json` SHA-256 `e5cd8e7141deb3d943476a2d3cfd6005e532e9f8b20e1bec38dfaf905a26654f`。
     - 样本来自**开发机候选库**的只读复制（不代表 Web/目标库）；副本：`C:\Temp\archive-pdf-poc-20261227\samples`（guard 在 `...\guard`）；源归档件未改；副本二进制不提交仓库。
     - 30 PDF/630 页（唯一 SHA、全部未加密/未签名）；A_POC 12 PDF/89 页（6 纯扫描、4 混合、2 原生文本；53 低文字页）；阈值组覆盖图纸 S13–S15（23/90/61 页）、表格 S16–S18、低文字量课件 S21–S23；252 个低文字页（<50 字符）。
     - 已冻结，不中途换样；样本不足/失效则停止重冻结；guard 样本只做拦截验收，A 尝试数=0。
-35. **任务包就绪（v1.15）**：
+35. **任务包就绪（v1.16）**：
     - `docs/plans/2026-12-27-archive-pdf-a-poc-task-package.md`：样本/步骤/验收/终止条件（前缀+截断、视觉≤0.5%、中文复制/选中/字体、签名拦截；一次评估，失败 A 空集→B）；
     - `docs/plans/2026-12-27-archive-pdf-threshold-prototype-task-package.md`：30 PDF/630 页、逐页阈值/覆盖率/豁免统计与校准建议；
     - **两任务包尚未执行**；PyMuPDF 仅 PoC 临时使用，不进生产依赖。
@@ -107,6 +107,13 @@
     - 残余（生产必须吸收）：选择框小于 OCR 行框（IoU 0.303–0.765；位置起点/中心对齐）；空 OCR 页未加字层需定义；SimHei 全嵌入使输出增约 9.75–10.11MB（无 subset）；超大页需 600 DPI 分块；竖排需旋转 270°；PyMuPDF 增量必须 `encryption=PDF_ENCRYPT_KEEP`。
     - **阈值原型**：30 PDF/630 页；初始 ≥50 有效字符或 ≥1% 覆盖率 + 页型豁免 → HAS_TEXT 391 / EXEMPT 184 / OCR_REQUIRED 55；低文字页 272（清洗口径；manifest 原 252）；SCAN 53 全 OCR；DRAWING 174 全豁免；TABLE 19 中 4 豁免；OTHER（课件）26 低文字页因覆盖率≥1%→HAS_TEXT（待评审）；EXEMPT 中 2 页 ≥10 字符（S16 p2/p4）；
     - 结论：PoC 仅证明机制在冻结样本/实现范围内可行；**A 未启用、生产写入器许可/选型是单独 gate；PyMuPDF 不进生产依赖；未写真实库/DB/配置；未 push/合并**。
+
+38. **空页规则 / EXEMPT_BLANK 已验证（v1.16）**：3 个 A_POC 空 OCR 页（S07 p2/p4、S09 p2）200 DPI 渲染均纯白（非白像素 0.0）；阈值 v2 识别 8 个空白页为 `BLANK/EXEMPT_BLANK`。规则：无文字层+渲染成功+有效字符<10+低 DPI 非白像素≤0.001+OCR 0 行 → EXEMPT(blank_page)；**非空白页 OCR 0 行不得自动豁免**，记 `OCR_EMPTY_UNEXPECTED`（失败/待复核）；空白页不计入可搜索目标分子/分母。契约 v0.3 已补；DB `page_kind` CHECK 尚无 BLANK（过渡映射 OTHER+EXEMPT+blank_page；下次迁移补）。
+39. **选择框排版探针（v1.16）**：同一冻结 A_POC 8 转换样本/50 页；baseline_072 avg IoU 0.383/中位 0.38；**fill_width（按行框宽高与有效字数自适应字号）avg 0.564/中位 0.58**，fit_fail=0、copy/search 149/149、600 DPI 全页视觉差异 0.0、148/149 几何对齐（1 个竖排 dx=7.1pt、中心仍在内）；height_090/100 虽 IoU 0.536/0.595 但 fit_fail 5/23、copy/search 145/149、144/149 → 不可接受；autofit_max 严重失败。**当前最优 fill_width 仍不到 0.7 整行覆盖**；产品需最终确认部分高亮可接受性；未组合 subset_fonts。
+40. **字体子集化完整验证（v1.16）**：同一冻结 A_POC 12 PDF/89 页（8 转换/50 页）；`doc.subset_fonts()` 后增量保存：overall PASS（8 PASS+2 NOOP+2 NOOP_OCR_EMPTY；guard 5/5）；前缀/截断 8/8、页数一致、600 DPI 视觉 0 坏页、copy/search 149/149、选中位置同 baseline、SimHei subset 字体嵌入 true、fit_fail=0；输出增长 **+9.75–10.11MB → +0.13–0.53MB/文件**（合计 96,695,093→20,688,261 bytes）。**C 授权仍为硬前提**：SimHei 未确认；生产应评估 OFL（Noto/思源）；换字体后需重复 subset/组合验证；PyMuPDF 不进生产。
+41. **阈值 v2 结果（v1.16）**：`body_text_line_union_v2`（正文行 bbox 并集、扣重叠；去页码/重复短行/页眉页脚5%）+空白规则：HAS_TEXT 390 / EXEMPT 185 / OCR_REQUIRED 47 / EXEMPT_BLANK 8（v1: 391/184/55/0）；变化 9 页（8 空白 + S18 p2 TABLE）；低文字<50 272 不变；SCAN 45 全 OCR、DRAWING 174 全豁免、TABLE 19 全部低文字豁免（5）、OTHER 26 个低文字页仍 HAS_TEXT（覆盖 1.5–4%，待业务/下一轮决定）；v2 仍为候选，不写生产配置。
+42. **整体路径/进展（v1.16）**：**B 通道先落地**（原文件不动、只读文本索引/检索；任务包 `docs/plans/2026-12-27-archive-pdf-b-channel-task-package.md` 已开，实现待做）；**A 保持 PoC/条件准入**，不送生产；生产写入器/字体授权/产品确认并行跟进，不阻塞上述技术验证；A 若任一 gate 不可满足则 A 空集→B。当前未写生产代码/B 生产实现；未改真实库/DB/配置；未 push/合并。
+43. **当前状态（v1.16 收口）**：B=默认路径（schema/契约/任务包就绪，实现待做）；A=PoC 机制 PASS + 残余技术验证完成（空页规则、fill_width、subset、阈值v2），生产 gate 未过；实验报告与脚本证据已归档 `docs/audits/evidence/2026-12-27-archive-pdf-poc/`（含 a-poc-report、threshold-v2-report、typography-probe-report、font-subset-report）。下一步：B 实现切片；A 可做 `fill_width+subset` 组合复验、OFL字体替换与生产写入器/授权评估；阈值下一轮评审 OTHER/覆盖率。
 
 **仍待确认的开放项见 §11；未确认项不视为冻结。**
 
@@ -297,7 +304,7 @@
 
 **已核查事实**：当前全局聚合搜索（`GET /api/query/aggregate`，见 `docker/api/query_aggregate.py`）是 **24 个外部站点**的检索，不是本地归档 PDF 全文检索；本地归档正文索引目前不存在。
 
-## 11. 仍待确认 / 待裁决（v1.13：不阻塞开工；在对应阶段/任务前定）
+## 11. 仍待确认 / 待裁决（v1.16：残余验证已完成；产品/外部 gate 待定）
 
 已确认并回写：权限默认跳过、状态组合、A 全页成功才替换、阈值思路与配置来源、检索方向、A 写入器/历史范围、数据模型前置、A PoC 签名边界与验收/终止条件（见 §0 及对应章节）。
 

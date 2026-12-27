@@ -1,0 +1,107 @@
+from pathlib import Path
+import json, hashlib, re, shutil, time, statistics
+import pymupdf, numpy as np
+EV=Path(r'D:\PilotStd-wt\archive-pdf-model\docs\audits\evidence\2026-12-27-archive-pdf-poc')
+WORK=Path(r'C:\Temp\archive-pdf-poc-20261227\work'); OUT=WORK/'typo_work'; OUT.mkdir(parents=True,exist_ok=True)
+FONT=r'C:\Windows\Fonts\simhei.ttf'; FONTNAME='PocCJK'; VIS_DPI=600
+sm=json.loads((EV/'sample-manifest.json').read_text(encoding='utf-8'))
+ocr=json.loads((WORK/'ocr_lines.json').read_text(encoding='utf-8')); meta=json.loads((WORK/'ocr_pages.json').read_text(encoding='utf-8'))
+om={(p['id'],p['page_no']):p['lines'] for p in ocr['pages']}; gm={(p['id'],p['page_no']):p for p in meta['pages']}
+A=[x for x in sm['samples'] if 'A_POC' in x['groups'] and x['low_text_pages'] and any(len(l) for l in [om.get((x['id'],p),[]) for p in x['low_text_pages']])]
+# only conversion samples with at least one OCR line
+A=[x for x in A if sum(len([l for l in om.get((x['id'],p),[]) if float(l.get('score',0))>=0.5 and str(l.get('text','')).strip()]) for p in x['low_text_pages'])>0]
+def sha(b): return hashlib.sha256(b).hexdigest()
+def norm(s): return re.sub(r'\s+','',s or '')
+def iou(a,b):
+    x0=max(a[0],b[0]); y0=max(a[1],b[1]); x1=min(a[2],b[2]); y1=min(a[3],b[3])
+    inter=max(0.0,x1-x0)*max(0.0,y1-y0); ua=max(0.0,a[2]-a[0])*max(0.0,a[3]-a[1])+max(0.0,b[2]-b[0])*max(0.0,b[3]-b[1])-inter
+    return inter/ua if ua else 0.0
+def render_gray(doc,pno,dpi=VIS_DPI):
+    pix=doc[pno-1].get_pixmap(dpi=dpi,colorspace=pymupdf.csRGB,alpha=False); return np.frombuffer(pix.samples,dtype=np.uint8).reshape(pix.height,pix.width,3).copy()
+def visual_diff_ratio(odoc,ndoc,pno,dpi=VIS_DPI):
+    try:
+        a=render_gray(odoc,pno,dpi); b=render_gray(ndoc,pno,dpi)
+        if a.shape!=b.shape: return 1.0,False
+        return float(np.count_nonzero(np.any(a!=b,axis=2)))/(a.shape[0]*a.shape[1]),False
+    except Exception:
+        op=odoc[pno-1]; npg=ndoc[pno-1]; tile_pt=2000.0*72.0/dpi; total=0; diff=0; y0=op.rect.y0
+        while y0<op.rect.y1:
+            x0=op.rect.x0
+            while x0<op.rect.x1:
+                clip=pymupdf.Rect(x0,y0,min(x0+tile_pt,op.rect.x1),min(y0+tile_pt,op.rect.y1))
+                a=op.get_pixmap(dpi=dpi,clip=clip,colorspace=pymupdf.csRGB,alpha=False); b=npg.get_pixmap(dpi=dpi,clip=clip,colorspace=pymupdf.csRGB,alpha=False)
+                aa=np.frombuffer(a.samples,dtype=np.uint8).reshape(a.height,a.width,3); bb=np.frombuffer(b.samples,dtype=np.uint8).reshape(b.height,b.width,3)
+                if aa.shape!=bb.shape: diff+=aa.shape[0]*aa.shape[1]*3; total+=aa.shape[0]*aa.shape[1]*3
+                else: total+=aa.shape[0]*aa.shape[1]; diff+=int(np.count_nonzero(np.any(aa!=bb,axis=2)))
+                x0+=tile_pt
+            y0+=tile_pt
+        return (diff/total if total else 1.0),True
+def insert_layer(page,lines,geom,strategy):
+    page.insert_font(fontname=FONTNAME,fontfile=FONT); fits=[]
+    for ln in lines:
+        text=str(ln.get('text','')).strip(); score=float(ln.get('score',0))
+        if not text or score<0.5: continue
+        pts=ln['box_px']; xs=[p[0] for p in pts]; ys=[p[1] for p in pts]; sx=page.rect.width/geom['pix_w']; sy=page.rect.height/geom['pix_h']
+        x0=min(xs)*sx; y0=min(ys)*sy; x1=max(xs)*sx; y1=max(ys)*sy; w=max(2.0,x1-x0); h=max(2.0,y1-y0)
+        vertical=(h>1.8*w) and len(text)>=2; rotate=270 if vertical else 0; n_eff=sum(1.0 if ord(c)>127 else 0.55 for c in text) or 1.0
+        if strategy=='baseline_072':
+            size=max(4.0,min(30.0,(min(w,h) if vertical else h)*0.72)); rect=pymupdf.Rect(x0-1,y0-1,x1+1,y1+1) if vertical else pymupdf.Rect(x0-1,y0-1,x1+5,y1+4)
+        elif strategy=='height_090':
+            size=max(4.0,min(30.0,(w if vertical else h)*0.90)); rect=pymupdf.Rect(x0-1,y0-1,x1+1,y1+1) if vertical else pymupdf.Rect(x0-1,y0-1,x1+2,y1+2)
+        elif strategy=='height_100':
+            size=max(4.0,min(30.0,(w if vertical else h)*1.00)); rect=pymupdf.Rect(x0-1,y0-1,x1+1,y1+1) if vertical else pymupdf.Rect(x0-1,y0-1,x1+2,y1+2)
+        elif strategy=='fill_width':
+            if vertical: size=max(4.0,min(30.0,min(w*0.95, h/max(n_eff,1)*1.05))); rect=pymupdf.Rect(x0-1,y0-1,x1+1,y1+1)
+            else: size=max(4.0,min(30.0,min(h*0.95, w/max(n_eff,1)*1.05))); rect=pymupdf.Rect(x0-1,y0-1,x1+2,y1+2)
+        elif strategy=='fill_width_align':
+            if vertical: size=max(4.0,min(30.0,min(w*0.95, h/max(n_eff,1)*1.05))); rect=pymupdf.Rect(x0-5,y0-1,x1+1,y1+1)
+            else: size=max(4.0,min(30.0,min(h*0.95, w/max(n_eff,1)*1.05))); rect=pymupdf.Rect(x0-1,y0-1,x1+2,y1+2)
+        else:
+            size=30.0; rect=pymupdf.Rect(x0-1,y0-1,x1+1,y1+1) if vertical else pymupdf.Rect(x0-1,y0-1,x1+2,y1+2)
+        rc=page.insert_textbox(rect,text,fontname=FONTNAME,fontsize=size,render_mode=3,align=0,lineheight=1.0,rotate=rotate)
+        attempts=1; used=size
+        if rc<0:
+            used=max(3.5,size*0.85); rect2=pymupdf.Rect(x0-2,y0-2,x1+2,y1+2) if vertical else pymupdf.Rect(x0-2,y0-2,x1+5,y1+5)
+            rc=page.insert_textbox(rect2,text,fontname=FONTNAME,fontsize=used,render_mode=3,align=0,lineheight=1.0,rotate=rotate); attempts=2
+        fits.append({'text':text,'score':score,'box':[x0,y0,x1,y1],'rotate':rotate,'fit_ok':rc>=0,'fontsize':used,'attempts':attempts})
+    return fits
+def run_strategy(strategy):
+    t0=time.time(); res=[]; all_ious=[]; all_align=[]; fit_fail=0; copy_n=0; copy_m=0; search_n=0; search_m=0; growth=0; out_total=0
+    for x in A:
+        sid=x['id']; src=Path(sm['copy_dir'])/x['copy_filename']; orig=src.read_bytes(); orig_sha=sha(orig); orig_size=len(orig)
+        wdir=OUT/strategy; wdir.mkdir(exist_ok=True); dst=wdir/f'{sid}.pdf'; shutil.copy2(src,dst)
+        doc=pymupdf.open(str(dst)); page_meta={}; sf=[]; ious=[]; aligns=[]; local_fit=0; local_copy=0; local_copy_ok=0; local_search=0; local_search_ok=0
+        for pno in x['low_text_pages']:
+            lines=[l for l in om.get((sid,pno),[]) if float(l.get('score',0))>=0.5 and str(l.get('text','')).strip()]
+            if not lines: continue
+            page=doc[pno-1]; fits=insert_layer(page,lines,gm[(sid,pno)],strategy); sf.extend(fits); local_fit+=sum(1 for f in fits if not f['fit_ok'])
+        doc.save(str(dst),incremental=True,encryption=pymupdf.PDF_ENCRYPT_KEEP); doc.close()
+        out=dst.read_bytes(); out_total+=len(out); growth+=len(out)-orig_size
+        nd=pymupdf.open(str(dst))
+        prefix_ok=out[:orig_size]==orig; trunc_ok=sha(out[:orig_size])==orig_sha
+        for pno in x['low_text_pages']:
+            lines=[l for l in om.get((sid,pno),[]) if float(l.get('score',0))>=0.5 and str(l.get('text','')).strip()]
+            if not lines: continue
+            page=nd[pno-1]; g=gm[(sid,pno)]; sx=page.rect.width/g['pix_w']; sy=page.rect.height/g['pix_h']; txt=norm(page.get_text('text') or '')
+            for ln in lines[:3]:
+                term=str(ln['text']).strip(); local_copy+=1; local_search+=1
+                if norm(term) in txt: local_copy_ok+=1
+                hits=page.search_for(term)
+                if hits:
+                    local_search_ok+=1; pts=ln['box_px']; exp=[min(p[0] for p in pts)*sx,min(p[1] for p in pts)*sy,max(p[0] for p in pts)*sx,max(p[1] for p in pts)*sy]
+                    bh=max(hits,key=lambda h:iou((h.x0,h.y0,h.x1,h.y1),exp)); best=iou((bh.x0,bh.y0,bh.x1,bh.y1),exp); ious.append(best)
+                    w=max(2.0,exp[2]-exp[0]); hh=max(2.0,exp[3]-exp[1]); dx=abs(bh.x0-exp[0]); dy=abs(bh.y0-exp[1]); cx=(bh.x0+bh.x1)/2; cy=(bh.y0+bh.y1)/2
+                    center=(exp[0]-2<=cx<=exp[2]+2 and exp[1]-2<=cy<=exp[3]+2); aligned=bool(center and dx<=max(3.0,0.35*w) and dy<=max(3.0,0.35*hh)); aligns.append(aligned)
+        nd.close(); all_ious.extend(ious); all_align.extend(aligns); fit_fail+=local_fit; copy_n+=local_copy; copy_m+=local_copy_ok; search_n+=local_search; search_m+=local_search_ok
+        r={'id':sid,'fit_fail':local_fit,'copy_ok':f'{local_copy_ok}/{local_copy}','search_ok':f'{local_search_ok}/{local_search}','avg_iou':round(sum(ious)/len(ious),3) if ious else None,'all_aligned':all(aligns),'prefix_ok':prefix_ok,'truncate_ok':trunc_ok,'output_size':len(out),'growth':len(out)-orig_size}
+        res.append(r); print(strategy,sid,'fit_fail',local_fit,'copy',r['copy_ok'],'search',r['search_ok'],'iou',r['avg_iou'],flush=True)
+    summary={'strategy':strategy,'samples':len(A),'fit_fail':fit_fail,'copy':f'{copy_m}/{copy_n}','search':f'{search_m}/{search_n}','avg_iou_mean':round(sum(all_ious)/len(all_ious),3) if all_ious else None,'avg_iou_median':round(statistics.median(all_ious),3) if all_ious else None,'avg_iou_min':round(min(all_ious),3) if all_ious else None,'avg_iou_max':round(max(all_ious),3) if all_ious else None,'all_aligned':all(all_align),'output_bytes_total':out_total,'growth_bytes_total':growth,'elapsed_s':round(time.time()-t0,1),'results':res}
+    print('SUMMARY',strategy,{k:v for k,v in summary.items() if k!='results'},flush=True); return summary
+if __name__=='__main__':
+    import sys
+    strategies=sys.argv[1:] or ['baseline_072','height_090','height_100','fill_width','autofit_max']
+    out={}
+    for s in strategies: out[s]=run_strategy(s)
+    path=WORK/'typography-probe-result.json'
+    prev=json.loads(path.read_text(encoding='utf-8')) if path.exists() and len(strategies)>0 and __import__('os').environ.get('APPEND')=='1' else {}
+    prev.update(out); path.write_text(json.dumps(prev,ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); print('written',path)

@@ -1,0 +1,63 @@
+{
+  "visual_dpi": 600,
+  "elapsed_s": 224.3,
+  "samples": {
+    "S01": {
+      "pages": 7,
+      "max_diff": 0.0,
+      "bad_pages": 0,
+      "tiled_pages": []
+    },
+    "S02": {
+      "pages": 8,
+      "max_diff": 0.0,
+      "bad_pages": 0,
+      "tiled_pages": []
+    },
+    "S03": {
+      "pages": 9,
+      "max_diff": 0.0,
+      "bad_pages": 0,
+      "tiled_pages": []
+    },
+    "S04": {
+      "pages": 8,
+      "max_diff": 0.0,
+      "bad_pages": 0,
+      "tiled_pages": []
+    },
+    "S05": {
+      "pages": 8,
+      "max_diff": 0.0,
+      "bad_pages": 0,
+      "tiled_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    "S06": {
+      "pages": 8,
+      "max_diff": 0.0,
+      "bad_pages": 0,
+      "tiled_pages": []
+    },
+    "S08": {
+      "pages": 5,
+      "max_diff": 0.0,
+      "bad_pages": 0,
+      "tiled_pages": []
+    },
+    "S10": {
+      "pages": 9,
+      "max_diff": 0.0,
+      "bad_pages": 0,
+      "tiled_pages": []
+    }
+  }
+}

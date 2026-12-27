@@ -1,11 +1,12 @@
-# 归档 PDF 双层化与检索 · 数据模型契约（v0.2 草案）
+# 归档 PDF 双层化与检索 · 数据模型契约（v0.3 草案）
 
 - 日期：2026-12-27（Asia/Shanghai）
-- 状态：**契约 v0.2（已纳入 ULID、job_key DB 唯一索引、状态迁移白名单；schema 骨架进入实现）**
+- 状态：**契约 v0.3（v0.2 + v1.16 空页/文本索引规则补充；schema 骨架已实现；本批不新增迁移）**
 - 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.10）
 - 说明：本文的实体/字段名是**契约层命名**，最终 SQL 表名/列名在迁移设计中确定；本文先冻结语义、键、枚举、组合与空值规则。
 - 本轮纳入：稳定血缘键、三维度合法组合表、幂等键/重试、阈值快照、空值与缺省语义（5 点全部纳入）。
 - v0.2 增补（评审建议）：`lineage_id`/`job_id`/`attempt_id` 采用 **ULID**；`job_key` 唯一索引落 DB；增加状态迁移白名单；修正旧混合指纹长度为 64 hex（不是 128）。
+- v0.3 增补（2026-12-27）：`BLANK` 页型/`blank_page` 豁免/`EXEMPT_BLANK` 标签（由阈值 v2 验证）；非空白页 OCR 0 行不得自动豁免，记 `OCR_EMPTY_UNEXPECTED`；`page_kind` 的 DB CHECK 尚未含 `BLANK`（本批原型只写证据 JSON；生产落库前需下一次迁移；当前可映射 `page_kind=OTHER, decision=EXEMPT, exempt_reason=blank_page`）。
 
 ## 0. 不变量（Contract Invariants）
 
@@ -106,15 +107,18 @@
 
 - `attempt_id`（或 `job_id` + `attempt_no`；建议按 attempt 保留判定快照）
 - `page_no`：1-based
-- `page_kind`：`TEXT / SCAN / MIXED / COVER / DRAWING / TABLE / FORM / OTHER`（可扩展；初始判定规则后续定）
+- `page_kind`：`TEXT / SCAN / MIXED / COVER / DRAWING / TABLE / FORM / OTHER`（可扩展；v0.3 增补 `BLANK`；DB CHECK 尚未含 `BLANK`，见契约 v0.3 注）
 - `effective_chars`：去空白/页码/重复页眉页脚后的有效字符数
 - `coverage_ratio`：有效文本覆盖比例（算法/分母在阈值契约细化后定）
 - `decision`：`HAS_TEXT / OCR_REQUIRED / EXEMPT`
-- `exempt_reason`：仅 EXEMPT 必填；其余 NULL
+- `exempt_reason`：仅 EXEMPT 必填；其余 NULL（取值如 `blank_page` / `low_text_page_type_exempt`）
 - `ocr_attempted` / `ocr_status`：`NOT_ATTEMPTED / OK / FAILED / NOT_NEEDED`
 - `indexed`：该页文字是否进入索引；与 job 的 `index_state` 汇总一致
 - `error_code`：该页失败/跳过原因（脱敏）
 - `UNIQUE(attempt_id, page_no)`；逐页记录必须可核对。
+- **`EXEMPT_BLANK` / 空白页规则（v0.3）**：无文字层、渲染成功、有效字符 <10、低 DPI 非白像素比例 ≤配置阈值（PoC v2 用 72 DPI、≤0.001）且 OCR 可返回 0 行 → 记 `EXEMPT`、`exempt_reason=blank_page`（报告标签 `EXEMPT_BLANK`）。空白页不计入可搜索目标页的分子/分母，单独统计。
+- **非空白页 OCR 0 行**：不得自动豁免；记 `OCR_EMPTY_UNEXPECTED`（失败/待复核，必要时提高 DPI/换引擎），与空白页区分。
+- **schema 说明**：`archive_pdf_page_result.page_kind` 的 v101 CHECK 尚未包含 `BLANK`；本批阈值 v2/A PoC 仅写证据 JSON，不写 DB。生产落库前用下一次迁移补 `BLANK`；过渡可映射 `page_kind=OTHER` + `decision=EXEMPT` + `exempt_reason=blank_page`（不改变语义）。
 
 ### 2.2 幂等键
 
