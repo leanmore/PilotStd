@@ -92,6 +92,29 @@ export interface AggregateItem {
   record_id?: number | null
 }
 
+/**
+ * 本地归档 PDF 正文命中（GET /api/query/aggregate 的 `local_pdf_hits[]`）。
+ *
+ * 与外部站点 `items[]` 分开展示、不参与外部合并去重；打开的是本地当前 PDF。
+ * 旧后端不返回该字段，前端按空数组兼容。
+ */
+export interface LocalPdfHit {
+  /** 归档 PDF 血缘 id：打开链接的路径参数，前端必须 encodeURIComponent */
+  lineage_id: string
+  /** 标准号（可能为空串，展示回退 file_name） */
+  standard_number: string
+  /** 标准名称（可能为空串） */
+  standard_name: string
+  /** 数据值（可能为空串；空则不展示） */
+  status: string
+  /** 命中页码（1-based） */
+  page_no: number
+  /** 纯文本片段（不含 HTML，最多约 160 字符） */
+  snippet: string
+  /** PDF 文件名 */
+  file_name: string
+}
+
 /** 单站检索摘要（ok=false 时 error 非空，供「N 个站点暂不可用」展开） */
 export interface AggregateSite {
   site: string
@@ -141,6 +164,11 @@ export interface AggregateResponse {
   reason?: AggregateReason | string
   elapsed_ms: number
   items: AggregateItem[]
+  /**
+   * 本地归档 PDF 正文命中（2026-12-27 新增，可选以兼容旧后端）。
+   * 即使外部站点无结果，只要本字段非空页面就不能显示「没有结果」空状态。
+   */
+  local_pdf_hits?: LocalPdfHit[]
   sites: AggregateSite[]
   stats: AggregateStats
 }

@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 # 旧混合指纹口径与既有 file_utils.hash_file_content 一致：<=1MB 全量，超过 1MB 取首 1MB+末 64KB；
 # 真实身份仍是全量 SHA-256，两者用途不同，不能互相替代。
 _LEGACY_FULL_LIMIT = 1024 * 1024
+# 尾采样 64KB 与既有 hash_file_content 口径一致；只用于旧指纹兼容，不影响真实 SHA-256。
 _LEGACY_TAIL_LIMIT = 64 * 1024
 
 
@@ -156,6 +157,7 @@ def _finalize_safely(
             failure_kind=plan.failure_kind,
             error_detail=plan.error_detail,
         )
+    # 只有收口失败才会进入这里；再记一次失败是为了避免作业卡在 PROCESSING 无法重试。
     except Exception:
         # 收口事务失败已整体回滚；再尝试用空页结果记 FAILED，使作业可被重试而不卡在进行中。
         # i18n-allow: 内部日志
@@ -334,6 +336,7 @@ def _run_attempt(
     try:
         # 仅当拦截检查明确判定“不允许渲染”时禁用空白检测/OCR；未加密或允许渲染时保持正常路径。
         outcomes = extract_document(raw, config, ocr=ocr, allow_render=guard.render_allowed is not False)
+    # 抽取阶段的任意异常都必须收口为失败，否则 attempt 会停在 PROCESSING 无法重试。
     except Exception as exc:
         if isinstance(exc, ExtractionError):
             failure_code, failure_kind = failure_code_for_extraction(exc.code, exc.kind)

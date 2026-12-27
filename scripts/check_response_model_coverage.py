@@ -24,6 +24,7 @@ ALLOWLIST = {
     "/api/admin/logs/app",
     "/api/backgrounds/{filename}",
     "/api/backup/download/{name}",
+    "/api/query/local-pdf/{lineage_id}",
 }
 
 
@@ -74,7 +75,7 @@ def main() -> int:
         for func, route in missing:
             print(f"[FAIL] {func} {route} 缺少 response_model")
         return 1
-    print("PASS: all /api routes declare response_model (5 streaming/file exemptions)")
+    print(f"PASS: all /api routes declare response_model ({len(ALLOWLIST)} streaming/file exemptions)")
     return 0
 
 

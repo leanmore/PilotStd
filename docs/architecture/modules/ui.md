@@ -958,3 +958,5 @@ UI 侧不再出现该 URL 字面量。
 - **WG-08 备份/恢复UI（v0.279.0）**：`ui/pages/backup_manager_dialog.py`工具菜单三语页：受管快照清单、旧根只读提示、手动创建、预检报告、确认恢复回调。`_window_lifecycle._quit_app`改用`create_exit_backup`写`backups/pilotstd_exit_*`。`_actions_ops._on_backup_manager`恢复回调：预检通过→`_stop_workers()`→`mgr.shutdown()`关库→恢复→无论成功/失败都`app.quit()`要求重启（失败内核回滚并提示）。
 
 - **WG批3本地只读总览（v0.280.0）**：`announcement_stats_panel.py` 并入公告管理第3tab统计/对账（四卡、来源/解析状态、对账覆盖/差异）；`download_queue_dialog.py` 工具菜单独立只读下载队列（无写按钮、摘要全量、坏负载提示）；`home_dashboard_dialog.py` 工具菜单固定只读本机仪表盘（标准四卡、公告、下载、活动、快捷入口；异常显示—并报错，不显示假0；不拖拽/不替换启动页）。新opener在`parts/_local_pages_ops.py`。
+
+- **2026-12-27 B 异步队列 worker（v1.20）**：`main_window/parts/_actions_ops._init_manager_components` 在 manager 就绪后经 `_network_ops._start_archive_pdf_worker` 启动 `archive_pdf.b_worker` 单例守护线程；启动失败只告警，不阻塞主窗口/其他功能；worker 只消费 PENDING B 作业，不写 UI 状态。聚合搜索页新增“本地正文命中”区（`AggregateLocalPdfHits.vue`），本地命中与外部 items 分开显示/打开本地 PDF。

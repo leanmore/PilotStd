@@ -117,4 +117,12 @@
 - guard：GS-01/02/03 均 `signature_detected=true`、`render_allowed=true`（23 页，索引 19/20/18，空白豁免 4/3/5，OCR 0）；GE-01/02 均 `encryption_detected=true`、`render_allowed=true`（权限 4294967236/4294965956；173/10 页全部索引；GE-01 OCR 11、GE-02 OCR 0）。
 - 覆盖/差异：B 索引全部非空白页（含 6 个扫描封面）；S12 的 5 个低文字页用 PDFium 正文行统计落入 OCR；因此 A_POC OCR 53 页（v2 OCR 42 + 6 封面 + S12 5 页）；真实样本未覆盖需口令/禁提取/仅提取禁渲染/部分失败（单测夹具覆盖）。
 - 产物：`b-channel-slice-result.json`、`b-channel-slice-report.md`、`b-channel-slice-run.log.txt`、`scripts/run_b_slice.py.txt`。试跑使用临时副本/临时库，未写真实库/配置/生产，未把样本 PDF 复制进仓库；日志/报告不含 OCR 正文。
-- 边界：检索接入/异步队列/进行中 lease 恢复/历史回填/生产部署未做；guard 标记未落 DB 列；B 的 DRAWING/TABLE/FORM/OTHER 豁免未实现；A 仍为 PoC/条件准入。
+- 边界（v1.19 当时）：检索接入/异步队列/进行中 lease 恢复/历史回填/生产部署未做；guard 标记未落 DB 列；B 的 DRAWING/TABLE/FORM/OTHER 豁免未实现；A 仍为 PoC/条件准入。v1.20 已补本地正文检索与异步队列第一版，见 §11。
+
+## 11. 本地正文检索入口 + 归档后异步队列（2026-12-27，v1.20）
+
+- 实现：`pilotstd/archive_pdf/b_{settings,queue,worker,search}.py`；`docker/api/{query_aggregate,archive_pdf}.py`；`pilotstd/manager/facade/_archive_pdf_hook.py`（`register_moved_standards` 内入队）；Docker/Win worker 启动钩子；`web/src/components/AggregateLocalPdfHits.vue` + 聚合页接入；配置键进入 `FACTORY_DEFAULTS`；无新增迁移。
+- 真实路径验证（临时库 + 冻结副本）：S01/S08/S12/GS-01 经 `enqueue_archived_paths` 入队 4 个 PENDING，worker 真实 RapidOCR 消费；**4/4 COMPLETED/B/INDEXED**、失败 0、源 SHA 不变；41 页中索引 37、OCR 12、空白豁免 4；耗时 78.5s。
+- 检索：`企业安全文化` 5 命中（S01）、`热轧带肋钢筋` 5（GS-01）、`公称直径` 13（S12+GS-01）、不存在词 0；本地 PDF 路由 HTTP 200、`inline; filename="S01.pdf"`、`no-store`、返回字节与源一致（1,765,706 bytes）。
+- 验证边界：本验证直接调用入队函数，未走完整 `archive_standards` 文件搬移（归档钩子调用有单测）；未写 `file_index` 元数据（命中 standard_number/name/status 为空，元数据 join 由单测覆盖）；未覆盖 Win 聚合入口/FTS/合并排序/队列自动重试/PROCESSING lease；不写真实库/配置/生产。
+- 产物：`retrieval-queue-result.json`、`retrieval-queue-report.md`、`retrieval-queue-run.log.txt`、`scripts/run_retrieval_queue_validation.py.txt`；方案 v1.20 §5.5、契约 v0.5 §8、任务包 `2026-12-27-archive-pdf-retrieval-queue-task-package.md`。

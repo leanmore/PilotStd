@@ -11,6 +11,8 @@ defineOptions({ name: 'AggregateSearchView' })
 //   - 站点状态：N / M 站点成功 + 失败站点摘要，可展开逐站 error（不谎报为空）；
 //   - 下载能力徽标：优先用 items 内联字段（C-03，新后端一次给全），缺失项才回退批量能力接口；
 //   - 空结果按后端 `reason` 分「未收录」与「站点异常」两种文案；
+//   - 本地归档 PDF 正文命中（`local_pdf_hits`，旧后端缺失）：独立命中区 + 打开本地 PDF，
+//     外部与本地都无命中才显示空状态（`reason` 仍只表示外部站点归因）；
 //   - 未启用（409）：内联说明，不弹错误提示；加载态用 AppLoading 骨架屏。
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -18,7 +20,7 @@ import Tag from 'primevue/tag'
 import { getAggregateSearch } from '@/api/queryAggregate'
 import { getDownloadCapabilities } from '@/api/downloadCapabilities'
 import { getApiErrorMessage } from '@/api/http'
-import type { AggregateItem, AggregateResponse, DownloadCapability } from '@/types/api'
+import type { AggregateItem, AggregateResponse, DownloadCapability, LocalPdfHit } from '@/types/api'
 import { useAggregateActions } from '@/composables/useAggregateActions'
 import { severityOfStatusKey } from '@/utils/stdStatus'
 import { detectQueryKind } from '@/utils/queryKind'
@@ -34,6 +36,7 @@ import AggregateRankReason from '@/components/AggregateRankReason.vue'
 import AggregateSitesStatus from '@/components/AggregateSitesStatus.vue'
 import AggregateEmptyState from '@/components/AggregateEmptyState.vue'
 import AggregateItemActions from '@/components/AggregateItemActions.vue'
+import AggregateLocalPdfHits from '@/components/AggregateLocalPdfHits.vue'
 
 /** 候选站点上限：与后端 query.aggregate.max_sites 默认一致 */
 const MAX_SITES = 6
@@ -78,6 +81,10 @@ const inputKind = computed(() => detectQueryKind(query.value))
 const kindHintKey = computed(() => `aggregate_search.query_kind.${inputKind.value}`)
 
 const items = computed<AggregateItem[]>(() => result.value?.items ?? [])
+/** 本地归档 PDF 正文命中（旧后端无该字段 → []，不影响外部结果与空状态） */
+const localPdfHits = computed<LocalPdfHit[]>(() => result.value?.local_pdf_hits ?? [])
+/** 仅新后端返回 local_pdf_hits（含空数组）时展示本地命中区；旧后端不误标本地能力 */
+const showLocalPdfHits = computed(() => Array.isArray(result.value?.local_pdf_hits))
 const sites = computed(() => result.value?.sites ?? [])
 /** 站点级明细（新后端 `stats.sites_detail`；旧后端为空时子组件回退 sites[]） */
 const siteDetails = computed(() => result.value?.stats.sites_detail ?? [])
@@ -315,12 +322,6 @@ onMounted(applyDeepLink)
             </div>
           </template>
         </AppCard>
-        <AggregateEmptyState
-          v-if="!items.length"
-          :reason="result.reason ?? ''"
-          :sites="sites"
-          :details="siteDetails"
-        />
       </div>
 
       <!-- 按站点分组视图：保留每站命中明细，方便判断「去哪个站看详情/下载」 -->
@@ -350,6 +351,17 @@ onMounted(applyDeepLink)
           </template>
         </AppCard>
       </div>
+
+      <!-- 本地归档 PDF 正文命中：与外部站点结果分开展示，合并/分组两种视图都可见 -->
+      <AggregateLocalPdfHits v-if="showLocalPdfHits" :hits="localPdfHits" />
+
+      <!-- 空状态：外部与本地都无命中才显示；外部站点失败提示仍保留（reason 只表示外部归因） -->
+      <AggregateEmptyState
+        v-if="!items.length && !localPdfHits.length"
+        :reason="result.reason ?? ''"
+        :sites="sites"
+        :details="siteDetails"
+      />
     </template>
   </PageContainer>
 </template>

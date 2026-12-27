@@ -630,6 +630,14 @@
     "empty_all_failed": "Sites are having trouble — no results this time",
     "empty_all_failed_hint": "All candidate sites failed. Retry later or check the site errors below.",
     "group_empty": "No results from this site",
+    "local": {
+      "title": "Local PDF full-text hits",
+      "count": "{n} hits",
+      "scope_hint": "Local full-text search covers processed files only; historical files are not indexed.",
+      "empty": "No local full-text matches",
+      "page": "Page {n}",
+      "open": "Open local PDF"
+    },
     "search_failed": "Aggregate search failed"
   },
   "standard_table": {

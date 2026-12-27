@@ -255,9 +255,7 @@ class OrganizeHandler:
         _EXPIRE_STATUSES = status_dict.ABOLISHED_STATUSES_WITH_EXPIRED
         if moved > 0:
             # 批级汇总：本批新登记标准只发 1 条 `standard_first_registered`（notify=False 时由运行汇总承载）
-            register_moved_standards(
-                self._core, items, ctx, _EXPIRE_STATUSES, notify=notify
-            )
+            register_moved_standards(self._core, items, ctx, _EXPIRE_STATUSES, notify=notify, result=result)
             self._resolve_archived_pending(items)
         if notify:
             # 批级汇总：1 条 `archive_complete`（total/success/failed/失败明细 top3/耗时）
@@ -493,8 +491,13 @@ class OrganizeHandler:
                     # 通知聚合 B1-1：失败明细键（4 列口径）。本路径（规范化）当前按"整批一条"发送，
                     # 逐条失败采集见 organize_stream 的 `except` 分支；此处先以空列表满足
                     # G-045 契约（声明的 key 必须由生产者提供），后续细化时改为该分支的真实清单。
-                    {"total": total, "success": len(results), "failed": 0, "failed_items": [],
-                     "correlation_id": normalize_batch_key},
+                    {
+                        "total": total,
+                        "success": len(results),
+                        "failed": 0,
+                        "failed_items": [],
+                        "correlation_id": normalize_batch_key,
+                    },
                 )
         # results 已生成并即将返回，normalize_complete 只是整批规范化完成后的汇总通知；发送异常只告警，不影响结果。
         # 代价是用户漏收整批汇总提醒。

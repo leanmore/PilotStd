@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 
 # 算法与流水线版本分开：正文/阈值口径变化升算法，作业编排变化升流水线；两者共同进入快照。
 B_ALGORITHM = "b-text-v1"
@@ -42,6 +42,7 @@ class BChannelConfig:
         if self.effective_chars_min < 0:
             # i18n-allow: 内部配置校验
             raise ValueError("effective_chars_min 不能为负")
+        # 覆盖率 0 会把所有无正文页都判为 HAS_TEXT，>1 又永远达不到；只在 (0,1] 有意义。
         if not 0.0 < self.coverage_min <= 1.0:
             # i18n-allow: 内部配置校验
             raise ValueError("coverage_min 必须在 (0, 1] 内")
@@ -55,6 +56,7 @@ class BChannelConfig:
         if self.repeated_line_min_pages < 1:
             # i18n-allow: 内部配置校验
             raise ValueError("repeated_line_min_pages 至少为 1")
+        # 比例 0 会让所有行都算重复，>1 则永不触发；只允许 (0,1]。
         if not 0.0 < self.repeated_line_page_ratio <= 1.0:
             # i18n-allow: 内部配置校验
             raise ValueError("repeated_line_page_ratio 必须在 (0, 1] 内")
@@ -64,15 +66,18 @@ class BChannelConfig:
         if self.blank_render_dpi <= 0 or self.ocr_dpi <= 0 or self.ocr_max_side <= 0:
             # i18n-allow: 内部配置校验
             raise ValueError("DPI 与 OCR 最大边长必须为正")
+        # 阈值 1 会把所有页都判为空白；必须留出非白像素的容差。
         if not 0.0 <= self.blank_nonwhite_max < 1.0:
             # i18n-allow: 内部配置校验
             raise ValueError("blank_nonwhite_max 必须在 [0, 1) 内")
+        # 像素灰度阈值超出 0..255 会让空白检测永远为真/假，必须显式拒绝。
         if not 0 <= self.blank_pixel_threshold <= 255:
             # i18n-allow: 内部配置校验
             raise ValueError("blank_pixel_threshold 必须在 [0, 255] 内")
         if self.ocr_max_pages < 0:
             # i18n-allow: 内部配置校验
             raise ValueError("ocr_max_pages 不能为负")
+        # 置信度超过 1 或为负会让 OCR 行全部被过滤/全部放行；限制在 [0,1] 以避免误判。
         if not 0.0 <= self.min_ocr_score <= 1.0:
             # i18n-allow: 内部配置校验
             raise ValueError("min_ocr_score 必须在 [0, 1] 内")
@@ -90,3 +95,23 @@ class BChannelConfig:
     def index_version(self) -> str:
         """索引版本绑定配置哈希前缀，避免不同阈值在同版本号下复用/覆盖旧行。"""
         return f"{B_ALGORITHM}:{self.snapshot_hash()[:16]}"
+
+    @classmethod
+    def from_snapshot_json(cls, payload: str) -> "BChannelConfig":
+        """从 job 的配置快照 JSON 还原配置；worker 据此复用入队时的阈值，不读当前配置。"""
+        data = json.loads(payload)
+        if not isinstance(data, dict):
+            # 快照必须是对象；数组/标量无法还原阈值，显式失败而不是静默用默认值。
+            # i18n-allow: 内部配置校验
+            raise ValueError("配置快照必须是 JSON 对象")
+        if data.get("algorithm") != B_ALGORITHM or data.get("pipeline_version") != B_PIPELINE_VERSION:
+            # 算法/流水线版本不一致时不得把旧快照套到当前实现上，留给人工/迁移处理。
+            # i18n-allow: 内部配置校验
+            raise ValueError("配置快照的算法或流水线版本不匹配")
+        names = {field.name for field in fields(cls)}
+        values = {name: data[name] for name in names if name in data}
+        if set(values) != names:
+            # 缺字段的快照不可用；不补默认值，避免改变 job_key/判定口径。
+            # i18n-allow: 内部配置校验
+            raise ValueError("配置快照缺少必要字段")
+        return cls(**values)

@@ -114,6 +114,21 @@ def _start_retry_drain(self) -> None:
         self._resume_offline_downloads()
 
 
+def _start_archive_pdf_worker(self) -> None:
+    """Win 启动后拉起本地正文索引 worker；失败只告警，不影响主窗口其他功能。"""
+    mgr = getattr(self, "_mgr", None)
+    if mgr is None:
+        return
+    try:
+        from pilotstd.archive_pdf.b_worker import start_queue_worker
+
+        start_queue_worker(mgr.db, getattr(self, "_config", None))
+    # worker 是后置能力，启动失败只告警；不能在 UI 初始化路径向上抛导致主窗口不可用。
+    except Exception:
+        # B 索引是后置能力：worker 没起来时归档/查询仍可用，后续重启或人工 drain 补处理。
+        logger.warning("archive_pdf worker start failed", exc_info=True)
+
+
 def _network_banner_text(self, snapshot: object) -> str:
     """按快照生成横幅文案：offline 固定只读提示；degraded 列站点(原因)。"""
     state = getattr(snapshot, "state", None)

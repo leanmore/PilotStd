@@ -52,6 +52,7 @@ def _ensure_lineage(conn: Any, *, path: str, sha256: str, size: int, legacy_hash
     # 路径只是定位器：同一路径若内容/大小/旧指纹已变化，说明发生了 B 之外的文件替换；
     # 必须由对账流程处理，不能把新内容挂到旧血缘上导致旧 job/索引被误复用。
     lineage = _one(conn, "SELECT * FROM archive_pdf_lineage WHERE current_path=?", (path,))
+    # 已有同路径血缘时必须核对身份，不一致直接拒绝而不是覆盖旧记录。
     if lineage is not None:
         same = (
             lineage["current_sha256"] == sha256
@@ -132,6 +133,7 @@ def start_run(
     已有 COMPLETED/SKIPPED/PROCESSING 或永久 FAILED 作业直接复用，不重复处理；
     PARTIAL / 可重试 FAILED / 遗留 PENDING 按状态白名单新建 attempt 重跑。
     """
+    # 空批次无法追溯来源；拒绝入队/开始，避免写入无法观测的 attempt。
     if not batch_id.strip():
         # i18n-allow: 内部异常
         raise ValueError("batch_id 不能为空")
@@ -148,6 +150,7 @@ def start_run(
             reused = job["status"] in ("COMPLETED", "SKIPPED", "PROCESSING") or (
                 job["status"] == "FAILED" and job["failure_kind"] == "PERMANENT"
             )
+            # 状态白名单不允许重跑时直接复用原作业，防止重复 OCR 或复活永久失败。
             if reused or not can_transition_job(job["status"], "PROCESSING", failure_kind=job["failure_kind"]):
                 conn.commit()
                 return StartOutcome(job, job["last_attempt_id"], job["attempt_count"] or None, True)
@@ -207,6 +210,7 @@ def record_guard_skip(
     skip_reason: str,
 ) -> GuardSkipOutcome:
     """guard 跳过：只登记血缘与 SKIPPED 作业（无 attempt/page_result/文本索引）。"""
+    # 没有跳过原因就无法解释 SKIPPED；不允许写入空原因。
     if not skip_reason.strip():
         # i18n-allow: 内部异常
         raise ValueError("skip_reason 不能为空")
@@ -218,6 +222,7 @@ def record_guard_skip(
         config_hash = config.snapshot_hash()
         job_key = build_job_key(lineage["lineage_id"], B_PIPELINE_VERSION, config_hash)
         existing = _one(conn, "SELECT * FROM archive_pdf_job WHERE job_key=?", (job_key,))
+        # 同一 job_key 已存在（可能已完成/失败/在途）时复用，绝不重复登记或覆盖旧状态。
         if existing is not None:
             conn.commit()
             return GuardSkipOutcome(existing, True)
@@ -249,6 +254,82 @@ def record_guard_skip(
         )
         conn.commit()
         return GuardSkipOutcome(_select_job(conn, job_id), False)
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def enqueue_pending_job(
+    db: DbLike,
+    *,
+    path: str,
+    sha256: str,
+    size: int,
+    legacy_hash: str,
+    config: Any,
+    now: str,
+) -> tuple[dict[str, Any], bool]:
+    """登记血缘并创建 PENDING 作业（异步队列）；已有同 job_key 作业直接复用。
+
+    只写血缘/job，不建 attempt，也不做 OCR/文本抽取；归档线程只承担哈希与入队。
+    """
+    conn = db.connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        lineage = _ensure_lineage(conn, path=path, sha256=sha256, size=size, legacy_hash=legacy_hash, now=now)
+        config_hash = config.snapshot_hash()
+        job_key = build_job_key(lineage["lineage_id"], B_PIPELINE_VERSION, config_hash)
+        existing = _one(conn, "SELECT * FROM archive_pdf_job WHERE job_key=?", (job_key,))
+        if existing is not None:
+            # 同一血缘+流水线+配置的作业已存在（Pending/已完成/失败）：不重复入队，避免重复 OCR。
+            conn.commit()
+            return existing, False
+        job_id = new_job_id()
+        conn.execute(
+            "INSERT INTO archive_pdf_job (job_id, lineage_id, job_key, pipeline_version, config_snapshot_hash, "
+            "config_snapshot, status, index_state, attempt_count, expected_before_sha256, expected_before_size, "
+            "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                job_id,
+                lineage["lineage_id"],
+                job_key,
+                B_PIPELINE_VERSION,
+                config_hash,
+                config.snapshot_json(),
+                "PENDING",
+                "NOT_INDEXED",
+                0,
+                sha256,
+                size,
+                now,
+                now,
+            ),
+        )
+        conn.commit()
+        return _select_job(conn, job_id), True
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def mark_pending_job_skipped(db: DbLike, job_id: str, *, reason: str, now: str) -> bool:
+    """把尚未开始的 PENDING 作业标为 SKIPPED（如源缺失/血缘冲突）；已有 attempt 的作业不在此处理。"""
+    conn = db.connect()
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        cur = conn.execute(
+            "UPDATE archive_pdf_job SET status='SKIPPED', result_type='NA', index_state='NOT_NEEDED', "
+            "skip_reason=?, failure_code=NULL, failure_kind=NULL, updated_at=?, finished_at=? "
+            "WHERE job_id=? AND status='PENDING'",
+            (reason, now, now, job_id),
+        )
+        changed = int(cur.rowcount or 0) > 0
+        conn.commit()
+        return changed
     except Exception:
         conn.rollback()
         raise
@@ -327,6 +408,7 @@ def finalize_run(
     error_detail: str | None = None,
 ) -> dict[str, Any]:
     """单事务写入页结果/文本索引并收口 attempt 与 job；状态组合不合法直接拒绝。"""
+    # 终态组合不在白名单内时写库必被 CHECK 拒绝；提前拒绝并保留原始调用栈。
     if not is_legal_terminal_combo(status, result_type, index_state):
         # i18n-allow: 内部异常
         raise ValueError(f"非法终态组合: {status}/{result_type}/{index_state}")

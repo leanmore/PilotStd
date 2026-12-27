@@ -146,6 +146,7 @@ def _count_chars(lines: Sequence[TextLine]) -> int:
 
 def union_area(rects: Sequence[tuple[float, float, float, float]]) -> float:
     """计算矩形并集面积（扫描线扣重叠），输入为 (x0,y0,x1,y1)。"""
+    # 空矩形集面积为 0，避免空页覆盖率除零/误算；调用方仍会除以页面面积。
     if not rects:
         return 0.0
     xs = sorted({round(x, 3) for rect in rects for x in (rect[0], rect[2])})
@@ -226,6 +227,7 @@ def _page_lines(textpage, width: float, height: float) -> list[TextLine]:
 
 def _repeated_lines(pages: Sequence[PageText], config) -> set[str]:
     """样本内出现达到页数阈值的短行视为重复模板行（排除页码形态）。"""
+    # 无页可统计时直接返回空集合，避免 ceil(0) 阈值把任意行误判为重复。
     if not pages:
         return set()
     threshold = max(config.repeated_line_min_pages, math.ceil(len(pages) * config.repeated_line_page_ratio))
@@ -252,8 +254,10 @@ def clean_pages(pages: Sequence[PageText], config) -> list[CleanedPage]:
             # 页码/重复模板行不计入正文；页眉页脚带按左上原点坐标剔除，防止把版面装饰当正文覆盖率。
             if _PAGE_NUMBER_RE.match(text) or text in repeated:
                 continue
+            # 页眉带内文本不计入正文覆盖率；只在清理统计时剔除，索引仍保留原始行供搜索。
             if line.y1 <= config.header_band_ratio * page.height:
                 continue
+            # 页脚带同理；保留边界判断是为了避免页脚模板把低文字页误抬成高覆盖率。
             if line.y0 >= page.height - config.footer_band_ratio * page.height:
                 continue
             kept.append(line)
@@ -308,6 +312,7 @@ def _preliminary_outcomes(
     for page in cleaned:
         page_no = page.page.page_no
         ratio = ratios.get(page_no)
+        # 只有渲染成功且非白像素比例低于阈值才豁免为空白；渲染失败（None）不能当空白。
         if ratio is not None and ratio <= config.blank_nonwhite_max:
             # 数据库页型约束暂无空白页型；过渡映射为“其他/豁免/空白页”，语义仍为空白豁免。
             outcomes.append(
@@ -391,6 +396,7 @@ def _run_ocr(raw: bytes, outcomes: Sequence[PageOutcome], adapter: OcrAdapter, c
             lines = adapter(raw, outcome.page_no)
             accepted = [normalize_whitespace(line.text) for line in lines if line.score >= config.min_ocr_score]
             accepted = [text for text in accepted if text]
+        # 依赖缺失必须与临时引擎错误区分：补装后可重试，不能在队列里被永久标死。
         except OcrDependencyError:
             outcome.ocr_status = OCR_FAILED
             outcome.error_code = ERROR_OCR_DEPENDENCY_MISSING

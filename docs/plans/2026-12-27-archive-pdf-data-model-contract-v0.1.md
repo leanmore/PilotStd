@@ -1,13 +1,14 @@
-# 归档 PDF 双层化与检索 · 数据模型契约（v0.4 草案）
+# 归档 PDF 双层化与检索 · 数据模型契约（v0.5 草案）
 
 - 日期：2026-12-27（Asia/Shanghai）
-- 状态：**契约 v0.4（v0.3 + B 通道第一实现切片落库口径；schema v101 已实现；B 第一切片已实现，未接检索/生产）**
-- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.19）
+- 状态：**契约 v0.5（v0.4 + 本地正文检索/归档后异步队列口径；schema v101 已实现；未新增迁移；未生产部署）**
+- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.20）
 - 说明：本文的实体/字段名是**契约层命名**，最终 SQL 表名/列名在迁移设计中确定；本文先冻结语义、键、枚举、组合与空值规则。
 - 本轮纳入：稳定血缘键、三维度合法组合表、幂等键/重试、阈值快照、空值与缺省语义（5 点全部纳入）。
 - v0.2 增补（评审建议）：`lineage_id`/`job_id`/`attempt_id` 采用 **ULID**；`job_key` 唯一索引落 DB；增加状态迁移白名单；修正旧混合指纹长度为 64 hex（不是 128）。
 - v0.3 增补（2026-12-27）：`BLANK` 页型/`blank_page` 豁免/`EXEMPT_BLANK` 标签（由阈值 v2 验证）；非空白页 OCR 0 行不得自动豁免，记 `OCR_EMPTY_UNEXPECTED`；`page_kind` 的 DB CHECK 尚未含 `BLANK`（本批原型只写证据 JSON；生产落库前需下一次迁移；当前可映射 `page_kind=OTHER, decision=EXEMPT, exempt_reason=blank_page`）。
 - v0.4 增补（2026-12-27）：B 通道第一实现切片（只读抽取/OCR/文本索引/状态收口）落库口径见 §7；不新增迁移；签名/加密 guard、配置快照字段、失败分类、索引文本来源与重试语义均以 §7 为准。
+- v0.5 增补（2026-12-27）：本地正文检索入口（Web `/aggregate`）与归档后异步队列口径见 §8；队列复用 `archive_pdf_job` PENDING 行，不新增表/迁移；新增配置键集中在 `FACTORY_DEFAULTS`。
 
 ## 0. 不变量（Contract Invariants）
 
@@ -313,4 +314,26 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 - 本切片所有进入 B 的已索引文档统一 `result_type=B`（含原生文本/仅已有文字层文档）；`NOOP`（无需改写）细分尚未在本切片实现，待状态语义评审。
 - 落库收口在单事务内写页结果/文本索引/attempt/job；收口异常先整体回滚，再尝试用空页结果记 `index_persist_error`（可重试），避免作业停在进行中；若失败收口也失败，保留 `PROCESSING` 并记错误日志，由后续恢复机制处理。
 - **重试与旧文本行**：成功页 upsert（按 `lineage_id + current_sha256 + index_version + page_no`）；失败页若旧 attempt 已有文本行则保留（最后已知可用），不被本次失败删除；`EXEMPT` 页不写行。旧 attempt 页结果保留；当前 job 的计数只汇总 `last_attempt_id`。
-- 本轮**不接**：归档后异步队列/调度、检索入口合并/排序/高亮、FTS、历史回填、A 写入器、生产部署。
+- v0.4 第一切片**当时不接**：归档后异步队列/调度、检索入口合并/排序/高亮、FTS、历史回填、A 写入器、生产部署；检索/队列已在 v0.5 §8 落地第一版，FTS/历史回填/A 生产化/生产部署仍未做。
+
+## 8. 本地正文检索与归档后异步队列口径（v0.5，2026-12-27）
+
+### 8.1 检索入口与响应
+
+- 第一版入口：现有 Web 全局聚合搜索 `/aggregate`（`GET /api/query/aggregate`）；不新建独立页面；Win 聚合搜索/本地归档检索框不在本切片。
+- 响应新增 `local_pdf_hits[]`（可缺省以兼容旧前端），页级字段：`lineage_id/standard_number/standard_name/status/page_no/snippet/file_name`；不含绝对路径/PDF 字节/整页正文；`stats.local_pdf_hits` 为条数。外部 `items/sites/reason` 语义不变；本地命中不参与外部合并/去重/排序。
+- 检索仅覆盖当前身份：`archive_pdf_text_index.current_sha256 == archive_pdf_lineage.current_sha256` 且 `file_status='ACTIVE'`，只返回本机存在文件；同页多个 `index_version` 取最新 `indexed_at`；查询按空白拆词（最多 8 个）全分词 `LIKE` 命中并转义 `%/_`；第一版不做 FTS/中文分词。片段为纯文本，约 120 字符（可配置 40–300），默认最多 20 条。
+- 元数据 `LEFT JOIN file_index`；标准号由四要素拼，名称/状态为空时由 UI 回退 `file_name`/不展示。
+- 打开本地 PDF：`GET /api/query/local-pdf/{lineage_id}` 只按 lineage 取当前路径，复核实例允许库根且必须为存在 PDF，内联返回、`Cache-Control: no-store`；非 ACTIVE/缺失/越界统一 404，不向客户端暴露路径。认证沿用现有中间件；本端点只读、不写库/文件。
+- Web UI：本地命中区独立展示并常驻覆盖范围提示（“本地正文检索覆盖已处理文件；历史文件未索引”）；外部与本地都无命中才显示空状态；`reason` 仍只表示外部归因；`snippet` 仅文本插值；打开链接使用同源相对路径 + 编码 lineage_id + `#page=N`。
+- 配置键（`FACTORY_DEFAULTS`，`b_settings.py` 统一读取）：`archive_pdf.search.enabled`（true）、`archive_pdf.search.limit`（20）、`archive_pdf.search.snippet_chars`（120）。
+
+### 8.2 归档后异步队列
+
+- **不新增表/迁移**：`archive_pdf_job` 的 `PENDING` 行（无 attempt）即待处理队列项；入队只做源字节哈希 + 血缘/PENDING 作业登记，不 OCR、不建 attempt、不阻塞归档。
+- 入队钩子位于 `archive_standards` 的 moved>0 路径（`register_moved_standards`，含 notify=False 批量链）；只收 `outcome in {moved, word_mirrored}` 且 `to` 为 `.pdf` 的条目；钩子异常只告警，不回滚归档/通知/审计；`archive_pdf.queue.enabled=false` 时不入队。
+- 入队幂等：同血缘+流水线+配置的 job 已存在（PENDING/终态/失败）时复用，不重复建 job；入队时源身份与已有血缘不符则报错跳过，不创建重复 job。
+- worker：`start_queue_worker` 为进程内单例守护线程；Web 在 Docker lifespan 启动/关闭停止，Win 在 manager 就绪后启动；CLI 仅入队，待下次 Web/Win 启动消费。`drain_pending_jobs` 取最老 PENDING，按 job 快照还原配置并校验哈希，调用既有 `index_pdf`（PENDING→PROCESSING 由 `BEGIN IMMEDIATE` 认领，重复扫描/多 worker 安全）；只读索引行仍遵守 §7。
+- 失败/跳过：入队后源缺失 → PENDING job 收口 `SKIPPED/NA/NOT_NEEDED`、`skip_reason=source_unavailable`；血缘冲突 → `skip_reason=lineage_conflict`；未预期异常保留 PENDING 下轮重试。队列不自动重试 `FAILED(RETRYABLE)`/`PARTIAL`（仍需显式再次调用 `index_pdf`）；不做 `PROCESSING` 崩溃/lease 接管。
+- 配置：`archive_pdf.queue.enabled`（true）、`archive_pdf.queue.worker_enabled`（true）、`archive_pdf.queue.poll_interval_seconds`（5.0）、`archive_pdf.queue.batch_size`（10）；B 阈值 14 键仍由 `config_from_settings` 组装，`BChannelConfig` 无代码默认值；`CONFIG_DEFAULTS` 与 `FACTORY_DEFAULTS` 同键同值。
+- 本切片不做：检索入口合并/排序/高亮/FTS、队列管理页面、历史回填、A 生产写入器、真实库/配置/生产部署。

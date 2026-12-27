@@ -630,6 +630,14 @@
     "empty_all_failed": "站点异常，本次没有拿到结果",
     "empty_all_failed_hint": "候选站点全部检索失败，可稍后重试或查看下方各站失败原因。",
     "group_empty": "该站点未返回结果",
+    "local": {
+      "title": "本地正文命中",
+      "count": "共 {n} 条",
+      "scope_hint": "本地正文检索覆盖已处理文件；历史文件未索引",
+      "empty": "本地正文未命中",
+      "page": "第 {n} 页",
+      "open": "打开本地 PDF"
+    },
     "search_failed": "聚合搜索失败"
   },
   "standard_table": {

@@ -706,3 +706,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > **2026-12-23 T3 真实 LLM 冒烟（准备）**：新增 `scripts/compliance_llm_real_smoke.py`（临时库/合成 fixture/默认零网络/preflight+mock 自检；不接生产/调度；真实调用 blocked 等用户凭据）与单测；`docs/governance/gates.md` 同步；其余门禁未改。
 
 > **2026-12-27 归档 PDF 数据模型骨架（schema v101）**：`scripts/check_arch_layers.py::CORE_PACKAGES` 增 `archive_pdf`；新迁移 `_migrate_archive_pdf.py`（5 表）；`tests/unit/archive_pdf` 10 passed；文档同步 architecture/core/18/27/testing-baseline；未碰真实库/DB、未做 A/B/OCR/检索。详见 gates.md 同日登记。
+
+> **2026-12-27**：本地 PDF 内联打开端点 `/api/query/local-pdf/{lineage_id}` 加入 check_response_model_coverage.py 文件响应豁免清单（FileResponse）；gates.md 同日登记。

@@ -83,6 +83,7 @@ def _error_detail(outcomes: list[PageOutcome]) -> str | None:
     for outcome in outcomes:
         if outcome.error_code:
             counts[outcome.error_code] = counts.get(outcome.error_code, 0) + 1
+    # 无失败页时返回空 detail，避免把空串写进 attempt.error_detail 造成“有失败”的误判。
     if not counts:
         return None
     return ",".join(f"{code}={counts[code]}" for code in sorted(counts))
@@ -94,11 +95,13 @@ def classify_outcomes(outcomes: list[PageOutcome]) -> TerminalPlan:
     failed = [outcome for outcome in targets if outcome.error_code]
     indexed = [outcome for outcome in targets if outcome.indexed]
     detail = _error_detail(targets)
+    # 没有目标页（全空白/全封面等豁免）时只能跳过；不能凭空集合判 COMPLETED。
     if not targets:
         all_blank = bool(outcomes) and all(outcome.exempt_reason == "blank_page" for outcome in outcomes)
         return TerminalPlan(
             SKIPPED, NA, NOT_NEEDED, skip_reason="blank_document" if all_blank else "no_indexable_pages"
         )
+    # 只有全部目标页都成功索引才算完成；任一失败页存在都不能用 COMPLETED 掩盖。
     if not failed and len(indexed) == len(targets):
         return TerminalPlan(COMPLETED, B, INDEXED)
     if indexed:

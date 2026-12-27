@@ -115,6 +115,23 @@ class TestBackfillStdName:
 # ════════════════════════════════════════════════════════════
 
 class TestArchiveStandards:
+    def test_successful_archive_calls_b_enqueue_hook(self, handler, monkeypatch):
+        """归档成功后调用 B 入队钩子；钩子只拿到逐条结果，失败不影响归档主链。"""
+        calls = []
+        monkeypatch.setattr(
+            "pilotstd.manager.facade._organize_notify.enqueue_archived_pdfs",
+            lambda core, result: calls.append(result),
+        )
+        items = [_make_parsed(std_name="已填充")]
+        handler._core.organizer_svc.organize.return_value = {
+            "moved": 1,
+            "failed": 0,
+            "items": [{"outcome": "moved", "to": "/library/GB 1-2020.pdf"}],
+        }
+        result = handler.archive_standards(parsed_list=items)
+        assert calls and calls[0]["items"][0]["to"] == "/library/GB 1-2020.pdf"
+        assert result["moved"] == 1
+
     def test_happy_path_calls_organize_and_sends_event(self, handler):
         """正常归档 → organizer_svc.organize + EVENT_ARCHIVE_COMPLETE。"""
         items = [_make_parsed(std_name="已填充")]

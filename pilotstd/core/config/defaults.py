@@ -110,6 +110,31 @@ FACTORY_DEFAULTS = {
     "storage.quarantine_dir": "",
     # Win 归档守卫超时（分钟）：超过后 UI 报超时并停止等待（不杀后台线程）
     "archive.timeout_minutes": 120,
+    # ── 归档 PDF B 通道（只读文本索引）：配置显式进入快照，缺省值仅为出厂默认，不含路径 ──
+    # 与 `pilotstd/archive_pdf/b_settings.py::CONFIG_DEFAULTS` 保持单源；阈值 v2/A_POC 口径。
+    "archive_pdf.b.effective_chars_min": 50,
+    "archive_pdf.b.coverage_min": 0.01,
+    "archive_pdf.b.header_band_ratio": 0.05,
+    "archive_pdf.b.footer_band_ratio": 0.05,
+    "archive_pdf.b.repeated_line_min_pages": 3,
+    "archive_pdf.b.repeated_line_page_ratio": 0.5,
+    "archive_pdf.b.repeated_line_max_chars": 120,
+    "archive_pdf.b.blank_render_dpi": 72,
+    "archive_pdf.b.blank_nonwhite_max": 0.001,
+    "archive_pdf.b.blank_pixel_threshold": 245,
+    "archive_pdf.b.ocr_dpi": 200,
+    "archive_pdf.b.ocr_max_pages": 200,
+    "archive_pdf.b.ocr_max_side": 2400,
+    "archive_pdf.b.min_ocr_score": 0.5,
+    # 归档完成后入队 + 后台 worker；Web/Win 启动时拉起 worker，CLI 只入队待下次启动消费。
+    "archive_pdf.queue.enabled": True,
+    "archive_pdf.queue.worker_enabled": True,
+    "archive_pdf.queue.poll_interval_seconds": 5.0,
+    "archive_pdf.queue.batch_size": 10,
+    # 本地正文命中（聚合搜索入口）；历史文件未索引提示由 UI 负责。
+    "archive_pdf.search.enabled": True,
+    "archive_pdf.search.limit": 20,
+    "archive_pdf.search.snippet_chars": 120,
     "organize.auto_clean_source": False,
     "network.proxy": "",
     "network.ua_rotation": True,

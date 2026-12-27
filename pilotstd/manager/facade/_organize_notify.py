@@ -29,6 +29,7 @@ from ...core.notification.context import NotificationContext
 from ...core.std_utils import classify_std_code, parse_std_number
 from ...i18n import t
 from ...organizer.industry_lookup import INDUSTRY_MAP
+from ._archive_pdf_hook import enqueue_archived_pdfs
 from ._organize_keys import standard_number_for_item, standard_number_from_parsed
 
 logger = logging.getLogger(__name__)
@@ -77,13 +78,7 @@ def notify_archive_complete(
     if not core.notification_mgr:
         return
     moved = int(result.get("moved", 0) or 0)
-    directories = sorted(
-        {
-            os.path.dirname(d.split(" -> ", 1)[1])
-            for d in result.get("details", [])
-            if " -> " in d
-        }
-    )
+    directories = sorted({os.path.dirname(d.split(" -> ", 1)[1]) for d in result.get("details", []) if " -> " in d})
     payload = {
         "count": moved,
         "total": len(items),
@@ -119,6 +114,7 @@ def register_moved_standards(
     expire_statuses: Any,
     *,
     notify: bool = True,
+    result: dict[str, Any] | None = None,
 ) -> list[dict[str, str]]:
     """归档成功后登记 validity 键；新登记标准**汇总为 1 条** `standard_first_registered`。
 
@@ -165,4 +161,7 @@ def register_moved_standards(
             )
         except Exception as e:  # noqa: BLE001 — 通知失败不得影响归档主流程
             logger.warning("发送首次登记汇总通知失败: %s", e)  # i18n-allow: 内部日志
+    if result is not None:
+        # 归档成功后把移动的 PDF 轻量入队 B 只读索引；钩子内部吞异常，不改变登记/通知结果。
+        enqueue_archived_pdfs(core, result)
     return registered
