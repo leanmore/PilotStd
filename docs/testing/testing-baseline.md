@@ -19,6 +19,8 @@
 > `tests/unit/legal/test_sync_p1b.py`（同步台账/全量分页/动态 total 备注/暂停续抓/stale running/retry-failed attempts 累加与 last_error 清空/增量只认 completed 水位与 gbrq 透传/reconcile 只补缺失/定时任务开关与 paused 续跑）；
 > `tests/cli/test_legal_cli.py`（legal sync/runs parser、legal 参数错 exit 1 不撞 paused=2、runs JSON 临时库）。
 
+> **2026-12-27 增量（归档 PDF B 通道第一实现切片，feat/archive-pdf-model）**：`tests/unit/archive_pdf/` 合计 **72 passed**（原数据模型/ULID 10 例 + 新增 **62 例**）——新增 `test_archive_pdf_b_extract.py`（配置快照/非法阈值、旧混合指纹与既有 `hash_file_content` 一致、正文清理/并集覆盖率、空白 vs 扫描像素、文本/空白/封面/扫描判定、封面 OCR、非空白 OCR 空结果、置信度过滤、无渲染许可不 OCR/不自动豁免空白）、`test_archive_pdf_b_classify.py`（SKIPPED/COMPLETED/PARTIAL/FAILED 与失败分类、渲染权限被拒的跳过/部分完成/永久失败）、`test_archive_pdf_b_channel.py`（文本/扫描/空白/封面 OCR、签名与加密允许/需口令/禁提取/仅提取禁渲染、PARTIAL/重试/OCR 上限/依赖缺失/引擎异常、幂等、血缘冲突、损坏 PDF、日志不泄露 OCR 文本、收口失败回退、完成时间戳）；迁移相关回归 **213 passed**；`check_all.sh --fast --guards --ci` exit 0（72 例阶段）；G-064/G-012/G-047 通过。测试新增逐用例 ULID 单调状态重置，修既有测试顺序依赖（未改产品语义）。证据 `docs/audits/evidence/2026-12-27-archive-pdf-poc/b-channel-slice-*`。
+
 > **2026-12-22 增量（法规合规 v6.4 P1 修正）**：新增 **1 个测试文件 / 14 例**——`tests/unit/legal/test_freshness_v64.py`（v97 schema/幂等、state_generation 同变更、双见证窗口、degraded 宽限与旧代 stale、pending_healthy flips、使用层四闸与 coverage_annotation、断供、持久化 generation 刷新、增量基线拒绝、reconcile sxx 3→1 漂移/null-safe、detail 队列优先级与 10% 配额、抽样不污染 detail/evidence、滚动 4 周抽样判定、mode×task_state×sxx-null×见证×generation property 矩阵）。
 
 > **2026-12-22 增量（法规合规 v6.4 P1 运行期补齐）**：新增 **3 个测试文件 / 17 例**——

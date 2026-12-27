@@ -3784,3 +3784,12 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 约束：`job_key` DB 唯一索引；终态合法组合 CHECK（含 `PARTIALLY_INDEXED`、`SKIPPED=NA+NOT_NEEDED`）；`archive_pdf_page_result` 的 EXEMPT 必须带原因；`original_key` 非唯一（同内容多 locator），`current_path` 仅 locator；旧混合指纹 64 hex（非标准 SHA-256）已按实测校正。
 - 边界：本批**仅 schema 骨架**；未实现 A/B 处理、OCR、检索接入、历史回填、真实配置/库/DB 迁移；未引入 PyMuPDF/新依赖；未 push/未合并/未发版。
 - 验证：`tests/unit/archive_pdf` 10 passed；迁移相关 145 passed（含原 P4/LLM 回滚测试按新版本链适配，旧迁移源码未改）；架构/文档/G-012/G-048/G-064/SQL schema 门禁通过；前端 `vue-tsc` 在干净 worktree 需现场 `pnpm install` 后验证（未改 web）。
+
+## 2026-12-27 归档 PDF B 通道第一实现切片（feat/archive-pdf-model，schema v101）
+
+- 新模块：`pilotstd/archive_pdf/b_config.py`（14 个必填阈值/资源参数、规范化快照哈希、`index_version` 绑定配置前缀）、`b_guard.py`（签名标记/加密/提取权限只读检测与跳过原因）、`b_extract.py`（PDFium 文本行→页码/重复行/页眉页脚清理→正文行并集覆盖率；低文字页空白检测；RapidOCR/ONNX 适配；逐页判定）、`b_classify.py`（逐页→合法终态/失败分类）、`b_repository.py`（血缘/作业/尝试/页结果/文本索引事务）、`b_channel.py`（`index_pdf` 入口、结果摘要、收口失败回退）。
+- 行为：原文件只读（SHA 前后不变）；签名允许只读 B；加密仅空用户口令+明确允许文本提取时进入 B，否则 `SKIPPED/NA/NOT_NEEDED` 且无 attempt；**仅允许提取但未置打印/高质量打印位时只索引已有文字层**，空白检测/OCR 不执行，低文字页记 `RENDER_PERMISSION_DENIED`（全被拒 → `SKIPPED/render_permission_denied`，部分有文字 → `PARTIAL`）；空白页 `OTHER+EXEMPT+blank_page` 过渡；非空白 OCR 0 行记 `OCR_EMPTY_UNEXPECTED` 失败；**首页低文字非空白页标记 `COVER` 但仍 OCR**（不沿用 A 的封面豁免，保证扫描封面标题/编号可检索）；`PARTIAL` 的 job/attempt failure 字段必须为 NULL，原因进页级 `error_code`/attempt `error_detail`；`FAILED` 依页错误分类可重试/永久；`COMPLETED/SKIPPED/PROCESSING/FAILED(PERMANENT)` 幂等复用，`PARTIAL`/可重试 `FAILED` 重试只加 attempt；收口单事务写页结果+索引+attempt/job。
+- 配置与索引：`BChannelConfig` 无代码默认值；`index_version = b-text-v1:<config_hash[:16]>` 隔离不同阈值；`HAS_TEXT` 页落原始文本行用于搜索、清理值仅用于判定/统计；OCR 行按 `min_ocr_score` 过滤；不存 PDF 字节。
+- 边界/差异：正文行几何用 PDFium 文本页矩形（pypdf 仍负责打开/加密/权限；不引入 PyMuPDF 生产依赖）；本切片不做 DRAWING/TABLE/FORM/OTHER 页型豁免（人工 manifest 标签不可泛化），相关低文字页会进入 OCR；guard 标记暂不落 DB 列；进行中 lease 过期接管未实现；检索接入/异步队列/历史回填/生产未做。
+- 测试/门禁：`tests/unit/archive_pdf` **72 passed**（原 10 + 新 62）；迁移相关回归 **213 passed**；`check_all.sh --fast --guards --ci` exit 0；G-064 0 违规、G-012 0 违规、G-047 0 新增；ruff/mypy 通过。测试新增 `conftest.py` 的逐用例 ULID 单调状态重置，修既有测试顺序依赖（未改产品语义）。
+- 证据：`docs/audits/evidence/2026-12-27-archive-pdf-poc/b-channel-slice-result.json`、`b-channel-slice-report.md`、`b-channel-slice-run.log.txt`（冻结 A_POC 12 样本 89 页 + guard 5 样本 252 页真实只读试跑；**17/17 COMPLETED/B/INDEXED**、失败 0、全部源 SHA 不变；A_POC 索引 86/OCR 53/空白豁免 3；guard 索引 240/OCR 11/空白豁免 12；临时库/真实 RapidOCR）；方案 v1.19、契约 v0.4、B 任务包 §6、架构 v101 B 小节已回写。未 push/合并，未写真实库/DB/配置，A 仍为 PoC/条件准入。

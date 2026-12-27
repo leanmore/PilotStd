@@ -1,12 +1,13 @@
-# 归档 PDF 双层化与检索 · 数据模型契约（v0.3 草案）
+# 归档 PDF 双层化与检索 · 数据模型契约（v0.4 草案）
 
 - 日期：2026-12-27（Asia/Shanghai）
-- 状态：**契约 v0.3（v0.2 + v1.16 空页/文本索引规则补充；schema 骨架已实现；本批不新增迁移）**
-- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.10）
+- 状态：**契约 v0.4（v0.3 + B 通道第一实现切片落库口径；schema v101 已实现；B 第一切片已实现，未接检索/生产）**
+- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.19）
 - 说明：本文的实体/字段名是**契约层命名**，最终 SQL 表名/列名在迁移设计中确定；本文先冻结语义、键、枚举、组合与空值规则。
 - 本轮纳入：稳定血缘键、三维度合法组合表、幂等键/重试、阈值快照、空值与缺省语义（5 点全部纳入）。
 - v0.2 增补（评审建议）：`lineage_id`/`job_id`/`attempt_id` 采用 **ULID**；`job_key` 唯一索引落 DB；增加状态迁移白名单；修正旧混合指纹长度为 64 hex（不是 128）。
 - v0.3 增补（2026-12-27）：`BLANK` 页型/`blank_page` 豁免/`EXEMPT_BLANK` 标签（由阈值 v2 验证）；非空白页 OCR 0 行不得自动豁免，记 `OCR_EMPTY_UNEXPECTED`；`page_kind` 的 DB CHECK 尚未含 `BLANK`（本批原型只写证据 JSON；生产落库前需下一次迁移；当前可映射 `page_kind=OTHER, decision=EXEMPT, exempt_reason=blank_page`）。
+- v0.4 增补（2026-12-27）：B 通道第一实现切片（只读抽取/OCR/文本索引/状态收口）落库口径见 §7；不新增迁移；签名/加密 guard、配置快照字段、失败分类、索引文本来源与重试语义均以 §7 为准。
 
 ## 0. 不变量（Contract Invariants）
 
@@ -260,3 +261,56 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 
 - 先审阅本契约（重点 §1 身份、§2 幂等、§3 合法组合/空值、§5 待确认项）。
 - 契约 v0.2 已确认；按本契约进入 schema 骨架/迁移/测试（`pilotstd/core/db/_migrate_archive_pdf.py` 等）；A PoC/阈值原型并行；不碰真实库/DB、不写真实配置。
+
+## 7. B 通道第一实现切片落库口径（v0.4，2026-12-27）
+
+> 实现：`pilotstd/archive_pdf/b_{config,guard,extract,classify,repository,channel}.py`；测试：`tests/unit/archive_pdf/test_archive_pdf_b_{extract,classify,channel}.py`。仍不新增迁移，使用 schema v101 五表；A 写入器、检索接入、历史回填、生产调度不在本切片。
+
+### 7.1 配置快照与索引版本
+
+- `BChannelConfig` 的 14 个阈值/资源参数全部必填，无代码默认值：`effective_chars_min`、`coverage_min`、`header_band_ratio`、`footer_band_ratio`、`repeated_line_min_pages`、`repeated_line_page_ratio`、`repeated_line_max_chars`、`blank_render_dpi`、`blank_nonwhite_max`、`blank_pixel_threshold`、`ocr_dpi`、`ocr_max_pages`、`ocr_max_side`、`min_ocr_score`。
+- 快照 JSON 含 `algorithm`（`b-text-v1`）、`pipeline_version`（`archive-pdf-b-v1`）与上述字段，键排序、无多余空白；`config_snapshot_hash = sha256(snapshot_json)`，`job_key` 由 `lineage_id + pipeline_version + config_snapshot_hash` 生成。
+- **`index_version = "b-text-v1:" + config_snapshot_hash[:16]` 自动派生**：`archive_pdf_text_index` 的唯一键不含 `config_snapshot_hash`，必须靠 `index_version` 隔离不同阈值/算法，避免旧配置的索引行被新配置覆盖。
+- 配置变化 → 新 `job_key`（新 job、新索引版本行），旧 job/文本行保留可对照；同一配置重试 → 同 job、新 attempt。
+
+### 7.2 guard 路由与跳过
+
+- 签名检测：扫描原始字节的签名相关标记（`/ByteRange`、`/Type /Sig`、`/FT /Sig`）；签名文件**允许进入 B 只读索引**，原文件不动、不验证签名有效性；标记只用于路由与结果摘要。
+- 加密 PDF：仅当**空用户口令可解密**、`/Perms` 校验通过（若适用）且 `EXTRACT_TEXT_AND_GRAPHICS` 权限位允许时进入 B；否则 `SKIPPED/NA/NOT_NEEDED`，不建 attempt，不尝试绕过，不调用 PDFium/OCR 读取页面。跳过原因：`encrypted_password_required`、`encryption_permissions_unknown`、`encryption_permissions_invalid`、`extract_permission_denied`。
+- **渲染许可**：PDF 权限位无独立“屏幕渲染”位，取打印/高质量打印位（`PRINT`/`PRINT_TO_REPRESENTATION`）作为渲染许可的保守依据。允许提取但两个打印位都未置位 → `guard.allowed=True`、`render_allowed=False`：B 仍抽取已有文字层建索引，但**不做空白检测、不渲染、不 OCR**；低文字页记 `RENDER_PERMISSION_DENIED`。全部目标页仅因该原因无法索引 → `SKIPPED/NA/NOT_NEEDED`（`skip_reason=render_permission_denied`）；已有文字页成功、其余页被拒 → `PARTIAL/B/PARTIALLY_INDEXED`。
+- 解析失败（guard 无法解析）→ `FAILED/NA/FAILED`，`failure_code=pdf_parse_error`、`failure_kind=PERMANENT`；仍登记血缘/job/attempt 供审计，不写页结果/索引。
+- **guard 标记（签名/加密/权限值）当前不落 DB 列**：通过 channel 返回的 `guard` 摘要与 job 的 `skip_reason` 留痕；后续迁移如需长期查询签名/加密标记，再增列或独立表（本切片不改 schema）。
+
+### 7.3 B 运行与文件身份
+
+- 源文件只读：一次读取字节 → 计算真实全量 `sha256`、大小与旧混合指纹（镜像 `hash_file_content` 口径）→ guard/抽取/OCR/索引全部基于该字节；输入文件前后 SHA 不变。
+- 血缘按 `current_path` 复用：若同路径已登记且 `current_sha256/current_size/current_legacy_file_hash` 与当前字节不一致 → 抛 `LineageConflictError`，不覆盖旧血缘/job/索引，待对账流程处理（B 不更新当前身份）。
+- B attempt 的 `before_sha256/size` 与 `target_sha256/size` 均为当前输入身份（B 不改文件）；job 的 `expected_before_*` 同理，`target_*` 在收口时写入同一身份。guard 跳过的 job 无 attempt，`target_*` 为 NULL。
+- 幂等：已有 `COMPLETED/SKIPPED/PROCESSING` 或 `FAILED(PERMANENT)` 的 job 直接复用，不新增 attempt；`PARTIAL`、`FAILED(RETRYABLE)`、遗留 `PENDING` 按状态白名单新建 attempt 重跑。重试只增加 attempt 与页结果，不覆盖旧 attempt。
+- 并发：开始阶段用 `BEGIN IMMEDIATE` 串行化；**进行中 lease 的过期接管尚未实现**，崩溃后遗留 `PROCESSING` 的作业当前不会被自动重跑（后续实现 lease/恢复）。
+
+### 7.4 页级判定、空白与 OCR
+
+- 已有文字层：用 PDFium 文本页的文本行矩形（pypdfium2 已是桌面/Docker OCR 运行库，不引入 PyMuPDF 生产依赖）做页码/重复行/页眉页脚清理与正文行并集覆盖率；pypdf 负责打开、加密、权限与 guard。若缺 PDFium → `pdfium_dependency_missing`（可重试，部署修复后可重跑）。
+- 判定顺序：低文字页先做 72 DPI 空白像素检测（非白像素比例 ≤ 阈值 → `EXEMPT/blank_page`）；达到有效字符或正文覆盖率阈值 → `HAS_TEXT`；其余非空白低文字页按原始字符数分 `SCAN`/`MIXED` 并进入 OCR；首页低文字非空白页标记 `COVER` 并**同样进入 OCR**（B 的使命是搜索索引，封面常承载标准名称/编号，不沿用 A 目标页的封面豁免；封面 OCR 0 行同样记 `OCR_EMPTY_UNEXPECTED`，不自动豁免）。`allow_render=False` 时跳过空白检测，不把未渲染页当空白豁免；低文字页直接记 `RENDER_PERMISSION_DENIED`（`ocr_attempted=0`、`ocr_status=NOT_ATTEMPTED`）。
+- **本切片不做 `DRAWING/TABLE/FORM/OTHER` 页型豁免**（PoC 的页型标签来自人工 manifest，无可泛化判定）；这些低文字非空白页会进入 OCR。这是相对阈值 v2 的已知差异，后续需页型判定/规则评审后再决定是否豁免。
+- 空白页 DB 过渡映射：`page_kind=OTHER` + `decision=EXEMPT` + `exempt_reason=blank_page`；`BLANK` 页型的 DB CHECK 仍待下一次迁移。
+- OCR：默认 RapidOCR/ONNX 本地 CPU，PDFium 按 `ocr_dpi` 渲染并按 `ocr_max_side` 限边长；OCR 行按 `min_ocr_score` 过滤后按行拼接；`ocr_max_pages` 之后的目标页记 `ocr_attempted=0`、`error_code=OCR_PAGE_LIMIT_EXCEEDED`；OCR 依赖缺失 → `OCR_DEPENDENCY_MISSING`。非空白页 OCR 0 行（或过滤后 0 行）→ `OCR_EMPTY_UNEXPECTED`，不得豁免。
+- 索引文本：`HAS_TEXT` 页写**原始文本行**（不删页眉/重复行，保留检索所需的反复标题/标准名称），清理值只用于判定与 `effective_chars/coverage_ratio`；OCR 页写通过置信度过滤的 OCR 行；`EXEMPT`/失败页不写文本。空页/失败页不计入可搜索目标页。
+
+### 7.5 终态与失败分类
+
+| 逐页结果 | 终态（status/result_type/index_state） | 说明 |
+|---|---|---|
+| 全部页 EXEMPT | `SKIPPED/NA/NOT_NEEDED` | 全空白 → `skip_reason=blank_document`；否则 `no_indexable_pages`；有 attempt 与页结果 |
+| 目标页全部 indexed | `COMPLETED/B/INDEXED` | 不计 EXEMPT 页 |
+| 部分 indexed、部分失败 | `PARTIAL/B/PARTIALLY_INDEXED` | job/attempt 的 `failure_code/failure_kind` 必须为 NULL（schema CHECK）；失败页 `error_code` 与 attempt `error_detail` 汇总（只含错误码计数，如 `OCR_EMPTY_UNEXPECTED=1`） |
+| 目标页全部失败 | `FAILED/NA/FAILED` | 按页错误归纳 job `failure_code/failure_kind`；无页结果时 attempt `error_detail` 为失败码/异常类型 |
+| 目标页全部仅因渲染权限被拒 | `SKIPPED/NA/NOT_NEEDED` | `skip_reason=render_permission_denied`；页级 `error_code=RENDER_PERMISSION_DENIED`、`ocr_attempted=0`；已有 attempt/页结果（与 guard 无 attempt 的提取权限跳过区分） |
+| guard 跳过（加密需口令/权限不足） | `SKIPPED/NA/NOT_NEEDED` | 无 attempt，`skip_reason` 为 §7.2 原因码 |
+
+- 失败分类：`ocr_empty_unexpected`、`ocr_engine_error`、`ocr_dependency_missing`、`pdfium_dependency_missing`、`extraction_error`、`index_persist_error` → `RETRYABLE`；`ocr_page_limit_exceeded`、`pdf_parse_error`、`render_permission_denied` → `PERMANENT`。
+- 本切片所有进入 B 的已索引文档统一 `result_type=B`（含原生文本/仅已有文字层文档）；`NOOP`（无需改写）细分尚未在本切片实现，待状态语义评审。
+- 落库收口在单事务内写页结果/文本索引/attempt/job；收口异常先整体回滚，再尝试用空页结果记 `index_persist_error`（可重试），避免作业停在进行中；若失败收口也失败，保留 `PROCESSING` 并记错误日志，由后续恢复机制处理。
+- **重试与旧文本行**：成功页 upsert（按 `lineage_id + current_sha256 + index_version + page_no`）；失败页若旧 attempt 已有文本行则保留（最后已知可用），不被本次失败删除；`EXEMPT` 页不写行。旧 attempt 页结果保留；当前 job 的计数只汇总 `last_attempt_id`。
+- 本轮**不接**：归档后异步队列/调度、检索入口合并/排序/高亮、FTS、历史回填、A 写入器、生产部署。

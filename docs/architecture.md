@@ -620,3 +620,14 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - `archive_pdf_text_index`：按 `lineage_id + current_sha256 + page_no` 关联文字索引的最小契约；不是第二份 PDF，不含 PDF 字节。
 - 新纯逻辑包 `pilotstd/archive_pdf/`（加入 G-057 `CORE_PACKAGES`）：`ids.py`（ULID 生成/job_key）、`state.py`（三维度枚举、合法组合、迁移白名单）。实验/测试：`tests/unit/archive_pdf/` 10 passed（含空库迁移、apply/backup restore、约束/唯一索引/幂等、ULID/状态白名单）。
 - 回滚：从迁移前备份恢复（v100）；旧表行数/schema 对象不变；不自动 DROP 证据表。文档/范围：仅 schema 骨架；未改真实配置/标准库/DB、未开始 A PoC/阈值原型、未做历史回填。
+
+### Schema v101 · 归档 PDF B 通道第一实现切片（2026-12-27，分支 feat/archive-pdf-model）
+
+- 新模块（均位于 `pilotstd/archive_pdf/`，不新增迁移/不新增生产依赖）：`b_config.py`（显式配置、规范化快照哈希、`index_version` 派生）、`b_guard.py`（签名/加密/提取权限只读检测）、`b_extract.py`（PDFium 文本行→页码/重复行/页眉页脚清理→正文行并集覆盖率；低文字页 72 DPI 空白检测；RapidOCR/ONNX 本地 OCR 适配；逐页判定）、`b_classify.py`（逐页结果→合法终态与失败分类）、`b_repository.py`（血缘/作业/尝试/页结果/文本索引的事务读写）、`b_channel.py`（`index_pdf` 编排入口与 `BIndexResult`）。
+- 流程：读取原始字节（真实全量 SHA-256 + 旧混合指纹）→ guard → `BEGIN IMMEDIATE` 登记/复用血缘+作业+新 attempt → 抽取/OCR（不持有写事务）→ 单事务写 `archive_pdf_page_result` + `archive_pdf_text_index` + 收口 attempt/job。原 PDF 只读；guard 跳过不建 attempt；`FAILED(RETRYABLE)`/`PARTIAL` 重试只新增 attempt；`COMPLETED/SKIPPED/PROCESSING/FAILED(PERMANENT)` 幂等复用。
+- 终态：全豁免=`SKIPPED/NA/NOT_NEEDED`；全目标页成功=`COMPLETED/B/INDEXED`；部分成功=`PARTIAL/B/PARTIALLY_INDEXED`（job/attempt 的 failure 字段必须 NULL，原因进页级 error_code/attempt.error_detail）；全失败=`FAILED/NA/FAILED`；加密需口令/权限不足=`SKIPPED/NA/NOT_NEEDED`。失败分类：OCR 空/引擎/依赖缺失/PDFium 缺失/抽取异常/收口异常可重试；页数上限/PDF 解析失败永久。
+- 页级：`HAS_TEXT` 页落库原始文本行（清理值只用于判定/统计）；`OCR_REQUIRED` 页经置信度过滤后落 OCR 行；空白页过渡映射 `OTHER+EXEMPT+blank_page`；非空白 OCR 0 行记 `OCR_EMPTY_UNEXPECTED` 失败；`ocr_max_pages` 之后记 `OCR_PAGE_LIMIT_EXCEEDED`；首页低文字非空白页标记 `COVER` 但仍 OCR（不沿用 A 的封面豁免，保证扫描封面标题可检索）；本切片不做 DRAWING/TABLE/FORM/OTHER 页型豁免（人工标签不可泛化），相关低文字页会进入 OCR。
+- guard：签名允许只读 B；加密仅空用户口令 + 权限允许文本提取时进入 B，否则跳过并记原因（`encrypted_password_required`/`extract_permission_denied`/`encryption_permissions_*`）；允许提取但未置打印/高质量打印位时只索引已有文字层，不做空白检测/OCR，低文字页记 `RENDER_PERMISSION_DENIED`（全被拒 → `SKIPPED/render_permission_denied`，部分有文字 → `PARTIAL`）；guard 标记当前不落 DB 列，回传摘要（含 `render_allowed`）+ 跳过原因。
+- 配置：`BChannelConfig` 14 个阈值/资源参数全部必填；规范化快照哈希进入 `job_key`，`index_version = "b-text-v1:" + config_hash[:16]` 隔离不同配置的文本行；修改阈值生成新 job/新索引版本，不覆盖旧结果。
+- 测试：`tests/unit/archive_pdf/` **72 passed**（原 10 + 新 62）；迁移相关回归 **213 passed**；`check_all.sh --fast --guards --ci` exit 0；真实试跑：冻结 A_POC 12（89 页）+ guard 5（252 页），**17/17 COMPLETED/B/INDEXED**、失败 0、全部源 SHA 不变（见 `docs/audits/evidence/2026-12-27-archive-pdf-poc/b-channel-slice-result.json`/`b-channel-slice-report.md`）。
+- 边界：A 写入器/字体/生产写入器仍未定；B 的检索接入、异步调度、进行中 lease 过期接管、历史回填、真实库/配置/生产均未做；不写真实 DB，不 push/合并。A 仍为 PoC/条件准入；B 为默认落地路径。契约 v0.4 §7 与方案 v1.19 为口径来源。

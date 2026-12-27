@@ -1,0 +1,56 @@
+from pathlib import Path
+import hashlib, json, shutil, time, sys
+sys.path.insert(0, r'D:\PilotStd-wt\archive-pdf-model')
+from pilotstd.core.db import Database
+from pilotstd.archive_pdf.b_config import BChannelConfig
+from pilotstd.archive_pdf.b_channel import index_pdf
+
+EV=Path(r'D:\PilotStd-wt\archive-pdf-model\docs\audits\evidence\2026-12-27-archive-pdf-poc')
+OUT=Path(r'C:\Temp\archive-pdf-b-slice-20261227'); OUT.mkdir(parents=True, exist_ok=True)
+db_path=OUT/'b-slice.db'
+if db_path.exists(): db_path.unlink()
+db=Database(str(db_path))
+cfg=BChannelConfig(
+    effective_chars_min=50, coverage_min=0.01,
+    header_band_ratio=0.05, footer_band_ratio=0.05,
+    repeated_line_min_pages=3, repeated_line_page_ratio=0.5, repeated_line_max_chars=120,
+    blank_render_dpi=72, blank_nonwhite_max=0.001, blank_pixel_threshold=245,
+    ocr_dpi=200, ocr_max_pages=200, ocr_max_side=2400, min_ocr_score=0.5,
+)
+sm=json.loads((EV/'sample-manifest.json').read_text(encoding='utf-8'))
+gm=json.loads((EV/'guard-manifest.json').read_text(encoding='utf-8'))
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+def run_one(item, *, kind, batch):
+    p=Path(item['copy_filename'])
+    root=Path(sm['copy_dir']) if kind=='sample' else Path(gm['copy_dir'])
+    src=root/p.name
+    before=sha(src); t0=time.time()
+    r=index_pdf(db, str(src), cfg, batch_id=batch, clock=None)
+    elapsed=round(time.time()-t0,1)
+    after=sha(src)
+    rows=db.fetchall('SELECT COUNT(*) AS n, COALESCE(SUM(length(text)),0) AS chars FROM archive_pdf_text_index WHERE lineage_id=?', (r.lineage_id,))
+    rec={'id':item['id'],'kind':kind,'sha_before':before,'sha_after':after,'sha_unchanged':before==after,
+         'status':r.status,'result_type':r.result_type,'index_state':r.index_state,
+         'skip_reason':r.skip_reason,'failure_code':r.failure_code,'failure_kind':r.failure_kind,
+         'pages_total':r.pages_total,'pages_indexed':r.pages_indexed,'pages_ocr':r.pages_ocr,
+         'pages_exempt':r.pages_exempt,'pages_failed':r.pages_failed,
+         'index_rows':int(rows[0]['n']),'index_chars':int(rows[0]['chars']),'elapsed_s':elapsed,
+         'guard':None if r.guard is None else {'signature_detected':r.guard.signature_detected,'encryption_detected':r.guard.encryption_detected,'skip_reason':r.guard.skip_reason,'permissions':r.guard.permissions,'render_allowed':r.guard.render_allowed}}
+    print(item['id'],kind,r.status,r.index_state,'pages',r.pages_total,'idx',r.pages_indexed,'ocr',r.pages_ocr,'ex',r.pages_exempt,'fail',r.pages_failed,'sha',before==after,'elapsed',elapsed,flush=True)
+    return rec
+results=[]; guards=[]; t_all=time.time()
+for x in sm['samples']:
+    if 'A_POC' in x['groups']:
+        results.append(run_one(x, kind='sample', batch='b-slice-a-poc'))
+for x in gm['samples']:
+    guards.append(run_one(x, kind='guard', batch='b-slice-guard'))
+out={'schema_version':1,'created_at':'2026-12-27T18:30:00+08:00','purpose':'B 通道第一实现切片真实只读试跑（冻结 A_POC 12 样本 + 5 guard；临时库；真实 RapidOCR）',
+     'copy_dir':sm['copy_dir'],'guard_copy_dir':gm['copy_dir'],'database':str(db_path),
+     'config':json.loads(cfg.snapshot_json()),'config_snapshot_hash':cfg.snapshot_hash(),'index_version':cfg.index_version(),
+     'samples':results,'guards':guards,'elapsed_s':round(time.time()-t_all,1),
+     'notes':['原文件仅读取；逐项记录前后 SHA-256 并复核不变','未写真实库/DB/配置；临时库位于 C:\\Temp','B 第一切片不做 DRAWING/TABLE/FORM/OTHER 页型豁免；低文字非空白非首页进入 OCR','真实 OCR 为 RapidOCR/ONNX CPU；配置快照随结果记录']}
+(OUT/'result.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+print('DONE elapsed',out['elapsed_s'],'samples',len(results),'guards',len(guards),flush=True)
+db.close()
+
+

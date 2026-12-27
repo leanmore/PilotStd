@@ -13,10 +13,13 @@ import threading
 import time
 
 CROCKFORD_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+# 标识符规范固定 26 位编码（128 位）；数据库长度约束依赖此值。
 ULID_LENGTH = 26
 
+# 80 位随机段是规范取值；同毫秒碰撞概率足够低，并与时间前缀组合成 128 位。
 _RANDOM_BITS = 80
 _RANDOM_LIMIT = 1 << _RANDOM_BITS
+# 48 位毫秒时间戳是规范取值；上限用于掩码，避免显式时间戳溢出污染前缀。
 _TIME_LIMIT = 1 << 48
 
 _lock = threading.Lock()
@@ -58,6 +61,7 @@ def new_ulid(timestamp_ms: int | None = None) -> str:
 def ulid_timestamp_ms(value: str) -> int:
     """解出 ULID 的毫秒时间前缀（测试/排障用）。"""
     if len(value) != ULID_LENGTH:
+        # 长度不符直接拒绝：继续按 26 位解码会得到错误时间或 IndexError，误判比报错更糟。
         raise ValueError("invalid ULID length")
     decoded = 0
     for char in value:

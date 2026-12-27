@@ -98,7 +98,7 @@
 - `typography-probe-result.json` / `typography-probe-report.md` / `typography-fill-width-visual.json`：选择框排版探针（fill_width 中位 IoU 0.38→0.58；fit/copy/search/600 DPI 视觉无退化；仍 <0.7；1/149 竖排边界例外）。
 - `font-subset-result.json` / `font-subset-report.md`：完整 A_POC 字体子集化（增长 +9.75–10.11MB → +0.13–0.53MB；前缀/视觉/copy/search/选中/嵌入通过；SimHei 授权仍待确认）。
 - `scripts/*.py.txt`：PoC/阈值 v1/v2/排版/子集化脚本快照（文本，非生产代码；因仓库 G-010/G-012 对 .py 的约束归档为 .txt，避免误当生产模块）。
-- 当前路径：B 先落地（任务包 `docs/plans/2026-12-27-archive-pdf-b-channel-task-package.md`，待实现）；A 保持 PoC/条件准入；生产写入器/授权/产品确认并行，不作为上述技术验证前置；未写真实库/DB/配置。
+- 当前路径：B 先落地（任务包 `docs/plans/2026-12-27-archive-pdf-b-channel-task-package.md`，v1.19 第一实现切片已实现，见 §10）；A 保持 PoC/条件准入；生产写入器/授权/产品确认并行，不作为上述技术验证前置；未写真实库/DB/配置。
 
 - `morph-probe-result.json` / `morph-visual.json` / `morph-probe-report.md`：路径一 morph 水平缩放（morph_095 中位 IoU 0.938、均值 0.897、fit/copy/search 全过、600 DPI 视觉 0；144/149≥0.7；5 例外=4 竖排+1 大标题；按中位/均值目标达成，未启动路径二）。
 
@@ -107,4 +107,14 @@
 - **morph + subset_fonts 兼容性**：`morph-subset-result.json` / `morph-subset-report.md`（morph_095 + subset；8 转换样本/50 页；IoU 同 morph_095，fit=0、copy/search 149/149、600 DPI 视觉 0、前缀/截断 8/8；总输出 96,759,597→20,752,765 bytes，增长 78,784,854→2,778,022 bytes；单文件增长 +9.75–10.15MB→+0.13–0.57MB）。
 - **字体授权关闭**：项目方决定个人非商用、未来不商用；SimHei 个人非商用无需正式授权，不更换字体、不作为 gate/风险项；`font-subset-report.md`/`morph-probe-report.md` 已加决策注记。
 - **选择框标准（自定）**：中位/均值 IoU≥0.7；逐行例外记录、不要求 100%；morph_095 达标（中位 0.938/均值 0.897；144/149≥0.7；5 例外=4 竖排+1 大标题）；路径一为排版候选，路径二未启动（除非要求逐行全≥0.7或专项）。
-- **路径**：B 先落地（任务包已开，待实现）；A 保持 PoC/条件准入；生产 writer 未定；本轮仅证据/文档/实验，未写生产代码/真实 DB/配置，未 push/合并。
+- **路径**：B 先落地（v1.19 第一实现切片已实现，见 §10）；A 保持 PoC/条件准入；生产 writer 未定；本轮仅证据/文档/实验，未写生产代码/真实 DB/配置，未 push/合并。
+
+## 10. B 通道第一实现切片与真实只读试跑（2026-12-27，v1.19）
+
+- 实现：`pilotstd/archive_pdf/b_{config,guard,extract,classify,repository,channel}.py`；原文件只读、guard 路由、正文/OCR/空白判定、文本索引、状态收口；不新增迁移、不引入 PyMuPDF 生产依赖；契约 v0.4 §7 / 方案 v1.19 §5.3。
+- 真实试跑：冻结 A_POC 12 样本（89 页）+ guard 5（3 签名/2 加密，252 页），临时库 `C:\Temp\archive-pdf-b-slice-20261227\b-slice.db`，真实 RapidOCR/ONNX，配置快照 `dfeda4fb8c2fe7dc...`、`index_version=b-text-v1:dfeda4fb8c2fe7dc`、`ocr_dpi=200`、`ocr_max_side=2400`；逐项源 SHA 前后复核。
+- 结果：**17/17 COMPLETED/B/INDEXED**；A_POC 索引 86 / OCR 53 / 空白豁免 3 / 失败 0（64,231 字符，371.2s）；guard 索引 240 / OCR 11 / 空白豁免 12 / 失败 0（272,601 字符，50.7s）；合计 341 页、索引 326、OCR 64、空白豁免 15、失败 0、336,832 字符、422.1s；全部源 SHA 不变；无 A 结果。
+- guard：GS-01/02/03 均 `signature_detected=true`、`render_allowed=true`（23 页，索引 19/20/18，空白豁免 4/3/5，OCR 0）；GE-01/02 均 `encryption_detected=true`、`render_allowed=true`（权限 4294967236/4294965956；173/10 页全部索引；GE-01 OCR 11、GE-02 OCR 0）。
+- 覆盖/差异：B 索引全部非空白页（含 6 个扫描封面）；S12 的 5 个低文字页用 PDFium 正文行统计落入 OCR；因此 A_POC OCR 53 页（v2 OCR 42 + 6 封面 + S12 5 页）；真实样本未覆盖需口令/禁提取/仅提取禁渲染/部分失败（单测夹具覆盖）。
+- 产物：`b-channel-slice-result.json`、`b-channel-slice-report.md`、`b-channel-slice-run.log.txt`、`scripts/run_b_slice.py.txt`。试跑使用临时副本/临时库，未写真实库/配置/生产，未把样本 PDF 复制进仓库；日志/报告不含 OCR 正文。
+- 边界：检索接入/异步队列/进行中 lease 恢复/历史回填/生产部署未做；guard 标记未落 DB 列；B 的 DRAWING/TABLE/FORM/OTHER 豁免未实现；A 仍为 PoC/条件准入。
