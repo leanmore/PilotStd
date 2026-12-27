@@ -1,0 +1,258 @@
+# 归档 PDF 双层化与检索 · 数据模型契约（v0.2 草案）
+
+- 日期：2026-12-27（Asia/Shanghai）
+- 状态：**契约 v0.2（已纳入 ULID、job_key DB 唯一索引、状态迁移白名单；schema 骨架进入实现）**
+- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.10）
+- 说明：本文的实体/字段名是**契约层命名**，最终 SQL 表名/列名在迁移设计中确定；本文先冻结语义、键、枚举、组合与空值规则。
+- 本轮纳入：稳定血缘键、三维度合法组合表、幂等键/重试、阈值快照、空值与缺省语义（5 点全部纳入）。
+- v0.2 增补（评审建议）：`lineage_id`/`job_id`/`attempt_id` 采用 **ULID**；`job_key` 唯一索引落 DB；增加状态迁移白名单；修正旧混合指纹长度为 64 hex（不是 128）。
+
+## 0. 不变量（Contract Invariants）
+
+1. **路径不是身份**：任何键、唯一约束、去重、血缘关联都不能使用绝对路径/相对路径/挂载路径；路径只是当前环境的定位属性。
+2. **原始身份稳定**：`(original_sha256, original_size)` 是原始文件的稳定身份标识；原始字节/大小不因 A 转换、移动、重命名、跨实例路径变化而变。
+3. **当前身份真实对应磁盘**：`current_sha256/current_size/current_legacy_file_hash` 必须对应当前磁盘文件；A 原子替换成功后一起更新；不能出现“文件已换、记录还是旧值”的不可恢复状态。
+4. **原始/当前两套身份都要有**：`original_*` 保留；`current_*` 更新；去重/对账同时覆盖两套身份。
+5. **A 硬门槛不可配置**：`N = original_size`，校验覆盖整个原始文件（`sha256(new[:original_size]) == original_sha256`），不得用全局 N 或采样前缀。
+6. **签名/受保护一律不进 A**；A PoC/契约不包含改写签名样本。
+7. **没有静默默认**：阈值/豁免/验证参数缺配置或无效 → 显式失败；不允许代码内兜底。
+8. **三个维度不混用**：最终状态 / 结果类型 / 文本索引状态分别枚举、显式取值，不用 SQL NULL 或空串表达“无（不适用）”。
+
+## 1. 身份、血缘与路径
+
+### 1.1 稳定标识
+
+| 概念 | 契约定义 | 是否可变 | 说明 |
+|---|---|---|---|
+| 原始身份键 `original_key` | `(original_sha256, original_size)` | 不变 | 原始文件的内容事实；用于血缘/追溯/去重；**不含路径** |
+| 血缘 ID `lineage_id` | **ULID**（26 位 Crockford Base32，时间前缀可排序） | 不变 | 用于关联 job/尝试/页结果/索引；**不由路径派生**；移动、A 替换都不变 |
+| 当前身份键 `current_key` | `(current_sha256, current_size)` | 随 A 转换可变 | 当前磁盘文件的内容身份；用于当前完整性/索引关联 |
+| 当前路径 `current_path` | 当前实例内的文件定位属性 | 可随移动更新 | **仅 locator**，不参与任何身份键/唯一约束；不跨环境推断 |
+| 原始路径 `original_path_at_ingest` | 首次登记时的路径（可选，审计用） | 历史属性 | 不作为身份、不作为去重键、不保证可访问 |
+
+字段约定：
+
+| 字段 | 类型/格式 | 必填 | 说明 |
+|---|---|---|---|
+| `lineage_id` | 不可变 ID | 是 | 一条 lineage 对应一次“登记归档文件实例”；同一原始内容在不同位置出现时是否共享 lineage 见 §5 |
+| `original_sha256` | 64 位小写 hex（真正全文件 SHA-256） | 是 | 转换前原始文件**全量** SHA-256；不能用 `hash_file_content()` 的混合指纹充当 |
+| `original_size` | 正整数（bytes） | 是 | 原始文件字节数；A 的 `N` 必须是它 |
+| `original_legacy_file_hash` | 64 位 hex（现有 `hash_file_content()`） | 是 | 兼容旧去重/对账；**不是标准 SHA-256**，命名必须避免与 `original_sha256` 混淆 |
+| `current_sha256` | 64 位小写 hex（真正全文件 SHA-256） | 是 | 当前磁盘文件全量 SHA-256；无需改写/B 时等于 `original_sha256`；A 后为新值 |
+| `current_size` | 正整数 | 是 | 当前磁盘文件大小；A 后更新 |
+| `current_legacy_file_hash` | 64 位 hex | 是 | 当前文件的旧混合指纹；必须与 `hash_file_content(current_path)` 一致；与 `file_index.file_hash`/`standards.sha256` 同步 |
+| `current_path` | 非空文本（当前实例解析） | 是（active） | 仅定位；路径变化只更新它，不改 `original_key`/`lineage_id`；不得存成代码常量或跨实例夹具 |
+| `file_status` | `ACTIVE` / `MISSING`（或复用现有） | 是 | 文件缺失/软删与处理状态分开；missing 不等于 skip/失败 |
+| `created_at` / `updated_at` | 时间戳（带时区或统一 UTC） | 是 | 审计；不用路径/本机时区假设 |
+
+### 1.2 身份的唯一性与重复
+
+- `original_key` 是稳定**业务身份**，但不强制唯一：同一原始字节可能在不同归档位置出现；出现时按重复/冲突记录（现有归档去重/冲突策略处理），不能把路径当身份。
+- 第一版默认一条 lineage 只有一个 active 当前文件；若发现同 `original_key` 多当前文件，不合并为一个当前状态；按重复件/待确认处理（细分见 §5）。
+- 移动/重命名：仅更新 `current_path` 及相应 index 记录的 locator；不得新建 `lineage_id` 或变更 `original_key`；若审计需要记录路径变化，写事件/历史，不把旧路径当身份。
+- 跨实例（开发机/Web/Win）：lineage 记录和路径都属于各自实例的 DB；`original_key` 是同内容身份，不表示两个实例共享 DB/文件；禁止用开发机路径去 Web 定位。
+
+### 1.3 与现有归档索引的关系
+
+- 现有 `standards.sha256`、`standards.size`、`file_index.file_hash` 在契约中对应**当前**文件的旧混合指纹/当前大小；A 替换成功后必须与当前文件同步更新。
+- `original_sha256` / `original_size` / `original_legacy_file_hash` 存在统一血缘记录中；不要求复制到所有表，但查询层/对账层必须能通过 `lineage_id` 或 `original_key` 关联。
+- 去重/对账：
+  - 新下载/归档的原始文件：先用 `original_key`/`original_legacy_file_hash` 查是否已有血缘；命中原始身份时不能误判为新文件，也不能把当前双层文件覆盖回不可搜索原件；
+  - 当前文件扫描/对账：用 `current_*` 必须等于磁盘当前文件；
+  - 两套身份都要可查；不允许只按当前 hash 查重。
+- 第一版范围外：`doc_index`、公告附件、法规库/合规存储不纳入本契约。
+
+## 2. 处理作业、尝试、幂等与重试
+
+### 2.1 实体划分
+
+> ID 约定（v0.2）：`lineage_id`、`job_id`、`attempt_id` 均为 **ULID**（26 位 Crockford Base32，毫秒时间前缀+随机段；生成器见实现 `pilotstd/archive_pdf/ids.py`；同一毫秒内单调递增）。`batch_id` 可沿用调度方标识。
+
+**`archive_pdf_job`（逻辑处理作业）**——一个 lineage 在一个处理配置/流水线版本下的逻辑作业；重试复用同一行，不重复建 job。
+
+- `job_id`：不可变代理键（**ULID**）
+- `lineage_id`：FK/关联血缘
+- `job_key`：**幂等键**，唯一；**DB 层必须建立唯一索引/唯一约束（最终兜底）**，应用层重复插入捕获后复用已有 job；计算见 §2.2
+- `pipeline_version`：处理实现/算法版本（非配置阈值）
+- `config_snapshot_hash`：实际生效配置快照哈希
+- `config_snapshot`：实际生效配置快照 JSON（见 §2.3）
+- `status`：`PENDING / PROCESSING / COMPLETED / PARTIAL / SKIPPED / FAILED`（终态为后四者）
+- `result_type`：终态时 `NOOP / A / B / NA`；未终态可为 NULL（见 §3.3）
+- `index_state`：`NOT_INDEXED / PARTIALLY_INDEXED / INDEXED / FAILED / NOT_NEEDED`（非 NULL）
+- `skip_reason`：仅 SKIPPED 必填；其余 NULL
+- `failure_code`、`failure_kind`：仅 FAILED 必填；`failure_kind ∈ {RETRYABLE, PERMANENT}`；其余 NULL
+- `attempt_count`：已尝试次数（从 0 递增）
+- `last_attempt_id`：最近一次 attempt
+- `created_at` / `updated_at` / `finished_at`：终态时间可空；未终态时 NULL
+- `expected_before_sha256` / `expected_before_size`：本次 A 操作前的当前身份快照（CAS 用；可放 attempt；见 §2.4）
+- `target_sha256` / `target_size`：A 目标文件身份（成功后=current；失败/未应用时保留供恢复核对）
+
+**`archive_pdf_attempt`（一次实际执行/批次）**——重试/批次每次新 attempt，不新建 job。
+
+- `attempt_id`：不可变代理键（**ULID**）
+- `job_id`：所属 job
+- `attempt_no`：job 内从 1 递增；`UNIQUE(job_id, attempt_no)`
+- `result_type` / `index_state`：该 attempt 终态时的结果快照（语义同 job；PROCESSING 时可为 NULL/NOT_INDEXED；终态合法组合同 §3.2）
+- `skip_reason` / `failure_code` / `failure_kind`：该 attempt 的原因/失败分类（仅对应终态必填）
+- `batch_id` / `run_id`：本次调度/扫描/队列批次的标识（分组/观测用，不是身份/幂等键）
+- `status`：`PROCESSING / COMPLETED / PARTIAL / SKIPPED / FAILED`（结束值）
+- `lease_owner`、`lease_expires_at`：文件锁/防并发；具体并发实现后定
+- `started_at` / `finished_at`
+- `error_code` / `error_detail`：失败/降级原因（脱敏；不写凭证）
+- `before_sha256` / `before_size` / `target_sha256` / `target_size`：A 替换前后核对信息（仅 A 相关 attempt 填）
+- `batch_id` 仅用于追溯“哪一批跑过它”，重试/新批次不会改变 job 的幂等身份。
+
+**`archive_pdf_page_result`（页级判定/结果）**——逐页记录判定与豁免，满足“所有判定和被跳过页都记录”。
+
+- `attempt_id`（或 `job_id` + `attempt_no`；建议按 attempt 保留判定快照）
+- `page_no`：1-based
+- `page_kind`：`TEXT / SCAN / MIXED / COVER / DRAWING / TABLE / FORM / OTHER`（可扩展；初始判定规则后续定）
+- `effective_chars`：去空白/页码/重复页眉页脚后的有效字符数
+- `coverage_ratio`：有效文本覆盖比例（算法/分母在阈值契约细化后定）
+- `decision`：`HAS_TEXT / OCR_REQUIRED / EXEMPT`
+- `exempt_reason`：仅 EXEMPT 必填；其余 NULL
+- `ocr_attempted` / `ocr_status`：`NOT_ATTEMPTED / OK / FAILED / NOT_NEEDED`
+- `indexed`：该页文字是否进入索引；与 job 的 `index_state` 汇总一致
+- `error_code`：该页失败/跳过原因（脱敏）
+- `UNIQUE(attempt_id, page_no)`；逐页记录必须可核对。
+
+### 2.2 幂等键
+
+**`job_key`** = 唯一幂等键；建议：
+
+```
+job_key = "APDF-JOB-V1:" + sha256_hex(
+    "archive_pdf_job_v1\n"
+    + lineage_id + "\n"
+    + pipeline_version + "\n"
+    + config_snapshot_hash
+)
+```
+
+- `lineage_id` 稳定、非路径；`pipeline_version` 变更或实际配置阈值/验证参数变更（`config_snapshot_hash` 变）→ 新 job_key，新 job 记录保留旧 job（可区分旧/新阈值下的判定）。
+- 同一 job_key 的重复投递/重试：`INSERT ... ON CONFLICT(job_key) DO NOTHING` / 查询已有 job；复用同一 job，仅新增 attempt、`attempt_no+1`，不产生重复 job/重复记录。
+- `batch_id` 不是幂等键：同一 job 可出现在不同批次（重试批次），attempt 各自记录 batch_id。
+- 目的：重试不重复生成记录；A 替换不重复执行；配置/算法版本变化可追溯、可重算（通过新 job 而非覆盖旧历史）。
+
+### 2.3 配置快照（每次处理粒度）
+
+- `config_snapshot` 是该 job **实际生效**的不可变值快照，不只是配置文件版本号；`config_snapshot_hash` 为规范化 JSON 的 SHA-256。
+- 建议包含（实现时定 schema）：
+  - `schema_version` / `pipeline_version`；
+  - 文字层：`effective_chars_min`、`coverage_min`、`coverage_algorithm`、豁免规则及页型判定参数；
+  - 视觉验证：`render_dpi`、`pixel_diff_threshold`、比较页面范围；
+  - OCR：引擎/模型/版本、渲染 DPI、页数/资源限制、超时；
+  - 其他判定/重试参数（如适用）。
+- **配置来源**：当前实例配置/配置服务；唯一权威来源；代码内无兜底默认值；缺配置或无效 → job 失败并记录 `config_missing`/`config_invalid`（原因码可细化），不得使用代码常量。
+- 每次处理实际使用值写入 `config_snapshot`；阈值调整后旧 job 保留旧快照，可查询哪些文件按旧阈值判定、是否需要新 job 重算。
+- 快照不得包含密钥/凭证/敏感路径；路径不作为配置身份。
+
+### 2.4 文件替换的幂等与恢复（A）
+
+- 同一 lineage/文件加锁；进行中的 attempt 有 lease；防止重复 worker 并发。
+- A attempt 开始时记录 `before_sha256`/`before_size`（当前文件身份）；临时副本校验通过后，替换前再次确认磁盘当前文件仍等于 `before_*`（CAS 语义）；不等 → 不替换，记录冲突/失败。
+- 记录 `target_sha256`/`target_size`；原子替换完成后更新 lineage 当前身份与索引；若 DB 更新失败，保留可恢复状态：
+  - 启动/重试恢复：读当前文件全量 SHA-256 + 大小：
+    - 等于 `before_*` → 替换未发生，可重新走 A；
+    - 等于 `target_*` → 替换已发生，补写当前身份/索引/状态，不重复替换；
+    - 既非 before 也非 target → 冲突/异常，停止自动覆盖，记录并人工处理。
+- 已处于目标状态（当前=target，job 已完成）→ 幂等跳过，不重复改写。
+- 重试只新增 attempt；不重复 job；A 部分页失败不替换文件（见 §3）。
+
+## 3. 三维度、合法组合与空值语义
+
+### 3.1 枚举
+
+- `status`：`PENDING / PROCESSING / COMPLETED / PARTIAL / SKIPPED / FAILED`
+- `result_type`：`NOOP / A / B / NA`
+  - `NOOP` = 无需改写（但仍索引）
+  - `NA` = 不适用（仅终端 SKIPPED/FAILED；不是 SQL NULL）
+- `index_state`：`NOT_INDEXED / PARTIALLY_INDEXED / INDEXED / FAILED / NOT_NEEDED`
+  - **`PARTIALLY_INDEXED` 为本次契约新增**（用于 B 部分完成/索引部分成功；原 4 值不够表达部分成功）
+  - `NOT_NEEDED` = 明确不建索引（如跳过）；`NOT_INDEXED` = 应索引但尚未建/未建完；不是同义
+- `failure_kind`：`RETRYABLE / PERMANENT`（仅 FAILED 必填）
+
+### 3.2 合法组合表（终态）
+
+| status | result_type | index_state | 含义 |
+|---|---|---|---|
+| COMPLETED | NOOP / A / B | INDEXED | 全部成功；PDF 不改写/A/B 完成，文本索引完整 |
+| PARTIAL | NOOP | PARTIALLY_INDEXED | 无需改写，索引部分成功 |
+| PARTIAL | NOOP | FAILED | 无需改写，索引失败 |
+| PARTIAL | A | NOT_INDEXED | A 部分目标页失败；原文件未替换；未建索引 |
+| PARTIAL | A | PARTIALLY_INDEXED | A 已替换，索引部分成功 |
+| PARTIAL | A | FAILED | A 已替换，索引失败 |
+| PARTIAL | B | NOT_INDEXED | B 只读处理部分失败/未建索引 |
+| PARTIAL | B | PARTIALLY_INDEXED | B 部分成功，索引部分成功 |
+| PARTIAL | B | FAILED | B 部分成功/索引失败 |
+| SKIPPED | NA | NOT_NEEDED | 权限/范围/不可读等跳过；不建索引（UI 可显示“未索引”） |
+| FAILED | NA | NOT_INDEXED | PDF 处理失败，尚未到索引 |
+| FAILED | NA | FAILED | 索引阶段失败且无部分结果 |
+
+规则补充：
+
+- `COMPLETED` 只能配 `INDEXED`（完整索引）；任何索引失败/部分 → PARTIAL。
+- `PARTIAL` 不能配 `INDEXED`；只允许上表列出的组合（含 `NOT_INDEXED`/`PARTIALLY_INDEXED`/`FAILED`）。
+- `SKIPPED` 的规范 index_state 是 `NOT_NEEDED`（不是 `NOT_INDEXED`）；若 UI 要显示“未索引”，由 `NOT_NEEDED` 派生显示。
+- `FAILED`/`SKIPPED` 的 result_type 必须是 `NA`；`NA` 只在这些终态出现。
+- 未终态（`PENDING`/`PROCESSING`）：`result_type` 可为 NULL；`index_state` 为非 NULL `NOT_INDEXED`；不得把未终态写成 `NA`。
+- 若用户/产品坚持 `SKIPPED` 也用 `NOT_INDEXED`，可调枚举映射，但契约需二选一，不能代码里混用。
+
+### 3.3 空值与缺省语义
+
+- 受控维度字段（`status`、`index_state`）**NOT NULL**；`result_type` 仅在 PENDING/PROCESSING 允许 NULL，终态必须非 NULL；终态 `NA` 用枚举值，不用 NULL/空串。
+- `skip_reason`：仅 `SKIPPED` 必填；其他终态必须 NULL；`SKIPPED` 时不得为空串。
+- `failure_code`、`failure_kind`：仅 `FAILED` 必填；其他终态必须 NULL；`FAILED` 时不得为空串。
+- `finished_at`：终态必填；未终态 NULL；`index_state=INDEXED/PARTIALLY_INDEXED` 时 `indexed_at` 可填，否则 NULL 或按实际。
+- 可选历史/诊断字段用 **SQL NULL** 表示“无”，禁止空字符串、`0`、`-1` 等哨兵值冒充缺失；身份字段（`original_*`、`current_*`）建 job 后必须非空且合法格式。
+- `current_path`：active 必须非空 locator；不含跨实例假设；空/缺不是合法定位。
+- 字符串枚举统一大小写；SHA-256 64 位小写 hex；legacy mixed hash 64 位小写 hex（不是标准 SHA-256）；`original_size`/`current_size` >0。
+
+### 3.4 页级记录与三维度关系
+
+- 页级 `decision`/`exempt_reason`/`ocr_status`/`indexed` 逐页记录；job 的 `PARTIAL`/`index_state` 由页结果汇总（成功页/失败页、索引成功/失败）。
+- 所有豁免/跳过页必须记录原因（`exempt_reason`/`error_code`），不允许静默跳过。
+- A 部分页失败时：原文件不替换 → job=PARTIAL、result_type=A、index_state=NOT_INDEXED（除非另行索引原文件，按 §3.2 允许组合落）；成功页识别结果可缓存为 attempt 附件/后续重试参考，但不改变当前文件。
+- 索引失败但 PDF 成功：job=PARTIAL；result_type 保持 NOOP/A/B；index_state=FAILED；重试只新增 attempt 重试索引，不重复替换 PDF。
+
+### 3.5 状态迁移白名单（v0.2 新增）
+
+终态组合表之外，未终态之间以及重试的迁移也要白名单化；非法迁移必须被应用层拒绝并记录告警/审计（不得静默改写状态）。
+
+**Job 状态迁移**：
+
+| from | to | 条件/动作 |
+|---|---|---|
+| PENDING | PROCESSING | 开始执行；可创建 attempt |
+| PROCESSING | COMPLETED / PARTIAL / SKIPPED / FAILED | 一次 attempt 结束；写终态字段/结果 |
+| FAILED | PROCESSING | **仅** `failure_kind=RETRYABLE`；新 attempt；清空当前 `result_type/index_state/skip_reason/failure_* /finished_at`（`index_state=NOT_INDEXED`），保留 attempt 历史 |
+| PARTIAL | PROCESSING | 允许重试（如索引失败、A 部分页失败）；新 attempt；清空当前终态字段；保留 attempt 历史 |
+| COMPLETED | — | 不允许重试；配置/算法变更走新 `job_key` 的新 job |
+| SKIPPED | — | 默认不自动重试；如需人工重试，另立操作/审批，不在自动白名单 |
+
+**Attempt 状态迁移**：创建时为 `PROCESSING` → `COMPLETED / PARTIAL / SKIPPED / FAILED`；终态不可再变更；重试创建新 attempt（`attempt_no+1`），不复活旧 attempt。
+
+- 每次从 `PARTIAL/FAILED` 重试到 `PROCESSING`，必须同时创建新 attempt 并记录 `batch_id`；旧 attempt 保留其终态/结果/错误，不能覆盖。
+- 非法迁移（如 `COMPLETED→PROCESSING`、`SKIPPED→PROCESSING`、`FAILED(RETRYABLE=否)→PROCESSING`、终态 attempt 再改）→ 拒绝 + warning/审计；不得靠应用层“顺手改”。
+- 除 DB CHECK 的终态合法组合外，建议 repository 层统一 `can_transition(current, target, failure_kind=...)`；状态变更与 attempt 记录同事务。
+
+## 4. 文本索引关联（最小契约）
+
+- 索引以 `lineage_id` + `current_sha256`（或 job_id + current_sha256）关联；**不是第二份 PDF**；不存 PDF 字节，只存文字/片段元数据。
+- 每条索引记录带 `index_version`、`config_snapshot_hash`、`indexed_at`、`page_no` 等；重算/升级可区分旧索引。
+- 文本内容/片段由索引层提供；权限/历史未索引提示不属于数据模型核心；检索结果定位 `current_path`（locator）并打开当前 PDF。
+- 旧 current_sha 的索引保留/清理策略、FTS 表结构、片段/highlight 算法待检索接入设计；不改变本契约的三维度与身份规则。
+
+## 5. 待确认的小项（不阻塞契约骨架）
+
+1. `PARTIALLY_INDEXED`（新增第 5 个索引状态）是否接受；若不接受，B 部分完成的索引状态需另定表达（建议接受）。
+2. `SKIPPED` 规范 `index_state=NOT_NEEDED`（UI 可显示未索引）是否接受；或要求统一用 `NOT_INDEXED`。
+3. 同 `original_key` 多当前文件的处理：第一版按重复/冲突记录，不共享一个当前状态；是否需要独立 locator 表后续再定。
+4. 具体表名/列名/SQL 类型/索引/迁移顺序；`archive_pdf_*` 为契约名，最终以迁移设计为准。
+5. 阈值配置 schema/初始值、页型判定/覆盖率算法在 PoC/阈值原型阶段校准后冻结。
+6. 旧已登记记录（历史库）是否为它们初始化 lineage（`original=current`，仅元数据、不进队列）；历史回填另立项，不在第一版批量处理。
+
+## 6. 下一步
+
+- 先审阅本契约（重点 §1 身份、§2 幂等、§3 合法组合/空值、§5 待确认项）。
+- 契约 v0.2 已确认；按本契约进入 schema 骨架/迁移/测试（`pilotstd/core/db/_migrate_archive_pdf.py` 等）；A PoC/阈值原型并行；不碰真实库/DB、不写真实配置。

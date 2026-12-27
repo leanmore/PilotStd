@@ -3777,3 +3777,10 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 质量门（真实 RapidOCR，2 页 300dpi 合成扫描 + 页眉页脚/附表表格/红色公章）：结构 6/6、逐字引文 6/6（既有 normalize_quote_text，不放松）、条款内干扰 0、中位 11.74s（≤30s）；`service_smoke` parsed/6 条款；证据 `docs/audits/evidence/2026-12-23-legal-p5-ocr/`。
 - 测试先红后绿：旧实现 collection error → 新实现 `test_p4_ocr` + `test_p4_input` 18 passed；`test_p4_input` 扫描负例改为触发 OCR 并断言质量闸 `ocr_quality_insufficient`。Win 在 T1 修复前仅云端/不可用（不宣称可用）；真实多样扫描/金集/云端 OCR 未验证；未合并/未发布。
 
+## 2026-12-27 归档 PDF 数据模型骨架（feat/archive-pdf-model，schema v101）
+
+- 新迁移 `pilotstd/core/db/_migrate_archive_pdf.py`（v101）：新增 `archive_pdf_lineage` / `archive_pdf_job` / `archive_pdf_attempt` / `archive_pdf_page_result` / `archive_pdf_text_index` 五表与索引；**不改旧表/旧迁移**；`CURRENT_SCHEMA_VERSION=100→101`。
+- 新纯逻辑包 `pilotstd/archive_pdf/`（加入 `check_arch_layers.py::CORE_PACKAGES`）：`ids.py`（ULID 26 位 + `job_key` 派生）、`state.py`（三维度枚举、14 个终态合法组合、job/attempt 状态迁移白名单）。契约 v0.2：`docs/plans/2026-12-27-archive-pdf-data-model-contract-v0.1.md`；方案 v1.12；任务包 `docs/plans/2026-12-27-archive-pdf-model-task-package.md`。
+- 约束：`job_key` DB 唯一索引；终态合法组合 CHECK（含 `PARTIALLY_INDEXED`、`SKIPPED=NA+NOT_NEEDED`）；`archive_pdf_page_result` 的 EXEMPT 必须带原因；`original_key` 非唯一（同内容多 locator），`current_path` 仅 locator；旧混合指纹 64 hex（非标准 SHA-256）已按实测校正。
+- 边界：本批**仅 schema 骨架**；未实现 A/B 处理、OCR、检索接入、历史回填、真实配置/库/DB 迁移；未引入 PyMuPDF/新依赖；未 push/未合并/未发版。
+- 验证：`tests/unit/archive_pdf` 10 passed；迁移相关 145 passed（含原 P4/LLM 回滚测试按新版本链适配，旧迁移源码未改）；架构/文档/G-012/G-048/G-064/SQL schema 门禁通过；前端 `vue-tsc` 在干净 worktree 需现场 `pnpm install` 后验证（未改 web）。

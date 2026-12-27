@@ -610,3 +610,13 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - 真实浏览器 e2e：`web/playwright.compliance.config.ts` + `web/e2e/compliance-review.spec.ts` + `scripts/compliance_e2e_server.py`（临时 PathSet/DB/seed admin+法规/MockProvider；真实 Vite+uvicorn+Chromium；覆盖 completed/finding 人工确认 + disabled/incomplete；截图证据）；真实 CLI 证据 `scripts/compliance_cli_evidence.py`。
 - 仅修 P4 默认 API/CLI 构造兼容 `ConfigManager`（`ComplianceService` 不再 `dict(ConfigManager)`；`_public_llm_config` 不再用 `in` 判定）；不改变已验证业务语义；P4 32/综合回归保持。
 - 整合：P5 终态 = 整合分支 + 一个 PR + 版本 bump 准备 + CI 绿；**不合并 main/不 tag/不 Release/不部署**，等最终放行。使用说明见 `docs/onboarding/33-legal-compliance-usage.md`。
+
+## Schema v101：归档 PDF 双层化与检索数据模型骨架（2026-12-27）
+
+- 新迁移 `pilotstd/core/db/_migrate_archive_pdf.py`（v101）：新增 `archive_pdf_lineage` / `archive_pdf_job` / `archive_pdf_attempt` / `archive_pdf_page_result` / `archive_pdf_text_index` 五张表与索引；**不改旧表/旧迁移**；本批只做数据模型骨架，未写 A/B 处理、OCR、检索接入、真实库/DB 迁移。
+- `archive_pdf_lineage`：`(original_sha256, original_size)` 稳定原始身份；`lineage_id` 为 26 位 ULID；`current_sha256/current_size/current_legacy_file_hash` 对应当前文件；`current_path` 只是 locator（唯一约束仅为同实例定位）；`original_legacy_file_hash`/`current_legacy_file_hash` 是 64 位旧混合指纹（**不是标准 SHA-256**）；`original_key` 非唯一（同内容可多处出现），不以路径做身份。
+- `archive_pdf_job` / `archive_pdf_attempt`：`job_key` 由 `lineage_id + pipeline_version + config_snapshot_hash` 派生，**DB 层唯一索引**；job 与 attempt 分离，重试只增 attempt；`status` 六态 + `result_type`（NOOP/A/B/NA）+ `index_state`（含新增 `PARTIALLY_INDEXED`、`SKIPPED` 规范 `NOT_NEEDED`），终态合法组合由 CHECK 约束；状态迁移白名单与 `can_transition_job/attempt` 在 `pilotstd/archive_pdf/state.py`（含 `FAILED(RETRYABLE)→PROCESSING`/`PARTIAL→PROCESSING` 重试；非法迁移由应用层拒绝并留痕）。
+- `archive_pdf_page_result`：逐页 `page_kind/effective_chars/coverage_ratio/decision/exempt_reason/ocr_status/indexed`；EXEMPT 必须带原因。
+- `archive_pdf_text_index`：按 `lineage_id + current_sha256 + page_no` 关联文字索引的最小契约；不是第二份 PDF，不含 PDF 字节。
+- 新纯逻辑包 `pilotstd/archive_pdf/`（加入 G-057 `CORE_PACKAGES`）：`ids.py`（ULID 生成/job_key）、`state.py`（三维度枚举、合法组合、迁移白名单）。实验/测试：`tests/unit/archive_pdf/` 10 passed（含空库迁移、apply/backup restore、约束/唯一索引/幂等、ULID/状态白名单）。
+- 回滚：从迁移前备份恢复（v100）；旧表行数/schema 对象不变；不自动 DROP 证据表。文档/范围：仅 schema 骨架；未改真实配置/标准库/DB、未开始 A PoC/阈值原型、未做历史回填。

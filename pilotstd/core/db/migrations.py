@@ -107,6 +107,11 @@ migration(52)(_migrate_v52_ensure_user_favorites_publish_date)
 # 第五十三版分页索引迁移拆分至独立模块，避免单文件超限
 migration(53)(_migrate_v53_announce_record_pagination_index)
 # 第五十六版：缓存/索引表版本化三列幂等补列（D-1 修复，函数自带注册装饰器）
+# 第一百零一版：归档 PDF 双层化与检索数据模型骨架（archive_pdf_* 五表）
+from ._migrate_archive_pdf import (  # noqa: E402, F401
+    _migrate_archive_pdf,
+)
+
 # 法规域基础表（分支基线 04105a65 的下一个可用版本 95；合入前按最新 main 重新核对）
 from ._migrate_compliance_p4 import (  # noqa: E402, F401
     _migrate_compliance_p4,

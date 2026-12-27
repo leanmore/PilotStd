@@ -630,4 +630,8 @@
 - 新增 `tests/unit/compliance/test_p4_ocr.py`（OCR 触发/清理/结构/引文严格性/错误短码/质量闸/服务上传/配置映射）；改 `test_p4_input.py` 扫描件负例为触发 OCR 并断言质量闸；旧实现先红（collection error）→ 实现后 18 passed（`test_p4_ocr` + `test_p4_input`）。
 - 真实 OCR 质量证据（非单测）：`docs/audits/evidence/2026-12-23-legal-p5-ocr/run_ocr_benchmark.py` + `ocr-metrics.json` + `ocr-raw.md`/`ocr-cleaned.md`；样本 `tests/fixtures/compliance/policies/scan_policy_sample.pdf`（合成 2 页 300dpi，无文本层，含页眉页脚/附表表格/红色公章）；结构 6/6、引文 6/6、干扰 0、中位 11.74s；`ComplianceService` 真实服务上传 parsed/6 条。
 - 回归：P4/P5 合规/OCR/API/CLI 相关测试；无新迁移/设置键/API；详见证据 README。
+## 2026-12-27 归档 PDF 数据模型骨架（feat/archive-pdf-model，schema v101）
 
+- 新增 `tests/unit/archive_pdf/test_archive_pdf_model.py`（空库 v101 五表/列/索引/幂等、lineage locator 非身份、job_key 唯一索引、终态合法/非法组合、attempt/page_result 约束、v101 apply+备份恢复回滚旧表不变）与 `tests/unit/archive_pdf/test_archive_pdf_ids_state.py`（ULID 格式/时间前缀/单调/唯一、job_key 派生、合法组合、job/attempt 迁移白名单）；共 10 passed。
+- 迁移回归：`tests/test_migrations_latest_schema.py`、`test_migrations_blank_db.py`、`test_migrations_full.py`、`tests/unit/compliance/test_p4_migration.py`、`tests/unit/llm/test_llm_migration.py`、`tests/test_archive_pipeline_v2_migration.py` 合计 145 passed（P4 回滚测试改为直接重放 v100 并在新版本链下断言，旧迁移源码未改）。
+- 未验证/不在本批：A/B 处理、OCR、检索接入、真实库/DB 迁移；真实数据未触碰。
