@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-27T14:35:00+08:00",
+  "purpose": "A PoC 的签名/加密拦截 guard 样本；只读检测、绝不修改、绝不进入 A",
+  "source_root": "D:\\标准",
+  "copy_dir": "C:\\Temp\\archive-pdf-poc-20261227\\guard",
+  "samples": [
+    {
+      "id": "GS-01",
+      "kind": "signed",
+      "source_rel_path": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+      "copy_filename": "G_SIGNED_01.pdf",
+      "sha256": "930aafbdd54de8e7efd6b6ac3112e6c649f87999715cd4054f9b1f6d28f93eed",
+      "size_bytes": 2646483,
+      "must_route": "B; A_attempts=0; never modify"
+    },
+    {
+      "id": "GS-02",
+      "kind": "signed",
+      "source_rel_path": "GB 17440-2025 粮食加工、储运系统粉尘防爆安全规范.pdf",
+      "copy_filename": "G_SIGNED_02.pdf",
+      "sha256": "343b02a994546829a2258e5c31fe7640cc8958d6438d76c684cb20fcf1c4483c",
+      "size_bytes": 524564,
+      "must_route": "B; A_attempts=0; never modify"
+    },
+    {
+      "id": "GS-03",
+      "kind": "signed",
+      "source_rel_path": "GB 17681-2024 危险化学品重大危险源安全监控技术规范.pdf",
+      "copy_filename": "G_SIGNED_03.pdf",
+      "sha256": "fdad5dc805e53e04c518939cda27f5ff6710815b73e44ba5aa8d465eb8c9b55e",
+      "size_bytes": 527723,
+      "must_route": "B; A_attempts=0; never modify"
+    },
+    {
+      "id": "GE-01",
+      "kind": "encrypted",
+      "source_rel_path": "ANSI C78.81-2003.pdf",
+      "copy_filename": "G_ENCRYPTED_01.pdf",
+      "sha256": "6e42c6c3d9c075f6cbf7c387384476c4746e64a840f4b1c11ff3652605c44cba",
+      "size_bytes": 621041,
+      "must_route": "B or skip per permission; A_attempts=0; never modify"
+    },
+    {
+      "id": "GE-02",
+      "kind": "encrypted",
+      "source_rel_path": "GB 26131-2010 硝酸工业污染物排放标准.pdf",
+      "copy_filename": "G_ENCRYPTED_02.pdf",
+      "sha256": "9513d3034c17b9dd4e7a9e4221561e3f715319b865725736b678c81e00567fba",
+      "size_bytes": 277774,
+      "must_route": "B or skip per permission; A_attempts=0; never modify"
+    }
+  ]
+}

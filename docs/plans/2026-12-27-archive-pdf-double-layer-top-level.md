@@ -1,6 +1,6 @@
-# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.12）
+# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.13）
 
-- 日期：2026-12-27（Asia/Shanghai；本轮回写 v1.12）
+- 日期：2026-12-27（Asia/Shanghai；本轮回写 v1.13）
 - 状态：**方案讨论中，不是实施阶段**
 - 维护约定：本文是当前唯一方案稿；**每次讨论形成结论后回写本文件**，不把结论留在对话里。
 - **未实施边界**：未改代码、未改 schema、未加依赖、未改配置、未扫描/修改实际标准库、未写 DB/生产；未做 PyMuPDF PoC。唯一读取动作是 2026-12-27 对 `开发机另一候选目录（非当前配置）` 的只读签名/加密结构统计（见 §9），不是实施。
@@ -74,15 +74,25 @@
 
 28. **N 不可配置化（v1.10 评审补充纠偏）**：A 硬门槛里的“前 N 字节”中的 **N 必须等于该文件记录的 `original_size`（原始字节数）**，是每文件的数据，不是实例配置阈值。理由：N < original_size 会漏验原始字节；N > original_size 会把追加内容算入或无法匹配原始 SHA；任何“全局 N”都会破坏硬门槛。原始大小随文件记录在血缘中；校验必须覆盖整个原始文件（`sha256(new[:original_size]) == original_sha256`）并按该大小截断恢复。**可配置项**是验证 DPI、视觉像素差异阈值（如 0.5%）、样本量、文字层阈值/豁免策略等；这些走实例配置且记录版本。不要将 original_size/N 放入阈值配置。
 
-29. **数据模型契约五点已确认并落盘（v1.12）**：稳定血缘键（`original_sha256+original_size`，路径仅 locator）、三维度合法组合表、处理幂等键/批次/attempt、每次处理实际阈值快照、空值/缺省语义；首版契约草案见 `docs/plans/2026-12-27-archive-pdf-data-model-contract-v0.1.md`。契约草案中给出：`PARTIALLY_INDEXED` 新增索引状态（用于部分成功）、`SKIPPED` 规范为 `NA + NOT_NEEDED`、`result_type` 未终态可 NULL/终态用 NA、`job_key` + attempt 幂等、A 替换 CAS/恢复、页级判定表；待确认小项见契约 §5。**契约/迁移尚未实施。**
+29. **数据模型契约五点已确认并落盘（v1.13）**：稳定血缘键（`original_sha256+original_size`，路径仅 locator）、三维度合法组合表、处理幂等键/批次/attempt、每次处理实际阈值快照、空值/缺省语义；首版契约草案见 `docs/plans/2026-12-27-archive-pdf-data-model-contract-v0.1.md`。契约草案中给出：`PARTIALLY_INDEXED` 新增索引状态（用于部分成功）、`SKIPPED` 规范为 `NA + NOT_NEEDED`、`result_type` 未终态可 NULL/终态用 NA、`job_key` + attempt 幂等、A 替换 CAS/恢复、页级判定表；待确认小项见契约 §5。**契约/迁移尚未实施。**
 30. **PyMuPDF 中文文字层验收注意（已补）**：PyMuPDF `insert_text` 不显式指定非保留中文字体时可能静默回落 Base-14 Helvetica，中文变占位符且搜索/复制失效；内置 CJK 字体可搜但不嵌入；嵌入 TTF 体积会增大。PoC 验收必须显式验证“中文复制不乱码、与注入 OCR 一致、选中位置对齐、字体嵌入/显示正确”，不能只以“能搜到”判通过（已属 §0-25 验收项）。
 
-31. **契约两个小项确认（v1.12）**：接受新增 `PARTIALLY_INDEXED`；接受 `SKIPPED` 规范为 `NA + NOT_NEEDED`（`NOT_INDEXED` 表示应建未建，两者不混用；UI 可派生显示未索引）。契约 v0.2 已定。
-32. **三条 schema 建议纳入（v1.12）**：
+31. **契约两个小项确认（v1.13）**：接受新增 `PARTIALLY_INDEXED`；接受 `SKIPPED` 规范为 `NA + NOT_NEEDED`（`NOT_INDEXED` 表示应建未建，两者不混用；UI 可派生显示未索引）。契约 v0.2 已定。
+32. **三条 schema 建议纳入（v1.13）**：
     - `lineage_id`/`job_id`/`attempt_id` 明确用 **ULID**（26 位 Crockford Base32、时间前缀可排序；生成器 `pilotstd/archive_pdf/ids.py`）；
     - `job_key` 在 **DB 层建唯一索引/唯一约束**（最终兜底；应用重复插入捕获后复用已有 job）；
     - 补**状态迁移白名单**（`PENDING→PROCESSING`；`PROCESSING→COMPLETED/PARTIAL/SKIPPED/FAILED`；`FAILED(RETRYABLE)→PROCESSING`、`PARTIAL→PROCESSING` 重试；`COMPLETED/SKIPPED` 不自动重试；attempt 创建 `PROCESSING`→终态，旧 attempt 不复活；非法迁移拒绝 + 告警/审计）。
-33. **旧混合指纹长度纠错（v1.12）**：`hash_file_content()` 输出实际是 **64 位 hex**（代码注释中“128”是错的；已实测 README 哈希长度 64）；契约已改为 64 hex，`original_legacy_file_hash`/`current_legacy_file_hash` 按 64 位校验；仍不是标准 SHA-256（>1MB 采样）。
+33. **旧混合指纹长度纠错（v1.13）**：`hash_file_content()` 输出实际是 **64 位 hex**（代码注释中“128”是错的；已实测 README 哈希长度 64）；契约已改为 64 hex，`original_legacy_file_hash`/`current_legacy_file_hash` 按 64 位校验；仍不是标准 SHA-256（>1MB 采样）。
+
+34. **A PoC + 阈值原型样本集冻结（v1.13）**：
+    - 证据：`docs/audits/evidence/2026-12-27-archive-pdf-poc/`（README、`sample-manifest.json`、`guard-manifest.json`、`samples.sha256`、`guard-samples.sha256`）；`sample-manifest.json` SHA-256 `113e7775bd17fd8cc5e11eab67a2b071dc4d11f9b52197893fa142f37601bbaa`；`guard-manifest.json` SHA-256 `e5cd8e7141deb3d943476a2d3cfd6005e532e9f8b20e1bec38dfaf905a26654f`。
+    - 样本来自**开发机候选库**的只读复制（不代表 Web/目标库）；副本：`C:\Temp\archive-pdf-poc-20261227\samples`（guard 在 `...\guard`）；源归档件未改；副本二进制不提交仓库。
+    - 30 PDF/630 页（唯一 SHA、全部未加密/未签名）；A_POC 12 PDF/89 页（6 纯扫描、4 混合、2 原生文本；53 低文字页）；阈值组覆盖图纸 S13–S15（23/90/61 页）、表格 S16–S18、低文字量课件 S21–S23；252 个低文字页（<50 字符）。
+    - 已冻结，不中途换样；样本不足/失效则停止重冻结；guard 样本只做拦截验收，A 尝试数=0。
+35. **任务包就绪（v1.13）**：
+    - `docs/plans/2026-12-27-archive-pdf-a-poc-task-package.md`：样本/步骤/验收/终止条件（前缀+截断、视觉≤0.5%、中文复制/选中/字体、签名拦截；一次评估，失败 A 空集→B）；
+    - `docs/plans/2026-12-27-archive-pdf-threshold-prototype-task-package.md`：30 PDF/630 页、逐页阈值/覆盖率/豁免统计与校准建议；
+    - **两任务包尚未执行**；PyMuPDF 仅 PoC 临时使用，不进生产依赖。
 
 **仍待确认的开放项见 §11；未确认项不视为冻结。**
 
@@ -273,7 +283,7 @@
 
 **已核查事实**：当前全局聚合搜索（`GET /api/query/aggregate`，见 `docker/api/query_aggregate.py`）是 **24 个外部站点**的检索，不是本地归档 PDF 全文检索；本地归档正文索引目前不存在。
 
-## 11. 仍待确认 / 待裁决（v1.12：不阻塞开工；在对应阶段/任务前定）
+## 11. 仍待确认 / 待裁决（v1.13：不阻塞开工；在对应阶段/任务前定）
 
 已确认并回写：权限默认跳过、状态组合、A 全页成功才替换、阈值思路与配置来源、检索方向、A 写入器/历史范围、数据模型前置、A PoC 签名边界与验收/终止条件（见 §0 及对应章节）。
 
