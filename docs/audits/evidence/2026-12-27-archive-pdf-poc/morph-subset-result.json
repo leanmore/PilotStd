@@ -1,0 +1,210 @@
+{
+  "morph_095_subset": {
+    "strategy": "morph_095_subset",
+    "factor": 0.95,
+    "samples": 8,
+    "fit_fail": 0,
+    "copy": "149/149",
+    "search": "149/149",
+    "avg_iou_mean": 0.897,
+    "avg_iou_median": 0.938,
+    "avg_iou_min": 0.51,
+    "avg_iou_max": 0.992,
+    "all_aligned": false,
+    "visual_bad_pages": 0,
+    "visual_max_diff": 0.0,
+    "visual_tiled_pages": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "output_bytes_total": 20752765,
+    "growth_bytes_total": 2778022,
+    "elapsed_s": 242.2,
+    "results": [
+      {
+        "id": "S01",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 230
+        },
+        "copy": "21/21",
+        "search": "21/21",
+        "avg_iou": 0.942,
+        "min_iou": 0.756,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 2141387,
+        "growth": 375681,
+        "visual": {
+          "max_diff": 0.0,
+          "bad_pages": 0,
+          "tiled_pages": []
+        }
+      },
+      {
+        "id": "S02",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 209
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.943,
+        "min_iou": 0.747,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 2112690,
+        "growth": 338796,
+        "visual": {
+          "max_diff": 0.0,
+          "bad_pages": 0,
+          "tiled_pages": []
+        }
+      },
+      {
+        "id": "S03",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 321
+        },
+        "copy": "27/27",
+        "search": "27/27",
+        "avg_iou": 0.921,
+        "min_iou": 0.754,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 2738545,
+        "growth": 394522,
+        "visual": {
+          "max_diff": 0.0,
+          "bad_pages": 0,
+          "tiled_pages": []
+        }
+      },
+      {
+        "id": "S04",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 362
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.827,
+        "min_iou": 0.625,
+        "all_aligned": false,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 9389929,
+        "growth": 405221,
+        "visual": {
+          "max_diff": 0.0,
+          "bad_pages": 0,
+          "tiled_pages": []
+        }
+      },
+      {
+        "id": "S05",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 356
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.902,
+        "min_iou": 0.73,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 957735,
+        "growth": 432992,
+        "visual": {
+          "max_diff": 0.0,
+          "bad_pages": 0,
+          "tiled_pages": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        }
+      },
+      {
+        "id": "S06",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 1777,
+          "textbox_rotate270": 13
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.835,
+        "min_iou": 0.51,
+        "all_aligned": false,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 2563639,
+        "growth": 568073,
+        "visual": {
+          "max_diff": 0.0,
+          "bad_pages": 0,
+          "tiled_pages": []
+        }
+      },
+      {
+        "id": "S08",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 3
+        },
+        "copy": "3/3",
+        "search": "3/3",
+        "avg_iou": 0.974,
+        "min_iou": 0.949,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 246008,
+        "growth": 131740,
+        "visual": {
+          "max_diff": 0.0,
+          "bad_pages": 0,
+          "tiled_pages": []
+        }
+      },
+      {
+        "id": "S10",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 2
+        },
+        "copy": "2/2",
+        "search": "2/2",
+        "avg_iou": 0.939,
+        "min_iou": 0.904,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 602832,
+        "growth": 130997,
+        "visual": {
+          "max_diff": 0.0,
+          "bad_pages": 0,
+          "tiled_pages": []
+        }
+      }
+    ]
+  }
+}

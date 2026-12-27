@@ -101,3 +101,10 @@
 - 当前路径：B 先落地（任务包 `docs/plans/2026-12-27-archive-pdf-b-channel-task-package.md`，待实现）；A 保持 PoC/条件准入；生产写入器/授权/产品确认并行，不作为上述技术验证前置；未写真实库/DB/配置。
 
 - `morph-probe-result.json` / `morph-visual.json` / `morph-probe-report.md`：路径一 morph 水平缩放（morph_095 中位 IoU 0.938、均值 0.897、fit/copy/search 全过、600 DPI 视觉 0；144/149≥0.7；5 例外=4 竖排+1 大标题；按中位/均值目标达成，未启动路径二）。
+
+## 9. v1.18 决策与组合验证（2026-12-27）
+
+- **morph + subset_fonts 兼容性**：`morph-subset-result.json` / `morph-subset-report.md`（morph_095 + subset；8 转换样本/50 页；IoU 同 morph_095，fit=0、copy/search 149/149、600 DPI 视觉 0、前缀/截断 8/8；总输出 96,759,597→20,752,765 bytes，增长 78,784,854→2,778,022 bytes；单文件增长 +9.75–10.15MB→+0.13–0.57MB）。
+- **字体授权关闭**：项目方决定个人非商用、未来不商用；SimHei 个人非商用无需正式授权，不更换字体、不作为 gate/风险项；`font-subset-report.md`/`morph-probe-report.md` 已加决策注记。
+- **选择框标准（自定）**：中位/均值 IoU≥0.7；逐行例外记录、不要求 100%；morph_095 达标（中位 0.938/均值 0.897；144/149≥0.7；5 例外=4 竖排+1 大标题）；路径一为排版候选，路径二未启动（除非要求逐行全≥0.7或专项）。
+- **路径**：B 先落地（任务包已开，待实现）；A 保持 PoC/条件准入；生产 writer 未定；本轮仅证据/文档/实验，未写生产代码/真实 DB/配置，未 push/合并。
