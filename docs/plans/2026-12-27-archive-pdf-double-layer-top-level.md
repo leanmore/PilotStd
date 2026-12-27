@@ -1,9 +1,9 @@
-# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.20）
+# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.21）
 
-- 日期：2026-12-27（Asia/Shanghai；本轮回写 v1.20）
-- 状态：**B 第一切片 + 本地正文检索入口 + 归档后异步队列第一版已实现（未生产部署）；A 仍为 PoC/条件准入；其余待确认项见 §11**
+- 日期：2026-12-27（Asia/Shanghai；本轮回写 v1.21）
+- 状态：**B 第一切片 + 本地正文检索入口 + 归档后异步队列第一版已实现，完整 archive_standards→入队→worker 端到端验证通过（未生产部署）；A 仍为 PoC/条件准入；其余待确认项见 §11**
 - 维护约定：本文是当前唯一方案稿；**每次讨论形成结论后回写本文件**，不把结论留在对话里。
-- **实施边界（v1.20）**：B 第一切片 + 检索入口 + 归档后异步队列第一版已改代码（`pilotstd/archive_pdf/`、`docker/api/`、归档钩子、Web 聚合页/新组件、worker 启动钩子 + 单测；未新增迁移/依赖/真实配置）；A PoC/阈值 v2/morph/subset 在临时 venv 与证据中完成（PyMuPDF 不进生产）；真实试跑只用冻结副本 + 临时库；未扫描/修改实际标准库、未写真实 DB/生产；§9 的只读统计仍为历史背景。
+- **实施边界（v1.21）**：v1.21 不改生产代码/契约/迁移，只补完整归档链路真实验证证据 + 1 条真实归档→入队→消费回归测试；验证用临时宿主机路径/临时库根/临时库，冻结样本复制后搬移，未扫描/修改实际标准库、未写真实 DB/配置/生产；不 push/合并。A 仍为 PoC/条件准入，§9 的只读统计仍为历史背景。
 - 修订记录：
   - v1.0：最初顶层方案（2026-12-27 上午）。
   - v1.1：并入用户“当前版” + 本轮评审待确认项（2026-12-27 中午）。
@@ -13,6 +13,7 @@
   - v1.5：纠正“实际”用词；新增**环境与路径原则**：开发机 / Web(Docker) / Win 便携版目录与 DB 各不相同，禁止硬编码路径；第 0 步改为按环境确认运行时配置/挂载；本机 1834/307/25 仅为开发机候选目录样例，不代表 Web/生产。
   - v1.19：B 通道第一实现切片落地：配置快照/guard/只读抽取/OCR/文本索引/状态收口；测试 72 passed；冻结 A_POC + guard 真实只读试跑（见 §5.4）；契约 v0.4；A 技术验证（morph+subset 等）保持 v1.18 结论，未改 A 生产状态。
   - v1.20：本地正文检索入口（Web `/aggregate` 独立命中区 + 本地 PDF 打开路由）与归档后异步队列（PENDING 作业 + worker + 归档钩子）第一版落地；契约 v0.5；测试/真实验证见 §5.5。
+  - v1.21：补完整“真实 `archive_standards` 扫描/搬移 → 归档钩子自动入队 → worker 真实 OCR/索引 → 本地检索/聚合接口/本地 PDF 打开”端到端验证；4/4 COMPLETED/B/INDEXED，`file_index` 元数据 join 实测通过；新增 1 条自动化回归测试；无生产代码/契约/迁移变化。
 
 ## 0.0 项目方最新决策（2026-12-27，v1.18；覆盖此前相关风险提示）
 
@@ -21,6 +22,7 @@
 - **morph + subset_fonts 兼容性验证通过**（v1.18）：8 转换样本/50 页，IoU 同 morph_095，fit=0、copy/search 149/149、600 DPI 视觉 0、前缀/截断通过；增长 +9.75–10.15MB → +0.13–0.57MB；见 `morph-subset-report.md`。
 - **B 第一实现切片落地（v1.19）**：`pilotstd/archive_pdf/b_{config,guard,extract,classify,repository,channel}.py`；原文件只读、guard 路由、正文/OCR/空白判定、文本索引与状态收口已实现；`tests/unit/archive_pdf` **72 passed**；冻结 A_POC 12 + guard 5 真实只读试跑见 §5.4；仍不接检索/异步队列/历史回填/生产，不新增迁移。封面 OCR、渲染权限（仅提取禁渲染）与页型豁免边界见 §5.3。
 - **检索入口 + 异步队列第一版（v1.20）**：现有 Web 全局聚合搜索 `/aggregate` 增加 `local_pdf_hits` 与“本地正文命中”区、打开本地 PDF 路由；归档完成后以 PENDING 作业入队，Web/Win 启动后 worker 异步 OCR/索引；详见 §5.5/任务包；未新增迁移/真实库/配置/生产。
+- **完整归档→入队→worker 端到端验证（v1.21）**：真实 `StandardManager.scan_directory` + `archive_standards` 搬移 4 份冻结样本（S01/S08/S12/GS-01）→ 钩子自动入队 4 个 PENDING（attempt=0）→ 真实 worker 72.03s 完成 4/4 COMPLETED/B/INDEXED；本地检索/`/aggregate` 返回带标准号/名称/状态的真实命中，4 个本地 PDF 路由 200/内联/字节一致；详见 §5.6 与 `archive-e2e-*` 证据。无生产代码/契约/迁移变化。
 - **路径**：B 先落地（任务包已开）；A 保持 PoC/条件准入，生产 writer 仍未定；不写真实库/DB/配置。
 - 本节生效后，v1.16/v1.17 中“SimHei 授权仍为硬前提/待确认”等表述由本决策关闭。
 
@@ -264,8 +266,19 @@
 - **配置**：`FACTORY_DEFAULTS` 新增 `archive_pdf.b.*` 14 键 + `archive_pdf.queue.*` 4 键 + `archive_pdf.search.*` 3 键；`b_settings.py` 统一读取/校验/组装，`CONFIG_DEFAULTS` 与 `FACTORY_DEFAULTS` 同键同值；`BChannelConfig` 仍无默认值。默认值：`ocr_dpi=200`、`ocr_max_side=2400`、`ocr_max_pages=200`、`queue.enabled/worker_enabled=true`、`poll=5s`、`batch=10`、`search.enabled=true`、`limit=20`、`snippet=120`。
 - **验证（本地）**：`tests/unit/archive_pdf` **94 passed**（原 10 + 新 84；本轮新增 settings/search/queue 22）；`tests/test_query_aggregate_local.py` **5 passed**；`tests/unit/manager/organize/test_organize_handler.py` 新增归档钩子 1 例；Web 新增 17 例，全量 vitest **1547 passed**、type-check/lint/build 通过；迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**。
 - **真实路径验证**：临时库 + 冻结副本，S01/S08/S12/GS-01 入队 4 个 PENDING，worker 真实 RapidOCR 消费；**4/4 COMPLETED/B/INDEXED**、失败 0、源 SHA 不变；41 页中索引 37、OCR 12、空白豁免 4，耗时 78.5s。查询：`企业安全文化` 5 命中（S01）、`热轧带肋钢筋` 5（GS-01）、`公称直径` 13（S12+GS-01）、不存在词 0；本地 PDF 路由 200、`inline; filename="S01.pdf"`、`no-store`、字节与源一致。证据：`retrieval-queue-result.json`、`retrieval-queue-report.md`、`retrieval-queue-run.log.txt`、`scripts/run_retrieval_queue_validation.py.txt`。
-- **验证边界**：本验证直接调用 `enqueue_archived_paths`，未走完整 `archive_standards` 文件搬移（归档钩子调用由单测覆盖）；临时库未写 `file_index` 元数据（命中标准号/名称/状态为空，元数据 join 由单测覆盖）；未覆盖 Win 聚合入口/FTS/合并排序/队列自动重试/PROCESSING lease。
+- **验证边界**：本验证直接调用 `enqueue_archived_paths`，未走完整 `archive_standards` 文件搬移（归档钩子调用由单测覆盖）；临时库未写 `file_index` 元数据（命中标准号/名称/状态为空，元数据 join 由单测覆盖）；未覆盖 Win 聚合入口/FTS/合并排序/队列自动重试/PROCESSING lease。**v1.21 已补完整 `archive_standards`→入队→worker 端到端验证与 `file_index` 元数据 join 实测，见 §5.6。**
 - **本切片未做**：FTS/中文分词、本地与外部合并排序/高亮、Win 聚合搜索/本地检索框、队列自动重试/管理页面、PROCESSING/lease 接管、历史回填、A 生产写入器、真实库/配置/生产部署；不新增迁移、不写真实 DB，不 push/合并。契约 v0.5 §8、任务包 `2026-12-27-archive-pdf-retrieval-queue-task-package.md`。
+
+### 5.6 完整归档 → 自动入队 → worker 端到端验证（v1.21，2026-12-27）
+
+- **方法**：临时实例（`%TEMP%/archive-pdf-archive-e2e-20261227`）通过 `host_paths.configure_static` 隔离 config/data/logs/library；真实 `StandardManager` 对复制进临时 inbox 的 4 份冻结样本（S01/S08/S12/GS-01）走真实 `scan_directory` → `archive_standards(notify=False, context=系统上下文)`；归档完成后检查 PENDING 入队，再启动真实 `b_worker.start_queue_worker`（默认配置/RapidOCR，poll 0.5s）消费，最后由真实临时库验证本地检索、`/aggregate` 与本地 PDF 路由。未改产品代码、未写真实库/配置/生产。
+- **归档与入队**：扫描识别 4 份；**moved=4 / failed=0**（0.08s）；源文件从 inbox 搬入临时库，`file_index` 实际写入 4 行元数据（`AQ 9004-2025`、`GB 1499.2-2024`、`GB/T 9019-2015`、`HG/T 20646.4-1999`，状态均为“现行”）；钩子自动创建 **4 个 PENDING 作业、0 attempt、0 文本索引行**（入队不 OCR）；4 个 lineage 均为 ACTIVE。
+- **worker 消费**：**4/4 COMPLETED/B/INDEXED**、失败 0、每作业 attempt=1；41 页中索引 37、OCR 12、空白豁免 4、索引字符 24,854；worker 耗时 **72.03s**（端到端 73.89s）；配置快照 `dfeda4fb8c2fe7dc...`；归档目标 SHA 与冻结原件一致，冻结原件 SHA/大小不变。
+- **本地检索（真实 `file_index` join）**：`企业安全文化` 5 命中（AQ 9004-2025）、`热轧带肋钢筋` 5（GB 1499.2-2024）、`公称直径` 13（GB/T 9019-2015 + GB 1499.2-2024）、`管道材料` 5（HG/T 20646.4-1999）、不存在词 0；命中均带标准号/名称/“现行”，片段含查询词，且响应不含路径字段（证据不落正文片段）。
+- **聚合接口与打开路由**：`GET /api/query/aggregate`（外部站点用空替身、不发网络）返回 HTTP 200、`items=[]`、`local_pdf_hits=5`、`stats.local_pdf_hits=5`，首条为 AQ 9004-2025 / 企业安全文化建设指南 / 现行；4 个 lineage 的 `GET /api/query/local-pdf/{id}` 均 200、`application/pdf`、`inline`、`Cache-Control: no-store`，返回字节与归档目标一致（1,765,706 / 2,646,483 / 156,766 / 114,268 bytes）。
+- **自动化回归**：新增 `tests/unit/archive_pdf/test_archive_pdf_archive_e2e.py`：真实 `OrganizerService` 搬移文字层 PDF → 真实 `archive_standards` 钩子入队 PENDING → `drain_pending_jobs` → 本地命中带标准号/名称/状态；1 passed；`tests/unit/archive_pdf` 合计 **95 passed**。所选检索/归档回归 **174 passed**、迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅剩 2 条既有 LANG 警告）。
+- **边界**：仍为临时实例；未覆盖目标部署实例/Win 真实入口/Web 构建产物；`/aggregate` 的外部站点用空替身（验证附加本地命中的契约，不验证外部网络）；本次走 `notify=False` 批量归档路径（与默认路径共用同一钩子调用点，通知发送不在本验证范围）；未覆盖 FTS、合并排序/高亮、队列自动重试、PROCESSING lease。
+- **证据**：`docs/audits/evidence/2026-12-27-archive-pdf-poc/archive-e2e-result.json`、`archive-e2e-report.md`、`archive-e2e-run.log.txt`、`scripts/run_archive_queue_e2e_validation.py.txt`。
 
 ## 6. 三个维度（已闭环）
 
@@ -360,16 +373,16 @@
 
 **已核查事实**：当前全局聚合搜索（`GET /api/query/aggregate`，见 `docker/api/query_aggregate.py`）是 **24 个外部站点**的检索，不是本地归档 PDF 全文检索；本地归档正文索引目前不存在。
 
-## 11. 仍待确认 / 待裁决（v1.19：B 第一切片已落地；A 条件准入与外部 gate 待定）
+## 11. 仍待确认 / 待裁决（v1.21：B 检索/队列端到端已验证；A 条件准入与外部 gate 待定）
 
-已确认并回写：权限默认跳过、状态组合、A 全页成功才替换、阈值思路与配置来源、检索方向、A 写入器/历史范围、数据模型前置、A PoC 签名边界与验收/终止条件（见 §0 及对应章节）；v1.19 新增关闭：B 部分完成=`PARTIAL/B/PARTIALLY_INDEXED`、仅提取禁渲染的处理（只索引已有文字层；全被拒跳过/部分成功部分完成）、B 首切片 guard/页面/索引入口（见 §5.3/契约 v0.4 §7）；v1.20 新增落地：第一版检索入口（Web `/aggregate`）、本地正文命中区/本地 PDF 打开、归档后 PENDING 异步队列+worker（见 §5.5/契约 v0.5 §8）。
+已确认并回写：权限默认跳过、状态组合、A 全页成功才替换、阈值思路与配置来源、检索方向、A 写入器/历史范围、数据模型前置、A PoC 签名边界与验收/终止条件（见 §0 及对应章节）；v1.19 新增关闭：B 部分完成=`PARTIAL/B/PARTIALLY_INDEXED`、仅提取禁渲染的处理（只索引已有文字层；全被拒跳过/部分成功部分完成）、B 首切片 guard/页面/索引入口（见 §5.3/契约 v0.4 §7）；v1.20 新增落地：第一版检索入口（Web `/aggregate`）、本地正文命中区/本地 PDF 打开、归档后 PENDING 异步队列+worker（见 §5.5/契约 v0.5 §8）；v1.21 新增验证：真实 `archive_standards` 搬移→自动入队→worker→本地检索/聚合/打开全链路（临时实例，见 §5.6）。
 
 剩余开放项：
 
 1. **[阈值/页型评审] 生产阈值与页型豁免的最终校准值**：≥50 有效字符 / ≥1% 覆盖率仍是配置初值；阈值 v2 仅候选口径（OTHER 26 低文字页仍 HAS_TEXT）；B 首切片不做 DRAWING/TABLE/FORM/OTHER 豁免，低文字页会 OCR，需结合 B 试跑/后续样本决定是否恢复部分豁免或另设 B 词表；配置缺省/无效必须显式报错（已定）。
-2. **[B 后续实现] 检索/队列第二版**：FTS/中文分词与大库性能、本地命中与外部合并排序/高亮、Win 聚合搜索/本地归档检索框入口；队列自动重试 FAILED(RETRYABLE)/PARTIAL、管理页面/观测；Web 入口第一版已落地（§5.5），不重复选型。
+2. **[B 后续实现] 检索/队列第二版**：FTS/中文分词与大库性能、本地命中与外部合并排序/高亮、Win 聚合搜索/本地归档检索框入口；队列自动重试 FAILED(RETRYABLE)/PARTIAL、管理页面/观测；Web 入口第一版已落地（§5.5），完整归档入队链已在临时实例验证（§5.6），不重复选型。
 3. **[B 后续实现] 进行中 lease 过期接管/崩溃恢复**：当前崩溃遗留 `PROCESSING` 不自动重跑（收口异常有可重试回退）；队列 PENDING 可被 worker 恢复，但 PROCESSING 仍需 lease/人工；guard 标记（签名/加密/渲染许可）是否落 DB 列与 `BLANK` 页型一起在下次迁移评审。
-4. **[开发机验证阶段] 实例盘点/P0 数据确认**：先明确验证哪个部署实例；按该实例运行时配置/挂载只读确认库根/DB；备份/回滚/dry-run/授权窗口；未识别 PDF 处置；历史只元数据登记、不入队 A/B。不是编码前置。
+4. **[开发机验证阶段] 实例盘点/P0 数据确认**：临时实例的完整归档入队链已验证（§5.6）；仍需明确目标部署实例；按该实例运行时配置/挂载只读确认库根/DB；备份/回滚/dry-run/授权窗口；未识别 PDF 处置；历史只元数据登记、不入队 A/B。不是编码前置。
 5. **[A 条件准入] 生产写入器与全量样本**：A 技术验证（morph/subset/空页/阈值 v2）已完成并获认可；生产写入器许可/选型仍未定；全量 30 样本验证按合适时机扩展；竖排/大标题 5 例外先记录、按需专项；路径二（insert_htmlbox）未启动。生产写入器/替换后 DB 失败恢复/部分完成重试仍需在 A 实现前定。
 6. **[A 实现阶段] A 部分完成后的重试语义**：失败页重试是否从原文件重新 OCR、尝试次数/锁/幂等、成功页缓存如何保存。
 7. **[另立项] 历史全文检索回填**：第一版不批量回填已确认；以后如需历史库全文搜索另案批准只读文本索引回填（不改 PDF）；当前 UI 提示历史未索引。
@@ -381,13 +394,13 @@
 
 1. **[编码先做] 数据模型/身份/状态/血缘契约与骨架**：按 `docs/plans/2026-12-27-archive-pdf-data-model-contract-v0.1.md` 冻结接口/字段/状态映射/血缘键/幂等键/配置快照/空值语义；含原始/当前身份、双身份去重/对账/扫描；确认后再落迁移与回滚设计。
 2. **[并行] A PoC + 文字层阈值原型**：A PoC 仅未加密/未签名样本，按 §0-25/27 验收；阈值原型按 §0-20/26/27 用样本校准；结果按骨架契约落实验记录；不行则 A 空集→B。
-3. **[进行中] B 通道 + 文本索引 + 检索接入**：B 第一实现切片（只读抽取/OCR/文本索引/状态收口）已完成，见 §5.3；检索接入/异步队列/lease 恢复待做；检索入口第一版只选一个，接入前定；片段/定位。
+3. **[进行中] B 通道 + 文本索引 + 检索接入**：B 第一实现切片（只读抽取/OCR/文本索引/状态收口）已完成，见 §5.3；检索接入第一版（Web `/aggregate`）与异步队列已落地并完成临时实例端到端验证，见 §5.5/§5.6；lease 恢复及第二版能力待做。
 4. **[编码/PoC 后] A 生产化**：生产写入器许可/选型单独 gate；写入器、临时副本、校验、原子替换、恢复状态、依赖打包、性能/限资源。
 5. **[开发机验证阶段] 实例只读盘点/P0 数据前提**：明确实例；按该实例运行时配置/挂载确认库根/DB；备份、dry-run、回滚演练、元数据扫描登记；历史不入队；输出以该实例实际为准，不硬编码路径/数量。
 6. **[验证与上线] 样本验证、失败重试、回滚演练、门禁/文档/发布**；入主线后 Web/Win 分别验证；历史全文检索另立项。
 7. **[编码启动时] 任务清单具体卡片**：每条写清输入/输出、依赖、验收方式、失败回滚、数据面；本清单是分层，不代表已排期/已执行。
 
-## 13. 下一步与阶段安排（v1.20 更新）
+## 13. 下一步与阶段安排（v1.21 更新）
 
 - **方向：可以进入编码，但先立公共底座，再并行验证。** 不在全部小项纸面收口后才写，也不无边界地边写边定；按以下顺序：
   1. **先出数据模型/身份/状态/血缘契约与骨架**（接口、字段、状态映射、血缘键；不做完整实现）；
@@ -396,8 +409,8 @@
 - **A PoC 前置闸门**：先冻结合同/样本集/验收标准；不通过即 A 空集→全量 B；不反复调参重试；不把签名样本拿去改写（签名一律 B）。
 - **开发机验证阶段（代码完成后）**：按目标实例自身的运行时配置/挂载只读确认库根/DB、做样本验证/回滚演练；实例盘点不是编码前置；不硬编码路径/数量。
 - **入主线后**：Web/Win 分别按各自环境验证；历史回填另立项；历史未索引提示保留。
-- **v1.20 实际进度**：schema v101 骨架、阈值 v2/A PoC、morph/subset、B 第一实现切片、本地正文检索入口（Web `/aggregate`）与归档后异步队列第一版均已完成；B 为默认落地路径，A 保持 PoC/条件准入。检索/队列真实路径验证见 §5.5。
-- **下一步建议顺序（B 主线）**：① 在真实实例配置下验证检索入口/队列（含完整 `archive_standards` 搬移→自动入队、Win 入口、Web 构建产物）；② FTS/中文分词与大库性能、本地/外部合并排序/高亮；③ 队列自动重试/管理页、PROCESSING lease 接管与 guard 标记/BLANK 页型下一次迁移；④ 结合 B 全量 30 样本决定 DRAWING/TABLE/FORM/OTHER 是否豁免；历史回填另立项。
+- **v1.21 实际进度**：schema v101 骨架、阈值 v2/A PoC、morph/subset、B 第一实现切片、本地正文检索入口（Web `/aggregate`）与归档后异步队列第一版均已完成；**临时实例上真实 `archive_standards`→自动入队→worker→检索/聚合/本地 PDF 打开全链路已通过**（§5.6）；B 为默认落地路径，A 保持 PoC/条件准入。
+- **下一步建议顺序（B 主线）**：① 在目标部署实例配置下验证检索入口/队列（临时实例已通过；剩余 Win 真实入口、Web 构建产物与真实实例挂载）；② FTS/中文分词与大库性能、本地/外部合并排序/高亮；③ 队列自动重试/管理页、PROCESSING lease 接管与 guard 标记/BLANK 页型下一次迁移；④ 结合 B 全量 30 样本决定 DRAWING/TABLE/FORM/OTHER 是否豁免；历史回填另立项。
 - **A 并行**：生产写入器许可/选型仍是 A 进入生产的 gate；全量样本按合适时机扩展；竖排/大标题例外先记录；路径二未启动。字体授权已关闭、选择框标准已自定（v1.18）。
 - 当前工作树 `D:\PilotStd-wt\archive-pdf-model`（分支 `feat/archive-pdf-model`）；不改真实配置/库/DB；不 push/合并。
 

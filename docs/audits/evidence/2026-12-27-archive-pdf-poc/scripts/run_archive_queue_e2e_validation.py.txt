@@ -1,0 +1,584 @@
+"""真实 archive_standards → 自动入队 → worker → 本地检索/打开 的端到端验证。
+
+只在 %TEMP% 临时实例运行：临时宿主机路径、临时库根、临时库；冻结样本复制后搬移。
+不写真实库/DB/配置/生产，不 push/合并，不改冻结样本原件。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import sys
+import time
+import traceback
+from pathlib import Path
+from types import SimpleNamespace
+
+WT = Path(r"D:\PilotStd-wt\archive-pdf-model")
+FROZEN = Path(r"C:\Temp\archive-pdf-poc-20261227")
+OUT = Path(r"C:\Temp\archive-pdf-archive-e2e-20261227")
+assert OUT.parent == Path(r"C:\Temp") and OUT.name == "archive-pdf-archive-e2e-20261227"
+
+if OUT.exists():
+    shutil.rmtree(OUT)
+DIRS = {
+    "config": OUT / "config",
+    "data": OUT / "data",
+    "logs": OUT / "logs",
+    "backups": OUT / "backups",
+    "models": OUT / "models",
+    "library": OUT / "library",
+    "inbox": OUT / "inbox",
+}
+for d in DIRS.values():
+    d.mkdir(parents=True, exist_ok=True)
+
+os.environ["STANDARD_ROOT"] = str(DIRS["library"])
+sys.path.insert(0, str(WT))
+
+from pilotstd.core.config import host_paths  # noqa: E402
+
+host_paths.configure_static(
+    host_paths.PathSet(
+        config_dir=str(DIRS["config"]),
+        data_dir=str(DIRS["data"]),
+        log_dir=str(DIRS["logs"]),
+        backup_dir=str(DIRS["backups"]),
+        model_dir=str(DIRS["models"]),
+        source="temp",
+    )
+)
+
+from fastapi import FastAPI  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from docker.api import archive_pdf, query_aggregate  # noqa: E402
+from pilotstd.archive_pdf.b_search import search_local_pdf_text  # noqa: E402
+from pilotstd.archive_pdf.b_worker import (  # noqa: E402
+    queue_worker_running,
+    start_queue_worker,
+    stop_queue_worker,
+)
+from pilotstd.archive_pdf.b_settings import config_from_settings  # noqa: E402
+from pilotstd.core.config.manager import ConfigManager  # noqa: E402
+from pilotstd.core.notification.context import NotificationContext  # noqa: E402
+from pilotstd.manager.facade import StandardManager  # noqa: E402
+from pilotstd.query.models import QueryResult  # noqa: E402
+
+
+# 冻结样本 → 源文件名（取自 sample-manifest / guard-manifest 的 source_rel_path）
+SAMPLES = [
+    ("S01", "AQ 9004-2025 企业安全文化建设指南.pdf", FROZEN / "samples" / "S01.pdf"),
+    (
+        "S08",
+        "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        FROZEN / "samples" / "S08.pdf",
+    ),
+    ("S12", "GBT 9019-2015 压力容器公称直径.pdf", FROZEN / "samples" / "S12.pdf"),
+    (
+        "GS-01",
+        "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+        FROZEN / "guard" / "G_SIGNED_01.pdf",
+    ),
+]
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def table_counts(db) -> dict[str, dict[str, int]]:
+    def counts(table: str) -> dict[str, int]:
+        rows = db.fetchall(f"SELECT status, COUNT(*) AS n FROM {table} GROUP BY status")
+        return {str(r["status"]): int(r["n"]) for r in rows}
+
+    return {
+        "job": counts("archive_pdf_job"),
+        "attempt": counts("archive_pdf_attempt"),
+    }
+
+
+def _public_hit(hit: dict, query: str) -> dict:
+    """证据里不落正文片段：只保留命中元数据与片段长度/含词布尔。"""
+    return {
+        "lineage_id": hit["lineage_id"],
+        "standard_number": hit["standard_number"],
+        "standard_name": hit["standard_name"],
+        "status": hit["status"],
+        "page_no": hit["page_no"],
+        "file_name": hit["file_name"],
+        "snippet_chars": len(str(hit.get("snippet") or "")),
+        "snippet_contains_query": query in str(hit.get("snippet") or ""),
+    }
+
+
+class _Adapter:
+    """假外部站点：只验证本地命中附加，不发网络请求。"""
+
+    site_name = "fake_site"
+
+    def _search_candidates(self, term: str) -> list[QueryResult]:
+        return []
+
+
+class _Engine:
+    def get_all_sites(self) -> list[str]:
+        return ["fake_site"]
+
+    def get_adapter(self, site: str):
+        return _Adapter() if site == "fake_site" else None
+
+
+def main() -> None:
+    started = time.time()
+    frozen_before = {str(p): sha256_file(p) for _id, _name, p in SAMPLES}
+    frozen_original_len = {str(p): p.stat().st_size for _id, _name, p in SAMPLES}
+
+    # 源文件使用原始文件名复制进临时 inbox；随后由真实 scan/parse/archive 处理。
+    source_records = []
+    for sid, filename, frozen_path in SAMPLES:
+        inbox_path = DIRS["inbox"] / filename
+        shutil.copy2(frozen_path, inbox_path)
+        source_records.append(
+            {
+                "id": sid,
+                "filename": filename,
+                "inbox_path": str(inbox_path),
+                "frozen_path": str(frozen_path),
+                "frozen_sha256": frozen_before[str(frozen_path)],
+                "inbox_sha256": sha256_file(inbox_path),
+                "size": inbox_path.stat().st_size,
+            }
+        )
+
+    cfg = ConfigManager()
+    cfg.set("storage.root_dir", str(DIRS["library"]))
+    cfg.set("notification.enabled", False)
+    cfg.save()
+    mgr = StandardManager(config=cfg)
+    db = mgr.db
+    running = False
+    result: dict[str, object] = {
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "environment": {
+            "worktree": str(WT),
+            "temp_out": str(OUT),
+            "library_root": str(DIRS["library"]),
+            "db_path": str(Path(db._db_path)),
+            "config_path": str(Path(cfg._filepath)),
+            "host_paths": host_paths.as_dict(),
+            "standard_root_env": os.environ["STANDARD_ROOT"],
+        },
+        "samples": source_records,
+    }
+
+    try:
+        # 1) 真实入口：扫描临时 inbox（与用户扫描同口径）。
+        scan_started = time.time()
+        parsed = mgr.scan_directory(str(DIRS["inbox"]))
+        result["scan"] = {
+            "parsed_count": len(parsed),
+            "elapsed_s": round(time.time() - scan_started, 2),
+            "items": [
+                {
+                    "filename": p.raw_filename,
+                    "logical_code": p.logical_code,
+                    "number": p.number,
+                    "year": p.year,
+                    "part": p.part,
+                    "std_name": p.std_name,
+                    "source_path": p.source_path,
+                }
+                for p in parsed
+            ],
+        }
+        print(f"SCAN parsed={len(parsed)}", flush=True)
+        if len(parsed) != 4:
+            raise AssertionError(f"扫描应识别 4 份样本，实际 {len(parsed)}")
+
+        before_archive = {
+            "jobs": table_counts(db),
+            "lineage_count": int(db.fetchone("SELECT COUNT(*) AS n FROM archive_pdf_lineage")["n"]),
+            "file_index_count": int(db.fetchone("SELECT COUNT(*) AS n FROM file_index")["n"]),
+            "pending_jobs": int(
+                db.fetchone(
+                    "SELECT COUNT(*) AS n FROM archive_pdf_job WHERE status='PENDING'"
+                )["n"]
+            ),
+        }
+        result["before_archive"] = before_archive
+
+        # 2) 真实归档入口：文件实际移动 → register_moved_standards → B 入队钩子。
+        archive_started = time.time()
+        archive_result = mgr.archive_standards(
+            parsed,
+            notify=False,
+            context=NotificationContext(scope="system"),
+        )
+        archive_elapsed = round(time.time() - archive_started, 2)
+        jobs_after_archive = db.fetchall(
+            "SELECT j.job_id, j.status, j.result_type, j.index_state, j.attempt_count, "
+            "j.skip_reason, j.failure_code, j.failure_kind, j.config_snapshot_hash, "
+            "l.lineage_id, l.current_path, l.current_sha256, l.file_status "
+            "FROM archive_pdf_job j JOIN archive_pdf_lineage l ON l.lineage_id=j.lineage_id "
+            "ORDER BY j.created_at, j.job_id"
+        )
+        after_archive = {
+            "moved": int(archive_result.get("moved", 0)),
+            "failed": int(archive_result.get("failed", 0)),
+            "skipped_exists": int(archive_result.get("skipped_exists", 0)),
+            "items": archive_result.get("items", []),
+            "elapsed_s": archive_elapsed,
+            "jobs": [dict(r) for r in jobs_after_archive],
+            "attempt_count": int(db.fetchone("SELECT COUNT(*) AS n FROM archive_pdf_attempt")["n"]),
+            "pending_jobs": int(
+                db.fetchone(
+                    "SELECT COUNT(*) AS n FROM archive_pdf_job WHERE status='PENDING'"
+                )["n"]
+            ),
+            "lineage_count": int(db.fetchone("SELECT COUNT(*) AS n FROM archive_pdf_lineage")["n"]),
+            "inbox_remaining": sorted(p.name for p in DIRS["inbox"].iterdir()),
+            "table_counts": table_counts(db),
+        }
+        result["after_archive"] = after_archive
+        print(
+            "ARCHIVE moved=%d failed=%d jobs=%d pending=%d attempts=%d elapsed=%.1fs"
+            % (
+                after_archive["moved"],
+                after_archive["failed"],
+                len(after_archive["jobs"]),
+                after_archive["pending_jobs"],
+                after_archive["attempt_count"],
+                archive_elapsed,
+            ),
+            flush=True,
+        )
+        if after_archive["moved"] != 4 or after_archive["failed"] != 0:
+            raise AssertionError("归档应 4 移动 / 0 失败")
+        if len(after_archive["jobs"]) != 4 or after_archive["pending_jobs"] != 4:
+            raise AssertionError("归档钩子应为 4 份 PDF 各入队 1 个 PENDING 作业")
+        if after_archive["attempt_count"] != 0:
+            raise AssertionError("入队阶段不得创建 attempt / 不得 OCR")
+
+        # 记录归档后元数据（file_index 由真实 organizer 写入；随后被检索 LEFT JOIN）。
+        file_index_rows = db.fetchall(
+            "SELECT file_path, logical_code, number, year, part, std_name, status "
+            "FROM file_index ORDER BY file_path"
+        )
+        after_archive["file_index"] = [dict(r) for r in file_index_rows]
+        result["after_archive"] = after_archive
+        if len(file_index_rows) != 4:
+            raise AssertionError("真实归档应为 4 个目标写入 file_index 元数据")
+
+        target_by_lineage = {
+            str(r["lineage_id"]): Path(str(r["current_path"])) for r in jobs_after_archive
+        }
+
+        # 3) 启动真实 worker（进程内单例守护线程），消费入队的 PENDING 作业。
+        worker_started_at = time.time()
+        running = start_queue_worker(db, cfg, poll_interval=0.5, batch_size=10)
+        result["worker_started"] = running
+        print(f"WORKER started={running} pid={os.getpid()}", flush=True)
+        if not running:
+            raise AssertionError("worker 未启动（队列/worker 配置应默认开启）")
+
+        deadline = time.time() + 480
+        timeline: list[dict[str, object]] = []
+        last_state = None
+        while time.time() < deadline:
+            counts = table_counts(db)["job"]
+            state = tuple(sorted(counts.items()))
+            if state != last_state:
+                timeline.append(
+                    {
+                        "at_s": round(time.time() - worker_started_at, 2),
+                        "job": counts,
+                    }
+                )
+                print(f"WAIT t={time.time()-worker_started_at:.1f}s job={counts}", flush=True)
+                last_state = state
+            if counts.get("PENDING", 0) == 0 and counts.get("PROCESSING", 0) == 0:
+                break
+            time.sleep(2)
+        else:
+            raise AssertionError(f"worker 在 480s 内未完成：{table_counts(db)}")
+        worker_elapsed = round(time.time() - worker_started_at, 2)
+        result["timeline"] = timeline
+        result["worker_elapsed_s"] = worker_elapsed
+
+        # 等线程退出（drain 已收口全部作业，此处只做幂等收尾）。
+        stop_queue_worker(timeout=10)
+        running = False
+        result["worker_running_after_stop"] = queue_worker_running()
+        print(f"WORKER done elapsed={worker_elapsed}s", flush=True)
+
+        # 4) 作业/页面/索引结果汇总。
+        job_rows = db.fetchall(
+            "SELECT j.job_id, j.status, j.result_type, j.index_state, j.attempt_count, "
+            "j.skip_reason, j.failure_code, j.failure_kind, j.config_snapshot_hash, "
+            "l.lineage_id, l.current_path, l.current_sha256, l.current_size, l.file_status, "
+            "l.original_sha256, l.original_size "
+            "FROM archive_pdf_job j JOIN archive_pdf_lineage l ON l.lineage_id=j.lineage_id "
+            "ORDER BY l.current_path"
+        )
+        frozen_by_sha = {rec["frozen_sha256"]: rec for rec in source_records}
+        jobs_summary = []
+        for row in job_rows:
+            attempt_rows = db.fetchall(
+                "SELECT attempt_id, attempt_no, status, result_type, index_state, failure_code, "
+                "failure_kind, error_detail FROM archive_pdf_attempt WHERE job_id=? ORDER BY attempt_no",
+                (str(row["job_id"]),),
+            )
+            pg = db.fetchone(
+                "SELECT COUNT(*) AS pages, "
+                "COALESCE(SUM(CASE WHEN pr.decision='HAS_TEXT' THEN 1 ELSE 0 END),0) AS has_text, "
+                "COALESCE(SUM(CASE WHEN pr.decision='OCR_REQUIRED' THEN 1 ELSE 0 END),0) AS ocr_required, "
+                "COALESCE(SUM(CASE WHEN pr.decision='EXEMPT' THEN 1 ELSE 0 END),0) AS exempt, "
+                "COALESCE(SUM(pr.ocr_attempted),0) AS ocr_attempted, "
+                "COALESCE(SUM(pr.indexed),0) AS indexed, "
+                "COALESCE(SUM(CASE WHEN pr.error_code IS NOT NULL AND pr.error_code<>'' THEN 1 ELSE 0 END),0) AS page_errors "
+                "FROM archive_pdf_page_result pr JOIN archive_pdf_attempt a ON a.attempt_id=pr.attempt_id "
+                "WHERE a.job_id=?",
+                (str(row["job_id"]),),
+            )
+            ti = db.fetchone(
+                "SELECT COUNT(*) AS index_rows, COALESCE(SUM(length(text)),0) AS index_chars "
+                "FROM archive_pdf_text_index WHERE lineage_id=? AND current_sha256=?",
+                (str(row["lineage_id"]), str(row["current_sha256"])),
+            )
+            target = Path(str(row["current_path"]))
+            sha = sha256_file(target) if target.is_file() else ""
+            frozen = frozen_by_sha.get(str(row["original_sha256"])) or frozen_by_sha.get(sha)
+            jobs_summary.append(
+                {
+                    "job_id": str(row["job_id"]),
+                    "lineage_id": str(row["lineage_id"]),
+                    "status": str(row["status"]),
+                    "result_type": row["result_type"],
+                    "index_state": str(row["index_state"]),
+                    "attempt_count": int(row["attempt_count"]),
+                    "attempt_statuses": [str(a["status"]) for a in attempt_rows],
+                    "skip_reason": row["skip_reason"],
+                    "failure_code": row["failure_code"],
+                    "failure_kind": row["failure_kind"],
+                    "config_snapshot_hash": str(row["config_snapshot_hash"]),
+                    "current_path": str(row["current_path"]),
+                    "file_status": str(row["file_status"]),
+                    "source_id": frozen["id"] if frozen else None,
+                    "source_sha256": frozen["frozen_sha256"] if frozen else None,
+                    "target_sha256": sha,
+                    "target_size": target.stat().st_size if target.is_file() else 0,
+                    "sha_matches_frozen": bool(frozen and sha == frozen["frozen_sha256"]),
+                    "pages": int(pg["pages"]),
+                    "has_text": int(pg["has_text"]),
+                    "ocr_required": int(pg["ocr_required"]),
+                    "ocr_attempted": int(pg["ocr_attempted"]),
+                    "exempt": int(pg["exempt"]),
+                    "indexed": int(pg["indexed"]),
+                    "page_errors": int(pg["page_errors"]),
+                    "index_rows": int(ti["index_rows"]),
+                    "index_chars": int(ti["index_chars"]),
+                }
+            )
+        result["jobs"] = jobs_summary
+        result["config_snapshot_hash"] = (
+            jobs_summary[0]["config_snapshot_hash"] if jobs_summary else ""
+        )
+
+        failed_jobs = [j for j in jobs_summary if j["status"] != "COMPLETED"]
+        bad_sha = [j["source_id"] for j in jobs_summary if not j["sha_matches_frozen"]]
+        print(
+            "JOBS "
+            + " | ".join(
+                f"{j['source_id']}:{j['status']}/{j['result_type']}/{j['index_state']} "
+                f"pages={j['pages']} idx={j['indexed']} ocr={j['ocr_attempted']} ex={j['exempt']}"
+                for j in jobs_summary
+            ),
+            flush=True,
+        )
+        if failed_jobs or len(jobs_summary) != 4:
+            raise AssertionError(f"作业未全部完成：{failed_jobs}")
+        if bad_sha:
+            raise AssertionError(f"目标 PDF SHA 与冻结原件不一致：{bad_sha}")
+        if any(j["attempt_count"] != 1 for j in jobs_summary):
+            raise AssertionError("每个作业应恰有 1 次 attempt")
+
+        # 5) 本地正文检索（真实归档后的 file_index 元数据参与 JOIN）。
+        queries = [
+            ("企业安全文化", "AQ 9004-2025"),
+            ("热轧带肋钢筋", "GB 1499.2-2024"),
+            ("公称直径", "GB/T 9019-2015"),
+            ("管道材料", "HG/T 20646.4-1999"),
+            ("不存在的检索词", None),
+        ]
+        search_results = []
+        for query, expected_std in queries:
+            hits = search_local_pdf_text(db, query, limit=20, snippet_chars=120)
+            payload = [h.to_dict() for h in hits]
+            record = {
+                "query": query,
+                "count": len(payload),
+                "hits": [_public_hit(h, query) for h in payload],
+                "expected_standard_number": expected_std,
+                "standards": sorted({h.standard_number for h in hits}),
+                "files": sorted({h.file_name for h in hits}),
+                "has_path_field": any("current_path" in h or "path" in h for h in payload),
+            }
+            search_results.append(record)
+            print(
+                f"SEARCH {query} count={len(payload)} std={record['standards']} files={record['files']}",
+                flush=True,
+            )
+            if expected_std is None:
+                if payload:
+                    raise AssertionError("不存在词不应命中")
+            else:
+                if not payload:
+                    raise AssertionError(f"真实归档后 {query} 应命中")
+                if not any(h.standard_number == expected_std for h in hits):
+                    raise AssertionError(
+                        f"{query} 应命中元数据标准号 {expected_std}，实际 {record['standards']}"
+                    )
+                if not all(h.standard_name and h.status for h in hits):
+                    raise AssertionError(f"{query} 命中缺少 file_index 元数据")
+                if not any(query in h.snippet for h in hits):
+                    raise AssertionError(f"{query} 片段未包含查询词")
+        result["searches"] = search_results
+
+        # 6) HTTP 聚合入口：真实 db/cfg，外部站点用空替身（不发网络），验证本地命中与元数据。
+        app = FastAPI()
+        app.include_router(query_aggregate.router)
+        app.include_router(archive_pdf.router)
+        route_mgr = SimpleNamespace(cfg=cfg, db=db, query_engine=_Engine())
+        app.dependency_overrides[query_aggregate.get_manager_dep] = lambda: route_mgr
+        app.dependency_overrides[archive_pdf.get_manager_dep] = lambda: route_mgr
+        client = TestClient(app)
+
+        aggregate = client.get("/api/query/aggregate", params={"query": "企业安全文化", "max_sites": 2})
+        result["aggregate"] = {
+            "status_code": aggregate.status_code,
+            "enable_status": "ok" if aggregate.status_code == 200 else aggregate.text[:200],
+        }
+        if aggregate.status_code != 200:
+            raise AssertionError(f"聚合入口返回 {aggregate.status_code}: {aggregate.text[:200]}")
+        agg_payload = aggregate.json()
+        local_hits = agg_payload.get("local_pdf_hits") or []
+        result["aggregate"].update(
+            {
+                "items": agg_payload.get("items"),
+                "local_pdf_hits": local_hits,
+                "stats_local_pdf_hits": (agg_payload.get("stats") or {}).get("local_pdf_hits"),
+            }
+        )
+        if not local_hits:
+            raise AssertionError("聚合入口应返回真实归档文件的本地命中")
+        first_hit = local_hits[0]
+        if first_hit.get("standard_number") != "AQ 9004-2025" or first_hit.get("standard_name") != "企业安全文化建设指南":
+            raise AssertionError(f"聚合入口本地命中元数据不符：{first_hit}")
+        if any("current_path" in h for h in local_hits):
+            raise AssertionError("聚合响应的本地命中不应包含路径")
+        if "企业安全文化" not in str(first_hit.get("snippet") or ""):
+            raise AssertionError("聚合入口命中片段未包含查询词")
+        result["aggregate"]["local_pdf_hits"] = [
+            _public_hit(h, "企业安全文化") for h in local_hits
+        ]
+        print(
+            f"AGGREGATE local_hits={len(local_hits)} first={first_hit['standard_number']} / {first_hit['standard_name']}",
+            flush=True,
+        )
+
+        # 7) 本地 PDF 打开路由：逐个验证 4 个归档目标内联返回且字节一致。
+        route_checks = []
+        for job in jobs_summary:
+            target = Path(job["current_path"])
+            resp = client.get(f"/api/query/local-pdf/{job['lineage_id']}")
+            check = {
+                "lineage_id": job["lineage_id"],
+                "source_id": job["source_id"],
+                "filename": target.name,
+                "status_code": resp.status_code,
+                "content_type": resp.headers.get("content-type", ""),
+                "content_disposition": resp.headers.get("content-disposition", ""),
+                "cache_control": resp.headers.get("cache-control", ""),
+                "bytes_equal": resp.content == target.read_bytes(),
+                "bytes_len": len(resp.content),
+            }
+            route_checks.append(check)
+            print(
+                f"ROUTE {job['source_id']} status={check['status_code']} inline={'inline' in check['content_disposition']} bytes_equal={check['bytes_equal']} len={check['bytes_len']}",
+                flush=True,
+            )
+            if (
+                resp.status_code != 200
+                or "application/pdf" not in check["content_type"]
+                or "inline" not in check["content_disposition"]
+                or check["cache_control"] != "no-store"
+                or not check["bytes_equal"]
+            ):
+                raise AssertionError(f"本地 PDF 路由校验失败：{check}")
+        result["local_pdf_routes"] = route_checks
+
+        # 8) 冻结原件与源 SHA 复核。
+        frozen_after = {str(p): sha256_file(p) for _id, _name, p in SAMPLES}
+        result["frozen_originals_unchanged"] = frozen_after == frozen_before
+        result["frozen_originals_len_unchanged"] = {
+            str(p): p.stat().st_size for _id, _name, p in SAMPLES
+        } == frozen_original_len
+        result["source_inbox_hashes_equal"] = all(
+            rec["frozen_sha256"] == rec["inbox_sha256"] for rec in source_records
+        )
+        if not result["frozen_originals_unchanged"]:
+            raise AssertionError("冻结原件 SHA 发生变化")
+        if not result["source_inbox_hashes_equal"]:
+            raise AssertionError("复制的 inbox 源文件 SHA 与冻结原件不一致")
+
+        # 9) 汇总。
+        result["totals"] = {
+            "pages": sum(j["pages"] for j in jobs_summary),
+            "indexed": sum(j["indexed"] for j in jobs_summary),
+            "ocr_attempted": sum(j["ocr_attempted"] for j in jobs_summary),
+            "exempt": sum(j["exempt"] for j in jobs_summary),
+            "index_chars": sum(j["index_chars"] for j in jobs_summary),
+            "failed_jobs": len(failed_jobs),
+        }
+        result["elapsed_s"] = round(time.time() - started, 2)
+        result["ok"] = True
+        print(
+            "DONE ok=True elapsed=%.1fs pages=%d indexed=%d ocr=%d exempt=%d"
+            % (
+                result["elapsed_s"],
+                result["totals"]["pages"],
+                result["totals"]["indexed"],
+                result["totals"]["ocr_attempted"],
+                result["totals"]["exempt"],
+            ),
+            flush=True,
+        )
+    except Exception as exc:  # noqa: BLE001 — 验证脚本要把失败写进结果再抛出
+        result["ok"] = False
+        result["error"] = f"{type(exc).__name__}: {exc}"
+        result["traceback"] = traceback.format_exc()
+        print("FAILED " + result["error"], flush=True)
+        traceback.print_exc()
+        raise
+    finally:
+        if running:
+            stop_queue_worker(timeout=10)
+        result["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        (OUT / "result.json").write_text(
+            json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        try:
+            db.close_all()
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    main()

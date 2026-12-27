@@ -1,0 +1,32 @@
+D:\PilotStd\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Key 文件 C:\Temp\archive-pdf-archive-e2e-20261227\config\.fernet_key 不存在，正在检查 DB 中是否已有加密数据...
+无法查询 DB（可能为全新安装）: no such table: user_credentials
+系统通知无管理员可投递，已跳过: scan_complete
+SCAN parsed=4
+ARCHIVE moved=4 failed=0 jobs=4 pending=4 attempts=0 elapsed=0.1s
+WORKER started=True pid=18836
+WAIT t=0.0s job={'PENDING': 4}
+Ignoring wrong pointing object 5 0 (offset 0)
+Ignoring wrong pointing object 9 0 (offset 0)
+Ignoring wrong pointing object 13 0 (offset 0)
+Ignoring wrong pointing object 17 0 (offset 0)
+Ignoring wrong pointing object 21 0 (offset 0)
+Ignoring wrong pointing object 25 0 (offset 0)
+Ignoring wrong pointing object 29 0 (offset 0)
+WAIT t=2.0s job={'PENDING': 3, 'PROCESSING': 1}
+WAIT t=52.0s job={'COMPLETED': 2, 'PENDING': 1, 'PROCESSING': 1}
+WAIT t=72.0s job={'COMPLETED': 4}
+WORKER done elapsed=72.03s
+JOBS S01:COMPLETED/B/INDEXED pages=7 idx=7 ocr=7 ex=0 | GS-01:COMPLETED/B/INDEXED pages=23 idx=19 ocr=0 ex=4 | S12:COMPLETED/B/INDEXED pages=6 idx=6 ocr=5 ex=0 | S08:COMPLETED/B/INDEXED pages=5 idx=5 ocr=0 ex=0
+SEARCH 企业安全文化 count=5 std=['AQ 9004-2025'] files=['AQ 9004-2025 企业安全文化建设指南.pdf']
+SEARCH 热轧带肋钢筋 count=5 std=['GB 1499.2-2024'] files=['GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf']
+SEARCH 公称直径 count=13 std=['GB 1499.2-2024', 'GB/T 9019-2015'] files=['GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf', 'GBT 9019-2015 压力容器公称直径.pdf']
+SEARCH 管道材料 count=5 std=['HG/T 20646.4-1999'] files=['HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf']
+SEARCH 不存在的检索词 count=0 std=[] files=[]
+AGGREGATE local_hits=5 first=AQ 9004-2025 / 企业安全文化建设指南
+ROUTE S01 status=200 inline=True bytes_equal=True len=1765706
+ROUTE GS-01 status=200 inline=True bytes_equal=True len=2646483
+ROUTE S12 status=200 inline=True bytes_equal=True len=156766
+ROUTE S08 status=200 inline=True bytes_equal=True len=114268
+DONE ok=True elapsed=73.9s pages=41 indexed=37 ocr=12 exempt=4

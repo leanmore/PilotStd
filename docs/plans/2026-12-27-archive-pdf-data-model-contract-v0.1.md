@@ -1,14 +1,15 @@
 # 归档 PDF 双层化与检索 · 数据模型契约（v0.5 草案）
 
 - 日期：2026-12-27（Asia/Shanghai）
-- 状态：**契约 v0.5（v0.4 + 本地正文检索/归档后异步队列口径；schema v101 已实现；未新增迁移；未生产部署）**
-- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.20）
+- 状态：**契约 v0.5（v0.4 + 本地正文检索/归档后异步队列口径；schema v101 已实现；未新增迁移；完整归档→入队→worker 链路临时实例验证通过；未生产部署）**
+- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.21）
 - 说明：本文的实体/字段名是**契约层命名**，最终 SQL 表名/列名在迁移设计中确定；本文先冻结语义、键、枚举、组合与空值规则。
 - 本轮纳入：稳定血缘键、三维度合法组合表、幂等键/重试、阈值快照、空值与缺省语义（5 点全部纳入）。
 - v0.2 增补（评审建议）：`lineage_id`/`job_id`/`attempt_id` 采用 **ULID**；`job_key` 唯一索引落 DB；增加状态迁移白名单；修正旧混合指纹长度为 64 hex（不是 128）。
 - v0.3 增补（2026-12-27）：`BLANK` 页型/`blank_page` 豁免/`EXEMPT_BLANK` 标签（由阈值 v2 验证）；非空白页 OCR 0 行不得自动豁免，记 `OCR_EMPTY_UNEXPECTED`；`page_kind` 的 DB CHECK 尚未含 `BLANK`（本批原型只写证据 JSON；生产落库前需下一次迁移；当前可映射 `page_kind=OTHER, decision=EXEMPT, exempt_reason=blank_page`）。
 - v0.4 增补（2026-12-27）：B 通道第一实现切片（只读抽取/OCR/文本索引/状态收口）落库口径见 §7；不新增迁移；签名/加密 guard、配置快照字段、失败分类、索引文本来源与重试语义均以 §7 为准。
 - v0.5 增补（2026-12-27）：本地正文检索入口（Web `/aggregate`）与归档后异步队列口径见 §8；队列复用 `archive_pdf_job` PENDING 行，不新增表/迁移；新增配置键集中在 `FACTORY_DEFAULTS`。
+- v0.5 验证（2026-12-27，v1.21）：§8 口径未变；临时实例上真实 `archive_standards`→自动入队→worker→本地检索/聚合/本地 PDF 打开已通过，详见方案 v1.21 §5.6 与 `archive-e2e-*` 证据；契约层字段/状态/语义无修改。
 
 ## 0. 不变量（Contract Invariants）
 

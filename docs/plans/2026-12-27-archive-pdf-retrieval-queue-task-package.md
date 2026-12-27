@@ -1,8 +1,8 @@
 # 任务包 · 归档 PDF 本地正文检索入口 + 归档后异步队列
 
 - 日期：2026-12-27
-- 状态：**第一实现切片已实现（未生产部署）**；B 通道默认路径继续推进；A 仍 PoC/条件准入
-- 依据：方案 v1.20、契约 v0.5；B 第一实现切片（提交 `f7c5c945`）审核通过
+- 状态：**第一实现切片已实现 + 完整归档→入队→worker 端到端验证通过（未生产部署）**；B 通道默认路径继续推进；A 仍 PoC/条件准入
+- 依据：方案 v1.21、契约 v0.5；实现提交 `5707eb97` 审核通过；本轮补完整端到端验证
 - 边界：不改归档 PDF、不新增 schema 迁移、不写真实库/DB/配置、不 push/合并；检索入口第一版只做 Web 全局聚合搜索 `/aggregate`
 
 ## 1. 目标
@@ -21,7 +21,7 @@
   - 只返回本机存在文件；同页多 `index_version` 取最新 `indexed_at`；
   - 元数据 `LEFT JOIN file_index`（标准号/名称/状态）；缺元数据回退 `file_name`；
   - 片段约 120 字符（可配置 40–300），纯文本；命中排序按词频+标准号/名称加权，再按标准号/页码稳定排序；默认最多 20 条。
-- 打开本地 PDF：`GET /api/query/local-pdf/{lineage_id}`（`docker/api/archive_pdf.py`）按 lineage 取当前路径，复核允许库根（`get_allowed_roots`/`validate_path_in_root`）且必须为存在 PDF，内联返回（`FileResponse`，`inline`、`no-store`）；路径不来自客户端、不区分越界/缺失原因。认证沿用全局中间件。
+- 打开本地 PDF：`GET /api/query/local-pdf/{lineage_id}`（`docker/api/archive_pdf.py`）按 lineage 取当前路径，复核允许库根（`get_allowed_roots` + `normalize_path` 归一后做包含判断）且必须为存在 PDF，内联返回（`FileResponse`，`inline`、`no-store`）；路径不来自客户端、不区分越界/缺失原因。认证沿用全局中间件。
 - Web UI：新增 `AggregateLocalPdfHits.vue`，在外部合并/分组结果之后、空状态之前显示；覆盖范围提示常驻（“本地正文检索覆盖已处理文件；历史文件未索引”）；外部与本地都无命中才显示空状态；`reason` 仍只表示外部归因；`snippet` 只插值渲染，不用 `v-html`；打开链接 encode `lineage_id` 并带 `#page=N`。
 - 配置（`FACTORY_DEFAULTS` / `b_settings.py`）：`archive_pdf.search.enabled`（默认 true）、`archive_pdf.search.limit`（20）、`archive_pdf.search.snippet_chars`（120）。
 
@@ -45,4 +45,15 @@
 ## 5. 实现与验证结果
 
 实现文件：`pilotstd/archive_pdf/{b_settings,b_queue,b_worker,b_search}.py`、`pilotstd/manager/facade/_archive_pdf_hook.py`、`docker/api/archive_pdf.py`、`docker/api/query_aggregate.py`、`docker/app.py`、`pilotstd/manager/facade/{_organize,_organize_notify}.py`、`pilotstd/ui/main_window/...`、`web/...`、`scripts/check_response_model_coverage.py`（新增文件响应豁免 + gates/README 同步）、`pilotstd/core/config/defaults.py`。
-测试：`tests/unit/archive_pdf` **94 passed**（原 72 + 新增 22：settings/search/queue）；`tests/test_query_aggregate_local.py` **5 passed**；`tests/unit/manager/organize/test_organize_handler.py` 新增钩子调用 1 例；Web 新增 17 例（组件 9 + 页面 8），全量 vitest 1547 passed；type-check/lint/build 通过；迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**。真实路径验证：S01/S08/S12/GS-01 入队 4 个 PENDING，worker 真实 RapidOCR 消费 → **4/4 COMPLETED/B/INDEXED**、失败 0、源 SHA 不变；41 页索引 37、OCR 12、空白豁免 4、耗时 78.5s；`企业安全文化` 5 命中、`热轧带肋钢筋` 5、`公称直径` 13、不存在词 0；本地 PDF 路由 200/内联/字节一致。证据见 `retrieval-queue-*`。
+测试：`tests/unit/archive_pdf` **95 passed**（v1.20 的 94 + v1.21 真实归档入队链 1 例：`test_archive_pdf_archive_e2e.py`）；`tests/test_query_aggregate_local.py` **5 passed**；`tests/unit/manager/organize/test_organize_handler.py` 新增钩子调用 1 例；Web 新增 17 例（组件 9 + 页面 8），全量 vitest 1547 passed；type-check/lint/build 通过；迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（v1.20 提交前口径）。真实路径验证（v1.20）：S01/S08/S12/GS-01 入队 4 个 PENDING，worker 真实 RapidOCR 消费 → **4/4 COMPLETED/B/INDEXED**、失败 0、源 SHA 不变；41 页索引 37、OCR 12、空白豁免 4、耗时 78.5s；`企业安全文化` 5 命中、`热轧带肋钢筋` 5、`公称直径` 13、不存在词 0；本地 PDF 路由 200/内联/字节一致。证据见 `retrieval-queue-*`。
+
+## 6. 完整归档 → 自动入队 → worker 端到端验证（v1.21）
+
+- 目的：补上 v1.20 未走的真实链路——真实 `archive_standards` 搬移文件后由归档钩子自动入队，再由 worker 真实消费，而不是直接调用 `enqueue_archived_paths`。
+- 方法：临时实例（临时 config/data/logs/library、临时库）；真实 `StandardManager.scan_directory` 扫描 4 份复制进 inbox 的冻结样本（S01/S08/S12/GS-01），再调用 `archive_standards(notify=False, context=系统上下文)`；随后启动真实 `b_worker.start_queue_worker`（出厂默认配置/RapidOCR，poll 0.5s），最后经真实库验证本地检索/聚合接口/本地 PDF 路由。
+- 结果：归档 **moved=4/failed=0**（0.08s）；钩子自动入队 **4 个 PENDING、0 attempt、0 文本索引行**；`file_index` 写入 4 行真实元数据；worker **4/4 COMPLETED/B/INDEXED**、失败 0、每作业 attempt=1；41 页索引 37、OCR 12、空白豁免 4、索引字符 24,854；worker 耗时 **72.03s**（端到端 73.89s）；源/冻结原件 SHA 不变。
+- 检索/接口：`企业安全文化` 5、`热轧带肋钢筋` 5、`公称直径` 13（GB/T 9019-2015 + GB 1499.2-2024）、`管道材料` 5（HG/T 20646.4-1999）、不存在词 0；命中均带真实 `file_index` 标准号/名称/“现行”，片段含查询词且无路径字段。`/aggregate` 返回 HTTP 200、外部空结果时 `local_pdf_hits=5`；4 个 lineage 的本地 PDF 路由均 200、`application/pdf`、`inline`、`no-store`、字节一致。
+- 自动化回归：`tests/unit/archive_pdf/test_archive_pdf_archive_e2e.py` 用真实 `OrganizerService` + 真实 `file_index` + 真实归档钩子 + 队列消费 + 本地检索，锁定“归档成功才入队、入队不建 attempt、元数据可 JOIN”；1 passed。
+- 回归/门禁：`tests/unit/archive_pdf` 合计 **95 passed**；所选检索/归档回归 **174 passed**；迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）。
+- 边界：仍为临时实例；未覆盖目标部署实例、Win 真实入口、Web 构建产物；`/aggregate` 外部站点用空替身（不发网络）；本次走 `notify=False` 批量归档路径（与默认路径共用同一钩子调用点，通知发送不在本验证范围）；未覆盖 FTS、合并排序/高亮、队列自动重试、PROCESSING lease。
+- 证据：`docs/audits/evidence/2026-12-27-archive-pdf-poc/archive-e2e-*`（结果/报告/日志/脚本）；方案 v1.21 §5.6。

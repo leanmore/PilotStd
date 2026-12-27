@@ -3802,3 +3802,13 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 测试/门禁：`tests/unit/archive_pdf` **94 passed**（原 10 + 新 84；本轮新增 settings/search/queue 22）；`tests/test_query_aggregate_local.py` **5 passed**；`tests/unit/manager/organize/test_organize_handler.py` 新增归档钩子调用 1 例；Web 新增 17 例（组件 9 + 页面 8），全量 vitest **1547 passed**、type-check/lint/build 通过；迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（G-050 新静默错误与 E-1 capabilities 同步已在本批修复并重生成 capabilities_registry.md）。
 - 真实路径验证：临时库 + 冻结副本，归档入队 S01/S08/S12/GS-01 后由 worker 真实 RapidOCR 消费；本地正文查询命中、本地 PDF 路由 200 且字节一致；详见 `docs/audits/evidence/2026-12-27-archive-pdf-poc/retrieval-queue-result.json`/`retrieval-queue-report.md`。
 - 边界：队列不自动重试 FAILED(RETRYABLE)/PARTIAL、不做 PROCESSING/lease 接管、无管理页面；FTS/中文分词/本地与外部合并排序/高亮、Win 聚合入口、历史回填、A 生产写入器、真实库/配置/生产部署未做；不 push/合并。契约 v0.5 §8、方案 v1.20 §5.5、任务包 `2026-12-27-archive-pdf-retrieval-queue-task-package.md`。
+
+## 2026-12-27 归档 PDF 完整归档 → 入队 → worker 端到端验证（feat/archive-pdf-model，v1.21）
+
+- 范围：本轮不改生产代码/契约/迁移；补 v1.20 未走的真实链路——真实 `StandardManager.scan_directory` + `archive_standards(notify=False, 系统上下文)` 搬移 4 份冻结样本，归档钩子自动入队后由真实 worker 消费，再验证本地检索、`/aggregate` 与本地 PDF 打开；新增 1 条自动化回归。
+- 真实结果（临时实例 `C:\Temp\archive-pdf-archive-e2e-20261227`）：S01/S08/S12/GS-01 复制进 inbox → 扫描 4、**moved=4/failed=0**（0.08s）；自动入队 **4 个 PENDING、0 attempt、0 文本索引行**；`file_index` 写入 4 行真实元数据（AQ 9004-2025、GB 1499.2-2024、GB/T 9019-2015、HG/T 20646.4-1999，均“现行”）；worker **4/4 COMPLETED/B/INDEXED**、失败 0、每作业 attempt=1；41 页索引 37、OCR 12、空白豁免 4、索引字符 24,854；worker 72.03s（端到端 73.89s）；目标 SHA 与冻结原件一致，冻结原件 SHA/大小未变。
+- 检索/接口：`企业安全文化` 5、`热轧带肋钢筋` 5、`公称直径` 13、`管道材料` 5、不存在词 0；命中带真实元数据与含词片段（证据不落正文）、无路径字段；`/aggregate` 200、外部空结果时 `local_pdf_hits=5`；4 个本地 PDF 路由均 200、`application/pdf`、inline、`no-store`、字节一致。元数据 join 由真实归档写入的 `file_index` 验证，不再依赖手工插入。
+- 自动化回归：`tests/unit/archive_pdf/test_archive_pdf_archive_e2e.py` 真实 `OrganizerService` + 真实 `archive_standards` 钩子 + `drain_pending_jobs` + `search_local_pdf_text`；1 passed；`tests/unit/archive_pdf` 合计 **95 passed**。
+- 测试/门禁：所选检索/归档回归 **174 passed**；迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅剩 2 条既有 LANG 警告）。
+- 边界：仍为临时实例；走 `notify=False` 批量归档路径（默认路径共用同一钩子调用点；通知发送未验证）；`/aggregate` 外部站点为空替身、本地 TestClient 未挂全局认证中间件；未覆盖目标部署实例、Win 真实入口、Web 构建产物、FTS、合并排序/高亮、队列自动重试、PROCESSING lease、全量 30 样本、真实库/配置/生产部署；不 push/合并。
+- 证据：`docs/audits/evidence/2026-12-27-archive-pdf-poc/archive-e2e-{result.json,report.md,run.log.txt}`、`scripts/run_archive_queue_e2e_validation.py.txt`；方案 v1.21 §5.6、契约 v0.5 验证注记、任务包 §6、证据 README §12、`docs/architecture.md` B 检索/队列小节已回写。

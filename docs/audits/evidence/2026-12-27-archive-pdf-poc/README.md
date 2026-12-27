@@ -124,5 +124,16 @@
 - 实现：`pilotstd/archive_pdf/b_{settings,queue,worker,search}.py`；`docker/api/{query_aggregate,archive_pdf}.py`；`pilotstd/manager/facade/_archive_pdf_hook.py`（`register_moved_standards` 内入队）；Docker/Win worker 启动钩子；`web/src/components/AggregateLocalPdfHits.vue` + 聚合页接入；配置键进入 `FACTORY_DEFAULTS`；无新增迁移。
 - 真实路径验证（临时库 + 冻结副本）：S01/S08/S12/GS-01 经 `enqueue_archived_paths` 入队 4 个 PENDING，worker 真实 RapidOCR 消费；**4/4 COMPLETED/B/INDEXED**、失败 0、源 SHA 不变；41 页中索引 37、OCR 12、空白豁免 4；耗时 78.5s。
 - 检索：`企业安全文化` 5 命中（S01）、`热轧带肋钢筋` 5（GS-01）、`公称直径` 13（S12+GS-01）、不存在词 0；本地 PDF 路由 HTTP 200、`inline; filename="S01.pdf"`、`no-store`、返回字节与源一致（1,765,706 bytes）。
-- 验证边界：本验证直接调用入队函数，未走完整 `archive_standards` 文件搬移（归档钩子调用有单测）；未写 `file_index` 元数据（命中 standard_number/name/status 为空，元数据 join 由单测覆盖）；未覆盖 Win 聚合入口/FTS/合并排序/队列自动重试/PROCESSING lease；不写真实库/配置/生产。
+- 验证边界（v1.20 当时）：本验证直接调用入队函数，未走完整 `archive_standards` 文件搬移（归档钩子调用有单测）；未写 `file_index` 元数据（命中 standard_number/name/status 为空，元数据 join 由单测覆盖）；未覆盖 Win 聚合入口/FTS/合并排序/队列自动重试/PROCESSING lease；不写真实库/配置/生产。v1.21 已补完整 `archive_standards`→入队→worker→检索/聚合/打开链路与元数据 join 实测，见 §12。
 - 产物：`retrieval-queue-result.json`、`retrieval-queue-report.md`、`retrieval-queue-run.log.txt`、`scripts/run_retrieval_queue_validation.py.txt`；方案 v1.20 §5.5、契约 v0.5 §8、任务包 `2026-12-27-archive-pdf-retrieval-queue-task-package.md`。
+
+## 12. 完整归档 → 自动入队 → worker 端到端验证（2026-12-27，v1.21）
+
+- 实现无变化：本批不改产品代码/契约/迁移，只补真实验证与自动化回归；实现仍为 `5707eb97`。
+- 方法：临时实例（`C:\Temp\archive-pdf-archive-e2e-20261227`，临时 config/data/library/DB）；真实 `StandardManager.scan_directory` 扫描 4 份冻结样本的 inbox 副本，再走真实 `archive_standards(notify=False, 系统上下文)` 搬移与归档钩子入队；随后真实 `start_queue_worker`（默认 RapidOCR，验证中 poll 0.5s）消费；最后验证本地检索、`/aggregate`、本地 PDF 打开。
+- 归档/入队：扫描 4；**moved=4/failed=0**（0.08s）；自动入队 **4 个 PENDING、0 attempt、0 索引行**；4 个 lineage ACTIVE；`file_index` 写入 4 行真实元数据（AQ 9004-2025、GB 1499.2-2024、GB/T 9019-2015、HG/T 20646.4-1999，均“现行”）；inbox 清空。
+- worker：**4/4 COMPLETED/B/INDEXED**、失败 0、每作业 attempt=1；41 页索引 37、OCR 12、空白豁免 4、索引字符 24,854；worker 72.03s、端到端 73.89s；目标 SHA 与冻结原件一致，冻结原件未变。
+- 检索/接口：`企业安全文化` 5、`热轧带肋钢筋` 5、`公称直径` 13、`管道材料` 5、不存在词 0；命中均带真实元数据与含词片段（证据不落正文片段）、无路径字段；`/aggregate` 200、外部空结果下 `local_pdf_hits=5`；4 个本地 PDF 路由均 200/`application/pdf`/inline/`no-store`/字节一致。
+- 回归：新增 `tests/unit/archive_pdf/test_archive_pdf_archive_e2e.py`（真实 OrganizerService + 归档钩子 + 队列消费 + 检索；1 passed）；`tests/unit/archive_pdf` 合计 **95 passed**。
+- 验证边界：仍为临时实例；本次走 `notify=False` 批量归档路径（默认路径共用同一钩子调用点，通知发送不在验证范围）；`/aggregate` 外部站点为空替身、未挂真实认证中间件；未覆盖目标部署实例、Win 真实入口、Web 构建产物、FTS、合并排序/高亮、队列自动重试、PROCESSING lease、全量 30 样本、真实库/配置/生产部署；不 push/合并。
+- 产物：`archive-e2e-result.json`、`archive-e2e-report.md`、`archive-e2e-run.log.txt`、`scripts/run_archive_queue_e2e_validation.py.txt`；方案 v1.21 §5.6。
