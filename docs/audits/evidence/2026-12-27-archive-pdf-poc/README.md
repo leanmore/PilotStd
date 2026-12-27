@@ -99,3 +99,5 @@
 - `font-subset-result.json` / `font-subset-report.md`：完整 A_POC 字体子集化（增长 +9.75–10.11MB → +0.13–0.53MB；前缀/视觉/copy/search/选中/嵌入通过；SimHei 授权仍待确认）。
 - `scripts/*.py.txt`：PoC/阈值 v1/v2/排版/子集化脚本快照（文本，非生产代码；因仓库 G-010/G-012 对 .py 的约束归档为 .txt，避免误当生产模块）。
 - 当前路径：B 先落地（任务包 `docs/plans/2026-12-27-archive-pdf-b-channel-task-package.md`，待实现）；A 保持 PoC/条件准入；生产写入器/授权/产品确认并行，不作为上述技术验证前置；未写真实库/DB/配置。
+
+- `morph-probe-result.json` / `morph-visual.json` / `morph-probe-report.md`：路径一 morph 水平缩放（morph_095 中位 IoU 0.938、均值 0.897、fit/copy/search 全过、600 DPI 视觉 0；144/149≥0.7；5 例外=4 竖排+1 大标题；按中位/均值目标达成，未启动路径二）。
