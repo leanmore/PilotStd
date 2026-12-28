@@ -1,7 +1,7 @@
 # PilotStd 归档 PDF 双层索引 · 主线推进任务包（定稿）
 
-- 版本：v1.1（2026-12-28 M1 里程碑完成；v1.0 为 2026-12-27 定稿 + 2026-12-28 范围方案 A；基线提交 `e516c7ee`）
-- 关联文档：`EXECUTION_BOUNDARY.md` v1.2、方案 v1.22、数据模型契约 v0.6
+- 版本：v1.2（2026-12-28 M2 里程碑完成；v1.1 为 M1 完成；v1.0 为 2026-12-27 定稿 + 2026-12-28 范围方案 A；代码基线 `e516c7ee`，M2 基线 `a3fec5e3`）
+- 关联文档：`EXECUTION_BOUNDARY.md` v1.2、方案 v1.24、数据模型契约 v0.6
 - 定位：B 通道页型豁免已封板，本任务包推进主线后续事项 M1–M4
 - 执行方式：每项自检通过即执行，按 M1 → M2 → M3 → M4 顺序推进
 
@@ -42,6 +42,7 @@
   - 使用本机 uvicorn 启动应用，挂载已有的 `web/dist`；
   - 使用 Playwright 在真实浏览器中验证检索和本地 PDF 路由等功能。
 - 说明：这是开发机上的构建产物验证，不是 Docker 或目标 Web 部署验证，报告中如实标注。
+- 执行说明（2026-12-28，M2 完成回写）：Web 生产构建必须按 CI Docker 构建口径注入 `VITE_SUPERUSER_USERNAME=superadmin`（`.github/workflows/ci.yml:1515`；`.env.example`）；既有本地 `web/dist` 为无该 env 构建，PROD 下触发 G-028 白屏，**不能作为生产构建产物**。M2 按 CI 等价 env 重建（最终 dist `3cc744b5…`）并挂载验证；已在方案 v1.24 §5.9、M2 报告与 M2 规格 v1.1 记录，建议后续补本地构建文档（未改生产代码）。
 - 验收标准：
   - Web 侧 type-check、lint、test、build 通过；
   - 记录 `web/dist` 哈希；
@@ -138,8 +139,10 @@
 | 里程碑 | 日期 | 结果 | 产物 |
 |---|---|---|---|
 | M1 Win 真实入口（方案 A） | 2026-12-28 | **通过**：真实 `main.py` GUI + CUA；S08/S12 扫描 2/2→直接归档 2、跳过 0→入队 2→2/2 COMPLETED/B/INDEXED、attempt=1；索引 11 行/3,911 字符；目标 SHA 与冻结一致；等待终态后关闭，无残留 | M1 规格 v1.1、报告/JSON/日志摘录/截图 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m1/`；方案 v1.23；Win 缺口待排期记录 |
-| M2 Web 构建产物 | 待执行 | — | — |
+| M2 Web 构建产物 | 2026-12-28 | **通过（按 CI 等价构建 env）**：四件套通过（type-check/lint 0 errors/test 180 文件 1547 例/build；最终 dist `3cc744b5…` 89 文件/2,750,575 字节）；既有 dist/无 env 构建 PROD 白屏（缺 `VITE_SUPERUSER_USERNAME`）；临时 uvicorn+真实 Chromium 登录→`/aggregate` 本地命中 5/6/0→打开本地 PDF 新标签（S08/S12 原始字节 SHA 与冻结一致）；**59/59 断言** | M2 规格 v1.1、报告/JSON/日志/e2e 脚本/截图 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m2/`；方案 v1.24 §5.9 |
 | M3 FTS 评估 | 待执行 | — | — |
 | M4 队列可靠性 | 待执行 | — | — |
 
 **M1 说明**：CUA 授权成功、未降级 pytest-qt；Win 聚合窗口/按钮/工具菜单存在，但无本地正文命中区/打开 PDF 回调；未发现已绑定快捷键（输入框 Enter 仅触发外部搜索）；缺口记入 `docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md`，**不计 M1 失败**；Win 关闭不停止 B worker 并入 M4。
+
+**M2 说明**：外部站点出站经黑洞代理隔离（`items=0`、`sites_ok=6/6` 为应用口径，不评估外部可达性/正确性）；浏览器仅阻断 Google Fonts；临时库未复制 `.fernet_key`（渠道密文告警、通知关闭）；未验证 Docker/HTTPS/反代/子路径/目标部署/Win/通知/历史回填；健康 `version=unknown`、`schema_version=101`。`web/dist` 为未跟踪产物，不提交；主工作树旧 dist 备份于 `%TEMP%\\m2-dist-preexisting`。

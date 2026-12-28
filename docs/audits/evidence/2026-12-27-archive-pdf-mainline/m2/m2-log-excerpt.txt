@@ -1,0 +1,21 @@
+# M2 脱敏日志摘录（原始日志仅存于临时 worktree；无密码/Cookie/JWT/正文/桌面账号）
+# 实例：C:\Temp\pilotstd-m2-web-20261228；端口 18765；临时 SUPERUSER=superadmin；多轮验证的重复请求已省略
+# 说明：外部站点在本次验证中被黑洞代理隔离，ProxyError 行属环境隔离；sites_ok=6/6 为应用口径，不作为外部站点成功证据
+
+2026-12-28 13:01:51 [I] log.APP 归档对账完成: {'checked': 2, 'repaired': 0, 'missing': 0, 'orphans': 0}
+2026-12-28 13:01:51 [W] log.SCHEDU 调度器互斥锁已接管（前 PID=7792 已退出）
+2026-12-28 13:01:51 [I] log.B_WORK archive_pdf worker 已启动: poll=5.0s batch=10
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:18765 (Press CTRL+C to quit)
+INFO:     127.0.0.1:55628 - "GET /api/health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55629 - "GET / HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55630 - "GET /assets/index-C1wvFpXd.js HTTP/1.1" 200 OK
+INFO:     127.0.0.1:1730 - "POST /api/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:1730 - "GET /api/query/aggregate?query=%E7%AE%A1%E9%81%93%E6%9D%90%E6%96%99&max_sites=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:1730 - "GET /api/query/aggregate?query=%E5%85%AC%E7%A7%B0%E7%9B%B4%E5%BE%84&max_sites=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:1330 - "GET /api/query/aggregate?query=ZZZ%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E6%A3%80%E7%B4%A2%E8%AF%8D&max_sites=6 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:1730 - "GET /api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY HTTP/1.1" 200 OK
+INFO:     127.0.0.1:1330 - "GET /api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:17663 - "GET /api/auth/me HTTP/1.1" 200 OK
+2026-12-28 13:02:14 [W] 网络     csres 请求异常(已重试): http://www.csres.com/s.jsp?keyword=%E7%AE%A1%E9%81%93%E6%9D%90%E6%96%99 — HTTPConnectionPool(host='127.0.0.1', port=9): Max retries exceeded with url: http://www.csres.com/s.jsp?keyword=%E7%AE%A1%E9%81%93%E6%9D%90%E6%96%99 (Caused by ProxyError('Unable to connect to proxy', NewConnectionError("HTTPConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。")))
+2026-12-28 13:02:14 [W] 网络     dbba 请求异常(已重试): https://dbba.sacinfo.org.cn/stdQueryList — HTTPSConnectionPool(host='dbba.sacinfo.org.cn', port=443): Max retries exceeded with url: /stdQueryList (Caused by ProxyError('Unable to connect to proxy', NewConnectionError("HTTPSConnection(host='127.0.0.1', port=9): Failed to establish a new connection: [WinError 10061] 由于目标计算机积极拒绝，无法连接。")))

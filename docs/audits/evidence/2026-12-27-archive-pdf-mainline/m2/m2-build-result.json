@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "baseline": "a3fec5e3",
+  "node": "v24.15.0",
+  "pnpm": "11.9.0",
+  "web_src_dirty": false,
+  "dist_hash_algorithm": "sha256-tree-v1：web/dist 下全部文件按 POSIX 相对路径字典序；对每个文件累加 sha256(relative_path UTF-8 + NUL + sha256(file_bytes))；不含 mtime/权限",
+  "commands": [
+    {
+      "name": "type-check",
+      "cmd": "pnpm --config.verify-deps-before-run=false run type-check",
+      "exit_code": 0,
+      "duration_s": 10.8,
+      "summary": "vue-tsc -p tsconfig.app.json --noEmit；无错误输出"
+    },
+    {
+      "name": "lint",
+      "cmd": "pnpm --config.verify-deps-before-run=false run lint",
+      "exit_code": 0,
+      "duration_s": 13.0,
+      "summary": "eslint src：393 problems（0 errors, 393 warnings；均为既有告警）"
+    },
+    {
+      "name": "test",
+      "cmd": "pnpm --config.verify-deps-before-run=false run test",
+      "exit_code": 0,
+      "duration_s": 137.9,
+      "summary": "vitest run：Test Files 180 passed (180)；Tests 1547 passed (1547)；Duration 134.68s"
+    },
+    {
+      "name": "build-attempt-1-no-vite-env",
+      "cmd": "pnpm --config.verify-deps-before-run=false run build",
+      "exit_code": 0,
+      "duration_s": 17.3,
+      "summary": "vue-tsc -b && vite build；built in 5.04s；生成 dist 与构建前既有 dist 完全相同；但该产物在 PROD 模式下因缺少 VITE_SUPERUSER_USERNAME 触发 G-028 守卫抛错白屏（首次真实浏览器验证发现；未用于最终验证）",
+      "dist_hash": "8906e75ee81dc97b9b306ef15b3d478ac0186a8622b47a90cd819e22d5a1b9c3",
+      "dist_files": 89,
+      "dist_bytes": 2750732,
+      "index_sha256": "9e15ce40db5fbfb50b100d9770d1ac02617584b97bcec6fccca6de28485bcc25"
+    },
+    {
+      "name": "build-final-ci-equivalent-env",
+      "cmd": "CI=1 VITE_SUPERUSER_USERNAME=superadmin pnpm --config.verify-deps-before-run=false run build",
+      "exit_code": 0,
+      "duration_s": 14.2,
+      "summary": "vue-tsc -b && vite build；built in 1.80s；用于 M2 挂载与验证的最终产物",
+      "dist_hash": "3cc744b585780684eeee35cedf9a7542902d64d8805113b865c7f4d15adaad4b",
+      "dist_files": 89,
+      "dist_bytes": 2750575,
+      "index_sha256": "aa8b906ed0f7b57ae6f44cee7c90c8661abc5d53820bcf5fc370f60f8a6c45b5"
+    }
+  ],
+  "pre_build_dist": {
+    "dist_hash": "8906e75ee81dc97b9b306ef15b3d478ac0186a8622b47a90cd819e22d5a1b9c3",
+    "dist_files": 89,
+    "dist_bytes": 2750732,
+    "index_sha256": "9e15ce40db5fbfb50b100d9770d1ac02617584b97bcec6fccca6de28485bcc25",
+    "backup": "%TEMP%\\m2-dist-preexisting（仅临时；未提交）"
+  },
+  "final_dist": {
+    "dist_hash": "3cc744b585780684eeee35cedf9a7542902d64d8805113b865c7f4d15adaad4b",
+    "dist_files": 89,
+    "dist_bytes": 2750575,
+    "index_sha256": "aa8b906ed0f7b57ae6f44cee7c90c8661abc5d53820bcf5fc370f60f8a6c45b5",
+    "index_assets": [
+      "/assets/index-C1wvFpXd.js",
+      "/assets/rolldown-runtime-QTnfLwEv.js",
+      "/assets/main-BxpFYfDy.js",
+      "/assets/pinia-CzZbHh-f.js",
+      "/assets/preferences-CGf7IMI0.js",
+      "/assets/auth-BEoVwbtk.js",
+      "/assets/main-p8eXeKLd.css",
+      "/assets/index-DmT_K37Y.css"
+    ],
+    "copied_to_temp_worktree": true,
+    "temp_worktree_tree_hash": "3cc744b585780684eeee35cedf9a7542902d64d8805113b865c7f4d15adaad4b"
+  },
+  "preexisting_same_as_noenv_build": true,
+  "preexisting_same_as_final_build": false,
+  "notes": [
+    "构建前既有 web/dist 与本次不带 VITE 环境的 build 完全一致（89 文件、2,750,732 字节、树哈希 8906e7…）；首次真实浏览器访问 /login 时页面未挂载，控制台/页面异常为“VITE_SUPERUSER_USERNAME 环境变量未设置，无法启动生产环境”（G-028，web/src/main.ts:114-118）。",
+    "CI 的 Docker 构建作业显式注入 VITE_SUPERUSER_USERNAME=superadmin 后执行 pnpm run build（.github/workflows/ci.yml:1513-1522），docker/Dockerfile:61-67 复制 web/dist。按该 CI 口径重建后产物可正常启动；构建期 env 仅用于生产守卫，未改任何源码。",
+    "web/.env.example 也给出 VITE_SUPERUSER_USERNAME=superadmin；docs/onboarding/07-dev-workflow.md 的本地四件套命令未标注该构建期变量（建议后续补文档，不在本任务改代码/文档范围外扩）。",
+    "首次非 CI 构建生成被忽略的 web/stats.html，已删除；web/pnpm-workspace.yaml 在本次运行前后均不存在（不纳入、不依赖）。",
+    "四件套的 type-check/lint/test 与首次 build 在标准本地环境运行；最终 build 仅额外注入 CI 等价的 CI=1 与 VITE_SUPERUSER_USERNAME=superadmin。全部源码 HEAD 为 a3fec5e3，web/src 无改动。"
+  ]
+}

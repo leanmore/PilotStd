@@ -3833,3 +3833,16 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 残余：退出时 `atexit` LogHandler 销毁 `RuntimeError`（既有 PyQt 兼容噪声，进程退出码 0、无业务残留）；离线模式/通知聚合续期日志噪声（临时配置 loopback 探测）。
 - 版本：M1 规格 v1.0→v1.1；方案 v1.22→v1.23（§5.8）；任务包 v1.0→v1.1；契约 v0.6 不变；证据 README/实施日志/架构 B、ui 模块同步。
 - 证据：`docs/audits/evidence/2026-12-27-archive-pdf-mainline/m1/{m1-win-entry-report.md,m1-win-entry-result.json,m1-log-excerpt.txt,screenshots/}`；未 push/合并。
+
+## 2026-12-28 主线 M2 · Web 构建产物验证（v1.24）
+
+- 依据：主线任务包 v1.1 + M2 执行规格；基线 `a3fec5e3`；不改生产代码/schema/契约/真实配置；数据只读复用 M1 临时实例（不重新 OCR）；不写真实库/生产；不 push/合并。
+- Web 四件套（`web/`，均带 `--config.verify-deps-before-run=false`）：type-check 0（10.8s）、lint 0（13.0s；0 errors / 393 既有 warnings）、test 0（137.9s；**180 文件 / 1547 例通过**）、build 0（17.3s）。既有 dist 与无 env 构建一致（`8906e75e…`，89 文件 / 2,750,732 字节）；**发现**该产物在 PROD 下因缺 `VITE_SUPERUSER_USERNAME` 触发 G-028 抛错白屏（真实浏览器首次访问 `/login`）。按 CI Docker 构建口径 `CI=1 VITE_SUPERUSER_USERNAME=superadmin` 重建（14.2s），最终 dist **`3cc744b5…`**（89 文件 / 2,750,575 字节，`index.html` SHA `aa8b906e…`），复制到临时 worktree 后哈希一致。建议后续补本地构建文档（未改 `docs/onboarding/07-dev-workflow.md`）。
+- 实例：临时 worktree `C:\Temp\pilotstd-m2-web-20261228`（`a3fec5e3`）＋ `uvicorn docker.app:app --host 127.0.0.1 --port 18765`；临时 `SUPERUSER=superadmin`、临时口令/JWT、`STANDARD_ROOT=<wt>\m2-library`；仅 uvicorn 进程黑洞代理隔离外部站点出站；临时 config `notification.enabled=false`、`query.aggregate.enabled=true`；不读取真实 `.env`。health 200（`status=ok`、`schema_version=101`、`version=unknown`）；`/` 与 8 个 index 资产字节哈希与 dist 一致（9/9）。
+- 数据：M1 DB SQLite backup 只读复制 + `m1-library` 复制为 `m2-library`；重写 `file_index.file_path` 2 行与 `archive_pdf_lineage.current_path` 2 行；`original_path_at_ingest` 保留 M1 历史来源；复制后 integrity ok、11 行 / 3,911 字符、2 作业 COMPLETED/B/INDEXED；M1 源 DB SHA 保持 `76903f0d…`，冻结/目标 PDF SHA 不变。
+- 真实浏览器（Playwright 1.62.0；Chromium `channel="chromium"`，headless `151.0.7922.34`；`locale=zh-CN`；不 mock 业务 API/不绕过登录）：`POST /api/login` 200（`superadmin`/`admin`/`must_change_password=false`），侧边栏进入 `/aggregate`；查询 `管道材料` 5 条（S08，5,103ms）、`公称直径` 6 条（S12，5,099ms）、`ZZZ不存在的检索词` 0 条（空态，5,070ms）；命中区标题/计数/卡片/首卡页码/`#page=4`/`target=_blank`/`rel=noopener`/空态断言全部通过；外部站点经黑洞代理隔离（`items=0`、`sites_ok=6/6` 应用口径，不评估外部可达性/正确性）；浏览器仅阻断 1 个 Google Fonts 请求。**断言 59/59 通过**。
+- 本地 PDF：点击首条命中均新标签打开 `…/api/query/local-pdf/{lineage_id}#page=4`、无下载；浏览器侧响应 200/`application/pdf`/`inline`/`no-store`；同 context 原始请求 S08 114,268 字节 SHA `c1e75b03…`、S12 156,766 字节 SHA `968c4749…`，`%PDF-` 且与冻结原件一致；PDF viewer 扩展 frame 出现；查看器渲染以本地临时截图（含正文、未入证据，已删除）确认 4/5 页。
+- 后置：临时库 2 作业仍 COMPLETED/B/INDEXED、text=11 行/3,911 字符、`file_index=2`、无 PENDING/PROCESSING；目标 SHA 不变；主工作树 `data/`（DB mtime 12/27 18:30:30、config mtime 12/28 12:44:24）与主工作区 `D:\PilotStd\data` 未写入；`git diff a3fec5e3 -- pilotstd docker web scripts` 为空；端口 18765 已释放；`web/dist` 为未跟踪产物（不提交；旧 dist 备份 `%TEMP%\m2-dist-preexisting`；`web/stats.html` 已删；`web/pnpm-workspace.yaml` 不存在）。
+- 测试/门禁：`tests/unit/archive_pdf` 99 + `tests/test_query_aggregate_local.py` 5 = **104 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）；Web 四件套全通过。
+- 版本：M2 规格 v1.0→v1.1；方案 v1.23→v1.24（§5.9）；任务包 v1.1→v1.2；契约 v0.6 不变；证据 README/实施日志/测试基线/架构 ui、整体文档同步。
+- 证据：`docs/audits/evidence/2026-12-27-archive-pdf-mainline/m2/{m2-web-report.md,m2-build-result.json,m2-web-result.json,m2-log-excerpt.txt,m2-web-e2e.py.txt,screenshots/}`；未 push/合并。

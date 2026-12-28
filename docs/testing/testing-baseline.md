@@ -29,6 +29,8 @@
 
 > **2026-12-28 主线 M1 Win 真实入口验证（feat/archive-pdf-model，v1.23，方案 A）**：无生产代码/新增测试；`tests/unit/archive_pdf` **99 passed** + `tests/test_query_aggregate_local.py` **5 passed**（合计 104 passed）；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）。真实验证：临时 worktree + CUA `main.py` 导入 S08/S12→扫描 2/2→直接归档 2、跳过 0→入队 2→2/2 COMPLETED/B/INDEXED、索引 11 行/3,911 字符；Win 本地命中/打开 PDF 缺口待排期，快捷键未发现绑定。证据 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m1/`。
 
+> **2026-12-28 主线 M2 Web 构建产物验证（feat/archive-pdf-model，v1.24）**：无生产代码/新增测试；Web 四件套（`web/`，带 `--config.verify-deps-before-run=false`）——type-check 通过、lint **0 errors / 393 既有 warnings**、vitest **180 文件 / 1547 passed**、build 通过；最终构建按 CI Docker 口径 `CI=1 VITE_SUPERUSER_USERNAME=superadmin`，dist 树哈希 `3cc744b5…`（89 文件 / 2,750,575 字节）；既有 dist/无 env 构建 PROD 白屏（G-028）。真实验证：临时 worktree + 本机 `uvicorn docker.app:app`（127.0.0.1:18765）挂载 dist；Playwright Chromium 真实登录→`/aggregate` 本地命中 5/6/0→本地 PDF 新标签（S08/S12 原始字节 SHA 与冻结一致）；59/59 断言；`/` 与 8 资产字节哈希 9/9 匹配。后端 `tests/unit/archive_pdf` **99 passed** + `tests/test_query_aggregate_local.py` **5 passed**（104 passed）；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）。证据 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m2/`。
+
 > **2026-12-22 增量（法规合规 v6.4 P1 修正）**：新增 **1 个测试文件 / 14 例**——`tests/unit/legal/test_freshness_v64.py`（v97 schema/幂等、state_generation 同变更、双见证窗口、degraded 宽限与旧代 stale、pending_healthy flips、使用层四闸与 coverage_annotation、断供、持久化 generation 刷新、增量基线拒绝、reconcile sxx 3→1 漂移/null-safe、detail 队列优先级与 10% 配额、抽样不污染 detail/evidence、滚动 4 周抽样判定、mode×task_state×sxx-null×见证×generation property 矩阵）。
 
 > **2026-12-22 增量（法规合规 v6.4 P1 运行期补齐）**：新增 **3 个测试文件 / 17 例**——

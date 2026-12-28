@@ -1,9 +1,9 @@
-# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.23）
+# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.24）
 
-- 日期：2026-12-28（Asia/Shanghai；本轮回写 v1.23）
-- 状态：**B 第一切片 + 检索入口 + 异步队列 + 完整归档入队链 + 全量 30 样本评估已完成；主线 M1 Win 真实入口验证通过（本地命中缺口待排期）；M2–M4 待执行；A 仍为 PoC/条件准入；其余待确认项见 §11**
+- 日期：2026-12-28（Asia/Shanghai；本轮回写 v1.24）
+- 状态：**B 第一切片 + 检索入口 + 异步队列 + 完整归档入队链 + 全量 30 样本评估已完成；主线 M1（Win 真实入口，方案 A）与 M2（Web 构建产物）通过；M3–M4 待执行；A 仍为 PoC/条件准入；其余待确认项见 §11**
 - 维护约定：本文是当前唯一方案稿；**每次讨论形成结论后回写本文件**，不把结论留在对话里。
-- **实施边界（v1.23）**：v1.23 完成主线 M1（开发机隔离 Win 真实入口验证，方案 A）；不改生产代码/schema/契约语义/真实配置；临时 worktree/库根/DB；Win 本地正文命中/打开 PDF 缺口待排期；未写真实库/生产，不 push/合并。A 仍为 PoC/条件准入，§9 的只读统计仍为历史背景。
+- **实施边界（v1.24）**：v1.24 完成主线 M2（开发机隔离 Web 构建产物验证）；不改生产代码/schema/契约语义/真实配置；临时 worktree/库根/DB；M1 数据只读复制、不重新 OCR；未写真实库/生产，不 push/合并。A 仍为 PoC/条件准入，§9 的只读统计仍为历史背景。
 - 修订记录：
   - v1.0：最初顶层方案（2026-12-27 上午）。
   - v1.1：并入用户“当前版” + 本轮评审待确认项（2026-12-27 中午）。
@@ -16,6 +16,7 @@
   - v1.21：补完整“真实 `archive_standards` 扫描/搬移 → 归档钩子自动入队 → worker 真实 OCR/索引 → 本地检索/聚合接口/本地 PDF 打开”端到端验证；4/4 COMPLETED/B/INDEXED，`file_index` 元数据 join 实测通过；新增 1 条自动化回归测试；无生产代码/契约/迁移变化。
   - v1.22：B 全量 30 样本/630 页页型豁免评估：实际 B 28 COMPLETED + 2 PARTIAL、索引 619 页/514,226 字符；候选 179 页若豁免会移除 154,890 字符（30.12%）且候选页全部 OCR 成功；结论为**不采纳页型豁免**、维持现行 B；FORM 0 页未验证；新增证据契约测试 4 例；无生产代码/schema 变更；契约 v0.6、执行边界 v1.2、B 任务包 v0.2。
   - v1.23：主线 M1（方案 A）Win 真实入口验证通过：临时 worktree + CUA 实操 `main.py`，导入 S08/S12→扫描 2/2→直接归档→入队 2→worker→2/2 `COMPLETED/B/INDEXED`、11 索引行/3,911 字符；Win 本地正文命中/打开 PDF 缺口与无快捷键绑定已确认并记入待排期；关闭不停止 B worker 并入 M4；M1 规格 v1.1、任务包 v1.1；无生产代码变更。
+  - v1.24：主线 M2 Web 构建产物验证通过：四件套通过（180 文件/1547 例；lint 0 errors）；发现既有 dist/无 env 构建在 PROD 下因缺 `VITE_SUPERUSER_USERNAME` 白屏，按 CI 口径（`superadmin`）重建后临时实例挂载；真实 Chromium 登录→`/aggregate` 本地命中 5/6/0→打开本地 PDF（新标签、S08/S12 原始字节 SHA 一致）；59/59 断言；M2 规格 v1.1、任务包 v1.2；无生产代码变更。
 
 ## 0.0 项目方最新决策（2026-12-27，v1.18；覆盖此前相关风险提示）
 
@@ -304,6 +305,16 @@
 - **测试/门禁**：本事项无生产代码/测试改动；`tests/unit/archive_pdf` 99 passed、`tests/test_query_aggregate_local.py` 5 passed、`check_all.sh --fast --guards --ci` exit 0（仅 2 条既有 LANG 警告）；`git diff --name-only e516c7ee -- pilotstd docker web scripts` 为空（已复核）。
 - **证据**：`docs/audits/evidence/2026-12-27-archive-pdf-mainline/m1/m1-win-entry-report.md`、`m1-win-entry-result.json`、`m1-log-excerpt.txt`、`screenshots/`；M1 规格 v1.0→v1.1；任务包 v1.0→v1.1；契约不变（v0.6）。
 
+### 5.9 主线 M2 · Web 构建产物验证（v1.24，2026-12-28）
+
+- **范围与依据**：主线任务包 v1.1 + M2 执行规格；开发机隔离临时 worktree `C:\Temp\pilotstd-m2-web-20261228`（detached `a3fec5e3`）＋本机 `uvicorn docker.app:app --host 127.0.0.1 --port 18765` 挂载真实 `web/dist`；Playwright 1.62.0 + Chromium `channel="chromium"`（headless）真实表单登录 → `/aggregate` → 本地正文命中 → 打开本地 PDF。**不是 Docker/目标 Web 部署验证**；不改生产代码/schema/契约/真实配置；M1 数据只读复制，不重新 OCR。
+- **Web 四件套与 dist**：type-check 0（10.8s）、lint 0（13.0s；0 errors / 393 既有 warnings）、test 0（137.9s；180 文件 / 1547 例通过）、build 0（尝试 1：17.3s）。**构建期 env 发现**：既有 `web/dist` 与无 env 构建一致（`8906e75e…`，89 文件 / 2,750,732 字节），但 PROD 下因缺少 `VITE_SUPERUSER_USERNAME` 触发 G-028 抛错白屏（`web/src/main.ts:114-118`）；CI Docker 构建作业显式注入 `VITE_SUPERUSER_USERNAME=superadmin`（`.github/workflows/ci.yml:1513-1522`；`.env.example` 同值）。按 CI 口径 `CI=1 VITE_SUPERUSER_USERNAME=superadmin` 重建（14.2s），最终 dist **`3cc744b5…`**（89 文件 / 2,750,575 字节，`index.html` SHA `aa8b906e…`）；复制到临时 worktree 后哈希一致并挂载。建议后续补本地构建文档/脚本（不阻塞 M2）。
+- **实例与数据**：临时 worktree/data/logs/library/dist 隔离；临时 `SUPERUSER=superadmin`；仅 uvicorn 进程黑洞代理隔离出站；health 200（`status=ok`、`schema_version=101`、`version=unknown`）；`/` 与 8 个资产字节哈希与 dist 一致（9/9）。M1 DB 用 SQLite backup 只读复制，库复制为 `m2-library`；重写 `file_index.file_path` 2 行与 `archive_pdf_lineage.current_path` 2 行；`original_path_at_ingest` 保留历史来源；复制后 integrity ok、11 行 / 3,911 字符、2 作业 COMPLETED/B/INDEXED；M1 源 DB SHA 保持 `76903f0d…`。
+- **真实浏览器**：Playwright 表单登录 `POST /api/login` 200（`superadmin`/`admin`/`must_change_password=false`）→ 侧边栏进入 `/aggregate`；查询 `管道材料` 5 条（S08，5,103ms）、`公称直径` 6 条（S12，5,099ms）、`ZZZ不存在的检索词` 0 条（空态，5,070ms）；`local_pdf_hits`/`stats.local_pdf_hits`、DOM 标题/计数/卡片/首卡页码/`#page=N`/`target=_blank`/`rel=noopener`/空态断言全部通过。外部站点经黑洞代理隔离（`items=0`、`sites_ok=6/6` 为应用口径，不评估外部可达性/正确性）。
+- **本地 PDF 路由**：两条首条命中点击均新标签打开 `…/api/query/local-pdf/{lineage_id}#page=4`、无下载；浏览器侧响应 200/`application/pdf`/`inline`/`no-store`；同一浏览器上下文原始请求 S08 114,268 字节 SHA `c1e75b03…`、S12 156,766 字节 SHA `968c4749…`，与冻结原件一致、`%PDF-`；PDF viewer 扩展 frame 出现；查看器渲染以本地临时截图（含正文，未入证据）确认 4/5 页。
+- **断言/后置**：59/59 通过；运行后临时库 2 作业仍 COMPLETED/B/INDEXED、11 行 / 3,911 字符、`file_index=2`、无 PENDING/PROCESSING；目标 SHA 不变；主工作树/主工作区 `data/` 未写入；`git diff a3fec5e3 -- pilotstd docker web scripts` 为空；端口已释放。证据 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m2/`（报告、build/web JSON、脱敏日志、e2e 脚本、截图）。
+- **边界**：未验证 Docker、HTTPS/反代/子路径、目标部署实例、外部站点可达性/正确性、Win、通知、历史回填、FTS、大库性能；临时库未复制 `.fernet_key`（渠道密文解密告警，通知关闭）；`web/dist` 为未跟踪构建产物（主工作树已更新为最终构建；旧 dist 备份在 `%TEMP%`；`web/stats.html` 已删；`web/pnpm-workspace.yaml` 不存在）。M2 规格 v1.0→v1.1；任务包 v1.2；契约 v0.6 不变。
+
 ## 6. 三个维度（已闭环）
 
 | 维度 | 取值 |
@@ -397,9 +408,9 @@
 
 **已核查事实**：当前全局聚合搜索（`GET /api/query/aggregate`，见 `docker/api/query_aggregate.py`）是 **24 个外部站点**的检索，不是本地归档 PDF 全文检索；本地归档正文索引目前不存在。
 
-## 11. 仍待确认 / 待裁决（v1.22：B 页型豁免评估完成且不采纳；A 条件准入与外部 gate 待定）
+## 11. 仍待确认 / 待裁决（v1.24：M1/M2 完成；A 条件准入与外部 gate 待定）
 
-已确认并回写：权限默认跳过、状态组合、A 全页成功才替换、阈值思路与配置来源、检索方向、A 写入器/历史范围、数据模型前置、A PoC 签名边界与验收/终止条件（见 §0 及对应章节）；v1.19 新增关闭：B 部分完成=`PARTIAL/B/PARTIALLY_INDEXED`、仅提取禁渲染的处理（只索引已有文字层；全被拒跳过/部分成功部分完成）、B 首切片 guard/页面/索引入口（见 §5.3/契约 v0.4 §7）；v1.20 新增落地：第一版检索入口（Web `/aggregate`）、本地正文命中区/本地 PDF 打开、归档后 PENDING 异步队列+worker（见 §5.5/契约 v0.5 §8）；v1.21 新增验证：真实 `archive_standards` 搬移→自动入队→worker→本地检索/聚合/打开全链路（临时实例，见 §5.6）；v1.22 新增关闭：B 全量 30 样本页型豁免评估完成，**不采纳 DRAWING/TABLE/FORM/OTHER 豁免**、维持现行 B（见 §5.7）；v1.23 新增验证：主线 M1 Win 真实入口（方案 A）通过；Win 本地正文命中/打开 PDF 缺口待排期，关闭不停止 B worker 并入 M4（见 §5.8）。
+已确认并回写：权限默认跳过、状态组合、A 全页成功才替换、阈值思路与配置来源、检索方向、A 写入器/历史范围、数据模型前置、A PoC 签名边界与验收/终止条件（见 §0 及对应章节）；v1.19 新增关闭：B 部分完成=`PARTIAL/B/PARTIALLY_INDEXED`、仅提取禁渲染的处理（只索引已有文字层；全被拒跳过/部分成功部分完成）、B 首切片 guard/页面/索引入口（见 §5.3/契约 v0.4 §7）；v1.20 新增落地：第一版检索入口（Web `/aggregate`）、本地正文命中区/本地 PDF 打开、归档后 PENDING 异步队列+worker（见 §5.5/契约 v0.5 §8）；v1.21 新增验证：真实 `archive_standards` 搬移→自动入队→worker→本地检索/聚合/打开全链路（临时实例，见 §5.6）；v1.22 新增关闭：B 全量 30 样本页型豁免评估完成，**不采纳 DRAWING/TABLE/FORM/OTHER 豁免**、维持现行 B（见 §5.7）；v1.23 新增验证：主线 M1 Win 真实入口（方案 A）通过；Win 本地正文命中/打开 PDF 缺口待排期，关闭不停止 B worker 并入 M4（见 §5.8）；v1.24 新增验证：主线 M2 Web 构建产物验证通过（59/59 断言；构建期 `VITE_SUPERUSER_USERNAME` 发现并按 CI 口径重建；见 §5.9）。
 
 剩余开放项：
 
@@ -412,6 +423,7 @@
 7. **[另立项] 历史全文检索回填**：第一版不批量回填已确认；以后如需历史库全文搜索另案批准只读文本索引回填（不改 PDF）；当前 UI 提示历史未索引。
 8. **[持续] 任务清单具体卡片**：按数据模型契约 → A PoC/阈值原型并行 → B/index 的顺序整理；后续 B 检索/队列、A 生产化、实例验证分别立卡；每条写清输入/输出/依赖/验收/回滚/数据面。
 9. **[待排期/Win] 聚合搜索接入本地正文命中与打开 PDF**：Win 聚合窗口已有按钮/菜单入口，但只有外部站点结果；缺本地命中区、`search_local_pdf_text` 接线、打开本地 PDF 回调；当前源码未发现聚合搜索键盘快捷键（输入框 Enter 只触发外部搜索）。记入 `docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md`；不阻塞 M1（方案 A），不计 M1 失败。
+10. **[构建前置/文档建议] Web 生产构建必须注入 `VITE_SUPERUSER_USERNAME`**：既有本地 `web/dist` 为无该 env 构建，PROD 下触发 G-028 白屏；CI Docker 构建已注入 `superadmin`（`.github/workflows/ci.yml:1515`），M2 按同口径重建后验证通过。建议在 `docs/onboarding/07-dev-workflow.md` 或构建脚本中补注/固化（不在 M2 改生产代码；本任务未改该文档）。
 
 ## 12. 后续迭代任务清单（分层已定；具体卡片待 P0-2 冻结后整理）
 
@@ -434,8 +446,8 @@
 - **A PoC 前置闸门**：先冻结合同/样本集/验收标准；不通过即 A 空集→全量 B；不反复调参重试；不把签名样本拿去改写（签名一律 B）。
 - **开发机验证阶段（代码完成后）**：按目标实例自身的运行时配置/挂载只读确认库根/DB、做样本验证/回滚演练；实例盘点不是编码前置；不硬编码路径/数量。
 - **入主线后**：Web/Win 分别按各自环境验证；历史回填另立项；历史未索引提示保留。
-- **v1.23 实际进度**：schema v101 骨架、阈值 v2/A PoC、morph/subset、B 第一实现切片、检索入口/异步队列、完整归档入队链、B 全量 30 样本评估均完成；**主线 M1 Win 真实入口（方案 A）通过**（§5.8）；M2 Web 构建产物、M3 FTS 评估、M4 队列可靠性设计与实现待执行；Win 本地正文命中/打开 PDF 待排期；关闭不停止 B worker 并入 M4。
-- **下一步建议顺序（B 主线）**：① M2 Web 构建产物验证（uvicorn + web/dist + Playwright）；② M3 FTS 评估（30 样本重建 + 10x/50x 合成）；③ M4 队列可靠性设计与实现（重试/lease/超时/Win 关闭停 worker/通知复用 `archive_failed`）；④ Win 本地正文命中/打开 PDF 与代理/菜单/快捷键按待排期任务推进；历史回填另立项。
+- **v1.24 实际进度**：schema v101 骨架、阈值 v2/A PoC、morph/subset、B 第一实现切片、检索入口/异步队列、完整归档入队链、B 全量 30 样本评估均完成；**主线 M1 Win 真实入口（方案 A）与 M2 Web 构建产物通过**（§5.8/§5.9）；M3 FTS 评估、M4 队列可靠性设计与实现待执行；Win 本地正文命中/打开 PDF 待排期；关闭不停止 B worker 并入 M4。
+- **下一步建议顺序（B 主线）**：① M3 FTS 评估（30 样本重建 + 10x/50x 合成）；② M4 队列可靠性设计与实现（重试/lease/超时/Win 关闭停 worker/通知复用 `archive_failed`）；③ Win 本地正文命中/打开 PDF 与代理/菜单/快捷键按待排期任务推进；④ Web 本地构建文档/脚本补注 `VITE_SUPERUSER_USERNAME`（建议，单独立项/授权）；历史回填另立项。
 - **A 并行**：生产写入器许可/选型仍是 A 进入生产的 gate；全量样本按合适时机扩展；竖排/大标题例外先记录；路径二未启动。字体授权已关闭、选择框标准已自定（v1.18）。
 - 当前工作树 `D:\PilotStd-wt\archive-pdf-model`（分支 `feat/archive-pdf-model`）；不改真实配置/库/DB；不 push/合并。
 
