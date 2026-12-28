@@ -1,0 +1,1677 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-28T13:27:43+08:00",
+  "db": "C:\\Temp\\pilotstd-m3-fts-20261228\\sentinel\\sentinel.db",
+  "fts_db": "C:\\Temp\\pilotstd-m3-fts-20261228\\sentinel\\sentinel-fts.db",
+  "build": {
+    "counts": {
+      "archive_pdf_lineage": 13,
+      "archive_pdf_text_index": 15,
+      "file_index": 10
+    },
+    "integrity_check": "ok",
+    "lineage_labels": {
+      "pressure": "01MAXHWVJJZZ07HJYC6BXCYCTE",
+      "cafe": "01MAXHWVJXKEGPXZFBTCA8B3Y5",
+      "cafe_up": "01MAXHWVJZ1GHZ05JPF7K3SEQJ",
+      "symbol": "01MAXHWVK1DWAB715MZDEZ0W6N",
+      "ops": "01MAXHWVK286RC6A2E49YHQ04B",
+      "oldver": "01MAXHWVK4CXAZ3AV60SGBKH5X",
+      "missing": "01MAXHWVK69HAA7SS2MXG68SA2",
+      "inactive": "01MAXHWVK69HAA7SS2MXG68SA3",
+      "nometa": "01MAXHWVK8AYX2B18VHJD4SEYN",
+      "diacritic": "01MAXHWVKA7HSMPYQBF43XT2G7",
+      "multipage": "01MAXHWVKCR42SXP0MEMDJAK4E",
+      "terms": "01MAXHWVKD2CXJNXDFZYC781MG",
+      "quote": "01MAXHWVKFRBZGEXT633GTSZ35"
+    }
+  },
+  "fts": {
+    "fts_build_s": 0.0159,
+    "fts_rows": 15
+  },
+  "case_count": 48,
+  "failures": [],
+  "cases": [
+    {
+      "id": "s01",
+      "query": "压力容器",
+      "note": "中文长词；multipage p1 含压力容器",
+      "terms": [
+        "压力容器"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "multipage",
+        "pressure"
+      ],
+      "expected_fts": [
+        "multipage",
+        "pressure"
+      ],
+      "like_exhaustive": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_all": [
+        "multipage",
+        "pressure"
+      ],
+      "like_prod": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_window": [
+        "multipage",
+        "pressure"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s02",
+      "query": "公称直径",
+      "note": "中文长词；multipage p2",
+      "terms": [
+        "公称直径"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "multipage",
+        "pressure"
+      ],
+      "expected_fts": [
+        "multipage",
+        "pressure"
+      ],
+      "like_exhaustive": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_all": [
+        "multipage",
+        "pressure"
+      ],
+      "like_prod": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_window": [
+        "multipage",
+        "pressure"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s03",
+      "query": "压力容器 公称直径",
+      "note": "多词 AND：multipage 两词分属不同页，不应命中",
+      "terms": [
+        "压力容器",
+        "公称直径"
+      ],
+      "term_count": 2,
+      "fallback": false,
+      "expected_like": [
+        "pressure"
+      ],
+      "expected_fts": [
+        "pressure"
+      ],
+      "like_exhaustive": [
+        "pressure"
+      ],
+      "fts_all": [
+        "pressure"
+      ],
+      "like_prod": [
+        "pressure"
+      ],
+      "fts_window": [
+        "pressure"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s04",
+      "query": "压力容器 OR 公称直径",
+      "note": "FTS 操作符注入：OR 作为普通词 AND，不应被当操作符",
+      "terms": [
+        "压力容器",
+        "OR",
+        "公称直径"
+      ],
+      "term_count": 3,
+      "fallback": true,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s05",
+      "query": "AND OR NOT",
+      "note": "FTS 引号保护操作符词",
+      "terms": [
+        "AND",
+        "OR",
+        "NOT"
+      ],
+      "term_count": 3,
+      "fallback": true,
+      "expected_like": [
+        "ops"
+      ],
+      "expected_fts": [
+        "ops"
+      ],
+      "like_exhaustive": [
+        "ops"
+      ],
+      "fts_all": [
+        "ops"
+      ],
+      "like_prod": [
+        "ops"
+      ],
+      "fts_window": [
+        "ops"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s06",
+      "query": "AND OR NOT NEAR",
+      "note": "FTS 引号保护 NEAR",
+      "terms": [
+        "AND",
+        "OR",
+        "NOT",
+        "NEAR"
+      ],
+      "term_count": 4,
+      "fallback": true,
+      "expected_like": [
+        "ops"
+      ],
+      "expected_fts": [
+        "ops"
+      ],
+      "like_exhaustive": [
+        "ops"
+      ],
+      "fts_all": [
+        "ops"
+      ],
+      "like_prod": [
+        "ops"
+      ],
+      "fts_window": [
+        "ops"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s07",
+      "query": "旧版关键词",
+      "note": "同 sha 多 index_version：最新版不命中而旧版命中时仍返回旧行",
+      "terms": [
+        "旧版关键词"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "oldver"
+      ],
+      "expected_fts": [
+        "oldver"
+      ],
+      "like_exhaustive": [
+        "oldver"
+      ],
+      "fts_all": [
+        "oldver"
+      ],
+      "like_prod": [
+        "oldver"
+      ],
+      "fts_window": [
+        "oldver"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true,
+      "matched_index_versions": [
+        {
+          "page_no": 1,
+          "index_version": "b-text-v1:test",
+          "indexed_at": "2026-12-27T10:00:00+08:00"
+        }
+      ]
+    },
+    {
+      "id": "s08",
+      "query": "新版内容",
+      "note": "同 sha 多 index_version：新版命中取新版",
+      "terms": [
+        "新版内容"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "oldver"
+      ],
+      "expected_fts": [
+        "oldver"
+      ],
+      "like_exhaustive": [
+        "oldver"
+      ],
+      "fts_all": [
+        "oldver"
+      ],
+      "like_prod": [
+        "oldver"
+      ],
+      "fts_window": [
+        "oldver"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true,
+      "matched_index_versions": [
+        {
+          "page_no": 1,
+          "index_version": "b-text-v2:test",
+          "indexed_at": "2026-12-28T10:00:00+08:00"
+        }
+      ]
+    },
+    {
+      "id": "s09",
+      "query": "普通词 旧版关键词",
+      "note": "同页需求：新版/旧版各含一个词，不应命中",
+      "terms": [
+        "普通词",
+        "旧版关键词"
+      ],
+      "term_count": 2,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s10",
+      "query": "缺失文件关键词",
+      "note": "ACTIVE 但文件不存在 → 两臂排除",
+      "terms": [
+        "缺失文件关键词"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s11",
+      "query": "非活跃状态关键词",
+      "note": "file_status=MISSING → 两臂排除",
+      "terms": [
+        "非活跃状态关键词"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s12",
+      "query": "无元数据关键词",
+      "note": "无 file_index 元数据：标准号/名称/状态空，文件名兜底",
+      "terms": [
+        "无元数据关键词"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "nometa"
+      ],
+      "expected_fts": [
+        "nometa"
+      ],
+      "like_exhaustive": [
+        "nometa"
+      ],
+      "fts_all": [
+        "nometa"
+      ],
+      "like_prod": [
+        "nometa"
+      ],
+      "fts_window": [
+        "nometa"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true,
+      "metadata": [
+        {
+          "standard_number": "",
+          "standard_name": "",
+          "status": "",
+          "file_name": "nometa.pdf",
+          "snippet_length": 10
+        }
+      ]
+    },
+    {
+      "id": "s13",
+      "query": "Café",
+      "note": "Unicode 大小写：FTS casefold 宽于 LIKE（预期差异）",
+      "terms": [
+        "Café"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "cafe"
+      ],
+      "expected_fts": [
+        "cafe",
+        "cafe_up"
+      ],
+      "like_exhaustive": [
+        "cafe"
+      ],
+      "fts_all": [
+        "cafe",
+        "cafe_up"
+      ],
+      "like_prod": [
+        "cafe"
+      ],
+      "fts_window": [
+        "cafe",
+        "cafe_up"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": [
+          "cafe_up"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "id": "s14",
+      "query": "CAFÉ",
+      "note": "Unicode 大小写：FTS casefold 宽于 LIKE（预期差异）",
+      "terms": [
+        "CAFÉ"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "cafe_up"
+      ],
+      "expected_fts": [
+        "cafe",
+        "cafe_up"
+      ],
+      "like_exhaustive": [
+        "cafe_up"
+      ],
+      "fts_all": [
+        "cafe",
+        "cafe_up"
+      ],
+      "like_prod": [
+        "cafe_up"
+      ],
+      "fts_window": [
+        "cafe",
+        "cafe_up"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": [
+          "cafe"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "id": "s15",
+      "query": "café",
+      "note": "Unicode 大小写：FTS casefold 宽于 LIKE（预期差异）",
+      "terms": [
+        "café"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "cafe"
+      ],
+      "expected_fts": [
+        "cafe",
+        "cafe_up"
+      ],
+      "like_exhaustive": [
+        "cafe"
+      ],
+      "fts_all": [
+        "cafe",
+        "cafe_up"
+      ],
+      "like_prod": [
+        "cafe"
+      ],
+      "fts_window": [
+        "cafe",
+        "cafe_up"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": [
+          "cafe_up"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "id": "s16",
+      "query": "cafe",
+      "note": "无变音折叠：cafe 不命中 Café",
+      "terms": [
+        "cafe"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "diacritic"
+      ],
+      "expected_fts": [
+        "diacritic"
+      ],
+      "like_exhaustive": [
+        "diacritic"
+      ],
+      "fts_all": [
+        "diacritic"
+      ],
+      "like_prod": [
+        "diacritic"
+      ],
+      "fts_window": [
+        "diacritic"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s17",
+      "query": "résumé",
+      "note": "带变音精确词",
+      "terms": [
+        "résumé"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "diacritic"
+      ],
+      "expected_fts": [
+        "diacritic"
+      ],
+      "like_exhaustive": [
+        "diacritic"
+      ],
+      "fts_all": [
+        "diacritic"
+      ],
+      "like_prod": [
+        "diacritic"
+      ],
+      "fts_window": [
+        "diacritic"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s18",
+      "query": "RÉSUMÉ",
+      "note": "Unicode 大小写：FTS 命中、LIKE 不命中（预期差异）",
+      "terms": [
+        "RÉSUMÉ"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [
+        "diacritic"
+      ],
+      "like_exhaustive": [],
+      "fts_all": [
+        "diacritic"
+      ],
+      "like_prod": [],
+      "fts_window": [
+        "diacritic"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": [
+          "diacritic"
+        ]
+      },
+      "ok": true
+    },
+    {
+      "id": "s19",
+      "query": "resume",
+      "note": "remove_diacritics=0：resume 不命中 résumé",
+      "terms": [
+        "resume"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s20",
+      "query": "naïve",
+      "note": "带变音精确词",
+      "terms": [
+        "naïve"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "diacritic"
+      ],
+      "expected_fts": [
+        "diacritic"
+      ],
+      "like_exhaustive": [
+        "diacritic"
+      ],
+      "fts_all": [
+        "diacritic"
+      ],
+      "like_prod": [
+        "diacritic"
+      ],
+      "fts_window": [
+        "diacritic"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s21",
+      "query": "naive",
+      "note": "remove_diacritics=0：naive 不命中 naïve",
+      "terms": [
+        "naive"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s22",
+      "query": "100%",
+      "note": "LIKE 转义 % 为字面量；FTS 引号字面量",
+      "terms": [
+        "100%"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "symbol"
+      ],
+      "expected_fts": [
+        "symbol"
+      ],
+      "like_exhaustive": [
+        "symbol"
+      ],
+      "fts_all": [
+        "symbol"
+      ],
+      "like_prod": [
+        "symbol"
+      ],
+      "fts_window": [
+        "symbol"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s23",
+      "query": "GB_1499",
+      "note": "LIKE 转义 _ 为字面量；FTS 引号字面量",
+      "terms": [
+        "GB_1499"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "symbol"
+      ],
+      "expected_fts": [
+        "symbol"
+      ],
+      "like_exhaustive": [
+        "symbol"
+      ],
+      "fts_all": [
+        "symbol"
+      ],
+      "like_prod": [
+        "symbol"
+      ],
+      "fts_window": [
+        "symbol"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s24",
+      "query": "压力%",
+      "note": "LIKE 通配符不展开：压力% 不应命中压力容器",
+      "terms": [
+        "压力%"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s25",
+      "query": "压_容器",
+      "note": "LIKE 通配符不展开：压_容器 不应命中压力容器",
+      "terms": [
+        "压_容器"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s26",
+      "query": "A\\B",
+      "note": "反斜杠字面量（LIKE 转义）",
+      "terms": [
+        "A\\B"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "symbol"
+      ],
+      "expected_fts": [
+        "symbol"
+      ],
+      "like_exhaustive": [
+        "symbol"
+      ],
+      "fts_all": [
+        "symbol"
+      ],
+      "like_prod": [
+        "symbol"
+      ],
+      "fts_window": [
+        "symbol"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s27",
+      "query": "\\",
+      "note": "单反斜杠（短词回退 LIKE）",
+      "terms": [
+        "\\"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "expected_like": [
+        "symbol"
+      ],
+      "expected_fts": [
+        "symbol"
+      ],
+      "like_exhaustive": [
+        "symbol"
+      ],
+      "fts_all": [
+        "symbol"
+      ],
+      "like_prod": [
+        "symbol"
+      ],
+      "fts_window": [
+        "symbol"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s28",
+      "query": "_",
+      "note": "单下划线（短词回退 LIKE，按字面量）",
+      "terms": [
+        "_"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "expected_like": [
+        "symbol"
+      ],
+      "expected_fts": [
+        "symbol"
+      ],
+      "like_exhaustive": [
+        "symbol"
+      ],
+      "fts_all": [
+        "symbol"
+      ],
+      "like_prod": [
+        "symbol"
+      ],
+      "fts_window": [
+        "symbol"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s29",
+      "query": "%",
+      "note": "单百分号（短词回退 LIKE，按字面量）",
+      "terms": [
+        "%"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "expected_like": [
+        "symbol"
+      ],
+      "expected_fts": [
+        "symbol"
+      ],
+      "like_exhaustive": [
+        "symbol"
+      ],
+      "fts_all": [
+        "symbol"
+      ],
+      "like_prod": [
+        "symbol"
+      ],
+      "fts_window": [
+        "symbol"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s30",
+      "query": "测试",
+      "note": "中文短词（2 字）→ 回退 LIKE；排除缺失/非活跃",
+      "terms": [
+        "测试"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "expected_like": [
+        "cafe",
+        "cafe_up",
+        "diacritic",
+        "quote",
+        "symbol"
+      ],
+      "expected_fts": [
+        "cafe",
+        "cafe_up",
+        "diacritic",
+        "quote",
+        "symbol"
+      ],
+      "like_exhaustive": [
+        "cafe",
+        "cafe_up",
+        "diacritic",
+        "quote",
+        "symbol"
+      ],
+      "fts_all": [
+        "cafe",
+        "cafe_up",
+        "diacritic",
+        "quote",
+        "symbol"
+      ],
+      "like_prod": [
+        "cafe",
+        "cafe_up",
+        "diacritic",
+        "quote",
+        "symbol"
+      ],
+      "fts_window": [
+        "cafe",
+        "cafe_up",
+        "diacritic",
+        "quote",
+        "symbol"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s31",
+      "query": "压力容",
+      "note": "3 字符边界：FTS 路径",
+      "terms": [
+        "压力容"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "multipage",
+        "pressure"
+      ],
+      "expected_fts": [
+        "multipage",
+        "pressure"
+      ],
+      "like_exhaustive": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_all": [
+        "multipage",
+        "pressure"
+      ],
+      "like_prod": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_window": [
+        "multipage",
+        "pressure"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s32",
+      "query": "压力 容器",
+      "note": "多词短词（2+2）→ 回退 LIKE",
+      "terms": [
+        "压力",
+        "容器"
+      ],
+      "term_count": 2,
+      "fallback": true,
+      "expected_like": [
+        "multipage",
+        "pressure"
+      ],
+      "expected_fts": [
+        "multipage",
+        "pressure"
+      ],
+      "like_exhaustive": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_all": [
+        "multipage",
+        "pressure"
+      ],
+      "like_prod": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_window": [
+        "multipage",
+        "pressure"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s33",
+      "query": "  压力容器  ",
+      "note": "前后空白归一",
+      "terms": [
+        "压力容器"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "multipage",
+        "pressure"
+      ],
+      "expected_fts": [
+        "multipage",
+        "pressure"
+      ],
+      "like_exhaustive": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_all": [
+        "multipage",
+        "pressure"
+      ],
+      "like_prod": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_window": [
+        "multipage",
+        "pressure"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s34",
+      "query": "压力容器 压力容器",
+      "note": "重复词去重",
+      "terms": [
+        "压力容器"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "multipage",
+        "pressure"
+      ],
+      "expected_fts": [
+        "multipage",
+        "pressure"
+      ],
+      "like_exhaustive": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_all": [
+        "multipage",
+        "pressure"
+      ],
+      "like_prod": [
+        "multipage",
+        "pressure"
+      ],
+      "fts_window": [
+        "multipage",
+        "pressure"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s35",
+      "query": "词一 词二 词三 词四 词五 词六 词七 词八 词九",
+      "note": "9 词截断为 8；前 8 词命中",
+      "terms": [
+        "词一",
+        "词二",
+        "词三",
+        "词四",
+        "词五",
+        "词六",
+        "词七",
+        "词八"
+      ],
+      "term_count": 8,
+      "fallback": true,
+      "expected_like": [
+        "terms"
+      ],
+      "expected_fts": [
+        "terms"
+      ],
+      "like_exhaustive": [
+        "terms"
+      ],
+      "fts_all": [
+        "terms"
+      ],
+      "like_prod": [
+        "terms"
+      ],
+      "fts_window": [
+        "terms"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true,
+      "terms_used": [
+        "词一",
+        "词二",
+        "词三",
+        "词四",
+        "词五",
+        "词六",
+        "词七",
+        "词八"
+      ]
+    },
+    {
+      "id": "s36",
+      "query": "",
+      "note": "空查询返回空",
+      "terms": [],
+      "term_count": 0,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s37",
+      "query": "   ",
+      "note": "空白查询返回空",
+      "terms": [],
+      "term_count": 0,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s38",
+      "query": "星号*",
+      "note": "FTS 引号内 * 为字面量",
+      "terms": [
+        "星号*"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "ops"
+      ],
+      "expected_fts": [
+        "ops"
+      ],
+      "like_exhaustive": [
+        "ops"
+      ],
+      "fts_all": [
+        "ops"
+      ],
+      "like_prod": [
+        "ops"
+      ],
+      "fts_window": [
+        "ops"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s39",
+      "query": "括号",
+      "note": "短词回退",
+      "terms": [
+        "括号"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "expected_like": [
+        "ops"
+      ],
+      "expected_fts": [
+        "ops"
+      ],
+      "like_exhaustive": [
+        "ops"
+      ],
+      "fts_all": [
+        "ops"
+      ],
+      "like_prod": [
+        "ops"
+      ],
+      "fts_window": [
+        "ops"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s40",
+      "query": "\"A-1\"",
+      "note": "含引号查询词（引号双写转义）",
+      "terms": [
+        "\"A-1\""
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "quote"
+      ],
+      "expected_fts": [
+        "quote"
+      ],
+      "like_exhaustive": [
+        "quote"
+      ],
+      "fts_all": [
+        "quote"
+      ],
+      "like_prod": [
+        "quote"
+      ],
+      "fts_window": [
+        "quote"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s41",
+      "query": "A-1",
+      "note": "含连字符 ASCII",
+      "terms": [
+        "A-1"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "quote"
+      ],
+      "expected_fts": [
+        "quote"
+      ],
+      "like_exhaustive": [
+        "quote"
+      ],
+      "fts_all": [
+        "quote"
+      ],
+      "like_prod": [
+        "quote"
+      ],
+      "fts_window": [
+        "quote"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s42",
+      "query": "OR",
+      "note": "2 字符 ASCII 短词 → 回退",
+      "terms": [
+        "OR"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "expected_like": [
+        "ops"
+      ],
+      "expected_fts": [
+        "ops"
+      ],
+      "like_exhaustive": [
+        "ops"
+      ],
+      "fts_all": [
+        "ops"
+      ],
+      "like_prod": [
+        "ops"
+      ],
+      "fts_window": [
+        "ops"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s43",
+      "query": "NOT",
+      "note": "FTS 引号保护 NOT",
+      "terms": [
+        "NOT"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "ops"
+      ],
+      "expected_fts": [
+        "ops"
+      ],
+      "like_exhaustive": [
+        "ops"
+      ],
+      "fts_all": [
+        "ops"
+      ],
+      "like_prod": [
+        "ops"
+      ],
+      "fts_window": [
+        "ops"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s44",
+      "query": "关键词",
+      "note": "命中含旧版本行的 oldver",
+      "terms": [
+        "关键词"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "expected_like": [
+        "nometa",
+        "oldver",
+        "ops",
+        "quote"
+      ],
+      "expected_fts": [
+        "nometa",
+        "oldver",
+        "ops",
+        "quote"
+      ],
+      "like_exhaustive": [
+        "nometa",
+        "oldver",
+        "ops",
+        "quote"
+      ],
+      "fts_all": [
+        "nometa",
+        "oldver",
+        "ops",
+        "quote"
+      ],
+      "like_prod": [
+        "nometa",
+        "oldver",
+        "ops",
+        "quote"
+      ],
+      "fts_window": [
+        "nometa",
+        "oldver",
+        "ops",
+        "quote"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true,
+      "matched_index_versions": [
+        {
+          "page_no": 1,
+          "index_version": "b-text-v1:test",
+          "indexed_at": "2026-12-28T12:00:00+08:00"
+        },
+        {
+          "page_no": 1,
+          "index_version": "b-text-v1:test",
+          "indexed_at": "2026-12-27T10:00:00+08:00"
+        },
+        {
+          "page_no": 1,
+          "index_version": "b-text-v1:test",
+          "indexed_at": "2026-12-28T12:00:00+08:00"
+        }
+      ]
+    },
+    {
+      "id": "s45",
+      "query": "标准",
+      "note": "短词回退",
+      "terms": [
+        "标准"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "expected_like": [
+        "cafe",
+        "cafe_up",
+        "nometa"
+      ],
+      "expected_fts": [
+        "cafe",
+        "cafe_up",
+        "nometa"
+      ],
+      "like_exhaustive": [
+        "cafe",
+        "cafe_up",
+        "nometa"
+      ],
+      "fts_all": [
+        "cafe",
+        "cafe_up",
+        "nometa"
+      ],
+      "like_prod": [
+        "cafe",
+        "cafe_up",
+        "nometa"
+      ],
+      "fts_window": [
+        "cafe",
+        "cafe_up",
+        "nometa"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s46",
+      "query": "压力容器 AND 公称直径",
+      "note": "FTS 路径（AND 3 字符）：引号保护普通词，不当作操作符",
+      "terms": [
+        "压力容器",
+        "AND",
+        "公称直径"
+      ],
+      "term_count": 3,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s47",
+      "query": "AND NOT NEAR",
+      "note": "FTS 路径：引号保护操作符词",
+      "terms": [
+        "AND",
+        "NOT",
+        "NEAR"
+      ],
+      "term_count": 3,
+      "fallback": false,
+      "expected_like": [
+        "ops"
+      ],
+      "expected_fts": [
+        "ops"
+      ],
+      "like_exhaustive": [
+        "ops"
+      ],
+      "fts_all": [
+        "ops"
+      ],
+      "like_prod": [
+        "ops"
+      ],
+      "fts_window": [
+        "ops"
+      ],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    },
+    {
+      "id": "s48",
+      "query": "压力容器 NOT 公称直径",
+      "note": "FTS 路径：NOT 被引号保护为普通词",
+      "terms": [
+        "压力容器",
+        "NOT",
+        "公称直径"
+      ],
+      "term_count": 3,
+      "fallback": false,
+      "expected_like": [],
+      "expected_fts": [],
+      "like_exhaustive": [],
+      "fts_all": [],
+      "like_prod": [],
+      "fts_window": [],
+      "like_vs_fts_diff": {
+        "like_only": [],
+        "fts_only": []
+      },
+      "ok": true
+    }
+  ],
+  "summary": {
+    "cases": 48,
+    "ok": 48,
+    "semantic_diff_cases": [
+      "s13",
+      "s14",
+      "s15",
+      "s18"
+    ],
+    "semantic_diff_queries": [
+      "Café",
+      "CAFÉ",
+      "café",
+      "RÉSUMÉ"
+    ],
+    "fallback_cases": [
+      "s04",
+      "s05",
+      "s06",
+      "s27",
+      "s28",
+      "s29",
+      "s30",
+      "s32",
+      "s35",
+      "s39",
+      "s42",
+      "s45"
+    ]
+  }
+}

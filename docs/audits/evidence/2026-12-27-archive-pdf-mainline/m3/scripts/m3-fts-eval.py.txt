@@ -1,0 +1,826 @@
+# M3 FTS 评估 harness（临时，非生产代码）
+# 子命令：freeze（冻结查询集+LIKE-exhaustive 负例验证）、synthetic（10x/50x 合成库）、
+# fts-build（基线 vacuum 副本 + FTS5 trigram 副本/建表计时/体积）、eval（四臂一致性/排序/时延）。
+# 不修改生产代码/真实库；证据只落计数、top-k 身份、耗时、体积，不落正文/片段。
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import shutil
+import sqlite3
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+WT = Path(r"D:\PilotStd-wt\archive-pdf-model")
+sys.path.insert(0, str(WT))
+
+from pilotstd.archive_pdf.b_search import (  # noqa: E402
+    LocalPdfHit,
+    _escape_like,
+    _query_terms,
+    _snippet,
+    _standard_number,
+    search_local_pdf_text,
+)
+from pilotstd.archive_pdf.ids import new_lineage_id  # noqa: E402
+from pilotstd.core.db import Database  # noqa: E402
+
+TZ = timezone(timedelta(hours=8))
+RESULT_LIMIT = 20
+SNIPPET_CHARS = 120
+FETCH_LIMIT = 160
+
+# 37 条查询候选（执行前冻结；负例/通配符经 LIKE-exhaustive 预探测确认）
+CANDIDATES: list[tuple[str, str]] = [
+    ("企业安全文化", "zh_long"),
+    ("危险化学品", "zh_long"),
+    ("重大危险源", "zh_long"),
+    ("压力容器", "zh_long"),
+    ("公称直径", "zh_long"),
+    ("管道材料", "zh_long"),
+    ("设计条件", "zh_long"),
+    ("热轧钢板", "zh_long"),
+    ("坠落防护", "zh_long"),
+    ("安全绳", "zh_long"),
+    ("特种设备", "zh_long"),
+    ("粉尘爆炸", "zh_long"),
+    ("钢", "zh_short"),
+    ("管", "zh_short"),
+    ("安全", "zh_short"),
+    ("压力", "zh_short"),
+    ("管道", "zh_short"),
+    ("容器", "zh_short"),
+    ("压力容器 公称直径", "multi_long"),
+    ("危险化学品 重大危险源", "multi_long"),
+    ("管道材料 设计条件", "multi_long"),
+    ("企业安全文化 建设", "multi_long"),
+    ("热轧钢板 钢带", "multi_long"),
+    ("压力 容器 公称直径", "mixed_short"),
+    ("安全 企业安全文化", "mixed_short"),
+    ("管道 设计条件", "mixed_short"),
+    ("GB/T 9019", "ascii"),
+    ("AQ 9004", "ascii"),
+    ("HG/T 20646", "ascii"),
+    ("MPa", "ascii"),
+    ("GB/T", "ascii"),
+    ("100%", "wildcard"),
+    ("GB_1499", "wildcard"),
+    ("50%", "wildcard"),
+    ("量子纠缠标准", "negative"),
+    ("ZZZ不存在的检索词", "negative"),
+    ("XYZZYPLUGH", "negative"),
+]
+
+
+def now_iso() -> str:
+    return datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def pct(sorted_vals: list[float], p: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    idx = max(0, min(len(sorted_vals) - 1, math.ceil(p / 100.0 * len(sorted_vals)) - 1))
+    return round(sorted_vals[idx], 3)
+
+
+def timing_stats(vals: list[float]) -> dict[str, Any]:
+    s = sorted(vals)
+    if not s:
+        return {"n": 0, "p50": 0.0, "p95": 0.0, "mean": 0.0, "min": 0.0, "max": 0.0}
+    return {
+        "n": len(s),
+        "p50": pct(s, 50),
+        "p95": pct(s, 95),
+        "mean": round(sum(s) / len(s), 3),
+        "min": round(s[0], 3),
+        "max": round(s[-1], 3),
+    }
+
+
+def is_fallback(terms: list[str]) -> bool:
+    return bool(terms) and any(len(t) < 3 for t in terms)
+
+
+# ───────────────────────── SQL / postprocess ─────────────────────────
+def like_sql(terms: list[str], fetch_limit: int | None) -> tuple[str, list[Any]]:
+    where = " AND ".join("ti.text LIKE ? ESCAPE '\\'" for _ in terms)
+    sql = (
+        "SELECT ti.id, ti.lineage_id, ti.page_no, ti.text, ti.indexed_at, l.current_path, "
+        "fi.logical_code, fi.number, fi.year, fi.part, fi.std_name, fi.status "
+        "FROM archive_pdf_text_index ti "
+        "JOIN archive_pdf_lineage l ON l.lineage_id = ti.lineage_id "
+        "AND l.current_sha256 = ti.current_sha256 "
+        "LEFT JOIN file_index fi ON fi.file_path = l.current_path "
+        f"WHERE l.file_status = 'ACTIVE' AND {where} "
+        "ORDER BY ti.indexed_at DESC, ti.id DESC"
+    )
+    params: list[Any] = [f"%{_escape_like(t)}%" for t in terms]
+    if fetch_limit is not None:
+        sql += " LIMIT ?"
+        params.append(fetch_limit)
+    return sql, params
+
+
+def fts_match_expr(terms: list[str]) -> str:
+    return " AND ".join('"' + t.replace('"', '""') + '"' for t in terms)
+
+
+def fts_sql(terms: list[str], fetch_limit: int | None) -> tuple[str, list[Any]]:
+    sql = (
+        "SELECT ti.id, ti.lineage_id, ti.page_no, ti.text, ti.indexed_at, l.current_path, "
+        "fi.logical_code, fi.number, fi.year, fi.part, fi.std_name, fi.status "
+        "FROM archive_pdf_text_fts "
+        "JOIN archive_pdf_text_index ti ON ti.id = archive_pdf_text_fts.rowid "
+        "JOIN archive_pdf_lineage l ON l.lineage_id = ti.lineage_id "
+        "AND l.current_sha256 = ti.current_sha256 "
+        "LEFT JOIN file_index fi ON fi.file_path = l.current_path "
+        "WHERE l.file_status = 'ACTIVE' AND archive_pdf_text_fts MATCH ? "
+        "ORDER BY ti.indexed_at DESC, ti.id DESC"
+    )
+    params: list[Any] = [fts_match_expr(terms)]
+    if fetch_limit is not None:
+        sql += " LIMIT ?"
+        params.append(fetch_limit)
+    return sql, params
+
+
+def fetch_dicts(conn: sqlite3.Connection, sql: str, params: list[Any]) -> list[dict[str, Any]]:
+    return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+
+def postprocess(rows: list[dict[str, Any]], terms: list[str], query: str, result_limit: int | None) -> list[LocalPdfHit]:
+    """与生产 b_search 相同的去重/文件存在/评分/排序/limit 口径；result_limit=None 返回全部候选页。"""
+    query_lower = str(query or "").strip().lower()
+    seen: set[tuple[str, int]] = set()
+    scored: list[tuple[int, LocalPdfHit]] = []
+    for row in rows:
+        key = (str(row["lineage_id"]), int(row["page_no"]))
+        if key in seen:
+            continue
+        seen.add(key)
+        current_path = str(row["current_path"] or "")
+        if not current_path or not os.path.isfile(current_path):
+            continue
+        file_name = Path(current_path).name
+        meta = {
+            "logical_code": row["logical_code"],
+            "number": row["number"],
+            "year": row["year"],
+            "part": row["part"],
+            "std_name": row["std_name"],
+            "status": row["status"],
+        }
+        std_number = _standard_number(meta)
+        std_name = str(meta.get("std_name") or "")
+        text = str(row["text"] or "")
+        lowered = text.lower()
+        score = sum(lowered.count(term.lower()) for term in terms)
+        if query_lower:
+            if query_lower in std_number.lower():
+                score += 5
+            if query_lower in std_name.lower():
+                score += 2
+        hit = LocalPdfHit(
+            lineage_id=str(row["lineage_id"]),
+            standard_number=std_number,
+            standard_name=std_name,
+            status=str(meta.get("status") or ""),
+            page_no=int(row["page_no"]),
+            snippet=_snippet(text, terms, SNIPPET_CHARS),
+            file_name=file_name,
+        )
+        scored.append((score, hit))
+    scored.sort(key=lambda item: (-item[0], item[1].standard_number, item[1].page_no, item[1].lineage_id))
+    if result_limit is None:
+        return [hit for _s, hit in scored]
+    return [hit for _s, hit in scored[:result_limit]]
+
+
+def ids_of(hits: list[LocalPdfHit]) -> list[list[Any]]:
+    return [[h.lineage_id, h.page_no] for h in hits]
+
+
+def id_key(v: Any) -> tuple[str, int]:
+    return (str(v[0]), int(v[1]))
+
+
+def set_compare(expected: list[list[Any]], actual: list[list[Any]], sample: int = 20) -> dict[str, Any]:
+    exp = {id_key(x) for x in expected}
+    act = {id_key(x) for x in actual}
+    missing = [list(x) for x in sorted(exp - act)][:sample]
+    extra = [list(x) for x in sorted(act - exp)][:sample]
+    recall = 1.0 if not exp else round(len(exp & act) / len(exp), 6)
+    precision = 1.0 if not act else round(len(exp & act) / len(act), 6)
+    return {
+        "expected_pages": len(exp),
+        "actual_pages": len(act),
+        "intersection_pages": len(exp & act),
+        "recall": recall,
+        "precision": precision,
+        "missing_count": len(exp - act),
+        "extra_count": len(act - exp),
+        "missing_sample": missing,
+        "extra_sample": extra,
+    }
+
+
+def topk_compare(ref: list[list[Any]], cand: list[list[Any]], ks: tuple[int, ...] = (5, 10, 20)) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    ref_keys = [id_key(x) for x in ref]
+    cand_keys = [id_key(x) for x in cand]
+    cand_set = set(cand_keys)
+    for k in ks:
+        r = ref_keys[:k]
+        c = cand_keys[:k]
+        denom = min(k, len(r))
+        overlap = len(set(r) & set(c))
+        anywhere = len(set(r) & cand_set)
+        out[f"@{k}"] = {
+            "ref_count": len(r),
+            "cand_count": len(c),
+            "overlap": overlap,
+            "topk_overlap": 1.0 if denom == 0 else round(overlap / denom, 6),
+            "anywhere_recall": 1.0 if denom == 0 else round(anywhere / denom, 6),
+            "exact_order": r == c,
+        }
+    return out
+
+
+# ───────────────────────── freeze ─────────────────────────
+def open_conn(path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(path))
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=5000")
+    return conn
+
+
+def cmd_freeze(args: argparse.Namespace) -> int:
+    corpus = Path(args.corpus)
+    conn = open_conn(corpus)
+    try:
+        out = []
+        errors = []
+        for i, (query, category) in enumerate(CANDIDATES, 1):
+            terms = _query_terms(query)
+            if not terms:
+                errors.append(f"empty terms: {query!r}")
+                continue
+            sql, params = like_sql(terms, None)
+            rows = fetch_dicts(conn, sql, params)
+            hits = postprocess(rows, terms, query, None)
+            rec = {
+                "id": f"q{i:02d}",
+                "query": query,
+                "category": category,
+                "terms": terms,
+                "term_count": len(terms),
+                "fallback": is_fallback(terms),
+                "like_exhaustive_pages": len(hits),
+                "like_exhaustive_top20": ids_of(hits[:RESULT_LIMIT]),
+                "top20_standard_numbers": [h.standard_number or h.file_name for h in hits[:RESULT_LIMIT]],
+            }
+            out.append(rec)
+            if category == "negative" and len(hits) != 0:
+                errors.append(f"negative query has {len(hits)} matches: {query!r}")
+        payload = {
+            "frozen_at": now_iso(),
+            "corpus": str(corpus),
+            "corpus_sha256": sha256_file(corpus),
+            "query_count": len(out),
+            "queries": out,
+            "errors": errors,
+        }
+        write_json(Path(args.out), payload)
+        print(json.dumps({"query_count": len(out), "errors": errors,
+                          "counts": {r["id"]: [r["query"], r["category"], r["like_exhaustive_pages"], r["fallback"]] for r in out}},
+                         ensure_ascii=False, indent=1))
+        return 0 if not errors and len(out) == 37 else 2
+    finally:
+        conn.close()
+
+
+# ───────────────────────── synthetic ─────────────────────────
+def backup_copy(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    for suffix in ("", "-wal", "-shm", ".migration_lock"):
+        cand = Path(str(dst) + suffix)
+        if cand.exists():
+            cand.unlink()
+    s = sqlite3.connect("file:" + src.as_posix() + "?mode=ro", uri=True)
+    d = sqlite3.connect(str(dst))
+    try:
+        s.backup(d)
+    finally:
+        s.close()
+        d.close()
+
+
+def cmd_synthetic(args: argparse.Namespace) -> int:
+    src = Path(args.corpus)
+    out_db = Path(args.out_db)
+    out_lib = Path(args.out_lib)
+    scale = int(args.scale)
+    t0 = time.monotonic()
+    sconn = open_conn(src)
+    try:
+        baseline_counts = {t: sconn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+                           for t in ("file_index", "archive_pdf_lineage", "archive_pdf_text_index")}
+    finally:
+        sconn.close()
+    backup_copy(src, out_db)
+    out_lib.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(out_db))
+    conn.row_factory = sqlite3.Row
+    orig_lineages = [dict(r) for r in conn.execute("SELECT * FROM archive_pdf_lineage ORDER BY lineage_id")]
+    orig_sha_count = len(orig_lineages)
+    if orig_sha_count != 30:
+        raise SystemExit(f"unexpected corpus lineage count: {orig_sha_count}")
+    hardlink_ok = True
+    created = 0
+    created_fi = 0
+    created_text = 0
+    try:
+        conn.execute("PRAGMA foreign_keys=OFF")
+        for r in range(1, scale):
+            rep_dir = out_lib / f"rep{r:02d}"
+            rep_dir.mkdir(parents=True, exist_ok=True)
+            for lin in orig_lineages:
+                new_id = new_lineage_id()
+                src_path = Path(lin["current_path"])
+                dst_path = rep_dir / src_path.name
+                if not dst_path.exists():
+                    try:
+                        os.link(src_path, dst_path)
+                    except OSError:
+                        hardlink_ok = False
+                        shutil.copy2(src_path, dst_path)
+                conn.execute(
+                    "INSERT INTO archive_pdf_lineage (lineage_id, original_sha256, original_size, "
+                    "original_legacy_file_hash, current_sha256, current_size, current_legacy_file_hash, "
+                    "current_path, original_path_at_ingest, file_status, created_at, updated_at) "
+                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (
+                        new_id, lin["original_sha256"], lin["original_size"], lin["original_legacy_file_hash"],
+                        lin["current_sha256"], lin["current_size"], lin["current_legacy_file_hash"],
+                        str(dst_path), str(dst_path), lin["file_status"], lin["created_at"], lin["updated_at"],
+                    ),
+                )
+                created += 1
+                cur = conn.execute(
+                    "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, file_hash, status, "
+                    "scanned_at, last_checked, raw_number, source_version, data_state, last_accessed_at, file_status, missing_at) "
+                    "SELECT ?, logical_code, number, year, part, std_name, file_hash, status, scanned_at, last_checked, "
+                    "raw_number, source_version, data_state, last_accessed_at, file_status, missing_at FROM file_index WHERE file_path=?",
+                    (str(dst_path), lin["current_path"]),
+                )
+                created_fi += cur.rowcount
+                cur = conn.execute(
+                    "INSERT INTO archive_pdf_text_index (lineage_id, current_sha256, page_no, text, index_version, "
+                    "config_snapshot_hash, indexed_at) SELECT ?, current_sha256, page_no, text, index_version, "
+                    "config_snapshot_hash, indexed_at FROM archive_pdf_text_index WHERE lineage_id=?",
+                    (new_id, lin["lineage_id"]),
+                )
+                created_text += cur.rowcount
+        conn.commit()
+    finally:
+        conn.close()
+    # verify
+    conn = open_conn(out_db)
+    try:
+        try:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except sqlite3.DatabaseError:
+            pass
+        counts = {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+                  for t in ("file_index", "archive_pdf_lineage", "archive_pdf_text_index", "archive_pdf_job")}
+        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+        paths = [r[0] for r in conn.execute("SELECT current_path FROM archive_pdf_lineage")]
+    finally:
+        conn.close()
+    exists = sum(1 for p in paths if os.path.isfile(p))
+    sample_links = []
+    for p in paths[:5]:
+        try:
+            sample_links.append({"path": p, "nlink": os.stat(p).st_nlink})
+        except OSError:
+            sample_links.append({"path": p, "nlink": 0})
+    manifest = {
+        "synthetic": True,
+        "note": "合成放大语料（按文档复制；不代表真实库情况）；仅用于 M3 趋势测试",
+        "created_at": now_iso(),
+        "source_corpus": str(src),
+        "scale": scale,
+        "base_docs": orig_sha_count,
+        "total_docs": len(paths),
+        "created_lineage": created,
+        "created_file_index": created_fi,
+        "created_text_rows": created_text,
+        "counts": counts,
+        "integrity_check": integrity,
+        "hardlink": hardlink_ok,
+        "library_root": str(out_lib),
+        "library_files_exist": exists,
+        "library_sample_nlink": sample_links,
+        "db_path": str(out_db),
+        "db_bytes": out_db.stat().st_size,
+        "db_sha256": sha256_file(out_db),
+        "elapsed_s": round(time.monotonic() - t0, 2),
+    }
+    write_json(Path(args.manifest), manifest)
+    print(json.dumps(manifest, ensure_ascii=False, indent=1))
+    ok = (
+        integrity == "ok"
+        and exists == len(paths)
+        and counts["archive_pdf_lineage"] == baseline_counts["archive_pdf_lineage"] * scale
+        and counts["file_index"] == baseline_counts["file_index"] * scale
+        and counts["archive_pdf_text_index"] == baseline_counts["archive_pdf_text_index"] * scale
+    )
+    manifest["expected_counts"] = {
+        "archive_pdf_lineage": baseline_counts["archive_pdf_lineage"] * scale,
+        "file_index": baseline_counts["file_index"] * scale,
+        "archive_pdf_text_index": baseline_counts["archive_pdf_text_index"] * scale,
+    }
+    manifest["counts_verified"] = ok
+    write_json(Path(args.manifest), manifest)
+    return 0 if ok else 2
+
+
+# ───────────────────────── fts-build ─────────────────────────
+def cmd_fts_build(args: argparse.Namespace) -> int:
+    src = Path(args.src)
+    baseline_out = Path(args.baseline_out)
+    fts_out = Path(args.fts_out)
+    t_all = time.monotonic()
+    # 1) baseline vacuum copy
+    backup_copy(src, baseline_out)
+    conn = sqlite3.connect(str(baseline_out))
+    try:
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        conn.execute("VACUUM")
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        base_pages = conn.execute("PRAGMA page_count").fetchone()[0]
+        base_ps = conn.execute("PRAGMA page_size").fetchone()[0]
+        base_content = conn.execute("SELECT count(*) FROM archive_pdf_text_index").fetchone()[0]
+    finally:
+        conn.close()
+    base_bytes = baseline_out.stat().st_size
+    # 2) copy baseline -> fts copy; create FTS + rebuild + vacuum
+    backup_copy(baseline_out, fts_out)
+    conn = sqlite3.connect(str(fts_out))
+    try:
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        t0 = time.monotonic()
+        conn.execute(
+            "CREATE VIRTUAL TABLE archive_pdf_text_fts USING fts5(text, content='archive_pdf_text_index', "
+            "content_rowid='id', tokenize='trigram case_sensitive 0 remove_diacritics 0')"
+        )
+        conn.commit()
+        create_s = time.monotonic() - t0
+        t1 = time.monotonic()
+        conn.execute("INSERT INTO archive_pdf_text_fts(archive_pdf_text_fts) VALUES('rebuild')")
+        conn.commit()
+        rebuild_s = time.monotonic() - t1
+        fts_rows = conn.execute("SELECT count(*) FROM archive_pdf_text_fts").fetchone()[0]
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        pre_vac_bytes = fts_out.stat().st_size
+        pre_vac_pages = conn.execute("PRAGMA page_count").fetchone()[0]
+        conn.execute("VACUUM")
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        fts_pages = conn.execute("PRAGMA page_count").fetchone()[0]
+        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+        shadow = {}
+        for t in ("archive_pdf_text_fts_data", "archive_pdf_text_fts_idx", "archive_pdf_text_fts_docsize", "archive_pdf_text_fts_config"):
+            try:
+                shadow[t] = conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+            except sqlite3.DatabaseError:
+                shadow[t] = None
+    finally:
+        conn.close()
+    fts_bytes = fts_out.stat().st_size
+    manifest = {
+        "created_at": now_iso(),
+        "src": str(src),
+        "baseline_out": str(baseline_out),
+        "fts_out": str(fts_out),
+        "tokenizer": "trigram case_sensitive 0 remove_diacritics 0",
+        "content": "archive_pdf_text_index",
+        "content_rowid": "id",
+        "text_index_rows": base_content,
+        "fts_rows": fts_rows,
+        "create_table_s": round(create_s, 3),
+        "rebuild_s": round(rebuild_s, 3),
+        "baseline_bytes_vacuum": base_bytes,
+        "baseline_pages": base_pages,
+        "baseline_page_size": base_ps,
+        "fts_pre_vacuum_bytes": pre_vac_bytes,
+        "fts_pre_vacuum_pages": pre_vac_pages,
+        "fts_bytes_vacuum": fts_bytes,
+        "fts_pages": fts_pages,
+        "fts_delta_bytes": fts_bytes - base_bytes,
+        "fts_delta_ratio": round(fts_bytes / base_bytes, 4) if base_bytes else None,
+        "integrity_check": integrity,
+        "shadow_row_counts": shadow,
+        "baseline_sha256": sha256_file(baseline_out),
+        "fts_sha256": sha256_file(fts_out),
+        "elapsed_s": round(time.monotonic() - t_all, 2),
+        "note": "dbstat 未启用，不能按表拆字节；体积用 VACUUM 前后文件字节与 page_count×page_size 口径",
+    }
+    write_json(Path(args.manifest), manifest)
+    print(json.dumps(manifest, ensure_ascii=False, indent=1))
+    return 0 if integrity == "ok" else 2
+
+
+# ───────────────────────── eval ─────────────────────────
+class EvalEngine:
+    def __init__(self, db_path: Path, fts_db_path: Path):
+        self.db = Database(str(db_path))
+        self.like_conn = open_conn(db_path)
+        self.fts_conn = open_conn(fts_db_path)
+
+    def close(self) -> None:
+        try:
+            self.like_conn.close()
+        except Exception:
+            pass
+        try:
+            self.fts_conn.close()
+        except Exception:
+            pass
+        try:
+            self.db.close_all()
+        except Exception:
+            pass
+
+    def run_like(self, query: str, fetch_limit: int | None, result_limit: int | None) -> list[LocalPdfHit]:
+        terms = _query_terms(query)
+        if not terms:
+            return []
+        sql, params = like_sql(terms, fetch_limit)
+        rows = fetch_dicts(self.like_conn, sql, params)
+        return postprocess(rows, terms, query, result_limit)
+
+    def run_fts(self, query: str, fetch_limit: int | None, result_limit: int | None) -> list[LocalPdfHit]:
+        terms = _query_terms(query)
+        if not terms:
+            return []
+        if is_fallback(terms):
+            return self.run_like(query, fetch_limit, result_limit)
+        sql, params = fts_sql(terms, fetch_limit)
+        rows = fetch_dicts(self.fts_conn, sql, params)
+        return postprocess(rows, terms, query, result_limit)
+
+    def run_prod(self, query: str) -> list[LocalPdfHit]:
+        return search_local_pdf_text(self.db, query, limit=RESULT_LIMIT, snippet_chars=SNIPPET_CHARS)
+
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    db_path = Path(args.db)
+    fts_path = Path(args.fts_db)
+    qdoc = read_json(Path(args.queries))
+    queries = qdoc["queries"]
+    reps = int(args.reps)
+    scale = int(args.scale)
+    t_start = time.monotonic()
+    eng = EvalEngine(db_path, fts_path)
+    out_queries: list[dict[str, Any]] = []
+    pooled: dict[str, dict[str, list[float]]] = {arm: {"e2e": [], "sql": []} for arm in
+                                                 ("like_prod", "like_exhaustive", "fts_all", "fts_prodlike")}
+    arm_order = ["like_prod", "like_exhaustive", "fts_all", "fts_prodlike"]
+    try:
+        for item in queries:
+            q = item["query"]
+            terms = _query_terms(q)
+            fb = is_fallback(terms)
+            # candidate sets (un-timed)
+            like_all = ids_of(eng.run_like(q, None, None))
+            like_win_all = ids_of(eng.run_like(q, FETCH_LIMIT, None))
+            fts_all = ids_of(eng.run_fts(q, None, None))
+            fts_win_all = ids_of(eng.run_fts(q, FETCH_LIMIT, None))
+            prod_hits = eng.run_prod(q)
+            prod_ids = ids_of(prod_hits)
+            like_exh_top = like_all[:RESULT_LIMIT]
+            fts_all_top = fts_all[:RESULT_LIMIT]
+            like_win_top = like_win_all[:RESULT_LIMIT]
+            fts_win_top = fts_win_all[:RESULT_LIMIT]
+            metrics = {
+                "exhaustive_pages": len(like_all),
+                "fts_all_pages": len(fts_all),
+                "like_window_pages": len(like_win_all),
+                "fts_window_pages": len(fts_win_all),
+                "like_prod_pages": len(prod_ids),
+                "fts_all_vs_like_exh": set_compare(like_all, fts_all),
+                "like_window_vs_like_exh": set_compare(like_all, like_win_all),
+                "fts_window_vs_like_window": set_compare(like_win_all, fts_win_all),
+                "like_prod_top_vs_like_exh_top": topk_compare(like_exh_top, prod_ids),
+                "fts_window_top_vs_like_prod_top": topk_compare(prod_ids, fts_win_top),
+                "fts_window_top_vs_like_exh_top": topk_compare(like_exh_top, fts_win_top),
+                "fts_all_top_vs_like_exh_top": topk_compare(like_exh_top, fts_all_top),
+                "prod_matches_window_impl_top": prod_ids == like_win_top,
+                "like_prod_exact_order_vs_exh_top": prod_ids == like_exh_top,
+                "fts_all_exact_order_vs_like_exh_top": fts_all_top == like_exh_top,
+                "fts_window_exact_order_vs_like_prod_top": fts_win_top == prod_ids,
+            }
+            # ---- timing: e2e ----
+            def e2e_fn(arm: str, query: str = q) -> Any:
+                if arm == "like_prod":
+                    return eng.run_prod(query)
+                if arm == "like_exhaustive":
+                    return eng.run_like(query, None, RESULT_LIMIT)
+                if arm == "fts_all":
+                    return eng.run_fts(query, None, RESULT_LIMIT)
+                return eng.run_fts(query, FETCH_LIMIT, RESULT_LIMIT)
+
+            def sql_fn(arm: str, query: str = q, terms: list[str] = terms, fb: bool = fb) -> Any:
+                if arm == "like_prod":
+                    sql, params = like_sql(terms, FETCH_LIMIT)
+                    return eng.db.fetchall(sql, params)
+                if arm == "like_exhaustive":
+                    sql, params = like_sql(terms, None)
+                    return fetch_dicts(eng.like_conn, sql, params)
+                if arm == "fts_all":
+                    if fb:
+                        sql, params = like_sql(terms, None)
+                        return fetch_dicts(eng.like_conn, sql, params)
+                    sql, params = fts_sql(terms, None)
+                    return fetch_dicts(eng.fts_conn, sql, params)
+                # fts_prodlike
+                if fb:
+                    sql, params = like_sql(terms, FETCH_LIMIT)
+                    return fetch_dicts(eng.like_conn, sql, params)
+                sql, params = fts_sql(terms, FETCH_LIMIT)
+                return fetch_dicts(eng.fts_conn, sql, params)
+
+            for arm in arm_order:
+                e2e_fn(arm)
+                sql_fn(arm)
+            e2e_ms: dict[str, list[float]] = {arm: [] for arm in arm_order}
+            sql_ms: dict[str, list[float]] = {arm: [] for arm in arm_order}
+            for rep in range(reps):
+                order = arm_order[rep % len(arm_order):] + arm_order[:rep % len(arm_order)]
+                for arm in order:
+                    t0 = time.perf_counter()
+                    e2e_fn(arm)
+                    e2e_ms[arm].append(round((time.perf_counter() - t0) * 1000.0, 4))
+                order2 = arm_order[(rep + 1) % len(arm_order):] + arm_order[:(rep + 1) % len(arm_order)]
+                for arm in order2:
+                    t0 = time.perf_counter()
+                    sql_fn(arm)
+                    sql_ms[arm].append(round((time.perf_counter() - t0) * 1000.0, 4))
+            timing = {}
+            for arm in arm_order:
+                pooled[arm]["e2e"].extend(e2e_ms[arm])
+                pooled[arm]["sql"].extend(sql_ms[arm])
+                timing[arm] = {
+                    "e2e_ms": e2e_ms[arm],
+                    "sql_ms": sql_ms[arm],
+                    "e2e": timing_stats(e2e_ms[arm]),
+                    "sql": timing_stats(sql_ms[arm]),
+                }
+            out_queries.append({
+                "id": item["id"], "query": q, "category": item["category"], "terms": terms,
+                "term_count": len(terms), "fallback": fb,
+                "counts": {"like_exhaustive": len(like_all), "fts_all": len(fts_all),
+                           "like_window": len(like_win_all), "fts_window": len(fts_win_all),
+                           "like_prod": len(prod_ids)},
+                "like_prod_top20": prod_ids,
+                "like_exh_top20": like_exh_top,
+                "fts_win_top20": fts_win_top,
+                "metrics": metrics,
+                "timing": timing,
+            })
+            print(f"[eval {scale}x] {item['id']} {q!r} cat={item['category']} fb={fb} "
+                  f"exh={len(like_all)} fts_all={len(fts_all)} win={len(like_win_all)}/{len(fts_win_all)} "
+                  f"prod={len(prod_ids)} prod_matches_win={metrics['prod_matches_window_impl_top']} "
+                  f"e2e_p50={timing['like_prod']['e2e']['p50']}/{timing['fts_all']['e2e']['p50']}/{timing['fts_prodlike']['e2e']['p50']}ms",
+                  flush=True)
+    finally:
+        eng.close()
+
+    # aggregate
+    arm_summary = {}
+    for arm in arm_order:
+        arm_summary[arm] = {
+            "e2e": timing_stats(pooled[arm]["e2e"]),
+            "sql": timing_stats(pooled[arm]["sql"]),
+        }
+    mism = [r for r in out_queries if r["metrics"]["fts_all_vs_like_exh"]["missing_count"] or r["metrics"]["fts_all_vs_like_exh"]["extra_count"]]
+    win_loss = [r for r in out_queries if r["metrics"]["like_window_pages"] < r["metrics"]["exhaustive_pages"]]
+    prod_top_loss = [r for r in out_queries if not all(r["metrics"]["like_prod_top_vs_like_exh_top"][f"@{k}"]["exact_order"] for k in (5, 10, 20))]
+    window_impl_mismatch = [r["id"] for r in out_queries if not r["metrics"]["prod_matches_window_impl_top"]]
+    fallback_q = [r["id"] for r in out_queries if r["fallback"]]
+    summary = {
+        "scale": scale,
+        "reps": reps,
+        "queries": len(out_queries),
+        "fallback_query_ids": fallback_q,
+        "fallback_query_count": len(fallback_q),
+        "fts_all_vs_like_exh_mismatch_queries": [{"id": r["id"], "query": r["query"],
+                                                   "missing": r["metrics"]["fts_all_vs_like_exh"]["missing_count"],
+                                                   "extra": r["metrics"]["fts_all_vs_like_exh"]["extra_count"]} for r in mism],
+        "like_window_loss_queries": [{"id": r["id"], "query": r["query"],
+                                       "exhaustive_pages": r["metrics"]["exhaustive_pages"],
+                                       "window_pages": r["metrics"]["like_window_pages"],
+                                       "fts_window_pages": r["metrics"]["fts_window_pages"]} for r in win_loss],
+        "total_like_window_lost_pages": sum(r["metrics"]["exhaustive_pages"] - r["metrics"]["like_window_pages"] for r in win_loss),
+        "fts_window_loss_queries": [r["id"] for r in out_queries if r["metrics"]["fts_window_pages"] < r["metrics"]["exhaustive_pages"]],
+        "prod_topk_vs_exh_loss_queries": [r["id"] for r in prod_top_loss],
+        "prod_matches_window_impl_mismatch_queries": window_impl_mismatch,
+        "exact_order_counts": {
+            "fts_all_vs_like_exh_top": sum(1 for r in out_queries if r["metrics"]["fts_all_exact_order_vs_like_exh_top"]),
+            "fts_window_vs_like_prod_top": sum(1 for r in out_queries if r["metrics"]["fts_window_exact_order_vs_like_prod_top"]),
+            "prod_vs_like_exh_top": sum(1 for r in out_queries if r["metrics"]["like_prod_exact_order_vs_exh_top"]),
+        },
+        "arms": arm_summary,
+        "negative_query_results": [{"id": r["id"], "query": r["query"], "counts": r["counts"]}
+                                   for r in out_queries if r["category"] == "negative"],
+    }
+    payload = {
+        "schema_version": 1,
+        "finished_at": now_iso(),
+        "scale": scale,
+        "reps": reps,
+        "db": str(db_path),
+        "db_sha256": sha256_file(db_path),
+        "fts_db": str(fts_path),
+        "fts_db_sha256": sha256_file(fts_path),
+        "queries_file": str(args.queries),
+        "query_set_sha256": sha256_file(Path(args.queries)),
+        "result_limit": RESULT_LIMIT,
+        "snippet_chars": SNIPPET_CHARS,
+        "fetch_limit": FETCH_LIMIT,
+        "elapsed_s": round(time.monotonic() - t_start, 2),
+        "summary": summary,
+        "queries": out_queries,
+    }
+    write_json(Path(args.out), payload)
+    print(json.dumps({"scale": scale, "summary": summary, "elapsed_s": payload["elapsed_s"]}, ensure_ascii=False, indent=1))
+    return 0
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("freeze")
+    f.add_argument("--corpus", required=True)
+    f.add_argument("--out", required=True)
+    s = sub.add_parser("synthetic")
+    s.add_argument("--corpus", required=True)
+    s.add_argument("--scale", type=int, required=True)
+    s.add_argument("--out-db", required=True)
+    s.add_argument("--out-lib", required=True)
+    s.add_argument("--manifest", required=True)
+    b = sub.add_parser("fts-build")
+    b.add_argument("--src", required=True)
+    b.add_argument("--baseline-out", required=True)
+    b.add_argument("--fts-out", required=True)
+    b.add_argument("--manifest", required=True)
+    e = sub.add_parser("eval")
+    e.add_argument("--db", required=True)
+    e.add_argument("--fts-db", required=True)
+    e.add_argument("--queries", required=True)
+    e.add_argument("--scale", type=int, required=True)
+    e.add_argument("--reps", type=int, required=True)
+    e.add_argument("--out", required=True)
+    return ap.parse_args(argv)
+
+
+def main() -> int:
+    args = parse_args()
+    if args.cmd == "freeze":
+        return cmd_freeze(args)
+    if args.cmd == "synthetic":
+        return cmd_synthetic(args)
+    if args.cmd == "fts-build":
+        return cmd_fts_build(args)
+    if args.cmd == "eval":
+        return cmd_eval(args)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

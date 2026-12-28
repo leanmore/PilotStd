@@ -1,0 +1,462 @@
+# M3 评估语料构建器（临时 harness，非生产代码）
+# 父进程：复制 30 份冻结样本到临时 library、seed file_index、逐样本启动子进程调用现有 index_pdf、
+# 写检查点/可续跑、汇总脱敏 manifest。子进程：独立 DB 连接执行单个样本的 B 索引。
+# 不修改冻结样本；不写证据中的正文/片段；不触碰真实库/配置。
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+import traceback
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+WT = Path(r"D:\PilotStd-wt\archive-pdf-model")
+ROOT_DEFAULT = Path(r"C:\Temp\pilotstd-m3-fts-20261228")
+SAMPLES = Path(r"C:\Temp\archive-pdf-poc-20261227\samples")
+MANIFEST_DEFAULT = WT / "docs/audits/evidence/2026-12-27-archive-pdf-poc/sample-manifest.json"
+EXPECTED_CONFIG_HASH = "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf"
+TZ = timezone(timedelta(hours=8))
+
+
+def now_iso() -> str:
+    return datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_manifest(path: Path) -> dict[str, Any]:
+    return read_json(path)
+
+
+# ───────────────────────── child ─────────────────────────
+def child_main(args: argparse.Namespace) -> int:
+    sys.path.insert(0, str(WT))
+    from pilotstd.archive_pdf.b_channel import index_pdf
+    from pilotstd.archive_pdf.b_settings import config_from_settings
+    from pilotstd.core.db import Database
+
+    out = Path(args.out)
+    db = None
+    payload: dict[str, Any] = {"sample_id": args.sample_id, "batch_id": args.batch, "child_started_at": now_iso()}
+    try:
+        config = config_from_settings(None)
+        if config.snapshot_hash() != EXPECTED_CONFIG_HASH:
+            payload.update({"error": "config_snapshot_hash_mismatch", "got": config.snapshot_hash()})
+            write_json(out, payload)
+            return 3
+        db = Database(args.db)
+        t0 = time.monotonic()
+        res = index_pdf(db, args.pdf, config, batch_id=args.batch)
+        elapsed = time.monotonic() - t0
+        job = db.fetchone(
+            "SELECT j.job_id, j.status, j.result_type, j.index_state, j.skip_reason, j.failure_code, "
+            "j.failure_kind, j.attempt_count, j.last_attempt_id, j.config_snapshot_hash, "
+            "l.lineage_id, l.current_sha256, l.current_size, l.file_status, l.current_path "
+            "FROM archive_pdf_job j JOIN archive_pdf_lineage l ON l.lineage_id=j.lineage_id WHERE j.job_id=?",
+            (res.job_id,),
+        )
+        if job is None:
+            raise RuntimeError("job_not_found_after_index_pdf")
+        attempt_id = job["last_attempt_id"] or getattr(res, "attempt_id", None)
+        pages = db.fetchone(
+            "SELECT count(*) AS n, coalesce(sum(effective_chars),0) AS eff, coalesce(sum(ocr_attempted),0) AS ocr_attempted, "
+            "coalesce(sum(CASE WHEN ocr_status='OK' THEN 1 ELSE 0 END),0) AS ocr_ok, "
+            "coalesce(sum(CASE WHEN ocr_status='FAILED' THEN 1 ELSE 0 END),0) AS ocr_failed, "
+            "coalesce(sum(CASE WHEN decision='HAS_TEXT' THEN 1 ELSE 0 END),0) AS has_text, "
+            "coalesce(sum(CASE WHEN decision='OCR_REQUIRED' THEN 1 ELSE 0 END),0) AS ocr_required, "
+            "coalesce(sum(CASE WHEN decision='EXEMPT' THEN 1 ELSE 0 END),0) AS exempt, "
+            "coalesce(sum(indexed),0) AS indexed_pages "
+            "FROM archive_pdf_page_result WHERE attempt_id=?",
+            (attempt_id,),
+        )
+        fail_pages = db.fetchall(
+            "SELECT page_no, page_kind, decision, ocr_status, error_code, indexed FROM archive_pdf_page_result "
+            "WHERE attempt_id=? AND (ocr_status='FAILED' OR error_code IS NOT NULL) ORDER BY page_no",
+            (attempt_id,),
+        )
+        txt = db.fetchone(
+            "SELECT count(*) AS n, coalesce(sum(length(text)),0) AS chars FROM archive_pdf_text_index "
+            "WHERE lineage_id=? AND current_sha256=?",
+            (res.lineage_id, job["current_sha256"]),
+        )
+        payload.update(
+            {
+                "elapsed_s": round(elapsed, 2),
+                "ok": True,
+                "job_id": job["job_id"],
+                "lineage_id": job["lineage_id"],
+                "status": job["status"],
+                "result_type": job["result_type"],
+                "index_state": job["index_state"],
+                "skip_reason": job["skip_reason"],
+                "failure_code": job["failure_code"],
+                "failure_kind": job["failure_kind"],
+                "attempt_count": job["attempt_count"],
+                "index_version": getattr(res, "index_version", None),
+                "config_snapshot_hash": job["config_snapshot_hash"],
+                "current_sha256": job["current_sha256"],
+                "current_size": job["current_size"],
+                "file_status": job["file_status"],
+                "pages": dict(pages or {}),
+                "index_chars": int(txt["chars"] or 0) if txt else 0,
+                "text_rows": int(txt["n"] or 0) if txt else 0,
+                "failed_pages": [dict(r) for r in fail_pages],
+                "child_finished_at": now_iso(),
+            }
+        )
+        write_json(out, payload)
+        return 0
+    except Exception as exc:  # noqa: BLE001
+        payload.update(
+            {
+                "ok": False,
+                "error_type": type(exc).__name__,
+                "error": str(exc)[:400],
+                "trace_tail": traceback.format_exc()[-1800:],
+                "child_finished_at": now_iso(),
+            }
+        )
+        write_json(out, payload)
+        return 1
+    finally:
+        if db is not None:
+            try:
+                db.close_all()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+# ───────────────────────── parent ─────────────────────────
+def _existing_terminal(db_path: Path, batch_id: str) -> dict[str, Any] | None:
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+    try:
+        row = conn.execute(
+            "SELECT j.job_id, j.status, j.result_type, j.index_state, j.failure_code, j.failure_kind, "
+            "j.last_attempt_id, j.config_snapshot_hash, l.lineage_id, l.current_sha256 "
+            "FROM archive_pdf_job j JOIN archive_pdf_attempt a ON a.job_id=j.job_id "
+            "JOIN archive_pdf_lineage l ON l.lineage_id=j.lineage_id "
+            "WHERE a.batch_id=? ORDER BY a.attempt_no DESC LIMIT 1",
+            (batch_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        out = dict(row)
+        attempt_id = out.get("last_attempt_id")
+        if attempt_id:
+            t = conn.execute(
+                "SELECT count(*) AS n, coalesce(sum(length(text)),0) AS chars FROM archive_pdf_text_index "
+                "WHERE lineage_id=? AND current_sha256=?",
+                (out["lineage_id"], out["current_sha256"]),
+            ).fetchone()
+            out["text_rows"] = int(t["n"] or 0)
+            out["index_chars"] = int(t["chars"] or 0)
+        return out
+    finally:
+        conn.close()
+
+
+def summary_from_db(db_path: Path, progress: dict[str, Any]) -> dict[str, Any]:
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+    try:
+        try:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        except sqlite3.DatabaseError:
+            pass
+        jobs = [dict(r) for r in conn.execute(
+            "SELECT j.job_id, j.lineage_id, j.status, j.result_type, j.index_state, j.skip_reason, "
+            "j.failure_code, j.failure_kind, j.attempt_count, j.config_snapshot_hash, l.current_sha256 "
+            "FROM archive_pdf_job j JOIN archive_pdf_lineage l ON l.lineage_id=j.lineage_id "
+            "JOIN archive_pdf_attempt a ON a.job_id=j.job_id WHERE a.batch_id LIKE 'm3-S%' "
+            "GROUP BY j.job_id ORDER BY j.job_id"
+        )]
+        text_stats = dict(conn.execute(
+            "SELECT count(*) AS rows, coalesce(sum(length(text)),0) AS chars FROM archive_pdf_text_index"
+        ).fetchone())
+        pages = dict(conn.execute(
+            "SELECT count(*) AS rows, coalesce(sum(indexed),0) AS indexed, "
+            "coalesce(sum(CASE WHEN decision='HAS_TEXT' THEN 1 ELSE 0 END),0) AS has_text, "
+            "coalesce(sum(CASE WHEN decision='OCR_REQUIRED' THEN 1 ELSE 0 END),0) AS ocr_required, "
+            "coalesce(sum(CASE WHEN decision='EXEMPT' THEN 1 ELSE 0 END),0) AS exempt, "
+            "coalesce(sum(ocr_attempted),0) AS ocr_attempted, "
+            "coalesce(sum(CASE WHEN ocr_status='OK' THEN 1 ELSE 0 END),0) AS ocr_ok, "
+            "coalesce(sum(CASE WHEN ocr_status='FAILED' THEN 1 ELSE 0 END),0) AS ocr_failed "
+            "FROM archive_pdf_page_result"
+        ).fetchone())
+        fail_pages = [dict(r) for r in conn.execute(
+            "SELECT a.batch_id, pr.page_no, pr.page_kind, pr.decision, pr.ocr_status, pr.error_code, pr.indexed "
+            "FROM archive_pdf_page_result pr JOIN archive_pdf_attempt a ON a.attempt_id=pr.attempt_id "
+            "WHERE pr.ocr_status='FAILED' OR pr.error_code IS NOT NULL ORDER BY a.batch_id, pr.page_no"
+        )]
+        counts = {}
+        for t in ("file_index", "archive_pdf_lineage", "archive_pdf_job", "archive_pdf_attempt",
+                  "archive_pdf_page_result", "archive_pdf_text_index"):
+            counts[t] = conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+        iv = [r[0] for r in conn.execute("SELECT DISTINCT index_version FROM archive_pdf_text_index")]
+        ch = [r[0] for r in conn.execute("SELECT DISTINCT config_snapshot_hash FROM archive_pdf_job")]
+        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+        page_count = conn.execute("PRAGMA page_count").fetchone()[0]
+        page_size = conn.execute("PRAGMA page_size").fetchone()[0]
+        journal_mode = conn.execute("PRAGMA journal_mode").fetchone()[0]
+        per_sample = []
+        for sid in sorted(progress.get("samples", {})):
+            p = progress["samples"][sid]
+            per_sample.append({
+                "sample_id": sid,
+                "elapsed_s": p.get("elapsed_s"),
+                "status": p.get("status"),
+                "result_type": p.get("result_type"),
+                "index_state": p.get("index_state"),
+                "failure_code": p.get("failure_code"),
+                "index_chars": p.get("index_chars"),
+                "text_rows": p.get("text_rows"),
+                "pages": p.get("pages"),
+                "failed_pages": p.get("failed_pages", []),
+                "index_version": p.get("index_version"),
+                "job_id": p.get("job_id"),
+                "lineage_id": p.get("lineage_id"),
+            })
+        return {
+            "finished_at": now_iso(),
+            "db_path": str(db_path),
+            "integrity_check": integrity,
+            "journal_mode": journal_mode,
+            "page_count": page_count,
+            "page_size": page_size,
+            "db_bytes": db_path.stat().st_size,
+            "wal_bytes": (db_path.with_name(db_path.name + "-wal")).stat().st_size if db_path.with_name(db_path.name + "-wal").exists() else 0,
+            "counts": counts,
+            "job_status_counts": _count(jobs, "status"),
+            "result_type_counts": _count(jobs, "result_type"),
+            "index_state_counts": _count(jobs, "index_state"),
+            "config_snapshot_hashes": ch,
+            "index_versions": iv,
+            "text_stats": text_stats,
+            "page_stats": pages,
+            "failed_pages": fail_pages,
+            "per_sample": per_sample,
+            "samples": len(per_sample),
+        }
+    finally:
+        conn.close()
+
+
+def _count(rows: list[dict[str, Any]], key: str) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for r in rows:
+        k = str(r.get(key))
+        out[k] = out.get(k, 0) + 1
+    return out
+
+
+def parent_main(args: argparse.Namespace) -> int:
+    root = Path(args.root)
+    root.mkdir(parents=True, exist_ok=True)
+    lib = root / "library"
+    lib.mkdir(parents=True, exist_ok=True)
+    db_path = root / "corpus-30.db"
+    progress_path = root / "progress.json"
+    manifest = load_manifest(Path(args.manifest))
+    samples = manifest["samples"]
+    if len(samples) != 30:
+        raise SystemExit(f"unexpected sample count: {len(samples)}")
+
+    # 1) Copy frozen samples read-only -> library
+    library: dict[str, dict[str, Any]] = {}
+    for s in samples:
+        sid = str(s["id"])
+        src = SAMPLES / s["copy_filename"]
+        if not src.is_file():
+            raise SystemExit(f"missing sample: {src}")
+        src_sha = sha256_file(src)
+        if src_sha != s["sha256"]:
+            raise SystemExit(f"frozen sample sha mismatch: {sid}")
+        dst = lib / Path(s["source_rel_path"]).name
+        if dst.exists():
+            if sha256_file(dst) != s["sha256"]:
+                raise SystemExit(f"library copy sha mismatch: {dst}")
+        else:
+            shutil.copy2(src, dst)
+        if sha256_file(dst) != s["sha256"]:
+            raise SystemExit(f"library copy verification failed: {dst}")
+        library[sid] = {"source": str(src), "library_path": str(dst), "sha256": src_sha, "bytes": dst.stat().st_size}
+    print(f"[{now_iso()}] library ready: {len(library)} samples", flush=True)
+
+    # 2) Initialize DB + seed file_index metadata (evaluation seed, not a real archive scan)
+    sys.path.insert(0, str(WT))
+    from pilotstd.core.db import Database
+    from pilotstd.organizer.industry_lookup import build_code_mapping
+    from pilotstd.scan.parser import StandardParser
+
+    parser = StandardParser(build_code_mapping())
+    db = Database(str(db_path))
+    seeded = []
+    for s in samples:
+        sid = str(s["id"])
+        dst = Path(library[sid]["library_path"])
+        parsed = parser.parse(Path(s["source_rel_path"]).name)
+        if parsed is not None:
+            logical_code = str(getattr(parsed, "logical_code", "") or "")
+            number = int(getattr(parsed, "number", 0) or 0)
+            year = int(getattr(parsed, "year", 0) or 0)
+            part = int(getattr(parsed, "part", -1) if getattr(parsed, "part", None) is not None else -1)
+            std_name = str(getattr(parsed, "std_name", "") or "")
+            raw_number = str(getattr(parsed, "raw_number", "") or "")
+            parsed_ok = True
+        else:
+            logical_code, number, year, part, std_name, raw_number, parsed_ok = "", 0, 0, -1, "", "", False
+        rec = {
+            "sample_id": sid,
+            "file_path": str(dst),
+            "logical_code": logical_code,
+            "number": number,
+            "year": year,
+            "part": part,
+            "std_name": std_name,
+            "raw_number": raw_number,
+            "parsed": parsed_ok,
+        }
+        exists = db.fetchone("SELECT id FROM file_index WHERE file_path=?", (str(dst),))
+        if not exists:
+            db.execute(
+                "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, file_hash, status, "
+                "scanned_at, raw_number, file_status) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (str(dst), logical_code, number, year, part, std_name, library[sid]["sha256"], "现行", now_iso(), raw_number, "active"),
+            )
+        seeded.append(rec)
+    fi_count = db.fetchone("SELECT count(*) AS n FROM file_index")["n"]
+    db.close_all()
+    write_json(root / "file_index_seed.json", {"note": "evaluation metadata seed from manifest filenames; not a real archive scan", "rows": seeded})
+    print(f"[{now_iso()}] file_index seeded: {fi_count} rows", flush=True)
+
+    # 3) Load/resume progress
+    if progress_path.exists():
+        progress = read_json(progress_path)
+    else:
+        progress = {"started_at": now_iso(), "root": str(root), "db": str(db_path), "samples": {}}
+    progress.setdefault("samples", {})
+    progress["head"] = subprocess.run(["git", "-C", str(WT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    progress["expected_config_hash"] = EXPECTED_CONFIG_HASH
+
+    # 4) Serial child runs
+    for idx, s in enumerate(samples, 1):
+        sid = str(s["id"])
+        batch = f"m3-{sid}"
+        entry = progress["samples"].get(sid) or {}
+        existing = _existing_terminal(db_path, batch)
+        if existing and existing.get("status") in ("COMPLETED", "PARTIAL", "SKIPPED"):
+            entry.update({"sample_id": sid, "status": existing["status"], "job_id": existing["job_id"],
+                          "lineage_id": existing["lineage_id"], "result_type": existing["result_type"],
+                          "index_state": existing["index_state"], "failure_code": existing["failure_code"],
+                          "text_rows": existing.get("text_rows"), "index_chars": existing.get("index_chars"),
+                          "resumed": True})
+            progress["samples"][sid] = entry
+            write_json(progress_path, progress)
+            print(f"[{now_iso()}] ({idx}/30) {sid} resume-skip status={existing['status']}", flush=True)
+            continue
+        out_path = root / "eval" / f"child-{sid}.json"
+        log_path = root / "eval" / f"child-{sid}.log"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [sys.executable, str(Path(__file__).resolve()), "--child", "--db", str(db_path),
+               "--pdf", library[sid]["library_path"], "--batch", batch, "--sample-id", sid, "--out", str(out_path)]
+        t0 = time.monotonic()
+        timed_out = False
+        with log_path.open("w", encoding="utf-8", errors="replace") as logf:
+            try:
+                proc = subprocess.run(cmd, cwd=str(WT), stdout=logf, stderr=subprocess.STDOUT, timeout=args.timeout)
+                rc = proc.returncode
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                rc = -9
+        elapsed = round(time.monotonic() - t0, 2)
+        child = read_json(out_path) if out_path.exists() else {"error": "missing_child_output"}
+        if timed_out:
+            entry.update({"sample_id": sid, "status": "TIMEOUT", "elapsed_s": elapsed, "error": "timeout"})
+            progress["samples"][sid] = entry
+            write_json(progress_path, progress)
+            print(f"[{now_iso()}] ({idx}/30) {sid} TIMEOUT after {elapsed}s", flush=True)
+            return 2
+        if rc != 0 or not child.get("ok"):
+            entry.update({"sample_id": sid, "status": "CHILD_FAILED", "elapsed_s": elapsed, "error": child.get("error") or f"rc={rc}"})
+            progress["samples"][sid] = entry
+            write_json(progress_path, progress)
+            print(f"[{now_iso()}] ({idx}/30) {sid} CHILD_FAILED rc={rc} err={child.get('error')}", flush=True)
+            return 2
+        entry.update({
+            "sample_id": sid, "status": child["status"], "result_type": child["result_type"],
+            "index_state": child["index_state"], "failure_code": child["failure_code"],
+            "failure_kind": child["failure_kind"], "index_version": child["index_version"],
+            "config_snapshot_hash": child["config_snapshot_hash"], "job_id": child["job_id"],
+            "lineage_id": child["lineage_id"], "elapsed_s": child["elapsed_s"],
+            "text_rows": child["text_rows"], "index_chars": child["index_chars"],
+            "pages": child["pages"], "failed_pages": child["failed_pages"], "resumed": False,
+        })
+        progress["samples"][sid] = entry
+        write_json(progress_path, progress)
+        print(f"[{now_iso()}] ({idx}/30) {sid} {child['status']} pages={child['pages'].get('n')} "
+              f"indexed={child['pages'].get('indexed_pages')} ocr={child['pages'].get('ocr_attempted')} "
+              f"chars={child['index_chars']} elapsed={child['elapsed_s']}s", flush=True)
+
+    # 5) Final verification + summary
+    summary = summary_from_db(db_path, progress)
+    summary["fork_flags"] = {"library": library}
+    summary["source_check"] = {
+        "frozen_sha_unchanged": all(sha256_file(SAMPLES / s["copy_filename"]) == s["sha256"] for s in samples),
+        "library_sha_matches": all(sha256_file(Path(library[str(s["id"])]["library_path"])) == s["sha256"] for s in samples),
+    }
+    summary["progress"] = progress
+    write_json(root / "corpus-30-manifest.json", summary)
+    print(f"[{now_iso()}] DONE integrity={summary['integrity_check']} counts={summary['counts']} "
+          f"text={summary['text_stats']} jobs={summary['job_status_counts']} index={summary['index_state_counts']}", flush=True)
+    return 0
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=str(ROOT_DEFAULT))
+    ap.add_argument("--manifest", default=str(MANIFEST_DEFAULT))
+    ap.add_argument("--timeout", type=float, default=1500.0)
+    ap.add_argument("--child", action="store_true")
+    ap.add_argument("--db")
+    ap.add_argument("--pdf")
+    ap.add_argument("--batch")
+    ap.add_argument("--sample-id")
+    ap.add_argument("--out")
+    return ap.parse_args(argv)
+
+
+def main() -> int:
+    args = parse_args()
+    if args.child:
+        return child_main(args)
+    return parent_main(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

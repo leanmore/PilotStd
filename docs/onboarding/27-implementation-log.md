@@ -3846,3 +3846,16 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 测试/门禁：`tests/unit/archive_pdf` 99 + `tests/test_query_aggregate_local.py` 5 = **104 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）；Web 四件套全通过。
 - 版本：M2 规格 v1.0→v1.1；方案 v1.23→v1.24（§5.9）；任务包 v1.1→v1.2；契约 v0.6 不变；证据 README/实施日志/测试基线/架构 ui、整体文档同步。
 - 证据：`docs/audits/evidence/2026-12-27-archive-pdf-mainline/m2/{m2-web-report.md,m2-build-result.json,m2-web-result.json,m2-log-excerpt.txt,m2-web-e2e.py.txt,screenshots/}`；未 push/合并。
+
+## 2026-12-28 主线 M3 · FTS 评估（v1.25）
+
+- 依据：主线任务包 v1.2 + M3 执行规格；基线 `3a496ad2`；评估轮，不改生产代码/schema/契约/依赖；不写真实库/配置/生产；临时根 `C:\Temp\pilotstd-m3-fts-20261228\`；不 push/合并。
+- 语料：冻结 30 样本复制到临时 library（源/副本 SHA 未变）；逐样本独立子进程调用现有 `index_pdf`（真实 RapidOCR、默认配置、检查点、可续跑）构建 `corpus-30.db`；**与已知基线逐项一致**：30 jobs/630 页、28 COMPLETED + 2 PARTIAL、619 页/514,226 字符、`HAS_TEXT=385`/`OCR_REQUIRED=237`/OCR 尝试 237 成功 234 失败 3/空白豁免 8、失败页 S25 p5 + S28 p2/p4（`OCR_EMPTY_UNEXPECTED`）、config `dfeda4fb…`、index_version `b-text-v1:dfeda4fb8c2fe7dc`；`file_index=30`（文件名解析 seed：16 解析/14 无标准号，评估用非真实归档）；`integrity_check=ok`；墙钟 1311.0s（21m51s），最大 S14 490.17s。
+- 方法：37 条固定查询（7 类；12 条短词回退；3 条负例经 LIKE-exhaustive 0 命中；`100%`/`50%` 字面量命中 4/6 页、`GB_1499` 0）× 四臂（`LIKE-prod` 生产 160 行窗口 / `LIKE-exhaustive` 无窗口 / `FTS-all` / `FTS-prodlike`）× 30x（10 次）/10x（5 次）/50x（3 次）；FTS5 external-content `trigram case_sensitive 0 remove_diacritics 0`；同 `file_index`/评分/排序/limit=20/snippet=120；短词整条回退 LIKE；合成 10x/50x（300/1,500 文档、6,190/30,950 文本行、硬链接、计数核对通过）；哨兵 48 例。
+- 结果：FTS-all vs LIKE-exhaustive 三规模 37/37 集合一致（0 缺失/0 新增）、Top-20 顺序一致；FTS-prodlike vs LIKE-prod Top-20 37/37 一致。**主发现（窗口截断）**：LIKE-prod 相对 LIKE-exhaustive：30x 2/37 查询丢失 213/1,131 页（18.83%）、Top-20 一致 35/37；10x 10/37 丢失 8,330/11,310（73.65%）、平均 Top-20 重叠 0.8257；50x 28/37 丢失 51,470/56,550（91.02%）、平均重叠 0.3081、一致 10/37；FTS-prodlike 窗口页与 LIKE-prod 相同（918/2,980/5,080），FTS 不修复。
+- 时延（e2e p50/p95 ms）：30x 全部 LIKE-prod 3.144/22.048 → FTS-prodlike 1.316/22.219（FTS 路径 2.928/6.810 → 0.833/4.750）；10x 89.388/113.424 → 10.780/111.912（FTS 路径 88.149/100.439 → 6.178/24.169）；50x 426.552/445.929 → 39.171/444.534（FTS 路径 421.997/442.491 → 26.615/70.603）。12/37 短词回退仍走 LIKE（50x 约 431–457ms，主导整体 p95）。SQL-only 见报告/JSON。
+- 索引/体积：30x rebuild 0.194s、2.95→5.22MB（1.77×）；10x 3.34s、18.18→35.30MB（1.94×）；50x 19.06s、85.88→167.63MB（1.95×，+81.75MB）；dbstat 未启用，按 VACUUM 后文件字节/页数口径。哨兵 48/48：操作符/引号/通配符转义/回退/缺失文件/非 ACTIVE/无元数据/同页多 index_version 两臂一致；唯一语义差异为 FTS Unicode casefold 宽于 LIKE（Café/CAFÉ/café/RÉSUMÉ 4 例），remove_diacritics=0。
+- 结论：**当前 30 样本规模下不直接采用 FTS**（LIKE 已很快；FTS 不解决主瓶颈窗口截断；短词仍回退；DB 体积约 +95%）；若未来规模/时延成为现实问题，**值得另立实现评估**（须连同窗口/去重/排序、短词策略、索引回填/维护/体积、Unicode casefold 策略、真实库/查询日志）。既有同页多 index_version 旧版本返回行为与 FTS 无关，未改。
+- 测试/门禁：无生产代码/测试改动；`tests/unit/archive_pdf` 99 + `tests/test_query_aggregate_local.py` 5 = **104 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）。
+- 版本：M3 规格 v1.0→v1.1；方案 v1.24→v1.25（§5.10）；任务包保持 v1.2（M4 后升 v1.3）；契约 v0.6 不变（不写 FTS）；证据 README/实施日志/测试基线/架构验证记录同步。
+- 证据：`docs/audits/evidence/2026-12-27-archive-pdf-mainline/m3/{m3-fts-report.md,m3-fts-result.json,m3-corpus-manifest.json,m3-queries.json,m3-sentinel-result.json,m3-run.log.txt,scripts/}`；临时语料库/原始日志保留于 `C:\Temp\pilotstd-m3-fts-20261228\`；未 push/合并。

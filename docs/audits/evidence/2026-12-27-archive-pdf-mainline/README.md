@@ -1,7 +1,7 @@
 # 归档 PDF 双层索引 · 主线推进证据（M1–M4）
 
-- 任务包：`docs/plans/2026-12-27-archive-pdf-mainline-task-package.md`（v1.2，按里程碑升级）
-- 基线：`a3fec5e3`（M1 里程碑，`feat/archive-pdf-model`）；关联方案 v1.24、契约 v0.6
+- 任务包：`docs/plans/2026-12-27-archive-pdf-mainline-task-package.md`（v1.2；M3+M4 合并里程碑后 v1.3）
+- 基线：`e516c7ee`（M1 起）→ `a3fec5e3`（M2）→ `3a496ad2`（M3，`feat/archive-pdf-model`）；关联方案 v1.25、契约 v0.6
 - 说明：本目录为 M1–M4 的阶段报告、脱敏 JSON、日志摘录与截图。证据不落 OCR 正文/片段/PDF 字节；样本文档不在仓库。
 
 ## M1 · Win 端真实入口验证（2026-12-28，方案 A）
@@ -25,7 +25,13 @@
 
 ## M3 · FTS 评估
 
-（待执行）
+- 范围：开发机评估轮（不改生产代码/schema/契约/依赖）；临时根 `C:\Temp\pilotstd-m3-fts-20261228\`；30 样本合并库（真实 B，逐样本子进程，真实 RapidOCR）。
+- 语料：**与已知基线逐项一致**——30 jobs/630 页、28 COMPLETED + 2 PARTIAL、619 页/514,226 字符、`HAS_TEXT=385`/`OCR_REQUIRED=237`/OCR 尝试 237 成功 234 失败 3/空白豁免 8、失败页 S25 p5 + S28 p2/p4（`OCR_EMPTY_UNEXPECTED`）、config `dfeda4fb…`、`file_index=30`（文件名 seed：16 解析/14 无标准号）；墙钟 21m51s（最大 S14 490.17s）；`integrity_check=ok`。
+- 方法：37 条固定查询（7 类；12 条短词回退；3 条负例经 LIKE-exhaustive 验证 0 命中）× 四臂（`LIKE-prod` 生产 160 行窗口 / `LIKE-exhaustive` 无窗口 / `FTS-all` / `FTS-prodlike`）× 30x 10 次、10x 5 次、50x 3 次；FTS5 external-content `trigram case_sensitive 0 remove_diacritics 0`；同 `file_index`/评分/排序/limit=20；短词整条回退 LIKE。合成 10x/50x：300/1,500 文档、6,190/30,950 文本行、硬链接、计数核对通过（仅趋势，不代表真实库）。
+- 结果：**FTS-all 与 LIKE-exhaustive 三规模 37/37 集合一致、Top-20 顺序一致；FTS-prodlike 与 LIKE-prod Top-20 37/37 一致**。**窗口截断为主发现**：30x 2/37 查询丢失 213/1,131 页（18.83%）；10x 10/37 丢失 8,330/11,310（73.65%）；50x 28/37 丢失 51,470/56,550（91.02%），Top-20 平均重叠 0.3081；FTS-prodlike 窗口页数与 LIKE-prod 相同，FTS 不修复该问题。时延 e2e p50/p95：30x 3.144/22.048→1.316/22.219ms；10x 89.388/113.424→10.780/111.912ms；50x 426.552/445.929→39.171/444.534ms；FTS 路径 50x 422.0→26.6ms，但 12/37 短词回退仍走 LIKE（~431–457ms，主导 p95）。FTS rebuild 0.194/3.34/19.06s；DB 体积 1.77×/1.94×/1.95×（50x +81.75MB）。哨兵 48/48：操作符/引号/通配符转义/回退/缺失/非 ACTIVE/无元数据/同页多版本两臂一致；唯一语义差异为 Unicode casefold（4 例）；`remove_diacritics=0`。
+- 结论：**当前 30 样本规模下不直接采用 FTS**；FTS 不解决主瓶颈窗口截断，短词仍慢、体积约 +95%、当前 LIKE 已很快；若未来规模/时延成为现实问题，**值得另立实现评估**（须连同窗口/去重/排序、短词策略、索引回填/维护/体积、Unicode casefold 策略、真实库/查询日志）。详见 `m3/m3-fts-report.md` §8。
+- 产物：`m3/m3-fts-report.md`、`m3/m3-fts-result.json`、`m3/m3-corpus-manifest.json`、`m3/m3-queries.json`、`m3/m3-sentinel-result.json`、`m3/m3-run.log.txt`、`m3/scripts/`；临时 DB/库/原始日志保留于 `C:\Temp\pilotstd-m3-fts-20261228\`（不提交）。
+- 版本：M3 规格 v1.0→v1.1；方案 v1.24→v1.25（§5.10）；任务包保持 v1.2（M4 后升 v1.3）；契约 v0.6 不变（不写 FTS）。
 
 ## M4 · 队列可靠性设计与实现
 

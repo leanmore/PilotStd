@@ -1,0 +1,1392 @@
+# M3 脱敏运行日志（仅计数/耗时/状态；无 OCR 正文/片段/PDF 字节；临时根 C:\Temp\pilotstd-m3-fts-20261228）
+# 组成：30 样本合并库重建进度 + 查询冻结 + FTS 构建 + 合成库构建 + 各规模评估进度
+
+
+===== build.log =====
+[2026-12-28T13:16:30+08:00] library ready: 30 samples
+[VALIDATE_FAILED] code='GB' number=6441 year=0 reasons=['year_non_positive(0)']
+[VALIDATE_FAILED] code='GB' number=6441 year=0 reasons=['year_non_positive(0)']
+[VALIDATE_FAILED] code='GB/T' number=16425 year=0 reasons=['year_non_positive(0)']
+[VALIDATE_FAILED] code='GB/T' number=16425 year=0 reasons=['year_non_positive(0)']
+[2026-12-28T13:16:32+08:00] file_index seeded: 30 rows
+[2026-12-28T13:17:23+08:00] (1/30) S01 COMPLETED pages=7 indexed=7 ocr=7 chars=4878 elapsed=50.66s
+[2026-12-28T13:18:15+08:00] (2/30) S02 COMPLETED pages=8 indexed=8 ocr=8 chars=4221 elapsed=50.6s
+[2026-12-28T13:19:23+08:00] (3/30) S03 COMPLETED pages=9 indexed=9 ocr=9 chars=6521 elapsed=67.31s
+[2026-12-28T13:20:28+08:00] (4/30) S04 COMPLETED pages=8 indexed=8 ocr=8 chars=5848 elapsed=64.85s
+[2026-12-28T13:21:43+08:00] (5/30) S05 COMPLETED pages=8 indexed=8 ocr=8 chars=6723 elapsed=74.18s
+[2026-12-28T13:22:38+08:00] (6/30) S06 COMPLETED pages=8 indexed=8 ocr=8 chars=11253 elapsed=53.64s
+[2026-12-28T13:22:39+08:00] (7/30) S07 COMPLETED pages=6 indexed=4 ocr=0 chars=2039 elapsed=0.32s
+[2026-12-28T13:22:40+08:00] (8/30) S08 COMPLETED pages=5 indexed=5 ocr=0 chars=1738 elapsed=0.32s
+[2026-12-28T13:22:42+08:00] (9/30) S09 COMPLETED pages=10 indexed=9 ocr=0 chars=11205 elapsed=0.86s
+[2026-12-28T13:22:43+08:00] (10/30) S10 COMPLETED pages=9 indexed=9 ocr=0 chars=4409 elapsed=0.3s
+[2026-12-28T13:22:44+08:00] (11/30) S11 COMPLETED pages=5 indexed=5 ocr=0 chars=3223 elapsed=0.51s
+[2026-12-28T13:23:06+08:00] (12/30) S12 COMPLETED pages=6 indexed=6 ocr=5 chars=2173 elapsed=20.93s
+[2026-12-28T13:24:50+08:00] (13/30) S13 COMPLETED pages=23 indexed=23 ocr=23 chars=13080 elapsed=103.12s
+[2026-12-28T13:33:00+08:00] (14/30) S14 COMPLETED pages=90 indexed=90 ocr=90 chars=88858 elapsed=490.17s
+[2026-12-28T13:37:32+08:00] (15/30) S15 COMPLETED pages=61 indexed=61 ocr=61 chars=51787 elapsed=271.24s
+[2026-12-28T13:37:45+08:00] (16/30) S16 COMPLETED pages=15 indexed=15 ocr=4 chars=13299 elapsed=11.81s
+[2026-12-28T13:37:46+08:00] (17/30) S17 COMPLETED pages=2 indexed=2 ocr=0 chars=838 elapsed=0.16s
+[2026-12-28T13:37:47+08:00] (18/30) S18 COMPLETED pages=2 indexed=2 ocr=0 chars=539 elapsed=0.15s
+[2026-12-28T13:37:51+08:00] (19/30) S19 COMPLETED pages=63 indexed=60 ocr=0 chars=67652 elapsed=3.19s
+[2026-12-28T13:37:53+08:00] (20/30) S20 COMPLETED pages=58 indexed=56 ocr=0 chars=51703 elapsed=1.26s
+[2026-12-28T13:37:54+08:00] (21/30) S21 COMPLETED pages=27 indexed=27 ocr=0 chars=8931 elapsed=0.38s
+[2026-12-28T13:37:55+08:00] (22/30) S22 COMPLETED pages=21 indexed=21 ocr=0 chars=4797 elapsed=0.29s
+[2026-12-28T13:38:01+08:00] (23/30) S23 COMPLETED pages=22 indexed=22 ocr=1 chars=4693 elapsed=5.64s
+[2026-12-28T13:38:03+08:00] (24/30) S24 COMPLETED pages=32 indexed=32 ocr=0 chars=43866 elapsed=1.23s
+[2026-12-28T13:38:13+08:00] (25/30) S25 PARTIAL pages=15 indexed=14 ocr=3 chars=12184 elapsed=9.26s
+[2026-12-28T13:38:14+08:00] (26/30) S26 COMPLETED pages=21 indexed=21 ocr=0 chars=10443 elapsed=0.5s
+[2026-12-28T13:38:15+08:00] (27/30) S27 COMPLETED pages=39 indexed=39 ocr=0 chars=26392 elapsed=0.72s
+[2026-12-28T13:38:20+08:00] (28/30) S28 PARTIAL pages=16 indexed=14 ocr=2 chars=11440 elapsed=3.51s
+[2026-12-28T13:38:21+08:00] (29/30) S29 COMPLETED pages=7 indexed=7 ocr=0 chars=5804 elapsed=0.19s
+[2026-12-28T13:38:23+08:00] (30/30) S30 COMPLETED pages=27 indexed=27 ocr=0 chars=33689 elapsed=1.7s
+[2026-12-28T13:38:23+08:00] DONE integrity=ok counts={'file_index': 30, 'archive_pdf_lineage': 30, 'archive_pdf_job': 30, 'archive_pdf_attempt': 30, 'archive_pdf_page_result': 630, 'archive_pdf_text_index': 619} text={'rows': 619, 'chars': 514226} jobs={'COMPLETED': 28, 'PARTIAL': 2} index={'INDEXED': 28, 'PARTIALLY_INDEXED': 2}
+
+===== freeze.log =====
+{
+ "query_count": 37,
+ "errors": [],
+ "counts": {
+  "q01": [
+   "企业安全文化",
+   "zh_long",
+   5,
+   false
+  ],
+  "q02": [
+   "危险化学品",
+   "zh_long",
+   17,
+   false
+  ],
+  "q03": [
+   "重大危险源",
+   "zh_long",
+   10,
+   false
+  ],
+  "q04": [
+   "压力容器",
+   "zh_long",
+   12,
+   false
+  ],
+  "q05": [
+   "公称直径",
+   "zh_long",
+   18,
+   false
+  ],
+  "q06": [
+   "管道材料",
+   "zh_long",
+   5,
+   false
+  ],
+  "q07": [
+   "设计条件",
+   "zh_long",
+   6,
+   false
+  ],
+  "q08": [
+   "热轧钢板",
+   "zh_long",
+   3,
+   false
+  ],
+  "q09": [
+   "坠落防护",
+   "zh_long",
+   3,
+   false
+  ],
+  "q10": [
+   "安全绳",
+   "zh_long",
+   8,
+   false
+  ],
+  "q11": [
+   "特种设备",
+   "zh_long",
+   2,
+   false
+  ],
+  "q12": [
+   "粉尘爆炸",
+   "zh_long",
+   14,
+   false
+  ],
+  "q13": [
+   "钢",
+   "zh_short",
+   196,
+   true
+  ],
+  "q14": [
+   "管",
+   "zh_short",
+   337,
+   true
+  ],
+  "q15": [
+   "安全",
+   "zh_short",
+   92,
+   true
+  ],
+  "q16": [
+   "压力",
+   "zh_short",
+   66,
+   true
+  ],
+  "q17": [
+   "管道",
+   "zh_short",
+   79,
+   true
+  ],
+  "q18": [
+   "容器",
+   "zh_short",
+   50,
+   true
+  ],
+  "q19": [
+   "压力容器 公称直径",
+   "multi_long",
+   7,
+   false
+  ],
+  "q20": [
+   "危险化学品 重大危险源",
+   "multi_long",
+   9,
+   false
+  ],
+  "q21": [
+   "管道材料 设计条件",
+   "multi_long",
+   4,
+   false
+  ],
+  "q22": [
+   "企业安全文化 建设",
+   "multi_long",
+   5,
+   true
+  ],
+  "q23": [
+   "热轧钢板 钢带",
+   "multi_long",
+   3,
+   true
+  ],
+  "q24": [
+   "压力 容器 公称直径",
+   "mixed_short",
+   8,
+   true
+  ],
+  "q25": [
+   "安全 企业安全文化",
+   "mixed_short",
+   5,
+   true
+  ],
+  "q26": [
+   "管道 设计条件",
+   "mixed_short",
+   5,
+   true
+  ],
+  "q27": [
+   "GB/T 9019",
+   "ascii",
+   6,
+   false
+  ],
+  "q28": [
+   "AQ 9004",
+   "ascii",
+   7,
+   true
+  ],
+  "q29": [
+   "HG/T 20646",
+   "ascii",
+   1,
+   false
+  ],
+  "q30": [
+   "MPa",
+   "ascii",
+   34,
+   false
+  ],
+  "q31": [
+   "GB/T",
+   "ascii",
+   104,
+   false
+  ],
+  "q32": [
+   "100%",
+   "wildcard",
+   4,
+   false
+  ],
+  "q33": [
+   "GB_1499",
+   "wildcard",
+   0,
+   false
+  ],
+  "q34": [
+   "50%",
+   "wildcard",
+   6,
+   false
+  ],
+  "q35": [
+   "量子纠缠标准",
+   "negative",
+   0,
+   false
+  ],
+  "q36": [
+   "ZZZ不存在的检索词",
+   "negative",
+   0,
+   false
+  ],
+  "q37": [
+   "XYZZYPLUGH",
+   "negative",
+   0,
+   false
+  ]
+ }
+}
+
+===== fts-30.log =====
+{
+ "created_at": "2026-12-28T13:38:46+08:00",
+ "src": "C:\\Temp\\pilotstd-m3-fts-20261228\\corpus-30.db",
+ "baseline_out": "C:\\Temp\\pilotstd-m3-fts-20261228\\eval\\baseline-30.db",
+ "fts_out": "C:\\Temp\\pilotstd-m3-fts-20261228\\eval\\fts-30.db",
+ "tokenizer": "trigram case_sensitive 0 remove_diacritics 0",
+ "content": "archive_pdf_text_index",
+ "content_rowid": "id",
+ "text_index_rows": 619,
+ "fts_rows": 619,
+ "create_table_s": 0.005,
+ "rebuild_s": 0.194,
+ "baseline_bytes_vacuum": 2949120,
+ "baseline_pages": 720,
+ "baseline_page_size": 4096,
+ "fts_pre_vacuum_bytes": 5636096,
+ "fts_pre_vacuum_pages": 1376,
+ "fts_bytes_vacuum": 5218304,
+ "fts_pages": 1274,
+ "fts_delta_bytes": 2269184,
+ "fts_delta_ratio": 1.7694,
+ "integrity_check": "ok",
+ "shadow_row_counts": {
+  "archive_pdf_text_fts_data": 545,
+  "archive_pdf_text_fts_idx": 540,
+  "archive_pdf_text_fts_docsize": 619,
+  "archive_pdf_text_fts_config": 1
+ },
+ "baseline_sha256": "d19acc3fbab4a2f4221f1638112c87922218bb08291348e81586d50cf09fb524",
+ "fts_sha256": "a661d83ddc924162609c4de325600dbd3cf255f3ad4b8c6b85b9791a7a12ef37",
+ "elapsed_s": 0.71,
+ "note": "dbstat 未启用，不能按表拆字节；体积用 VACUUM 前后文件字节与 page_count×page_size 口径"
+}
+
+===== eval-30.log =====
+[eval 30x] q01 '企业安全文化' cat=zh_long fb=False exh=5 fts_all=5 win=5/5 prod=5 prod_matches_win=True e2e_p50=2.893/0.576/0.657ms
+[eval 30x] q02 '危险化学品' cat=zh_long fb=False exh=17 fts_all=17 win=17/17 prod=17 prod_matches_win=True e2e_p50=4.093/1.733/1.867ms
+[eval 30x] q03 '重大危险源' cat=zh_long fb=False exh=10 fts_all=10 win=10/10 prod=10 prod_matches_win=True e2e_p50=3.329/1.093/1.184ms
+[eval 30x] q04 '压力容器' cat=zh_long fb=False exh=12 fts_all=12 win=12/12 prod=12 prod_matches_win=True e2e_p50=3.438/1.167/1.247ms
+[eval 30x] q05 '公称直径' cat=zh_long fb=False exh=18 fts_all=18 win=18/18 prod=18 prod_matches_win=True e2e_p50=4.828/2.486/2.644ms
+[eval 30x] q06 '管道材料' cat=zh_long fb=False exh=5 fts_all=5 win=5/5 prod=5 prod_matches_win=True e2e_p50=2.966/0.551/0.64ms
+[eval 30x] q07 '设计条件' cat=zh_long fb=False exh=6 fts_all=6 win=6/6 prod=6 prod_matches_win=True e2e_p50=2.929/0.668/0.746ms
+[eval 30x] q08 '热轧钢板' cat=zh_long fb=False exh=3 fts_all=3 win=3/3 prod=3 prod_matches_win=True e2e_p50=2.68/0.443/0.503ms
+[eval 30x] q09 '坠落防护' cat=zh_long fb=False exh=3 fts_all=3 win=3/3 prod=3 prod_matches_win=True e2e_p50=2.704/0.384/0.481ms
+[eval 30x] q10 '安全绳' cat=zh_long fb=False exh=8 fts_all=8 win=8/8 prod=8 prod_matches_win=True e2e_p50=3.165/0.963/1.059ms
+[eval 30x] q11 '特种设备' cat=zh_long fb=False exh=2 fts_all=2 win=2/2 prod=2 prod_matches_win=True e2e_p50=2.511/0.26/0.332ms
+[eval 30x] q12 '粉尘爆炸' cat=zh_long fb=False exh=14 fts_all=14 win=14/14 prod=14 prod_matches_win=True e2e_p50=3.968/1.627/1.768ms
+[eval 30x] q13 '钢' cat=zh_short fb=True exh=196 fts_all=196 win=160/160 prod=20 prod_matches_win=True e2e_p50=22.911/24.582/22.738ms
+[eval 30x] q14 '管' cat=zh_short fb=True exh=337 fts_all=337 win=160/160 prod=20 prod_matches_win=True e2e_p50=25.846/45.467/24.635ms
+[eval 30x] q15 '安全' cat=zh_short fb=True exh=92 fts_all=92 win=92/92 prod=20 prod_matches_win=True e2e_p50=13.351/12.495/12.865ms
+[eval 30x] q16 '压力' cat=zh_short fb=True exh=66 fts_all=66 win=66/66 prod=20 prod_matches_win=True e2e_p50=9.941/9.439/9.844ms
+[eval 30x] q17 '管道' cat=zh_short fb=True exh=79 fts_all=79 win=79/79 prod=20 prod_matches_win=True e2e_p50=12.364/12.043/12.342ms
+[eval 30x] q18 '容器' cat=zh_short fb=True exh=50 fts_all=50 win=50/50 prod=20 prod_matches_win=True e2e_p50=8.079/7.816/8.318ms
+[eval 30x] q19 '压力容器 公称直径' cat=multi_long fb=False exh=7 fts_all=7 win=7/7 prod=7 prod_matches_win=True e2e_p50=2.958/0.72/0.797ms
+[eval 30x] q20 '危险化学品 重大危险源' cat=multi_long fb=False exh=9 fts_all=9 win=9/9 prod=9 prod_matches_win=True e2e_p50=3.314/1.079/1.215ms
+[eval 30x] q21 '管道材料 设计条件' cat=multi_long fb=False exh=4 fts_all=4 win=4/4 prod=4 prod_matches_win=True e2e_p50=2.76/0.441/0.526ms
+[eval 30x] q22 '企业安全文化 建设' cat=multi_long fb=True exh=5 fts_all=5 win=5/5 prod=5 prod_matches_win=True e2e_p50=2.813/2.731/2.794ms
+[eval 30x] q23 '热轧钢板 钢带' cat=multi_long fb=True exh=3 fts_all=3 win=3/3 prod=3 prod_matches_win=True e2e_p50=2.739/2.712/2.744ms
+[eval 30x] q24 '压力 容器 公称直径' cat=mixed_short fb=True exh=8 fts_all=8 win=8/8 prod=8 prod_matches_win=True e2e_p50=3.515/3.352/3.532ms
+[eval 30x] q25 '安全 企业安全文化' cat=mixed_short fb=True exh=5 fts_all=5 win=5/5 prod=5 prod_matches_win=True e2e_p50=3.05/3.062/3.079ms
+[eval 30x] q26 '管道 设计条件' cat=mixed_short fb=True exh=5 fts_all=5 win=5/5 prod=5 prod_matches_win=True e2e_p50=3.067/3.225/3.067ms
+[eval 30x] q27 'GB/T 9019' cat=ascii fb=False exh=6 fts_all=6 win=6/6 prod=6 prod_matches_win=True e2e_p50=2.08/0.611/0.724ms
+[eval 30x] q28 'AQ 9004' cat=ascii fb=True exh=7 fts_all=7 win=7/7 prod=7 prod_matches_win=True e2e_p50=2.122/2.162/2.136ms
+[eval 30x] q29 'HG/T 20646' cat=ascii fb=False exh=1 fts_all=1 win=1/1 prod=1 prod_matches_win=True e2e_p50=1.776/0.222/0.285ms
+[eval 30x] q30 'MPa' cat=ascii fb=False exh=34 fts_all=34 win=34/34 prod=20 prod_matches_win=True e2e_p50=6.155/4.352/4.458ms
+[eval 30x] q31 'GB/T' cat=ascii fb=False exh=104 fts_all=104 win=104/104 prod=20 prod_matches_win=True e2e_p50=12.898/11.156/11.696ms
+[eval 30x] q32 '100%' cat=wildcard fb=False exh=4 fts_all=4 win=4/4 prod=4 prod_matches_win=True e2e_p50=2.503/0.816/0.897ms
+[eval 30x] q33 'GB_1499' cat=wildcard fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=1.339/0.069/0.134ms
+[eval 30x] q34 '50%' cat=wildcard fb=False exh=6 fts_all=6 win=6/6 prod=6 prod_matches_win=True e2e_p50=2.696/1.109/1.254ms
+[eval 30x] q35 '量子纠缠标准' cat=negative fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=2.252/0.095/0.169ms
+[eval 30x] q36 'ZZZ不存在的检索词' cat=negative fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=1.606/0.07/0.142ms
+[eval 30x] q37 'XYZZYPLUGH' cat=negative fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=1.345/0.067/0.136ms
+{
+ "scale": 30,
+ "summary": {
+  "scale": 30,
+  "reps": 10,
+  "queries": 37,
+  "fallback_query_ids": [
+   "q13",
+   "q14",
+   "q15",
+   "q16",
+   "q17",
+   "q18",
+   "q22",
+   "q23",
+   "q24",
+   "q25",
+   "q26",
+   "q28"
+  ],
+  "fallback_query_count": 12,
+  "fts_all_vs_like_exh_mismatch_queries": [],
+  "like_window_loss_queries": [
+   {
+    "id": "q13",
+    "query": "钢",
+    "exhaustive_pages": 196,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q14",
+    "query": "管",
+    "exhaustive_pages": 337,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   }
+  ],
+  "total_like_window_lost_pages": 213,
+  "fts_window_loss_queries": [
+   "q13",
+   "q14"
+  ],
+  "prod_topk_vs_exh_loss_queries": [
+   "q13",
+   "q14"
+  ],
+  "prod_matches_window_impl_mismatch_queries": [],
+  "exact_order_counts": {
+   "fts_all_vs_like_exh_top": 37,
+   "fts_window_vs_like_prod_top": 37,
+   "prod_vs_like_exh_top": 35
+  },
+  "arms": {
+   "like_prod": {
+    "e2e": {
+     "n": 370,
+     "p50": 3.144,
+     "p95": 22.048,
+     "mean": 5.449,
+     "min": 1.292,
+     "max": 28.056
+    },
+    "sql": {
+     "n": 370,
+     "p50": 2.424,
+     "p95": 4.549,
+     "mean": 2.617,
+     "min": 1.204,
+     "max": 8.553
+    }
+   },
+   "like_exhaustive": {
+    "e2e": {
+     "n": 370,
+     "p50": 3.166,
+     "p95": 24.343,
+     "mean": 6.03,
+     "min": 1.268,
+     "max": 48.778
+    },
+    "sql": {
+     "n": 370,
+     "p50": 2.374,
+     "p95": 4.032,
+     "mean": 2.507,
+     "min": 1.173,
+     "max": 6.438
+    }
+   },
+   "fts_all": {
+    "e2e": {
+     "n": 370,
+     "p50": 1.192,
+     "p95": 24.137,
+     "mean": 4.559,
+     "min": 0.062,
+     "max": 48.921
+    },
+    "sql": {
+     "n": 370,
+     "p50": 0.246,
+     "p95": 3.998,
+     "mean": 1.152,
+     "min": 0.039,
+     "max": 6.25
+    }
+   },
+   "fts_prodlike": {
+    "e2e": {
+     "n": 370,
+     "p50": 1.316,
+     "p95": 22.219,
+     "mean": 4.097,
+     "min": 0.129,
+     "max": 30.714
+    },
+    "sql": {
+     "n": 370,
+     "p50": 0.348,
+     "p95": 4.561,
+     "mean": 1.283,
+     "min": 0.112,
+     "max": 6.768
+    }
+   }
+  },
+  "negative_query_results": [
+   {
+    "id": "q35",
+    "query": "量子纠缠标准",
+    "counts": {
+     "like_exhaustive": 0,
+     "fts_all": 0,
+     "like_window": 0,
+     "fts_window": 0,
+     "like_prod": 0
+    }
+   },
+   {
+    "id": "q36",
+    "query": "ZZZ不存在的检索词",
+    "counts": {
+     "like_exhaustive": 0,
+     "fts_all": 0,
+     "like_window": 0,
+     "fts_window": 0,
+     "like_prod": 0
+    }
+   },
+   {
+    "id": "q37",
+    "query": "XYZZYPLUGH",
+    "counts": {
+     "like_exhaustive": 0,
+     "fts_all": 0,
+     "like_window": 0,
+     "fts_window": 0,
+     "like_prod": 0
+    }
+   }
+  ]
+ },
+ "elapsed_s": 12.36
+}
+
+===== synthetic-10x.log =====
+{
+ "synthetic": true,
+ "note": "合成放大语料（按文档复制；不代表真实库情况）；仅用于 M3 趋势测试",
+ "created_at": "2026-12-28T13:39:10+08:00",
+ "source_corpus": "C:\\Temp\\pilotstd-m3-fts-20261228\\corpus-30.db",
+ "scale": 10,
+ "base_docs": 30,
+ "total_docs": 300,
+ "created_lineage": 270,
+ "created_file_index": 270,
+ "created_text_rows": 5571,
+ "counts": {
+  "file_index": 300,
+  "archive_pdf_lineage": 300,
+  "archive_pdf_text_index": 6190,
+  "archive_pdf_job": 30
+ },
+ "integrity_check": "ok",
+ "hardlink": true,
+ "library_root": "C:\\Temp\\pilotstd-m3-fts-20261228\\synlib-10x",
+ "library_files_exist": 300,
+ "library_sample_nlink": [
+  {
+   "path": "C:\\Temp\\pilotstd-m3-fts-20261228\\library\\01R405-压力表安装图集.PDF",
+   "nlink": 10
+  },
+  {
+   "path": "C:\\Temp\\pilotstd-m3-fts-20261228\\library\\05G359-3悬挂运输设备轨道.pdf",
+   "nlink": 10
+  },
+  {
+   "path": "C:\\Temp\\pilotstd-m3-fts-20261228\\library\\08K132金属、非金属风管支吊架.pdf",
+   "nlink": 10
+  },
+  {
+   "path": "C:\\Temp\\pilotstd-m3-fts-20261228\\library\\10.设备完好性管理.pdf",
+   "nlink": 10
+  },
+  {
+   "path": "C:\\Temp\\pilotstd-m3-fts-20261228\\library\\15.变更管理.pdf",
+   "nlink": 10
+  }
+ ],
+ "db_path": "C:\\Temp\\pilotstd-m3-fts-20261228\\eval\\synthetic-10x.db",
+ "db_bytes": 18374656,
+ "db_sha256": "0a8f7cc7e99cd2a0737c9ef3d22c28c1e8c54fdfdd4438db6a192b1bf2a664a3",
+ "elapsed_s": 0.92
+}
+
+===== fts-10x.log =====
+{
+ "created_at": "2026-12-28T13:39:17+08:00",
+ "src": "C:\\Temp\\pilotstd-m3-fts-20261228\\eval\\synthetic-10x.db",
+ "baseline_out": "C:\\Temp\\pilotstd-m3-fts-20261228\\eval\\baseline-10x.db",
+ "fts_out": "C:\\Temp\\pilotstd-m3-fts-20261228\\eval\\fts-10x.db",
+ "tokenizer": "trigram case_sensitive 0 remove_diacritics 0",
+ "content": "archive_pdf_text_index",
+ "content_rowid": "id",
+ "text_index_rows": 6190,
+ "fts_rows": 6190,
+ "create_table_s": 0.005,
+ "rebuild_s": 3.34,
+ "baseline_bytes_vacuum": 18178048,
+ "baseline_pages": 4438,
+ "baseline_page_size": 4096,
+ "fts_pre_vacuum_bytes": 36208640,
+ "fts_pre_vacuum_pages": 8840,
+ "fts_bytes_vacuum": 35299328,
+ "fts_pages": 8618,
+ "fts_delta_bytes": 17121280,
+ "fts_delta_ratio": 1.9419,
+ "integrity_check": "ok",
+ "shadow_row_counts": {
+  "archive_pdf_text_fts_data": 4141,
+  "archive_pdf_text_fts_idx": 3991,
+  "archive_pdf_text_fts_docsize": 6190,
+  "archive_pdf_text_fts_config": 1
+ },
+ "baseline_sha256": "70d9cfd8cda1e8f3335697e98f88a53311139b52a5dbb244efcc711ac4db5777",
+ "fts_sha256": "fa65561799b77cf7cd8070c831a4a60e08a25b5992db7338fd53cfb16ecb8f52",
+ "elapsed_s": 6.43,
+ "note": "dbstat 未启用，不能按表拆字节；体积用 VACUUM 前后文件字节与 page_count×page_size 口径"
+}
+
+===== eval-10x.log =====
+[eval 10x] q01 '企业安全文化' cat=zh_long fb=False exh=50 fts_all=50 win=50/50 prod=20 prod_matches_win=True e2e_p50=89.067/4.91/5.056ms
+[eval 10x] q02 '危险化学品' cat=zh_long fb=False exh=170 fts_all=170 win=160/160 prod=20 prod_matches_win=True e2e_p50=95.895/16.461/16.619ms
+[eval 10x] q03 '重大危险源' cat=zh_long fb=False exh=100 fts_all=100 win=100/100 prod=20 prod_matches_win=True e2e_p50=93.908/10.941/10.784ms
+[eval 10x] q04 '压力容器' cat=zh_long fb=False exh=120 fts_all=120 win=120/120 prod=20 prod_matches_win=True e2e_p50=92.85/9.986/10.731ms
+[eval 10x] q05 '公称直径' cat=zh_long fb=False exh=180 fts_all=180 win=160/160 prod=20 prod_matches_win=True e2e_p50=104.678/25.392/23.335ms
+[eval 10x] q06 '管道材料' cat=zh_long fb=False exh=50 fts_all=50 win=50/50 prod=20 prod_matches_win=True e2e_p50=90.877/3.945/4.27ms
+[eval 10x] q07 '设计条件' cat=zh_long fb=False exh=60 fts_all=60 win=60/60 prod=20 prod_matches_win=True e2e_p50=89.603/5.801/6.129ms
+[eval 10x] q08 '热轧钢板' cat=zh_long fb=False exh=30 fts_all=30 win=30/30 prod=20 prod_matches_win=True e2e_p50=86.617/3.283/3.412ms
+[eval 10x] q09 '坠落防护' cat=zh_long fb=False exh=30 fts_all=30 win=30/30 prod=20 prod_matches_win=True e2e_p50=85.128/2.781/2.868ms
+[eval 10x] q10 '安全绳' cat=zh_long fb=False exh=80 fts_all=80 win=80/80 prod=20 prod_matches_win=True e2e_p50=89.222/8.802/10.354ms
+[eval 10x] q11 '特种设备' cat=zh_long fb=False exh=20 fts_all=20 win=20/20 prod=20 prod_matches_win=True e2e_p50=83.095/1.413/1.455ms
+[eval 10x] q12 '粉尘爆炸' cat=zh_long fb=False exh=140 fts_all=140 win=140/140 prod=20 prod_matches_win=True e2e_p50=97.766/15.966/16.677ms
+[eval 10x] q13 '钢' cat=zh_short fb=True exh=1960 fts_all=1960 win=160/160 prod=20 prod_matches_win=True e2e_p50=114.077/345.901/111.912ms
+[eval 10x] q14 '管' cat=zh_short fb=True exh=3370 fts_all=3370 win=160/160 prod=20 prod_matches_win=True e2e_p50=120.557/562.928/123.257ms
+[eval 10x] q15 '安全' cat=zh_short fb=True exh=920 fts_all=920 win=160/160 prod=20 prod_matches_win=True e2e_p50=106.695/212.759/105.887ms
+[eval 10x] q16 '压力' cat=zh_short fb=True exh=660 fts_all=660 win=160/160 prod=20 prod_matches_win=True e2e_p50=105.755/157.252/108.975ms
+[eval 10x] q17 '管道' cat=zh_short fb=True exh=790 fts_all=790 win=160/160 prod=20 prod_matches_win=True e2e_p50=106.386/184.983/109.628ms
+[eval 10x] q18 '容器' cat=zh_short fb=True exh=500 fts_all=500 win=160/160 prod=20 prod_matches_win=True e2e_p50=108.521/140.645/105.937ms
+[eval 10x] q19 '压力容器 公称直径' cat=multi_long fb=False exh=70 fts_all=70 win=70/70 prod=20 prod_matches_win=True e2e_p50=89.157/6.035/6.389ms
+[eval 10x] q20 '危险化学品 重大危险源' cat=multi_long fb=False exh=90 fts_all=90 win=90/90 prod=20 prod_matches_win=True e2e_p50=91.291/10.583/9.816ms
+[eval 10x] q21 '管道材料 设计条件' cat=multi_long fb=False exh=40 fts_all=40 win=40/40 prod=20 prod_matches_win=True e2e_p50=85.191/3.148/3.289ms
+[eval 10x] q22 '企业安全文化 建设' cat=multi_long fb=True exh=50 fts_all=50 win=50/50 prod=20 prod_matches_win=True e2e_p50=83.996/87.086/86.223ms
+[eval 10x] q23 '热轧钢板 钢带' cat=multi_long fb=True exh=30 fts_all=30 win=30/30 prod=20 prod_matches_win=True e2e_p50=82.21/82.779/88.088ms
+[eval 10x] q24 '压力 容器 公称直径' cat=mixed_short fb=True exh=80 fts_all=80 win=80/80 prod=20 prod_matches_win=True e2e_p50=91.109/94.852/94.031ms
+[eval 10x] q25 '安全 企业安全文化' cat=mixed_short fb=True exh=50 fts_all=50 win=50/50 prod=20 prod_matches_win=True e2e_p50=88.219/89.598/86.92ms
+[eval 10x] q26 '管道 设计条件' cat=mixed_short fb=True exh=50 fts_all=50 win=50/50 prod=20 prod_matches_win=True e2e_p50=90.194/91.467/92.373ms
+[eval 10x] q27 'GB/T 9019' cat=ascii fb=False exh=60 fts_all=60 win=60/60 prod=20 prod_matches_win=True e2e_p50=80.14/4.899/5.107ms
+[eval 10x] q28 'AQ 9004' cat=ascii fb=True exh=70 fts_all=70 win=70/70 prod=20 prod_matches_win=True e2e_p50=78.396/76.965/78.777ms
+[eval 10x] q29 'HG/T 20646' cat=ascii fb=False exh=10 fts_all=10 win=10/10 prod=10 prod_matches_win=True e2e_p50=76.219/0.838/0.914ms
+[eval 10x] q30 'MPa' cat=ascii fb=False exh=340 fts_all=340 win=160/160 prod=20 prod_matches_win=True e2e_p50=94.685/38.033/23.61ms
+[eval 10x] q31 'GB/T' cat=ascii fb=False exh=1040 fts_all=1040 win=160/160 prod=20 prod_matches_win=True e2e_p50=97.531/148.646/45.86ms
+[eval 10x] q32 '100%' cat=wildcard fb=False exh=40 fts_all=40 win=40/40 prod=20 prod_matches_win=True e2e_p50=87.95/7.304/7.617ms
+[eval 10x] q33 'GB_1499' cat=wildcard fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=70.146/0.111/0.186ms
+[eval 10x] q34 '50%' cat=wildcard fb=False exh=60 fts_all=60 win=60/60 prod=20 prod_matches_win=True e2e_p50=84.242/9.902/10.102ms
+[eval 10x] q35 '量子纠缠标准' cat=negative fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=80.795/0.114/0.184ms
+[eval 10x] q36 'ZZZ不存在的检索词' cat=negative fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=71.197/0.114/0.186ms
+[eval 10x] q37 'XYZZYPLUGH' cat=negative fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=70.333/0.111/0.184ms
+{
+ "scale": 10,
+ "summary": {
+  "scale": 10,
+  "reps": 5,
+  "queries": 37,
+  "fallback_query_ids": [
+   "q13",
+   "q14",
+   "q15",
+   "q16",
+   "q17",
+   "q18",
+   "q22",
+   "q23",
+   "q24",
+   "q25",
+   "q26",
+   "q28"
+  ],
+  "fallback_query_count": 12,
+  "fts_all_vs_like_exh_mismatch_queries": [],
+  "like_window_loss_queries": [
+   {
+    "id": "q02",
+    "query": "危险化学品",
+    "exhaustive_pages": 170,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q05",
+    "query": "公称直径",
+    "exhaustive_pages": 180,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q13",
+    "query": "钢",
+    "exhaustive_pages": 1960,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q14",
+    "query": "管",
+    "exhaustive_pages": 3370,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q15",
+    "query": "安全",
+    "exhaustive_pages": 920,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q16",
+    "query": "压力",
+    "exhaustive_pages": 660,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q17",
+    "query": "管道",
+    "exhaustive_pages": 790,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q18",
+    "query": "容器",
+    "exhaustive_pages": 500,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q30",
+    "query": "MPa",
+    "exhaustive_pages": 340,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q31",
+    "query": "GB/T",
+    "exhaustive_pages": 1040,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   }
+  ],
+  "total_like_window_lost_pages": 8330,
+  "fts_window_loss_queries": [
+   "q02",
+   "q05",
+   "q13",
+   "q14",
+   "q15",
+   "q16",
+   "q17",
+   "q18",
+   "q30",
+   "q31"
+  ],
+  "prod_topk_vs_exh_loss_queries": [
+   "q02",
+   "q13",
+   "q14",
+   "q15",
+   "q16",
+   "q17",
+   "q18",
+   "q30"
+  ],
+  "prod_matches_window_impl_mismatch_queries": [],
+  "exact_order_counts": {
+   "fts_all_vs_like_exh_top": 37,
+   "fts_window_vs_like_prod_top": 37,
+   "prod_vs_like_exh_top": 29
+  },
+  "arms": {
+   "like_prod": {
+    "e2e": {
+     "n": 185,
+     "p50": 89.388,
+     "p95": 113.424,
+     "mean": 90.702,
+     "min": 67.878,
+     "max": 125.289
+    },
+    "sql": {
+     "n": 185,
+     "p50": 82.698,
+     "p95": 90.004,
+     "mean": 81.889,
+     "min": 67.512,
+     "max": 98.893
+    }
+   },
+   "like_exhaustive": {
+    "e2e": {
+     "n": 185,
+     "p50": 88.141,
+     "p95": 334.725,
+     "mean": 119.105,
+     "min": 69.361,
+     "max": 578.954
+    },
+    "sql": {
+     "n": 185,
+     "p50": 81.939,
+     "p95": 121.485,
+     "mean": 85.944,
+     "min": 67.909,
+     "max": 185.806
+    }
+   },
+   "fts_all": {
+    "e2e": {
+     "n": 185,
+     "p50": 10.583,
+     "p95": 335.942,
+     "mean": 66.997,
+     "min": 0.107,
+     "max": 612.827
+    },
+    "sql": {
+     "n": 185,
+     "p50": 1.309,
+     "p95": 123.064,
+     "mean": 33.706,
+     "min": 0.101,
+     "max": 285.453
+    }
+   },
+   "fts_prodlike": {
+    "e2e": {
+     "n": 185,
+     "p50": 10.78,
+     "p95": 111.912,
+     "mean": 38.413,
+     "min": 0.177,
+     "max": 127.331
+    },
+    "sql": {
+     "n": 185,
+     "p50": 1.839,
+     "p95": 91.29,
+     "mean": 29.253,
+     "min": 0.169,
+     "max": 94.302
+    }
+   }
+  },
+  "negative_query_results": [
+   {
+    "id": "q35",
+    "query": "量子纠缠标准",
+    "counts": {
+     "like_exhaustive": 0,
+     "fts_all": 0,
+     "like_window": 0,
+     "fts_window": 0,
+     "like_prod": 0
+    }
+   },
+   {
+    "id": "q36",
+    "query": "ZZZ不存在的检索词",
+    "counts": {
+     "like_exhaustive": 0,
+     "fts_all": 0,
+     "like_window": 0,
+     "fts_window": 0,
+     "like_prod": 0
+    }
+   },
+   {
+    "id": "q37",
+    "query": "XYZZYPLUGH",
+    "counts": {
+     "like_exhaustive": 0,
+     "fts_all": 0,
+     "like_window": 0,
+     "fts_window": 0,
+     "like_prod": 0
+    }
+   }
+  ]
+ },
+ "elapsed_s": 136.43
+}
+
+===== synthetic-50x.log =====
+{
+ "synthetic": true,
+ "note": "合成放大语料（按文档复制；不代表真实库情况）；仅用于 M3 趋势测试",
+ "created_at": "2026-12-28T13:41:51+08:00",
+ "source_corpus": "C:\\Temp\\pilotstd-m3-fts-20261228\\corpus-30.db",
+ "scale": 50,
+ "base_docs": 30,
+ "total_docs": 1500,
+ "created_lineage": 1470,
+ "created_file_index": 1470,
+ "created_text_rows": 30331,
+ "counts": {
+  "file_index": 1500,
+  "archive_pdf_lineage": 1500,
+  "archive_pdf_text_index": 30950,
+  "archive_pdf_job": 30
+ },
+ "integrity_check": "ok",
+ "hardlink": true,
+ "library_root": "C:\\Temp\\pilotstd-m3-fts-20261228\\synlib-50x",
+ "library_files_exist": 1500,
+ "library_sample_nlink": [
+  {
+   "path": "C:\\Temp\\pilotstd-m3-fts-20261228\\library\\01R405-压力表安装图集.PDF",
+   "nlink": 59
+  },
+  {
+   "path": "C:\\Temp\\pilotstd-m3-fts-20261228\\library\\05G359-3悬挂运输设备轨道.pdf",
+   "nlink": 59
+  },
+  {
+   "path": "C:\\Temp\\pilotstd-m3-fts-20261228\\library\\08K132金属、非金属风管支吊架.pdf",
+   "nlink": 59
+  },
+  {
+   "path": "C:\\Temp\\pilotstd-m3-fts-20261228\\library\\10.设备完好性管理.pdf",
+   "nlink": 59
+  },
+  {
+   "path": "C:\\Temp\\pilotstd-m3-fts-20261228\\library\\15.变更管理.pdf",
+   "nlink": 59
+  }
+ ],
+ "db_path": "C:\\Temp\\pilotstd-m3-fts-20261228\\eval\\synthetic-50x.db",
+ "db_bytes": 86839296,
+ "db_sha256": "c6235f351b36358af479ef6d99369137ba5d205ddf09aece36968b47afb5d0f4",
+ "elapsed_s": 5.0
+}
+
+===== fts-50x.log =====
+{
+ "created_at": "2026-12-28T13:42:25+08:00",
+ "src": "C:\\Temp\\pilotstd-m3-fts-20261228\\eval\\synthetic-50x.db",
+ "baseline_out": "C:\\Temp\\pilotstd-m3-fts-20261228\\eval\\baseline-50x.db",
+ "fts_out": "C:\\Temp\\pilotstd-m3-fts-20261228\\eval\\fts-50x.db",
+ "tokenizer": "trigram case_sensitive 0 remove_diacritics 0",
+ "content": "archive_pdf_text_index",
+ "content_rowid": "id",
+ "text_index_rows": 30950,
+ "fts_rows": 30950,
+ "create_table_s": 0.005,
+ "rebuild_s": 19.06,
+ "baseline_bytes_vacuum": 85880832,
+ "baseline_pages": 20967,
+ "baseline_page_size": 4096,
+ "fts_pre_vacuum_bytes": 168615936,
+ "fts_pre_vacuum_pages": 41166,
+ "fts_bytes_vacuum": 167628800,
+ "fts_pages": 40925,
+ "fts_delta_bytes": 81747968,
+ "fts_delta_ratio": 1.9519,
+ "integrity_check": "ok",
+ "shadow_row_counts": {
+  "archive_pdf_text_fts_data": 19883,
+  "archive_pdf_text_fts_idx": 17674,
+  "archive_pdf_text_fts_docsize": 30950,
+  "archive_pdf_text_fts_config": 1
+ },
+ "baseline_sha256": "48b738f9c026aebeb28cde8dc67c429afecaebd2081705078085ddfacb07367e",
+ "fts_sha256": "2c71d6d39bf4f4fa82b7e15d513a6e1f286b99ab491cee87a83d3e870a3c992b",
+ "elapsed_s": 33.75,
+ "note": "dbstat 未启用，不能按表拆字节；体积用 VACUUM 前后文件字节与 page_count×page_size 口径"
+}
+
+===== eval-50x.log =====
+[eval 50x] q01 '企业安全文化' cat=zh_long fb=False exh=250 fts_all=250 win=160/160 prod=20 prod_matches_win=True e2e_p50=426.552/34.199/26.615ms
+[eval 50x] q02 '危险化学品' cat=zh_long fb=False exh=850 fts_all=850 win=160/160 prod=20 prod_matches_win=True e2e_p50=437.867/103.623/45.075ms
+[eval 50x] q03 '重大危险源' cat=zh_long fb=False exh=500 fts_all=500 win=160/160 prod=20 prod_matches_win=True e2e_p50=430.303/66.219/39.171ms
+[eval 50x] q04 '压力容器' cat=zh_long fb=False exh=600 fts_all=600 win=160/160 prod=20 prod_matches_win=True e2e_p50=430.033/61.471/29.595ms
+[eval 50x] q05 '公称直径' cat=zh_long fb=False exh=900 fts_all=900 win=160/160 prod=20 prod_matches_win=True e2e_p50=442.724/162.715/56.967ms
+[eval 50x] q06 '管道材料' cat=zh_long fb=False exh=250 fts_all=250 win=160/160 prod=20 prod_matches_win=True e2e_p50=431.568/20.749/14.093ms
+[eval 50x] q07 '设计条件' cat=zh_long fb=False exh=300 fts_all=300 win=160/160 prod=20 prod_matches_win=True e2e_p50=424.912/39.98/32.517ms
+[eval 50x] q08 '热轧钢板' cat=zh_long fb=False exh=150 fts_all=150 win=150/150 prod=20 prod_matches_win=True e2e_p50=428.632/15.499/17.73ms
+[eval 50x] q09 '坠落防护' cat=zh_long fb=False exh=150 fts_all=150 win=150/150 prod=20 prod_matches_win=True e2e_p50=416.029/13.106/13.908ms
+[eval 50x] q10 '安全绳' cat=zh_long fb=False exh=400 fts_all=400 win=160/160 prod=20 prod_matches_win=True e2e_p50=433.709/56.888/40.168ms
+[eval 50x] q11 '特种设备' cat=zh_long fb=False exh=100 fts_all=100 win=100/100 prod=20 prod_matches_win=True e2e_p50=414.133/6.732/7.532ms
+[eval 50x] q12 '粉尘爆炸' cat=zh_long fb=False exh=700 fts_all=700 win=160/160 prod=20 prod_matches_win=True e2e_p50=432.447/94.207/44.662ms
+[eval 50x] q13 '钢' cat=zh_short fb=True exh=9800 fts_all=9800 win=160/160 prod=20 prod_matches_win=True e2e_p50=432.198/1726.992/437.621ms
+[eval 50x] q14 '管' cat=zh_short fb=True exh=16850 fts_all=16850 win=160/160 prod=20 prod_matches_win=True e2e_p50=446.729/2843.816/446.394ms
+[eval 50x] q15 '安全' cat=zh_short fb=True exh=4600 fts_all=4600 win=160/160 prod=20 prod_matches_win=True e2e_p50=434.282/1023.902/434.536ms
+[eval 50x] q16 '压力' cat=zh_short fb=True exh=3300 fts_all=3300 win=160/160 prod=20 prod_matches_win=True e2e_p50=429.491/825.256/434.879ms
+[eval 50x] q17 '管道' cat=zh_short fb=True exh=3950 fts_all=3950 win=160/160 prod=20 prod_matches_win=True e2e_p50=442.124/992.457/444.143ms
+[eval 50x] q18 '容器' cat=zh_short fb=True exh=2500 fts_all=2500 win=160/160 prod=20 prod_matches_win=True e2e_p50=434.837/734.127/436.039ms
+[eval 50x] q19 '压力容器 公称直径' cat=multi_long fb=False exh=350 fts_all=350 win=160/160 prod=20 prod_matches_win=True e2e_p50=425.74/31.529/14.867ms
+[eval 50x] q20 '危险化学品 重大危险源' cat=multi_long fb=False exh=450 fts_all=450 win=160/160 prod=20 prod_matches_win=True e2e_p50=432.609/61.276/38.293ms
+[eval 50x] q21 '管道材料 设计条件' cat=multi_long fb=False exh=200 fts_all=200 win=160/160 prod=20 prod_matches_win=True e2e_p50=422.559/15.524/13.71ms
+[eval 50x] q22 '企业安全文化 建设' cat=multi_long fb=True exh=250 fts_all=250 win=160/160 prod=20 prod_matches_win=True e2e_p50=423.631/427.223/423.603ms
+[eval 50x] q23 '热轧钢板 钢带' cat=multi_long fb=True exh=150 fts_all=150 win=150/150 prod=20 prod_matches_win=True e2e_p50=425.154/424.413/421.896ms
+[eval 50x] q24 '压力 容器 公称直径' cat=mixed_short fb=True exh=400 fts_all=400 win=160/160 prod=20 prod_matches_win=True e2e_p50=439.24/448.677/455.98ms
+[eval 50x] q25 '安全 企业安全文化' cat=mixed_short fb=True exh=250 fts_all=250 win=160/160 prod=20 prod_matches_win=True e2e_p50=428.209/431.993/426.651ms
+[eval 50x] q26 '管道 设计条件' cat=mixed_short fb=True exh=250 fts_all=250 win=160/160 prod=20 prod_matches_win=True e2e_p50=430.825/433.366/435.39ms
+[eval 50x] q27 'GB/T 9019' cat=ascii fb=False exh=300 fts_all=300 win=160/160 prod=20 prod_matches_win=True e2e_p50=381.834/23.033/14.515ms
+[eval 50x] q28 'AQ 9004' cat=ascii fb=True exh=350 fts_all=350 win=160/160 prod=20 prod_matches_win=True e2e_p50=377.923/395.303/379.906ms
+[eval 50x] q29 'HG/T 20646' cat=ascii fb=False exh=50 fts_all=50 win=50/50 prod=20 prod_matches_win=True e2e_p50=364.381/3.131/3.217ms
+[eval 50x] q30 'MPa' cat=ascii fb=False exh=1700 fts_all=1700 win=160/160 prod=20 prod_matches_win=True e2e_p50=401.563/248.206/68.65ms
+[eval 50x] q31 'GB/T' cat=ascii fb=False exh=5200 fts_all=5200 win=160/160 prod=20 prod_matches_win=True e2e_p50=398.801/743.214/121.118ms
+[eval 50x] q32 '100%' cat=wildcard fb=False exh=200 fts_all=200 win=160/160 prod=20 prod_matches_win=True e2e_p50=416.256/37.823/29.76ms
+[eval 50x] q33 'GB_1499' cat=wildcard fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=360.353/0.141/0.208ms
+[eval 50x] q34 '50%' cat=wildcard fb=False exh=300 fts_all=300 win=160/160 prod=20 prod_matches_win=True e2e_p50=398.735/62.426/38.073ms
+[eval 50x] q35 '量子纠缠标准' cat=negative fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=406.445/0.166/0.24ms
+[eval 50x] q36 'ZZZ不存在的检索词' cat=negative fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=360.018/0.147/0.206ms
+[eval 50x] q37 'XYZZYPLUGH' cat=negative fb=False exh=0 fts_all=0 win=0/0 prod=0 prod_matches_win=True e2e_p50=354.36/0.138/0.203ms
+{
+ "scale": 50,
+ "summary": {
+  "scale": 50,
+  "reps": 3,
+  "queries": 37,
+  "fallback_query_ids": [
+   "q13",
+   "q14",
+   "q15",
+   "q16",
+   "q17",
+   "q18",
+   "q22",
+   "q23",
+   "q24",
+   "q25",
+   "q26",
+   "q28"
+  ],
+  "fallback_query_count": 12,
+  "fts_all_vs_like_exh_mismatch_queries": [],
+  "like_window_loss_queries": [
+   {
+    "id": "q01",
+    "query": "企业安全文化",
+    "exhaustive_pages": 250,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q02",
+    "query": "危险化学品",
+    "exhaustive_pages": 850,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q03",
+    "query": "重大危险源",
+    "exhaustive_pages": 500,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q04",
+    "query": "压力容器",
+    "exhaustive_pages": 600,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q05",
+    "query": "公称直径",
+    "exhaustive_pages": 900,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q06",
+    "query": "管道材料",
+    "exhaustive_pages": 250,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q07",
+    "query": "设计条件",
+    "exhaustive_pages": 300,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q10",
+    "query": "安全绳",
+    "exhaustive_pages": 400,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q12",
+    "query": "粉尘爆炸",
+    "exhaustive_pages": 700,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q13",
+    "query": "钢",
+    "exhaustive_pages": 9800,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q14",
+    "query": "管",
+    "exhaustive_pages": 16850,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q15",
+    "query": "安全",
+    "exhaustive_pages": 4600,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q16",
+    "query": "压力",
+    "exhaustive_pages": 3300,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q17",
+    "query": "管道",
+    "exhaustive_pages": 3950,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q18",
+    "query": "容器",
+    "exhaustive_pages": 2500,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q19",
+    "query": "压力容器 公称直径",
+    "exhaustive_pages": 350,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q20",
+    "query": "危险化学品 重大危险源",
+    "exhaustive_pages": 450,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q21",
+    "query": "管道材料 设计条件",
+    "exhaustive_pages": 200,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q22",
+    "query": "企业安全文化 建设",
+    "exhaustive_pages": 250,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q24",
+    "query": "压力 容器 公称直径",
+    "exhaustive_pages": 400,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q25",
+    "query": "安全 企业安全文化",
+    "exhaustive_pages": 250,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q26",
+    "query": "管道 设计条件",
+    "exhaustive_pages": 250,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q27",
+    "query": "GB/T 9019",
+    "exhaustive_pages": 300,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q28",
+    "query": "AQ 9004",
+    "exhaustive_pages": 350,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q30",
+    "query": "MPa",
+    "exhaustive_pages": 1700,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q31",
+    "query": "GB/T",
+    "exhaustive_pages": 5200,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q32",
+    "query": "100%",
+    "exhaustive_pages": 200,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   },
+   {
+    "id": "q34",
+    "query": "50%",
+    "exhaustive_pages": 300,
+    "window_pages": 160,
+    "fts_window_pages": 160
+   }
+  ],
+  "total_like_window_lost_pages": 51470,
+  "fts_window_loss_queries": [
+   "q01",
+   "q02",
+   "q03",
+   "q04",
+   "q05",
+   "q06",
+   "q07",
+   "q10",
+   "q12",
+   "q13",
+   "q14",
+   "q15",
+   "q16",
+   "q17",
+   "q18",
+   "q19",
+   "q20",
+   "q21",
+   "q22",
+   "q24",
+   "q25",
+   "q26",
+   "q27",
+   "q28",
+   "q30",
+   "q31",
+   "q32",
+   "q34"
+  ],
+  "prod_topk_vs_exh_loss_queries": [
+   "q01",
+   "q02",
+   "q03",
+   "q04",
+   "q05",
+   "q06",
+   "q07",
+   "q10",
+   "q12",
+   "q13",
+   "q14",
+   "q15",
+   "q16",
+   "q17",
+   "q18",
+   "q19",
+   "q20",
+   "q21",
+   "q22",
+   "q24",
+   "q25",
+   "q27",
+   "q28",
+   "q30",
+   "q31",
+   "q32",
+   "q34"
+  ],
+  "prod_matches_window_impl_mismatch_queries": [],
+  "exact_order_counts": {
+   "fts_all_vs_like_exh_top": 37,
+   "fts_window_vs_like_prod_top": 37,
+   "prod_vs_like_exh_top": 10
+  },
+  "arms": {
+   "like_prod": {
+    "e2e": {
+     "n": 111,
+     "p50": 426.552,
+     "p95": 445.929,
+     "mean": 417.504,
+     "min": 351.43,
+     "max": 489.979
+    },
+    "sql": {
+     "n": 111,
+     "p50": 412.096,
+     "p95": 428.758,
+     "mean": 404.641,
+     "min": 347.63,
+     "max": 455.93
+    }
+   },
+   "like_exhaustive": {
+    "e2e": {
+     "n": 111,
+     "p50": 441.326,
+     "p95": 1693.077,
+     "mean": 598.689,
+     "min": 351.43,
+     "max": 2888.827
+    },
+    "sql": {
+     "n": 111,
+     "p50": 413.154,
+     "p95": 644.585,
+     "mean": 435.436,
+     "min": 351.721,
+     "max": 911.013
+    }
+   },
+   "fts_all": {
+    "e2e": {
+     "n": 111,
+     "p50": 63.242,
+     "p95": 1714.98,
+     "mean": 341.31,
+     "min": 0.138,
+     "max": 2877.06
+    },
+    "sql": {
+     "n": 111,
+     "p50": 19.535,
+     "p95": 647.551,
+     "mean": 176.293,
+     "min": 0.13,
+     "max": 832.27
+    }
+   },
+   "fts_prodlike": {
+    "e2e": {
+     "n": 111,
+     "p50": 39.171,
+     "p95": 444.534,
+     "mean": 159.357,
+     "min": 0.201,
+     "max": 474.581
+    },
+    "sql": {
+     "n": 111,
+     "p50": 19.886,
+     "p95": 423.967,
+     "mean": 144.224,
+     "min": 0.19,
+     "max": 438.159
+    }
+   }
+  },
+  "negative_query_results": [
+   {
+    "id": "q35",
+    "query": "量子纠缠标准",
+    "counts": {
+     "like_exhaustive": 0,
+     "fts_all": 0,
+     "like_window": 0,
+     "fts_window": 0,
+     "like_prod": 0
+    }
+   },
+   {
+    "id": "q36",
+    "query": "ZZZ不存在的检索词",
+    "counts": {
+     "like_exhaustive": 0,
+     "fts_all": 0,
+     "like_window": 0,
+     "fts_window": 0,
+     "like_prod": 0
+    }
+   },
+   {
+    "id": "q37",
+    "query": "XYZZYPLUGH",
+    "counts": {
+     "like_exhaustive": 0,
+     "fts_all": 0,
+     "like_window": 0,
+     "fts_window": 0,
+     "like_prod": 0
+    }
+   }
+  ]
+ },
+ "elapsed_s": 468.62
+}
