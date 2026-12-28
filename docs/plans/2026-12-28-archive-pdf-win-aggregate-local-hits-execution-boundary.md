@@ -2,7 +2,7 @@
 
 - 版本：v1.1（2026-12-28 完成；v1.0 为执行前定稿）
 - 状态：**已完成（实现 + 测试 + 真实 Win 入口验证；残余见 §6 与 win-agg-report.md §4）**；证据目录 `docs/audits/evidence/2026-12-28-win-aggregate-local-hits/`
-- 基线：`29a817ed`（主线 M1–M4 收口 + 总报告；分支 `feat/archive-pdf-model`）
+- 基线：`29a817ed`（主线 M1–M4 收口 + 总报告；分支 `feat/archive-pdf-model`）；实施提交 `921a1b5c`
 - 来源：待排期记录 `docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md`（M1 方案 A 确认的 Win 缺口；2026-12-28 用户选择推进本项）
 - 目标：Win 聚合搜索窗口新增“本地正文命中”独立分区，复用现有 `search_local_pdf_text`/`search_settings`，展示页级命中并可打开本地 PDF；补齐等待/空/失败/关闭状态与覆盖范围提示；**本次不新增快捷键**（用户 2026-12-28 确认）。
 

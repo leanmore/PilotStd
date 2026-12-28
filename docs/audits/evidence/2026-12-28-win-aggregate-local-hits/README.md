@@ -1,7 +1,7 @@
 # Win 聚合搜索本地正文命中与打开本地 PDF · 证据索引（2026-12-28）
 
 - 任务来源：`docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md`（M1 方案 A 确认的 Win 缺口；2026-12-28 用户选择推进；**不新增快捷键**）
-- 基线：`29a817ed`（M1–M4 收口）；分支 `feat/archive-pdf-model`
+- 基线：`29a817ed`（M1–M4 收口）；实施提交 `921a1b5c`；分支 `feat/archive-pdf-model`
 - 性质：开发机隔离临时 worktree + 真实 `main.py` GUI + CUA；**不是打包 exe/目标生产部署验证**；未写真实库/配置/生产；未 push/合并。
 - 结论：**通过**——真实 Win 入口本地命中 `管道材料` 5 条、`公称直径` 6 条、空词 0 条；覆盖范围提示常驻；系统默认查看器打开对应 S08/S12 PDF（进程命令行核对）；数据库/PDF 未被修改。
 

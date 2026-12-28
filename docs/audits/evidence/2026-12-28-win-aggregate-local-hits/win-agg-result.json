@@ -157,5 +157,6 @@
     "截图仅保留结构/元数据；命中片段列已遮挡，片段/整页正文未入证据。",
     "日志存在既有 atexit LogHandler RuntimeError 与 CUA 交互期间 Windows fatal exception 0x8001010d 栈；退出码 0，未定位后者根因。",
     "快捷键按用户确认不新增；未验证打包/多语言切换/主题切换下的外观。"
-  ]
+  ],
+  "implementation_commit": "921a1b5c"
 }
