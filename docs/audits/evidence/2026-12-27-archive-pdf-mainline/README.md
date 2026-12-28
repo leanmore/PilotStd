@@ -1,7 +1,7 @@
 # 归档 PDF 双层索引 · 主线推进证据（M1–M4）
 
 - 任务包：`docs/plans/2026-12-27-archive-pdf-mainline-task-package.md`（v1.3，M3+M4 合并里程碑完成、M1–M4 收口）
-- 基线：`e516c7ee`（M1 起）→ `a3fec5e3`（M2）→ `3a496ad2`（M3）→ `c669bdaf`（M4 基线，`feat/archive-pdf-model`）；关联方案 v1.26、契约 v0.7
+- 基线：`e516c7ee`（M1 起）→ `a3fec5e3`（M1/M2）→ `3a496ad2`（M2）→ `c669bdaf`（M3）→ `eca0bd19`（M4 完成，`feat/archive-pdf-model`）；关联方案 v1.26、契约 v0.7
 - 说明：本目录为 M1–M4 的阶段报告、脱敏 JSON、日志摘录与截图。证据不落 OCR 正文/片段/PDF 字节；样本文档不在仓库。
 - 主线总报告：`mainline-report.md`（M1–M4 汇总、里程碑、证据索引、残余与未 push 声明）。
 

@@ -1,6 +1,6 @@
 # M1 · Win 端真实入口验证报告（方案 A）
 
-- 日期：2026-12-28；基线 `e516c7ee`；任务包 v1.0（v1.1 待回写）；执行规格 M1 v1.0→v1.1
+- 日期：2026-12-28；基线 `e516c7ee`；任务包 v1.0→v1.1；执行规格 M1 v1.0→v1.1
 - 环境：开发机隔离临时 worktree `C:\Temp\pilotstd-m1-win-20261228`（detached `e516c7ee`；`data/`、`logs/`、`m1-library/`、`m1-inbox/` 全部在临时 worktree 内）；`STANDARD_ROOT=<wt>/m1-library`；临时 `SUPERUSER`；CUA 操作真实 GUI；**不是目标生产部署验证**。
 - 范围（2026-12-28 用户确认方案 A）：启动 → GUI 导入扫描 → GUI 归档 → B 入队 → worker → DB/index 终态。本地检索/打开 PDF 不在 M1（归 M2 Web）；Win 本地命中区/打开回调缺口另立待排期任务，不计 M1 失败。
 

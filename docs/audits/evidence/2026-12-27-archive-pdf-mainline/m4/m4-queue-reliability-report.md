@@ -58,7 +58,7 @@
   - 旧 attempt 随后调用 `finalize_run`（即使伪造成 `COMPLETED/B/INDEXED`）：抛 `AttemptFencedError`；job 保持 `COMPLETED`/当前 attempt，旧 attempt 保持 `FAILED/lease_expired`，文本索引行数、页结果行数均未变化（1→1）；未覆盖新结果。
 - **场景 C：真实 worker 心跳续期（真实墙钟，缩短参数）**
   - 真实 worker 处理慢 OCR（每页 sleep 0.25s）：TTL=3s、续期间隔=0.15s；attempt 创建于 `14:19:18`，首次观察 lease=`14:19:21`（started+3s）；最终收口时 lease=`14:19:22`（> started+3s），worker 停止后 lease 不再变化；`lease_owner` 为 `b-worker:<host>:...`；job `COMPLETED`（1 attempt）；无通知。→ 真实心跳线程确实在慢执行期间续期，且初始 claim 与心跳使用同一 TTL。
-- 证据：`m4-validate-result.json`（临时原始）、`m4-queue-reliability-result.json`（脱敏；owner 主机名替换 `<host>`）、`m4-run.log.txt`、`scripts/m4-real-validate.py.txt`；临时库/副本保留于 `C:\Temp\pilotstd-m4-20261228\`（不提交）。
+- 证据：`m4-validate-result.json`（临时原始）、`m4-queue-reliability-result.json`（脱敏；owner 主机名替换 `<host>`）、`m4-run.log.txt`、`scripts/m4-real-validate.py.txt`；临时库/副本保留于 `C:\Temp\pilotstd-m4-20261228\`（不提交）；M4 提交 `eca0bd19`。
 - 说明：重试间隔使用逻辑时钟（未真实等待 30/60/120s）；心跳使用真实墙钟但缩短 TTL/间隔以在秒级验证；Win 关闭以 pytest-qt 真实窗口 + 单测真实 worker 线程验证，未另起独立 CUA 桌面进程（M1 已用 CUA 验证桌面入口）。
 
 ## 5. 契约 v0.7 更新要点
