@@ -1,8 +1,9 @@
 # 归档 PDF 双层索引 · 主线推进证据（M1–M4）
 
-- 任务包：`docs/plans/2026-12-27-archive-pdf-mainline-task-package.md`（v1.2；M3+M4 合并里程碑后 v1.3）
-- 基线：`e516c7ee`（M1 起）→ `a3fec5e3`（M2）→ `3a496ad2`（M3，`feat/archive-pdf-model`）；关联方案 v1.25、契约 v0.6
+- 任务包：`docs/plans/2026-12-27-archive-pdf-mainline-task-package.md`（v1.3，M3+M4 合并里程碑完成、M1–M4 收口）
+- 基线：`e516c7ee`（M1 起）→ `a3fec5e3`（M2）→ `3a496ad2`（M3）→ `c669bdaf`（M4 基线，`feat/archive-pdf-model`）；关联方案 v1.26、契约 v0.7
 - 说明：本目录为 M1–M4 的阶段报告、脱敏 JSON、日志摘录与截图。证据不落 OCR 正文/片段/PDF 字节；样本文档不在仓库。
+- 主线总报告：`mainline-report.md`（M1–M4 汇总、里程碑、证据索引、残余与未 push 声明）。
 
 ## M1 · Win 端真实入口验证（2026-12-28，方案 A）
 
@@ -35,4 +36,10 @@
 
 ## M4 · 队列可靠性设计与实现
 
-（待执行）
+- 范围：开发机实现 + 临时实例验证；授权生产代码仅 `pilotstd/archive_pdf/`（新增 `b_retry`/`b_lease`/`b_attempt`/`b_notify`，修改 `b_repository`/`b_channel`/`b_queue`/`b_worker`）与 `pilotstd/ui/main_window/`（`_window_lifecycle`、`parts/_network_ops`、`parts/_actions_ops`）；**无 schema/迁移/表/列/接口/事件/配置键变更**；临时根 `C:\Temp\pilotstd-m4-20261228\`；不写真实库/配置/生产；未 push/合并。
+- 实现：`FAILED/RETRYABLE` 自动重试最多 3 次（总尝试 4 次；`attempt_count=1/2/3` 分别等待 30/60/120s）；`PARTIAL`/`PERMANENT`/耗尽不重试；`attempt_count>=4` 的 FAILED 连 `index_pdf/start_run` 也拒绝复活；worker 认领写 lease（1800s）、600s 心跳续期（仅当前 `PROCESSING` attempt、owner 匹配）；启动回收过期 lease（旧 attempt `FAILED/NA/FAILED`+`lease_expired/RETRYABLE`；job 重置 `PENDING` 并计一次重试，已用>=4 则最终 `FAILED` 并通知）；无 lease 的历史 `PROCESSING` 不接管；`finalize_run` fencing 旧尝试（`AttemptFencedError`）；`PARTIAL`/最终 `FAILED` 复用既有 `archive_failed`（载荷 `count`/`error`/`standard_number`；`error="job=...; state=...; reason=...; at=..."`；PARTIAL 标题“归档失败”为已知折中）；Win `_quit_app`/备份恢复前停止 B worker（`stop_queue_worker` 幂等等 5s）。
+- 测试：新增 21 单测（重试/耗尽/通知、lease/心跳/回收/fencing、通知载荷/构建器、Win 宿主接线含真实 worker 线程停止）；新增 GUI 真实窗口关闭测试；`tests/unit/archive_pdf + tests/test_query_aggregate_local.py` = **125 passed**；GUI 选中 **10 passed**；ruff 相关文件通过；`check_all.sh --fast --guards --ci` exit 0（仅 2 条既有 LANG：`state.py:66`、`root_relocation.py:404`）。
+- 真实临时实例：**17/17 断言**（真实 `Database` + 真实 `start_queue_worker` 线程 + 真实 `index_pdf`；仅 OCR 失败/慢返回故障注入）——自动重试 10:00:00 失败→29s 无新尝试→attempt2 10:00:30→attempt3 10:01:30→attempt4 10:03:30 最终 `FAILED`；仅 1 条 `archive_failed`；耗尽后无第 5 次、直接 `index_pdf` reused；启动回收过期 attempt→job PENDING count=2→worker attempt2 `COMPLETED/B/INDEXED`；无 lease 历史 `PROCESSING` 保持；旧 attempt 伪收口抛 `AttemptFencedError` 且未覆盖；真实心跳 lease 前移、停止后不变；源 SHA 不变。
+- 残余：`stop_queue_worker` 5s 超时后 mid-OCR attempt 留 `PROCESSING`（待 lease 1800s 过期由下次启动回收）；无运行期周期回收/多 worker 协调/强制中断 OCR；无 lease 历史 `PROCESSING` 不自动接管；通知复用 `archive_failed`（PARTIAL 标题“归档失败”、Web 铃铛可见性受既有通知/渠道约束、默认 `notification.enabled=false`、无 outbox/去重/补发、直接 `index_pdf`/CLI 不通知、未真实配置外部渠道投递）；Win 关闭用 pytest-qt 真实窗口+单测验证，未另用 CUA 桌面复跑；重试用逻辑时钟、心跳真实墙钟但缩短 TTL（3s/0.15s）；未做管理页面/人工重试 API/观测面板/schema 新列/生产部署；既有同页多 `index_version` 旧版本返回未修。
+- 产物：`m4/m4-queue-reliability-report.md`、`m4/m4-queue-reliability-result.json`、`m4/m4-run.log.txt`、`m4/scripts/m4-real-validate.py.txt`；临时 DB/夹具/原始日志保留于 `C:\Temp\pilotstd-m4-20261228\`（不提交）。
+- 版本：M4 规格 v1.0→v1.1；方案 v1.25→v1.26（§5.11）；任务包 v1.2→v1.3；契约 v0.6→v0.7（§10）。

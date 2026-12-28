@@ -10,9 +10,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Sequence, cast
 
+from .b_attempt import begin_attempt
 from .b_config import B_PIPELINE_VERSION
 from .b_extract import PageOutcome
-from .ids import build_job_key, new_attempt_id, new_job_id, new_lineage_id
+from .b_lease import assert_attempt_active
+from .b_retry import is_retry_exhausted
+from .ids import build_job_key, new_job_id, new_lineage_id
 from .state import can_transition_job, is_legal_terminal_combo
 
 # 仅用于类型提示的轻量协议；不直接导入数据库类，保持本包可独立测试。
@@ -89,34 +92,6 @@ def _select_job(conn: Any, job_id: str) -> dict[str, Any]:
     return job
 
 
-def _begin_attempt(
-    conn: Any, job: dict[str, Any], *, sha256: str, size: int, now: str, batch_id: str
-) -> tuple[str, int]:
-    """新增 attempt 并把 job 置为 PROCESSING；attempt_no 由既有最大号 +1 生成。"""
-    # 从既有尝试最大号加一，而不是依赖作业计数：即使上次收口在中途崩溃，
-    # 也不会生成重复 attempt_no 或回退计数。
-    row = conn.execute(
-        "SELECT COALESCE(MAX(attempt_no), 0) AS n FROM archive_pdf_attempt WHERE job_id=?", (job["job_id"],)
-    ).fetchone()
-    attempt_no = int(row["n"]) + 1
-    attempt_id = new_attempt_id()
-    conn.execute(
-        "INSERT INTO archive_pdf_attempt (attempt_id, job_id, attempt_no, batch_id, status, "
-        "index_state, before_sha256, before_size, target_sha256, target_size, started_at) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-        (attempt_id, job["job_id"], attempt_no, batch_id, "PROCESSING", "NOT_INDEXED", sha256, size, sha256, size, now),
-    )
-    # 本通道不修改原文件，目标身份等于读取前身份；进行中状态要求结果、索引、失败字段清空。
-    conn.execute(
-        "UPDATE archive_pdf_job SET status='PROCESSING', result_type=NULL, index_state='NOT_INDEXED', "
-        "skip_reason=NULL, failure_code=NULL, failure_kind=NULL, attempt_count=?, last_attempt_id=?, "
-        "expected_before_sha256=?, expected_before_size=?, target_sha256=?, target_size=?, "
-        "updated_at=?, finished_at=NULL WHERE job_id=?",
-        (attempt_no, attempt_id, sha256, size, sha256, size, now, job["job_id"]),
-    )
-    return attempt_id, attempt_no
-
-
 def start_run(
     db: DbLike,
     *,
@@ -148,7 +123,8 @@ def start_run(
         if job is not None:
             # 已完成/已跳过/进行中/永久失败都不新建尝试；部分成功与可重试失败才进入重跑。
             reused = job["status"] in ("COMPLETED", "SKIPPED", "PROCESSING") or (
-                job["status"] == "FAILED" and job["failure_kind"] == "PERMANENT"
+                job["status"] == "FAILED"
+                and (job["failure_kind"] == "PERMANENT" or is_retry_exhausted(job["attempt_count"]))
             )
             # 状态白名单不允许重跑时直接复用原作业，防止重复 OCR 或复活永久失败。
             if reused or not can_transition_job(job["status"], "PROCESSING", failure_kind=job["failure_kind"]):
@@ -161,7 +137,7 @@ def start_run(
                 # 宁可拒绝也不让旧索引被新字节覆盖。
                 # i18n-allow: 内部异常
                 raise LineageConflictError("job 的 before 身份与当前文件不一致")
-            attempt_id, attempt_no = _begin_attempt(conn, job, sha256=sha256, size=size, now=now, batch_id=batch_id)
+            attempt_id, attempt_no = begin_attempt(conn, job, sha256=sha256, size=size, now=now, batch_id=batch_id)
             conn.commit()
             return StartOutcome(_select_job(conn, job["job_id"]), attempt_id, attempt_no, False)
         job_id = new_job_id()
@@ -187,7 +163,7 @@ def start_run(
             ),
         )
         job = _select_job(conn, job_id)
-        attempt_id, attempt_no = _begin_attempt(conn, job, sha256=sha256, size=size, now=now, batch_id=batch_id)
+        attempt_id, attempt_no = begin_attempt(conn, job, sha256=sha256, size=size, now=now, batch_id=batch_id)
         conn.commit()
         return StartOutcome(_select_job(conn, job_id), attempt_id, attempt_no, False)
     except Exception:
@@ -416,6 +392,8 @@ def finalize_run(
     try:
         # 页结果/文本索引/attempt/job 四类写入同事务：任一步失败整体回滚，避免“终态已完成但索引缺失”。
         conn.execute("BEGIN IMMEDIATE")
+        # 收口前 fencing：旧 attempt 若已被回收/接管，绝不能再写页结果/索引或覆盖新 attempt 状态。
+        assert_attempt_active(conn, job_id, attempt_id)
         _write_page_results(conn, attempt_id, outcomes, now)
         _upsert_text_index(conn, lineage_id=lineage_id, sha256=sha256, config=config, outcomes=outcomes, now=now)
         conn.execute(

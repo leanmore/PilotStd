@@ -4,6 +4,10 @@
 字节哈希 + 血缘/PENDING 作业登记（不 OCR、不阻塞归档）。worker 领取后仍由
 `index_pdf` 的 BEGIN IMMEDIATE 事务完成 PENDING→PROCESSING 认领，因此多 worker
 重复扫描同一 PENDING 作业也只有一方真正执行，其他方按幂等返回。
+
+M4 起：worker 还会领取到期的 `FAILED/RETRYABLE`（最多 3 次自动重试，30/60/120s），
+用 lease/心跳执行并捕获 fencing 旧尝试；终态 `PARTIAL`/最终 `FAILED` 复用
+`archive_failed` 通知；`PARTIAL`/耗尽/永久失败不再自动重试。
 """
 
 from __future__ import annotations
@@ -18,7 +22,22 @@ from pilotstd.core.time_utils import iso_now
 
 from .b_channel import BIndexError, BIndexResult, index_pdf, legacy_file_hash_from_bytes
 from .b_config import B_PIPELINE_VERSION, BChannelConfig
-from .b_repository import LineageConflictError, enqueue_pending_job, mark_pending_job_skipped
+from .b_lease import (
+    DEFAULT_LEASE_TTL_SECONDS,
+    DEFAULT_RENEW_INTERVAL_SECONDS,
+    AttemptFencedError,
+    LeaseHeartbeat,
+    lease_owner_scope,
+    new_lease_owner,
+)
+from .b_notify import notify_terminal_job
+from .b_repository import (
+    LineageConflictError,
+    enqueue_pending_job,
+    get_job,
+    mark_pending_job_skipped,
+)
+from .b_retry import MAX_ATTEMPTS, is_auto_retry_candidate, parse_iso_timestamp, retry_due_at
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +60,9 @@ class QueueDrainSummary:
     skipped_job_ids: tuple[str, ...]
     errors: tuple[str, ...]
     remaining_pending: int
+    fenced_job_ids: tuple[str, ...] = ()
+    notified_job_ids: tuple[str, ...] = ()
+    retried_job_ids: tuple[str, ...] = ()
 
 
 def _read_identity(path: str | Path) -> tuple[str, str, int, str]:
@@ -114,12 +136,51 @@ def enqueue_archived_paths(
 def _pending_rows(db: Any, limit: int) -> list[dict[str, Any]]:
     """取最老的 PENDING 作业（只含本流水线）；排序稳定，避免饿死。"""
     rows = db.fetchall(
-        "SELECT j.job_id, j.config_snapshot, j.config_snapshot_hash, l.current_path "
+        "SELECT j.job_id, j.config_snapshot, j.config_snapshot_hash, l.current_path, j.status, "
+        "j.attempt_count, j.finished_at, j.created_at "
         "FROM archive_pdf_job j JOIN archive_pdf_lineage l ON l.lineage_id=j.lineage_id "
         "WHERE j.status='PENDING' AND j.pipeline_version=? ORDER BY j.created_at, j.job_id LIMIT ?",
         (B_PIPELINE_VERSION, max(1, limit)),
     )
     return list(rows)
+
+
+def _retry_rows(db: Any) -> list[dict[str, Any]]:
+    """取可自动重试的 FAILED/RETRYABLE 候选（未耗尽、尚未到期由调用方过滤）。"""
+    rows = db.fetchall(
+        "SELECT j.job_id, j.config_snapshot, j.config_snapshot_hash, l.current_path, j.status, "
+        "j.failure_kind, j.attempt_count, j.finished_at, j.created_at "
+        "FROM archive_pdf_job j JOIN archive_pdf_lineage l ON l.lineage_id=j.lineage_id "
+        "WHERE j.status='FAILED' AND j.failure_kind='RETRYABLE' AND j.attempt_count < ? "
+        "AND j.pipeline_version=? ORDER BY j.finished_at, j.created_at, j.job_id",
+        (MAX_ATTEMPTS, B_PIPELINE_VERSION),
+    )
+    return list(rows)
+
+
+def _due_timestamp(value: Any) -> float:
+    """把 ISO 时间转成可比较的排序键；非法/空值排最前（与旧 PENDING 排序兼容）。"""
+    parsed = parse_iso_timestamp(value)
+    return parsed.timestamp() if parsed is not None else 0.0
+
+
+def _candidate_rows(db: Any, limit: int, retry_now: Callable[[], str]) -> list[dict[str, Any]]:
+    """合并 PENDING 与到期 FAILED 重试，按可执行时间/作业号排序后取前 `limit` 条。"""
+    candidates: list[tuple[float, str, dict[str, Any]]] = []
+    pending = _pending_rows(db, max(limit * 2, 20))
+    for row in pending:
+        candidates.append((_due_timestamp(row.get("created_at")), str(row.get("job_id") or ""), row))
+    failed = _retry_rows(db)
+    if failed:
+        now_text = str(retry_now())
+        for row in failed:
+            if not is_auto_retry_candidate(row, now_text):
+                continue
+            due = retry_due_at(row.get("finished_at"), row.get("attempt_count"))
+            due_ts = due.timestamp() if due is not None else 0.0
+            candidates.append((due_ts, str(row.get("job_id") or ""), row))
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    return [row for _ts, _job_id, row in candidates[: max(1, limit)]]
 
 
 def _pending_count(db: Any) -> int:
@@ -140,32 +201,76 @@ def _config_for_job(row: dict[str, Any]) -> BChannelConfig:
     return config
 
 
+def _notify_after_result(db: Any, job_id: str, result: BIndexResult, notifier: Any) -> bool:
+    """仅在非复用结果收口后按终态发送通知；通知失败/不满足条件均返回 False。"""
+    if result.reused:
+        return False
+    job = get_job(db, job_id)
+    if job is None:
+        return False
+    return notify_terminal_job(db, job, notifier)
+
+
 def drain_pending_jobs(
     db: Any,
     *,
     limit: int = 10,
     ocr: Any = None,
     clock: Callable[[], str] | None = None,
+    notifier: Callable[[str, dict[str, Any]], None] | None = None,
+    retry_now: Callable[[], str] | None = None,
+    lease_ttl_seconds: int | None = None,
+    lease_renew_interval_seconds: float | None = None,
 ) -> QueueDrainSummary:
-    """消费一批 PENDING 作业；worker 与单测入口共用。异常保留 PENDING 供下次重试。"""
+    """消费一批 PENDING 与到期重试作业；异常保留 PENDING/失败终态供后续重试。"""
     now_fn = clock or iso_now
+    retry_now_fn = retry_now or clock or iso_now
     results: list[BIndexResult] = []
     skipped: list[str] = []
     errors: list[str] = []
-    rows = _pending_rows(db, limit)
+    fenced: list[str] = []
+    notified: list[str] = []
+    retried: list[str] = []
+    rows = _candidate_rows(db, limit, retry_now_fn)
     for row in rows:
         job_id = str(row["job_id"])
+        owner = new_lease_owner()
+        ttl = lease_ttl_seconds if lease_ttl_seconds is not None else DEFAULT_LEASE_TTL_SECONDS
+        heartbeat = LeaseHeartbeat(
+            db,
+            job_id,
+            owner,
+            interval_seconds=lease_renew_interval_seconds
+            if lease_renew_interval_seconds is not None
+            else DEFAULT_RENEW_INTERVAL_SECONDS,
+            ttl_seconds=ttl,
+            now_fn=now_fn,
+        )
         try:
             config = _config_for_job(row)
-            result = index_pdf(
-                db,
-                str(row["current_path"]),
-                config,
-                ocr=ocr,
-                batch_id=f"b-queue-{job_id[:12]}",
-                clock=now_fn,
-            )
+            with lease_owner_scope(owner, ttl_seconds=ttl):
+                heartbeat.start()
+                try:
+                    result = index_pdf(
+                        db,
+                        str(row["current_path"]),
+                        config,
+                        ocr=ocr,
+                        batch_id=f"b-queue-{job_id[:12]}",
+                        clock=now_fn,
+                    )
+                finally:
+                    heartbeat.stop()
             results.append(result)
+            if str(row.get("status") or "") == "FAILED" and not result.reused:
+                retried.append(job_id)
+            if _notify_after_result(db, job_id, result, notifier):
+                notified.append(job_id)
+        except AttemptFencedError:
+            # 旧尝试已过期并被接管/回收：不记错误、不重试、不通知，避免覆盖新 attempt。
+            fenced.append(job_id)
+            # i18n-allow: 内部日志
+            logger.warning("archive_pdf 队列尝试已失效（fenced），忽略本次收口: job=%s", job_id)
         except (BIndexError, LineageConflictError) as exc:
             # 入队后源文件缺失/被替换：不能继续用旧身份索引；把 PENDING 收口为 SKIPPED 留痕。
             reason = "lineage_conflict" if isinstance(exc, LineageConflictError) else "source_unavailable"
@@ -174,7 +279,7 @@ def drain_pending_jobs(
             # i18n-allow: 内部日志
             logger.warning("archive_pdf 队列跳过: job=%s reason=%s changed=%s", job_id, type(exc).__name__, changed)
         except Exception:
-            # 未预期异常（如数据库瞬断）保留 PENDING；下一轮重试，不把任务永久丢掉。
+            # 未预期异常（如数据库瞬断）保留原状态（PENDING 或 FAILED/RETRYABLE）供后续重试。
             errors.append(job_id)
             # i18n-allow: 内部日志
             logger.exception("archive_pdf 队列消费异常: job=%s", job_id)
@@ -184,6 +289,9 @@ def drain_pending_jobs(
         skipped_job_ids=tuple(skipped),
         errors=tuple(errors),
         remaining_pending=_pending_count(db),
+        fenced_job_ids=tuple(fenced),
+        notified_job_ids=tuple(notified),
+        retried_job_ids=tuple(retried),
     )
 
 

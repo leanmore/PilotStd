@@ -1,9 +1,9 @@
-# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.25）
+# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.26）
 
-- 日期：2026-12-28（Asia/Shanghai；本轮回写 v1.25）
-- 状态：**B 第一切片 + 检索入口 + 异步队列 + 完整归档入队链 + 全量 30 样本评估已完成；主线 M1（Win 真实入口，方案 A）、M2（Web 构建产物）、M3（FTS 评估）通过；M4 待执行；A 仍为 PoC/条件准入；其余待确认项见 §11**
+- 日期：2026-12-28（Asia/Shanghai；本轮回写 v1.26）
+- 状态：**B 第一切片 + 检索入口 + 异步队列 + 完整归档入队链 + 全量 30 样本评估已完成；主线 M1（Win 真实入口，方案 A）、M2（Web 构建产物）、M3（FTS 评估）、M4（队列可靠性设计与实现）通过/完成；B 主线 M1–M4 收口；A 仍为 PoC/条件准入；其余待确认项见 §11**
 - 维护约定：本文是当前唯一方案稿；**每次讨论形成结论后回写本文件**，不把结论留在对话里。
-- **实施边界（v1.25）**：v1.25 完成主线 M3（FTS 评估：30 样本合并临时库 + 10x/50x 合成 + 哨兵契约库）；不改生产代码/schema/契约/依赖；临时语料库/硬链接合成库；不写真实库/生产，不 push/合并。A 仍为 PoC/条件准入，§9 的只读统计仍为历史背景。
+- **实施边界（v1.26）**：v1.26 完成主线 M4（队列可靠性：自动重试、lease/续期、启动回收、fencing、`archive_failed` 终态通知、Win 关闭停 worker）；授权改动生产代码仅 `pilotstd/archive_pdf/` 与 `pilotstd/ui/main_window/` 相关文件；不改 schema/迁移/表/列/接口/事件/配置键；临时库/夹具/日志，不写真实库/配置/生产，不 push/合并。A 仍为 PoC/条件准入，§9 的只读统计仍为历史背景。
 - 修订记录：
   - v1.0：最初顶层方案（2026-12-27 上午）。
   - v1.1：并入用户“当前版” + 本轮评审待确认项（2026-12-27 中午）。
@@ -18,6 +18,7 @@
   - v1.23：主线 M1（方案 A）Win 真实入口验证通过：临时 worktree + CUA 实操 `main.py`，导入 S08/S12→扫描 2/2→直接归档→入队 2→worker→2/2 `COMPLETED/B/INDEXED`、11 索引行/3,911 字符；Win 本地正文命中/打开 PDF 缺口与无快捷键绑定已确认并记入待排期；关闭不停止 B worker 并入 M4；M1 规格 v1.1、任务包 v1.1；无生产代码变更。
   - v1.24：主线 M2 Web 构建产物验证通过：四件套通过（180 文件/1547 例；lint 0 errors）；发现既有 dist/无 env 构建在 PROD 下因缺 `VITE_SUPERUSER_USERNAME` 白屏，按 CI 口径（`superadmin`）重建后临时实例挂载；真实 Chromium 登录→`/aggregate` 本地命中 5/6/0→打开本地 PDF（新标签、S08/S12 原始字节 SHA 一致）；59/59 断言；M2 规格 v1.1、任务包 v1.2；无生产代码变更。
   - v1.25：主线 M3 FTS 评估完成：30 样本合并库（真实 B，与基线逐项一致：28 COMPLETED + 2 PARTIAL、619 页/514,226 字符）；37 条查询 × 四臂（LIKE-prod/exhaustive、FTS-all/prodlike）× 30x/10x/50x；FTS-all 与 LIKE-exhaustive 集合/排序完全一致；**主发现为 160 行窗口截断（50x 丢失 91.02% 候选页、Top-20 平均重叠 0.308）且 FTS 同窗口不修复**；FTS 长词时延加速显著（50x FTS 路径 p50 422→26.6ms），但 12/37 短词仍回退 LIKE、DB 体积约 +95%；结论为**当前规模不直接采用 FTS，若规模/时延成为现实问题另立实现评估（须连同窗口/去重/排序/短词/索引生命周期）**；48/48 哨兵语义用例；无生产代码/schema/契约/依赖变更；M3 规格 v1.1、方案 v1.25；任务包保持 v1.2（M4 后升 v1.3）。
+  - v1.26：主线 M4 队列可靠性落地：`FAILED/RETRYABLE` 自动重试最多 3 次（总尝试 4 次、30/60/120s）；worker 认领写 lease（1800s）、600s 心跳续期；启动回收过期 lease（旧 attempt `lease_expired`→job `PENDING` 或最终 FAILED）；`finalize_run` fencing 旧尝试；`PARTIAL`/最终 `FAILED` 复用 `archive_failed`（PARTIAL 标题“归档失败”为已知折中）；Win 关闭/恢复前停止 B worker；无 schema/迁移/接口/事件/配置键变更；新增 21 个单测 + GUI 关闭测试；真实临时实例 17/17 断言；契约 v0.7、任务包 v1.3、M4 规格 v1.1；剩余限制见 §5.11 与 M4 报告 §8。
 
 ## 0.0 项目方最新决策（2026-12-27，v1.18；覆盖此前相关风险提示）
 
@@ -329,6 +330,15 @@
 - **结论**：**当前 30 样本规模下不直接采用 FTS**（LIKE 已很快；FTS 不解决主瓶颈窗口截断；短词仍回退；DB 体积约 +95%）；若未来规模/时延成为现实问题，**值得另立实现评估**——须同时评估窗口/去重/排序、短词策略、索引回填/维护/体积、Unicode casefold 策略与真实库/查询日志。既有同页多 index_version 旧版本返回行为与 FTS 无关，两臂一致，未修改。
 - **测试/门禁/证据**：无生产代码/测试改动；`tests/unit/archive_pdf` 99 + `tests/test_query_aggregate_local.py` 5 = 104 passed；`check_all.sh --fast --guards --ci` exit 0（仅 2 条既有 LANG）；证据 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m3/`（报告、result、corpus manifest、queries、sentinel、run log、scripts）；M3 规格 v1.1；任务包保持 v1.2（M4 后升 v1.3）；契约 v0.6 不变。
 
+### 5.11 主线 M4 · 队列可靠性设计与实现（v1.26，2026-12-28）
+
+- **范围与依据**：主线任务包 v1.2 + M4 执行规格 v1.0（已确认策略：自动重试 3 次/间隔 30/60/120s、lease 1800s/续期 600s、启动回收过期 lease、fencing、Win 关闭停 worker、通知默认复用 `archive_failed`、不新增事件/表/接口）；开发机实现 + 临时实例验证；不改 schema/迁移/表/列/接口/配置键；不写真实库/配置/生产；不 push/合并。
+- **实现（生产代码）**：新增 `b_retry.py`（策略常量与到期/耗尽纯函数）、`b_lease.py`（owner/TTL context、`AttemptFencedError`、`LeaseHeartbeat`、`recover_expired_leases`、`assert_attempt_active`）、`b_attempt.py`（从 `b_repository` 拆出的 `begin_attempt`，写 lease）、`b_notify.py`（`archive_failed` 载荷与发送）；修改 `b_repository`（耗尽门禁、fencing、调用 `begin_attempt`）、`b_channel`（`AttemptFencedError` 透传）、`b_queue`（重试候选、lease/心跳、fenced 处理、终态通知、summary 增补）、`b_worker`（启动回收、参数透传、幂等停止）；Win `_network_ops` 注入 `notification_mgr.send_event`、`_window_lifecycle._quit_app` 停止 B worker、`_actions_ops` 备份恢复路径停止 B worker。`docker/app.py`、`b_settings.py`、schema/迁移、web/scripts 未改；G-010 有效行数（最终）：`b_channel` 388、`b_repository` 369、`b_queue` 252、`b_worker` 149、`b_retry` 87、`b_lease` 309、`b_attempt` 48、`b_notify` 79（均 <400）。
+- **测试**：新增 4 个单测文件 21 例（重试/耗尽/候选/通知、lease/心跳/回收/fencing、通知载荷/构建器、Win 宿主接线含真实 worker 线程停止）；新增 GUI 真实窗口测试 `tests/gui/test_archive_pdf_m4_shutdown.py`；`tests/unit/archive_pdf + tests/test_query_aggregate_local.py` **125 passed**；GUI 选中 **10 passed**；ruff 全部相关文件通过；`check_all.sh --fast --guards --ci` 见提交前门禁（仅 2 条既有 LANG）。
+- **真实临时实例**（`C:\Temp\pilotstd-m4-20261228\`；真实 `Database` + 真实 worker 线程 + 真实 `index_pdf`；故障注入仅 OCR 失败/慢返回）：**17/17 断言通过**——自动重试 attempt1 10:00:00 失败→29s 无新尝试/无通知→attempt2 10:00:30→attempt3 10:01:30→attempt4 10:03:30 最终 `FAILED/NA/FAILED`（`ocr_engine_error`），仅 1 条 `archive_failed`（`count=1`、`job/state=FAILED/reason/at`），耗尽后无第 5 次、直接 `index_pdf` 幂等复用；启动回收过期 attempt（旧 `lease_expired/RETRYABLE`、job `PENDING` count=2、无通知→worker attempt2 完成 `COMPLETED/B/INDEXED`）；无 lease 历史 `PROCESSING` 保持不被接管；旧 attempt 伪 `finalize_run` 抛 `AttemptFencedError` 且 job/attempt/文本行/页结果未被覆盖；真实 worker 心跳（TTL=3s、interval=0.15s、慢 OCR）lease 到期前移、停止后不变；源 SHA 未变。
+- **已知折中/残余**：`stop_queue_worker` 仅等 5s，超时后 mid-OCR attempt 留 `PROCESSING`，待 lease 1800s 过期由下次启动回收；无运行期周期回收/无多 worker 协调/无强制中断 OCR；通知复用 `archive_failed`（PARTIAL 标题“归档失败”；Web 铃铛可见性受既有通知/渠道约束；默认 `notification.enabled=false`；无 outbox/去重/崩溃补发；直接 `index_pdf`/CLI 不通知；未真实配置外部渠道投递；Win 未另用 CUA 桌面复跑关闭）；重试间隔用逻辑时钟、心跳真实墙钟但缩短 TTL；未做管理页面/人工重试 API/观测面板/schema 新列/生产部署；既有同页多 `index_version` 旧版本返回（M3 哨兵）未修。详见 `m4/m4-queue-reliability-report.md` §8。
+- **证据/版本**：`docs/audits/evidence/2026-12-27-archive-pdf-mainline/m4/{m4-queue-reliability-report.md,m4-queue-reliability-result.json,m4-run.log.txt,scripts/m4-real-validate.py.txt}`；契约 v0.6→v0.7（§10）；任务包 v1.2→v1.3（M3+M4 合并里程碑）；M4 规格 v1.0→v1.1。
+
 ## 6. 三个维度（已闭环）
 
 | 维度 | 取值 |
@@ -422,15 +432,15 @@
 
 **已核查事实**：当前全局聚合搜索（`GET /api/query/aggregate`，见 `docker/api/query_aggregate.py`）是 **24 个外部站点**的检索，不是本地归档 PDF 全文检索；本地归档正文索引目前不存在。
 
-## 11. 仍待确认 / 待裁决（v1.25：M1/M2/M3 完成；A 条件准入与外部 gate 待定）
+## 11. 仍待确认 / 待裁决（v1.26：M1–M4 完成；A 条件准入与外部 gate 待定）
 
-已确认并回写：权限默认跳过、状态组合、A 全页成功才替换、阈值思路与配置来源、检索方向、A 写入器/历史范围、数据模型前置、A PoC 签名边界与验收/终止条件（见 §0 及对应章节）；v1.19 新增关闭：B 部分完成=`PARTIAL/B/PARTIALLY_INDEXED`、仅提取禁渲染的处理（只索引已有文字层；全被拒跳过/部分成功部分完成）、B 首切片 guard/页面/索引入口（见 §5.3/契约 v0.4 §7）；v1.20 新增落地：第一版检索入口（Web `/aggregate`）、本地正文命中区/本地 PDF 打开、归档后 PENDING 异步队列+worker（见 §5.5/契约 v0.5 §8）；v1.21 新增验证：真实 `archive_standards` 搬移→自动入队→worker→本地检索/聚合/打开全链路（临时实例，见 §5.6）；v1.22 新增关闭：B 全量 30 样本页型豁免评估完成，**不采纳 DRAWING/TABLE/FORM/OTHER 豁免**、维持现行 B（见 §5.7）；v1.23 新增验证：主线 M1 Win 真实入口（方案 A）通过；Win 本地正文命中/打开 PDF 缺口待排期，关闭不停止 B worker 并入 M4（见 §5.8）；v1.24 新增验证：主线 M2 Web 构建产物验证通过（59/59 断言；构建期 `VITE_SUPERUSER_USERNAME` 发现并按 CI 口径重建；见 §5.9）；v1.25 新增评估：主线 M3 FTS 评估完成（30 样本重建与基线一致；FTS 与 LIKE 集合/排序一致；窗口截断为主瓶颈、FTS 不修复；当前规模不采用、条件成熟另立实现评估；见 §5.10）。
+已确认并回写：权限默认跳过、状态组合、A 全页成功才替换、阈值思路与配置来源、检索方向、A 写入器/历史范围、数据模型前置、A PoC 签名边界与验收/终止条件（见 §0 及对应章节）；v1.19 新增关闭：B 部分完成=`PARTIAL/B/PARTIALLY_INDEXED`、仅提取禁渲染的处理（只索引已有文字层；全被拒跳过/部分成功部分完成）、B 首切片 guard/页面/索引入口（见 §5.3/契约 v0.4 §7）；v1.20 新增落地：第一版检索入口（Web `/aggregate`）、本地正文命中区/本地 PDF 打开、归档后 PENDING 异步队列+worker（见 §5.5/契约 v0.5 §8）；v1.21 新增验证：真实 `archive_standards` 搬移→自动入队→worker→本地检索/聚合/打开全链路（临时实例，见 §5.6）；v1.22 新增关闭：B 全量 30 样本页型豁免评估完成，**不采纳 DRAWING/TABLE/FORM/OTHER 豁免**、维持现行 B（见 §5.7）；v1.23 新增验证：主线 M1 Win 真实入口（方案 A）通过；Win 本地正文命中/打开 PDF 缺口待排期，关闭不停止 B worker 并入 M4（见 §5.8）；v1.24 新增验证：主线 M2 Web 构建产物验证通过（59/59 断言；构建期 `VITE_SUPERUSER_USERNAME` 发现并按 CI 口径重建；见 §5.9）；v1.25 新增评估：主线 M3 FTS 评估完成（30 样本重建与基线一致；FTS 与 LIKE 集合/排序一致；窗口截断为主瓶颈、FTS 不修复；当前规模不采用、条件成熟另立实现评估；见 §5.10）；v1.26 新增完成：主线 M4 队列可靠性落地（自动重试 30/60/120s、lease 1800/600、启动回收、fencing、`archive_failed` 终态通知、Win 关闭停 worker；17/17 真实验证；无 schema/接口/配置变更；见 §5.11/契约 v0.7 §10）。
 
 剩余开放项：
 
 1. **[阈值/页型评审] 生产阈值与页型豁免的最终校准值**：≥50 有效字符 / ≥1% 覆盖率仍是配置初值；B 全量 30 样本评估已完成（§5.7）：**不采纳 DRAWING/TABLE/FORM/OTHER 页型豁免**，维持现行 B；候选 179 页若豁免会移除 154,890 字符（30.12%）且候选页全部 OCR 成功；FORM=0 未验证。若未来重访，需另立任务（可复现分类器 + 标注样本 + 检索相关性/损失门槛）；配置缺省/无效必须显式报错（已定）。
-2. **[B 后续实现] 检索/队列第二版**：FTS/中文分词与大库性能（M3 已完成评估：当前规模不采用；见 §5.10）、本地命中与外部合并排序/高亮、Win 聚合搜索/本地归档检索框入口；队列自动重试/lease/超时回收/通知（M4 待执行）；管理页面/观测；Web 入口第一版已落地（§5.5），完整归档入队链已在临时实例验证（§5.6），不重复选型。
-3. **[B 后续实现] 进行中 lease 过期接管/崩溃恢复**：当前崩溃遗留 `PROCESSING` 不自动重跑（收口异常有可重试回退）；队列 PENDING 可被 worker 恢复，但 PROCESSING 仍需 lease/人工；guard 标记（签名/加密/渲染许可）是否落 DB 列与 `BLANK` 页型一起在下次迁移评审。
+2. **[B 后续实现] 检索/队列第二版**：FTS/中文分词与大库性能（M3 已完成评估：当前规模不采用；见 §5.10）、本地命中与外部合并排序/高亮、Win 聚合搜索/本地归档检索框入口；队列自动重试/lease/启动回收/通知已在 M4 落地（§5.11），**剩余**：运行期周期回收、多进程/多 worker 协调、管理页面/人工重试 API/观测面板、通知 outbox/去重/补发；Web 入口第一版已落地（§5.5），完整归档入队链已在临时实例验证（§5.6），不重复选型。
+3. **[B 后续实现] lease 过期接管/崩溃恢复（M4 部分关闭）**：M4 已实现 worker 启动时回收过期 lease（1800s/续期 600s）与 fencing；**仍开放**：无 lease 的历史 `PROCESSING` 不自动接管（需人工清理或另立迁移）；无运行期周期回收；`stop_queue_worker` 5s 超时后 mid-OCR attempt 留 `PROCESSING`，待 lease 过期由下次启动回收；guard 标记（签名/加密/渲染许可）是否落 DB 列与 `BLANK` 页型一起在下次迁移评审。
 4. **[开发机验证阶段] 实例盘点/P0 数据确认**：临时实例的完整归档入队链已验证（§5.6）；仍需明确目标部署实例；按该实例运行时配置/挂载只读确认库根/DB；备份/回滚/dry-run/授权窗口；未识别 PDF 处置；历史只元数据登记、不入队 A/B。不是编码前置。
 5. **[A 条件准入] 生产写入器与全量样本**：A 技术验证（morph/subset/空页/阈值 v2）已完成并获认可；生产写入器许可/选型仍未定；全量 30 样本验证按合适时机扩展；竖排/大标题 5 例外先记录、按需专项；路径二（insert_htmlbox）未启动。生产写入器/替换后 DB 失败恢复/部分完成重试仍需在 A 实现前定。
 6. **[A 实现阶段] A 部分完成后的重试语义**：失败页重试是否从原文件重新 OCR、尝试次数/锁/幂等、成功页缓存如何保存。
@@ -446,13 +456,13 @@
 
 1. **[编码先做] 数据模型/身份/状态/血缘契约与骨架**：按 `docs/plans/2026-12-27-archive-pdf-data-model-contract-v0.1.md` 冻结接口/字段/状态映射/血缘键/幂等键/配置快照/空值语义；含原始/当前身份、双身份去重/对账/扫描；确认后再落迁移与回滚设计。
 2. **[并行] A PoC + 文字层阈值原型**：A PoC 仅未加密/未签名样本，按 §0-25/27 验收；阈值原型按 §0-20/26/27 用样本校准；结果按骨架契约落实验记录；不行则 A 空集→B。
-3. **[进行中] B 通道 + 文本索引 + 检索接入**：B 第一实现切片（只读抽取/OCR/文本索引/状态收口）已完成，见 §5.3；检索接入第一版（Web `/aggregate`）与异步队列已落地并完成临时实例端到端验证，见 §5.5/§5.6；页型豁免评估已完成且不采纳（§5.7）；lease 恢复及第二版能力待做。
+3. **[进行中] B 通道 + 文本索引 + 检索接入**：B 第一实现切片（只读抽取/OCR/文本索引/状态收口）已完成，见 §5.3；检索接入第一版（Web `/aggregate`）与异步队列已落地并完成临时实例端到端验证，见 §5.5/§5.6；页型豁免评估已完成且不采纳（§5.7）；队列可靠性（重试/lease/启动回收/fencing/通知/Win 关闭停 worker）已于 M4 落地（§5.11）；运行期周期回收/多 worker/管理页面/查询高亮合并等第二版能力待做。
 4. **[编码/PoC 后] A 生产化**：生产写入器许可/选型单独 gate；写入器、临时副本、校验、原子替换、恢复状态、依赖打包、性能/限资源。
 5. **[开发机验证阶段] 实例只读盘点/P0 数据前提**：明确实例；按该实例运行时配置/挂载确认库根/DB；备份、dry-run、回滚演练、元数据扫描登记；历史不入队；输出以该实例实际为准，不硬编码路径/数量。
 6. **[验证与上线] 样本验证、失败重试、回滚演练、门禁/文档/发布**；入主线后 Web/Win 分别验证；历史全文检索另立项。
 7. **[编码启动时] 任务清单具体卡片**：每条写清输入/输出、依赖、验收方式、失败回滚、数据面；本清单是分层，不代表已排期/已执行。
 
-## 13. 下一步与阶段安排（v1.23 更新）
+## 13. 下一步与阶段安排（v1.26 更新）
 
 - **方向：可以进入编码，但先立公共底座，再并行验证。** 不在全部小项纸面收口后才写，也不无边界地边写边定；按以下顺序：
   1. **先出数据模型/身份/状态/血缘契约与骨架**（接口、字段、状态映射、血缘键；不做完整实现）；
@@ -461,8 +471,8 @@
 - **A PoC 前置闸门**：先冻结合同/样本集/验收标准；不通过即 A 空集→全量 B；不反复调参重试；不把签名样本拿去改写（签名一律 B）。
 - **开发机验证阶段（代码完成后）**：按目标实例自身的运行时配置/挂载只读确认库根/DB、做样本验证/回滚演练；实例盘点不是编码前置；不硬编码路径/数量。
 - **入主线后**：Web/Win 分别按各自环境验证；历史回填另立项；历史未索引提示保留。
-- **v1.25 实际进度**：schema v101 骨架、阈值 v2/A PoC、morph/subset、B 第一实现切片、检索入口/异步队列、完整归档入队链、B 全量 30 样本评估均完成；**主线 M1 Win 真实入口（方案 A）、M2 Web 构建产物、M3 FTS 评估通过**（§5.8/§5.9/§5.10）；M4 队列可靠性设计与实现待执行；Win 本地正文命中/打开 PDF 待排期；关闭不停止 B worker 并入 M4。
-- **下一步建议顺序（B 主线）**：① M4 队列可靠性设计与实现（重试/lease/超时/Win 关闭停 worker/通知复用 `archive_failed`；契约 v0.7、任务包 v1.3）；② 条件立项：FTS 与窗口/短词/排序整体方案（§5.10/§11-11）；③ Win 本地正文命中/打开 PDF 与代理/菜单/快捷键按待排期任务推进；④ Web 本地构建文档/脚本补注 `VITE_SUPERUSER_USERNAME`（建议，单独立项/授权）；历史回填另立项。
+- **v1.26 实际进度**：schema v101 骨架、阈值 v2/A PoC、morph/subset、B 第一实现切片、检索入口/异步队列、完整归档入队链、B 全量 30 样本评估、队列可靠性（重试/lease/回收/fencing/通知/Win 关闭停 worker）均完成；**主线 M1 Win 真实入口（方案 A）、M2 Web 构建产物、M3 FTS 评估、M4 队列可靠性通过/完成**（§5.8–§5.11）；B 主线 M1–M4 收口，主线总报告见 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/mainline-report.md`；Win 本地正文命中/打开 PDF 待排期。
+- **下一步建议顺序**：① 条件立项：FTS 与窗口/短词/排序整体方案（§5.10/§11-11）；② 条件立项：队列第二版（运行期周期回收/多 worker/管理页面/人工重试/观测/通知 outbox；§11-2/3）；③ Win 本地正文命中/打开 PDF 与代理/菜单/快捷键按待排期任务推进；④ Web 本地构建文档/脚本补注 `VITE_SUPERUSER_USERNAME`（建议，单独立项/授权）；⑤ 历史全文检索回填另立项；⑥ A 生产写入器许可/选型仍是 A 进入生产的 gate。
 - **A 并行**：生产写入器许可/选型仍是 A 进入生产的 gate；全量样本按合适时机扩展；竖排/大标题例外先记录；路径二未启动。字体授权已关闭、选择框标准已自定（v1.18）。
 - 当前工作树 `D:\PilotStd-wt\archive-pdf-model`（分支 `feat/archive-pdf-model`）；不改真实配置/库/DB；不 push/合并。
 

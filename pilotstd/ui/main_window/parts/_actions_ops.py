@@ -338,6 +338,7 @@ def _on_backup_manager(self) -> None:
             if not report.get("ok"):
                 raise BackupAdminError(str(report.get("reason") or "preflight_failed"))
             self._stop_workers()
+            self._stop_archive_pdf_worker()
             self._mgr.shutdown()
             restore_managed_backup(db_path, name)
         # 恢复前已停worker/关库；失败时内核回滚原库，仍强制退出重启以免界面复用已关闭连接。

@@ -58,6 +58,7 @@ class _WindowLifecycleMixin(_MixinBase):
 
     def _quit_app(self) -> None:
         """备份数据库、关闭管理器、隐藏托盘并退出应用。"""
+        self._stop_archive_pdf_worker()
         if self._mgr_ready:
             try:
                 from pilotstd.manager.backup_admin import create_exit_backup
@@ -77,6 +78,15 @@ class _WindowLifecycleMixin(_MixinBase):
         app = QApplication.instance()
         assert app is not None, _("action.assert.app_init")
         app.quit()
+
+    def _stop_archive_pdf_worker(self) -> None:
+        """停止本地正文索引 worker（关闭/恢复库前调用；幂等，失败只告警）。"""
+        try:
+            from pilotstd.archive_pdf.b_worker import stop_queue_worker
+
+            stop_queue_worker()
+        except Exception as exc:  # noqa: BLE001 — 后台能力关闭失败不能阻断退出，但必须留痕
+            logger.warning("archive_pdf worker 关闭失败: %s", exc)  # i18n-allow: 内部日志
 
     # ================================================================ 分隔
     # 窗口事件

@@ -1,0 +1,273 @@
+{
+  "schema_version": 1,
+  "started_at": "2026-12-28T14:19:13+08:00",
+  "root": "C:\\Temp\\pilotstd-m4-20261228",
+  "python": "3.14.2",
+  "sqlite": "3.50.4",
+  "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+  "scope": "M4 真实临时实例（Database + 真实 worker 线程 + 真实 index_pdf/OCR 调用路径；故障注入仅用于可重试失败/慢 OCR）",
+  "scenarios": {
+    "retry_worker": {
+      "scenario": "retry_worker",
+      "source_sha_unchanged": true,
+      "worker_running_at_end": false,
+      "job": {
+        "job_id": "01MAXMV5YFAN5HV8GA0S53VBC1",
+        "status": "FAILED",
+        "result_type": "NA",
+        "index_state": "FAILED",
+        "failure_code": "ocr_engine_error",
+        "failure_kind": "RETRYABLE",
+        "attempt_count": 4,
+        "finished_at": "2026-12-28T10:03:30+08:00"
+      },
+      "attempts": [
+        {
+          "attempt_no": 1,
+          "status": "FAILED",
+          "failure_code": "ocr_engine_error",
+          "failure_kind": "RETRYABLE",
+          "started_at": "2026-12-28T10:00:00+08:00",
+          "finished_at": "2026-12-28T10:00:00+08:00",
+          "lease_owner": "b-worker:<host>:18740:23260:e605ac71",
+          "lease_expires_at": "2026-12-28T10:01:00+08:00"
+        },
+        {
+          "attempt_no": 2,
+          "status": "FAILED",
+          "failure_code": "ocr_engine_error",
+          "failure_kind": "RETRYABLE",
+          "started_at": "2026-12-28T10:00:30+08:00",
+          "finished_at": "2026-12-28T10:00:30+08:00",
+          "lease_owner": "b-worker:<host>:18740:23260:93903328",
+          "lease_expires_at": "2026-12-28T10:01:30+08:00"
+        },
+        {
+          "attempt_no": 3,
+          "status": "FAILED",
+          "failure_code": "ocr_engine_error",
+          "failure_kind": "RETRYABLE",
+          "started_at": "2026-12-28T10:01:30+08:00",
+          "finished_at": "2026-12-28T10:01:30+08:00",
+          "lease_owner": "b-worker:<host>:18740:23260:a029dbba",
+          "lease_expires_at": "2026-12-28T10:02:30+08:00"
+        },
+        {
+          "attempt_no": 4,
+          "status": "FAILED",
+          "failure_code": "ocr_engine_error",
+          "failure_kind": "RETRYABLE",
+          "started_at": "2026-12-28T10:03:30+08:00",
+          "finished_at": "2026-12-28T10:03:30+08:00",
+          "lease_owner": "b-worker:<host>:18740:23260:1dfeec9e",
+          "lease_expires_at": "2026-12-28T10:04:30+08:00"
+        }
+      ],
+      "timeline": {
+        "at_29s": {
+          "job": {
+            "job_id": "01MAXMV5YFAN5HV8GA0S53VBC1",
+            "status": "FAILED",
+            "result_type": "NA",
+            "index_state": "FAILED",
+            "failure_code": "ocr_engine_error",
+            "failure_kind": "RETRYABLE",
+            "attempt_count": 1,
+            "finished_at": "2026-12-28T10:00:00+08:00"
+          },
+          "attempts": 1,
+          "events": 0
+        },
+        "attempt2_finished_at": "2026-12-28T10:00:30+08:00",
+        "attempt3_finished_at": "2026-12-28T10:01:30+08:00",
+        "attempt4_finished_at": "2026-12-28T10:03:30+08:00",
+        "attempt1_observed_wall_clock": "2026-12-28T14:19:15+08:00"
+      },
+      "after_exhaustion": {
+        "status": "FAILED",
+        "attempt_count": 4,
+        "finished_at": "2026-12-28T10:03:30+08:00",
+        "attempt_rows": 4,
+        "notifications": 1
+      },
+      "direct_index_after_exhaustion": {
+        "reused": true,
+        "status": "FAILED",
+        "failure_code": "ocr_engine_error"
+      },
+      "notifications": [
+        {
+          "event": "archive_failed",
+          "payload": {
+            "count": 1,
+            "error": "job=01MAXMV5YFAN5HV8GA0S53VBC1; state=FAILED; reason=ocr_engine_error; at=2026-12-28T10:03:30+08:00",
+            "standard_number": ""
+          },
+          "payload_keys": [
+            "count",
+            "error",
+            "standard_number"
+          ],
+          "rendered_title": "归档失败",
+          "rendered_body": "1 条标准归档失败：job=01MAXMV5YFAN5HV8GA0S53VBC1; state=FAILED; reason=ocr_engine_error; at=2026-12-28T10:03:30+08:00",
+          "builder_event_type": "archive_failed"
+        }
+      ],
+      "checks": {
+        "attempt_count_4": true,
+        "final_failed": true,
+        "single_notification": true,
+        "notification_is_archive_failed": true,
+        "exhausted_no_new_attempt": true,
+        "direct_index_reused": true
+      }
+    },
+    "startup_recovery_and_fence": {
+      "scenario": "startup_recovery_and_fence",
+      "recovered_job": {
+        "job_id": "01MAXMV8V0RYBDF3DF4G3N3WCW",
+        "status": "COMPLETED",
+        "result_type": "B",
+        "index_state": "INDEXED",
+        "attempt_count": 2,
+        "failure_code": null,
+        "failure_kind": null,
+        "finished_at": "2026-12-28T10:30:01+08:00"
+      },
+      "recovered_attempts": [
+        {
+          "attempt_no": 1,
+          "status": "FAILED",
+          "failure_code": "lease_expired",
+          "failure_kind": "RETRYABLE",
+          "started_at": "2026-12-28T10:00:00+08:00",
+          "finished_at": "2026-12-28T10:30:01+08:00",
+          "lease_owner": "dead-worker"
+        },
+        {
+          "attempt_no": 2,
+          "status": "COMPLETED",
+          "failure_code": null,
+          "failure_kind": null,
+          "started_at": "2026-12-28T10:30:01+08:00",
+          "finished_at": "2026-12-28T10:30:01+08:00",
+          "lease_owner": "b-worker:<host>:18740:21044:7eb34d12"
+        }
+      ],
+      "legacy_unleased_job": {
+        "job_id": "01MAXMV8V7RT7ABBNX4B31HCK2",
+        "status": "PROCESSING",
+        "attempt_count": 1
+      },
+      "legacy_unleased_attempt": [
+        {
+          "attempt_no": 1,
+          "status": "PROCESSING",
+          "lease_owner": "legacy-worker",
+          "lease_expires_at": null
+        }
+      ],
+      "fencing": {
+        "stale_finalize_error": "AttemptFencedError",
+        "job_after_fence": {
+          "status": "COMPLETED",
+          "last_attempt_id": "01MAXMV8VXEBWNFDAGBERK4WTX",
+          "attempt_count": 2
+        },
+        "attempts_after_fence": [
+          {
+            "attempt_no": 1,
+            "status": "FAILED",
+            "failure_code": "lease_expired",
+            "lease_owner": "dead-worker"
+          },
+          {
+            "attempt_no": 2,
+            "status": "COMPLETED",
+            "failure_code": null,
+            "lease_owner": "b-worker:<host>:18740:21044:7eb34d12"
+          }
+        ],
+        "text_rows_before_after": [
+          1,
+          1
+        ],
+        "page_rows_before_after": [
+          1,
+          1
+        ]
+      },
+      "notifications": [],
+      "checks": {
+        "recovered_job_completed": true,
+        "old_attempt_lease_expired": true,
+        "new_attempt_completed": true,
+        "legacy_unleased_not_taken": true,
+        "stale_finalize_fenced": true,
+        "fence_did_not_overwrite": true,
+        "no_notification_for_reclaimed_pending": true
+      }
+    },
+    "heartbeat_real_worker": {
+      "scenario": "heartbeat_real_worker",
+      "job": {
+        "job_id": "01MAXMVA4RRSM6CYXHGTBQVCPN",
+        "status": "COMPLETED",
+        "attempt_count": 1
+      },
+      "attempt": {
+        "attempt_no": 1,
+        "status": "COMPLETED",
+        "started_at": "2026-12-28T14:19:18+08:00",
+        "finished_at": "2026-12-28T14:19:19+08:00",
+        "lease_owner": "b-worker:<host>:<pid>:<tid>:<rand>",
+        "lease_expires_at": "2026-12-28T14:19:22+08:00"
+      },
+      "observed": {
+        "attempt_no": 1,
+        "started_at": "2026-12-28T14:19:18+08:00",
+        "initial_lease": "2026-12-28T14:19:21+08:00",
+        "initial_lease_owner": "b-worker:<host>:<pid>:<tid>:<rand>",
+        "last_seen_lease": "2026-12-28T14:19:22+08:00"
+      },
+      "heartbeat": {
+        "ttl_seconds": 3,
+        "renew_interval_seconds": 0.15,
+        "initial_lease_observed": "2026-12-28T14:19:21+08:00",
+        "final_lease": "2026-12-28T14:19:22+08:00",
+        "lease_extended_beyond_start_plus_ttl": true,
+        "final_lease_gt_initial_observed": true,
+        "lease_after_worker_stopped": "2026-12-28T14:19:22+08:00"
+      },
+      "notifications": [],
+      "checks": {
+        "worker_completed_slow_job": true,
+        "lease_owner_present": true,
+        "lease_extended": true,
+        "no_notification": true
+      }
+    }
+  },
+  "finished_at": "2026-12-28T14:19:19+08:00",
+  "checks": {
+    "retry_worker.attempt_count_4": true,
+    "retry_worker.final_failed": true,
+    "retry_worker.single_notification": true,
+    "retry_worker.notification_is_archive_failed": true,
+    "retry_worker.exhausted_no_new_attempt": true,
+    "retry_worker.direct_index_reused": true,
+    "startup_recovery_and_fence.recovered_job_completed": true,
+    "startup_recovery_and_fence.old_attempt_lease_expired": true,
+    "startup_recovery_and_fence.new_attempt_completed": true,
+    "startup_recovery_and_fence.legacy_unleased_not_taken": true,
+    "startup_recovery_and_fence.stale_finalize_fenced": true,
+    "startup_recovery_and_fence.fence_did_not_overwrite": true,
+    "startup_recovery_and_fence.no_notification_for_reclaimed_pending": true,
+    "heartbeat_real_worker.worker_completed_slow_job": true,
+    "heartbeat_real_worker.lease_owner_present": true,
+    "heartbeat_real_worker.lease_extended": true,
+    "heartbeat_real_worker.no_notification": true
+  },
+  "all_ok": true,
+  "evidence_note": "脱敏：主机名/进程标识替换；无正文/片段/PDF 字节/凭证；临时根仅供复核，不提交。重试场景 attempt1_observed_wall_clock 为 harness 墙钟观察值，业务时间采用注入逻辑时钟（10:00:00 等）。"
+}

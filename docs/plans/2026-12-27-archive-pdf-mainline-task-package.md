@@ -1,7 +1,7 @@
 # PilotStd 归档 PDF 双层索引 · 主线推进任务包（定稿）
 
-- 版本：v1.2（2026-12-28 M2 里程碑完成；v1.1 为 M1 完成；v1.0 为 2026-12-27 定稿 + 2026-12-28 范围方案 A；代码基线 `e516c7ee`，M2 基线 `a3fec5e3`）
-- 关联文档：`EXECUTION_BOUNDARY.md` v1.2、方案 v1.24、数据模型契约 v0.6
+- 版本：v1.3（2026-12-28 M3+M4 合并里程碑完成、M1–M4 全部收口；v1.2 为 M2 完成；v1.1 为 M1 完成；v1.0 为 2026-12-27 定稿 + 2026-12-28 范围方案 A；代码基线 `e516c7ee` → `a3fec5e3`（M1/M2）→ `3a496ad2`（M3）→ `c669bdaf`（M4 基线））
+- 关联文档：M1–M4 执行规格 v1.1（各事项）；方案 v1.26；数据模型契约 v0.7；证据 README 与主线总报告 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/mainline-report.md`
 - 定位：B 通道页型豁免已封板，本任务包推进主线后续事项 M1–M4
 - 执行方式：每项自检通过即执行，按 M1 → M2 → M3 → M4 顺序推进
 
@@ -19,8 +19,8 @@
 |---|---|---|---|
 | M1 | Win 端真实入口验证 | 开发机隔离实例下跑通 启动→GUI归档→B入队→worker→DB/index（本地检索/打开 PDF 归 M2 Web） | 否（发现 bug 走刹车） |
 | M2 | Web 构建产物验证 | 开发机挂载已有构建产物并验证 | 否（发现 bug 走刹车） |
-| M3 | FTS 评估 | 对比现有检索与 FTS5，不做实现 | 否 |
-| M4 | 队列可靠性设计与实现 | 重试、lease、超时回收及通知 | **是（本任务包授权范围内）** |
+| M3 | FTS 评估（已完成） | 对比现有检索与 FTS5，不做实现 | 否 |
+| M4 | 队列可靠性设计与实现（已完成） | 重试、lease、启动回收、fencing、通知、Win 关闭停 worker | **是（本任务包授权范围内）** |
 
 ## 三、各事项详细说明
 
@@ -113,7 +113,7 @@
 
 1. M1 完成 → 提交阶段报告；
 2. M2 完成 → 提交阶段报告；
-3. M3 + M4 完成 → 提交总报告。
+3. M3 + M4 完成 → 提交总报告（`mainline-report.md`）。
 
 ## 七、版本策略
 
@@ -140,9 +140,15 @@
 |---|---|---|---|
 | M1 Win 真实入口（方案 A） | 2026-12-28 | **通过**：真实 `main.py` GUI + CUA；S08/S12 扫描 2/2→直接归档 2、跳过 0→入队 2→2/2 COMPLETED/B/INDEXED、attempt=1；索引 11 行/3,911 字符；目标 SHA 与冻结一致；等待终态后关闭，无残留 | M1 规格 v1.1、报告/JSON/日志摘录/截图 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m1/`；方案 v1.23；Win 缺口待排期记录 |
 | M2 Web 构建产物 | 2026-12-28 | **通过（按 CI 等价构建 env）**：四件套通过（type-check/lint 0 errors/test 180 文件 1547 例/build；最终 dist `3cc744b5…` 89 文件/2,750,575 字节）；既有 dist/无 env 构建 PROD 白屏（缺 `VITE_SUPERUSER_USERNAME`）；临时 uvicorn+真实 Chromium 登录→`/aggregate` 本地命中 5/6/0→打开本地 PDF 新标签（S08/S12 原始字节 SHA 与冻结一致）；**59/59 断言** | M2 规格 v1.1、报告/JSON/日志/e2e 脚本/截图 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m2/`；方案 v1.24 §5.9 |
-| M3 FTS 评估 | 待执行 | — | — |
-| M4 队列可靠性 | 待执行 | — | — |
+| M3 FTS 评估 | 2026-12-28 | **通过（评估完成，结论：当前规模不采用 FTS）**：真实 B 重建 30 样本合并库与基线逐项一致（28 COMPLETED + 2 PARTIAL、619 页/514,226 字符、OCR 尝试 237/成功 234/失败 3）；37 条查询 × 四臂（LIKE-prod/exhaustive、FTS-all/prodlike）× 30x/10x/50x；FTS-all 与 LIKE-exhaustive 三规模 37/37 集合与 Top-20 顺序一致；**160 行窗口截断为主瓶颈**（30x 丢失 18.83%、10x 73.65%、50x 91.02% 候选页，50x Top-20 平均重叠 0.308）且 FTS 同窗口不修复；FTS 长词加速显著（50x FTS 路径 p50 422→26.6ms）但 12/37 短词回退 LIKE、DB 体积约 +95%；48/48 哨兵；无生产代码/schema/契约/依赖变更 | M3 规格 v1.1、报告/result/corpus manifest/queries/sentinel/run log/scripts `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m3/`；方案 v1.25 §5.10；契约 v0.6 不变 |
+| M4 队列可靠性 | 2026-12-28 | **完成**：自动重试最多 3 次（总尝试 4 次、30/60/120s）；lease 1800s/续期 600s；启动回收过期 lease（旧 attempt `lease_expired`→job PENDING/最终 FAILED）；`finalize_run` fencing；`PARTIAL`/最终 `FAILED` 复用 `archive_failed`（PARTIAL 标题“归档失败”折中）；Win 关闭/恢复前停止 B worker；无 schema/迁移/表/列/接口/事件/配置键变更；新增 21 单测 + GUI 真实窗口关闭测试；真实临时实例 **17/17 断言** | M4 规格 v1.1、报告/result/脱敏日志/归档脚本 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m4/`；契约 v0.7 §10；方案 v1.26 §5.11 |
 
 **M1 说明**：CUA 授权成功、未降级 pytest-qt；Win 聚合窗口/按钮/工具菜单存在，但无本地正文命中区/打开 PDF 回调；未发现已绑定快捷键（输入框 Enter 仅触发外部搜索）；缺口记入 `docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md`，**不计 M1 失败**；Win 关闭不停止 B worker 并入 M4。
 
 **M2 说明**：外部站点出站经黑洞代理隔离（`items=0`、`sites_ok=6/6` 为应用口径，不评估外部可达性/正确性）；浏览器仅阻断 Google Fonts；临时库未复制 `.fernet_key`（渠道密文告警、通知关闭）；未验证 Docker/HTTPS/反代/子路径/目标部署/Win/通知/历史回填；健康 `version=unknown`、`schema_version=101`。`web/dist` 为未跟踪产物，不提交；主工作树旧 dist 备份于 `%TEMP%\\m2-dist-preexisting`。
+
+**M3 说明**：30 样本为冻结非随机样本，10x/50x 为同文档复制（硬链接）合成，仅测趋势、不代表真实库；37 条人工查询、无真实查询日志；单进程 warm cache；50x 仅 3 次重复；FTS 仅 trigram 口径，无 BM25/增量同步/回填/损坏修复；dbstat 未启用（按 VACUUM 后文件大小）；`file_index` 为文件名解析 seed（16 解析/14 无标准号）；同页多 `index_version` 旧版本返回为既有行为；**结论为当前规模不采用，若规模/时延成为现实问题另立实现评估**（须连同窗口/去重/排序、短词策略、索引生命周期、Unicode casefold 与真实库/查询日志）。
+
+**M4 说明**：`stop_queue_worker` 只等 5s，若 OCR 超过 5s 未结束则守护线程随进程退出、attempt 留 `PROCESSING`，待 lease 1800s 过期后由下次 worker 启动回收（不即时释放）；无运行期周期回收/无多 worker 协调/无强制中断 OCR；**无 lease 的历史 `PROCESSING` 不自动接管**；通知复用 `archive_failed`：PARTIAL 标题“归档失败”，Web 铃铛可见性受现有通知/渠道约束（默认 `notification.enabled=false`、无 SSE/站内渠道），无 outbox/去重/崩溃补发，直接 `index_pdf`/CLI 不通知，未真实配置外部渠道投递；Web 依赖 Docker 既有 `notify_system` 钩子、Win 注入 `notification_mgr.send_event`（代码+单测验证；未另用 CUA 桌面复跑关闭）；重试间隔用逻辑时钟、心跳真实墙钟但缩短 TTL（3s/0.15s）且 OCR 失败/慢返回为故障注入；未做管理页面/人工重试 API/观测面板/schema 新列/生产部署；既有同页多 `index_version` 旧版本返回未修。详见 `m4/m4-queue-reliability-report.md` §8。
+
+**版本说明**：本任务包按“M3 + M4 合并里程碑”升级：M3 完成时保持 v1.2（结果记入 M3 规格/方案/证据），M4 完成后升 v1.3。主线总报告见 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/mainline-report.md`。

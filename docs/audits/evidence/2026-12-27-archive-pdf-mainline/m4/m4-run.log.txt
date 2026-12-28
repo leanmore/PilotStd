@@ -1,0 +1,37 @@
+# M4 真实临时实例验证脱敏日志（仅状态/计数；无正文/凭证；临时根 C:\Temp\pilotstd-m4-20261228）
+# 说明：OCR 失败日志与 pypdf 提示为故障注入/夹具解析噪声；所有断言见 m4-queue-reliability-result.json
+
+B OCR 失败: page=1 error=RuntimeError
+B OCR 失败: page=2 error=RuntimeError
+B OCR 失败: page=1 error=RuntimeError
+B OCR 失败: page=2 error=RuntimeError
+B OCR 失败: page=1 error=RuntimeError
+B OCR 失败: page=2 error=RuntimeError
+B OCR 失败: page=1 error=RuntimeError
+B OCR 失败: page=2 error=RuntimeError
+archive_pdf lease 回收: pending=1 final=0 unleased=1 invalid=0 errors=0
+incorrect startxref pointer(3)
+parsing for Object Streams
+{
+ "all_ok": true,
+ "checks": {
+  "retry_worker.attempt_count_4": true,
+  "retry_worker.final_failed": true,
+  "retry_worker.single_notification": true,
+  "retry_worker.notification_is_archive_failed": true,
+  "retry_worker.exhausted_no_new_attempt": true,
+  "retry_worker.direct_index_reused": true,
+  "startup_recovery_and_fence.recovered_job_completed": true,
+  "startup_recovery_and_fence.old_attempt_lease_expired": true,
+  "startup_recovery_and_fence.new_attempt_completed": true,
+  "startup_recovery_and_fence.legacy_unleased_not_taken": true,
+  "startup_recovery_and_fence.stale_finalize_fenced": true,
+  "startup_recovery_and_fence.fence_did_not_overwrite": true,
+  "startup_recovery_and_fence.no_notification_for_reclaimed_pending": true,
+  "heartbeat_real_worker.worker_completed_slow_job": true,
+  "heartbeat_real_worker.lease_owner_present": true,
+  "heartbeat_real_worker.lease_extended": true,
+  "heartbeat_real_worker.no_notification": true
+ },
+ "out": "C:\\Temp\\pilotstd-m4-20261228\\m4-validate-result.json"
+}

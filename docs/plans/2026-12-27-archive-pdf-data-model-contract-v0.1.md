@@ -1,8 +1,8 @@
-# 归档 PDF 双层化与检索 · 数据模型契约（v0.6 草案）
+# 归档 PDF 双层化与检索 · 数据模型契约（v0.7 草案）
 
-- 日期：2026-12-27（Asia/Shanghai）
-- 状态：**契约 v0.6（v0.5 + B 全量 30 样本页型豁免评估验证记录；数据模型/字段/状态/索引语义未变；schema v101；未新增迁移；未生产部署）**
-- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.22）
+- 日期：2026-12-28（Asia/Shanghai；本轮回写 v0.7）
+- 状态：**契约 v0.7（v0.6 + 队列可靠性：自动重试、lease/续期、启动回收、fencing、终态通知复用 `archive_failed`、Win 关闭停 worker；数据模型/字段/状态/索引语义未变；schema v101；未新增迁移；未生产部署）**
+- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.26，§5.11）
 - 说明：本文的实体/字段名是**契约层命名**，最终 SQL 表名/列名在迁移设计中确定；本文先冻结语义、键、枚举、组合与空值规则。
 - 本轮纳入：稳定血缘键、三维度合法组合表、幂等键/重试、阈值快照、空值与缺省语义（5 点全部纳入）。
 - v0.2 增补（评审建议）：`lineage_id`/`job_id`/`attempt_id` 采用 **ULID**；`job_key` 唯一索引落 DB；增加状态迁移白名单；修正旧混合指纹长度为 64 hex（不是 128）。
@@ -11,6 +11,8 @@
 - v0.5 增补（2026-12-27）：本地正文检索入口（Web `/aggregate`）与归档后异步队列口径见 §8；队列复用 `archive_pdf_job` PENDING 行，不新增表/迁移；新增配置键集中在 `FACTORY_DEFAULTS`。
 - v0.5 验证（2026-12-27，v1.21）：§8 口径未变；临时实例上真实 `archive_standards`→自动入队→worker→本地检索/聚合/本地 PDF 打开已通过，详见方案 v1.21 §5.6 与 `archive-e2e-*` 证据；契约层字段/状态/语义无修改。
 - v0.6 验证（2026-12-27，v1.22）：B 全量 30 样本/630 页页型豁免评估完成；**不采纳 DRAWING/TABLE/FORM/OTHER 页型豁免**，维持 §7 现行 B；候选分析仅离线证据、不写 DB/索引；数据模型/字段/状态/索引/空白豁免口径均无变化。见 §9 与方案 v1.22 §5.7。
+- v0.7 增补（2026-12-28，方案 v1.26 §5.11 / M4 规格 v1.1）：队列可靠性落库口径——自动重试（最多 3 次、总尝试 4、间隔 30/60/120s）、lease（1800s/续期 600s）、启动时过期 lease 回收、收口 fencing、终态通知复用 `archive_failed`、Win 关闭停 B worker；**不新增 schema/迁移/表/列/事件/接口/配置键**；不改变现有状态枚举、合法组合、终态时间与失败分类语义。见 §10。
+- v0.7 验证（2026-12-28，v1.26）：M4 单元/契约测试（21 例新增 + 既有回归 125 passed）、真实窗口关闭测试、真实临时实例验证 17/17 断言；仅开发机临时实例，未做生产部署/真实外部通知渠道投递。见 §10 与 `m4/m4-queue-reliability-report.md`。
 
 ## 0. 不变量（Contract Invariants）
 
@@ -86,7 +88,7 @@
 - `index_state`：`NOT_INDEXED / PARTIALLY_INDEXED / INDEXED / FAILED / NOT_NEEDED`（非 NULL）
 - `skip_reason`：仅 SKIPPED 必填；其余 NULL
 - `failure_code`、`failure_kind`：仅 FAILED 必填；`failure_kind ∈ {RETRYABLE, PERMANENT}`；其余 NULL
-- `attempt_count`：已尝试次数（从 0 递增）
+- `attempt_count`：已尝试次数（初始 0；每次新增 attempt 取该 attempt 的 `attempt_no`；M4 起自动重试上限为 4，`attempt_count>=4` 的 `FAILED`（含 `RETRYABLE`）不再自动重试，`start_run/index_pdf` 也拒绝复活并幂等复用）
 - `last_attempt_id`：最近一次 attempt
 - `created_at` / `updated_at` / `finished_at`：终态时间可空；未终态时 NULL
 - `expected_before_sha256` / `expected_before_size`：本次 A 操作前的当前身份快照（CAS 用；可放 attempt；见 §2.4）
@@ -101,7 +103,7 @@
 - `skip_reason` / `failure_code` / `failure_kind`：该 attempt 的原因/失败分类（仅对应终态必填）
 - `batch_id` / `run_id`：本次调度/扫描/队列批次的标识（分组/观测用，不是身份/幂等键）
 - `status`：`PROCESSING / COMPLETED / PARTIAL / SKIPPED / FAILED`（结束值）
-- `lease_owner`、`lease_expires_at`：文件锁/防并发；具体并发实现后定
+- `lease_owner`、`lease_expires_at`：执行租约；M4 起 worker 认领（创建 attempt）时写 `lease_owner`（`b-worker:<host>:<pid>:<tid>:<rand>` 或当前上下文 owner）与 `lease_expires_at=now+1800s`；执行期间每 600s 续期（仅当该 attempt 仍 `PROCESSING` 且 owner 一致，0 行即视为被接管/fenced）；正常收口在收口事务内终结 attempt；直接调用 `index_pdf` 也写默认 lease（缺省 owner、1800s）但无心跳。没有 lease 的历史 `PROCESSING` 不自动接管（见 §8.2）
 - `started_at` / `finished_at`
 - `error_code` / `error_detail`：失败/降级原因（脱敏；不写凭证）
 - `before_sha256` / `before_size` / `target_sha256` / `target_size`：A 替换前后核对信息（仅 A 相关 attempt 填）
@@ -241,6 +243,9 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 **Attempt 状态迁移**：创建时为 `PROCESSING` → `COMPLETED / PARTIAL / SKIPPED / FAILED`；终态不可再变更；重试创建新 attempt（`attempt_no+1`），不复活旧 attempt。
 
 - 每次从 `PARTIAL/FAILED` 重试到 `PROCESSING`，必须同时创建新 attempt 并记录 `batch_id`；旧 attempt 保留其终态/结果/错误，不能覆盖。
+- M4 起自动重试只对 `FAILED(RETRYABLE)` 生效，最多 3 次（总尝试 4 次，`attempt_no` 连续递增）；`PARTIAL`、`FAILED(PERMANENT)`、`SKIPPED` 不自动重试；次数耗尽的 `FAILED` 不再自动重试。上述白名单与上限在 `b_repository.start_run` 与 `b_retry` 双重约束。
+- **lease 回收例外（M4）**：仅 `attempt` 与 `job` 均 `PROCESSING`、`job.last_attempt_id=attempt`、流水线版本匹配、`lease_expires_at` 非空且已过期的记录，由 worker 启动时按“旧 attempt→`FAILED/NA/FAILED`、`failure_code=lease_expired`、`failure_kind=RETRYABLE`；job→`PENDING` 并计入一次重试（若已用次数 <4）或最终 `FAILED`（>=4）”回收；无 lease/未到期/非当前 attempt/非法 lease 不回收、只留痕。
+- **fencing（M4）**：`finalize_run` 在 `BEGIN IMMEDIATE` 后校验 `attempt_id` 仍为当前 `PROCESSING` 尝试（`assert_attempt_active`）；旧尝试收口抛 `AttemptFencedError`，整体回滚、不写页结果/索引、不覆盖新 attempt 状态。
 - 非法迁移（如 `COMPLETED→PROCESSING`、`SKIPPED→PROCESSING`、`FAILED(RETRYABLE=否)→PROCESSING`、终态 attempt 再改）→ 拒绝 + warning/审计；不得靠应用层“顺手改”。
 - 除 DB CHECK 的终态合法组合外，建议 repository 层统一 `can_transition(current, target, failure_kind=...)`；状态变更与 attempt 记录同事务。
 
@@ -290,7 +295,7 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 - 血缘按 `current_path` 复用：若同路径已登记且 `current_sha256/current_size/current_legacy_file_hash` 与当前字节不一致 → 抛 `LineageConflictError`，不覆盖旧血缘/job/索引，待对账流程处理（B 不更新当前身份）。
 - B attempt 的 `before_sha256/size` 与 `target_sha256/size` 均为当前输入身份（B 不改文件）；job 的 `expected_before_*` 同理，`target_*` 在收口时写入同一身份。guard 跳过的 job 无 attempt，`target_*` 为 NULL。
 - 幂等：已有 `COMPLETED/SKIPPED/PROCESSING` 或 `FAILED(PERMANENT)` 的 job 直接复用，不新增 attempt；`PARTIAL`、`FAILED(RETRYABLE)`、遗留 `PENDING` 按状态白名单新建 attempt 重跑。重试只增加 attempt 与页结果，不覆盖旧 attempt。
-- 并发：开始阶段用 `BEGIN IMMEDIATE` 串行化；**进行中 lease 的过期接管尚未实现**，崩溃后遗留 `PROCESSING` 的作业当前不会被自动重跑（后续实现 lease/恢复）。
+- 并发：开始阶段用 `BEGIN IMMEDIATE` 串行化；M4 起进行中 attempt 写 lease（1800s）并由 worker 心跳续期（600s），worker 启动时回收过期 lease 并 fencing 旧尝试（§8.2、§10）；**没有 lease 的历史 `PROCESSING` 不自动接管**，仍不会被自动重跑，需人工/后续清理；无运行期周期回收、无多 worker 协调。
 
 ### 7.4 页级判定、空白与 OCR
 
@@ -335,8 +340,11 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 - **不新增表/迁移**：`archive_pdf_job` 的 `PENDING` 行（无 attempt）即待处理队列项；入队只做源字节哈希 + 血缘/PENDING 作业登记，不 OCR、不建 attempt、不阻塞归档。
 - 入队钩子位于 `archive_standards` 的 moved>0 路径（`register_moved_standards`，含 notify=False 批量链）；只收 `outcome in {moved, word_mirrored}` 且 `to` 为 `.pdf` 的条目；钩子异常只告警，不回滚归档/通知/审计；`archive_pdf.queue.enabled=false` 时不入队。
 - 入队幂等：同血缘+流水线+配置的 job 已存在（PENDING/终态/失败）时复用，不重复建 job；入队时源身份与已有血缘不符则报错跳过，不创建重复 job。
-- worker：`start_queue_worker` 为进程内单例守护线程；Web 在 Docker lifespan 启动/关闭停止，Win 在 manager 就绪后启动；CLI 仅入队，待下次 Web/Win 启动消费。`drain_pending_jobs` 取最老 PENDING，按 job 快照还原配置并校验哈希，调用既有 `index_pdf`（PENDING→PROCESSING 由 `BEGIN IMMEDIATE` 认领，重复扫描/多 worker 安全）；只读索引行仍遵守 §7。
-- 失败/跳过：入队后源缺失 → PENDING job 收口 `SKIPPED/NA/NOT_NEEDED`、`skip_reason=source_unavailable`；血缘冲突 → `skip_reason=lineage_conflict`；未预期异常保留 PENDING 下轮重试。队列不自动重试 `FAILED(RETRYABLE)`/`PARTIAL`（仍需显式再次调用 `index_pdf`）；不做 `PROCESSING` 崩溃/lease 接管。
+- worker：`start_queue_worker` 为进程内单例守护线程；Web 在 Docker lifespan 启动/关闭停止，Win 在 manager 就绪后启动；CLI 仅入队，待下次 Web/Win 启动消费。`drain_pending_jobs` 取 `PENDING`（初始/lease 回收）与到期的 `FAILED(RETRYABLE)`（按可执行时间排序，`PENDING` 仍最老优先），按 job 快照还原配置并校验哈希，调用既有 `index_pdf`（PENDING→PROCESSING 由 `BEGIN IMMEDIATE` 认领，重复扫描/多 worker 安全）；只读索引行仍遵守 §7。
+- 失败/跳过（M4 更新）：入队后源缺失 → PENDING job 收口 `SKIPPED/NA/NOT_NEEDED`、`skip_reason=source_unavailable`；血缘冲突 → `skip_reason=lineage_conflict`；未预期异常保留 PENDING 下轮重试。`FAILED/RETRYABLE` 在 `attempt_count<4` 时按 30/60/120s 间隔自动重试（`attempt_count=1/2/3` 分别等待 30/60/120s），到期由 worker 领取；`PARTIAL`、`FAILED/PERMANENT`、次数耗尽的 `FAILED` 不再自动重试；`attempt_count>=4` 的 `FAILED` 调用 `index_pdf` 也幂等复用、不新建 attempt。
+- lease/回收/fencing（M4）：worker 领取时写 `lease_owner`/`lease_expires_at=now+1800s`，执行期间每 600s 续期；启动时（`recover_expired_leases`）回收过期 lease（旧 attempt `FAILED/NA/FAILED` + `failure_code=lease_expired` + `failure_kind=RETRYABLE`；job 重置 `PENDING` 且 `attempt_count` 计为已用次数+1，已用>=4 则最终 `FAILED` 并通知）；无 lease/未到期/非当前 attempt 不回收；旧尝试收口经 `assert_attempt_active` fencing 抛 `AttemptFencedError`，不写结果、不回退记失败。无运行期周期回收；单进程 worker。
+- 终态通知（M4，复用既有事件）：仅 `PARTIAL` 与最终 `FAILED`（含耗尽、永久失败）触发既有 `archive_failed`，不新增事件/表/接口/通知结构；载荷只含已登记键 `count`/`error`/`standard_number`，`error` 写 `job=<id>; state=<PARTIAL/FAILED>; reason=<partial_pages_failed|failure_code>; at=<finished_at|updated_at|now>`；中间可重试失败/成功/跳过/回收后仍 PENDING 不通知；发送异常只告警、不改终态；Web 复用 Docker 既有 `notify_system` 钩子，Win 注入 `notification_mgr.send_event`；通知默认受既有 `notification.enabled` 与渠道约束，**PARTIAL 在既有构建器中渲染标题“归档失败”**（已知折中）；无 outbox/去重/崩溃补发，直接 `index_pdf`/CLI 不通知。
+- Win 关闭（M4）：`_quit_app`（标题栏关闭与托盘退出共同路径）先调用 `stop_queue_worker`（幂等、失败只告警）；备份恢复路径 `_mgr.shutdown()` 前同样停止 B worker；`stop_queue_worker` 最多等待 5s（超时只告警，守护线程随进程退出，遗留 attempt 待 lease 过期后由下次启动回收）；`_stop_workers`（取消）未停 B worker，属已知范围。
 - 配置：`archive_pdf.queue.enabled`（true）、`archive_pdf.queue.worker_enabled`（true）、`archive_pdf.queue.poll_interval_seconds`（5.0）、`archive_pdf.queue.batch_size`（10）；B 阈值 14 键仍由 `config_from_settings` 组装，`BChannelConfig` 无代码默认值；`CONFIG_DEFAULTS` 与 `FACTORY_DEFAULTS` 同键同值。
 - 本切片不做：检索入口合并/排序/高亮/FTS、队列管理页面、历史回填、A 生产写入器、真实库/配置/生产部署。
 
@@ -347,3 +355,23 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 - **候选分析**：参考页型来自阈值 v2 PoC（非 B 输出/非生产分类器）；候选 `reference_kind ∈ {DRAWING,TABLE,FORM,OTHER}` 且 B `OCR_REQUIRED` 共 179 页，全部 OCR 成功并索引；若假设豁免将移除 154,890 字符（30.12%）且不消除 3 个 SCAN 失败；FORM=0 页、未验证。
 - **结论**：**不采纳页型豁免**；`page_kind`/`decision`/`exempt_reason`/`index_state` 组合与现有索引文本规则不变；无新增迁移/配置键。未来若实施页型豁免，须另立契约/实现评审（含生产分类器、样本与损失门槛），不能沿用本轮 PoC 参考标签直接上线。
 - **证据**：`b-full-30-samples-result.json`、`b-full-30-samples-report.md`、`b-full-30-progress-checkpoint.json`、`b-full-30-run.log.txt`、`scripts/run_b_full30_exemption_eval.py.txt`；方案 v1.22 §5.7；执行边界 v1.1/v1.2；B 任务包 v0.2 §7。
+
+## 10. 队列可靠性落库口径与 M4 验证记录（v0.7，2026-12-28）
+
+### 10.1 落库口径（不改 schema）
+
+- **自动重试**：策略常量 `MAX_AUTO_RETRIES=3`、`MAX_ATTEMPTS=4`、`RETRY_DELAYS_SECONDS=(30,60,120)`；候选选择 `FAILED` 且 `failure_kind=RETRYABLE` 且 `attempt_count<4`、`finished_at`/`updated_at` 对应的到期时间 `<= now`；`PENDING` 与到期重试合并排序（`PENDING` 优先按创建时间，重试按到期时间）；`PARTIAL`/`PERMANENT`/耗尽不自动重试。重试等待由 `retry_due_at` 纯函数计算，基准时间取 `finished_at`（缺失回退 `updated_at`），非法/缺失按不可判定处理（不提前领取）。
+- **attempt_count 语义不变**：每次新增 attempt 时 job.attempt_count=attempt.attempt_no（`begin_attempt`）；lease 回收将 job 重置 `PENDING` 时 `attempt_count=max(job.attempt_count, attempt.attempt_no)`（即已用次数），下一次 `begin_attempt` 再 +1；`attempt_count>=4` 的 `FAILED` 不被 `start_run` 复活。
+- **lease 写入**：`begin_attempt`（从 `b_repository` 拆为 `b_attempt.py`）写入 `lease_owner=current_lease_owner() or default_lease_owner()`、`lease_expires_at=now+current_lease_ttl() or 1800s`；`drain_pending_jobs` 为每个作业生成 owner（`b-worker:<host>:<pid>:<tid>:<rand>`）并在 `lease_owner_scope(owner, ttl_seconds=ttl)` 内调用 `index_pdf`；`LeaseHeartbeat` 每 `renew_interval` 续期一次（默认 600s），续期语句限定 `attempt_id`、`status='PROCESSING'`、`lease_owner` 一致；0 行→标记 fenced、停止续期并记日志；未认领（PENDING）不误判；`stop()` 幂等。
+- **启动回收**：`start_queue_worker(..., recover_expired=True)` 在启动线程前（锁内）调用 `recover_expired_leases`；逐条 `BEGIN IMMEDIATE` 复核；只扫描 `attempt` 与 `job` 均 `PROCESSING`、`job.last_attempt_id=attempt`、`pipeline_version` 匹配；`lease_expires_at IS NULL` → `unleased_processing`（不接管、留痕）；非法 → `invalid_lease`；未到期跳过；过期→旧 attempt `FAILED/NA/FAILED`、`failure_code='lease_expired'`、`failure_kind='RETRYABLE'`、`error_detail='lease_expired'`，job 已用次数 `<4` → `PENDING`、`attempt_count=used+1`、清空终态字段、`finished_at=NULL`、无通知；`>=4` → job 最终 `FAILED/NA/FAILED`、`failure_code='lease_expired'`、`failure_kind='RETRYABLE'`、`attempt_count=used`、触发通知。回收异常只告警、不阻断 worker 启动。
+- **fencing**：`b_repository.finalize_run` 在 `BEGIN IMMEDIATE` 后调用 `assert_attempt_active(conn, job_id, attempt_id)`；`b_channel._finalize_safely` 对 `AttemptFencedError` 直接透传（不记 `index_persist_error`）；`b_queue` 捕获后计入 `fenced_job_ids`，不错误、不通知。
+- **通知**：`b_notify.build_archive_failed_payload` 只用现有 `archive_failed` 已登记键（`count`/`error`/`standard_number`）；触发条件 `should_notify_terminal`（`PARTIAL` 或最终 `FAILED`）；`notify_terminal_job` 在 `_notify_after_result` 中仅对本次真实执行结果（`not result.reused`）调用；发送器默认 `notify_system`，Win 显式注入；标准号尽力从 `file_index` join 拼接，无则空串；异常只 warning。无 schema/配置/事件/接口变更。
+- **Win 关闭**：`_quit_app` 先 `_stop_archive_pdf_worker()` 再走既有管理器关闭/退出；备份恢复路径 `_mgr.shutdown()` 前停止 B worker；`stop_queue_worker` 幂等 join 5s。
+
+### 10.2 M4 验证记录
+
+- **单元/契约**：新增 4 个单测文件 21 例（重试/耗尽/候选/通知 3 例、lease/心跳/回收/fencing 7 例、通知载荷/构建器 3 例、宿主接线 4 例 + 真实 worker 线程停止）；`tests/unit/archive_pdf + tests/test_query_aggregate_local.py` **125 passed**；GUI `test_archive_pdf_m4_shutdown.py` + 既有 `test_coverage_mainwindow.py`/`TestInitFinal` **10 passed**；ruff 全部相关文件通过。
+- **真实临时实例**（`%TEMP%\\pilotstd-m4-20261228\\`；真实 `Database` + 真实 `start_queue_worker` 线程 + 真实 `index_pdf`；仅注入 OCR 失败/慢返回）：17/17 断言通过——真实 worker 自动重试（attempt1 结束 10:00:00 → 29s 无新尝试/无通知 → attempt2 10:00:30 → attempt3 10:01:30 → attempt4 10:03:30 最终 `FAILED/NA/FAILED`；仅 1 条 `archive_failed`，`count=1`、`error="job=...; state=FAILED; reason=ocr_engine_error; at=..."`、`standard_number=""`；耗尽后无第 5 次/无重复通知；直接 `index_pdf` reused=True）；启动回收过期 attempt（旧 attempt `FAILED/lease_expired/RETRYABLE`、job `PENDING` count=2、无通知 → worker attempt2 完成 `COMPLETED/B/INDEXED`、count=2）；无 lease 历史 `PROCESSING` 保持且 attempt 仍 `PROCESSING`/lease NULL；旧 attempt 伪 `finalize_run` 抛 `AttemptFencedError`，job/attempt/文本行/页结果均未被覆盖；真实 worker 心跳（TTL=3s、续期间隔 0.15s、慢 OCR）lease 到期时间前移，停止后不再变化；成功/回收/心跳无多余通知；源 SHA 不变。
+- **门禁**：`bash scripts/check_all.sh --fast --guards --ci` 见提交前结果（M4 提交记录/报告 §3；仅 2 条既有 LANG）；生产代码改动仅 `pilotstd/archive_pdf/{b_attempt,b_channel,b_lease,b_notify,b_queue,b_repository,b_retry,b_worker}.py` 与 `pilotstd/ui/main_window/{_window_lifecycle,parts/_network_ops,parts/_actions_ops}.py`；**无 schema/迁移/docker/web/scripts/事件/接口/配置键变更**。
+- **证据**：`docs/audits/evidence/2026-12-27-archive-pdf-mainline/m4/{m4-queue-reliability-report.md,m4-queue-reliability-result.json,m4-run.log.txt,scripts/m4-real-validate.py.txt}`；方案 v1.26 §5.11；M4 规格 v1.1；任务包 v1.3。
+- **残余/限制**：`stop_queue_worker` 仅等 5s，超时后 mid-OCR attempt 保持 `PROCESSING`，需等 lease 1800s 过期由下次启动回收；无运行期周期回收、无多 worker 协调、无强制中断 OCR；通知复用 `archive_failed`（PARTIAL 标题“归档失败”）、Web 铃铛可见性受现有通知/渠道约束、无 outbox/去重/崩溃补发、直接 `index_pdf`/CLI 不通知、未真实配置外部渠道投递、Win 未另用 CUA 桌面复跑关闭；重试间隔用逻辑时钟、心跳真实墙钟但缩短 TTL；未做管理页面/人工重试 API/观测面板/schema 新列/生产部署；既有同页多 `index_version` 旧版本返回（M3 哨兵）未修。详见 `m4/m4-queue-reliability-report.md` §8。

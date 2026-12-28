@@ -19,6 +19,7 @@ from .b_classify import TerminalPlan, classify_outcomes, failure_code_for_extrac
 from .b_config import BChannelConfig
 from .b_extract import ExtractionError, OcrAdapter, PageOutcome, extract_document
 from .b_guard import GuardResult, PdfGuardParseError, inspect_pdf
+from .b_lease import AttemptFencedError
 from .b_repository import StartOutcome, finalize_run, record_guard_skip, result_counts, start_run
 from .state import FAILED, INDEX_STATE_FAILED, NA, PERMANENT, RETRYABLE
 
@@ -157,6 +158,9 @@ def _finalize_safely(
             failure_kind=plan.failure_kind,
             error_detail=plan.error_detail,
         )
+    except AttemptFencedError:
+        # 旧尝试已被回收/接管：不写入任何结果、也不回退记失败，直接交给 worker 忽略。
+        raise
     # 只有收口失败才会进入这里；再记一次失败是为了避免作业卡在 PROCESSING 无法重试。
     except Exception:
         # 收口事务失败已整体回滚；再尝试用空页结果记 FAILED，使作业可被重试而不卡在进行中。

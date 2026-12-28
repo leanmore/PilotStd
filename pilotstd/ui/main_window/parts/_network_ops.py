@@ -122,7 +122,10 @@ def _start_archive_pdf_worker(self) -> None:
     try:
         from pilotstd.archive_pdf.b_worker import start_queue_worker
 
-        start_queue_worker(mgr.db, getattr(self, "_config", None))
+        # 终态通知复用现有通知管理器（经 local_sink/托盘），不直接操作 UI 控件。
+        notification_mgr = getattr(mgr, "notification_mgr", None)
+        notifier = getattr(notification_mgr, "send_event", None)
+        start_queue_worker(mgr.db, getattr(self, "_config", None), notifier=notifier)
     # worker 是后置能力，启动失败只告警；不能在 UI 初始化路径向上抛导致主窗口不可用。
     except Exception:
         # B 索引是后置能力：worker 没起来时归档/查询仍可用，后续重启或人工 drain 补处理。
