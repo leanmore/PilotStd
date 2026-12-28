@@ -539,7 +539,8 @@ onefile 的 `%TEMP%\_MEIxxxx` 自解压），因此冷启动更快、杀软可�
   传给聚合窗口并预填/自动检索（等价 Web `/aggregate?q=`）。
 - **守护**：`tests/gui/test_aggregate_factory.py`、`test_aggregate_worker.py`、
   `test_aggregate_search_dialog.py`、`test_aggregate_search_semantics.py`、
-  `test_aggregate_entry_closure.py`、`test_query_four_kinds_ui.py`。
+  `test_aggregate_entry_closure.py`、`test_query_four_kinds_ui.py`；本地命中/打开后补
+  `test_aggregate_local_pdf.py`（2026-12-28，v1.27）。
 
 
 ### Win B3 待确认消费 / 扫描原因 / 名称兜底（2026-12-02，v0.256.0）
@@ -963,3 +964,4 @@ UI 侧不再出现该 URL 字面量。
 - **2026-12-28 主线 M1 Win 真实入口（v1.23，方案 A）**：临时 worktree 中真实 `main.py` + CUA 验证通过“启动→导入扫描→直接归档→B 入队→worker→DB/index 终态”；Win 聚合窗口/按钮/工具菜单存在，但只有“合并结果/站点明细”两页签，无本地正文命中区/`search_local_pdf_text` 接线/打开本地 PDF 回调；未发现聚合搜索键盘快捷键（输入框 Enter 仅触发外部搜索）。缺口记入 `docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md`（待排期，不计 M1 失败）；Win 关闭流程未停止 B queue worker 并入 M4，M1 已等终态再退出。
 - **2026-12-28 主线 M2 Web 构建产物（v1.24）**：开发机隔离临时 worktree + 本机 `uvicorn docker.app:app` 挂载真实 `web/dist`，Playwright Chromium 真实登录验证聚合页“本地正文命中”区（S08 5 条 / S12 6 条 / 空态 0 条）与本地 PDF 新标签打开（200、`application/pdf`、`inline`、`no-store`；原始字节 SHA 与冻结原件一致）；59/59 断言。**Web 生产构建需构建期 `VITE_SUPERUSER_USERNAME`**（CI Docker 构建为 `superadmin`），缺失时 PROD 下白屏（G-028）；既有无 env dist 不可用，按 CI 口径重建后验证。非 Docker/目标部署验证。
 - **2026-12-28 主线 M4 队列可靠性（v1.26）**：`_network_ops._start_archive_pdf_worker` 启动 B worker 时把 `mgr.notification_mgr.send_event` 作为 `notifier` 传入（复用既有通知管理器，不直接操作 UI 控件；无通知管理器时传 None）；`_window_lifecycle._quit_app`（标题栏关闭与托盘退出共同路径）开头调用新增 `_stop_archive_pdf_worker()` → `archive_pdf.b_worker.stop_queue_worker()`（幂等、join 5s、异常只告警），覆盖退出与托盘退出；`_actions_ops._on_backup_manager` 备份恢复路径在 `_stop_workers()` 后、`_mgr.shutdown()` 前同样停止 B worker。**未改** `_stop_workers`（取消）的 B worker 停止（已知范围）；关闭超时 5s 后 mid-OCR attempt 留 `PROCESSING`，待 lease 过期由下次启动回收。GUI 验证：`tests/gui/test_archive_pdf_m4_shutdown.py`（真实窗口 `_quit_app` 调 `stop_queue_worker`）+ 既有退出/初始化测试，共 10 passed；Win 启动注入/关闭接线另 4 例单测（含真实 worker 线程停止）；未另用 CUA 桌面复跑关闭。Worker 侧重试/lease/回收/fencing/通知见 `docs/architecture.md` 与契约 v0.7 §10。
+- **2026-12-28 后续 Win 聚合搜索本地正文命中与打开本地 PDF（v1.27）**：新增 `ui/pages/aggregate_local_pdf.py`（`LocalPdfHitsPanel`：第三页签“本地正文命中”、覆盖提示、6 列表格、打开按钮/双击；等待/空/失败/禁用/不可用/取消）；`ui/workers/aggregate.py` 新增 `LocalPdfSearchWorker`；`aggregate_search.py` 最小接线（396→399 有效行，移除本文件私有列常量、改用 `render` 常量）。检索复用 `search_local_pdf_text`+`search_settings`，本地独立 QThread，外部失败/禁用不清空本地、本地失败不阻断外部；打开按 `lineage_id` 经 ACTIVE/允许根/PDF/存在校验后交系统默认查看器（不显示路径；页码仅展示、不保证跳页）；**不新增快捷键**（用户确认）。真实 CUA：`管道材料` 5 条、`公称直径` 6 条、空词 0 条；SumatraPDF 打开 HGT/GBT（只读进程命令行核对）；库/DB 未变。测试 `tests/gui/test_aggregate_local_pdf.py` 8 例+相关回归 69 passed；门禁 exit 0；残余（查看器内部渲染/跳页未验证、CUA 对查看器访问未授权、截图片段列已遮挡、atexit/Windows fatal exception 噪声）见 `docs/audits/evidence/2026-12-28-win-aggregate-local-hits/` 与方案 v1.27 §5.12。

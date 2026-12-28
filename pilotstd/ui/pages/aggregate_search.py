@@ -52,12 +52,10 @@ from ..widgets.base_table import BaseTable
 from ..workers.aggregate import STOP_WAIT_MS, AggregateWorker
 from . import aggregate_search_render as render
 from . import aggregate_search_semantics as sem
+from .aggregate_local_pdf import LocalPdfHitsPanel
 
 logger = logging.getLogger(__name__)
 
-# 合并结果表列索引（列语义常量在渲染层定义，本文件只引用需要的列）
-_COL_NAME, _COL_RANK = render.COL_NAME, render.COL_RANK
-_SITE_ERROR = render.SITE_ERROR
 # 搜索中状态刷新间隔（毫秒）：只刷新「已耗时 Ns」标签，不做任何网络
 _ELAPSED_TICK_MS = 200
 
@@ -158,6 +156,8 @@ class AggregateSearchDialog(BaseDialog):
         self.tabs.setObjectName("aggregateTabs")
         self.tabs.addTab(self._build_results_tab(), tr("aggregate_search.view_results"))
         self.tabs.addTab(self._build_sites_tab(), tr("aggregate_search.view_sites"))
+        self.local_panel = LocalPdfHitsPanel(self, manager=self._manager, config=self._config)
+        self.tabs.addTab(self.local_panel, tr("aggregate_search.view_local"))
         layout.addWidget(self.tabs, 1)
 
         footer = QHBoxLayout()
@@ -208,8 +208,8 @@ class AggregateSearchDialog(BaseDialog):
         )
         header = self.result_table.horizontalHeader()
         if header is not None:
-            header.setSectionResizeMode(_COL_NAME, QHeaderView.ResizeMode.Stretch)
-            header.setSectionResizeMode(_COL_RANK, QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(render.COL_NAME, QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(render.COL_RANK, QHeaderView.ResizeMode.Stretch)
         page_layout.addWidget(self.result_table, 1)
         return page
 
@@ -231,7 +231,7 @@ class AggregateSearchDialog(BaseDialog):
         )
         header = self.site_table.horizontalHeader()
         if header is not None:
-            header.setSectionResizeMode(_SITE_ERROR, QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(render.SITE_ERROR, QHeaderView.ResizeMode.Stretch)
         page_layout.addWidget(self.site_table, 1)
         return page
 
@@ -312,6 +312,7 @@ class AggregateSearchDialog(BaseDialog):
         query = self.input.text().strip()
         if not query or self._searching:
             return
+        self.local_panel.start(query)
         service = self._ensure_service()
         if service is None:
             self._show_state(
@@ -342,6 +343,7 @@ class AggregateSearchDialog(BaseDialog):
 
     def _stop_worker(self) -> None:
         """停止后台线程：先断业务信号再协作式等待（严禁 terminate）。"""
+        self.local_panel.stop()
         worker = self._worker
         self._worker = None
         if worker is None:
@@ -468,4 +470,3 @@ class AggregateSearchDialog(BaseDialog):
 
 
 __all__ = ["AggregateSearchDialog"]
-

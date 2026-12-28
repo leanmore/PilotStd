@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "baseline": "29a817ed",
+  "scope": "Win 聚合搜索本地正文命中/打开本地 PDF 真实入口验证（隔离临时 worktree + 真实 main.py GUI + CUA）",
+  "branch_note": "验证时 6 个生产文件为工作树未提交改动并复制到临时 worktree；提交前仅做 mypy 类型收敛（默认检索回调改为 [hit.to_dict() for hit in hits]，删除运行期 hasattr 分支，行为不变）；提交后核对 6 个文件与 HEAD 一致。",
+  "temp_root": "C:\\Temp\\pilotstd-win-aggregate-20261228",
+  "environment": {
+    "python": "3.14.2",
+    "gui": "真实 main.py（PyQt6）",
+    "mode": "开发机隔离临时实例（非打包 exe/目标部署）",
+    "config": "复制 M1 临时 config；storage.root_dir/STANDARD_ROOT=临时 library；network.probe_targets=127.0.0.1:9；notification.enabled=false；archive_pdf.search.enabled=true（默认 limit=20/snippet_chars=120）",
+    "data": "复制 M1 临时 DB（SQLite backup 口径的副本）与 library；重写 file_index.file_path 2 行与 archive_pdf_lineage.current_path 2 行；original_path_at_ingest 保留旧值",
+    "initial_counts": {
+      "jobs": 2,
+      "jobs_status": [
+        "COMPLETED/B/INDEXED",
+        "COMPLETED/B/INDEXED"
+      ],
+      "text_rows": 11,
+      "text_chars": 3911,
+      "lineage": 2,
+      "file_index": 2
+    }
+  },
+  "cua_observations": {
+    "main_window_title": "PilotStd — 标准文件管理工具",
+    "entry": "主工具栏“聚合搜索”按钮 → 对话框“聚合搜索”",
+    "tabs_observed": [
+      "合并结果",
+      "站点明细",
+      "本地正文命中"
+    ],
+    "query_管道材料": {
+      "local_hits_count": 5,
+      "local_scope_hint": "本地正文检索覆盖已处理文件；历史文件未索引",
+      "local_hint": "选中一行后点击“打开本地 PDF”，或双击该行",
+      "first_row": {
+        "standard_number": "HG/T 20646.4-1999",
+        "standard_name": "化工装置管道材料控制专业提出的设计条件",
+        "status": "现行",
+        "page": "第 4 页",
+        "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf"
+      },
+      "page_values": [
+        "第 4 页",
+        "第 5 页",
+        "第 3 页",
+        "第 1 页",
+        "第 2 页"
+      ],
+      "external_summary_runs": [
+        "命中 21 条，6 / 6 个站点成功，耗时 2807 ms（首轮，未截图）",
+        "命中 17 条，6 / 6 个站点成功，耗时 2701 ms（第二轮，截图轮）"
+      ]
+    },
+    "query_公称直径": {
+      "local_hits_count": 6,
+      "first_row": {
+        "standard_number": "GB/T 9019-2015",
+        "standard_name": "压力容器公称直径",
+        "status": "现行",
+        "page": "第 4 页",
+        "file_name": "GBT 9019-2015 压力容器公称直径.pdf"
+      },
+      "local_status_after_open": "已请求系统打开本地 PDF",
+      "external_note": "外部聚合摘要未单独记录；本地命中 6 条与打开动作已核对"
+    },
+    "query_ZZZ不存在的检索词": {
+      "local_hits_count": 0,
+      "local_count_text": "共 0 条",
+      "local_status": "本地正文未命中",
+      "local_scope_hint": "本地正文检索覆盖已处理文件；历史文件未索引",
+      "open_button": "disabled",
+      "external_summary": "命中 2 条，6 / 6 个站点成功，耗时 468 ms（应用口径，不评估外部站点正确性）"
+    },
+    "open_local_pdf": {
+      "viewer_observed": "SumatraPDF（系统默认 PDF 查看器；CUA 对该查看器的访问未获授权，改用只读进程命令行核对目标文件）",
+      "verified_targets": [
+        {
+          "after_query": "管道材料",
+          "target_library_relative": "HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+          "observed_via": "SumatraPDF 进程命令行（首轮进程 22080）"
+        },
+        {
+          "after_query": "公称直径",
+          "target_library_relative": "GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+          "observed_via": "关闭首轮查看器后再次点击打开，SumatraPDF 新进程 16140 命令行指向该文件"
+        }
+      ],
+      "note": "打开动作由面板经 open_local_pdf 校验后交系统默认查看器；未验证查看器内部渲染/跳页（不保证 #page 跳转）。"
+    },
+    "screenshots": {
+      "local_hits": "screenshots/win-agg-local-hits-redacted.png（命中片段列已整体遮挡，避免 OCR 正文入证据）",
+      "local_empty": "screenshots/win-agg-local-empty.png（空态，无正文/片段）"
+    }
+  },
+  "post_checks": {
+    "db_integrity": "ok",
+    "jobs_after": [
+      {
+        "status": "COMPLETED",
+        "result_type": "B",
+        "index_state": "INDEXED",
+        "attempt_count": 1
+      },
+      {
+        "status": "COMPLETED",
+        "result_type": "B",
+        "index_state": "INDEXED",
+        "attempt_count": 1
+      }
+    ],
+    "text_rows": 11,
+    "text_chars": 3911,
+    "lineage_statuses": [
+      "ACTIVE",
+      "ACTIVE"
+    ],
+    "pdf_files": [
+      {
+        "name": "GBT 9019-2015 压力容器公称直径.pdf",
+        "bytes": 156766,
+        "sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91"
+      },
+      {
+        "name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "bytes": 114268,
+        "sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc"
+      }
+    ],
+    "m1_source_library_sha_matches": true,
+    "m1_source_library_note": "M1 原 library 两份 PDF 的 SHA 与副本一致；未写 M1 临时库/工作树",
+    "main_app_processes_after": 0,
+    "sumatrapdf_processes_after": 0,
+    "app_exit_codes": [
+      0,
+      0
+    ],
+    "app_exit_note": "两轮均经 CUA 关闭窗口后正常退出；日志存在既有 atexit LogHandler RuntimeError（进程退出码 0）与 CUA 交互期间出现的 Windows fatal exception 0x8001010d faulthandler 栈（应用未退出；未进一步定位）。"
+  },
+  "checks": {
+    "aggregate_dialog_third_tab_present": true,
+    "local_hits_5_and_6_for_known_terms": true,
+    "local_hits_show_metadata_page_and_file": true,
+    "scope_hint_always_visible_in_hits_and_empty": true,
+    "empty_local_state_0_hits_and_disabled_open": true,
+    "external_results_not_blocking_local": true,
+    "open_verified_for_both_s08_s12_via_default_viewer": true,
+    "no_pdf_or_db_mutation_after_search_and_open": true,
+    "no_main_process_or_viewer_left_running": true
+  },
+  "limitations": [
+    "开发机临时实例；不是打包 exe/目标生产部署验证。",
+    "外部站点结果数量为应用展示口径（17/21/2 条），不评估外部站点可达性/正确性；本地命中独立。",
+    "查看器内部渲染/页码跳转未验证（窗口打开后仅以进程命令行确认目标文件）；CUA 对 SumatraPDF 的访问未获授权。",
+    "截图仅保留结构/元数据；命中片段列已遮挡，片段/整页正文未入证据。",
+    "日志存在既有 atexit LogHandler RuntimeError 与 CUA 交互期间 Windows fatal exception 0x8001010d 栈；退出码 0，未定位后者根因。",
+    "快捷键按用户确认不新增；未验证打包/多语言切换/主题切换下的外观。"
+  ]
+}

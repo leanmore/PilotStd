@@ -43,3 +43,8 @@
 - 残余：`stop_queue_worker` 5s 超时后 mid-OCR attempt 留 `PROCESSING`（待 lease 1800s 过期由下次启动回收）；无运行期周期回收/多 worker 协调/强制中断 OCR；无 lease 历史 `PROCESSING` 不自动接管；通知复用 `archive_failed`（PARTIAL 标题“归档失败”、Web 铃铛可见性受既有通知/渠道约束、默认 `notification.enabled=false`、无 outbox/去重/补发、直接 `index_pdf`/CLI 不通知、未真实配置外部渠道投递）；Win 关闭用 pytest-qt 真实窗口+单测验证，未另用 CUA 桌面复跑；重试用逻辑时钟、心跳真实墙钟但缩短 TTL（3s/0.15s）；未做管理页面/人工重试 API/观测面板/schema 新列/生产部署；既有同页多 `index_version` 旧版本返回未修。
 - 产物：`m4/m4-queue-reliability-report.md`、`m4/m4-queue-reliability-result.json`、`m4/m4-run.log.txt`、`m4/scripts/m4-real-validate.py.txt`；临时 DB/夹具/原始日志保留于 `C:\Temp\pilotstd-m4-20261228\`（不提交）。
 - 版本：M4 规格 v1.0→v1.1；方案 v1.25→v1.26（§5.11）；任务包 v1.2→v1.3；契约 v0.6→v0.7（§10）。
+
+## 后续 · Win 聚合搜索本地正文命中与打开本地 PDF（2026-12-28，v1.27）
+
+- M1 记录的 Win 缺口已按待排期记录完成；不新增快捷键（用户确认）；真实入口本地命中 5/6/0 条 + 默认查看器打开 S08/S12；证据见 `docs/audits/evidence/2026-12-28-win-aggregate-local-hits/`；方案 v1.27 §5.12。
+

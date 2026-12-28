@@ -1188,9 +1188,15 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   单用户桌面场景可接受；若后续要单例，须在窗口层加互斥而不是改 Core。
 - **能力展示降级**：`capability_service` 不可用/批量解析失败时结果表「可下载能力」列显示 `-`
   （不谎报"不支持"），聚合主流程不受影响。
+- **本地正文命中/打开本地 PDF（2026-12-28，v1.27）**：Win 聚合窗口新增第三页签“本地正文命中”
+  （`ui/pages/aggregate_local_pdf.py`），复用 `search_local_pdf_text`+`search_settings`；
+  本地检索独立 QThread，与外部聚合互不阻塞；覆盖提示常驻；打开按 `lineage_id` 经
+  ACTIVE/允许根/PDF/存在校验后交系统默认查看器（不显示路径、不接受 UI 传路径）。
+  **不保证查看器自动跳页/应用内查看器**；不新增快捷键（用户 2026-12-28 确认）；
+  无 schema/接口/配置键/契约变化。真实入口与残余见 `docs/audits/evidence/2026-12-28-win-aggregate-local-hits/`。
 - **守护**：`tests/gui/test_aggregate_factory.py`、`test_aggregate_worker.py`、
   `test_aggregate_search_dialog.py`、`test_aggregate_search_semantics.py`、
-  `test_aggregate_entry_closure.py`。
+  `test_aggregate_entry_closure.py`、`test_aggregate_local_pdf.py`。
 
 
 ## Win 端待确认消费/扫描原因/名称兜底边界（2026-12-02，v0.256.0，Win B3）
