@@ -27,6 +27,8 @@
 
 > **2026-12-27 增量（B 全量 30 样本页型豁免评估，feat/archive-pdf-model，v1.22）**：`tests/unit/archive_pdf/` 合计 **99 passed**（新增 **4 例**：`test_archive_pdf_b_full30_evidence.py` 校验 30 样本/630 页证据契约、B 现行页型/空白规则、候选规则复算与无正文键泄漏；不测试未实现的页型豁免）；`tests/test_query_aggregate_local.py` **5 passed**；所选检索/归档回归 **178 passed**；迁移相关回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）。评估结论：30/30 完成；B 28 COMPLETED + 2 PARTIAL；索引 619 页/514,226 字符；候选 179 页全部 OCR 成功并索引，若豁免将移除 154,890 字符（30.12%）且不消除 3 个 SCAN 失败 → 不采纳页型豁免。证据 `docs/audits/evidence/2026-12-27-archive-pdf-poc/b-full-30-*`。
 
+> **2026-12-28 主线 M1 Win 真实入口验证（feat/archive-pdf-model，v1.23，方案 A）**：无生产代码/新增测试；`tests/unit/archive_pdf` **99 passed** + `tests/test_query_aggregate_local.py` **5 passed**（合计 104 passed）；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）。真实验证：临时 worktree + CUA `main.py` 导入 S08/S12→扫描 2/2→直接归档 2、跳过 0→入队 2→2/2 COMPLETED/B/INDEXED、索引 11 行/3,911 字符；Win 本地命中/打开 PDF 缺口待排期，快捷键未发现绑定。证据 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/m1/`。
+
 > **2026-12-22 增量（法规合规 v6.4 P1 修正）**：新增 **1 个测试文件 / 14 例**——`tests/unit/legal/test_freshness_v64.py`（v97 schema/幂等、state_generation 同变更、双见证窗口、degraded 宽限与旧代 stale、pending_healthy flips、使用层四闸与 coverage_annotation、断供、持久化 generation 刷新、增量基线拒绝、reconcile sxx 3→1 漂移/null-safe、detail 队列优先级与 10% 配额、抽样不污染 detail/evidence、滚动 4 周抽样判定、mode×task_state×sxx-null×见证×generation property 矩阵）。
 
 > **2026-12-22 增量（法规合规 v6.4 P1 运行期补齐）**：新增 **3 个测试文件 / 17 例**——

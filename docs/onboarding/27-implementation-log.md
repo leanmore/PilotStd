@@ -3823,3 +3823,13 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 测试/门禁：新增 `tests/unit/archive_pdf/test_archive_pdf_b_full30_evidence.py` 4 例；`tests/unit/archive_pdf` **99 passed**；`tests/test_query_aggregate_local.py` **5 passed**；所选检索/归档回归 **178 passed**；迁移回归 **141 passed**；`check_all.sh --fast --guards --ci` **exit 0**（仅 2 条既有 LANG 警告）；`git diff --name-only 3c4649b2 -- pilotstd docker web scripts` 为空。
 - 版本升级：执行边界 v1.1→v1.2（完成记录）；方案 v1.21→v1.22（§5.7）；契约 v0.5→v0.6（仅追加验证记录，数据模型语义未变）；B 任务包 v0.1→v0.2（§7）；证据 README §13、测试基线已同步。
 - 证据：`docs/audits/evidence/2026-12-27-archive-pdf-poc/b-full-30-{samples-result.json,samples-report.md,progress-checkpoint.json,preflight.json,run.log.txt}`、`scripts/run_b_full30_exemption_eval.py.txt`；未 push/合并。
+
+## 2026-12-28 主线 M1 · Win 端真实入口验证（方案 A，v1.23）
+
+- 依据：主线任务包 v1.0 + 2026-12-28 用户确认 M1 方案 A（本地检索/打开 PDF 归 M2 Web；Win 缺口待排期、不计失败）；基线 `e516c7ee`；不改生产代码/schema/契约/配置。
+- 环境：临时 worktree `C:\Temp\pilotstd-m1-win-20261228`（detached `e516c7ee`）；`STANDARD_ROOT` 指向临时 `m1-library`；临时 `SUPERUSER`；临时 config 预置 `skip_welcome`、网络探测仅 loopback；真实 `main.py` + CUA；CUA 授权成功、未降级 pytest-qt。
+- 真实链路：启动自检→窗口→B worker（poll=5s）；CUA 导入 `m1-inbox`（S08/S12 冻结副本）→扫描 2/2→**未查询直接归档**；“保存完成：已归档 2 个文件，跳过 0 个”；入队 `created=2 existing=0 errors=0`；等待终态后关闭。2/2 `COMPLETED/B/INDEXED`、attempt=1；`archive_pdf_text_index=11`（S12 6 + S08 5）、3,911 字符；`file_index=2`、lineage=2；目标 SHA 与冻结一致、冻结原件未变；inbox 清空；无残留 PENDING/PROCESSING；进程退出码 0。
+- 聚合搜索：工具栏按钮/工具菜单可打开窗口；只有“合并结果/站点明细”，无本地命中区、`search_local_pdf_text` 接线或打开 PDF 回调；全仓无 `QShortcut/QKeySequence/setShortcut`，菜单无快捷键标注；输入框 Enter 仅触发外部搜索。**未发现已绑定快捷键**；Win 本地命中/打开 PDF 缺口记入 `docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md`（待排期，不计 M1 失败）；关闭不停止 B worker 并入 M4。
+- 残余：退出时 `atexit` LogHandler 销毁 `RuntimeError`（既有 PyQt 兼容噪声，进程退出码 0、无业务残留）；离线模式/通知聚合续期日志噪声（临时配置 loopback 探测）。
+- 版本：M1 规格 v1.0→v1.1；方案 v1.22→v1.23（§5.8）；任务包 v1.0→v1.1；契约 v0.6 不变；证据 README/实施日志/架构 B、ui 模块同步。
+- 证据：`docs/audits/evidence/2026-12-27-archive-pdf-mainline/m1/{m1-win-entry-report.md,m1-win-entry-result.json,m1-log-excerpt.txt,screenshots/}`；未 push/合并。
