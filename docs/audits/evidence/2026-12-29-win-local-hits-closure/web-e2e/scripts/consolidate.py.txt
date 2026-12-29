@@ -1,0 +1,411 @@
+"""Consolidate Web closure E2E evidence into docs/audits/evidence/.../web-e2e/.
+
+- Copies sanitized build/data manifests, health snapshots, variant metadata, ground truth and raw run results.
+- Archives the test/build/prep scripts as *.txt (they read temp credentials from env / a temp file; no secrets embedded).
+- Builds a redacted uvicorn/app log excerpt.
+- Writes web-e2e-result.json (consolidated, self-contained assertions + key data; no OCR snippet/body text).
+- Runs a privacy scan over evidence text files (secrets, desktop user path/name, OCR snippet probes).
+"""
+from __future__ import annotations
+
+import glob
+import hashlib
+import json
+import re
+import shutil
+import sqlite3
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+LOGS = ROOT / "logs"
+EVID = Path(r"D:\PilotStd-wt\archive-pdf-model\docs\audits\evidence\2026-12-29-win-local-hits-closure\web-e2e")
+BACKFILL = Path(r"C:\Temp\pilotstd-p2-06-backfill-20261229")
+TZ = timezone(timedelta(hours=8))
+
+RUNS = {
+    "main": "main-result.json",
+    "states_error": "states-error-result.json",
+    "states_disabled": "states-disabled-result.json",
+    "states_timeout": "states-timeout-result.json",
+    "missing_and_edges": "missing-result.json",
+}
+SCRIPTS = [
+    "web_e2e_main.py", "web_e2e_states.py", "web_e2e_missing.py", "web_e2e_timeout.py",
+    "search_truth.py", "prep_data.py", "build_manifest.py", "prep_variant.py", "prep_timeout.py",
+    "start_instance.ps1", "stop_instance.ps1", "post_run_check.py", "consolidate.py", "final_scan.py",
+]
+
+
+def now() -> str:
+    return datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def redact(text: str, secret: dict, username: str | None) -> str:
+    text = text.replace(secret["password"], "<redacted-password>").replace(secret["jwt_secret"], "<redacted-jwt-secret>")
+    bs = chr(92)
+    text = re.sub(re.escape("C:" + bs + "Users" + bs) + r"[^\\\s\"']+", lambda m: "C:" + bs + "Users" + bs + "<redacted-user>", text, flags=re.IGNORECASE)
+    text = re.sub(re.escape("C:" + "/Users/") + r"[^/\s\"']+", lambda m: "C:" + "/Users/" + "<redacted-user>", text, flags=re.IGNORECASE)
+    if username:
+        text = text.replace(username, "<redacted-user>")
+    return text
+
+
+def collect_log_excerpt(secret: dict, username: str | None) -> str:
+    sources = [
+        ("A uvicorn stdout", LOGS / "uvicorn-A.out.log"),
+        ("A uvicorn stderr", LOGS / "uvicorn-A.err.log"),
+        ("varB uvicorn stdout", LOGS / "uvicorn-varB.out.log"),
+        ("varB uvicorn stderr", LOGS / "uvicorn-varB.err.log"),
+        ("varC uvicorn stdout", LOGS / "uvicorn-varC.out.log"),
+        ("varC uvicorn stderr", LOGS / "uvicorn-varC.err.log"),
+        ("varC app.log", ROOT / "varC" / "app" / "logs" / "app.log"),
+        ("varT uvicorn stdout", LOGS / "uvicorn-varT.out.log"),
+        ("varT uvicorn stderr", LOGS / "uvicorn-varT.err.log"),
+        ("varB app.log", ROOT / "varB" / "app" / "logs" / "app.log"),
+        ("A app.log", ROOT / "app" / "logs" / "app.log"),
+    ]
+    keep_patterns = [
+        r"Uvicorn running", r"Started server process", r"Application startup complete", r"Waiting for application",
+        r"POST /api/login", r'GET /api/query/aggregate', r"GET /api/query/local-pdf", r"local pdf search",
+        r"local_search", r"timed out after", r"ProxyError", r"请求异常", r"查询失败", r"settings invalid",
+        r"GET /api/health", r"POST /api/auth",
+    ]
+    out = ["# Web closure E2E — redacted uvicorn/app log excerpt", f"# generated_at={now()}", ""]
+    counts = {}
+    for title, path in sources:
+        if not path.is_file():
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        picked = []
+        for ln in lines:
+            if any(re.search(p, ln) for p in keep_patterns):
+                picked.append(ln)
+        counts[title] = {"total_lines": len(lines), "matched_lines": len(picked)}
+        if picked:
+            out.append(f"## {title}  ({path.name}; matched {len(picked)} / {len(lines)} lines)")
+            # limit noisy repeated proxy lines, keep first 3 per pattern family
+            seen = {}
+            for ln in picked:
+                fam = "proxy" if ("ProxyError" in ln or "请求异常" in ln or "查询失败" in ln) else ("local-pdf" if "local-pdf" in ln else ("aggregate" if "aggregate" in ln else "other"))
+                seen[fam] = seen.get(fam, 0) + 1
+                if fam in ("proxy", "aggregate") and seen[fam] > 4:
+                    continue
+                out.append("  " + ln[:400])
+            out.append("")
+    out.append("## Selection notes")
+    out.append("- Lines are selected by the patterns listed in scripts/consolidate.py; full logs stay in the temp instance dirs (not committed).")
+    out.append("- No OCR snippet/body text is logged by the app or included here; paths/usernames/temp secrets are redacted.")
+    text = redact("\n".join(out) + "\n", secret, username)
+    (EVID / "logs").mkdir(parents=True, exist_ok=True)
+    (EVID / "logs" / "uvicorn-log-excerpt.txt").write_text(text + "\n", encoding="utf-8")
+    return json.dumps(counts, ensure_ascii=False)
+
+
+def privacy_probes() -> list[str]:
+    """Distinctive OCR-body-only substrings derived in-memory from the read-only DB (never written)."""
+    sys.path.insert(0, str(ROOT / "app"))
+    from pilotstd.archive_pdf.b_backfill import ReadOnlyDatabase  # noqa: E402
+    from pilotstd.archive_pdf.b_search import search_local_pdf_text  # noqa: E402
+
+    db = ReadOnlyDatabase(BACKFILL / "data" / "pilotstd.db")
+    probes = set()
+    for q in ["管道材料", "压力容器", "GB/T 9019", "吊车"]:
+        for h in search_local_pdf_text(db, q, limit=50, snippet_chars=120, timeout_seconds=10.0):
+            s = h.snippet
+            meta = " ".join([h.standard_number or "", h.standard_name or "", h.file_name or ""])
+            for start in (8, 26, 44, 62):
+                w = s[start:start + 18].strip(" …")
+                if len(w) >= 12 and w not in meta and "…" not in w:
+                    probes.add(w)
+    db.close()
+    return sorted(probes)
+
+
+def main() -> int:
+    secret = json.loads((LOGS / ".session-secret.json").read_text(encoding="utf-8"))
+    username = None
+    try:
+        src_cfg = json.loads((BACKFILL / "config" / "config.json").read_text(encoding="utf-8"))
+        m = re.search(r"C:[\\/]+Users[\\/]+([^\\/]+)", src_cfg.get("storage", {}).get("root_dir", ""))
+        if m:
+            username = m.group(1)
+    except Exception:  # noqa: BLE001
+        pass
+
+    raw_dir = EVID / "raw"
+    data_dir = EVID / "data"
+    scripts_dir = EVID / "scripts"
+    shots_dir = EVID / "screenshots"
+    for d in (raw_dir, data_dir, scripts_dir, shots_dir, EVID / "logs"):
+        d.mkdir(parents=True, exist_ok=True)
+
+    # raw results (ensure present)
+    runs_raw = {}
+    for key, name in RUNS.items():
+        p = raw_dir / name
+        if not p.is_file():
+            raise SystemExit(f"missing raw result: {p}")
+        runs_raw[key] = json.loads(p.read_text(encoding="utf-8"))
+
+    # copy sanitized manifests/snapshots
+    copies = {
+        "build-manifest.json": "build-result.json",
+        "data-manifest.json": "data-source-manifest.json",
+        "ground-truth.json": "ground-truth.json",
+        "health-A.json": "health-A.json",
+        "health-varB.json": "health-varB.json",
+        "health-varC.json": "health-varC.json",
+        "health-varT.json": "health-varT.json",
+        "variant-varB.json": "variant-varB.json",
+        "variant-varC.json": "variant-varC.json",
+        "timeout-prep.json": "timeout-prep.json",
+        "post-run.json": "post-run-check.json",
+    }
+    for src, dst in copies.items():
+        s = LOGS / src
+        if s.is_file():
+            shutil.copyfile(s, data_dir / dst)
+
+    # archive scripts (no secrets embedded; they read env/temp secret file)
+    for s in SCRIPTS:
+        sp = ROOT / "scripts" / s
+        if sp.is_file():
+            shutil.copyfile(sp, scripts_dir / (s + ".txt"))
+
+    log_counts = collect_log_excerpt(secret, username)
+
+    build = json.loads((LOGS / "build-manifest.json").read_text(encoding="utf-8"))
+    manifest = json.loads((LOGS / "data-manifest.json").read_text(encoding="utf-8"))
+    health = {k: json.loads((LOGS / f"health-{k}.json").read_text(encoding="utf-8")) for k in ("A", "varB", "varC", "varT") if (LOGS / f"health-{k}.json").is_file()}
+    post = json.loads((LOGS / "post-run.json").read_text(encoding="utf-8"))
+
+    # --- screenshot manifest ---
+    screenshots = []
+    for sp in sorted(shots_dir.glob("*.png")):
+        screenshots.append({"file": sp.name, "bytes": sp.stat().st_size, "sha256": sha256_file(sp)})
+    shot_notes = {}
+    for r in runs_raw.values():
+        for s in r.get("screenshots", []):
+            shot_notes[s["file"]] = s["note"]
+    for s in screenshots:
+        s["note"] = shot_notes.get(s["file"], "")
+
+    # --- per-run concise + full assertion lists ---
+    def assertions_of(r):
+        return [{"name": c["name"], "ok": c["ok"], "detail": c["detail"]} for c in r.get("assertions", [])]
+
+    main_run = runs_raw["main"]
+    main_summary = {
+        "ok": main_run["ok"], "assertions_total": main_run["assertions_total"], "assertions_failed": main_run["assertions_failed"],
+        "assertions": assertions_of(main_run),
+        "browser": main_run["browser"], "login": main_run["login"], "ia": main_run["ia"],
+        "queries": [
+            {
+                "query": q["query"], "tag": q["tag"], "status": q["request"]["status"],
+                "local_pdf_hits": q["response"]["local_pdf_hits_count"], "stats_local_pdf_hits": q["response"]["stats_local_pdf_hits"],
+                "local_pdf_state": q["response"]["local_pdf_state"], "local_pdf_coverage": q["response"]["local_pdf_coverage"],
+                "sites_ok": q["response"]["sites_ok"], "sites_total": q["response"]["sites_total"], "reason": q["response"]["reason"],
+                "query_kind": q["response"]["query_kind"], "elapsed_ms": q["response"]["elapsed_ms"],
+                "items_count": q["response"]["items_count"],
+                "dom": {
+                    "active_tab": q["dom_local"]["active_tab"], "tabs": q["dom_external"]["tabs"],
+                    "site_info": q["dom_external"]["site_info"], "external_hint": q["dom_external"]["external_hint"],
+                    "empty_state": q["dom_external"]["empty_state"],
+                    "local_title": q["dom_local"]["local"]["title"], "local_count": q["dom_local"]["local"]["count"],
+                    "local_empty": q["dom_local"]["local"]["empty"], "local_state": q["dom_local"]["local"]["state"],
+                    "local_coverage": q["dom_local"]["local"]["coverage"], "card_count": q["dom_local"]["card_count"],
+                    "cards": q["dom_local"]["cards"],
+                    "refresh": q["dom_local"]["local"]["refresh"],
+                },
+            }
+            for q in main_run["queries"]
+        ],
+        "refresh": main_run["refresh"], "pdf_opens": main_run["pdf_opens"], "i18n": main_run["i18n"],
+        "theme": main_run["theme"], "settings_observations": main_run["settings_observations"],
+        "network_isolation": main_run["network_isolation"], "console_errors": main_run["console_errors"],
+    }
+
+    states = {}
+    for key in ("states_error", "states_disabled", "states_timeout"):
+        r = runs_raw[key]
+        states[r["mode"]] = {
+            "ok": r["ok"], "assertions_total": r["assertions_total"], "assertions_failed": r["assertions_failed"],
+            "assertions": assertions_of(r), "config_trigger": r["config_trigger"],
+            "queries": [
+                {"lang": q["lang"], "api": q["api"], "dom_state": q["dom_local"]["state"], "dom_empty": q["dom_local"]["empty"],
+                 "dom_count": q["dom_local"]["local_count"], "dom_local_title": q["dom_local"]["local_title"],
+                 "dom_coverage": q["dom_local"]["coverage"], "dom_retry": q["dom_local"]["retry"], "dom_refresh": q["dom_local"]["refresh"],
+                 "tabs": q["dom_local"]["tabs"], "external_summary": q["dom_external"]["summary"],
+                 "external_site_info": [q["dom_external"]["site_title"], q["dom_external"]["site_status"]],
+                 "external_empty_state": q["dom_external"]["empty_state"]}
+                for q in r["queries"]
+            ],
+            "retry": r.get("retry", {}), "i18n": r.get("i18n", {}), "console_errors": r.get("console_errors", []),
+        }
+
+    miss = runs_raw["missing_and_edges"]
+    missing_run = {
+        "ok": miss["ok"], "assertions_total": miss["assertions_total"], "assertions_failed": miss["assertions_failed"],
+        "assertions": assertions_of(miss),
+        "missing": miss["missing"], "refresh_after_removal": miss["refresh_after_removal"],
+        "traversal": miss["traversal"], "edge_requests": miss["edge_requests"],
+        "network_isolation": miss.get("network_isolation", {}), "console_errors": miss.get("console_errors", []),
+    }
+
+    run_totals = {k: {"ok": v["ok"], "assertions_total": v["assertions_total"], "assertions_failed": len(v["assertions_failed"])} for k, v in runs_raw.items()}
+    total_assertions = sum(v["assertions_total"] for v in runs_raw.values())
+    total_failed = sum(len(v["assertions_failed"]) for v in runs_raw.values())
+
+    result = {
+        "schema_version": 1,
+        "kind": "web-e2e-closure-result",
+        "generated_at": now(),
+        "verdict": {
+            "overall": "PASS" if total_failed == 0 else "FAIL",
+            "assertions_total": total_assertions,
+            "assertions_failed": total_failed,
+            "runs": run_totals,
+        },
+        "source": {
+            "worktree": build["source"]["worktree"], "branch": build["source"]["branch"], "commit": build["source"]["commit"],
+            "export": build["source"]["export_method"], "export_zip_sha256": build["source"]["export_zip_sha256"],
+            "note": "All runs executed against a clean export of bc9d8a42; working tree production code was not modified; no commit/push performed by this task.",
+        },
+        "environment": {
+            "python": "3.14.2 (D:\\PilotStd\\.venv\\Scripts\\python.exe)",
+            "playwright": "1.62.0", "browser": "Chromium 151.0.7922.34 (channel=chromium, headless) — PDFs rendered via built-in PDF viewer extension",
+            "node": build["build"]["node"], "npm": build["build"]["npm"],
+            "uvicorn": "0.51.0; python -m uvicorn docker.app:app --host 127.0.0.1 --port <18766|18767|18768|18769>",
+            "os": "Windows (local dev machine, isolated temp instance)",
+            "instance_roles": {
+                "A": "port 18766 — backfill DB copy + original backfill library (STANDARD_ROOT); search enabled; main verification",
+                "varB": "port 18767 — DB+library copies; 吊车 PDF removed during test; SHS 1011 lineage current_path moved outside library copy (traversal probe); missing/stale/refresh-update/traversal tests",
+                "varC": "port 18768 — DB copy; temp config archive_pdf.search.enabled='maybe' (error mode) then false (disabled mode) + restart",
+                "varT": "port 18769 — synthetic slow-query DB copy (5 x 600MB non-matching text rows; ~3.15GB) to exercise real timeout path",
+            },
+        },
+        "build": {
+            "command": build["build"]["command"], "env": build["build"]["env"], "exit_code": build["build"]["exit_code"],
+            "elapsed_seconds": build["build"]["elapsed_seconds"], "dist_file_count": build["dist"]["file_count"],
+            "dist_total_bytes": build["dist"]["total_bytes"],
+            "dist_tree_hash_sha256_tree_v1_digest": build["dist"]["tree_hash_sha256_tree_v1_digest"],
+            "dist_tree_hash_sha256_tree_v1_hex": build["dist"]["tree_hash_sha256_tree_v1_hex"],
+            "dist_tree_hash_algorithm": build["dist"]["tree_hash_algorithm"],
+            "index_html_sha256": build["dist"]["index_html_sha256"], "index_refs_all_present": build["dist"]["index_refs_all_present"],
+            "bundle_markers_all_found": build["dist"]["bundle_markers_all_found"],
+            "full_manifest": "data/build-result.json",
+        },
+        "data": {
+            "source_backfill_root": manifest["source"]["root"],
+            "source_db_sha256": manifest["source"]["db_sha256"],
+            "source_db_sha256_after": post["source_backfill"]["db_sha256_after"],
+            "source_db_unchanged": post["source_backfill"]["db_unchanged"],
+            "library_file_count": manifest["source"]["library_file_count"],
+            "library_total_bytes": manifest["source"]["library_total_bytes"],
+            "library_manifest_sha256": manifest["source"]["library_manifest_sha256"],
+            "library_manifest_sha256_after": post["source_backfill"]["library_manifest_after"],
+            "source_library_unchanged": post["source_backfill"]["library_unchanged"],
+            "instance_db_sha256": manifest["instance"]["db_sha256"],
+            "instance_config_overrides": ["storage.root_dir -> temp/backfill library", "network.probe_targets -> ['127.0.0.1:9']", "notification.enabled -> false"],
+            "initial_stats": manifest["stats"],
+            "coverage_expected": {"total_active_pdfs": 30, "indexed_active_pdfs": 30, "unindexed_active_pdfs": 0, "indexed_pages": 619, "indexed_chars": 514226, "jobs": {"pending": 0, "processing": 0, "completed": 28, "partial": 2, "skipped": 0, "failed": 0}},
+            "ground_truth": "data/ground-truth.json (counts/lineage/page/snippet_len only; computed with real search_local_pdf_text on ReadOnlyDatabase)",
+            "post_run_check": "data/post-run-check.json",
+            "A_functional_tables_unchanged": post["A_functional_tables_unchanged"],
+        },
+        "health": {k: {"status": v.get("status"), "version": v.get("version"), "schema_version": v.get("schema_version"), "services": v.get("services"), "checks_ok": {ck: cv.get("ok") for ck, cv in (v.get("checks") or {}).items() if isinstance(cv, dict)}} for k, v in health.items()},
+        "runs": {
+            "main": main_summary,
+            "states": states,
+            "missing_and_edges": missing_run,
+        },
+        "screenshots": screenshots,
+        "evidence_files": {
+            "raw_results": {k: f"raw/{v}" for k, v in RUNS.items()},
+            "data": sorted(p.name for p in data_dir.iterdir() if p.is_file()),
+            "scripts": sorted(p.name for p in scripts_dir.iterdir() if p.is_file()),
+            "logs": ["logs/uvicorn-log-excerpt.txt"],
+            "screenshots_dir": "screenshots/",
+        },
+        "synthetic_variants": {
+            "varB": "library/DB copies; one PDF removed from COPY and one lineage current_path moved to an existing PDF outside the library COPY (traversal probe)",
+            "varC": "temp config archive_pdf.search.enabled invalid/false to trigger real error/disabled states (restart between modes)",
+            "varT": "5 x 600MB ASCII filler prepended to 5 non-matching text rows in a DB copy -> real SQLite LIKE scan >10s -> SearchTimeoutError -> state timeout; indexed_chars inflated to 3,146,242,226 by filler (pages/files unchanged); coverage summary text unaffected",
+        },
+        "limitations": [
+            "P1-02/P3-06 Web PDF rendering verified only in headless Chromium 151 (Playwright channel=chromium): viewer extension frame present, page count = pypdf count, #page=N honored (page selector 4/5, 4/6, 11/15), canvases rendered 5/6/15. Evidence screenshots are cropped to the 56px viewer toolbar only (page number/count); the document body is not archived. #page=N is Chromium viewer best-effort behavior, not guaranteed across other viewers/browsers (Edge/Firefox/mobile unverified).",
+            "Timeout was exercised only through a synthetic slow-query DB variant (5 x 600MB rows; ~3.15GB copy). The real 30-PDF DB returns in ~3-6 ms. In the synthetic variant the wall-clock to timeout was ~42-47s because one SQLite LIKE over a 600MB row is not interruptible by the progress handler, so the 10s budget can be overshot under pathological row sizes; the API/UI state, message, retry and no-false-empty semantics were still correct.",
+            "local_pdf_state=unavailable (DB unavailable) and unknown non-ok state fallback were not triggered in a real browser; covered by backend unit tests and Vitest (AggregateLocalPdfHits.state.test.ts / AggregateSearchView.localState.test.ts). Old-backend compatibility (missing local_pdf_hits / local_pdf_state) is also covered by Vitest only (AggregateSearchView.tabs.test.ts, localPdfHits.test.ts), not by a real old-backend server.",
+            "External sites: uvicorn ran behind a blackhole proxy (HTTP(S)_PROXY/ALL_PROXY=http://127.0.0.1:9); aggregate items=0 and reason=not_found_any, while the app reported sites_ok/sites_total = 6/6 (keyword queries) and 3/3 (GB/T 9019 number query). That summary is application-level only and is NOT evidence of external-site reachability or correctness; local hits were verified independent of it.",
+            "Missing-PDF behavior: search_local_pdf_text excludes files missing on disk at search time, so after removing the copy PDF a re-search returns 0 hits (not a hit-then-404). The hit-then-404 race was verified by clicking the already-rendered stale link (404 JSON popup + raw 404, no PDF bytes). Coverage is DB-scoped (does not check file existence), so it still reports 30/30 after removal — by design per b_coverage.py.",
+            "Traversal: out-of-library current_path pointing at an existing PDF was rejected with 404 '本地 PDF 不存在或不可访问' and no PDF bytes; lineage file_status != ACTIVE and DB-unavailable branches were not triggered in browser (unit covered).",
+            "Admin settings language selector is non-functional in this build (pre-existing, see observations); three-language checks were done by setting the app's real persisted preference (PUT /api/user/preferences ui.language + localStorage pilotstd_locale) and reloading. The app applies locale on boot/reload; <html lang> stays static zh-CN and is not used as a locale indicator. Non-admin user path, other pages' translations, and immediate no-reload language switching were not verified.",
+            "Theme switching was verified via the real settings UI (light -> dark -> light), including an aggregate query/screenshot in dark; only light/dark exercised (green/blue not tested).",
+            "Not verified: Docker container, HTTPS/reverse proxy/sub-path deployment, production/target Web instance (health version=unknown, APP_VERSION unset; schema_version=101), Firefox/WebKit/Edge, mobile layout, Win native UI (separate evidence by others).",
+            "Temp root C:\\Temp\\pilotstd-web-closure-20261229 (instance DBs incl. 3.15GB varT copy, temp configs, logs, temp credentials file logs\\.session-secret.json) is retained for audit but is NOT evidence; do not commit/share. Temp credentials were generated for this task only and are not in the evidence.",
+        ],
+        "observations": [
+            "Pre-existing Web defect (NOT introduced by bc9d8a42): Settings -> 界面 -> 界面语言 select (admin) updates only its own displayed value; page stays Chinese and localStorage pilotstd_locale stays zh-CN. SettingsView does not bind update:selectedLocale/localeChange emitted by SettingsTabAppearanceMixed. Files last changed 2026-12-24 (SettingsView) / 2026-12-22 (SettingsTabAppearanceMixed), not touched by bc9d8a42. Also i18n.global.locale is initialized from the saved locale at boot and there is no watch from store.locale to i18n.global.locale, so locale changes take effect on reload.",
+            "Web IA vs Win wording: Web final implementation (matching the 2026-12-29 decision doc) has exactly 2 main tabs (外部查询结果 / 本地查询结果). 站点信息 is a secondary inline label + '6 / 6 站点成功' + expandable failure details inside the external results, NOT a peer tab; the external view selector is 合并列表 / 按站点分组 (no 结果列表/站点信息 second-level tabs — that is the Win layout). Assertions verified site info is not in tablist and only appears inside the external panel.",
+            "Site info / external empty state: external 0 items + local hits -> external tab shows summary + site info + hint '外部站点未找到匹配的标准，本地查询结果有 N 条命中' + switch button (no global empty state); both 0 -> AggregateEmptyState '未找到匹配的标准' shown; local tab shows '本地正文未命中' only when state ok/absent.",
+            "Local search error/timeout states still display count '共 0 条' in the local header alongside the error box; no '本地正文未命中' text is rendered for non-ok states (verified).",
+            "In the traversal card, file_name fell back to the outside file's basename (outside-probe.pdf) while standard_number came from the joined file_index; open was rejected as expected.",
+            "Full-page PDF-body screenshots and preflight logs that contained OCR snippet text existed only in the temp root for diagnostics and were deleted; they were never copied into evidence.",
+        ],
+        "defects": [
+            {"severity": "pre-existing (outside bc9d8a42)", "area": "web settings", "summary": "Admin 设置→界面 界面语言下拉不生效（只改自身显示值；locale/localStorage 不变）。bc9d8a42 未触及 SettingsView/SettingsTabAppearanceMixed；三个语言通过持久化偏好+刷新验证。", "file_refs": ["web/src/views/SettingsView.vue", "web/src/components/SettingsTabAppearanceMixed.vue"]},
+            {"severity": "observation (synthetic)", "area": "archive_pdf local search timeout", "summary": "10s timeout enforcement depends on SQLite progress-handler callbacks; a single LIKE over a very large row (~600MB) can overrun the budget substantially (observed ~42-47s wall-clock in the synthetic variant). Normal 30-PDF data is milliseconds; state/retry semantics correct.", "file_refs": ["pilotstd/archive_pdf/b_search.py"]},
+        ],
+        "privacy_scan": {},
+        "log_excerpt_counts": json.loads(log_counts),
+    }
+
+    # privacy scan over evidence text files (pre-README pass; final_scan.py re-runs incl. README)
+    text_files = [p for p in EVID.rglob("*") if p.is_file() and p.suffix.lower() in (".json", ".md", ".txt")]
+    probes = privacy_probes()
+    bs = chr(92)
+    secret_regexes = [
+        ("user_path_backslash", re.compile(re.escape("C:" + bs + "Users" + bs) + r"[^\\\s\"']+", re.IGNORECASE)),
+        ("user_path_slash", re.compile(re.escape("C:" + "/Users/") + r"[^/\s\"']+", re.IGNORECASE)),
+        ("temp_password_shape", re.compile("E2e" + "-" + "[A-Za-z0-9]{12,}")),
+    ]
+    hits = []
+    probe_hits = []
+    for p in text_files:
+        t = p.read_text(encoding="utf-8", errors="replace")
+        if secret["password"] in t or secret["jwt_secret"] in t:
+            hits.append({"file": p.relative_to(EVID).as_posix(), "pattern": "temp-secret-literal"})
+        for name, rx in secret_regexes:
+            if rx.search(t):
+                hits.append({"file": p.relative_to(EVID).as_posix(), "pattern": name})
+        if username and username in t:
+            hits.append({"file": p.relative_to(EVID).as_posix(), "pattern": "desktop-username"})
+        for pr in probes:
+            if pr in t:
+                probe_hits.append({"file": p.relative_to(EVID).as_posix(), "probe_len": len(pr)})
+    result["privacy_scan"] = {
+        "text_files_scanned": len(text_files),
+        "forbidden_patterns_checked": ["temp password literal", "temp JWT secret literal", "temp password shape (E2e- prefix)", "Windows user-profile path (regex, backslash/slash)", "desktop username (derived at runtime, not recorded)"],
+        "forbidden_hits": hits,
+        "ocr_body_probe_count": len(probes),
+        "ocr_body_probe_hits": probe_hits,
+        "note": "OCR probes are distinctive 18-char windows taken from real snippets in memory; probes themselves are not written to evidence. Screenshots were audited visually: aggregate screenshots mask .agg-local-snippet; PDF screenshots are 56px toolbar crops only.",
+        "clean": not hits and not probe_hits,
+    }
+    (EVID / "web-e2e-result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"verdict": result["verdict"], "text_files": len(text_files), "probes": len(probes), "forbidden_hits": hits, "probe_hits": probe_hits, "screenshots": len(screenshots)}, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

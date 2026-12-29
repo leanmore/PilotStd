@@ -1,0 +1,11 @@
+config/
+config\config.json  (13922 bytes)
+data/
+data\pilotstd.db  (1134592 bytes)
+inbox/
+library/
+library\GB 国家标准/
+library\GB 国家标准\GBT 9019-2015 压力容器公称直径.pdf  (156766 bytes)
+library\HG 化工/
+library\HG 化工\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf  (114268 bytes)
+PilotStd.exe  (282729862 bytes)

@@ -1,0 +1,260 @@
+"""Build the final isolated run env: fresh exe-created DB + sanitized M1 indexed rows.
+
+Inputs (read-only): M1 temp instance, old prepared config, exe-created fresh DB (--fresh-db).
+Output: C:\\Temp\\pilotstd-win-exe-final2-20261229\\run\\{config,data,library,inbox,PilotStd.exe}
+The run dir is left in pre-first-launch state (no .fernet_key / site_capabilities.yaml / logs / .env).
+"""
+from __future__ import annotations
+
+import argparse
+import gc
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import sqlite3
+import time
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-win-exe-final2-20261229")
+RUN = ROOT / "run"
+M1 = Path(r"C:\Temp\pilotstd-m1-win-20261228")
+M1_LIB = str(M1 / "m1-library")
+NEW_LIB = str(RUN / "library")
+PY = r"D:\PilotStd\.venv\Scripts\python.exe"
+REAL_NAME = "\u738b\u6768"
+HOST_RE = re.compile(r"DESKTOP-V6[A-Za-z0-9]+")
+
+out = io.open(ROOT / "logs" / "prepare-final-run.txt", "w", encoding="utf-8")
+
+
+def P(*a):
+    print(*a, file=out, flush=True)
+
+
+def sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def backup_db(src: Path, dst: Path) -> None:
+    for suf in ("", "-wal", "-shm"):
+        s = Path(str(dst) + suf)
+        if s.exists():
+            s.unlink()
+    sc = sqlite3.connect("file:" + str(src) + "?mode=ro", uri=True)
+    dc = sqlite3.connect(str(dst))
+    with dc:
+        sc.backup(dc)
+    sc.close()
+    dc.close()
+    for suf in ("-wal", "-shm"):
+        s = Path(str(dst) + suf)
+        if s.exists():
+            s.unlink()
+
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--fresh-db", default=str(ROOT / "exp" / "db" / "fresh-exe.db"))
+ns = ap.parse_args()
+fresh = Path(ns.fresh_db).resolve()
+if not fresh.is_file():
+    raise SystemExit(f"fresh exe DB missing: {fresh}")
+
+# ---- clean target dirs ----
+for sub in ("config", "data", "library", "inbox"):
+    target = RUN / sub
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True, exist_ok=True)
+
+# ---- library ----
+src_lib = M1 / "m1-library"
+for src in sorted(src_lib.rglob("*")):
+    if src.is_dir():
+        continue
+    dst = RUN / "library" / src.relative_to(src_lib)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
+    P("LIB", str(src.relative_to(src_lib)), dst.stat().st_size, sha256(dst))
+
+# ---- donor: old M1 DB -> sanitize + rewrite paths ----
+donor_path = ROOT / "logs" / "donor-m1-sanitized.db"
+backup_db(M1 / "data" / "pilotstd.db", donor_path)
+dc = sqlite3.connect(donor_path)
+cu = dc.cursor()
+for t in ("user_credentials", "audit_logs", "api_keys", "users", "user_preferences", "user_settings", "win_query_history"):
+    cu.execute(f"DELETE FROM `{t}`")
+cu.execute("UPDATE file_index SET file_path = replace(file_path, ?, ?) WHERE file_path LIKE ?", (M1_LIB, NEW_LIB, M1_LIB + "%"))
+cu.execute("UPDATE archive_pdf_lineage SET current_path = replace(current_path, ?, ?) WHERE current_path LIKE ?", (M1_LIB, NEW_LIB, M1_LIB + "%"))
+dc.commit()
+resid = []
+for (t,) in cu.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'"):
+    cols = [r[1] for r in cu.execute(f"pragma table_info(`{t}`)")]
+    for c in cols:
+        try:
+            n = cu.execute(f"select count(*) from `{t}` where cast(`{c}` as text) like ? or cast(`{c}` as text) like ?", (f"%{REAL_NAME}%", "%DESKTOP-V6%")).fetchone()[0]
+        except sqlite3.Error:
+            continue
+        if n:
+            resid.append(f"{t}.{c}={n}")
+cu.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+dc.commit()
+dc.close()
+P("donor real-account residual:", resid)
+if resid:
+    raise SystemExit(f"donor sanitization failed: {resid}")
+
+# ---- target: fresh exe DB copy + inject rows ----
+TARGET = RUN / "data" / "pilotstd.db"
+backup_db(fresh, TARGET)
+SYNC_TABLES = [
+    "app_preferences",
+    "cache_config",
+    "daily_quota",
+    "data_source_versions",
+    "download_site",
+    "download_type",
+    "site_download_capability",
+    "standards",
+    "standard_validity",
+    "task_queue",
+    "file_index",
+    "archive_pdf_lineage",
+    "archive_pdf_job",
+    "archive_pdf_attempt",
+    "archive_pdf_page_result",
+    "archive_pdf_text_index",
+]
+con = sqlite3.connect(TARGET)
+con.execute("ATTACH DATABASE ? AS d", (str(donor_path),))
+cur = con.cursor()
+P("fresh DB schema:", cur.execute("select max(version) from main._schema_version").fetchone()[0])
+P("fresh DB checksums v2/v101:", [tuple(r) for r in cur.execute("select version, substr(checksum,1,16) from main._schema_version where version in (2,101)")])
+for t in SYNC_TABLES:
+    cm = [r[1] for r in cur.execute(f"pragma main.table_info(`{t}`)")]
+    cd = [r[1] for r in cur.execute(f"pragma d.table_info(`{t}`)")]
+    if cm != cd:
+        raise SystemExit(f"column mismatch for {t}: main={cm} donor={cd}")
+    cur.execute(f"DELETE FROM main.`{t}`")
+    cols = ", ".join(f"`{c}`" for c in cm)
+    cur.execute(f"INSERT INTO main.`{t}` ({cols}) SELECT {cols} FROM d.`{t}`")
+    P(f"SYNC {t}: {cur.execute(f'select count(*) from main.`{t}`').fetchone()[0]} rows")
+for t in ("user_credentials", "audit_logs", "api_keys", "users", "user_preferences", "user_settings", "win_query_history"):
+    cur.execute(f"DELETE FROM main.`{t}`")
+    P(f"SCRUB {t}: {cur.execute(f'select count(*) from main.`{t}`').fetchone()[0]} rows remain")
+con.commit()
+enc = []
+for (t,) in cur.execute("select name from main.sqlite_master where type='table' and name not like 'sqlite_%'"):
+    cols = [r[1] for r in cur.execute(f"pragma main.table_info(`{t}`)")]
+    for c in cols:
+        try:
+            n = cur.execute(f"select count(*) from main.`{t}` where cast(`{c}` as text) like 'gAAAAA%'").fetchone()[0]
+        except sqlite3.Error:
+            continue
+        if n:
+            enc.append(f"{t}.{c}={n}")
+P("encrypted gAAAAA cells:", enc)
+if enc:
+    raise SystemExit(f"encrypted cells remain: {enc}")
+cur.execute("VACUUM")
+integrity = cur.execute("PRAGMA integrity_check").fetchone()[0]
+P("integrity_check:", integrity)
+P("file_index:", list(cur.execute("select id,file_path,file_hash,status,file_status from file_index order by id")))
+P("lineage:", list(cur.execute("select lineage_id,current_path,original_path_at_ingest,file_status,current_sha256 from archive_pdf_lineage order by lineage_id")))
+P("jobs:", list(cur.execute("select job_id,status,result_type,index_state,attempt_count from archive_pdf_job order by job_id")))
+P("text_index:", list(cur.execute("select count(*), sum(length(text)) from archive_pdf_text_index")))
+P("sensitive counts:", {t: cur.execute(f"select count(*) from `{t}`").fetchone()[0] for t in ("user_credentials", "audit_logs", "api_keys", "users")})
+cur.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+con.commit()
+del cur
+con.close()
+gc.collect()
+time.sleep(1.0)
+for suf in ("-wal", "-shm"):
+    side = Path(str(TARGET) + suf)
+    if side.exists():
+        for _attempt in range(4):
+            try:
+                side.unlink()
+                break
+            except PermissionError:
+                time.sleep(0.5)
+
+# ---- config (derived from exp/base-config.json) ----
+cfg = json.loads((ROOT / "exp" / "base-config.json").read_text(encoding="utf-8"))
+cfg.setdefault("storage", {})["root_dir"] = NEW_LIB
+cfg.setdefault("appearance", {})["skip_welcome"] = True
+cfg["appearance"]["last_import_path"] = str(RUN / "inbox")
+secret_hits = []
+
+
+def walk(prefix, obj):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            kk = k.lower()
+            if any(s in kk for s in ("secret", "token", "password", "passwd", "api_key", "access_key", "credential", "webhook", "cookie")) and not any(s in kk for s in ("max_tokens", "max_tokens_per_day")):
+                if isinstance(v, (str, int, float)) and v not in ("", 0, None, False):
+                    secret_hits.append(prefix + "." + k)
+                elif isinstance(v, (dict, list)) and v and any(isinstance(x, str) and x for x in (v.values() if isinstance(v, dict) else v)):
+                    secret_hits.append(prefix + "." + k + " (structured)")
+            walk(prefix + "." + k, v)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            walk(prefix + f"[{i}]", v)
+
+
+walk("", cfg)
+P("config secret-like non-empty keys:", secret_hits)
+if secret_hits:
+    raise SystemExit(f"secret-like config values: {secret_hits}")
+cfg_path = RUN / "config" / "config.json"
+cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+P("config:", cfg_path, cfg_path.stat().st_size, sha256(cfg_path))
+
+# ---- exe + inbox ----
+shutil.copy2(ROOT / "dist" / "PilotStd.exe", RUN / "PilotStd.exe")
+(RUN / "inbox").mkdir(exist_ok=True)
+
+# ---- live path check ----
+con = sqlite3.connect("file:" + str(TARGET) + "?mode=ro", uri=True)
+paths_ok = True
+for row in con.execute("select file_path from file_index union all select current_path from archive_pdf_lineage"):
+    p = Path(str(row[0]))
+    if not str(p).startswith(NEW_LIB) or not p.is_file():
+        paths_ok = False
+        P("PATH NOT OK:", row[0])
+con.close()
+P("live paths ok:", paths_ok)
+if not paths_ok:
+    raise SystemExit("live paths not resolvable")
+
+# ---- baseline ----
+baseline = {
+    "run_dir": str(RUN),
+    "exe": {"path": str(RUN / "PilotStd.exe"), "size": (RUN / "PilotStd.exe").stat().st_size, "sha256": sha256(RUN / "PilotStd.exe")},
+    "config": {"path": str(cfg_path), "size": cfg_path.stat().st_size, "sha256": sha256(cfg_path)},
+    "db": {
+        "path": str(TARGET),
+        "size": TARGET.stat().st_size,
+        "sha256": sha256(TARGET),
+        "integrity_check": integrity,
+        "schema_version": 101,
+        "created_by": "packaged 04308ba1 exe fresh migrations + injected M1 indexed rows (sanitized)",
+    },
+    "db_counts": {"file_index": 2, "archive_pdf_lineage": 2, "archive_pdf_job": 2, "archive_pdf_text_index": 11, "text_chars": 3911},
+    "library_files": [{"rel": str(p.relative_to(RUN / "library")), "size": p.stat().st_size, "sha256": sha256(p)} for p in sorted((RUN / "library").rglob("*.pdf"))],
+    "fernet_key_present": (RUN / "config" / ".fernet_key").exists(),
+    "env_file_present": (RUN / "config" / ".env").exists(),
+    "site_capabilities_present": (RUN / "config" / "site_capabilities.yaml").exists(),
+    "logs_present": (RUN / "logs").exists(),
+}
+(ROOT / "logs" / "run-env-baseline.json").write_text(json.dumps(baseline, ensure_ascii=False, indent=2), encoding="utf-8")
+P("baseline:", json.dumps(baseline, ensure_ascii=False))
+out.close()
+print("final run env prepared:", TARGET.stat().st_size, sha256(TARGET))

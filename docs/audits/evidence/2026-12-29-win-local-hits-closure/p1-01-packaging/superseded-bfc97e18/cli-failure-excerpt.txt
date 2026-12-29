@@ -1,0 +1,46 @@
+# Packaged `--cli` smoke failure (observed; NOT fixed in this task)
+# command: PilotStd.exe --cli task --format json   (isolated `cli-check` copy; STANDARD_ROOT=<copy>\library; SUPERUSER=superadmin)
+# result: windowed-exe unhandled-exception dialog blocked exit; processes were force-stopped after ~140s.
+# the copy's config/DB hashes were unchanged; stdout empty. Traceback from cli-check\logs\crash_log.txt:
+
+============================================================
+CRASH [2026-12-29T19:41:48.608216]
+Traceback (most recent call last):
+  File "main.py", line 319, in <module>
+  File "main.py", line 293, in main
+  File "pilotstd\cli\commands\__init__.py", line 206, in main
+  File "pilotstd\cli\commands\__init__.py", line 191, in build_parser
+  File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1342, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 938, in _load_unlocked
+  File "pyimod02_importers.py", line 457, in exec_module
+  File "pilotstd\cli\commands\compliance.py", line 18, in <module>
+  File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1342, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 938, in _load_unlocked
+  File "pyimod02_importers.py", line 457, in exec_module
+  File "pilotstd\compliance\service.py", line 12, in <module>
+  File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1342, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 938, in _load_unlocked
+  File "pyimod02_importers.py", line 457, in exec_module
+  File "pilotstd\llm\service.py", line 36, in <module>
+  File "<frozen importlib._bootstrap>", line 1371, in _find_and_load
+  File "<frozen importlib._bootstrap>", line 1342, in _find_and_load_unlocked
+  File "<frozen importlib._bootstrap>", line 938, in _load_unlocked
+  File "pyimod02_importers.py", line 457, in exec_module
+  File "pilotstd\llm\structured.py", line 61, in <module>
+  File "pilotstd\llm\structured.py", line 57, in _load_terminal_words
+  File "pathlib\__init__.py", line 787, in read_text
+  File "pathlib\__init__.py", line 771, in open
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Temp\\_MEI0000248c2\\pilotstd\\llm\\prompts\\terminal_words.json'
+
+--- meta ---
+exit_code=-1
+elapsed_seconds=140.1
+db_sha_before=761C7905490CC14BF4F81FC6310CB2AF75677869AA1853AF364463BAFD838F65
+db_sha_after=761C7905490CC14BF4F81FC6310CB2AF75677869AA1853AF364463BAFD838F65
+db_changed=False
+config_sha_before=32B7F4EF88E871C4210CC29ECC77C23C479F2EC7115F7BF7FDCC976D06B6557B
+config_sha_after=32B7F4EF88E871C4210CC29ECC77C23C479F2EC7115F7BF7FDCC976D06B6557B
+config_changed=False

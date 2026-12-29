@@ -510,29 +510,52 @@ onefile 的 `%TEMP%\_MEIxxxx` 自解压），因此冷启动更快、杀软可�
   `docker/api/query_aggregate.py::_build_service` 字段口径一致但**不 import docker**；
   `resolve_capabilities_path()` 便携顺序 `exe 同级 config → _MEIPASS/config → 源码树 config`，
   找不到返回 None（回退站点顺序，聚合仍可用）。
-- `pilotstd/ui/workers/aggregate.py`：`AggregateWorker(QThread)` 承载一次 `search()`，
-  UI 线程零网络；协作式取消（停止后结果丢弃），关窗走 `stop_worker_gracefully`。
-- `pilotstd/ui/pages/aggregate_search.py`（Qt）+ `aggregate_search_semantics.py`（零 Qt）：
-  语义翻译与控件分离，未知机器键原样回显（前向兼容）。
+- `pilotstd/ui/workers/aggregate.py`：`AggregateWorker(QThread)` 承载一次外部 `search()`、
+  `LocalPdfSearchWorker(QThread)` 承载本地只读检索；UI 线程零网络/零重查询；协作式取消
+  （停止后结果丢弃），关窗走 `stop_worker_gracefully`；本地 worker 另支持独立取消与 10s
+  超时（`SearchTimeoutError`→可见超时）；两者 `run()` 用 `contextvars.copy_context()` 捕获
+  UI 线程语言上下文，使 worker 内 `tr()`/`format_ui_error()` 与界面语言一致（2026-12-29，
+  P2-03/P3-07）。
+- `pilotstd/ui/pages/aggregate_search.py`（Qt）+ `aggregate_search_tabs.py`（页签构建，46
+  有效行）+ `aggregate_search_semantics.py`（零 Qt，178）+ `aggregate_local_pdf.py`（本地面板，
+  385）+ `aggregate_local_pdf_support.py`（94，数据规整/路径校验/打开）：语义翻译与控件分离，
+  未知机器键原样回显（前向兼容）；G-010 有效行 `aggregate_search.py` **386**、
+  `aggregate_local_pdf.py` **385**（均 <400；重构前记录 399/351 已由 v1.29 取代）。
 
-**窗口信息颗粒度（对齐 Web）**
+**窗口信息颗粒度（对齐 Web；2026-12-29 v1.29 最终）**
 
+- 主标签只有两个：**外部查询结果 / 本地查询结果**（`aggregateTabs`；三语 key
+  `aggregate_search.view_external`/`view_local`）；外部主标签内嵌二级页签“结果列表 / 站点信息”
+  （`aggregateExternalTabs`），站点信息不再与两类结果同级；本地与外部不合并/不统一排序/不高亮（D-02）。
 - 输入形态提示（共享 `detect_query_input`：number/keyword/mixed）+ `normalized_query` 回显；
-- 合并结果表：「标准号 / 名称 / 状态 / 置信度 / 来源站点 / 可下载能力 / 排序理由」；
+- 外部结果表（二级“结果列表”）：「标准号 / 名称 / 状态 / 置信度 / 来源站点 / 可下载能力 / 排序理由」；
   能力列走下载层 `batch_resolve`（downloadable + download_type +
   requires_hcno），失败降级为占位符「-」；`rank_reason` 按
   `<status_key>[/<N>sites][/downloadable]` 三语化，排序分只进 tooltip；
-- 站点明细表：「站点 / 状态 / 命中数 / 耗时 / 失败分类 / 脱敏错误」（字段来自共享
+- 站点信息表（二级“站点信息”）：「站点 / 状态 / 命中数 / 耗时 / 失败分类 / 脱敏错误」（字段来自共享
   `stats.sites_detail`）；
-- 空结果三态差异：`not_found_any`（未找到）、`all_sites_failed`（站点异常 + 逐站失败原因）、
+- 本地面板（主标签“本地查询结果”）：标题/计数、覆盖提示（已处理及已回填；未回填历史不出现）、
+  覆盖率/B 作业摘要（`stats.local_pdf_coverage`）、状态行、6 列表格（标准号/文件、名称、状态、
+  页码、命中片段、文件名）；刷新本地结果、独立取消、重试（超时/错误）、超时/错误分类、
+  打开按钮/双击；所有非空单元格 tooltip；表格/页签/站点表设置可访问名称；打开按钮 tooltip
+  “不保证自动跳到命中页码”；禁用/不可用/缺失/越界/0 命中/旧后端均有可见语义；
+- 空结果三态差异（外部）：`not_found_any`（未找到）、`all_sites_failed`（站点异常 + 逐站失败原因）、
   候选站点为 0（配置/适配器问题）；`partial_sites_failed` 在结果上方提示「结果可能不完整」；
-- 搜索中显示已耗时并可取消；关闭窗口先停线程（迟到信号不碰已析构控件）。
+  本地 0 命中显示“本地正文未命中”（非 ok 状态不显示未命中）；
+- 搜索中显示已耗时并可取消（外部）；本地检索中可独立取消；关闭窗口先停线程（迟到信号不碰已析构控件）。
+- 可访问性/Tab：`BaseTable.setTabKeyNavigation(False)`（`ui/widgets/base_table.py`）使正向 Tab
+  离开表格到刷新/打开/关闭，方向键仍导航单元格；本地命中态 strict forward Tab
+  `input→search→main_tabbar→local_table→refresh→open→close`、外部命中态
+  `input→search→main_tabbar→external_sub_tabbar→result_table→close`、错误态 retry 可达；
+  空格激活打开、真实双击打开（屏幕阅读器未测试）。
 
 **入口与开关**
 
 - 工具栏「聚合搜索」按钮 + 工具菜单项；`query.aggregate.enabled=false` 时置灰并换提示
   （对齐 Web 409 语义：Win 入口级直接不发起，窗口内另有 disabled 面板兜底）；
   `max_sites`/`per_site_timeout`/`total_budget` 等仍由 Core 配置键驱动。
+- **不新增快捷键**（D-03，2026-12-29）：入口仅工具栏按钮/工具菜单，输入框 Enter 只触发搜索；
+  发布口径与文档明确，不再作为待确认项。
 - **B1 名称引导闭环**：查询汇总面板的未识别行由「后续版本提供」占位升级为逐条
   「按名称搜索」按钮，点击把该条 `raw_input` 经
   `QuerySummaryHandler → QueryUIHandler → MainWindowCore → MainWindow._on_aggregate_search`
@@ -540,7 +563,11 @@ onefile 的 `%TEMP%\_MEIxxxx` 自解压），因此冷启动更快、杀软可�
 - **守护**：`tests/gui/test_aggregate_factory.py`、`test_aggregate_worker.py`、
   `test_aggregate_search_dialog.py`、`test_aggregate_search_semantics.py`、
   `test_aggregate_entry_closure.py`、`test_query_four_kinds_ui.py`；本地命中/打开后补
-  `test_aggregate_local_pdf.py`（2026-12-28，v1.27）。
+  `test_aggregate_local_pdf.py`（v1.27 起；v1.29 增 worker 超时详情本地化等）；2026-12-29 新增
+  `test_aggregate_local_pdf_states.py`（P2-07 状态矩阵 9/9、P2-09 新增索引→刷新、P2-05 覆盖率
+  SQL 对照）、`test_aggregate_local_pdf_i18n_a11y.py`（三语×四主题×DPI 36/36、P2-04 20 状态×3 语、
+  P3-08 tooltip、a11y 3/3）、`tests/gui/helpers/aggregate_local_pdf_evidence.py`、
+  `tests/gui/test_base_table.py`（Tab 导航）。
 
 
 ### Win B3 待确认消费 / 扫描原因 / 名称兜底（2026-12-02，v0.256.0）
@@ -960,8 +987,10 @@ UI 侧不再出现该 URL 字面量。
 
 - **WG批3本地只读总览（v0.280.0）**：`announcement_stats_panel.py` 并入公告管理第3tab统计/对账（四卡、来源/解析状态、对账覆盖/差异）；`download_queue_dialog.py` 工具菜单独立只读下载队列（无写按钮、摘要全量、坏负载提示）；`home_dashboard_dialog.py` 工具菜单固定只读本机仪表盘（标准四卡、公告、下载、活动、快捷入口；异常显示—并报错，不显示假0；不拖拽/不替换启动页）。新opener在`parts/_local_pages_ops.py`。
 
-- **2026-12-27 B 异步队列 worker（v1.20）**：`main_window/parts/_actions_ops._init_manager_components` 在 manager 就绪后经 `_network_ops._start_archive_pdf_worker` 启动 `archive_pdf.b_worker` 单例守护线程；启动失败只告警，不阻塞主窗口/其他功能；worker 只消费 PENDING B 作业，不写 UI 状态。**Web** 聚合搜索页新增“本地正文命中”区（`AggregateLocalPdfHits.vue`），本地命中与外部 items 分开显示/打开本地 PDF；**Win Qt 聚合窗口未接入该能力**。
+- **2026-12-27 B 异步队列 worker（v1.20）**：`main_window/parts/_actions_ops._init_manager_components` 在 manager 就绪后经 `_network_ops._start_archive_pdf_worker` 启动 `archive_pdf.b_worker` 单例守护线程；启动失败只告警，不阻塞主窗口/其他功能；worker 只消费 PENDING B 作业，不写 UI 状态。**Web** 聚合搜索页新增“本地正文命中”区（`AggregateLocalPdfHits.vue`），本地命中与外部 items 分开显示/打开本地 PDF；**Win Qt 聚合窗口未接入该能力**（v1.20 当时；v1.27 已接入，v1.29 收口重构）。
 - **2026-12-28 主线 M1 Win 真实入口（v1.23，方案 A）**：临时 worktree 中真实 `main.py` + CUA 验证通过“启动→导入扫描→直接归档→B 入队→worker→DB/index 终态”；Win 聚合窗口/按钮/工具菜单存在，但只有“合并结果/站点明细”两页签，无本地正文命中区/`search_local_pdf_text` 接线/打开本地 PDF 回调；未发现聚合搜索键盘快捷键（输入框 Enter 仅触发外部搜索）。缺口记入 `docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md`（待排期，不计 M1 失败）；Win 关闭流程未停止 B queue worker 并入 M4，M1 已等终态再退出。
 - **2026-12-28 主线 M2 Web 构建产物（v1.24）**：开发机隔离临时 worktree + 本机 `uvicorn docker.app:app` 挂载真实 `web/dist`，Playwright Chromium 真实登录验证聚合页“本地正文命中”区（S08 5 条 / S12 6 条 / 空态 0 条）与本地 PDF 新标签打开（200、`application/pdf`、`inline`、`no-store`；原始字节 SHA 与冻结原件一致）；59/59 断言。**Web 生产构建需构建期 `VITE_SUPERUSER_USERNAME`**（CI Docker 构建为 `superadmin`），缺失时 PROD 下白屏（G-028）；既有无 env dist 不可用，按 CI 口径重建后验证。非 Docker/目标部署验证。
 - **2026-12-28 主线 M4 队列可靠性（v1.26）**：`_network_ops._start_archive_pdf_worker` 启动 B worker 时把 `mgr.notification_mgr.send_event` 作为 `notifier` 传入（复用既有通知管理器，不直接操作 UI 控件；无通知管理器时传 None）；`_window_lifecycle._quit_app`（标题栏关闭与托盘退出共同路径）开头调用新增 `_stop_archive_pdf_worker()` → `archive_pdf.b_worker.stop_queue_worker()`（幂等、join 5s、异常只告警），覆盖退出与托盘退出；`_actions_ops._on_backup_manager` 备份恢复路径在 `_stop_workers()` 后、`_mgr.shutdown()` 前同样停止 B worker。**未改** `_stop_workers`（取消）的 B worker 停止（已知范围）；关闭超时 5s 后 mid-OCR attempt 留 `PROCESSING`，待 lease 过期由下次启动回收。GUI 验证：`tests/gui/test_archive_pdf_m4_shutdown.py`（真实窗口 `_quit_app` 调 `stop_queue_worker`）+ 既有退出/初始化测试，共 10 passed；Win 启动注入/关闭接线另 4 例单测（含真实 worker 线程停止）；未另用 CUA 桌面复跑关闭。Worker 侧重试/lease/回收/fencing/通知见 `docs/architecture.md` 与契约 v0.7 §10。
-- **2026-12-28 后续 Win 聚合搜索本地正文命中与打开本地 PDF（v1.27）**：新增 `ui/pages/aggregate_local_pdf.py`（`LocalPdfHitsPanel`：第三页签“本地正文命中”、覆盖提示、6 列表格、打开按钮/双击；等待/空/失败/禁用/不可用/取消）；`ui/workers/aggregate.py` 新增 `LocalPdfSearchWorker`；`aggregate_search.py` 最小接线（396→399 有效行，移除本文件私有列常量、改用 `render` 常量）。检索复用 `search_local_pdf_text`+`search_settings`，本地独立 QThread，外部失败/禁用不清空本地、本地失败不阻断外部；打开按 `lineage_id` 经 ACTIVE/允许根/PDF/存在校验后交系统默认查看器（不显示路径；页码仅展示、不保证跳页）；**不新增快捷键**（用户确认）。真实 CUA：`管道材料` 5 条、`公称直径` 6 条、空词 0 条；SumatraPDF 打开 HGT/GBT（只读进程命令行核对）；库/DB 未变。测试 `tests/gui/test_aggregate_local_pdf.py` 8 例+相关回归 69 passed；门禁 exit 0；残余（查看器内部渲染/跳页未验证、CUA 对查看器访问未授权、截图片段列已遮挡、atexit/Windows fatal exception 噪声）见 `docs/audits/evidence/2026-12-28-win-aggregate-local-hits/` 与方案 v1.27 §5.12。
+- **2026-12-28 后续 Win 聚合搜索本地正文命中与打开本地 PDF（v1.27）**：新增 `ui/pages/aggregate_local_pdf.py`（`LocalPdfHitsPanel`：第三页签“本地正文命中”、覆盖提示、6 列表格、打开按钮/双击；等待/空/失败/禁用/不可用/取消）；`ui/workers/aggregate.py` 新增 `LocalPdfSearchWorker`；`aggregate_search.py` 最小接线（396→399 有效行，移除本文件私有列常量、改用 `render` 常量）。检索复用 `search_local_pdf_text`+`search_settings`，本地独立 QThread，外部失败/禁用不清空本地、本地失败不阻断外部；打开按 `lineage_id` 经 ACTIVE/允许根/PDF/存在校验后交系统默认查看器（不显示路径；页码仅展示、不保证跳页）；**不新增快捷键**（用户确认）。真实 CUA：`管道材料` 5 条、`公称直径` 6 条、空词 0 条；SumatraPDF 打开 HGT/GBT（只读进程命令行核对）；库/DB 未变。测试 `tests/gui/test_aggregate_local_pdf.py` 8 例+相关回归 69 passed；门禁 exit 0；残余（查看器内部渲染/跳页未验证、CUA 对查看器访问未授权、截图片段列已遮挡、atexit/Windows fatal exception 噪声）见 `docs/audits/evidence/2026-12-28-win-aggregate-local-hits/` 与方案 v1.27 §5.12。**以上为 v1.27 当时口径；2026-12-29 v1.29 收口见下条。**
+
+- **2026-12-29 Win 聚合搜索本地正文命中残余收口（v1.29；23 项全部闭环）**：残余 23 项（P1×4、P2×10、P3×9）全部闭环并回写清单 v1.2（实现 `bc9d8a42`、修复 `04308ba1`、测试 `a256acd4`）；**未 push/合并/部署**；逐项见 closure report §3、决策 D-01..D-05。**结构**：`AggregateSearchDialog` 主标签改为“外部查询结果 / 本地查询结果”，外部主标签内嵌“结果列表 / 站点信息”二级页签（新增 `aggregate_search_tabs.py`，46 有效行）；旧“合并结果/站点明细/本地正文命中”三页签废除；`aggregate_local_pdf.py`（385）+ `aggregate_local_pdf_support.py`（94）承担本地面板：刷新本地结果/独立取消/重试（超时、错误）/超时与错误分类/覆盖率摘要/单元格 tooltip/可访问名称/打开按钮 tooltip“不保证自动跳到命中页码”；`workers/aggregate.py`（126）增加本地独立取消与超时、`contextvars.copy_context()` 保留 UI 语言上下文（en/zh_TW 超时详情不再回落 zh_CN）；`ui/widgets/base_table.py` 设 `setTabKeyNavigation(False)`（正向 Tab 离开表格可达刷新/打开/关闭，方向键仍导航单元格）；`_run_main.py` aboutToQuit 关闭 LogHandler + `logging.shutdown()` + 移除 `_handlerList` 弱引用（P3-04 atexit 修复）；`aggregate_search.py` 最终有效行 **386**、`aggregate_local_pdf.py` **385**。**提示/三语**：覆盖提示三语改为“本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中”；覆盖率摘要与本地状态（ok/disabled/unavailable/timeout/error）三语；20 状态×3 语本地化；新增键同步 zh_CN/zh_TW/en。**测试**：新增 `tests/gui/test_aggregate_local_pdf_states.py`（状态矩阵 9/9，日志 10 passed，另覆盖率 SQL 1 例）、`test_aggregate_local_pdf_i18n_a11y.py`（三语×四主题×DPI 36/36；P2-04 60/60；P3-08 tooltip；a11y 3/3）、`tests/gui/helpers/aggregate_local_pdf_evidence.py`、`test_base_table.py`（+1）、worker 超时详情（+1）；既有本地/GUI 15 例通过；ruff 通过；屏幕阅读器未测试。**真实 Win 入口（CUA）**：`env-backfill30` 两主标签/站点二级、`管道材料` 本地 5 条、状态“现行”、覆盖率 30/30 份/619 页、B 作业 28 完成+2 部分、刷新保持 5 条且外部摘要未重跑、SumatraPDF 进程命令行确认打开 HGT 20646.4-1999；`env-synthetic` 长文件名+空元数据回退文件名、打开合成 PDF、移走文件后打开失败且不启动查看器；`env-empty`/`env-disabled`/`env-outside`；en+暗夜黑、zh_TW+护眼绿；5 个源运行环境退出 `atexit=0`，CUA UIA 触发 `0x8001010d` 各 1 条（P1-04 环境交互）。**残余边界**：50x 短词组 p95 1,083.7ms 略超 1s 目标；timeout 仅 SQL 阶段；Web 刷新/重试重跑整轮外部（Win 仅重跑本地）；回填仅临时 30 样本库、生产未执行；旧跨 Python 版本冻结 DB 需同版本 exe 自愈或重建；CUA 对 SumatraPDF/Edge 授权 `APP_ACCESS_TIMED_OUT`（以进程命令行 + PDFium 渲染 + Web Chromium 查看器替代；未做应用内查看器/不保证跳页）；屏幕阅读器未测试；未做真实生产部署。证据 `docs/audits/evidence/2026-12-29-win-local-hits-closure/`（`win-final/`、`p2-07-states/`、`p2-03-i18n-a11y/`、`web-e2e/`、`web-parity/` 等）、closure report、方案 v1.29 §5.12、契约 v0.8 §11、`08-known-boundaries.md`。

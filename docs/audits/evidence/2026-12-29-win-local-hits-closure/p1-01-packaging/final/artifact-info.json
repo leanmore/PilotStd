@@ -1,0 +1,37 @@
+{
+  "artifact": "C:\\Temp\\pilotstd-win-exe-final-20261229\\dist\\PilotStd.exe",
+  "size_bytes": 282773899,
+  "size_mib": 269.67,
+  "sha256": "071f435a7c7d9cd2bd9266031017711874efe25d0f0e866dbb0fcf6a795f3802",
+  "carchive_entries": 1753,
+  "pyz_entries": [
+    "PYZ.pyz"
+  ],
+  "data_dir_entries": [],
+  "embedded_local_data_or_env": [],
+  "prompts_entries": [
+    "pilotstd/llm/prompts/review_basis_v1.json",
+    "pilotstd/llm/prompts/review_basis_v2.json",
+    "pilotstd/llm/prompts/terminal_words.json"
+  ],
+  "key_resources_present": {
+    "PilotStd.manifest": true,
+    "config/site_capabilities.yaml": true,
+    "pilotstd/i18n/zh_CN.json": true,
+    "pilotstd/i18n/zh_TW.json": true,
+    "pilotstd/i18n/en.json": true,
+    "pilotstd/core/topic_index_data.json": true,
+    "pilotstd/core/notification/user_moments_data.json": true,
+    "pilotstd/announcement/data/source_code_corrections.json": true,
+    "pilotstd/ui/legacy_qss_colors.json": true
+  },
+  "version_and_signature": {
+    "SignatureStatus": "NotSigned",
+    "FileVersion": null,
+    "ProductVersion": null,
+    "FileDescription": null,
+    "note": "collected via PowerShell Get-AuthenticodeSignature / VersionInfo after the build"
+  },
+  "source_version": "0.283.0",
+  "source_commit": "bc9d8a42be4f6252255d2c5d100f1644e0bcea54"
+}

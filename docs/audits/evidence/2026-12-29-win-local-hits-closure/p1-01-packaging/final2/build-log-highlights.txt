@@ -1,0 +1,22 @@
+533 WARNING: Failed to collect submodules for 'onnxruntime.quantization' because importing 'onnxruntime.quantization' raised: ModuleNotFoundError: No module named 'onnx'
+161906 ERROR: Hidden import 'ddddocr.api.__main__' not found
+161906 ERROR: Hidden import 'ddddocr.api.app' not found
+161906 ERROR: Hidden import 'ddddocr.api.mcp' not found
+161906 ERROR: Hidden import 'ddddocr.api.models' not found
+161907 ERROR: Hidden import 'ddddocr.api.routes' not found
+161907 ERROR: Hidden import 'ddddocr.api.server' not found
+224081 INFO: Warnings written to C:\Temp\pilotstd-win-exe-final2-20261229\build\PilotStd\warn-PilotStd.txt
+269834 INFO: Build complete! The results are available in: C:\Temp\pilotstd-win-exe-final2-20261229\dist
+[BUILD] mode=onefile
+[BUILD] project_root=C:\Temp\pilotstd-win-exe-final2-20261229\src
+[BUILD] sys.path[:3]=['C:\\Temp\\pilotstd-win-exe-final2-20261229\\src', 'C:\\Temp\\pilotstd-win-exe-final2-20261229\\src', 'C:\\Temp\\pilotstd-win-exe-final2-20261229\\src']
+[BUILD] required dynamic modules (33): pilotstd/platform/win_required_modules.py
+[BUILD] builder_ref modules (11): ['pilotstd.core.notification._builders_announce', 'pilotstd.core.notification._builders_auto_backup', 'pilotstd.core.notification._builders_batch', 'pilotstd.core.notification._builders_batch_download', 'pilotstd.core.notification._builders_defense', 'pilotstd.core.notification._builders_monitor', 'pilotstd.core.notification._builders_system', 'pilotstd.core.notification._builders_system_health', 'pilotstd.core.notification._builders_system_security', 'pilotstd.core.notification._builders_task_results', 'pilotstd.core.notification._builders_validity']
+[BUILD] builder modules on disk (14): ['pilotstd.core.notification._builders_announce', 'pilotstd.core.notification._builders_archive', 'pilotstd.core.notification._builders_auto_backup', 'pilotstd.core.notification._builders_backup_drill', 'pilotstd.core.notification._builders_batch', 'pilotstd.core.notification._builders_batch_download', 'pilotstd.core.notification._builders_common', 'pilotstd.core.notification._builders_defense', 'pilotstd.core.notification._builders_monitor', 'pilotstd.core.notification._builders_system', 'pilotstd.core.notification._builders_system_health', 'pilotstd.core.notification._builders_system_security', 'pilotstd.core.notification._builders_task_results', 'pilotstd.core.notification._builders_validity']
+[BUILD] collect_submodules(pilotstd)=714
+[BUILD] collected builder modules (15): ['pilotstd.core.notification._builders_announce', 'pilotstd.core.notification._builders_archive', 'pilotstd.core.notification._builders_auto_backup', 'pilotstd.core.notification._builders_backup_drill', 'pilotstd.core.notification._builders_batch', 'pilotstd.core.notification._builders_batch_download', 'pilotstd.core.notification._builders_common', 'pilotstd.core.notification._builders_defense', 'pilotstd.core.notification._builders_monitor', 'pilotstd.core.notification._builders_registry', 'pilotstd.core.notification._builders_system', 'pilotstd.core.notification._builders_system_health', 'pilotstd.core.notification._builders_system_security', 'pilotstd.core.notification._builders_task_results', 'pilotstd.core.notification._builders_validity']
+[BUILD] win32crypt: available (hiddenimport)
+[BUILD] Win OCR collect_all(rapidocr_onnxruntime): datas=20 binaries=0 hidden=12
+[BUILD] Win OCR collect_all(pypdfium2): datas=23 binaries=0 hidden=21
+[BUILD] Win OCR collect_all(onnxruntime): datas=317 binaries=2 hidden=168
+[BUILD] windows manifest: PilotStd.manifest (PerMonitorV2 DPI)

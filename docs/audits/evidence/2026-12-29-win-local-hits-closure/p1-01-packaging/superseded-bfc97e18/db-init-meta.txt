@@ -1,0 +1,10 @@
+started_marker_seen=True
+core_init_failed=False
+process_alive=True
+elapsed_seconds=20.1
+leftover_processes=0
+db_present=True
+db_size=737280
+crash_log_present=False
+fernet_key_present=True
+capability_book_present=True

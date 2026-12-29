@@ -1,0 +1,54 @@
+"""Expected local-hit values for the final run DB (bc9d8a42 source, read-only, non-GUI)."""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import sys
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-win-exe-final2-20261229")
+SRC = ROOT / "src"
+sys.path.insert(0, str(SRC))
+os.environ["STANDARD_ROOT"] = str(ROOT / "run" / "library")
+
+from pilotstd.archive_pdf.b_search import search_local_pdf_text  # noqa: E402
+
+
+class RO:
+    def __init__(self, path: Path):
+        self._con = sqlite3.connect("file:" + str(path) + "?mode=ro", uri=True)
+        self._con.row_factory = sqlite3.Row
+
+    def fetchall(self, sql, params=()):
+        return self._con.execute(sql, params).fetchall()
+
+    def close(self):
+        self._con.close()
+
+
+db = RO(ROOT / "run" / "data" / "pilotstd.db")
+out = {}
+for q in ("管道材料", "公称直径", "ZZZ不存在的检索词"):
+    hits = search_local_pdf_text(db, q, limit=20, snippet_chars=120)
+    out[q] = {
+        "count": len(hits),
+        "hits": [
+            {
+                "lineage_id": h.lineage_id,
+                "standard_number": h.standard_number,
+                "standard_name": h.standard_name,
+                "status": h.status,
+                "page_no": h.page_no,
+                "file_name": h.file_name,
+                "snippet_len": len(h.snippet),
+            }
+            for h in hits
+        ],
+    }
+db.close()
+target = ROOT / "logs" / "expected-local-hits.json"
+target.write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps({k: v["count"] for k, v in out.items()}, ensure_ascii=False))
+for q, v in out.items():
+    print(q, [(h["standard_number"], h["page_no"]) for h in v["hits"]])

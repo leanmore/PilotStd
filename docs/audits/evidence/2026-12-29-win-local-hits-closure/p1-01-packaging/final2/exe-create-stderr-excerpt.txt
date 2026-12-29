@@ -1,0 +1,9 @@
+# probe stderr excerpt (exe-create-stderr.txt); atexit/LogHandler/Traceback hits: 0
+2026-12-29 21:33:25 [I] 工标     csres.com 不支持 HTTPS，查询内容可能被网络中间人窃听
+2026-12-29 21:33:25 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final2-20261229\exp\exe-work\config\.fernet_key
+2026-12-29 21:33:25 [D] log._BASE 配额追踪器日限额来自 create_default_sites() 统一出口（含 config.json UI 覆盖）
+2026-12-29 21:33:26 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final2-20261229\exp\exe-work\config\.fernet_key
+2026-12-29 21:33:26 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final2-20261229\exp\exe-work\config\.fernet_key
+2026-12-29 21:33:26 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final2-20261229\exp\exe-work\config\.fernet_key
+2026-12-29 21:33:26 [D] log._CREDE 用户 1 凭证已存在于数据库，跳过迁移
+2026-12-29 21:33:26 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 16872 and this is thread id 13920.

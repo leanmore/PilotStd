@@ -1,0 +1,13 @@
+# run1（脱敏摘录；只留启动/致命异常/退出相关行；不含桌面账号）
+2026-12-29 20:21:19 [I] 界面     PilotStd 启动完成
+2026-12-29 20:21:23 [I] log.B_WORK archive_pdf worker 已启动: poll=5.0s batch=10
+Windows fatal exception: code 0x8001010d
+2026-12-29 20:22:00 [I] 数据库    数据库已备份至: C:\Temp\pilotstd-win-aggregate-20261228\data\backups\pilotstd_exit_20261229_122200_562226.bak
+2026-12-29 20:22:00 [I] 界面     数据库已备份
+
+# run2（脱敏摘录；只留启动/致命异常/退出相关行；不含桌面账号）
+2026-12-29 20:22:09 [I] 界面     PilotStd 启动完成
+2026-12-29 20:22:10 [I] log.B_WORK archive_pdf worker 已启动: poll=5.0s batch=10
+Windows fatal exception: code 0x8001010d
+2026-12-29 20:23:20 [I] 数据库    数据库已备份至: C:\Temp\pilotstd-win-aggregate-20261228\data\backups\pilotstd_exit_20261229_122320_502649.bak
+2026-12-29 20:23:20 [I] 界面     数据库已备份

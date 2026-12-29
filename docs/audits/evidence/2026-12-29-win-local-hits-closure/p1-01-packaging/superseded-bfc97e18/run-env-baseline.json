@@ -1,0 +1,40 @@
+{
+  "run_dir": "C:\\Temp\\pilotstd-win-exe-20261229\\run",
+  "library_files": [
+    {
+      "rel": "GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+      "size": 156766,
+      "sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91"
+    },
+    {
+      "rel": "HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+      "size": 114268,
+      "sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc"
+    }
+  ],
+  "db": {
+    "path": "C:\\Temp\\pilotstd-win-exe-20261229\\run\\data\\pilotstd.db",
+    "size": 1134592,
+    "sha256": "8f06efebbb00047a080cb05363011512afc92ffe7a52934468dbe3574356e83e",
+    "created_by": "packaged exe fresh migrations (2026-12-29) + M1 indexed rows injected via SQLite; schema v101",
+    "integrity_check": "ok"
+  },
+  "config": {
+    "path": "C:\\Temp\\pilotstd-win-exe-20261229\\run\\config\\config.json",
+    "size": 13922,
+    "sha256": "32b7f4ef88e871c4210cc29ecc77c23c479f2ec7115f7bf7fdcc976d06b6557b"
+  },
+  "fernet_key_present": false,
+  "env_file_present": false,
+  "db_counts": {
+    "file_index": 2,
+    "archive_pdf_lineage": 2,
+    "archive_pdf_text_index": 11,
+    "text_chars": 3911
+  },
+  "exe": {
+    "path": "C:\\Temp\\pilotstd-win-exe-20261229\\run\\PilotStd.exe",
+    "size": 282729862,
+    "sha256": "6ccb559bd844dbed1c0c4761a9d38d1e5136e4025345c670ca63f29cf8ccde82"
+  }
+}

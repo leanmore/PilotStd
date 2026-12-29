@@ -1,0 +1,17 @@
+started_marker_seen=True
+startup_failure_marker_seen=False
+time_to_startup_seconds=10.6
+process_alive_after_startup=True
+total_seconds=21.1
+exit_code_after_force_stop=-1
+leftover_processes=0
+db_changed=False
+config_changed=True
+crash_log_present=False
+app_log_size=7845
+contains_worker_started=True
+contains_startup_selfcheck_ok=True
+contains_file_index_validation=True
+config_site_capabilities_present=True
+config_fernet_key_present=True
+top_level=config,data,downloads,inbox,library,logs,PilotStd.exe

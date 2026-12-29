@@ -1,0 +1,842 @@
+{
+  "schema_version": 1,
+  "mode": "timeout",
+  "tag": "state-timeout",
+  "started_at": "2026-12-29T21:31:11+08:00",
+  "base_url": "http://127.0.0.1:18769",
+  "config_trigger": "synthetic slow-query DB copy: 5 x 600MB non-matching text rows; real search_local_pdf_text exceeds 10s timeout -> SearchTimeoutError -> stats.local_pdf_state=timeout",
+  "queries": [
+    {
+      "lang": "zh-CN",
+      "query": "管道材料",
+      "client_wait_s": 47.2,
+      "api": {
+        "status": 200,
+        "enabled": true,
+        "elapsed_ms": 5110,
+        "items_count": 0,
+        "reason": "not_found_any",
+        "sites_ok": 6,
+        "sites_total": 6,
+        "local_pdf_hits": 0,
+        "stats_local_pdf_hits": 0,
+        "local_pdf_state": {
+          "status": "timeout",
+          "error": "local_search_timeout"
+        },
+        "local_pdf_coverage": {
+          "total_active_pdfs": 30,
+          "indexed_active_pdfs": 30,
+          "unindexed_active_pdfs": 0,
+          "indexed_pages": 619,
+          "indexed_chars": 3146242226,
+          "jobs": {
+            "pending": 0,
+            "processing": 0,
+            "completed": 28,
+            "partial": 2,
+            "skipped": 0,
+            "failed": 0
+          }
+        }
+      },
+      "dom_external": {
+        "active_tab": "外部查询结果",
+        "tabs": [
+          "外部查询结果",
+          "本地查询结果"
+        ],
+        "external_visible": true,
+        "local_visible": false,
+        "summary": "共 0 条结果，来自 6 / 6 个站点，用时 5110 ms",
+        "site_title": "站点信息",
+        "site_status": "6 / 6 站点成功",
+        "empty_state": {
+          "visible": true,
+          "title": "未找到匹配的标准"
+        },
+        "local_title": "本地查询结果",
+        "local_count": "共 0 条",
+        "scope": "本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中",
+        "coverage": "已索引 30/30 份 PDF（619 页） · B 作业：完成 28、部分 2、跳过 0、失败 0、待处理 0、处理中 0",
+        "state": {
+          "text": "本地正文检索超时，请缩小检索范围或稍后重试重试本地检索",
+          "data_state": "timeout",
+          "data_error": "local_search_timeout"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": {
+          "present": true,
+          "label": "重试本地检索",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "refresh": {
+          "present": true,
+          "label": "刷新本地结果",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "dom_local": {
+        "active_tab": "本地查询结果",
+        "tabs": [
+          "外部查询结果",
+          "本地查询结果"
+        ],
+        "external_visible": false,
+        "local_visible": true,
+        "summary": "共 0 条结果，来自 6 / 6 个站点，用时 5110 ms",
+        "site_title": "站点信息",
+        "site_status": "6 / 6 站点成功",
+        "empty_state": {
+          "visible": false,
+          "title": "未找到匹配的标准"
+        },
+        "local_title": "本地查询结果",
+        "local_count": "共 0 条",
+        "scope": "本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中",
+        "coverage": "已索引 30/30 份 PDF（619 页） · B 作业：完成 28、部分 2、跳过 0、失败 0、待处理 0、处理中 0",
+        "state": {
+          "text": "本地正文检索超时，请缩小检索范围或稍后重试\n重试本地检索",
+          "data_state": "timeout",
+          "data_error": "local_search_timeout"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": {
+          "present": true,
+          "label": "重试本地检索",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "refresh": {
+          "present": true,
+          "label": "刷新本地结果",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "finished_at": "2026-12-29T21:32:07+08:00"
+    },
+    {
+      "lang": "en",
+      "query": "管道材料",
+      "client_wait_s": 42.2,
+      "api": {
+        "status": 200,
+        "enabled": true,
+        "elapsed_ms": 5135,
+        "items_count": 0,
+        "reason": "not_found_any",
+        "sites_ok": 6,
+        "sites_total": 6,
+        "local_pdf_hits": 0,
+        "stats_local_pdf_hits": 0,
+        "local_pdf_state": {
+          "status": "timeout",
+          "error": "local_search_timeout"
+        },
+        "local_pdf_coverage": {
+          "total_active_pdfs": 30,
+          "indexed_active_pdfs": 30,
+          "unindexed_active_pdfs": 0,
+          "indexed_pages": 619,
+          "indexed_chars": 3146242226,
+          "jobs": {
+            "pending": 0,
+            "processing": 0,
+            "completed": 28,
+            "partial": 2,
+            "skipped": 0,
+            "failed": 0
+          }
+        }
+      },
+      "dom_external": {
+        "active_tab": "External results",
+        "tabs": [
+          "External results",
+          "Local results"
+        ],
+        "external_visible": true,
+        "local_visible": false,
+        "summary": "0 results from 6 / 6 sites in 5135 ms",
+        "site_title": "Site info",
+        "site_status": "6 / 6 sites succeeded",
+        "empty_state": {
+          "visible": true,
+          "title": "No matching standards"
+        },
+        "local_title": "Local results",
+        "local_count": "0 hits",
+        "scope": "Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.",
+        "coverage": "Indexed 30/30 PDFs (619 pages) · B jobs: completed 28, partial 2, skipped 0, failed 0, pending 0, processing 0",
+        "state": {
+          "text": "Local full-text search timed out; narrow the query or try again laterRetry local search",
+          "data_state": "timeout",
+          "data_error": "local_search_timeout"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": {
+          "present": true,
+          "label": "Retry local search",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "refresh": {
+          "present": true,
+          "label": "Refresh local results",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "dom_local": {
+        "active_tab": "Local results",
+        "tabs": [
+          "External results",
+          "Local results"
+        ],
+        "external_visible": false,
+        "local_visible": true,
+        "summary": "0 results from 6 / 6 sites in 5135 ms",
+        "site_title": "Site info",
+        "site_status": "6 / 6 sites succeeded",
+        "empty_state": {
+          "visible": false,
+          "title": "No matching standards"
+        },
+        "local_title": "Local results",
+        "local_count": "0 hits",
+        "scope": "Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.",
+        "coverage": "Indexed 30/30 PDFs (619 pages) · B jobs: completed 28, partial 2, skipped 0, failed 0, pending 0, processing 0",
+        "state": {
+          "text": "Local full-text search timed out; narrow the query or try again later\nRetry local search",
+          "data_state": "timeout",
+          "data_error": "local_search_timeout"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": {
+          "present": true,
+          "label": "Retry local search",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "refresh": {
+          "present": true,
+          "label": "Refresh local results",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "finished_at": "2026-12-29T21:33:38+08:00"
+    },
+    {
+      "lang": "zh-TW",
+      "query": "管道材料",
+      "client_wait_s": 41.9,
+      "api": {
+        "status": 200,
+        "enabled": true,
+        "elapsed_ms": 5106,
+        "items_count": 0,
+        "reason": "not_found_any",
+        "sites_ok": 6,
+        "sites_total": 6,
+        "local_pdf_hits": 0,
+        "stats_local_pdf_hits": 0,
+        "local_pdf_state": {
+          "status": "timeout",
+          "error": "local_search_timeout"
+        },
+        "local_pdf_coverage": {
+          "total_active_pdfs": 30,
+          "indexed_active_pdfs": 30,
+          "unindexed_active_pdfs": 0,
+          "indexed_pages": 619,
+          "indexed_chars": 3146242226,
+          "jobs": {
+            "pending": 0,
+            "processing": 0,
+            "completed": 28,
+            "partial": 2,
+            "skipped": 0,
+            "failed": 0
+          }
+        }
+      },
+      "dom_external": {
+        "active_tab": "外部查詢結果",
+        "tabs": [
+          "外部查詢結果",
+          "本地查詢結果"
+        ],
+        "external_visible": true,
+        "local_visible": false,
+        "summary": "共 0 條結果，來自 6 / 6 個站點，用時 5106 ms",
+        "site_title": "站點資訊",
+        "site_status": "6 / 6 站點成功",
+        "empty_state": {
+          "visible": true,
+          "title": "未找到符合的標準"
+        },
+        "local_title": "本地查詢結果",
+        "local_count": "共 0 條",
+        "scope": "本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中",
+        "coverage": "已索引 30/30 份 PDF（619 頁） · B 作業：完成 28、部分 2、跳過 0、失敗 0、待處理 0、處理中 0",
+        "state": {
+          "text": "本地正文檢索逾時，請縮小檢索範圍或稍後重試重試本機檢索",
+          "data_state": "timeout",
+          "data_error": "local_search_timeout"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": {
+          "present": true,
+          "label": "重試本機檢索",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "refresh": {
+          "present": true,
+          "label": "重新整理本機結果",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "dom_local": {
+        "active_tab": "本地查詢結果",
+        "tabs": [
+          "外部查詢結果",
+          "本地查詢結果"
+        ],
+        "external_visible": false,
+        "local_visible": true,
+        "summary": "共 0 條結果，來自 6 / 6 個站點，用時 5106 ms",
+        "site_title": "站點資訊",
+        "site_status": "6 / 6 站點成功",
+        "empty_state": {
+          "visible": false,
+          "title": "未找到符合的標準"
+        },
+        "local_title": "本地查詢結果",
+        "local_count": "共 0 條",
+        "scope": "本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中",
+        "coverage": "已索引 30/30 份 PDF（619 頁） · B 作業：完成 28、部分 2、跳過 0、失敗 0、待處理 0、處理中 0",
+        "state": {
+          "text": "本地正文檢索逾時，請縮小檢索範圍或稍後重試\n重試本機檢索",
+          "data_state": "timeout",
+          "data_error": "local_search_timeout"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": {
+          "present": true,
+          "label": "重試本機檢索",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "refresh": {
+          "present": true,
+          "label": "重新整理本機結果",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "finished_at": "2026-12-29T21:34:24+08:00"
+    }
+  ],
+  "retry": {
+    "request": {
+      "new_requests": 1,
+      "status": 200,
+      "state": {
+        "status": "timeout",
+        "error": "local_search_timeout"
+      }
+    },
+    "loading_sample": {
+      "active_tab": "本地查询结果",
+      "local_visible": true,
+      "state_text": "本地正文检索超时，请缩小检索范围或稍后重试\n重试本地检索",
+      "cards": 0,
+      "empty_text": "",
+      "skeleton": false,
+      "retry": {
+        "disabled": true,
+        "loading": true,
+        "aria_busy": "true",
+        "label": "重试本地检索"
+      }
+    },
+    "samples": [
+      {
+        "active_tab": "本地查询结果",
+        "local_visible": true,
+        "state_text": "本地正文检索超时，请缩小检索范围或稍后重试\n重试本地检索",
+        "cards": 0,
+        "empty_text": "",
+        "skeleton": false,
+        "retry": {
+          "disabled": true,
+          "loading": true,
+          "aria_busy": "true",
+          "label": "重试本地检索"
+        }
+      },
+      {
+        "active_tab": "本地查询结果",
+        "local_visible": true,
+        "state_text": "本地正文检索超时，请缩小检索范围或稍后重试\n重试本地检索",
+        "cards": 0,
+        "empty_text": "",
+        "skeleton": false,
+        "retry": {
+          "disabled": false,
+          "loading": false,
+          "aria_busy": null,
+          "label": "重试本地检索"
+        }
+      }
+    ],
+    "after": {
+      "state": {
+        "text": "本地正文检索超时，请缩小检索范围或稍后重试\n重试本地检索",
+        "data_state": "timeout",
+        "data_error": "local_search_timeout"
+      },
+      "empty": "",
+      "cards": 0,
+      "retry": {
+        "present": true,
+        "label": "重试本地检索",
+        "disabled": false,
+        "aria_busy": null,
+        "loading": false
+      },
+      "active_tab": "本地查询结果",
+      "local_visible": true
+    }
+  },
+  "i18n": {
+    "en": {
+      "preference_put_status": 200,
+      "state": {
+        "text": "Local full-text search timed out; narrow the query or try again later\nRetry local search",
+        "data_state": "timeout",
+        "data_error": "local_search_timeout"
+      },
+      "empty": "",
+      "tabs": [
+        "External results",
+        "Local results"
+      ],
+      "coverage": "Indexed 30/30 PDFs (619 pages) · B jobs: completed 28, partial 2, skipped 0, failed 0, pending 0, processing 0",
+      "retry": {
+        "present": true,
+        "label": "Retry local search",
+        "disabled": false,
+        "aria_busy": null,
+        "loading": false
+      }
+    },
+    "zh-TW": {
+      "preference_put_status": 200,
+      "state": {
+        "text": "本地正文檢索逾時，請縮小檢索範圍或稍後重試\n重試本機檢索",
+        "data_state": "timeout",
+        "data_error": "local_search_timeout"
+      },
+      "empty": "",
+      "tabs": [
+        "外部查詢結果",
+        "本地查詢結果"
+      ],
+      "coverage": "已索引 30/30 份 PDF（619 頁） · B 作業：完成 28、部分 2、跳過 0、失敗 0、待處理 0、處理中 0",
+      "retry": {
+        "present": true,
+        "label": "重試本機檢索",
+        "disabled": false,
+        "aria_busy": null,
+        "loading": false
+      }
+    }
+  },
+  "assertions": [
+    {
+      "name": "[state-timeout:zh-CN] aggregate_200",
+      "ok": true,
+      "detail": "status=200 wait=47.2s"
+    },
+    {
+      "name": "[state-timeout:zh-CN] local_state_timeout",
+      "ok": true,
+      "detail": "state={'status': 'timeout', 'error': 'local_search_timeout'}"
+    },
+    {
+      "name": "[state-timeout:zh-CN] local_hits_empty_on_timeout",
+      "ok": true,
+      "detail": "hits=0"
+    },
+    {
+      "name": "[state-timeout:zh-CN] coverage_core_unchanged",
+      "ok": true,
+      "detail": "coverage_core={k: cov.get(k) for k in ('total_active_pdfs','indexed_active_pdfs','indexed_pages','jobs')}"
+    },
+    {
+      "name": "[state-timeout:zh-CN] external_unaffected",
+      "ok": true,
+      "detail": "items=0 sites=6/6 reason=not_found_any"
+    },
+    {
+      "name": "[state-timeout:zh-CN] external_dom_summary",
+      "ok": true,
+      "detail": "summary='共 0 条结果，来自 6 / 6 个站点，用时 5110 ms'"
+    },
+    {
+      "name": "[state-timeout:zh-CN] external_site_info",
+      "ok": true,
+      "detail": "site='站点信息'/'6 / 6 站点成功'"
+    },
+    {
+      "name": "[state-timeout:zh-CN] external_empty_state",
+      "ok": true,
+      "detail": "empty={'visible': True, 'title': '未找到匹配的标准'}"
+    },
+    {
+      "name": "[state-timeout:zh-CN] local_tab_active",
+      "ok": true,
+      "detail": "active='本地查询结果'"
+    },
+    {
+      "name": "[state-timeout:zh-CN] local_title_count",
+      "ok": true,
+      "detail": "title='本地查询结果' count='共 0 条'"
+    },
+    {
+      "name": "[state-timeout:zh-CN] local_no_hit_cards",
+      "ok": true,
+      "detail": "cards=0"
+    },
+    {
+      "name": "[state-timeout:zh-CN] state_box_timeout",
+      "ok": true,
+      "detail": "state={'text': '本地正文检索超时，请缩小检索范围或稍后重试\\n重试本地检索', 'data_state': 'timeout', 'data_error': 'local_search_timeout'}"
+    },
+    {
+      "name": "[state-timeout:zh-CN] state_message_localized",
+      "ok": true,
+      "detail": "text='本地正文检索超时，请缩小检索范围或稍后重试\\n重试本地检索'"
+    },
+    {
+      "name": "[state-timeout:zh-CN] no_false_not_matched_empty",
+      "ok": true,
+      "detail": "empty=''"
+    },
+    {
+      "name": "[state-timeout:zh-CN] coverage_dom_localized",
+      "ok": true,
+      "detail": "coverage='已索引 30/30 份 PDF（619 页） · B 作业：完成 28、部分 2、跳过 0、失败 0、待处理 0、处理中 0'"
+    },
+    {
+      "name": "[state-timeout:zh-CN] scope_hint_localized",
+      "ok": true,
+      "detail": "scope='本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中'"
+    },
+    {
+      "name": "[state-timeout:zh-CN] refresh_present",
+      "ok": true,
+      "detail": "refresh={'present': True, 'label': '刷新本地结果', 'disabled': False, 'aria_busy': None, 'loading': False}"
+    },
+    {
+      "name": "[state-timeout:zh-CN] retry_present_localized",
+      "ok": true,
+      "detail": "retry={'present': True, 'label': '重试本地检索', 'disabled': False, 'aria_busy': None, 'loading': False}"
+    },
+    {
+      "name": "[state-timeout:zh-CN] no_raw_i18n_keys",
+      "ok": true,
+      "detail": "raw=[]"
+    },
+    {
+      "name": "retry_single_new_request",
+      "ok": true,
+      "detail": "new=1"
+    },
+    {
+      "name": "retry_loading_observed",
+      "ok": true,
+      "detail": "loading={'active_tab': '本地查询结果', 'local_visible': True, 'state_text': '本地正文检索超时，请缩小检索范围或稍后重试\\n重试本地检索', 'cards': 0, 'empty_text': '', 'skeleton': False, 'retry': {'disabled': True, 'loading': True, 'aria_busy': 'true', 'label': '重试本地检索'}}"
+    },
+    {
+      "name": "retry_old_timeout_retained_during_flight",
+      "ok": true,
+      "detail": "loading={'active_tab': '本地查询结果', 'local_visible': True, 'state_text': '本地正文检索超时，请缩小检索范围或稍后重试\\n重试本地检索', 'cards': 0, 'empty_text': '', 'skeleton': False, 'retry': {'disabled': True, 'loading': True, 'aria_busy': 'true', 'label': '重试本地检索'}}"
+    },
+    {
+      "name": "retry_reports_timeout_again",
+      "ok": true,
+      "detail": "state={'status': 'timeout', 'error': 'local_search_timeout'}"
+    },
+    {
+      "name": "retry_button_enabled_after_completion",
+      "ok": true,
+      "detail": "retry={'present': True, 'label': '重试本地检索', 'disabled': False, 'aria_busy': None, 'loading': False}"
+    },
+    {
+      "name": "retry_no_false_empty_after",
+      "ok": true,
+      "detail": "empty='' state={'text': '本地正文检索超时，请缩小检索范围或稍后重试\\n重试本地检索', 'data_state': 'timeout', 'data_error': 'local_search_timeout'}"
+    },
+    {
+      "name": "[state-timeout:en] aggregate_200",
+      "ok": true,
+      "detail": "status=200 wait=42.2s"
+    },
+    {
+      "name": "[state-timeout:en] local_state_timeout",
+      "ok": true,
+      "detail": "state={'status': 'timeout', 'error': 'local_search_timeout'}"
+    },
+    {
+      "name": "[state-timeout:en] local_hits_empty_on_timeout",
+      "ok": true,
+      "detail": "hits=0"
+    },
+    {
+      "name": "[state-timeout:en] coverage_core_unchanged",
+      "ok": true,
+      "detail": "coverage_core={k: cov.get(k) for k in ('total_active_pdfs','indexed_active_pdfs','indexed_pages','jobs')}"
+    },
+    {
+      "name": "[state-timeout:en] external_unaffected",
+      "ok": true,
+      "detail": "items=0 sites=6/6 reason=not_found_any"
+    },
+    {
+      "name": "[state-timeout:en] external_dom_summary",
+      "ok": true,
+      "detail": "summary='0 results from 6 / 6 sites in 5135 ms'"
+    },
+    {
+      "name": "[state-timeout:en] external_site_info",
+      "ok": true,
+      "detail": "site='Site info'/'6 / 6 sites succeeded'"
+    },
+    {
+      "name": "[state-timeout:en] external_empty_state",
+      "ok": true,
+      "detail": "empty={'visible': True, 'title': 'No matching standards'}"
+    },
+    {
+      "name": "[state-timeout:en] local_tab_active",
+      "ok": true,
+      "detail": "active='Local results'"
+    },
+    {
+      "name": "[state-timeout:en] local_title_count",
+      "ok": true,
+      "detail": "title='Local results' count='0 hits'"
+    },
+    {
+      "name": "[state-timeout:en] local_no_hit_cards",
+      "ok": true,
+      "detail": "cards=0"
+    },
+    {
+      "name": "[state-timeout:en] state_box_timeout",
+      "ok": true,
+      "detail": "state={'text': 'Local full-text search timed out; narrow the query or try again later\\nRetry local search', 'data_state': 'timeout', 'data_error': 'local_search_timeout'}"
+    },
+    {
+      "name": "[state-timeout:en] state_message_localized",
+      "ok": true,
+      "detail": "text='Local full-text search timed out; narrow the query or try again later\\nRetry local search'"
+    },
+    {
+      "name": "[state-timeout:en] no_false_not_matched_empty",
+      "ok": true,
+      "detail": "empty=''"
+    },
+    {
+      "name": "[state-timeout:en] coverage_dom_localized",
+      "ok": true,
+      "detail": "coverage='Indexed 30/30 PDFs (619 pages) · B jobs: completed 28, partial 2, skipped 0, failed 0, pending 0, processing 0'"
+    },
+    {
+      "name": "[state-timeout:en] scope_hint_localized",
+      "ok": true,
+      "detail": "scope='Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.'"
+    },
+    {
+      "name": "[state-timeout:en] refresh_present",
+      "ok": true,
+      "detail": "refresh={'present': True, 'label': 'Refresh local results', 'disabled': False, 'aria_busy': None, 'loading': False}"
+    },
+    {
+      "name": "[state-timeout:en] retry_present_localized",
+      "ok": true,
+      "detail": "retry={'present': True, 'label': 'Retry local search', 'disabled': False, 'aria_busy': None, 'loading': False}"
+    },
+    {
+      "name": "[state-timeout:en] no_raw_i18n_keys",
+      "ok": true,
+      "detail": "raw=[]"
+    },
+    {
+      "name": "[state-timeout:en] preference_api_200",
+      "ok": true,
+      "detail": "put=200"
+    },
+    {
+      "name": "[state-timeout:zh-TW] aggregate_200",
+      "ok": true,
+      "detail": "status=200 wait=41.9s"
+    },
+    {
+      "name": "[state-timeout:zh-TW] local_state_timeout",
+      "ok": true,
+      "detail": "state={'status': 'timeout', 'error': 'local_search_timeout'}"
+    },
+    {
+      "name": "[state-timeout:zh-TW] local_hits_empty_on_timeout",
+      "ok": true,
+      "detail": "hits=0"
+    },
+    {
+      "name": "[state-timeout:zh-TW] coverage_core_unchanged",
+      "ok": true,
+      "detail": "coverage_core={k: cov.get(k) for k in ('total_active_pdfs','indexed_active_pdfs','indexed_pages','jobs')}"
+    },
+    {
+      "name": "[state-timeout:zh-TW] external_unaffected",
+      "ok": true,
+      "detail": "items=0 sites=6/6 reason=not_found_any"
+    },
+    {
+      "name": "[state-timeout:zh-TW] external_dom_summary",
+      "ok": true,
+      "detail": "summary='共 0 條結果，來自 6 / 6 個站點，用時 5106 ms'"
+    },
+    {
+      "name": "[state-timeout:zh-TW] external_site_info",
+      "ok": true,
+      "detail": "site='站點資訊'/'6 / 6 站點成功'"
+    },
+    {
+      "name": "[state-timeout:zh-TW] external_empty_state",
+      "ok": true,
+      "detail": "empty={'visible': True, 'title': '未找到符合的標準'}"
+    },
+    {
+      "name": "[state-timeout:zh-TW] local_tab_active",
+      "ok": true,
+      "detail": "active='本地查詢結果'"
+    },
+    {
+      "name": "[state-timeout:zh-TW] local_title_count",
+      "ok": true,
+      "detail": "title='本地查詢結果' count='共 0 條'"
+    },
+    {
+      "name": "[state-timeout:zh-TW] local_no_hit_cards",
+      "ok": true,
+      "detail": "cards=0"
+    },
+    {
+      "name": "[state-timeout:zh-TW] state_box_timeout",
+      "ok": true,
+      "detail": "state={'text': '本地正文檢索逾時，請縮小檢索範圍或稍後重試\\n重試本機檢索', 'data_state': 'timeout', 'data_error': 'local_search_timeout'}"
+    },
+    {
+      "name": "[state-timeout:zh-TW] state_message_localized",
+      "ok": true,
+      "detail": "text='本地正文檢索逾時，請縮小檢索範圍或稍後重試\\n重試本機檢索'"
+    },
+    {
+      "name": "[state-timeout:zh-TW] no_false_not_matched_empty",
+      "ok": true,
+      "detail": "empty=''"
+    },
+    {
+      "name": "[state-timeout:zh-TW] coverage_dom_localized",
+      "ok": true,
+      "detail": "coverage='已索引 30/30 份 PDF（619 頁） · B 作業：完成 28、部分 2、跳過 0、失敗 0、待處理 0、處理中 0'"
+    },
+    {
+      "name": "[state-timeout:zh-TW] scope_hint_localized",
+      "ok": true,
+      "detail": "scope='本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中'"
+    },
+    {
+      "name": "[state-timeout:zh-TW] refresh_present",
+      "ok": true,
+      "detail": "refresh={'present': True, 'label': '重新整理本機結果', 'disabled': False, 'aria_busy': None, 'loading': False}"
+    },
+    {
+      "name": "[state-timeout:zh-TW] retry_present_localized",
+      "ok": true,
+      "detail": "retry={'present': True, 'label': '重試本機檢索', 'disabled': False, 'aria_busy': None, 'loading': False}"
+    },
+    {
+      "name": "[state-timeout:zh-TW] no_raw_i18n_keys",
+      "ok": true,
+      "detail": "raw=[]"
+    },
+    {
+      "name": "[state-timeout:zh-TW] preference_api_200",
+      "ok": true,
+      "detail": "put=200"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "24-timeout-state-zh-CN.png",
+      "note": "timeout 状态（zh-CN）本地主标签：明确超时提示 + 重试按钮、无『未命中』、覆盖率仍显示；外部摘要不受影响"
+    },
+    {
+      "file": "25-timeout-retry-loading.png",
+      "note": "timeout 态点击『重试本地检索』进行中：按钮 loading+禁用，旧超时提示保留，不卸载本地区"
+    },
+    {
+      "file": "26-timeout-state-en.png",
+      "note": "timeout 状态（en）本地主标签：明确超时提示 + 重试按钮、无『未命中』、覆盖率仍显示；外部摘要不受影响"
+    },
+    {
+      "file": "27-timeout-state-zh-TW.png",
+      "note": "timeout 状态（zh-TW）本地主标签：明确超时提示 + 重试按钮、无『未命中』、覆盖率仍显示；外部摘要不受影响"
+    }
+  ],
+  "console_errors": [
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "blocked_external_hosts": [
+    "fonts.googleapis.com"
+  ],
+  "finished_at": "2026-12-29T21:34:28+08:00",
+  "assertions_total": 65,
+  "assertions_failed": [],
+  "ok": true
+}

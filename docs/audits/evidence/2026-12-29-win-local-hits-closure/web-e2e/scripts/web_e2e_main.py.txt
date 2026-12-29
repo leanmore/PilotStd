@@ -1,0 +1,866 @@
+"""Web closure E2E (instance A: backfill DB + original library, search enabled) — real uvicorn + Chromium.
+
+Verifies bc9d8a42 final code: two main tabs, site info as secondary info, local PDF hits vs
+independent ground truth, coverage summary, refresh local results, PDF opening (P1-02/P3-06),
+three languages and theme. No business API mocking; login is the real /login form.
+
+Evidence hygiene: local highlights' OCR snippet text is never written to JSON; snippets are
+masked (hidden + Playwright mask) in every aggregate screenshot. PDF viewer screenshots are
+cropped to the 56px toolbar only (page number / page count), never the document body.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from playwright.sync_api import Error as PWError, sync_playwright
+from pypdf import PdfReader
+
+BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:18766")
+USER = os.environ.get("E2E_USER", "superadmin")
+PASSWORD = os.environ["E2E_PASSWORD"]
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+LIB = Path(os.environ.get("E2E_LIBRARY", r"C:\Temp\pilotstd-p2-06-backfill-20261229\library"))
+TZ = timezone(timedelta(hours=8))
+
+QUERIES = ["管道材料", "压力容器", "GB/T 9019", "ZZZ不存在的检索词"]
+COVERAGE_EXPECTED = {
+    "total_active_pdfs": 30,
+    "indexed_active_pdfs": 30,
+    "unindexed_active_pdfs": 0,
+    "indexed_pages": 619,
+    "indexed_chars": 514226,
+    "jobs": {"pending": 0, "processing": 0, "completed": 28, "partial": 2, "skipped": 0, "failed": 0},
+}
+PDF_TARGETS = {
+    "管道材料": {
+        "file": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "label": "HG/T 20646.4-1999",
+        "page": 4,
+        "shot": "06-pdf-viewer-toolbar-hgt-4of5.png",
+    },
+    "压力容器": {
+        "file": "GBT 9019-2015 压力容器公称直径.pdf",
+        "label": "GB/T 9019-2015",
+        "page": 4,
+        "shot": "07-pdf-viewer-toolbar-gbt-4of6.png",
+    },
+}
+HIT_KEYS = {"lineage_id", "standard_number", "standard_name", "status", "page_no", "snippet", "file_name"}
+
+SITE_TOTALS = {"管道材料": 6, "压力容器": 6, "GB/T 9019": 3, "ZZZ不存在的检索词": 6}
+ZH = {
+    "tabs": ("外部查询结果", "本地查询结果"),
+    "site_title": "站点信息",
+    "sites_status": "{ok} / {total} 站点成功",
+    "merged": "合并列表",
+    "grouped": "按站点分组",
+    "local_title": "本地查询结果",
+    "count": "共 {n} 条",
+    "scope": "本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中",
+    "coverage": "已索引 30/30 份 PDF（619 页） · B 作业：完成 28、部分 2、跳过 0、失败 0、待处理 0、处理中 0",
+    "refresh": "刷新本地结果",
+    "empty": "本地正文未命中",
+    "status_active": "现行",
+    "page": "第 {n} 页",
+    "open": "打开本地 PDF",
+    "hint": "外部站点未找到匹配的标准，本地查询结果有 {n} 条命中",
+    "empty_state": "未找到匹配的标准",
+}
+EN = {
+    "tabs": ("External results", "Local results"),
+    "site_title": "Site info",
+    "sites_status": "{ok} / {total} sites succeeded",
+    "merged": "Merged list",
+    "grouped": "Group by site",
+    "local_title": "Local results",
+    "count": "{n} hits",
+    "scope": "Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.",
+    "coverage": "Indexed 30/30 PDFs (619 pages) · B jobs: completed 28, partial 2, skipped 0, failed 0, pending 0, processing 0",
+    "refresh": "Refresh local results",
+    "empty": "No local full-text matches",
+    "status_active": "Active",
+    "page": "Page {n}",
+    "open": "Open local PDF",
+    "hint": "No matching standards from external sites; {n} local results available.",
+    "empty_state": "No matching standards",
+    "title": "Aggregate Search",
+}
+TW = {
+    "tabs": ("外部查詢結果", "本地查詢結果"),
+    "site_title": "站點資訊",
+    "sites_status": "{ok} / {total} 站點成功",
+    "merged": "合併列表",
+    "grouped": "按站點分組",
+    "local_title": "本地查詢結果",
+    "count": "共 {n} 條",
+    "scope": "本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中",
+    "coverage": "已索引 30/30 份 PDF（619 頁） · B 作業：完成 28、部分 2、跳過 0、失敗 0、待處理 0、處理中 0",
+    "refresh": "重新整理本機結果",
+    "empty": "本地正文未命中",
+    "status_active": "現行",
+    "page": "第 {n} 頁",
+    "open": "開啟本地 PDF",
+    "hint": "外部站點未找到符合的標準，本地查詢結果有 {n} 條命中",
+    "empty_state": "未找到符合的標準",
+    "title": "聚合搜尋",
+}
+
+SNAPSHOT_JS = r"""
+() => {
+  const q = (s) => Array.from(document.querySelectorAll(s));
+  const txt = (el) => el ? (el.innerText || '').trim() : '';
+  const first = (s) => { const e = document.querySelector(s); return e ? txt(e) : ''; };
+  const vis = (s) => { const e = document.querySelector(s); return !!e && e.offsetParent !== null; };
+  const btn = (s) => { const e = document.querySelector(s); if (!e) return null; return {
+      present: true, label: txt(e), disabled: !!e.disabled, aria_busy: e.getAttribute('aria-busy'),
+      loading: e.classList.contains('app-btn--loading'), cls: e.className }; };
+  const cards = q('.agg-local-item').map(el => ({
+      title: txt(el.querySelector('.agg-local-number')),
+      status: txt(el.querySelector('.agg-local-status')),
+      page_text: txt(el.querySelector('.agg-local-page')),
+      href: (el.querySelector('a.agg-local-open') || {}).getAttribute ? el.querySelector('a.agg-local-open').getAttribute('href') : '',
+      target: el.querySelector('a.agg-local-open') ? el.querySelector('a.agg-local-open').getAttribute('target') : null,
+      rel: el.querySelector('a.agg-local-open') ? el.querySelector('a.agg-local-open').getAttribute('rel') : null,
+      name: txt(el.querySelector('.agg-local-name')),
+      file: txt(el.querySelector('.agg-local-file')),
+      snippet_len: (() => { const s = el.querySelector('.agg-local-snippet'); return s ? (s.textContent || '').length : 0; })(),
+  }));
+  let activeTab = '';
+  q('.agg-tabs [role=tab]').forEach(t => { if (t.getAttribute('aria-selected') === 'true') activeTab = txt(t); });
+  const stateEl = document.querySelector('.agg-local-state');
+  const rawKeys = (document.body.innerText.match(/aggregate_search\.[A-Za-z0-9_.]+/g) || []);
+  return {
+    active_tab: activeTab,
+    tabs: q('.agg-tabs [role=tab]').map(txt),
+    main_tab_count: q('.agg-tabs [role=tab]').length,
+    tablist_text: first('.agg-tabs [role=tablist]'),
+    site_info: { count: q('.agg-sites-title').length, text: first('.agg-sites-title'), status: first('.agg-sites-status') },
+    summary: first('.agg-summary'),
+    select_buttons: q('.agg-external .p-selectbutton button').map(txt),
+    external_panel_visible: vis('.agg-external'),
+    local_section_visible: vis('.agg-local-hits'),
+    external_items: q('.agg-external .agg-item').length,
+    external_hint: first('.agg-external-local-text'),
+    external_hint_container_visible: vis('.agg-external-local-hint'),
+    view_local_button: first('.agg-view-local'),
+    empty_state: { visible: vis('.agg-empty'), title: first('.agg-empty .state-title'), text: first('.agg-empty') },
+    local: {
+      title: first('.agg-local-title'), count: first('.agg-local-count'), scope: first('.agg-local-scope'),
+      coverage: first('.agg-local-coverage'),
+      state: stateEl ? { text: txt(stateEl), kind: stateEl.className, data_state: stateEl.getAttribute('data-state'), data_error: stateEl.getAttribute('data-error') } : null,
+      empty: first('.agg-local-empty'),
+      refresh: btn('.agg-local-refresh'), retry: btn('.agg-local-retry'),
+    },
+    cards,
+    card_count: cards.length,
+    snippet_elements: q('.agg-local-snippet').length,
+    raw_key_matches: Array.from(new Set(rawKeys)),
+    body_has_guard_error: (document.body.innerText || '').includes('VITE_SUPERUSER_USERNAME'),
+  };
+}
+"""
+
+LOADING_JS = r"""
+() => {
+  const txt = (el) => el ? (el.innerText || '').trim() : '';
+  const btn = (s) => { const e = document.querySelector(s); return e ? { disabled: !!e.disabled, loading: e.classList.contains('app-btn--loading'), aria_busy: e.getAttribute('aria-busy'), label: txt(e) } : null; };
+  const input = document.querySelector('.agg-search-row input');
+  const searchBtn = document.querySelector('.agg-search-row button');
+  let activeTab = '';
+  document.querySelectorAll('.agg-tabs [role=tab]').forEach(t => { if (t.getAttribute('aria-selected') === 'true') activeTab = txt(t); });
+  return {
+    active_tab: activeTab,
+    local_visible: !!document.querySelector('.agg-local-hits') && document.querySelector('.agg-local-hits').offsetParent !== null,
+    cards: document.querySelectorAll('.agg-local-item').length,
+    count_text: txt(document.querySelector('.agg-local-count')),
+    coverage_text: txt(document.querySelector('.agg-local-coverage')),
+    refresh: btn('.agg-local-refresh'),
+    input_disabled: input ? !!input.disabled : null,
+    search_disabled: searchBtn ? !!searchBtn.disabled : null,
+    skeleton_present: !!document.querySelector('.agg-local-hits .p-skeleton, .agg-local-hits .app-loading'),
+    local_section_present: !!document.querySelector('.agg-local-hits'),
+  };
+}
+"""
+
+
+def now() -> str:
+    return datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def sha256_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def norm(s: str) -> str:
+    return " ".join((s or "").split())
+
+
+def brief_hit(h: dict) -> dict:
+    return {
+        "lineage_id": h.get("lineage_id"),
+        "standard_number": h.get("standard_number"),
+        "standard_name": h.get("standard_name"),
+        "status": h.get("status"),
+        "page_no": h.get("page_no"),
+        "file_name": h.get("file_name"),
+        "snippet_len": len(h.get("snippet") or ""),
+    }
+
+
+def main() -> int:
+    truth = json.loads((ROOT / "logs" / "ground-truth.json").read_text(encoding="utf-8"))
+    truth_by_q = {q["query"]: q for q in truth["queries"]}
+    result = {
+        "schema_version": 1,
+        "purpose": "Web closure E2E (bc9d8a42): real uvicorn + Playwright Chromium, backfill DB + library",
+        "started_at": now(),
+        "base_url": BASE,
+        "browser": None,
+        "login": {},
+        "ia": {},
+        "queries": [],
+        "refresh": {},
+        "pdf_opens": [],
+        "i18n": {},
+        "settings_observations": {},
+        "theme": {},
+        "assertions": [],
+        "screenshots": [],
+        "console_errors": [],
+        "network_isolation": {},
+        "notes": [],
+    }
+    checks = result["assertions"]
+
+    def check(name: str, ok: bool, detail: str = "") -> bool:
+        checks.append({"name": name, "ok": bool(ok), "detail": detail[:300]})
+        return bool(ok)
+
+    shot_dir = None
+    if "--shots" in sys.argv:
+        shot_dir = Path(sys.argv[sys.argv.index("--shots") + 1])
+        shot_dir.mkdir(parents=True, exist_ok=True)
+
+    def shot(name: str, note: str, full_page: bool = True, mask: bool = True) -> None:
+        if not shot_dir:
+            return
+        if mask:
+            page.locator(".agg-local-snippet").evaluate_all("els => els.forEach(e => { e.style.visibility = 'hidden'; })")
+        page.screenshot(
+            path=str(shot_dir / name), full_page=full_page, mask=[page.locator(".agg-local-snippet")] if mask else None
+        )
+        if mask:
+            page.locator(".agg-local-snippet").evaluate_all("els => els.forEach(e => { e.style.visibility = ''; })")
+        result["screenshots"].append({"file": name, "note": note})
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, channel="chromium")
+        result["browser"] = {
+            "engine": "chromium", "channel": "chromium", "version": browser.version,
+            "headless": True, "locale": "zh-CN", "viewport": {"width": 1440, "height": 1000}, "playwright": "1.62.0",
+        }
+        context = browser.new_context(locale="zh-CN", viewport={"width": 1440, "height": 1000}, accept_downloads=True)
+        blocked: list[str] = []
+
+        def route_handler(route):
+            url = route.request.url
+            scheme = urlparse(url).scheme
+            if scheme in ("http", "https") and not (url.startswith(BASE + "/") or url == BASE):
+                blocked.append(url.split("?")[0][:200])
+                route.abort()
+            else:
+                route.continue_()
+
+        context.route("**/*", route_handler)
+        page = context.new_page()
+        console_errors: list[str] = []
+        page.on("console", lambda m: console_errors.append(m.text[:240]) if m.type == "error" else None)
+        page.on("pageerror", lambda exc: console_errors.append("pageerror: " + str(exc)[:240]))
+
+        agg_responses: list = []
+        context.on("response", lambda r: agg_responses.append(r) if "/api/query/aggregate" in r.url else None)
+        cap = {"pdf_responses": [], "downloads": [], "new_pages": []}
+        context.on("response", lambda r: cap["pdf_responses"].append(r) if "/api/query/local-pdf/" in r.url else None)
+        context.on("page", lambda pg: (cap["new_pages"].append(pg), pg.on("download", lambda d: cap["downloads"].append(d))))
+        page.on("download", lambda d: cap["downloads"].append(d))
+
+        # ---------------- 1) login ----------------
+        page.goto(BASE + "/login", wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_selector("input[name=username]", timeout=30000)
+        page.wait_for_timeout(1000)
+        result["login"]["login_page_url"] = page.url
+        result["login"]["login_page_title"] = page.title()
+        result["login"]["username_input_found"] = page.locator("input[name=username]").count() == 1
+        result["login"]["password_input_found"] = page.locator("input[name=password]").count() == 1
+        shot("01-login.png", "登录页（填写前截图，无口令）", full_page=False, mask=False)
+        page.fill("input[name=username]", USER)
+        page.fill("input[name=password]", PASSWORD)
+        with page.expect_response(lambda r: r.url.endswith("/api/login") and r.request.method == "POST", timeout=60000) as li:
+            page.locator("button[type=submit]").click()
+        login_resp = li.value
+        login_json = {}
+        try:
+            login_json = login_resp.json()
+        except Exception as exc:  # noqa: BLE001
+            result["login"]["json_error"] = str(exc)[:200]
+        result["login"]["request"] = {"method": "POST", "path": urlparse(login_resp.url).path, "status": login_resp.status}
+        result["login"]["response"] = {
+            "ok": login_json.get("ok"), "username": login_json.get("username"), "role": login_json.get("role"),
+            "must_change_password": login_json.get("must_change_password"),
+        }
+        try:
+            page.wait_for_url(lambda u: "/login" not in u, timeout=30000)
+        except Exception:  # noqa: BLE001
+            page.wait_for_timeout(3000)
+        page.wait_for_selector("a.nav-item", timeout=30000)
+        page.wait_for_timeout(1200)
+        cookies = context.cookies()
+        result["login"]["cookies_set"] = sorted({c["name"] for c in cookies if c.get("name") in ("pilotstd_token", "csrf_token")})
+        result["login"]["cookie_meta"] = [
+            {"name": c["name"], "httpOnly": c.get("httpOnly"), "sameSite": c.get("sameSite"), "path": c.get("path")}
+            for c in cookies if c.get("name") in ("pilotstd_token", "csrf_token")
+        ]
+        result["login"]["url_after_login"] = page.url
+        result["login"]["sidebar_nav_count"] = page.locator("a.nav-item").count()
+        me = context.request.get(BASE + "/api/auth/me")
+        me_json = me.json()
+        result["login"]["auth_me"] = {
+            "status": me.status, "username": me_json.get("username"), "role": me_json.get("role"),
+            "must_change_password": me_json.get("must_change_password"),
+        }
+        check("login_http_200_ok_true", login_resp.status == 200 and login_json.get("ok") is True, f"status={login_resp.status}")
+        check("login_role_admin_no_force_change", login_json.get("role") == "admin" and login_json.get("must_change_password") is False, f"role={login_json.get('role')} must_change={login_json.get('must_change_password')}")
+        check("login_left_login_page", "/login" not in page.url, f"url={page.url}")
+        check("login_session_cookies_set", "pilotstd_token" in result["login"]["cookies_set"] and "csrf_token" in result["login"]["cookies_set"], f"cookies={result['login']['cookies_set']}")
+        check("auth_me_matches_login", me.status == 200 and me_json.get("username") == USER and me_json.get("role") == login_json.get("role"), f"status={me.status} username={me_json.get('username')}")
+
+        # ---------------- 2) sidebar -> /aggregate ----------------
+        nav = page.locator("a.nav-item", has_text="聚合搜索")
+        result["login"]["nav_aggregate_count"] = nav.count()
+        nav.first.click()
+        page.wait_for_url(re.compile(r"/aggregate"), timeout=30000)
+        page.wait_for_selector(".agg-search-row input", timeout=30000)
+        page.wait_for_timeout(900)
+        result["login"]["url_aggregate"] = page.url
+        result["login"]["aggregate_page_title"] = page.title()
+        check("nav_to_aggregate_via_sidebar", urlparse(page.url).path == "/aggregate", f"url={page.url}")
+
+        # ---------------- helpers ----------------
+        def snapshot():
+            page.wait_for_timeout(250)
+            return page.evaluate(SNAPSHOT_JS)
+
+        def click_local_tab(local_label: str) -> None:
+            page.locator(".agg-tabs [role=tab]", has_text=local_label).first.click()
+            page.wait_for_selector(".agg-local-hits", state="visible", timeout=15000)
+            page.wait_for_timeout(350)
+
+        def click_external_tab(external_label: str) -> None:
+            page.locator(".agg-tabs [role=tab]", has_text=external_label).first.click()
+            page.wait_for_timeout(350)
+
+        def run_query(q: str, loc: dict, tag: str):
+            tr = truth_by_q[q]
+            expected = tr["hits"]
+            rec = {"query": q, "tag": tag, "started_at": now()}
+            page.locator(".agg-search-row input").fill(q)
+            page.wait_for_timeout(200)
+            t0 = time.time()
+            with page.expect_response(lambda r: "/api/query/aggregate" in r.url and r.request.method == "GET", timeout=120000) as ri:
+                page.locator(".agg-search-row button").click()
+            resp = ri.value
+            rec["client_wait_s"] = round(time.time() - t0, 2)
+            data = {}
+            try:
+                data = resp.json()
+            except Exception as exc:  # noqa: BLE001
+                rec["json_error"] = str(exc)[:200]
+            page.wait_for_selector(".agg-tabs [role=tab]", timeout=20000)
+            page.wait_for_timeout(600)
+            hits = data.get("local_pdf_hits") or []
+            stats = data.get("stats") or {}
+            rec["request"] = {"method": resp.request.method, "path": urlparse(resp.url).path, "query": q, "status": resp.status}
+            rec["response"] = {
+                "status": resp.status, "enabled": data.get("enabled"), "query_kind": data.get("query_kind"),
+                "normalized_query": data.get("normalized_query"), "elapsed_ms": data.get("elapsed_ms"),
+                "items_count": len(data.get("items") or []), "reason": data.get("reason"),
+                "sites_ok": stats.get("sites_ok"), "sites_total": stats.get("sites_total"), "sites_failed": stats.get("sites_failed"),
+                "stats_local_pdf_hits": stats.get("local_pdf_hits"),
+                "local_pdf_state": stats.get("local_pdf_state"),
+                "local_pdf_coverage": stats.get("local_pdf_coverage"),
+                "local_pdf_hits_count": len(hits),
+                "hit_keys": sorted({k for h in hits for k in h.keys()}),
+                "hits": [brief_hit(h) for h in hits],
+            }
+            # ---- API assertions ----
+            check(f"[{tag}] aggregate_http_200", resp.status == 200, f"status={resp.status}")
+            check(f"[{tag}] enabled_true", data.get("enabled") is True, f"enabled={data.get('enabled')}")
+            check(f"[{tag}] local_state_ok", stats.get("local_pdf_state") == {"status": "ok", "error": ""}, f"state={stats.get('local_pdf_state')}")
+            check(f"[{tag}] hits_count_matches_ground_truth", len(hits) == len(expected), f"api={len(hits)} truth={len(expected)}")
+            check(f"[{tag}] stats_local_pdf_hits_matches", stats.get("local_pdf_hits") == len(expected), f"stats={stats.get('local_pdf_hits')} truth={len(expected)}")
+            got = [brief_hit(h) for h in hits]
+            check(f"[{tag}] hits_match_ground_truth_order_and_fields", got == expected, f"first={got[0] if got else None}")
+            check(f"[{tag}] hit_keys_no_path", all(set(h.keys()) == HIT_KEYS for h in hits), f"keys={rec['response']['hit_keys']}")
+            check(f"[{tag}] coverage_matches_ground_truth", stats.get("local_pdf_coverage") == COVERAGE_EXPECTED, f"coverage={stats.get('local_pdf_coverage')}")
+            check(f"[{tag}] external_items_0_under_blackhole_proxy", len(data.get("items") or []) == 0, f"items={len(data.get('items') or [])}")
+            want_sites_total = SITE_TOTALS[q]
+            want_sites_ok = want_sites_total
+            check(f"[{tag}] external_sites_app_summary", stats.get("sites_ok") == want_sites_ok and stats.get("sites_total") == want_sites_total, f"ok={stats.get('sites_ok')} total={stats.get('sites_total')} want={want_sites_ok}/{want_sites_total}")
+            check(f"[{tag}] external_reason_not_found_any", data.get("reason") == "not_found_any", f"reason={data.get('reason')}")
+
+            # ---- external tab DOM ----
+            ext = snapshot()
+            rec["dom_external"] = ext
+            check(f"[{tag}] main_tabs_exactly_two", ext["main_tab_count"] == 2, f"tabs={ext['tabs']}")
+            check(f"[{tag}] external_tab_first_selected_after_search", ext["active_tab"] == loc["tabs"][0], f"active={ext['active_tab']}")
+            local_tab_text = ext["tabs"][1] if len(ext["tabs"]) > 1 else ""
+            if len(expected):
+                check(f"[{tag}] local_tab_label_with_badge", local_tab_text == f"{loc['tabs'][1]} {len(expected)}", f"local_tab={local_tab_text!r}")
+            else:
+                check(f"[{tag}] local_tab_label_no_badge", local_tab_text == loc["tabs"][1], f"local_tab={local_tab_text!r}")
+            check(f"[{tag}] site_info_not_a_main_tab", loc["site_title"] not in ext["tabs"] and loc["site_title"] not in ext["tablist_text"], f"tablist={ext['tablist_text']!r}")
+            check(f"[{tag}] site_info_secondary_label_in_external", ext["site_info"]["count"] == 1 and ext["site_info"]["text"] == loc["site_title"], f"site_info={ext['site_info']}")
+            check(f"[{tag}] site_status_summary", norm(ext["site_info"]["status"]) == loc["sites_status"].format(ok=want_sites_ok, total=want_sites_total), f"status={ext['site_info']['status']!r}")
+            check(f"[{tag}] external_panel_visible_on_external_tab", ext["external_panel_visible"] and not ext["local_section_visible"], f"ext={ext['external_panel_visible']} local={ext['local_section_visible']}")
+            check(f"[{tag}] external_items_dom_0", ext["external_items"] == 0, f"items={ext['external_items']}")
+            check(f"[{tag}] external_select_buttons", ext["select_buttons"] == [loc["merged"], loc["grouped"]], f"buttons={ext['select_buttons']}")
+            if len(expected):
+                want_hint = loc["hint"].format(n=len(expected))
+                check(f"[{tag}] external_local_hint_shown", norm(ext["external_hint"]) == want_hint, f"hint={ext['external_hint']!r}")
+                check(f"[{tag}] external_hint_switch_button", norm(ext["view_local_button"]) == loc["tabs"][1], f"btn={ext['view_local_button']!r}")
+                check(f"[{tag}] external_empty_state_not_shown_when_local_hits", not ext["empty_state"]["visible"], f"empty={ext['empty_state']}")
+            else:
+                check(f"[{tag}] external_empty_state_shown_when_zero", ext["empty_state"]["visible"] and ext["empty_state"]["title"] == loc["empty_state"], f"empty={ext['empty_state']}")
+                check(f"[{tag}] external_local_hint_absent_when_zero", ext["external_hint"] == "", f"hint={ext['external_hint']!r}")
+
+            # ---- local tab DOM ----
+            click_local_tab(loc["tabs"][1])
+            dom = snapshot()
+            rec["dom_local"] = dom
+            check(f"[{tag}] local_tab_selected", dom["active_tab"] in (f"{loc['tabs'][1]} {len(expected)}", loc["tabs"][1]), f"active={dom['active_tab']!r}")
+            check(f"[{tag}] external_panel_hidden_on_local_tab", not dom["external_panel_visible"] and dom["local_section_visible"], f"ext={dom['external_panel_visible']} local={dom['local_section_visible']}")
+            check(f"[{tag}] local_title", dom["local"]["title"] == loc["local_title"], f"title={dom['local']['title']!r}")
+            check(f"[{tag}] local_count_text", dom["local"]["count"] == loc["count"].format(n=len(expected)), f"count={dom['local']['count']!r}")
+            check(f"[{tag}] local_scope_hint", norm(dom["local"]["scope"]) == loc["scope"], f"scope={dom['local']['scope']!r}")
+            check(f"[{tag}] local_coverage_summary_dom", norm(dom["local"]["coverage"]) == loc["coverage"], f"coverage={dom['local']['coverage']!r}")
+            check(f"[{tag}] local_refresh_button", dom["local"]["refresh"] and dom["local"]["refresh"]["label"] == loc["refresh"] and dom["local"]["refresh"]["disabled"] is False, f"refresh={dom['local']['refresh']}")
+            check(f"[{tag}] dom_cards_match_api", dom["card_count"] == len(expected), f"dom={dom['card_count']} api={len(expected)}")
+            check(f"[{tag}] body_no_raw_i18n_keys", dom["raw_key_matches"] == [], f"raw={dom['raw_key_matches']}")
+            check(f"[{tag}] body_no_guard_error", not dom["body_has_guard_error"], "guard text present")
+            if len(expected):
+                check(f"[{tag}] local_error_state_absent", dom["local"]["state"] is None and dom["local"]["empty"] == "", f"state={dom['local']['state']} empty={dom['local']['empty']!r}")
+                want_cards = []
+                for h in expected:
+                    page_no = h["page_no"]
+                    want_cards.append({
+                        "title": h["standard_number"] or h["file_name"],
+                        "status": loc["status_active"] if h["status"] == "现行" else h["status"],
+                        "page_text": loc["page"].format(n=page_no),
+                        "href": f"/api/query/local-pdf/{h['lineage_id']}#page={page_no}",
+                        "target": "_blank", "rel": "noopener",
+                        "name": h["standard_name"],
+                        "file": h["file_name"] if h["file_name"] != (h["standard_number"] or h["file_name"]) else "",
+                        "snippet_len": h["snippet_len"],
+                    })
+                check(f"[{tag}] local_cards_dom_match_truth", dom["cards"] == want_cards, f"first={dom['cards'][0] if dom['cards'] else None}")
+                check(f"[{tag}] local_card_count_text", dom["local"]["count"] == loc["count"].format(n=len(expected)), f"count={dom['local']['count']}")
+            else:
+                check(f"[{tag}] local_empty_text", dom["local"]["empty"] == loc["empty"], f"empty={dom['local']['empty']!r}")
+                check(f"[{tag}] local_error_state_absent_on_zero", dom["local"]["state"] is None, f"state={dom['local']['state']}")
+                check(f"[{tag}] local_zero_cards", dom["card_count"] == 0, f"cards={dom['card_count']}")
+                check(f"[{tag}] local_refresh_still_available_on_zero", dom["local"]["refresh"] is not None and dom["local"]["refresh"]["disabled"] is False, f"refresh={dom['local']['refresh']}")
+            rec["finished_at"] = now()
+            result["queries"].append(rec)
+            return data, rec, dom
+
+        # ---------------- 3) query 1: 管道材料 ----------------
+        d1, r1, dom1 = run_query(QUERIES[0], ZH, "q1-管道材料")
+        result["ia"] = {
+            "main_tabs": dom1["tabs"],
+            "site_info_label": dom1["site_info"]["text"],
+            "site_info_is_secondary_inline": dom1["site_info"]["count"] == 1,
+            "note": "Web: 2 main tabs (外部查询结果/本地查询结果); 站点信息 is a secondary inline label+summary inside external results (not a peer tab); Win uses secondary tabs per 2026-12-29 decision doc",
+        }
+        # external tab screenshot (local panel hidden; no snippets rendered)
+        click_external_tab(ZH["tabs"][0])
+        ext_snap = snapshot()
+        shot("02-aggregate-external-tab.png", "外部查询结果主标签（zh-CN，管道材料）：两主标签+站点信息二级摘要+本地有 5 条命中提示；外部 0 条（黑洞代理）", full_page=False, mask=False)
+        check("external_tab_back_switch", ext_snap["active_tab"] == ZH["tabs"][0] and ext_snap["external_panel_visible"], f"active={ext_snap['active_tab']}")
+        click_local_tab(ZH["tabs"][1])
+        shot("03-aggregate-local-hits-zh-CN-masked.png", "本地查询结果（zh-CN，管道材料，5 条）；截图前隐藏 .agg-local-snippet 并叠加 Playwright mask，片段正文不入证据", full_page=True, mask=True)
+
+        # ---------------- PDF open helper ----------------
+        def open_pdf(q: str, target: dict, tag: str, index: int = 0):
+            rec = {"query": q, "hit_index": index, "label": target["label"], "started_at": now()}
+            src = LIB / target["file"]
+            src_bytes = src.read_bytes()
+            src_sha = sha256_bytes(src_bytes)
+            pages = len(PdfReader(str(src)).pages)
+            link = page.locator("a.agg-local-open").nth(index)
+            href = link.get_attribute("href") or ""
+            rec["href"] = href
+            rec["target_attr"] = link.get_attribute("target")
+            rec["rel_attr"] = link.get_attribute("rel")
+            rec["source"] = {"file": target["file"], "bytes": len(src_bytes), "sha256": src_sha, "pages": pages}
+            cap["pdf_responses"].clear(); cap["downloads"].clear(); cap["new_pages"].clear()
+            popup = None
+            try:
+                with context.expect_page(timeout=20000) as pi:
+                    link.click()
+                popup = pi.value
+                rec["browser_behavior"] = "popup"
+            except PWError as exc:
+                rec["browser_behavior"] = "no_popup"
+                rec["popup_error"] = str(exc)[:200]
+            deadline = time.time() + 25
+            while time.time() < deadline and not cap["pdf_responses"]:
+                page.wait_for_timeout(300)
+            page.wait_for_timeout(600)
+            rec["new_tab"] = {"url": popup.url, "title": popup.title()} if popup else None
+            if popup is not None:
+                popup.wait_for_timeout(3800)
+                rec["new_tab"]["url_initial"] = rec["new_tab"]["url"]
+                rec["new_tab"]["url"] = popup.url
+                rec["new_tab"]["url_settled"] = popup.url
+                ext_frames = [f for f in popup.frames if f.url.startswith("chrome-extension://")]
+                rec["frames"] = [f.url[:160] for f in popup.frames]
+                rec["viewer_extension_frame"] = bool(ext_frames)
+                if ext_frames:
+                    try:
+                        info = ext_frames[0].evaluate(
+                            """() => {
+                              const out = {has_pdf_viewer: false, page_selector: null, page_length: null, canvases: 0, viewer_pages: 0, toolbar: null};
+                              const sel = document.querySelector('pdf-viewer');
+                              if (sel && sel.shadowRoot) {
+                                out.has_pdf_viewer = true;
+                                const tags = [];
+                                const walk = (root) => {
+                                  let els = [];
+                                  try { els = root.querySelectorAll ? root.querySelectorAll('*') : []; } catch (e) {}
+                                  for (const el of els) {
+                                    tags.push(el.tagName);
+                                    if (el.id === 'pageSelector') out.page_selector = el.value;
+                                    if (el.id === 'pagelength') out.page_length = (el.textContent || '').trim();
+                                    if (el.shadowRoot) walk(el.shadowRoot);
+                                  }
+                                };
+                                walk(document);
+                                out.canvases = tags.filter(t => t === 'CANVAS').length;
+                                out.viewer_pages = tags.filter(t => t === 'VIEWER-PAGE').length;
+                                const tb = sel.shadowRoot.querySelector('viewer-toolbar');
+                                if (tb) { const r = tb.getBoundingClientRect(); out.toolbar = {x: r.x, y: r.y, w: r.width, h: r.height}; }
+                              }
+                              return out;
+                            }"""
+                        )
+                        rec["viewer"] = info
+                    except Exception as exc:  # noqa: BLE001
+                        rec["viewer"] = {"error": str(exc)[:200]}
+                else:
+                    rec["viewer"] = None
+                # toolbar-only screenshot (56px tall: page selector + page count; no document body)
+                if shot_dir:
+                    try:
+                        popup.screenshot(path=str(shot_dir / target["shot"]), clip={"x": 0, "y": 0, "width": 1440, "height": 56})
+                        result["screenshots"].append({"file": target["shot"], "note": f"Chromium PDF 查看器仅工具栏区域（前 56px，裁掉正文）：{target['label']} 页码/页数；文档正文未入证据"})
+                    except Exception as exc:  # noqa: BLE001
+                        rec["toolbar_shot_error"] = str(exc)[:160]
+            if cap["pdf_responses"]:
+                resp = cap["pdf_responses"][0]
+                hdr = {k.lower(): v for k, v in resp.headers.items()}
+                rec["browser_response"] = {
+                    "status": resp.status, "url": resp.url,
+                    "headers": {k: hdr.get(k) for k in ("content-type", "content-disposition", "cache-control", "content-length")},
+                }
+            else:
+                rec["browser_response"] = None
+            raw_url = BASE + href.split("#", 1)[0]
+            raw = context.request.get(raw_url)
+            hdr = {k.lower(): v for k, v in raw.headers.items()}
+            body = raw.body()
+            rec["raw_request"] = {
+                "method": "GET", "url": raw_url, "status": raw.status,
+                "headers": {k: hdr.get(k) for k in ("content-type", "content-disposition", "cache-control", "content-length")},
+                "body_bytes": len(body), "sha256": sha256_bytes(body), "magic": body[:5].decode("latin1"),
+            }
+            rec["downloads"] = [{"url": d.url, "suggested_filename": d.suggested_filename} for d in cap["downloads"]]
+            rec["expected_sha256"] = src_sha
+            # assertions
+            check(f"[{tag}] opens_new_tab", rec["browser_behavior"] == "popup" and (rec["new_tab"] or {}).get("url", "").startswith(BASE + "/api/query/local-pdf/"), f"behavior={rec['browser_behavior']} tab={rec.get('new_tab')}")
+            check(f"[{tag}] new_tab_url_matches_href", (rec["new_tab"] or {}).get("url") == BASE + href, f"url={(rec.get('new_tab') or {}).get('url')} want={BASE + href}")
+            check(f"[{tag}] new_tab_url_anchor_page_{target['page']}", (rec["new_tab"] or {}).get("url", "").endswith(f"#page={target['page']}"), f"url={(rec.get('new_tab') or {}).get('url')}")
+            br = rec["browser_response"] or {}
+            bh = br.get("headers", {})
+            check(f"[{tag}] browser_response_200", br.get("status") == 200, f"status={br.get('status')}")
+            check(f"[{tag}] browser_response_content_type_pdf", (bh.get("content-type") or "").lower().startswith("application/pdf"), f"ct={bh.get('content-type')}")
+            check(f"[{tag}] browser_response_inline_no_store", (bh.get("content-disposition") or "").lower().startswith("inline") and bh.get("cache-control") == "no-store", f"cd={bh.get('content-disposition')} cc={bh.get('cache-control')}")
+            rr = rec["raw_request"]; rh = rr["headers"]
+            check(f"[{tag}] raw_200", rr["status"] == 200, f"status={rr['status']}")
+            check(f"[{tag}] raw_content_type_pdf", (rh.get("content-type") or "").lower().startswith("application/pdf"), f"ct={rh.get('content-type')}")
+            check(f"[{tag}] raw_content_disposition_inline_filename", (rh.get("content-disposition") or "").lower().startswith("inline") and "filename" in (rh.get("content-disposition") or "").lower(), f"cd={rh.get('content-disposition')}")
+            check(f"[{tag}] raw_cache_control_no_store", rh.get("cache-control") == "no-store", f"cc={rh.get('cache-control')}")
+            check(f"[{tag}] raw_content_length_header_matches_bytes", str(rr["body_bytes"]) == str(rh.get("content-length")), f"hdr={rh.get('content-length')} bytes={rr['body_bytes']}")
+            check(f"[{tag}] raw_magic_pdf", rr["magic"] == "%PDF-", f"magic={rr['magic']!r}")
+            check(f"[{tag}] raw_sha_equals_source_pdf", rr["sha256"] == src_sha, f"sha={rr['sha256']}")
+            check(f"[{tag}] raw_bytes_equal_source_pdf", rr["body_bytes"] == len(src_bytes), f"bytes={rr['body_bytes']} src={len(src_bytes)}")
+            check(f"[{tag}] page_anchor_valid_within_pdf_pages", 1 <= target["page"] <= pages, f"page={target['page']} pages={pages}")
+            v = rec.get("viewer") or {}
+            check(f"[{tag}] chromium_pdf_viewer_extension_frame", rec["viewer_extension_frame"] is True, f"frames={len(rec.get('frames', []))}")
+            check(f"[{tag}] chromium_pdf_viewer_rendered", bool(v.get("has_pdf_viewer")) and (int(v.get("canvases") or 0) > 0 or int(v.get("viewer_pages") or 0) > 0), f"viewer={v}")
+            check(f"[{tag}] viewer_current_page_equals_anchor", str(v.get("page_selector")) == str(target["page"]), f"pageSelector={v.get('page_selector')}")
+            check(f"[{tag}] viewer_total_pages_equals_pypdf", str(v.get("page_length")) == str(pages), f"pagelength={v.get('page_length')} pypdf={pages}")
+            check(f"[{tag}] no_download_event", rec["downloads"] == [], f"downloads={rec['downloads']}")
+            if shot_dir:
+                png = shot_dir / target["shot"]
+                check(f"[{tag}] toolbar_only_screenshot_saved", png.is_file() and png.stat().st_size > 1000, f"bytes={png.stat().st_size if png.is_file() else 0}")
+            rec["finished_at"] = now()
+            result["pdf_opens"].append(rec)
+            if popup is not None:
+                try:
+                    popup.close()
+                except Exception:  # noqa: BLE001
+                    pass
+            page.wait_for_timeout(500)
+
+        open_pdf(QUERIES[0], PDF_TARGETS["管道材料"], "pdf1-HGT-20646.4")
+
+        # ---------------- 4) query 2: 压力容器 + refresh local results ----------------
+        d2, r2, dom2 = run_query(QUERIES[1], ZH, "q2-压力容器")
+        before_refresh = snapshot()
+        before_count = len(agg_responses)
+        page.locator(".agg-local-refresh").click()
+        samples = []
+        loading_shot_done = False
+        t_start = time.time()
+        while time.time() - t_start < 60:
+            st = page.evaluate(LOADING_JS)
+            if not samples or st != samples[-1]:
+                samples.append(st)
+            if st["refresh"] and st["refresh"]["loading"] and not loading_shot_done:
+                page.wait_for_timeout(120)
+                shot("05-local-refresh-loading.png", "刷新本地结果进行中（zh-CN，压力容器）：刷新/搜索按钮 loading+禁用、旧结果保留；片段已隐藏+mask", full_page=True, mask=True)
+                loading_shot_done = True
+            if len(agg_responses) > before_count and st["refresh"] and not st["refresh"]["disabled"]:
+                break
+            page.wait_for_timeout(250)
+        new_resp = agg_responses[-1] if len(agg_responses) > before_count else None
+        new_data = {}
+        if new_resp is not None:
+            try:
+                new_data = new_resp.json()
+            except Exception:  # noqa: BLE001
+                new_data = {}
+        page.wait_for_timeout(700)
+        after_refresh = snapshot()
+        loading_sample = next((s for s in samples if s["refresh"] and s["refresh"]["loading"]), None)
+        result["refresh"] = {
+            "query": QUERIES[1],
+            "before": {"cards": before_refresh["card_count"], "count_text": before_refresh["local"]["count"], "active_tab": before_refresh["active_tab"], "coverage": before_refresh["local"]["coverage"]},
+            "request": {
+                "new_aggregate_requests": len(agg_responses) - before_count,
+                "path": urlparse(new_resp.url).path if new_resp is not None else None,
+                "method": new_resp.request.method if new_resp is not None else None,
+                "status": new_resp.status if new_resp is not None else None,
+                "query": QUERIES[1],
+                "elapsed_ms": new_data.get("elapsed_ms"),
+                "local_pdf_hits": len(new_data.get("local_pdf_hits") or []),
+                "state": (new_data.get("stats") or {}).get("local_pdf_state"),
+            },
+            "first_aggregate_elapsed_ms": (d2 or {}).get("elapsed_ms"),
+            "samples": samples[:14],
+            "loading_sample": loading_sample,
+            "after": {
+                "cards": after_refresh["card_count"], "count_text": after_refresh["local"]["count"],
+                "active_tab": after_refresh["active_tab"], "coverage": after_refresh["local"]["coverage"],
+                "refresh": after_refresh["local"]["refresh"], "local_visible": after_refresh["local_section_visible"],
+            },
+        }
+        check("refresh_issued_exactly_one_new_aggregate_request", len(agg_responses) - before_count == 1, f"new={len(agg_responses) - before_count}")
+        got_q = parse_qs(urlparse(new_resp.url).query).get("query") if new_resp is not None else None
+        check("refresh_request_200_same_query", new_resp is not None and new_resp.status == 200 and got_q == [QUERIES[1]], f"status={new_resp.status if new_resp is not None else None} query={got_q}")
+        check("refresh_loading_state_observed", loading_sample is not None and loading_sample["refresh"]["loading"] and loading_sample["refresh"]["disabled"], f"loading_sample={loading_sample}")
+        check("refresh_loading_aria_busy", bool(loading_sample and loading_sample["refresh"]["aria_busy"] == "true"), f"aria={loading_sample['refresh']['aria_busy'] if loading_sample else None}")
+        check("refresh_old_results_retained_during_flight", bool(loading_sample and loading_sample["cards"] == before_refresh["card_count"] and loading_sample["count_text"] == before_refresh["local"]["count"] and loading_sample["local_visible"]), f"loading_cards={loading_sample['cards'] if loading_sample else None} before={before_refresh['card_count']}")
+        check("refresh_tab_stays_local_during_flight", bool(loading_sample and loading_sample["active_tab"].startswith(ZH["tabs"][1])), f"active={loading_sample['active_tab'] if loading_sample else None}")
+        check("refresh_search_input_disabled_during_flight", bool(loading_sample and loading_sample["input_disabled"] is True and loading_sample["search_disabled"] is True), f"input={loading_sample['input_disabled'] if loading_sample else None} search={loading_sample['search_disabled'] if loading_sample else None}")
+        check("refresh_no_full_page_skeleton", bool(loading_sample and not loading_sample["skeleton_present"] and loading_sample["local_section_present"]), f"skeleton={loading_sample['skeleton_present'] if loading_sample else None}")
+        check("refresh_completed_button_enabled", after_refresh["local"]["refresh"] is not None and after_refresh["local"]["refresh"]["disabled"] is False and not after_refresh["local"]["refresh"]["loading"], f"refresh={after_refresh['local']['refresh']}")
+        check("refresh_stays_on_local_tab_after_completion", after_refresh["active_tab"].startswith(ZH["tabs"][1]) and after_refresh["local_section_visible"], f"active={after_refresh['active_tab']}")
+        check("refresh_dom_updated_from_new_response", after_refresh["card_count"] == len(new_data.get("local_pdf_hits") or []) and after_refresh["local"]["count"] == ZH["count"].format(n=len(new_data.get("local_pdf_hits") or [])), f"cards={after_refresh['card_count']} api={len(new_data.get('local_pdf_hits') or [])}")
+        check("refresh_dom_cards_match_new_response", [c for c in after_refresh["cards"]] == [c for c in dom2["cards"]], "cards stable after refresh")
+        check("refresh_search_reenabled_after_completion", page.locator(".agg-search-row input").is_enabled() and page.locator(".agg-search-row button").is_enabled(), "input/search enabled")
+        open_pdf(QUERIES[1], PDF_TARGETS["压力容器"], "pdf2-GBT-9019")
+
+        # ---------------- 5) query 3 (standard number) & 4 (zero) ----------------
+        d3, r3, dom3 = run_query(QUERIES[2], ZH, "q3-GB/T-9019")
+        d4, r4, dom4 = run_query(QUERIES[3], ZH, "q4-zero")
+        click_external_tab(ZH["tabs"][0])
+        ext4 = snapshot()
+        shot("04a-aggregate-empty-external.png", "零命中外部主标签（zh-CN）：外部空态 + 站点信息仍显示；本地空态在本地主标签", full_page=False, mask=False)
+        check("q4_external_empty_state_visible", ext4["empty_state"]["visible"] and ext4["empty_state"]["title"] == ZH["empty_state"], f"empty={ext4['empty_state']}")
+        click_local_tab(ZH["tabs"][1])
+        shot("04b-aggregate-local-empty-masked.png", "零命中本地主标签（zh-CN）：本地正文未命中（非错误）+ 覆盖率摘要", full_page=True, mask=True)
+
+        # ---------------- 6) i18n: en / zh-TW via persisted locale preference ----------------
+        def switch_locale(locale: str) -> int:
+            """Apply the app's real persisted preference: backend ui.language (PUT /api/user/preferences) + localStorage pilotstd_locale, then reload.
+
+            i18n.ts reads the saved locale at boot; useUserPreferences/store hydrate from backend. No API mocking.
+            """
+            csrf = next(c["value"] for c in context.cookies() if c["name"] == "csrf_token")
+            put = context.request.put(
+                BASE + "/api/user/preferences",
+                headers={"X-CSRF-Token": csrf, "Origin": BASE, "Referer": BASE + "/aggregate"},
+                data={"preferences": {"ui": {"theme": "light", "language": locale}}},
+            )
+            page.evaluate("(l) => localStorage.setItem('pilotstd_locale', l)", locale)
+            page.reload(wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_selector("a.nav-item", timeout=30000)
+            page.wait_for_selector(".agg-search-row input", timeout=30000)
+            page.wait_for_timeout(1600)
+            return put.status
+
+        def i18n_check(lang: str, loc: dict, shot_name: str) -> None:
+            put_status = switch_locale(lang)
+            st = page.evaluate("() => ({lang: document.documentElement.lang, title: document.title, title_text: (document.querySelector('.page-title, h1') || {}).innerText || '', saved: localStorage.getItem('pilotstd_locale')})")
+            rec = {"locale": lang, "preference_put_status": put_status, "page_state": st}
+            data, rrec, dom = run_query(QUERIES[0], loc, f"i18n-{lang}-管道材料")
+            rec["tabs"] = dom["tabs"]
+            rec["site_info"] = dom["site_info"]
+            rec["summary"] = dom["summary"]
+            rec["local"] = dom["local"]
+            rec["cards_head"] = [{k: c[k] for k in ("title", "status", "page_text", "href", "target", "rel", "snippet_len")} for c in dom["cards"]]
+            result["i18n"][lang] = rec
+            check(f"i18n-{lang} preference_api_200", put_status == 200, f"put_status={put_status}")
+            check(f"i18n-{lang} persisted_locale_applied", st["saved"] == lang, f"saved={st['saved']!r} html_lang_static={st['lang']}")
+            check(f"i18n-{lang} page_title_localized", st["title_text"] == loc["title"], f"title_text={st['title_text']!r}")
+            check(f"i18n-{lang} main_tabs_localized", dom["tabs"] == [loc["tabs"][0], f"{loc['tabs'][1]} 5"], f"tabs={dom['tabs']}")
+            check(f"i18n-{lang} site_info_localized", dom["site_info"]["text"] == loc["site_title"] and norm(dom["site_info"]["status"]) == loc["sites_status"].format(ok=6, total=6), f"site={dom['site_info']}")
+            check(f"i18n-{lang} local_title_count", dom["local"]["title"] == loc["local_title"] and dom["local"]["count"] == loc["count"].format(n=5), f"title={dom['local']['title']} count={dom['local']['count']}")
+            check(f"i18n-{lang} coverage_localized", norm(dom["local"]["coverage"]) == loc["coverage"], f"coverage={dom['local']['coverage']!r}")
+            check(f"i18n-{lang} scope_hint_localized", norm(dom["local"]["scope"]) == loc["scope"], f"scope={dom['local']['scope']!r}")
+            statuses = [c["status"] for c in dom["cards"]]
+            check(
+                f"i18n-{lang} status_localized_not_simplified",
+                all(s == loc["status_active"] for s in statuses) and (lang == "zh-CN" or "现行" not in statuses),
+                f"statuses={statuses[:3]}",
+            )
+            want_page_labels = [loc["page"].format(n=h["page_no"]) for h in truth_by_q[QUERIES[0]]["hits"]]
+            check(f"i18n-{lang} page_label_localized", [c["page_text"] for c in dom["cards"]] == want_page_labels, f"pages={[c['page_text'] for c in dom['cards']]}")
+            check(f"i18n-{lang} open_label_localized", dom["cards"][0]["snippet_len"] > 0 and norm(page.locator(".agg-local-open").first.inner_text()) == loc["open"], f"open={page.locator('.agg-local-open').first.inner_text()!r}")
+            check(f"i18n-{lang} refresh_label_localized", norm(page.locator(".agg-local-refresh").inner_text()) == loc["refresh"], f"refresh={page.locator('.agg-local-refresh').inner_text()!r}")
+            check(f"i18n-{lang} no_raw_keys", dom["raw_key_matches"] == [], f"raw={dom['raw_key_matches']}")
+            if shot_dir:
+                shot(shot_name, f"本地查询结果（{lang}，管道材料，5 条）：标签/状态/页/覆盖率本地化；片段已隐藏+mask", full_page=True, mask=True)
+            # zero query empty-state wording
+            data0, r0, dom0 = run_query(QUERIES[3], loc, f"i18n-{lang}-zero")
+            rec["zero_empty"] = dom0["local"]["empty"]
+            rec["zero_state"] = dom0["local"]["state"]
+            rec["zero_external_empty"] = dom0["empty_state"] if "empty_state" in dom0 else None
+            check(f"i18n-{lang} zero_local_empty_localized", dom0["local"]["empty"] == loc["empty"] and dom0["local"]["state"] is None, f"empty={dom0['local']['empty']!r}")
+            click_external_tab(loc["tabs"][0])
+            ext0 = snapshot()
+            check(f"i18n-{lang} zero_external_empty_localized", ext0["empty_state"]["visible"] and ext0["empty_state"]["title"] == loc["empty_state"], f"empty={ext0['empty_state']}")
+
+        i18n_check("en", EN, "08-aggregate-en-local-masked.png")
+        i18n_check("zh-TW", TW, "09-aggregate-zh-TW-local-masked.png")
+        restore_put = switch_locale("zh-CN")
+        back = page.evaluate("() => ({lang: document.documentElement.lang, title_text: (document.querySelector('.page-title, h1') || {}).innerText || '', saved: localStorage.getItem('pilotstd_locale')})")
+        check("locale_restored_zh-CN", back["title_text"] == "聚合搜索" and back["saved"] == "zh-CN" and restore_put == 200, f"state={back} put={restore_put}")
+
+        # ---------------- 7) settings: theme switch (UI) + admin language select observation ----------------
+        page.locator("a.nav-item", has_text="设置").first.click()
+        page.wait_for_timeout(1200)
+        page.locator('button[data-tab="ui"]').click()
+        page.wait_for_timeout(900)
+        pre_theme = page.evaluate("() => ({theme: document.documentElement.getAttribute('data-theme'), bg: getComputedStyle(document.body).backgroundColor, h1: (document.querySelector('h1') || {}).innerText || ''})")
+        theme_radios = page.locator(".theme-option").evaluate_all("els => els.map(e => e.innerText.trim() + ':' + e.getAttribute('aria-checked'))")
+        # admin language select observation (pre-existing defect check; does not gate closure)
+        obs = {"pre_theme": pre_theme, "theme_radios_before": theme_radios}
+        try:
+            page.locator(".lang-select").first.click()
+            page.wait_for_timeout(500)
+            opts = page.locator("[role=option]").evaluate_all("els => els.map(e => e.innerText.trim())")
+            obs["language_options"] = opts
+            page.locator("[role=option]", has_text="English").click()
+            page.wait_for_timeout(1200)
+            obs["after_select_english"] = page.evaluate("() => ({h1: (document.querySelector('h1') || {}).innerText || '', html_lang: document.documentElement.lang, saved_locale: localStorage.getItem('pilotstd_locale'), lang_select_text: (document.querySelector('.lang-select') || {}).innerText || ''})")
+            page.locator(".theme-option", has_text="暗夜黑").click()
+            page.wait_for_timeout(900)
+            obs["after_dark_click"] = page.evaluate("() => ({theme: document.documentElement.getAttribute('data-theme'), bg: getComputedStyle(document.body).backgroundColor, radios: Array.from(document.querySelectorAll('.theme-option')).map(e => e.innerText.trim() + ':' + e.getAttribute('aria-checked'))})")
+        except Exception as exc:  # noqa: BLE001
+            obs["error"] = str(exc)[:240]
+        result["settings_observations"] = obs
+        result["theme"] = {"before": pre_theme, "after": obs.get("after_dark_click", {})}
+        check("theme_switch_dark_applied", (obs.get("after_dark_click") or {}).get("theme") == "dark" and (obs.get("after_dark_click") or {}).get("bg") != pre_theme["bg"], f"before={pre_theme['bg']} after={(obs.get('after_dark_click') or {}).get('bg')}")
+        lang_effective = (obs.get("after_select_english") or {}).get("h1") == "Settings" and (obs.get("after_select_english") or {}).get("saved_locale") == "en"
+        result["settings_observations"]["admin_language_select_effective"] = lang_effective
+        result["settings_observations"]["admin_language_select_defect_observed"] = not lang_effective
+        result["settings_observations"]["admin_language_select_note"] = (
+            "Observed pre-existing defect (not in bc9d8a42): admin 设置→界面 language select only changes its own displayed value; page stays 设置 and localStorage pilotstd_locale stays zh-CN. "
+            "SettingsView does not bind update:selectedLocale/localeChange emitted by SettingsTabAppearanceMixed (files last changed 2026-12-24/2026-12-22, not touched by bc9d8a42); "
+            "i18n.global.locale is initialized from the saved locale at boot and applied on reload. "
+            "Three-language verification therefore used the app's real persisted preference (backend PUT /api/user/preferences ui.language + localStorage pilotstd_locale) followed by reload, not an API mock."
+            if lang_effective else "Admin language select effective in this run."
+        )
+
+        # dark theme aggregate screenshot
+        page.locator("a.nav-item", has_text="聚合搜索").first.click()
+        page.wait_for_url(re.compile(r"/aggregate"), timeout=30000)
+        page.wait_for_selector(".agg-search-row input", timeout=30000)
+        page.wait_for_timeout(800)
+        d_dark, r_dark, dom_dark = run_query(QUERIES[0], ZH, "dark-管道材料")
+        dark_state = page.evaluate("() => ({theme: document.documentElement.getAttribute('data-theme'), bg: getComputedStyle(document.body).backgroundColor})")
+        result["theme"]["on_aggregate"] = dark_state
+        check("theme_dark_persists_on_aggregate", dark_state["theme"] == "dark", f"theme={dark_state}")
+        shot("10-aggregate-dark-theme-masked.png", "暗色主题下的本地查询结果（zh-CN，管道材料）：主题切换后功能正常；片段已隐藏+mask", full_page=True, mask=True)
+
+        # restore light theme through UI
+        page.locator("a.nav-item", has_text="设置").first.click()
+        page.wait_for_timeout(1000)
+        page.locator('button[data-tab="ui"]').click()
+        page.wait_for_timeout(800)
+        page.locator(".theme-option", has_text="经典白").click()
+        page.wait_for_timeout(900)
+        restored = page.evaluate("() => ({theme: document.documentElement.getAttribute('data-theme'), bg: getComputedStyle(document.body).backgroundColor})")
+        result["theme"]["restored"] = restored
+        check("theme_restored_light", restored["theme"] == "light", f"theme={restored}")
+
+        # ---------------- wrap up ----------------
+        result["network_isolation"] = {
+            "browser_allowed_origin": BASE,
+            "blocked_external_request_count": len(blocked),
+            "blocked_external_hosts": sorted({urlparse(u).netloc for u in blocked}),
+            "blocked_external_sample": blocked[:8],
+            "server_side": "uvicorn launched with HTTP(S)_PROXY/ALL_PROXY=http://127.0.0.1:9 and NO_PROXY=127.0.0.1,localhost,::1; aggregate items=0 / reason=not_found_any while app reports sites_ok=6/6 (app-level summary only, not external-site success evidence)",
+        }
+        result["console_errors"] = list(dict.fromkeys(console_errors))[:12]
+        result["console_error_count"] = len(console_errors)
+        check("no_vite_guard_error_in_console", not any("VITE_SUPERUSER_USERNAME" in m for m in console_errors), f"console_errors={len(console_errors)}")
+        try:
+            context.close()
+        finally:
+            browser.close()
+
+    result["finished_at"] = now()
+    result["assertions_total"] = len(checks)
+    result["assertions_failed"] = [c for c in checks if not c["ok"]]
+    result["ok"] = len(result["assertions_failed"]) == 0
+    out = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else ROOT / "logs" / "main-result.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"ok": result["ok"], "assertions_total": result["assertions_total"], "failed": result["assertions_failed"]}, ensure_ascii=False, indent=1))
+    return 0 if result["ok"] else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

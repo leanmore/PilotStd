@@ -1,0 +1,23 @@
+param([Parameter(Mandatory=$true)][string]$Tag)
+$ErrorActionPreference = 'Continue'
+$root = 'C:\Temp\pilotstd-web-closure-20261229'
+$pidFile = "$root\logs\instance-$Tag.pid"
+if (Test-Path $pidFile) {
+  $parts = (Get-Content $pidFile -Raw).Trim().Split('|')
+  $procId = [int]$parts[0]; $port = [int]$parts[1]
+  $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
+  if ($proc) {
+    Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 1200
+    Write-Host "stopped $Tag pid=$procId"
+  } else { Write-Host "$Tag pid=$procId already exited" }
+  $still = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+  if ($still) {
+    $owner = $still | Select-Object -First 1 -ExpandProperty OwningProcess
+    Write-Host "port $port still listening by pid $owner; stopping that pid (this instance)"
+    Stop-Process -Id $owner -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 800
+  }
+  $recheck = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+  Write-Host ("port {0} released: {1}" -f $port, (-not [bool]$recheck))
+} else { Write-Host "no pid file for $Tag" }

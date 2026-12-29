@@ -1,0 +1,26 @@
+"""Summarize experiment/CLI probe metadata for the final P1-01 evidence."""
+import json
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-win-exe-final-20261229")
+for f in sorted((ROOT / "exp" / "logs").glob("*-meta.json")):
+    m = json.loads(f.read_text(encoding="utf-8"))
+    print(
+        f"{m['label']:<22} kind={m['kind']:<6} state={m['state']:<12} exit={m['exit_code']} "
+        f"elapsed={m['elapsed_seconds']} crash={m['crash_log_present']} out={m['stdout_bytes']} err={m['stderr_bytes']}"
+    )
+print("--- case app checksum lines ---")
+for name in ("exe-open-srccreated-app.log", "src-open-execreated-app.log", "exe-open-oldm1-app.log"):
+    p = ROOT / "exp" / "logs" / name
+    if p.exists():
+        lines = [
+            l for l in p.read_text(encoding="utf-8", errors="replace").splitlines()
+            if "checksum" in l or "核心初始化" in l or "DatabaseError" in l
+        ]
+        print(name, "=>", [l[:200] for l in lines[:3]])
+print("--- cli app.log ---")
+p = ROOT / "cli-check" / "logs" / "app.log"
+if p.exists():
+    for l in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        if any(k in l for k in ("[CLI]", "迁移", "任务", "凭证", "Key", "启动完成")):
+            print(l[:180])

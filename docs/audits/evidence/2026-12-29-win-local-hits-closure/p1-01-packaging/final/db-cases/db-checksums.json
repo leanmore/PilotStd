@@ -1,0 +1,73 @@
+{
+  "source_mode_bc9d8a42_checksums": {
+    "v2_norm": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+    "v2_raw": "457a497f603ac55a5a6789751ff4b76c7f1835ce61b20862dcdf26ea364b0590",
+    "v101_norm": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f",
+    "v101_raw": "5ed6771f412885186ae29e206997ae293b4b8a3a2ebff1f34c3215c429585eec",
+    "note": "v2/v101 source norms match stored checksums in old-M1 and source-created DBs"
+  },
+  "frozen_exe_observed_checksums": {
+    "v2_stored": "57091127ca9385b3b262ef87c2cb92c8f12b2b8d891753def44b565202c64bf3",
+    "v101_stored": "c40260db3a9b3a989b7857c2248e24354d526eb3f4193c19072c74a9fd624afb",
+    "note": "computed from inspect.getsource fallback str(fn.__code__.co_code) in _MEIPASS; same for bfc97e18 and bc9d8a42 builds with Python 3.14.2"
+  },
+  "dbs": {
+    "source-created": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\db\\source-created.db",
+      "size": 1126400,
+      "sha256": "6e913ccf4e47ee1579e2aaa4d495a95d1685b48676326f5f26fad5c9c8725b72",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "user_credentials_rows": 4,
+      "audit_logs_rows": 0,
+      "text_index_rows": 0
+    },
+    "fresh-exe": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\db\\fresh-exe.db",
+      "size": 1126400,
+      "sha256": "aa96e40aeea5bd39c4d37c5ffca842bed75d348879ec72d296a59561b0a21d18",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "57091127ca9385b3b262ef87c2cb92c8f12b2b8d891753def44b565202c64bf3",
+        "101": "c40260db3a9b3a989b7857c2248e24354d526eb3f4193c19072c74a9fd624afb"
+      },
+      "user_credentials_rows": 4,
+      "audit_logs_rows": 0,
+      "text_index_rows": 0
+    },
+    "old-m1-backup-copy": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\db\\old-m1.db",
+      "size": 1138688,
+      "sha256": "ef9d9700091d7d4963812a91313c1d5c6218e43866ef5a2470b0171aece86e85",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "user_credentials_rows": 4,
+      "audit_logs_rows": 4,
+      "text_index_rows": 11
+    },
+    "final-run": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\run\\data\\pilotstd.db",
+      "size": 1134592,
+      "sha256": "7ebdfe8c278ad7db17d0697c2b1944ae3b6390069d7d29c506665779e8065bbd",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "57091127ca9385b3b262ef87c2cb92c8f12b2b8d891753def44b565202c64bf3",
+        "101": "c40260db3a9b3a989b7857c2248e24354d526eb3f4193c19072c74a9fd624afb"
+      },
+      "user_credentials_rows": 0,
+      "audit_logs_rows": 0,
+      "text_index_rows": 11
+    }
+  },
+  "old_m1_original_sha256": "76903f0dacd052bfb12e89cf2048b96713873d121e61d87380bf745059e2796d"
+}

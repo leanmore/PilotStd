@@ -1,0 +1,122 @@
+[bench] reps={'30': 10, '10x': 5, '50x': 3} scales=['30', '10x', '50x'] query_set_sha256=52c88d1813ee
+[bench 30x] q01 cand truth=5 oldwin=5 after=5 head20=OK after20=OK after_p50=17.963ms
+[bench 30x] q02 cand truth=17 oldwin=17 after=17 head20=OK after20=OK after_p50=20.131ms
+[bench 30x] q03 cand truth=10 oldwin=10 after=10 head20=OK after20=OK after_p50=16.31ms
+[bench 30x] q04 cand truth=12 oldwin=12 after=12 head20=OK after20=OK after_p50=16.19ms
+[bench 30x] q05 cand truth=18 oldwin=18 after=18 head20=OK after20=OK after_p50=18.237ms
+[bench 30x] q06 cand truth=5 oldwin=5 after=5 head20=OK after20=OK after_p50=19.57ms
+[bench 30x] q07 cand truth=6 oldwin=6 after=6 head20=OK after20=OK after_p50=17.314ms
+[bench 30x] q08 cand truth=3 oldwin=3 after=3 head20=OK after20=OK after_p50=17.482ms
+[bench 30x] q09 cand truth=3 oldwin=3 after=3 head20=OK after20=OK after_p50=16.513ms
+[bench 30x] q10 cand truth=8 oldwin=8 after=8 head20=OK after20=OK after_p50=18.23ms
+[bench 30x] q11 cand truth=2 oldwin=2 after=2 head20=OK after20=OK after_p50=15.353ms
+[bench 30x] q12 cand truth=14 oldwin=14 after=14 head20=OK after20=OK after_p50=16.605ms
+[bench 30x] q13 cand truth=196 oldwin=160 after=196 head20=DIFF after20=OK after_p50=24.562ms
+[bench 30x] q14 cand truth=337 oldwin=160 after=337 head20=DIFF after20=OK after_p50=27.029ms
+[bench 30x] q15 cand truth=92 oldwin=92 after=92 head20=OK after20=OK after_p50=19.421ms
+[bench 30x] q16 cand truth=66 oldwin=66 after=66 head20=OK after20=OK after_p50=19.221ms
+[bench 30x] q17 cand truth=79 oldwin=79 after=79 head20=OK after20=OK after_p50=19.798ms
+[bench 30x] q18 cand truth=50 oldwin=50 after=50 head20=OK after20=OK after_p50=19.322ms
+[bench 30x] q19 cand truth=7 oldwin=7 after=7 head20=OK after20=OK after_p50=14.529ms
+[bench 30x] q20 cand truth=9 oldwin=9 after=9 head20=OK after20=OK after_p50=15.41ms
+[bench 30x] q21 cand truth=4 oldwin=4 after=4 head20=OK after20=OK after_p50=15.273ms
+[bench 30x] q22 cand truth=5 oldwin=5 after=5 head20=OK after20=OK after_p50=15.472ms
+[bench 30x] q23 cand truth=3 oldwin=3 after=3 head20=OK after20=OK after_p50=15.076ms
+[bench 30x] q24 cand truth=8 oldwin=8 after=8 head20=OK after20=OK after_p50=15.803ms
+[bench 30x] q25 cand truth=5 oldwin=5 after=5 head20=OK after20=OK after_p50=15.886ms
+[bench 30x] q26 cand truth=5 oldwin=5 after=5 head20=OK after20=OK after_p50=17.075ms
+[bench 30x] q27 cand truth=6 oldwin=6 after=6 head20=OK after20=OK after_p50=14.987ms
+[bench 30x] q28 cand truth=7 oldwin=7 after=7 head20=OK after20=OK after_p50=16.719ms
+[bench 30x] q29 cand truth=1 oldwin=1 after=1 head20=OK after20=OK after_p50=14.737ms
+[bench 30x] q30 cand truth=34 oldwin=34 after=34 head20=OK after20=OK after_p50=17.419ms
+[bench 30x] q31 cand truth=104 oldwin=104 after=104 head20=OK after20=OK after_p50=18.824ms
+[bench 30x] q32 cand truth=4 oldwin=4 after=4 head20=OK after20=OK after_p50=16.388ms
+[bench 30x] q33 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=14.014ms
+[bench 30x] q34 cand truth=6 oldwin=6 after=6 head20=OK after20=OK after_p50=16.791ms
+[bench 30x] q35 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=14.626ms
+[bench 30x] q36 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=12.916ms
+[bench 30x] q37 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=13.163ms
+[bench 30x] summary saved: old_lost=213/1131 after_set_mismatch=0 head_exact@20=35 after_exact@20=37
+[bench 30x] timing all: head={'n': 370, 'p50': 4.013, 'p95': 25.12, 'mean': 6.505, 'min': 1.501, 'max': 32.105} after={'n': 370, 'p50': 16.962, 'p95': 25.174, 'mean': 17.738, 'min': 12.007, 'max': 30.718} truth={'n': 370, 'p50': 0.787, 'p95': 1.38, 'mean': 0.878, 'min': 0.529, 'max': 3.299}
+[bench 30x] elapsed=11.4s
+[bench 10xx] q01 cand truth=50 oldwin=50 after=50 head20=OK after20=OK after_p50=107.275ms
+[bench 10xx] q02 cand truth=170 oldwin=160 after=170 head20=DIFF after20=OK after_p50=102.842ms
+[bench 10xx] q03 cand truth=100 oldwin=100 after=100 head20=OK after20=OK after_p50=101.062ms
+[bench 10xx] q04 cand truth=120 oldwin=120 after=120 head20=OK after20=OK after_p50=97.082ms
+[bench 10xx] q05 cand truth=180 oldwin=160 after=180 head20=OK after20=OK after_p50=106.835ms
+[bench 10xx] q06 cand truth=50 oldwin=50 after=50 head20=OK after20=OK after_p50=105.216ms
+[bench 10xx] q07 cand truth=60 oldwin=60 after=60 head20=OK after20=OK after_p50=100.459ms
+[bench 10xx] q08 cand truth=30 oldwin=30 after=30 head20=OK after20=OK after_p50=97.084ms
+[bench 10xx] q09 cand truth=30 oldwin=30 after=30 head20=OK after20=OK after_p50=99.245ms
+[bench 10xx] q10 cand truth=80 oldwin=80 after=80 head20=OK after20=OK after_p50=103.136ms
+[bench 10xx] q11 cand truth=20 oldwin=20 after=20 head20=OK after20=OK after_p50=93.791ms
+[bench 10xx] q12 cand truth=140 oldwin=140 after=140 head20=OK after20=OK after_p50=101.958ms
+[bench 10xx] q13 cand truth=1960 oldwin=160 after=1960 head20=DIFF after20=OK after_p50=166.201ms
+[bench 10xx] q14 cand truth=3370 oldwin=160 after=3370 head20=DIFF after20=OK after_p50=191.225ms
+[bench 10xx] q15 cand truth=920 oldwin=160 after=920 head20=DIFF after20=OK after_p50=145.142ms
+[bench 10xx] q16 cand truth=660 oldwin=160 after=660 head20=DIFF after20=OK after_p50=127.447ms
+[bench 10xx] q17 cand truth=790 oldwin=160 after=790 head20=DIFF after20=OK after_p50=126.075ms
+[bench 10xx] q18 cand truth=500 oldwin=160 after=500 head20=DIFF after20=OK after_p50=114.68ms
+[bench 10xx] q19 cand truth=70 oldwin=70 after=70 head20=OK after20=OK after_p50=98.446ms
+[bench 10xx] q20 cand truth=90 oldwin=90 after=90 head20=OK after20=OK after_p50=99.502ms
+[bench 10xx] q21 cand truth=40 oldwin=40 after=40 head20=OK after20=OK after_p50=100.799ms
+[bench 10xx] q22 cand truth=50 oldwin=50 after=50 head20=OK after20=OK after_p50=105.082ms
+[bench 10xx] q23 cand truth=30 oldwin=30 after=30 head20=OK after20=OK after_p50=102.954ms
+[bench 10xx] q24 cand truth=80 oldwin=80 after=80 head20=OK after20=OK after_p50=108.032ms
+[bench 10xx] q25 cand truth=50 oldwin=50 after=50 head20=OK after20=OK after_p50=102.658ms
+[bench 10xx] q26 cand truth=50 oldwin=50 after=50 head20=OK after20=OK after_p50=108.658ms
+[bench 10xx] q27 cand truth=60 oldwin=60 after=60 head20=OK after20=OK after_p50=96.481ms
+[bench 10xx] q28 cand truth=70 oldwin=70 after=70 head20=OK after20=OK after_p50=92.777ms
+[bench 10xx] q29 cand truth=10 oldwin=10 after=10 head20=OK after20=OK after_p50=88.745ms
+[bench 10xx] q30 cand truth=340 oldwin=160 after=340 head20=DIFF after20=OK after_p50=104.229ms
+[bench 10xx] q31 cand truth=1040 oldwin=160 after=1040 head20=OK after20=OK after_p50=134.244ms
+[bench 10xx] q32 cand truth=40 oldwin=40 after=40 head20=OK after20=OK after_p50=100.534ms
+[bench 10xx] q33 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=87.897ms
+[bench 10xx] q34 cand truth=60 oldwin=60 after=60 head20=OK after20=OK after_p50=103.588ms
+[bench 10xx] q35 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=97.257ms
+[bench 10xx] q36 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=89.203ms
+[bench 10xx] q37 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=89.504ms
+[bench 10xx] summary saved: old_lost=8330/11310 after_set_mismatch=0 head_exact@20=29 after_exact@20=37
+[bench 10xx] timing all: head={'n': 185, 'p50': 100.819, 'p95': 129.45, 'mean': 104.003, 'min': 78.103, 'max': 159.539} after={'n': 185, 'p50': 101.85, 'p95': 166.154, 'mean': 108.973, 'min': 84.536, 'max': 213.203} truth={'n': 185, 'p50': 7.458, 'p95': 13.212, 'mean': 8.224, 'min': 5.192, 'max': 21.054}
+[bench 10xx] elapsed=64.3s
+[bench 50xx] q01 cand truth=250 oldwin=160 after=250 head20=DIFF after20=OK after_p50=462.868ms
+[bench 50xx] q02 cand truth=850 oldwin=160 after=850 head20=DIFF after20=OK after_p50=483.235ms
+[bench 50xx] q03 cand truth=500 oldwin=160 after=500 head20=DIFF after20=OK after_p50=485.503ms
+[bench 50xx] q04 cand truth=600 oldwin=160 after=600 head20=DIFF after20=OK after_p50=493.807ms
+[bench 50xx] q05 cand truth=900 oldwin=160 after=900 head20=DIFF after20=OK after_p50=525.096ms
+[bench 50xx] q06 cand truth=250 oldwin=160 after=250 head20=DIFF after20=OK after_p50=510.992ms
+[bench 50xx] q07 cand truth=300 oldwin=160 after=300 head20=DIFF after20=OK after_p50=499.077ms
+[bench 50xx] q08 cand truth=150 oldwin=150 after=150 head20=OK after20=OK after_p50=461.85ms
+[bench 50xx] q09 cand truth=150 oldwin=150 after=150 head20=OK after20=OK after_p50=459.37ms
+[bench 50xx] q10 cand truth=400 oldwin=160 after=400 head20=DIFF after20=OK after_p50=471.426ms
+[bench 50xx] q11 cand truth=100 oldwin=100 after=100 head20=OK after20=OK after_p50=466.593ms
+[bench 50xx] q12 cand truth=700 oldwin=160 after=700 head20=DIFF after20=OK after_p50=501.553ms
+[bench 50xx] q13 cand truth=9800 oldwin=160 after=9800 head20=DIFF after20=OK after_p50=829.932ms
+[bench 50xx] q14 cand truth=16850 oldwin=160 after=16850 head20=DIFF after20=OK after_p50=978.605ms
+[bench 50xx] q15 cand truth=4600 oldwin=160 after=4600 head20=DIFF after20=OK after_p50=653.85ms
+[bench 50xx] q16 cand truth=3300 oldwin=160 after=3300 head20=DIFF after20=OK after_p50=597.374ms
+[bench 50xx] q17 cand truth=3950 oldwin=160 after=3950 head20=DIFF after20=OK after_p50=668.846ms
+[bench 50xx] q18 cand truth=2500 oldwin=160 after=2500 head20=DIFF after20=OK after_p50=566.829ms
+[bench 50xx] q19 cand truth=350 oldwin=160 after=350 head20=DIFF after20=OK after_p50=466.59ms
+[bench 50xx] q20 cand truth=450 oldwin=160 after=450 head20=DIFF after20=OK after_p50=714.131ms
+[bench 50xx] q21 cand truth=200 oldwin=160 after=200 head20=DIFF after20=OK after_p50=886.11ms
+[bench 50xx] q22 cand truth=250 oldwin=160 after=250 head20=DIFF after20=OK after_p50=821.532ms
+[bench 50xx] q23 cand truth=150 oldwin=150 after=150 head20=OK after20=OK after_p50=787.278ms
+[bench 50xx] q24 cand truth=400 oldwin=160 after=400 head20=DIFF after20=OK after_p50=806.519ms
+[bench 50xx] q25 cand truth=250 oldwin=160 after=250 head20=DIFF after20=OK after_p50=902.571ms
+[bench 50xx] q26 cand truth=250 oldwin=160 after=250 head20=OK after20=OK after_p50=877.58ms
+[bench 50xx] q27 cand truth=300 oldwin=160 after=300 head20=DIFF after20=OK after_p50=811.316ms
+[bench 50xx] q28 cand truth=350 oldwin=160 after=350 head20=DIFF after20=OK after_p50=816.803ms
+[bench 50xx] q29 cand truth=50 oldwin=50 after=50 head20=OK after20=OK after_p50=860.064ms
+[bench 50xx] q30 cand truth=1700 oldwin=160 after=1700 head20=DIFF after20=OK after_p50=999.644ms
+[bench 50xx] q31 cand truth=5200 oldwin=160 after=5200 head20=DIFF after20=OK after_p50=1183.184ms
+[bench 50xx] q32 cand truth=200 oldwin=160 after=200 head20=DIFF after20=OK after_p50=832.789ms
+[bench 50xx] q33 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=727.878ms
+[bench 50xx] q34 cand truth=300 oldwin=160 after=300 head20=DIFF after20=OK after_p50=803.572ms
+[bench 50xx] q35 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=839.697ms
+[bench 50xx] q36 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=726.335ms
+[bench 50xx] q37 cand truth=0 oldwin=0 after=0 head20=OK after20=OK after_p50=770.02ms
+[bench 50xx] summary saved: old_lost=51470/56550 after_set_mismatch=0 head_exact@20=10 after_exact@20=37
+[bench 50xx] timing all: head={'n': 111, 'p50': 570.916, 'p95': 907.916, 'mean': 658.229, 'min': 451.576, 'max': 1113.856} after={'n': 111, 'p50': 715.188, 'p95': 1019.055, 'mean': 698.727, 'min': 452.423, 'max': 1280.691} truth={'n': 111, 'p50': 58.393, 'p95': 99.3, 'mean': 58.615, 'min': 30.136, 'max': 127.571}
+[bench 50xx] elapsed=307.5s
+[bench] written D:\PilotStd-wt\archive-pdf-model\docs\audits\evidence\2026-12-29-win-local-hits-closure\p1-03-p2-10\p1-03-benchmark-result.json

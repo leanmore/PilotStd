@@ -1,0 +1,173 @@
+"""Prepare the clean portable run environment for P1-01 exe verification.
+
+Inputs (read-only): prior M1 / win-agg temp instances on this machine.
+Outputs: C:\\Temp\\pilotstd-win-exe-20261229\\run\\{config,data,library,inbox}
+Sanitization: user_credentials / audit_logs / api_keys / users rows removed from the copied DB;
+no .fernet_key, no .env, no real credentials; only the 2 already-indexed PDFs.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import os
+import shutil
+import sqlite3
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-win-exe-20261229")
+RUN = ROOT / "run"
+M1 = Path(r"C:\Temp\pilotstd-m1-win-20261228")
+AGG = Path(r"C:\Temp\pilotstd-win-aggregate-20261228")
+OLD_LIB = r"C:\Temp\pilotstd-win-aggregate-20261228\library"
+NEW_LIB = str(RUN / "library")
+LOG = ROOT / "logs" / "prepare-run-env.txt"
+
+out = io.open(LOG, "w", encoding="utf-8")
+
+
+def P(*a):
+    print(*a, file=out, flush=True)
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+# ---- clean target dirs (run dir is dedicated to this task) ----
+for sub in ("config", "data", "library", "inbox"):
+    target = RUN / sub
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True, exist_ok=True)
+
+# ---- library: copy the 2 already-indexed PDFs from M1 ----
+src_lib = M1 / "m1-library"
+for src in sorted(src_lib.rglob("*")):
+    if src.is_dir():
+        continue
+    rel = src.relative_to(src_lib)
+    dst = RUN / "library" / rel
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
+    P("LIB", rel, dst.stat().st_size, sha256(dst))
+    assert sha256(src) == sha256(dst)
+
+# ---- DB: copy + sanitize + rewrite paths ----
+src_db = AGG / "data" / "pilotstd.db"
+dst_db = RUN / "data" / "pilotstd.db"
+shutil.copy2(src_db, dst_db)
+con = sqlite3.connect(dst_db)
+cur = con.cursor()
+P("DB before:", {t: cur.execute(f"select count(*) from `{t}`").fetchone()[0] for t in ("user_credentials", "audit_logs", "api_keys", "users", "file_index", "archive_pdf_lineage", "archive_pdf_text_index")})
+cur.execute("DELETE FROM user_credentials")
+cur.execute("DELETE FROM audit_logs")
+cur.execute("DELETE FROM api_keys")
+cur.execute("DELETE FROM users")
+cur.execute("DELETE FROM user_preferences")
+cur.execute("DELETE FROM user_settings")
+cur.execute("DELETE FROM win_query_history")
+# rewrite only live paths; keep original_path_at_ingest as historical provenance
+cur.execute("UPDATE file_index SET file_path = replace(file_path, ?, ?) WHERE file_path LIKE ?", (OLD_LIB, NEW_LIB, OLD_LIB + "%"))
+cur.execute("UPDATE archive_pdf_lineage SET current_path = replace(current_path, ?, ?) WHERE current_path LIKE ?", (OLD_LIB, NEW_LIB, OLD_LIB + "%"))
+con.commit()
+# scan for any residual real desktop account name / domain in the copied DB
+residual = []
+tables = [r[0] for r in cur.execute("select name from sqlite_master where type='table' and name not like 'sqlite_%'")]
+for t in tables:
+    cols = [r[1] for r in cur.execute(f"pragma table_info(`{t}`)")]
+    for c in cols:
+        try:
+            n = cur.execute(f"select count(*) from `{t}` where cast(`{c}` as text) like '%<USER>%' or cast(`{c}` as text) like '%<HOST>%'").fetchone()[0]
+        except sqlite3.Error:
+            continue
+        if n:
+            residual.append(f"{t}.{c}={n}")
+P("DB residual real-account hits:", residual)
+if residual:
+    raise SystemExit(f"residual real-account data remains: {residual}")
+cur.execute("VACUUM")
+P("DB integrity:", cur.execute("PRAGMA integrity_check").fetchone()[0])
+P("DB file_index:", list(cur.execute("select id,file_path,file_hash,status,file_status from file_index")))
+P("DB lineage:", list(cur.execute("select lineage_id,current_path,original_path_at_ingest,file_status,current_sha256 from archive_pdf_lineage")))
+P("DB text_index:", list(cur.execute("select count(*), sum(length(text)) from archive_pdf_text_index")))
+P("DB jobs:", list(cur.execute("select job_id,status,result_type,index_state,attempt_count from archive_pdf_job")))
+P("DB user_credentials/audit_logs/api_keys/users:", [cur.execute(f"select count(*) from `{t}`").fetchone()[0] for t in ("user_credentials", "audit_logs", "api_keys", "users")])
+con.close()
+
+# ---- config: portable config.json derived from win-agg temp config ----
+cfg = json.load(open(AGG / "data" / "config.json", encoding="utf-8"))
+cfg.setdefault("storage", {})["root_dir"] = NEW_LIB
+cfg.setdefault("appearance", {})["skip_welcome"] = True
+cfg["appearance"]["language"] = "zh_CN"
+cfg["appearance"]["theme"] = "经典白"
+cfg["appearance"]["last_import_path"] = str(RUN / "inbox")
+cfg.setdefault("network", {})["probe_targets"] = ["127.0.0.1:9"]
+cfg["network"]["probe_timeout_seconds"] = 0.2
+cfg["network"]["probe_interval_seconds"] = 3600
+cfg.setdefault("notification", {})["enabled"] = False
+cfg.setdefault("query", {}).setdefault("aggregate", {})["enabled"] = True
+cfg.setdefault("archive_pdf", {}).setdefault("search", {})["enabled"] = True
+cfg["archive_pdf"].setdefault("queue", {})["enabled"] = True
+cfg["archive_pdf"]["queue"]["worker_enabled"] = True
+# fail closed if any secret-like config key is non-empty (never copy real credentials)
+secret_hits = []
+
+
+def walk(prefix, obj):
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            kk = k.lower()
+            if any(s in kk for s in ("secret", "token", "password", "passwd", "api_key", "access_key", "credential", "webhook", "cookie")) and not any(
+                s in kk for s in ("max_tokens", "max_tokens_per_day")
+            ):
+                if isinstance(v, (str, int, float)) and v not in ("", 0, None, False):
+                    secret_hits.append(prefix + "." + k)
+                elif isinstance(v, (dict, list)) and v and any(isinstance(x, str) and x for x in (v.values() if isinstance(v, dict) else v)):
+                    secret_hits.append(prefix + "." + k + " (structured)")
+            walk(prefix + "." + k, v)
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            walk(prefix + f"[{i}]", v)
+
+
+walk("", cfg)
+P("config secret-like non-empty keys:", secret_hits)
+if secret_hits:
+    raise SystemExit(f"secret-like non-empty config values found: {secret_hits}")
+cfg_path = RUN / "config" / "config.json"
+cfg_path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+P("CONFIG", cfg_path, cfg_path.stat().st_size, sha256(cfg_path))
+P("CONFIG selected:", json.dumps({k: cfg.get(k) for k in ("storage", "network", "notification")}, ensure_ascii=False)[:500])
+P("CONFIG archive_pdf:", json.dumps(cfg.get("archive_pdf"), ensure_ascii=False)[:500])
+P("CONFIG query.aggregate.enabled:", cfg["query"]["aggregate"].get("enabled"))
+
+# ---- copy built exe (if available) into the isolated run dir ----
+dist_exe = ROOT / "dist" / "PilotStd.exe"
+if dist_exe.is_file():
+    shutil.copy2(dist_exe, RUN / "PilotStd.exe")
+    P("EXE copied", RUN / "PilotStd.exe", (RUN / "PilotStd.exe").stat().st_size, sha256(RUN / "PilotStd.exe"))
+
+# ---- baseline manifest ----
+baseline = {
+    "run_dir": str(RUN),
+    "library_files": [],
+    "db": {"path": str(dst_db), "size": dst_db.stat().st_size, "sha256": sha256(dst_db)},
+    "config": {"path": str(cfg_path), "size": cfg_path.stat().st_size, "sha256": sha256(cfg_path)},
+    "fernet_key_present": (RUN / "config" / ".fernet_key").exists(),
+    "env_file_present": (RUN / "config" / ".env").exists(),
+    "db_counts": {"file_index": 2, "archive_pdf_lineage": 2, "archive_pdf_text_index": 11, "text_chars": 3911},
+}
+for p in sorted((RUN / "library").rglob("*.pdf")):
+    baseline["library_files"].append({"rel": str(p.relative_to(RUN / "library")), "size": p.stat().st_size, "sha256": sha256(p)})
+exe = RUN / "PilotStd.exe"
+if exe.is_file():
+    baseline["exe"] = {"path": str(exe), "size": exe.stat().st_size, "sha256": sha256(exe)}
+(ROOT / "logs" / "run-env-baseline.json").write_text(json.dumps(baseline, ensure_ascii=False, indent=2), encoding="utf-8")
+P("BASELINE written")
+out.close()
+print("run env prepared")

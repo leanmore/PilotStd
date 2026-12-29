@@ -1,0 +1,9 @@
+# probe stderr excerpt (exe-final-cli-stderr.txt); atexit/LogHandler/Traceback hits: 0
+2026-12-29 21:06:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key
+2026-12-29 21:06:16 [D] log._BASE 配额追踪器日限额来自 create_default_sites() 统一出口（含 config.json UI 覆盖）
+2026-12-29 21:06:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key
+2026-12-29 21:06:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key
+2026-12-29 21:06:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key
+2026-12-29 21:06:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key
+2026-12-29 21:06:16 [I] log._CREDE 已从配置文件迁移渠道凭证到数据库，用户 1
+2026-12-29 21:06:16 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 1456 and this is thread id 8000.

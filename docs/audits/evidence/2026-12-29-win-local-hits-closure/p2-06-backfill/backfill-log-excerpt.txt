@@ -1,0 +1,127 @@
+# P2-06 历史文件全量回填 · 脱敏日志摘录
+# 来源：<temp-root>\artifacts\{dry-run,full-run,rerun}-cli.log；原始日志、临时库、state 留在临时目录。
+# 仅保留命令摘要/计数/状态/进度/失败页行；第三方库告警（pypdf 等）已剔除；临时根路径替换为 <temp-root>。
+# 不含 OCR 正文、片段、PDF 字节、凭据或真实桌面账号。
+
+===== dry-run (dry-run-cli.log) =====
+2026-12-29 19:55:01 [I] log.CLI [CLI] 会话开始 PID=11024 命令=archive-pdf-backfill
+archive-pdf-backfill dry_run=True run_id=None elapsed_s=0.0
+candidates: file_index=30 active_pdf=30 candidates=30 selected=30 resumed=0
+excluded: -
+run: processed=0 completed=0 partial=0 skipped=0 failed=0 interrupted=False
+# dry-run: kept 5 line(s); other lines omitted
+
+===== full-run (full-run-cli.log) =====
+2026-12-29 19:55:09 [I] log.CLI [CLI] 会话开始 PID=18536 命令=archive-pdf-backfill
+2026-12-29 19:56:18 [I] log.B_BACK 回填进度: file_index_id=1 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b000 status=COMPLETED pages=7 text_rows=7 chars=4878 elapsed=68.749s
+2026-12-29 19:57:25 [I] log.B_BACK 回填进度: file_index_id=2 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b000 status=COMPLETED pages=8 text_rows=8 chars=4221 elapsed=66.583s
+2026-12-29 19:58:53 [I] log.B_BACK 回填进度: file_index_id=3 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b000 status=COMPLETED pages=9 text_rows=9 chars=6521 elapsed=88.137s
+2026-12-29 20:00:15 [I] log.B_BACK 回填进度: file_index_id=4 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b000 status=COMPLETED pages=8 text_rows=8 chars=5848 elapsed=82.45s
+2026-12-29 20:01:53 [I] log.B_BACK 回填进度: file_index_id=5 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b000 status=COMPLETED pages=8 text_rows=8 chars=6723 elapsed=97.699s
+2026-12-29 20:03:12 [I] log.B_BACK 回填进度: file_index_id=6 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b000 status=COMPLETED pages=8 text_rows=8 chars=11253 elapsed=78.418s
+2026-12-29 20:03:12 [I] log.B_BACK 回填进度: file_index_id=7 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b000 status=COMPLETED pages=6 text_rows=4 chars=2039 elapsed=0.344s
+2026-12-29 20:03:12 [I] log.B_BACK 回填进度: file_index_id=8 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b000 status=COMPLETED pages=5 text_rows=5 chars=1738 elapsed=0.2s
+2026-12-29 20:03:13 [I] log.B_BACK 回填进度: file_index_id=9 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b000 status=COMPLETED pages=10 text_rows=9 chars=11205 elapsed=0.913s
+2026-12-29 20:03:14 [I] log.B_BACK 回填进度: file_index_id=10 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b000 status=COMPLETED pages=9 text_rows=9 chars=4409 elapsed=0.275s
+2026-12-29 20:03:14 [I] log.B_BACK 回填进度: file_index_id=11 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b001 status=COMPLETED pages=5 text_rows=5 chars=3223 elapsed=0.236s
+2026-12-29 20:03:40 [I] log.B_BACK 回填进度: file_index_id=12 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b001 status=COMPLETED pages=6 text_rows=6 chars=2173 elapsed=25.985s
+2026-12-29 20:05:55 [I] log.B_BACK 回填进度: file_index_id=13 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b001 status=COMPLETED pages=23 text_rows=23 chars=13080 elapsed=134.344s
+2026-12-29 20:15:43 [I] log.B_BACK 回填进度: file_index_id=14 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b001 status=COMPLETED pages=90 text_rows=90 chars=88858 elapsed=588.063s
+2026-12-29 20:20:44 [I] log.B_BACK 回填进度: file_index_id=15 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b001 status=COMPLETED pages=61 text_rows=61 chars=51787 elapsed=301.235s
+2026-12-29 20:20:56 [I] log.B_BACK 回填进度: file_index_id=16 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b001 status=COMPLETED pages=15 text_rows=15 chars=13299 elapsed=12.178s
+2026-12-29 20:20:56 [I] log.B_BACK 回填进度: file_index_id=17 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b001 status=COMPLETED pages=2 text_rows=2 chars=838 elapsed=0.064s
+2026-12-29 20:20:57 [I] log.B_BACK 回填进度: file_index_id=18 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b001 status=COMPLETED pages=2 text_rows=2 chars=539 elapsed=0.072s
+2026-12-29 20:21:01 [I] log.B_BACK 回填进度: file_index_id=19 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b001 status=COMPLETED pages=63 text_rows=60 chars=67652 elapsed=4.142s
+2026-12-29 20:21:03 [I] log.B_BACK 回填进度: file_index_id=20 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b001 status=COMPLETED pages=58 text_rows=56 chars=51703 elapsed=1.536s
+2026-12-29 20:21:03 [I] log.B_BACK 回填进度: file_index_id=21 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 status=COMPLETED pages=27 text_rows=27 chars=8931 elapsed=0.349s
+2026-12-29 20:21:04 [I] log.B_BACK 回填进度: file_index_id=22 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 status=COMPLETED pages=21 text_rows=21 chars=4797 elapsed=0.225s
+2026-12-29 20:21:08 [I] log.B_BACK 回填进度: file_index_id=23 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 status=COMPLETED pages=22 text_rows=22 chars=4693 elapsed=4.231s
+2026-12-29 20:21:09 [I] log.B_BACK 回填进度: file_index_id=24 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 status=COMPLETED pages=32 text_rows=32 chars=43866 elapsed=1.111s
+2026-12-29 20:21:18 [I] log.B_BACK 回填进度: file_index_id=25 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 status=PARTIAL pages=15 text_rows=14 chars=12184 elapsed=8.792s
+2026-12-29 20:21:19 [I] log.B_BACK 回填进度: file_index_id=26 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 status=COMPLETED pages=21 text_rows=21 chars=10443 elapsed=0.564s
+2026-12-29 20:21:20 [I] log.B_BACK 回填进度: file_index_id=27 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 status=COMPLETED pages=39 text_rows=39 chars=26392 elapsed=0.764s
+2026-12-29 20:21:23 [I] log.B_BACK 回填进度: file_index_id=28 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 status=PARTIAL pages=16 text_rows=14 chars=11440 elapsed=3.111s
+2026-12-29 20:21:23 [I] log.B_BACK 回填进度: file_index_id=29 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 status=COMPLETED pages=7 text_rows=7 chars=5804 elapsed=0.105s
+2026-12-29 20:21:25 [I] log.B_BACK 回填进度: file_index_id=30 batch=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 status=COMPLETED pages=27 text_rows=27 chars=33689 elapsed=1.776s
+archive-pdf-backfill dry_run=False run_id=01MB0TF08Q31B339R6HB9MJJH4 elapsed_s=1575.428
+candidates: file_index=30 active_pdf=30 candidates=30 selected=30 resumed=0
+excluded: -
+run: processed=30 completed=28 partial=2 skipped=0 failed=0 interrupted=False
+overall: candidate_coverage=30/30 indexed_coverage=30/30 pages=630 indexed_pages=619 failed_pages=3 text_rows=619 chars=514226
+failed_page: file_index_id=25 batch_id=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 page=5 kind=SCAN error=OCR_EMPTY_UNEXPECTED indexed=False
+failed_page: file_index_id=28 batch_id=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 page=2 kind=SCAN error=OCR_EMPTY_UNEXPECTED indexed=False
+failed_page: file_index_id=28 batch_id=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 page=4 kind=SCAN error=OCR_EMPTY_UNEXPECTED indexed=False
+item: file_index_id=1 status=COMPLETED pages=7 indexed=7 text_rows=7 chars=4878 failure=-
+item: file_index_id=2 status=COMPLETED pages=8 indexed=8 text_rows=8 chars=4221 failure=-
+item: file_index_id=3 status=COMPLETED pages=9 indexed=9 text_rows=9 chars=6521 failure=-
+item: file_index_id=4 status=COMPLETED pages=8 indexed=8 text_rows=8 chars=5848 failure=-
+item: file_index_id=5 status=COMPLETED pages=8 indexed=8 text_rows=8 chars=6723 failure=-
+item: file_index_id=6 status=COMPLETED pages=8 indexed=8 text_rows=8 chars=11253 failure=-
+item: file_index_id=7 status=COMPLETED pages=6 indexed=4 text_rows=4 chars=2039 failure=-
+item: file_index_id=8 status=COMPLETED pages=5 indexed=5 text_rows=5 chars=1738 failure=-
+item: file_index_id=9 status=COMPLETED pages=10 indexed=9 text_rows=9 chars=11205 failure=-
+item: file_index_id=10 status=COMPLETED pages=9 indexed=9 text_rows=9 chars=4409 failure=-
+item: file_index_id=11 status=COMPLETED pages=5 indexed=5 text_rows=5 chars=3223 failure=-
+item: file_index_id=12 status=COMPLETED pages=6 indexed=6 text_rows=6 chars=2173 failure=-
+item: file_index_id=13 status=COMPLETED pages=23 indexed=23 text_rows=23 chars=13080 failure=-
+item: file_index_id=14 status=COMPLETED pages=90 indexed=90 text_rows=90 chars=88858 failure=-
+item: file_index_id=15 status=COMPLETED pages=61 indexed=61 text_rows=61 chars=51787 failure=-
+item: file_index_id=16 status=COMPLETED pages=15 indexed=15 text_rows=15 chars=13299 failure=-
+item: file_index_id=17 status=COMPLETED pages=2 indexed=2 text_rows=2 chars=838 failure=-
+item: file_index_id=18 status=COMPLETED pages=2 indexed=2 text_rows=2 chars=539 failure=-
+item: file_index_id=19 status=COMPLETED pages=63 indexed=60 text_rows=60 chars=67652 failure=-
+item: file_index_id=20 status=COMPLETED pages=58 indexed=56 text_rows=56 chars=51703 failure=-
+item: file_index_id=21 status=COMPLETED pages=27 indexed=27 text_rows=27 chars=8931 failure=-
+item: file_index_id=22 status=COMPLETED pages=21 indexed=21 text_rows=21 chars=4797 failure=-
+item: file_index_id=23 status=COMPLETED pages=22 indexed=22 text_rows=22 chars=4693 failure=-
+item: file_index_id=24 status=COMPLETED pages=32 indexed=32 text_rows=32 chars=43866 failure=-
+item: file_index_id=25 status=PARTIAL pages=15 indexed=14 text_rows=14 chars=12184 failure=-
+item: file_index_id=26 status=COMPLETED pages=21 indexed=21 text_rows=21 chars=10443 failure=-
+item: file_index_id=27 status=COMPLETED pages=39 indexed=39 text_rows=39 chars=26392 failure=-
+item: file_index_id=28 status=PARTIAL pages=16 indexed=14 text_rows=14 chars=11440 failure=-
+item: file_index_id=29 status=COMPLETED pages=7 indexed=7 text_rows=7 chars=5804 failure=-
+item: file_index_id=30 status=COMPLETED pages=27 indexed=27 text_rows=27 chars=33689 failure=-
+# full-run: kept 69 line(s); other lines omitted
+
+===== rerun (rerun-cli.log) =====
+2026-12-29 20:21:45 [I] log.CLI [CLI] 会话开始 PID=9032 命令=archive-pdf-backfill
+archive-pdf-backfill dry_run=False run_id=01MB0TF08Q31B339R6HB9MJJH4 elapsed_s=0.0
+candidates: file_index=30 active_pdf=30 candidates=0 selected=0 resumed=0
+excluded: already_indexed=30
+run: processed=0 completed=0 partial=0 skipped=0 failed=0 interrupted=False
+overall: candidate_coverage=30/30 indexed_coverage=30/30 pages=630 indexed_pages=619 failed_pages=3 text_rows=619 chars=514226
+failed_page: file_index_id=25 batch_id=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 page=5 kind=SCAN error=OCR_EMPTY_UNEXPECTED indexed=False
+failed_page: file_index_id=28 batch_id=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 page=2 kind=SCAN error=OCR_EMPTY_UNEXPECTED indexed=False
+failed_page: file_index_id=28 batch_id=archive-pdf-backfill-01MB0TF08Q31B339R6HB9MJJH4-b002 page=4 kind=SCAN error=OCR_EMPTY_UNEXPECTED indexed=False
+item: file_index_id=1 status=COMPLETED pages=7 indexed=7 text_rows=7 chars=4878 failure=-
+item: file_index_id=2 status=COMPLETED pages=8 indexed=8 text_rows=8 chars=4221 failure=-
+item: file_index_id=3 status=COMPLETED pages=9 indexed=9 text_rows=9 chars=6521 failure=-
+item: file_index_id=4 status=COMPLETED pages=8 indexed=8 text_rows=8 chars=5848 failure=-
+item: file_index_id=5 status=COMPLETED pages=8 indexed=8 text_rows=8 chars=6723 failure=-
+item: file_index_id=6 status=COMPLETED pages=8 indexed=8 text_rows=8 chars=11253 failure=-
+item: file_index_id=7 status=COMPLETED pages=6 indexed=4 text_rows=4 chars=2039 failure=-
+item: file_index_id=8 status=COMPLETED pages=5 indexed=5 text_rows=5 chars=1738 failure=-
+item: file_index_id=9 status=COMPLETED pages=10 indexed=9 text_rows=9 chars=11205 failure=-
+item: file_index_id=10 status=COMPLETED pages=9 indexed=9 text_rows=9 chars=4409 failure=-
+item: file_index_id=11 status=COMPLETED pages=5 indexed=5 text_rows=5 chars=3223 failure=-
+item: file_index_id=12 status=COMPLETED pages=6 indexed=6 text_rows=6 chars=2173 failure=-
+item: file_index_id=13 status=COMPLETED pages=23 indexed=23 text_rows=23 chars=13080 failure=-
+item: file_index_id=14 status=COMPLETED pages=90 indexed=90 text_rows=90 chars=88858 failure=-
+item: file_index_id=15 status=COMPLETED pages=61 indexed=61 text_rows=61 chars=51787 failure=-
+item: file_index_id=16 status=COMPLETED pages=15 indexed=15 text_rows=15 chars=13299 failure=-
+item: file_index_id=17 status=COMPLETED pages=2 indexed=2 text_rows=2 chars=838 failure=-
+item: file_index_id=18 status=COMPLETED pages=2 indexed=2 text_rows=2 chars=539 failure=-
+item: file_index_id=19 status=COMPLETED pages=63 indexed=60 text_rows=60 chars=67652 failure=-
+item: file_index_id=20 status=COMPLETED pages=58 indexed=56 text_rows=56 chars=51703 failure=-
+item: file_index_id=21 status=COMPLETED pages=27 indexed=27 text_rows=27 chars=8931 failure=-
+item: file_index_id=22 status=COMPLETED pages=21 indexed=21 text_rows=21 chars=4797 failure=-
+item: file_index_id=23 status=COMPLETED pages=22 indexed=22 text_rows=22 chars=4693 failure=-
+item: file_index_id=24 status=COMPLETED pages=32 indexed=32 text_rows=32 chars=43866 failure=-
+item: file_index_id=25 status=PARTIAL pages=15 indexed=14 text_rows=14 chars=12184 failure=-
+item: file_index_id=26 status=COMPLETED pages=21 indexed=21 text_rows=21 chars=10443 failure=-
+item: file_index_id=27 status=COMPLETED pages=39 indexed=39 text_rows=39 chars=26392 failure=-
+item: file_index_id=28 status=PARTIAL pages=16 indexed=14 text_rows=14 chars=11440 failure=-
+item: file_index_id=29 status=COMPLETED pages=7 indexed=7 text_rows=7 chars=5804 failure=-
+item: file_index_id=30 status=COMPLETED pages=27 indexed=27 text_rows=27 chars=33689 failure=-
+# rerun: kept 39 line(s); other lines omitted
+

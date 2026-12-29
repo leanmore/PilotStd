@@ -1,0 +1,18 @@
+[
+  {
+    "task_id": "628979009df8",
+    "type": "archive",
+    "status": "completed",
+    "total": 2,
+    "completed": 2,
+    "failed": 0
+  },
+  {
+    "task_id": "786d04e5662a",
+    "type": "scan",
+    "status": "completed",
+    "total": 2,
+    "completed": 2,
+    "failed": 0
+  }
+]

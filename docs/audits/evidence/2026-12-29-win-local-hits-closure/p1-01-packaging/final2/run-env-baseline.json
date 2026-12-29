@@ -1,0 +1,44 @@
+{
+  "run_dir": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\run",
+  "exe": {
+    "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\run\\PilotStd.exe",
+    "size": 282784658,
+    "sha256": "9253599281649b7b175468e138bbe26384eb1b38aba9f79a4d9319e534cbde4d"
+  },
+  "config": {
+    "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\run\\config\\config.json",
+    "size": 13936,
+    "sha256": "1e32c343d2060a165902d990ddf9b132ad90bc46ab46c96f2e1330d993b780ab"
+  },
+  "db": {
+    "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\run\\data\\pilotstd.db",
+    "size": 1134592,
+    "sha256": "c8b5ef1d4d2a05b325c9c396e155730f5b88ed5d1a4015b2e0bc9ccbbd31645c",
+    "integrity_check": "ok",
+    "schema_version": 101,
+    "created_by": "packaged 04308ba1 exe fresh migrations + injected M1 indexed rows (sanitized)"
+  },
+  "db_counts": {
+    "file_index": 2,
+    "archive_pdf_lineage": 2,
+    "archive_pdf_job": 2,
+    "archive_pdf_text_index": 11,
+    "text_chars": 3911
+  },
+  "library_files": [
+    {
+      "rel": "GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+      "size": 156766,
+      "sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91"
+    },
+    {
+      "rel": "HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+      "size": 114268,
+      "sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc"
+    }
+  ],
+  "fernet_key_present": false,
+  "env_file_present": false,
+  "site_capabilities_present": false,
+  "logs_present": false
+}

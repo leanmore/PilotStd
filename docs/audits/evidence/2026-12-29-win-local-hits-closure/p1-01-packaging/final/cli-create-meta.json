@@ -1,0 +1,29 @@
+{
+  "label": "exe-create",
+  "kind": "exe",
+  "command": [
+    "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\exe-work\\PilotStd.exe",
+    "--cli",
+    "task",
+    "--format",
+    "json"
+  ],
+  "cwd": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\exe-work",
+  "env": {
+    "SUPERUSER": "superadmin",
+    "STANDARD_ROOT": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\exe-work\\library",
+    "PYTHONPATH": "removed"
+  },
+  "start_time": "2026-12-29T21:02:39",
+  "elapsed_seconds": 14.48,
+  "state": "exited",
+  "timed_out": false,
+  "error_marker_seen": false,
+  "exit_code": 0,
+  "crash_log_present": false,
+  "crash_log_path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\exe-work\\logs\\crash_log.txt",
+  "stdout_path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\logs\\exe-create-stdout.txt",
+  "stderr_path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\logs\\exe-create-stderr.txt",
+  "stdout_bytes": 16,
+  "stderr_bytes": 18207
+}

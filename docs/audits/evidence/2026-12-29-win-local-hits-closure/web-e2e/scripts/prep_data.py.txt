@@ -1,0 +1,157 @@
+"""Prepare isolated Web closure instance data: copy backfill DB/config/library manifest.
+
+Read-only on the source backfill root; writes only under the temp instance root.
+No credentials are printed. Config values that embed a real desktop username are rewritten
+to the temp library before being written; never echo the source config.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import sqlite3
+import sys
+from pathlib import Path
+
+SRC = Path(r"C:\Temp\pilotstd-p2-06-backfill-20261229")
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+APP = ROOT / "app"
+OUT = ROOT / "logs"
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def main() -> int:
+    (APP / "data").mkdir(parents=True, exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    src_db = SRC / "data" / "pilotstd.db"
+    dst_db = APP / "data" / "pilotstd.db"
+    src_hash_before = sha256_file(src_db)
+
+    # SQLite backup API from a read-only source URI: consistent copy, source untouched.
+    src = sqlite3.connect(src_db.as_uri() + "?mode=ro", uri=True)
+    dst = sqlite3.connect(str(dst_db))
+    with dst:
+        src.backup(dst)
+    src.close()
+    dst.close()
+    dst_hash = sha256_file(dst_db)
+
+    # Copy config with temp-only overrides; do not print its contents (may contain real user path).
+    cfg = json.loads((SRC / "config" / "config.json").read_text(encoding="utf-8"))
+    library = str(SRC / "library")
+    cfg["storage"]["root_dir"] = library
+    cfg["network"]["probe_targets"] = ["127.0.0.1:9"]
+    cfg["notification"]["enabled"] = False
+    cfg.setdefault("archive_pdf", {}).setdefault("search", {})["enabled"] = True
+    (APP / "data" / "config.json").write_text(
+        json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    shutil.copyfile(SRC / "config" / ".fernet_key", APP / "data" / ".fernet_key")
+
+    # Library manifest (hash only; no PDF bytes).
+    lib = SRC / "library"
+    files = []
+    for p in sorted(lib.iterdir(), key=lambda x: x.name):
+        if p.is_file():
+            files.append({"name": p.name, "size": p.stat().st_size, "sha256": sha256_file(p)})
+    lib_manifest_hash = hashlib.sha256(
+        json.dumps([[f["name"], f["size"], f["sha256"]] for f in files], ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+    con = sqlite3.connect(dst_db.as_uri() + "?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+
+    def one(sql: str, params: tuple = ()):
+        row = con.execute(sql, params).fetchone()
+        return dict(row) if row else None
+
+    def all_rows(sql: str, params: tuple = ()):
+        return [dict(r) for r in con.execute(sql, params).fetchall()]
+
+    stats = {
+        "integrity_check": one("PRAGMA integrity_check")["integrity_check"],
+        "foreign_key_violations": len(all_rows("PRAGMA foreign_key_check")),
+        "file_index_total": one("SELECT COUNT(*) AS n FROM file_index")["n"],
+        "file_index_active_pdf": one(
+            "SELECT COUNT(*) AS n FROM file_index WHERE COALESCE(lower(file_status),'active')='active' "
+            "AND lower(file_path) LIKE '%.pdf'"
+        )["n"],
+        "archive_pdf_lineage_total": one("SELECT COUNT(*) AS n FROM archive_pdf_lineage")["n"],
+        "archive_pdf_lineage_active": one(
+            "SELECT COUNT(*) AS n FROM archive_pdf_lineage WHERE file_status='ACTIVE'"
+        )["n"],
+        "text_index_rows": one("SELECT COUNT(*) AS n FROM archive_pdf_text_index")["n"],
+        "text_index_chars": one("SELECT COALESCE(SUM(LENGTH(text)),0) AS n FROM archive_pdf_text_index")["n"],
+        "jobs_by_status": {
+            r["status"]: r["n"] for r in all_rows("SELECT status, COUNT(*) AS n FROM archive_pdf_job GROUP BY status")
+        },
+        "jobs_by_result_type": {
+            f'{r["result_type"] or ""}/{r["index_state"] or ""}': r["n"]
+            for r in all_rows(
+                "SELECT result_type, index_state, COUNT(*) AS n FROM archive_pdf_job GROUP BY result_type, index_state"
+            )
+        },
+        "journal_mode": one("PRAGMA journal_mode")["journal_mode"],
+        "users": one("SELECT COUNT(*) AS n FROM users")["n"],
+    }
+    # sample lineage rows for later traversal/missing tests (hash/ids only; paths are temp paths)
+    lineages = all_rows(
+        "SELECT l.lineage_id, l.file_status, l.current_path, l.current_sha256, "
+        "fi.logical_code, fi.number, fi.year, fi.part, fi.std_name, fi.status "
+        "FROM archive_pdf_lineage l LEFT JOIN file_index fi ON fi.file_path=l.current_path "
+        "ORDER BY l.lineage_id"
+    )
+    con.close()
+
+    manifest = {
+        "source": {
+            "root": str(SRC),
+            "db_path": str(src_db),
+            "db_sha256": src_hash_before,
+            "db_sha256_after_copy": sha256_file(src_db),
+            "library": str(lib),
+            "library_file_count": len(files),
+            "library_total_bytes": sum(f["size"] for f in files),
+            "library_manifest_sha256": lib_manifest_hash,
+        },
+        "instance": {
+            "app": str(APP),
+            "db_path": str(dst_db),
+            "db_sha256": dst_hash,
+            "config_path": str(APP / "data" / "config.json"),
+            "config_sha256": sha256_file(APP / "data" / "config.json"),
+            "fernet_key_present": (APP / "data" / ".fernet_key").is_file(),
+            "search_enabled": True,
+            "storage_root_override": "library",
+            "probe_targets": ["127.0.0.1:9"],
+        },
+        "stats": stats,
+        "library_files": files,
+        "lineages": [
+            {
+                "lineage_id": r["lineage_id"],
+                "file_status": r["file_status"],
+                "current_path": r["current_path"],
+                "current_sha256": r["current_sha256"],
+                "std_name": r["std_name"],
+                "status": r["status"],
+            }
+            for r in lineages
+        ],
+    }
+    (OUT / "data-manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(json.dumps({"stats": stats, "dst_db_sha256": dst_hash, "src_db_unchanged": src_hash_before == sha256_file(src_db), "library_manifest": lib_manifest_hash}, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

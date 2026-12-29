@@ -1,0 +1,203 @@
+"""Run the final2 DB-checksum matrix (a)-(d) with isolated source/exe work dirs.
+
+All work stays under <root>\\exp; the final run DB and old final1 run are never modified.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-win-exe-final2-20261229")
+EXP = ROOT / "exp"
+EW = EXP / "exe-work"
+SW = EXP / "source-work"
+DB = EXP / "db"
+LOGS = EXP / "logs"
+PY = r"D:\PilotStd\.venv\Scripts\python.exe"
+PROBE = ROOT / "scripts" / "probe_run.py"
+COPY = ROOT / "scripts" / "copy_db.py"
+
+
+def sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for c in iter(lambda: f.read(1 << 20), b""):
+            h.update(c)
+    return h.hexdigest()
+
+
+def copy_db(src: Path, dst: Path) -> None:
+    subprocess.run([PY, str(COPY), "--src", str(src), "--dst", str(dst)], check=True)
+
+
+def facts(p: Path) -> dict:
+    con = sqlite3.connect("file:" + str(p) + "?mode=ro", uri=True)
+    cur = con.cursor()
+    out = {
+        "path": str(p),
+        "size": p.stat().st_size,
+        "sha256": sha256(p),
+        "integrity": cur.execute("PRAGMA integrity_check").fetchone()[0],
+        "schema_version": cur.execute("select max(version) from _schema_version").fetchone()[0],
+        "checksums": {str(v): c for v, c in cur.execute("select version, checksum from _schema_version where version in (2,101)")},
+        "file_index": cur.execute("select count(*) from file_index").fetchone()[0],
+        "lineage": cur.execute("select count(*) from archive_pdf_lineage").fetchone()[0],
+        "jobs": [list(r) for r in cur.execute("select job_id,status,result_type,index_state from archive_pdf_job order by job_id")],
+        "text_index_rows": cur.execute("select count(*) from archive_pdf_text_index").fetchone()[0],
+        "text_index_chars": cur.execute("select coalesce(sum(length(text)),0) from archive_pdf_text_index").fetchone()[0],
+        "user_credentials": cur.execute("select count(*) from user_credentials").fetchone()[0],
+        "audit_logs": cur.execute("select count(*) from audit_logs").fetchone()[0],
+    }
+    con.close()
+    return out
+
+
+def clean_common(work: Path) -> None:
+    for name in ("data", "logs", "downloads"):
+        shutil.rmtree(work / name, ignore_errors=True)
+    for rel in ("config/.fernet_key", "config/site_capabilities.yaml", "config/.env", "data/.fernet_key"):
+        p = work / rel
+        if p.exists():
+            p.unlink()
+
+
+def reset_exe(db: Path | None = None) -> None:
+    clean_common(EW)
+    shutil.copy2(EXP / "base-config.json", EW / "config" / "config.json")
+    (EW / "data").mkdir(parents=True, exist_ok=True)
+    (EW / "inbox").mkdir(exist_ok=True)
+    shutil.copy2(ROOT / "dist" / "PilotStd.exe", EW / "PilotStd.exe")
+    if db is not None:
+        copy_db(db, EW / "data" / "pilotstd.db")
+
+
+def reset_source(db: Path | None = None) -> None:
+    for name in ("data", "logs"):
+        shutil.rmtree(SW / name, ignore_errors=True)
+    (SW / "data").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(EXP / "base-config.json", SW / "data" / "config.json")
+    if db is not None:
+        copy_db(db, SW / "data" / "pilotstd.db")
+
+
+def run_probe(label: str, kind: str, timeout: float = 100.0) -> dict:
+    work = EW if kind == "exe" else SW
+    cmd = [PY, str(PROBE), "--label", label, "--kind", kind, "--workdir", str(work), "--library", str(work / "library" if kind == "exe" else EXP / "library"), "--logdir", str(LOGS)]
+    if kind == "exe":
+        cmd += ["--exe", str(work / "PilotStd.exe")]
+    cmd += ["--timeout", str(timeout), "--args", "--cli", "task", "--format", "json"]
+    subprocess.run(cmd, check=True)
+    for src_name, dst_name in (("logs/app.log", f"{label}-app.log"), ("logs/crash_log.txt", f"{label}-crash.txt")):
+        s = work / src_name
+        if s.is_file():
+            shutil.copy2(s, LOGS / dst_name)
+    meta = json.loads((LOGS / f"{label}-meta.json").read_text(encoding="utf-8"))
+    return meta
+
+
+def snap(db_src: Path, name: str) -> dict:
+    out = DB / f"{name}.db"
+    copy_db(db_src, out)
+    return facts(out)
+
+
+cases = []
+
+
+def record(label: str, kind: str, created_by: str, opened_by: str, db_before_name: str | None, db_after_name: str | None, note: str = "") -> None:
+    meta = json.loads((LOGS / f"{label}-meta.json").read_text(encoding="utf-8"))
+    result = "PASS" if (meta.get("exit_code") == 0 and not meta.get("crash_log_present")) else "FAIL"
+    entry = {
+        "label": label,
+        "kind": kind,
+        "db_creator": created_by,
+        "opened_by": opened_by,
+        "db_before": db_before_name,
+        "db_after": db_after_name,
+        "result": result,
+        "exit_code": meta.get("exit_code"),
+        "state": meta.get("state"),
+        "elapsed_seconds": meta.get("elapsed_seconds"),
+        "timed_out": meta.get("timed_out"),
+        "crash_log_present": meta.get("crash_log_present"),
+        "stdout_bytes": meta.get("stdout_bytes"),
+        "note": note,
+    }
+    cases.append(entry)
+    print(json.dumps({k: entry[k] for k in ("label", "result", "exit_code", "state", "elapsed_seconds", "crash_log_present", "stdout_bytes")}, ensure_ascii=False), flush=True)
+
+
+# 1) source creates DB
+reset_source()
+run_probe("src-create", "source")
+src_facts = snap(SW / "data" / "pilotstd.db", "source-created")
+record("src-create", "source", "source 04308ba1", "source 04308ba1", None, "source-created.db", "control: source creates+opens DB")
+
+# 2) exe creates DB
+reset_exe()
+run_probe("exe-create", "exe")
+fresh_facts = snap(EW / "data" / "pilotstd.db", "fresh-exe")
+record("exe-create", "exe", "exe 04308ba1", "exe 04308ba1", None, "fresh-exe.db", "control: new exe creates+opens DB")
+
+# (a) source-created DB -> new exe opens
+reset_exe(db=DB / "source-created.db")
+run_probe("exe-open-srccreated", "exe")
+a_after = snap(EW / "data" / "pilotstd.db", "exe-open-srccreated-after")
+record("exe-open-srccreated", "exe", "source 04308ba1", "exe 04308ba1", "source-created.db", "exe-open-srccreated-after.db", "(a) source-created DB -> new exe")
+
+# (b) exe-created DB -> source opens
+reset_source(db=DB / "fresh-exe.db")
+run_probe("src-open-execreated", "source")
+b_after = snap(SW / "data" / "pilotstd.db", "src-open-execreated-after")
+record("src-open-execreated", "source", "exe 04308ba1", "source 04308ba1", "fresh-exe.db", "src-open-execreated-after.db", "(b) exe-created DB -> source")
+
+# exe reopens its own DB
+reset_exe(db=DB / "fresh-exe.db")
+run_probe("exe-reopen", "exe")
+record("exe-reopen", "exe", "exe 04308ba1", "exe 04308ba1", "fresh-exe.db", None, "control: new exe reopens own DB")
+
+# (c) old M1 DB -> new exe opens
+reset_exe(db=DB / "old-m1.db")
+run_probe("exe-open-oldm1", "exe")
+c_after = snap(EW / "data" / "pilotstd.db", "exe-open-oldm1-after")
+record("exe-open-oldm1", "exe", "old M1 source-created 2026-12-28", "exe 04308ba1", "old-m1.db", "exe-open-oldm1-after.db", "(c) old M1 DB -> new exe")
+
+# (c-reference) old M1 DB -> source opens
+reset_source(db=DB / "old-m1.db")
+run_probe("src-open-oldm1", "source")
+snap(SW / "data" / "pilotstd.db", "src-open-oldm1-after")
+record("src-open-oldm1", "source", "old M1 source-created 2026-12-28", "source 04308ba1", "old-m1.db", "src-open-oldm1-after.db", "(c) reference: old M1 DB -> source")
+
+# (d) old frozen exe DB (final1 run DB, bc9d8a42) -> new exe opens (expect self-heal)
+old_frozen_before = facts(DB / "old-frozen-exe-run.db")
+reset_exe(db=DB / "old-frozen-exe-run.db")
+run_probe("exe-open-oldfrozen", "exe")
+d_after = snap(EW / "data" / "pilotstd.db", "exe-open-oldfrozen-after")
+record("exe-open-oldfrozen", "exe", "old frozen exe bc9d8a42 (final1 run DB)", "exe 04308ba1", "old-frozen-exe-run.db", "exe-open-oldfrozen-after.db", "(d) old frozen exe DB -> new exe; expect legacy co_code self-heal to manifest norm")
+
+# (d-reference) old frozen exe DB -> source opens (self-heal too)
+reset_source(db=DB / "old-frozen-exe-run.db")
+run_probe("src-open-oldfrozen", "source")
+d_src_after = snap(SW / "data" / "pilotstd.db", "src-open-oldfrozen-after")
+record("src-open-oldfrozen", "source", "old frozen exe bc9d8a42 (final1 run DB)", "source 04308ba1", "old-frozen-exe-run.db", "src-open-oldfrozen-after.db", "(d) reference: old frozen exe DB -> source; expect self-heal")
+
+result = {
+    "cases": cases,
+    "dbs": {
+        "source-created": src_facts,
+        "fresh-exe": fresh_facts,
+        "exe-open-srccreated-after": a_after,
+        "src-open-execreated-after": b_after,
+        "exe-open-oldm1-after": c_after,
+        "old-frozen-exe-run-before": old_frozen_before,
+        "exe-open-oldfrozen-after": d_after,
+        "src-open-oldfrozen-after": d_src_after,
+    },
+}
+(LOGS / "db-matrix-raw.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+print("matrix done; wrote", LOGS / "db-matrix-raw.json")

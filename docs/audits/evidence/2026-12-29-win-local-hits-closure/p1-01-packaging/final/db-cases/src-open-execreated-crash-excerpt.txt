@@ -1,0 +1,12 @@
+  File "C:\Temp\pilotstd-win-exe-final-20261229\exp\source-work\pilotstd\core\db\database.py", line 39, in __init__
+    self._run_migrations()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Temp\pilotstd-win-exe-final-20261229\exp\source-work\pilotstd\core\db\database.py", line 190, in _run_migrations
+    self._verify_migration_checksums()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Temp\pilotstd-win-exe-final-20261229\exp\source-work\pilotstd\core\db\database.py", line 155, in _verify_migration_checksums
+    verify_migration_checksums(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "C:\Temp\pilotstd-win-exe-final-20261229\exp\source-work\pilotstd\core\db\_migration_checksum.py", line 121, in verify_migration_checksums
+    raise DatabaseError(f"迁移 v{v} 的脚本逻辑已变更，checksum 不匹配")
+pilotstd.core.db._constants.DatabaseError: 迁移 v2 的脚本逻辑已变更，checksum 不匹配

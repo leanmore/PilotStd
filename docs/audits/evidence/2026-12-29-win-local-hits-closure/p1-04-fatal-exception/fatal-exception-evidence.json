@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-29",
+  "scope": "P1-04 0x8001010d 对照复现：真实 main.py（临时 worktree 源运行）",
+  "environment": {
+    "python": "3.14.2",
+    "app": "main.py from C:\\Temp\\pilotstd-win-aggregate-20261228",
+    "cua": "getApp/getWindows vs getAccessibilityTree"
+  },
+  "experiments": [
+    {
+      "run": "run1-idle-vs-tree",
+      "log": "win-fatal-no-cua.log",
+      "idle_seconds_before_cua": 18,
+      "fatal_after_idle": 0,
+      "cua_windows_only": null,
+      "fatal_after_windows_only": null,
+      "fatal_after_tree": 1,
+      "note": "首轮：启动后 18s 无 CUA，0 条；随后 CUA 取 UIA 树出现 1 条 fatal；应用继续运行并正常关闭（退出码 0）。"
+    },
+    {
+      "run": "run2-isolate-tree",
+      "log": "win-fatal-isolate.log",
+      "idle_seconds_before_cua": 16,
+      "fatal_after_idle": 0,
+      "cua_windows_only": true,
+      "fatal_after_windows_only": 0,
+      "fatal_after_tree": 1,
+      "note": "第二轮：启动后 16s 0 条；仅 listApps/getApp/getWindows（不读树）期间 0 条；随后 getAccessibilityTree 后出现 1 条 fatal。"
+    }
+  ],
+  "findings": {
+    "trigger": "仅在 CUA 读取 Qt 窗口 UI Automation 可访问性树时出现；启动/空闲/仅窗口枚举不出现。",
+    "code_meaning": "0x8001010d = RPC_E_CANTCALLOUT_ININPUTSYNCCALL（输入同步调用期间不允许出站 COM 调用）；外部公开资料指向 Qt 可访问性/UI Automation COM 交互，而非本功能业务代码。",
+    "impact": "应用继续运行；UIA 树成功返回；两轮退出码 0；未观察到本地命中/打开 PDF/DB 数据影响。",
+    "disposition": "归类为验证工具/环境与 Qt-UIA COM 交互噪声；不以“既有噪声”跳过，已完成触发条件隔离与影响评估；不修改 Qt/操作系统 COM 层。若未来需要完全消除日志栈，另立“PyQt6/COM warm-up 或升级”专项评估（非本轮合并门禁）。",
+    "accessibility_note": "屏幕阅读器等 UIA 客户端可能触发同类栈；P2-03 无障碍验证需关注但当前 UIA 树可用。"
+  },
+  "checks": {
+    "fatal_absent_while_idle": true,
+    "fatal_absent_windows_only": true,
+    "fatal_present_after_tree": true,
+    "app_exit_code_0": true
+  },
+  "limitations": [
+    "只验证 CUA 的 UIA 树读取；未测试真实屏幕阅读器/其他 UIA 客户端。",
+    "未修改/升级 PyQt6 或 Qt UIA 实现；底层 COM 调用栈未做源码级定位。",
+    "源运行使用临时 worktree（旧 UI 代码）；P1-04 与 UI 版本无关（启动/空闲/窗口枚举路径相同）。"
+  ],
+  "references": [
+    "https://learn.microsoft.com/windows/win32/com/com-error-codes-3",
+    "https://github.com/jannekbuengener/sample-brain/issues/1145",
+    "https://github.com/Matlan1/localm/pull/1586"
+  ]
+}

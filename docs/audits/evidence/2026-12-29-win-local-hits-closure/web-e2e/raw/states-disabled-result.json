@@ -1,0 +1,727 @@
+{
+  "schema_version": 1,
+  "mode": "disabled",
+  "tag": "state-disabled",
+  "started_at": "2026-12-29T21:20:34+08:00",
+  "base_url": "http://127.0.0.1:18768",
+  "config_trigger": "archive_pdf.search.enabled=false",
+  "queries": [
+    {
+      "lang": "zh-CN",
+      "query": "管道材料",
+      "api": {
+        "status": 200,
+        "enabled": true,
+        "items_count": 0,
+        "reason": "not_found_any",
+        "sites_ok": 6,
+        "sites_total": 6,
+        "local_pdf_hits": 0,
+        "stats_local_pdf_hits": 0,
+        "local_pdf_state": {
+          "status": "disabled",
+          "error": ""
+        },
+        "local_pdf_coverage": {
+          "total_active_pdfs": 30,
+          "indexed_active_pdfs": 30,
+          "unindexed_active_pdfs": 0,
+          "indexed_pages": 619,
+          "indexed_chars": 514226,
+          "jobs": {
+            "pending": 0,
+            "processing": 0,
+            "completed": 28,
+            "partial": 2,
+            "skipped": 0,
+            "failed": 0
+          }
+        }
+      },
+      "dom_external": {
+        "active_tab": "外部查询结果",
+        "tabs": [
+          "外部查询结果",
+          "本地查询结果"
+        ],
+        "external_visible": true,
+        "local_visible": false,
+        "external_items": 0,
+        "summary": "共 0 条结果，来自 6 / 6 个站点，用时 5118 ms",
+        "site_title": "站点信息",
+        "site_status": "6 / 6 站点成功",
+        "empty_state": {
+          "visible": true,
+          "title": "未找到匹配的标准"
+        },
+        "local_title": "本地查询结果",
+        "local_count": "共 0 条",
+        "scope": "本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中",
+        "coverage": "已索引 30/30 份 PDF（619 页） · B 作业：完成 28、部分 2、跳过 0、失败 0、待处理 0、处理中 0",
+        "state": {
+          "text": "本地正文检索未启用",
+          "data_state": "disabled",
+          "data_error": "",
+          "kind": "agg-local-state agg-local-state--disabled"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": null,
+        "refresh": {
+          "present": true,
+          "label": "刷新本地结果",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "dom_local": {
+        "active_tab": "本地查询结果",
+        "tabs": [
+          "外部查询结果",
+          "本地查询结果"
+        ],
+        "external_visible": false,
+        "local_visible": true,
+        "external_items": 0,
+        "summary": "共 0 条结果，来自 6 / 6 个站点，用时 5118 ms",
+        "site_title": "站点信息",
+        "site_status": "6 / 6 站点成功",
+        "empty_state": {
+          "visible": false,
+          "title": "未找到匹配的标准"
+        },
+        "local_title": "本地查询结果",
+        "local_count": "共 0 条",
+        "scope": "本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中",
+        "coverage": "已索引 30/30 份 PDF（619 页） · B 作业：完成 28、部分 2、跳过 0、失败 0、待处理 0、处理中 0",
+        "state": {
+          "text": "本地正文检索未启用",
+          "data_state": "disabled",
+          "data_error": "",
+          "kind": "agg-local-state agg-local-state--disabled"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": null,
+        "refresh": {
+          "present": true,
+          "label": "刷新本地结果",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "finished_at": "2026-12-29T21:20:47+08:00"
+    },
+    {
+      "lang": "en",
+      "query": "管道材料",
+      "api": {
+        "status": 200,
+        "enabled": true,
+        "items_count": 0,
+        "reason": "not_found_any",
+        "sites_ok": 6,
+        "sites_total": 6,
+        "local_pdf_hits": 0,
+        "stats_local_pdf_hits": 0,
+        "local_pdf_state": {
+          "status": "disabled",
+          "error": ""
+        },
+        "local_pdf_coverage": {
+          "total_active_pdfs": 30,
+          "indexed_active_pdfs": 30,
+          "unindexed_active_pdfs": 0,
+          "indexed_pages": 619,
+          "indexed_chars": 514226,
+          "jobs": {
+            "pending": 0,
+            "processing": 0,
+            "completed": 28,
+            "partial": 2,
+            "skipped": 0,
+            "failed": 0
+          }
+        }
+      },
+      "dom_external": {
+        "active_tab": "External results",
+        "tabs": [
+          "External results",
+          "Local results"
+        ],
+        "external_visible": true,
+        "local_visible": false,
+        "external_items": 0,
+        "summary": "0 results from 6 / 6 sites in 5093 ms",
+        "site_title": "Site info",
+        "site_status": "6 / 6 sites succeeded",
+        "empty_state": {
+          "visible": true,
+          "title": "No matching standards"
+        },
+        "local_title": "Local results",
+        "local_count": "0 hits",
+        "scope": "Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.",
+        "coverage": "Indexed 30/30 PDFs (619 pages) · B jobs: completed 28, partial 2, skipped 0, failed 0, pending 0, processing 0",
+        "state": {
+          "text": "Local full-text search is disabled",
+          "data_state": "disabled",
+          "data_error": "",
+          "kind": "agg-local-state agg-local-state--disabled"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": null,
+        "refresh": {
+          "present": true,
+          "label": "Refresh local results",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "dom_local": {
+        "active_tab": "Local results",
+        "tabs": [
+          "External results",
+          "Local results"
+        ],
+        "external_visible": false,
+        "local_visible": true,
+        "external_items": 0,
+        "summary": "0 results from 6 / 6 sites in 5093 ms",
+        "site_title": "Site info",
+        "site_status": "6 / 6 sites succeeded",
+        "empty_state": {
+          "visible": false,
+          "title": "No matching standards"
+        },
+        "local_title": "Local results",
+        "local_count": "0 hits",
+        "scope": "Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.",
+        "coverage": "Indexed 30/30 PDFs (619 pages) · B jobs: completed 28, partial 2, skipped 0, failed 0, pending 0, processing 0",
+        "state": {
+          "text": "Local full-text search is disabled",
+          "data_state": "disabled",
+          "data_error": "",
+          "kind": "agg-local-state agg-local-state--disabled"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": null,
+        "refresh": {
+          "present": true,
+          "label": "Refresh local results",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "finished_at": "2026-12-29T21:20:57+08:00"
+    },
+    {
+      "lang": "zh-TW",
+      "query": "管道材料",
+      "api": {
+        "status": 200,
+        "enabled": true,
+        "items_count": 0,
+        "reason": "not_found_any",
+        "sites_ok": 6,
+        "sites_total": 6,
+        "local_pdf_hits": 0,
+        "stats_local_pdf_hits": 0,
+        "local_pdf_state": {
+          "status": "disabled",
+          "error": ""
+        },
+        "local_pdf_coverage": {
+          "total_active_pdfs": 30,
+          "indexed_active_pdfs": 30,
+          "unindexed_active_pdfs": 0,
+          "indexed_pages": 619,
+          "indexed_chars": 514226,
+          "jobs": {
+            "pending": 0,
+            "processing": 0,
+            "completed": 28,
+            "partial": 2,
+            "skipped": 0,
+            "failed": 0
+          }
+        }
+      },
+      "dom_external": {
+        "active_tab": "外部查詢結果",
+        "tabs": [
+          "外部查詢結果",
+          "本地查詢結果"
+        ],
+        "external_visible": true,
+        "local_visible": false,
+        "external_items": 0,
+        "summary": "共 0 條結果，來自 6 / 6 個站點，用時 5104 ms",
+        "site_title": "站點資訊",
+        "site_status": "6 / 6 站點成功",
+        "empty_state": {
+          "visible": true,
+          "title": "未找到符合的標準"
+        },
+        "local_title": "本地查詢結果",
+        "local_count": "共 0 條",
+        "scope": "本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中",
+        "coverage": "已索引 30/30 份 PDF（619 頁） · B 作業：完成 28、部分 2、跳過 0、失敗 0、待處理 0、處理中 0",
+        "state": {
+          "text": "本地正文檢索未啟用",
+          "data_state": "disabled",
+          "data_error": "",
+          "kind": "agg-local-state agg-local-state--disabled"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": null,
+        "refresh": {
+          "present": true,
+          "label": "重新整理本機結果",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "dom_local": {
+        "active_tab": "本地查詢結果",
+        "tabs": [
+          "外部查詢結果",
+          "本地查詢結果"
+        ],
+        "external_visible": false,
+        "local_visible": true,
+        "external_items": 0,
+        "summary": "共 0 條結果，來自 6 / 6 個站點，用時 5104 ms",
+        "site_title": "站點資訊",
+        "site_status": "6 / 6 站點成功",
+        "empty_state": {
+          "visible": false,
+          "title": "未找到符合的標準"
+        },
+        "local_title": "本地查詢結果",
+        "local_count": "共 0 條",
+        "scope": "本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中",
+        "coverage": "已索引 30/30 份 PDF（619 頁） · B 作業：完成 28、部分 2、跳過 0、失敗 0、待處理 0、處理中 0",
+        "state": {
+          "text": "本地正文檢索未啟用",
+          "data_state": "disabled",
+          "data_error": "",
+          "kind": "agg-local-state agg-local-state--disabled"
+        },
+        "empty": "",
+        "cards": 0,
+        "retry": null,
+        "refresh": {
+          "present": true,
+          "label": "重新整理本機結果",
+          "disabled": false,
+          "aria_busy": null,
+          "loading": false
+        },
+        "raw_key_matches": []
+      },
+      "finished_at": "2026-12-29T21:21:06+08:00"
+    }
+  ],
+  "retry": {},
+  "i18n": {
+    "en": {
+      "preference_put_status": 200,
+      "state": {
+        "text": "Local full-text search is disabled",
+        "data_state": "disabled",
+        "data_error": "",
+        "kind": "agg-local-state agg-local-state--disabled"
+      },
+      "empty": "",
+      "retry": null,
+      "tabs": [
+        "External results",
+        "Local results"
+      ],
+      "local_title": "Local results",
+      "coverage": "Indexed 30/30 PDFs (619 pages) · B jobs: completed 28, partial 2, skipped 0, failed 0, pending 0, processing 0",
+      "external_summary": "0 results from 6 / 6 sites in 5093 ms",
+      "site_info": [
+        "Site info",
+        "6 / 6 sites succeeded"
+      ]
+    },
+    "zh-TW": {
+      "preference_put_status": 200,
+      "state": {
+        "text": "本地正文檢索未啟用",
+        "data_state": "disabled",
+        "data_error": "",
+        "kind": "agg-local-state agg-local-state--disabled"
+      },
+      "empty": "",
+      "retry": null,
+      "tabs": [
+        "外部查詢結果",
+        "本地查詢結果"
+      ],
+      "local_title": "本地查詢結果",
+      "coverage": "已索引 30/30 份 PDF（619 頁） · B 作業：完成 28、部分 2、跳過 0、失敗 0、待處理 0、處理中 0",
+      "external_summary": "共 0 條結果，來自 6 / 6 個站點，用時 5104 ms",
+      "site_info": [
+        "站點資訊",
+        "6 / 6 站點成功"
+      ]
+    }
+  },
+  "assertions": [
+    {
+      "name": "[state-disabled:zh-CN] aggregate_200",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "[state-disabled:zh-CN] local_state_disabled",
+      "ok": true,
+      "detail": "state={'status': 'disabled', 'error': ''}"
+    },
+    {
+      "name": "[state-disabled:zh-CN] local_hits_empty_on_disabled",
+      "ok": true,
+      "detail": "hits=0 stats=0"
+    },
+    {
+      "name": "[state-disabled:zh-CN] coverage_still_accurate",
+      "ok": true,
+      "detail": "coverage={'total_active_pdfs': 30, 'indexed_active_pdfs': 30, 'unindexed_active_pdfs': 0, 'indexed_pages': 619, 'indexed_chars': 514226, 'jobs': {'pending': 0, 'processing': 0, 'completed': 28, 'partial': 2, 'skipped': 0, 'failed': 0}}"
+    },
+    {
+      "name": "[state-disabled:zh-CN] external_unaffected_summary",
+      "ok": true,
+      "detail": "items=0 sites=6/6 reason=not_found_any"
+    },
+    {
+      "name": "[state-disabled:zh-CN] external_dom_summary",
+      "ok": true,
+      "detail": "summary='共 0 条结果，来自 6 / 6 个站点，用时 5118 ms'"
+    },
+    {
+      "name": "[state-disabled:zh-CN] external_site_info_secondary",
+      "ok": true,
+      "detail": "site='站点信息'/'6 / 6 站点成功'"
+    },
+    {
+      "name": "[state-disabled:zh-CN] external_empty_state_shown",
+      "ok": true,
+      "detail": "empty={'visible': True, 'title': '未找到匹配的标准'}"
+    },
+    {
+      "name": "[state-disabled:zh-CN] local_tab_active",
+      "ok": true,
+      "detail": "active='本地查询结果'"
+    },
+    {
+      "name": "[state-disabled:zh-CN] local_title_count",
+      "ok": true,
+      "detail": "title='本地查询结果' count='共 0 条'"
+    },
+    {
+      "name": "[state-disabled:zh-CN] local_no_hits_cards",
+      "ok": true,
+      "detail": "cards=0"
+    },
+    {
+      "name": "[state-disabled:zh-CN] state_box_visible",
+      "ok": true,
+      "detail": "state={'text': '本地正文检索未启用', 'data_state': 'disabled', 'data_error': '', 'kind': 'agg-local-state agg-local-state--disabled'}"
+    },
+    {
+      "name": "[state-disabled:zh-CN] state_message_localized",
+      "ok": true,
+      "detail": "text='本地正文检索未启用'"
+    },
+    {
+      "name": "[state-disabled:zh-CN] state_data_error_attr",
+      "ok": true,
+      "detail": "data_error=''"
+    },
+    {
+      "name": "[state-disabled:zh-CN] no_false_not_matched_empty",
+      "ok": true,
+      "detail": "empty=''"
+    },
+    {
+      "name": "[state-disabled:zh-CN] coverage_dom_localized",
+      "ok": true,
+      "detail": "coverage='已索引 30/30 份 PDF（619 页） · B 作业：完成 28、部分 2、跳过 0、失败 0、待处理 0、处理中 0'"
+    },
+    {
+      "name": "[state-disabled:zh-CN] scope_hint_localized",
+      "ok": true,
+      "detail": "scope='本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中'"
+    },
+    {
+      "name": "[state-disabled:zh-CN] refresh_button_present",
+      "ok": true,
+      "detail": "refresh={'present': True, 'label': '刷新本地结果', 'disabled': False, 'aria_busy': None, 'loading': False}"
+    },
+    {
+      "name": "[state-disabled:zh-CN] retry_button_absent_on_disabled",
+      "ok": true,
+      "detail": "retry=None"
+    },
+    {
+      "name": "[state-disabled:zh-CN] no_raw_i18n_keys",
+      "ok": true,
+      "detail": "raw=[]"
+    },
+    {
+      "name": "[state-disabled:en] aggregate_200",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "[state-disabled:en] local_state_disabled",
+      "ok": true,
+      "detail": "state={'status': 'disabled', 'error': ''}"
+    },
+    {
+      "name": "[state-disabled:en] local_hits_empty_on_disabled",
+      "ok": true,
+      "detail": "hits=0 stats=0"
+    },
+    {
+      "name": "[state-disabled:en] coverage_still_accurate",
+      "ok": true,
+      "detail": "coverage={'total_active_pdfs': 30, 'indexed_active_pdfs': 30, 'unindexed_active_pdfs': 0, 'indexed_pages': 619, 'indexed_chars': 514226, 'jobs': {'pending': 0, 'processing': 0, 'completed': 28, 'partial': 2, 'skipped': 0, 'failed': 0}}"
+    },
+    {
+      "name": "[state-disabled:en] external_unaffected_summary",
+      "ok": true,
+      "detail": "items=0 sites=6/6 reason=not_found_any"
+    },
+    {
+      "name": "[state-disabled:en] external_dom_summary",
+      "ok": true,
+      "detail": "summary='0 results from 6 / 6 sites in 5093 ms'"
+    },
+    {
+      "name": "[state-disabled:en] external_site_info_secondary",
+      "ok": true,
+      "detail": "site='Site info'/'6 / 6 sites succeeded'"
+    },
+    {
+      "name": "[state-disabled:en] external_empty_state_shown",
+      "ok": true,
+      "detail": "empty={'visible': True, 'title': 'No matching standards'}"
+    },
+    {
+      "name": "[state-disabled:en] local_tab_active",
+      "ok": true,
+      "detail": "active='Local results'"
+    },
+    {
+      "name": "[state-disabled:en] local_title_count",
+      "ok": true,
+      "detail": "title='Local results' count='0 hits'"
+    },
+    {
+      "name": "[state-disabled:en] local_no_hits_cards",
+      "ok": true,
+      "detail": "cards=0"
+    },
+    {
+      "name": "[state-disabled:en] state_box_visible",
+      "ok": true,
+      "detail": "state={'text': 'Local full-text search is disabled', 'data_state': 'disabled', 'data_error': '', 'kind': 'agg-local-state agg-local-state--disabled'}"
+    },
+    {
+      "name": "[state-disabled:en] state_message_localized",
+      "ok": true,
+      "detail": "text='Local full-text search is disabled'"
+    },
+    {
+      "name": "[state-disabled:en] state_data_error_attr",
+      "ok": true,
+      "detail": "data_error=''"
+    },
+    {
+      "name": "[state-disabled:en] no_false_not_matched_empty",
+      "ok": true,
+      "detail": "empty=''"
+    },
+    {
+      "name": "[state-disabled:en] coverage_dom_localized",
+      "ok": true,
+      "detail": "coverage='Indexed 30/30 PDFs (619 pages) · B jobs: completed 28, partial 2, skipped 0, failed 0, pending 0, processing 0'"
+    },
+    {
+      "name": "[state-disabled:en] scope_hint_localized",
+      "ok": true,
+      "detail": "scope='Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.'"
+    },
+    {
+      "name": "[state-disabled:en] refresh_button_present",
+      "ok": true,
+      "detail": "refresh={'present': True, 'label': 'Refresh local results', 'disabled': False, 'aria_busy': None, 'loading': False}"
+    },
+    {
+      "name": "[state-disabled:en] retry_button_absent_on_disabled",
+      "ok": true,
+      "detail": "retry=None"
+    },
+    {
+      "name": "[state-disabled:en] no_raw_i18n_keys",
+      "ok": true,
+      "detail": "raw=[]"
+    },
+    {
+      "name": "[state-disabled:en] preference_api_200",
+      "ok": true,
+      "detail": "put=200"
+    },
+    {
+      "name": "[state-disabled:zh-TW] aggregate_200",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "[state-disabled:zh-TW] local_state_disabled",
+      "ok": true,
+      "detail": "state={'status': 'disabled', 'error': ''}"
+    },
+    {
+      "name": "[state-disabled:zh-TW] local_hits_empty_on_disabled",
+      "ok": true,
+      "detail": "hits=0 stats=0"
+    },
+    {
+      "name": "[state-disabled:zh-TW] coverage_still_accurate",
+      "ok": true,
+      "detail": "coverage={'total_active_pdfs': 30, 'indexed_active_pdfs': 30, 'unindexed_active_pdfs': 0, 'indexed_pages': 619, 'indexed_chars': 514226, 'jobs': {'pending': 0, 'processing': 0, 'completed': 28, 'partial': 2, 'skipped': 0, 'failed': 0}}"
+    },
+    {
+      "name": "[state-disabled:zh-TW] external_unaffected_summary",
+      "ok": true,
+      "detail": "items=0 sites=6/6 reason=not_found_any"
+    },
+    {
+      "name": "[state-disabled:zh-TW] external_dom_summary",
+      "ok": true,
+      "detail": "summary='共 0 條結果，來自 6 / 6 個站點，用時 5104 ms'"
+    },
+    {
+      "name": "[state-disabled:zh-TW] external_site_info_secondary",
+      "ok": true,
+      "detail": "site='站點資訊'/'6 / 6 站點成功'"
+    },
+    {
+      "name": "[state-disabled:zh-TW] external_empty_state_shown",
+      "ok": true,
+      "detail": "empty={'visible': True, 'title': '未找到符合的標準'}"
+    },
+    {
+      "name": "[state-disabled:zh-TW] local_tab_active",
+      "ok": true,
+      "detail": "active='本地查詢結果'"
+    },
+    {
+      "name": "[state-disabled:zh-TW] local_title_count",
+      "ok": true,
+      "detail": "title='本地查詢結果' count='共 0 條'"
+    },
+    {
+      "name": "[state-disabled:zh-TW] local_no_hits_cards",
+      "ok": true,
+      "detail": "cards=0"
+    },
+    {
+      "name": "[state-disabled:zh-TW] state_box_visible",
+      "ok": true,
+      "detail": "state={'text': '本地正文檢索未啟用', 'data_state': 'disabled', 'data_error': '', 'kind': 'agg-local-state agg-local-state--disabled'}"
+    },
+    {
+      "name": "[state-disabled:zh-TW] state_message_localized",
+      "ok": true,
+      "detail": "text='本地正文檢索未啟用'"
+    },
+    {
+      "name": "[state-disabled:zh-TW] state_data_error_attr",
+      "ok": true,
+      "detail": "data_error=''"
+    },
+    {
+      "name": "[state-disabled:zh-TW] no_false_not_matched_empty",
+      "ok": true,
+      "detail": "empty=''"
+    },
+    {
+      "name": "[state-disabled:zh-TW] coverage_dom_localized",
+      "ok": true,
+      "detail": "coverage='已索引 30/30 份 PDF（619 頁） · B 作業：完成 28、部分 2、跳過 0、失敗 0、待處理 0、處理中 0'"
+    },
+    {
+      "name": "[state-disabled:zh-TW] scope_hint_localized",
+      "ok": true,
+      "detail": "scope='本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中'"
+    },
+    {
+      "name": "[state-disabled:zh-TW] refresh_button_present",
+      "ok": true,
+      "detail": "refresh={'present': True, 'label': '重新整理本機結果', 'disabled': False, 'aria_busy': None, 'loading': False}"
+    },
+    {
+      "name": "[state-disabled:zh-TW] retry_button_absent_on_disabled",
+      "ok": true,
+      "detail": "retry=None"
+    },
+    {
+      "name": "[state-disabled:zh-TW] no_raw_i18n_keys",
+      "ok": true,
+      "detail": "raw=[]"
+    },
+    {
+      "name": "[state-disabled:zh-TW] preference_api_200",
+      "ok": true,
+      "detail": "put=200"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "11-disabled-state-zh-CN.png",
+      "note": "disabled 状态（zh-CN）本地主标签：明确状态说明、无『未命中』、覆盖率仍显示；外部摘要不受影响"
+    },
+    {
+      "file": "16-disabled-state-en.png",
+      "note": "disabled 状态（en）本地主标签：明确状态说明、无『未命中』、覆盖率仍显示；外部摘要不受影响"
+    },
+    {
+      "file": "15-disabled-state-zh-TW.png",
+      "note": "disabled 状态（zh-TW）本地主标签：明确状态说明、无『未命中』、覆盖率仍显示；外部摘要不受影响"
+    }
+  ],
+  "console_errors": [
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "network_isolation": {
+    "blocked_external_hosts": [
+      "fonts.googleapis.com"
+    ],
+    "note": "uvicorn on varC also runs with blackhole proxy; external items=0 / sites_ok=6/6 is app-level summary only"
+  },
+  "finished_at": "2026-12-29T21:21:36+08:00",
+  "assertions_total": 62,
+  "assertions_failed": [],
+  "ok": true
+}

@@ -1,0 +1,46 @@
+{
+  "artifact": "C:\\Temp\\pilotstd-win-exe-20261229\\dist\\PilotStd.exe",
+  "size_bytes": 282729862,
+  "size_mib": 269.63,
+  "sha256": "6ccb559bd844dbed1c0c4761a9d38d1e5136e4025345c670ca63f29cf8ccde82",
+  "carchive_entries": 1750,
+  "pyz_entries": [
+    "PYZ.pyz"
+  ],
+  "data_dir_entries": [],
+  "embedded_local_data_or_env": [],
+  "key_resources_present": {
+    "PilotStd.manifest": true,
+    "config/site_capabilities.yaml": true,
+    "pilotstd/i18n/zh_CN.json": true,
+    "pilotstd/i18n/zh_TW.json": true,
+    "pilotstd/i18n/en.json": true,
+    "pilotstd/core/topic_index_data.json": true,
+    "pilotstd/core/notification/user_moments_data.json": true,
+    "pilotstd/announcement/data/source_code_corrections.json": true,
+    "pilotstd/ui/legacy_qss_colors.json": true,
+    "desktop/icon.ico": false
+  },
+  "sample_icon_entries": [
+    "assets\\icons\\compass_book.ico",
+    "assets\\icons\\compass_book_128x128.png",
+    "assets\\icons\\compass_book_16x16.png",
+    "assets\\icons\\compass_book_256x256.png",
+    "assets\\icons\\compass_book_32x32.png",
+    "assets\\icons\\compass_book_48x48.png",
+    "assets\\icons\\compass_book_64x64.png",
+    "assets\\icons\\lighthouse_folder.ico"
+  ],
+  "sample_qt_translation_entries": [
+    "qt_translations\\qt_ar.qm",
+    "qt_translations\\qt_bg.qm",
+    "qt_translations\\qt_ca.qm",
+    "qt_translations\\qt_cs.qm",
+    "qt_translations\\qt_da.qm",
+    "qt_translations\\qt_de.qm",
+    "qt_translations\\qt_en.qm",
+    "qt_translations\\qt_es.qm"
+  ],
+  "version_info": "{\n    \"FileVersion\":  null,\n    \"ProductVersion\":  null,\n    \"FileDescription\":  null,\n    \"ProductName\":  null,\n    \"CompanyName\":  null,\n    \"OriginalFilename\":  null\n}",
+  "source_version": "0.283.0"
+}

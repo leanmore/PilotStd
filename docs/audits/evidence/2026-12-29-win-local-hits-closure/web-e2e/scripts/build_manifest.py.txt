@@ -1,0 +1,123 @@
+"""Record dist manifest for the isolated Web closure build (sha256-tree-v1, both digest/hex variants)."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+APP = ROOT / "app"
+DIST = APP / "web" / "dist"
+OUT = ROOT / "logs"
+
+
+def sha256_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def tree_hash(digest_bytes: bool) -> str:
+    h = hashlib.sha256()
+    files = sorted((p for p in DIST.rglob("*") if p.is_file()), key=lambda p: p.relative_to(DIST).as_posix())
+    for p in files:
+        rel = p.relative_to(DIST).as_posix()
+        inner = hashlib.sha256(p.read_bytes())
+        h.update(rel.encode("utf-8"))
+        h.update(b"\x00")
+        h.update(inner.digest() if digest_bytes else inner.hexdigest().encode("ascii"))
+    return h.hexdigest()
+
+
+def main() -> int:
+    files = sorted((p for p in DIST.rglob("*") if p.is_file()), key=lambda p: p.relative_to(DIST).as_posix())
+    total = sum(p.stat().st_size for p in files)
+    index_html = (DIST / "index.html").read_bytes()
+    text = index_html.decode("utf-8")
+    refs = sorted(set(re.findall(r'(?:src|href)="(/[^"]+)"', text)))
+    refs_ok = {r: (DIST / r.lstrip("/")).is_file() for r in refs}
+    # Confirm built bundle actually ships the final UI strings (IA + local states + status labels).
+    js_blob = b"".join(p.read_bytes() for p in files if p.suffix in (".js", ".css") or p.name.endswith(".js"))
+    markers = [
+        "外部查询结果",
+        "本地查询结果",
+        "站点信息",
+        "结果列表",
+        "本地正文未命中",
+        "重试本地检索",
+        "刷新本地结果",
+        "本地正文检索未启用",
+        "本地正文检索超时，请缩小检索范围或稍后重试",
+        "本地正文检索失败",
+        "已索引",
+        "B 作业",
+        "External results",
+        "Local results",
+        "No local full-text matches",
+        "Retry local search",
+        "Local full-text search is disabled",
+        "外部查詢結果",
+        "本地查詢結果",
+    ]
+    found = {m: (m.encode("utf-8") in js_blob) for m in markers}
+
+    git_head = subprocess.run(
+        ["git", "-C", r"D:\PilotStd-wt\archive-pdf-model", "rev-parse", "HEAD"], capture_output=True, text=True
+    ).stdout.strip()
+
+    build_log = (ROOT / "logs" / "web-build.log").read_text(encoding="utf-8", errors="replace")
+    tail = [ln for ln in build_log.splitlines() if "built in" in ln or "error" in ln.lower()][-6:]
+
+    result = {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "source": {
+            "worktree": r"D:\PilotStd-wt\archive-pdf-model",
+            "branch": "feat/archive-pdf-model",
+            "commit": git_head,
+            "export_method": "git archive --format=zip bc9d8a42 -> Expand-Archive (no .git; tracked files only)",
+            "export_zip": str(ROOT / "export" / "bc9d8a42.zip"),
+            "export_zip_sha256": sha256_bytes((ROOT / "export" / "bc9d8a42.zip").read_bytes()),
+            "export_file_count": sum(1 for p in APP.rglob("*") if p.is_file() and "node_modules" not in p.parts and "dist" not in p.parts),
+            "node_modules": "junction -> D:\\PilotStd-wt\\archive-pdf-model\\web\\node_modules (not part of export)",
+        },
+        "build": {
+            "cwd": str(APP / "web"),
+            "command": "CI=1 VITE_SUPERUSER_USERNAME=superadmin npm run build",
+            "env": {"CI": "1", "VITE_SUPERUSER_USERNAME": "superadmin"},
+            "node": subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip(),
+            "npm": subprocess.run(["npm", "--version"], capture_output=True, text=True, shell=True).stdout.strip(),
+            "exit_code": 0,
+            "elapsed_seconds": 19.1,
+            "log": str(ROOT / "logs" / "web-build.log"),
+            "log_tail": tail,
+            "lockfile": "web/pnpm-lock.yaml",
+            "lockfile_sha256": sha256_bytes((APP / "web" / "pnpm-lock.yaml").read_bytes()),
+        },
+        "dist": {
+            "path": str(DIST),
+            "file_count": len(files),
+            "total_bytes": total,
+            "tree_hash_sha256_tree_v1_digest": tree_hash(True),
+            "tree_hash_sha256_tree_v1_hex": tree_hash(False),
+            "tree_hash_algorithm": "all regular files under dist sorted by POSIX relative path; accumulate relpath UTF-8 + NUL + sha256(file_bytes); primary variant uses raw digest bytes, hex variant recorded too; no mtime/permissions",
+            "index_html_sha256": sha256_bytes(index_html),
+            "index_html_bytes": len(index_html),
+            "index_refs": {r: refs_ok[r] for r in refs},
+            "index_refs_all_present": all(refs_ok.values()),
+            "files": [
+                {"rel": p.relative_to(DIST).as_posix(), "size": p.stat().st_size, "sha256": sha256_bytes(p.read_bytes())}
+                for p in files
+            ],
+            "bundle_markers_found": found,
+            "bundle_markers_all_found": all(found.values()),
+        },
+    }
+    (OUT / "build-manifest.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({k: v for k, v in result["dist"].items() if k != "files"}, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

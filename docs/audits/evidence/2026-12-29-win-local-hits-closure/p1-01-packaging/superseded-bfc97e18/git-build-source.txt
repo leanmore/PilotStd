@@ -1,0 +1,15 @@
+worktree=D:\PilotStd-wt\archive-pdf-model
+branch=feat/archive-pdf-model
+HEAD=bfc97e18ebeb1a010a57f11d14af44d9d13e9bab
+build_source=git archive HEAD -> C:\Temp\pilotstd-win-exe-20261229\src (tracked files only; no .git, no ignored data/)
+worktree_status_at_build_start=clean (git status --porcelain empty at 19:35-19:36)
+note=parallel tasks modified the worktree after the build started; those uncommitted changes are NOT in this artifact
+worktree_status_snapshot_at_evidence_time:
+M pilotstd/archive_pdf/b_search.py
+ M pilotstd/cli/commands/__init__.py
+ M tests/unit/archive_pdf/test_archive_pdf_b_search.py
+?? docs/audits/evidence/2026-12-29-win-local-hits-closure/
+?? pilotstd/archive_pdf/b_backfill.py
+?? pilotstd/cli/commands/archive_pdf.py
+?? tests/cli/test_archive_pdf_backfill_cli.py
+?? tests/unit/archive_pdf/test_archive_pdf_b_backfill.py

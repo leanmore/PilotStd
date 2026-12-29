@@ -1,9 +1,10 @@
-# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.28）
+# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.29）
 
-- 日期：2026-12-29（Asia/Shanghai；本轮回写 v1.28）
-- 状态：**B 第一切片 + 检索入口 + 异步队列 + 完整归档入队链 + 全量 30 样本评估已完成；主线 M1（Win 真实入口，方案 A）、M2（Web 构建产物）、M3（FTS 评估）、M4（队列可靠性设计与实现）通过/完成；B 主线 M1–M4 收口；后续 Win 聚合搜索本地正文命中与打开本地 PDF 已实现，但残余清单 23 项为合并门禁、全部闭环前不得合并；A 仍为 PoC/条件准入；其余待确认项见 §11**
+- 日期：2026-12-29（Asia/Shanghai；本轮回写 v1.29）
+- 状态：**B 第一切片 + 检索入口 + 异步队列 + 完整归档入队链 + 全量 30 样本评估已完成；主线 M1（Win 真实入口，方案 A）、M2（Web 构建产物）、M3（FTS 评估）、M4（队列可靠性设计与实现）通过/完成；后续 Win 聚合搜索本地正文命中与打开本地 PDF 的残余清单 23 项（P1×4、P2×10、P3×9）已于 2026-12-29 全部闭环（证据归档、清单 v1.2 回写），未 push/合并/部署；A 仍为 PoC/条件准入；其余待确认项见 §11**
 - 维护约定：本文是当前唯一方案稿；**每次讨论形成结论后回写本文件**，不把结论留在对话里。
 - **实施边界（v1.28）**：v1.28 仅回写用户 2026-12-29 修正的 Win 残余合并门禁——全部 23 项（P1×4、P2×10、P3×9）均为合并前置条件，不再区分阻塞/非阻塞；实施类须完成归档，决策类（P2-02、P3-02 等）落纸闭环，**P2-06 历史文件全量回填必须实施完成**；全部闭环并回写清单后方可合并。本版不改生产代码/schema/契约；后续按清单 v1.1 执行，未 push/合并。A 仍为 PoC/条件准入，§9 的只读统计仍为历史背景。
+- **实施边界（v1.29）**：v1.29 回写 2026-12-29 收口——23/23 项已闭环（实施类完成并归档、决策类 D-01..D-05 落纸、P2-06 历史回填已实施并验证）；**未 push/合并/部署、未写真实库/配置/生产**；逐项核对见 closure report，决策见决策记录，清单回写 v1.2。A 仍为 PoC/条件准入；§9 的第 0 步与生产回填仍未执行。本版仅文档回写，不改生产代码。
 - 修订记录：
   - v1.0：最初顶层方案（2026-12-27 上午）。
   - v1.1：并入用户“当前版” + 本轮评审待确认项（2026-12-27 中午）。
@@ -21,6 +22,7 @@
   - v1.26：主线 M4 队列可靠性落地（提交 `eca0bd19`）：`FAILED/RETRYABLE` 自动重试最多 3 次（总尝试 4 次、30/60/120s）；worker 认领写 lease（1800s）、600s 心跳续期；启动回收过期 lease（旧 attempt `lease_expired`→job `PENDING` 或最终 FAILED）；`finalize_run` fencing 旧尝试；`PARTIAL`/最终 `FAILED` 复用 `archive_failed`（PARTIAL 标题“归档失败”为已知折中）；Win 关闭/恢复前停止 B worker；无 schema/迁移/接口/事件/配置键变更；新增 21 个单测 + GUI 关闭测试；真实临时实例 17/17 断言；契约 v0.7、任务包 v1.3、M4 规格 v1.1；剩余限制见 §5.11 与 M4 报告 §8。
   - v1.27：后续 Win 聚合搜索本地正文命中与打开本地 PDF 完成（提交 `921a1b5c`）（用户 2026-12-28 选择推进；**不新增快捷键**）：新增第三页签“本地正文命中”/`LocalPdfHitsPanel`/`LocalPdfSearchWorker`，复用 `search_local_pdf_text`+`search_settings`，与外部聚合互不阻塞；覆盖提示常驻；打开经 ACTIVE/允许根/PDF/存在校验后交系统默认查看器（页码仅展示、不保证跳页）；新增 8 个 GUI 测试（真实 DB+`index_pdf`）与相关回归 69 passed；真实 Win 入口 CUA：`管道材料` 5 条、`公称直径` 6 条、空词 0 条，SumatraPDF 打开 HGT/GBT 两份 PDF（进程命令行核对），库/DB 未变；无 schema/接口/配置键/契约变化；证据 `docs/audits/evidence/2026-12-28-win-aggregate-local-hits/`；残余见 §5.12 与报告 §4。
   - v1.28：用户 2026-12-29 修正合并门禁：Win 残余清单全部 23 项（P1×4、P2×10、P3×9）均为合并前置条件，不再区分阻塞/非阻塞；实施类完成归档、决策类（P2-02、P3-02 等）落纸、P2-06 历史全量回填必须实施；全部达到完成标准、归档并回写清单后方可合并；清单升级 v1.1；本版仅文档回写、不改生产代码。
+  - v1.29：2026-12-29 Win 残余 23 项全部闭环并回写清单 v1.2（实现 `bc9d8a42`、修复 `04308ba1`、测试 `a256acd4`）：`b_search` 去窗口/全量候选/每页最新版本/取消超时、`b_coverage`+`b_backfill`+`archive-pdf-backfill` CLI、API `local_pdf_state`/`local_pdf_coverage`、Win/Web 两主标签与本地状态/重试/覆盖率/刷新、worker 语言上下文、`BaseTable` Tab、P3-04 atexit、spec 补 prompts+checksum 清单；P2-06 临时历史库 30/30 全量回填（28 COMPLETED+2 PARTIAL、619 行/514,226 字符）；Win 真实入口/状态矩阵/三语主题/Web 真实浏览器 653 断言/bench/打包 exe 与 DB 矩阵验证；决策 D-01..D-05；未 push/合并/部署；证据 `docs/audits/evidence/2026-12-29-win-local-hits-closure/`、closure report 与决策记录；契约 v0.8（§11）。
 
 ## 0.0 项目方最新决策（2026-12-27，v1.18；覆盖此前相关风险提示）
 
@@ -269,7 +271,7 @@
 
 - **检索入口（第一版只做 Web `/aggregate`）**：`pilotstd/archive_pdf/b_search.py` 只查当前身份/本机存在文件，按空白拆词（≤8）全分词 `LIKE` 命中并转义 `%/_`，同页多 `index_version` 取最新，`LEFT JOIN file_index` 得元数据（缺则 UI 回退 `file_name`）；返回页级 `lineage_id/standard_number/standard_name/status/page_no/snippet/file_name`，默认最多 20 条、片段约 120 字符，不含路径/PDF 字节/整页正文；第一版不做 FTS/中文分词。
 - **API/打开路由**：`GET /api/query/aggregate` 新增 `local_pdf_hits[]` 与 `stats.local_pdf_hits`（外部 `items/sites/reason` 语义不变）；`GET /api/query/local-pdf/{lineage_id}` 只按 lineage 取当前路径，复核允许库根/ACTIVE/存在 PDF 后内联返回（`no-store`），越界/缺失/非 ACTIVE 统一 404；文件响应豁免清单已同步 `scripts/check_response_model_coverage.py`、`docs/governance/gates.md`/`README.md`。
-- **Web**：新增 `AggregateLocalPdfHits.vue`，在外部合并/分组结果之后、空状态之前展示；常驻覆盖范围提示“本地正文检索覆盖已处理文件；历史文件未索引”；外部与本地都无命中才显示空状态；`snippet` 仅插值；打开链接使用同源 `/api/query/local-pdf/{encodeURIComponent(lineage_id)}#page=N`；旧后端无字段时隐藏；三语 key 同步。
+- **Web**：新增 `AggregateLocalPdfHits.vue`，在外部合并/分组结果之后、空状态之前展示；常驻覆盖范围提示“本地正文检索覆盖已处理文件；历史文件未索引”；外部与本地都无命中才显示空状态；`snippet` 仅插值；打开链接使用同源 `/api/query/local-pdf/{encodeURIComponent(lineage_id)}#page=N`；旧后端无字段时隐藏；三语 key 同步。（**v1.20 历史口径；v1.29 已改为两主标签 + “已处理及已回填”新提示，见 §5.12。**）
 - **异步队列（不新增表/迁移）**：`archive_pdf_job` 的 PENDING 行即队列项；`_archive_pdf_hook.py` 在 `register_moved_standards`（moved>0 路径，含 notify=False）把 `outcome∈{moved,word_mirrored}` 且 `.pdf` 的目标入队（只做字节哈希+血缘/PENDING 作业，不 OCR、不建 attempt；钩子异常只告警）。入队幂等；关闭 `archive_pdf.queue.enabled` 则不入队。
 - **worker**：`b_queue.drain_pending_jobs` 按 job 快照还原并校验配置哈希后调用 `index_pdf`（PENDING→PROCESSING 单事务认领，多 worker/重复扫描安全）；`b_worker.start_queue_worker` 为进程内单例守护线程，Web 在 Docker lifespan 启动/关闭停止，Win 在 manager 就绪后启动；CLI 仅入队待下次 Web/Win 启动消费。源缺失 → `SKIPPED/source_unavailable`，血缘冲突 → `SKIPPED/lineage_conflict`，未预期异常保留 PENDING。
 - **配置**：`FACTORY_DEFAULTS` 新增 `archive_pdf.b.*` 14 键 + `archive_pdf.queue.*` 4 键 + `archive_pdf.search.*` 3 键；`b_settings.py` 统一读取/校验/组装，`CONFIG_DEFAULTS` 与 `FACTORY_DEFAULTS` 同键同值；`BChannelConfig` 仍无默认值。默认值：`ocr_dpi=200`、`ocr_max_side=2400`、`ocr_max_pages=200`、`queue.enabled/worker_enabled=true`、`poll=5s`、`batch=10`、`search.enabled=true`、`limit=20`、`snippet=120`。
@@ -341,7 +343,7 @@
 - **已知折中/残余**：`stop_queue_worker` 仅等 5s，超时后 mid-OCR attempt 留 `PROCESSING`，待 lease 1800s 过期由下次启动回收；无运行期周期回收/无多 worker 协调/无强制中断 OCR；通知复用 `archive_failed`（PARTIAL 标题“归档失败”；Web 铃铛可见性受既有通知/渠道约束；默认 `notification.enabled=false`；无 outbox/去重/崩溃补发；直接 `index_pdf`/CLI 不通知；未真实配置外部渠道投递；Win 未另用 CUA 桌面复跑关闭）；重试间隔用逻辑时钟、心跳真实墙钟但缩短 TTL；未做管理页面/人工重试 API/观测面板/schema 新列/生产部署；既有同页多 `index_version` 旧版本返回（M3 哨兵）未修。详见 `m4/m4-queue-reliability-report.md` §8。
 - **证据/版本**：`docs/audits/evidence/2026-12-27-archive-pdf-mainline/m4/{m4-queue-reliability-report.md,m4-queue-reliability-result.json,m4-run.log.txt,scripts/m4-real-validate.py.txt}`；契约 v0.6→v0.7（§10）；任务包 v1.2→v1.3（M3+M4 合并里程碑）；M4 规格 v1.0→v1.1。
 
-### 5.12 后续项 · Win 聚合搜索本地正文命中与打开本地 PDF（v1.27，2026-12-28）
+### 5.12 后续项 · Win 聚合搜索本地正文命中与打开本地 PDF（v1.27，2026-12-28；v1.29 收口）
 
 - **来源与确认**：M1 方案 A 确认的 Win 缺口（原记入 `docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md`，不阻塞 M1、不计 M1 失败）；2026-12-28 用户选择推进本项并确认**不新增快捷键**。桌面端无 Web 路由，打开方式采用系统默认 PDF 查看器。
 - **边界**：授权改动仅 `pilotstd/ui/pages/aggregate_local_pdf.py`（新增）、`pilotstd/ui/pages/aggregate_search.py`、`pilotstd/ui/workers/aggregate.py`、三语 `pilotstd/i18n/*.json`；不改 schema/接口/事件/配置键/通知结构/Web/Docker/`archive_pdf` 检索与队列生产逻辑；契约 v0.7 不变；任务包 v1.3 不变（本项为后续单独事项）。
@@ -352,6 +354,19 @@
 - **残余/限制**：开发机临时实例非打包 exe/目标部署；查看器内部渲染/跳页未验证（CUA 对 SumatraPDF 访问未授权，改用只读进程命令行核对目标文件）；截图片段列已遮挡（正文/片段不入证据）；外部站点结果不评估正确性；日志有既有 `atexit` LogHandler `RuntimeError` 与 CUA 交互期间 `Windows fatal exception: code 0x8001010d`（应用未退出，未定位根因）；不新增快捷键；覆盖提示为静态文案、无索引覆盖率统计；历史文件未索引；未做应用内 PDF 查看器。
 - **合并门禁（2026-12-29 用户修正，v1.28）**：本项残余与“补充识别”共 **23 项**（P1×4、P2×10、P3×9）**全部为合并前置条件**，不再区分阻塞/非阻塞；实施类须完成并归档，决策类（P2-02 应用内查看器、P3-02 本地命中是否参与外部合并排序等）结论落纸即闭环，**P2-06 历史文件全量回填必须实施完成**；任何一项未达到完成标准、未归档、未回写清单，均不得合并。清单 v1.1：`docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-residual-checklist.md`；批次 G0/G1/G2/G3 均在合并前执行，批次只决定顺序，不是跳过依据。
 - **证据/版本**：`docs/audits/evidence/2026-12-28-win-aggregate-local-hits/{README.md,win-agg-report.md,win-agg-result.json,win-agg-log-excerpt.txt,screenshots/}`；backlog 完成记录；执行规格 `2026-12-28-archive-pdf-win-aggregate-local-hits-execution-boundary.md` v1.0→v1.1；方案 v1.26→v1.27；实施提交 `921a1b5c`。
+
+#### v1.29 收口（2026-12-29）
+
+- **状态**：残余 23 项（P1×4、P2×10、P3×9）**全部闭环**——完成标准核对、证据归档、清单 v1.2 回写，逐项见 closure report §3；`P2-06` 历史文件全量回填**已实施**（不再是开放项）。**未 push、未合并 main、未部署、未写真实库/配置/生产**。
+- **提交**：实现 `bc9d8a42`；修复 `04308ba1`；测试 `a256acd4`（P2-09）；文档随 root 收口提交（见 `git log`）。最终 exe 由 packaging 从 `04308ba1` 重建；路径/SHA/DB 矩阵以更新后的 `p1-01-packaging/README.md` 与 closure report §4.6 为准（旧 `bc9d8a42` 构建已 superseded）。
+- **检索/回填**：`b_search.py` 去掉 160 行预取窗口，全量流式候选；每页按 `indexed_at DESC, id DESC` 先取最新版本再匹配/评分（P2-10）；`cancel_event`/`timeout_seconds`（SQLite progress handler）+ `SearchCancelledError`/`SearchTimeoutError`；新增 `b_coverage.py`（`local_pdf_coverage`：active PDF 总数/已索引、页/字符、B 作业计数）与 `b_backfill.py` + CLI `archive-pdf-backfill`（只读 PDF、只写五表/状态、dry-run/断点/限速/批次/脱敏报告、幂等；不重试既有失败页）。G-010 最终有效行：`b_search.py` 281、`b_backfill.py` 398、`b_coverage.py` 72、`cli/commands/archive_pdf.py` 161。
+- **API**：`GET /api/query/aggregate` 新增 `stats.local_pdf_state`（`ok|disabled|unavailable|timeout|error` + `error`）与 `stats.local_pdf_coverage`（DB 缺失/异常为 `null`）；旧 `stats.local_pdf_hits`/`local_pdf_hits` 保留；本地 10s 超时/异常不阻断外部。
+- **Win**：`aggregate_search.py` 两主标签“外部查询结果 / 本地查询结果”，外部内嵌“结果列表 / 站点信息”二级页签（`aggregate_search_tabs.py`）；本地面板（`aggregate_local_pdf.py` + 拆出的 `aggregate_local_pdf_support.py`）含刷新/独立取消/重试/超时与错误分类/tooltip/可访问名称；`workers/aggregate.py` 取消/超时 + `contextvars.copy_context()` 让 worker 内 i18n 与界面语言一致；`BaseTable.setTabKeyNavigation(False)` 使正向 Tab 可达刷新/打开/关闭，方向键仍导航单元格；`_run_main.py` `aboutToQuit` 关闭 LogHandler + `logging.shutdown()` + 移除 `_handlerList` 弱引用（P3-04）。G-010 最终有效行：`aggregate_search.py` **386**、`aggregate_local_pdf.py` **385**、`aggregate_local_pdf_support.py` 94、`aggregate_search_tabs.py` 46、`aggregate_search_semantics.py` 178、`workers/aggregate.py` 126（均 <400）。
+- **Web**：`AggregateSearchView.vue` 两主标签；`AggregateExternalResults.vue`（外部结果 + 站点二级）；`AggregateLocalPdfHits.vue`（`local_pdf_state` 五态展示/重试、覆盖率、刷新局部 loading、旧后端隐藏本地）；三语 locale、`stdStatus.ts`、`types/api.ts`；Vitest 184 文件/1580 例、type-check/lint/build 通过。
+- **打包/迁移 checksum**：`desktop/PilotStd.spec` 新增 `pilotstd/llm/prompts`（修复打包 `--cli` 缺 prompts 崩溃）与 `pilotstd/core/db/migration_checksums.json`（源码口径清单）；`_migration_checksum.py` 优先读清单（源码/冻结一致），旧 raw / 旧冻结 `co_code` 自愈，四级校验；`tests/test_migration_checksum_guard.py` 增 4 例。DB 矩阵最终结果见 `p1-01-packaging/README.md` §5 与 closure report §4.6（(a)–(e) 全部 PASS；旧冻结 DB 由新 exe 打开自愈；旧跨 Python 版本冻结 DB 仍为边界）。
+- **真实验证**：Win CUA `env-backfill30`（两主标签/站点二级；`管道材料` 外部 21 条/5/6 站点、本地 5 条、状态“现行”、覆盖率 30/30 份/619 页、B 作业 28 完成+2 部分；刷新后本地保持 5 条且外部未重跑；SumatraPDF 进程命令行确认打开 HGT 20646.4-1999）、`env-synthetic`（88 字符长文件名+空元数据回退文件名；移走文件后打开失败且不启动查看器）、`env-empty`、`env-disabled`、`env-outside`；en+暗夜黑、zh_TW+护眼绿；5 个源运行环境退出 `atexit=0`，CUA UIA 触发 `0x8001010d` 各 1 条（P1-04 已知环境交互）。Win pytest-qt：P2-07 状态矩阵 9/9、P2-03 三语×四主题×DPI 36/36、a11y 3/3、P2-04 20 状态×3 语=60、P2-05 覆盖率 SQL 对照、P3-08 tooltip、P2-09 刷新 1 例；屏幕阅读器未测试。Web 真实浏览器（Playwright Chromium，临时回填 30 样本库副本）5 组 653/653 断言；真实 Chromium PDF 查看器页 HGT 4/5、GBT 4/6、吊车 11/15；缺文件/越界 404、刷新、三语、主题、禁用/错误/重试。bench：37 查询×30x/10x/50x 候选与 Top-20 均 37/37；p50/p95 30x 15.572/25.021ms、10x 99.164/161.209ms、50x 492.014/769.380ms；旧窗口丢失 18.83%/73.65%/91.02%；50x 短词组 p95 1,083.737ms（>1s 目标、<1.5s 上限）；timeout 10s 开销 +5.10ms（+1.0%）、极小 timeout 45/45、p50 11.894ms/p95 52.960ms；cancel 最大中止 2.212ms；哨兵 48/48（s07/s44 按预期变化）。P2-06：临时历史库 30/30 全量回填（28 COMPLETED+2 PARTIAL、619 行/514,226 字符、失败页 S25 p5/S28 p2/p4、复跑 0 候选/already_indexed=30、源/库 SHA 不变、integrity ok）；真实 `pilotstd.db` 未打开，harness 曾仅更新真实 `data/config.json` mtime 并生成 `.bak`（内容一致、已恢复 mtime/删 `.bak`）。
+- **残余边界**：50x 短词组 p95 略超 1s 目标；timeout 仅在 SQL 阶段强制（Python 评分阶段只检查 cancel）；Web 刷新/重试重跑整轮外部（无独立本地端点；Win 仅重跑本地）；回填仅临时 30 样本历史库，**生产/真实用户库回填未执行**；旧跨 Python 版本冻结 DB 需同版本 exe 打开一次自愈或重建；查看器：CUA 对 SumatraPDF/Edge 授权请求 `APP_ACCESS_TIMED_OUT`，以进程命令行 + PDFium 渲染 + Web Chromium 查看器替代，未做应用内查看器/不保证自动跳页；屏幕阅读器未测试；UIA fatal 栈仍在（P1-04）；未做真实生产部署/安装器/签名。
+- **证据**：`docs/audits/evidence/2026-12-29-win-local-hits-closure/`（总索引 `README.md`；`win-final/`、`p1-01-packaging/`、`p1-03-p2-10/`、`p2-06-backfill/`、`p2-07-states/`、`p2-03-i18n-a11y/`、`web-parity/`、`web-e2e/`、`p1-04-fatal-exception/`、`p3-04-atexit/`、`p1-02-p3-06-viewer.md` 等）；closure report `docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-closure-report.md`；决策记录 `docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-decisions.md`；清单 v1.2 `docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-residual-checklist.md`。
 
 ## 6. 三个维度（已闭环）
 
@@ -407,8 +422,9 @@
 - 已有历史文件先做**元数据层面扫描与登记**，不批量入队 A/B；
 - 历史文件批量文本索引回填另案考虑与批准；
 - 第一版正文检索覆盖以新处理文件为主；历史库全文覆盖后续另行安排。
+- **v1.29 更新（2026-12-29）**：只读回填 CLI `archive-pdf-backfill` 已实施（`b_backfill.py` + `pilotstd/cli/commands/archive_pdf.py`），并在**全新临时历史库**完成 30 样本全量验证（P2-06：30/30、28 COMPLETED + 2 PARTIAL、619 行/514,226 字符；复跑 0 候选、源/库 SHA 不变）；**生产/真实用户库回填未执行**。第一版正文检索口径仍为“已处理 + 已回填文件”；未回填历史文件不出现（UI 覆盖提示已改为新口径）。
 
-### 9.2 第 0 步数据前提（已补，尚未执行）
+### 9.2 第 0 步数据前提（已补，尚未执行；回填 CLI 已实施但生产未执行）
 
 进入处理逻辑前必须先确认实际库/实际 DB → 备份 → dry-run → 回滚方案 → 获得确认后再执行修正配置/全量扫描登记。该步骤是写实际数据和配置的操作，**不是设计阶段动作**。
 
@@ -425,6 +441,8 @@
 - 该候选目录还含 `标准图集`、`培训课件`、`征求意见稿`、`吊车性能` 等，不保证所有 PDF 都能识别为标准记录；“全量扫描登记”需先 dry-run 统计可解析/未识别/跳过，输出数量以目标环境实际为准。
 
 **结论**：第 0 步须按目标环境确认运行时配置的库根/DB 与执行授权；在此之前不得修改任何环境配置、不得扫描写库、不得把历史文件入队 A/B。这里的确认是“这次 P0 盘点哪个环境、该环境目标库/DB 是什么”，不是让用户判断电子版/扫描版哪个是真文件，也不把本机路径/数量当全局。
+
+**v1.29 补充**：回填工具 `archive-pdf-backfill` 已实施并在临时历史库验证（§5.12 / P2-06），但**它不替代本节第 0 步**：生产/目标实例库的回填仍需授权窗口、备份/回滚与分批实施，**尚未执行**；临时 30 样本库验证不代表真实用户库规模或结果。
 
 ## 10. 检索扩展（已按拆分表述回写）
 
@@ -446,25 +464,29 @@
 
 **已核查事实**：当前全局聚合搜索（`GET /api/query/aggregate`，见 `docker/api/query_aggregate.py`）是 **24 个外部站点**的检索，不是本地归档 PDF 全文检索；本地归档正文索引目前不存在。
 
-## 11. 仍待确认 / 待裁决（v1.27：M1–M4 与 Win 聚合本地命中完成；A 条件准入与外部 gate 待定）
+**v1.29 更新（2026-12-29）**：上述“已核查事实”为 2026-12-28 的历史观察。本地归档正文索引现已落地（B 通道 + 回填 CLI）；Win/Web 检索入口均为“外部查询结果 / 本地查询结果”两个独立主标签，站点信息是外部结果内的二级信息，本地命中**不参与**外部合并/排序/高亮（D-02）；“第一版只覆盖新处理文件/历史未索引”已被“已处理及已回填、未回填历史文件不出现”取代（§5.12、契约 v0.8 §11）；生产回填未执行。
+
+## 11. 仍待确认 / 待裁决（v1.29：Win 残余 23 项已闭环；A 条件准入与外部 gate 待定）
 
 已确认并回写：权限默认跳过、状态组合、A 全页成功才替换、阈值思路与配置来源、检索方向、A 写入器/历史范围、数据模型前置、A PoC 签名边界与验收/终止条件（见 §0 及对应章节）；v1.19 新增关闭：B 部分完成=`PARTIAL/B/PARTIALLY_INDEXED`、仅提取禁渲染的处理（只索引已有文字层；全被拒跳过/部分成功部分完成）、B 首切片 guard/页面/索引入口（见 §5.3/契约 v0.4 §7）；v1.20 新增落地：第一版检索入口（Web `/aggregate`）、本地正文命中区/本地 PDF 打开、归档后 PENDING 异步队列+worker（见 §5.5/契约 v0.5 §8）；v1.21 新增验证：真实 `archive_standards` 搬移→自动入队→worker→本地检索/聚合/打开全链路（临时实例，见 §5.6）；v1.22 新增关闭：B 全量 30 样本页型豁免评估完成，**不采纳 DRAWING/TABLE/FORM/OTHER 豁免**、维持现行 B（见 §5.7）；v1.23 新增验证：主线 M1 Win 真实入口（方案 A）通过；Win 本地正文命中/打开 PDF 缺口待排期，关闭不停止 B worker 并入 M4（见 §5.8）；v1.24 新增验证：主线 M2 Web 构建产物验证通过（59/59 断言；构建期 `VITE_SUPERUSER_USERNAME` 发现并按 CI 口径重建；见 §5.9）；v1.25 新增评估：主线 M3 FTS 评估完成（30 样本重建与基线一致；FTS 与 LIKE 集合/排序一致；窗口截断为主瓶颈、FTS 不修复；当前规模不采用、条件成熟另立实现评估；见 §5.10）；v1.26 新增完成：主线 M4 队列可靠性落地（自动重试 30/60/120s、lease 1800/600、启动回收、fencing、`archive_failed` 终态通知、Win 关闭停 worker；17/17 真实验证；无 schema/接口/配置变更；见 §5.11/契约 v0.7 §10）。
 
 - v1.27 新增完成：Win 聚合搜索本地正文命中/打开本地 PDF（第三页签、覆盖提示、独立本地线程、系统默认查看器；不新增快捷键；真实入口 5/6/0 条、打开 HGT/GBT 已核对；无 schema/接口/配置键/契约变化；见 §5.12）；Win 快捷键与本地命中缺口从待排期关闭。
+- v1.29 新增闭环：Win 残余 23 项全部闭环（P2-06 历史回填已实施并临时库验证；D-01..D-05 决策落纸；Win/Web 两主标签、本地状态/重试/覆盖率/刷新、i18n/主题/DPI/a11y、打包 prompts+checksum 清单、P1-02/P3-06 查看器替代验证）；证据见 `docs/audits/evidence/2026-12-29-win-local-hits-closure/` 与 closure report；未 push/合并/部署。
 
 剩余开放项：
 
 1. **[阈值/页型评审] 生产阈值与页型豁免的最终校准值**：≥50 有效字符 / ≥1% 覆盖率仍是配置初值；B 全量 30 样本评估已完成（§5.7）：**不采纳 DRAWING/TABLE/FORM/OTHER 页型豁免**，维持现行 B；候选 179 页若豁免会移除 154,890 字符（30.12%）且候选页全部 OCR 成功；FORM=0 未验证。若未来重访，需另立任务（可复现分类器 + 标注样本 + 检索相关性/损失门槛）；配置缺省/无效必须显式报错（已定）。
-2. **[B 后续实现] 检索/队列第二版**：FTS/中文分词与大库性能（M3 已完成评估：当前规模不采用；见 §5.10）、本地命中与外部合并排序/高亮、Win 聚合搜索/本地归档检索框入口；队列自动重试/lease/启动回收/通知已在 M4 落地（§5.11），**剩余**：运行期周期回收、多进程/多 worker 协调、管理页面/人工重试 API/观测面板、通知 outbox/去重/补发；Web 入口第一版已落地（§5.5），完整归档入队链已在临时实例验证（§5.6），不重复选型。
+2. **[B 后续实现] 检索/队列第二版**：FTS/中文分词与大库性能（M3 已完成评估：当前规模不采用；见 §5.10）；Win 聚合搜索/Web 入口已落地（§5.5/§5.12），本地命中与外部**已定不合并、不统一排序、不高亮**（D-02，2026-12-29）；队列自动重试/lease/启动回收/通知已在 M4 落地（§5.11），**剩余**：运行期周期回收、多进程/多 worker 协调、管理页面/人工重试 API/观测面板、通知 outbox/去重/补发；完整归档入队链已在临时实例验证（§5.6），不重复选型。
 3. **[B 后续实现] lease 过期接管/崩溃恢复（M4 部分关闭）**：M4 已实现 worker 启动时回收过期 lease（1800s/续期 600s）与 fencing；**仍开放**：无 lease 的历史 `PROCESSING` 不自动接管（需人工清理或另立迁移）；无运行期周期回收；`stop_queue_worker` 5s 超时后 mid-OCR attempt 留 `PROCESSING`，待 lease 过期由下次启动回收；guard 标记（签名/加密/渲染许可）是否落 DB 列与 `BLANK` 页型一起在下次迁移评审。
-4. **[开发机验证阶段] 实例盘点/P0 数据确认**：临时实例的完整归档入队链已验证（§5.6）；仍需明确目标部署实例；按该实例运行时配置/挂载只读确认库根/DB；备份/回滚/dry-run/授权窗口；未识别 PDF 处置；历史只元数据登记、不入队 A/B。不是编码前置。
+4. **[开发机验证阶段] 实例盘点/P0 数据确认**：临时实例的完整归档入队链已验证（§5.6）；仍需明确目标部署实例；按该实例运行时配置/挂载只读确认库根/DB；备份/回滚/dry-run/授权窗口；未识别 PDF 处置；历史只元数据登记、不入队 A/B。不是编码前置。**v1.29 补充**：历史回填 CLI 已实施并在全新临时 30 样本库验证（§5.12/P2-06），**生产/真实用户库回填未执行**；生产回填仍需授权窗口、备份/回滚与资源评估。
 5. **[A 条件准入] 生产写入器与全量样本**：A 技术验证（morph/subset/空页/阈值 v2）已完成并获认可；生产写入器许可/选型仍未定；全量 30 样本验证按合适时机扩展；竖排/大标题 5 例外先记录、按需专项；路径二（insert_htmlbox）未启动。生产写入器/替换后 DB 失败恢复/部分完成重试仍需在 A 实现前定。
 6. **[A 实现阶段] A 部分完成后的重试语义**：失败页重试是否从原文件重新 OCR、尝试次数/锁/幂等、成功页缓存如何保存。
-7. **[另立项] 历史全文检索回填**：第一版不批量回填已确认；以后如需历史库全文搜索另案批准只读文本索引回填（不改 PDF）；当前 UI 提示历史未索引。
+7. **[已完成工具/生产未执行] 历史全文检索回填**：只读回填 CLI `archive-pdf-backfill` 已实施并在临时 30 样本历史库全量验证（v1.29/P2-06：30/30、28 COMPLETED + 2 PARTIAL、619 行/514,226 字符、复跑幂等、源/库 SHA 不变）；**生产/真实用户库全量回填未执行**，需另行授权窗口、备份/回滚与资源评估；回填不改 PDF、不重试既有失败页；未回填历史文件仍不出现在结果中（覆盖提示已改为“已处理及已回填文件；未回填历史不出现”）。
 8. **[持续] 任务清单具体卡片**：按数据模型契约 → A PoC/阈值原型并行 → B/index 的顺序整理；后续 B 检索/队列、A 生产化、实例验证分别立卡；每条写清输入/输出/依赖/验收/回滚/数据面。
-9. **[已完成/Win] 聚合搜索接入本地正文命中与打开 PDF**：2026-12-28 已完成（见 §5.12 与 `docs/audits/evidence/2026-12-28-win-aggregate-local-hits/`）；不新增快捷键（用户确认）。**仍开放**：系统查看器自动跳页不保证、应用内 PDF 查看器未做、索引覆盖率统计/历史文件未索引提示为静态文案、打包 exe/多语言/主题/无障碍未验证；CUA 对 SumatraPDF 访问未授权，打开以进程命令行核对，未验证查看器内部渲染。
-10. **[构建前置/文档建议] Web 生产构建必须注入 `VITE_SUPERUSER_USERNAME`**：既有本地 `web/dist` 为无该 env 构建，PROD 下触发 G-028 白屏；CI Docker 构建已注入 `superadmin`（`.github/workflows/ci.yml:1515`），M2 按同口径重建后验证通过。建议在 `docs/onboarding/07-dev-workflow.md` 或构建脚本中补注/固化（不在 M2 改生产代码；本任务未改该文档）。
-11. **[条件立项/检索] FTS 与候选窗口/短词/排序整体方案**：M3 评估显示 FTS5 trigram 集合同构、长词加速显著，但当前 30 样本规模不划算，且 160 行窗口截断在 10x/50x 丢失 73.65%/91.02% 候选页、FTS 同窗口不修复；短词回退仍走 LIKE，FTS DB 体积约 +95%。若真实库规模/时延成为现实问题，建议另立实现评估（须包含窗口/去重/排序修复、短词策略、索引回填/维护/体积、Unicode casefold 策略、同页多 index_version 取行规则；先以真实规模/查询日志验证）。
+9. **[已完成/已闭环/Win] 聚合搜索接入本地正文命中与打开 PDF**：2026-12-28 完成（§5.12）；2026-12-29 残余 23 项全部闭环（§5.12 v1.29 收口、closure report、清单 v1.2）。**决策/边界（不再作为未闭环项）**：不新增快捷键（D-03）；不自带/不内嵌查看器、继续交系统默认查看器（D-01）；不做自动跳页保证（D-04；Win tooltip 三语说明，Web `#page=N` best-effort）；外部站点仅应用展示口径、正确性归外部专项（D-05）；本地命中与外部不合并/排序/高亮（D-02）。**已实施并验证**：本地状态/超时/重试/刷新/取消、覆盖率摘要、tooltip/可访问名称、三语×四主题×DPI、Tab 顺序、exe 打包与 DB checksum 矩阵、Web 真实浏览器；**仍为边界**：CUA 对 SumatraPDF/Edge 授权请求 `APP_ACCESS_TIMED_OUT`（以进程命令行 + PDFium 渲染 + Web Chromium 查看器替代，未截取 SumatraPDF 窗口）、屏幕阅读器未测试、UIA `0x8001010d` 环境噪声仍在（P1-04）、未做真实生产部署/签名。
+10. **[构建前置/文档建议，仍保留] Web 生产构建必须注入 `VITE_SUPERUSER_USERNAME`**：既有本地 `web/dist` 为无该 env 构建，PROD 下触发 G-028 白屏；CI Docker 构建已注入 `superadmin`（`.github/workflows/ci.yml:1515`），M2 与本次 v1.29 Web 构建/真实浏览器验证均按同口径重建后通过。建议在 `docs/onboarding/07-dev-workflow.md` 或构建脚本中补注/固化（仍为建议，未改该文档/脚本；单独立项/授权）。
+11. **[条件立项/检索，仍保留] FTS 与短词/排序整体方案**：M3 评估显示 FTS5 trigram 集合同构、长词加速显著，但当前 30 样本规模不划算；**P1-03 已移除 160 行窗口、改为全量流式候选 + 每页最新版本（v1.29）**，M3 当时的窗口丢失 18.83%/73.65%/91.02% 已修复（候选与 Top-20 均 37/37）；50x 全量 37 条 p95=769.4ms 达标，但短词组 p95=1,083.7ms 略超 1s 目标（<1.5s 上限，q13/q14 单字高命中主导）。FTS 未采用；若真实库规模/时延成为现实问题，或产品要求短词子集也 ≤1s，另立实现评估（须包含短词策略、匹配索引/FTS、回填/维护/体积、Unicode casefold、排序与同页多版本取行；先以真实规模/查询日志验证）。
+12. **[合并/发布决策] 本轮 23 项已闭环，但未 push/合并/部署**：合并、发布与生产回填需用户另行确认；发布口径为“聚合搜索当前无快捷键；本地正文检索覆盖已处理及已回填文件、未回填历史文件不出现；打开交系统默认查看器、不保证自动跳页；本地与外部结果独立”（详见决策记录 D-01..D-05 与 closure report §2）。
 
 ## 12. 后续迭代任务清单（分层已定；具体卡片待 P0-2 冻结后整理）
 
@@ -472,13 +494,13 @@
 
 1. **[编码先做] 数据模型/身份/状态/血缘契约与骨架**：按 `docs/plans/2026-12-27-archive-pdf-data-model-contract-v0.1.md` 冻结接口/字段/状态映射/血缘键/幂等键/配置快照/空值语义；含原始/当前身份、双身份去重/对账/扫描；确认后再落迁移与回滚设计。
 2. **[并行] A PoC + 文字层阈值原型**：A PoC 仅未加密/未签名样本，按 §0-25/27 验收；阈值原型按 §0-20/26/27 用样本校准；结果按骨架契约落实验记录；不行则 A 空集→B。
-3. **[进行中] B 通道 + 文本索引 + 检索接入**：B 第一实现切片（只读抽取/OCR/文本索引/状态收口）已完成，见 §5.3；检索接入第一版（Web `/aggregate`）与异步队列已落地并完成临时实例端到端验证，见 §5.5/§5.6；页型豁免评估已完成且不采纳（§5.7）；队列可靠性（重试/lease/启动回收/fencing/通知/Win 关闭停 worker）已于 M4 落地（§5.11）；运行期周期回收/多 worker/管理页面/查询高亮合并等第二版能力待做。
+3. **[进行中] B 通道 + 文本索引 + 检索接入**：B 第一实现切片（只读抽取/OCR/文本索引/状态收口）已完成，见 §5.3；检索接入第一版（Web `/aggregate`）与异步队列已落地并完成临时实例端到端验证，见 §5.5/§5.6；页型豁免评估已完成且不采纳（§5.7）；队列可靠性（重试/lease/启动回收/fencing/通知/Win 关闭停 worker）已于 M4 落地（§5.11）；运行期周期回收/多 worker/管理页面/查询高亮合并等第二版能力待做。**（v1.29 注：本地命中与外部合并不做（D-02）；Win 入口/本地命中/回填 CLI 已落地并收口；第二版剩余为运行期周期回收/多 worker/管理页面/人工重试 API/观测/通知 outbox 等，见 §11-2/3。）**
 4. **[编码/PoC 后] A 生产化**：生产写入器许可/选型单独 gate；写入器、临时副本、校验、原子替换、恢复状态、依赖打包、性能/限资源。
 5. **[开发机验证阶段] 实例只读盘点/P0 数据前提**：明确实例；按该实例运行时配置/挂载确认库根/DB；备份、dry-run、回滚演练、元数据扫描登记；历史不入队；输出以该实例实际为准，不硬编码路径/数量。
-6. **[验证与上线] 样本验证、失败重试、回滚演练、门禁/文档/发布**；入主线后 Web/Win 分别验证；历史全文检索另立项。
+6. **[验证与上线] 样本验证、失败重试、回滚演练、门禁/文档/发布**；入主线后 Web/Win 分别验证；历史全文检索另立项。**（v1.29 注：只读回填 CLI 已实施并在临时历史库验证；生产回填与发布另需授权/评审。）**
 7. **[编码启动时] 任务清单具体卡片**：每条写清输入/输出、依赖、验收方式、失败回滚、数据面；本清单是分层，不代表已排期/已执行。
 
-## 13. 下一步与阶段安排（v1.26 更新）
+## 13. 下一步与阶段安排（v1.29 更新）
 
 - **方向：可以进入编码，但先立公共底座，再并行验证。** 不在全部小项纸面收口后才写，也不无边界地边写边定；按以下顺序：
   1. **先出数据模型/身份/状态/血缘契约与骨架**（接口、字段、状态映射、血缘键；不做完整实现）；
@@ -486,9 +508,10 @@
   3. 之后做 B 通道/文本索引/检索接入（入口选型在接入前定，第一版只做一个）与 A 生产化（生产写入器许可/选型单独 gate）。
 - **A PoC 前置闸门**：先冻结合同/样本集/验收标准；不通过即 A 空集→全量 B；不反复调参重试；不把签名样本拿去改写（签名一律 B）。
 - **开发机验证阶段（代码完成后）**：按目标实例自身的运行时配置/挂载只读确认库根/DB、做样本验证/回滚演练；实例盘点不是编码前置；不硬编码路径/数量。
-- **入主线后**：Web/Win 分别按各自环境验证；历史回填另立项；历史未索引提示保留。
+- **入主线后**：Web/Win 分别按各自环境验证；历史回填：只读 CLI 已实施（v1.29），生产回填另需授权/立项；提示已改为“覆盖已处理及已回填文件；未回填历史不出现”。
 - **v1.27 实际进度**：schema v101 骨架、阈值 v2/A PoC、morph/subset、B 第一实现切片、检索入口/异步队列、完整归档入队链、B 全量 30 样本评估、队列可靠性（重试/lease/回收/fencing/通知/Win 关闭停 worker）均完成；**主线 M1 Win 真实入口（方案 A）、M2 Web 构建产物、M3 FTS 评估、M4 队列可靠性通过/完成**（§5.8–§5.11）；B 主线 M1–M4 收口，主线总报告见 `docs/audits/evidence/2026-12-27-archive-pdf-mainline/mainline-report.md`；**后续 Win 聚合搜索本地正文命中/打开本地 PDF 已完成**（§5.12，不新增快捷键）。
-- **下一步建议顺序**：① 条件立项：FTS 与窗口/短词/排序整体方案（§5.10/§11-11）；② 条件立项：队列第二版（运行期周期回收/多 worker/管理页面/人工重试/观测/通知 outbox；§11-2/3）；③ Win 本地命中残余（查看器跳页/应用内查看器/索引覆盖统计/快捷键另行确认）按需立项；④ Web 本地构建文档/脚本补注 `VITE_SUPERUSER_USERNAME`（建议，单独立项/授权）；⑤ 历史全文检索回填另立项；⑥ A 生产写入器许可/选型仍是 A 进入生产的 gate。
+- **v1.29 实际进度（2026-12-29 收口）**：Win 残余 23 项（P1×4、P2×10、P3×9）**全部闭环**（`bc9d8a42`/`04308ba1`/`a256acd4`）：检索去窗口/最新版本/取消超时、历史回填 CLI（临时 30 样本库 30/30）、覆盖率、API 状态、Win/Web 两主标签与本地状态/重试/覆盖率/刷新、i18n worker 上下文、Tab 顺序、P3-04 atexit、打包 prompts + migration checksum 清单、Win CUA/状态矩阵/三语主题/Web 653 断言/bench/exe+DB 矩阵；**未 push/合并/部署**；逐项见 closure report 与清单 v1.2（§5.12）。
+- **下一步建议顺序**：① **合并/发布决策**：23 项已闭环但未 push/合并/部署，合并、发布与生产回填待用户评审后另行决定（发布口径见 §11-12/决策记录）；② 条件立项：FTS 与短词/排序整体方案（§5.10/§11-11；窗口截断已由 P1-03 修复，50x 短词组 p95 略超 1s 为已知边界）；③ 条件立项：队列第二版（运行期周期回收/多 worker/管理页面/人工重试/观测/通知 outbox；§11-2/3）；④ 生产/目标实例历史回填：CLI 已实施且临时库验证，**生产未执行**，需授权窗口/备份/资源评估；⑤ Web 本地构建文档/脚本补注 `VITE_SUPERUSER_USERNAME`（建议，单独立项/授权）；⑥ A 生产写入器许可/选型仍是 A 进入生产的 gate；⑦ 查看器：应用内查看器/自动跳页保证按 D-01/D-04 不实施，产品改判时另立任务。
 - **A 并行**：生产写入器许可/选型仍是 A 进入生产的 gate；全量样本按合适时机扩展；竖排/大标题例外先记录；路径二未启动。字体授权已关闭、选择框标准已自定（v1.18）。
 - 当前工作树 `D:\PilotStd-wt\archive-pdf-model`（分支 `feat/archive-pdf-model`）；不改真实配置/库/DB；不 push/合并。
 
@@ -496,4 +519,4 @@
 
 - 每次讨论有结论后：更新本文对应章节 → 把已确认项写入 §0 → 待确认项留在 §11 → 记录日期/依据。
 - 不把结论只留在对话里；不在方案阶段把“讨论结论”当“已实施”。
-- 本文当前为 untracked；未提交 git。
+- 本文已纳入 git 跟踪（历史回写见提交记录）；v1.29 回写随 root 文档收口提交（`git log` 见提交）；未 push/合并/部署。

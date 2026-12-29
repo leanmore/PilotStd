@@ -1,0 +1,114 @@
+"""Final evidence inventory + privacy scan (runs after README/cleanup written; scans every evidence text file incl. this result)."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+EVID = Path(r"D:\PilotStd-wt\archive-pdf-model\docs\audits\evidence\2026-12-29-win-local-hits-closure\web-e2e")
+BACKFILL = Path(r"C:\Temp\pilotstd-p2-06-backfill-20261229")
+TZ = timezone(timedelta(hours=8))
+
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def ocr_probes() -> list[str]:
+    sys.path.insert(0, str(ROOT / "app"))
+    from pilotstd.archive_pdf.b_backfill import ReadOnlyDatabase
+    from pilotstd.archive_pdf.b_search import search_local_pdf_text
+
+    db = ReadOnlyDatabase(BACKFILL / "data" / "pilotstd.db")
+    probes = set()
+    for q in ["管道材料", "压力容器", "GB/T 9019", "吊车"]:
+        for h in search_local_pdf_text(db, q, limit=50, snippet_chars=120, timeout_seconds=10.0):
+            s = h.snippet
+            meta = " ".join([h.standard_number or "", h.standard_name or "", h.file_name or ""])
+            for start in (8, 26, 44, 62):
+                w = s[start:start + 18].strip(" …")
+                if len(w) >= 12 and w not in meta and "…" not in w:
+                    probes.add(w)
+    db.close()
+    return sorted(probes)
+
+
+def main() -> int:
+    secret = json.loads((ROOT / "logs" / ".session-secret.json").read_text(encoding="utf-8"))
+    username = None
+    try:
+        cfg = json.loads((BACKFILL / "config" / "config.json").read_text(encoding="utf-8"))
+        m = re.search("C:[\\\\/]+Users[\\\\/]+([^\\\\/]+)", cfg.get("storage", {}).get("root_dir", ""))
+        if m:
+            username = m.group(1)
+    except Exception:  # noqa: BLE001
+        pass
+    bs = chr(92)
+    regexes = [
+        ("user_path_backslash", re.compile(re.escape("C:" + bs + "Users" + bs) + r"[^\\\s\"']+", re.IGNORECASE)),
+        ("user_path_slash", re.compile(re.escape("C:" + "/Users/") + r"[^/\s\"']+", re.IGNORECASE)),
+        ("temp_password_shape", re.compile("E2e" + "-" + "[A-Za-z0-9]{12,}")),
+        ("jwt_secret_shape", re.compile("e2e" + "-" + "[A-Za-z0-9]{20,}")),
+        ("bearer_token", re.compile("Bearer\\s+[A-Za-z0-9._-]{20,}")),
+    ]
+    probes = ocr_probes()
+    text_files = sorted(p for p in EVID.rglob("*") if p.is_file() and p.suffix.lower() in (".json", ".md", ".txt"))
+    hits, probe_hits = [], []
+    for p in text_files:
+        t = p.read_text(encoding="utf-8", errors="replace")
+        rel = p.relative_to(EVID).as_posix()
+        if secret["password"] in t or secret["jwt_secret"] in t:
+            hits.append({"file": rel, "pattern": "temp-secret-literal"})
+        for name, rx in regexes:
+            if rx.search(t):
+                hits.append({"file": rel, "pattern": name})
+        if username and username in t:
+            hits.append({"file": rel, "pattern": "desktop-username"})
+        for pr in probes:
+            if pr in t:
+                probe_hits.append({"file": rel, "probe_len": len(pr)})
+
+    result_path = EVID / "web-e2e-result.json"
+    result = json.loads(result_path.read_text(encoding="utf-8"))
+
+    inventory = []
+    for p in sorted(EVID.rglob("*")):
+        if p.is_file() and p.name != "web-e2e-result.json":
+            inventory.append({"path": p.relative_to(EVID).as_posix(), "bytes": p.stat().st_size, "sha256": sha256_file(p)})
+    result["privacy_scan"] = {
+        "text_files_scanned_incl_readme_and_result": len(text_files),
+        "forbidden_patterns_checked": ["temp password literal", "temp JWT secret literal", "temp password shape (E2e- prefix)", "JWT shape (e2e- prefix)", "Bearer token", "Windows user-profile path (regex, backslash/slash)", "desktop username (derived at runtime, not recorded)"],
+        "forbidden_hits": hits,
+        "ocr_body_probe_count": len(probes),
+        "ocr_body_probe_hits": probe_hits,
+        "clean": not hits and not probe_hits,
+        "note": "OCR probes are distinctive 18-char windows from real snippets derived in memory; probes themselves are not written to evidence. Screenshot audit: aggregate hit cards mask .agg-local-snippet (hidden + Playwright mask); PDF screenshots are 56px viewer-toolbar crops only; login screenshot taken before filling credentials; no OCR body text in any JSON/log/script/README.",
+    }
+    result["evidence_inventory"] = {
+        "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
+        "file_count_excluding_this_json": len(inventory),
+        "total_bytes_excluding_this_json": sum(i["bytes"] for i in inventory),
+        "files": inventory,
+        "screenshots_count": len([i for i in inventory if i["path"].startswith("screenshots/")]),
+        "note": "sha256 of every evidence file except web-e2e-result.json itself (self-referential hash omitted).",
+    }
+    result["evidence_files"]["data"] = sorted(p.name for p in (EVID / "data").iterdir() if p.is_file())
+    result["evidence_files"]["scripts"] = sorted(p.name for p in (EVID / "scripts").iterdir() if p.is_file())
+    result["finished_cleanup"] = json.loads((EVID / "data" / "cleanup.json").read_text(encoding="utf-8"))
+    result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"text_files": len(text_files), "probes": len(probes), "forbidden_hits": hits, "probe_hits": probe_hits, "clean": not hits and not probe_hits,
+                      "inventory_files": len(inventory), "screenshots": result["evidence_inventory"]["screenshots_count"],
+                      "evidence_total_bytes": result["evidence_inventory"]["total_bytes_excluding_this_json"], "result_bytes": result_path.stat().st_size}, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

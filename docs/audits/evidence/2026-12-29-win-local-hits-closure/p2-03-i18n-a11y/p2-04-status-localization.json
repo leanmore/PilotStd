@@ -1,0 +1,663 @@
+{
+  "schema": "pilotstd.win-local-hits.status-localization.v1",
+  "title": "P2-04 raw_status_text 与本地状态列三语映射（真实 statuses + 英文键 + 历史别名 + 未知）",
+  "generated_at": "2026-12-29T21:29:25+08:00",
+  "source_state": {
+    "git": {
+      "head": "a256acd4008bb48832190c0fb05eeaac4e67d516",
+      "branch": "feat/archive-pdf-model",
+      "head_subject": "test(archive-pdf): cover P2-09 manual refresh after new index without reopening",
+      "tracked_changes_at_collection": [],
+      "worktree_clean_tracked": true
+    },
+    "environment": {
+      "python": "3.14.2",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "qt": {
+        "pyqt": "6.11.0",
+        "qt": "6.11.0"
+      },
+      "collected_with_cwd": "D:\\PilotStd-wt\\archive-pdf-model"
+    }
+  },
+  "entry": "LocalPdfHitsPanel (real Qt widget; search_fn-injected hits; real rendering path incl. raw_status_text)",
+  "status_en_keys": {
+    "作废": "voided",
+    "即将实施": "upcoming",
+    "已废止": "withdrawn",
+    "废止": "withdrawn",
+    "待确认": "pending",
+    "未知": "unknown",
+    "现行": "active",
+    "被代替": "superseded",
+    "过期": "expired"
+  },
+  "locales": {
+    "zh_CN": {
+      "passed": true,
+      "inputs": 20,
+      "checks": [
+        {
+          "passed": true,
+          "point": "raw_status_text 与真实本地状态列对全部输入均符合三语词典"
+        },
+        {
+          "passed": true,
+          "point": "en 下状态列不出现简体原文（仅数据输入为空/未知时回显原值）"
+        },
+        {
+          "passed": true,
+          "point": "英文状态键输入幂等映射回同一状态文案"
+        }
+      ],
+      "assertion_points": [
+        "raw_status_text 与真实本地状态列对全部输入均符合三语词典",
+        "en 下状态列不出现简体原文（仅数据输入为空/未知时回显原值）",
+        "英文状态键输入幂等映射回同一状态文案"
+      ],
+      "mappings": [
+        {
+          "expected": "现行",
+          "input": "现行",
+          "normalized": "现行",
+          "passed": true,
+          "raw_status_text": "现行",
+          "status_en_key": "active",
+          "ui_cell": "现行"
+        },
+        {
+          "expected": "即将实施",
+          "input": "即将实施",
+          "normalized": "即将实施",
+          "passed": true,
+          "raw_status_text": "即将实施",
+          "status_en_key": "upcoming",
+          "ui_cell": "即将实施"
+        },
+        {
+          "expected": "已废止",
+          "input": "废止",
+          "normalized": "已废止",
+          "passed": true,
+          "raw_status_text": "已废止",
+          "status_en_key": "withdrawn",
+          "ui_cell": "已废止"
+        },
+        {
+          "expected": "已废止",
+          "input": "已废止",
+          "normalized": "已废止",
+          "passed": true,
+          "raw_status_text": "已废止",
+          "status_en_key": "withdrawn",
+          "ui_cell": "已废止"
+        },
+        {
+          "expected": "即将实施",
+          "input": "未生效",
+          "normalized": "即将实施",
+          "passed": true,
+          "raw_status_text": "即将实施",
+          "status_en_key": "upcoming",
+          "ui_cell": "即将实施"
+        },
+        {
+          "expected": "被代替",
+          "input": "被代替",
+          "normalized": "被代替",
+          "passed": true,
+          "raw_status_text": "被代替",
+          "status_en_key": "superseded",
+          "ui_cell": "被代替"
+        },
+        {
+          "expected": "作废",
+          "input": "作废",
+          "normalized": "作废",
+          "passed": true,
+          "raw_status_text": "作废",
+          "status_en_key": "voided",
+          "ui_cell": "作废"
+        },
+        {
+          "expected": "已过期",
+          "input": "过期",
+          "normalized": "过期",
+          "passed": true,
+          "raw_status_text": "已过期",
+          "status_en_key": "expired",
+          "ui_cell": "已过期"
+        },
+        {
+          "expected": "待确认",
+          "input": "待确认",
+          "normalized": "待确认",
+          "passed": true,
+          "raw_status_text": "待确认",
+          "status_en_key": "pending",
+          "ui_cell": "待确认"
+        },
+        {
+          "expected": "未知",
+          "input": "未知",
+          "normalized": "未知",
+          "passed": true,
+          "raw_status_text": "未知",
+          "status_en_key": "unknown",
+          "ui_cell": "未知"
+        },
+        {
+          "expected": "未知",
+          "input": "",
+          "normalized": "",
+          "passed": true,
+          "raw_status_text": "未知",
+          "status_en_key": "unknown",
+          "ui_cell": "未知"
+        },
+        {
+          "expected": "自定义状态",
+          "input": "自定义状态",
+          "normalized": "自定义状态",
+          "passed": true,
+          "raw_status_text": "自定义状态",
+          "status_en_key": null,
+          "ui_cell": "自定义状态"
+        },
+        {
+          "expected": "现行",
+          "input": "active",
+          "normalized": "active",
+          "passed": true,
+          "raw_status_text": "现行",
+          "status_en_key": "active",
+          "ui_cell": "现行"
+        },
+        {
+          "expected": "即将实施",
+          "input": "upcoming",
+          "normalized": "upcoming",
+          "passed": true,
+          "raw_status_text": "即将实施",
+          "status_en_key": "upcoming",
+          "ui_cell": "即将实施"
+        },
+        {
+          "expected": "已废止",
+          "input": "withdrawn",
+          "normalized": "withdrawn",
+          "passed": true,
+          "raw_status_text": "已废止",
+          "status_en_key": "withdrawn",
+          "ui_cell": "已废止"
+        },
+        {
+          "expected": "被代替",
+          "input": "superseded",
+          "normalized": "superseded",
+          "passed": true,
+          "raw_status_text": "被代替",
+          "status_en_key": "superseded",
+          "ui_cell": "被代替"
+        },
+        {
+          "expected": "作废",
+          "input": "voided",
+          "normalized": "voided",
+          "passed": true,
+          "raw_status_text": "作废",
+          "status_en_key": "voided",
+          "ui_cell": "作废"
+        },
+        {
+          "expected": "已过期",
+          "input": "expired",
+          "normalized": "expired",
+          "passed": true,
+          "raw_status_text": "已过期",
+          "status_en_key": "expired",
+          "ui_cell": "已过期"
+        },
+        {
+          "expected": "待确认",
+          "input": "pending",
+          "normalized": "pending",
+          "passed": true,
+          "raw_status_text": "待确认",
+          "status_en_key": "pending",
+          "ui_cell": "待确认"
+        },
+        {
+          "expected": "未知",
+          "input": "unknown",
+          "normalized": "unknown",
+          "passed": true,
+          "raw_status_text": "未知",
+          "status_en_key": "unknown",
+          "ui_cell": "未知"
+        }
+      ],
+      "pytest_nodeid": "tests/gui/test_aggregate_local_pdf_i18n_a11y.py::test_p2_04_status_column_mapping[zh_CN]",
+      "recorded_at": "2026-12-29T21:28:47+08:00"
+    },
+    "en": {
+      "passed": true,
+      "inputs": 20,
+      "checks": [
+        {
+          "passed": true,
+          "point": "raw_status_text 与真实本地状态列对全部输入均符合三语词典"
+        },
+        {
+          "passed": true,
+          "point": "en 下状态列不出现简体原文（仅数据输入为空/未知时回显原值）"
+        },
+        {
+          "passed": true,
+          "point": "英文状态键输入幂等映射回同一状态文案"
+        }
+      ],
+      "assertion_points": [
+        "raw_status_text 与真实本地状态列对全部输入均符合三语词典",
+        "en 下状态列不出现简体原文（仅数据输入为空/未知时回显原值）",
+        "英文状态键输入幂等映射回同一状态文案"
+      ],
+      "mappings": [
+        {
+          "expected": "Active",
+          "input": "现行",
+          "normalized": "现行",
+          "passed": true,
+          "raw_status_text": "Active",
+          "status_en_key": "active",
+          "ui_cell": "Active"
+        },
+        {
+          "expected": "Upcoming",
+          "input": "即将实施",
+          "normalized": "即将实施",
+          "passed": true,
+          "raw_status_text": "Upcoming",
+          "status_en_key": "upcoming",
+          "ui_cell": "Upcoming"
+        },
+        {
+          "expected": "Withdrawn",
+          "input": "废止",
+          "normalized": "已废止",
+          "passed": true,
+          "raw_status_text": "Withdrawn",
+          "status_en_key": "withdrawn",
+          "ui_cell": "Withdrawn"
+        },
+        {
+          "expected": "Withdrawn",
+          "input": "已废止",
+          "normalized": "已废止",
+          "passed": true,
+          "raw_status_text": "Withdrawn",
+          "status_en_key": "withdrawn",
+          "ui_cell": "Withdrawn"
+        },
+        {
+          "expected": "Upcoming",
+          "input": "未生效",
+          "normalized": "即将实施",
+          "passed": true,
+          "raw_status_text": "Upcoming",
+          "status_en_key": "upcoming",
+          "ui_cell": "Upcoming"
+        },
+        {
+          "expected": "Superseded",
+          "input": "被代替",
+          "normalized": "被代替",
+          "passed": true,
+          "raw_status_text": "Superseded",
+          "status_en_key": "superseded",
+          "ui_cell": "Superseded"
+        },
+        {
+          "expected": "Voided",
+          "input": "作废",
+          "normalized": "作废",
+          "passed": true,
+          "raw_status_text": "Voided",
+          "status_en_key": "voided",
+          "ui_cell": "Voided"
+        },
+        {
+          "expected": "Expired",
+          "input": "过期",
+          "normalized": "过期",
+          "passed": true,
+          "raw_status_text": "Expired",
+          "status_en_key": "expired",
+          "ui_cell": "Expired"
+        },
+        {
+          "expected": "Pending",
+          "input": "待确认",
+          "normalized": "待确认",
+          "passed": true,
+          "raw_status_text": "Pending",
+          "status_en_key": "pending",
+          "ui_cell": "Pending"
+        },
+        {
+          "expected": "Unknown",
+          "input": "未知",
+          "normalized": "未知",
+          "passed": true,
+          "raw_status_text": "Unknown",
+          "status_en_key": "unknown",
+          "ui_cell": "Unknown"
+        },
+        {
+          "expected": "Unknown",
+          "input": "",
+          "normalized": "",
+          "passed": true,
+          "raw_status_text": "Unknown",
+          "status_en_key": "unknown",
+          "ui_cell": "Unknown"
+        },
+        {
+          "expected": "自定义状态",
+          "input": "自定义状态",
+          "normalized": "自定义状态",
+          "passed": true,
+          "raw_status_text": "自定义状态",
+          "status_en_key": null,
+          "ui_cell": "自定义状态"
+        },
+        {
+          "expected": "Active",
+          "input": "active",
+          "normalized": "active",
+          "passed": true,
+          "raw_status_text": "Active",
+          "status_en_key": "active",
+          "ui_cell": "Active"
+        },
+        {
+          "expected": "Upcoming",
+          "input": "upcoming",
+          "normalized": "upcoming",
+          "passed": true,
+          "raw_status_text": "Upcoming",
+          "status_en_key": "upcoming",
+          "ui_cell": "Upcoming"
+        },
+        {
+          "expected": "Withdrawn",
+          "input": "withdrawn",
+          "normalized": "withdrawn",
+          "passed": true,
+          "raw_status_text": "Withdrawn",
+          "status_en_key": "withdrawn",
+          "ui_cell": "Withdrawn"
+        },
+        {
+          "expected": "Superseded",
+          "input": "superseded",
+          "normalized": "superseded",
+          "passed": true,
+          "raw_status_text": "Superseded",
+          "status_en_key": "superseded",
+          "ui_cell": "Superseded"
+        },
+        {
+          "expected": "Voided",
+          "input": "voided",
+          "normalized": "voided",
+          "passed": true,
+          "raw_status_text": "Voided",
+          "status_en_key": "voided",
+          "ui_cell": "Voided"
+        },
+        {
+          "expected": "Expired",
+          "input": "expired",
+          "normalized": "expired",
+          "passed": true,
+          "raw_status_text": "Expired",
+          "status_en_key": "expired",
+          "ui_cell": "Expired"
+        },
+        {
+          "expected": "Pending",
+          "input": "pending",
+          "normalized": "pending",
+          "passed": true,
+          "raw_status_text": "Pending",
+          "status_en_key": "pending",
+          "ui_cell": "Pending"
+        },
+        {
+          "expected": "Unknown",
+          "input": "unknown",
+          "normalized": "unknown",
+          "passed": true,
+          "raw_status_text": "Unknown",
+          "status_en_key": "unknown",
+          "ui_cell": "Unknown"
+        }
+      ],
+      "pytest_nodeid": "tests/gui/test_aggregate_local_pdf_i18n_a11y.py::test_p2_04_status_column_mapping[en]",
+      "recorded_at": "2026-12-29T21:28:47+08:00"
+    },
+    "zh_TW": {
+      "passed": true,
+      "inputs": 20,
+      "checks": [
+        {
+          "passed": true,
+          "point": "raw_status_text 与真实本地状态列对全部输入均符合三语词典"
+        },
+        {
+          "passed": true,
+          "point": "en 下状态列不出现简体原文（仅数据输入为空/未知时回显原值）"
+        },
+        {
+          "passed": true,
+          "point": "英文状态键输入幂等映射回同一状态文案"
+        }
+      ],
+      "assertion_points": [
+        "raw_status_text 与真实本地状态列对全部输入均符合三语词典",
+        "en 下状态列不出现简体原文（仅数据输入为空/未知时回显原值）",
+        "英文状态键输入幂等映射回同一状态文案"
+      ],
+      "mappings": [
+        {
+          "expected": "現行",
+          "input": "现行",
+          "normalized": "现行",
+          "passed": true,
+          "raw_status_text": "現行",
+          "status_en_key": "active",
+          "ui_cell": "現行"
+        },
+        {
+          "expected": "即將實施",
+          "input": "即将实施",
+          "normalized": "即将实施",
+          "passed": true,
+          "raw_status_text": "即將實施",
+          "status_en_key": "upcoming",
+          "ui_cell": "即將實施"
+        },
+        {
+          "expected": "已廢止",
+          "input": "废止",
+          "normalized": "已废止",
+          "passed": true,
+          "raw_status_text": "已廢止",
+          "status_en_key": "withdrawn",
+          "ui_cell": "已廢止"
+        },
+        {
+          "expected": "已廢止",
+          "input": "已废止",
+          "normalized": "已废止",
+          "passed": true,
+          "raw_status_text": "已廢止",
+          "status_en_key": "withdrawn",
+          "ui_cell": "已廢止"
+        },
+        {
+          "expected": "即將實施",
+          "input": "未生效",
+          "normalized": "即将实施",
+          "passed": true,
+          "raw_status_text": "即將實施",
+          "status_en_key": "upcoming",
+          "ui_cell": "即將實施"
+        },
+        {
+          "expected": "被代替",
+          "input": "被代替",
+          "normalized": "被代替",
+          "passed": true,
+          "raw_status_text": "被代替",
+          "status_en_key": "superseded",
+          "ui_cell": "被代替"
+        },
+        {
+          "expected": "作廢",
+          "input": "作废",
+          "normalized": "作废",
+          "passed": true,
+          "raw_status_text": "作廢",
+          "status_en_key": "voided",
+          "ui_cell": "作廢"
+        },
+        {
+          "expected": "已過期",
+          "input": "过期",
+          "normalized": "过期",
+          "passed": true,
+          "raw_status_text": "已過期",
+          "status_en_key": "expired",
+          "ui_cell": "已過期"
+        },
+        {
+          "expected": "待確認",
+          "input": "待确认",
+          "normalized": "待确认",
+          "passed": true,
+          "raw_status_text": "待確認",
+          "status_en_key": "pending",
+          "ui_cell": "待確認"
+        },
+        {
+          "expected": "未知",
+          "input": "未知",
+          "normalized": "未知",
+          "passed": true,
+          "raw_status_text": "未知",
+          "status_en_key": "unknown",
+          "ui_cell": "未知"
+        },
+        {
+          "expected": "未知",
+          "input": "",
+          "normalized": "",
+          "passed": true,
+          "raw_status_text": "未知",
+          "status_en_key": "unknown",
+          "ui_cell": "未知"
+        },
+        {
+          "expected": "自定义状态",
+          "input": "自定义状态",
+          "normalized": "自定义状态",
+          "passed": true,
+          "raw_status_text": "自定义状态",
+          "status_en_key": null,
+          "ui_cell": "自定义状态"
+        },
+        {
+          "expected": "現行",
+          "input": "active",
+          "normalized": "active",
+          "passed": true,
+          "raw_status_text": "現行",
+          "status_en_key": "active",
+          "ui_cell": "現行"
+        },
+        {
+          "expected": "即將實施",
+          "input": "upcoming",
+          "normalized": "upcoming",
+          "passed": true,
+          "raw_status_text": "即將實施",
+          "status_en_key": "upcoming",
+          "ui_cell": "即將實施"
+        },
+        {
+          "expected": "已廢止",
+          "input": "withdrawn",
+          "normalized": "withdrawn",
+          "passed": true,
+          "raw_status_text": "已廢止",
+          "status_en_key": "withdrawn",
+          "ui_cell": "已廢止"
+        },
+        {
+          "expected": "被代替",
+          "input": "superseded",
+          "normalized": "superseded",
+          "passed": true,
+          "raw_status_text": "被代替",
+          "status_en_key": "superseded",
+          "ui_cell": "被代替"
+        },
+        {
+          "expected": "作廢",
+          "input": "voided",
+          "normalized": "voided",
+          "passed": true,
+          "raw_status_text": "作廢",
+          "status_en_key": "voided",
+          "ui_cell": "作廢"
+        },
+        {
+          "expected": "已過期",
+          "input": "expired",
+          "normalized": "expired",
+          "passed": true,
+          "raw_status_text": "已過期",
+          "status_en_key": "expired",
+          "ui_cell": "已過期"
+        },
+        {
+          "expected": "待確認",
+          "input": "pending",
+          "normalized": "pending",
+          "passed": true,
+          "raw_status_text": "待確認",
+          "status_en_key": "pending",
+          "ui_cell": "待確認"
+        },
+        {
+          "expected": "未知",
+          "input": "unknown",
+          "normalized": "unknown",
+          "passed": true,
+          "raw_status_text": "未知",
+          "status_en_key": "unknown",
+          "ui_cell": "未知"
+        }
+      ],
+      "pytest_nodeid": "tests/gui/test_aggregate_local_pdf_i18n_a11y.py::test_p2_04_status_column_mapping[zh_TW]",
+      "recorded_at": "2026-12-29T21:28:47+08:00"
+    }
+  },
+  "summary": {
+    "locales": 3,
+    "inputs_each": 20,
+    "all_passed": true
+  }
+}

@@ -1,0 +1,22 @@
+# Final2 build warnings summary (non-fatal; from build.log / warn-PilotStd.txt)
+
+- build.log ERROR lines: 6 (all: hidden import 'ddddocr.api.*' not found; spec excludes ddddocr.api.*, collect_submodules('ddddocr') adds them; expected/non-fatal)
+- build.log WARNING lines: 1 (onnxruntime.quantization needs optional 'onnx'; not bundled by spec)
+- warn-PilotStd.txt: 476 lines; 'missing module' lines: 456
+- missing-module lines mentioning 'pilotstd': 5
+- TRUE missing 'pilotstd.*' module entries: 1 (only `pilotstd.core.notification.NotificationManager`, a historical class-name false positive; not a real module)
+- Other lines mentioning pilotstd are optional stdlib/third-party imports inside pilotstd modules or PyInstaller/runtime notes:
+  - missing module named 'collections.abc' - imported by typing (top-level), tracemalloc (top-level), _colorize (top-level), selectors (top-level), logging (top-level), http.client (top-level), importlib.
+  - missing module named fcntl - imported by subprocess (optional), pathlib._os (optional), pilotstd.core.db._migration_lock (delayed, conditional, optional), pty (delayed, optional), xmlrpc.server (optio
+  - missing module named cloakbrowser - imported by pilotstd.wechat_ip.browser (delayed, optional)
+  - missing module named 'passlib.context' - imported by pilotstd.core.security (top-level)
+- NOTE: PyInstaller cannot detect runtime data-file reads; prompts and migration_checksums.json are bundled via spec datas and verified in artifact-info.json.
+
+## build.log ERROR/WARNING lines
+- 533 WARNING: Failed to collect submodules for 'onnxruntime.quantization' because importing 'onnxruntime.quantization' raised: ModuleNotFoundError: No module named 'onnx'
+- 161906 ERROR: Hidden import 'ddddocr.api.__main__' not found
+- 161906 ERROR: Hidden import 'ddddocr.api.app' not found
+- 161906 ERROR: Hidden import 'ddddocr.api.mcp' not found
+- 161906 ERROR: Hidden import 'ddddocr.api.models' not found
+- 161907 ERROR: Hidden import 'ddddocr.api.routes' not found
+- 161907 ERROR: Hidden import 'ddddocr.api.server' not found

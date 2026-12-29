@@ -1,0 +1,98 @@
+"""Compute ground-truth local PDF hits with the real search_local_pdf_text on a read-only DB.
+
+Records counts / lineage ids / page numbers / metadata only; never writes snippet text.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+APP = ROOT / "app"
+sys.path.insert(0, str(APP))
+
+from pilotstd.archive_pdf.b_backfill import ReadOnlyDatabase  # noqa: E402
+from pilotstd.archive_pdf.b_search import search_local_pdf_text  # noqa: E402
+from pilotstd.archive_pdf.b_settings import search_settings  # noqa: E402
+
+CANDIDATES = [
+    "管道材料",
+    "公称直径",
+    "压力容器",
+    "安全",
+    "吊车",
+    "GB/T 9019",
+    "ZZZ不存在的检索词",
+    "不存在的组合甲乙丙丁",
+]
+
+
+class Cfg:
+    def __init__(self, data: dict) -> None:
+        self._d = data
+
+    def get(self, key: str, default=None):
+        cur = self._d
+        for part in key.split("."):
+            if not isinstance(cur, dict) or part not in cur:
+                return default
+            cur = cur[part]
+        return cur
+
+
+def main() -> int:
+    cfg = Cfg(json.loads((APP / "data" / "config.json").read_text(encoding="utf-8")))
+    settings = search_settings(cfg)
+    db = ReadOnlyDatabase(APP / "data" / "pilotstd.db")
+    out = {
+        "db": str(APP / "data" / "pilotstd.db"),
+        "settings": {"enabled": settings.enabled, "limit": settings.limit, "snippet_chars": settings.snippet_chars},
+        "queries": [],
+    }
+    for q in CANDIDATES:
+        t0 = time.perf_counter()
+        hits50 = search_local_pdf_text(
+            db, q, limit=50, snippet_chars=settings.snippet_chars, timeout_seconds=10.0
+        )
+        elapsed50 = round((time.perf_counter() - t0) * 1000, 1)
+        t0 = time.perf_counter()
+        hits = search_local_pdf_text(
+            db, q, limit=settings.limit, snippet_chars=settings.snippet_chars, timeout_seconds=10.0
+        )
+        elapsed = round((time.perf_counter() - t0) * 1000, 1)
+        out["queries"].append(
+            {
+                "query": q,
+                "count_limit20": len(hits),
+                "count_limit50": len(hits50),
+                "more_than_50": len(hits50) >= 50,
+                "elapsed_ms_limit20": elapsed,
+                "elapsed_ms_limit50": elapsed50,
+                "hits": [
+                    {
+                        "lineage_id": h.lineage_id,
+                        "standard_number": h.standard_number,
+                        "standard_name": h.standard_name,
+                        "status": h.status,
+                        "page_no": h.page_no,
+                        "file_name": h.file_name,
+                        "snippet_len": len(h.snippet),
+                    }
+                    for h in hits
+                ],
+            }
+        )
+    db.close()
+    (ROOT / "logs" / "ground-truth.json").write_text(
+        json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    for item in out["queries"]:
+        print(f'{item["query"]!r}: limit20={item["count_limit20"]} limit50={item["count_limit50"]} '
+              f'elapsed20={item["elapsed_ms_limit20"]}ms pages={[h["page_no"] for h in item["hits"]]}')
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

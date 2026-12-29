@@ -1,0 +1,24 @@
+2026-12-29 21:33:45 [I] log.DESKTO desktop actor installed: actor=<USER> privilege=standard_user source=windows_account
+2026-12-29 21:33:45 [I] log.CLI [CLI] 会话开始 PID=13768 命令=task
+2026-12-29 21:33:46 [W] log.CRYPTO Key 文件 C:\Temp\pilotstd-win-exe-final2-20261229\exp\source-work\data\.fernet_key 不存在，正在检查 DB 中是否已有加密数据...
+2026-12-29 21:33:46 [I] log.CRYPTO 未检测到旧加密数据，判定为全新安装，生成新 Fernet Key...
+2026-12-29 21:33:46 [I] log.DPAPI DPAPI protect via win32crypt
+2026-12-29 21:33:46 [I] log.CRYPTO 新 Key 已保存至 C:\Temp\pilotstd-win-exe-final2-20261229\exp\source-work\data\.fernet_key（POSIX 权限 0600；Windows 为 DPAPI 密文）
+2026-12-29 21:33:46 [I] log.CRYPTO 【重要】请立即备份密钥文件 C:\Temp\pilotstd-win-exe-final2-20261229\exp\source-work\data\.fernet_key（sha256 指纹 fffbe72be28a，仅用于核对备份一致性，不可用于解密）
+2026-12-29 21:33:46 [I] 工标     csres.com 不支持 HTTPS，查询内容可能被网络中间人窃听
+2026-12-29 21:33:46 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final2-20261229\exp\source-work\data\.fernet_key
+2026-12-29 21:33:46 [D] log._BASE 配额追踪器日限额来自 create_default_sites() 统一出口（含 config.json UI 覆盖）
+2026-12-29 21:33:46 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final2-20261229\exp\source-work\data\.fernet_key
+2026-12-29 21:33:46 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final2-20261229\exp\source-work\data\.fernet_key
+2026-12-29 21:33:46 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final2-20261229\exp\source-work\data\.fernet_key
+2026-12-29 21:33:46 [W] log._CREDE 解密渠道 wechat 凭证失败，跳过
+2026-12-29 21:33:46 [W] log._CREDE 解密渠道 dingtalk 凭证失败，跳过
+2026-12-29 21:33:46 [W] log._CREDE 解密渠道 telegram 凭证失败，跳过
+2026-12-29 21:33:46 [W] log._CREDE 解密渠道 feishu 凭证失败，跳过
+2026-12-29 21:33:46 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final2-20261229\exp\source-work\data\.fernet_key
+2026-12-29 21:33:46 [W] log._CREDE 解密渠道 wechat 凭证失败
+2026-12-29 21:33:46 [W] log._CREDE 解密渠道 dingtalk 凭证失败
+2026-12-29 21:33:46 [W] log._CREDE 解密渠道 telegram 凭证失败
+2026-12-29 21:33:46 [W] log._CREDE 解密渠道 feishu 凭证失败
+2026-12-29 21:33:46 [I] log._CREDE 已从配置文件迁移渠道凭证到数据库，用户 1
+2026-12-29 21:33:46 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 5580 and this is thread id 3876.

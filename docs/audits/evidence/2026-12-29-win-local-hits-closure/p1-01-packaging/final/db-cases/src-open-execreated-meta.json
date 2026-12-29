@@ -1,0 +1,30 @@
+{
+  "label": "src-open-execreated",
+  "kind": "source",
+  "command": [
+    "D:\\PilotStd\\.venv\\Scripts\\python.exe",
+    "main.py",
+    "--cli",
+    "task",
+    "--format",
+    "json"
+  ],
+  "cwd": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\source-work",
+  "env": {
+    "SUPERUSER": "superadmin",
+    "STANDARD_ROOT": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\library",
+    "PYTHONPATH": "removed"
+  },
+  "start_time": "2026-12-29T21:03:39",
+  "elapsed_seconds": 2.99,
+  "state": "error_marker",
+  "timed_out": false,
+  "error_marker_seen": true,
+  "exit_code": 1,
+  "crash_log_present": true,
+  "crash_log_path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\source-work\\logs\\crash_log.txt",
+  "stdout_path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\logs\\src-open-execreated-stdout.txt",
+  "stderr_path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\logs\\src-open-execreated-stderr.txt",
+  "stdout_bytes": 0,
+  "stderr_bytes": 3341
+}

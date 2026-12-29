@@ -1,0 +1,29 @@
+{
+  "label": "exe-open-srccreated",
+  "kind": "exe",
+  "command": [
+    "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\exe-work\\PilotStd.exe",
+    "--cli",
+    "task",
+    "--format",
+    "json"
+  ],
+  "cwd": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\exe-work",
+  "env": {
+    "SUPERUSER": "superadmin",
+    "STANDARD_ROOT": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\exe-work\\library",
+    "PYTHONPATH": "removed"
+  },
+  "start_time": "2026-12-29T21:04:37",
+  "elapsed_seconds": 14.18,
+  "state": "error_marker",
+  "timed_out": false,
+  "error_marker_seen": true,
+  "exit_code": 1,
+  "crash_log_present": true,
+  "crash_log_path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\exe-work\\logs\\crash_log.txt",
+  "stdout_path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\logs\\exe-open-srccreated-stdout.txt",
+  "stderr_path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\exp\\logs\\exe-open-srccreated-stderr.txt",
+  "stdout_bytes": 0,
+  "stderr_bytes": 2174
+}

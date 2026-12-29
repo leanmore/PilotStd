@@ -1,0 +1,125 @@
+"""Prepare a variant instance root (source copy + DB copy + library copy) for missing/traversal/state tests.
+
+Copies are temp-only; the backfill sources stay untouched. Paths in the variant DB are rewritten to
+the variant library copy. No credentials are printed or written to evidence.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import sqlite3
+import sys
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+SRC_APP = ROOT / "app"
+SRC_DB = SRC_APP / "data" / "pilotstd.db"
+BACKFILL_LIB = Path(r"C:\Temp\pilotstd-p2-06-backfill-20261229\library")
+
+MISSING_LINEAGE = "01MB0VXTZJDP66MWN254Q69XWD"  # 吊车 (unique single-hit doc) -> file removed from library copy
+TRAVERSAL_LINEAGE = "01MB0TXRYHT7E20FH48XYDFNKG"  # SHS 1011-2004 -> current_path moved outside library root
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def prepare(name: str, with_traversal: bool) -> dict:
+    base = ROOT / name
+    dst_app = base / "app"
+    dst_lib = base / "library"
+    dst_data = dst_app / "data"
+    if base.exists():
+        raise SystemExit(f"variant root already exists: {base}")
+    ignore = shutil.ignore_patterns(
+        "node_modules", "data", "logs", "dist", "tests", "e2e", ".git", ".github", ".husky", "__pycache__", "*.pyc"
+    )
+    shutil.copytree(SRC_APP, dst_app, ignore=ignore)
+    shutil.copytree(SRC_APP / "web" / "dist", dst_app / "web" / "dist")
+    dst_data.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(BACKFILL_LIB, dst_lib)
+
+    # Consistent copy of the initialized A DB (read-only source), then rewrite file paths to the copy.
+    src = sqlite3.connect(SRC_DB.as_uri() + "?mode=ro", uri=True)
+    dst = sqlite3.connect(str(dst_data / "pilotstd.db"))
+    with dst:
+        src.backup(dst)
+    src.close()
+    cur = dst.cursor()
+    src_prefix = str(BACKFILL_LIB)
+    dst_prefix = str(dst_lib)
+    cur.execute(
+        "UPDATE file_index SET file_path = ? || substr(file_path, ?) WHERE file_path LIKE ?",
+        (dst_prefix, len(src_prefix) + 1, src_prefix + "\\%"),
+    )
+    fi_updated = cur.rowcount
+    cur.execute(
+        "UPDATE archive_pdf_lineage SET current_path = ? || substr(current_path, ?) WHERE current_path LIKE ?",
+        (dst_prefix, len(src_prefix) + 1, src_prefix + "\\%"),
+    )
+    li_updated = cur.rowcount
+    outside_path = None
+    if with_traversal:
+        outside_dir = base / "outside"
+        outside_dir.mkdir(exist_ok=True)
+        probe = outside_dir / "outside-probe.pdf"
+        shutil.copyfile(BACKFILL_LIB / "SHS 1011-2004 钢制圆筒形常压容器维护检修规程.pdf", probe)
+        outside_path = str(probe)
+        row = cur.execute(
+            "SELECT current_path FROM archive_pdf_lineage WHERE lineage_id=?", (TRAVERSAL_LINEAGE,)
+        ).fetchone()
+        old_path = row[0]
+        cur.execute("UPDATE archive_pdf_lineage SET current_path=? WHERE lineage_id=?", (outside_path, TRAVERSAL_LINEAGE))
+        cur.execute("UPDATE file_index SET file_path=? WHERE file_path=?", (outside_path, old_path))
+        dst.commit()
+    dst.commit()
+    # verify rewrite
+    bad_fi = cur.execute("SELECT COUNT(*) FROM file_index WHERE file_path NOT LIKE ?", (dst_prefix + "\\%",)).fetchone()[0]
+    bad_li = cur.execute("SELECT COUNT(*) FROM archive_pdf_lineage WHERE current_path NOT LIKE ?", (dst_prefix + "\\%",)).fetchone()[0]
+    missing_in_lib = cur.execute(
+        "SELECT COUNT(*) FROM archive_pdf_lineage l WHERE l.file_status='ACTIVE' AND l.lineage_id!=? "
+        "AND NOT EXISTS (SELECT 1 FROM file_index fi WHERE fi.file_path=l.current_path)",
+        (TRAVERSAL_LINEAGE,) if with_traversal else ("",),
+    ).fetchone()[0]
+    dst.close()
+
+    cfg = json.loads((SRC_APP / "data" / "config.json").read_text(encoding="utf-8"))
+    cfg["storage"]["root_dir"] = str(dst_lib)
+    cfg["archive_pdf"]["search"]["enabled"] = True
+    (dst_data / "config.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    shutil.copyfile(SRC_APP / "data" / ".fernet_key", dst_data / ".fernet_key")
+    for p in (dst_data / "pilotstd.db", dst_data / "config.json", dst_lib):
+        pass
+    # remove WAL/SHM if any (clean copy)
+    for suffix in ("-wal", "-shm"):
+        p = Path(str(dst_data / "pilotstd.db") + suffix)
+        if p.exists():
+            p.unlink()
+    info = {
+        "name": name,
+        "app": str(dst_app),
+        "library": str(dst_lib),
+        "outside_probe": outside_path,
+        "db_sha256": sha256_file(dst_data / "pilotstd.db"),
+        "db_source": str(SRC_DB),
+        "file_index_paths_rewritten": fi_updated,
+        "lineage_paths_rewritten": li_updated,
+        "file_index_rows_outside_library": bad_fi,
+        "lineage_rows_outside_library": bad_li,
+        "library_files": len(list(dst_lib.iterdir())),
+        "missing_lineage": MISSING_LINEAGE,
+        "traversal_lineage": TRAVERSAL_LINEAGE if with_traversal else None,
+    }
+    (ROOT / "logs" / f"variant-{name}.json").write_text(json.dumps(info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return info
+
+
+if __name__ == "__main__":
+    name = sys.argv[1]
+    with_traversal = "--traversal" in sys.argv
+    print(json.dumps(prepare(name, with_traversal), ensure_ascii=False, indent=1))

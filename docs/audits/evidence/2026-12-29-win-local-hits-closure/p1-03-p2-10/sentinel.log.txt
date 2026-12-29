@@ -1,0 +1,5 @@
+[sentinel] cases=48 after_match_truth=48 after_match_m3_expected=46 head_match_truth=46 changed_vs_m3=['s07', 's44'] changed_head_vs_after=['s07', 's44']
+[sentinel] s07 m3=['oldver'] head=['oldver'] after=[] truth=[] versions=[]
+[sentinel] s08 m3=['oldver'] head=['oldver'] after=['oldver'] truth=['oldver'] versions=[{'lineage_label': 'oldver', 'page_no': 1, 'latest_index_versions': ['b-text-v2:test']}]
+[sentinel] s09 m3=[] head=[] after=[] truth=[] versions=[]
+[sentinel] s44 m3=['nometa', 'oldver', 'ops', 'quote'] head=['nometa', 'oldver', 'ops', 'quote'] after=['nometa', 'ops', 'quote'] truth=['nometa', 'ops', 'quote'] versions=[{'lineage_label': 'nometa', 'page_no': 1, 'latest_index_versions': ['b-text-v1:test']}, {'lineage_label': 'quote', 'page_no': 1, 'latest_index_versions': ['b-text-v1:test']}, {'lineage_label': 'ops', 'page_no': 1, 'latest_index_versions': ['b-text-v1:test']}]

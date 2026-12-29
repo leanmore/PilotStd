@@ -1,0 +1,14 @@
+# Final CLI retest app.log excerpt (isolated `cli-check` copy of final run env; sanitized)
+2026-12-29 21:06:15 [I] log.CAPABI 能力书已播种: image=C:\Temp\_MEI000004a82\config\site_capabilities.yaml -> user=C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\site_capabilities.yaml（book_version=20261207.1）
+2026-12-29 21:06:15 [I] log.PILOTS 能力书启动比对: action=seeded image=20261207.1 user= user_valid=True
+2026-12-29 21:06:15 [I] log.CLI [CLI] 会话开始 PID=19756 命令=task
+2026-12-29 21:06:16 [W] log.CRYPTO Key 文件 C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key 不存在，正在检查 DB 中是否已有加密数据...
+2026-12-29 21:06:16 [I] log.CRYPTO 未检测到旧加密数据，判定为全新安装，生成新 Fernet Key...
+2026-12-29 21:06:16 [I] log.CRYPTO 新 Key 已保存至 C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key（POSIX 权限 0600；Windows 为 DPAPI 密文）
+2026-12-29 21:06:16 [I] log.CRYPTO 【重要】请立即备份密钥文件 C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key（sha256 指纹 069062cc6f7c，仅用于核对备份一致性，不可用于解密）
+2026-12-29 21:06:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key
+2026-12-29 21:06:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key
+2026-12-29 21:06:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key
+2026-12-29 21:06:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key
+2026-12-29 21:06:16 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final-20261229\cli-check\config\.fernet_key
+2026-12-29 21:06:16 [I] log._CREDE 已从配置文件迁移渠道凭证到数据库，用户 1

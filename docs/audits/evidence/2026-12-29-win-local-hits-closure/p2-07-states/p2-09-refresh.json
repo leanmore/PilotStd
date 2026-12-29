@@ -1,0 +1,798 @@
+{
+  "schema": "pilotstd.win-local-hits.p2-09-refresh.v1",
+  "title": "附加 P2-09：对话框打开期间新增真实索引 → 手动刷新可见（不重开窗口）",
+  "generated_at": "2026-12-29T21:30:43+08:00",
+  "source_state": {
+    "git": {
+      "head": "a256acd4008bb48832190c0fb05eeaac4e67d516",
+      "branch": "feat/archive-pdf-model",
+      "head_subject": "test(archive-pdf): cover P2-09 manual refresh after new index without reopening",
+      "tracked_changes_at_collection": [],
+      "worktree_clean_tracked": true
+    },
+    "environment": {
+      "python": "3.14.2",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "qt": {
+        "pyqt": "6.11.0",
+        "qt": "6.11.0"
+      },
+      "collected_with_cwd": "D:\\PilotStd-wt\\archive-pdf-model"
+    }
+  },
+  "evidence_policy": {
+    "entry": "AggregateSearchDialog + real SQLite Database + real index_pdf/b_search; external network isolated by FakeExternalService",
+    "redaction": "UI snapshot records labels/columns/rows/status/page/tooltips/accessible names/button visibility+enabled only; snippet column is length-only; no absolute paths or PDF text stored",
+    "jobs": "d/i job rows are controlled synthetic archive_pdf_job rows (not p2-06 backfill); real backfill counts are cited in p2-06-backfill report (COMPLETED 28 / PARTIAL 2)",
+    "raw_records": "raw/state-matrix.jsonl is a transient runner artifact (not retained); rerun scripts/run_evidence.ps1 to regenerate it",
+    "python_platform": "QT_QPA_PLATFORM recorded by runner; evidence run used offscreen (no desktop interaction); widgets/threads/DB are real"
+  },
+  "summary": {
+    "records": 1,
+    "passed": 1,
+    "failed": []
+  },
+  "records": [
+    {
+      "actual": {
+        "after_refresh": {
+          "accessible": {
+            "external_tabs": "外部查询结果",
+            "input_description": "输入标准号或关键词，如 GB/T 1.1-2020",
+            "input_name": "聚合搜索",
+            "local_table": "本地查询结果",
+            "main_tabs": "",
+            "result_table": "结果列表",
+            "site_table": "站点信息"
+          },
+          "external": {
+            "partial_warning": {
+              "text": "部分站点失败，结果可能不完整",
+              "visible": false
+            },
+            "result_table": {
+              "column_count": 7,
+              "columns": [
+                "标准号",
+                "名称",
+                "状态",
+                "置信度",
+                "来源站点",
+                "可下载能力",
+                "排序理由"
+              ],
+              "current_row": -1,
+              "row_count": 1,
+              "rows": [
+                [
+                  {
+                    "empty": false,
+                    "text": "GB/T 1-2020",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "标准化导则",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "现行",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "精确",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "std_gov",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "可下载（全文）（需核字号）",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "现行 / 1 站",
+                    "tooltip": "现行 / 1 站 排序分 0.90",
+                    "tooltip_equals_text": false
+                  }
+                ]
+              ],
+              "snippet_columns": []
+            },
+            "searching": false,
+            "shape": {
+              "text": "输入形态：识别为名称/关键词 → 关键词搜索 · 规范化：Article 1",
+              "visible": true
+            },
+            "site_table": {
+              "column_count": 6,
+              "columns": [
+                "站点",
+                "状态",
+                "命中数",
+                "耗时",
+                "失败分类",
+                "错误信息"
+              ],
+              "current_row": -1,
+              "row_count": 1,
+              "rows": [
+                [
+                  {
+                    "empty": false,
+                    "text": "std_gov",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "成功",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "1",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "10 ms",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "未知错误",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": true,
+                    "text": "",
+                    "tooltip": "",
+                    "tooltip_equals_text": true
+                  }
+                ]
+              ],
+              "snippet_columns": []
+            },
+            "state": {
+              "detail": "",
+              "hint": "",
+              "title": "",
+              "visible": false
+            },
+            "status": {
+              "text": "命中 1 条，1 / 1 个站点成功，耗时 20 ms",
+              "visible": true
+            },
+            "worker_active": false
+          },
+          "footer": {
+            "btn_close": {
+              "accessible_name": "",
+              "enabled": true,
+              "hidden": false,
+              "object_name": "",
+              "text": "关闭",
+              "tooltip": "",
+              "visible": true
+            }
+          },
+          "local": {
+            "accessible": {
+              "status_label": "",
+              "table": "本地查询结果",
+              "title_label": ""
+            },
+            "buttons": {
+              "cancel_local": {
+                "accessible_name": "",
+                "enabled": false,
+                "hidden": true,
+                "object_name": "aggregateLocalCancelButton",
+                "text": "取消本地检索",
+                "tooltip": "",
+                "visible": false
+              },
+              "open": {
+                "accessible_name": "",
+                "enabled": true,
+                "hidden": false,
+                "object_name": "aggregateLocalOpenButton",
+                "text": "打开本地 PDF",
+                "tooltip": "由系统默认查看器打开；不保证自动跳到命中页码",
+                "visible": true
+              },
+              "refresh": {
+                "accessible_name": "",
+                "enabled": true,
+                "hidden": false,
+                "object_name": "aggregateLocalRefreshButton",
+                "text": "刷新本地结果",
+                "tooltip": "",
+                "visible": true
+              },
+              "retry": {
+                "accessible_name": "",
+                "enabled": true,
+                "hidden": true,
+                "object_name": "aggregateLocalRetryButton",
+                "text": "重试本地检索",
+                "tooltip": "",
+                "visible": false
+              }
+            },
+            "count": {
+              "text": "共 2 条",
+              "visible": true
+            },
+            "coverage": {
+              "text": "已索引 2/2 份 PDF（2 页） · B 作业：完成 2、部分 0、跳过 0、失败 0、待处理 0、处理中 0",
+              "visible": true
+            },
+            "hint": {
+              "text": "选中一行后点击“打开本地 PDF”，或双击该行",
+              "visible": true
+            },
+            "scope_hint": {
+              "text": "本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中",
+              "visible": true
+            },
+            "searching": false,
+            "status": {
+              "text": "",
+              "visible": true
+            },
+            "table": {
+              "column_count": 6,
+              "columns": [
+                "标准号 / 文件",
+                "名称",
+                "状态",
+                "页码",
+                "命中片段",
+                "文件名"
+              ],
+              "current_row": 0,
+              "row_count": 2,
+              "rows": [
+                [
+                  {
+                    "empty": false,
+                    "text": "GB/T 1-2020",
+                    "tooltip": "GB/T 1-2020",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "empty": false,
+                    "text": "已有索引样本",
+                    "tooltip": "已有索引样本",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "empty": false,
+                    "text": "现行",
+                    "tooltip": "现行",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "empty": false,
+                    "text": "第 1 页",
+                    "tooltip": "第 1 页",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "len": 121,
+                    "text_empty": false,
+                    "tooltip_equals_text": true,
+                    "tooltip_len": 121
+                  },
+                  {
+                    "empty": false,
+                    "text": "GB_T_1-2020.pdf",
+                    "tooltip": "GB_T_1-2020.pdf",
+                    "tooltip_equals_text": true
+                  }
+                ],
+                [
+                  {
+                    "empty": false,
+                    "text": "GB/T 2-2020",
+                    "tooltip": "GB/T 2-2020",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "empty": false,
+                    "text": "打开期间新增索引样本",
+                    "tooltip": "打开期间新增索引样本",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "empty": false,
+                    "text": "现行",
+                    "tooltip": "现行",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "empty": false,
+                    "text": "第 1 页",
+                    "tooltip": "第 1 页",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "len": 121,
+                    "text_empty": false,
+                    "tooltip_equals_text": true,
+                    "tooltip_len": 121
+                  },
+                  {
+                    "empty": false,
+                    "text": "GB_T_2-2020.pdf",
+                    "tooltip": "GB_T_2-2020.pdf",
+                    "tooltip_equals_text": true
+                  }
+                ]
+              ],
+              "snippet_columns": [
+                4
+              ]
+            },
+            "title": {
+              "text": "本地查询结果",
+              "visible": true
+            },
+            "worker_active": false
+          },
+          "search": {
+            "btn_cancel": {
+              "accessible_name": "",
+              "enabled": true,
+              "hidden": true,
+              "object_name": "aggregateSearchCancelButton",
+              "text": "取消",
+              "tooltip": "",
+              "visible": false
+            },
+            "btn_search": {
+              "accessible_name": "",
+              "enabled": true,
+              "hidden": false,
+              "object_name": "aggregateSearchButton",
+              "text": "搜索",
+              "tooltip": "",
+              "visible": true
+            },
+            "input_enabled": true,
+            "input_text": "Article 1",
+            "placeholder": "输入标准号或关键词，如 GB/T 1.1-2020"
+          },
+          "tabs": {
+            "external_sub": [
+              "结果列表",
+              "站点信息"
+            ],
+            "external_sub_count": 2,
+            "external_sub_current": 0,
+            "main": [
+              "外部查询结果",
+              "本地查询结果"
+            ],
+            "main_count": 2,
+            "main_current": 1
+          },
+          "theme": {
+            "btn_close": "light",
+            "btn_search": "light",
+            "dialog": "light",
+            "input": "light",
+            "local_buttons": {
+              "cancel_local": "light",
+              "open": "light",
+              "refresh": "light",
+              "retry": "light"
+            },
+            "local_table": "light",
+            "result_table": "light",
+            "site_table": "light"
+          },
+          "window_title": "聚合搜索"
+        },
+        "before_refresh": {
+          "accessible": {
+            "external_tabs": "外部查询结果",
+            "input_description": "输入标准号或关键词，如 GB/T 1.1-2020",
+            "input_name": "聚合搜索",
+            "local_table": "本地查询结果",
+            "main_tabs": "",
+            "result_table": "结果列表",
+            "site_table": "站点信息"
+          },
+          "external": {
+            "partial_warning": {
+              "text": "部分站点失败，结果可能不完整",
+              "visible": false
+            },
+            "result_table": {
+              "column_count": 7,
+              "columns": [
+                "标准号",
+                "名称",
+                "状态",
+                "置信度",
+                "来源站点",
+                "可下载能力",
+                "排序理由"
+              ],
+              "current_row": -1,
+              "row_count": 1,
+              "rows": [
+                [
+                  {
+                    "empty": false,
+                    "text": "GB/T 1-2020",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "标准化导则",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "现行",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "精确",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "std_gov",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "可下载（全文）（需核字号）",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "现行 / 1 站",
+                    "tooltip": "现行 / 1 站 排序分 0.90",
+                    "tooltip_equals_text": false
+                  }
+                ]
+              ],
+              "snippet_columns": []
+            },
+            "searching": false,
+            "shape": {
+              "text": "输入形态：识别为名称/关键词 → 关键词搜索 · 规范化：Article 1",
+              "visible": true
+            },
+            "site_table": {
+              "column_count": 6,
+              "columns": [
+                "站点",
+                "状态",
+                "命中数",
+                "耗时",
+                "失败分类",
+                "错误信息"
+              ],
+              "current_row": -1,
+              "row_count": 1,
+              "rows": [
+                [
+                  {
+                    "empty": false,
+                    "text": "std_gov",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "成功",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "1",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "10 ms",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": false,
+                    "text": "未知错误",
+                    "tooltip": "",
+                    "tooltip_equals_text": false
+                  },
+                  {
+                    "empty": true,
+                    "text": "",
+                    "tooltip": "",
+                    "tooltip_equals_text": true
+                  }
+                ]
+              ],
+              "snippet_columns": []
+            },
+            "state": {
+              "detail": "",
+              "hint": "",
+              "title": "",
+              "visible": false
+            },
+            "status": {
+              "text": "命中 1 条，1 / 1 个站点成功，耗时 20 ms",
+              "visible": true
+            },
+            "worker_active": false
+          },
+          "footer": {
+            "btn_close": {
+              "accessible_name": "",
+              "enabled": true,
+              "hidden": false,
+              "object_name": "",
+              "text": "关闭",
+              "tooltip": "",
+              "visible": true
+            }
+          },
+          "local": {
+            "accessible": {
+              "status_label": "",
+              "table": "本地查询结果",
+              "title_label": ""
+            },
+            "buttons": {
+              "cancel_local": {
+                "accessible_name": "",
+                "enabled": false,
+                "hidden": true,
+                "object_name": "aggregateLocalCancelButton",
+                "text": "取消本地检索",
+                "tooltip": "",
+                "visible": false
+              },
+              "open": {
+                "accessible_name": "",
+                "enabled": true,
+                "hidden": false,
+                "object_name": "aggregateLocalOpenButton",
+                "text": "打开本地 PDF",
+                "tooltip": "由系统默认查看器打开；不保证自动跳到命中页码",
+                "visible": true
+              },
+              "refresh": {
+                "accessible_name": "",
+                "enabled": true,
+                "hidden": false,
+                "object_name": "aggregateLocalRefreshButton",
+                "text": "刷新本地结果",
+                "tooltip": "",
+                "visible": true
+              },
+              "retry": {
+                "accessible_name": "",
+                "enabled": true,
+                "hidden": true,
+                "object_name": "aggregateLocalRetryButton",
+                "text": "重试本地检索",
+                "tooltip": "",
+                "visible": false
+              }
+            },
+            "count": {
+              "text": "共 1 条",
+              "visible": true
+            },
+            "coverage": {
+              "text": "已索引 1/1 份 PDF（1 页） · B 作业：完成 1、部分 0、跳过 0、失败 0、待处理 0、处理中 0",
+              "visible": true
+            },
+            "hint": {
+              "text": "选中一行后点击“打开本地 PDF”，或双击该行",
+              "visible": true
+            },
+            "scope_hint": {
+              "text": "本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中",
+              "visible": true
+            },
+            "searching": false,
+            "status": {
+              "text": "",
+              "visible": true
+            },
+            "table": {
+              "column_count": 6,
+              "columns": [
+                "标准号 / 文件",
+                "名称",
+                "状态",
+                "页码",
+                "命中片段",
+                "文件名"
+              ],
+              "current_row": 0,
+              "row_count": 1,
+              "rows": [
+                [
+                  {
+                    "empty": false,
+                    "text": "GB/T 1-2020",
+                    "tooltip": "GB/T 1-2020",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "empty": false,
+                    "text": "已有索引样本",
+                    "tooltip": "已有索引样本",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "empty": false,
+                    "text": "现行",
+                    "tooltip": "现行",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "empty": false,
+                    "text": "第 1 页",
+                    "tooltip": "第 1 页",
+                    "tooltip_equals_text": true
+                  },
+                  {
+                    "len": 121,
+                    "text_empty": false,
+                    "tooltip_equals_text": true,
+                    "tooltip_len": 121
+                  },
+                  {
+                    "empty": false,
+                    "text": "GB_T_1-2020.pdf",
+                    "tooltip": "GB_T_1-2020.pdf",
+                    "tooltip_equals_text": true
+                  }
+                ]
+              ],
+              "snippet_columns": [
+                4
+              ]
+            },
+            "title": {
+              "text": "本地查询结果",
+              "visible": true
+            },
+            "worker_active": false
+          },
+          "search": {
+            "btn_cancel": {
+              "accessible_name": "",
+              "enabled": true,
+              "hidden": true,
+              "object_name": "aggregateSearchCancelButton",
+              "text": "取消",
+              "tooltip": "",
+              "visible": false
+            },
+            "btn_search": {
+              "accessible_name": "",
+              "enabled": true,
+              "hidden": false,
+              "object_name": "aggregateSearchButton",
+              "text": "搜索",
+              "tooltip": "",
+              "visible": true
+            },
+            "input_enabled": true,
+            "input_text": "Article 1",
+            "placeholder": "输入标准号或关键词，如 GB/T 1.1-2020"
+          },
+          "tabs": {
+            "external_sub": [
+              "结果列表",
+              "站点信息"
+            ],
+            "external_sub_count": 2,
+            "external_sub_current": 0,
+            "main": [
+              "外部查询结果",
+              "本地查询结果"
+            ],
+            "main_count": 2,
+            "main_current": 1
+          },
+          "theme": {
+            "btn_close": "light",
+            "btn_search": "light",
+            "dialog": "light",
+            "input": "light",
+            "local_buttons": {
+              "cancel_local": "light",
+              "open": "light",
+              "refresh": "light",
+              "retry": "light"
+            },
+            "local_table": "light",
+            "result_table": "light",
+            "site_table": "light"
+          },
+          "window_title": "聚合搜索"
+        },
+        "raw_key_hits": [],
+        "rows_after_new_index_before_refresh": 1,
+        "service_calls": [
+          "Article 1"
+        ]
+      },
+      "assertion_points": [
+        "刷新前：1 行命中，刷新按钮可用",
+        "打开期间新增真实索引后、未点刷新前不自动改表（约定为手动刷新）",
+        "点击刷新本地结果：2 行命中、标题/名称/计数/打开/重试状态正确（无需重开窗口）",
+        "刷新后覆盖率 2/2 份、2 页、COMPLETED=2；不重跑外部搜索、外部结果不变",
+        "无 i18n 原始 key 可见"
+      ],
+      "checks": [
+        {
+          "passed": true,
+          "point": "刷新前：1 行命中，刷新按钮可用"
+        },
+        {
+          "passed": true,
+          "point": "打开期间新增真实索引后、未点刷新前不自动改表（约定为手动刷新）"
+        },
+        {
+          "passed": true,
+          "point": "点击刷新本地结果：2 行命中、标题/名称/计数/打开/重试状态正确（无需重开窗口）"
+        },
+        {
+          "passed": true,
+          "point": "刷新后覆盖率 2/2 份、2 页、COMPLETED=2；不重跑外部搜索、外部结果不变"
+        },
+        {
+          "passed": true,
+          "point": "无 i18n 原始 key 可见"
+        }
+      ],
+      "entry": "AggregateSearchDialog（真实 DB + 真实 index_pdf；对话框保持打开；真实 b_search 刷新）",
+      "expected": "打开期间真实 index_pdf 新增 1 份 PDF；未刷新时表仍 1 行（手动刷新约定）；点击刷新后 2 行、计数/覆盖率更新、外部不重跑",
+      "id": "p2-09-refresh-new-index",
+      "passed": true,
+      "pytest_nodeid": "tests/gui/test_aggregate_local_pdf_states.py::test_p2_09_refresh_sees_new_index_without_reopen",
+      "recorded_at": "2026-12-29T21:30:20+08:00",
+      "title": "P2-09 对话框打开期间新增真实索引 → 手动刷新本地结果即见（不重开窗口）"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+SignatureStatus=NotSigned
+FileVersion=[]
+ProductVersion=[]
+FileDescription=[]
+version (VERSION/pilotstd.__version__/selfcheck)=0.283.0

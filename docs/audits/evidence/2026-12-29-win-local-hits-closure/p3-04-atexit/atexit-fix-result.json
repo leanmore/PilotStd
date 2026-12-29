@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-29",
+  "scope": "P3-04 atexit LogHandler RuntimeError 修复与真实退出验证",
+  "before": {
+    "log": "win-agg-run2.log",
+    "atexit_loghandler_errors": 1,
+    "note": "修复前正常退出出现 atexit LogHandler RuntimeError（退出码 0）。"
+  },
+  "after": {
+    "log": "win-atexit-fix2.log",
+    "atexit_loghandler_errors": 0,
+    "note": "修复后同一退出路径 0 条 atexit LogHandler RuntimeError；日志仍有 CUA UIA 交互导致的 0x8001010d（另见 P1-04）与既有数据库线程清理日志。"
+  },
+  "fix": {
+    "file": "pilotstd/ui/main_window/parts/_run_main.py",
+    "change": "aboutToQuit 关闭 LogHandler 后执行 logging.shutdown()，并从 logging._handlerList 移除已关闭的 Qt handler 弱引用，避免 atexit 二次 shutdown 访问已析构 QObject。"
+  },
+  "checks": {
+    "before_error_present": true,
+    "after_error_absent": true,
+    "after_app_exit_code_0": true
+  },
+  "limits": [
+    "以临时 worktree 源运行验证（同修复文件）；未验证打包 exe 退出（P1-01 重做时复测）。",
+    "CUA 读取 UIA 树的 0x8001010d 仍存在（P1-04 另列），与本项无关。"
+  ]
+}

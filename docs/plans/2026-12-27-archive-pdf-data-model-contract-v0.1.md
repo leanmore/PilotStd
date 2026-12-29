@@ -1,8 +1,8 @@
-# 归档 PDF 双层化与检索 · 数据模型契约（v0.7 草案）
+# 归档 PDF 双层化与检索 · 数据模型契约（v0.8 草案）
 
-- 日期：2026-12-28（Asia/Shanghai；本轮回写 v0.7）
-- 状态：**契约 v0.7（v0.6 + 队列可靠性：自动重试、lease/续期、启动回收、fencing、终态通知复用 `archive_failed`、Win 关闭停 worker；数据模型/字段/状态/索引语义未变；schema v101；未新增迁移；未生产部署）**
-- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.26，§5.11）
+- 日期：2026-12-29（Asia/Shanghai；本轮回写 v0.8）
+- 状态：**契约 v0.8（v0.7 + Win 残余收口增量：`stats.local_pdf_state`/`stats.local_pdf_coverage` 响应字段、`archive-pdf-backfill` 回填 CLI 语义、Win/Web 两主标签与站点二级信息架构、全量候选/每页最新版本/取消超时检索语义；无 schema 迁移/新表/列/配置键；生产回填未执行；未 push/合并/部署）**
+- 依据：`2026-12-27-archive-pdf-double-layer-top-level.md`（v1.29，§5.12）；Win 残余清单 v1.2、closure report、决策记录 D-01..D-05、证据目录 `docs/audits/evidence/2026-12-29-win-local-hits-closure/`。
 - 说明：本文的实体/字段名是**契约层命名**，最终 SQL 表名/列名在迁移设计中确定；本文先冻结语义、键、枚举、组合与空值规则。
 - 本轮纳入：稳定血缘键、三维度合法组合表、幂等键/重试、阈值快照、空值与缺省语义（5 点全部纳入）。
 - v0.2 增补（评审建议）：`lineage_id`/`job_id`/`attempt_id` 采用 **ULID**；`job_key` 唯一索引落 DB；增加状态迁移白名单；修正旧混合指纹长度为 64 hex（不是 128）。
@@ -13,6 +13,8 @@
 - v0.6 验证（2026-12-27，v1.22）：B 全量 30 样本/630 页页型豁免评估完成；**不采纳 DRAWING/TABLE/FORM/OTHER 页型豁免**，维持 §7 现行 B；候选分析仅离线证据、不写 DB/索引；数据模型/字段/状态/索引/空白豁免口径均无变化。见 §9 与方案 v1.22 §5.7。
 - v0.7 增补（2026-12-28，方案 v1.26 §5.11 / M4 规格 v1.1）：队列可靠性落库口径——自动重试（最多 3 次、总尝试 4、间隔 30/60/120s）、lease（1800s/续期 600s）、启动时过期 lease 回收、收口 fencing、终态通知复用 `archive_failed`、Win 关闭停 B worker；**不新增 schema/迁移/表/列/事件/接口/配置键**；不改变现有状态枚举、合法组合、终态时间与失败分类语义。见 §10。
 - v0.7 验证（2026-12-28，v1.26）：M4 单元/契约测试（21 例新增 + 既有回归 125 passed）、真实窗口关闭测试、真实临时实例验证 17/17 断言；仅开发机临时实例，未做生产部署/真实外部通知渠道投递。见 §10 与 `m4/m4-queue-reliability-report.md`。
+- v0.8 增补（2026-12-29，方案 v1.29 §5.12 / 残余清单 v1.2）：新增响应字段 `stats.local_pdf_state`/`stats.local_pdf_coverage`、`archive-pdf-backfill` 回填语义、Win/Web 两主标签与站点二级信息架构、全量候选/每页最新版本/取消超时检索语义；**无 schema/迁移/表/列/配置键/事件变化**；旧“历史文件未索引”提示与“合并结果/站点明细/本地正文命中”三页签口径被取代（见 §11；v0.5–v0.7 历史记录保留）。
+- v0.8 验证（2026-12-29）：Win CUA + pytest-qt 矩阵、Web 真实浏览器 653/653 断言、bench、临时历史库 30/30 回填、打包 exe 与 DB checksum 矩阵；证据 `docs/audits/evidence/2026-12-29-win-local-hits-closure/` 与 closure report；生产回填未执行。见 §11.6。
 
 ## 0. 不变量（Contract Invariants）
 
@@ -263,7 +265,7 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 3. 同 `original_key` 多当前文件的处理：第一版按重复/冲突记录，不共享一个当前状态；是否需要独立 locator 表后续再定。
 4. 具体表名/列名/SQL 类型/索引/迁移顺序；`archive_pdf_*` 为契约名，最终以迁移设计为准。
 5. 阈值配置 schema/初始值、页型判定/覆盖率算法在 PoC/阈值原型阶段校准后冻结。
-6. 旧已登记记录（历史库）是否为它们初始化 lineage（`original=current`，仅元数据、不进队列）；历史回填另立项，不在第一版批量处理。
+6. 旧已登记记录（历史库）是否为它们初始化 lineage（`original=current`，仅元数据、不进队列）；历史回填另立项，不在第一版批量处理。**（v0.8 更新：只读回填 CLI `archive-pdf-backfill` 已实施并在临时 30 样本历史库验证，见 §11.2；第一版运行期仍不自动批量回填；生产/真实用户库回填未执行。）**
 
 ## 6. 下一步
 
@@ -321,7 +323,7 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 - 本切片所有进入 B 的已索引文档统一 `result_type=B`（含原生文本/仅已有文字层文档）；`NOOP`（无需改写）细分尚未在本切片实现，待状态语义评审。
 - 落库收口在单事务内写页结果/文本索引/attempt/job；收口异常先整体回滚，再尝试用空页结果记 `index_persist_error`（可重试），避免作业停在进行中；若失败收口也失败，保留 `PROCESSING` 并记错误日志，由后续恢复机制处理。
 - **重试与旧文本行**：成功页 upsert（按 `lineage_id + current_sha256 + index_version + page_no`）；失败页若旧 attempt 已有文本行则保留（最后已知可用），不被本次失败删除；`EXEMPT` 页不写行。旧 attempt 页结果保留；当前 job 的计数只汇总 `last_attempt_id`。
-- v0.4 第一切片**当时不接**：归档后异步队列/调度、检索入口合并/排序/高亮、FTS、历史回填、A 写入器、生产部署；检索/队列已在 v0.5 §8 落地第一版，FTS/历史回填/A 生产化/生产部署仍未做。
+- v0.4 第一切片**当时不接**：归档后异步队列/调度、检索入口合并/排序/高亮、FTS、历史回填、A 写入器、生产部署；检索/队列已在 v0.5 §8 落地第一版，FTS/历史回填/A 生产化/生产部署仍未做。**（v0.8 更新：历史回填 CLI 已实施，见 §11.2；生产未执行。FTS/A 生产化/生产部署仍未做；本地命中与外部合并在 v0.8 明确为不合并/不排序/不高亮，见 §11.4。）**
 
 ## 8. 本地正文检索与归档后异步队列口径（v0.5，2026-12-27）
 
@@ -329,11 +331,13 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 
 - 第一版入口：现有 Web 全局聚合搜索 `/aggregate`（`GET /api/query/aggregate`）；不新建独立页面；Win 聚合搜索/本地归档检索框不在本切片。
 - 响应新增 `local_pdf_hits[]`（可缺省以兼容旧前端），页级字段：`lineage_id/standard_number/standard_name/status/page_no/snippet/file_name`；不含绝对路径/PDF 字节/整页正文；`stats.local_pdf_hits` 为条数。外部 `items/sites/reason` 语义不变；本地命中不参与外部合并/去重/排序。
-- 检索仅覆盖当前身份：`archive_pdf_text_index.current_sha256 == archive_pdf_lineage.current_sha256` 且 `file_status='ACTIVE'`，只返回本机存在文件；同页多个 `index_version` 取最新 `indexed_at`；查询按空白拆词（最多 8 个）全分词 `LIKE` 命中并转义 `%/_`；第一版不做 FTS/中文分词。片段为纯文本，约 120 字符（可配置 40–300），默认最多 20 条。
+- 检索仅覆盖当前身份：`archive_pdf_text_index.current_sha256 == archive_pdf_lineage.current_sha256` 且 `file_status='ACTIVE'`，只返回本机存在文件；同页多个 `index_version` 取最新 `indexed_at`（**v0.8 取代：按 `indexed_at DESC, id DESC` 先取每页最新行再匹配/评分，并取消 160 行预取窗口、改为全量流式候选，见 §11.3**）；查询按空白拆词（最多 8 个）全分词 `LIKE` 命中并转义 `%/_`；第一版不做 FTS/中文分词。片段为纯文本，约 120 字符（可配置 40–300），默认最多 20 条。
 - 元数据 `LEFT JOIN file_index`；标准号由四要素拼，名称/状态为空时由 UI 回退 `file_name`/不展示。
 - 打开本地 PDF：`GET /api/query/local-pdf/{lineage_id}` 只按 lineage 取当前路径，复核实例允许库根且必须为存在 PDF，内联返回、`Cache-Control: no-store`；非 ACTIVE/缺失/越界统一 404，不向客户端暴露路径。认证沿用现有中间件；本端点只读、不写库/文件。
-- Web UI：本地命中区独立展示并常驻覆盖范围提示（“本地正文检索覆盖已处理文件；历史文件未索引”）；外部与本地都无命中才显示空状态；`reason` 仍只表示外部归因；`snippet` 仅文本插值；打开链接使用同源相对路径 + 编码 lineage_id + `#page=N`。
+- Web UI：本地命中区独立展示并常驻覆盖范围提示（“本地正文检索覆盖已处理文件；历史文件未索引”——**v0.8 已被取代为“本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中”，见 §11.4**）；外部与本地都无命中才显示空状态；`reason` 仍只表示外部归因；`snippet` 仅文本插值；打开链接使用同源相对路径 + 编码 lineage_id + `#page=N`。
 - 配置键（`FACTORY_DEFAULTS`，`b_settings.py` 统一读取）：`archive_pdf.search.enabled`（true）、`archive_pdf.search.limit`（20）、`archive_pdf.search.snippet_chars`（120）。
+
+> **v0.8 说明（2026-12-29）**：本节 v0.5 口径中以下内容已被取代——(1) “历史文件未索引”提示 → 新提示见 §11.4；(2) “同页多个 `index_version` 取最新 `indexed_at`” → `indexed_at DESC, id DESC`（§11.3）；(3) “Win 聚合搜索不在本切片” → Win 已接入并收口（§11.4）；(4) 旧单区/三页签布局 → 两主标签 + 站点二级（§11.4）；(5) 历史回填工具已实施（§11.2；生产未执行）。`local_pdf_hits[]`/`stats.local_pdf_hits` 保留，新增 `stats.local_pdf_state`/`stats.local_pdf_coverage`（§11.1）。v0.5 原文保留为历史记录。
 
 ### 8.2 归档后异步队列
 
@@ -346,7 +350,7 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 - 终态通知（M4，复用既有事件）：仅 `PARTIAL` 与最终 `FAILED`（含耗尽、永久失败）触发既有 `archive_failed`，不新增事件/表/接口/通知结构；载荷只含已登记键 `count`/`error`/`standard_number`，`error` 写 `job=<id>; state=<PARTIAL/FAILED>; reason=<partial_pages_failed|failure_code>; at=<finished_at|updated_at|now>`；中间可重试失败/成功/跳过/回收后仍 PENDING 不通知；发送异常只告警、不改终态；Web 复用 Docker 既有 `notify_system` 钩子，Win 注入 `notification_mgr.send_event`；通知默认受既有 `notification.enabled` 与渠道约束，**PARTIAL 在既有构建器中渲染标题“归档失败”**（已知折中）；无 outbox/去重/崩溃补发，直接 `index_pdf`/CLI 不通知。
 - Win 关闭（M4）：`_quit_app`（标题栏关闭与托盘退出共同路径）先调用 `stop_queue_worker`（幂等、失败只告警）；备份恢复路径 `_mgr.shutdown()` 前同样停止 B worker；`stop_queue_worker` 最多等待 5s（超时只告警，守护线程随进程退出，遗留 attempt 待 lease 过期后由下次启动回收）；`_stop_workers`（取消）未停 B worker，属已知范围。
 - 配置：`archive_pdf.queue.enabled`（true）、`archive_pdf.queue.worker_enabled`（true）、`archive_pdf.queue.poll_interval_seconds`（5.0）、`archive_pdf.queue.batch_size`（10）；B 阈值 14 键仍由 `config_from_settings` 组装，`BChannelConfig` 无代码默认值；`CONFIG_DEFAULTS` 与 `FACTORY_DEFAULTS` 同键同值。
-- 本切片不做：检索入口合并/排序/高亮/FTS、队列管理页面、历史回填、A 生产写入器、真实库/配置/生产部署。
+- 本切片不做：检索入口合并/排序/高亮/FTS、队列管理页面、历史回填、A 生产写入器、真实库/配置/生产部署。**（v0.8 更新：历史回填 CLI 已实施，见 §11.2；本地命中与外部已定不合并/不排序/不高亮，见 §11.4；FTS/管理页面/A 生产化/生产部署仍未做。）**
 
 ## 9. B 全量 30 样本页型豁免评估验证记录（v0.6，2026-12-27）
 
@@ -375,3 +379,56 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 - **门禁**：`bash scripts/check_all.sh --fast --guards --ci` 见提交前结果（M4 提交记录/报告 §3；仅 2 条既有 LANG）；生产代码改动仅 `pilotstd/archive_pdf/{b_attempt,b_channel,b_lease,b_notify,b_queue,b_repository,b_retry,b_worker}.py` 与 `pilotstd/ui/main_window/{_window_lifecycle,parts/_network_ops,parts/_actions_ops}.py`；**无 schema/迁移/docker/web/scripts/事件/接口/配置键变更**。
 - **证据**：`docs/audits/evidence/2026-12-27-archive-pdf-mainline/m4/{m4-queue-reliability-report.md,m4-queue-reliability-result.json,m4-run.log.txt,scripts/m4-real-validate.py.txt}`；方案 v1.26 §5.11；M4 规格 v1.1；任务包 v1.3。
 - **残余/限制**：`stop_queue_worker` 仅等 5s，超时后 mid-OCR attempt 保持 `PROCESSING`，需等 lease 1800s 过期由下次启动回收；无运行期周期回收、无多 worker 协调、无强制中断 OCR；通知复用 `archive_failed`（PARTIAL 标题“归档失败”）、Web 铃铛可见性受现有通知/渠道约束、无 outbox/去重/崩溃补发、直接 `index_pdf`/CLI 不通知、未真实配置外部渠道投递、Win 未另用 CUA 桌面复跑关闭；重试间隔用逻辑时钟、心跳真实墙钟但缩短 TTL；未做管理页面/人工重试 API/观测面板/schema 新列/生产部署；既有同页多 `index_version` 旧版本返回（M3 哨兵）未修。详见 `m4/m4-queue-reliability-report.md` §8。
+
+## 11. v0.8 增量（2026-12-29）：Win 残余收口
+
+> 依据：方案 v1.29 §5.12、Win 残余清单 v1.2、closure report、决策记录 D-01..D-05；实现 `bc9d8a42`、修复 `04308ba1`、测试 `a256acd4`。本节为 v0.8 新增/取代口径；§7–§10 的 v0.4–v0.7 历史记录保留不改。
+
+### 11.1 API 字段与状态（`GET /api/query/aggregate`）
+
+- `stats.local_pdf_state`（新增，响应派生字段，不落库）：`{status: "ok"|"disabled"|"unavailable"|"timeout"|"error", error: "..."}`；`error` 取值 `""`、`local_search_timeout`、`local_search_failed`、`local_search_settings_invalid`。语义：
+  - `ok`：检索正常（含 0 命中）；`local_pdf_hits=[]` + `ok` 表示“本地正文未命中”；
+  - `disabled`：`archive_pdf.search.enabled=false`（`local_pdf_hits=[]`）；
+  - `unavailable`：本机 DB 未就绪（`local_pdf_hits=[]`）；
+  - `timeout`：本地检索超过 10s（`LOCAL_PDF_SEARCH_TIMEOUT_SECONDS=10.0`）；`error=local_search_timeout`；
+  - `error`：本地配置非法（`local_search_settings_invalid`）或检索异常（`local_search_failed`）。
+- `stats.local_pdf_coverage`（新增，响应派生字段，不落库）：`{total_active_pdfs, indexed_active_pdfs, unindexed_active_pdfs, indexed_pages, indexed_chars, jobs:{pending,processing,completed,partial,skipped,failed}}`；DB 缺失/查询异常为 `null`。口径：分母=`file_index` 中 active 的 PDF 行（不检查物理文件存在）；分子=当前身份（`current_sha256`）ACTIVE lineage 且存在文本索引的去重血缘；页/字符与已索引集合同口径；`jobs` 为 `archive_pdf_job` 全量按状态计数（缺失状态补 0）；`unindexed_active_pdfs=total-indexed`。覆盖率是只读辅助信息，查询失败不阻断命中/外部聚合。
+- 兼容/降级：旧 `local_pdf_hits[]` 与 `stats.local_pdf_hits` **保留**；非 ok 状态 `local_pdf_hits` 仍为 `[]`，外部 `items/sites/reason` 照常；本地 10s 超时/异常不阻断外部。旧后端无 `local_pdf_state`/`local_pdf_coverage` 时由前端按旧口径兼容（Web：无 `local_pdf_hits` 仅显示外部标签；有 `local_pdf_hits` 无 state 按旧命中/空态；`local_pdf_coverage` 缺失/`null` 隐藏覆盖率行、保留静态提示）；Win 本地模块独立生成状态。
+
+### 11.2 `archive-pdf-backfill` CLI 与回填语义
+
+- 入口：`archive-pdf-backfill`（`pilotstd/cli/commands/archive_pdf.py`，`register_archive_pdf_subparsers` 注册；`b_backfill.run_backfill`）。参数：`--db`、`--library-root`、`--dry-run`、`--batch-size`（默认 10）、`--limit`、`--min-interval-seconds`（默认 0.5）、`--state-file`（默认 `<db>.backfill-state.json`）、`--fresh`、`--report`（脱敏 JSON）、`--format text|json`。退出码：0=dry-run/完成；1=存在失败项；2=中断（优先，便于续跑脚本识别）。
+- 候选：`file_index` 中 `file_status=active`（大小写不敏感）、扩展名 `.pdf`、解析后路径在库根内且为已存在普通文件，且当前身份（全量 SHA-256）尚无可用文本索引（ACTIVE lineage、`current_sha256` 相同、文本非空，任意 `index_version`）。排除计数：inactive/not_pdf/outside_root/missing_file/identity_conflict/lineage_inactive/already_indexed/terminal_skipped/terminal_failed/in_progress（候选数+排除数=file_index 总行数）。
+- 写入语义：**只读 PDF**；只经既有 `b_channel.index_pdf` 写 `archive_pdf_lineage/job/attempt/page_result/text_index` 五表及 B 状态（B 语义不变：PARTIAL/失败页/EXEMPT 等按 §7）；不新增表/列/迁移/配置键/事件/接口；state 文件与 `--report` 是运行期外部文件，不属于数据模型；报告不含 OCR 正文/片段/PDF 字节/凭据/账号。
+- dry-run：只读连接，不迁移、不建库、不调用 `index_pdf`、不写 state、不写业务表；显式 `--report` 仍写报告。
+- 幂等/断点：已索引候选计入 `already_indexed` 并跳过；复跑 0 候选；state 文件原子写、按文件粒度记录，中断后同一命令自动续跑（`--fresh` 忽略旧 state）；批次/限速按参数；单进程串行。
+- 不重试失败页：既有 `terminal_skipped`/`terminal_failed`/`in_progress` 计入排除、不重复 OCR；PARTIAL 且有文本行的文档视为已覆盖；失败页保留 B 语义（不重试/不改判）。`identity_conflict`/`lineage_inactive` 只计数、不自动改血缘/文件状态。无自动删除回滚（按运行前备份恢复）；单文件事务中强杀可能留 `PROCESSING`，依赖既有 B 恢复；未新增跨进程锁，与 B worker 并发依赖 job_key/状态幂等。
+- 验证：全新临时历史库 30 样本（630 页）真实 CLI+RapidOCR 全量：candidates/selected/processed=30/30/30；28 COMPLETED + 2 PARTIAL（失败页 S25 p5、S28 p2/p4）；619 文本行/514,226 字符；复跑 candidates=0、already_indexed=30；源/库 SHA 30/30 不变；`integrity_check=ok`；与 M3 基线一致；**临时实例，不是生产/真实用户库**；生产回填未执行。真实 `pilotstd.db` 未打开；harness 曾仅更新真实 `data/config.json` mtime 并生成 `.bak`（内容一致、已恢复 mtime/删 `.bak`）。详见 `docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-06-backfill/`。
+
+### 11.3 本地检索语义（v1.29 最终）
+
+- 范围不变：当前身份 ACTIVE lineage、本机存在文件、全部分词 LIKE（≤8 词、转义 `%/_`）、片段纯文本（默认 120 字符/40–300 可配）、默认最多 20 条；不做 FTS/中文分词；不返回路径/PDF 字节/整页正文。
+- 全量候选：**取消 160 行预取窗口**，按流式批次（内部 512 行）读取/评分全部候选，不再截断；P1-03：30x/10x/50x 候选集合与真值 37/37 一致；旧窗口丢失 18.83%/73.65%/91.02%。
+- 最新版本：同 `lineage/current_sha/page` 按 `indexed_at DESC, id DESC` 先取最新行，再对该行做 LIKE/评分；旧版本行即使命中也不返回；同页词分属不同版本时不命中（P2-10；M3 哨兵 48/48，s07/s44 按预期变化；`index_version` 本身不参与取行）。
+- 超时/取消：`search_local_pdf_text` 接受 `cancel_event` 与 `timeout_seconds`；`cancel_event` 预置/流式逐行/评分阶段检查，置位抛 `SearchCancelledError`；`timeout_seconds` 用 SQLite progress handler（`_SQLITE_PROGRESS_STEPS=1000`）在 SQL 阶段中止并抛 `SearchTimeoutError`（无 timeout/cancel 参数时不安装 handler）。**边界**：timeout 仅在 SQLite 阶段强制，Python 评分阶段只检查 cancel；未做多线程并发/锁库/取消与 timeout 同时触发竞态专项。API 本地超时 10s、Win 本地 10s；超时/异常降级为本地状态，不阻断外部。
+- 性能/基准（最终代码，50x=30,950 行/25.7M 字符/85.9MB）：37 查询×30x/10x/50x 候选与 Top-20 均 37/37；p50/p95 30x 15.572/25.021ms、10x 99.164/161.209ms、50x 492.014/769.380ms（目标 p95≤1s、上限 1.5s）；50x 短词组 p95 1,083.737ms（略超 1s、<1.5s，q13/q14 单字高命中主导）；timeout=10s 对 50x 平均开销 +5.10ms（+1.0%）；极小 timeout 45/45 触发、p50 11.894ms/p95 52.960ms；cancel 置位后最大中止 2.212ms。详见 `p1-03-p2-10/p1-03-p2-10-report.md`。
+
+### 11.4 UI 信息架构与提示口径（P3-02/P2-05/P2-06）
+
+- 两主标签：**外部查询结果 / 本地查询结果**；外部查询结果内的站点信息为二级信息（Win：二级页签“结果列表 / 站点信息”；Web：外部结果内的小标签/摘要/可展开信息），不再与两类结果同级；Win v1.27 的“合并结果 / 站点明细 / 本地正文命中”三页签与 Web 旧单区布局被取代（v1.27 口径由 v0.8 取代）。
+- 外部与本地**不合并、不统一排序/去重、不做关键词高亮**；同一标准可在两个主标签各出现一次（有意口径）；外部 `reason` 语义不变；本地命中仍不参与外部 `items` 合并/排序。空态：Web 仍仅外部与本地都无命中时显示全局空状态；Win 本地 0 命中显示“本地正文未命中”；本地非 ok 状态不显示“未命中”，外部仍按外部结果。
+- 本地状态/重试：Win 本地面板（`aggregate_local_pdf.py` + `aggregate_local_pdf_support.py`）显示 `ok/disabled/unavailable/timeout/error`，超时/错误显示可见失败与“重试本地检索”；禁用/不可用无重试；刷新/独立取消/重试只重跑本地检索线程，不发起外部网络。Web `AggregateLocalPdfHits.vue` 消费 `stats.local_pdf_state`：`disabled`/`unavailable` 明确提示且无专用重试；`timeout`/`error` 显示错误 + 重试；未知非 ok 按错误兜底；重试/刷新共用 `runSearch('refresh')`（局部 loading、防并发、失败保留旧结果），**当前会重跑整轮聚合（外部+本地+状态+覆盖率）**——无独立本地端点，这是已知限制。
+- 覆盖率/作业摘要：`stats.local_pdf_coverage` → 两端同一 `coverage_summary` key；缺失/`null` 隐藏该行、保留静态提示；不谎报 0 覆盖率；只显示在本地结果区。
+- 提示口径（**取代 v1.20/v1.27“本地正文检索覆盖已处理文件；历史文件未索引”**）：`本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中`（zh-TW/en 同步三语）；本地面板在命中/0 命中/非 ok/无 coverage 均常驻；覆盖率摘要为动态补充。
+- 打开：Win 校验 ACTIVE/允许根/`.pdf`/存在后交系统默认查看器；按钮 tooltip 三语“由系统默认查看器打开；不保证自动跳到命中页码”；Web 链接保留 `#page=N` best-effort；打开失败只在本地分区提示（缺失/越界统一失败提示、不启动查看器）；不显示路径。**不新增快捷键**；不做应用内查看器（D-01/D-03/D-04）。
+
+### 11.5 无 schema 迁移与兼容
+
+- **无 schema/迁移**：schema 仍 v101，`archive_pdf_*` 五表与 `file_index` 不变；`local_pdf_state`/`local_pdf_coverage` 为响应派生；回填写既有五表 + 外部 state；无新表/列/索引/事件/配置键。
+- 兼容：旧后端（无 state/coverage）按旧口径；旧 `local_pdf_hits`/`stats.local_pdf_hits` 保留；Win 旧三页签/旧提示为历史口径；v1.20–v1.27 的旧提示、旧第三页签、旧“合并结果/站点明细”同级描述均保留于历史文档/证据，**当前以本节为准**。
+- 真实性：本契约 v0.8 描述的是已实现并验证的接口/CLI/UI 口径；生产/真实用户库回填、真实生产部署未执行；外部站点仅应用展示口径（D-05）；决策与边界详见 `...-decisions.md`、closure report §5 与 `docs/onboarding/08-known-boundaries.md`。
+
+### 11.6 验证与边界（详见 closure report）
+
+- 验证：Win CUA（`env-backfill30`/`env-synthetic`/`env-empty`/`env-disabled`/`env-outside`，en+暗夜黑、zh_TW+护眼绿）；Win pytest-qt 状态矩阵 9/9、三语×四主题×DPI 36/36、a11y 3/3、P2-04 60/60、覆盖率 SQL 对照、P3-08 tooltip、P2-09 刷新；Web 真实浏览器 653/653 断言（临时回填 30 样本库副本）、Vitest 184 文件/1580 例；打包 exe `04308ba1` + DB checksum 矩阵；回填/bench 见 §11.2/§11.3。证据 `docs/audits/evidence/2026-12-29-win-local-hits-closure/`，逐项 closure report §3。
+- 边界：50x 短词组 p95 略超 1s；timeout 仅 SQL 阶段；Web 刷新/重试重跑外部；回填仅临时 30 样本库、生产未执行；旧跨 Python 版本冻结 DB 需同版本 exe 打开一次自愈或重建；CUA 对 SumatraPDF/Edge 授权超时（进程命令行 + PDFium 渲染 + Web Chromium 查看器替代；不保证跳页/不做应用内查看器）；屏幕阅读器未测试；UIA `0x8001010d` 为环境噪声；外部站点仅应用口径；未做真实生产部署。

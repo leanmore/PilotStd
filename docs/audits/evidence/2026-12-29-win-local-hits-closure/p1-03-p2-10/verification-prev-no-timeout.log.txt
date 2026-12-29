@@ -1,0 +1,32 @@
+== date 2026-12-29T20:08:34.3778449+08:00 ==
+== ruff check ==
+All checks passed!
+exit=0
+== ruff format --check ==
+2 files already formatted
+exit=0
+== G-010 ==
+  [STALE] pilotstd\core\db\database.py: 基线 477 → 当前 466，可收紧基线（不阻断）
+  [STALE] docker\api\announce.py: 基线 486 → 当前 459，可收紧基线（不阻断）
+exit=0
+== G-012 scoped ==
+============================================================
+汇总: 0 项阻断违规, 2 项语言警告
+PASS: 所有阻断项通过（[LANG] 警告不阻断）。
+exit=0
+== G-012 full ==
+汇总: 0 项阻断违规, 1308 项语言警告
+PASS: 所有阻断项通过（[LANG] 警告不阻断）。
+exit=0
+== G-047 ==
+PASS: 未发现超出基线的硬编码中文。
+exit=0
+== G-050 ==
+PASS: 无新增静默吞错
+exit=0
+== effective lines ==
+b_search effective 223 raw 266 max_func ('_collect_top', 31)
+== pytest target (b_search + aggregate local) ==
+17 passed, 3 warnings in 33.52s
+== pytest related callers (b_search + archive_e2e + b_queue + b_backfill + aggregate local) ==
+38 passed, 3 warnings in 65.28s

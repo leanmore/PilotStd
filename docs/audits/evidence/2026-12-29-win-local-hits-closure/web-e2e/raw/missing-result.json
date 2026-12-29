@@ -1,0 +1,505 @@
+{
+  "schema_version": 1,
+  "purpose": "Web closure E2E instance B: missing PDF / stale link / refresh update / path-escape 404",
+  "started_at": "2026-12-29T21:22:16+08:00",
+  "base_url": "http://127.0.0.1:18767",
+  "library": "C:\\Temp\\pilotstd-web-closure-20261229\\varB\\library",
+  "outside_probe": "C:\\Temp\\pilotstd-web-closure-20261229\\varB\\outside\\outside-probe.pdf",
+  "missing": {
+    "initial_search": {
+      "status": 200,
+      "hits": 1,
+      "state": {
+        "status": "ok",
+        "error": ""
+      },
+      "coverage": {
+        "total_active_pdfs": 30,
+        "indexed_active_pdfs": 30,
+        "unindexed_active_pdfs": 0,
+        "indexed_pages": 619,
+        "indexed_chars": 514226,
+        "jobs": {
+          "pending": 0,
+          "processing": 0,
+          "completed": 28,
+          "partial": 2,
+          "skipped": 0,
+          "failed": 0
+        }
+      },
+      "hit": {
+        "lineage_id": "01MB0VXTZJDP66MWN254Q69XWD",
+        "standard_number": "",
+        "standard_name": "",
+        "status": "现行",
+        "page_no": 11,
+        "file_name": "20吨至500吨各型汽车式吊车起重性能表.pdf",
+        "snippet_len": 122
+      },
+      "dom_cards": [
+        {
+          "title": "20吨至500吨各型汽车式吊车起重性能表.pdf",
+          "status": "现行",
+          "page_text": "第 11 页",
+          "href": "/api/query/local-pdf/01MB0VXTZJDP66MWN254Q69XWD#page=11",
+          "target": "_blank",
+          "file": "",
+          "snippet_len": 122
+        }
+      ],
+      "dom_count": "共 1 条",
+      "items": 0
+    },
+    "open_before_removal": {
+      "url": "http://127.0.0.1:18767/api/query/local-pdf/01MB0VXTZJDP66MWN254Q69XWD#page=11",
+      "browser_response": {
+        "status": 200,
+        "url": "http://127.0.0.1:18767/api/query/local-pdf/01MB0VXTZJDP66MWN254Q69XWD",
+        "headers": {
+          "content-type": "application/pdf",
+          "content-disposition": "inline; filename*=utf-8''20%E5%90%A8%E8%87%B3500%E5%90%A8%E5%90%84%E5%9E%8B%E6%B1%BD%E8%BD%A6%E5%BC%8F%E5%90%8A%E8%BD%A6%E8%B5%B7%E9%87%8D%E6%80%A7%E8%83%BD%E8%A1%A8.pdf",
+          "cache-control": "no-store",
+          "content-length": "2244829"
+        }
+      },
+      "viewer": {
+        "has_pdf_viewer": true,
+        "page_selector": "11",
+        "page_length": "15",
+        "canvases": 15
+      },
+      "raw": {
+        "status": 200,
+        "bytes": 2244829,
+        "sha256": "6199d0c0482882944ff578462db62d387c43a82d5613b14c3a61afc3015c2a97",
+        "magic": "%PDF-"
+      }
+    },
+    "removed": {
+      "path": "C:\\Temp\\pilotstd-web-closure-20261229\\varB\\library\\20吨至500吨各型汽车式吊车起重性能表.pdf",
+      "existed_after": false,
+      "source_untouched_exists": true,
+      "source_sha_unchanged": true
+    },
+    "stale_click_after_removal": {
+      "browser_behavior": "popup",
+      "popup_url": "http://127.0.0.1:18767/api/query/local-pdf/01MB0VXTZJDP66MWN254Q69XWD#page=11",
+      "popup_body_text": "{\"error\":\"本地 PDF 不存在或不可访问\"}",
+      "browser_response": {
+        "status": 404,
+        "url": "http://127.0.0.1:18767/api/query/local-pdf/01MB0VXTZJDP66MWN254Q69XWD",
+        "headers": {
+          "content-type": "application/json",
+          "content-disposition": null,
+          "cache-control": null,
+          "content-length": "47"
+        }
+      },
+      "raw": {
+        "status": 404,
+        "content_type": "application/json",
+        "json": {
+          "error": "本地 PDF 不存在或不可访问"
+        },
+        "body_bytes": 47,
+        "magic": "{\"err"
+      }
+    },
+    "search_after_removal": {
+      "status": 200,
+      "hits": 0,
+      "state": {
+        "status": "ok",
+        "error": ""
+      },
+      "dom_cards": 0,
+      "empty": "本地正文未命中",
+      "coverage": {
+        "total_active_pdfs": 30,
+        "indexed_active_pdfs": 30,
+        "unindexed_active_pdfs": 0,
+        "indexed_pages": 619,
+        "indexed_chars": 514226,
+        "jobs": {
+          "pending": 0,
+          "processing": 0,
+          "completed": 28,
+          "partial": 2,
+          "skipped": 0,
+          "failed": 0
+        }
+      },
+      "note": "search_local_pdf_text._doc_info skips documents whose file is missing on disk, so the removed PDF no longer appears in hits (missing files are excluded at search time; open-time 404 covers the race)."
+    }
+  },
+  "traversal": {
+    "search": {
+      "status": 200,
+      "hits": 12,
+      "state": {
+        "status": "ok",
+        "error": ""
+      },
+      "traversal_hits": [
+        {
+          "lineage_id": "01MB0TXRYHT7E20FH48XYDFNKG",
+          "standard_number": "SHS 1011-2004",
+          "page_no": 5,
+          "file_name": "outside-probe.pdf"
+        }
+      ],
+      "traversal_dom_cards": [
+        {
+          "title": "SHS 1011-2004",
+          "status": "现行",
+          "page_text": "第 5 页",
+          "href": "/api/query/local-pdf/01MB0TXRYHT7E20FH48XYDFNKG#page=5",
+          "target": "_blank",
+          "file": "outside-probe.pdf",
+          "snippet_len": 122
+        }
+      ],
+      "outside_file": "C:\\Temp\\pilotstd-web-closure-20261229\\varB\\outside\\outside-probe.pdf"
+    },
+    "open": {
+      "card_index": 11,
+      "click": {
+        "browser_behavior": "popup",
+        "popup_url": "http://127.0.0.1:18767/api/query/local-pdf/01MB0TXRYHT7E20FH48XYDFNKG#page=5",
+        "popup_body_text": "{\"error\":\"本地 PDF 不存在或不可访问\"}",
+        "browser_response": {
+          "status": 404,
+          "url": "http://127.0.0.1:18767/api/query/local-pdf/01MB0TXRYHT7E20FH48XYDFNKG",
+          "headers": {
+            "content-type": "application/json",
+            "content-disposition": null,
+            "cache-control": null,
+            "content-length": "47"
+          }
+        }
+      },
+      "raw": {
+        "status": 404,
+        "content_type": "application/json",
+        "json": {
+          "error": "本地 PDF 不存在或不可访问"
+        },
+        "bytes": 47,
+        "magic": "{\"err"
+      }
+    }
+  },
+  "edge_requests": {
+    "nonexistent_26char": {
+      "status": 404,
+      "json": {
+        "error": "本地归档记录不存在"
+      }
+    },
+    "short_25char": {
+      "status": 404,
+      "json": {
+        "error": "本地归档记录不存在"
+      }
+    },
+    "unauthenticated_get": {
+      "status": 401,
+      "json": {}
+    }
+  },
+  "refresh_after_removal": {
+    "request": {
+      "new_requests": 1,
+      "status": 200,
+      "hits": 0,
+      "state": {
+        "status": "ok",
+        "error": ""
+      },
+      "coverage": {
+        "total_active_pdfs": 30,
+        "indexed_active_pdfs": 30,
+        "unindexed_active_pdfs": 0,
+        "indexed_pages": 619,
+        "indexed_chars": 514226,
+        "jobs": {
+          "pending": 0,
+          "processing": 0,
+          "completed": 28,
+          "partial": 2,
+          "skipped": 0,
+          "failed": 0
+        }
+      }
+    },
+    "loading_sample": {
+      "active_tab": "本地查询结果 1",
+      "cards": 1,
+      "count": "共 1 条",
+      "empty": "",
+      "local_visible": true,
+      "refresh": {
+        "disabled": true,
+        "loading": true,
+        "aria_busy": "true",
+        "label": "刷新本地结果"
+      }
+    },
+    "samples": [
+      {
+        "active_tab": "本地查询结果 1",
+        "cards": 1,
+        "count": "共 1 条",
+        "empty": "",
+        "local_visible": true,
+        "refresh": {
+          "disabled": true,
+          "loading": true,
+          "aria_busy": "true",
+          "label": "刷新本地结果"
+        }
+      },
+      {
+        "active_tab": "本地查询结果",
+        "cards": 0,
+        "count": "共 0 条",
+        "empty": "本地正文未命中",
+        "local_visible": true,
+        "refresh": {
+          "disabled": false,
+          "loading": false,
+          "aria_busy": null,
+          "label": "刷新本地结果"
+        }
+      }
+    ],
+    "after": {
+      "cards": 0,
+      "count": "共 0 条",
+      "empty": "本地正文未命中",
+      "state": null,
+      "refresh": {
+        "present": true,
+        "label": "刷新本地结果",
+        "disabled": false,
+        "aria_busy": null,
+        "loading": false
+      },
+      "active_tab": "本地查询结果",
+      "coverage": "已索引 30/30 份 PDF（619 页） · B 作业：完成 28、部分 2、跳过 0、失败 0、待处理 0、处理中 0"
+    }
+  },
+  "assertions": [
+    {
+      "name": "missing_search_吊车_200_with_1_hit",
+      "ok": true,
+      "detail": "hits=1"
+    },
+    {
+      "name": "missing_search_state_ok",
+      "ok": true,
+      "detail": "state={'status': 'ok', 'error': ''}"
+    },
+    {
+      "name": "missing_search_hit_is_target",
+      "ok": true,
+      "detail": "hit={'lineage_id': '01MB0VXTZJDP66MWN254Q69XWD', 'standard_number': '', 'standard_name': '', 'status': '现行', 'page_no': 11, 'file_name': '20吨至500吨各型汽车式吊车起重性能表.pdf', 'snippet_len': 122}"
+    },
+    {
+      "name": "missing_dom_1_card",
+      "ok": true,
+      "detail": "cards=1 count=共 1 条"
+    },
+    {
+      "name": "missing_open_before_removal_200_pdf",
+      "ok": true,
+      "detail": "status=200 sha=6199d0c0482882944ff578462db62d387c43a82d5613b14c3a61afc3015c2a97"
+    },
+    {
+      "name": "missing_open_before_removal_viewer_renders",
+      "ok": true,
+      "detail": "viewer={'has_pdf_viewer': True, 'page_selector': '11', 'page_length': '15', 'canvases': 15} pypdf_pages=15"
+    },
+    {
+      "name": "missing_remove_target_inside_copy",
+      "ok": true,
+      "detail": "target=C:\\Temp\\pilotstd-web-closure-20261229\\varB\\library\\20吨至500吨各型汽车式吊车起重性能表.pdf"
+    },
+    {
+      "name": "missing_removed_copy_file",
+      "ok": true,
+      "detail": "copy_exists=False source_exists=True"
+    },
+    {
+      "name": "missing_stale_click_opens_new_tab",
+      "ok": true,
+      "detail": "behavior=popup err=None"
+    },
+    {
+      "name": "missing_stale_click_popup_404_json",
+      "ok": true,
+      "detail": "resp={'status': 404, 'url': 'http://127.0.0.1:18767/api/query/local-pdf/01MB0VXTZJDP66MWN254Q69XWD', 'headers': {'content-type': 'application/json', 'content-disposition': None, 'cache-control': None, 'content-length': '47'}}"
+    },
+    {
+      "name": "missing_stale_click_popup_shows_clear_error",
+      "ok": true,
+      "detail": "body='{\"error\":\"本地 PDF 不存在或不可访问\"}'"
+    },
+    {
+      "name": "missing_raw_get_404_json",
+      "ok": true,
+      "detail": "status=404 json={'error': '本地 PDF 不存在或不可访问'}"
+    },
+    {
+      "name": "missing_raw_get_returns_no_pdf_bytes",
+      "ok": true,
+      "detail": "bytes=47"
+    },
+    {
+      "name": "missing_main_page_not_crashed",
+      "ok": true,
+      "detail": "cards=1 visible=True state=None"
+    },
+    {
+      "name": "refresh_after_removal_issues_1_request",
+      "ok": true,
+      "detail": "new=1"
+    },
+    {
+      "name": "refresh_after_removal_old_card_retained_in_flight",
+      "ok": true,
+      "detail": "loading={'active_tab': '本地查询结果 1', 'cards': 1, 'count': '共 1 条', 'empty': '', 'local_visible': True, 'refresh': {'disabled': True, 'loading': True, 'aria_busy': 'true', 'label': '刷新本地结果'}}"
+    },
+    {
+      "name": "refresh_after_removal_response_0_hits_state_ok",
+      "ok": true,
+      "detail": "hits=0 state={'status': 'ok', 'error': ''}"
+    },
+    {
+      "name": "refresh_after_removal_dom_updated_to_empty",
+      "ok": true,
+      "detail": "cards=0 count=共 0 条 empty='本地正文未命中' state=None"
+    },
+    {
+      "name": "refresh_after_removal_stays_on_local_tab",
+      "ok": true,
+      "detail": "active=本地查询结果"
+    },
+    {
+      "name": "refresh_after_removal_coverage_stays_db_scoped_30_of_30",
+      "ok": true,
+      "detail": "coverage={'total_active_pdfs': 30, 'indexed_active_pdfs': 30, 'unindexed_active_pdfs': 0, 'indexed_pages': 619, 'indexed_chars': 514226, 'jobs': {'pending': 0, 'processing': 0, 'completed': 28, 'partial': 2, 'skipped': 0, 'failed': 0}}"
+    },
+    {
+      "name": "missing_research_excludes_missing_file",
+      "ok": true,
+      "detail": "hits=0"
+    },
+    {
+      "name": "missing_research_dom_empty_text",
+      "ok": true,
+      "detail": "cards=0 empty='本地正文未命中'"
+    },
+    {
+      "name": "traversal_outside_probe_exists",
+      "ok": true,
+      "detail": "outside=C:\\Temp\\pilotstd-web-closure-20261229\\varB\\outside\\outside-probe.pdf"
+    },
+    {
+      "name": "traversal_search_200_with_12_hits",
+      "ok": true,
+      "detail": "hits=12"
+    },
+    {
+      "name": "traversal_hit_present_in_api",
+      "ok": true,
+      "detail": "hits=[{'lineage_id': '01MB0TXRYHT7E20FH48XYDFNKG', 'standard_number': 'SHS 1011-2004', 'page_no': 5, 'file_name': 'outside-probe.pdf'}]"
+    },
+    {
+      "name": "traversal_card_present_in_dom",
+      "ok": true,
+      "detail": "cards=[{'title': 'SHS 1011-2004', 'status': '现行', 'page_text': '第 5 页', 'href': '/api/query/local-pdf/01MB0TXRYHT7E20FH48XYDFNKG#page=5', 'target': '_blank', 'file': 'outside-probe.pdf', 'snippet_len': 122}]"
+    },
+    {
+      "name": "traversal_click_opens_popup",
+      "ok": true,
+      "detail": "behavior=popup"
+    },
+    {
+      "name": "traversal_click_popup_404_json",
+      "ok": true,
+      "detail": "resp={'status': 404, 'url': 'http://127.0.0.1:18767/api/query/local-pdf/01MB0TXRYHT7E20FH48XYDFNKG', 'headers': {'content-type': 'application/json', 'content-disposition': None, 'cache-control': None, 'content-length': '47'}}"
+    },
+    {
+      "name": "traversal_click_popup_shows_clear_error",
+      "ok": true,
+      "detail": "body='{\"error\":\"本地 PDF 不存在或不可访问\"}'"
+    },
+    {
+      "name": "traversal_raw_get_404_json",
+      "ok": true,
+      "detail": "status=404 json={'error': '本地 PDF 不存在或不可访问'}"
+    },
+    {
+      "name": "traversal_raw_get_no_pdf_bytes",
+      "ok": true,
+      "detail": "bytes=47"
+    },
+    {
+      "name": "edge_nonexistent_lineage_404",
+      "ok": true,
+      "detail": "status=404 json={'error': '本地归档记录不存在'}"
+    },
+    {
+      "name": "edge_short_lineage_404",
+      "ok": true,
+      "detail": "status=404 json={'error': '本地归档记录不存在'}"
+    },
+    {
+      "name": "edge_unauthenticated_401",
+      "ok": true,
+      "detail": "status=401 json={}"
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "21-missing-pdf-before-removal-masked.png",
+      "note": "移除文件前：吊车 1 条本地命中（片段已隐藏+mask）"
+    },
+    {
+      "file": "23-pdf-viewer-toolbar-diaoche-11of15.png",
+      "note": "移除文件前打开成功：Chromium PDF 查看器仅工具栏 56px（页码 11 / 15），正文不入证据"
+    },
+    {
+      "file": "18-missing-pdf-open-404-popup.png",
+      "note": "文件移除后点击已渲染的『打开本地 PDF』：新标签显示 404 JSON 错误（无正文）"
+    },
+    {
+      "file": "22-refresh-after-removal-loading-masked.png",
+      "note": "文件移除后刷新进行中：旧的 1 条命中仍保留（加载态），片段已 mask"
+    },
+    {
+      "file": "19-refresh-after-removal-updated-empty-masked.png",
+      "note": "文件移除后刷新完成：结果由 1 条更新为 0 条并显示『本地正文未命中』（非错误）；片段已 mask"
+    },
+    {
+      "file": "20-traversal-open-404-popup.png",
+      "note": "越界路径探测：库根外 PDF 被路由拒绝，新标签显示 404 JSON（无 PDF 字节）"
+    }
+  ],
+  "console_errors": [
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "console_error_count": 3,
+  "network_isolation": {
+    "blocked_external_hosts": [
+      "fonts.googleapis.com"
+    ]
+  },
+  "finished_at": "2026-12-29T21:23:17+08:00",
+  "assertions_total": 34,
+  "assertions_failed": [],
+  "ok": true
+}

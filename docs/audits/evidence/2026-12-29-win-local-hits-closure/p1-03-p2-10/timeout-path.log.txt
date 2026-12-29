@@ -1,0 +1,50 @@
+[timeout] scale=50x heavy=['q14', 'q13', 'q31'] tiny=[0.001, 0.01, 0.05] reps=2/5/3
+[timeout] normal no_timeout={'n': 74, 'p50': 482.963, 'p95': 894.526, 'mean': 529.258, 'min': 401.616, 'max': 1058.82} timeout10={'n': 74, 'p50': 491.904, 'p95': 916.913, 'mean': 534.358, 'min': 388.224, 'max': 1079.513} overhead_mean=5.1001ms/1.0% mismatches=[] errors=[]
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.0s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+local pdf search timed out after 0.1s
+[timeout] tiny summary={'runs': 45, 'outcomes': ['SearchTimeoutError'], 'all_timeout': True, 'any_thread_alive': False, 'elapsed_ms': {'n': 45, 'p50': 11.894, 'p95': 52.96, 'mean': 23.033, 'min': 3.91, 'max': 53.631}}
+[timeout] cancel summary={'pre_all_cancelled': True, 'mid_all_cancelled': True, 'all_threads_reclaimed': True, 'mid_max_elapsed_ms': 53.315, 'mid_max_abort_after_set_ms': 2.212}
+[timeout] written D:\PilotStd-wt\archive-pdf-model\docs\audits\evidence\2026-12-29-win-local-hits-closure\p1-03-p2-10\p1-03-timeout-path-result.json

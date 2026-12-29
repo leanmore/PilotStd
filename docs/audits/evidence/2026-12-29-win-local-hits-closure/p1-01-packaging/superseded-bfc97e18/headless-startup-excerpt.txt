@@ -1,0 +1,14 @@
+# Offscreen GUI-path startup smoke (isolated copy `headless-check`, final injected DB)
+# Command: QT_QPA_PLATFORM=offscreen STANDARD_ROOT=<run>\library SUPERUSER=superadmin <run>\PilotStd.exe
+# NOTE: not a CUA/real-entry verification; root performs that. Full app.log stays in temp (contains account name).
+
+2026-12-29 19:47:12 [I] log.CAPABI 能力书已播种: image=C:\Temp\_MEI00000b282\config\site_capabilities.yaml -> user=C:\Temp\pilotstd-win-exe-20261229\headless-check\config\site_capabilities.yaml（book_version=20261207.1）
+2026-12-29 19:47:12 [I] log.PILOTS 能力书启动比对: action=seeded image=20261207.1 user= user_valid=True
+2026-12-29 19:47:13 [I] log.SINGLE single-instance lock acquired: C:\Temp\pilotstd-win-exe-20261229\headless-check\data\pilotstd.lock
+2026-12-29 19:47:13 [I] log.STARTU 启动自检通过: library_root=C:\Temp\pilotstd-win-exe-20261229\headless-check\library report=C:\Temp\pilotstd-win-exe-20261229\headless-check\data\logs\startup_self_check.json
+2026-12-29 19:47:13 [W] log.CRYPTO Key 文件 C:\Temp\pilotstd-win-exe-20261229\headless-check\config\.fernet_key 不存在，正在检查 DB 中是否已有加密数据...
+2026-12-29 19:47:13 [I] 界面     PilotStd 启动完成
+2026-12-29 19:47:14 [I] log.B_WORK archive_pdf worker 已启动: poll=5.0s batch=10
+2026-12-29 19:47:15 [I] 网络     network state changed: offline (system_offline) failed=[]
+2026-12-29 19:47:19 [I] log.FILE_I file_index 启动校验完成（延迟 5.0s），清理 0 条失效记录
+2026-12-29 19:47:19 [D] log.RETRY_ retry drain: network not online, skip this tick

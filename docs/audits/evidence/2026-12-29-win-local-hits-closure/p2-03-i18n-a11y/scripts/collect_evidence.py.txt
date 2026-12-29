@@ -1,0 +1,340 @@
+#!/usr/bin/env python3
+"""聚合 P2-03/P2-04/P2-05/P3-08/键盘无障碍证据（证据目录脚本，不参与产品运行）。
+
+输入：p2-03-i18n-a11y/raw/ 下由 pytest 写出的 JSONL：
+  i18n-matrix.jsonl / p2-04-status-localization.jsonl / p3-08-tooltips.jsonl
+  a11y-keyboard.jsonl / p2-05-coverage.jsonl
+输出（同目录）：
+  p2-03-matrix.json / p2-04-status-localization.json / p3-08-tooltips.json
+  a11y-keyboard.json / p2-05-coverage.json
+原始 JSONL 保留完整快照；p2-03-matrix.json 对非命中态做紧凑化（命中态完整保留本地表
+tooltip 证据），避免 36 条矩阵重复存储外部表正文/布局细节。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+LOCALE_ORDER = ["zh_CN", "en", "zh_TW"]
+
+
+def _run_git(repo: Path, *args: str) -> str:
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+            check=False,
+        )
+    except Exception:  # noqa: BLE001 - 证据脚本：git 不可用时留空
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _source_state(repo: Path) -> dict:
+    tracked = _run_git(repo, "status", "--porcelain", "--untracked-files=no")
+    changed = [line[3:].strip() for line in tracked.splitlines() if len(line) > 3]
+    try:
+        python_version = sys.version.split()[0]
+    except Exception:  # noqa: BLE001
+        python_version = ""
+    try:
+        from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR
+
+        qt = {"pyqt": PYQT_VERSION_STR, "qt": QT_VERSION_STR}
+    except Exception:  # noqa: BLE001
+        qt = {}
+    return {
+        "git": {
+            "head": _run_git(repo, "rev-parse", "HEAD"),
+            "branch": _run_git(repo, "rev-parse", "--abbrev-ref", "HEAD"),
+            "head_subject": _run_git(repo, "log", "-1", "--format=%s"),
+            "tracked_changes_at_collection": changed,
+            "worktree_clean_tracked": not changed,
+        },
+        "environment": {
+            "python": python_version,
+            "platform": platform.platform(),
+            "qt": qt,
+            "collected_with_cwd": str(Path.cwd()),
+        },
+    }
+
+
+def _read_jsonl(path: Path) -> list[dict]:
+    if not path.is_file():
+        return []
+    records: list[dict] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            records.append(json.loads(line))
+    return records
+
+
+def _dedupe(records: list[dict], key: str) -> list[dict]:
+    kept: dict[str, dict] = {}
+    for record in records:
+        kept[str(record.get(key) or "")] = record
+    return list(kept.values())
+
+
+def _write(out_dir: Path, name: str, payload: dict, *, indent: int | None = 2) -> None:
+    path = out_dir / name
+    text = json.dumps(payload, ensure_ascii=False, indent=indent)
+    path.write_text(text + "\n", encoding="utf-8")
+    print(f"[p2-03] wrote {path} ({path.stat().st_size} bytes)")
+
+
+def _compact_state(snapshot: dict, *, full: bool) -> dict:
+    """非命中态紧凑化：保留本地完整快照 + 外部摘要；命中态保留完整快照。"""
+    if full:
+        return snapshot
+    local = snapshot.get("local") or {}
+    external = snapshot.get("external") or {}
+    result_table = external.get("result_table") or {}
+    site_table = external.get("site_table") or {}
+    buttons = {
+        name: {
+            key: button.get(key)
+            for key in ("text", "visible", "enabled", "tooltip", "accessible_name")
+        }
+        for name, button in (local.get("buttons") or {}).items()
+    }
+    local_table = local.get("table") or {}
+    return {
+        "external": {
+            "status": external.get("status"),
+            "state": external.get("state"),
+            "result_rows": result_table.get("row_count"),
+            "site_rows": site_table.get("row_count"),
+        },
+        "local": {
+            "count": local.get("count"),
+            "coverage": local.get("coverage"),
+            "status": local.get("status"),
+            "hint": local.get("hint"),
+            "table": {
+                "columns": local_table.get("columns"),
+                "row_count": local_table.get("row_count"),
+                "current_row": local_table.get("current_row"),
+            },
+            "buttons": buttons,
+            "searching": local.get("searching"),
+            "worker_active": local.get("worker_active"),
+        },
+    }
+
+
+def _compact_entry(record: dict) -> dict:
+    keys = (
+        "combo_id",
+        "locale",
+        "theme",
+        "query",
+        "scale",
+        "style_fingerprints",
+        "layout",
+        "raw_key_hits",
+        "checks",
+        "passed",
+        "pytest_nodeid",
+        "recorded_at",
+        "snippet_policy",
+    )
+    entry = {key: record[key] for key in keys if key in record}
+    states = record.get("states") or {}
+    entry["states"] = {
+        name: _compact_state(snapshot, full=(name == "hits")) for name, snapshot in states.items()
+    }
+    return entry
+
+
+def _build_matrix(raw_dir: Path, source_state: dict) -> dict:
+    records = _dedupe(_read_jsonl(raw_dir / "i18n-matrix.jsonl"), "combo_id")
+    entries = [_compact_entry(record) for record in records]
+    by_scale: dict[str, dict] = {}
+    by_locale: dict[str, dict] = {}
+    by_theme: dict[str, dict] = {}
+    dprs: dict[str, list[float]] = {}
+    for record in records:
+        scale = record.get("scale") or {}
+        label = scale.get("QT_SCALE_FACTOR") or "default"
+        bucket = by_scale.setdefault(label, {"entries": 0, "passed": 0})
+        bucket["entries"] += 1
+        bucket["passed"] += 1 if record.get("passed") else 0
+        dprs.setdefault(label, []).append(float(scale.get("device_pixel_ratio") or 0))
+        loc = by_locale.setdefault(str(record.get("locale")), {"entries": 0, "passed": 0})
+        loc["entries"] += 1
+        loc["passed"] += 1 if record.get("passed") else 0
+        theme = by_theme.setdefault(str(record.get("theme")), {"entries": 0, "passed": 0})
+        theme["entries"] += 1
+        theme["passed"] += 1 if record.get("passed") else 0
+    run_labels = ["default", "1.5", "2"] + sorted(
+        label for label in by_scale if label not in ("default", "1.5", "2")
+    )
+    runs = [
+        {
+            "label": label,
+            "QT_SCALE_FACTOR": None if label == "default" else label,
+            "device_pixel_ratios": sorted(set(dprs.get(label, []))),
+            "entries": by_scale[label]["entries"],
+            "passed": by_scale[label]["passed"],
+        }
+        for label in run_labels
+        if label in by_scale
+    ]
+    fingerprint_sets: dict[str, dict[str, list[str]]] = {}
+    for record in records:
+        for name, digest in (record.get("style_fingerprints") or {}).items():
+            fingerprint_sets.setdefault(name, {}).setdefault(str(digest), []).append(
+                str(record.get("combo_id"))
+            )
+    fingerprints = {
+        name: {
+            "distinct_hashes": len(hashes),
+            "hashes": [
+                {"sha1": digest, "combos": combos} for digest, combos in sorted(hashes.items())
+            ],
+        }
+        for name, hashes in fingerprint_sets.items()
+    }
+    failed = [record.get("combo_id") for record in records if not record.get("passed")]
+    return {
+        "schema": "pilotstd.win-local-hits.i18n-theme-dpi-matrix.v1",
+        "title": "P2-03 真实窗口 i18n × 主题 × DPI(1.5/2) 矩阵（空闲/命中/空/禁用/超时/错误）",
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "source_state": source_state,
+        "evidence_policy": {
+            "entry": "AggregateSearchDialog + real SQLite/index_pdf/b_search (module fixture: 4 synthetic PDFs, 6 pages, 4 COMPLETED jobs); FakeExternalService only isolates network",
+            "matrix": "3 locales (zh_CN/en/zh_TW) × 4 themes (blue/dark/green/light) × default + QT_SCALE_FACTOR=1.5 + QT_SCALE_FACTOR=2 (offscreen)",
+            "redaction": "UI snapshots record labels/columns/rows/status/page/tooltips/accessible names/button visibility+enabled; snippet text only as length; no absolute paths or PDF body text",
+            "theme": "verified via Base* theme_name + theme token QSS substring + distinct QSS fingerprints; visual contrast was NOT measured/claimed",
+            "dpi": "verified via devicePixelRatio + QT_SCALE_FACTOR and widget geometry/column-width layout assertions; no visual screenshot comparison claimed",
+            "focus": "keyboard/a11y record in a11y-keyboard.json; screen reader / UIA tree traversal NOT tested (see README)",
+            "format": "p2-03-matrix.json is compact JSON (no indentation) to limit size; entries keep all checks; hits state keeps full snapshot; non-hits states keep local status/count/coverage/table rows+buttons and external summary",
+            "raw_records": "raw/i18n-matrix.jsonl is a transient runner artifact (not retained); rerun scripts/run_evidence.ps1 to regenerate it",
+            "platform": "offscreen Qt platform used to avoid desktop/CUA interference; real QDialog/QWidget/QThread/SQLite",
+        },
+        "summary": {
+            "total": len(records),
+            "passed": sum(1 for record in records if record.get("passed")),
+            "failed": failed,
+            "by_scale": by_scale,
+            "by_locale": by_locale,
+            "by_theme": by_theme,
+        },
+        "matrix": {
+            "locales": [locale for locale in LOCALE_ORDER if locale in by_locale],
+            "themes": list(by_theme.keys()),
+            "runs": runs,
+        },
+        "theme_style_fingerprints": fingerprints,
+        "entries": entries,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Aggregate P2-03/P2-04/P2-05/P3-08 evidence")
+    parser.add_argument("--raw", default=str(Path(__file__).resolve().parents[1] / "raw"))
+    parser.add_argument("--out-dir", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument("--repo-root", default=str(Path(__file__).resolve().parents[6]))
+    args = parser.parse_args()
+    raw_dir = Path(args.raw)
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    source_state = _source_state(Path(args.repo_root))
+
+    matrix = _build_matrix(raw_dir, source_state)
+    _write(out_dir, "p2-03-matrix.json", matrix, indent=None)
+
+    status_records = _read_jsonl(raw_dir / "p2-04-status-localization.jsonl")
+    status_by_locale: dict[str, dict] = {}
+    for record in status_records:
+        status_by_locale[str(record.get("locale"))] = {
+            "passed": record.get("passed"),
+            "inputs": record.get("inputs"),
+            "checks": record.get("checks"),
+            "assertion_points": record.get("assertion_points"),
+            "mappings": record.get("mappings"),
+            "pytest_nodeid": record.get("pytest_nodeid"),
+            "recorded_at": record.get("recorded_at"),
+        }
+    status_en_keys = status_records[-1].get("status_en_keys") if status_records else {}
+    _write(
+        out_dir,
+        "p2-04-status-localization.json",
+        {
+            "schema": "pilotstd.win-local-hits.status-localization.v1",
+            "title": "P2-04 raw_status_text 与本地状态列三语映射（真实 statuses + 英文键 + 历史别名 + 未知）",
+            "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "source_state": source_state,
+            "entry": "LocalPdfHitsPanel (real Qt widget; search_fn-injected hits; real rendering path incl. raw_status_text)",
+            "status_en_keys": status_en_keys,
+            "locales": {locale: status_by_locale[locale] for locale in LOCALE_ORDER if locale in status_by_locale},
+            "summary": {
+                "locales": len(status_by_locale),
+                "inputs_each": status_records[-1].get("inputs") if status_records else 0,
+                "all_passed": all(record.get("passed") for record in status_records) if status_records else False,
+            },
+        },
+    )
+
+    tooltip_records = _read_jsonl(raw_dir / "p3-08-tooltips.jsonl")
+    if tooltip_records:
+        record = dict(tooltip_records[-1])
+        record.setdefault("schema", "pilotstd.win-local-hits.tooltips.v1")
+        record["generated_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
+        record["source_state"] = source_state
+        _write(out_dir, "p3-08-tooltips.json", record)
+    else:
+        print("[p2-03] WARN: no p3-08-tooltips.jsonl; p3-08-tooltips.json not written")
+
+    coverage_records = _read_jsonl(raw_dir / "p2-05-coverage.jsonl")
+    if coverage_records:
+        record = dict(coverage_records[-1])
+        record.setdefault("schema", "pilotstd.win-local-hits.coverage-sql.v1")
+        record["generated_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
+        record["source_state"] = source_state
+        _write(out_dir, "p2-05-coverage.json", record)
+    else:
+        print("[p2-03] WARN: no p2-05-coverage.jsonl; p2-05-coverage.json not written")
+
+    a11y_records = _dedupe(_read_jsonl(raw_dir / "a11y-keyboard.jsonl"), "id")
+    _write(
+        out_dir,
+        "a11y-keyboard.json",
+        {
+            "schema": "pilotstd.win-local-hits.a11y-keyboard.v1",
+            "title": "P2-03 键盘/焦点/Enter/双击/打开按钮（真实 Qt Tab/键鼠事件）",
+            "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "source_state": source_state,
+            "screen_reader_tested": False,
+            "scope_note": "仅验证 Qt 焦点链/Tab/Enter/Space/双击与 accessibleName/accessibleDescription；未测试真实屏幕阅读器/UIA 树；P1-04 记录 UIA 树读取曾触发 Windows fatal exception（环境噪声）",
+            "summary": {
+                "cases": len(a11y_records),
+                "passed": sum(1 for record in a11y_records if record.get("passed")),
+                "failed": [record.get("id") for record in a11y_records if not record.get("passed")],
+            },
+            "cases": a11y_records,
+        },
+    )
+
+    print(
+        "[p2-03] matrix total=%s passed=%s failed=%s"
+        % (matrix["summary"]["total"], matrix["summary"]["passed"], matrix["summary"]["failed"])
+    )
+    return 0 if not matrix["summary"]["failed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

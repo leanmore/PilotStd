@@ -1,0 +1,108 @@
+"""Post-run integrity checks: source untouched, A/B/C/T DB states, filesystem expectations."""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+BACKFILL = Path(r"C:\Temp\pilotstd-p2-06-backfill-20261229")
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def db_stats(db: Path) -> dict:
+    uri = db.as_uri() + "?mode=ro"
+    con = sqlite3.connect(uri, uri=True)
+    con.row_factory = sqlite3.Row
+
+    def one(sql: str):
+        r = con.execute(sql).fetchone()
+        return r[0] if r else None
+
+    try:
+        out = {
+            "sha256": sha256_file(db),
+            "size": db.stat().st_size,
+            "integrity_check": one("PRAGMA integrity_check"),
+            "users": one("SELECT COUNT(*) FROM users"),
+            "file_index_total": one("SELECT COUNT(*) FROM file_index"),
+            "file_index_active_pdf": one("SELECT COUNT(*) FROM file_index WHERE COALESCE(lower(file_status),'active')='active' AND lower(file_path) LIKE '%.pdf'"),
+            "lineage_active": one("SELECT COUNT(*) FROM archive_pdf_lineage WHERE file_status='ACTIVE'"),
+            "text_rows": one("SELECT COUNT(*) FROM archive_pdf_text_index"),
+            "text_chars": one("SELECT COALESCE(SUM(LENGTH(text)),0) FROM archive_pdf_text_index"),
+            "jobs": {r["status"]: r["n"] for r in con.execute("SELECT status, COUNT(*) n FROM archive_pdf_job GROUP BY status")},
+        }
+    except Exception as exc:  # noqa: BLE001
+        out = {"sha256": sha256_file(db), "error": str(exc)[:200]}
+    con.close()
+    return out
+
+
+def main() -> int:
+    manifest = json.loads((ROOT / "logs" / "data-manifest.json").read_text(encoding="utf-8"))
+    src_db = BACKFILL / "data" / "pilotstd.db"
+    lib = BACKFILL / "library"
+    files = sorted((p for p in lib.iterdir() if p.is_file()), key=lambda x: x.name)
+    lib_manifest = hashlib.sha256(
+        json.dumps([[p.name, p.stat().st_size, sha256_file(p)] for p in files], ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    out = {
+        "source_backfill": {
+            "db_sha256_before": manifest["source"]["db_sha256"],
+            "db_sha256_after": sha256_file(src_db),
+            "db_unchanged": sha256_file(src_db) == manifest["source"]["db_sha256"],
+            "library_files": len(files),
+            "library_manifest_before": manifest["source"]["library_manifest_sha256"],
+            "library_manifest_after": lib_manifest,
+            "library_unchanged": lib_manifest == manifest["source"]["library_manifest_sha256"],
+        },
+        "instances": {
+            "A": db_stats(ROOT / "app" / "data" / "pilotstd.db"),
+            "varB": db_stats(ROOT / "varB" / "app" / "data" / "pilotstd.db"),
+            "varC": db_stats(ROOT / "varC" / "app" / "data" / "pilotstd.db"),
+            "varT": db_stats(ROOT / "varT" / "app" / "data" / "pilotstd.db"),
+        },
+        "filesystem": {
+            "varB_library_file_count": len([p for p in (ROOT / "varB" / "library").iterdir() if p.is_file()]),
+            "varB_removed_file_exists": (ROOT / "varB" / "library" / "20吨至500吨各型汽车式吊车起重性能表.pdf").exists(),
+            "varB_outside_probe_exists": (ROOT / "varB" / "outside" / "outside-probe.pdf").is_file(),
+            "varC_library_file_count": len([p for p in (ROOT / "varC" / "library").iterdir() if p.is_file()]),
+            "app_library_override": "C:\\Temp\\pilotstd-p2-06-backfill-20261229\\library (pristine source; read-only use)",
+        },
+    }
+    # A's functional tables must equal source (jobs/text/lineage/file_index; users created on startup)
+    a = out["instances"]["A"]
+    src = manifest["stats"]
+    out["A_functional_tables_unchanged"] = (
+        a.get("file_index_total") == src["file_index_total"]
+        and a.get("file_index_active_pdf") == src["file_index_active_pdf"]
+        and a.get("lineage_active") == src["archive_pdf_lineage_active"]
+        and a.get("text_rows") == src["text_index_rows"]
+        and a.get("text_chars") == src["text_index_chars"]
+        and a.get("jobs") == src["jobs_by_status"]
+    )
+    (ROOT / "logs" / "post-run.json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "source_db_unchanged": out["source_backfill"]["db_unchanged"],
+        "source_library_unchanged": out["source_backfill"]["library_unchanged"],
+        "A_functional_tables_unchanged": out["A_functional_tables_unchanged"],
+        "A": {k: a.get(k) for k in ("integrity_check", "users", "text_rows", "text_chars", "jobs", "lineage_active")},
+        "varB": {k: out["instances"]["varB"].get(k) for k in ("integrity_check", "users", "text_rows", "jobs")},
+        "varC": {k: out["instances"]["varC"].get(k) for k in ("integrity_check", "users", "text_rows", "jobs")},
+        "varT": {k: out["instances"]["varT"].get(k) for k in ("integrity_check", "text_rows", "text_chars")},
+        "fs": out["filesystem"],
+    }, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

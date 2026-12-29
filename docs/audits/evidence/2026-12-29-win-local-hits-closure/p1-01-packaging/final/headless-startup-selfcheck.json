@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "checked_at": "2026-12-29T21:05:48+08:00",
+  "library_root": "C:\\Temp\\pilotstd-win-exe-final-20261229\\headless-check\\library",
+  "skipped": false,
+  "skip_reason": "",
+  "ok": true,
+  "checks": [
+    {
+      "name": "library:path",
+      "result": "ok",
+      "detail": "C:\\Temp\\pilotstd-win-exe-final-20261229\\headless-check\\library",
+      "skip_reason": ""
+    },
+    {
+      "name": "library:exists",
+      "result": "ok",
+      "detail": "C:\\Temp\\pilotstd-win-exe-final-20261229\\headless-check\\library",
+      "skip_reason": ""
+    },
+    {
+      "name": "library:readable",
+      "result": "ok",
+      "detail": "可列举",
+      "skip_reason": ""
+    },
+    {
+      "name": "library:writable",
+      "result": "ok",
+      "detail": "可写",
+      "skip_reason": ""
+    }
+  ],
+  "report_path": "C:\\Temp\\pilotstd-win-exe-final-20261229\\headless-check\\data\\logs\\startup_self_check.json",
+  "report_written": true
+}

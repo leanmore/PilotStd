@@ -1,0 +1,9 @@
+# probe stderr excerpt (exe-reopen-stderr.txt); atexit/LogHandler/Traceback hits: 0
+2026-12-29 21:33:59 [W] log._CREDE 解密渠道 feishu 凭证失败，跳过
+2026-12-29 21:33:59 [I] log.CRYPTO 已加载 DPAPI 保护的 Fernet Key: C:\Temp\pilotstd-win-exe-final2-20261229\exp\exe-work\config\.fernet_key
+2026-12-29 21:33:59 [W] log._CREDE 解密渠道 wechat 凭证失败
+2026-12-29 21:33:59 [W] log._CREDE 解密渠道 dingtalk 凭证失败
+2026-12-29 21:33:59 [W] log._CREDE 解密渠道 telegram 凭证失败
+2026-12-29 21:33:59 [W] log._CREDE 解密渠道 feishu 凭证失败
+2026-12-29 21:33:59 [I] log._CREDE 已从配置文件迁移渠道凭证到数据库，用户 1
+2026-12-29 21:33:59 [I] 数据库    conn finalize close skipped: SQLite objects created in a thread can only be used in that same thread. The object was created in thread id 5540 and this is thread id 2276.

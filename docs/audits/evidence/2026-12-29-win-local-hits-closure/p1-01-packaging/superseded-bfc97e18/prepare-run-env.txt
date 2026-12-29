@@ -1,0 +1,17 @@
+LIB GB 国家标准\GBT 9019-2015 压力容器公称直径.pdf 156766 968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91
+LIB HG 化工\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf 114268 c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc
+DB before: {'user_credentials': 4, 'audit_logs': 6, 'api_keys': 0, 'users': 0, 'file_index': 2, 'archive_pdf_lineage': 2, 'archive_pdf_text_index': 11}
+DB residual real-account hits: []
+DB integrity: ok
+DB file_index: [(1, 'C:\\Temp\\pilotstd-win-exe-20261229\\run\\library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf', '48730cd2a30f818b60fe5001b66ee179d6374af5d074ebb3e5eb4ce830d66ffd', '现行', 'active'), (2, 'C:\\Temp\\pilotstd-win-exe-20261229\\run\\library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf', 'e1e48ac120ed0a18f0454afdda6ec87721c1664a188f83d087be6512d1a80066', '现行', 'active')]
+DB lineage: [('01MAXF1Q50VMTQ5AMQX8PP2JH5', 'C:\\Temp\\pilotstd-win-exe-20261229\\run\\library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf', 'C:\\Temp\\pilotstd-m1-win-20261228\\m1-library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf', 'ACTIVE', '968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91'), ('01MAXF1Q57YBZKV7YV1H95Q4BY', 'C:\\Temp\\pilotstd-win-exe-20261229\\run\\library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf', 'C:\\Temp\\pilotstd-m1-win-20261228\\m1-library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf', 'ACTIVE', 'c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc')]
+DB text_index: [(11, 3911)]
+DB jobs: [('01MAXF1Q51BS648S72CMGE46Q8', 'COMPLETED', 'B', 'INDEXED', 1), ('01MAXF1Q58AAPN3TBDSP95XFXZ', 'COMPLETED', 'B', 'INDEXED', 1)]
+DB user_credentials/audit_logs/api_keys/users: [0, 0, 0, 0]
+config secret-like non-empty keys: []
+CONFIG C:\Temp\pilotstd-win-exe-20261229\run\config\config.json 13922 32b7f4ef88e871c4210cc29ecc77c23c479f2ec7115f7bf7fdcc976d06b6557b
+CONFIG selected: {"storage": {"root_dir": "C:\\Temp\\pilotstd-win-exe-20261229\\run\\library", "expire_folder": "过期作废", "downloads_dir": null, "inbox_dir": "/inbox", "mirror_skipped_dirs": true, "mirror_fallback": true, "quarantine_dir": ""}, "network": {"probe_targets": ["127.0.0.1:9"], "probe_timeout_seconds": 0.2, "probe_interval_seconds": 3600, "proxy": "", "ua_rotation": true, "timeout": 30}, "notification": {"enabled": false, "web_base_url": "", "windows_tray_events": true, "windows_tray_throttle": true, "
+CONFIG archive_pdf: {"b": {"effective_chars_min": 50, "coverage_min": 0.01, "header_band_ratio": 0.05, "footer_band_ratio": 0.05, "repeated_line_min_pages": 3, "repeated_line_page_ratio": 0.5, "repeated_line_max_chars": 120, "blank_render_dpi": 72, "blank_nonwhite_max": 0.001, "blank_pixel_threshold": 245, "ocr_dpi": 200, "ocr_max_pages": 200, "ocr_max_side": 2400, "min_ocr_score": 0.5}, "queue": {"enabled": true, "worker_enabled": true, "poll_interval_seconds": 5.0, "batch_size": 10}, "search": {"enabled": true, "
+CONFIG query.aggregate.enabled: True
+EXE copied C:\Temp\pilotstd-win-exe-20261229\run\PilotStd.exe 282729862 6ccb559bd844dbed1c0c4761a9d38d1e5136e4025345c670ca63f29cf8ccde82
+BASELINE written
