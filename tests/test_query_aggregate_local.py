@@ -100,6 +100,11 @@ def test_aggregate_response_includes_local_pdf_hits_and_stats(tmp_path) -> None:
         assert "Article 1" in hit["snippet"] and "lineage_id" in hit
         assert "current_path" not in hit
         assert payload["stats"]["local_pdf_hits"] == len(payload["local_pdf_hits"])
+        assert payload["stats"]["local_pdf_state"] == {"status": "ok", "error": ""}
+        coverage = payload["stats"]["local_pdf_coverage"]
+        assert coverage["total_active_pdfs"] == 1 and coverage["indexed_active_pdfs"] == 1
+        assert coverage["unindexed_active_pdfs"] == 0 and coverage["indexed_pages"] >= 1
+        assert coverage["jobs"]["completed"] == 1 and coverage["jobs"]["failed"] == 0
     finally:
         db.close()
 
@@ -132,7 +137,40 @@ def test_local_hits_can_be_disabled_without_breaking_external(tmp_path) -> None:
         assert resp.status_code == 200
         payload = resp.json()
         assert payload["local_pdf_hits"] == []
+        assert payload["stats"]["local_pdf_state"] == {"status": "disabled", "error": ""}
         assert payload["items"], "关闭本地检索不应影响外部聚合结果"
+    finally:
+        db.close()
+
+
+def test_local_timeout_or_error_is_reported_without_breaking_external(tmp_path, monkeypatch) -> None:
+    """P2-08/P3-07：本地超时/异常返回 local_pdf_state 供 Web 展示与重试；外部仍照常。"""
+    from pilotstd.archive_pdf.b_search import SearchTimeoutError
+
+    db = Database(str(tmp_path / "local-state.db"))
+    try:
+        source = tmp_path / "sample.pdf"
+        source.write_bytes(TEXT_FIXTURE.read_bytes())
+        _index_source(db, source)
+        client = _client(db, _Cfg())
+
+        def timeout(*_args, **_kwargs):
+            raise SearchTimeoutError("timeout")
+
+        monkeypatch.setattr(query_aggregate, "search_local_pdf_text", timeout)
+        payload = client.get("/api/query/aggregate", params={"query": "压力容器", "max_sites": 2}).json()
+        assert payload["local_pdf_hits"] == []
+        assert payload["stats"]["local_pdf_state"] == {"status": "timeout", "error": "local_search_timeout"}
+        assert payload["items"], "本地超时不得阻断外部结果"
+
+        def fail(*_args, **_kwargs):
+            raise RuntimeError("local boom")
+
+        monkeypatch.setattr(query_aggregate, "search_local_pdf_text", fail)
+        payload = client.get("/api/query/aggregate", params={"query": "压力容器", "max_sites": 2}).json()
+        assert payload["local_pdf_hits"] == []
+        assert payload["stats"]["local_pdf_state"]["status"] == "error"
+        assert payload["items"], "本地异常不得阻断外部结果"
     finally:
         db.close()
 

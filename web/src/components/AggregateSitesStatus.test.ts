@@ -37,6 +37,8 @@ function mountStatus(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'zh-
 describe('AggregateSitesStatus 站点状态摘要', () => {
   it('展示成功计数与失败站点摘要（站点 id + 失败分类）', () => {
     const wrapper = mountStatus()
+    // 站点信息是外部结果内的二级信息：带「站点信息」小标签（不是主标签）
+    expect(wrapper.find('.agg-sites-title').text()).toBe('站点信息')
     expect(wrapper.find('.agg-sites-status').text()).toBe('2 / 3 站点成功')
     const failed = wrapper.find('.agg-sites-failed')
     expect(failed.exists()).toBe(true)
@@ -83,11 +85,13 @@ describe('AggregateSitesStatus 站点状态摘要', () => {
 
   it('三语：en / zh-TW 文案来自 locales（无裸 key）', () => {
     const enWrapper = mountStatus({}, 'en')
+    expect(enWrapper.find('.agg-sites-title').text()).toBe('Site info')
     expect(enWrapper.find('.agg-sites-status').text()).toBe('2 / 3 sites succeeded')
     expect(enWrapper.find('.agg-site-brief').text()).toBe('dbba · Timeout')
     expect(enWrapper.html()).not.toContain('aggregate_search.')
 
     const twWrapper = mountStatus({ reason: 'partial_sites_failed' }, 'zh-TW')
+    expect(twWrapper.find('.agg-sites-title').text()).toBe('站點資訊')
     expect(twWrapper.find('.agg-sites-status').text()).toBe('2 / 3 站點成功')
     expect(twWrapper.find('.agg-site-brief').text()).toBe('dbba · 逾時')
     expect(twWrapper.find('.agg-partial-warning').text()).toContain('部分站點失敗，結果可能不完整')

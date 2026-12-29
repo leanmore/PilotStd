@@ -8,6 +8,7 @@ import sys
 
 from ...core.logger import LoggerManager
 from .announce import cmd_announce, cmd_validity
+from .archive_pdf import cmd_archive_pdf_backfill, register_archive_pdf_subparsers
 from .auto import cmd_auto
 from .download import cmd_download
 from .expire import cmd_expire
@@ -25,6 +26,7 @@ logger = logging.getLogger("pilotstd.cli")
 # 公开导出（供外部直接引用子命令函数）
 __all__ = [
     "cmd_announce",
+    "cmd_archive_pdf_backfill",
     "cmd_auto",
     "cmd_download",
     "cmd_expire",
@@ -178,6 +180,19 @@ def _is_compliance_invocation(argv: list[str]) -> bool:
     return False
 
 
+def _is_archive_pdf_backfill_invocation(argv: list[str]) -> bool:
+    """判断 argv 的第一个非选项命令是否 archive-pdf-backfill（参数错返回 1，避免与中断的 2 混淆）。"""
+    it = iter(argv)
+    for token in it:
+        if token in ("--storage-root", "-r"):
+            next(it, None)
+            continue
+        if token.startswith("-"):
+            continue
+        return token == "archive-pdf-backfill"
+    return False
+
+
 def build_parser() -> argparse.ArgumentParser:
     """构建 CLI 参数解析器，注册所有子命令。"""
     parser = argparse.ArgumentParser(prog="pilotstd", description="PilotStd CLI")
@@ -191,6 +206,7 @@ def build_parser() -> argparse.ArgumentParser:
     from pilotstd.cli.commands.compliance import register_compliance_subparsers
 
     register_compliance_subparsers(sub)
+    register_archive_pdf_subparsers(sub)
 
     return parser
 
@@ -207,8 +223,12 @@ def main() -> int:
     try:
         args = parser.parse_args()
     except SystemExit as exc:
-        # argparse 参数错误默认 exit 2；legal 的 2 保留给 paused，compliance 的 2 保留给 incomplete。
-        if exc.code == 2 and (_is_legal_invocation(sys.argv[1:]) or _is_compliance_invocation(sys.argv[1:])):
+        # argparse 参数错误默认 exit 2；legal/compliance/archive-pdf-backfill 的 2 分别保留给暂停/未完成/中断续跑。
+        if exc.code == 2 and (
+            _is_legal_invocation(sys.argv[1:])
+            or _is_compliance_invocation(sys.argv[1:])
+            or _is_archive_pdf_backfill_invocation(sys.argv[1:])
+        ):
             return 1
         raise
     if not args.command:
@@ -222,6 +242,7 @@ class CLI:
     所有命令逻辑已提取到独立子模块，此处仅做静态方法转发。"""
 
     cmd_announce = staticmethod(cmd_announce)
+    cmd_archive_pdf_backfill = staticmethod(cmd_archive_pdf_backfill)
     cmd_auto = staticmethod(cmd_auto)
     cmd_download = staticmethod(cmd_download)
     cmd_expire = staticmethod(cmd_expire)

@@ -188,6 +188,10 @@ datas = [
         str(_PROJECT_ROOT / "pilotstd" / "announcement" / "data" / "source_code_corrections.json"),
         "pilotstd/announcement/data",
     ),
+    # P1-01：LLM 提示词/终止词 JSON 运行时按 `Path(__file__).with_name("prompts")` 读取；
+    # 缺包时打包 exe 的 `--cli` 在 import compliance→llm.structured 阶段 FileNotFoundError。
+    # GUI 本地命中链路不 import 该模块，但打包完整性/CLI 可用性要求登记进 datas。
+    (str(_PROJECT_ROOT / "pilotstd" / "llm" / "prompts"), "pilotstd/llm/prompts"),
     # v0.263.0（A4）：Windows manifest 进包根，供 `--selfcheck` 读回校验 PerMonitorV2 DPI
     # （构建期缺失/未声明 DPI 已在下方 `_MANIFEST` 断言中 SystemExit）。
     (str(_SPEC_DIR / "PilotStd.manifest"), "."),

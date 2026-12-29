@@ -24,6 +24,7 @@ from pilotstd.archive_pdf.b_search import LocalPdfHit  # noqa: E402
 from pilotstd.archive_pdf.b_settings import config_from_settings  # noqa: E402
 from pilotstd.core.db import Database  # noqa: E402
 from pilotstd.i18n import _ as tr  # noqa: E402
+from pilotstd.i18n import language  # noqa: E402
 from pilotstd.query.aggregation_input import build_stats  # noqa: E402
 from pilotstd.query.aggregation_models import AggregateItem, AggregateResult, SiteOutcome  # noqa: E402
 from pilotstd.ui.pages import aggregate_local_pdf  # noqa: E402
@@ -155,6 +156,10 @@ def test_panel_real_db_renders_hits_and_scope_hint(qtbot, tmp_path, monkeypatch)
         cells = [panel.table.item(0, col).text() for col in range(panel.table.columnCount())]
         assert all(str(library) not in cell for cell in cells)
         assert all(str(source) not in cell for cell in cells)
+        qtbot.waitUntil(lambda: panel.coverage_label.isVisible(), timeout=5000)
+        coverage_text = panel.coverage_label.text()
+        assert "1/1" in coverage_text and "B 作业" in coverage_text
+        assert tr("aggregate_search.local.coverage_summary").split("{")[0] in coverage_text
     finally:
         db.close()
 
@@ -242,7 +247,7 @@ def test_panel_disabled_unavailable_and_default_settings(qtbot, monkeypatch) -> 
 
     seen: list[tuple[object, str, int, int]] = []
 
-    def fake_search(db, query, *, limit, snippet_chars):
+    def fake_search(db, query, *, limit, snippet_chars, **_kwargs):
         seen.append((db, query, limit, snippet_chars))
         return [LocalPdfHit("lin-9", "GB/T 9-2020", "透传", "现行", 2, "片段", "nine.pdf")]
 
@@ -300,6 +305,67 @@ def test_panel_stop_discards_late_result(qtbot) -> None:
     assert panel._worker is None
 
 
+def test_panel_independent_cancel_button(qtbot) -> None:
+    """P2-08：外部搜索无关时本地检索也有独立取消入口；取消后迟到结果丢弃。"""
+    panel = _panel(
+        qtbot,
+        search_fn=lambda _q: time.sleep(0.25) or [{"lineage_id": "lin-late"}],
+        open_fn=lambda _l: True,
+    )
+    panel.start("x")
+    assert panel.btn_cancel_local.isVisible() is True
+    assert panel.btn_refresh.isEnabled() is False
+    panel.btn_cancel_local.click()
+    assert panel.status_label.text() == tr("aggregate_search.local.cancelled")
+    assert panel.table.rowCount() == 0
+    assert panel.btn_cancel_local.isVisible() is False
+
+
+def test_panel_timeout_shows_retryable_error(qtbot, monkeypatch) -> None:
+    """P2-08：默认检索超时转可见错误并显示重试入口，不影响外部结果。"""
+    from pilotstd.archive_pdf.b_search import SearchTimeoutError
+
+    def timeout_search(*_args, **_kwargs):
+        raise SearchTimeoutError("timeout")
+
+    monkeypatch.setattr(aggregate_local_pdf, "search_local_pdf_text", timeout_search)
+    panel = _panel(qtbot, manager=SimpleNamespace(db=object(), cfg=_Cfg()))
+    panel.start("x")
+    qtbot.waitUntil(lambda: panel.btn_retry.isVisible(), timeout=5000)
+    assert tr("aggregate_search.local.timeout") in panel.status_label.text()
+    assert panel.btn_refresh.isEnabled() is True
+
+
+def test_i18n_labels_accessible_names_and_themes(qtbot, tmp_path, monkeypatch) -> None:
+    """P2-03：三语标签/无障碍名称；四主题下构造本地/外部面板无异常且控件跟随主题。"""
+    db, library, _source, _result = _seed(tmp_path, monkeypatch)
+    try:
+        manager = SimpleNamespace(db=db, cfg=_Cfg(root=str(library)))
+        for locale in ("en", "zh_TW"):
+            with language(locale):
+                dialog = AggregateSearchDialog(None, manager=manager, service=_FakeService(_ok_result()))
+                qtbot.addWidget(dialog)
+                dialog.show()
+                assert dialog.tabs.tabText(0) == tr("aggregate_search.view_external")
+                assert dialog.tabs.tabText(1) == tr("aggregate_search.view_local")
+                assert dialog.local_panel.title_label.text() == tr("aggregate_search.local.title")
+                assert dialog.input.accessibleName() == tr("aggregate_search.title")
+                assert dialog.local_panel.table.accessibleName() == tr("aggregate_search.local.title")
+                assert dialog.result_table.accessibleName() == tr("aggregate_search.view_results")
+                dialog.close()
+        from pilotstd.ui.theme_state import THEME_KEYS, set_theme
+
+        for theme in THEME_KEYS:
+            set_theme(theme)
+            dialog = AggregateSearchDialog(None, manager=manager, service=_FakeService(_ok_result()))
+            qtbot.addWidget(dialog)
+            dialog.show()
+            assert dialog.local_panel.table.theme_name == theme
+            dialog.close()
+    finally:
+        db.close()
+
+
 def test_dialog_local_hits_survive_external_error_and_disabled(qtbot, tmp_path, monkeypatch) -> None:
     """对话框集成：外部失败/禁用时本地命中仍显示；关窗停本地线程。"""
     db, library, _source, _result = _seed(tmp_path, monkeypatch)
@@ -346,3 +412,83 @@ def test_dialog_local_failure_does_not_block_external(qtbot, tmp_path, monkeypat
         dialog.close()
     finally:
         db.close()
+
+
+def test_info_architecture_two_main_tabs_and_site_info_subtab(qtbot, tmp_path, monkeypatch) -> None:
+    """P3-02：主标签只分外部/本地查询结果；站点信息是外部结果内的二级页签。"""
+    db, library, _source, _result = _seed(tmp_path, monkeypatch)
+    try:
+        cfg = _Cfg(root=str(library))
+        manager = SimpleNamespace(db=db, cfg=cfg)
+        dialog = AggregateSearchDialog(None, manager=manager, service=_FakeService(_ok_result()))
+        qtbot.addWidget(dialog)
+        dialog.show()
+        assert dialog.tabs.count() == 2
+        assert dialog.tabs.tabText(0) == tr("aggregate_search.view_external")
+        assert dialog.tabs.tabText(1) == tr("aggregate_search.view_local")
+        assert dialog.external_tabs.count() == 2
+        assert dialog.external_tabs.tabText(0) == tr("aggregate_search.view_results")
+        assert dialog.external_tabs.tabText(1) == tr("aggregate_search.view_sites")
+        assert dialog.tabs.widget(0).isAncestorOf(dialog.site_table) is True
+
+        dialog.input.setText(QUERY)
+        dialog.start_search()
+        qtbot.waitUntil(lambda: dialog.local_panel.table.rowCount() > 0, timeout=5000)
+        assert dialog.result_table.rowCount() == 1
+        assert dialog.site_table.rowCount() == 1
+        dialog.external_tabs.setCurrentIndex(1)
+        assert dialog.external_tabs.currentWidget().isAncestorOf(dialog.site_table) is True
+        dialog.close()
+    finally:
+        db.close()
+
+
+def test_panel_retry_after_error_and_refresh_without_reopen(qtbot) -> None:
+    """P3-07/P2-09：失败可重试；命中后可刷新看到新索引，不需重开窗口。"""
+    calls: list[str] = []
+
+    def search(query: str):
+        calls.append(query)
+        if len(calls) == 1:
+            raise RuntimeError("db busy")
+        if len(calls) == 2:
+            return [{"lineage_id": "lin-a", "file_name": "a.pdf"}]
+        return [
+            {"lineage_id": "lin-a", "file_name": "a.pdf"},
+            {"lineage_id": "lin-b", "file_name": "b.pdf"},
+        ]
+
+    panel = _panel(qtbot, search_fn=search, open_fn=lambda _l: True)
+    panel.start("x")
+    qtbot.waitUntil(lambda: panel.btn_retry.isVisible(), timeout=5000)
+    assert panel.btn_retry.isEnabled() is True
+    assert panel.table.rowCount() == 0
+    panel.btn_retry.click()
+    qtbot.waitUntil(lambda: panel.table.rowCount() == 1, timeout=5000)
+    assert panel.btn_retry.isVisible() is False
+    assert calls == ["x", "x"]
+    panel.btn_refresh.click()
+    qtbot.waitUntil(lambda: panel.table.rowCount() == 2, timeout=5000)
+    assert calls == ["x", "x", "x"]
+    assert panel.table.item(1, 0).text() == "b.pdf"
+
+
+def test_panel_status_localized_and_tooltips_cover_truncated_columns(qtbot) -> None:
+    """P2-04/P3-08：状态按三语显示；名称/文件名截断时可从 tooltip 读取完整值。"""
+    hits = [
+        {
+            "lineage_id": "lin-z",
+            "standard_number": "GB/T 9999-2026",
+            "standard_name": "非常长的标准名称用于验证截断列仍可读取完整值",
+            "status": "现行",
+            "file_name": "一个很长很长的归档文件名称用于验证tooltip.pdf",
+            "page_no": 2,
+        }
+    ]
+    panel = _panel(qtbot, search_fn=lambda _q: hits, open_fn=lambda _l: True)
+    with language("en"):
+        panel.start("x")
+        qtbot.waitUntil(lambda: panel.table.rowCount() == 1, timeout=5000)
+        assert panel.table.item(0, 2).text() == "Active"
+        assert panel.table.item(0, 1).toolTip() == hits[0]["standard_name"]
+        assert panel.table.item(0, 5).toolTip() == hits[0]["file_name"]

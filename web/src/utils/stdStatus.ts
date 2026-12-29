@@ -68,3 +68,41 @@ export const STD_STATUS_FILTER = {
   abolished: 'withdrawn',
   unknown: 'unknown',
 } as const
+
+/**
+ * 本地命中原始状态（`file_index.status` 历史中文值 / 英文键）→ 状态键。
+ *
+ * 与后端 `pilotstd/core/status.py` 的 `normalize_status` + `STATUS_EN_KEYS` 口径一致：
+ * `废止` / `已废止` → withdrawn、`未生效` → upcoming、`过期` → expired；
+ * 英文键大小写不敏感（`Active` → active）。**只做键归一，不产出可见文案**；
+ * 未知/空值返回 null，由调用方回退原始值或「未知」（不猜测语义）。
+ * 中文项是历史数据契约值（非 UI 文案），不是写死的界面文案。
+ */
+const RAW_STATUS_KEYS: Record<string, StandardStatusKey> = {
+  active: 'active',
+  upcoming: 'upcoming',
+  withdrawn: 'withdrawn',
+  superseded: 'superseded',
+  voided: 'voided',
+  expired: 'expired',
+  pending: 'pending',
+  unknown: 'unknown',
+  '现行': 'active', // i18n-allow: file_index 历史数据契约值（非 UI 文案）
+  '即将实施': 'upcoming', // i18n-allow: file_index 历史数据契约值
+  '未生效': 'upcoming', // i18n-allow: 历史兼容别名
+  '废止': 'withdrawn', // i18n-allow: file_index 历史数据契约值
+  '已废止': 'withdrawn', // i18n-allow: 规范拼写
+  '被代替': 'superseded', // i18n-allow: file_index 历史数据契约值
+  '作废': 'voided', // i18n-allow: file_index 历史数据契约值
+  '过期': 'expired', // i18n-allow: file_index 历史数据契约值
+  '待确认': 'pending', // i18n-allow: file_index 历史数据契约值
+  '未知': 'unknown', // i18n-allow: file_index 历史数据契约值
+}
+
+/** 本地命中 raw status → 状态键；未知/空值返回 null（调用方决定回显 raw 或「未知」） */
+export function localStatusKey(raw?: string | null): StandardStatusKey | null {
+  const text = (raw ?? '').trim()
+  // 空/空白值无法映射：返回 null，由调用方回退「未知」，避免把空白当有效状态
+  if (!text) return null
+  return RAW_STATUS_KEYS[text] ?? RAW_STATUS_KEYS[text.toLowerCase()] ?? null
+}

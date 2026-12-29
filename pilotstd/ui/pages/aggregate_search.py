@@ -52,6 +52,7 @@ from ..widgets.base_table import BaseTable
 from ..workers.aggregate import STOP_WAIT_MS, AggregateWorker
 from . import aggregate_search_render as render
 from . import aggregate_search_semantics as sem
+from . import aggregate_search_tabs as tabs
 from .aggregate_local_pdf import LocalPdfHitsPanel
 
 logger = logging.getLogger(__name__)
@@ -93,6 +94,9 @@ class AggregateSearchDialog(BaseDialog):
         self._initial_query = str(initial_query or "").strip()
         self._initial_search_started = False
         self.last_result: Any = None
+        # 下面两个控件由 aggregate_search_tabs 构建后赋到本实例；先声明供门禁/类型检查识别。
+        self.site_table: Any = None
+        self.external_tabs: Any = None
         self._build_ui()
         self.setWindowTitle(tr("aggregate_search.title"))
         self.resize(900, 620)
@@ -115,6 +119,8 @@ class AggregateSearchDialog(BaseDialog):
         self.input = BaseInput()
         self.input.setObjectName("aggregateSearchInput")
         self.input.setPlaceholderText(tr("aggregate_search.placeholder"))
+        self.input.setAccessibleName(tr("aggregate_search.title"))
+        self.input.setAccessibleDescription(tr("aggregate_search.placeholder"))
         self.input.returnPressed.connect(self.start_search)
         self.input.textChanged.connect(self._on_input_changed)
         self.btn_search = BaseButton(tr("aggregate_search.search"), kind="primary")
@@ -154,8 +160,10 @@ class AggregateSearchDialog(BaseDialog):
 
         self.tabs = QTabWidget()
         self.tabs.setObjectName("aggregateTabs")
-        self.tabs.addTab(self._build_results_tab(), tr("aggregate_search.view_results"))
-        self.tabs.addTab(self._build_sites_tab(), tr("aggregate_search.view_sites"))
+        self.tabs.addTab(
+            tabs.build_external_tab(self, results_tab=self._build_results_tab),
+            tr("aggregate_search.view_external"),
+        )
         self.local_panel = LocalPdfHitsPanel(self, manager=self._manager, config=self._config)
         self.tabs.addTab(self.local_panel, tr("aggregate_search.view_local"))
         layout.addWidget(self.tabs, 1)
@@ -173,7 +181,7 @@ class AggregateSearchDialog(BaseDialog):
         self._show_state("", "", "")
 
     def _build_results_tab(self) -> QWidget:
-        """合并结果页签：状态面板 + 七列结果表。"""
+        """外部查询结果的结果列表二级页签：状态面板 + 七列结果表。"""
         page = QWidget()
         page_layout = QVBoxLayout(page)
         self.state_panel = QFrame()
@@ -195,6 +203,7 @@ class AggregateSearchDialog(BaseDialog):
 
         self.result_table = BaseTable(0, 7)
         self.result_table.setObjectName("aggregateResultTable")
+        self.result_table.setAccessibleName(tr("aggregate_search.view_results"))
         self.result_table.setHorizontalHeaderLabels(
             [
                 tr("aggregate_search.column_number"),
@@ -211,28 +220,6 @@ class AggregateSearchDialog(BaseDialog):
             header.setSectionResizeMode(render.COL_NAME, QHeaderView.ResizeMode.Stretch)
             header.setSectionResizeMode(render.COL_RANK, QHeaderView.ResizeMode.Stretch)
         page_layout.addWidget(self.result_table, 1)
-        return page
-
-    def _build_sites_tab(self) -> QWidget:
-        """站点明细页签：每站 ok/命中数/耗时/失败分类/脱敏错误。"""
-        page = QWidget()
-        page_layout = QVBoxLayout(page)
-        self.site_table = BaseTable(0, 6)
-        self.site_table.setObjectName("aggregateSiteTable")
-        self.site_table.setHorizontalHeaderLabels(
-            [
-                tr("aggregate_search.column_site"),
-                tr("aggregate_search.column_site_ok"),
-                tr("aggregate_search.column_site_count"),
-                tr("aggregate_search.column_site_elapsed"),
-                tr("aggregate_search.column_site_error_kind"),
-                tr("aggregate_search.column_site_error"),
-            ]
-        )
-        header = self.site_table.horizontalHeader()
-        if header is not None:
-            header.setSectionResizeMode(render.SITE_ERROR, QHeaderView.ResizeMode.Stretch)
-        page_layout.addWidget(self.site_table, 1)
         return page
 
     # ── 输入与状态 ───────────────────────────────────────────

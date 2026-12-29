@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 from typing import Any, Sequence
 
+from pilotstd.core.status import STATUS_EN_KEYS, normalize_status
 from pilotstd.i18n import _ as tr
 from pilotstd.query.aggregation_input import (
     QUERY_KIND_KEYWORD,
@@ -56,6 +57,26 @@ def status_text(item: Any) -> str:
         return tr(f"aggregate_search.status.{key}")
     raw = str(getattr(item, "status", "") or "")
     return raw or tr("aggregate_search.status.unknown")
+
+
+def raw_status_text(value: Any) -> str:
+    """本地命中原始状态（file_index 中文值/英文键）→ 三语；未知值原样回显。
+
+    本地命中来自 file_index.status，数据库历史值为中文（现行/废止/即将实施等）；
+    用 core.status 的权威映射转成 aggregate_search.status.*，避免英文/繁体界面
+    混排简体原文，同时保留未知值不猜测。
+    """
+    raw = str(value or "").strip()
+    if not raw:
+        return tr("aggregate_search.status.unknown")
+    normalized = normalize_status(raw)
+    key = STATUS_EN_KEYS.get(normalized) or STATUS_EN_KEYS.get(raw) or _STATUS_KEYS_LOOKUP.get(raw.lower())
+    if key:
+        return tr(f"aggregate_search.status.{key}")
+    return raw
+
+
+_STATUS_KEYS_LOOKUP = {key: key for key in _STATUS_KEYS}
 
 
 def confidence_text(item: Any) -> str:

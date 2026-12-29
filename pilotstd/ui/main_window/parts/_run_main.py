@@ -115,12 +115,29 @@ def run(guard: object = None) -> None:
 
     # 界面框架销毁前关闭，释放对的引用
     def _close_log_handlers() -> None:
-        """应用退出前关闭所有 LogHandler，释放 QTextEdit 引用。"""
+        """应用退出前关闭所有 LogHandler，并关闭 logging，释放 Qt/QTextEdit 引用。
+
+        P3-04：仅 close LogHandler 仍会留在 logging._handlerList；Qt 先析构后
+        atexit 中的 logging.shutdown 再访问已析构 QObject 会报 LogHandler RuntimeError。
+        在 aboutToQuit（Qt 仍存活）时执行 logging.shutdown() 清空处理器注册。
+        """
         from ...workers._common import LogHandler
 
-        for h in logging.getLogger().handlers:
+        for h in list(logging.getLogger().handlers):
             if isinstance(h, LogHandler):
                 h.close()
+        logging.shutdown()
+        # logging.shutdown() 不清理 _handlerList；Qt 对象析构后 atexit 二次 shutdown
+        # 仍会 getattr(LogHandler) 触发 RuntimeError。此处移除已关闭的 Qt handler 注册。
+        for wr in list(getattr(logging, "_handlerList", ())):
+            try:
+                handler = wr()
+            except Exception:  # noqa: BLE001 - 弱引用失效/模块 teardown 时跳过
+                handler = None
+            if isinstance(handler, LogHandler):
+                remove_ref = getattr(logging, "_removeHandlerRef", None)
+                if callable(remove_ref):
+                    remove_ref(wr)
 
     app.aboutToQuit.connect(_close_log_handlers)
 

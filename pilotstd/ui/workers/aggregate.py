@@ -91,12 +91,17 @@ class LocalPdfSearchWorker(QThread):
     result_ready = pyqtSignal(object)
     # UI 可读错误文本（已脱敏/格式化，不裸抛异常对象）
     error = pyqtSignal(str)
+    # 覆盖率/B 作业状态快照（dict 或 None）；辅助信息，失败不阻断命中
+    coverage_ready = pyqtSignal(object)
 
-    def __init__(self, search_fn: Any, query: str, parent: Any = None) -> None:
+    def __init__(
+        self, search_fn: Any, query: str, parent: Any = None, coverage_fn: Any = None
+    ) -> None:
         """记录检索回调与输入；回调由面板注入（默认走 `search_local_pdf_text`）。"""
         super().__init__(parent)
         self._search_fn = search_fn
         self._query = str(query or "")
+        self._coverage_fn = coverage_fn
         self._stopped = False
 
     def stop(self) -> None:
@@ -118,7 +123,18 @@ class LocalPdfSearchWorker(QThread):
         if self._aborted():
             logger.info("LocalPdfSearchWorker aborted, discard result")
             return
+        coverage = None
+        if self._coverage_fn is not None:
+            try:
+                coverage = self._coverage_fn()
+            except Exception as exc:  # noqa: BLE001 - 覆盖率只是辅助信息，失败不阻断命中
+                logger.warning("local pdf coverage failed: %s", exc)
+        if self._aborted():
+            logger.info("LocalPdfSearchWorker aborted, discard coverage")
+            return
         self.result_ready.emit(hits)
+        if self._coverage_fn is not None:
+            self.coverage_ready.emit(coverage)
 
     def _aborted(self) -> bool:
         """是否已请求停止（兼容测试替身没有 interruption 接口的情况）。"""

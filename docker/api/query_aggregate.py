@@ -26,7 +26,8 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRouter
 from pydantic import BaseModel
 
-from pilotstd.archive_pdf.b_search import LocalPdfHit, search_local_pdf_text
+from pilotstd.archive_pdf.b_coverage import local_pdf_coverage
+from pilotstd.archive_pdf.b_search import LocalPdfHit, SearchTimeoutError, search_local_pdf_text
 from pilotstd.archive_pdf.b_settings import search_settings
 from pilotstd.query.aggregation import AggregationService
 from pilotstd.query.routing.router_v2 import RoutingService
@@ -40,6 +41,8 @@ router = APIRouter(tags=["query"])
 
 # 能力模型路径：容器内仓库根相对路径（与 `docker/app.py` 同级布局一致）
 _CAPABILITIES = Path(__file__).resolve().parents[2] / "config" / "site_capabilities.yaml"
+# 本地检索单次 HTTP 请求时限（秒）：与 Win 面板共用 10s 口径，超时降级为空命中并留痕。
+LOCAL_PDF_SEARCH_TIMEOUT_SECONDS = 10.0
 
 
 class AggregateItemView(BaseModel):
@@ -215,30 +218,47 @@ def _attach_capabilities(mgr, items: list[dict[str, Any]]) -> None:
         item["requires_hcno"] = bool(capability.requires_hcno)
 
 
-def _local_pdf_hits(mgr, query: str) -> list[dict[str, Any]]:
-    """附加本地 PDF 正文命中；关闭/无 DB/检索异常都降级为空，不影响外部聚合。"""
+def _local_pdf_result(mgr, query: str) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """附加本地 PDF 命中与状态；关闭/无 DB/超时/异常都降级为空，不影响外部聚合。"""
+    ok_state = {"status": "ok", "error": ""}
     try:
         settings = search_settings(getattr(mgr, "cfg", None))
     except Exception as exc:  # noqa: BLE001 - 配置坏只影响本地命中，外部聚合仍可用
         logger.warning("local pdf search settings invalid: %s", exc)
-        return []
+        return [], {"status": "error", "error": "local_search_settings_invalid"}
     # 本地检索关闭时直接返回空，不能因本地配置关闭而阻断外部站点聚合结果。
     if not settings.enabled:
-        return []
+        return [], {"status": "disabled", "error": ""}
     db = getattr(mgr, "db", None)
     if db is None:
-        return []
+        return [], {"status": "unavailable", "error": ""}
     try:
         hits: list[LocalPdfHit] = search_local_pdf_text(
             db,
             query,
             limit=settings.limit,
             snippet_chars=settings.snippet_chars,
+            timeout_seconds=LOCAL_PDF_SEARCH_TIMEOUT_SECONDS,
         )
+    except SearchTimeoutError:
+        logger.warning("local pdf search timed out after %.1fs", LOCAL_PDF_SEARCH_TIMEOUT_SECONDS)
+        return [], {"status": "timeout", "error": "local_search_timeout"}
     except Exception as exc:  # noqa: BLE001 - 本地检索失败不得阻断外部站点结果
         logger.warning("local pdf search failed: %s", exc)
-        return []
-    return [hit.to_dict() for hit in hits]
+        return [], {"status": "error", "error": "local_search_failed"}
+    return [hit.to_dict() for hit in hits], ok_state
+
+
+def _local_pdf_coverage(mgr) -> dict[str, Any] | None:
+    """附加本地索引覆盖率/B 作业状态；DB 缺失/异常降级为 None，不影响聚合与命中。"""
+    db = getattr(mgr, "db", None)
+    if db is None:
+        return None
+    try:
+        return local_pdf_coverage(db).to_dict()
+    except Exception as exc:  # noqa: BLE001 - 覆盖率只是辅助信息，失败不得阻断聚合/命中
+        logger.warning("local pdf coverage failed: %s", exc)
+        return None
 
 
 @router.get("/api/query/aggregate", response_model=AggregateResponse)
@@ -264,7 +284,9 @@ def aggregate_query(
         )
     payload = result.to_dict()
     _attach_capabilities(mgr, payload["items"])
-    local_hits = _local_pdf_hits(mgr, query)
+    local_hits, local_state = _local_pdf_result(mgr, query)
     payload["local_pdf_hits"] = local_hits
     payload.setdefault("stats", {})["local_pdf_hits"] = len(local_hits)
+    payload["stats"]["local_pdf_state"] = local_state
+    payload["stats"]["local_pdf_coverage"] = _local_pdf_coverage(mgr)
     return payload

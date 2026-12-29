@@ -24,7 +24,7 @@
 from __future__ import annotations
 
 import logging
-import os
+import threading
 from typing import Any
 
 from PyQt6.QtWidgets import (
@@ -37,16 +37,24 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from pilotstd.archive_pdf.b_search import search_local_pdf_text
+from pilotstd.archive_pdf.b_coverage import local_pdf_coverage
+from pilotstd.archive_pdf.b_search import SearchTimeoutError, search_local_pdf_text
 from pilotstd.archive_pdf.b_settings import search_settings
-from pilotstd.core._self_check import resolve_library_root
-from pilotstd.core.path_guard import get_allowed_roots, normalize_path
 from pilotstd.i18n import _ as tr
 
 from ..qt_lifecycle import stop_worker_gracefully
 from ..widgets.base_button import BaseButton
 from ..widgets.base_table import BaseTable
 from ..workers.aggregate import LOCAL_STOP_WAIT_MS, LocalPdfSearchWorker
+from . import aggregate_search_semantics as sem
+from .aggregate_local_pdf_support import (
+    _hit_file_text,
+    _hit_mapping,
+    _hit_page_text,
+    _hit_title,
+    open_local_pdf,
+    resolve_local_pdf_path,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -54,105 +62,8 @@ logger = logging.getLogger(__name__)
 _COL_TITLE, _COL_NAME, _COL_STATUS = 0, 1, 2
 _COL_PAGE, _COL_SNIPPET, _COL_FILE = 3, 4, 5
 _COLUMN_COUNT = 6
-_HIT_KEYS = ("lineage_id", "standard_number", "standard_name", "status", "page_no", "snippet", "file_name")
-# 页码缺失/非法时的展示兜底（仅展示；打开动作不依赖页码）。
-_PAGE_FALLBACK = 1
-# 文件状态字段的 ACTIVE 字面量（与 archive_pdf_lineage.file_status/Web 路由同口径）。
-_ACTIVE_FILE_STATUS = "ACTIVE"
-
-
-def _hit_mapping(hit: Any) -> dict[str, Any]:
-    """把命中统一成 dict：支持 LocalPdfHit/to_dict/属性对象；缺字段补空串。"""
-    if isinstance(hit, dict):
-        raw: dict[str, Any] = hit
-    else:
-        to_dict = getattr(hit, "to_dict", None)
-        if callable(to_dict):
-            raw = dict(to_dict() or {})
-        else:
-            raw = {key: getattr(hit, key, "") for key in _HIT_KEYS}
-    mapped = {key: raw.get(key, "") for key in _HIT_KEYS}
-    page: int | None = None
-    try:
-        page = int(mapped["page_no"] or 0)
-    except (TypeError, ValueError):
-        page = None
-    mapped["page_no"] = page if page and page > 0 else _PAGE_FALLBACK
-    for key in ("lineage_id", "standard_number", "standard_name", "status", "snippet", "file_name"):
-        mapped[key] = str(mapped.get(key) or "")
-    return mapped
-
-
-def _hit_title(hit: dict[str, Any]) -> str:
-    """命中标题：标准号优先；无标准号回退文件名，再回退标准名称。"""
-    return str(hit.get("standard_number") or hit.get("file_name") or hit.get("standard_name") or "")
-
-
-def _hit_page_text(hit: dict[str, Any]) -> str:
-    """页码展示文案（三语）；仅为展示，不参与打开动作。"""
-    return tr("aggregate_search.local.page").format(n=int(hit.get("page_no") or _PAGE_FALLBACK))
-
-
-def _hit_file_text(hit: dict[str, Any]) -> str:
-    """文件名列：标题已是文件名时不重复展示（与 Web 同口径）。"""
-    file_name = str(hit.get("file_name") or "")
-    return "" if file_name == _hit_title(hit) else file_name
-
-
-def resolve_local_pdf_path(db: Any, lineage_id: str, config: Any = None) -> str | None:
-    """按 lineage_id 解析可打开的本地 PDF 真实路径；不满足校验返回 None。
-
-    校验顺序：DB 可读 → 记录存在且 ``file_status=ACTIVE`` → 当前路径为 ``.pdf`` →
-    归一路径落在允许根内 → 文件真实存在。不向调用方返回/记录路径之外的诊断信息，
-    避免把库根结构暴露给 UI 或日志。
-    """
-    if db is None or not str(lineage_id or ""):
-        return None
-    try:
-        row = db.fetchone(
-            "SELECT current_path, file_status FROM archive_pdf_lineage WHERE lineage_id=?",
-            (str(lineage_id),),
-        )
-    except Exception:
-        # 单条记录查询失败按不可打开处理并留痕；不把 DB 异常暴露到界面。
-        logger.warning("local pdf lineage query failed", exc_info=True)
-        return None
-    if row is None or str(row.get("file_status") or "") != _ACTIVE_FILE_STATUS:
-        return None
-    path = str(row.get("current_path") or "")
-    if not path or not path.lower().endswith(".pdf"):
-        return None
-    real = normalize_path(path)
-    for root in get_allowed_roots(resolve_library_root(config)):
-        real_root = normalize_path(root)
-        if real == real_root or real.startswith(real_root + os.sep):
-            if os.path.isfile(real):
-                return real
-    return None
-
-
-def _open_with_desktop(path: str) -> bool:
-    """交给系统默认 PDF 查看器；返回是否成功发起打开（不保证查看器内部渲染成功）。"""
-    from PyQt6.QtCore import QUrl
-    from PyQt6.QtGui import QDesktopServices
-
-    return bool(QDesktopServices.openUrl(QUrl.fromLocalFile(path)))
-
-
-def open_local_pdf(db: Any, lineage_id: str, config: Any = None, *, opener: Any = None) -> bool:
-    """校验并打开本地 PDF；``opener`` 仅供测试注入（默认系统默认查看器）。"""
-    real = resolve_local_pdf_path(db, lineage_id, config)
-    if real is None:
-        return False
-    open_fn = opener if opener is not None else _open_with_desktop
-    try:
-        return bool(open_fn(real))
-    except Exception:
-        # 系统查看器/ShellExecute 失败只留痕并返回 False，由面板显示可见失败提示。
-        logger.warning("local pdf open action failed: lineage=%s", lineage_id, exc_info=True)
-        return False
-
-
+# 本地检索的 UI 查询时限（秒）：与 Web 端点共用同一超时语义；超时显示可重试错误。
+LOCAL_SEARCH_TIMEOUT_SECONDS = 10.0
 class LocalPdfHitsPanel(QWidget):
     """本地正文命中分区：覆盖提示 + 命中表 + 打开本地 PDF（独立于外部聚合）。"""
 
@@ -164,6 +75,7 @@ class LocalPdfHitsPanel(QWidget):
         config: Any = None,
         search_fn: Any = None,
         open_fn: Any = None,
+        coverage_fn: Any = None,
     ) -> None:
         """装配面板；``search_fn``/``open_fn`` 可注入替身，默认走真实 DB 与系统查看器。"""
         super().__init__(parent)
@@ -174,9 +86,14 @@ class LocalPdfHitsPanel(QWidget):
         self._uses_default_search = search_fn is None
         self._search_fn = search_fn if search_fn is not None else self._build_search_fn()
         self._open_fn = open_fn if open_fn is not None else self._default_open
+        self._coverage_fn = (
+            coverage_fn if coverage_fn is not None else (self._build_coverage_fn() if search_fn is None else None)
+        )
         self._worker: LocalPdfSearchWorker | None = None
         self._hits: list[dict[str, Any]] = []
         self._searching = False
+        self._last_query = ""
+        self._cancel_event = threading.Event()
         self._build_ui()
         self._show_idle()
 
@@ -201,6 +118,12 @@ class LocalPdfHitsPanel(QWidget):
         self.scope_label.setWordWrap(True)
         layout.addWidget(self.scope_label)
 
+        self.coverage_label = QLabel("")
+        self.coverage_label.setObjectName("aggregateLocalCoverage")
+        self.coverage_label.setWordWrap(True)
+        self.coverage_label.setVisible(False)
+        layout.addWidget(self.coverage_label)
+
         self.status_label = QLabel("")
         self.status_label.setObjectName("aggregateLocalStatus")
         self.status_label.setWordWrap(True)
@@ -208,6 +131,7 @@ class LocalPdfHitsPanel(QWidget):
 
         self.table = BaseTable(0, _COLUMN_COUNT)
         self.table.setObjectName("aggregateLocalTable")
+        self.table.setAccessibleName(tr("aggregate_search.local.title"))
         self.table.setHorizontalHeaderLabels(
             [
                 tr("aggregate_search.local.column_title"),
@@ -234,14 +158,30 @@ class LocalPdfHitsPanel(QWidget):
         layout.addWidget(self.table, 1)
 
         actions = QHBoxLayout()
+        # 底部动作行：重试/取消/刷新/打开都只操作本地检索或打开动作，不触发外部网络。
         self.hint_label = QLabel("")
         self.hint_label.setObjectName("aggregateLocalHint")
         self.hint_label.setWordWrap(True)
+        self.btn_retry = BaseButton(tr("aggregate_search.local.retry"), kind="ghost")
+        self.btn_retry.setObjectName("aggregateLocalRetryButton")
+        self.btn_retry.clicked.connect(self._retry_local)
+        self.btn_retry.setVisible(False)
+        self.btn_cancel_local = BaseButton(tr("aggregate_search.local.cancel"), kind="ghost")
+        self.btn_cancel_local.setObjectName("aggregateLocalCancelButton")
+        self.btn_cancel_local.clicked.connect(self._cancel_local)
+        self.btn_cancel_local.setVisible(False)
+        self.btn_refresh = BaseButton(tr("aggregate_search.local.refresh"), kind="ghost")
+        self.btn_refresh.setObjectName("aggregateLocalRefreshButton")
+        self.btn_refresh.clicked.connect(self._refresh_local)
         self.btn_open = BaseButton(tr("aggregate_search.local.open"), kind="secondary")
         self.btn_open.setObjectName("aggregateLocalOpenButton")
         self.btn_open.clicked.connect(self._open_selected)
+        self.btn_open.setToolTip(tr("aggregate_search.local.open_tooltip"))
         self.btn_open.setEnabled(False)
         actions.addWidget(self.hint_label, 1)
+        actions.addWidget(self.btn_retry)
+        actions.addWidget(self.btn_cancel_local)
+        actions.addWidget(self.btn_refresh)
         actions.addWidget(self.btn_open)
         layout.addLayout(actions)
 
@@ -257,9 +197,17 @@ class LocalPdfHitsPanel(QWidget):
             settings = search_settings(config)
             if not settings.enabled:
                 return []
-            hits = search_local_pdf_text(
-                db, query, limit=settings.limit, snippet_chars=settings.snippet_chars
-            )
+            try:
+                hits = search_local_pdf_text(
+                    db,
+                    query,
+                    limit=settings.limit,
+                    snippet_chars=settings.snippet_chars,
+                    cancel_event=self._cancel_event,
+                    timeout_seconds=LOCAL_SEARCH_TIMEOUT_SECONDS,
+                )
+            except SearchTimeoutError:
+                raise RuntimeError(tr("aggregate_search.local.timeout")) from None
             return [hit.to_dict() for hit in hits]
 
         return _search
@@ -267,6 +215,17 @@ class LocalPdfHitsPanel(QWidget):
     def _default_open(self, lineage_id: str) -> bool:
         """默认打开回调：按 lineage_id 校验并调用系统默认 PDF 查看器。"""
         return open_local_pdf(self._db, lineage_id, self._config)
+
+    def _build_coverage_fn(self) -> Any:
+        """默认覆盖率回调：只读统计当前身份索引与 B 作业；无 DB 返回 None。"""
+        if self._db is None:
+            return None
+
+        def _coverage() -> dict[str, Any]:
+            """读取覆盖率快照；异常由 worker 捕获并降级，不影响命中。"""
+            return local_pdf_coverage(self._db).to_dict()
+
+        return _coverage
 
     def _should_show_disabled(self) -> bool:
         """默认检索路径且配置显式关闭时显示禁用；注入替身/配置读取失败按可用处理。"""
@@ -286,10 +245,13 @@ class LocalPdfHitsPanel(QWidget):
         self.table.setRowCount(0)
         self.count_label.setText("")
         self.hint_label.setText("")
+        self.coverage_label.setText("")
+        self.coverage_label.setVisible(False)
         self._update_open_action()
 
     def _show_idle(self) -> None:
         """初始状态：尚未检索，提示输入关键词（不发起任何 DB/网络动作）。"""
+        self.btn_retry.setVisible(False)
         self.status_label.setText(tr("aggregate_search.local.idle"))
         self._update_open_action()
 
@@ -298,6 +260,9 @@ class LocalPdfHitsPanel(QWidget):
         self.stop()
         self._clear_hits()
         text = str(query or "")
+        self._last_query = text
+        self._cancel_event = threading.Event()
+        self.btn_retry.setVisible(False)
         if not text:
             self._show_idle()
             return
@@ -307,12 +272,18 @@ class LocalPdfHitsPanel(QWidget):
         if self._should_show_disabled():
             self.status_label.setText(tr("aggregate_search.local.disabled"))
             return
+        # 每次检索使用新的取消事件；旧线程已在 stop() 停止，避免旧取消信号串扰新查询。
         self._searching = True
         self.status_label.setText(tr("aggregate_search.local.searching"))
-        worker = LocalPdfSearchWorker(self._search_fn, text, parent=self)
+        self.btn_cancel_local.setVisible(True)
+        self._update_open_action()
+        worker = LocalPdfSearchWorker(
+            self._search_fn, text, parent=self, coverage_fn=self._coverage_fn
+        )
         self._worker = worker
         worker.result_ready.connect(self._on_result)
         worker.error.connect(self._on_error)
+        worker.coverage_ready.connect(self._on_coverage)
         worker.finished.connect(self._on_worker_finished)
         worker.finished.connect(worker.deleteLater)
         worker.start()
@@ -323,14 +294,17 @@ class LocalPdfHitsPanel(QWidget):
         self._worker = None
         was_searching = self._searching
         self._searching = False
+        self._cancel_event.set()
         if worker is not None:
             stop_worker_gracefully(
                 worker,
-                signals=(worker.result_ready, worker.error),
+                signals=(worker.result_ready, worker.error, worker.coverage_ready),
                 timeout_ms=LOCAL_STOP_WAIT_MS,
             )
         if was_searching:
             self.status_label.setText(tr("aggregate_search.local.cancelled"))
+        self.btn_retry.setVisible(False)
+        self.btn_cancel_local.setVisible(False)
         self._update_open_action()
 
     def _on_worker_finished(self) -> None:
@@ -340,12 +314,16 @@ class LocalPdfHitsPanel(QWidget):
     def _on_result(self, hits: Any) -> None:
         """收到本地命中：清搜索态、填充表格与计数；失败/空态只在本地分区呈现。"""
         self._searching = False
+        self.btn_retry.setVisible(False)
+        self.btn_cancel_local.setVisible(False)
         self._render_hits(hits)
 
     def _on_error(self, message: str) -> None:
         """本地检索失败：清空本地命中并显示可见失败，不影响外部结果区。"""
         self._searching = False
         self._clear_hits()
+        self.btn_retry.setVisible(True)
+        self.btn_cancel_local.setVisible(False)
         detail = str(message or "").strip()
         if detail:
             self.status_label.setText(tr("aggregate_search.local.search_failed_detail").format(error=detail))
@@ -353,8 +331,33 @@ class LocalPdfHitsPanel(QWidget):
             self.status_label.setText(tr("aggregate_search.local.search_failed"))
         self._update_open_action()
 
+    def _on_coverage(self, coverage: Any) -> None:
+        """显示覆盖率/B 作业摘要；无数据或异常时隐藏该行、保留静态覆盖提示。"""
+        # 覆盖率只是辅助信息：旧后端/查询失败时隐藏该行，不影响本地命中与打开。
+        if not isinstance(coverage, dict):
+            self.coverage_label.setText("")
+            self.coverage_label.setVisible(False)
+            return
+        raw_jobs = coverage.get("jobs")
+        jobs: dict[str, Any] = raw_jobs if isinstance(raw_jobs, dict) else {}
+        self.coverage_label.setText(
+            tr("aggregate_search.local.coverage_summary").format(
+                indexed=int(coverage.get("indexed_active_pdfs") or 0),
+                total=int(coverage.get("total_active_pdfs") or 0),
+                pages=int(coverage.get("indexed_pages") or 0),
+                completed=int(jobs.get("completed") or 0),
+                partial=int(jobs.get("partial") or 0),
+                skipped=int(jobs.get("skipped") or 0),
+                failed=int(jobs.get("failed") or 0),
+                pending=int(jobs.get("pending") or 0),
+                processing=int(jobs.get("processing") or 0),
+            )
+        )
+        self.coverage_label.setVisible(True)
+
     def _render_hits(self, hits: Any) -> None:
         """渲染命中行：标准号/名称/状态/页码/片段/文件名；空列表显示未命中。"""
+        # 表格只放字段与片段（无路径/整页正文）；所有非空单元格设置 tooltip 以读取截断值。
         raw_hits = list(hits or []) if not isinstance(hits, dict) else [hits]
         self._hits = [_hit_mapping(hit) for hit in raw_hits]
         self.table.setRowCount(len(self._hits))
@@ -362,14 +365,14 @@ class LocalPdfHitsPanel(QWidget):
             values = (
                 _hit_title(hit),
                 str(hit.get("standard_name") or ""),
-                str(hit.get("status") or ""),
+                sem.raw_status_text(hit.get("status")),
                 _hit_page_text(hit),
                 str(hit.get("snippet") or ""),
                 _hit_file_text(hit),
             )
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
-                if column in (_COL_TITLE, _COL_SNIPPET):
+                if value:
                     item.setToolTip(value)
                 self.table.setItem(row, column, item)
         self.count_label.setText(tr("aggregate_search.local.count").format(n=len(self._hits)))
@@ -384,6 +387,24 @@ class LocalPdfHitsPanel(QWidget):
         self._update_open_action()
 
     # ── 打开本地 PDF ─────────────────────────────────────────
+
+    def _retry_local(self) -> None:
+        """本地检索失败后的重试：使用同一输入重新启动本地检索（不发起外部网络）。"""
+        if self._last_query:
+            self.start(self._last_query)
+        else:
+            self._show_idle()
+
+    def _cancel_local(self) -> None:
+        """独立取消本地检索（外部搜索已结束时仍可停止本地线程；迟到结果丢弃）。"""
+        self.stop()
+
+    def _refresh_local(self) -> None:
+        """刷新本地结果：重新读取当前索引（不重开窗口、不发起外部网络）。"""
+        if self._last_query:
+            self.start(self._last_query)
+        else:
+            self._show_idle()
 
     def _open_selected(self) -> None:
         """打开当前选中行；无有效行时保持按钮禁用（防御性直接返回）。"""
@@ -414,6 +435,9 @@ class LocalPdfHitsPanel(QWidget):
         """打开按钮仅在未检索中且当前行有效时可用（无命中/无选中禁用）。"""
         row = self.table.currentRow()
         self.btn_open.setEnabled((not self._searching) and 0 <= row < len(self._hits))
+        self.btn_refresh.setEnabled(not self._searching)
+        self.btn_retry.setEnabled(not self._searching)
+        self.btn_cancel_local.setEnabled(self._searching)
 
 
 __all__ = [

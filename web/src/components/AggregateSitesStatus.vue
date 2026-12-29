@@ -65,6 +65,8 @@ function briefText(row: AggregateSiteDetail): string {
 <template>
   <div class="agg-sites">
     <div class="agg-sites-bar">
+      <!-- 站点信息是外部查询结果内的二级信息（不是主标签）；摘要常驻、失败明细可展开 -->
+      <span class="agg-sites-title">{{ t('aggregate_search.view_sites') }}</span>
       <span class="agg-sites-status">
         {{ t('aggregate_search.sites_status', { ok: okCount, total: sitesTotal }) }}
       </span>
@@ -105,6 +107,14 @@ function briefText(row: AggregateSiteDetail): string {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-8);
+}
+.agg-sites-title {
+  padding: var(--space-2) var(--space-8);
+  border-radius: var(--ds-radius-sm);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: var(--font-size-12);
+  font-weight: var(--font-weight-semibold);
 }
 .agg-sites-status {
   color: var(--text-secondary);
