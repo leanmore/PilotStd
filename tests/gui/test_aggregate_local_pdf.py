@@ -492,3 +492,23 @@ def test_panel_status_localized_and_tooltips_cover_truncated_columns(qtbot) -> N
         assert panel.table.item(0, 2).text() == "Active"
         assert panel.table.item(0, 1).toolTip() == hits[0]["standard_name"]
         assert panel.table.item(0, 5).toolTip() == hits[0]["file_name"]
+
+
+def test_panel_timeout_detail_localized_in_worker_thread(qtbot, monkeypatch) -> None:
+    """P2-03/P3-07：worker 线程超时详情继承 UI 语言，en/zh_TW 不再回落 zh_CN。"""
+    from pilotstd.archive_pdf.b_search import SearchTimeoutError
+
+    def timeout_search(*_args, **_kwargs):
+        raise SearchTimeoutError("timeout")
+
+    monkeypatch.setattr(aggregate_local_pdf, "search_local_pdf_text", timeout_search)
+    for locale in ("en", "zh_TW"):
+        with language(locale):
+            panel = _panel(qtbot, manager=SimpleNamespace(db=object(), cfg=_Cfg()))
+            panel.start("x")
+            qtbot.waitUntil(lambda: panel.btn_retry.isVisible(), timeout=5000)
+            expected = tr("aggregate_search.local.timeout")
+            assert expected in panel.status_label.text()
+            if locale == "en":
+                assert "本地正文检索超时" not in panel.status_label.text()
+            panel.stop()

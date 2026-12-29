@@ -262,9 +262,7 @@ def _collect_top(
     docs: dict[str, _DocInfo | None] = {}
     seen: set[tuple[str, int]] = set()
     seq = 0
-    for row in _iter_search_rows(
-        db, sql, params, cancel_event=cancel_event, timeout_seconds=timeout_seconds
-    ):
+    for row in _iter_search_rows(db, sql, params, cancel_event=cancel_event, timeout_seconds=timeout_seconds):
         if cancel_event is not None and cancel_event.is_set():
             raise SearchCancelledError("cancelled")
         lineage_id = str(row["lineage_id"])

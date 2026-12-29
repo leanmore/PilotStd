@@ -267,8 +267,8 @@ Handler 通过构造函数显式注入依赖，所有方法通过 `self._handler
 #### 迁移校验机制
 
 - **设计目标**：防止迁移脚本被意外修改，同时避免注释/空行变更造成误报
-- **实现方案**：`_norm_source()` 剥离 `#` 注释和空行后计算 SHA-256（`_norm_checksum()`），仅保留代码逻辑行参与校验
-- **自愈能力**：当仅注释/空行变化时，自动更新数据库中的 checksum 记录（三级比较：标准化匹配 → 原始匹配自动更新 → 真实变更阻断）
+- **实现方案**：`_norm_source()` 剥离 `#` 注释和空行后计算 SHA-256（`_norm_checksum()`），仅保留代码逻辑行参与校验；`pilotstd/core/db/migration_checksums.json` 为源码口径静态清单，源码态与 PyInstaller 冻结态统一从清单取（`tests/test_migration_checksum_guard.py` 逐项守护），不再因冻结态取不到 `inspect.getsource` 退回 `co_code`
+- **自愈能力**：当仅注释/空行变化时，自动更新数据库中的 checksum 记录（四级比较：标准化匹配 → 原始匹配自动更新 → 旧冻结 `co_code` 口径自动更新 → 真实变更阻断）；源码与冻结 exe 互开对方创建的 DB 均按同一清单校验
 - **阻断条件**：真实 DDL 变更（新增表/字段/索引等）触发 `DatabaseError`
 - **🚫 铁律（Immutable Migrations）**：迁移版本一经发布/执行即不可变——任何 Schema 变更必须新增版本号，**严禁修改已执行的旧迁移脚本**（修改会被自愈路径跳过重放，形成"checksum 匹配但实际缺列"的幽灵问题）。详见 [迁移文档 — 迁移不可变铁律](migrations/README.md)
 

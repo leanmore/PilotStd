@@ -180,6 +180,8 @@ datas = [
     (qt_trans_dir, "qt_translations"),
     # v0.258.0：包内运行时数据字典（模块级 import 读取，漏打包会直接影响启动/聚合）。
     (str(_PROJECT_ROOT / "pilotstd" / "core" / "topic_index_data.json"), "pilotstd/core"),
+    # P1-01/2026-12-29：迁移 checksum 清单（源码/冻结统一口径）；缺失会退回 co_code 旧口径。
+    (str(_PROJECT_ROOT / "pilotstd" / "core" / "db" / "migration_checksums.json"), "pilotstd/core/db"),
     (
         str(_PROJECT_ROOT / "pilotstd" / "core" / "notification" / "user_moments_data.json"),
         "pilotstd/core/notification",

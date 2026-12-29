@@ -268,3 +268,9 @@ def test_no_hardcoded_color_values_in_qss(app) -> None:
         found = re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)", qss)
         unknown = [value for value in found if value not in allowed]
         assert not unknown, f"{theme} QSS 出现非令牌色值：{unknown}"
+
+
+def test_tab_key_navigation_is_disabled(app) -> None:
+    """P2-03：Tab 不进入单元格循环（方向键仍可导航），保证正向 Tab 可到达后续按钮。"""
+    table = BaseTable(2, 2)
+    assert table.tabKeyNavigation() is False

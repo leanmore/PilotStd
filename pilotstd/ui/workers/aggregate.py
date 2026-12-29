@@ -14,6 +14,7 @@ QThread 内执行。并发闸门/单站超时/总预算（默认 12s）由 Core 
 
 from __future__ import annotations
 
+import contextvars
 import logging
 from typing import Any
 
@@ -51,6 +52,9 @@ class AggregateWorker(QThread):
         self._query = str(query or "")
         self._max_sites = max_sites
         self._stopped = False
+        # P2-03/P3-07：QThread 不继承 ContextVar 语言；在 UI 线程捕获后在线程内执行，
+        # 使 worker 中的 tr()/format_ui_error() 与界面语言一致（不再恒为默认 zh_CN）。
+        self._context = contextvars.copy_context()
 
     def stop(self) -> None:
         """协作式取消：置停止标志并请求中断，已发出的 Core 请求由其预算自然结束。"""
@@ -59,6 +63,10 @@ class AggregateWorker(QThread):
 
     def run(self) -> None:
         """在线程内调用 Core 聚合服务；正常/失败/取消三条路径都只发一次信号。"""
+        self._context.run(self._run)
+
+    def _run(self) -> None:
+        """run() 的上下文内执行体（保留 UI 线程的语言等 ContextVar 值）。"""
         try:
             result = self._service.search(self._query, max_sites=self._max_sites)
         except Exception as exc:  # noqa: BLE001 - 线程边界：异常必须转成 UI 可读文本
@@ -103,6 +111,8 @@ class LocalPdfSearchWorker(QThread):
         self._query = str(query or "")
         self._coverage_fn = coverage_fn
         self._stopped = False
+        # P2-03/P3-07：捕获 UI 线程语言上下文；超时/错误详情与界面语言一致。
+        self._context = contextvars.copy_context()
 
     def stop(self) -> None:
         """协作式取消：置停止标志并请求中断；SQLite 查询由自身自然返回。"""
@@ -111,6 +121,10 @@ class LocalPdfSearchWorker(QThread):
 
     def run(self) -> None:
         """在线程内调用本地检索；正常/失败/取消三条路径都只发一次信号。"""
+        self._context.run(self._run)
+
+    def _run(self) -> None:
+        """run() 的上下文内执行体（保留 UI 线程的语言等 ContextVar 值）。"""
         try:
             hits = self._search_fn(self._query)
         except Exception as exc:  # noqa: BLE001 - 线程边界：异常必须转成 UI 可读文本
