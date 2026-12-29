@@ -1433,3 +1433,125 @@ def test_p2_05_coverage_label_matches_sql(qtbot, tmp_path, monkeypatch) -> None:
         if dialog is not None:
             dialog.close()
         db.close()
+
+
+# ── 附加 P2-09：真实新增索引 → 手动刷新（不重开窗口、不重跑外部）──────────
+
+
+def test_p2_09_refresh_sees_new_index_without_reopen(qtbot, tmp_path, monkeypatch) -> None:
+    """对话框打开期间真实 index_pdf 新增一份 PDF：点击刷新本地结果即见新命中，不重开/不重跑外部。"""
+    library = tmp_path / "library"
+    library.mkdir()
+    db = _new_db(tmp_path, "p2-09.db")
+    monkeypatch.setenv("STANDARD_ROOT", str(library))
+    _add_doc(
+        db,
+        library,
+        "GB_T_1-2020.pdf",
+        pages=1,
+        logical_code="GB/T",
+        number=1,
+        year=2020,
+        std_name="已有索引样本",
+        status="现行",
+    )
+    cfg = EvidenceConfig(root=str(library))
+    dialog = None
+    try:
+        dialog, service = _new_dialog(qtbot, db, cfg)
+        panel = dialog.local_panel
+        _local_tab(qtbot, dialog)
+        _enter_query(qtbot, dialog)
+        _wait_hits(qtbot, dialog, rows=1)
+        before = dialog_snapshot(dialog)
+
+        # 打开期间新增真实索引（真实 file_index + 真实 index_pdf；不触碰对话框）。
+        _add_doc(
+            db,
+            library,
+            "GB_T_2-2020.pdf",
+            pages=1,
+            logical_code="GB/T",
+            number=2,
+            year=2020,
+            std_name="打开期间新增索引样本",
+            status="现行",
+        )
+        qtbot.wait(150)
+        rows_before_refresh = panel.table.rowCount()
+
+        # 约定方式：手动点击「刷新本地结果」；不重开窗口、不重新触发外部搜索。
+        qtbot.mouseClick(panel.btn_refresh, Qt.MouseButton.LeftButton)
+        _wait_hits(qtbot, dialog, rows=2)
+        after = dialog_snapshot(dialog)
+        raw_after = raw_key_hits(dialog)
+        expected_coverage = _coverage_text(indexed=2, total=2, pages=2, completed=2)
+
+        def _before() -> None:
+            _eq(before["local"]["table"]["row_count"], 1, "rows before new index")
+            _eq(before["local"]["table"]["rows"][0][0]["text"], "GB/T 1-2020", "first title")
+            _eq(before["local"]["buttons"]["refresh"]["enabled"], True, "refresh enabled")
+
+        def _no_auto_update() -> None:
+            _eq(rows_before_refresh, 1, "rows after new index but before refresh")
+            _eq(service.calls, [QUERY], "external calls before refresh")
+
+        def _refresh_sees_new() -> None:
+            _eq(panel.table.rowCount(), 2, "rows after refresh")
+            _eq(
+                [panel.table.item(row, 0).text() for row in range(2)],
+                ["GB/T 1-2020", "GB/T 2-2020"],
+                "titles after refresh",
+            )
+            _eq(
+                [panel.table.item(row, 1).text() for row in range(2)],
+                ["已有索引样本", "打开期间新增索引样本"],
+                "names after refresh",
+            )
+            _eq(
+                panel.count_label.text(),
+                tr("aggregate_search.local.count").format(n=2),
+                "count after refresh",
+            )
+            _eq(panel.btn_open.isEnabled(), True, "open enabled after refresh")
+            _eq(panel.btn_retry.isVisible(), False, "retry hidden after refresh")
+
+        def _coverage_and_isolation() -> None:
+            _eq(panel.coverage_label.text(), expected_coverage, "coverage after refresh")
+            _eq(panel.coverage_label.isVisible(), True, "coverage visible after refresh")
+            _eq(service.calls, [QUERY], "refresh must not re-trigger external search")
+            _eq(after["external"]["result_table"]["row_count"], 1, "external rows after refresh")
+            _eq(after["tabs"]["main_current"], 1, "still on local tab")
+
+        checks = [
+            ("刷新前：1 行命中，刷新按钮可用", _before),
+            ("打开期间新增真实索引后、未点刷新前不自动改表（约定为手动刷新）", _no_auto_update),
+            ("点击刷新本地结果：2 行命中、标题/名称/计数/打开/重试状态正确（无需重开窗口）", _refresh_sees_new),
+            ("刷新后覆盖率 2/2 份、2 页、COMPLETED=2；不重跑外部搜索、外部结果不变", _coverage_and_isolation),
+            ("无 i18n 原始 key 可见", lambda: _eq(raw_after, [], "raw key hits")),
+        ]
+        record_checks(
+            "p2-09-refresh",
+            {
+                "id": "p2-09-refresh-new-index",
+                "title": "P2-09 对话框打开期间新增真实索引 → 手动刷新本地结果即见（不重开窗口）",
+                "expected": (
+                    "打开期间真实 index_pdf 新增 1 份 PDF；未刷新时表仍 1 行（手动刷新约定）；"
+                    "点击刷新后 2 行、计数/覆盖率更新、外部不重跑"
+                ),
+                "entry": "AggregateSearchDialog（真实 DB + 真实 index_pdf；对话框保持打开；真实 b_search 刷新）",
+                "actual": {
+                    "before_refresh": before,
+                    "after_refresh": after,
+                    "rows_after_new_index_before_refresh": rows_before_refresh,
+                    "service_calls": list(service.calls),
+                    "raw_key_hits": raw_after,
+                },
+            },
+            checks,
+            id_key="id",
+        )
+    finally:
+        if dialog is not None:
+            dialog.close()
+        db.close()
