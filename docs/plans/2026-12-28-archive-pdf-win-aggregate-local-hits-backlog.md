@@ -35,3 +35,8 @@
 - **真实 Win 入口**：临时 worktree `C:\Temp\pilotstd-win-aggregate-20261228`（`29a817ed` + 本次未提交文件副本）+ 复制 M1 库/DB（重写路径）；CUA 真实 `main.py`：`管道材料` 本地 **5 条**、`公称直径` **6 条**、空词 **0 条**（“共 0 条/本地正文未命中”/按钮禁用）；覆盖提示常驻；外部摘要 21/17/2 条（应用口径）不影响本地；点击打开后系统默认查看器 **SumatraPDF** 分别打开 HGT 20646.4-1999 与 GBT 9019-2015（进程命令行核对）；库/DB 未被修改（2 作业仍 COMPLETED、11 行/3,911 字符、PDF SHA 一致）；两轮退出码 0、无残留进程。
 - **限制/未验证**：开发机临时实例非打包 exe/目标部署；查看器内部渲染/跳页未验证（CUA 对查看器访问未授权，改用进程命令行核对目标文件）；截图片段列已遮挡（正文/片段不入证据）；外部站点结果不评估正确性；日志存在既有 `atexit` LogHandler `RuntimeError` 与 CUA 交互期间的 `Windows fatal exception: code 0x8001010d`（应用未退出，未定位根因）；快捷键未新增；覆盖提示为静态文案，无索引覆盖率统计。
 - **证据/版本**：`docs/audits/evidence/2026-12-28-win-aggregate-local-hits/`（报告/JSON/脱敏日志/截图/README）；实施提交 `921a1b5c`；执行规格 `2026-12-28-archive-pdf-win-aggregate-local-hits-execution-boundary.md` v1.1；方案 v1.27；契约 v0.7 不变；任务包 v1.3 不变。
+
+## 残余项跟踪（2026-12-29）
+
+- 残余/限制清单 v1.0：`docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-residual-checklist.md`（P0 无；P1 4 项、P2 10 项、P3 9 项；按 R1/R2/R3 排期，每项含状态/动作/完成标准/是否阻塞合并）。
+- 后续按清单逐项跟踪；未达到完成标准不得标记关闭；P1 调查若发现真实缺陷/数据风险/当前库触发召回问题，按清单升级规则重新评估合并与发版。
