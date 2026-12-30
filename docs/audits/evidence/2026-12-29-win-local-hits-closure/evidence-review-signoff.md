@@ -1,4 +1,4 @@
-# 证据复核与隐私签核（P3-05，2026-12-29；2026-12-30 补测增补）
+# 证据复核与隐私签核（P3-05，2026-12-29；2026-12-30 补测与第二轮增补）
 
 - 复核对象：
   - `docs/audits/evidence/2026-12-29-win-local-hits-closure/` 全部新增证据（`p1-01-packaging/`、`p1-02-p3-06-viewer.md`、`p1-03-p2-10/`、`p1-04-fatal-exception/`、`p2-03-i18n-a11y/`、`p2-06-backfill/`、`p2-07-states/`、`p3-04-atexit/`、`web-parity/`、`web-e2e/`、`win-final/`、`privacy-scan/`、`README.md`）；
@@ -50,3 +50,12 @@
 - **复核结论：PASS（新增证据可复核、已脱敏、与清单/总报告/调研一致）**；限制已在总报告 §5/§9 与 `08-known-boundaries.md` 如实披露。
 - 本签核为执行侧复核，不等同于独立第三方审计。
 - 签署：root（PilotStd 执行岗），2026-12-29；2026-12-30 增补（补测/屏幕阅读器/Web 语言/调研）。
+
+
+## 5. 2026-12-30 第二轮增补（FTS 埋点、遗留项）
+
+- 复核对象新增：`docs/audits/evidence/2026-12-30-fts-telemetry/`、`docs/audits/evidence/2026-12-30-legacy-items/`；新增分析 `docs/plans/2026-12-30-archive-pdf-legacy-items-analysis.md`、决策 v1.3、清单 v1.3、收口报告 v1.3、方案 v1.31、research §B.5、边界/实施日志/测试基线/架构/契约附注。
+- 隐私：`2026-12-30-fts-telemetry/privacy-check.json` 确认真实指标/合成指标/CLI 输出不含查询原文/词面/文件名/临时路径；记录键仅 13 个词长/特征/计数/耗时/来源/outcome 字段。`legacy-items-evidence.json` 只含归档计数/时间/错误码/相对来源引用，不含账号、凭据、查询原文或正文。`source-changes.txt`、日志不含真实桌面账号。未新增真实桌面账号/凭据/OCR 正文或片段入仓。组合扫描 `2026-12-30-fts-telemetry/privacy-scan.json`：29 个文件待检，真实账号/凭据/OCR 0 命中；`C:\Users\` 2 处与 `desktop actor installed` 1 处均为本签核检查项或脚本自检条件字面量（无真实路径/账号），结论 PASS。
+- 图片：本轮未新增图片。
+- 判定：新增证据为脱敏计数/时间/阈值产物；真实记录不含查询原文；`2026-12-30-legacy-items` 数据来自既有证据与临时日志计数，未复制临时日志/3.15GB DB。复核结论：PASS（执行侧）。
+- 说明：既有目录隐私扫描（302 文本文件）继续有效；本增补未重扫旧证据，只复核本轮新增与变更文档。

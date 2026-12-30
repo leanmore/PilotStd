@@ -432,3 +432,12 @@ job_key = "APDF-JOB-V1:" + sha256_hex(
 
 - 验证：Win CUA（`env-backfill30`/`env-synthetic`/`env-empty`/`env-disabled`/`env-outside`，en+暗夜黑、zh_TW+护眼绿）；Win pytest-qt 状态矩阵 9/9、三语×四主题×DPI 36/36、a11y 3/3、P2-04 60/60、覆盖率 SQL 对照、P3-08 tooltip、P2-09 刷新；Web 真实浏览器 653/653 断言（临时回填 30 样本库副本）、Vitest 184 文件/1580 例；打包 exe `04308ba1` + DB checksum 矩阵；回填/bench 见 §11.2/§11.3。证据 `docs/audits/evidence/2026-12-29-win-local-hits-closure/`，逐项 closure report §3。
 - 边界：50x 短词组 p95 略超 1s；timeout 仅 SQL 阶段；Web 刷新/重试重跑外部；回填仅临时 30 样本库、生产未执行；旧跨 Python 版本冻结 DB 需同版本 exe 打开一次自愈或重建；CUA 对 SumatraPDF/Edge 授权超时（进程命令行 + PDFium 渲染 + Web Chromium 查看器替代；不保证跳页/不做应用内查看器）；屏幕阅读器未测试；UIA `0x8001010d` 为环境噪声；外部站点仅应用口径；未做真实生产部署。
+
+
+### 11.7 附注：本地检索运行期指标（2026-12-30 第二轮；不属于 schema/API 契约）
+
+- 用户同意补充的运行期埋点落在独立 JSONL：默认 `data_dir/metrics/local_pdf_search_metrics.jsonl`（env/CLI 可覆盖），**不是 SQLite 表、不写 `win_query_history`/`archive_pdf_*`、不改变 `/api/query/aggregate` 响应或 `stats.local_pdf_state`/`local_pdf_coverage` 契约**；无 schema 迁移、无配置键、无新 API。
+- 13 字段仅查询词长/单字短词标记、时间戳、检索耗时、命中页/返回规模、limit、outcome、来源（win/web），**不接收/不落盘查询原文、词面、片段、路径或用户标识**；与 `win_query_history`（有效性/名称查询历史表）和 `b_search`（运行日志）分离。写入 best-effort，失败不影响检索；`duration_ms` 不含写盘耗时。
+- 只读 CLI `archive-pdf-search-metrics`（`pilotstd/cli/commands/archive_pdf.py`）汇总当前/上一 7 天窗口并判定 FTS 启动阈值；阈值只触发评估、不自动切换 FTS；判定口径见 `docs/plans/2026-12-30-archive-pdf-legacy-items-analysis.md` §3 与 `2026-12-30-archive-pdf-followup-research.md` §B.5。原 §11.1–§11.6 的 API/回填/检索/UI 语义不变。
+- 两项遗留项（UIA `0x8001010d`、Web 极端 timeout 超 10s）定性/处置见分析文档 §1/§2 与 `docs/audits/evidence/2026-12-30-legacy-items/`；本轮未以代码消除，不改变本契约承诺（例如 timeout 仍为 10s 协作式预算语义，不承诺硬墙钟）。
+- 代码 `c193b9ad`；证据 `docs/audits/evidence/2026-12-30-fts-telemetry/`；未 push/合并/部署/写生产；打包 exe 尚未含新埋点/CLI。

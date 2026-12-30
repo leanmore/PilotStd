@@ -673,3 +673,13 @@
 - **Web 语言修复**：`SettingsView.vue` 绑定 / `store`→`i18n.global.locale` / `<html lang>` 同步 / `normalizeLocale`；四件套：type-check 0、lint 0 errors/397 warnings、Vitest **186 文件/1592 tests passed**、build 通过；真实浏览器（真实 uvicorn+真实 dist+临时数据）**133/133 checks**（管理员/普通用户；en/zh-TW/zh-CN 无刷新切换、`<html lang>`、持久化/刷新保持）；证据 `docs/audits/evidence/2026-12-30-web-locale-live/`；新增 `web/src/stores/app.locale.test.ts`、`web/src/views/SettingsView.locale.test.ts`。
 - **调研（无代码变更）**：生产真实库回填**主动启动（不自动）**；单字高频 FTS 阈值：ACTIVE 文本行 ≥25,000 或字符 ≥20,000,000（≈50x 的 80%）/真实单字 p95 >1.0s 持续 2 个连续 7 天窗口或任一 >1.5s/单字 ≥10% 或 ≥50 次/日（需先记录）；见 `docs/plans/2026-12-30-archive-pdf-followup-research.md`。
 - 仍待：Firefox/Acrobat 等查看器、NVDA/JAWS、生产真实库回填执行、FTS 评估实施；未 push/合并/部署。
+
+
+## 2026-12-30 第二轮增量：本地检索埋点/阈值 CLI 与遗留项
+
+- 最终提交代码 `c193b9ad` 的定向套件：`tests/unit/archive_pdf tests/cli tests/test_query_aggregate_local.py tests/gui/test_aggregate_local_pdf.py tests/gui/test_aggregate_local_pdf_i18n_a11y.py tests/gui/test_aggregate_local_pdf_states.py` → **310 passed, 3 warnings in 215.47s**；日志 `docs/audits/evidence/2026-12-30-fts-telemetry/tests/targeted-pytest.log.txt`。
+- 新增：24 项核心测试（`test_archive_pdf_b_search_metrics.py` 8、`test_archive_pdf_b_search_thresholds.py` 10、`test_archive_pdf_search_metrics_cli.py` 6）+ 既有 `tests/test_query_aggregate_local.py`（Web 来源）与 `tests/gui/test_aggregate_local_pdf.py`（Win 来源）各 1 项；`tests/conftest.py` 新增指标文件隔离 fixture（重定向到临时目录）。
+- 覆盖：字段/来源/无原文无路径、命中页 vs 返回规模、timeout/cancel/error outcome、写失败不阻断、坏行容错、并发写入、路径优先级、窗口边界/来源分项、nearest-rank p95、连续两窗口/单窗口/阈值边界/样本门槛、频率占比/日均/命中页、规模 OR、CLI JSON/文本/缺失 DB/缺表/坏行/编码失败/非法窗口/只读 DB。
+- 门禁：`bash scripts/check_all.sh --fast --guards --ci` 在文档完成后复跑通过（exit 0）；代码提交前门禁通过；ruff 通过；mypy 新模块无新增（仅既有 `win32crypt`/`pypdfium2`/`rapidocr_onnxruntime` stub 告警）。
+- 本轮未改 `web/`；`npm run test:native` 既有失败（非四件套）保持；未重跑完整 Web 四件套（Web 代码与 2026-12-30 Web locale 提交后无变化）。
+- 证据：`docs/audits/evidence/2026-12-30-fts-telemetry/`、`docs/audits/evidence/2026-12-30-legacy-items/`；未 push/合并/部署/写生产。

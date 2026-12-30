@@ -58,7 +58,7 @@
   - `2026-12-30-web-locale-live/`：Web 语言下拉即时生效 + `<html lang>` 同步修复的真实浏览器验证（133/133 检查、16 张截图、四件套日志、live-results.json、README）。
 - **补测结果**：打包 exe GUI 点击级 CUA 成功（exit 0、atexit 0、fatal 0）；SumatraPDF 与 Edge 实际窗口页 1/5、4/5 渲染确认；屏幕阅读器真实测试用 Narrator 完成（限制：静态计数/覆盖率未通过朗读、NVDA/JAWS/多语言未测）；Web 语言修复 133/133（管理员/非管理员/三语/无刷新/持久化/`<html lang>`）。
 - **调研结论**（`docs/plans/2026-12-30-archive-pdf-followup-research.md`）：生产真实库回填**主动启动（人工/计划空闲窗口），不自动执行**；单字高频 FTS 阈值：ACTIVE 文本行 ≥25,000 或字符 ≥20,000,000（≈50x 的 80%），或真实单字 p95 >1.0s 持续 2 个连续 7 天窗口 / 任一 >1.5s，或单字 ≥10%/≥50 次/日且命中页大（无频率埋点，需先记录）；达到阈值启动评估（非自动切换）。
-- **仍未完成/边界**：Firefox/Acrobat 等查看器；Narrator 限制；生产真实库回填未执行；FTS 仅阈值/评估触发未实施；Web 超时预算在合成超慢单行可超调；UIA `0x8001010d` 仍记录；外部站点仅应用口径。
+- **仍未完成/边界（2026-12-30 第二轮口径更新，见下节）**：Firefox/Acrobat 等查看器不再要求逐项测试（D-08）；Narrator 限制改为已接受边界（D-07）；生产真实库回填未执行；FTS 仅阈值/评估触发未实施（本轮已补运行期埋点/CLI，FTS 仍未实施）；Web 超时预算在合成超慢单行可超调；UIA `0x8001010d` 已定性并登记；外部站点仅应用口径。
 
 ## 复现命令（主要）
 
@@ -81,3 +81,12 @@ C:\Temp\pilotstd-win-exe-final2-20261229\run\PilotStd.exe --cli task --format js
 
 - 临时目录保留在 `C:\Temp`（不提交）：`pilotstd-win-exe-final2-20261229`、`pilotstd-win-envs-20261229`、`pilotstd-web-closure-20261229`（含 3.15GB timeout 变体与临时凭据，勿外传/勿提交）、`pilotstd-p2-06-backfill-20261229`、`pilotstd-m3-fts-20261228` 等。
 - 本次启动的 uvicorn/Chromium/PilotStd/Python/SumatraPDF 进程均已停止（仅本次启动的进程）；端口 18766–18769 已释放（见 web-e2e cleanup）。
+
+
+## 2026-12-30 第二轮增量（FTS 埋点、口径调整与遗留项）
+
+- 新增证据目录（不在本目录内）：`docs/audits/evidence/2026-12-30-fts-telemetry/`、`docs/audits/evidence/2026-12-30-legacy-items/`。
+- `2026-12-30-fts-telemetry/`：运行期埋点真实 Web/Win 记录、真实 CLI 报告、合成连续窗口/规模阈值触发、隐私检查、代码提交 `c193b9ad`、最终定向套件 310 passed 日志。
+- `2026-12-30-legacy-items/`：UIA `0x8001010d` 与 Web timeout 既有证据只读复核、后续日志 fatal 计数、汇总 JSON；未重跑 3.15GB 合成或 CUA/Narrator。
+- 用户第二轮口径：FTS 埋点（D-06，已实施）；无障碍保持现状（D-07）；查看器“主流可打开即通过”、Firefox/Acrobat 不再逐项测试（D-08）；UIA/timeout 定性/方案（D-09/D-10）；合并仍暂缓。详见决策记录 v1.3、清单 v1.3 §八、收口报告 v1.3 §10、方案 v1.31 §5.14、分析 `docs/plans/2026-12-30-archive-pdf-legacy-items-analysis.md`。
+- 旧 2026-12-29/30 证据与签核保留；本目录隐私扫描/签核的 2026-12-30 第二轮增补见 `evidence-review-signoff.md`。

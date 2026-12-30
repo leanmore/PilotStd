@@ -1,0 +1,328 @@
+"""本地 PDF 检索埋点证据生成（2026-12-30）。
+
+真实路径：
+- Web：真实 FastAPI 路由 GET /api/query/aggregate（外部聚合使用离线替身；本地检索/真实 DB 不 mock）
+- Win：真实 LocalPdfHitsPanel._build_search_fn 默认检索回调（真实 DB）
+- CLI：真实 archive-pdf-search-metrics 子进程（真实指标文件 + 真实 DB 只读规模查询）
+
+合成部分仅用于演示阈值判定：合成单字时延指标、合成 25,000 条文本行。结果文件均不含查询原文、
+片段、标准号或路径；临时根留在系统临时目录，不写入证据。脚本在仓库根目录运行。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import platform
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+REPO = Path.cwd().resolve()
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from docker.api import query_aggregate
+from pilotstd.archive_pdf import b_search_metrics as metrics
+from pilotstd.archive_pdf.b_channel import index_pdf
+from pilotstd.archive_pdf.b_settings import config_from_settings
+from pilotstd.core.db import Database
+from pilotstd.core.time_utils import iso_now, now as current_time
+from pilotstd.query.aggregation import (
+    CONFIG_ENABLED,
+    CONFIG_PER_SITE_TIMEOUT,
+    CONFIG_TOTAL_BUDGET,
+)
+from pilotstd.query.models import QueryResult
+from pilotstd.ui.pages.aggregate_local_pdf import LocalPdfHitsPanel
+
+TEXT_FIXTURE = Path("tests/fixtures/compliance/policies/sample_policy.pdf")
+
+
+class _Cfg:
+    """最小配置桩：启用外部聚合与本地检索；不联网。"""
+
+    def get(self, key: str, default: object = None) -> object:
+        values = {
+            CONFIG_ENABLED: True,
+            CONFIG_PER_SITE_TIMEOUT: 2.0,
+            CONFIG_TOTAL_BUDGET: 3.0,
+            "archive_pdf.search.enabled": True,
+            "archive_pdf.search.limit": 20,
+            "archive_pdf.search.snippet_chars": 120,
+            "storage.root_dir": "",
+        }
+        return values.get(key, default)
+
+
+class _Adapter:
+    site_name = "fake_site"
+
+    def _search_candidates(self, term: str) -> list[QueryResult]:
+        return [QueryResult(standard_number="GB/T 1.1-2020", standard_name="导则", status="现行")]
+
+
+class _Engine:
+    """外部聚合替身；本地检索不经此替身。"""
+
+    def get_all_sites(self) -> list[str]:
+        return ["fake_site"]
+
+    def get_adapter(self, site: str):
+        return _Adapter() if site == "fake_site" else None
+
+
+def _index_db(db_path: Path, source: Path) -> Database:
+    """真实临时库 + 真实 B 文本索引。"""
+    db = Database(str(db_path))
+    db.execute(
+        "INSERT INTO file_index (file_path,logical_code,number,year,part,std_name,file_hash,status,scanned_at) "
+        "VALUES (?,?,?,?,?,?,?,?,?)",
+        (str(source), "GB/T", 1, 2020, -1, "测试标准", "legacy", "现行", "2026-12-30T00:00:00+08:00"),
+    )
+    index_pdf(db, source, config_from_settings(None))
+    return db
+
+
+def _web_search(db: Database, cfg: _Cfg, query: str) -> dict:
+    """真实 FastAPI 路由 + 真实本地检索；外部站点使用离线替身。"""
+    app = FastAPI()
+    app.include_router(query_aggregate.router)
+    manager = SimpleNamespace(query_engine=_Engine(), cfg=cfg, db=db)
+    app.dependency_overrides[query_aggregate.get_manager_dep] = lambda: manager
+    client = TestClient(app)
+    response = client.get("/api/query/aggregate", params={"query": query, "max_sites": 1})
+    payload = response.json()
+    return {
+        "status": response.status_code,
+        "local_state": payload.get("stats", {}).get("local_pdf_state"),
+        "local_hits": len(payload.get("local_pdf_hits") or []),
+    }
+
+
+def _win_search(db: Database, cfg: _Cfg, query: str) -> int:
+    """真实 Win 默认检索回调（LocalPdfHitsPanel._build_search_fn）；不创建窗口。"""
+    dummy = SimpleNamespace(_db=db, _config=cfg, _cancel_event=threading.Event())
+    search_fn = LocalPdfHitsPanel._build_search_fn(dummy)
+    return len(search_fn(query))
+
+
+def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+    """真实子进程 CLI；环境变量继承当前进程（含临时指标路径）。"""
+    env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    return subprocess.run(
+        [sys.executable, "-X", "utf8", "-m", "pilotstd.cli.commands", *args],
+        cwd=str(REPO), env=env, capture_output=True, text=True, encoding="utf-8", timeout=180,
+    )
+
+
+def _append_synthetic(path: Path, *, ts: str, duration_ms: float, source: str) -> None:
+    """合成阈值记录：只含特征/耗时/计数，无查询词原文。"""
+    assert metrics.record_search_metric(
+        path=path, source=source, ts=ts, query_chars=1, term_lengths=[1],
+        duration_ms=duration_ms, matched_pages=200, returned_hits=10, limit=20, outcome="ok",
+    )
+
+
+def _git(*args: str) -> str:
+    proc = subprocess.run(
+        ["git", *args], cwd=str(REPO), capture_output=True, text=True, encoding="utf-8", timeout=30
+    )
+    return proc.stdout.strip()
+
+
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else REPO / "docs/audits/evidence/2026-12-30-fts-telemetry"
+for folder in ("metrics", "reports", "tests"):
+    (OUT / folder).mkdir(parents=True, exist_ok=True)
+
+temp_root = Path(tempfile.mkdtemp(prefix="pilotstd-telemetry-20261230-"))
+real_metrics = temp_root / "real-metrics.jsonl"
+synthetic_metrics = temp_root / "synthetic-threshold-metrics.jsonl"
+os.environ[metrics.METRICS_ENV] = str(real_metrics)
+source = temp_root / "sample_policy.pdf"
+shutil.copyfile(TEXT_FIXTURE, source)
+db = _index_db(temp_root / "library.db", source)
+cfg = _Cfg()
+
+try:
+    # 1) 真实 Web/Win 检索各写一条；另用单字无命中查询验证原文不落盘。
+    web_result = _web_search(db, cfg, "Article 1")
+    win_single_hits = _win_search(db, cfg, "1")
+    win_no_hit_hits = _win_search(db, cfg, "龘")
+    real_log = metrics.load_metrics(real_metrics)
+    assert real_log.file_present and real_log.invalid_lines == 0 and len(real_log.records) == 3
+    assert web_result["status"] == 200 and web_result["local_state"] == {"status": "ok", "error": ""}
+    assert web_result["local_hits"] == 1 and win_single_hits == 1 and win_no_hit_hits == 0
+    shutil.copyfile(real_metrics, OUT / "metrics" / "real-metrics.jsonl")
+    db_path = str(temp_root / "library.db")
+
+    # 2) 真实指标上的 CLI 报告（未触发）。
+    cli_json = _run_cli(
+        "archive-pdf-search-metrics", "--metrics-file", str(real_metrics), "--db", db_path, "--format", "json"
+    )
+    assert cli_json.returncode == 0, cli_json.stderr
+    real_report = json.loads(cli_json.stdout)
+    (OUT / "reports" / "cli-real-report.json").write_text(
+        json.dumps(real_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    assert real_report["metrics"]["records_valid"] == 3
+    assert real_report["summary"]["by_source"]["win"]["current"]["total"] == 2
+    assert real_report["summary"]["by_source"]["web"]["current"]["total"] == 1
+    assert real_report["assessment"]["triggered"] is False
+    cli_text = _run_cli(
+        "archive-pdf-search-metrics", "--metrics-file", str(real_metrics), "--db", db_path, "--format", "text"
+    )
+    assert cli_text.returncode == 0, cli_text.stderr
+    (OUT / "reports" / "cli-real-report.txt").write_text(cli_text.stdout, encoding="utf-8")
+
+    # 3) 合成阈值记录：连续两窗口单字 p95=1200ms（当前/上一各 20 条，2 条 1200ms）。
+    now_value = current_time()
+    for days, hours in ((8, 0), (0, 1)):
+        stamp = (now_value - timedelta(days=days, hours=hours)).isoformat(timespec="seconds")
+        for index in range(20):
+            _append_synthetic(
+                synthetic_metrics, ts=stamp, duration_ms=1200.0 if index >= 18 else 100.0,
+                source="win" if index % 2 == 0 else "web",
+            )
+    shutil.copyfile(synthetic_metrics, OUT / "metrics" / "synthetic-threshold-metrics.jsonl")
+    synth = _run_cli(
+        "archive-pdf-search-metrics", "--metrics-file", str(synthetic_metrics), "--db", db_path, "--format", "json"
+    )
+    assert synth.returncode == 0, synth.stderr
+    synth_report = json.loads(synth.stdout)
+    (OUT / "reports" / "cli-synthetic-threshold-report.json").write_text(
+        json.dumps(synth_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    assert synth_report["assessment"]["triggered"] is True
+    assert synth_report["assessment"]["reasons"] == ["single_char_p95_gt_1000ms_two_consecutive_windows"]
+
+    # 4) 合成规模：同一临时库加 25,000 行，CLI 仅按规模触发（指标文件不存在）。
+    lineage = db.fetchone("SELECT lineage_id, current_sha256 FROM archive_pdf_lineage LIMIT 1")
+    db.executemany(
+        "INSERT INTO archive_pdf_text_index (lineage_id,current_sha256,page_no,text,index_version,"
+        "config_snapshot_hash,indexed_at) VALUES (?,?,?,?,?,?,?)",
+        [
+            (
+                lineage["lineage_id"], lineage["current_sha256"], page_no, "x", "b-text-v1:bulk",
+                "c" * 64, "2026-12-30T00:00:00+08:00",
+            )
+            for page_no in range(2, 25_002)
+        ],
+    )
+    total_rows = int(db.fetchone("SELECT COUNT(*) AS n FROM archive_pdf_text_index")["n"])
+finally:
+    db.close()
+
+before_hash = hashlib.sha256(Path(db_path).read_bytes()).hexdigest()
+missing_metrics = temp_root / "not-yet.jsonl"
+scale = _run_cli(
+    "archive-pdf-search-metrics", "--metrics-file", str(missing_metrics), "--db", db_path, "--format", "json"
+)
+assert scale.returncode == 0, scale.stderr
+scale_report = json.loads(scale.stdout)
+(OUT / "reports" / "cli-synthetic-scale-report.json").write_text(
+    json.dumps(scale_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+)
+assert total_rows == 25_001 and scale_report["assessment"]["scale"]["text_rows"] == total_rows
+assert scale_report["assessment"]["scale"]["triggered"] is True
+assert scale_report["assessment"]["reasons"] == ["scale_text_rows_at_least_25000"]
+assert not missing_metrics.exists()
+after_hash = hashlib.sha256(Path(db_path).read_bytes()).hexdigest()
+assert before_hash == after_hash
+
+# 5) 隐私扫描（不把临时路径/原文写入结果）。
+real_text = (OUT / "metrics" / "real-metrics.jsonl").read_text(encoding="utf-8")
+synthetic_text = (OUT / "metrics" / "synthetic-threshold-metrics.jsonl").read_text(encoding="utf-8")
+cli_outputs = "\n".join(
+    path.read_text(encoding="utf-8") for path in sorted((OUT / "reports").glob("*"))
+)
+checked_absent = ["Article", "sample_policy.pdf", "龘", str(temp_root)]
+privacy = {
+    "schema_version": 1,
+    "checked_at": iso_now(),
+    "real_metrics": {
+        "sensitive_values_checked": ["query_words", "file_name", "local_temp_path"],
+        "all_absent": all(value not in real_text for value in checked_absent),
+        "record_keys": sorted(real_log.records[0].keys()),
+    },
+    "synthetic_metrics": {"raw_query_used": False, "all_absent": all(value not in synthetic_text for value in checked_absent)},
+    "cli_outputs": {"all_absent": all(value not in cli_outputs for value in checked_absent)},
+}
+privacy["conclusion"] = (
+    "PASS" if privacy["real_metrics"]["all_absent"] and privacy["synthetic_metrics"]["all_absent"]
+    and privacy["cli_outputs"]["all_absent"] else "FAIL"
+)
+assert privacy["conclusion"] == "PASS"
+(OUT / "privacy-check.json").write_text(json.dumps(privacy, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+meta = {
+    "schema_version": 1,
+    "generated_at": iso_now(),
+    "kind": "archive-pdf-search-telemetry-evidence",
+    "git": {"head": _git("rev-parse", "HEAD"), "branch": _git("branch", "--show-current")},
+    "environment": {
+        "python": platform.python_version(), "sqlite": sqlite3.sqlite_version,
+        "os": platform.system(), "metrics_storage": "data_dir/metrics/local_pdf_search_metrics.jsonl (test run via env override)",
+    },
+    "real_metrics": {
+        "web": {"path": "GET /api/query/aggregate (FastAPI TestClient; external stub; real local search/DB)", **web_result},
+        "win": {
+            "path": "LocalPdfHitsPanel._build_search_fn default callback (real local search/DB)",
+            "queries": ["单字命中", "单字无命中"],
+            "hit_counts": [win_single_hits, win_no_hit_hits],
+        },
+        "records": len(real_log.records),
+        "report": "reports/cli-real-report.json",
+    },
+    "synthetic_threshold": {
+        "kind": "synthetic metric records (no real search, no raw query)",
+        "records": 40, "window_days": 7, "current_p95_ms": 1200.0, "previous_p95_ms": 1200.0,
+        "expected_reason": "single_char_p95_gt_1000ms_two_consecutive_windows",
+        "report": "reports/cli-synthetic-threshold-report.json",
+    },
+    "synthetic_scale": {
+        "kind": "synthetic index rows added to a real temp DB copy (no real PDF re-indexed)",
+        "text_rows": total_rows, "db_sha256_before": before_hash, "db_sha256_after": after_hash,
+        "db_unchanged": before_hash == after_hash,
+        "metrics_file_present": scale_report["metrics"]["file_present"],
+        "report": "reports/cli-synthetic-scale-report.json",
+    },
+    "limits": [
+        "Web evidence uses FastAPI TestClient with stubbed external aggregation, not a live uvicorn/Chromium run; real route and real local search/DB are used.",
+        "Win evidence uses the real LocalPdfHitsPanel default callback without a window; real GUI/worker path is covered by pytest-qt and prior CUA evidence.",
+        "Synthetic metric records and synthetic extra index rows are labeled; they do not represent real user queries or production data.",
+        "No production DB, real config, or real user data was read or written; temp root is outside evidence.",
+    ],
+}
+(OUT / "run-meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+# 6) 归档本轮定向测试日志（已检查无用户临时路径）；没有则跳过由外层补充。
+target_log = Path(tempfile.gettempdir()) / "telemetry-targeted-suite.txt"
+if target_log.is_file():
+    content = target_log.read_text(encoding="utf-8", errors="replace")
+    if "pytest-of-" not in content and "C:\\Users\\" not in content:
+        (OUT / "tests" / "targeted-pytest.log.txt").write_text(content, encoding="utf-8")
+
+print(
+    json.dumps(
+        {
+            "real_records": len(real_log.records), "triggered_real": real_report["assessment"]["triggered"],
+            "triggered_synthetic_latency": synth_report["assessment"]["triggered"],
+            "triggered_synthetic_scale": scale_report["assessment"]["triggered"],
+            "scale_rows": total_rows, "privacy": privacy["conclusion"], "git_head": meta["git"]["head"],
+            "output_dir": str(OUT),
+        },
+        ensure_ascii=False,
+    )
+)

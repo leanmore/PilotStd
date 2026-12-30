@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-30T21:14:14+08:00",
+  "command": "bash scripts/check_all.sh --fast --guards --ci",
+  "exit_code": 0,
+  "result": "all checks passed",
+  "docs_drift_tail": [
+    "- 违规：**0**",
+    "",
+    "PASS: 文档与代码事实一致"
+  ],
+  "deadlinks_tail": [
+    "  扫描链接: 531    死链文件数: 0    死链总数: 0",
+    "",
+    "[PASS] G-056 文档死链无新增"
+  ],
+  "note": "Final gate run after code commit c193b9ad and all second-round docs/evidence, including privacy scan/signoff updates; no push/merge/deploy."
+}
