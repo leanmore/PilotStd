@@ -88,6 +88,6 @@
 
 ## 合并后 CI 修复（2026-12-30）
 
-- 合并 `29242431` push 后 CI 三项失败（G-064 111 候选；host wiring 测试在无 PyQt6 的 backend CI 收集失败）。已补 111 条意图注释（纯注释，未改逻辑、未增豁免/基线）并将 GUI 依赖测试移至 `tests/gui`；本地 G-064 0 违规、`check_all` exit 0、定向 310 passed（含移入 GUI 的 4 项）。详见实现日志/测试基线 2026-12-30 合并后 CI 修复条目。
+- 合并 `29242431` push 后 CI 三项失败：test-frontend 的 G-064 111 候选；repo-compliance 的合并新增 `.txt` 过程文件黑名单（含历史 archive-pdf 证据）；test-backend 的 host wiring 测试在无 PyQt6 环境收集失败。已补 111 条意图注释（纯注释，未改逻辑、未增豁免/基线）、将 GUI 依赖测试移至 `tests/gui`、将本轮新增测试日志改名为 `.log`；本地 G-064 0 违规、`check_all` exit 0、定向 310 passed（含移入 GUI 的 4 项）。**合并带入的历史 `.txt` 证据仍在 main；完整 PR/全量合规需维护者决定证据目录豁免或批量改名（本次未改合规白名单/未批量改名）。** 详见实现日志/测试基线 2026-12-30 合并后 CI 修复条目。
 - 后续建议（不阻塞本次）：把 G-064 纳入本地 `check_all`/pre-commit，扩展 G-053 对嵌套 tests/unit 的 UI import 守卫；本次未改门禁脚本，避免扩大合并后变更面。
 - 发布/部署/生产回填仍暂缓；`D:\PilotStd` 未切换（docs/inventory-v2 有未提交工作），main 为唯一事实来源。
