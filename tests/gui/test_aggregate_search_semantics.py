@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from pilotstd.i18n import _ as tr
+from pilotstd.i18n import language
 from pilotstd.query.aggregation_input import (
     REASON_ALL_FAILED,
     REASON_NOT_FOUND,
@@ -74,6 +75,19 @@ class TestLabels:
         assert sem.status_text(_item(status_key="superseded")) == tr("aggregate_search.status.superseded")
         assert sem.status_text(_item(status_key="weird", status="自定义状态")) == "自定义状态"
         assert sem.status_text(_item(status_key="", status="")) == tr("aggregate_search.status.unknown")
+
+    def test_raw_status_text_localizes_file_index_status_and_unknown(self):
+        """P2-04：本地命中 file_index 状态（中文/英文）走三语映射；未知值原样回显。"""
+        with language("en"):
+            assert sem.raw_status_text("现行") == "Active"
+            assert sem.raw_status_text("废止") == "Withdrawn"
+            assert sem.raw_status_text("已废止") == "Withdrawn"
+            assert sem.raw_status_text("未生效") == "Upcoming"
+            assert sem.raw_status_text("active") == "Active"
+            assert sem.raw_status_text("自定义状态") == "自定义状态"
+            assert sem.raw_status_text("") == "Unknown"
+        with language("zh_TW"):
+            assert sem.raw_status_text("现行") == tr("aggregate_search.status.active")
 
     def test_confidence_text(self):
         assert sem.confidence_text(_item(confidence="exact")) == tr("aggregate_search.confidence.exact")

@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-30T21:05:27+08:00",
+  "git": {
+    "head": "c193b9adff1a7f3e391836c29f8ba3da1c9866e2",
+    "branch": "feat/archive-pdf-model"
+  },
+  "kind": "archive-pdf-legacy-items-evidence-audit",
+  "note": "Read-only re-audit of archived 2026-12-29 evidence plus later 2026-12-30 log counts; no synthetic slow query or UIA reproduction was rerun for this audit.",
+  "uia": {
+    "sources": [
+      "p1-04-fatal-exception/README.md",
+      "p1-04-fatal-exception/fatal-exception-evidence.json",
+      "p1-04-fatal-exception/log-excerpt.txt",
+      "win-final/win-cua-report.md"
+    ],
+    "error_code": "0x8001010d",
+    "com_error": "RPC_E_CANTCALLOUT_ININPUTSYNCCALL",
+    "controlled_experiments": [
+      {
+        "run": "run1-idle-vs-tree",
+        "log": "win-fatal-no-cua.log",
+        "idle_seconds_before_cua": 18,
+        "fatal_after_idle": 0,
+        "cua_windows_only": null,
+        "fatal_after_windows_only": null,
+        "fatal_after_tree": 1,
+        "note": "首轮：启动后 18s 无 CUA，0 条；随后 CUA 取 UIA 树出现 1 条 fatal；应用继续运行并正常关闭（退出码 0）。"
+      },
+      {
+        "run": "run2-isolate-tree",
+        "log": "win-fatal-isolate.log",
+        "idle_seconds_before_cua": 16,
+        "fatal_after_idle": 0,
+        "cua_windows_only": true,
+        "fatal_after_windows_only": 0,
+        "fatal_after_tree": 1,
+        "note": "第二轮：启动后 16s 0 条；仅 listApps/getApp/getWindows（不读树）期间 0 条；随后 getAccessibilityTree 后出现 1 条 fatal。"
+      }
+    ],
+    "archive_conclusion": {
+      "trigger": "仅在 CUA 读取 Qt 窗口 UI Automation 可访问性树时出现；启动/空闲/仅窗口枚举不出现。",
+      "code_meaning": "0x8001010d = RPC_E_CANTCALLOUT_ININPUTSYNCCALL（输入同步调用期间不允许出站 COM 调用）；外部公开资料指向 Qt 可访问性/UI Automation COM 交互，而非本功能业务代码。",
+      "impact": "应用继续运行；UIA 树成功返回；两轮退出码 0；未观察到本地命中/打开 PDF/DB 数据影响。",
+      "disposition": "归类为验证工具/环境与 Qt-UIA COM 交互噪声；不以“既有噪声”跳过，已完成触发条件隔离与影响评估；不修改 Qt/操作系统 COM 层。若未来需要完全消除日志栈，另立“PyQt6/COM warm-up 或升级”专项评估（非本轮合并门禁）。",
+      "accessibility_note": "屏幕阅读器等 UIA 客户端可能触发同类栈；P2-03 无障碍验证需关注但当前 UIA 树可用。"
+    },
+    "later_2026_12_30_logs": {
+      "run_app_log": {
+        "file": "win-exe-final2/run/logs/app.log (temp, outside evidence)",
+        "fatal_count": 0,
+        "size_bytes": 309368,
+        "note": "2026-12-30 packaged-exe CUA and Narrator runs; app.log last modified 2026-12-30 20:12"
+      },
+      "exe_cua_retest_stderr": {
+        "file": "win-exe-final2/logs/cua-retest-stderr.log (temp, outside evidence)",
+        "fatal_count": 0,
+        "size_bytes": 93829
+      },
+      "exe_cua_stderr": {
+        "file": "win-exe-final2/logs/cua-exe-stderr.log (temp, outside evidence)",
+        "fatal_count": 0,
+        "size_bytes": 30780
+      }
+    }
+  },
+  "timeout": {
+    "sources": [
+      "web-e2e/README.md",
+      "web-e2e/raw/states-timeout-result.json",
+      "web-e2e/data/timeout-prep.json",
+      "web-e2e/data/ground-truth.json",
+      "web-e2e/scripts/prep_timeout.py.txt"
+    ],
+    "synthetic_db": {
+      "rows": 5,
+      "filler_mb_per_row": 600,
+      "approx_db_size_gb": 3.15,
+      "indexed_chars_inflated": 3146242226,
+      "pages": 619,
+      "files": 30
+    },
+    "direct_in_process_search": {
+      "result": "SearchTimeoutError",
+      "elapsed_s": 18.68
+    },
+    "browser_aggregate_requests": [
+      {
+        "client_wait_s": 47.2,
+        "http_status": 200,
+        "external_elapsed_ms": 5110,
+        "local_pdf_state": {
+          "status": "timeout",
+          "error": "local_search_timeout"
+        },
+        "local_hits": 0,
+        "external_items": 0,
+        "sites_ok": "6/6"
+      },
+      {
+        "client_wait_s": 42.2,
+        "http_status": 200,
+        "external_elapsed_ms": 5135,
+        "local_pdf_state": {
+          "status": "timeout",
+          "error": "local_search_timeout"
+        },
+        "local_hits": 0,
+        "external_items": 0,
+        "sites_ok": "6/6"
+      },
+      {
+        "client_wait_s": 41.9,
+        "http_status": 200,
+        "external_elapsed_ms": 5106,
+        "local_pdf_state": {
+          "status": "timeout",
+          "error": "local_search_timeout"
+        },
+        "local_hits": 0,
+        "external_items": 0,
+        "sites_ok": "6/6"
+      }
+    ],
+    "timeout_config_seconds": 10.0,
+    "normal_30_pdf_limit20_ms": {
+      "min": 1.7,
+      "max": 6.4,
+      "samples": 8
+    },
+    "assertions": {
+      "total": 65,
+      "failed": []
+    },
+    "conclusion": "SearchTimeoutError raised; HTTP 200 timeout state; external aggregation/site summary preserved; retry re-runs local search; wall-clock exceeds 10s budget under synthetic 5x600MB rows."
+  },
+  "limits": [
+    "No rerun of the synthetic 3.15GB timeout DB and no CUA/Narrator rerun for this audit; values are from archived evidence or read-only log counts.",
+    "Archived timeout evidence does not isolate why browser client_wait (41.9-47.2s) exceeds direct in-process timeout (18.68s); both exceed the 10s budget.",
+    "Current app.log fatal=0 is an observation, not proof that the intermittent UIA output cannot recur in other clients/timings."
+  ]
+}

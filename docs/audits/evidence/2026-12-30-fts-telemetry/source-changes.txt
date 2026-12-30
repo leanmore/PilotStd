@@ -1,0 +1,15 @@
+c193b9ad feat(archive-pdf): add local search telemetry and FTS threshold CLI
+ docker/api/query_aggregate.py                      |   1 +
+ pilotstd/archive_pdf/b_search.py                   |  80 ++++--
+ pilotstd/archive_pdf/b_search_metrics.py           | 259 +++++++++++++++++
+ pilotstd/archive_pdf/b_search_thresholds.py        | 306 +++++++++++++++++++++
+ pilotstd/cli/commands/__init__.py                  |   4 +-
+ pilotstd/cli/commands/archive_pdf.py               | 147 +++++++++-
+ pilotstd/ui/pages/aggregate_local_pdf.py           |   1 +
+ tests/cli/test_archive_pdf_search_metrics_cli.py   | 229 +++++++++++++++
+ tests/conftest.py                                  |   9 +
+ tests/gui/test_aggregate_local_pdf.py              |  23 ++
+ tests/test_query_aggregate_local.py                |  28 ++
+ .../test_archive_pdf_b_search_metrics.py           | 247 +++++++++++++++++
+ .../test_archive_pdf_b_search_thresholds.py        | 254 +++++++++++++++++
+ 13 files changed, 1565 insertions(+), 23 deletions(-)

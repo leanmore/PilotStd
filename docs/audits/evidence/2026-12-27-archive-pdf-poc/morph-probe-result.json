@@ -1,0 +1,476 @@
+{
+  "morph_090": {
+    "strategy": "morph_090",
+    "factor": 0.9,
+    "samples": 8,
+    "fit_fail": 0,
+    "copy": "149/149",
+    "search": "149/149",
+    "avg_iou_mean": 0.896,
+    "avg_iou_median": 0.93,
+    "avg_iou_min": 0.51,
+    "avg_iou_max": 0.984,
+    "all_aligned": false,
+    "visual_bad_pages": 0,
+    "visual_max_diff": 0.0,
+    "visual_tiled_pages": null,
+    "output_bytes_total": 96760718,
+    "growth_bytes_total": 78785975,
+    "elapsed_s": 16.3,
+    "results": [
+      {
+        "id": "S01",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 230
+        },
+        "copy": "21/21",
+        "search": "21/21",
+        "avg_iou": 0.943,
+        "min_iou": 0.776,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 11574077,
+        "growth": 9808371,
+        "visual": null
+      },
+      {
+        "id": "S02",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 209
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.931,
+        "min_iou": 0.767,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 11577215,
+        "growth": 9803321,
+        "visual": null
+      },
+      {
+        "id": "S03",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 321
+        },
+        "copy": "27/27",
+        "search": "27/27",
+        "avg_iou": 0.921,
+        "min_iou": 0.775,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 12173566,
+        "growth": 9829543,
+        "visual": null
+      },
+      {
+        "id": "S04",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 362
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.844,
+        "min_iou": 0.625,
+        "all_aligned": false,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 18826909,
+        "growth": 9842201,
+        "visual": null
+      },
+      {
+        "id": "S05",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 356
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.91,
+        "min_iou": 0.73,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 10372081,
+        "growth": 9847338,
+        "visual": null
+      },
+      {
+        "id": "S06",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 1777,
+          "textbox_rotate270": 13
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.817,
+        "min_iou": 0.51,
+        "all_aligned": false,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 12144246,
+        "growth": 10148680,
+        "visual": null
+      },
+      {
+        "id": "S08",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 3
+        },
+        "copy": "3/3",
+        "search": "3/3",
+        "avg_iou": 0.952,
+        "min_iou": 0.918,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 9867629,
+        "growth": 9753361,
+        "visual": null
+      },
+      {
+        "id": "S10",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 2
+        },
+        "copy": "2/2",
+        "search": "2/2",
+        "avg_iou": 0.951,
+        "min_iou": 0.929,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 10224995,
+        "growth": 9753160,
+        "visual": null
+      }
+    ]
+  },
+  "morph_100": {
+    "strategy": "morph_100",
+    "factor": 1.0,
+    "samples": 8,
+    "fit_fail": 0,
+    "copy": "149/149",
+    "search": "149/149",
+    "avg_iou_mean": 0.888,
+    "avg_iou_median": 0.921,
+    "avg_iou_min": 0.51,
+    "avg_iou_max": 0.999,
+    "all_aligned": false,
+    "visual_bad_pages": 0,
+    "visual_max_diff": 0.0,
+    "visual_tiled_pages": null,
+    "output_bytes_total": 96758978,
+    "growth_bytes_total": 78784235,
+    "elapsed_s": 16.9,
+    "results": [
+      {
+        "id": "S01",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 230
+        },
+        "copy": "21/21",
+        "search": "21/21",
+        "avg_iou": 0.93,
+        "min_iou": 0.736,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 11574093,
+        "growth": 9808387,
+        "visual": null
+      },
+      {
+        "id": "S02",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 209
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.934,
+        "min_iou": 0.728,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 11577166,
+        "growth": 9803272,
+        "visual": null
+      },
+      {
+        "id": "S03",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 321
+        },
+        "copy": "27/27",
+        "search": "27/27",
+        "avg_iou": 0.906,
+        "min_iou": 0.735,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 12173550,
+        "growth": 9829527,
+        "visual": null
+      },
+      {
+        "id": "S04",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 362
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.809,
+        "min_iou": 0.625,
+        "all_aligned": false,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 18826911,
+        "growth": 9842203,
+        "visual": null
+      },
+      {
+        "id": "S05",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 356
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.889,
+        "min_iou": 0.73,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 10371165,
+        "growth": 9846422,
+        "visual": null
+      },
+      {
+        "id": "S06",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 1777,
+          "textbox_rotate270": 13
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.852,
+        "min_iou": 0.51,
+        "all_aligned": false,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 12143471,
+        "growth": 10147905,
+        "visual": null
+      },
+      {
+        "id": "S08",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 3
+        },
+        "copy": "3/3",
+        "search": "3/3",
+        "avg_iou": 0.969,
+        "min_iou": 0.96,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 9867629,
+        "growth": 9753361,
+        "visual": null
+      },
+      {
+        "id": "S10",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 2
+        },
+        "copy": "2/2",
+        "search": "2/2",
+        "avg_iou": 0.915,
+        "min_iou": 0.881,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 10224993,
+        "growth": 9753158,
+        "visual": null
+      }
+    ]
+  },
+  "morph_095": {
+    "strategy": "morph_095",
+    "factor": 0.95,
+    "samples": 8,
+    "fit_fail": 0,
+    "copy": "149/149",
+    "search": "149/149",
+    "avg_iou_mean": 0.897,
+    "avg_iou_median": 0.938,
+    "avg_iou_min": 0.51,
+    "avg_iou_max": 0.992,
+    "all_aligned": false,
+    "visual_bad_pages": 0,
+    "visual_max_diff": 0.0,
+    "visual_tiled_pages": null,
+    "output_bytes_total": 96759597,
+    "growth_bytes_total": 78784854,
+    "elapsed_s": 16.8,
+    "results": [
+      {
+        "id": "S01",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 230
+        },
+        "copy": "21/21",
+        "search": "21/21",
+        "avg_iou": 0.942,
+        "min_iou": 0.756,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 11574142,
+        "growth": 9808436,
+        "visual": null
+      },
+      {
+        "id": "S02",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 209
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.943,
+        "min_iou": 0.747,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 11577213,
+        "growth": 9803319,
+        "visual": null
+      },
+      {
+        "id": "S03",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 321
+        },
+        "copy": "27/27",
+        "search": "27/27",
+        "avg_iou": 0.921,
+        "min_iou": 0.754,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 12173606,
+        "growth": 9829583,
+        "visual": null
+      },
+      {
+        "id": "S04",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 362
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.827,
+        "min_iou": 0.625,
+        "all_aligned": false,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 18826866,
+        "growth": 9842158,
+        "visual": null
+      },
+      {
+        "id": "S05",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 356
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.902,
+        "min_iou": 0.73,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 10371483,
+        "growth": 9846740,
+        "visual": null
+      },
+      {
+        "id": "S06",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 1777,
+          "textbox_rotate270": 13
+        },
+        "copy": "24/24",
+        "search": "24/24",
+        "avg_iou": 0.835,
+        "min_iou": 0.51,
+        "all_aligned": false,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 12143666,
+        "growth": 10148100,
+        "visual": null
+      },
+      {
+        "id": "S08",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 3
+        },
+        "copy": "3/3",
+        "search": "3/3",
+        "avg_iou": 0.974,
+        "min_iou": 0.949,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 9867629,
+        "growth": 9753361,
+        "visual": null
+      },
+      {
+        "id": "S10",
+        "fit_fail": 0,
+        "modes": {
+          "morph_x": 2
+        },
+        "copy": "2/2",
+        "search": "2/2",
+        "avg_iou": 0.939,
+        "min_iou": 0.904,
+        "all_aligned": true,
+        "prefix_ok": true,
+        "truncate_ok": true,
+        "output_size": 10224992,
+        "growth": 9753157,
+        "visual": null
+      }
+    ]
+  }
+}

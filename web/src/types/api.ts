@@ -92,6 +92,29 @@ export interface AggregateItem {
   record_id?: number | null
 }
 
+/**
+ * 本地归档 PDF 正文命中（GET /api/query/aggregate 的 `local_pdf_hits[]`）。
+ *
+ * 与外部站点 `items[]` 分开展示、不参与外部合并去重；打开的是本地当前 PDF。
+ * 旧后端不返回该字段，前端按空数组兼容。
+ */
+export interface LocalPdfHit {
+  /** 归档 PDF 血缘 id：打开链接的路径参数，前端必须 encodeURIComponent */
+  lineage_id: string
+  /** 标准号（可能为空串，展示回退 file_name） */
+  standard_number: string
+  /** 标准名称（可能为空串） */
+  standard_name: string
+  /** 数据值（可能为空串；前端按 aggregate_search.status.* 三语展示，空值显示「未知」） */
+  status: string
+  /** 命中页码（1-based） */
+  page_no: number
+  /** 纯文本片段（不含 HTML，最多约 160 字符） */
+  snippet: string
+  /** PDF 文件名 */
+  file_name: string
+}
+
 /** 单站检索摘要（ok=false 时 error 非空，供「N 个站点暂不可用」展开） */
 export interface AggregateSite {
   site: string
@@ -115,6 +138,32 @@ export interface AggregateSiteDetail {
   error: string
 }
 
+/**
+ * 本地正文索引覆盖率 / B 作业状态（2026-12-29 P2-05；`stats.local_pdf_coverage`）。
+ *
+ * 后端口径：分母为 file_index 中 active 的 PDF（不代表文件系统全量扫描）；
+ * `indexed_active_pdfs` 为已有 ACTIVE lineage + 当前 sha256 + 文本索引的文件数；
+ * `jobs` 为 `archive_pdf_job` 按状态的计数。DB 不可用/异常时整个对象为 null（前端隐藏摘要）。
+ */
+export interface LocalPdfCoverageJobs {
+  pending: number
+  processing: number
+  completed: number
+  partial: number
+  skipped: number
+  failed: number
+}
+
+export interface LocalPdfCoverage {
+  total_active_pdfs: number
+  indexed_active_pdfs: number
+  unindexed_active_pdfs: number
+  indexed_pages: number
+  indexed_chars: number
+  /** 后端保证六个状态键齐全；类型放宽为可选，避免旧/降级响应缺键导致渲染异常 */
+  jobs?: Partial<LocalPdfCoverageJobs>
+}
+
 /** 聚合级指标：候选站点总数/成功数/失败数与合并后条目数 */
 export interface AggregateStats {
   sites_total: number
@@ -123,10 +172,33 @@ export interface AggregateStats {
   items: number
   /** 站点级明细（2026-11-30 新增，可选以兼容旧后端） */
   sites_detail?: AggregateSiteDetail[]
+  /** 本地命中条数（新后端 `local_pdf_hits` 同批附加；旧后端无） */
+  local_pdf_hits?: number
+  /**
+   * 本地检索状态（2026-12-29 P3-07/P2-08；`stats.local_pdf_state`）：
+   * - ok：检索正常完成（命中可能为 0）；
+   * - disabled：本地正文检索关闭；unavailable：本机数据库未就绪；
+   * - timeout：检索超时（error=local_search_timeout）；error：检索失败（如 local_search_failed /
+   *   local_search_settings_invalid）。
+   * 旧后端无该字段（按兼容处理，走既有空态/命中逻辑）；非 ok 时 `local_pdf_hits` 仍为 []。
+   */
+  local_pdf_state?: LocalPdfState | null
+  /** 本地正文索引覆盖率/B 作业状态（2026-12-29 新增；旧后端无，DB 异常为 null） */
+  local_pdf_coverage?: LocalPdfCoverage | null
   /** R7 排序前后对比（新增可选字段）：位置变化的条目数 */
   rank_moved?: number
   /** R7 排序前后对比（新增可选字段）：头部是否易主（0/1） */
   rank_top_changed?: number
+}
+
+/** 本地检索状态码（后端闭集；类型放宽为 string 以兼容未来新增状态并安全降级） */
+export type LocalPdfStateStatus = 'ok' | 'disabled' | 'unavailable' | 'timeout' | 'error'
+
+/** 本地检索状态（`stats.local_pdf_state`）；error 为机器码，不直接作为 UI 文案 */
+export interface LocalPdfState {
+  status: LocalPdfStateStatus | string
+  /** local_search_timeout / local_search_failed / local_search_settings_invalid / "" */
+  error?: string
 }
 
 /** 聚合搜索成功响应（关闭时后端返回 409 + {"error": "..."}，不走本结构） */
@@ -141,6 +213,11 @@ export interface AggregateResponse {
   reason?: AggregateReason | string
   elapsed_ms: number
   items: AggregateItem[]
+  /**
+   * 本地归档 PDF 正文命中（2026-12-27 新增，可选以兼容旧后端）。
+   * 即使外部站点无结果，只要本字段非空页面就不能显示「没有结果」空状态。
+   */
+  local_pdf_hits?: LocalPdfHit[]
   sites: AggregateSite[]
   stats: AggregateStats
 }

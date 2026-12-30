@@ -573,6 +573,10 @@
     "searching": "正在跨站檢索...",
     "view_merged": "合併列表",
     "view_grouped": "按站點分組",
+    "view_external": "外部查詢結果",
+    "view_local": "本地查詢結果",
+    "view_results": "結果列表",
+    "view_sites": "站點資訊",
     "summary": "共 {items} 條結果，來自 {ok} / {total} 個站點，用時 {ms} ms",
     "sources": "來源站點",
     "favorite": "收藏",
@@ -630,6 +634,22 @@
     "empty_all_failed": "站點異常，本次沒有取得結果",
     "empty_all_failed_hint": "候選站點全部檢索失敗，可稍後重試或查看下方各站失敗原因。",
     "group_empty": "該站點未回傳結果",
+    "external_empty_local": "外部站點未找到符合的標準，本地查詢結果有 {n} 條命中",
+    "local": {
+      "title": "本地查詢結果",
+      "count": "共 {n} 條",
+      "scope_hint": "本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中",
+      "coverage_summary": "已索引 {indexed}/{total} 份 PDF（{pages} 頁） · B 作業：完成 {completed}、部分 {partial}、跳過 {skipped}、失敗 {failed}、待處理 {pending}、處理中 {processing}",
+      "refresh": "重新整理本機結果",
+      "retry": "重試本機檢索",
+      "disabled": "本地正文檢索未啟用",
+      "unavailable": "本地正文檢索不可用（本機資料庫未就緒）",
+      "timeout": "本地正文檢索逾時，請縮小檢索範圍或稍後重試",
+      "search_failed": "本地正文檢索失敗",
+      "empty": "本地正文未命中",
+      "page": "第 {n} 頁",
+      "open": "開啟本地 PDF"
+    },
     "search_failed": "聚合搜尋失敗"
   },
   "standard_table": {

@@ -1,0 +1,98 @@
+[
+  {
+    "label": "src-create",
+    "role": "source-created DB + source opens (control)",
+    "db_creator": "source bc9d8a42",
+    "db": "source-created.db",
+    "opened_by": "source bc9d8a42",
+    "result": "PASS",
+    "exit_code": 0,
+    "state": "exited",
+    "elapsed_seconds": 4.82,
+    "crash_log_present": false
+  },
+  {
+    "label": "exe-open-srccreated",
+    "role": "(a) source-created DB -> exe opens",
+    "db_creator": "source bc9d8a42",
+    "db": "source-created.db",
+    "opened_by": "exe bc9d8a42",
+    "result": "FAIL",
+    "exit_code": 1,
+    "state": "error_marker",
+    "elapsed_seconds": 14.18,
+    "crash_log_present": true
+  },
+  {
+    "label": "exe-create",
+    "role": "(b) exe creates DB + exe opens (control)",
+    "db_creator": "exe bc9d8a42",
+    "db": "fresh-exe.db",
+    "opened_by": "exe bc9d8a42",
+    "result": "PASS",
+    "exit_code": 0,
+    "state": "exited",
+    "elapsed_seconds": 14.48,
+    "crash_log_present": false
+  },
+  {
+    "label": "exe-reopen",
+    "role": "(b) exe reopens its own DB (control)",
+    "db_creator": "exe bc9d8a42",
+    "db": "fresh-exe.db",
+    "opened_by": "exe bc9d8a42",
+    "result": "PASS",
+    "exit_code": 0,
+    "state": "exited",
+    "elapsed_seconds": 13.28,
+    "crash_log_present": false
+  },
+  {
+    "label": "src-open-execreated",
+    "role": "(b) exe-created DB -> source opens",
+    "db_creator": "exe bc9d8a42",
+    "db": "fresh-exe.db",
+    "opened_by": "source bc9d8a42",
+    "result": "FAIL",
+    "exit_code": 1,
+    "state": "error_marker",
+    "elapsed_seconds": 2.99,
+    "crash_log_present": true
+  },
+  {
+    "label": "src-open-oldm1",
+    "role": "(c) old M1 DB -> source opens",
+    "db_creator": "old M1 (source-created 2026-12-28)",
+    "db": "old-m1.db",
+    "opened_by": "source bc9d8a42",
+    "result": "PASS",
+    "exit_code": 0,
+    "state": "exited",
+    "elapsed_seconds": 2.82,
+    "crash_log_present": false
+  },
+  {
+    "label": "exe-open-oldm1",
+    "role": "(c) old M1 DB -> exe opens",
+    "db_creator": "old M1 (source-created 2026-12-28)",
+    "db": "old-m1.db",
+    "opened_by": "exe bc9d8a42",
+    "result": "FAIL",
+    "exit_code": 1,
+    "state": "error_marker",
+    "elapsed_seconds": 12.4,
+    "crash_log_present": true
+  },
+  {
+    "label": "exe-final-cli",
+    "role": "final run DB -> exe --cli task (2 tasks)",
+    "db_creator": "exe bc9d8a42 fresh + injected M1 rows (final run DB)",
+    "db": "final-run.db",
+    "opened_by": "exe bc9d8a42",
+    "result": "PASS",
+    "exit_code": 0,
+    "state": "exited",
+    "elapsed_seconds": 12.25,
+    "crash_log_present": false
+  }
+]

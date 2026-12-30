@@ -1,0 +1,101 @@
+{
+  "actual_hits": 3,
+  "assertion_points": [
+    "独立 SQL：5 个 file_index 行中仅 3 份 active PDF（排除 docx 与 missing）；2 已索引/3 页；6 状态作业计数正确",
+    "local_pdf_coverage 快照与 SQL 一致（含 jobs 六状态）",
+    "真实对话框覆盖率标签 = 已索引 2/3、3 页、完成2/部分1/跳过1/失败1/待处理1/处理中1",
+    "本地命中 3 行来自 2 份已索引 PDF；外部结果正常"
+  ],
+  "checks": [
+    {
+      "passed": true,
+      "point": "独立 SQL：5 个 file_index 行中仅 3 份 active PDF（排除 docx 与 missing）；2 已索引/3 页；6 状态作业计数正确"
+    },
+    {
+      "passed": true,
+      "point": "local_pdf_coverage 快照与 SQL 一致（含 jobs 六状态）"
+    },
+    {
+      "passed": true,
+      "point": "真实对话框覆盖率标签 = 已索引 2/3、3 页、完成2/部分1/跳过1/失败1/待处理1/处理中1"
+    },
+    {
+      "passed": true,
+      "point": "本地命中 3 行来自 2 份已索引 PDF；外部结果正常"
+    }
+  ],
+  "coverage_snapshot": {
+    "indexed_active_pdfs": 2,
+    "indexed_chars": 369,
+    "indexed_pages": 3,
+    "jobs": {
+      "completed": 2,
+      "failed": 1,
+      "partial": 1,
+      "pending": 1,
+      "processing": 1,
+      "skipped": 1
+    },
+    "total_active_pdfs": 3,
+    "unindexed_active_pdfs": 1
+  },
+  "entry": "AggregateSearchDialog + 真实 DB：2 份真实 index_pdf 2 页/1 页 + 1 份未索引 active PDF + docx + missing PDF；5 条受控作业行",
+  "id": "p2-05-coverage-label-vs-sql",
+  "passed": true,
+  "pytest_nodeid": "tests/gui/test_aggregate_local_pdf_states.py::test_p2_05_coverage_label_matches_sql",
+  "raw_file_index_rows": 5,
+  "recorded_at": "2026-12-29T21:28:27+08:00",
+  "sql_actual": {
+    "indexed_active_pdfs": 2,
+    "indexed_chars": 369,
+    "indexed_pages": 3,
+    "jobs": {
+      "completed": 2,
+      "failed": 1,
+      "partial": 1,
+      "pending": 1,
+      "processing": 1,
+      "skipped": 1
+    },
+    "total_active_pdfs": 3,
+    "unindexed_active_pdfs": 1
+  },
+  "sql_expected": {
+    "indexed_active_pdfs": 2,
+    "indexed_pages": 3,
+    "jobs": {
+      "completed": 2,
+      "failed": 1,
+      "partial": 1,
+      "pending": 1,
+      "processing": 1,
+      "skipped": 1
+    },
+    "total_active_pdfs": 3,
+    "unindexed_active_pdfs": 1
+  },
+  "synthetic_jobs_note": "PARTIAL/FAILED/PENDING/PROCESSING/SKIPPED 为受控合成行；COMPLETED=2 来自真实 index_pdf；非 p2-06 真实回填",
+  "title": "P2-05 覆盖率标签与真实 SQL 核对（含过滤与全部作业状态）",
+  "ui_label": "已索引 2/3 份 PDF（3 页） · B 作业：完成 2、部分 1、跳过 1、失败 1、待处理 1、处理中 1",
+  "ui_label_visible": true,
+  "schema": "pilotstd.win-local-hits.coverage-sql.v1",
+  "generated_at": "2026-12-29T21:29:25+08:00",
+  "source_state": {
+    "git": {
+      "head": "a256acd4008bb48832190c0fb05eeaac4e67d516",
+      "branch": "feat/archive-pdf-model",
+      "head_subject": "test(archive-pdf): cover P2-09 manual refresh after new index without reopening",
+      "tracked_changes_at_collection": [],
+      "worktree_clean_tracked": true
+    },
+    "environment": {
+      "python": "3.14.2",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "qt": {
+        "pyqt": "6.11.0",
+        "qt": "6.11.0"
+      },
+      "collected_with_cwd": "D:\\PilotStd-wt\\archive-pdf-model"
+    }
+  }
+}

@@ -1,0 +1,137 @@
+"""Run one isolated source/exe CLI probe with timeout, crash-log detection and cleanup.
+
+Used by the final P1-01 build for:
+  - `--cli` retest (packaged exe; prompts resource regression)
+  - DB checksum experiment matrix (source-created / exe-created / old-M1 DB)
+No real library/config/production is touched: each case uses its own temp work dir.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def sweep_exe(workdir: str) -> None:
+    """Kill only PilotStd.exe processes whose command line references this case workdir."""
+    ps = (
+        "Get-CimInstance Win32_Process -Filter \"Name='PilotStd.exe'\" | "
+        f"Where-Object {{ $_.CommandLine -like '*{workdir}*' }} | "
+        "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+    )
+    try:
+        subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=30)
+    except Exception:
+        pass
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--label", required=True)
+    ap.add_argument("--kind", choices=["exe", "source"], required=True)
+    ap.add_argument("--workdir", required=True, help="exe work dir, or source tree root (cwd for source)")
+    ap.add_argument("--exe", default="", help="exe path (kind=exe)")
+    ap.add_argument("--library", required=True, help="STANDARD_ROOT for the probe")
+    ap.add_argument("--logdir", required=True, help="directory for stdout/stderr/meta")
+    ap.add_argument("--crash-dir", default="", help="directory holding crash_log.txt (default <workdir>/logs)")
+    ap.add_argument("--timeout", type=float, default=90.0)
+    ap.add_argument("--pattern", default=r"checksum 不匹配|DatabaseError|Traceback|FileNotFoundError|ModuleNotFoundError")
+    ap.add_argument("--args", nargs=argparse.REMAINDER, required=True, help="CLI args after --args")
+    ns = ap.parse_args()
+
+    args = list(ns.args)
+    if args and args[0] == "--":
+        args = args[1:]
+    workdir = str(Path(ns.workdir).resolve())
+    logdir = Path(ns.logdir)
+    logdir.mkdir(parents=True, exist_ok=True)
+    stdout_path = logdir / f"{ns.label}-stdout.txt"
+    stderr_path = logdir / f"{ns.label}-stderr.txt"
+    meta_path = logdir / f"{ns.label}-meta.json"
+    crash_dir = Path(ns.crash_dir) if ns.crash_dir else Path(workdir) / "logs"
+    crash_log = crash_dir / "crash_log.txt"
+
+    env = os.environ.copy()
+    env["SUPERUSER"] = "superadmin"
+    env["STANDARD_ROOT"] = str(Path(ns.library).resolve())
+    env["PYTHONIOENCODING"] = "utf-8"
+    env.pop("PYTHONPATH", None)
+
+    if ns.kind == "exe":
+        cmd = [str(Path(ns.exe).resolve()), *args]
+        cwd = workdir
+    else:
+        cmd = [sys.executable, "main.py", *args]
+        cwd = workdir
+
+    start = time.time()
+    state = "exited"
+    error_marker = False
+    with open(stdout_path, "wb") as out_f, open(stderr_path, "wb") as err_f:
+        proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out_f, stderr=err_f)
+        while True:
+            rc = proc.poll()
+            if rc is not None:
+                break
+            elapsed = time.time() - start
+            if elapsed > ns.timeout:
+                state = "timeout"
+                break
+            if crash_log.is_file():
+                try:
+                    text = crash_log.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    text = ""
+                if re.search(ns.pattern, text):
+                    error_marker = True
+                    state = "error_marker"
+                    time.sleep(1.0)
+                    break
+            time.sleep(0.4)
+        if state != "exited":
+            try:
+                subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=20)
+            except Exception:
+                pass
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+            if ns.kind == "exe":
+                sweep_exe(workdir)
+    elapsed_total = round(time.time() - start, 2)
+    exit_code = proc.poll()
+    meta = {
+        "label": ns.label,
+        "kind": ns.kind,
+        "command": cmd,
+        "cwd": cwd,
+        "env": {"SUPERUSER": "superadmin", "STANDARD_ROOT": env["STANDARD_ROOT"], "PYTHONPATH": "removed"},
+        "start_time": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(start)),
+        "elapsed_seconds": elapsed_total,
+        "state": state,
+        "timed_out": state == "timeout",
+        "error_marker_seen": error_marker,
+        "exit_code": exit_code,
+        "crash_log_present": crash_log.is_file(),
+        "crash_log_path": str(crash_log),
+        "stdout_path": str(stdout_path),
+        "stderr_path": str(stderr_path),
+        "stdout_bytes": stdout_path.stat().st_size,
+        "stderr_bytes": stderr_path.stat().st_size,
+    }
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({k: meta[k] for k in ("label", "kind", "state", "exit_code", "elapsed_seconds", "timed_out", "error_marker_seen", "crash_log_present", "stdout_bytes", "stderr_bytes")}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

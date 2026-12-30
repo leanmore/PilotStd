@@ -1,0 +1,18 @@
+[VERIFY] artifact=C:\Temp\pilotstd-win-exe-20261229\dist\PilotStd.exe
+[VERIFY] PYZ modules=3436
+[VERIFY] builder modules (14/14):
+  - pilotstd.core.notification._builders_announce
+  - pilotstd.core.notification._builders_archive
+  - pilotstd.core.notification._builders_auto_backup
+  - pilotstd.core.notification._builders_backup_drill
+  - pilotstd.core.notification._builders_batch
+  - pilotstd.core.notification._builders_batch_download
+  - pilotstd.core.notification._builders_common
+  - pilotstd.core.notification._builders_defense
+  - pilotstd.core.notification._builders_monitor
+  - pilotstd.core.notification._builders_system
+  - pilotstd.core.notification._builders_system_health
+  - pilotstd.core.notification._builders_system_security
+  - pilotstd.core.notification._builders_task_results
+  - pilotstd.core.notification._builders_validity
+[VERIFY][PASS] 33/33 关键模块存在，构建器 14/14

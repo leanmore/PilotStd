@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "item": "M1",
+  "baseline": "e516c7ee",
+  "mode": "win-real-entry-isolated",
+  "scope": "A",
+  "started_at": "2026-12-28T12:37:10+08:00",
+  "finished_at": "2026-12-28T12:41:15+08:00",
+  "temp_worktree": "C:\\Temp\\pilotstd-m1-win-20261228",
+  "entrypoint": "D:\\PilotStd\\.venv\\Scripts\\python.exe main.py",
+  "env": {
+    "standard_root": "C:\\Temp\\pilotstd-m1-win-20261228\\m1-library",
+    "superuser_set": true,
+    "env_file_used": false,
+    "isolated": true
+  },
+  "gui": {
+    "used": true,
+    "window_title": "PilotStd — 标准文件管理工具",
+    "cua_used": true,
+    "fallback": "none",
+    "screenshots": [
+      "screenshots/m1-01-scan-complete.png",
+      "screenshots/m1-02-archive-complete.png",
+      "screenshots/m1-03-aggregate-dialog.png",
+      "screenshots/m1-04-after-archive-main.png"
+    ]
+  },
+  "scan": {
+    "identified": 2,
+    "failed": 0,
+    "status": "已扫描",
+    "source": "m1-inbox"
+  },
+  "archive": {
+    "ui_result_text": "已归档 2 个文件，跳过 0 个。",
+    "moved": 2,
+    "failed": 0,
+    "skipped": 0,
+    "created_jobs": 2,
+    "existing_jobs": 0,
+    "enqueue_errors": 0,
+    "inbox_empty": true,
+    "library_files": [
+      "C:\\Temp\\pilotstd-m1-win-20261228\\m1-library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+      "C:\\Temp\\pilotstd-m1-win-20261228\\m1-library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf"
+    ]
+  },
+  "queue": {
+    "worker_started_log": true,
+    "worker_poll_seconds": 5.0,
+    "worker_batch_size": 10,
+    "initial_observed_after_archive": {
+      "PROCESSING": 1,
+      "PENDING": 1
+    },
+    "jobs": [
+      {
+        "id": "S12",
+        "target_path": "C:\\Temp\\pilotstd-m1-win-20261228\\m1-library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+        "target_exists": true,
+        "source_sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+        "target_sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+        "target_sha_matches_frozen": true,
+        "file_status": "ACTIVE",
+        "job_id": "01MAXF1Q51BS648S72CMGE46Q8",
+        "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+        "status": "COMPLETED",
+        "result_type": "B",
+        "index_state": "INDEXED",
+        "attempt_count": 1,
+        "pages": 6,
+        "text_rows": 6,
+        "index_chars": 2173,
+        "index_version": "b-text-v1:dfeda4fb8c2fe7dc"
+      },
+      {
+        "id": "S08",
+        "target_path": "C:\\Temp\\pilotstd-m1-win-20261228\\m1-library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "target_exists": true,
+        "source_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+        "target_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+        "target_sha_matches_frozen": true,
+        "file_status": "ACTIVE",
+        "job_id": "01MAXF1Q58AAPN3TBDSP95XFXZ",
+        "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+        "status": "COMPLETED",
+        "result_type": "B",
+        "index_state": "INDEXED",
+        "attempt_count": 1,
+        "pages": 5,
+        "text_rows": 5,
+        "index_chars": 1738,
+        "index_version": "b-text-v1:dfeda4fb8c2fe7dc"
+      }
+    ],
+    "both_terminal": true,
+    "text_rows": 11,
+    "index_chars": 3911,
+    "index_version": "b-text-v1:dfeda4fb8c2fe7dc",
+    "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf"
+  },
+  "db": {
+    "path": "C:\\Temp\\pilotstd-m1-win-20261228\\data\\pilotstd.db",
+    "counts": {
+      "file_index": 2,
+      "lineage": 2,
+      "job": 2,
+      "attempt": 2,
+      "text_index": 11
+    },
+    "file_index": [
+      {
+        "file_path": "C:\\Temp\\pilotstd-m1-win-20261228\\m1-library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+        "logical_code": "GB/T",
+        "number": 9019,
+        "year": 2015,
+        "part": -1,
+        "std_name": "压力容器公称直径",
+        "status": "现行"
+      },
+      {
+        "file_path": "C:\\Temp\\pilotstd-m1-win-20261228\\m1-library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "logical_code": "HG/T",
+        "number": 20646,
+        "year": 1999,
+        "part": 4,
+        "std_name": "化工装置管道材料控制专业提出的设计条件",
+        "status": "现行"
+      }
+    ],
+    "attempts": [
+      {
+        "attempt_no": 1,
+        "status": "COMPLETED",
+        "result_type": "B",
+        "index_state": "INDEXED"
+      },
+      {
+        "attempt_no": 1,
+        "status": "COMPLETED",
+        "result_type": "B",
+        "index_state": "INDEXED"
+      }
+    ]
+  },
+  "aggregate_entry": {
+    "window_exists": true,
+    "opened_via": "工具 -> 聚合搜索",
+    "window_title": "聚合搜索",
+    "tabs": [
+      "合并结果",
+      "站点明细"
+    ],
+    "local_hits_section": false,
+    "local_open_pdf_callback": false,
+    "toolbar_button": "聚合搜索",
+    "menu_item": "工具 -> 聚合搜索",
+    "external_search_performed": false
+  },
+  "shortcut_check": {
+    "binding": "none_detected",
+    "source_search": "全仓未发现 QShortcut/QKeySequence/setShortcut；工具栏按钮与工具菜单项未设置快捷键；聚合搜索窗口只有外部聚合，无本地命中。",
+    "runtime_menu": "工具菜单展开后“聚合搜索”项无快捷键标注",
+    "dialog_enter": "聚合窗口输入框 returnPressed 触发外部聚合搜索 start_search",
+    "entrypoints": [
+      "工具栏“聚合搜索”按钮",
+      "工具 → 聚合搜索"
+    ],
+    "note": "未发现已绑定的键盘快捷键；如产品预期有快捷键，需后续确认/补绑"
+  },
+  "gap": {
+    "win_local_text_hits": false,
+    "win_open_local_pdf": false,
+    "win_close_stops_b_worker": false,
+    "status": "confirmed_gap_not_implemented",
+    "backlog": "docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md",
+    "m1_failure": false
+  },
+  "source_sha_unchanged": true,
+  "frozen_originals_unchanged": true,
+  "app_exit": {
+    "after_terminal": true,
+    "background_job_exit_code": 0,
+    "atexit_warning": "Exception ignored in atexit: RuntimeError wrapped C/C++ object of type LogHandler has been deleted (non-blocking dev-mode teardown noise)"
+  },
+  "warnings": [
+    "网络探测被临时配置指向 127.0.0.1:9，界面显示离线模式；归档/队列不受影响",
+    "离线期间通知聚合产生大量续期日志，非 M1 失败",
+    "退出时 atexit 日志处理器销毁出现既有 RuntimeError；进程退出码 0，不影响链路"
+  ],
+  "result": "PASS_SCOPE_A",
+  "log_timestamp_range": {
+    "first": "2026-12-28T12:37:10+08:00",
+    "last": "2026-12-28T12:41:15+08:00"
+  }
+}

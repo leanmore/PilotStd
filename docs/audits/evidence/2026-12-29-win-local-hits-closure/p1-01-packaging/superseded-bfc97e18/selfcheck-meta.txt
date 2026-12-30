@@ -1,0 +1,4 @@
+exit_code=0
+elapsed_seconds=16.61
+run_dir_entries_before=11 after=11
+selfcheck_cwd_entries=0

@@ -1,0 +1,115 @@
+from pathlib import Path
+import json, re, math, time, statistics
+import pymupdf
+
+EV=Path(r'D:\PilotStd-wt\archive-pdf-model\docs\audits\evidence\2026-12-27-archive-pdf-poc')
+sm=json.loads((EV/'sample-manifest.json').read_text(encoding='utf-8'))
+OUT_JSON=EV/'threshold-result.json'
+THRESH={'effective_chars_min':50,'coverage_min':0.01,'coverage_algorithm':'blocks_bbox_sum_v1','exempt_page_kinds':['COVER','DRAWING','TABLE','FORM','OTHER']}
+page_num_re=re.compile(r'^(第\s*)?\d+(\s*页)?$|^[-—–]\s*\d+\s*[-—–]$')
+def clean_text_lines(raw):
+    return [ln.strip() for ln in raw.splitlines() if ln.strip()]
+
+def page_kind_for(sample, page_no):
+    tag=sample['coverage_tag']
+    if '图纸' in tag: return 'DRAWING'
+    if '表格' in tag: return 'TABLE'
+    if '低文字量课件' in tag: return 'OTHER'
+    if page_no==1: return 'COVER'
+    return ''
+
+def main():
+    t0=time.time(); pages=[]; per_sample=[]; all_lines_by_sample={}
+    docs={}
+    # collect cleaned lines per sample (repeated header/footer detection)
+    for x in sm['samples']:
+        doc=pymupdf.open(str(Path(sm['copy_dir'])/x['copy_filename'])); docs[x['id']]=doc
+        raw_lines=[clean_text_lines(p.get_text('text') or '') for p in doc]
+        counts={}
+        for lines in raw_lines:
+            for ln in set(lines):
+                counts[ln]=counts.get(ln,0)+1
+        n=doc.page_count
+        repeated={ln for ln,c in counts.items() if c>=max(3,math.ceil(n*0.5)) and 2<=len(ln)<=120 and not page_num_re.match(ln)}
+        all_lines_by_sample[x['id']]={'repeated':sorted(repeated),'raw_lines':raw_lines}
+        doc.close()
+    for x in sm['samples']:
+        doc=pymupdf.open(str(Path(sm['copy_dir'])/x['copy_filename']))
+        rep=set(all_lines_by_sample[x['id']]['repeated']); raw_lines=all_lines_by_sample[x['id']]['raw_lines']
+        page_recs=[]; low=0; has=0; ocr=0; exempt=0
+        for idx,page in enumerate(doc):
+            page_no=idx+1
+            raw_text=page.get_text('text') or ''
+            raw_chars=len(re.sub(r'\s+','',raw_text))
+            lines=raw_lines[idx]
+            kept=[]
+            removed_page_number=0; removed_repeated=0
+            for ln in lines:
+                if page_num_re.match(ln): removed_page_number+=1; continue
+                if ln in rep: removed_repeated+=1; continue
+                kept.append(ln)
+            effective=len(re.sub(r'\s+','',''.join(kept)))
+            # coverage: text blocks whose text is not solely removed header/short page number; clip to page rect
+            page_area=max(1.0,page.rect.width*page.rect.height)
+            area=0.0
+            for b in page.get_text('blocks'):
+                if len(b)<7 or b[6]!=0: continue
+                bt=str(b[4] or '').strip()
+                if not bt or page_num_re.match(bt) or bt in rep: continue
+                x0,y0,x1,y1=b[0],b[1],b[2],b[3]
+                w=max(0.0,min(x1,page.rect.x1)-max(x0,page.rect.x0)); h=max(0.0,min(y1,page.rect.y1)-max(y0,page.rect.y0))
+                area+=w*h
+            coverage=min(1.0,area/page_area)
+            pk=page_kind_for(x,page_no)
+            if not pk:
+                if effective>=THRESH['effective_chars_min']: pk='TEXT'
+                elif raw_chars>0: pk='MIXED'
+                else: pk='SCAN'
+            primary = effective>=THRESH['effective_chars_min'] or coverage>=THRESH['coverage_min']
+            if primary:
+                decision='HAS_TEXT'; reason=''
+            elif pk in THRESH['exempt_page_kinds']:
+                decision='EXEMPT'; reason='low_text_page_type_exempt'
+            else:
+                decision='OCR_REQUIRED'; reason='below_initial_threshold'
+            rec={'id':x['id'],'page_no':page_no,'page_kind':pk,'raw_chars':raw_chars,'effective_chars':effective,
+                 'coverage_ratio':round(coverage,6),'decision':decision,'exempt_reason':reason,
+                 'removed_page_number_lines':removed_page_number,'removed_repeated_lines':removed_repeated,
+                 'manifest_raw_chars':x['page_char_counts'][idx] if idx<len(x['page_char_counts']) else None}
+            page_recs.append(rec); pages.append(rec)
+            if effective<THRESH['effective_chars_min']: low+=1
+            if decision=='HAS_TEXT': has+=1
+            elif decision=='EXEMPT': exempt+=1
+            else: ocr+=1
+        per_sample.append({'id':x['id'],'pages':len(page_recs),'low_lt50':low,'has_text':has,'exempt':exempt,'ocr_required':ocr,'repeated_lines_removed':len(rep)})
+        doc.close()
+        print(x['id'],len(page_recs),'has',has,'exempt',exempt,'ocr',ocr,flush=True)
+    # stats
+    from collections import Counter, defaultdict
+    dec=Counter(r['decision'] for r in pages); kinds=Counter(r['page_kind'] for r in pages)
+    low=[r for r in pages if r['effective_chars']<THRESH['effective_chars_min']]
+    by_kind_low=defaultdict(lambda:{'pages':0,'low':0,'exempt':0,'ocr':0})
+    for r in pages:
+        k=r['page_kind']; by_kind_low[k]['pages']+=1
+        if r['effective_chars']<50: by_kind_low[k]['low']+=1
+        if r['decision']=='EXEMPT': by_kind_low[k]['exempt']+=1
+        if r['decision']=='OCR_REQUIRED': by_kind_low[k]['ocr']+=1
+    # misclassification candidates: OCR_REQUIRED pages with some text, EXEMPT pages with effective >=10, low pages not exempt
+    mis_ocr=[r for r in pages if r['decision']=='OCR_REQUIRED' and r['effective_chars']>=10]
+    mis_exempt=[r for r in pages if r['decision']=='EXEMPT' and r['effective_chars']>=10]
+    low_nonexempt=[r for r in pages if r['effective_chars']<50 and r['page_kind'] not in THRESH['exempt_page_kinds']]
+    def pct(vals,p):
+        if not vals: return None
+        s=sorted(vals); idx=min(len(s)-1,max(0,math.ceil(len(s)*p)-1)); return s[idx]
+    eff_by_kind={k:{'n':len(v),'min':min(v),'p25':pct(v,.25),'median':statistics.median(v),'p75':pct(v,.75),'max':max(v)} for k,v in ((k,[r['effective_chars'] for r in pages if r['page_kind']==k]) for k in sorted(kinds)) if v}
+    out={'schema_version':1,'created_at':'2026-12-27T15:15:00+08:00','status':'prototype_run_complete',
+         'sample_manifest_sha256':__import__('hashlib').sha256((EV/'sample-manifest.json').read_bytes()).hexdigest(),
+         'samples':len(sm['samples']),'pages':len(pages),'thresholds':THRESH,
+         'cleaning':'去空白、纯页码行、在样本内出现≥max(3,ceil(pages*0.5))页的重复短行（标题/页眉页脚候选）后统计有效字符；coverage=文本块bbox面积和/页面面积（不扣重叠）',
+         'summary':{'decision_counts':dict(dec),'page_kind_counts':dict(kinds),'low_text_lt50':len(low),'by_kind':{k:dict(v) for k,v in by_kind_low.items()}},
+         'effective_chars_by_kind':eff_by_kind,
+         'review_lists':{'ocr_required_with_ge10_chars':mis_ocr[:50],'exempt_with_ge10_chars':mis_exempt[:50],'low_nonexempt':low_nonexempt[:50]},
+         'per_sample':per_sample,'pages_records':pages}
+    OUT_JSON.write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print('DECISIONS',dict(dec)); print('KINDS',dict(kinds)); print('LOW',len(low),'by kind',{k:dict(v) for k,v in by_kind_low.items()}); print('elapsed',round(time.time()-t0,1))
+if __name__=='__main__': main()

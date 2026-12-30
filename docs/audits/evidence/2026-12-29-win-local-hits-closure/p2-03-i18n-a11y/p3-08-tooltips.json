@@ -1,0 +1,554 @@
+{
+  "assertion_points": [
+    "所有非空单元格 tooltip 等于完整值；空单元格无 tooltip",
+    "长标题/名称/文件名：文本与 tooltip 均为完整值，且确实超出列宽",
+    "状态/页码/片段列 tooltip 完整（片段只校验长度一致性）"
+  ],
+  "checks": [
+    {
+      "passed": true,
+      "point": "所有非空单元格 tooltip 等于完整值；空单元格无 tooltip"
+    },
+    {
+      "passed": true,
+      "point": "长标题/名称/文件名：文本与 tooltip 均为完整值，且确实超出列宽"
+    },
+    {
+      "passed": true,
+      "point": "状态/页码/片段列 tooltip 完整（片段只校验长度一致性）"
+    }
+  ],
+  "columns": [
+    {
+      "column": 0,
+      "empty_cells": 0,
+      "header": "标准号 / 文件",
+      "non_empty_cells": 6,
+      "non_empty_with_full_tooltip": 6,
+      "non_empty_without_tooltip": 0,
+      "snippet_text_recorded": false,
+      "tooltip_mismatch": 0,
+      "truncated_cells": 3
+    },
+    {
+      "column": 1,
+      "empty_cells": 1,
+      "header": "名称",
+      "non_empty_cells": 5,
+      "non_empty_with_full_tooltip": 5,
+      "non_empty_without_tooltip": 0,
+      "snippet_text_recorded": false,
+      "tooltip_mismatch": 0,
+      "truncated_cells": 1
+    },
+    {
+      "column": 2,
+      "empty_cells": 0,
+      "header": "状态",
+      "non_empty_cells": 6,
+      "non_empty_with_full_tooltip": 6,
+      "non_empty_without_tooltip": 0,
+      "snippet_text_recorded": false,
+      "tooltip_mismatch": 0,
+      "truncated_cells": 0
+    },
+    {
+      "column": 3,
+      "empty_cells": 0,
+      "header": "页码",
+      "non_empty_cells": 6,
+      "non_empty_with_full_tooltip": 6,
+      "non_empty_without_tooltip": 0,
+      "snippet_text_recorded": false,
+      "tooltip_mismatch": 0,
+      "truncated_cells": 0
+    },
+    {
+      "column": 4,
+      "empty_cells": 0,
+      "header": "命中片段",
+      "non_empty_cells": 6,
+      "non_empty_with_full_tooltip": 6,
+      "non_empty_without_tooltip": 0,
+      "snippet_text_recorded": false,
+      "tooltip_mismatch": 0,
+      "truncated_cells": 6
+    },
+    {
+      "column": 5,
+      "empty_cells": 1,
+      "header": "文件名",
+      "non_empty_cells": 5,
+      "non_empty_with_full_tooltip": 5,
+      "non_empty_without_tooltip": 0,
+      "snippet_text_recorded": false,
+      "tooltip_mismatch": 0,
+      "truncated_cells": 5
+    }
+  ],
+  "entry": "AggregateSearchDialog -> LocalPdfHitsPanel (real DB + index_pdf + b_search, 6 rows)",
+  "id": "unknown",
+  "long_samples": {
+    "file": {
+      "column": 5,
+      "length": 54,
+      "row": 4
+    },
+    "name": {
+      "column": 1,
+      "length": 42,
+      "row": 4
+    },
+    "title": {
+      "column": 0,
+      "length": 54,
+      "row": 0
+    }
+  },
+  "passed": true,
+  "pytest_nodeid": "tests/gui/test_aggregate_local_pdf_i18n_a11y.py::test_p3_08_tooltips",
+  "recorded_at": "2026-12-29T21:28:47+08:00",
+  "rows": [
+    {
+      "cells": [
+        {
+          "column": 0,
+          "exceeds_column_width": true,
+          "header": "标准号 / 文件",
+          "non_empty": true,
+          "text": "GB_T_99999-2026_超长文件名用于验证无元数据回退与完整工具提示_归档副本_最终版_可读.pdf",
+          "text_len": 54,
+          "tooltip": "GB_T_99999-2026_超长文件名用于验证无元数据回退与完整工具提示_归档副本_最终版_可读.pdf",
+          "tooltip_equals_text": true,
+          "tooltip_len": 54
+        },
+        {
+          "column": 1,
+          "exceeds_column_width": false,
+          "header": "名称",
+          "non_empty": false,
+          "text": "",
+          "text_len": 0,
+          "tooltip": "",
+          "tooltip_equals_text": true,
+          "tooltip_len": 0
+        },
+        {
+          "column": 2,
+          "exceeds_column_width": false,
+          "header": "状态",
+          "non_empty": true,
+          "text": "现行",
+          "text_len": 2,
+          "tooltip": "现行",
+          "tooltip_equals_text": true,
+          "tooltip_len": 2
+        },
+        {
+          "column": 3,
+          "exceeds_column_width": false,
+          "header": "页码",
+          "non_empty": true,
+          "text": "第 1 页",
+          "text_len": 5,
+          "tooltip": "第 1 页",
+          "tooltip_equals_text": true,
+          "tooltip_len": 5
+        },
+        {
+          "column": 4,
+          "exceeds_column_width": true,
+          "header": "命中片段",
+          "non_empty": true,
+          "snippet_text_recorded": false,
+          "text_len": 121,
+          "tooltip_equals_text": true,
+          "tooltip_len": 121
+        },
+        {
+          "column": 5,
+          "exceeds_column_width": false,
+          "header": "文件名",
+          "non_empty": false,
+          "text": "",
+          "text_len": 0,
+          "tooltip": "",
+          "tooltip_equals_text": true,
+          "tooltip_len": 0
+        }
+      ],
+      "row": 0
+    },
+    {
+      "cells": [
+        {
+          "column": 0,
+          "exceeds_column_width": false,
+          "header": "标准号 / 文件",
+          "non_empty": true,
+          "text": "GB/T 1-2020",
+          "text_len": 11,
+          "tooltip": "GB/T 1-2020",
+          "tooltip_equals_text": true,
+          "tooltip_len": 11
+        },
+        {
+          "column": 1,
+          "exceeds_column_width": false,
+          "header": "名称",
+          "non_empty": true,
+          "text": "测试标准",
+          "text_len": 4,
+          "tooltip": "测试标准",
+          "tooltip_equals_text": true,
+          "tooltip_len": 4
+        },
+        {
+          "column": 2,
+          "exceeds_column_width": false,
+          "header": "状态",
+          "non_empty": true,
+          "text": "现行",
+          "text_len": 2,
+          "tooltip": "现行",
+          "tooltip_equals_text": true,
+          "tooltip_len": 2
+        },
+        {
+          "column": 3,
+          "exceeds_column_width": false,
+          "header": "页码",
+          "non_empty": true,
+          "text": "第 1 页",
+          "text_len": 5,
+          "tooltip": "第 1 页",
+          "tooltip_equals_text": true,
+          "tooltip_len": 5
+        },
+        {
+          "column": 4,
+          "exceeds_column_width": true,
+          "header": "命中片段",
+          "non_empty": true,
+          "snippet_text_recorded": false,
+          "text_len": 121,
+          "tooltip_equals_text": true,
+          "tooltip_len": 121
+        },
+        {
+          "column": 5,
+          "exceeds_column_width": true,
+          "header": "文件名",
+          "non_empty": true,
+          "text": "GB_T_1-2020.pdf",
+          "text_len": 15,
+          "tooltip": "GB_T_1-2020.pdf",
+          "tooltip_equals_text": true,
+          "tooltip_len": 15
+        }
+      ],
+      "row": 1
+    },
+    {
+      "cells": [
+        {
+          "column": 0,
+          "exceeds_column_width": false,
+          "header": "标准号 / 文件",
+          "non_empty": true,
+          "text": "GB/T 1-2020",
+          "text_len": 11,
+          "tooltip": "GB/T 1-2020",
+          "tooltip_equals_text": true,
+          "tooltip_len": 11
+        },
+        {
+          "column": 1,
+          "exceeds_column_width": false,
+          "header": "名称",
+          "non_empty": true,
+          "text": "测试标准",
+          "text_len": 4,
+          "tooltip": "测试标准",
+          "tooltip_equals_text": true,
+          "tooltip_len": 4
+        },
+        {
+          "column": 2,
+          "exceeds_column_width": false,
+          "header": "状态",
+          "non_empty": true,
+          "text": "现行",
+          "text_len": 2,
+          "tooltip": "现行",
+          "tooltip_equals_text": true,
+          "tooltip_len": 2
+        },
+        {
+          "column": 3,
+          "exceeds_column_width": false,
+          "header": "页码",
+          "non_empty": true,
+          "text": "第 2 页",
+          "text_len": 5,
+          "tooltip": "第 2 页",
+          "tooltip_equals_text": true,
+          "tooltip_len": 5
+        },
+        {
+          "column": 4,
+          "exceeds_column_width": true,
+          "header": "命中片段",
+          "non_empty": true,
+          "snippet_text_recorded": false,
+          "text_len": 121,
+          "tooltip_equals_text": true,
+          "tooltip_len": 121
+        },
+        {
+          "column": 5,
+          "exceeds_column_width": true,
+          "header": "文件名",
+          "non_empty": true,
+          "text": "GB_T_1-2020.pdf",
+          "text_len": 15,
+          "tooltip": "GB_T_1-2020.pdf",
+          "tooltip_equals_text": true,
+          "tooltip_len": 15
+        }
+      ],
+      "row": 2
+    },
+    {
+      "cells": [
+        {
+          "column": 0,
+          "exceeds_column_width": false,
+          "header": "标准号 / 文件",
+          "non_empty": true,
+          "text": "GB/T 1-2020",
+          "text_len": 11,
+          "tooltip": "GB/T 1-2020",
+          "tooltip_equals_text": true,
+          "tooltip_len": 11
+        },
+        {
+          "column": 1,
+          "exceeds_column_width": false,
+          "header": "名称",
+          "non_empty": true,
+          "text": "测试标准",
+          "text_len": 4,
+          "tooltip": "测试标准",
+          "tooltip_equals_text": true,
+          "tooltip_len": 4
+        },
+        {
+          "column": 2,
+          "exceeds_column_width": false,
+          "header": "状态",
+          "non_empty": true,
+          "text": "现行",
+          "text_len": 2,
+          "tooltip": "现行",
+          "tooltip_equals_text": true,
+          "tooltip_len": 2
+        },
+        {
+          "column": 3,
+          "exceeds_column_width": false,
+          "header": "页码",
+          "non_empty": true,
+          "text": "第 3 页",
+          "text_len": 5,
+          "tooltip": "第 3 页",
+          "tooltip_equals_text": true,
+          "tooltip_len": 5
+        },
+        {
+          "column": 4,
+          "exceeds_column_width": true,
+          "header": "命中片段",
+          "non_empty": true,
+          "snippet_text_recorded": false,
+          "text_len": 121,
+          "tooltip_equals_text": true,
+          "tooltip_len": 121
+        },
+        {
+          "column": 5,
+          "exceeds_column_width": true,
+          "header": "文件名",
+          "non_empty": true,
+          "text": "GB_T_1-2020.pdf",
+          "text_len": 15,
+          "tooltip": "GB_T_1-2020.pdf",
+          "tooltip_equals_text": true,
+          "tooltip_len": 15
+        }
+      ],
+      "row": 3
+    },
+    {
+      "cells": [
+        {
+          "column": 0,
+          "exceeds_column_width": true,
+          "header": "标准号 / 文件",
+          "non_empty": true,
+          "text": "GB/T 12345-2026",
+          "text_len": 15,
+          "tooltip": "GB/T 12345-2026",
+          "tooltip_equals_text": true,
+          "tooltip_len": 15
+        },
+        {
+          "column": 1,
+          "exceeds_column_width": true,
+          "header": "名称",
+          "non_empty": true,
+          "text": "超长标准名称用于验证名称列截断时工具提示仍可完整读取且不含任何截断或原始键值测试样本",
+          "text_len": 42,
+          "tooltip": "超长标准名称用于验证名称列截断时工具提示仍可完整读取且不含任何截断或原始键值测试样本",
+          "tooltip_equals_text": true,
+          "tooltip_len": 42
+        },
+        {
+          "column": 2,
+          "exceeds_column_width": false,
+          "header": "状态",
+          "non_empty": true,
+          "text": "已废止",
+          "text_len": 3,
+          "tooltip": "已废止",
+          "tooltip_equals_text": true,
+          "tooltip_len": 3
+        },
+        {
+          "column": 3,
+          "exceeds_column_width": false,
+          "header": "页码",
+          "non_empty": true,
+          "text": "第 1 页",
+          "text_len": 5,
+          "tooltip": "第 1 页",
+          "tooltip_equals_text": true,
+          "tooltip_len": 5
+        },
+        {
+          "column": 4,
+          "exceeds_column_width": true,
+          "header": "命中片段",
+          "non_empty": true,
+          "snippet_text_recorded": false,
+          "text_len": 121,
+          "tooltip_equals_text": true,
+          "tooltip_len": 121
+        },
+        {
+          "column": 5,
+          "exceeds_column_width": true,
+          "header": "文件名",
+          "non_empty": true,
+          "text": "GB_T_12345-2026_超长文件名用于验证名称与文件名列完整工具提示_归档副本_最终版_可读.pdf",
+          "text_len": 54,
+          "tooltip": "GB_T_12345-2026_超长文件名用于验证名称与文件名列完整工具提示_归档副本_最终版_可读.pdf",
+          "tooltip_equals_text": true,
+          "tooltip_len": 54
+        }
+      ],
+      "row": 4
+    },
+    {
+      "cells": [
+        {
+          "column": 0,
+          "exceeds_column_width": true,
+          "header": "标准号 / 文件",
+          "non_empty": true,
+          "text": "GB/T 20000-2026",
+          "text_len": 15,
+          "tooltip": "GB/T 20000-2026",
+          "tooltip_equals_text": true,
+          "tooltip_len": 15
+        },
+        {
+          "column": 1,
+          "exceeds_column_width": false,
+          "header": "名称",
+          "non_empty": true,
+          "text": "即将实施的标准",
+          "text_len": 7,
+          "tooltip": "即将实施的标准",
+          "tooltip_equals_text": true,
+          "tooltip_len": 7
+        },
+        {
+          "column": 2,
+          "exceeds_column_width": false,
+          "header": "状态",
+          "non_empty": true,
+          "text": "即将实施",
+          "text_len": 4,
+          "tooltip": "即将实施",
+          "tooltip_equals_text": true,
+          "tooltip_len": 4
+        },
+        {
+          "column": 3,
+          "exceeds_column_width": false,
+          "header": "页码",
+          "non_empty": true,
+          "text": "第 1 页",
+          "text_len": 5,
+          "tooltip": "第 1 页",
+          "tooltip_equals_text": true,
+          "tooltip_len": 5
+        },
+        {
+          "column": 4,
+          "exceeds_column_width": true,
+          "header": "命中片段",
+          "non_empty": true,
+          "snippet_text_recorded": false,
+          "text_len": 121,
+          "tooltip_equals_text": true,
+          "tooltip_len": 121
+        },
+        {
+          "column": 5,
+          "exceeds_column_width": true,
+          "header": "文件名",
+          "non_empty": true,
+          "text": "GB_T_20000-2026.pdf",
+          "text_len": 19,
+          "tooltip": "GB_T_20000-2026.pdf",
+          "tooltip_equals_text": true,
+          "tooltip_len": 19
+        }
+      ],
+      "row": 5
+    }
+  ],
+  "snippet_policy": "snippet column 4 text is never stored; only lengths/tooltip equality",
+  "schema": "pilotstd.win-local-hits.tooltips.v1",
+  "generated_at": "2026-12-29T21:29:25+08:00",
+  "source_state": {
+    "git": {
+      "head": "a256acd4008bb48832190c0fb05eeaac4e67d516",
+      "branch": "feat/archive-pdf-model",
+      "head_subject": "test(archive-pdf): cover P2-09 manual refresh after new index without reopening",
+      "tracked_changes_at_collection": [],
+      "worktree_clean_tracked": true
+    },
+    "environment": {
+      "python": "3.14.2",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "qt": {
+        "pyqt": "6.11.0",
+        "qt": "6.11.0"
+      },
+      "collected_with_cwd": "D:\\PilotStd-wt\\archive-pdf-model"
+    }
+  }
+}

@@ -1,0 +1,164 @@
+"""Build the final isolated run DB: exe-created schema + M1 indexed rows (sanitized).
+
+Why not just copy the M1 DB: the frozen exe computes migration checksums from bytecode
+(inspect.getsource is unavailable in _MEIPASS), so a DB created by source/dev code fails
+the exe's migration-checksum check ("迁移 v2 的脚本逻辑已变更，checksum 不匹配").
+The packaged exe therefore must own the schema; we inject only the indexed-document rows.
+"""
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import shutil
+import sqlite3
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-win-exe-20261229")
+RUN = ROOT / "run"
+DONOR_SRC = RUN / "data" / "donor-m1-sanitized.db"
+DONOR_SAVED = ROOT / "logs" / "donor-m1-sanitized.db"
+FRESH = ROOT / "db-init" / "data" / "pilotstd.db"
+TARGET = RUN / "data" / "pilotstd.db"
+
+out = io.open(ROOT / "logs" / "inject-index-rows.txt", "w", encoding="utf-8")
+
+
+def P(*a):
+    print(*a, file=out, flush=True)
+
+
+def sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+# donor = current sanitized M1 copy in run (paths already rewritten to run\library)
+if not DONOR_SAVED.exists():
+    shutil.copy2(TARGET, DONOR_SAVED)
+# remove any stale main/WAL sidecars before replacing the target (WAL is enabled by the app)
+for suffix in ("", "-wal", "-shm"):
+    stale = Path(str(TARGET) + suffix)
+    if stale.exists():
+        stale.unlink()
+# FRESH must be checkpointed (no -wal) so the copy is complete; verified below.
+shutil.copy2(FRESH, TARGET)
+
+SYNC_TABLES = [
+    "app_preferences",
+    "cache_config",
+    "daily_quota",
+    "data_source_versions",
+    "download_site",
+    "download_type",
+    "site_download_capability",
+    "adapter_state",
+    "standards",
+    "standard_validity",
+    "task_queue",
+    "file_index",
+    "archive_pdf_lineage",
+    "archive_pdf_job",
+    "archive_pdf_attempt",
+    "archive_pdf_page_result",
+    "archive_pdf_text_index",
+]
+SENSITIVE_TABLES = ["user_credentials", "audit_logs", "api_keys", "users", "user_preferences", "user_settings", "win_query_history"]
+
+con = sqlite3.connect(TARGET)
+con.execute("ATTACH DATABASE ? AS d", (str(DONOR_SAVED),))
+cur = con.cursor()
+P("schema_version fresh:", cur.execute("select max(version) from main._schema_version").fetchone()[0])
+P("v2 checksum (exe-created):", cur.execute("select checksum from main._schema_version where version=2").fetchone()[0])
+P("v101 checksum (exe-created):", cur.execute("select checksum from main._schema_version where version=101").fetchone()[0])
+
+for t in SYNC_TABLES:
+    cols_main = [r[1] for r in cur.execute(f"pragma main.table_info(`{t}`)")]
+    cols_donor = [r[1] for r in cur.execute(f"pragma d.table_info(`{t}`)")]
+    if cols_main != cols_donor:
+        raise SystemExit(f"column mismatch for {t}: main={cols_main} donor={cols_donor}")
+    cur.execute(f"DELETE FROM main.`{t}`")
+    col_sql = ", ".join(f"`{c}`" for c in cols_main)
+    cur.execute(f"INSERT INTO main.`{t}` ({col_sql}) SELECT {col_sql} FROM d.`{t}`")
+    n = cur.execute(f"select count(*) from main.`{t}`").fetchone()[0]
+    P(f"SYNC {t}: {n} rows")
+
+for t in SENSITIVE_TABLES:
+    cur.execute(f"DELETE FROM main.`{t}`")
+    P(f"SCRUB {t}: {cur.execute(f'select count(*) from main.`{t}`').fetchone()[0]} rows remain")
+con.commit()
+
+# scrub check: no encrypted cells, no real desktop account markers
+enc = []
+for (t,) in cur.execute("select name from main.sqlite_master where type='table' and name not like 'sqlite_%'"):
+    cols = [r[1] for r in cur.execute(f"pragma main.table_info(`{t}`)")]
+    for c in cols:
+        try:
+            n = cur.execute(f"select count(*) from main.`{t}` where cast(`{c}` as text) like 'gAAAAA%'").fetchone()[0]
+        except sqlite3.Error:
+            continue
+        if n:
+            enc.append(f"{t}.{c}={n}")
+P("encrypted gAAAAA cells:", enc)
+resid = []
+for (t,) in cur.execute("select name from main.sqlite_master where type='table' and name not like 'sqlite_%'"):
+    cols = [r[1] for r in cur.execute(f"pragma main.table_info(`{t}`)")]
+    for c in cols:
+        try:
+            n = cur.execute(f"select count(*) from main.`{t}` where cast(`{c}` as text) like '%<USER>%' or cast(`{c}` as text) like '%<HOST>%'").fetchone()[0]
+        except sqlite3.Error:
+            continue
+        if n:
+            resid.append(f"{t}.{c}={n}")
+P("real-account residual hits:", resid)
+if enc or resid:
+    raise SystemExit(f"sanitization failed: enc={enc} resid={resid}")
+
+cur.execute("VACUUM")
+P("integrity_check:", cur.execute("PRAGMA integrity_check").fetchone()[0])
+P("file_index:", list(cur.execute("select id,file_path,file_hash,status,file_status from file_index order by id")))
+P("lineage:", list(cur.execute("select lineage_id,current_path,original_path_at_ingest,file_status,current_sha256 from archive_pdf_lineage order by lineage_id")))
+P("jobs:", list(cur.execute("select job_id,status,result_type,index_state,attempt_count from archive_pdf_job order by job_id")))
+P("text_index:", list(cur.execute("select count(*), sum(length(text)) from archive_pdf_text_index")))
+P("sensitive counts:", {t: cur.execute(f"select count(*) from `{t}`").fetchone()[0] for t in SENSITIVE_TABLES})
+cur.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+con.commit()
+con.close()
+for suffix in ("-wal", "-shm"):
+    side = Path(str(TARGET) + suffix)
+    if side.exists():
+        side.unlink()
+
+# verify all live paths resolve into run\library
+new_lib = str(RUN / "library")
+paths_ok = True
+con = sqlite3.connect("file:" + str(TARGET) + "?mode=ro", uri=True)
+for row in con.execute("select file_path from file_index union all select current_path from archive_pdf_lineage"):
+    p = Path(str(row[0]))
+    if not str(p).startswith(new_lib) or not p.is_file():
+        paths_ok = False
+        P("PATH NOT OK:", row[0])
+con.close()
+P("live paths ok:", paths_ok)
+if not paths_ok:
+    raise SystemExit("live paths not resolvable")
+
+# refresh baseline manifest with the final DB/exe/config
+baseline = json.loads((ROOT / "logs" / "run-env-baseline.json").read_text(encoding="utf-8"))
+baseline["db"] = {
+    "path": str(TARGET),
+    "size": TARGET.stat().st_size,
+    "sha256": sha256(TARGET),
+    "created_by": "packaged exe (fresh migrations at 2026-12-29 19:45) + M1 indexed rows injected",
+    "schema_version": 101,
+}
+exe = RUN / "PilotStd.exe"
+if exe.is_file():
+    baseline["exe"] = {"path": str(exe), "size": exe.stat().st_size, "sha256": sha256(exe)}
+(ROOT / "logs" / "run-env-baseline.json").write_text(json.dumps(baseline, ensure_ascii=False, indent=2), encoding="utf-8")
+P("DB final:", baseline["db"])
+out.close()
+print("injected; db size", TARGET.stat().st_size, "sha256", sha256(TARGET))

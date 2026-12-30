@@ -1,0 +1,64 @@
+[preflight] worktree=D:\PilotStd-wt\archive-pdf-model samples=C:\Temp\archive-pdf-poc-20261227\samples
+[preflight] OK samples=30 pages=630 refs=630 config=dfeda4fb8c2fe7dc
+[1/30] S01 start pages=7 file=S01.pdf
+[1/30] S01 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=49.86s peak_rss=780.6MB indexed=7 ocr=7 exempt=0 chars=4878 candidate=0 cp=1/30
+[2/30] S02 start pages=8 file=S02.pdf
+[2/30] S02 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=49.84s peak_rss=865.0MB indexed=8 ocr=8 exempt=0 chars=4221 candidate=0 cp=2/30
+[3/30] S03 start pages=9 file=S03.pdf
+[3/30] S03 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=65.33s peak_rss=789.7MB indexed=9 ocr=9 exempt=0 chars=6521 candidate=0 cp=3/30
+[4/30] S04 start pages=8 file=S04.pdf
+[4/30] S04 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=62.15s peak_rss=919.5MB indexed=8 ocr=8 exempt=0 chars=5848 candidate=0 cp=4/30
+[5/30] S05 start pages=8 file=S05.pdf
+[5/30] S05 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=70.36s peak_rss=804.9MB indexed=8 ocr=8 exempt=0 chars=6723 candidate=0 cp=5/30
+[6/30] S06 start pages=8 file=S06.pdf
+[6/30] S06 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=50.78s peak_rss=898.5MB indexed=8 ocr=8 exempt=0 chars=11253 candidate=0 cp=6/30
+[7/30] S07 start pages=6 file=S07.pdf
+[7/30] S07 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.05s peak_rss=69.5MB indexed=4 ocr=0 exempt=2 chars=2039 candidate=0 cp=7/30
+[8/30] S08 start pages=5 file=S08.pdf
+[8/30] S08 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.05s peak_rss=68.5MB indexed=5 ocr=0 exempt=0 chars=1738 candidate=0 cp=8/30
+[9/30] S09 start pages=10 file=S09.pdf
+[9/30] S09 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.56s peak_rss=72.9MB indexed=9 ocr=0 exempt=1 chars=11205 candidate=0 cp=9/30
+[10/30] S10 start pages=9 file=S10.pdf
+[10/30] S10 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.05s peak_rss=90.2MB indexed=9 ocr=0 exempt=0 chars=4409 candidate=0 cp=10/30
+[11/30] S11 start pages=5 file=S11.pdf
+[11/30] S11 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.05s peak_rss=80.7MB indexed=5 ocr=0 exempt=0 chars=3223 candidate=0 cp=11/30
+[12/30] S12 start pages=6 file=S12.pdf
+[12/30] S12 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=21.05s peak_rss=760.3MB indexed=6 ocr=5 exempt=0 chars=2173 candidate=0 cp=12/30
+[13/30] S13 start pages=23 file=S13.pdf
+[13/30] S13 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=98.63s peak_rss=893.9MB indexed=23 ocr=23 exempt=0 chars=13080 candidate=23 cp=13/30
+[14/30] S14 start pages=90 file=S14.pdf
+[14/30] S14 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=461.65s peak_rss=904.9MB indexed=90 ocr=90 exempt=0 chars=88858 candidate=90 cp=14/30
+[15/30] S15 start pages=61 file=S15.pdf
+[15/30] S15 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=259.67s peak_rss=870.5MB indexed=61 ocr=61 exempt=0 chars=51787 candidate=61 cp=15/30
+[16/30] S16 start pages=15 file=S16.pdf
+[16/30] S16 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=13.32s peak_rss=823.5MB indexed=15 ocr=4 exempt=0 chars=13299 candidate=4 cp=16/30
+[17/30] S17 start pages=2 file=S17.pdf
+[17/30] S17 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.05s peak_rss=72.7MB indexed=2 ocr=0 exempt=0 chars=838 candidate=0 cp=17/30
+[18/30] S18 start pages=2 file=S18.pdf
+[18/30] S18 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.05s peak_rss=72.2MB indexed=2 ocr=0 exempt=0 chars=539 candidate=0 cp=18/30
+[19/30] S19 start pages=63 file=S19.pdf
+[19/30] S19 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=5.1s peak_rss=84.8MB indexed=60 ocr=0 exempt=3 chars=67652 candidate=0 cp=19/30
+[20/30] S20 start pages=58 file=S20.pdf
+[20/30] S20 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=3.06s peak_rss=111.2MB indexed=56 ocr=0 exempt=2 chars=51703 candidate=0 cp=20/30
+[21/30] S21 start pages=27 file=S21.pdf
+[21/30] S21 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.05s peak_rss=78.8MB indexed=27 ocr=0 exempt=0 chars=8931 candidate=0 cp=21/30
+[22/30] S22 start pages=21 file=S22.pdf
+[22/30] S22 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.05s peak_rss=77.8MB indexed=21 ocr=0 exempt=0 chars=4797 candidate=0 cp=22/30
+[23/30] S23 start pages=22 file=S23.pdf
+[23/30] S23 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=7.16s peak_rss=466.4MB indexed=22 ocr=1 exempt=0 chars=4693 candidate=1 cp=23/30
+[24/30] S24 start pages=32 file=S24.pdf
+[24/30] S24 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=3.06s peak_rss=129.6MB indexed=32 ocr=0 exempt=0 chars=43866 candidate=0 cp=24/30
+[25/30] S25 start pages=15 file=S25.pdf
+[25/30] S25 done B=PARTIAL/B/PARTIALLY_INDEXED eval=COMPLETED elapsed=10.75s peak_rss=812.3MB indexed=14 ocr=3 exempt=0 chars=12184 candidate=0 cp=25/30
+[26/30] S26 start pages=21 file=S26.pdf
+[26/30] S26 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.04s peak_rss=70.1MB indexed=21 ocr=0 exempt=0 chars=10443 candidate=0 cp=26/30
+[27/30] S27 start pages=39 file=S27.pdf
+[27/30] S27 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.55s peak_rss=76.2MB indexed=39 ocr=0 exempt=0 chars=26392 candidate=0 cp=27/30
+[28/30] S28 start pages=16 file=S28.pdf
+[28/30] S28 done B=PARTIAL/B/PARTIALLY_INDEXED eval=COMPLETED elapsed=5.12s peak_rss=756.9MB indexed=14 ocr=2 exempt=0 chars=11440 candidate=0 cp=28/30
+[29/30] S29 start pages=7 file=S29.pdf
+[29/30] S29 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=2.05s peak_rss=71.0MB indexed=7 ocr=0 exempt=0 chars=5804 candidate=0 cp=29/30
+[30/30] S30 start pages=27 file=S30.pdf
+[30/30] S30 done B=COMPLETED/B/INDEXED eval=COMPLETED elapsed=3.58s peak_rss=76.5MB indexed=27 ocr=0 exempt=0 chars=33689 candidate=0 cp=30/30
+[done] samples=30 pages=630 indexed=619 ocr=237 exempt=8 candidate=179 chars=514226 result=D:\PilotStd-wt\archive-pdf-model\docs\audits\evidence\2026-12-27-archive-pdf-poc\b-full-30-samples-result.json
+[done] []

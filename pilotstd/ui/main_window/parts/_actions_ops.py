@@ -79,6 +79,8 @@ def _init_manager_components(self) -> None:
     self._core_ready = True
     # B0.6：manager 就绪后启动 Win retry drain（在线才消费失败队列）并在在线时继续离线排队下载
     self._start_retry_drain()
+    if hasattr(self, "_start_archive_pdf_worker"):
+        self._start_archive_pdf_worker()
     if hasattr(self, "_start_announcement_auto"):
         self._start_announcement_auto()
     # 启动自检（仅在类型脚本__=1时执行）
@@ -336,6 +338,7 @@ def _on_backup_manager(self) -> None:
             if not report.get("ok"):
                 raise BackupAdminError(str(report.get("reason") or "preflight_failed"))
             self._stop_workers()
+            self._stop_archive_pdf_worker()
             self._mgr.shutdown()
             restore_managed_backup(db_path, name)
         # 恢复前已停worker/关库；失败时内核回滚原库，仍强制退出重启以免界面复用已关闭连接。

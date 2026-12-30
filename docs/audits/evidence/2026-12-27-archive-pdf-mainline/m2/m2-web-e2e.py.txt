@@ -1,0 +1,606 @@
+# M2 Web 构建产物验证：Playwright 真实浏览器端到端脚本（临时，非仓库代码）
+# 使用真实 uvicorn 实例 + 真实 web/dist；不 mock 业务 API、不绕过登录。
+# 证据不记录片段正文/PDF 字节/密码/Cookie；片段只记长度。
+# 说明：
+#  - Chromium 用 channel="chromium"：点击 target=_blank 的本地 PDF 链接会新标签打开；
+#  - 浏览器 response.body() 对 PDF 为 viewer 包装，字节级校验用同一 context 的 request.get（同 Cookie）。
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import Error as PWError, sync_playwright
+
+BASE = os.environ["M2_BASE"]
+USER = os.environ["M2_USER"]
+PASSWORD = os.environ["M2_PASSWORD"]
+OUT = Path(sys.argv[1])
+SHOT_DIR = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+TZ = timezone(timedelta(hours=8))
+
+
+def now() -> str:
+    return datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def sha256_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def hit_brief(h: dict) -> dict:
+    """只保留非正文证据字段；片段只记长度。"""
+    return {
+        "lineage_id": h.get("lineage_id"),
+        "standard_number": h.get("standard_number"),
+        "standard_name": h.get("standard_name"),
+        "status": h.get("status"),
+        "page_no": h.get("page_no"),
+        "file_name": h.get("file_name"),
+        "snippet_length": len(h.get("snippet") or ""),
+    }
+
+
+def main() -> int:
+    result = {
+        "schema_version": 1,
+        "purpose": "M2 Web build artifact verification via real uvicorn + Playwright Chromium",
+        "started_at": now(),
+        "base_url": BASE,
+        "browser": None,
+        "network_isolation": {},
+        "login": {},
+        "queries": [],
+        "pdf_opens": [],
+        "assertions": [],
+        "console_errors": [],
+        "screenshots": [],
+        "notes": [],
+    }
+    checks = result["assertions"]
+
+    def check(name: str, ok: bool, detail: str = "") -> bool:
+        checks.append({"name": name, "ok": bool(ok), "detail": detail})
+        return bool(ok)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, channel="chromium")
+        result["browser"] = {
+            "engine": "chromium",
+            "channel": "chromium",
+            "version": browser.version,
+            "headless": True,
+            "locale": "zh-CN",
+            "playwright": "1.62.0",
+        }
+        context = browser.new_context(
+            locale="zh-CN",
+            viewport={"width": 1440, "height": 1000},
+            accept_downloads=True,
+        )
+        # 浏览器只访问本隔离实例；阻断 Google Fonts 等外部资源，避免外部网络阻塞页面加载（非业务 API mock）
+        blocked: list[str] = []
+
+        def route_handler(route):
+            url = route.request.url
+            scheme = urlparse(url).scheme
+            if scheme in ("http", "https") and not (url.startswith(BASE + "/") or url == BASE):
+                blocked.append(url.split("?")[0][:200])
+                route.abort()
+            else:
+                # 放行本实例、chrome-extension/chrome/data/blob 等浏览器内部资源（PDF viewer 需要）
+                route.continue_()
+
+        context.route("**/*", route_handler)
+        page = context.new_page()
+        page_console: list[str] = []
+
+        def on_console(msg):
+            if msg.type == "error":
+                page_console.append(msg.text[:300])
+
+        page.on("console", on_console)
+        page.on("pageerror", lambda exc: page_console.append("pageerror: " + str(exc)[:300]))
+
+        # 捕获所有标签页对本地 PDF 路由的响应（真实链接点击触发）
+        cap = {"pdf_responses": [], "new_pages": [], "downloads": []}
+
+        def on_response(resp):
+            if "/api/query/local-pdf/" in resp.url:
+                cap["pdf_responses"].append(resp)
+
+        def on_new_page(pg):
+            cap["new_pages"].append(pg)
+            pg.on("download", lambda d: cap["downloads"].append(d))
+
+        page.on("download", lambda d: cap["downloads"].append(d))
+        context.on("response", on_response)
+        context.on("page", on_new_page)
+
+        # 1) 登录页
+        page.goto(BASE + "/login", wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_selector("input[name=username]", timeout=30000)
+        page.wait_for_timeout(1200)
+        if SHOT_DIR:
+            SHOT_DIR.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(SHOT_DIR / "m2-01-login.png"), full_page=False)
+            result["screenshots"].append({"file": "m2-01-login.png", "note": "登录页（无正文）"})
+        result["login"]["login_page_url"] = page.url
+        result["login"]["login_page_title"] = page.title()
+        result["login"]["username_input_found"] = True
+
+        page.fill("input[name=username]", USER)
+        page.fill("input[name=password]", PASSWORD)
+        with page.expect_response(
+            lambda r: r.url.endswith("/api/login") and r.request.method == "POST", timeout=60000
+        ) as login_info:
+            page.locator("button[type=submit]").click()
+        login_resp = login_info.value
+        login_json = {}
+        try:
+            login_json = login_resp.json()
+        except Exception as exc:  # noqa: BLE001
+            result["login"]["json_error"] = str(exc)[:200]
+        result["login"]["request"] = {"method": "POST", "path": urlparse(login_resp.url).path, "status": login_resp.status}
+        result["login"]["response"] = {
+            "ok": login_json.get("ok"),
+            "username": login_json.get("username"),
+            "role": login_json.get("role"),
+            "must_change_password": login_json.get("must_change_password"),
+        }
+        # 等待离开登录页、进入主界面
+        try:
+            page.wait_for_url(lambda u: "/login" not in u, timeout=30000)
+        except Exception:  # noqa: BLE001
+            page.wait_for_timeout(3000)
+        page.wait_for_selector("a.nav-item", timeout=30000)
+        page.wait_for_timeout(1200)
+        cookies = context.cookies()
+        result["login"]["cookies_set"] = sorted(
+            {c["name"] for c in cookies if c.get("name") in ("pilotstd_token", "csrf_token")}
+        )
+        result["login"]["cookie_meta"] = [
+            {"name": c["name"], "httpOnly": c.get("httpOnly"), "sameSite": c.get("sameSite"), "path": c.get("path")}
+            for c in cookies
+            if c.get("name") in ("pilotstd_token", "csrf_token")
+        ]
+        result["login"]["url_after_login"] = page.url
+        result["login"]["sidebar_nav_count"] = page.locator("a.nav-item").count()
+
+        # 通过侧边栏真实点击进入聚合搜索
+        nav = page.locator("a.nav-item", has_text="聚合搜索")
+        result["login"]["nav_aggregate_count"] = nav.count()
+        nav.first.click()
+        page.wait_for_url(re.compile(r"/aggregate"), timeout=30000)
+        page.wait_for_selector(".agg-search-row input", timeout=30000)
+        page.wait_for_timeout(1200)
+        result["login"]["url_aggregate"] = page.url
+        result["login"]["aggregate_page_title"] = page.title()
+
+        check("login_http_200", login_resp.status == 200 and bool(login_json.get("ok")), f"status={login_resp.status}")
+        check(
+            "login_role_admin_no_force_change",
+            login_json.get("role") == "admin" and login_json.get("must_change_password") is False,
+            f"role={login_json.get('role')} must_change={login_json.get('must_change_password')}",
+        )
+        check("login_left_login_page", "/login" not in page.url, f"url={page.url}")
+        check(
+            "login_session_cookies",
+            "pilotstd_token" in result["login"]["cookies_set"] and "csrf_token" in result["login"]["cookies_set"],
+            f"cookies={result['login']['cookies_set']}",
+        )
+        check("nav_to_aggregate_via_sidebar", urlparse(page.url).path == "/aggregate", f"url={page.url}")
+
+        def snapshot_dom():
+            page.wait_for_selector(".agg-local-hits", timeout=20000)
+            page.wait_for_timeout(500)
+            cards = []
+            n = page.locator(".agg-local-item").count()
+            for i in range(min(n, 20)):
+                card = page.locator(".agg-local-item").nth(i)
+                href = card.locator("a.agg-local-open").get_attribute("href") or ""
+                snippet = card.locator(".agg-local-snippet")
+                link = card.locator("a.agg-local-open")
+                cards.append(
+                    {
+                        "title": card.locator(".agg-local-number").inner_text().strip(),
+                        "name": card.locator(".agg-local-name").inner_text().strip()
+                        if card.locator(".agg-local-name").count()
+                        else "",
+                        "status": card.locator(".agg-local-status").inner_text().strip()
+                        if card.locator(".agg-local-status").count()
+                        else "",
+                        "page_text": card.locator(".agg-local-page").inner_text().strip(),
+                        "href": href,
+                        "target": link.get_attribute("target"),
+                        "rel": link.get_attribute("rel"),
+                        "file_name": card.locator(".agg-local-file").inner_text().strip()
+                        if card.locator(".agg-local-file").count()
+                        else "",
+                        "snippet_length": len(snippet.inner_text()) if snippet.count() else 0,
+                    }
+                )
+            return {
+                "section_visible": page.locator(".agg-local-hits").is_visible(),
+                "title": page.locator(".agg-local-title").inner_text().strip(),
+                "count_text": page.locator(".agg-local-count").inner_text().strip(),
+                "scope_hint": page.locator(".agg-local-scope").inner_text().strip(),
+                "empty_text": page.locator(".agg-local-empty").inner_text().strip()
+                if page.locator(".agg-local-empty").count()
+                else "",
+                "card_count": n,
+                "cards": cards,
+                "search_input_value": page.locator(".agg-search-row input").input_value(),
+                "agg_empty_state_visible": page.locator(".agg-empty").is_visible()
+                if page.locator(".agg-empty").count()
+                else False,
+                "agg_empty_title": page.locator(".agg-empty .state-title").inner_text().strip()
+                if page.locator(".agg-empty .state-title").count()
+                else "",
+            }
+
+        expected = {
+            "管道材料": {
+                "count": 5,
+                "lineage_prefix": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+                "standard_number": "HG/T 20646.4-1999",
+                "first_page": 4,
+                "sha": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+                "label": "S08",
+            },
+            "公称直径": {
+                "count": 6,
+                "lineage_prefix": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+                "standard_number": "GB/T 9019-2015",
+                "first_page": 4,
+                "sha": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+                "label": "S12",
+            },
+            "ZZZ不存在的检索词": {"count": 0, "label": "空态"},
+        }
+
+        def do_query(q: str):
+            exp = expected[q]
+            rec = {"query": q, "started_at": now()}
+            page.locator(".agg-search-row input").fill(q)
+            page.wait_for_timeout(250)
+            t0 = time.time()
+            with page.expect_response(
+                lambda r: "/api/query/aggregate" in r.url and r.request.method == "GET", timeout=120000
+            ) as ri:
+                page.locator(".agg-search-row button").click()
+            resp = ri.value
+            elapsed_wait = round(time.time() - t0, 2)
+            try:
+                data = resp.json()
+            except Exception as exc:  # noqa: BLE001
+                data = {}
+                rec["json_error"] = str(exc)[:200]
+            hits = data.get("local_pdf_hits") or []
+            stats = data.get("stats") or {}
+            rec["request"] = {"method": resp.request.method, "path": urlparse(resp.url).path, "status": resp.status}
+            rec["response"] = {
+                "status": resp.status,
+                "enabled": data.get("enabled"),
+                "query_kind": data.get("query_kind"),
+                "normalized_query": data.get("normalized_query"),
+                "elapsed_ms": data.get("elapsed_ms"),
+                "client_wait_s": elapsed_wait,
+                "items_count": len(data.get("items") or []),
+                "sites_ok": stats.get("sites_ok"),
+                "sites_total": stats.get("sites_total"),
+                "reason": data.get("reason"),
+                "stats_local_pdf_hits": stats.get("local_pdf_hits"),
+                "local_pdf_hits_count": len(hits),
+                "hits": [hit_brief(h) for h in hits],
+                "site_summary": [
+                    {
+                        "site": s.get("site"),
+                        "ok": s.get("ok"),
+                        "count": s.get("count"),
+                        "elapsed_ms": s.get("elapsed_ms"),
+                        "error": s.get("error") or "",
+                    }
+                    for s in (data.get("sites") or [])
+                ],
+            }
+            dom = snapshot_dom()
+            rec["dom"] = dom
+            check(f"[{q}] aggregate_http_200", resp.status == 200, f"status={resp.status}")
+            check(f"[{q}] local_hits_count=={exp['count']}", len(hits) == exp["count"], f"api={len(hits)}")
+            check(
+                f"[{q}] stats.local_pdf_hits=={exp['count']}",
+                stats.get("local_pdf_hits") == exp["count"],
+                f"stats={stats.get('local_pdf_hits')}",
+            )
+            check(f"[{q}] local_section_visible", dom["section_visible"], f"title={dom['title']}")
+            check(
+                f"[{q}] dom_cards_match_api",
+                dom["card_count"] == len(hits),
+                f"dom={dom['card_count']} api={len(hits)}",
+            )
+            if exp["count"]:
+                check(
+                    f"[{q}] count_text_matches",
+                    dom["count_text"] == f"共 {exp['count']} 条",
+                    f"count_text={dom['count_text']}",
+                )
+                check(
+                    f"[{q}] first_hit_metadata",
+                    hits[0].get("standard_number") == exp["standard_number"]
+                    and hits[0].get("lineage_id") == exp["lineage_prefix"]
+                    and hits[0].get("page_no") == exp["first_page"]
+                    and hits[0].get("status") == "现行",
+                    f"first={hit_brief(hits[0])}",
+                )
+                href = dom["cards"][0]["href"] if dom["cards"] else ""
+                want_href = f"/api/query/local-pdf/{exp['lineage_prefix']}#page={exp['first_page']}"
+                check(f"[{q}] open_link_href", href == want_href, f"href={href}")
+                check(
+                    f"[{q}] open_link_blank_noopener",
+                    dom["cards"][0]["target"] == "_blank" and dom["cards"][0]["rel"] == "noopener",
+                    f"target={dom['cards'][0]['target']} rel={dom['cards'][0]['rel']}",
+                )
+                check(
+                    f"[{q}] dom_first_card",
+                    dom["cards"][0]["title"] == exp["standard_number"]
+                    and dom["cards"][0]["page_text"] == f"第 {exp['first_page']} 页"
+                    and dom["cards"][0]["snippet_length"] > 0,
+                    f"card={dom['cards'][0]}",
+                )
+                pages = sorted(h["page_no"] for h in hits)
+                check(f"[{q}] all_page_nos_valid", all(isinstance(x, int) and x >= 1 for x in pages), f"pages={pages}")
+            else:
+                check(f"[{q}] local_empty_text", dom["empty_text"] == "本地正文未命中", f"empty={dom['empty_text']}")
+                check(f"[{q}] count_text_zero", dom["count_text"] == "共 0 条", f"count_text={dom['count_text']}")
+                check(f"[{q}] agg_empty_state_visible", dom["agg_empty_state_visible"], f"title={dom['agg_empty_title']}")
+            rec["finished_at"] = now()
+            result["queries"].append(rec)
+            return hits
+
+        def mask_snippets():
+            page.evaluate(
+                "() => { const s = document.createElement('style'); s.id='m2-mask'; "
+                "s.textContent='.agg-local-snippet{display:none !important;}'; document.head.appendChild(s); }"
+            )
+
+        def unmask():
+            page.evaluate("() => { const s=document.getElementById('m2-mask'); if (s) s.remove(); }")
+
+        def open_local_pdf(q: str, idx: int):
+            exp = expected[q]
+            rec = {"query": q, "hit_index": idx, "started_at": now()}
+            link = page.locator("a.agg-local-open").nth(idx)
+            rec["href"] = link.get_attribute("href") or ""
+            rec["target"] = link.get_attribute("target")
+            cap["pdf_responses"].clear()
+            cap["downloads"].clear()
+            cap["new_pages"].clear()
+            before = list(context.pages)
+            popup = None
+            try:
+                with context.expect_page(timeout=20000) as page_info:
+                    link.click()
+                popup = page_info.value
+                rec["browser_behavior"] = "popup"
+            except PWError as exc:
+                rec["browser_behavior"] = "no_popup"
+                rec["popup_error"] = str(exc)[:200]
+            # 等等本地 PDF 响应与弹窗稳定
+            deadline = time.time() + 25
+            while time.time() < deadline and not cap["pdf_responses"]:
+                page.wait_for_timeout(300)
+            page.wait_for_timeout(1200)
+            if popup is not None:
+                try:
+                    rec["new_tab"] = {"url": popup.url, "title": popup.title()}
+                except Exception as exc:  # noqa: BLE001
+                    rec["new_tab"] = {"error": str(exc)[:160]}
+                try:
+                    popup.wait_for_timeout(1500)
+                    viewer = popup.evaluate(
+                        "() => { const e = document.querySelector('embed');"
+                        " return {url: location.href, title: document.title,"
+                        " embed_count: document.querySelectorAll('embed').length,"
+                        " embed_type: e ? e.getAttribute('type') : null}; }"
+                    )
+                    viewer["frames"] = [f.url[:180] for f in popup.frames]
+                    viewer["viewer_extension_frame"] = any(
+                        f.url.startswith("chrome-extension://") for f in popup.frames
+                    )
+                    rec["viewer"] = viewer
+                except Exception as exc:  # noqa: BLE001
+                    rec["viewer"] = {"error": str(exc)[:160]}
+            else:
+                tabs = []
+                for pg in context.pages:
+                    if pg not in before:
+                        try:
+                            tabs.append({"url": pg.url, "title": pg.title()})
+                        except Exception as exc:  # noqa: BLE001
+                            tabs.append({"url": "", "error": str(exc)[:160]})
+                rec["new_tabs"] = tabs
+            # 下载（正常 channel=chromium 应无；如实记录）
+            downloads = []
+            for d in cap["downloads"]:
+                downloads.append({"url": d.url, "suggested_filename": d.suggested_filename})
+            rec["downloads"] = downloads
+            # 浏览器侧响应（PDF viewer 的响应体不是原始 PDF 字节，不做哈希）
+            if cap["pdf_responses"]:
+                resp = cap["pdf_responses"][0]
+                headers = {k.lower(): v for k, v in resp.headers.items()}
+                rec["browser_response"] = {
+                    "status": resp.status,
+                    "url": resp.url,
+                    "headers": {
+                        k: headers.get(k)
+                        for k in ("content-type", "content-disposition", "cache-control", "content-length")
+                    },
+                    "note": "浏览器 PDF viewer 的响应体为包装数据，不用于字节级 SHA 校验",
+                }
+            else:
+                rec["browser_response"] = None
+            # 同一浏览器上下文（同会话 Cookie）请求原始字节/头
+            raw_url = BASE + rec["href"].split("#", 1)[0]
+            raw = context.request.get(raw_url)
+            hdr = {k.lower(): v for k, v in raw.headers.items()}
+            body = raw.body()
+            rec["raw_request"] = {
+                "method": "GET",
+                "url": raw_url,
+                "status": raw.status,
+                "headers": {
+                    k: hdr.get(k)
+                    for k in ("content-type", "content-disposition", "cache-control", "content-length")
+                },
+                "body_bytes": len(body),
+                "sha256": sha256_bytes(body),
+                "magic": body[:5].decode("latin1"),
+            }
+            check(
+                f"[{q}] browser_opened_new_tab",
+                rec["browser_behavior"] == "popup"
+                and rec.get("new_tab", {}).get("url", "").startswith(BASE + "/api/query/local-pdf/"),
+                f"behavior={rec['browser_behavior']} tab={rec.get('new_tab')}",
+            )
+            check(
+                f"[{q}] new_tab_url_has_page_anchor",
+                rec.get("new_tab", {}).get("url", "").endswith(f"#page={exp['first_page']}"),
+                f"url={rec.get('new_tab', {}).get('url')}",
+            )
+            br = rec["browser_response"] or {}
+            bh = br.get("headers", {})
+            check("[%s] browser_pdf_route_200" % q, br.get("status") == 200, f"browser_status={br.get('status')}")
+            check(
+                "[%s] browser_pdf_content_type" % q,
+                (bh.get("content-type") or "").lower().startswith("application/pdf"),
+                f"content-type={bh.get('content-type')}",
+            )
+            rr = rec["raw_request"]
+            rh = rr["headers"]
+            check(f"[{q}] raw_pdf_route_200", rr["status"] == 200, f"raw_status={rr['status']}")
+            check(
+                f"[{q}] raw_pdf_content_type",
+                (rh.get("content-type") or "").lower().startswith("application/pdf"),
+                f"content-type={rh.get('content-type')}",
+            )
+            check(
+                f"[{q}] raw_pdf_inline",
+                (rh.get("content-disposition") or "").lower().startswith("inline"),
+                f"content-disposition={rh.get('content-disposition')}",
+            )
+            check(f"[{q}] raw_pdf_no_store", rh.get("cache-control") == "no-store", f"cache-control={rh.get('cache-control')}")
+            check(f"[{q}] raw_pdf_magic", rr["magic"] == "%PDF-", f"magic={rr['magic']!r}")
+            rec["expected_sha256"] = exp["sha"]
+            check(f"[{q}] raw_pdf_sha_matches_{exp['label']}", rr["sha256"] == exp["sha"], f"sha={rr['sha256']}")
+            rec["observed_sha256"] = rr["sha256"]
+            want_href = f"/api/query/local-pdf/{exp['lineage_prefix']}#page={exp['first_page']}"
+            check(f"[{q}] clicked_href_matches", rec["href"] == want_href, f"href={rec['href']}")
+            rec["finished_at"] = now()
+            result["pdf_opens"].append(rec)
+            if popup is not None:
+                try:
+                    popup.close()
+                except Exception:  # noqa: BLE001
+                    pass
+            page.wait_for_timeout(400)
+            return rec
+
+        # 2) 第一组：S08（HG/T 20646.4-1999）
+        do_query("管道材料")
+        if SHOT_DIR:
+            mask_snippets()
+            page.wait_for_timeout(250)
+            el = page.locator(".agg-local-hits")
+            el.scroll_into_view_if_needed()
+            page.wait_for_timeout(300)
+            el.screenshot(path=str(SHOT_DIR / "m2-02-aggregate-local-hits-masked.png"))
+            result["screenshots"].append(
+                {
+                    "file": "m2-02-aggregate-local-hits-masked.png",
+                    "note": "本地正文命中区；截图前仅隐藏 .agg-local-snippet（避免片段正文入证据），其余为真实页面",
+                }
+            )
+            unmask()
+        open_local_pdf("管道材料", 0)
+
+        # 3) 第二组：S12（GB/T 9019-2015）
+        do_query("公称直径")
+        open_local_pdf("公称直径", 0)
+
+        # 4) 空态：0 条本地命中
+        do_query("ZZZ不存在的检索词")
+        if SHOT_DIR:
+            mask_snippets()
+            page.wait_for_timeout(250)
+            page.screenshot(path=str(SHOT_DIR / "m2-03-aggregate-empty-masked.png"), full_page=False)
+            result["screenshots"].append(
+                {"file": "m2-03-aggregate-empty-masked.png", "note": "空态页（0 条本地命中）；截图前仅隐藏片段元素"}
+            )
+            unmask()
+
+        try:
+            me = context.request.get(BASE + "/api/auth/me")
+            me_json = me.json()
+            result["auth_me"] = {
+                "status": me.status,
+                "username": me_json.get("username"),
+                "role": me_json.get("role"),
+                "must_change_password": me_json.get("must_change_password"),
+            }
+            check(
+                "auth_me_matches_login",
+                me.status == 200 and me_json.get("username") == USER and me_json.get("role") == login_json.get("role"),
+                f"status={me.status} username={me_json.get('username')} role={me_json.get('role')}",
+            )
+        except Exception as exc:  # noqa: BLE001
+            result["auth_me"] = {"error": str(exc)[:200]}
+            check("auth_me_matches_login", False, str(exc)[:160])
+
+        doms = sorted({urlparse(u).netloc for u in blocked})
+        result["network_isolation"] = {
+            "browser_allowed_origin": BASE,
+            "blocked_external_request_count": len(blocked),
+            "blocked_external_hosts": doms,
+            "blocked_external_sample": blocked[:10],
+            "note": "仅阻断浏览器外部资源（Google Fonts 等）；不 mock/不改动本实例业务 API；外部站点由服务端隔离代理阻断",
+        }
+        check(
+            "page_loaded_without_guard_error",
+            not any("VITE_SUPERUSER_USERNAME" in m for m in page_console),
+            f"console_error_count={len(page_console)}",
+        )
+
+        seen: list[str] = []
+        for m in page_console:
+            if m not in seen:
+                seen.append(m)
+        result["console_errors"] = seen[:12]
+        result["console_error_count"] = len(page_console)
+        try:
+            context.close()
+        finally:
+            browser.close()
+
+    result["finished_at"] = now()
+    result["assertions_total"] = len(checks)
+    result["assertions_failed"] = [c for c in checks if not c["ok"]]
+    result["ok"] = len(result["assertions_failed"]) == 0
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(
+        json.dumps(
+            {"ok": result["ok"], "assertions_total": result["assertions_total"], "failed": result["assertions_failed"]},
+            ensure_ascii=False,
+            indent=1,
+        )
+    )
+    return 0 if result["ok"] else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

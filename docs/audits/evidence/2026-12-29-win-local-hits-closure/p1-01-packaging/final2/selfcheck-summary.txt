@@ -1,0 +1,22 @@
+ok=True version=0.283.0 frozen=True python=3.14.2
+platform=Windows-11-10.0.26300-SP0
+executable=C:\Temp\pilotstd-win-exe-final2-20261229\dist\PilotStd.exe
+bundle_root=C:\Temp\_MEI00003a702
+builder_modules=14 missing_builder_refs=[]
+warnings=[]
+checks:
+  [OK] data:pilotstd/core/topic_index_data.json: C:\Temp\_MEI00003a702\pilotstd\core\topic_index_data.json (2526 chars)
+  [OK] data:pilotstd/core/notification/user_moments_data.json: C:\Temp\_MEI00003a702\pilotstd\core\notification\user_moments_data.json (5463 chars)
+  [OK] data:pilotstd/announcement/data/source_code_corrections.json: C:\Temp\_MEI00003a702\pilotstd\announcement\data\source_code_corrections.json (725 chars)
+  [OK] data:config/site_capabilities.yaml: C:\Temp\_MEI00003a702\config\site_capabilities.yaml (38761 chars)
+  [OK] builders:modules: 14/14: ['pilotstd.core.notification._builders_announce', 'pilotstd.core.notification._builders_archive', 'pilotstd.core.notification._builders_auto_backup', 'pilotstd.core.notifica
+  [OK] builders:refs: 缺失 []
+  [OK] builders:resolve: 全部可解析
+  [OK] import:pilotstd.manager.settings_manager: ok
+  [OK] import:ctypes.wintypes: ok
+  [OK] theme:qss-keys: 4 主题 / 键数 [20] / 模板占位符 23 / 尺寸 16 / 缺键 []
+  [OK] theme:qss-dims: 尺寸令牌 16 / 不一致 [] / 未令牌化 px []
+  [OK] theme:qss-render: 失败 []
+  [OK] theme:dark-names: ['blue', 'dark']
+  [OK] capability_book:version: book_version=20261207.1
+  [OK] manifest:dpi: PilotStd.manifest PerMonitorV2 已声明

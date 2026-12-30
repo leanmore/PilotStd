@@ -1,0 +1,119 @@
+from pathlib import Path
+import json, re, math, time, statistics, hashlib
+from collections import Counter, defaultdict
+import pymupdf, numpy as np
+EV=Path(r'D:\PilotStd-wt\archive-pdf-model\docs\audits\evidence\2026-12-27-archive-pdf-poc')
+sm=json.loads((EV/'sample-manifest.json').read_text(encoding='utf-8'))
+v1=json.loads((EV/'threshold-result.json').read_text(encoding='utf-8'))
+v1map={(r['id'],r['page_no']):r for r in v1['pages_records']}
+TH={'effective_chars_min':50,'coverage_min':0.01,'coverage_algorithm':'body_text_line_union_v2','header_band_ratio':0.05,'footer_band_ratio':0.05,'blank_nonwhite_max':0.001,'blank_dpi':72}
+pn=re.compile(r'^(第\s*)?\d+(\s*页)?$|^[-—–]\s*\d+\s*[-—–]$')
+def union_area(rects):
+    if not rects: return 0.0
+    xs=sorted({round(x,3) for r in rects for x in (r[0],r[2])})
+    area=0.0
+    for i in range(len(xs)-1):
+        x0,x1=xs[i],xs[i+1]
+        if x1<=x0: continue
+        mids=[(r[1],r[3]) for r in rects if r[0]<x1 and r[2]>x0]
+        mids.sort(); covered=0.0; cy0=cy1=None
+        for a,b in mids:
+            if cy0 is None: cy0,cy1=a,b
+            elif a<=cy1: cy1=max(cy1,b)
+            else: covered+=cy1-cy0; cy0,cy1=a,b
+        if cy0 is not None: covered+=cy1-cy0
+        area+=covered*(x1-x0)
+    return area
+def kind_for(x,pno):
+    tag=x['coverage_tag']
+    if '图纸' in tag: return 'DRAWING'
+    if '表格' in tag: return 'TABLE'
+    if '低文字量课件' in tag: return 'OTHER'
+    return 'COVER' if pno==1 else ''
+def main():
+    t0=time.time(); pages=[]; persample=[]
+    for x in sm['samples']:
+        doc=pymupdf.open(str(Path(sm['copy_dir'])/x['copy_filename']))
+        # per-page lines
+        page_lines=[]
+        for page in doc:
+            lines=[]
+            d=page.get_text('dict')
+            for b in d.get('blocks',[]):
+                if b.get('type')!=0: continue
+                for ln in b.get('lines',[]):
+                    txt=''.join(s.get('text','') for s in ln.get('spans',[])).strip()
+                    if not txt: continue
+                    bb=ln.get('bbox')
+                    if not bb: continue
+                    rect=[max(page.rect.x0,bb[0]),max(page.rect.y0,bb[1]),min(page.rect.x1,bb[2]),min(page.rect.y1,bb[3])]
+                    if rect[2]<=rect[0] or rect[3]<=rect[1]: continue
+                    lines.append({'text':txt,'rect':rect})
+            page_lines.append(lines)
+        counts=Counter()
+        for lines in page_lines:
+            for ln in {re.sub(r'\s+',' ',l['text']).strip() for l in lines}:
+                counts[ln]+=1
+        n=doc.page_count
+        repeated={ln for ln,c in counts.items() if c>=max(3,math.ceil(n*0.5)) and 2<=len(ln)<=120 and not pn.match(ln)}
+        for idx,page in enumerate(doc):
+            pno=idx+1; lines=page_lines[idx]; page_h=page.rect.height; page_area=max(1.0,page.rect.width*page_h)
+            kept=[]; raw=[]; rem_band=0; rem_rep=0; rem_pn=0
+            for ln in lines:
+                raw.append(ln['text'])
+                norm=re.sub(r'\s+',' ',ln['text']).strip()
+                if pn.match(norm): rem_pn+=1; continue
+                if norm in repeated: rem_rep+=1; continue
+                y0,y1=ln['rect'][1],ln['rect'][3]
+                if y1 <= page.rect.y0 + TH['header_band_ratio']*page_h or y0 >= page.rect.y1 - TH['footer_band_ratio']*page_h:
+                    rem_band+=1; continue
+                kept.append(ln)
+            eff=len(re.sub(r'\s+','',''.join(l['text'] for l in kept)))
+            raw_chars=len(re.sub(r'\s+','',''.join(raw)))
+            cov=min(1.0, union_area([l['rect'] for l in kept])/page_area)
+            # blank check for low text pages only (render 72dpi)
+            blank=False; nonwhite=None
+            if eff<10 and raw_chars<10:
+                pix=page.get_pixmap(dpi=TH['blank_dpi'],colorspace=pymupdf.csGRAY,alpha=False)
+                a=np.frombuffer(pix.samples,dtype=np.uint8)
+                nonwhite=float(np.count_nonzero(a<245))/a.size
+                blank=nonwhite<=TH['blank_nonwhite_max']
+            pk=kind_for(x,pno)
+            if blank: decision='EXEMPT'; reason='blank_page'; label='EXEMPT_BLANK'; pk='BLANK'
+            elif eff>=TH['effective_chars_min'] or cov>=TH['coverage_min']:
+                decision='HAS_TEXT'; reason=''; label='HAS_TEXT'
+                if not pk: pk='TEXT' if eff>=50 else 'MIXED' if raw_chars>0 else 'SCAN'
+            elif pk in {'COVER','DRAWING','TABLE','FORM','OTHER'}:
+                decision='EXEMPT'; reason='low_text_page_type_exempt'; label='EXEMPT'
+            else:
+                decision='OCR_REQUIRED'; reason='below_initial_threshold'; label='OCR_REQUIRED'
+                if not pk: pk='MIXED' if raw_chars>0 else 'SCAN'
+            prev=v1map.get((x['id'],pno),{})
+            rec={'id':x['id'],'page_no':pno,'page_kind':pk,'raw_chars':raw_chars,'effective_chars':eff,'coverage_ratio':round(cov,6),
+                 'nonwhite_ratio':None if nonwhite is None else round(nonwhite,6),'decision':decision,'exempt_reason':reason,'decision_label':label,
+                 'removed_page_number_lines':rem_pn,'removed_repeated_lines':rem_rep,'removed_header_footer_lines':rem_band,
+                 'v1_decision':prev.get('decision'),'v1_coverage':prev.get('coverage_ratio'),'v1_effective_chars':prev.get('effective_chars')}
+            pages.append(rec)
+        persample.append({'id':x['id'],'pages':n,'blank':sum(1 for r in pages if r['id']==x['id'] and r['page_kind']=='BLANK'),'exempt':sum(1 for r in pages if r['id']==x['id'] and r['decision']=='EXEMPT'),'ocr_required':sum(1 for r in pages if r['id']==x['id'] and r['decision']=='OCR_REQUIRED')})
+        doc.close(); print(x['id'],'done',flush=True)
+    dec=Counter(r['decision_label'] for r in pages); kinds=Counter(r['page_kind'] for r in pages)
+    by_kind=defaultdict(lambda:{'pages':0,'low':0,'exempt':0,'exempt_blank':0,'ocr':0})
+    for r in pages:
+        k=r['page_kind']; b=by_kind[k]; b['pages']+=1
+        if r['effective_chars']<50: b['low']+=1
+        if r['decision_label']=='EXEMPT': b['exempt']+=1
+        if r['decision_label']=='EXEMPT_BLANK': b['exempt_blank']+=1
+        if r['decision']=='OCR_REQUIRED': b['ocr']+=1
+    changed=[r for r in pages if r['decision']!=r['v1_decision']]
+    # focus OTHER low pages v1 HAS_TEXT / v2
+    other_low=[r for r in pages if r['page_kind']=='OTHER' and r['effective_chars']<50]
+    out={'schema_version':2,'created_at':'2026-12-27T16:20:00+08:00','status':'threshold_v2_complete','sample_manifest_sha256':hashlib.sha256((EV/'sample-manifest.json').read_bytes()).hexdigest(),
+         'samples':len(sm['samples']),'pages':len(pages),'thresholds':TH,
+         'cleaning':'去页码行、样本内重复短行（出现≥max(3,ceil(pages*0.5))页）、页眉/页脚5%带内行；有效字符=去空白后字数；coverage=保留正文行bbox的并集面积/页面面积（扣重叠）；blank=低文字页72DPI非白像素比例≤0.001',
+         'summary':{'decision_counts':dict(dec),'page_kind_counts':dict(kinds),'low_text_lt50':sum(1 for r in pages if r['effective_chars']<50),'by_kind':{k:dict(v) for k,v in by_kind.items()},'changed_vs_v1':len(changed)},
+         'v1_reference':{'decision_counts':v1['summary']['decision_counts'],'low_text_lt50':v1['summary']['low_text_lt50']},
+         'other_low_v1_has_text':len([r for r in other_low if r['v1_decision']=='HAS_TEXT']),'other_low_v2_non_has_text':len([r for r in other_low if r['decision']!='HAS_TEXT']),
+         'changed_samples':changed[:80],'per_sample':persample,'pages_records':pages}
+    (EV/'threshold-v2-result.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print('DEC',dict(dec)); print('KINDS',dict(kinds)); print('by_kind',{k:dict(v) for k,v in by_kind.items()}); print('changed',len(changed)); print('OTHER low',len(other_low),'v1HAS',out['other_low_v1_has_text'],'v2 nonHAS',out['other_low_v2_non_has_text']); print('elapsed',round(time.time()-t0,1))
+if __name__=='__main__': main()

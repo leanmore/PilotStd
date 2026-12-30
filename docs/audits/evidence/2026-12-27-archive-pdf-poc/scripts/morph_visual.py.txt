@@ -1,0 +1,11 @@
+import sys, json, time, pymupdf
+from pathlib import Path
+sys.path.insert(0,r'C:\Users\王杨\AppData\Local\Temp')
+import typography_probe as tp
+strategy='morph_095'; out={}; t0=time.time()
+for x in tp.A:
+ p=tp.WORK/'morph_work'/strategy/f"{x['id']}.pdf"; a=pymupdf.open(str(Path(tp.sm['copy_dir'])/x['copy_filename'])); b=pymupdf.open(str(p)); diffs=[]; tiled=[]
+ for pno in range(1,a.page_count+1):
+  r,tl=tp.visual_diff_ratio(a,b,pno); diffs.append(r); tiled.append(pno) if tl else None
+ out[x['id']]={'pages':a.page_count,'max_diff':max(diffs or [0]),'bad_pages':sum(1 for r in diffs if r>0.005),'tiled_pages':tiled}; a.close(); b.close(); print(x['id'],out[x['id']],flush=True)
+(tp.WORK/'morph-visual.json').write_text(json.dumps({'strategy':strategy,'visual_dpi':600,'elapsed_s':round(time.time()-t0,1),'samples':out},ensure_ascii=False,indent=2)+'\n',encoding='utf-8'); print('done',round(time.time()-t0,1))

@@ -573,6 +573,10 @@
     "searching": "Searching across sites...",
     "view_merged": "Merged list",
     "view_grouped": "Group by site",
+    "view_external": "External results",
+    "view_local": "Local results",
+    "view_results": "Results",
+    "view_sites": "Site info",
     "summary": "{items} results from {ok} / {total} sites in {ms} ms",
     "sources": "Sources",
     "favorite": "Favorite",
@@ -630,6 +634,22 @@
     "empty_all_failed": "Sites are having trouble — no results this time",
     "empty_all_failed_hint": "All candidate sites failed. Retry later or check the site errors below.",
     "group_empty": "No results from this site",
+    "external_empty_local": "No matching standards from external sites; {n} local results available.",
+    "local": {
+      "title": "Local results",
+      "count": "{n} hits",
+      "scope_hint": "Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.",
+      "coverage_summary": "Indexed {indexed}/{total} PDFs ({pages} pages) · B jobs: completed {completed}, partial {partial}, skipped {skipped}, failed {failed}, pending {pending}, processing {processing}",
+      "refresh": "Refresh local results",
+      "retry": "Retry local search",
+      "disabled": "Local full-text search is disabled",
+      "unavailable": "Local full-text search is unavailable (local database not ready)",
+      "timeout": "Local full-text search timed out; narrow the query or try again later",
+      "search_failed": "Local full-text search failed",
+      "empty": "No local full-text matches",
+      "page": "Page {n}",
+      "open": "Open local PDF"
+    },
     "search_failed": "Aggregate search failed"
   },
   "standard_table": {

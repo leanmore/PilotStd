@@ -1,0 +1,80 @@
+from pathlib import Path
+import hashlib, json, os, sys, time
+sys.path.insert(0, r'D:\PilotStd-wt\archive-pdf-model')
+from types import SimpleNamespace
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pilotstd.core.db import Database
+from pilotstd.archive_pdf.b_settings import config_from_settings, queue_settings, search_settings
+from pilotstd.archive_pdf.b_config import B_PIPELINE_VERSION
+from pilotstd.archive_pdf.b_queue import enqueue_archived_paths, pending_job_count
+from pilotstd.archive_pdf.b_worker import start_queue_worker, stop_queue_worker
+from pilotstd.archive_pdf.b_search import search_local_pdf_text
+from docker.api import archive_pdf
+
+OUT=Path(r'C:\Temp\archive-pdf-retrieval-queue-20261227'); OUT.mkdir(parents=True, exist_ok=True)
+db_path=OUT/'retrieval-queue.db'
+if db_path.exists(): db_path.unlink()
+for suffix in ('.migration_lock',):
+    p=Path(str(db_path)+suffix)
+    if p.exists(): p.unlink()
+db=Database(str(db_path))
+samples=Path(r'C:\Temp\archive-pdf-poc-20261227\samples'); guards=Path(r'C:\Temp\archive-pdf-poc-20261227\guard')
+inputs=[('S01','sample',samples/'S01.pdf'),('S08','sample',samples/'S08.pdf'),('S12','sample',samples/'S12.pdf'),('GS-01','guard',guards/'G_SIGNED_01.pdf')]
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+cfg=config_from_settings(None)
+qs=queue_settings(None); ss=search_settings(None)
+before={i[0]:sha(i[2]) for i in inputs}
+t0=time.time(); enq=enqueue_archived_paths(db,[i[2] for i in inputs],cfg,requested_by='validation')
+pending_after_enqueue=pending_job_count(db)
+print('ENQUEUE',len(enq.created_job_ids),pending_after_enqueue,flush=True)
+started=start_queue_worker(db,None,poll_interval=0.5,batch_size=1)
+deadline=time.monotonic()+900
+while time.monotonic()<deadline:
+    row=db.fetchone("SELECT COUNT(*) AS n FROM archive_pdf_job WHERE status IN ('PENDING','PROCESSING')")
+    if int(row['n'])==0: break
+    time.sleep(1.0)
+stop_queue_worker()
+print('WORKER done',started,'elapsed',round(time.time()-t0,1),flush=True)
+jobs=[]; hits_out=[]; route_out=None
+for sid,kind,path in inputs:
+    lin=db.fetchone("SELECT * FROM archive_pdf_lineage WHERE current_path=?",(str(path),))
+    job=db.fetchone("SELECT * FROM archive_pdf_job WHERE lineage_id=? ORDER BY created_at DESC LIMIT 1",(lin['lineage_id'],)) if lin else None
+    attempt=db.fetchone("SELECT * FROM archive_pdf_attempt WHERE job_id=? ORDER BY attempt_no DESC LIMIT 1",(job['job_id'],)) if job else None
+    pages=db.fetchall("SELECT * FROM archive_pdf_page_result WHERE attempt_id=? ORDER BY page_no",(attempt['attempt_id'],)) if attempt else []
+    idx=db.fetchall("SELECT page_no,length(text) AS n FROM archive_pdf_text_index WHERE lineage_id=? ORDER BY page_no",(lin['lineage_id'],)) if lin else []
+    after=sha(path)
+    jobs.append({'id':sid,'kind':kind,'sha_before':before[sid],'sha_after':after,'sha_unchanged':before[sid]==after,
+                 'status':job['status'] if job else None,'result_type':job['result_type'] if job else None,'index_state':job['index_state'] if job else None,
+                 'attempt_count':job['attempt_count'] if job else None,'pages':len(pages),'indexed':sum(int(p['indexed']) for p in pages),
+                 'ocr_pages':sum(int(p['ocr_attempted']) for p in pages),'exempt':sum(1 for p in pages if p['decision']=='EXEMPT'),
+                 'failed':sum(1 for p in pages if p['error_code']),'index_rows':len(idx),'index_chars':sum(int(r['n']) for r in idx)})
+print('JOBS',[(j['id'],j['status'],j['pages'],j['indexed'],j['ocr_pages'],j['failed']) for j in jobs],flush=True)
+# searches
+for q in ['企业安全文化','热轧带肋钢筋','公称直径','不存在的检索词']:
+    hits=search_local_pdf_text(db,q,limit=ss.limit,snippet_chars=ss.snippet_chars)
+    hits_out.append({'query':q,'count':len(hits),'hits':[{'lineage_id':h.lineage_id,'file_name':h.file_name,'page_no':h.page_no,'standard_number':h.standard_number,'snippet_len':len(h.snippet)} for h in hits]})
+    print('SEARCH',q,len(hits),flush=True)
+# local pdf open route (real S01)
+s01_path=str(samples/'S01.pdf'); lin=db.fetchone("SELECT * FROM archive_pdf_lineage WHERE current_path=?",(s01_path,))
+os.environ['STANDARD_ROOT']=str(samples)
+class Cfg:
+    def get(self,key,default=None):
+        if key=='storage.root_dir': return str(samples)
+        return default
+app=FastAPI(); app.include_router(archive_pdf.router)
+mgr=SimpleNamespace(db=db,cfg=Cfg()); app.dependency_overrides[archive_pdf.get_manager_dep]=lambda: mgr
+client=TestClient(app)
+resp=client.get(f"/api/query/local-pdf/{lin['lineage_id']}")
+route_out={'lineage_id':lin['lineage_id'],'status_code':resp.status_code,'content_type':resp.headers.get('content-type'),'content_disposition':resp.headers.get('content-disposition'),'cache_control':resp.headers.get('cache-control'),'bytes_equal':resp.content==Path(s01_path).read_bytes(),'bytes_len':len(resp.content)}
+print('ROUTE',route_out['status_code'],route_out['bytes_equal'],flush=True)
+out={'schema_version':1,'created_at':'2026-12-27T18:50:00+08:00','purpose':'本地正文检索入口 + 归档后异步队列第一版真实路径验证（临时库/真实 RapidOCR）',
+     'database':str(db_path),'config':json.loads(cfg.snapshot_json()),'config_snapshot_hash':cfg.snapshot_hash(),'index_version':cfg.index_version(),
+     'queue_settings':{'enabled':qs.enabled,'worker_enabled':qs.worker_enabled,'poll_interval_seconds':qs.poll_interval_seconds,'batch_size':qs.batch_size},
+     'search_settings':{'enabled':ss.enabled,'limit':ss.limit,'snippet_chars':ss.snippet_chars},
+     'enqueued_created':len(enq.created_job_ids),'pending_after_enqueue':pending_after_enqueue,'worker_started':bool(started),
+     'jobs':jobs,'searches':hits_out,'local_pdf_route':route_out,'elapsed_s':round(time.time()-t0,1),
+     'notes':['入队只做哈希+PENDING 作业；OCR 由后台 worker 执行（真实 RapidOCR）','检索只返回页级元数据/片段长度，本证据不落正文片段','本地 PDF 打开按 STANDARD_ROOT 根校验；样本为冻结副本','不写真实库/配置/生产；样本/guard 前后 SHA 已复核']}
+(OUT/'result.json').write_text(json.dumps(out,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+print('DONE',out['elapsed_s'],flush=True)
+db.close()

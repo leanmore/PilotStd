@@ -1,0 +1,12 @@
+  File "main.py", line 319, in <module>
+  File "main.py", line 293, in main
+  File "pilotstd\cli\commands\__init__.py", line 237, in main
+  File "pilotstd\cli\commands\task.py", line 12, in cmd_task
+  File "pilotstd\cli\commands\_shared.py", line 19, in _make_manager
+  File "pilotstd\manager\facade\_base.py", line 121, in __init__
+  File "pilotstd\manager\facade\_base.py", line 155, in _init_config_and_scanner
+  File "pilotstd\core\db\database.py", line 39, in __init__
+  File "pilotstd\core\db\database.py", line 190, in _run_migrations
+  File "pilotstd\core\db\database.py", line 155, in _verify_migration_checksums
+  File "pilotstd\core\db\_migration_checksum.py", line 121, in verify_migration_checksums
+pilotstd.core.db._constants.DatabaseError: 迁移 v2 的脚本逻辑已变更，checksum 不匹配

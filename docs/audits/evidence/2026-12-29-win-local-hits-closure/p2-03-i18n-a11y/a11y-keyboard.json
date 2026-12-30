@@ -1,0 +1,284 @@
+{
+  "schema": "pilotstd.win-local-hits.a11y-keyboard.v1",
+  "title": "P2-03 键盘/焦点/Enter/双击/打开按钮（真实 Qt Tab/键鼠事件）",
+  "generated_at": "2026-12-29T21:29:25+08:00",
+  "source_state": {
+    "git": {
+      "head": "a256acd4008bb48832190c0fb05eeaac4e67d516",
+      "branch": "feat/archive-pdf-model",
+      "head_subject": "test(archive-pdf): cover P2-09 manual refresh after new index without reopening",
+      "tracked_changes_at_collection": [],
+      "worktree_clean_tracked": true
+    },
+    "environment": {
+      "python": "3.14.2",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "qt": {
+        "pyqt": "6.11.0",
+        "qt": "6.11.0"
+      },
+      "collected_with_cwd": "D:\\PilotStd-wt\\archive-pdf-model"
+    }
+  },
+  "screen_reader_tested": false,
+  "scope_note": "仅验证 Qt 焦点链/Tab/Enter/Space/双击与 accessibleName/accessibleDescription；未测试真实屏幕阅读器/UIA 树；P1-04 记录 UIA 树读取曾触发 Windows fatal exception（环境噪声）",
+  "summary": {
+    "cases": 3,
+    "passed": 3,
+    "failed": []
+  },
+  "cases": [
+    {
+      "assertion_points": [
+        "外部页签：Tab 可达输入框→搜索按钮→结果表→关闭；页签条可聚焦",
+        "本地页签：Tab 可达输入→搜索→本地表→刷新→打开→关闭（隐藏重试不在链中）",
+        "错误态：Tab 可达重试按钮、刷新、关闭；禁用打开按钮不在焦点链"
+      ],
+      "checks": [
+        {
+          "passed": true,
+          "point": "外部页签：Tab 可达输入框→搜索按钮→结果表→关闭；页签条可聚焦"
+        },
+        {
+          "passed": true,
+          "point": "本地页签：Tab 可达输入→搜索→本地表→刷新→打开→关闭（隐藏重试不在链中）"
+        },
+        {
+          "passed": true,
+          "point": "错误态：Tab 可达重试按钮、刷新、关闭；禁用打开按钮不在焦点链"
+        }
+      ],
+      "entry": "AggregateSearchDialog (real DB) + real Qt Tab key events; offscreen/CI-safe",
+      "id": "tab-order",
+      "note": "Tab sequence records focusable widgets only; full window text scanned for raw keys in i18n matrix",
+      "passed": true,
+      "pytest_nodeid": "tests/gui/test_aggregate_local_pdf_i18n_a11y.py::test_a11y_tab_order_reaches_input_buttons_tables",
+      "recorded_at": "2026-12-29T21:28:50+08:00",
+      "tab_sequences": {
+        "external_tab": [
+          "input",
+          "search_button",
+          "main_tabbar",
+          "external_sub_tabbar",
+          "result_table",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "external_sub_tabbar",
+          "result_table",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "external_sub_tabbar",
+          "result_table",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "external_sub_tabbar",
+          "result_table",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "external_sub_tabbar",
+          "result_table",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "external_sub_tabbar",
+          "result_table",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "external_sub_tabbar",
+          "result_table",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "external_sub_tabbar",
+          "result_table",
+          "close_button",
+          "input",
+          "search_button"
+        ],
+        "local_tab_error": [
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "retry_button",
+          "refresh_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "retry_button",
+          "refresh_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "retry_button",
+          "refresh_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "retry_button",
+          "refresh_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "retry_button",
+          "refresh_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "retry_button",
+          "refresh_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "retry_button",
+          "refresh_button",
+          "close_button",
+          "input"
+        ],
+        "local_tab_hits": [
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "refresh_button",
+          "open_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "refresh_button",
+          "open_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "refresh_button",
+          "open_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "refresh_button",
+          "open_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "refresh_button",
+          "open_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "refresh_button",
+          "open_button",
+          "close_button",
+          "input",
+          "search_button",
+          "main_tabbar",
+          "local_table",
+          "refresh_button",
+          "open_button",
+          "close_button",
+          "input"
+        ]
+      }
+    },
+    {
+      "assertion_points": [
+        "Enter 在输入框触发搜索（外部服务收到查询，本地命中 6 行）",
+        "点击搜索按钮再次触发搜索（本地命中 6 行）",
+        "空输入按 Enter 不触发搜索"
+      ],
+      "checks": [
+        {
+          "passed": true,
+          "point": "Enter 在输入框触发搜索（外部服务收到查询，本地命中 6 行）"
+        },
+        {
+          "passed": true,
+          "point": "点击搜索按钮再次触发搜索（本地命中 6 行）"
+        },
+        {
+          "passed": true,
+          "point": "空输入按 Enter 不触发搜索"
+        }
+      ],
+      "entry": "AggregateSearchDialog: real Qt Return key on input + real mouseClick on search button",
+      "id": "enter-and-search-button",
+      "passed": true,
+      "pytest_nodeid": "tests/gui/test_aggregate_local_pdf_i18n_a11y.py::test_a11y_enter_and_search_button_trigger_search",
+      "recorded_at": "2026-12-29T21:28:50+08:00",
+      "service_calls": [
+        "Article 1",
+        "Article 1"
+      ]
+    },
+    {
+      "assertion_points": [
+        "Tab 可到达打开按钮，空格键激活后调用查看器边界且状态为已请求打开",
+        "真实双击命中行可打开（状态已请求打开，目标位于库根内）"
+      ],
+      "checks": [
+        {
+          "passed": true,
+          "point": "Tab 可到达打开按钮，空格键激活后调用查看器边界且状态为已请求打开"
+        },
+        {
+          "passed": true,
+          "point": "真实双击命中行可打开（状态已请求打开，目标位于库根内）"
+        }
+      ],
+      "double_click": {
+        "row": 2,
+        "status": "已请求系统打开本地 PDF",
+        "target_ends_with": "GB_T_1-2020.pdf",
+        "target_under_library": true,
+        "viewer_calls": 2
+      },
+      "entry": "AggregateSearchDialog (real DB + real open_local_pdf validation); viewer boundary patched",
+      "id": "open-button-keyboard-and-double-click",
+      "keyboard": {
+        "space_activated": true,
+        "status": "已请求系统打开本地 PDF",
+        "tab_reached_open_button": true,
+        "target_ends_with": "GB_T_99999-2026_超长文件名用于验证无元数据回退与完整工具提示_归档副本_最终版_可读.pdf",
+        "target_under_library": true,
+        "viewer_calls": 1
+      },
+      "passed": true,
+      "path_policy": "viewer paths not written to evidence; only suffix/under-library booleans",
+      "pytest_nodeid": "tests/gui/test_aggregate_local_pdf_i18n_a11y.py::test_a11y_open_button_keyboard_and_double_click",
+      "recorded_at": "2026-12-29T21:28:50+08:00"
+    }
+  ]
+}

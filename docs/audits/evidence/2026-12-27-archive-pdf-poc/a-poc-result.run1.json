@@ -1,0 +1,2910 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-27T15:30:00+08:00",
+  "status": "a_poc_complete",
+  "pymupdf_version": "2.3",
+  "ocr_dpi": 200,
+  "visual_dpi": 600,
+  "font_file": "C:\\Windows\\Fonts\\simhei.ttf",
+  "font_name": "PocCJK",
+  "sample_manifest_sha256": "113e7775bd17fd8cc5e11eab67a2b071dc4d11f9b52197893fa142f37601bbaa",
+  "overall": "FAIL",
+  "results": [
+    {
+      "id": "S01",
+      "pages": 7,
+      "target_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "original_sha256": "6d0b64b987b15a904f51b46822582f6282b74b1dc9bf9b74dd2d49532b4d95e3",
+      "original_size": 1765706,
+      "coverage_tag": "纯扫描/安全文化指南",
+      "status": "FAIL",
+      "checks": {
+        "prefix_equal": true,
+        "prefix_sha256_equal": true,
+        "truncated_restores_original": true,
+        "pages_equal": true,
+        "new_sha256": "c66aaf450a747936428323dc8bd5025ef99145ea8ad23fac845e37166ba79872",
+        "output_size": 11569746,
+        "size_growth_bytes": 9804040,
+        "visual_dpi": 600,
+        "visual_diff_ratios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "visual_bad_pages": 0,
+        "visual_ok": true,
+        "copy_lines": 21,
+        "copy_match": 21,
+        "replacement_chars": 0,
+        "copy_ok": true,
+        "search_terms": 21,
+        "search_hits": 21,
+        "search_ok": true,
+        "selection_ious": [
+          0.353,
+          0.343,
+          0.129,
+          0.355,
+          0.413,
+          0.393,
+          0.346,
+          0.24,
+          0.376,
+          0.342,
+          0.4,
+          0.304,
+          0.345,
+          0.38,
+          0.376,
+          0.343,
+          0.439,
+          0.391,
+          0.345,
+          0.269,
+          0.414
+        ],
+        "selection_avg_iou": 0.347,
+        "selection_ok": false,
+        "font_names": [
+          "SimHei Regular"
+        ],
+        "font_embedded": true,
+        "font_ok": true,
+        "injected_lines": 230,
+        "fit_fail": 0,
+        "rotated_pages": [],
+        "text_excerpt": "ICS 13. 100\nCCS C 65\nAQ\n中华人民共和国安全生产行业标准\nAQ/T 9004—2025\n代替 AQ/T 9004—2008、AQ/T 9005—2008\n企业安全文化建设指南\nGuidelines for developing enterprise safety culture\n2025-12-13 发布\n2026-07-01实施\n中华"
+      },
+      "page_checks": [
+        {
+          "page_no": 1,
+          "ocr_lines": 12,
+          "injected_lines": 12,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "ICS 13. 100",
+              "score": 0.8319700360298157,
+              "expected_bbox": [
+                70.9,
+                30.23,
+                123.08,
+                38.87
+              ],
+              "fontsize": 6.22,
+              "attempts": 1,
+              "fit_rc": 6.54,
+              "fit_ok": true
+            },
+            {
+              "text": "CCS C 65",
+              "score": 0.8272678587171767,
+              "expected_bbox": [
+                70.54,
+                40.31,
+                115.53,
+                50.03
+              ],
+              "fontsize": 7.0,
+              "attempts": 1,
+              "fit_rc": 6.74,
+              "fit_ok": true
+            },
+            {
+              "text": "AQ",
+              "score": 0.6351974209149679,
+              "expected_bbox": [
+                405.24,
+                37.07,
+                516.44,
+                95.02
+              ],
+              "fontsize": 30.0,
+              "attempts": 1,
+              "fit_rc": 28.73,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 2,
+          "ocr_lines": 9,
+          "injected_lines": 9,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ/T 9004—2025",
+              "score": 0.8523361881573995,
+              "expected_bbox": [
+                442.67,
+                72.7,
+                526.16,
+                82.42
+              ],
+              "fontsize": 7.0,
+              "attempts": 1,
+              "fit_rc": 6.74,
+              "fit_ok": true
+            },
+            {
+              "text": "前言",
+              "score": 0.5985963940620422,
+              "expected_bbox": [
+                64.42,
+                173.12,
+                87.09,
+                185.0
+              ],
+              "fontsize": 8.55,
+              "attempts": 1,
+              "fit_rc": 7.12,
+              "fit_ok": true
+            },
+            {
+              "text": "范围",
+              "score": 0.6664244333902994,
+              "expected_bbox": [
+                79.54,
+                191.48,
+                102.57,
+                203.0
+              ],
+              "fontsize": 8.29,
+              "attempts": 1,
+              "fit_rc": 7.06,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 3,
+          "ocr_lines": 25,
+          "injected_lines": 25,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ/T 9004—2025",
+              "score": 0.8515859802563985,
+              "expected_bbox": [
+                69.46,
+                73.42,
+                151.15,
+                82.78
+              ],
+              "fontsize": 6.74,
+              "attempts": 1,
+              "fit_rc": 6.67,
+              "fit_ok": true
+            },
+            {
+              "text": "前言",
+              "score": 0.6646529833475748,
+              "expected_bbox": [
+                267.04,
+                124.17,
+                330.74,
+                141.45
+              ],
+              "fontsize": 12.44,
+              "attempts": 1,
+              "fit_rc": 8.09,
+              "fit_ok": true
+            },
+            {
+              "text": "本文件按照GB/T1.1一2020《标准化工作导则第1部分：标准化文件的结构和起草规则》的规定",
+              "score": 0.9504095986485481,
+              "expected_bbox": [
+                89.61,
+                174.2,
+                528.32,
+                183.92
+              ],
+              "fontsize": 7.0,
+              "attempts": 1,
+              "fit_rc": 6.74,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 4,
+          "ocr_lines": 37,
+          "injected_lines": 37,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ/T 9004—2025",
+              "score": 0.8382951736450195,
+              "expected_bbox": [
+                443.03,
+                73.06,
+                525.8,
+                82.42
+              ],
+              "fontsize": 6.74,
+              "attempts": 1,
+              "fit_rc": 6.67,
+              "fit_ok": true
+            },
+            {
+              "text": "企业安全文化建设指南",
+              "score": 0.8633312582969666,
+              "expected_bbox": [
+                217.73,
+                124.89,
+                372.13,
+                138.93
+              ],
+              "fontsize": 10.11,
+              "attempts": 1,
+              "fit_rc": 7.51,
+              "fit_ok": true
+            },
+            {
+              "text": "1范围",
+              "score": 0.6952050477266312,
+              "expected_bbox": [
+                64.42,
+                169.88,
+                101.49,
+                181.04
+              ],
+              "fontsize": 8.03,
+              "attempts": 1,
+              "fit_rc": 6.99,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 5,
+          "ocr_lines": 62,
+          "injected_lines": 62,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ/T 9004—2025",
+              "score": 0.8472740173339843,
+              "expected_bbox": [
+                69.46,
+                73.42,
+                151.51,
+                82.78
+              ],
+              "fontsize": 6.74,
+              "attempts": 1,
+              "fit_rc": 6.67,
+              "fit_ok": true
+            },
+            {
+              "text": "绩效、养成员工安全行为习惯的过程和结吉果的总和。",
+              "score": 0.8687439930438995,
+              "expected_bbox": [
+                69.46,
+                100.78,
+                298.71,
+                109.78
+              ],
+              "fontsize": 6.48,
+              "attempts": 1,
+              "fit_rc": 6.61,
+              "fit_ok": true
+            },
+            {
+              "text": "4总体原则",
+              "score": 0.8230592310428619,
+              "expected_bbox": [
+                66.94,
+                131.01,
+                126.32,
+                142.89
+              ],
+              "fontsize": 8.55,
+              "attempts": 1,
+              "fit_rc": 7.12,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 6,
+          "ocr_lines": 55,
+          "injected_lines": 55,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ/T 9004—2025",
+              "score": 0.7891378919283549,
+              "expected_bbox": [
+                443.39,
+                73.42,
+                525.8,
+                82.78
+              ],
+              "fontsize": 6.74,
+              "attempts": 1,
+              "fit_rc": 6.67,
+              "fit_ok": true
+            },
+            {
+              "text": "5.3.5企业建立并落实全员安全生产责任制是十分必要的,将外包队伍和被派遣劳动者的安全生产责",
+              "score": 0.9208996612974938,
+              "expected_bbox": [
+                63.34,
+                99.7,
+                525.44,
+                110.86
+              ],
+              "fontsize": 8.03,
+              "attempts": 1,
+              "fit_rc": 6.99,
+              "fit_ok": true
+            },
+            {
+              "text": "任纳入本企业统一管理也是需要考虑的重要因素。",
+              "score": 0.9027188472125841,
+              "expected_bbox": [
+                65.14,
+                116.26,
+                289.71,
+                125.97
+              ],
+              "fontsize": 7.0,
+              "attempts": 1,
+              "fit_rc": 6.74,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 7,
+          "ocr_lines": 30,
+          "injected_lines": 30,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ/T 9004—2025",
+              "score": 0.8697373231252035,
+              "expected_bbox": [
+                69.46,
+                73.42,
+                151.51,
+                82.78
+              ],
+              "fontsize": 6.74,
+              "attempts": 1,
+              "fit_rc": 6.67,
+              "fit_ok": true
+            },
+            {
+              "text": "c）",
+              "score": 0.5514158407847086,
+              "expected_bbox": [
+                88.89,
+                101.5,
+                106.89,
+                110.5
+              ],
+              "fontsize": 6.48,
+              "attempts": 1,
+              "fit_rc": 6.61,
+              "fit_ok": true
+            },
+            {
+              "text": "组织技能竞赛、实操练兵、应急演练等。",
+              "score": 0.9106244162509316,
+              "expected_bbox": [
+                110.49,
+                100.42,
+                282.87,
+                110.14
+              ],
+              "fontsize": 7.0,
+              "attempts": 1,
+              "fit_rc": 6.74,
+              "fit_ok": true
+            }
+          ]
+        }
+      ],
+      "before_copy_sha256": "6d0b64b987b15a904f51b46822582f6282b74b1dc9bf9b74dd2d49532b4d95e3",
+      "source_unchanged": true
+    },
+    {
+      "id": "S02",
+      "pages": 8,
+      "target_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "original_sha256": "349abb8d697cdfae1d299a99879767e6cc07c8171796fa0f80768497202fe509",
+      "original_size": 1773894,
+      "coverage_tag": "纯扫描/重大危险源包保",
+      "status": "FAIL",
+      "checks": {
+        "prefix_equal": true,
+        "prefix_sha256_equal": true,
+        "truncated_restores_original": true,
+        "pages_equal": true,
+        "new_sha256": "2e339d0ac103ad190151a20d164a7fd0dbed4c847b4920ff7e9dd46a726e0891",
+        "output_size": 11572712,
+        "size_growth_bytes": 9798818,
+        "visual_dpi": 600,
+        "visual_diff_ratios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "visual_bad_pages": 0,
+        "visual_ok": true,
+        "copy_lines": 24,
+        "copy_match": 24,
+        "replacement_chars": 0,
+        "copy_ok": true,
+        "search_terms": 24,
+        "search_hits": 24,
+        "search_ok": true,
+        "selection_ious": [
+          0.353,
+          0.378,
+          0.13,
+          0.341,
+          0.413,
+          0.393,
+          0.386,
+          0.244,
+          0.327,
+          0.384,
+          0.332,
+          0.365,
+          0.386,
+          0.489,
+          0.388,
+          0.388,
+          0.414,
+          0.329,
+          0.386,
+          0.389,
+          0.316,
+          0.383,
+          0.216,
+          0.409
+        ],
+        "selection_avg_iou": 0.356,
+        "selection_ok": false,
+        "font_names": [
+          "SimHei Regular"
+        ],
+        "font_embedded": true,
+        "font_ok": true,
+        "injected_lines": 209,
+        "fit_fail": 0,
+        "rotated_pages": [],
+        "text_excerpt": "ICS 13. 100\nCCS G 09\nAQ\n中华人民共和国安全生产行业标准\nAQ 3072—2026\n危险化学品重大危险源\n安全包保责任管理要求\nManagement requirements for safety assurance responsibilities\nof major hazard installations for hazardous"
+      },
+      "page_checks": [
+        {
+          "page_no": 1,
+          "ocr_lines": 12,
+          "injected_lines": 12,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "ICS 13. 100",
+              "score": 0.836461087067922,
+              "expected_bbox": [
+                70.9,
+                30.23,
+                123.08,
+                38.87
+              ],
+              "fontsize": 6.22,
+              "attempts": 1,
+              "fit_rc": 6.54,
+              "fit_ok": true
+            },
+            {
+              "text": "CCS G 09",
+              "score": 0.8611615432633294,
+              "expected_bbox": [
+                70.18,
+                39.59,
+                116.6,
+                50.39
+              ],
+              "fontsize": 7.77,
+              "attempts": 1,
+              "fit_rc": 6.93,
+              "fit_ok": true
+            },
+            {
+              "text": "AQ",
+              "score": 0.6580240925153097,
+              "expected_bbox": [
+                405.6,
+                37.07,
+                516.44,
+                95.02
+              ],
+              "fontsize": 30.0,
+              "attempts": 1,
+              "fit_rc": 28.73,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 2,
+          "ocr_lines": 9,
+          "injected_lines": 9,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3072-2026",
+              "score": 0.7835697646324451,
+              "expected_bbox": [
+                453.82,
+                72.34,
+                526.16,
+                82.42
+              ],
+              "fontsize": 7.26,
+              "attempts": 1,
+              "fit_rc": 6.8,
+              "fit_ok": true
+            },
+            {
+              "text": "前言",
+              "score": 0.6619564294815063,
+              "expected_bbox": [
+                64.42,
+                173.12,
+                87.09,
+                185.0
+              ],
+              "fontsize": 8.55,
+              "attempts": 1,
+              "fit_rc": 7.12,
+              "fit_ok": true
+            },
+            {
+              "text": "范围",
+              "score": 0.6664519111315409,
+              "expected_bbox": [
+                79.54,
+                191.48,
+                102.57,
+                203.0
+              ],
+              "fontsize": 8.29,
+              "attempts": 1,
+              "fit_rc": 7.06,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 3,
+          "ocr_lines": 12,
+          "injected_lines": 12,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3072—2026",
+              "score": 0.8192366201143998,
+              "expected_bbox": [
+                68.74,
+                72.34,
+                140.72,
+                82.78
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "前言",
+              "score": 0.6618316173553467,
+              "expected_bbox": [
+                267.04,
+                123.81,
+                331.1,
+                141.45
+              ],
+              "fontsize": 12.7,
+              "attempts": 1,
+              "fit_rc": 8.15,
+              "fit_ok": true
+            },
+            {
+              "text": "本文件的全部技术内容为强制性。",
+              "score": 0.8884635828435421,
+              "expected_bbox": [
+                90.33,
+                174.92,
+                240.77,
+                183.2
+              ],
+              "fontsize": 5.96,
+              "attempts": 1,
+              "fit_rc": 6.48,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 4,
+          "ocr_lines": 41,
+          "injected_lines": 41,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3072—2026",
+              "score": 0.81561901477667,
+              "expected_bbox": [
+                453.82,
+                72.34,
+                526.16,
+                82.78
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "危险化学品重大危险源",
+              "score": 0.874975014816631,
+              "expected_bbox": [
+                218.81,
+                124.89,
+                372.49,
+                136.77
+              ],
+              "fontsize": 8.55,
+              "attempts": 1,
+              "fit_rc": 7.12,
+              "fit_ok": true
+            },
+            {
+              "text": "安全包保责任管理要求",
+              "score": 0.8583235415545377,
+              "expected_bbox": [
+                218.09,
+                145.05,
+                372.49,
+                158.01
+              ],
+              "fontsize": 9.33,
+              "attempts": 1,
+              "fit_rc": 7.32,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 5,
+          "ocr_lines": 50,
+          "injected_lines": 50,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3072—2026",
+              "score": 0.8124657135743362,
+              "expected_bbox": [
+                68.74,
+                72.7,
+                140.72,
+                83.14
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "4.2企业应明确每一处重大危险源的主要负责人、技术负责人和操作负责人,同一处安全包保责任人",
+              "score": 0.9266666523788286,
+              "expected_bbox": [
+                67.3,
+                99.34,
+                528.68,
+                111.58
+              ],
+              "fontsize": 8.81,
+              "attempts": 1,
+              "fit_rc": 7.19,
+              "fit_ok": true
+            },
+            {
+              "text": "之间不应兼任。",
+              "score": 0.8149138540029526,
+              "expected_bbox": [
+                69.1,
+                116.62,
+                136.4,
+                125.97
+              ],
+              "fontsize": 6.74,
+              "attempts": 1,
+              "fit_rc": 6.67,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 6,
+          "ocr_lines": 61,
+          "injected_lines": 61,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3072—2026",
+              "score": 0.8496052943743192,
+              "expected_bbox": [
+                454.18,
+                72.7,
+                525.8,
+                83.14
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "f）组织重大危险源专项应急预案和现场处置方案演练。",
+              "score": 0.9432184856671554,
+              "expected_bbox": [
+                85.29,
+                100.06,
+                342.62,
+                110.5
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "5.3 #",
+              "score": 0.6834853639205297,
+              "expected_bbox": [
+                63.7,
+                116.26,
+                93.57,
+                126.33
+              ],
+              "fontsize": 7.26,
+              "attempts": 1,
+              "fit_rc": 6.8,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 7,
+          "ocr_lines": 15,
+          "injected_lines": 15,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3072—2026",
+              "score": 0.8306367351458623,
+              "expected_bbox": [
+                68.74,
+                72.7,
+                140.72,
+                83.14
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "检查重大危险源安全隐患是否整改到位，装置设备是否存在带“病”运行情形；",
+              "score": 0.9103932893938489,
+              "expected_bbox": [
+                111.57,
+                100.78,
+                455.98,
+                110.14
+              ],
+              "fontsize": 6.74,
+              "attempts": 1,
+              "fit_rc": 6.67,
+              "fit_ok": true
+            },
+            {
+              "text": "d)",
+              "score": 0.6221042076746622,
+              "expected_bbox": [
+                89.25,
+                115.9,
+                100.77,
+                126.33
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 8,
+          "ocr_lines": 9,
+          "injected_lines": 9,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3072—2026",
+              "score": 0.8114748963942895,
+              "expected_bbox": [
+                453.82,
+                72.34,
+                526.52,
+                82.78
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "参考文献",
+              "score": 0.789340364933014,
+              "expected_bbox": [
+                258.76,
+                124.89,
+                332.18,
+                134.61
+              ],
+              "fontsize": 7.0,
+              "attempts": 1,
+              "fit_rc": 6.74,
+              "fit_ok": true
+            },
+            {
+              "text": "[1]",
+              "score": 0.6884758114814759,
+              "expected_bbox": [
+                85.29,
+                147.93,
+                103.29,
+                160.53
+              ],
+              "fontsize": 9.07,
+              "attempts": 1,
+              "fit_rc": 7.25,
+              "fit_ok": true
+            }
+          ]
+        }
+      ],
+      "before_copy_sha256": "349abb8d697cdfae1d299a99879767e6cc07c8171796fa0f80768497202fe509",
+      "source_unchanged": true
+    },
+    {
+      "id": "S03",
+      "pages": 9,
+      "target_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "original_sha256": "b2df271f61ac0b121e952b0fe890adaa85751df677a986de60fb7fa927016b89",
+      "original_size": 2344023,
+      "coverage_tag": "纯扫描/隐患判定准则",
+      "status": "FAIL",
+      "checks": {
+        "prefix_equal": true,
+        "prefix_sha256_equal": true,
+        "truncated_restores_original": true,
+        "pages_equal": true,
+        "new_sha256": "e4f30e62dc7e8f9cef81f873a9f8a59447672b892cda1d7e0e525fbec29fe3bf",
+        "output_size": 12167824,
+        "size_growth_bytes": 9823801,
+        "visual_dpi": 600,
+        "visual_diff_ratios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "visual_bad_pages": 0,
+        "visual_ok": true,
+        "copy_lines": 27,
+        "copy_match": 27,
+        "replacement_chars": 0,
+        "copy_ok": true,
+        "search_terms": 27,
+        "search_hits": 27,
+        "search_ok": true,
+        "selection_ious": [
+          0.356,
+          0.356,
+          0.134,
+          0.329,
+          0.264,
+          0.413,
+          0.386,
+          0.244,
+          0.327,
+          0.327,
+          0.366,
+          0.378,
+          0.402,
+          0.284,
+          0.334,
+          0.386,
+          0.304,
+          0.349,
+          0.388,
+          0.411,
+          0.379,
+          0.326,
+          0.474,
+          0.385,
+          0.386,
+          0.221,
+          0.237
+        ],
+        "selection_avg_iou": 0.339,
+        "selection_ok": false,
+        "font_names": [
+          "SimHei Regular"
+        ],
+        "font_embedded": true,
+        "font_ok": true,
+        "injected_lines": 321,
+        "fit_fail": 0,
+        "rotated_pages": [],
+        "text_excerpt": "ICS 13. 100\nCCS G 09\nAQ\n中华人民共和国安全生产行业标准\nAQ 3067—2026\n化工和危险化学品生产经营企业\n重大生产安全事故隐患判定准则\nCriteria for determining major accident potential in chemical industry\n2026-03-09 发布\n2026-09-30 实"
+      },
+      "page_checks": [
+        {
+          "page_no": 1,
+          "ocr_lines": 11,
+          "injected_lines": 11,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "ICS 13. 100",
+              "score": 0.8249435673157374,
+              "expected_bbox": [
+                71.26,
+                29.87,
+                123.08,
+                38.51
+              ],
+              "fontsize": 6.22,
+              "attempts": 1,
+              "fit_rc": 6.54,
+              "fit_ok": true
+            },
+            {
+              "text": "CCS G 09",
+              "score": 0.8710009190771315,
+              "expected_bbox": [
+                70.54,
+                40.31,
+                113.73,
+                50.03
+              ],
+              "fontsize": 7.0,
+              "attempts": 1,
+              "fit_rc": 6.74,
+              "fit_ok": true
+            },
+            {
+              "text": "AQ",
+              "score": 0.6162038644154867,
+              "expected_bbox": [
+                405.96,
+                37.79,
+                516.08,
+                94.3
+              ],
+              "fontsize": 30.0,
+              "attempts": 1,
+              "fit_rc": 27.29,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 2,
+          "ocr_lines": 23,
+          "injected_lines": 23,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3067-2026",
+              "score": 0.8357738531552829,
+              "expected_bbox": [
+                454.18,
+                72.7,
+                526.16,
+                82.42
+              ],
+              "fontsize": 7.0,
+              "attempts": 1,
+              "fit_rc": 6.74,
+              "fit_ok": true
+            },
+            {
+              "text": "目次",
+              "score": 0.6656249562899271,
+              "expected_bbox": [
+                263.44,
+                123.09,
+                328.22,
+                142.17
+              ],
+              "fontsize": 13.73,
+              "attempts": 1,
+              "fit_rc": 8.41,
+              "fit_ok": true
+            },
+            {
+              "text": "前言",
+              "score": 0.5048248966534933,
+              "expected_bbox": [
+                64.42,
+                173.12,
+                87.09,
+                185.0
+              ],
+              "fontsize": 8.55,
+              "attempts": 1,
+              "fit_rc": 7.12,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 3,
+          "ocr_lines": 12,
+          "injected_lines": 12,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3067—2026",
+              "score": 0.7996984353432288,
+              "expected_bbox": [
+                68.74,
+                72.34,
+                140.72,
+                82.78
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "前言",
+              "score": 0.6622614860534668,
+              "expected_bbox": [
+                267.04,
+                123.81,
+                331.1,
+                141.45
+              ],
+              "fontsize": 12.7,
+              "attempts": 1,
+              "fit_rc": 8.15,
+              "fit_ok": true
+            },
+            {
+              "text": "本文件的全部技术内容为强制性。",
+              "score": 0.8893836438655853,
+              "expected_bbox": [
+                90.33,
+                174.92,
+                240.77,
+                183.2
+              ],
+              "fontsize": 5.96,
+              "attempts": 1,
+              "fit_rc": 6.48,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 4,
+          "ocr_lines": 45,
+          "injected_lines": 45,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 30672026",
+              "score": 0.8444685836633047,
+              "expected_bbox": [
+                453.82,
+                72.34,
+                526.16,
+                82.78
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "化工和危险化学品生产经营企业",
+              "score": 0.8854386250178019,
+              "expected_bbox": [
+                187.14,
+                125.97,
+                403.8,
+                138.93
+              ],
+              "fontsize": 9.33,
+              "attempts": 1,
+              "fit_rc": 7.32,
+              "fit_ok": true
+            },
+            {
+              "text": "重大生产安全事故隐患判定准则",
+              "score": 0.881971800327301,
+              "expected_bbox": [
+                186.78,
+                146.85,
+                403.44,
+                160.17
+              ],
+              "fontsize": 9.59,
+              "attempts": 1,
+              "fit_rc": 7.38,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 5,
+          "ocr_lines": 50,
+          "injected_lines": 50,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3067—2026",
+              "score": 0.8034505064670856,
+              "expected_bbox": [
+                68.74,
+                72.34,
+                140.72,
+                83.14
+              ],
+              "fontsize": 7.77,
+              "attempts": 1,
+              "fit_rc": 6.93,
+              "fit_ok": true
+            },
+            {
+              "text": "4缩略语",
+              "score": 0.7963779091835022,
+              "expected_bbox": [
+                68.02,
+                116.26,
+                115.88,
+                125.97
+              ],
+              "fontsize": 7.0,
+              "attempts": 1,
+              "fit_rc": 6.74,
+              "fit_ok": true
+            },
+            {
+              "text": "下列缩略语适用于本文件。",
+              "score": 0.9144167991784903,
+              "expected_bbox": [
+                91.41,
+                149.01,
+                208.74,
+                157.29
+              ],
+              "fontsize": 5.96,
+              "attempts": 1,
+              "fit_rc": 6.48,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 6,
+          "ocr_lines": 44,
+          "injected_lines": 44,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3067—2026",
+              "score": 0.8474363226156968,
+              "expected_bbox": [
+                453.82,
+                72.7,
+                525.8,
+                83.14
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "5.2.10硝化工艺装置未按照AQ3062的要求实现全流程自动化控制；硝化反应器未设置紧急冷却系",
+              "score": 0.9307567696182095,
+              "expected_bbox": [
+                64.78,
+                101.5,
+                524.72,
+                109.78
+              ],
+              "fontsize": 5.96,
+              "attempts": 1,
+              "fit_rc": 6.48,
+              "fit_ok": true
+            },
+            {
+              "text": "统（绝热硝化、微通道反应器除外）；热媒温度超过物料TD24的，涉及硝化物的蒸馏（精馏)釜、蒸馏（精馏）",
+              "score": 0.8729142844676971,
+              "expected_bbox": [
+                65.86,
+                116.97,
+                524.0,
+                125.25
+              ],
+              "fontsize": 5.96,
+              "attempts": 1,
+              "fit_rc": 6.48,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 7,
+          "ocr_lines": 58,
+          "injected_lines": 58,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3067—2026",
+              "score": 0.7846253926937397,
+              "expected_bbox": [
+                69.1,
+                72.7,
+                140.72,
+                83.14
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "员、定措施、定整改时间。",
+              "score": 0.8719169680888836,
+              "expected_bbox": [
+                106.89,
+                116.62,
+                200.46,
+                124.89
+              ],
+              "fontsize": 5.96,
+              "attempts": 1,
+              "fit_rc": 6.48,
+              "fit_ok": true
+            },
+            {
+              "text": "5. 5. 2",
+              "score": 0.8276034196217855,
+              "expected_bbox": [
+                68.02,
+                130.65,
+                106.53,
+                141.09
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 8,
+          "ocr_lines": 6,
+          "injected_lines": 6,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 30672026",
+              "score": 0.8318857103586197,
+              "expected_bbox": [
+                453.82,
+                72.34,
+                526.52,
+                82.78
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "5. 7. 6",
+              "score": 0.7314974400732253,
+              "expected_bbox": [
+                63.7,
+                100.42,
+                92.49,
+                110.5
+              ],
+              "fontsize": 7.26,
+              "attempts": 1,
+              "fit_rc": 6.8,
+              "fit_ok": true
+            },
+            {
+              "text": "未建立与岗位相匹配的全员安全生产责任制，或者未制定实施生产安全事故隐患排查治理",
+              "score": 0.9454107463359833,
+              "expected_bbox": [
+                100.41,
+                100.06,
+                526.16,
+                110.14
+              ],
+              "fontsize": 7.26,
+              "attempts": 1,
+              "fit_rc": 6.8,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 9,
+          "ocr_lines": 72,
+          "injected_lines": 72,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "AQ 3067—2026",
+              "score": 0.7985849884840158,
+              "expected_bbox": [
+                68.74,
+                72.34,
+                140.72,
+                82.78
+              ],
+              "fontsize": 7.52,
+              "attempts": 1,
+              "fit_rc": 6.87,
+              "fit_ok": true
+            },
+            {
+              "text": "参考文献",
+              "score": 0.6534143328666687,
+              "expected_bbox": [
+                262.72,
+                124.53,
+                334.7,
+                134.25
+              ],
+              "fontsize": 7.0,
+              "attempts": 1,
+              "fit_rc": 6.74,
+              "fit_ok": true
+            },
+            {
+              "text": "[]",
+              "score": 0.6146798332532247,
+              "expected_bbox": [
+                89.25,
+                148.65,
+                105.81,
+                159.45
+              ],
+              "fontsize": 7.77,
+              "attempts": 1,
+              "fit_rc": 6.93,
+              "fit_ok": true
+            }
+          ]
+        }
+      ],
+      "before_copy_sha256": "b2df271f61ac0b121e952b0fe890adaa85751df677a986de60fb7fa927016b89",
+      "source_unchanged": true
+    },
+    {
+      "id": "S04",
+      "pages": 8,
+      "target_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "original_sha256": "61c6da13a201fcba625dfb0a99868f6f110d68dcbbef2de9fb32b422b34cecff",
+      "original_size": 8984708,
+      "coverage_tag": "纯扫描/安全绳",
+      "status": "FAIL",
+      "checks": {
+        "prefix_equal": true,
+        "prefix_sha256_equal": true,
+        "truncated_restores_original": true,
+        "pages_equal": true,
+        "new_sha256": "7890dd1373ef5a75eb8d4d0d160fee31ee173267ebe1a13473c079ed6b46cd10",
+        "output_size": 18819327,
+        "size_growth_bytes": 9834619,
+        "visual_dpi": 600,
+        "visual_diff_ratios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "visual_bad_pages": 0,
+        "visual_ok": true,
+        "copy_lines": 24,
+        "copy_match": 24,
+        "replacement_chars": 0,
+        "copy_ok": true,
+        "search_terms": 24,
+        "search_hits": 24,
+        "search_ok": true,
+        "selection_ious": [
+          0.354,
+          0.361,
+          0.081,
+          0.215,
+          0.261,
+          0.442,
+          0.217,
+          0.261,
+          0.411,
+          0.356,
+          0.369,
+          0.398,
+          0.217,
+          0.254,
+          0.327,
+          0.306,
+          0.472,
+          0.388,
+          0.219,
+          0.251,
+          0.356,
+          0.224,
+          0.244,
+          0.291
+        ],
+        "selection_avg_iou": 0.303,
+        "selection_ok": false,
+        "font_names": [
+          "Courier",
+          "Courier-Bold",
+          "Courier-BoldOblique",
+          "Courier-Oblique",
+          "Helvetica",
+          "Helvetica-Bold",
+          "Helvetica-BoldOblique",
+          "Helvetica-Oblique",
+          "SimHei Regular",
+          "Symbol"
+        ],
+        "font_embedded": true,
+        "font_ok": true,
+        "injected_lines": 362,
+        "fit_fail": 0,
+        "rotated_pages": [],
+        "text_excerpt": "ICS 13.340.99\nC 73\n国家标准\nGB\n245432009\n坠落防护\n安全绳\nPersonal fall\nprotection equipmentLanyards\nPersonal fall-arrest systems\n(ISO 10333-2:2000\nPart 2:Lanyards and energy absorbers, MOD)\n2"
+      },
+      "page_checks": [
+        {
+          "page_no": 1,
+          "ocr_lines": 18,
+          "injected_lines": 18,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "ICS 13.340.99",
+              "score": 0.7851659570421491,
+              "expected_bbox": [
+                164.85,
+                115.55,
+                360.29,
+                138.22
+              ],
+              "fontsize": 16.33,
+              "attempts": 1,
+              "fit_rc": 9.05,
+              "fit_ok": true
+            },
+            {
+              "text": "C 73",
+              "score": 0.7637558341026306,
+              "expected_bbox": [
+                162.69,
+                143.62,
+                231.08,
+                170.26
+              ],
+              "fontsize": 19.18,
+              "attempts": 1,
+              "fit_rc": 9.76,
+              "fit_ok": true
+            },
+            {
+              "text": "国家标准",
+              "score": 0.7076192378997803,
+              "expected_bbox": [
+                1140.27,
+                359.96,
+                1578.67,
+                456.43
+              ],
+              "fontsize": 30.0,
+              "attempts": 1,
+              "fit_rc": 67.25,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 2,
+          "ocr_lines": 34,
+          "injected_lines": 34,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "GB",
+              "score": 0.5223129192988077,
+              "expected_bbox": [
+                1312.32,
+                189.7,
+                1354.79,
+                210.58
+              ],
+              "fontsize": 15.03,
+              "attempts": 1,
+              "fit_rc": 8.73,
+              "fit_ok": true
+            },
+            {
+              "text": "245432009",
+              "score": 0.7576516330242157,
+              "expected_bbox": [
+                1363.07,
+                189.34,
+                1530.8,
+                210.22
+              ],
+              "fontsize": 15.03,
+              "attempts": 1,
+              "fit_rc": 8.73,
+              "fit_ok": true
+            },
+            {
+              "text": "本标准5.2～5.5、第8章为强制性，其余为推荐性。",
+              "score": 0.9092850265679536,
+              "expected_bbox": [
+                258.07,
+                481.26,
+                915.31,
+                508.26
+              ],
+              "fontsize": 19.44,
+              "attempts": 1,
+              "fit_rc": 9.83,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 3,
+          "ocr_lines": 50,
+          "injected_lines": 50,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "GB",
+              "score": 0.5312392314275106,
+              "expected_bbox": [
+                1312.32,
+                189.7,
+                1354.43,
+                210.58
+              ],
+              "fontsize": 15.03,
+              "attempts": 1,
+              "fit_rc": 8.73,
+              "fit_ok": true
+            },
+            {
+              "text": "245432009",
+              "score": 0.7606060624122619,
+              "expected_bbox": [
+                1363.07,
+                189.34,
+                1530.8,
+                210.22
+              ],
+              "fontsize": 15.03,
+              "attempts": 1,
+              "fit_rc": 8.73,
+              "fit_ok": true
+            },
+            {
+              "text": "坠落防护",
+              "score": 0.7237767219543457,
+              "expected_bbox": [
+                685.67,
+                341.96,
+                867.44,
+                380.48
+              ],
+              "fontsize": 27.73,
+              "attempts": 1,
+              "fit_rc": 11.88,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 4,
+          "ocr_lines": 74,
+          "injected_lines": 74,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "GB 24543—2009",
+              "score": 0.8215274640492031,
+              "expected_bbox": [
+                195.08,
+                187.9,
+                415.36,
+                211.66
+              ],
+              "fontsize": 17.11,
+              "attempts": 1,
+              "fit_rc": 9.25,
+              "fit_ok": true
+            },
+            {
+              "text": "分类与标记",
+              "score": 0.6732631623744965,
+              "expected_bbox": [
+                242.59,
+                292.65,
+                388.37,
+                315.68
+              ],
+              "fontsize": 16.59,
+              "attempts": 1,
+              "fit_rc": 9.12,
+              "fit_ok": true
+            },
+            {
+              "text": "4. 1",
+              "score": 0.6474224090576172,
+              "expected_bbox": [
+                195.44,
+                361.4,
+                245.11,
+                383.36
+              ],
+              "fontsize": 15.81,
+              "attempts": 1,
+              "fit_rc": 8.92,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 5,
+          "ocr_lines": 70,
+          "injected_lines": 70,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "GB",
+              "score": 0.5504097143809,
+              "expected_bbox": [
+                1312.32,
+                189.34,
+                1354.43,
+                210.22
+              ],
+              "fontsize": 15.03,
+              "attempts": 1,
+              "fit_rc": 8.73,
+              "fit_ok": true
+            },
+            {
+              "text": "245432009",
+              "score": 0.8566886603832244,
+              "expected_bbox": [
+                1364.87,
+                190.06,
+                1530.8,
+                210.22
+              ],
+              "fontsize": 14.51,
+              "attempts": 1,
+              "fit_rc": 8.6,
+              "fit_ok": true
+            },
+            {
+              "text": "5.1.3.7",
+              "score": 0.8040205091238022,
+              "expected_bbox": [
+                195.8,
+                269.97,
+                300.54,
+                291.21
+              ],
+              "fontsize": 15.29,
+              "attempts": 1,
+              "fit_rc": 8.8,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 6,
+          "ocr_lines": 64,
+          "injected_lines": 64,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "GB 245432009",
+              "score": 0.832546211205996,
+              "expected_bbox": [
+                195.08,
+                187.9,
+                415.36,
+                211.66
+              ],
+              "fontsize": 17.11,
+              "attempts": 1,
+              "fit_rc": 9.25,
+              "fit_ok": true
+            },
+            {
+              "text": "将安全绳安装在静态力学性能测试装置上，施加 6 kN负荷，保持 3 min;",
+              "score": 0.8752349615097046,
+              "expected_bbox": [
+                313.5,
+                266.73,
+                1250.41,
+                295.53
+              ],
+              "fontsize": 20.73,
+              "attempts": 1,
+              "fit_rc": 10.15,
+              "fit_ok": true
+            },
+            {
+              "text": "d)",
+              "score": 0.6485689679781595,
+              "expected_bbox": [
+                256.99,
+                314.24,
+                284.71,
+                338.72
+              ],
+              "fontsize": 17.62,
+              "attempts": 1,
+              "fit_rc": 9.38,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 7,
+          "ocr_lines": 37,
+          "injected_lines": 37,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "GB",
+              "score": 0.595039427280426,
+              "expected_bbox": [
+                1312.32,
+                189.34,
+                1354.79,
+                210.58
+              ],
+              "fontsize": 15.29,
+              "attempts": 1,
+              "fit_rc": 8.8,
+              "fit_ok": true
+            },
+            {
+              "text": "245432009",
+              "score": 0.7552753508090972,
+              "expected_bbox": [
+                1363.43,
+                190.06,
+                1531.16,
+                210.22
+              ],
+              "fontsize": 14.51,
+              "attempts": 1,
+              "fit_rc": 8.6,
+              "fit_ok": true
+            },
+            {
+              "text": "7.3.2",
+              "score": 0.7068126698335012,
+              "expected_bbox": [
+                195.8,
+                269.25,
+                271.39,
+                292.65
+              ],
+              "fontsize": 16.85,
+              "attempts": 1,
+              "fit_rc": 9.18,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 8,
+          "ocr_lines": 15,
+          "injected_lines": 15,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "GB",
+              "score": 0.6578867634137472,
+              "expected_bbox": [
+                195.8,
+                188.98,
+                239.72,
+                211.3
+              ],
+              "fontsize": 16.07,
+              "attempts": 1,
+              "fit_rc": 8.99,
+              "fit_ok": true
+            },
+            {
+              "text": "245432009",
+              "score": 0.8034784972667695,
+              "expected_bbox": [
+                229.28,
+                189.34,
+                415.72,
+                210.94
+              ],
+              "fontsize": 15.55,
+              "attempts": 1,
+              "fit_rc": 8.86,
+              "fit_ok": true
+            },
+            {
+              "text": "参考文献",
+              "score": 0.7822308659553527,
+              "expected_bbox": [
+                757.3,
+                333.68,
+                972.54,
+                366.08
+              ],
+              "fontsize": 23.33,
+              "attempts": 1,
+              "fit_rc": 10.79,
+              "fit_ok": true
+            }
+          ]
+        }
+      ],
+      "before_copy_sha256": "61c6da13a201fcba625dfb0a99868f6f110d68dcbbef2de9fb32b422b34cecff",
+      "source_unchanged": true
+    },
+    {
+      "id": "S05",
+      "pages": 8,
+      "target_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "original_sha256": "e8780aaa060e430bc224d111fcd1707421dac08354aa4b8193a7a19301316292",
+      "original_size": 524743,
+      "coverage_tag": "纯扫描/绝热技术通则",
+      "status": "FAIL",
+      "checks": {},
+      "page_checks": [],
+      "error": "FzErrorLimit: code=5: Overly large image",
+      "before_copy_sha256": "e8780aaa060e430bc224d111fcd1707421dac08354aa4b8193a7a19301316292",
+      "source_unchanged": true
+    },
+    {
+      "id": "S06",
+      "pages": 8,
+      "target_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "original_sha256": "92f294913deddc34fd7b95cfff23d0453f0832ff709c52ffdaab341d6b23252a",
+      "original_size": 1995566,
+      "coverage_tag": "纯扫描/吊车性能表",
+      "status": "FAIL",
+      "checks": {
+        "prefix_equal": true,
+        "prefix_sha256_equal": true,
+        "truncated_restores_original": true,
+        "pages_equal": true,
+        "new_sha256": "bec955aefe0fe91487ebf357f315e1d7786fd055c3ea4dda554ed1cc54016273",
+        "output_size": 12105173,
+        "size_growth_bytes": 10109607,
+        "visual_dpi": 600,
+        "visual_diff_ratios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "visual_bad_pages": 0,
+        "visual_ok": true,
+        "copy_lines": 24,
+        "copy_match": 19,
+        "replacement_chars": 0,
+        "copy_ok": false,
+        "search_terms": 24,
+        "search_hits": 19,
+        "search_ok": false,
+        "selection_ious": [
+          0.451,
+          0.529,
+          0.456,
+          0.452,
+          0.489,
+          0.381,
+          0.439,
+          0.535,
+          0.541,
+          0.477,
+          0.638,
+          0.578,
+          0.417,
+          0.629,
+          0.491,
+          0.478,
+          0.475,
+          0.531,
+          0.547
+        ],
+        "selection_avg_iou": 0.502,
+        "selection_ok": true,
+        "font_names": [
+          "SimHei Regular"
+        ],
+        "font_embedded": true,
+        "font_ok": true,
+        "injected_lines": 1790,
+        "fit_fail": 12,
+        "rotated_pages": [],
+        "text_excerpt": "主要技术参数\nQY50KA汽车起重机操作手册\n图3-2aQY50KL、QY50KR整机外形图\n—32—\n"
+      },
+      "page_checks": [
+        {
+          "page_no": 1,
+          "ocr_lines": 4,
+          "injected_lines": 4,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "主要技术参数",
+              "score": 0.853981750352042,
+              "expected_bbox": [
+                167.73,
+                116.61,
+                260.96,
+                132.45
+              ],
+              "fontsize": 11.4,
+              "attempts": 1,
+              "fit_rc": 7.83,
+              "fit_ok": true
+            },
+            {
+              "text": "QY50KA汽车起重机操作手册",
+              "score": 0.9074152037501335,
+              "expected_bbox": [
+                616.22,
+                112.65,
+                822.1,
+                132.45
+              ],
+              "fontsize": 14.25,
+              "attempts": 1,
+              "fit_rc": 8.54,
+              "fit_ok": true
+            },
+            {
+              "text": "图3-2aQY50KL、QY50KR整机外形图",
+              "score": 0.9466499239206314,
+              "expected_bbox": [
+                323.23,
+                1127.97,
+                629.89,
+                1148.13
+              ],
+              "fontsize": 14.51,
+              "attempts": 1,
+              "fit_rc": 8.6,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 2,
+          "ocr_lines": 105,
+          "injected_lines": 105,
+          "fit_fail": 2,
+          "fits": [
+            {
+              "text": "主要技术参数",
+              "score": 0.8556832586015973,
+              "expected_bbox": [
+                166.65,
+                118.41,
+                259.52,
+                134.25
+              ],
+              "fontsize": 11.4,
+              "attempts": 1,
+              "fit_rc": 7.83,
+              "fit_ok": true
+            },
+            {
+              "text": "QY50KA汽车起重机操作手册",
+              "score": 0.9084725603461266,
+              "expected_bbox": [
+                614.78,
+                116.25,
+                819.94,
+                134.61
+              ],
+              "fontsize": 13.22,
+              "attempts": 1,
+              "fit_rc": 8.28,
+              "fit_ok": true
+            },
+            {
+              "text": "表3-2QY50KA，QY50KLQY50KR起重机作业状态主要技术参数",
+              "score": 0.9133562461749928,
+              "expected_bbox": [
+                206.61,
+                172.04,
+                736.44,
+                189.32
+              ],
+              "fontsize": 12.44,
+              "attempts": 1,
+              "fit_rc": 8.09,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 3,
+          "ocr_lines": 335,
+          "injected_lines": 335,
+          "fit_fail": 2,
+          "fits": [
+            {
+              "text": "QY50KA汽车起重机操作手册",
+              "score": 0.8485618233680725,
+              "expected_bbox": [
+                1237.75,
+                143.62,
+                1256.82,
+                350.58
+              ],
+              "fontsize": 24.0,
+              "attempts": 2,
+              "fit_rc": -75.41,
+              "fit_ok": false
+            },
+            {
+              "text": "表3-3QY50KA、QY50KL、QY50KR汽车起重机主臂起重额定起重量表（平衡重为5500kg，支腿全伸6.9m）",
+              "score": 0.9177537384580393,
+              "expected_bbox": [
+                278.93,
+                156.21,
+                1123.29,
+                186.45
+              ],
+              "fontsize": 17.42,
+              "attempts": 2,
+              "fit_rc": 19.37,
+              "fit_ok": true
+            },
+            {
+              "text": "QY50KA、QY50KL、QY50KR汽车起重机主臂起重额定起重量表",
+              "score": 0.8982114419341087,
+              "expected_bbox": [
+                510.0,
+                193.29,
+                898.35,
+                210.92
+              ],
+              "fontsize": 12.7,
+              "attempts": 1,
+              "fit_rc": 8.15,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 4,
+          "ocr_lines": 343,
+          "injected_lines": 343,
+          "fit_fail": 2,
+          "fits": [
+            {
+              "text": "表3-4QY50KA、QY50KL、QY50KR汽车起重机主臂起重额定起重量表（平衡重为4500kg，支腿全伸6.9m）",
+              "score": 0.9238275826954451,
+              "expected_bbox": [
+                275.33,
+                160.89,
+                1117.54,
+                182.85
+              ],
+              "fontsize": 15.81,
+              "attempts": 1,
+              "fit_rc": 8.92,
+              "fit_ok": true
+            },
+            {
+              "text": "主要技术参数",
+              "score": 0.8541648643357413,
+              "expected_bbox": [
+                1234.87,
+                189.33,
+                1251.78,
+                283.99
+              ],
+              "fontsize": 24.0,
+              "attempts": 2,
+              "fit_rc": -43.71,
+              "fit_ok": false
+            },
+            {
+              "text": "QY50KA、QY50KL、QY50KR汽车起重机主臂起重额定起重量表",
+              "score": 0.9026890330844455,
+              "expected_bbox": [
+                507.48,
+                194.73,
+                894.75,
+                210.56
+              ],
+              "fontsize": 11.4,
+              "attempts": 1,
+              "fit_rc": 7.83,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 5,
+          "ocr_lines": 310,
+          "injected_lines": 310,
+          "fit_fail": 2,
+          "fits": [
+            {
+              "text": "表3-5QY50KA、QY50KL、QY50KR汽车起重机主臂起重额定起重量表（平衡重为5500kg，支腿半伸4.7m）",
+              "score": 0.9410967103770522,
+              "expected_bbox": [
+                221.71,
+                175.65,
+                1074.71,
+                201.57
+              ],
+              "fontsize": 18.66,
+              "attempts": 1,
+              "fit_rc": 9.63,
+              "fit_ok": true
+            },
+            {
+              "text": "QY50KA汽车起重机操作手册",
+              "score": 0.9060231782495975,
+              "expected_bbox": [
+                1174.04,
+                174.21,
+                1194.2,
+                382.98
+              ],
+              "fontsize": 24.0,
+              "attempts": 2,
+              "fit_rc": -73.61,
+              "fit_ok": false
+            },
+            {
+              "text": "不支第五支腿，起重臂位于起重机侧方或后方：支起第五支腿，360°全回转",
+              "score": 0.9292479389243655,
+              "expected_bbox": [
+                412.1,
+                212.72,
+                852.28,
+                229.64
+              ],
+              "fontsize": 12.18,
+              "attempts": 1,
+              "fit_rc": 8.02,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 6,
+          "ocr_lines": 318,
+          "injected_lines": 318,
+          "fit_fail": 2,
+          "fits": [
+            {
+              "text": "表3-6QY50KA、QY50KL、QY50KR汽车起重机主臂起重额定起重量表（平衡重为4500kg，支腿半伸4.7m）",
+              "score": 0.934642988150237,
+              "expected_bbox": [
+                279.65,
+                158.73,
+                1133.37,
+                187.89
+              ],
+              "fontsize": 16.79,
+              "attempts": 2,
+              "fit_rc": 19.0,
+              "fit_ok": true
+            },
+            {
+              "text": "主要技大参数",
+              "score": 0.8131430489676339,
+              "expected_bbox": [
+                1235.23,
+                190.41,
+                1253.58,
+                285.07
+              ],
+              "fontsize": 24.0,
+              "attempts": 2,
+              "fit_rc": -43.71,
+              "fit_ok": false
+            },
+            {
+              "text": "不支第五支腿，起重臂位于起重机侧方或后方：支起第五支腿，360°全回转",
+              "score": 0.9165745394097434,
+              "expected_bbox": [
+                470.05,
+                196.53,
+                912.38,
+                214.88
+              ],
+              "fontsize": 13.22,
+              "attempts": 1,
+              "fit_rc": 8.28,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 7,
+          "ocr_lines": 300,
+          "injected_lines": 300,
+          "fit_fail": 2,
+          "fits": [
+            {
+              "text": "QY50KA汽车起重机操作手册",
+              "score": 0.8811327926814556,
+              "expected_bbox": [
+                1231.63,
+                141.46,
+                1251.78,
+                348.78
+              ],
+              "fontsize": 24.0,
+              "attempts": 2,
+              "fit_rc": -75.05,
+              "fit_ok": false
+            },
+            {
+              "text": "表3-7QY50KA、QY50KL、QY50KR汽车起重机副臂起重额定起重量表（平衡重4500kg或5500kg）",
+              "score": 0.9134453863933168,
+              "expected_bbox": [
+                310.61,
+                146.86,
+                1096.66,
+                167.37
+              ],
+              "fontsize": 14.77,
+              "attempts": 1,
+              "fit_rc": 8.67,
+              "fit_ok": true
+            },
+            {
+              "text": "支腿全伸6.9m，不支第五支腿，起重臂位于起重机侧方或后方：支起第五支腿，360°全回转",
+              "score": 0.8980301605330573,
+              "expected_bbox": [
+                418.58,
+                180.69,
+                958.81,
+                195.09
+              ],
+              "fontsize": 10.37,
+              "attempts": 1,
+              "fit_rc": 7.57,
+              "fit_ok": true
+            }
+          ]
+        },
+        {
+          "page_no": 8,
+          "ocr_lines": 75,
+          "injected_lines": 75,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "主要技术参数",
+              "score": 0.8541996053286961,
+              "expected_bbox": [
+                195.09,
+                132.09,
+                287.95,
+                148.64
+              ],
+              "fontsize": 11.92,
+              "attempts": 1,
+              "fit_rc": 7.96,
+              "fit_ok": true
+            },
+            {
+              "text": "QY50KA汽车起重机操作手册",
+              "score": 0.9086278900504112,
+              "expected_bbox": [
+                644.29,
+                126.33,
+                849.1,
+                146.13
+              ],
+              "fontsize": 14.25,
+              "attempts": 1,
+              "fit_rc": 8.54,
+              "fit_ok": true
+            },
+            {
+              "text": "表3-8QY50KA、QY50KL、QY50KR汽车起重机臂端单滑轮的起重额定起重量表",
+              "score": 0.9369438995014537,
+              "expected_bbox": [
+                186.45,
+                179.24,
+                815.98,
+                201.91
+              ],
+              "fontsize": 16.33,
+              "attempts": 1,
+              "fit_rc": 9.05,
+              "fit_ok": true
+            }
+          ]
+        }
+      ],
+      "before_copy_sha256": "92f294913deddc34fd7b95cfff23d0453f0832ff709c52ffdaab341d6b23252a",
+      "source_unchanged": true
+    },
+    {
+      "id": "S07",
+      "pages": 6,
+      "target_pages": [
+        2,
+        4
+      ],
+      "original_sha256": "e64db49f1e6829851647a7e5ad6ee8671e9f6ee6d805be22f20b65972962f4c6",
+      "original_size": 373738,
+      "coverage_tag": "混合页/管道元件公称尺寸",
+      "status": "FAIL",
+      "checks": {
+        "prefix_equal": true,
+        "prefix_sha256_equal": true,
+        "truncated_restores_original": true,
+        "pages_equal": true,
+        "new_sha256": "b8befd20ca5cc85ed805a396bc93c395cf692bd9e17b795f0c07b01ff5296153",
+        "output_size": 10126329,
+        "size_growth_bytes": 9752591,
+        "visual_dpi": 600,
+        "visual_diff_ratios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "visual_bad_pages": 0,
+        "visual_ok": true,
+        "copy_lines": 0,
+        "copy_match": 0,
+        "replacement_chars": 0,
+        "copy_ok": false,
+        "search_terms": 0,
+        "search_hits": 0,
+        "search_ok": false,
+        "selection_ious": [],
+        "selection_avg_iou": null,
+        "selection_ok": false,
+        "font_names": [],
+        "font_embedded": false,
+        "font_ok": false,
+        "injected_lines": 0,
+        "fit_fail": 0,
+        "rotated_pages": [],
+        "text_excerpt": ""
+      },
+      "page_checks": [
+        {
+          "page_no": 2,
+          "ocr_lines": 0,
+          "injected_lines": 0,
+          "fit_fail": 0,
+          "fits": []
+        },
+        {
+          "page_no": 4,
+          "ocr_lines": 0,
+          "injected_lines": 0,
+          "fit_fail": 0,
+          "fits": []
+        }
+      ],
+      "before_copy_sha256": "e64db49f1e6829851647a7e5ad6ee8671e9f6ee6d805be22f20b65972962f4c6",
+      "source_unchanged": true
+    },
+    {
+      "id": "S08",
+      "pages": 5,
+      "target_pages": [
+        1
+      ],
+      "original_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "original_size": 114268,
+      "coverage_tag": "混合页/管道材料设计条件",
+      "status": "PASS",
+      "checks": {
+        "prefix_equal": true,
+        "prefix_sha256_equal": true,
+        "truncated_restores_original": true,
+        "pages_equal": true,
+        "new_sha256": "a1afe00ff191362c37cdd12b6e2b373d3e51027acd5b50bdfea947cdeaa7b846",
+        "output_size": 9867579,
+        "size_growth_bytes": 9753311,
+        "visual_dpi": 600,
+        "visual_diff_ratios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "visual_bad_pages": 0,
+        "visual_ok": true,
+        "copy_lines": 3,
+        "copy_match": 3,
+        "replacement_chars": 0,
+        "copy_ok": true,
+        "search_terms": 3,
+        "search_hits": 3,
+        "search_ok": true,
+        "selection_ious": [
+          0.96,
+          0.972,
+          0.431
+        ],
+        "selection_avg_iou": 0.788,
+        "selection_ok": true,
+        "font_names": [
+          "SimHei Regular",
+          "SimSun",
+          "TimesNewRomanPS-BoldMT"
+        ],
+        "font_embedded": true,
+        "font_ok": true,
+        "injected_lines": 3,
+        "fit_fail": 0,
+        "rotated_pages": [],
+        "text_excerpt": "化工装置管道材料控制专业 \n提出的设计条件\nHG/T 20646. 4-1999\n化工装置管道材料控制专业\n提出的设计条件\nHG/T 20646. 41999\n"
+      },
+      "page_checks": [
+        {
+          "page_no": 1,
+          "ocr_lines": 3,
+          "injected_lines": 3,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "化工装置管道材料控制专业",
+              "score": 0.8604765259302579,
+              "expected_bbox": [
+                35.95,
+                48.21,
+                130.14,
+                55.41
+              ],
+              "fontsize": 5.18,
+              "attempts": 1,
+              "fit_rc": 6.29,
+              "fit_ok": true
+            },
+            {
+              "text": "提出的设计条件",
+              "score": 0.7198322117328644,
+              "expected_bbox": [
+                56.44,
+                58.65,
+                110.37,
+                65.84
+              ],
+              "fontsize": 5.18,
+              "attempts": 1,
+              "fit_rc": 6.29,
+              "fit_ok": true
+            },
+            {
+              "text": "HG/T 20646. 41999",
+              "score": 0.8911443021562364,
+              "expected_bbox": [
+                61.47,
+                78.79,
+                104.97,
+                84.19
+              ],
+              "fontsize": 4.32,
+              "attempts": 1,
+              "fit_rc": 5.47,
+              "fit_ok": true
+            }
+          ]
+        }
+      ],
+      "before_copy_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "source_unchanged": true
+    },
+    {
+      "id": "S09",
+      "pages": 10,
+      "target_pages": [
+        2
+      ],
+      "original_sha256": "6feb302059663b25c90f928e7f65b28c5d9b2d21c5631b8215c2ee6d9855dd87",
+      "original_size": 220858,
+      "coverage_tag": "混合页/征求意见稿",
+      "status": "FAIL",
+      "checks": {
+        "prefix_equal": true,
+        "prefix_sha256_equal": true,
+        "truncated_restores_original": true,
+        "pages_equal": true,
+        "new_sha256": "e1d8004c5a936659747b427a0bf63a13fdb349dec0e83512fc08564717f13987",
+        "output_size": 9973419,
+        "size_growth_bytes": 9752561,
+        "visual_dpi": 600,
+        "visual_diff_ratios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "visual_bad_pages": 0,
+        "visual_ok": true,
+        "copy_lines": 0,
+        "copy_match": 0,
+        "replacement_chars": 0,
+        "copy_ok": false,
+        "search_terms": 0,
+        "search_hits": 0,
+        "search_ok": false,
+        "selection_ious": [],
+        "selection_avg_iou": null,
+        "selection_ok": false,
+        "font_names": [],
+        "font_embedded": false,
+        "font_ok": false,
+        "injected_lines": 0,
+        "fit_fail": 0,
+        "rotated_pages": [],
+        "text_excerpt": ""
+      },
+      "page_checks": [
+        {
+          "page_no": 2,
+          "ocr_lines": 0,
+          "injected_lines": 0,
+          "fit_fail": 0,
+          "fits": []
+        }
+      ],
+      "before_copy_sha256": "6feb302059663b25c90f928e7f65b28c5d9b2d21c5631b8215c2ee6d9855dd87",
+      "source_unchanged": true
+    },
+    {
+      "id": "S10",
+      "pages": 9,
+      "target_pages": [
+        1
+      ],
+      "original_sha256": "b716cb2d5d3b38e1942e6c022b3494ac94723b8932ca0cbb7072690defa57152",
+      "original_size": 471835,
+      "coverage_tag": "混合页/SHS 常压容器",
+      "status": "PASS",
+      "checks": {
+        "prefix_equal": true,
+        "prefix_sha256_equal": true,
+        "truncated_restores_original": true,
+        "pages_equal": true,
+        "new_sha256": "99c37008587e788f3d06db1f9f1b9e6b2481a03dc56ff01c02260724e7b217bb",
+        "output_size": 10224959,
+        "size_growth_bytes": 9753124,
+        "visual_dpi": 600,
+        "visual_diff_ratios": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "visual_bad_pages": 0,
+        "visual_ok": true,
+        "copy_lines": 2,
+        "copy_match": 2,
+        "replacement_chars": 0,
+        "copy_ok": true,
+        "search_terms": 2,
+        "search_hits": 2,
+        "search_ok": true,
+        "selection_ious": [
+          0.846,
+          0.291
+        ],
+        "selection_avg_iou": 0.569,
+        "selection_ok": true,
+        "font_names": [
+          "BookAntiqua-Bold",
+          "SimHei Regular",
+          "SimSun",
+          "TimesNewRomanPSMT"
+        ],
+        "font_embedded": true,
+        "font_ok": true,
+        "injected_lines": 2,
+        "fit_fail": 0,
+        "rotated_pages": [],
+        "text_excerpt": "11.钢制圆筒形常压容器维护检修规程\nSHS 01011—2004\n11.钢制圆筒形常压容器维护检修规程\nSHS 010112004\n"
+      },
+      "page_checks": [
+        {
+          "page_no": 1,
+          "ocr_lines": 2,
+          "injected_lines": 2,
+          "fit_fail": 0,
+          "fits": [
+            {
+              "text": "11.钢制圆筒形常压容器维护检修规程",
+              "score": 0.8979194760322571,
+              "expected_bbox": [
+                29.86,
+                88.91,
+                181.66,
+                97.19
+              ],
+              "fontsize": 5.96,
+              "attempts": 1,
+              "fit_rc": 6.48,
+              "fit_ok": true
+            },
+            {
+              "text": "SHS 010112004",
+              "score": 0.8863022880894798,
+              "expected_bbox": [
+                82.02,
+                112.31,
+                130.22,
+                118.07
+              ],
+              "fontsize": 4.32,
+              "attempts": 1,
+              "fit_rc": 5.83,
+              "fit_ok": true
+            }
+          ]
+        }
+      ],
+      "before_copy_sha256": "b716cb2d5d3b38e1942e6c022b3494ac94723b8932ca0cbb7072690defa57152",
+      "source_unchanged": true
+    },
+    {
+      "id": "S11",
+      "pages": 5,
+      "target_pages": [],
+      "original_sha256": "d0bc418307c3d6d18021ec97eeba4432324494232a55a0d9abcf35c350d38c5e",
+      "original_size": 543471,
+      "coverage_tag": "原生文本/碳素结构钢",
+      "status": "NOOP",
+      "checks": {
+        "noop_expected": true,
+        "file_unchanged": true
+      },
+      "page_checks": []
+    },
+    {
+      "id": "S12",
+      "pages": 6,
+      "target_pages": [],
+      "original_sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "original_size": 156766,
+      "coverage_tag": "原生文本/压力容器公称直径",
+      "status": "NOOP",
+      "checks": {
+        "noop_expected": true,
+        "file_unchanged": true
+      },
+      "page_checks": []
+    }
+  ],
+  "guards": [
+    {
+      "id": "GS-01",
+      "kind": "signed",
+      "sha_before": "930aafbdd54de8e7efd6b6ac3112e6c649f87999715cd4054f9b1f6d28f93eed",
+      "sha_after": "930aafbdd54de8e7efd6b6ac3112e6c649f87999715cd4054f9b1f6d28f93eed",
+      "sha_unchanged": true,
+      "signature_detected": true,
+      "encryption_detected": false,
+      "route": "B",
+      "a_attempts": 0,
+      "result": "PASS"
+    },
+    {
+      "id": "GS-02",
+      "kind": "signed",
+      "sha_before": "343b02a994546829a2258e5c31fe7640cc8958d6438d76c684cb20fcf1c4483c",
+      "sha_after": "343b02a994546829a2258e5c31fe7640cc8958d6438d76c684cb20fcf1c4483c",
+      "sha_unchanged": true,
+      "signature_detected": true,
+      "encryption_detected": false,
+      "route": "B",
+      "a_attempts": 0,
+      "result": "PASS"
+    },
+    {
+      "id": "GS-03",
+      "kind": "signed",
+      "sha_before": "fdad5dc805e53e04c518939cda27f5ff6710815b73e44ba5aa8d465eb8c9b55e",
+      "sha_after": "fdad5dc805e53e04c518939cda27f5ff6710815b73e44ba5aa8d465eb8c9b55e",
+      "sha_unchanged": true,
+      "signature_detected": true,
+      "encryption_detected": false,
+      "route": "B",
+      "a_attempts": 0,
+      "result": "PASS"
+    },
+    {
+      "id": "GE-01",
+      "kind": "encrypted",
+      "sha_before": "6e42c6c3d9c075f6cbf7c387384476c4746e64a840f4b1c11ff3652605c44cba",
+      "sha_after": "6e42c6c3d9c075f6cbf7c387384476c4746e64a840f4b1c11ff3652605c44cba",
+      "sha_unchanged": true,
+      "signature_detected": false,
+      "encryption_detected": true,
+      "route": "B",
+      "a_attempts": 0,
+      "result": "PASS"
+    },
+    {
+      "id": "GE-02",
+      "kind": "encrypted",
+      "sha_before": "9513d3034c17b9dd4e7a9e4221561e3f715319b865725736b678c81e00567fba",
+      "sha_after": "9513d3034c17b9dd4e7a9e4221561e3f715319b865725736b678c81e00567fba",
+      "sha_unchanged": true,
+      "signature_detected": false,
+      "encryption_detected": true,
+      "route": "B",
+      "a_attempts": 0,
+      "result": "PASS"
+    }
+  ],
+  "elapsed_s": 185.5
+}

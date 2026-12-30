@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""聚合 P2-07 状态矩阵原始 JSONL → state-matrix.json（证据目录脚本，不参与产品运行）。
+
+用法（工作树根或任意目录均可）：
+  python collect_evidence.py.txt --raw <.../p2-07-states/raw> --out-dir <.../p2-07-states>
+
+原始记录由 tests/gui/test_aggregate_local_pdf_states.py 在
+PILOTSTD_EVIDENCE_RAW_DIR 指向 raw 目录时写出；每条含 id/expected/actual/checks。
+本脚本只做去重（同 id 取最后一条）、排序、补 source_state/summary，不改写断言结果。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+STATE_ORDER = [
+    "a-empty-index",
+    "b-multipage-hits",
+    "c-no-metadata-long-filename",
+    "d-jobs-partial-failed",
+    "e-search-disabled",
+    "f-missing-file-open",
+    "g-out-of-root-open",
+    "h-timeout-retry",
+    "i-generic-error-retry",
+]
+
+
+def _run_git(repo: Path, *args: str) -> str:
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+            check=False,
+        )
+    except Exception:  # noqa: BLE001 - 证据脚本：git 不可用时留空，不阻断聚合
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _source_state(repo: Path) -> dict:
+    """记录证据聚合时的 git/运行环境；不修改仓库。"""
+    tracked = _run_git(repo, "status", "--porcelain", "--untracked-files=no")
+    changed = [line[3:].strip() for line in tracked.splitlines() if len(line) > 3]
+    try:
+        python_version = sys.version.split()[0]
+    except Exception:  # noqa: BLE001
+        python_version = ""
+    try:
+        from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR
+
+        qt = {"pyqt": PYQT_VERSION_STR, "qt": QT_VERSION_STR}
+    except Exception:  # noqa: BLE001 - 无 PyQt 时只记录 Python
+        qt = {}
+    return {
+        "git": {
+            "head": _run_git(repo, "rev-parse", "HEAD"),
+            "branch": _run_git(repo, "rev-parse", "--abbrev-ref", "HEAD"),
+            "head_subject": _run_git(repo, "log", "-1", "--format=%s"),
+            "tracked_changes_at_collection": changed,
+            "worktree_clean_tracked": not changed,
+        },
+        "environment": {
+            "python": python_version,
+            "platform": platform.platform(),
+            "qt": qt,
+            "collected_with_cwd": str(Path.cwd()),
+        },
+    }
+
+
+def _read_jsonl(path: Path) -> list[dict]:
+    if not path.is_file():
+        return []
+    records: list[dict] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            records.append(json.loads(line))
+    return records
+
+
+def _dedupe(records: list[dict], key: str) -> list[dict]:
+    """同 key 取最后一条（重跑覆盖旧记录）；保留首次出现顺序之后按 key 排序。"""
+    kept: dict[str, dict] = {}
+    for record in records:
+        kept[str(record.get(key) or "")] = record
+    return list(kept.values())
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Aggregate P2-07 state matrix evidence")
+    parser.add_argument("--raw", default=str(Path(__file__).resolve().parents[1] / "raw"))
+    parser.add_argument("--out-dir", default=str(Path(__file__).resolve().parents[1]))
+    parser.add_argument("--repo-root", default=str(Path(__file__).resolve().parents[6]))
+    args = parser.parse_args()
+    raw_dir = Path(args.raw)
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    records = _dedupe(_read_jsonl(raw_dir / "state-matrix.jsonl"), "id")
+    by_id = {str(record.get("id") or ""): record for record in records}
+    states = [by_id[state_id] for state_id in STATE_ORDER if state_id in by_id]
+    states += [record for state_id, record in by_id.items() if state_id not in STATE_ORDER and state_id]
+
+    failed = [record.get("id") for record in states if not record.get("passed")]
+    payload = {
+        "schema": "pilotstd.win-local-hits.state-matrix.v1",
+        "title": "P2-07 真实入口状态矩阵（空索引/多页/无元数据长值/作业/禁用/缺文件/越界/超时/错误）",
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "source_state": _source_state(Path(args.repo_root)),
+        "evidence_policy": {
+            "entry": "AggregateSearchDialog + real SQLite Database + real index_pdf/b_search; external network isolated by FakeExternalService",
+            "redaction": "UI snapshot records labels/columns/rows/status/page/tooltips/accessible names/button visibility+enabled only; snippet column is length-only; no absolute paths or PDF text stored",
+            "jobs": "d/i job rows are controlled synthetic archive_pdf_job rows (not p2-06 backfill); real backfill counts are cited in p2-06-backfill report (COMPLETED 28 / PARTIAL 2)",
+            "raw_records": "raw/state-matrix.jsonl is a transient runner artifact (not retained); rerun scripts/run_evidence.ps1 to regenerate it",
+            "python_platform": "QT_QPA_PLATFORM recorded by runner; evidence run used offscreen (no desktop interaction); widgets/threads/DB are real",
+        },
+        "summary": {
+            "total": len(states),
+            "passed": sum(1 for record in states if record.get("passed")),
+            "failed": failed,
+            "state_ids": [record.get("id") for record in states],
+        },
+        "states": states,
+    }
+    out_path = out_dir / "state-matrix.json"
+    out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"[p2-07] {len(states)} states, passed={payload['summary']['passed']}, failed={failed}")
+    print(f"[p2-07] wrote {out_path} ({out_path.stat().st_size} bytes)")
+
+    refresh_records = _dedupe(_read_jsonl(raw_dir / "p2-09-refresh.jsonl"), "id")
+    if refresh_records:
+        refresh_payload = {
+            "schema": "pilotstd.win-local-hits.p2-09-refresh.v1",
+            "title": "附加 P2-09：对话框打开期间新增真实索引 → 手动刷新可见（不重开窗口）",
+            "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "source_state": payload["source_state"],
+            "evidence_policy": payload["evidence_policy"],
+            "summary": {
+                "records": len(refresh_records),
+                "passed": sum(1 for record in refresh_records if record.get("passed")),
+                "failed": [record.get("id") for record in refresh_records if not record.get("passed")],
+            },
+            "records": refresh_records,
+        }
+        refresh_path = out_dir / "p2-09-refresh.json"
+        refresh_path.write_text(
+            json.dumps(refresh_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        print(
+            f"[p2-07] wrote {refresh_path} ({refresh_path.stat().st_size} bytes); "
+            f"p2-09 passed={refresh_payload['summary']['passed']}"
+        )
+    print(f"[p2-07] source_state: {json.dumps(payload['source_state']['git'], ensure_ascii=False)}")
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

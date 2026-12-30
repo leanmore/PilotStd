@@ -109,6 +109,9 @@ def test_v100_apply_restore_backup_rollback(tmp_path) -> None:
     db = Database(str(path))
     try:
         assert db.schema_version == CURRENT_SCHEMA_VERSION
+        # v100 之后又加了 v101；本测试直接重放 v100 迁移验证 apply 本身，
+        # 不依赖“v100 是当前最新版本”（与 tests/unit/llm/test_llm_migration.py 同口径）。
+        _migrate_compliance_p4(db)
         tables = {r["name"] for r in db.fetchall("SELECT name FROM sqlite_master WHERE type='table'")}
         assert P4_TABLES <= tables
         assert db.fetchone("SELECT COUNT(*) AS n FROM standard_validity")["n"] == old_count
@@ -120,7 +123,8 @@ def test_v100_apply_restore_backup_rollback(tmp_path) -> None:
     try:
         tables = {r[0] for r in raw.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert not (P4_TABLES & tables)
-        assert raw.execute("SELECT MAX(version) FROM _schema_version").fetchone()[0] == 99
+        versions = {row[0] for row in raw.execute("SELECT version FROM _schema_version")}
+        assert 100 not in versions
         assert raw.execute("SELECT COUNT(*) FROM standard_validity").fetchone()[0] == old_count
     finally:
         raw.close()

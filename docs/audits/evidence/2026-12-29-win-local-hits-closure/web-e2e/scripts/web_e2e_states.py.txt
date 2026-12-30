@@ -1,0 +1,313 @@
+"""Web closure E2E (instance C): real local-search error/disabled states + retry, three languages.
+
+Instance C runs the same final code with a TEMP config only:
+  - mode=error:    archive_pdf.search.enabled = "maybe" (invalid -> search_settings raises -> API state=error, error=local_search_settings_invalid)
+  - mode=disabled: archive_pdf.search.enabled = false  (API state=disabled)
+No production code, DB rows or real config are modified. Snippets are never written to JSON.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:18768")
+USER = os.environ.get("E2E_USER", "superadmin")
+PASSWORD = os.environ["E2E_PASSWORD"]
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+TZ = timezone(timedelta(hours=8))
+QUERY = "管道材料"
+COVERAGE_EXPECTED = {
+    "total_active_pdfs": 30, "indexed_active_pdfs": 30, "unindexed_active_pdfs": 0,
+    "indexed_pages": 619, "indexed_chars": 514226,
+    "jobs": {"pending": 0, "processing": 0, "completed": 28, "partial": 2, "skipped": 0, "failed": 0},
+}
+
+LOC = {
+    "zh-CN": {
+        "ext": "外部查询结果", "local": "本地查询结果", "local_title": "本地查询结果", "count": "共 0 条",
+        "refresh": "刷新本地结果",
+        "error": "本地正文检索失败", "disabled": "本地正文检索未启用", "retry": "重试本地检索",
+        "sites_status": "6 / 6 站点成功", "site_title": "站点信息", "empty_state": "未找到匹配的标准",
+        "scope": "本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中",
+        "coverage": "已索引 30/30 份 PDF（619 页） · B 作业：完成 28、部分 2、跳过 0、失败 0、待处理 0、处理中 0",
+    },
+    "en": {
+        "ext": "External results", "local": "Local results", "local_title": "Local results", "count": "0 hits",
+        "refresh": "Refresh local results",
+        "error": "Local full-text search failed", "disabled": "Local full-text search is disabled", "retry": "Retry local search",
+        "sites_status": "6 / 6 sites succeeded", "site_title": "Site info", "empty_state": "No matching standards",
+        "scope": "Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.",
+        "coverage": "Indexed 30/30 PDFs (619 pages) · B jobs: completed 28, partial 2, skipped 0, failed 0, pending 0, processing 0",
+    },
+    "zh-TW": {
+        "ext": "外部查詢結果", "local": "本地查詢結果", "local_title": "本地查詢結果", "count": "共 0 條",
+        "refresh": "重新整理本機結果",
+        "error": "本地正文檢索失敗", "disabled": "本地正文檢索未啟用", "retry": "重試本機檢索",
+        "sites_status": "6 / 6 站點成功", "site_title": "站點資訊", "empty_state": "未找到符合的標準",
+        "scope": "本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中",
+        "coverage": "已索引 30/30 份 PDF（619 頁） · B 作業：完成 28、部分 2、跳過 0、失敗 0、待處理 0、處理中 0",
+    },
+}
+
+SNAP_JS = r"""
+() => {
+  const q = (s) => Array.from(document.querySelectorAll(s));
+  const txt = (el) => el ? (el.innerText || '').trim() : '';
+  const first = (s) => { const e = document.querySelector(s); return e ? txt(e) : ''; };
+  const vis = (s) => { const e = document.querySelector(s); return !!e && e.offsetParent !== null; };
+  const btn = (s) => { const e = document.querySelector(s); if (!e) return null; return { present: true, label: txt(e), disabled: !!e.disabled, aria_busy: e.getAttribute('aria-busy'), loading: e.classList.contains('app-btn--loading') }; };
+  let active = '';
+  q('.agg-tabs [role=tab]').forEach(t => { if (t.getAttribute('aria-selected') === 'true') active = txt(t); });
+  const st = document.querySelector('.agg-local-state');
+  return {
+    active_tab: active,
+    tabs: q('.agg-tabs [role=tab]').map(txt),
+    external_visible: vis('.agg-external'),
+    local_visible: vis('.agg-local-hits'),
+    external_items: q('.agg-external .agg-item').length,
+    summary: first('.agg-summary'),
+    site_title: first('.agg-sites-title'),
+    site_status: first('.agg-sites-status'),
+    empty_state: { visible: vis('.agg-empty'), title: first('.agg-empty .state-title') },
+    local_title: first('.agg-local-title'),
+    local_count: first('.agg-local-count'),
+    scope: first('.agg-local-scope'),
+    coverage: first('.agg-local-coverage'),
+    state: st ? { text: txt(st), data_state: st.getAttribute('data-state'), data_error: st.getAttribute('data-error'), kind: st.className } : null,
+    empty: first('.agg-local-empty'),
+    cards: q('.agg-local-item').length,
+    retry: btn('.agg-local-retry'),
+    refresh: btn('.agg-local-refresh'),
+    raw_key_matches: Array.from(new Set((document.body.innerText.match(/aggregate_search\.[A-Za-z0-9_.]+/g) || []))),
+  };
+}
+"""
+
+
+def now() -> str:
+    return datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def norm(s: str) -> str:
+    return " ".join((s or "").split())
+
+
+def main() -> int:
+    mode = sys.argv[sys.argv.index("--mode") + 1] if "--mode" in sys.argv else os.environ.get("E2E_MODE", "error")
+    tag = sys.argv[sys.argv.index("--tag") + 1] if "--tag" in sys.argv else mode
+    out = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else ROOT / "logs" / f"states-{mode}.json"
+    shot_dir = Path(sys.argv[sys.argv.index("--shots") + 1]) if "--shots" in sys.argv else None
+    if shot_dir:
+        shot_dir.mkdir(parents=True, exist_ok=True)
+    expected_state = {"error": {"status": "error", "error": "local_search_settings_invalid"}, "disabled": {"status": "disabled", "error": ""}}[mode]
+    result = {
+        "schema_version": 1, "mode": mode, "tag": tag, "started_at": now(), "base_url": BASE,
+        "config_trigger": "archive_pdf.search.enabled=" + ('"maybe" (invalid bool -> settings ValueError -> state=error)' if mode == "error" else "false"),
+        "queries": [], "retry": {}, "i18n": {}, "assertions": [], "screenshots": [], "console_errors": [],
+    }
+    checks = result["assertions"]
+
+    def check(name: str, ok: bool, detail: str = "") -> bool:
+        checks.append({"name": name, "ok": bool(ok), "detail": detail[:300]})
+        return bool(ok)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, channel="chromium")
+        context = browser.new_context(locale="zh-CN", viewport={"width": 1440, "height": 1000})
+        blocked: list[str] = []
+        context.route(
+            "**/*",
+            lambda r: (blocked.append(r.request.url.split("?")[0][:160]), r.abort())
+            if r.request.url.startswith(("http://", "https://")) and not r.request.url.startswith(BASE)
+            else r.continue_(),
+        )
+        page = context.new_page()
+        console: list[str] = []
+        page.on("console", lambda m: console.append(m.text[:240]) if m.type == "error" else None)
+        responses: list = []
+        context.on("response", lambda r: responses.append(r) if "/api/query/aggregate" in r.url else None)
+
+        # login
+        page.goto(BASE + "/login", wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_selector("input[name=username]", timeout=30000)
+        page.fill("input[name=username]", USER)
+        page.fill("input[name=password]", PASSWORD)
+        page.locator("button[type=submit]").click()
+        page.wait_for_url(lambda u: "/login" not in u, timeout=30000)
+        page.wait_for_selector("a.nav-item", timeout=30000)
+        page.wait_for_timeout(1000)
+        page.locator("a.nav-item", has_text="聚合搜索").first.click()
+        page.wait_for_url("**/aggregate", timeout=30000)
+        page.wait_for_selector(".agg-search-row input", timeout=30000)
+        page.wait_for_timeout(800)
+
+        def set_locale(locale: str) -> int:
+            csrf = next(c["value"] for c in context.cookies() if c["name"] == "csrf_token")
+            put = context.request.put(
+                BASE + "/api/user/preferences",
+                headers={"X-CSRF-Token": csrf, "Origin": BASE, "Referer": BASE + "/aggregate"},
+                data={"preferences": {"ui": {"theme": "light", "language": locale}}},
+            )
+            page.evaluate("(l) => localStorage.setItem('pilotstd_locale', l)", locale)
+            page.reload(wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_selector("a.nav-item", timeout=30000)
+            page.wait_for_selector(".agg-search-row input", timeout=30000)
+            page.wait_for_timeout(1500)
+            return put.status
+
+        def shot(name: str, note: str, full_page: bool = True) -> None:
+            if not shot_dir:
+                return
+            page.screenshot(path=str(shot_dir / name), full_page=full_page)
+            result["screenshots"].append({"file": name, "note": note})
+
+        def run_query(lang: str, loc: dict, shot_name: str | None = None) -> dict:
+            rec = {"lang": lang, "query": QUERY}
+            page.locator(".agg-search-row input").fill(QUERY)
+            with page.expect_response(lambda r: "/api/query/aggregate" in r.url and r.request.method == "GET", timeout=120000) as ri:
+                page.locator(".agg-search-row button").click()
+            resp = ri.value
+            data = resp.json()
+            stats = data.get("stats") or {}
+            page.wait_for_selector(".agg-tabs [role=tab]", timeout=20000)
+            page.wait_for_timeout(600)
+            ext = page.evaluate(SNAP_JS)
+            rec["api"] = {
+                "status": resp.status, "enabled": data.get("enabled"), "items_count": len(data.get("items") or []),
+                "reason": data.get("reason"), "sites_ok": stats.get("sites_ok"), "sites_total": stats.get("sites_total"),
+                "local_pdf_hits": len(data.get("local_pdf_hits") or []), "stats_local_pdf_hits": stats.get("local_pdf_hits"),
+                "local_pdf_state": stats.get("local_pdf_state"), "local_pdf_coverage": stats.get("local_pdf_coverage"),
+            }
+            rec["dom_external"] = ext
+            check(f"[{tag}:{lang}] aggregate_200", resp.status == 200 and data.get("enabled") is True, f"status={resp.status}")
+            check(f"[{tag}:{lang}] local_state_{mode}", stats.get("local_pdf_state") == expected_state, f"state={stats.get('local_pdf_state')}")
+            check(f"[{tag}:{lang}] local_hits_empty_on_{mode}", (data.get("local_pdf_hits") or []) == [] and stats.get("local_pdf_hits") == 0, f"hits={len(data.get('local_pdf_hits') or [])} stats={stats.get('local_pdf_hits')}")
+            check(f"[{tag}:{lang}] coverage_still_accurate", stats.get("local_pdf_coverage") == COVERAGE_EXPECTED, f"coverage={stats.get('local_pdf_coverage')}")
+            check(f"[{tag}:{lang}] external_unaffected_summary", len(data.get("items") or []) == 0 and stats.get("sites_ok") == 6 and stats.get("sites_total") == 6 and data.get("reason") == "not_found_any", f"items={len(data.get('items') or [])} sites={stats.get('sites_ok')}/{stats.get('sites_total')} reason={data.get('reason')}")
+            summary_prefix = {"zh-CN": "共 0 条结果", "en": "0 results", "zh-TW": "共 0 條結果"}[lang]
+            check(f"[{tag}:{lang}] external_dom_summary", norm(ext["summary"]).startswith(summary_prefix), f"summary={ext['summary']!r}")
+            check(f"[{tag}:{lang}] external_site_info_secondary", ext["site_title"] == loc["site_title"] and norm(ext["site_status"]) == loc["sites_status"], f"site={ext['site_title']!r}/{ext['site_status']!r}")
+            check(f"[{tag}:{lang}] external_empty_state_shown", ext["empty_state"]["visible"] and ext["empty_state"]["title"] == loc["empty_state"], f"empty={ext['empty_state']}")
+            # local tab
+            page.locator(".agg-tabs [role=tab]", has_text=loc["local"]).first.click()
+            page.wait_for_selector(".agg-local-hits", state="visible", timeout=15000)
+            page.wait_for_timeout(400)
+            dom = page.evaluate(SNAP_JS)
+            rec["dom_local"] = dom
+            want_msg = loc["error"] if mode == "error" else loc["disabled"]
+            check(f"[{tag}:{lang}] local_tab_active", dom["active_tab"] == loc["local"], f"active={dom['active_tab']!r}")
+            check(f"[{tag}:{lang}] local_title_count", dom["local_title"] == loc["local_title"] and dom["local_count"] == loc["count"], f"title={dom['local_title']!r} count={dom['local_count']!r}")
+            check(f"[{tag}:{lang}] local_no_hits_cards", dom["cards"] == 0, f"cards={dom['cards']}")
+            check(f"[{tag}:{lang}] state_box_visible", dom["state"] is not None and dom["state"]["data_state"] == mode, f"state={dom['state']}")
+            check(f"[{tag}:{lang}] state_message_localized", dom["state"] is not None and dom["state"]["text"].startswith(want_msg), f"text={dom['state']['text'] if dom['state'] else None!r}")
+            check(f"[{tag}:{lang}] state_data_error_attr", dom["state"] is not None and (dom["state"]["data_error"] == ("" if mode == "disabled" else "local_search_settings_invalid")), f"data_error={dom['state']['data_error'] if dom['state'] else None!r}")
+            check(f"[{tag}:{lang}] no_false_not_matched_empty", dom["empty"] == "", f"empty={dom['empty']!r}")
+            check(f"[{tag}:{lang}] coverage_dom_localized", norm(dom["coverage"]) == loc["coverage"], f"coverage={dom['coverage']!r}")
+            check(f"[{tag}:{lang}] scope_hint_localized", norm(dom["scope"]) == loc["scope"], f"scope={dom['scope']!r}")
+            check(f"[{tag}:{lang}] refresh_button_present", dom["refresh"] is not None and dom["refresh"]["label"] == loc["refresh"], f"refresh={dom['refresh']}")
+            if mode == "error":
+                check(f"[{tag}:{lang}] retry_button_present_localized", dom["retry"] is not None and dom["retry"]["label"] == loc["retry"] and dom["retry"]["disabled"] is False, f"retry={dom['retry']}")
+            else:
+                check(f"[{tag}:{lang}] retry_button_absent_on_disabled", dom["retry"] is None, f"retry={dom['retry']}")
+            check(f"[{tag}:{lang}] no_raw_i18n_keys", dom["raw_key_matches"] == [], f"raw={dom['raw_key_matches']}")
+            if shot_name:
+                shot(shot_name, f"{mode} 状态（{lang}）本地主标签：明确状态说明、无『未命中』、覆盖率仍显示；外部摘要不受影响")
+            rec["finished_at"] = now()
+            result["queries"].append(rec)
+            return {"data": data, "dom": dom, "resp": resp}
+
+        loc = LOC["zh-CN"]
+        primary = run_query("zh-CN", loc, f"11-{mode}-state-zh-CN.png" if mode == "disabled" else "12-error-state-zh-CN.png")
+
+        if mode == "error":
+            # real retry: click 重试本地检索 -> new aggregate request; retry button loading/disabled; old error retained; completes with error again
+            before = len(responses)
+            page.locator(".agg-local-retry").click()
+            samples = []
+            t0 = time.time()
+            shot_done = False
+            while time.time() - t0 < 60:
+                st = page.evaluate(
+                    """() => {
+                      const txt = (el) => el ? (el.innerText || '').trim() : '';
+                      const btn = (s) => { const e = document.querySelector(s); return e ? {disabled: !!e.disabled, loading: e.classList.contains('app-btn--loading'), aria_busy: e.getAttribute('aria-busy'), label: txt(e)} : null; };
+                      let active = '';
+                      document.querySelectorAll('.agg-tabs [role=tab]').forEach(t => { if (t.getAttribute('aria-selected') === 'true') active = txt(t); });
+                      return {active_tab: active, local_visible: !!document.querySelector('.agg-local-hits') && document.querySelector('.agg-local-hits').offsetParent !== null,
+                              state_text: txt(document.querySelector('.agg-local-state')), retry: btn('.agg-local-retry'), cards: document.querySelectorAll('.agg-local-item').length,
+                              empty_text: txt(document.querySelector('.agg-local-empty')), skeleton: !!document.querySelector('.agg-local-hits .p-skeleton, .agg-local-hits .app-loading')};
+                    }"""
+                )
+                if not samples or st != samples[-1]:
+                    samples.append(st)
+                if st["retry"] and st["retry"]["loading"] and not shot_done:
+                    page.wait_for_timeout(120)
+                    if shot_dir:
+                        page.screenshot(path=str(shot_dir / "13-error-retry-loading.png"), full_page=True)
+                        result["screenshots"].append({"file": "13-error-retry-loading.png", "note": "error 态点击『重试本地检索』进行中：按钮 loading+禁用，旧错误提示保留，不卸载本地区"})
+                    shot_done = True
+                if len(responses) > before and st["retry"] and not st["retry"]["disabled"]:
+                    break
+                page.wait_for_timeout(250)
+            page.wait_for_timeout(700)
+            after = page.evaluate(SNAP_JS)
+            new_resp = responses[-1] if len(responses) > before else None
+            new_data = new_resp.json() if new_resp is not None else {}
+            loading = next((s for s in samples if s["retry"] and s["retry"]["loading"]), None)
+            result["retry"] = {
+                "request": {"new_requests": len(responses) - before, "path": urlparse(new_resp.url).path if new_resp is not None else None, "status": new_resp.status if new_resp is not None else None},
+                "loading_sample": loading, "samples": samples[:12],
+                "after": {"state": after["state"], "empty": after["empty"], "cards": after["cards"], "retry": after["retry"], "active_tab": after["active_tab"], "local_visible": after["local_visible"]},
+                "new_state": (new_data.get("stats") or {}).get("local_pdf_state"),
+            }
+            check("retry_single_new_request", len(responses) - before == 1, f"new={len(responses) - before}")
+            check("retry_loading_observed", loading is not None and loading["retry"]["loading"] and loading["retry"]["disabled"], f"loading={loading}")
+            check("retry_loading_aria_busy", bool(loading and loading["retry"]["aria_busy"] == "true"), f"aria={loading['retry']['aria_busy'] if loading else None}")
+            check("retry_old_error_retained_during_flight", bool(loading and loading["state_text"].startswith(loc["error"]) and loading["local_visible"] and not loading["skeleton"] and loading["cards"] == 0), f"loading={loading}")
+            check("retry_request_200_same_query", new_resp is not None and new_resp.status == 200 and parse_qs(urlparse(new_resp.url).query).get("query") == [QUERY], f"status={new_resp.status if new_resp is not None else None}")
+            check("retry_reports_error_state_again", result["retry"]["new_state"] == expected_state, f"state={result['retry']['new_state']}")
+            check("retry_button_enabled_after_completion", after["retry"] is not None and after["retry"]["disabled"] is False and not after["retry"]["loading"], f"retry={after['retry']}")
+            check("retry_no_false_empty_after", after["empty"] == "" and after["state"] is not None, f"empty={after['empty']!r}")
+            shot(f"12b-{mode}-state-after-retry-zh-CN.png", "error 态重试完成后仍明确报错（未误报未命中），重试按钮恢复可用")
+
+        # i18n: en + zh-TW on the same instance/mode
+        for lang in ("en", "zh-TW"):
+            put_status = set_locale(lang)
+            loc_l = LOC[lang]
+            r = run_query(lang, loc_l, (f"14-error-state-en.png" if mode == "error" else f"16-disabled-state-en.png") if lang == "en" else (f"17-error-state-zh-TW.png" if mode == "error" else f"15-disabled-state-zh-TW.png"))
+            check(f"[{tag}:{lang}] preference_api_200", put_status == 200, f"put={put_status}")
+            result["i18n"][lang] = {
+                "preference_put_status": put_status,
+                "state": r["dom"]["state"], "empty": r["dom"]["empty"], "retry": r["dom"]["retry"],
+                "tabs": r["dom"]["tabs"], "local_title": r["dom"]["local_title"], "coverage": r["dom"]["coverage"],
+                "external_summary": r["dom"]["summary"], "site_info": [r["dom"]["site_title"], r["dom"]["site_status"]],
+            }
+
+        # restore zh-CN
+        set_locale("zh-CN")
+        result["network_isolation"] = {"blocked_external_hosts": sorted({urlparse(u).netloc for u in blocked}), "note": "uvicorn on varC also runs with blackhole proxy; external items=0 / sites_ok=6/6 is app-level summary only"}
+        result["console_errors"] = list(dict.fromkeys(console))[:10]
+        try:
+            context.close()
+        finally:
+            browser.close()
+
+    result["finished_at"] = now()
+    result["assertions_total"] = len(checks)
+    result["assertions_failed"] = [c for c in checks if not c["ok"]]
+    result["ok"] = len(result["assertions_failed"]) == 0
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"ok": result["ok"], "mode": mode, "assertions_total": result["assertions_total"], "failed": result["assertions_failed"]}, ensure_ascii=False, indent=1))
+    return 0 if result["ok"] else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

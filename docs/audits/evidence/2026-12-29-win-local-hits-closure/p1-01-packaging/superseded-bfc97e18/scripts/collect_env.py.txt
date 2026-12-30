@@ -1,0 +1,46 @@
+"""Collect build/runtime environment facts for P1-01 packaging evidence (no secrets)."""
+import json
+import os
+import platform
+import subprocess
+import sys
+from importlib import metadata
+
+ROOT = r"C:\Temp\pilotstd-win-exe-20261229"
+SRC = os.path.join(ROOT, "src")
+WT = r"D:\PilotStd-wt\archive-pdf-model"
+
+def pkg(name):
+    try:
+        return metadata.version(name)
+    except Exception:
+        return None
+
+facts = {
+    "build_host_os": platform.platform(),
+    "machine": platform.machine(),
+    "python_executable": sys.executable,
+    "python_version": sys.version,
+    "pyinstaller_version": pkg("pyinstaller"),
+    "pyqt6_version": pkg("pyqt6"),
+    "rapidocr_onnxruntime_version": pkg("rapidocr-onnxruntime"),
+    "pypdfium2_version": pkg("pypdfium2"),
+    "onnxruntime_version": pkg("onnxruntime"),
+    "ddddocr_version": pkg("ddddocr"),
+    "pywin32_version": pkg("pywin32"),
+    "pyyaml_version": pkg("pyyaml"),
+    "dotenv_version": pkg("python-dotenv"),
+    "cryptography_version": pkg("cryptography"),
+    "pilotstd_installed_in_venv": pkg("pilotstd"),
+    "git_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=WT, text=True).strip(),
+    "git_branch": subprocess.check_output(["git", "branch", "--show-current"], cwd=WT, text=True).strip(),
+    "git_status_porcelain": subprocess.check_output(["git", "status", "--porcelain"], cwd=WT, text=True).strip(),
+    "source_export": "git archive HEAD -> C:\\Temp\\pilotstd-win-exe-20261229\\src (tracked files only; no .git, no ignored data/)",
+    "source_version": open(os.path.join(SRC, "VERSION"), encoding="utf-8").read().strip(),
+    "source_data_dir_present": os.path.isdir(os.path.join(SRC, "data")),
+    "source_env_file_present": os.path.isfile(os.path.join(SRC, ".env")),
+}
+out = os.path.join(ROOT, "logs", "build-env.json")
+with open(out, "w", encoding="utf-8") as f:
+    json.dump(facts, f, ensure_ascii=False, indent=2)
+print(json.dumps(facts, ensure_ascii=False, indent=2))

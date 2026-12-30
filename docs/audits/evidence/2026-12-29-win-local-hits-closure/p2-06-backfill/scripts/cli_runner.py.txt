@@ -1,0 +1,10 @@
+import sys
+from pathlib import Path
+sys.path.insert(0, r'D:\PilotStd-wt\archive-pdf-model')
+root = Path(sys.argv[1])
+from pilotstd.core.config.host_paths import PathSet, configure_static
+configure_static(PathSet(config_dir=str(root / 'config'), data_dir=str(root / 'data'), log_dir=str(root / 'logs'),
+    backup_dir=str(root / 'backups'), model_dir=str(root / 'models'), source='temp'))
+from pilotstd.cli.commands import main
+sys.argv = ['pilotstd', *sys.argv[2:]]
+raise SystemExit(main())

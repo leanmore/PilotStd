@@ -1,0 +1,900 @@
+{
+  "started_at": "2026-12-27T19:20:18+0800",
+  "environment": {
+    "worktree": "D:\\PilotStd-wt\\archive-pdf-model",
+    "temp_out": "C:\\Temp\\archive-pdf-archive-e2e-20261227",
+    "library_root": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library",
+    "db_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\data\\pilotstd.db",
+    "config_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\config\\config.json",
+    "host_paths": {
+      "config_dir": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\config",
+      "data_dir": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\data",
+      "log_dir": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\logs",
+      "backup_dir": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\backups",
+      "model_dir": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\models",
+      "source": "temp"
+    },
+    "standard_root_env": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library"
+  },
+  "samples": [
+    {
+      "id": "S01",
+      "filename": "AQ 9004-2025 企业安全文化建设指南.pdf",
+      "inbox_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\AQ 9004-2025 企业安全文化建设指南.pdf",
+      "frozen_path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S01.pdf",
+      "frozen_sha256": "6d0b64b987b15a904f51b46822582f6282b74b1dc9bf9b74dd2d49532b4d95e3",
+      "inbox_sha256": "6d0b64b987b15a904f51b46822582f6282b74b1dc9bf9b74dd2d49532b4d95e3",
+      "size": 1765706
+    },
+    {
+      "id": "S08",
+      "filename": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+      "inbox_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+      "frozen_path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S08.pdf",
+      "frozen_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "inbox_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "size": 114268
+    },
+    {
+      "id": "S12",
+      "filename": "GBT 9019-2015 压力容器公称直径.pdf",
+      "inbox_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\GBT 9019-2015 压力容器公称直径.pdf",
+      "frozen_path": "C:\\Temp\\archive-pdf-poc-20261227\\samples\\S12.pdf",
+      "frozen_sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "inbox_sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "size": 156766
+    },
+    {
+      "id": "GS-01",
+      "filename": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+      "inbox_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+      "frozen_path": "C:\\Temp\\archive-pdf-poc-20261227\\guard\\G_SIGNED_01.pdf",
+      "frozen_sha256": "930aafbdd54de8e7efd6b6ac3112e6c649f87999715cd4054f9b1f6d28f93eed",
+      "inbox_sha256": "930aafbdd54de8e7efd6b6ac3112e6c649f87999715cd4054f9b1f6d28f93eed",
+      "size": 2646483
+    }
+  ],
+  "scan": {
+    "parsed_count": 4,
+    "elapsed_s": 0.01,
+    "items": [
+      {
+        "filename": "AQ 9004-2025 企业安全文化建设指南",
+        "logical_code": "AQ",
+        "number": 9004,
+        "year": 2025,
+        "part": null,
+        "std_name": "企业安全文化建设指南",
+        "source_path": "\\\\?\\C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\AQ 9004-2025 企业安全文化建设指南.pdf"
+      },
+      {
+        "filename": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+        "logical_code": "GB",
+        "number": 1499,
+        "year": 2024,
+        "part": 2,
+        "std_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+        "source_path": "\\\\?\\C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf"
+      },
+      {
+        "filename": "GB/T 9019-2015 压力容器公称直径",
+        "logical_code": "GB/T",
+        "number": 9019,
+        "year": 2015,
+        "part": null,
+        "std_name": "压力容器公称直径",
+        "source_path": "\\\\?\\C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\GBT 9019-2015 压力容器公称直径.pdf"
+      },
+      {
+        "filename": "HG/T 20646.4-1999 化工装置管道材料控制专业提出的设计条件",
+        "logical_code": "HG/T",
+        "number": 20646,
+        "year": 1999,
+        "part": 4,
+        "std_name": "化工装置管道材料控制专业提出的设计条件",
+        "source_path": "\\\\?\\C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf"
+      }
+    ]
+  },
+  "before_archive": {
+    "jobs": {
+      "job": {},
+      "attempt": {}
+    },
+    "lineage_count": 0,
+    "file_index_count": 0,
+    "pending_jobs": 0
+  },
+  "after_archive": {
+    "moved": 4,
+    "failed": 0,
+    "skipped_exists": 0,
+    "items": [
+      {
+        "number": "AQ 9004-2025",
+        "name": "企业安全文化建设指南",
+        "from": "\\\\?\\C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\AQ 9004-2025 企业安全文化建设指南.pdf",
+        "to": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\AQ 安全生产\\AQ 9004-2025 企业安全文化建设指南.pdf",
+        "outcome": "moved",
+        "status": "archived",
+        "reason_code": "",
+        "reason": "",
+        "duration_ms": 8,
+        "at": "2026-12-27T19:20:18+08:00"
+      },
+      {
+        "number": "GB 1499.2-2024",
+        "name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+        "from": "\\\\?\\C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+        "to": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\GB 国家标准\\GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+        "outcome": "moved",
+        "status": "archived",
+        "reason_code": "",
+        "reason": "",
+        "duration_ms": 8,
+        "at": "2026-12-27T19:20:18+08:00"
+      },
+      {
+        "number": "GB/T 9019-2015",
+        "name": "压力容器公称直径",
+        "from": "\\\\?\\C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\GBT 9019-2015 压力容器公称直径.pdf",
+        "to": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+        "outcome": "moved",
+        "status": "archived",
+        "reason_code": "",
+        "reason": "",
+        "duration_ms": 4,
+        "at": "2026-12-27T19:20:18+08:00"
+      },
+      {
+        "number": "HG/T 20646.4-1999",
+        "name": "化工装置管道材料控制专业提出的设计条件",
+        "from": "\\\\?\\C:\\Temp\\archive-pdf-archive-e2e-20261227\\inbox\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "to": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "outcome": "moved",
+        "status": "archived",
+        "reason_code": "",
+        "reason": "",
+        "duration_ms": 5,
+        "at": "2026-12-27T19:20:18+08:00"
+      }
+    ],
+    "elapsed_s": 0.08,
+    "jobs": [
+      {
+        "job_id": "01MAVKNQPWTMQMYDVZ9JWV5DH3",
+        "status": "PENDING",
+        "result_type": null,
+        "index_state": "NOT_INDEXED",
+        "attempt_count": 0,
+        "skip_reason": null,
+        "failure_code": null,
+        "failure_kind": null,
+        "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+        "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+        "current_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\AQ 安全生产\\AQ 9004-2025 企业安全文化建设指南.pdf",
+        "current_sha256": "6d0b64b987b15a904f51b46822582f6282b74b1dc9bf9b74dd2d49532b4d95e3",
+        "file_status": "ACTIVE"
+      },
+      {
+        "job_id": "01MAVKNQQ62RK5T8KC337RG3GC",
+        "status": "PENDING",
+        "result_type": null,
+        "index_state": "NOT_INDEXED",
+        "attempt_count": 0,
+        "skip_reason": null,
+        "failure_code": null,
+        "failure_kind": null,
+        "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+        "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+        "current_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\GB 国家标准\\GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+        "current_sha256": "930aafbdd54de8e7efd6b6ac3112e6c649f87999715cd4054f9b1f6d28f93eed",
+        "file_status": "ACTIVE"
+      },
+      {
+        "job_id": "01MAVKNQQDH21X3K899BCQ19G9",
+        "status": "PENDING",
+        "result_type": null,
+        "index_state": "NOT_INDEXED",
+        "attempt_count": 0,
+        "skip_reason": null,
+        "failure_code": null,
+        "failure_kind": null,
+        "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+        "lineage_id": "01MAVKNQQDH21X3K899BCQ19G8",
+        "current_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+        "current_sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+        "file_status": "ACTIVE"
+      },
+      {
+        "job_id": "01MAVKNQQMQ418DZ5R0HRCH1WZ",
+        "status": "PENDING",
+        "result_type": null,
+        "index_state": "NOT_INDEXED",
+        "attempt_count": 0,
+        "skip_reason": null,
+        "failure_code": null,
+        "failure_kind": null,
+        "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+        "lineage_id": "01MAVKNQQK3RSQ4VD6Q97YRJBF",
+        "current_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "current_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+        "file_status": "ACTIVE"
+      }
+    ],
+    "attempt_count": 0,
+    "pending_jobs": 4,
+    "lineage_count": 4,
+    "inbox_remaining": [],
+    "table_counts": {
+      "job": {
+        "PENDING": 4
+      },
+      "attempt": {}
+    },
+    "file_index": [
+      {
+        "file_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\AQ 安全生产\\AQ 9004-2025 企业安全文化建设指南.pdf",
+        "logical_code": "AQ",
+        "number": 9004,
+        "year": 2025,
+        "part": -1,
+        "std_name": "企业安全文化建设指南",
+        "status": "现行"
+      },
+      {
+        "file_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\GB 国家标准\\GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+        "logical_code": "GB",
+        "number": 1499,
+        "year": 2024,
+        "part": 2,
+        "std_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+        "status": "现行"
+      },
+      {
+        "file_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+        "logical_code": "GB/T",
+        "number": 9019,
+        "year": 2015,
+        "part": -1,
+        "std_name": "压力容器公称直径",
+        "status": "现行"
+      },
+      {
+        "file_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "logical_code": "HG/T",
+        "number": 20646,
+        "year": 1999,
+        "part": 4,
+        "std_name": "化工装置管道材料控制专业提出的设计条件",
+        "status": "现行"
+      }
+    ]
+  },
+  "worker_started": true,
+  "timeline": [
+    {
+      "at_s": 0.0,
+      "job": {
+        "PENDING": 4
+      }
+    },
+    {
+      "at_s": 2.0,
+      "job": {
+        "PENDING": 3,
+        "PROCESSING": 1
+      }
+    },
+    {
+      "at_s": 52.02,
+      "job": {
+        "COMPLETED": 2,
+        "PENDING": 1,
+        "PROCESSING": 1
+      }
+    },
+    {
+      "at_s": 72.03,
+      "job": {
+        "COMPLETED": 4
+      }
+    }
+  ],
+  "worker_elapsed_s": 72.03,
+  "worker_running_after_stop": false,
+  "jobs": [
+    {
+      "job_id": "01MAVKNQPWTMQMYDVZ9JWV5DH3",
+      "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+      "status": "COMPLETED",
+      "result_type": "B",
+      "index_state": "INDEXED",
+      "attempt_count": 1,
+      "attempt_statuses": [
+        "COMPLETED"
+      ],
+      "skip_reason": null,
+      "failure_code": null,
+      "failure_kind": null,
+      "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+      "current_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\AQ 安全生产\\AQ 9004-2025 企业安全文化建设指南.pdf",
+      "file_status": "ACTIVE",
+      "source_id": "S01",
+      "source_sha256": "6d0b64b987b15a904f51b46822582f6282b74b1dc9bf9b74dd2d49532b4d95e3",
+      "target_sha256": "6d0b64b987b15a904f51b46822582f6282b74b1dc9bf9b74dd2d49532b4d95e3",
+      "target_size": 1765706,
+      "sha_matches_frozen": true,
+      "pages": 7,
+      "has_text": 0,
+      "ocr_required": 7,
+      "ocr_attempted": 7,
+      "exempt": 0,
+      "indexed": 7,
+      "page_errors": 0,
+      "index_rows": 7,
+      "index_chars": 4878
+    },
+    {
+      "job_id": "01MAVKNQQ62RK5T8KC337RG3GC",
+      "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+      "status": "COMPLETED",
+      "result_type": "B",
+      "index_state": "INDEXED",
+      "attempt_count": 1,
+      "attempt_statuses": [
+        "COMPLETED"
+      ],
+      "skip_reason": null,
+      "failure_code": null,
+      "failure_kind": null,
+      "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+      "current_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\GB 国家标准\\GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+      "file_status": "ACTIVE",
+      "source_id": "GS-01",
+      "source_sha256": "930aafbdd54de8e7efd6b6ac3112e6c649f87999715cd4054f9b1f6d28f93eed",
+      "target_sha256": "930aafbdd54de8e7efd6b6ac3112e6c649f87999715cd4054f9b1f6d28f93eed",
+      "target_size": 2646483,
+      "sha_matches_frozen": true,
+      "pages": 23,
+      "has_text": 19,
+      "ocr_required": 0,
+      "ocr_attempted": 0,
+      "exempt": 4,
+      "indexed": 19,
+      "page_errors": 0,
+      "index_rows": 19,
+      "index_chars": 16065
+    },
+    {
+      "job_id": "01MAVKNQQDH21X3K899BCQ19G9",
+      "lineage_id": "01MAVKNQQDH21X3K899BCQ19G8",
+      "status": "COMPLETED",
+      "result_type": "B",
+      "index_state": "INDEXED",
+      "attempt_count": 1,
+      "attempt_statuses": [
+        "COMPLETED"
+      ],
+      "skip_reason": null,
+      "failure_code": null,
+      "failure_kind": null,
+      "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+      "current_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+      "file_status": "ACTIVE",
+      "source_id": "S12",
+      "source_sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "target_sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "target_size": 156766,
+      "sha_matches_frozen": true,
+      "pages": 6,
+      "has_text": 1,
+      "ocr_required": 5,
+      "ocr_attempted": 5,
+      "exempt": 0,
+      "indexed": 6,
+      "page_errors": 0,
+      "index_rows": 6,
+      "index_chars": 2173
+    },
+    {
+      "job_id": "01MAVKNQQMQ418DZ5R0HRCH1WZ",
+      "lineage_id": "01MAVKNQQK3RSQ4VD6Q97YRJBF",
+      "status": "COMPLETED",
+      "result_type": "B",
+      "index_state": "INDEXED",
+      "attempt_count": 1,
+      "attempt_statuses": [
+        "COMPLETED"
+      ],
+      "skip_reason": null,
+      "failure_code": null,
+      "failure_kind": null,
+      "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+      "current_path": "C:\\Temp\\archive-pdf-archive-e2e-20261227\\library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+      "file_status": "ACTIVE",
+      "source_id": "S08",
+      "source_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "target_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "target_size": 114268,
+      "sha_matches_frozen": true,
+      "pages": 5,
+      "has_text": 5,
+      "ocr_required": 0,
+      "ocr_attempted": 0,
+      "exempt": 0,
+      "indexed": 5,
+      "page_errors": 0,
+      "index_rows": 5,
+      "index_chars": 1738
+    }
+  ],
+  "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+  "searches": [
+    {
+      "query": "企业安全文化",
+      "count": 5,
+      "hits": [
+        {
+          "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+          "standard_number": "AQ 9004-2025",
+          "standard_name": "企业安全文化建设指南",
+          "status": "现行",
+          "page_no": 4,
+          "file_name": "AQ 9004-2025 企业安全文化建设指南.pdf",
+          "snippet_chars": 121,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+          "standard_number": "AQ 9004-2025",
+          "standard_name": "企业安全文化建设指南",
+          "status": "现行",
+          "page_no": 5,
+          "file_name": "AQ 9004-2025 企业安全文化建设指南.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+          "standard_number": "AQ 9004-2025",
+          "standard_name": "企业安全文化建设指南",
+          "status": "现行",
+          "page_no": 3,
+          "file_name": "AQ 9004-2025 企业安全文化建设指南.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+          "standard_number": "AQ 9004-2025",
+          "standard_name": "企业安全文化建设指南",
+          "status": "现行",
+          "page_no": 7,
+          "file_name": "AQ 9004-2025 企业安全文化建设指南.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+          "standard_number": "AQ 9004-2025",
+          "standard_name": "企业安全文化建设指南",
+          "status": "现行",
+          "page_no": 1,
+          "file_name": "AQ 9004-2025 企业安全文化建设指南.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        }
+      ],
+      "expected_standard_number": "AQ 9004-2025",
+      "standards": [
+        "AQ 9004-2025"
+      ],
+      "files": [
+        "AQ 9004-2025 企业安全文化建设指南.pdf"
+      ],
+      "has_path_field": false
+    },
+    {
+      "query": "热轧带肋钢筋",
+      "count": 5,
+      "hits": [
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 5,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 121,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 3,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 4,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 1,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 7,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        }
+      ],
+      "expected_standard_number": "GB 1499.2-2024",
+      "standards": [
+        "GB 1499.2-2024"
+      ],
+      "files": [
+        "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf"
+      ],
+      "has_path_field": false
+    },
+    {
+      "query": "公称直径",
+      "count": 13,
+      "hits": [
+        {
+          "lineage_id": "01MAVKNQQDH21X3K899BCQ19G8",
+          "standard_number": "GB/T 9019-2015",
+          "standard_name": "压力容器公称直径",
+          "status": "现行",
+          "page_no": 4,
+          "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+          "snippet_chars": 121,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQDH21X3K899BCQ19G8",
+          "standard_number": "GB/T 9019-2015",
+          "standard_name": "压力容器公称直径",
+          "status": "现行",
+          "page_no": 5,
+          "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+          "snippet_chars": 121,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 8,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 12,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 121,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 7,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQDH21X3K899BCQ19G8",
+          "standard_number": "GB/T 9019-2015",
+          "standard_name": "压力容器公称直径",
+          "status": "现行",
+          "page_no": 1,
+          "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+          "snippet_chars": 121,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQDH21X3K899BCQ19G8",
+          "standard_number": "GB/T 9019-2015",
+          "standard_name": "压力容器公称直径",
+          "status": "现行",
+          "page_no": 2,
+          "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+          "snippet_chars": 29,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQDH21X3K899BCQ19G8",
+          "standard_number": "GB/T 9019-2015",
+          "standard_name": "压力容器公称直径",
+          "status": "现行",
+          "page_no": 3,
+          "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQDH21X3K899BCQ19G8",
+          "standard_number": "GB/T 9019-2015",
+          "standard_name": "压力容器公称直径",
+          "status": "现行",
+          "page_no": 6,
+          "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+          "snippet_chars": 121,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 17,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 6,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 10,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+          "standard_number": "GB 1499.2-2024",
+          "standard_name": "钢筋混凝土用钢 第2部分-热轧带肋钢筋",
+          "status": "现行",
+          "page_no": 16,
+          "file_name": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        }
+      ],
+      "expected_standard_number": "GB/T 9019-2015",
+      "standards": [
+        "GB 1499.2-2024",
+        "GB/T 9019-2015"
+      ],
+      "files": [
+        "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+        "GBT 9019-2015 压力容器公称直径.pdf"
+      ],
+      "has_path_field": false
+    },
+    {
+      "query": "管道材料",
+      "count": 5,
+      "hits": [
+        {
+          "lineage_id": "01MAVKNQQK3RSQ4VD6Q97YRJBF",
+          "standard_number": "HG/T 20646.4-1999",
+          "standard_name": "化工装置管道材料控制专业提出的设计条件",
+          "status": "现行",
+          "page_no": 4,
+          "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+          "snippet_chars": 121,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQK3RSQ4VD6Q97YRJBF",
+          "standard_number": "HG/T 20646.4-1999",
+          "standard_name": "化工装置管道材料控制专业提出的设计条件",
+          "status": "现行",
+          "page_no": 5,
+          "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+          "snippet_chars": 122,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQK3RSQ4VD6Q97YRJBF",
+          "standard_number": "HG/T 20646.4-1999",
+          "standard_name": "化工装置管道材料控制专业提出的设计条件",
+          "status": "现行",
+          "page_no": 3,
+          "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+          "snippet_chars": 121,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQK3RSQ4VD6Q97YRJBF",
+          "standard_number": "HG/T 20646.4-1999",
+          "standard_name": "化工装置管道材料控制专业提出的设计条件",
+          "status": "现行",
+          "page_no": 1,
+          "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+          "snippet_chars": 39,
+          "snippet_contains_query": true
+        },
+        {
+          "lineage_id": "01MAVKNQQK3RSQ4VD6Q97YRJBF",
+          "standard_number": "HG/T 20646.4-1999",
+          "standard_name": "化工装置管道材料控制专业提出的设计条件",
+          "status": "现行",
+          "page_no": 2,
+          "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+          "snippet_chars": 112,
+          "snippet_contains_query": true
+        }
+      ],
+      "expected_standard_number": "HG/T 20646.4-1999",
+      "standards": [
+        "HG/T 20646.4-1999"
+      ],
+      "files": [
+        "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf"
+      ],
+      "has_path_field": false
+    },
+    {
+      "query": "不存在的检索词",
+      "count": 0,
+      "hits": [],
+      "expected_standard_number": null,
+      "standards": [],
+      "files": [],
+      "has_path_field": false
+    }
+  ],
+  "aggregate": {
+    "status_code": 200,
+    "enable_status": "ok",
+    "items": [],
+    "local_pdf_hits": [
+      {
+        "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+        "standard_number": "AQ 9004-2025",
+        "standard_name": "企业安全文化建设指南",
+        "status": "现行",
+        "page_no": 4,
+        "file_name": "AQ 9004-2025 企业安全文化建设指南.pdf",
+        "snippet_chars": 121,
+        "snippet_contains_query": true
+      },
+      {
+        "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+        "standard_number": "AQ 9004-2025",
+        "standard_name": "企业安全文化建设指南",
+        "status": "现行",
+        "page_no": 5,
+        "file_name": "AQ 9004-2025 企业安全文化建设指南.pdf",
+        "snippet_chars": 122,
+        "snippet_contains_query": true
+      },
+      {
+        "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+        "standard_number": "AQ 9004-2025",
+        "standard_name": "企业安全文化建设指南",
+        "status": "现行",
+        "page_no": 3,
+        "file_name": "AQ 9004-2025 企业安全文化建设指南.pdf",
+        "snippet_chars": 122,
+        "snippet_contains_query": true
+      },
+      {
+        "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+        "standard_number": "AQ 9004-2025",
+        "standard_name": "企业安全文化建设指南",
+        "status": "现行",
+        "page_no": 7,
+        "file_name": "AQ 9004-2025 企业安全文化建设指南.pdf",
+        "snippet_chars": 122,
+        "snippet_contains_query": true
+      },
+      {
+        "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+        "standard_number": "AQ 9004-2025",
+        "standard_name": "企业安全文化建设指南",
+        "status": "现行",
+        "page_no": 1,
+        "file_name": "AQ 9004-2025 企业安全文化建设指南.pdf",
+        "snippet_chars": 122,
+        "snippet_contains_query": true
+      }
+    ],
+    "stats_local_pdf_hits": 5
+  },
+  "local_pdf_routes": [
+    {
+      "lineage_id": "01MAVKNQPVDHJAN40J0AM7WFEG",
+      "source_id": "S01",
+      "filename": "AQ 9004-2025 企业安全文化建设指南.pdf",
+      "status_code": 200,
+      "content_type": "application/pdf",
+      "content_disposition": "inline; filename*=utf-8''AQ%209004-2025%20%E4%BC%81%E4%B8%9A%E5%AE%89%E5%85%A8%E6%96%87%E5%8C%96%E5%BB%BA%E8%AE%BE%E6%8C%87%E5%8D%97.pdf",
+      "cache_control": "no-store",
+      "bytes_equal": true,
+      "bytes_len": 1765706
+    },
+    {
+      "lineage_id": "01MAVKNQQ62RK5T8KC337RG3GB",
+      "source_id": "GS-01",
+      "filename": "GB 1499.2-2024 钢筋混凝土用钢 第2部分-热轧带肋钢筋.pdf",
+      "status_code": 200,
+      "content_type": "application/pdf",
+      "content_disposition": "inline; filename*=utf-8''GB%201499.2-2024%20%E9%92%A2%E7%AD%8B%E6%B7%B7%E5%87%9D%E5%9C%9F%E7%94%A8%E9%92%A2%20%E7%AC%AC2%E9%83%A8%E5%88%86-%E7%83%AD%E8%BD%A7%E5%B8%A6%E8%82%8B%E9%92%A2%E7%AD%8B.pdf",
+      "cache_control": "no-store",
+      "bytes_equal": true,
+      "bytes_len": 2646483
+    },
+    {
+      "lineage_id": "01MAVKNQQDH21X3K899BCQ19G8",
+      "source_id": "S12",
+      "filename": "GBT 9019-2015 压力容器公称直径.pdf",
+      "status_code": 200,
+      "content_type": "application/pdf",
+      "content_disposition": "inline; filename*=utf-8''GBT%209019-2015%20%E5%8E%8B%E5%8A%9B%E5%AE%B9%E5%99%A8%E5%85%AC%E7%A7%B0%E7%9B%B4%E5%BE%84.pdf",
+      "cache_control": "no-store",
+      "bytes_equal": true,
+      "bytes_len": 156766
+    },
+    {
+      "lineage_id": "01MAVKNQQK3RSQ4VD6Q97YRJBF",
+      "source_id": "S08",
+      "filename": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+      "status_code": 200,
+      "content_type": "application/pdf",
+      "content_disposition": "inline; filename*=utf-8''HGT%2020646.4-1999%20%E5%8C%96%E5%B7%A5%E8%A3%85%E7%BD%AE%E7%AE%A1%E9%81%93%E6%9D%90%E6%96%99%E6%8E%A7%E5%88%B6%E4%B8%93%E4%B8%9A%E6%8F%90%E5%87%BA%E7%9A%84%E8%AE%BE%E8%AE%A1%E6%9D%A1%E4%BB%B6.pdf",
+      "cache_control": "no-store",
+      "bytes_equal": true,
+      "bytes_len": 114268
+    }
+  ],
+  "frozen_originals_unchanged": true,
+  "frozen_originals_len_unchanged": true,
+  "source_inbox_hashes_equal": true,
+  "totals": {
+    "pages": 41,
+    "indexed": 37,
+    "ocr_attempted": 12,
+    "exempt": 4,
+    "index_chars": 24854,
+    "failed_jobs": 0
+  },
+  "elapsed_s": 73.89,
+  "ok": true,
+  "finished_at": "2026-12-27T19:21:30+0800"
+}

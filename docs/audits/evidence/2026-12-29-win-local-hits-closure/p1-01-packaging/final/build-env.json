@@ -1,0 +1,31 @@
+{
+  "build_host_os": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "python_executable": "D:\\PilotStd\\.venv\\Scripts\\python.exe",
+  "python_version": "3.14.2 (tags/v3.14.2:df79316, Dec  5 2025, 17:18:21) [MSC v.1944 64 bit (AMD64)]",
+  "pyinstaller_version": "6.22.2",
+  "pyqt6_version": "6.11.0",
+  "rapidocr_onnxruntime_version": "1.2.3",
+  "pypdfium2_version": "5.14.0",
+  "onnxruntime_version": "1.27.0",
+  "ddddocr_version": "1.6.1",
+  "pywin32_version": "312",
+  "pyyaml_version": "6.0.3",
+  "dotenv_version": "1.2.2",
+  "cryptography_version": "49.0.0",
+  "pilotstd_installed_in_venv": null,
+  "git_head": "bc9d8a42be4f6252255d2c5d100f1644e0bcea54",
+  "git_branch": "feat/archive-pdf-model",
+  "git_status_porcelain": "?? docs/audits/evidence/2026-12-29-win-local-hits-closure/\n?? docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-decisions.md",
+  "target_commit": "bc9d8a42be4f6252255d2c5d100f1644e0bcea54",
+  "target_tree": "55da820652f6ea7f71020df5c0c1c962252eafac",
+  "source_export": "git archive bc9d8a42 -> C:\\Temp\\pilotstd-win-exe-final-20261229\\src (tracked files only; no .git, no ignored data/)",
+  "source_version": "0.283.0",
+  "source_data_dir_present": false,
+  "source_env_file_present": false,
+  "source_prompts": [
+    "review_basis_v1.json",
+    "review_basis_v2.json",
+    "terminal_words.json"
+  ]
+}

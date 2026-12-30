@@ -183,16 +183,22 @@ def test_required_runtime_datas_registered() -> None:
         'pilotstd" / "i18n',
         'config" / "site_capabilities.yaml',
         'pilotstd" / "core" / "topic_index_data.json',
+        'pilotstd" / "core" / "db" / "migration_checksums.json',
         'pilotstd" / "core" / "notification" / "user_moments_data.json',
         'pilotstd" / "announcement" / "data" / "source_code_corrections.json',
+        'pilotstd" / "llm" / "prompts',
         "qt_translations",
     ):
         assert fragment in SPEC_TEXT, f"spec datas 缺少: {fragment}"
     for rel in (
         "pilotstd/core/topic_index_data.json",
+        "pilotstd/core/db/migration_checksums.json",
         "pilotstd/core/notification/user_moments_data.json",
         "pilotstd/announcement/data/source_code_corrections.json",
         "config/site_capabilities.yaml",
+        "pilotstd/llm/prompts/terminal_words.json",
+        "pilotstd/llm/prompts/review_basis_v1.json",
+        "pilotstd/llm/prompts/review_basis_v2.json",
     ):
         assert (ROOT / rel).is_file(), f"datas 声明的源文件不存在: {rel}"
 

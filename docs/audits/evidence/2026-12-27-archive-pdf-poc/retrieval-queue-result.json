@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-27T18:50:00+08:00",
+  "purpose": "本地正文检索入口 + 归档后异步队列第一版真实路径验证（临时库/真实 RapidOCR）",
+  "database": "C:\\Temp\\archive-pdf-retrieval-queue-20261227\\retrieval-queue.db",
+  "config": {
+    "algorithm": "b-text-v1",
+    "blank_nonwhite_max": 0.001,
+    "blank_pixel_threshold": 245,
+    "blank_render_dpi": 72,
+    "coverage_min": 0.01,
+    "effective_chars_min": 50,
+    "footer_band_ratio": 0.05,
+    "header_band_ratio": 0.05,
+    "min_ocr_score": 0.5,
+    "ocr_dpi": 200,
+    "ocr_max_pages": 200,
+    "ocr_max_side": 2400,
+    "pipeline_version": "archive-pdf-b-v1",
+    "repeated_line_max_chars": 120,
+    "repeated_line_min_pages": 3,
+    "repeated_line_page_ratio": 0.5
+  },
+  "config_snapshot_hash": "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf",
+  "index_version": "b-text-v1:dfeda4fb8c2fe7dc",
+  "queue_settings": {
+    "enabled": true,
+    "worker_enabled": true,
+    "poll_interval_seconds": 5.0,
+    "batch_size": 10
+  },
+  "search_settings": {
+    "enabled": true,
+    "limit": 20,
+    "snippet_chars": 120
+  },
+  "enqueued_created": 4,
+  "pending_after_enqueue": 4,
+  "worker_started": true,
+  "jobs": [
+    {
+      "id": "S01",
+      "kind": "sample",
+      "sha_before": "6d0b64b987b15a904f51b46822582f6282b74b1dc9bf9b74dd2d49532b4d95e3",
+      "sha_after": "6d0b64b987b15a904f51b46822582f6282b74b1dc9bf9b74dd2d49532b4d95e3",
+      "sha_unchanged": true,
+      "status": "COMPLETED",
+      "result_type": "B",
+      "index_state": "INDEXED",
+      "attempt_count": 1,
+      "pages": 7,
+      "indexed": 7,
+      "ocr_pages": 7,
+      "exempt": 0,
+      "failed": 0,
+      "index_rows": 7,
+      "index_chars": 4878
+    },
+    {
+      "id": "S08",
+      "kind": "sample",
+      "sha_before": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "sha_after": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "sha_unchanged": true,
+      "status": "COMPLETED",
+      "result_type": "B",
+      "index_state": "INDEXED",
+      "attempt_count": 1,
+      "pages": 5,
+      "indexed": 5,
+      "ocr_pages": 0,
+      "exempt": 0,
+      "failed": 0,
+      "index_rows": 5,
+      "index_chars": 1738
+    },
+    {
+      "id": "S12",
+      "kind": "sample",
+      "sha_before": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "sha_after": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "sha_unchanged": true,
+      "status": "COMPLETED",
+      "result_type": "B",
+      "index_state": "INDEXED",
+      "attempt_count": 1,
+      "pages": 6,
+      "indexed": 6,
+      "ocr_pages": 5,
+      "exempt": 0,
+      "failed": 0,
+      "index_rows": 6,
+      "index_chars": 2173
+    },
+    {
+      "id": "GS-01",
+      "kind": "guard",
+      "sha_before": "930aafbdd54de8e7efd6b6ac3112e6c649f87999715cd4054f9b1f6d28f93eed",
+      "sha_after": "930aafbdd54de8e7efd6b6ac3112e6c649f87999715cd4054f9b1f6d28f93eed",
+      "sha_unchanged": true,
+      "status": "COMPLETED",
+      "result_type": "B",
+      "index_state": "INDEXED",
+      "attempt_count": 1,
+      "pages": 23,
+      "indexed": 19,
+      "ocr_pages": 0,
+      "exempt": 4,
+      "failed": 0,
+      "index_rows": 19,
+      "index_chars": 16065
+    }
+  ],
+  "searches": [
+    {
+      "query": "企业安全文化",
+      "count": 5,
+      "hits": [
+        {
+          "lineage_id": "01MAVHAVSSYDK63GBXCCTB3WVX",
+          "file_name": "S01.pdf",
+          "page_no": 4,
+          "standard_number": "",
+          "snippet_len": 121
+        },
+        {
+          "lineage_id": "01MAVHAVSSYDK63GBXCCTB3WVX",
+          "file_name": "S01.pdf",
+          "page_no": 5,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVSSYDK63GBXCCTB3WVX",
+          "file_name": "S01.pdf",
+          "page_no": 3,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVSSYDK63GBXCCTB3WVX",
+          "file_name": "S01.pdf",
+          "page_no": 7,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVSSYDK63GBXCCTB3WVX",
+          "file_name": "S01.pdf",
+          "page_no": 1,
+          "standard_number": "",
+          "snippet_len": 122
+        }
+      ]
+    },
+    {
+      "query": "热轧带肋钢筋",
+      "count": 5,
+      "hits": [
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 5,
+          "standard_number": "",
+          "snippet_len": 121
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 3,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 4,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 1,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 7,
+          "standard_number": "",
+          "snippet_len": 122
+        }
+      ]
+    },
+    {
+      "query": "公称直径",
+      "count": 13,
+      "hits": [
+        {
+          "lineage_id": "01MAVHAVT7RZ3XPX1W3J0195XZ",
+          "file_name": "S12.pdf",
+          "page_no": 4,
+          "standard_number": "",
+          "snippet_len": 121
+        },
+        {
+          "lineage_id": "01MAVHAVT7RZ3XPX1W3J0195XZ",
+          "file_name": "S12.pdf",
+          "page_no": 5,
+          "standard_number": "",
+          "snippet_len": 121
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 8,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 12,
+          "standard_number": "",
+          "snippet_len": 121
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 7,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 17,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVT7RZ3XPX1W3J0195XZ",
+          "file_name": "S12.pdf",
+          "page_no": 1,
+          "standard_number": "",
+          "snippet_len": 121
+        },
+        {
+          "lineage_id": "01MAVHAVT7RZ3XPX1W3J0195XZ",
+          "file_name": "S12.pdf",
+          "page_no": 2,
+          "standard_number": "",
+          "snippet_len": 29
+        },
+        {
+          "lineage_id": "01MAVHAVT7RZ3XPX1W3J0195XZ",
+          "file_name": "S12.pdf",
+          "page_no": 3,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVT7RZ3XPX1W3J0195XZ",
+          "file_name": "S12.pdf",
+          "page_no": 6,
+          "standard_number": "",
+          "snippet_len": 121
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 6,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 10,
+          "standard_number": "",
+          "snippet_len": 122
+        },
+        {
+          "lineage_id": "01MAVHAVTJ10E97CFADNTHNDC8",
+          "file_name": "G_SIGNED_01.pdf",
+          "page_no": 16,
+          "standard_number": "",
+          "snippet_len": 122
+        }
+      ]
+    },
+    {
+      "query": "不存在的检索词",
+      "count": 0,
+      "hits": []
+    }
+  ],
+  "local_pdf_route": {
+    "lineage_id": "01MAVHAVSSYDK63GBXCCTB3WVX",
+    "status_code": 200,
+    "content_type": "application/pdf",
+    "content_disposition": "inline; filename=\"S01.pdf\"",
+    "cache_control": "no-store",
+    "bytes_equal": true,
+    "bytes_len": 1765706
+  },
+  "elapsed_s": 78.5,
+  "notes": [
+    "入队只做哈希+PENDING 作业；OCR 由后台 worker 执行（真实 RapidOCR）",
+    "检索只返回页级元数据/片段长度，本证据不落正文片段",
+    "本地 PDF 打开按 STANDARD_ROOT 根校验；样本为冻结副本",
+    "不写真实库/配置/生产；样本/guard 前后 SHA 已复核"
+  ]
+}

@@ -1,0 +1,23 @@
+## git status (source changes only)
+
+ M web/src/i18n.test.ts
+ M web/src/i18n.ts
+ M web/src/stores/app.ts
+ M web/src/views/SettingsView.vue
+?? web/src/stores/app.locale.test.ts
+?? web/src/views/SettingsView.locale.test.ts
+
+## git diff --stat (tracked files)
+
+ web/src/i18n.test.ts           | 19 ++++++++++++++++++-
+ web/src/i18n.ts                | 11 ++++++++++-
+ web/src/stores/app.ts          | 19 +++++++++++++++++--
+ web/src/views/SettingsView.vue | 36 +++++++++++++++++++++++++++++-------
+ 4 files changed, 74 insertions(+), 11 deletions(-)
+
+## git diff --numstat (tracked files)
+
+18	1	web/src/i18n.test.ts
+10	1	web/src/i18n.ts
+17	2	web/src/stores/app.ts
+29	7	web/src/views/SettingsView.vue

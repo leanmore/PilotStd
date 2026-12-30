@@ -1,0 +1,14 @@
+web/src/views/AggregateSearchView.vue 265
+web/src/components/AggregateExternalResults.vue 282
+web/src/components/AggregateLocalPdfHits.vue 280
+web/src/components/AggregateSitesStatus.vue 134
+web/src/utils/stdStatus.ts 66
+web/src/views/AggregateSearchView.tabs.test.ts 305
+web/src/views/AggregateSearchView.localPdfHits.test.ts 236
+web/src/views/AggregateSearchView.refresh.test.ts 276
+web/src/views/AggregateSearchView.localState.test.ts 311
+web/src/components/AggregateLocalPdfHits.test.ts 236
+web/src/components/AggregateLocalPdfHits.state.test.ts 171
+web/src/components/AggregateSitesStatus.test.ts 83
+web/src/utils/stdStatus.test.ts 64
+web/src/types/api.ts 304

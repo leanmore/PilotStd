@@ -1,0 +1,69 @@
+"""Inspect the final onefile artifact: TOC, prompts resources, size/SHA, version/signature info."""
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-win-exe-final-20261229")
+EXE = ROOT / "dist" / "PilotStd.exe"
+out = ROOT / "logs" / "artifact-info.json"
+
+from PyInstaller.archive.readers import CArchiveReader  # noqa: E402
+
+reader = CArchiveReader(str(EXE))
+toc_names = sorted(reader.toc.keys())
+pyz_names = [n for n in toc_names if reader.toc[n][4] == "z"]
+norm = [n.replace("\\", "/") for n in toc_names]
+data_entries = [n for n in norm if n.startswith("data/")]
+sensitive_hits = [
+    n
+    for n in norm
+    if n.lower().endswith((".env", ".fernet_key", "pilotstd.db", "config.json", "config.json.bak"))
+    or "pilotstd.db" in n.lower()
+]
+prompts = [n for n in norm if "pilotstd/llm/prompts" in n]
+key_resources = [
+    "PilotStd.manifest",
+    "config/site_capabilities.yaml",
+    "pilotstd/i18n/zh_CN.json",
+    "pilotstd/i18n/zh_TW.json",
+    "pilotstd/i18n/en.json",
+    "pilotstd/core/topic_index_data.json",
+    "pilotstd/core/notification/user_moments_data.json",
+    "pilotstd/announcement/data/source_code_corrections.json",
+    "pilotstd/ui/legacy_qss_colors.json",
+]
+key_presence = {k: (k in norm) for k in key_resources}
+h = hashlib.sha256()
+with open(EXE, "rb") as f:
+    for chunk in iter(lambda: f.read(1 << 20), b""):
+        h.update(chunk)
+sha = h.hexdigest()
+size = EXE.stat().st_size
+
+vi = subprocess.run(
+    ["powershell", "-NoProfile", "-Command", f"$v=(Get-Item -LiteralPath '{EXE}').VersionInfo; $s=Get-AuthenticodeSignature -LiteralPath '{EXE}'; [pscustomobject]@{{FileVersion=$v.FileVersion;ProductVersion=$v.ProductVersion;FileDescription=$v.FileDescription;SignatureStatus=$s.Status.ToString()}} | ConvertTo-Json"],
+    capture_output=True, text=True, encoding="utf-8", errors="replace",
+)
+version_info = vi.stdout.strip() or vi.stderr.strip()
+facts = {
+    "artifact": str(EXE),
+    "size_bytes": size,
+    "size_mib": round(size / (1024 * 1024), 2),
+    "sha256": sha,
+    "carchive_entries": len(toc_names),
+    "pyz_entries": pyz_names,
+    "data_dir_entries": data_entries,
+    "embedded_local_data_or_env": sensitive_hits,
+    "prompts_entries": prompts,
+    "key_resources_present": key_presence,
+    "version_and_signature": version_info,
+    "source_version": (ROOT / "src" / "VERSION").read_text(encoding="utf-8").strip(),
+    "source_commit": "bc9d8a42be4f6252255d2c5d100f1644e0bcea54",
+}
+out.write_text(json.dumps(facts, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps({k: facts[k] for k in ("size_bytes", "size_mib", "sha256", "carchive_entries", "pyz_entries", "data_dir_entries", "embedded_local_data_or_env", "prompts_entries")}, ensure_ascii=False, indent=2))
+print("key_resources:", key_presence)
+print("version_and_signature:", version_info[:300])

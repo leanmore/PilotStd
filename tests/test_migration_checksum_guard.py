@@ -132,3 +132,86 @@ def test_norm_source_strips_comments_and_indent():
     """口径固定：norm_source 去缩进、去 # 注释（含行内），但保留 docstring（字符串字面量）。"""
     src = 'def f():\n    """文档。"""\n    # 注释\n    x = 1  # 行内\n'
     assert mc.norm_source(src) == 'def f():\n"""文档。"""\nx = 1'
+
+
+def test_manifest_matches_current_source():
+    """清单必须与当前迁移源码逐项一致；漂移会破坏 P-106（源码改动需显式重建清单）。"""
+    import hashlib
+    import json
+    from pathlib import Path
+
+    manifest_path = Path(mc.__file__).with_name("migration_checksums.json")
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entries = data["migrations"]
+    assert set(entries) == {str(v) for v in MIGRATIONS}
+    for v, fn in MIGRATIONS.items():
+        source = inspect.getsource(fn)
+        raw = hashlib.sha256(source.encode()).hexdigest()
+        norm = hashlib.sha256(mc.norm_source(source).encode()).hexdigest()
+        assert entries[str(v)]["raw"] == raw, f"v{v} raw 清单漂移"
+        assert entries[str(v)]["norm"] == norm, f"v{v} norm 清单漂移"
+
+
+def test_manifest_used_when_inspect_source_unavailable(monkeypatch):
+    """冻结态场景：inspect 取不到源码时仍得到与源码态一致的清单哈希（不再退回 co_code）。"""
+    import json
+    from pathlib import Path
+
+    manifest_path = Path(mc.__file__).with_name("migration_checksums.json")
+    entries = json.loads(manifest_path.read_text(encoding="utf-8"))["migrations"]
+    fn = MIGRATIONS[min(MIGRATIONS)]
+
+    class _NoSource:
+        """模拟 PyInstaller 冻结态：inspect.getsource 不可用。"""
+
+        @staticmethod
+        def getsource(fn):
+            raise OSError("source not available")
+
+    monkeypatch.setattr(mc, "inspect", _NoSource)
+    assert mc.compute_checksum(fn) == entries[str(min(MIGRATIONS))]["raw"]
+    assert mc.norm_checksum(fn) == entries[str(min(MIGRATIONS))]["norm"]
+
+
+def test_legacy_frozen_co_code_hash_self_heals(one_migration, norm):
+    """旧冻结 exe 的 co_code 回退哈希 → 同口径识别为存储旧口径并自愈为标准化值。"""
+    import hashlib
+
+    one_migration(_old_logic)
+    legacy = hashlib.sha256(str(_old_logic.__code__.co_code).encode()).hexdigest()
+    assert legacy != norm(_old_logic)
+    db = _FakeDb(legacy)
+    mc.verify_migration_checksums(db)
+    assert db.updates and db.updates[0][0] == norm(_old_logic), db.updates
+
+
+def test_manifest_based_db_passes_without_source(monkeypatch):
+    """清单口径下，源码态写入、冻结态读取（inspect 不可用）可互相通过校验。"""
+    import json
+    from pathlib import Path
+
+    manifest_path = Path(mc.__file__).with_name("migration_checksums.json")
+    entries = json.loads(manifest_path.read_text(encoding="utf-8"))["migrations"]
+    current = min(MIGRATIONS)
+
+    class _EvalDb:
+        """只校验最小迁移的替身：存储源码态清单值，schema_version 设为当前版本。"""
+
+        schema_version = 101
+
+        def fetchone(self, sql, params=()):
+            version = params[0]
+            if version == current:
+                return {"checksum": entries[str(current)]["norm"]}
+            return {"checksum": entries[str(version)]["norm"]}
+
+        def execute(self, sql, params=()):
+            raise AssertionError("清单值不应触发自愈写库")
+
+    class _NoSource:
+        @staticmethod
+        def getsource(fn):
+            raise OSError("source not available")
+
+    monkeypatch.setattr(mc, "inspect", _NoSource)
+    mc.verify_migration_checksums(_EvalDb())

@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-30T21:12:54+08:00",
+  "scope": {
+    "evidence_files": 17,
+    "docs_files": 14,
+    "machine_files": 8,
+    "total_files": 29
+  },
+  "patterns": {
+    "windows_user_path": {
+      "hits": 2,
+      "files": [
+        "docs/audits/evidence/2026-12-30-fts-telemetry/scripts/telemetry_evidence.py.txt",
+        "docs/audits/evidence/2026-12-29-win-local-hits-closure/evidence-review-signoff.md"
+      ],
+      "benign_files": [
+        {
+          "file": "docs/audits/evidence/2026-12-30-fts-telemetry/scripts/telemetry_evidence.py.txt",
+          "reason": "脚本内的隐私自检条件字面量，不是真实路径或账号。"
+        },
+        {
+          "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/evidence-review-signoff.md",
+          "reason": "既有签核中的检查项名称/占位符说明；不构成真实路径/账号。"
+        }
+      ]
+    },
+    "desktop_actor_line": {
+      "hits": 1,
+      "files": [
+        "docs/audits/evidence/2026-12-29-win-local-hits-closure/evidence-review-signoff.md"
+      ],
+      "benign_files": [
+        {
+          "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/evidence-review-signoff.md",
+          "reason": "既有签核中的检查项名称/占位符说明；不构成真实路径/账号。"
+        }
+      ]
+    }
+  },
+  "benign_pattern_references": {
+    "docs/audits/evidence/2026-12-29-win-local-hits-closure/evidence-review-signoff.md": "既有签核中的检查项名称/占位符说明；不构成真实路径/账号。",
+    "docs/audits/evidence/2026-12-30-fts-telemetry/scripts/telemetry_evidence.py.txt": "脚本内的隐私自检条件字面量，不是真实路径或账号。"
+  },
+  "raw_query_probes_in_machine_outputs": [],
+  "conclusion": "PASS",
+  "note": "扫描对象含本轮新增证据、收口/调研/决策文档与边界/日志/基线/架构/契约附注；不重扫旧证据。原始临时日志与 3.15GB DB 未入仓。命中的路径/desktop actor 均为签核检查项或脚本自检字面量，无真实账号/路径/凭据/OCR 正文。"
+}

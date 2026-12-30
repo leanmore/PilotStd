@@ -1,0 +1,23 @@
+# Build warnings summary (non-fatal; from build.log / warn-PilotStd.txt)
+
+- build.log ERROR lines: 6 (all: hidden import 'ddddocr.api.*' not found;
+  `ddddocr.api` + `ddddocr.api.*` are explicitly excluded in spec, but `collect_submodules('ddddocr')` adds them; expected/non-fatal)
+- build.log WARNING lines: 1 (onnxruntime.quantization import needs optional 'onnx'; not bundled by spec)
+- warn-PilotStd.txt: 476 lines; distinct missing module names: 456
+- missing 'pilotstd.*' entries: 5
+  - missing module named 'collections.abc' - imported by tracemalloc (top-level), typing (top-level), traceback (top-level), _colorize (top-level), logging (top-level), selectors (top-level), http.client (top-level), importlib.resources.readers
+  - missing module named fcntl - imported by pathlib._os (optional), subprocess (optional), pilotstd.core.db._migration_lock (delayed, conditional, optional), pty (delayed, optional), xmlrpc.server (optional), _pyrepl.unix_console (top-level)
+  - missing module named cloakbrowser - imported by pilotstd.wechat_ip.browser (delayed, optional)
+  - missing module named pilotstd.core.notification.NotificationManager - imported by pilotstd.core.notification (top-level), pilotstd.manager.facade._base (top-level), pilotstd.manager.facade._core (conditional)
+  - missing module named 'passlib.context' - imported by pilotstd.core.security (top-level)
+- NOTE: PyInstaller cannot detect runtime data-file reads. The missing `pilotstd/llm/prompts/*.json`
+  (CLI failure) is NOT listed in warn-PilotStd.txt; it was found by the packaged `--cli` smoke test.
+
+## build.log ERROR/WARNING lines
+- 1055 WARNING: Failed to collect submodules for 'onnxruntime.quantization' because importing 'onnxruntime.quantization' raised: ModuleNotFoundError: No module named 'onnx'
+- 175456 ERROR: Hidden import 'ddddocr.api.__main__' not found
+- 175456 ERROR: Hidden import 'ddddocr.api.app' not found
+- 175456 ERROR: Hidden import 'ddddocr.api.mcp' not found
+- 175456 ERROR: Hidden import 'ddddocr.api.models' not found
+- 175456 ERROR: Hidden import 'ddddocr.api.routes' not found
+- 175456 ERROR: Hidden import 'ddddocr.api.server' not found

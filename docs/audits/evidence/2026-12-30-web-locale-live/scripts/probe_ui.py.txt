@@ -1,0 +1,45 @@
+import json
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+
+BASE = "http://127.0.0.1:18930"
+sec = json.loads(Path(r"C:\Temp\pilotstd-web-closure-20261229\logs\.session-secret.json").read_text(encoding="utf-8"))
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(headless=True)
+    ctx = browser.new_context(locale="zh-CN", viewport={"width": 1440, "height": 1000})
+    page = ctx.new_page()
+    page.route("**/*", lambda route: route.continue_() if urlparse(route.request.url).hostname in ("127.0.0.1", "localhost") else route.abort())
+    navs = []
+    page.on("framenavigated", lambda f: navs.append(f.url) if f == page.main_frame else None)
+    page.goto(BASE + "/login", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_selector("input[name=username]", timeout=30000)
+    print("login initial lang", page.evaluate("() => ({lang: document.documentElement.lang, saved: localStorage.getItem('pilotstd_locale'), hint: (document.querySelector('p.hint')||{}).innerText})"))
+    page.fill("input[name=username]", "superadmin")
+    page.fill("input[name=password]", sec["password"])
+    with page.expect_response(lambda r: r.url.endswith("/api/login") and r.request.method == "POST", timeout=60000):
+        page.locator("button[type=submit]").click()
+    page.wait_for_url(lambda u: "/login" not in u, timeout=30000)
+    page.wait_for_timeout(1500)
+    print("after login url", page.url, "navs", navs)
+    page.goto(BASE + "/settings?tab=ui", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_selector(".lang-select", timeout=30000)
+    page.wait_for_timeout(1200)
+    print("settings state", page.evaluate("() => ({h1: document.querySelector('h1')?.innerText, lang: document.documentElement.lang, saved: localStorage.getItem('pilotstd_locale'), select: document.querySelector('.lang-select')?.innerText, tabs: Array.from(document.querySelectorAll('.tab-bar button[data-tab]')).map(e=>e.innerText.trim()), card: document.querySelector('.card-header')?.innerText})"))
+    navs.clear()
+    page.evaluate("() => { window.__probe = 'alive'; }")
+    page.locator(".lang-select").first.click()
+    page.wait_for_timeout(500)
+    print("options", page.locator("[role=option]").evaluate_all("els => els.map(e => ({t: e.innerText.trim(), vis: e.offsetParent !== null, aria: e.getAttribute('aria-selected')}))"))
+    page.locator("[role=option]", has_text="English").first.click()
+    page.wait_for_timeout(1500)
+    print("after English", page.evaluate("() => ({h1: document.querySelector('h1')?.innerText, lang: document.documentElement.lang, attr: document.documentElement.getAttribute('lang'), saved: localStorage.getItem('pilotstd_locale'), select: document.querySelector('.lang-select')?.innerText, card: document.querySelector('.card-header')?.innerText, marker: window.__probe, tabs: Array.from(document.querySelectorAll('.tab-bar button[data-tab]')).map(e=>e.innerText.trim())})"))
+    print("navs after switch", navs)
+    prefs = ctx.request.get(BASE + "/api/user/preferences")
+    print("prefs", prefs.status, prefs.json().get("preferences", {}).get("ui"))
+    page.reload(wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_selector(".lang-select", timeout=30000)
+    page.wait_for_timeout(1500)
+    print("after reload", page.evaluate("() => ({h1: document.querySelector('h1')?.innerText, lang: document.documentElement.lang, saved: localStorage.getItem('pilotstd_locale'), card: document.querySelector('.card-header')?.innerText})"))
+    browser.close()

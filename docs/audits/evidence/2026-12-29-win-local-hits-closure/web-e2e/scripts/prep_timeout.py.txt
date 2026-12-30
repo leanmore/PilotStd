@@ -1,0 +1,90 @@
+"""Prepare a synthetic timeout variant (varT): DB copy with a few text rows bloated so the real
+LIKE scan exceeds LOCAL_PDF_SEARCH_TIMEOUT_SECONDS=10s under the app's SQLite progress handler.
+
+Only a temp DB copy is modified; varC library + source library are untouched. Production code untouched.
+First measures the real search_local_pdf_text timing in-process.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import sqlite3
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+SRC_APP = ROOT / "varC" / "app"
+BASE = ROOT / "varT"
+LIB = ROOT / "varC" / "library"
+# Default target: a doc that does NOT contain the query term "管道材料" (01R405-压力表安装图集.PDF;
+# bloated rows are scanned by LIKE but never scored/snippeted in Python, so only the SQL scan is slow).
+HGT = sys.argv[2] if len(sys.argv) > 2 else "01MB0TYKA5AFXPGZKTP5C8655Y"
+FILLER_MB = int(sys.argv[1]) if len(sys.argv) > 1 else 24
+
+
+def main() -> int:
+    app = BASE / "app"
+    data = app / "data"
+    if BASE.exists():
+        print("varT exists; removing temp variant for rebuild")
+        shutil.rmtree(BASE)
+    ignore = shutil.ignore_patterns("node_modules", "data", "logs", "__pycache__", "*.pyc", "*.pyo")
+    shutil.copytree(SRC_APP, app, ignore=ignore)
+    data.mkdir(parents=True, exist_ok=True)
+    src = sqlite3.connect((ROOT / "varC" / "app" / "data" / "pilotstd.db").as_uri() + "?mode=ro", uri=True)
+    dst = sqlite3.connect(str(data / "pilotstd.db"))
+    with dst:
+        src.backup(dst)
+    src.close()
+    filler = "A" * (FILLER_MB * 1024 * 1024)
+    t0 = time.time()
+    with dst:
+        dst.execute(
+            "UPDATE archive_pdf_text_index SET text = ? || text WHERE id IN "
+            "(SELECT id FROM archive_pdf_text_index WHERE lineage_id = ? ORDER BY id LIMIT 5)",
+            (filler, HGT),
+        )
+        dst.commit()
+    print(f"bloated {FILLER_MB}MB x 5 rows for {HGT} in {time.time() - t0:.1f}s; db bytes={ (data / 'pilotstd.db').stat().st_size}")
+    rows = dst.execute(
+        "SELECT COUNT(*), SUM(LENGTH(text)) FROM archive_pdf_text_index WHERE lineage_id=?", (HGT,)
+    ).fetchone()
+    pages = dst.execute("SELECT COUNT(*) FROM archive_pdf_text_index").fetchone()[0]
+    dst.close()
+    cfg = json.loads((SRC_APP / "data" / "config.json").read_text(encoding="utf-8"))
+    cfg["storage"]["root_dir"] = str(LIB)
+    cfg["archive_pdf"]["search"]["enabled"] = True
+    (data / "config.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    shutil.copyfile(SRC_APP / "data" / ".fernet_key", data / ".fernet_key")
+    for suffix in ("-wal", "-shm"):
+        p = Path(str(data / "pilotstd.db") + suffix)
+        if p.exists():
+            p.unlink()
+    print(f"text rows={pages}, HGT rows/chars={rows}")
+
+    # In-process timing with the real Database + search_local_pdf_text (same code path as the API).
+    sys.path.insert(0, str(app))
+    from pilotstd.archive_pdf.b_search import SearchTimeoutError, search_local_pdf_text  # noqa: E402
+    from pilotstd.core.db.database import Database  # noqa: E402
+
+    db = Database(str(data / "pilotstd.db"))
+    t0 = time.time()
+    outcome = {}
+    try:
+        hits = search_local_pdf_text(db, "管道材料", limit=20, snippet_chars=120, timeout_seconds=10.0)
+        outcome = {"result": "completed", "hits": len(hits), "elapsed_s": round(time.time() - t0, 2)}
+    except SearchTimeoutError:
+        outcome = {"result": "SearchTimeoutError", "elapsed_s": round(time.time() - t0, 2)}
+    except Exception as exc:  # noqa: BLE001
+        outcome = {"result": type(exc).__name__, "msg": str(exc)[:200], "elapsed_s": round(time.time() - t0, 2)}
+    print("timing:", json.dumps(outcome, ensure_ascii=False))
+    (ROOT / "logs" / "timeout-prep.json").write_text(
+        json.dumps({"filler_mb_per_row": FILLER_MB, "rows": 5, "timing": outcome, "db": str(data / "pilotstd.db")}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

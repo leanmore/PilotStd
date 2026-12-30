@@ -1,0 +1,115 @@
+{
+  "管道材料": {
+    "count": 5,
+    "hits": [
+      {
+        "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+        "standard_number": "HG/T 20646.4-1999",
+        "standard_name": "化工装置管道材料控制专业提出的设计条件",
+        "status": "现行",
+        "page_no": 4,
+        "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "snippet_len": 121
+      },
+      {
+        "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+        "standard_number": "HG/T 20646.4-1999",
+        "standard_name": "化工装置管道材料控制专业提出的设计条件",
+        "status": "现行",
+        "page_no": 5,
+        "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "snippet_len": 122
+      },
+      {
+        "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+        "standard_number": "HG/T 20646.4-1999",
+        "standard_name": "化工装置管道材料控制专业提出的设计条件",
+        "status": "现行",
+        "page_no": 3,
+        "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "snippet_len": 121
+      },
+      {
+        "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+        "standard_number": "HG/T 20646.4-1999",
+        "standard_name": "化工装置管道材料控制专业提出的设计条件",
+        "status": "现行",
+        "page_no": 1,
+        "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "snippet_len": 39
+      },
+      {
+        "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+        "standard_number": "HG/T 20646.4-1999",
+        "standard_name": "化工装置管道材料控制专业提出的设计条件",
+        "status": "现行",
+        "page_no": 2,
+        "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+        "snippet_len": 112
+      }
+    ]
+  },
+  "公称直径": {
+    "count": 6,
+    "hits": [
+      {
+        "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+        "standard_number": "GB/T 9019-2015",
+        "standard_name": "压力容器公称直径",
+        "status": "现行",
+        "page_no": 4,
+        "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+        "snippet_len": 121
+      },
+      {
+        "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+        "standard_number": "GB/T 9019-2015",
+        "standard_name": "压力容器公称直径",
+        "status": "现行",
+        "page_no": 5,
+        "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+        "snippet_len": 121
+      },
+      {
+        "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+        "standard_number": "GB/T 9019-2015",
+        "standard_name": "压力容器公称直径",
+        "status": "现行",
+        "page_no": 1,
+        "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+        "snippet_len": 121
+      },
+      {
+        "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+        "standard_number": "GB/T 9019-2015",
+        "standard_name": "压力容器公称直径",
+        "status": "现行",
+        "page_no": 2,
+        "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+        "snippet_len": 29
+      },
+      {
+        "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+        "standard_number": "GB/T 9019-2015",
+        "standard_name": "压力容器公称直径",
+        "status": "现行",
+        "page_no": 3,
+        "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+        "snippet_len": 122
+      },
+      {
+        "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+        "standard_number": "GB/T 9019-2015",
+        "standard_name": "压力容器公称直径",
+        "status": "现行",
+        "page_no": 6,
+        "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+        "snippet_len": 121
+      }
+    ]
+  },
+  "ZZZ不存在的检索词": {
+    "count": 0,
+    "hits": []
+  }
+}

@@ -1,0 +1,1094 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-29T20:04:29+08:00",
+  "kind": "p2-10-sentinel",
+  "head": {
+    "head_commit": "bfc97e18ebeb1a010a57f11d14af44d9d13e9bab",
+    "head_git_show_sha256": "c840146e124e13bab478a2cd98c285f4751358a6bc3e43ff87b56d75cc19a272",
+    "head_snapshot_sha256": "c840146e124e13bab478a2cd98c285f4751358a6bc3e43ff87b56d75cc19a272"
+  },
+  "m3_sentinel_file": "docs\\audits\\evidence\\2026-12-27-archive-pdf-mainline\\m3\\m3-sentinel-result.json",
+  "db_copy": "C:\\Temp\\pilotstd-p103-20261229\\sentinel\\sentinel.db",
+  "db_source": "C:\\Temp\\pilotstd-m3-fts-20261228\\sentinel\\sentinel.db",
+  "m3_source_sha256": {
+    "before": "77f2d04e59293e3c7632bf9671cbcdc490df521d2dff252a281e4abd0c12c930",
+    "after": "77f2d04e59293e3c7632bf9671cbcdc490df521d2dff252a281e4abd0c12c930",
+    "unchanged": true
+  },
+  "truth_definition": "独立 Python 快照：每页取 indexed_at,id 最新行→全分词字面量 LIKE→同生产评分/排序；期望因此与 M3 旧口径在 s07/s44 有差异。",
+  "version_rule": "同一 lineage/current_sha/page 下先按 indexed_at DESC, id DESC 取最新行，再对该行做全分词 LIKE/评分；旧版本行不返回。",
+  "case_count": 48,
+  "after_match_truth": 48,
+  "after_match_m3_expected": 46,
+  "head_match_truth": 46,
+  "changed_vs_m3_expected_like": [
+    "s07",
+    "s44"
+  ],
+  "changed_head_vs_after": [
+    "s07",
+    "s44"
+  ],
+  "changed_explanation": "s07 旧版独有词不再返回旧版本行；s44 不再包含 oldver 的旧版本行（P2-10 预期修复）。其余用例与 M3 期望一致。",
+  "same_page_summary": [
+    {
+      "id": "s07",
+      "query": "旧版关键词",
+      "m3_expected_like_labels": [
+        "oldver"
+      ],
+      "truth_labels": [],
+      "head_labels": [
+        "oldver"
+      ],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": false,
+      "head_match_truth": false,
+      "head_match_m3_expected": true,
+      "same_page_versions": []
+    },
+    {
+      "id": "s08",
+      "query": "新版内容",
+      "m3_expected_like_labels": [
+        "oldver"
+      ],
+      "truth_labels": [
+        "oldver"
+      ],
+      "head_labels": [
+        "oldver"
+      ],
+      "after_labels": [
+        "oldver"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true,
+      "same_page_versions": [
+        {
+          "lineage_label": "oldver",
+          "page_no": 1,
+          "latest_index_versions": [
+            "b-text-v2:test"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s09",
+      "query": "普通词 旧版关键词",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true,
+      "same_page_versions": []
+    },
+    {
+      "id": "s44",
+      "query": "关键词",
+      "m3_expected_like_labels": [
+        "nometa",
+        "oldver",
+        "ops",
+        "quote"
+      ],
+      "truth_labels": [
+        "nometa",
+        "ops",
+        "quote"
+      ],
+      "head_labels": [
+        "nometa",
+        "oldver",
+        "ops",
+        "quote"
+      ],
+      "after_labels": [
+        "nometa",
+        "ops",
+        "quote"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": false,
+      "head_match_truth": false,
+      "head_match_m3_expected": true,
+      "same_page_versions": [
+        {
+          "lineage_label": "nometa",
+          "page_no": 1,
+          "latest_index_versions": [
+            "b-text-v1:test"
+          ]
+        },
+        {
+          "lineage_label": "quote",
+          "page_no": 1,
+          "latest_index_versions": [
+            "b-text-v1:test"
+          ]
+        },
+        {
+          "lineage_label": "ops",
+          "page_no": 1,
+          "latest_index_versions": [
+            "b-text-v1:test"
+          ]
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "s01",
+      "query": "压力容器",
+      "m3_expected_like_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "truth_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "head_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s02",
+      "query": "公称直径",
+      "m3_expected_like_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "truth_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "head_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s03",
+      "query": "压力容器 公称直径",
+      "m3_expected_like_labels": [
+        "pressure"
+      ],
+      "truth_labels": [
+        "pressure"
+      ],
+      "head_labels": [
+        "pressure"
+      ],
+      "after_labels": [
+        "pressure"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s04",
+      "query": "压力容器 OR 公称直径",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s05",
+      "query": "AND OR NOT",
+      "m3_expected_like_labels": [
+        "ops"
+      ],
+      "truth_labels": [
+        "ops"
+      ],
+      "head_labels": [
+        "ops"
+      ],
+      "after_labels": [
+        "ops"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s06",
+      "query": "AND OR NOT NEAR",
+      "m3_expected_like_labels": [
+        "ops"
+      ],
+      "truth_labels": [
+        "ops"
+      ],
+      "head_labels": [
+        "ops"
+      ],
+      "after_labels": [
+        "ops"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s07",
+      "query": "旧版关键词",
+      "m3_expected_like_labels": [
+        "oldver"
+      ],
+      "truth_labels": [],
+      "head_labels": [
+        "oldver"
+      ],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": false,
+      "head_match_truth": false,
+      "head_match_m3_expected": true,
+      "same_page_versions": []
+    },
+    {
+      "id": "s08",
+      "query": "新版内容",
+      "m3_expected_like_labels": [
+        "oldver"
+      ],
+      "truth_labels": [
+        "oldver"
+      ],
+      "head_labels": [
+        "oldver"
+      ],
+      "after_labels": [
+        "oldver"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true,
+      "same_page_versions": [
+        {
+          "lineage_label": "oldver",
+          "page_no": 1,
+          "latest_index_versions": [
+            "b-text-v2:test"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s09",
+      "query": "普通词 旧版关键词",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true,
+      "same_page_versions": []
+    },
+    {
+      "id": "s10",
+      "query": "缺失文件关键词",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s11",
+      "query": "非活跃状态关键词",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s12",
+      "query": "无元数据关键词",
+      "m3_expected_like_labels": [
+        "nometa"
+      ],
+      "truth_labels": [
+        "nometa"
+      ],
+      "head_labels": [
+        "nometa"
+      ],
+      "after_labels": [
+        "nometa"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s13",
+      "query": "Café",
+      "m3_expected_like_labels": [
+        "cafe"
+      ],
+      "truth_labels": [
+        "cafe"
+      ],
+      "head_labels": [
+        "cafe"
+      ],
+      "after_labels": [
+        "cafe"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s14",
+      "query": "CAFÉ",
+      "m3_expected_like_labels": [
+        "cafe_up"
+      ],
+      "truth_labels": [
+        "cafe_up"
+      ],
+      "head_labels": [
+        "cafe_up"
+      ],
+      "after_labels": [
+        "cafe_up"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s15",
+      "query": "café",
+      "m3_expected_like_labels": [
+        "cafe"
+      ],
+      "truth_labels": [
+        "cafe"
+      ],
+      "head_labels": [
+        "cafe"
+      ],
+      "after_labels": [
+        "cafe"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s16",
+      "query": "cafe",
+      "m3_expected_like_labels": [
+        "diacritic"
+      ],
+      "truth_labels": [
+        "diacritic"
+      ],
+      "head_labels": [
+        "diacritic"
+      ],
+      "after_labels": [
+        "diacritic"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s17",
+      "query": "résumé",
+      "m3_expected_like_labels": [
+        "diacritic"
+      ],
+      "truth_labels": [
+        "diacritic"
+      ],
+      "head_labels": [
+        "diacritic"
+      ],
+      "after_labels": [
+        "diacritic"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s18",
+      "query": "RÉSUMÉ",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s19",
+      "query": "resume",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s20",
+      "query": "naïve",
+      "m3_expected_like_labels": [
+        "diacritic"
+      ],
+      "truth_labels": [
+        "diacritic"
+      ],
+      "head_labels": [
+        "diacritic"
+      ],
+      "after_labels": [
+        "diacritic"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s21",
+      "query": "naive",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s22",
+      "query": "100%",
+      "m3_expected_like_labels": [
+        "symbol"
+      ],
+      "truth_labels": [
+        "symbol"
+      ],
+      "head_labels": [
+        "symbol"
+      ],
+      "after_labels": [
+        "symbol"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s23",
+      "query": "GB_1499",
+      "m3_expected_like_labels": [
+        "symbol"
+      ],
+      "truth_labels": [
+        "symbol"
+      ],
+      "head_labels": [
+        "symbol"
+      ],
+      "after_labels": [
+        "symbol"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s24",
+      "query": "压力%",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s25",
+      "query": "压_容器",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s26",
+      "query": "A\\B",
+      "m3_expected_like_labels": [
+        "symbol"
+      ],
+      "truth_labels": [
+        "symbol"
+      ],
+      "head_labels": [
+        "symbol"
+      ],
+      "after_labels": [
+        "symbol"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s27",
+      "query": "\\",
+      "m3_expected_like_labels": [
+        "symbol"
+      ],
+      "truth_labels": [
+        "symbol"
+      ],
+      "head_labels": [
+        "symbol"
+      ],
+      "after_labels": [
+        "symbol"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s28",
+      "query": "_",
+      "m3_expected_like_labels": [
+        "symbol"
+      ],
+      "truth_labels": [
+        "symbol"
+      ],
+      "head_labels": [
+        "symbol"
+      ],
+      "after_labels": [
+        "symbol"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s29",
+      "query": "%",
+      "m3_expected_like_labels": [
+        "symbol"
+      ],
+      "truth_labels": [
+        "symbol"
+      ],
+      "head_labels": [
+        "symbol"
+      ],
+      "after_labels": [
+        "symbol"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s30",
+      "query": "测试",
+      "m3_expected_like_labels": [
+        "cafe",
+        "cafe_up",
+        "diacritic",
+        "quote",
+        "symbol"
+      ],
+      "truth_labels": [
+        "cafe",
+        "cafe_up",
+        "diacritic",
+        "quote",
+        "symbol"
+      ],
+      "head_labels": [
+        "cafe",
+        "cafe_up",
+        "diacritic",
+        "quote",
+        "symbol"
+      ],
+      "after_labels": [
+        "cafe",
+        "cafe_up",
+        "diacritic",
+        "quote",
+        "symbol"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s31",
+      "query": "压力容",
+      "m3_expected_like_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "truth_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "head_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s32",
+      "query": "压力 容器",
+      "m3_expected_like_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "truth_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "head_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s33",
+      "query": "  压力容器  ",
+      "m3_expected_like_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "truth_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "head_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s34",
+      "query": "压力容器 压力容器",
+      "m3_expected_like_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "truth_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "head_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_labels": [
+        "multipage",
+        "pressure"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s35",
+      "query": "词一 词二 词三 词四 词五 词六 词七 词八 词九",
+      "m3_expected_like_labels": [
+        "terms"
+      ],
+      "truth_labels": [
+        "terms"
+      ],
+      "head_labels": [
+        "terms"
+      ],
+      "after_labels": [
+        "terms"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s36",
+      "query": "",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s37",
+      "query": "   ",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s38",
+      "query": "星号*",
+      "m3_expected_like_labels": [
+        "ops"
+      ],
+      "truth_labels": [
+        "ops"
+      ],
+      "head_labels": [
+        "ops"
+      ],
+      "after_labels": [
+        "ops"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s39",
+      "query": "括号",
+      "m3_expected_like_labels": [
+        "ops"
+      ],
+      "truth_labels": [
+        "ops"
+      ],
+      "head_labels": [
+        "ops"
+      ],
+      "after_labels": [
+        "ops"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s40",
+      "query": "\"A-1\"",
+      "m3_expected_like_labels": [
+        "quote"
+      ],
+      "truth_labels": [
+        "quote"
+      ],
+      "head_labels": [
+        "quote"
+      ],
+      "after_labels": [
+        "quote"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s41",
+      "query": "A-1",
+      "m3_expected_like_labels": [
+        "quote"
+      ],
+      "truth_labels": [
+        "quote"
+      ],
+      "head_labels": [
+        "quote"
+      ],
+      "after_labels": [
+        "quote"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s42",
+      "query": "OR",
+      "m3_expected_like_labels": [
+        "ops"
+      ],
+      "truth_labels": [
+        "ops"
+      ],
+      "head_labels": [
+        "ops"
+      ],
+      "after_labels": [
+        "ops"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s43",
+      "query": "NOT",
+      "m3_expected_like_labels": [
+        "ops"
+      ],
+      "truth_labels": [
+        "ops"
+      ],
+      "head_labels": [
+        "ops"
+      ],
+      "after_labels": [
+        "ops"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s44",
+      "query": "关键词",
+      "m3_expected_like_labels": [
+        "nometa",
+        "oldver",
+        "ops",
+        "quote"
+      ],
+      "truth_labels": [
+        "nometa",
+        "ops",
+        "quote"
+      ],
+      "head_labels": [
+        "nometa",
+        "oldver",
+        "ops",
+        "quote"
+      ],
+      "after_labels": [
+        "nometa",
+        "ops",
+        "quote"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": false,
+      "head_match_truth": false,
+      "head_match_m3_expected": true,
+      "same_page_versions": [
+        {
+          "lineage_label": "nometa",
+          "page_no": 1,
+          "latest_index_versions": [
+            "b-text-v1:test"
+          ]
+        },
+        {
+          "lineage_label": "quote",
+          "page_no": 1,
+          "latest_index_versions": [
+            "b-text-v1:test"
+          ]
+        },
+        {
+          "lineage_label": "ops",
+          "page_no": 1,
+          "latest_index_versions": [
+            "b-text-v1:test"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s45",
+      "query": "标准",
+      "m3_expected_like_labels": [
+        "cafe",
+        "cafe_up",
+        "nometa"
+      ],
+      "truth_labels": [
+        "cafe",
+        "cafe_up",
+        "nometa"
+      ],
+      "head_labels": [
+        "cafe",
+        "cafe_up",
+        "nometa"
+      ],
+      "after_labels": [
+        "cafe",
+        "cafe_up",
+        "nometa"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s46",
+      "query": "压力容器 AND 公称直径",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s47",
+      "query": "AND NOT NEAR",
+      "m3_expected_like_labels": [
+        "ops"
+      ],
+      "truth_labels": [
+        "ops"
+      ],
+      "head_labels": [
+        "ops"
+      ],
+      "after_labels": [
+        "ops"
+      ],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    },
+    {
+      "id": "s48",
+      "query": "压力容器 NOT 公称直径",
+      "m3_expected_like_labels": [],
+      "truth_labels": [],
+      "head_labels": [],
+      "after_labels": [],
+      "after_match_truth": true,
+      "after_match_m3_expected": true,
+      "head_match_truth": true,
+      "head_match_m3_expected": true
+    }
+  ],
+  "failures": []
+}

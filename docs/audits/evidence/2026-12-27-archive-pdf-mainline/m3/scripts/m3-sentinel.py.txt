@@ -1,0 +1,297 @@
+# M3 哨兵契约库：语义/边界测试（临时，非生产代码）
+# 人工构造小型库（约 14 个 lineage / 若干页），验证 LIKE 与 FTS5 trigram 在
+# 引号/操作符/通配符转义/Unicode 大小写/变音/同一 sha 多 index_version/缺失文件/
+# 非 ACTIVE/无元数据/短词回退/多词 AND/8 词上限等边界上的行为。不记录正文。
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import sqlite3
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+WT = Path(r"D:\PilotStd-wt\archive-pdf-model")
+sys.path.insert(0, str(WT))
+
+spec = importlib.util.spec_from_file_location("m3eval", r"C:\Temp\m3-fts-eval.py")
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)  # type: ignore[union-attr]
+
+from pilotstd.archive_pdf.ids import new_lineage_id  # noqa: E402
+
+TZ_NOW = "2026-12-28T12:00:00+08:00"
+CONFIG_HASH = hashlib.sha256(b"m3-sentinel-config").hexdigest()
+
+
+def sha256_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def label_of(lineage_id: str) -> str:
+    return LABEL_BY_ID.get(lineage_id, lineage_id)
+
+
+LABEL_BY_ID: dict[str, str] = {}
+
+# (label, pages[(text, index_version, indexed_at)], meta, file_exists, file_status)
+# meta: None 或 dict(logical_code, number, year, part, std_name, status)
+LINEAGES: list[tuple[str, list[tuple[str, str, str]], dict[str, Any] | None, bool, str]] = [
+    ("pressure", [("压力容器公称直径与压力容器设计", "b-text-v1:test", TZ_NOW)],
+     {"logical_code": "GB/T", "number": 9019, "year": 2015, "part": -1, "std_name": "压力容器公称直径", "status": "现行"}, True, "ACTIVE"),
+    ("cafe", [("Café 标准 测试", "b-text-v1:test", TZ_NOW)],
+     {"logical_code": "GB/T", "number": 1, "year": 1, "part": -1, "std_name": "标准化工作导则", "status": "现行"}, True, "ACTIVE"),
+    ("cafe_up", [("CAFÉ 标准 测试", "b-text-v1:test", TZ_NOW)], None, True, "ACTIVE"),
+    ("symbol", [("100%纯棉 与 GB_1499 和 A\\B 测试", "b-text-v1:test", TZ_NOW)],
+     {"logical_code": "GB/T", "number": 2, "year": 1, "part": -1, "std_name": "符号测试", "status": "现行"}, True, "ACTIVE"),
+    ("ops", [('AND OR NOT NEAR 关键词 (括号) 星号* 引号" 内容', "b-text-v1:test", TZ_NOW)],
+     {"logical_code": "GB/T", "number": 3, "year": 1, "part": -1, "std_name": "运算词测试", "status": "现行"}, True, "ACTIVE"),
+    ("oldver", [("新版内容 只有普通词", "b-text-v2:test", "2026-12-28T10:00:00+08:00"),
+                ("旧版关键词 只在旧版本出现", "b-text-v1:test", "2026-12-27T10:00:00+08:00")],
+     {"logical_code": "GB/T", "number": 4, "year": 1, "part": -1, "std_name": "旧版本测试", "status": "现行"}, True, "ACTIVE"),
+    ("missing", [("缺失文件关键词 测试", "b-text-v1:test", TZ_NOW)], None, False, "ACTIVE"),
+    ("inactive", [("非活跃状态关键词 测试", "b-text-v1:test", TZ_NOW)],
+     {"logical_code": "GB/T", "number": 6, "year": 1, "part": -1, "std_name": "非活跃测试", "status": "废止"}, True, "MISSING"),
+    ("nometa", [("无元数据关键词 标准", "b-text-v1:test", TZ_NOW)], None, True, "ACTIVE"),
+    ("diacritic", [("cafe 与 résumé 和 naïve 测试", "b-text-v1:test", TZ_NOW)],
+     {"logical_code": "GB/T", "number": 7, "year": 1, "part": -1, "std_name": "变音符号测试", "status": "现行"}, True, "ACTIVE"),
+    ("multipage", [("只有压力容器", "b-text-v1:test", TZ_NOW), ("只有公称直径", "b-text-v1:test", TZ_NOW)],
+     {"logical_code": "GB/T", "number": 8, "year": 1, "part": -1, "std_name": "多页测试", "status": "现行"}, True, "ACTIVE"),
+    ("terms", [("词一 词二 词三 词四 词五 词六 词七 词八 词九", "b-text-v1:test", TZ_NOW)],
+     {"logical_code": "GB/T", "number": 9, "year": 1, "part": -1, "std_name": "词项测试", "status": "现行"}, True, "ACTIVE"),
+    ("quote", [('型号 "A-1" 与 AND 关键词 测试', "b-text-v1:test", TZ_NOW)],
+     {"logical_code": "GB/T", "number": 10, "year": 1, "part": -1, "std_name": "引号测试", "status": "现行"}, True, "ACTIVE"),
+]
+
+# (id, query, expected_like_labels, expected_fts_labels, note)
+CASES: list[tuple[str, str, set[str], set[str], str]] = [
+    ("s01", "压力容器", {"pressure", "multipage"}, {"pressure", "multipage"}, "中文长词；multipage p1 含压力容器"),
+    ("s02", "公称直径", {"pressure", "multipage"}, {"pressure", "multipage"}, "中文长词；multipage p2"),
+    ("s03", "压力容器 公称直径", {"pressure"}, {"pressure"}, "多词 AND：multipage 两词分属不同页，不应命中"),
+    ("s04", "压力容器 OR 公称直径", set(), set(), "FTS 操作符注入：OR 作为普通词 AND，不应被当操作符"),
+    ("s05", "AND OR NOT", {"ops"}, {"ops"}, "FTS 引号保护操作符词"),
+    ("s06", "AND OR NOT NEAR", {"ops"}, {"ops"}, "FTS 引号保护 NEAR"),
+    ("s07", "旧版关键词", {"oldver"}, {"oldver"}, "同 sha 多 index_version：最新版不命中而旧版命中时仍返回旧行"),
+    ("s08", "新版内容", {"oldver"}, {"oldver"}, "同 sha 多 index_version：新版命中取新版"),
+    ("s09", "普通词 旧版关键词", set(), set(), "同页需求：新版/旧版各含一个词，不应命中"),
+    ("s10", "缺失文件关键词", set(), set(), "ACTIVE 但文件不存在 → 两臂排除"),
+    ("s11", "非活跃状态关键词", set(), set(), "file_status=MISSING → 两臂排除"),
+    ("s12", "无元数据关键词", {"nometa"}, {"nometa"}, "无 file_index 元数据：标准号/名称/状态空，文件名兜底"),
+    ("s13", "Café", {"cafe"}, {"cafe", "cafe_up"}, "Unicode 大小写：FTS casefold 宽于 LIKE（预期差异）"),
+    ("s14", "CAFÉ", {"cafe_up"}, {"cafe", "cafe_up"}, "Unicode 大小写：FTS casefold 宽于 LIKE（预期差异）"),
+    ("s15", "café", {"cafe"}, {"cafe", "cafe_up"}, "Unicode 大小写：FTS casefold 宽于 LIKE（预期差异）"),
+    ("s16", "cafe", {"diacritic"}, {"diacritic"}, "无变音折叠：cafe 不命中 Café"),
+    ("s17", "résumé", {"diacritic"}, {"diacritic"}, "带变音精确词"),
+    ("s18", "RÉSUMÉ", set(), {"diacritic"}, "Unicode 大小写：FTS 命中、LIKE 不命中（预期差异）"),
+    ("s19", "resume", set(), set(), "remove_diacritics=0：resume 不命中 résumé"),
+    ("s20", "naïve", {"diacritic"}, {"diacritic"}, "带变音精确词"),
+    ("s21", "naive", set(), set(), "remove_diacritics=0：naive 不命中 naïve"),
+    ("s22", "100%", {"symbol"}, {"symbol"}, "LIKE 转义 % 为字面量；FTS 引号字面量"),
+    ("s23", "GB_1499", {"symbol"}, {"symbol"}, "LIKE 转义 _ 为字面量；FTS 引号字面量"),
+    ("s24", "压力%", set(), set(), "LIKE 通配符不展开：压力% 不应命中压力容器"),
+    ("s25", "压_容器", set(), set(), "LIKE 通配符不展开：压_容器 不应命中压力容器"),
+    ("s26", "A\\B", {"symbol"}, {"symbol"}, "反斜杠字面量（LIKE 转义）"),
+    ("s27", "\\", {"symbol"}, {"symbol"}, "单反斜杠（短词回退 LIKE）"),
+    ("s28", "_", {"symbol"}, {"symbol"}, "单下划线（短词回退 LIKE，按字面量）"),
+    ("s29", "%", {"symbol"}, {"symbol"}, "单百分号（短词回退 LIKE，按字面量）"),
+    ("s30", "测试", {"cafe", "cafe_up", "symbol", "diacritic", "quote"},
+     {"cafe", "cafe_up", "symbol", "diacritic", "quote"}, "中文短词（2 字）→ 回退 LIKE；排除缺失/非活跃"),
+    ("s31", "压力容", {"pressure", "multipage"}, {"pressure", "multipage"}, "3 字符边界：FTS 路径"),
+    ("s32", "压力 容器", {"pressure", "multipage"}, {"pressure", "multipage"}, "多词短词（2+2）→ 回退 LIKE"),
+    ("s33", "  压力容器  ", {"pressure", "multipage"}, {"pressure", "multipage"}, "前后空白归一"),
+    ("s34", "压力容器 压力容器", {"pressure", "multipage"}, {"pressure", "multipage"}, "重复词去重"),
+    ("s35", "词一 词二 词三 词四 词五 词六 词七 词八 词九", {"terms"}, {"terms"}, "9 词截断为 8；前 8 词命中"),
+    ("s36", "", set(), set(), "空查询返回空"),
+    ("s37", "   ", set(), set(), "空白查询返回空"),
+    ("s38", "星号*", {"ops"}, {"ops"}, "FTS 引号内 * 为字面量"),
+    ("s39", "括号", {"ops"}, {"ops"}, "短词回退"),
+    ("s40", '"A-1"', {"quote"}, {"quote"}, "含引号查询词（引号双写转义）"),
+    ("s41", "A-1", {"quote"}, {"quote"}, "含连字符 ASCII"),
+    ("s42", "OR", {"ops"}, {"ops"}, "2 字符 ASCII 短词 → 回退"),
+    ("s43", "NOT", {"ops"}, {"ops"}, "FTS 引号保护 NOT"),
+    ("s44", "关键词", {"nometa", "ops", "quote", "oldver"}, {"nometa", "ops", "quote", "oldver"}, "命中含旧版本行的 oldver"),
+    ("s45", "标准", {"cafe", "cafe_up", "nometa"}, {"cafe", "cafe_up", "nometa"}, "短词回退"),
+    ("s46", "压力容器 AND 公称直径", set(), set(), "FTS 路径（AND 3 字符）：引号保护普通词，不当作操作符"),
+    ("s47", "AND NOT NEAR", {"ops"}, {"ops"}, "FTS 路径：引号保护操作符词"),
+    ("s48", "压力容器 NOT 公称直径", set(), set(), "FTS 路径：NOT 被引号保护为普通词"),
+]
+
+
+def build_db(db_path: Path, lib_dir: Path) -> dict[str, Any]:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    lib_dir.mkdir(parents=True, exist_ok=True)
+    # init schema via production Database
+    d = m.Database(str(db_path))
+    d.close_all()
+    conn = sqlite3.connect(str(db_path))
+    conn.execute("PRAGMA foreign_keys=ON")
+    try:
+        for label, pages, meta, file_exists, file_status in LINEAGES:
+            lineage_id = new_lineage_id()
+            LABEL_BY_ID[lineage_id] = label
+            pdf_path = lib_dir / f"{label}.pdf"
+            if file_exists:
+                raw = f"%PDF-1.4\n% m3 sentinel {label}\n".encode("utf-8") + bytes([65 + (len(label) % 26)]) * 16
+                pdf_path.write_bytes(raw)
+            else:
+                raw = f"missing-{label}".encode("utf-8")
+            sha = sha256_bytes(raw)
+            size = max(1, len(raw))
+            legacy = sha256_bytes(b"legacy:" + label.encode())
+            conn.execute(
+                "INSERT INTO archive_pdf_lineage (lineage_id, original_sha256, original_size, original_legacy_file_hash, "
+                "current_sha256, current_size, current_legacy_file_hash, current_path, original_path_at_ingest, file_status, "
+                "created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (lineage_id, sha, size, legacy, sha, size, legacy, str(pdf_path), str(pdf_path), file_status, TZ_NOW, TZ_NOW),
+            )
+            if meta is not None:
+                conn.execute(
+                    "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, file_hash, status, "
+                    "scanned_at, raw_number, file_status) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (str(pdf_path), meta["logical_code"], meta["number"], meta["year"], meta["part"], meta["std_name"],
+                     sha, meta["status"], TZ_NOW, "", "active"),
+                )
+            for idx, (text, version, indexed_at) in enumerate(pages, 1):
+                # oldver 的两行是同一页（page_no=1）不同 index_version，用于验证同 sha 多版本同页时的取行行为。
+                page_no = 1 if label == "oldver" else idx
+                conn.execute(
+                    "INSERT INTO archive_pdf_text_index (lineage_id, current_sha256, page_no, text, index_version, "
+                    "config_snapshot_hash, indexed_at) VALUES (?,?,?,?,?,?,?)",
+                    (lineage_id, sha, page_no, text, version, CONFIG_HASH, indexed_at),
+                )
+        conn.commit()
+        counts = {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in
+                  ("archive_pdf_lineage", "archive_pdf_text_index", "file_index")}
+        integrity = conn.execute("PRAGMA integrity_check").fetchone()[0]
+    finally:
+        conn.close()
+    return {"counts": counts, "integrity_check": integrity, "lineage_labels": {v: k for k, v in LABEL_BY_ID.items()}}
+
+
+def add_fts(db_path: Path) -> dict[str, Any]:
+    conn = sqlite3.connect(str(db_path))
+    try:
+        t0 = time.perf_counter()
+        conn.execute(
+            "CREATE VIRTUAL TABLE archive_pdf_text_fts USING fts5(text, content='archive_pdf_text_index', "
+            "content_rowid='id', tokenize='trigram case_sensitive 0 remove_diacritics 0')"
+        )
+        conn.execute("INSERT INTO archive_pdf_text_fts(archive_pdf_text_fts) VALUES('rebuild')")
+        conn.commit()
+        return {"fts_build_s": round(time.perf_counter() - t0, 4),
+                "fts_rows": conn.execute("SELECT count(*) FROM archive_pdf_text_fts").fetchone()[0]}
+    finally:
+        conn.close()
+
+
+def matched_versions(db_path: Path, query: str) -> list[dict[str, Any]]:
+    terms = m._query_terms(query)
+    if not terms:
+        return []
+    conn = m.open_conn(db_path)
+    try:
+        sql, params = m.like_sql(terms, None)
+        rows = m.fetch_dicts(conn, sql, params)
+        seen = {}
+        for r in rows:
+            seen.setdefault((r["lineage_id"], r["page_no"]), []).append(r.get("indexed_at"))
+        # 额外从 text_index 读出匹配行的 index_version（不取正文）
+        versions = []
+        for r in conn.execute(
+            "SELECT ti.lineage_id, ti.page_no, ti.index_version, ti.indexed_at FROM archive_pdf_text_index ti "
+            "JOIN archive_pdf_lineage l ON l.lineage_id=ti.lineage_id AND l.current_sha256=ti.current_sha256 "
+            "JOIN file_index fi ON fi.file_path=l.current_path "
+            "WHERE l.file_status='ACTIVE' AND (" + " AND ".join(["ti.text LIKE ? ESCAPE '\\'"] * len(terms)) + ")",
+            tuple(f"%{m._escape_like(t)}%" for t in terms),
+        ):
+            versions.append({"page_no": r["page_no"], "index_version": r["index_version"], "indexed_at": r["indexed_at"]})
+        return versions
+    finally:
+        conn.close()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--root", default=r"C:\Temp\pilotstd-m3-fts-20261228\sentinel")
+    ap.add_argument("--out", default=r"C:\Temp\pilotstd-m3-fts-20261228\sentinel\sentinel-result.json")
+    args = ap.parse_args()
+    root = Path(args.root)
+    if root.exists():
+        import shutil
+        shutil.rmtree(root)
+    root.mkdir(parents=True, exist_ok=True)
+    db_path = root / "sentinel.db"
+    fts_path = root / "sentinel-fts.db"
+    build = build_db(db_path, root / "sentinel_lib")
+    m.backup_copy(db_path, fts_path)
+    fts_info = add_fts(fts_path)
+    eng = m.EvalEngine(db_path, fts_path)
+    results = []
+    failures = []
+    try:
+        for cid, query, exp_like, exp_fts, note in CASES:
+            terms = m._query_terms(query)
+            fb = m.is_fallback(terms)
+            like_all = eng.run_like(query, None, None)
+            fts_all = eng.run_fts(query, None, None)
+            prod = eng.run_prod(query)
+            fts_win = eng.run_fts(query, m.FETCH_LIMIT, m.RESULT_LIMIT)
+            like_labels = sorted(label_of(h.lineage_id) for h in like_all)
+            fts_labels = sorted(label_of(h.lineage_id) for h in fts_all)
+            prod_labels = sorted(label_of(h.lineage_id) for h in prod)
+            fts_win_labels = sorted(label_of(h.lineage_id) for h in fts_win)
+            ok = set(like_labels) == exp_like and set(fts_labels) == exp_fts and set(prod_labels) == exp_like and set(fts_win_labels) == exp_fts
+            rec: dict[str, Any] = {
+                "id": cid, "query": query, "note": note, "terms": terms, "term_count": len(terms), "fallback": fb,
+                "expected_like": sorted(exp_like), "expected_fts": sorted(exp_fts),
+                "like_exhaustive": like_labels, "fts_all": fts_labels, "like_prod": prod_labels, "fts_window": fts_win_labels,
+                "like_vs_fts_diff": {"like_only": sorted(set(like_labels) - set(fts_labels)),
+                                     "fts_only": sorted(set(fts_labels) - set(like_labels))},
+                "ok": ok,
+            }
+            if cid in ("s07", "s08", "s44"):
+                rec["matched_index_versions"] = matched_versions(db_path, query)
+            if cid == "s12":
+                rec["metadata"] = [
+                    {"standard_number": h.standard_number, "standard_name": h.standard_name,
+                     "status": h.status, "file_name": h.file_name, "snippet_length": len(h.snippet)}
+                    for h in prod
+                ]
+            if cid == "s35":
+                rec["terms_used"] = terms
+            if not ok:
+                failures.append({"id": cid, "query": query, "expected_like": sorted(exp_like), "expected_fts": sorted(exp_fts),
+                                 "observed_like": like_labels, "observed_fts": fts_labels,
+                                 "observed_prod": prod_labels, "observed_fts_win": fts_win_labels})
+            results.append(rec)
+            print(f"[sentinel] {cid} {query!r} fb={fb} like={like_labels} fts={fts_labels} ok={ok}")
+    finally:
+        eng.close()
+    payload = {
+        "schema_version": 1,
+        "created_at": m.now_iso(),
+        "db": str(db_path),
+        "fts_db": str(fts_path),
+        "build": build,
+        "fts": fts_info,
+        "case_count": len(results),
+        "failures": failures,
+        "cases": results,
+        "summary": {
+            "cases": len(results),
+            "ok": sum(1 for r in results if r["ok"]),
+            "semantic_diff_cases": [r["id"] for r in results if r["like_vs_fts_diff"]["like_only"] or r["like_vs_fts_diff"]["fts_only"]],
+            "semantic_diff_queries": [r["query"] for r in results if r["like_vs_fts_diff"]["like_only"] or r["like_vs_fts_diff"]["fts_only"]],
+            "fallback_cases": [r["id"] for r in results if r["fallback"]],
+        },
+    }
+    m.write_json(Path(args.out), payload)
+    print(json.dumps({"summary": payload["summary"], "failures": failures}, ensure_ascii=False, indent=1))
+    return 0 if not failures else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

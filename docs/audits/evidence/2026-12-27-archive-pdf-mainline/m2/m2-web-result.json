@@ -1,0 +1,1324 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-28",
+  "baseline": "a3fec5e3",
+  "scope": "M2 Web 构建产物验证：开发机隔离临时 worktree + 本机 uvicorn(docker.app:app) + 真实 web/dist + Playwright 真实 Chromium；不是 Docker/目标部署验证",
+  "build": {
+    "dist_hash": "3cc744b585780684eeee35cedf9a7542902d64d8805113b865c7f4d15adaad4b",
+    "dist_files": 89,
+    "dist_bytes": 2750575,
+    "index_sha256": "aa8b906ed0f7b57ae6f44cee7c90c8661abc5d53820bcf5fc370f60f8a6c45b5",
+    "build_env": {
+      "VITE_SUPERUSER_USERNAME": "superadmin",
+      "CI": "1"
+    },
+    "preexisting_dist_was_not_runnable_in_prod": true,
+    "note": "既有 dist/无 env 构建在 PROD 下白屏（G-028）；按 CI 口径注入 VITE_SUPERUSER_USERNAME 后重建并通过真实浏览器验证"
+  },
+  "instance": {
+    "temp_worktree": "C:\\Temp\\pilotstd-m2-web-20261228",
+    "head": "a3fec5e30dd3d9f4e27601b8dfbd25b0035668d9",
+    "entrypoint": "D:\\PilotStd\\.venv\\Scripts\\python.exe -m uvicorn docker.app:app --host 127.0.0.1 --port 18765",
+    "cwd": "C:\\Temp\\pilotstd-m2-web-20261228",
+    "lifespan": "on（默认）",
+    "port": 18765,
+    "env": {
+      "SUPERUSER": "superadmin",
+      "SUPERUSER_PASSWORD_set": true,
+      "JWT_SECRET_set": true,
+      "STANDARD_ROOT": "C:\\Temp\\pilotstd-m2-web-20261228\\m2-library",
+      "PYTHONIOENCODING": "utf-8",
+      "egress": "仅 uvicorn 进程：HTTP(S)_PROXY/ALL_PROXY=http://127.0.0.1:9；NO_PROXY=127.0.0.1,localhost,::1"
+    },
+    "paths": {
+      "data_dir": "C:\\Temp\\pilotstd-m2-web-20261228\\data",
+      "log_dir": "C:\\Temp\\pilotstd-m2-web-20261228\\logs",
+      "db_path": "C:\\Temp\\pilotstd-m2-web-20261228\\data\\pilotstd.db",
+      "dist": "C:\\Temp\\pilotstd-m2-web-20261228\\web\\dist"
+    },
+    "config": {
+      "storage.root_dir": "C:\\Temp\\pilotstd-m2-web-20261228\\m2-library",
+      "network.probe_targets": [
+        "127.0.0.1:9"
+      ],
+      "notification.enabled": false,
+      "query.aggregate.enabled": true,
+      "archive_pdf.search": {
+        "enabled": true,
+        "limit": 20,
+        "snippet_chars": 120
+      },
+      "archive_pdf.queue": {
+        "enabled": true,
+        "worker_enabled": true,
+        "poll_interval_seconds": 5.0,
+        "batch_size": 10
+      }
+    },
+    "health": {
+      "status": "ok",
+      "timestamp": "2026-12-28T13:01:52+08:00",
+      "version": "unknown",
+      "schema_version": 101,
+      "services": {
+        "database": true,
+        "monitor_service": true,
+        "parser": true
+      },
+      "checks": {
+        "disk": {
+          "free_mb": 45386.1,
+          "threshold_mb": 500.0,
+          "ok": true
+        },
+        "scheduler": {
+          "heartbeat_at": "2026-12-28T13:01:51+08:00",
+          "age_seconds": 1.5,
+          "ok": true
+        },
+        "database_rw": {
+          "read": true,
+          "write": true
+        }
+      },
+      "capability_book": {
+        "version": "20261207.1",
+        "source": "volume",
+        "valid": true,
+        "measured_at": "2026-12-07",
+        "age_days": 21,
+        "stale": false
+      },
+      "note": "GET /api/health 原始响应（仅省略嵌套完整性无差别字段）"
+    },
+    "static_asset_check": {
+      "/": {
+        "status": 200,
+        "body_bytes": 1453,
+        "sha256": "aa8b906ed0f7b57ae6f44cee7c90c8661abc5d53820bcf5fc370f60f8a6c45b5",
+        "matches_dist_file": true,
+        "content_type": "text/html; charset=utf-8",
+        "verified_in_run": true
+      },
+      "/assets/index-C1wvFpXd.js": {
+        "status": 200,
+        "body_bytes": 428035,
+        "sha256": "75c9f7d2ea568193328204b06df99a9b4c78db97ffda28ad6f69cdb0f074691a",
+        "matches_dist_file": true,
+        "verified_in_run": true
+      },
+      "/assets/rolldown-runtime-QTnfLwEv.js": {
+        "status": 200,
+        "body_bytes": 694,
+        "sha256": "5db5ba82eef00d1dee7e86e663098c9427d01183a88d357437daff295aec3e75",
+        "matches_dist_file": true,
+        "verified_in_run": true
+      },
+      "/assets/main-BxpFYfDy.js": {
+        "status": 200,
+        "body_bytes": 999572,
+        "sha256": "181acf0124fafc0d5bcba4c68bf1f84157e6c110c93763af17ee910754cb8ad5",
+        "matches_dist_file": true,
+        "verified_in_run": true
+      },
+      "/assets/pinia-CzZbHh-f.js": {
+        "status": 200,
+        "body_bytes": 5986,
+        "sha256": "fce31afd19f9bd35f79441351b9f979e095862d60d0cc73f609a9e83e5dc3ea9",
+        "matches_dist_file": true,
+        "verified_in_run": true
+      },
+      "/assets/preferences-CGf7IMI0.js": {
+        "status": 200,
+        "body_bytes": 1694,
+        "sha256": "6f24880a992dd54c01d7562a70d72d0d5694078dd77909828dae94685aedec08",
+        "matches_dist_file": true,
+        "verified_in_run": true
+      },
+      "/assets/auth-BEoVwbtk.js": {
+        "status": 200,
+        "body_bytes": 536,
+        "sha256": "f72f3af32714410c3be1e9228fbfccf310e8b5c159cbae34aa78cf6c7a26c89b",
+        "matches_dist_file": true,
+        "verified_in_run": true
+      },
+      "/assets/main-p8eXeKLd.css": {
+        "status": 200,
+        "body_bytes": 16122,
+        "sha256": "6d5680da1b68d7376974ff3d59dc56a81c0eb77462d3bc051c2528b54632501c",
+        "matches_dist_file": true,
+        "verified_in_run": true
+      },
+      "/assets/index-DmT_K37Y.css": {
+        "status": 200,
+        "body_bytes": 72210,
+        "sha256": "e8bde7c5d6d88fcc5bd8f18894e5c606bb92ccbf663c93c54c0556221d6be683",
+        "matches_dist_file": true,
+        "verified_in_run": true
+      }
+    },
+    "process": {
+      "uvicorn_pid": 23856,
+      "startup_log_time": "2026-12-28T13:01:51+08:00",
+      "stop_method": "验证完成后 job_kill + 对残留 python PID 23856 Stop-Process；端口 18765 已释放",
+      "port_released": true
+    },
+    "restart_note": "首次启动（12:56）使用无 VITE 环境的 dist，登录页白屏；按 CI 口径重建后于 13:01 重启（同一临时 worktree/DB）。重启时应用接管上次 scheduler_lock（日志：调度器互斥锁已接管（前 PID=7792 已退出）），随后健康检查 scheduler ok。",
+    "credential_note": "为避免复制 M1 的 .fernet_key，临时库中既有渠道密文无法用新 key 解密，启动日志有 _CREDE 解密失败告警；notification.enabled=false，M2 不使用通知。"
+  },
+  "data": {
+    "source": "M1 临时实例 C:\\Temp\\pilotstd-m1-win-20261228（已归档并索引 S08/S12）；只读复制，不重新 OCR",
+    "m1_source_db_sha256": "76903f0dacd052bfb12e89cf2048b96713873d121e61d87380bf745059e2796d",
+    "m1_source_db_sha256_after": "76903f0dacd052bfb12e89cf2048b96713873d121e61d87380bf745059e2796d",
+    "copy_method": "SQLite backup API（源以 mode=ro 打开）",
+    "copy_db_sha256_after_path_rewrite": "184f1f3b534641e5b8c14076d2d39173d4d6f3fab7a8970c084e9c6a015e7466",
+    "copy_db_path": "C:\\Temp\\pilotstd-m2-web-20261228\\data\\pilotstd.db",
+    "library_root": "C:\\Temp\\pilotstd-m2-web-20261228\\m2-library",
+    "library_pdfs": {
+      "GBT 9019-2015 压力容器公称直径.pdf": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc"
+    },
+    "frozen_samples_sha256": {
+      "S08": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "S12": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91"
+    },
+    "path_rewrite": {
+      "file_index.file_path": 2,
+      "archive_pdf_lineage.current_path": 2,
+      "archive_pdf_lineage.original_path_at_ingest": "保留 M1 历史来源（2 行；不参与存在性/路径校验）",
+      "old_prefix": "C:\\Temp\\pilotstd-m1-win-20261228\\m1-library",
+      "new_prefix": "C:\\Temp\\pilotstd-m2-web-20261228\\m2-library"
+    },
+    "integrity_check_before_server": "ok",
+    "foreign_key_check_rows": 0,
+    "counts_after_copy": {
+      "file_index": 2,
+      "archive_pdf_lineage": 2,
+      "lineage_active": 2,
+      "archive_pdf_text_index": 11,
+      "archive_pdf_text_chars": 3911,
+      "archive_pdf_job": 2,
+      "archive_pdf_attempt": 2,
+      "archive_pdf_page_result": 11
+    },
+    "jobs_after_copy": [
+      {
+        "job_id": "01MAXF1Q51BS648S72CMGE46Q8",
+        "status": "COMPLETED",
+        "result_type": "B",
+        "index_state": "INDEXED",
+        "attempt_count": 1
+      },
+      {
+        "job_id": "01MAXF1Q58AAPN3TBDSP95XFXZ",
+        "status": "COMPLETED",
+        "result_type": "B",
+        "index_state": "INDEXED",
+        "attempt_count": 1
+      }
+    ],
+    "expected_local_hits": {
+      "管道材料": 5,
+      "公称直径": 6,
+      "ZZZ不存在的检索词": 0
+    }
+  },
+  "browser": {
+    "engine": "chromium",
+    "channel": "chromium",
+    "version": "151.0.7922.34",
+    "headless": true,
+    "locale": "zh-CN",
+    "playwright": "1.62.0"
+  },
+  "network_isolation": {
+    "browser_allowed_origin": "http://127.0.0.1:18765",
+    "blocked_external_request_count": 1,
+    "blocked_external_hosts": [
+      "fonts.googleapis.com"
+    ],
+    "blocked_external_sample": [
+      "https://fonts.googleapis.com/css2"
+    ],
+    "note": "仅阻断浏览器外部资源（Google Fonts 等）；不 mock/不改动本实例业务 API；外部站点由服务端隔离代理阻断"
+  },
+  "login": {
+    "login_page_url": "http://127.0.0.1:18765/login",
+    "login_page_title": "PilotStd — 标准管理控制台",
+    "username_input_found": true,
+    "request": {
+      "method": "POST",
+      "path": "/api/login",
+      "status": 200
+    },
+    "response": {
+      "ok": true,
+      "username": "superadmin",
+      "role": "admin",
+      "must_change_password": false
+    },
+    "cookies_set": [
+      "csrf_token",
+      "pilotstd_token"
+    ],
+    "cookie_meta": [
+      {
+        "name": "pilotstd_token",
+        "httpOnly": true,
+        "sameSite": "Strict",
+        "path": "/"
+      },
+      {
+        "name": "csrf_token",
+        "httpOnly": false,
+        "sameSite": "Strict",
+        "path": "/"
+      }
+    ],
+    "url_after_login": "http://127.0.0.1:18765/",
+    "sidebar_nav_count": 14,
+    "nav_aggregate_count": 1,
+    "url_aggregate": "http://127.0.0.1:18765/aggregate",
+    "aggregate_page_title": "PilotStd — 标准管理控制台",
+    "auth_me": {
+      "status": 200,
+      "username": "superadmin",
+      "role": "admin",
+      "must_change_password": false
+    }
+  },
+  "queries": [
+    {
+      "query": "管道材料",
+      "started_at": "2026-12-28T13:05:27+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/api/query/aggregate",
+        "status": 200
+      },
+      "response": {
+        "status": 200,
+        "enabled": true,
+        "query_kind": "keyword",
+        "normalized_query": "管道材料",
+        "elapsed_ms": 5100,
+        "client_wait_s": 5.39,
+        "items_count": 0,
+        "sites_ok": 6,
+        "sites_total": 6,
+        "reason": "not_found_any",
+        "stats_local_pdf_hits": 5,
+        "local_pdf_hits_count": 5,
+        "hits": [
+          {
+            "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+            "standard_number": "HG/T 20646.4-1999",
+            "standard_name": "化工装置管道材料控制专业提出的设计条件",
+            "status": "现行",
+            "page_no": 4,
+            "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+            "snippet_length": 121
+          },
+          {
+            "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+            "standard_number": "HG/T 20646.4-1999",
+            "standard_name": "化工装置管道材料控制专业提出的设计条件",
+            "status": "现行",
+            "page_no": 5,
+            "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+            "snippet_length": 122
+          },
+          {
+            "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+            "standard_number": "HG/T 20646.4-1999",
+            "standard_name": "化工装置管道材料控制专业提出的设计条件",
+            "status": "现行",
+            "page_no": 3,
+            "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+            "snippet_length": 121
+          },
+          {
+            "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+            "standard_number": "HG/T 20646.4-1999",
+            "standard_name": "化工装置管道材料控制专业提出的设计条件",
+            "status": "现行",
+            "page_no": 1,
+            "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+            "snippet_length": 39
+          },
+          {
+            "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+            "standard_number": "HG/T 20646.4-1999",
+            "standard_name": "化工装置管道材料控制专业提出的设计条件",
+            "status": "现行",
+            "page_no": 2,
+            "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+            "snippet_length": 112
+          }
+        ],
+        "site_summary": [
+          {
+            "site": "ahbz",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 0,
+            "error": ""
+          },
+          {
+            "site": "csres",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 5083,
+            "error": ""
+          },
+          {
+            "site": "cssn",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 2046,
+            "error": ""
+          },
+          {
+            "site": "dbba",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 5081,
+            "error": ""
+          },
+          {
+            "site": "gongbiaoku",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 2045,
+            "error": ""
+          },
+          {
+            "site": "std_gov",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 5099,
+            "error": ""
+          }
+        ]
+      },
+      "dom": {
+        "section_visible": true,
+        "title": "本地正文命中",
+        "count_text": "共 5 条",
+        "scope_hint": "本地正文检索覆盖已处理文件；历史文件未索引",
+        "empty_text": "",
+        "card_count": 5,
+        "cards": [
+          {
+            "title": "HG/T 20646.4-1999",
+            "name": "化工装置管道材料控制专业提出的设计条件",
+            "status": "现行",
+            "page_text": "第 4 页",
+            "href": "/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+            "snippet_length": 121
+          },
+          {
+            "title": "HG/T 20646.4-1999",
+            "name": "化工装置管道材料控制专业提出的设计条件",
+            "status": "现行",
+            "page_text": "第 5 页",
+            "href": "/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=5",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+            "snippet_length": 122
+          },
+          {
+            "title": "HG/T 20646.4-1999",
+            "name": "化工装置管道材料控制专业提出的设计条件",
+            "status": "现行",
+            "page_text": "第 3 页",
+            "href": "/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=3",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+            "snippet_length": 121
+          },
+          {
+            "title": "HG/T 20646.4-1999",
+            "name": "化工装置管道材料控制专业提出的设计条件",
+            "status": "现行",
+            "page_text": "第 1 页",
+            "href": "/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=1",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+            "snippet_length": 39
+          },
+          {
+            "title": "HG/T 20646.4-1999",
+            "name": "化工装置管道材料控制专业提出的设计条件",
+            "status": "现行",
+            "page_text": "第 2 页",
+            "href": "/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=2",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+            "snippet_length": 112
+          }
+        ],
+        "search_input_value": "管道材料",
+        "agg_empty_state_visible": false,
+        "agg_empty_title": ""
+      },
+      "finished_at": "2026-12-28T13:05:34+08:00"
+    },
+    {
+      "query": "公称直径",
+      "started_at": "2026-12-28T13:05:38+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/api/query/aggregate",
+        "status": 200
+      },
+      "response": {
+        "status": 200,
+        "enabled": true,
+        "query_kind": "keyword",
+        "normalized_query": "公称直径",
+        "elapsed_ms": 5103,
+        "client_wait_s": 5.35,
+        "items_count": 0,
+        "sites_ok": 6,
+        "sites_total": 6,
+        "reason": "not_found_any",
+        "stats_local_pdf_hits": 6,
+        "local_pdf_hits_count": 6,
+        "hits": [
+          {
+            "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+            "standard_number": "GB/T 9019-2015",
+            "standard_name": "压力容器公称直径",
+            "status": "现行",
+            "page_no": 4,
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 121
+          },
+          {
+            "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+            "standard_number": "GB/T 9019-2015",
+            "standard_name": "压力容器公称直径",
+            "status": "现行",
+            "page_no": 5,
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 121
+          },
+          {
+            "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+            "standard_number": "GB/T 9019-2015",
+            "standard_name": "压力容器公称直径",
+            "status": "现行",
+            "page_no": 1,
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 121
+          },
+          {
+            "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+            "standard_number": "GB/T 9019-2015",
+            "standard_name": "压力容器公称直径",
+            "status": "现行",
+            "page_no": 2,
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 29
+          },
+          {
+            "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+            "standard_number": "GB/T 9019-2015",
+            "standard_name": "压力容器公称直径",
+            "status": "现行",
+            "page_no": 3,
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 122
+          },
+          {
+            "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+            "standard_number": "GB/T 9019-2015",
+            "standard_name": "压力容器公称直径",
+            "status": "现行",
+            "page_no": 6,
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 121
+          }
+        ],
+        "site_summary": [
+          {
+            "site": "ahbz",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 0,
+            "error": ""
+          },
+          {
+            "site": "csres",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 5101,
+            "error": ""
+          },
+          {
+            "site": "cssn",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 2043,
+            "error": ""
+          },
+          {
+            "site": "dbba",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 5099,
+            "error": ""
+          },
+          {
+            "site": "gongbiaoku",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 2047,
+            "error": ""
+          },
+          {
+            "site": "std_gov",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 5086,
+            "error": ""
+          }
+        ]
+      },
+      "dom": {
+        "section_visible": true,
+        "title": "本地正文命中",
+        "count_text": "共 6 条",
+        "scope_hint": "本地正文检索覆盖已处理文件；历史文件未索引",
+        "empty_text": "",
+        "card_count": 6,
+        "cards": [
+          {
+            "title": "GB/T 9019-2015",
+            "name": "压力容器公称直径",
+            "status": "现行",
+            "page_text": "第 4 页",
+            "href": "/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 121
+          },
+          {
+            "title": "GB/T 9019-2015",
+            "name": "压力容器公称直径",
+            "status": "现行",
+            "page_text": "第 5 页",
+            "href": "/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=5",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 121
+          },
+          {
+            "title": "GB/T 9019-2015",
+            "name": "压力容器公称直径",
+            "status": "现行",
+            "page_text": "第 1 页",
+            "href": "/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=1",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 121
+          },
+          {
+            "title": "GB/T 9019-2015",
+            "name": "压力容器公称直径",
+            "status": "现行",
+            "page_text": "第 2 页",
+            "href": "/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=2",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 29
+          },
+          {
+            "title": "GB/T 9019-2015",
+            "name": "压力容器公称直径",
+            "status": "现行",
+            "page_text": "第 3 页",
+            "href": "/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=3",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 122
+          },
+          {
+            "title": "GB/T 9019-2015",
+            "name": "压力容器公称直径",
+            "status": "现行",
+            "page_text": "第 6 页",
+            "href": "/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=6",
+            "target": "_blank",
+            "rel": "noopener",
+            "file_name": "GBT 9019-2015 压力容器公称直径.pdf",
+            "snippet_length": 121
+          }
+        ],
+        "search_input_value": "公称直径",
+        "agg_empty_state_visible": false,
+        "agg_empty_title": ""
+      },
+      "finished_at": "2026-12-28T13:05:44+08:00"
+    },
+    {
+      "query": "ZZZ不存在的检索词",
+      "started_at": "2026-12-28T13:06:05+08:00",
+      "request": {
+        "method": "GET",
+        "path": "/api/query/aggregate",
+        "status": 200
+      },
+      "response": {
+        "status": 200,
+        "enabled": true,
+        "query_kind": "keyword",
+        "normalized_query": "ZZZ不存在的检索词",
+        "elapsed_ms": 5095,
+        "client_wait_s": 5.38,
+        "items_count": 0,
+        "sites_ok": 6,
+        "sites_total": 6,
+        "reason": "not_found_any",
+        "stats_local_pdf_hits": 0,
+        "local_pdf_hits_count": 0,
+        "hits": [],
+        "site_summary": [
+          {
+            "site": "ahbz",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 0,
+            "error": ""
+          },
+          {
+            "site": "csres",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 5093,
+            "error": ""
+          },
+          {
+            "site": "cssn",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 2047,
+            "error": ""
+          },
+          {
+            "site": "dbba",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 5090,
+            "error": ""
+          },
+          {
+            "site": "gongbiaoku",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 2043,
+            "error": ""
+          },
+          {
+            "site": "std_gov",
+            "ok": true,
+            "count": 0,
+            "elapsed_ms": 5094,
+            "error": ""
+          }
+        ]
+      },
+      "dom": {
+        "section_visible": true,
+        "title": "本地正文命中",
+        "count_text": "共 0 条",
+        "scope_hint": "本地正文检索覆盖已处理文件；历史文件未索引",
+        "empty_text": "本地正文未命中",
+        "card_count": 0,
+        "cards": [],
+        "search_input_value": "ZZZ不存在的检索词",
+        "agg_empty_state_visible": true,
+        "agg_empty_title": "未找到匹配的标准"
+      },
+      "finished_at": "2026-12-28T13:06:11+08:00"
+    }
+  ],
+  "pdf_opens": [
+    {
+      "query": "管道材料",
+      "hit_index": 0,
+      "started_at": "2026-12-28T13:05:35+08:00",
+      "href": "/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4",
+      "target": "_blank",
+      "browser_behavior": "popup",
+      "new_tab": {
+        "url": "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4",
+        "title": ""
+      },
+      "viewer": {
+        "url": "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4",
+        "title": "",
+        "embed_count": 0,
+        "embed_type": null,
+        "frames": [
+          "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4",
+          "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html",
+          "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4"
+        ],
+        "viewer_extension_frame": true
+      },
+      "downloads": [],
+      "browser_response": {
+        "status": 200,
+        "url": "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY",
+        "headers": {
+          "content-type": "application/pdf",
+          "content-disposition": "inline; filename*=utf-8''HGT%2020646.4-1999%20%E5%8C%96%E5%B7%A5%E8%A3%85%E7%BD%AE%E7%AE%A1%E9%81%93%E6%9D%90%E6%96%99%E6%8E%A7%E5%88%B6%E4%B8%93%E4%B8%9A%E6%8F%90%E5%87%BA%E7%9A%84%E8%AE%BE%E8%AE%A1%E6%9D%A1%E4%BB%B6.pdf",
+          "cache-control": "no-store",
+          "content-length": "114268"
+        },
+        "note": "浏览器 PDF viewer 的响应体为包装数据，不用于字节级 SHA 校验"
+      },
+      "raw_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY",
+        "status": 200,
+        "headers": {
+          "content-type": "application/pdf",
+          "content-disposition": "inline; filename*=utf-8''HGT%2020646.4-1999%20%E5%8C%96%E5%B7%A5%E8%A3%85%E7%BD%AE%E7%AE%A1%E9%81%93%E6%9D%90%E6%96%99%E6%8E%A7%E5%88%B6%E4%B8%93%E4%B8%9A%E6%8F%90%E5%87%BA%E7%9A%84%E8%AE%BE%E8%AE%A1%E6%9D%A1%E4%BB%B6.pdf",
+          "cache-control": "no-store",
+          "content-length": "114268"
+        },
+        "body_bytes": 114268,
+        "sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+        "magic": "%PDF-"
+      },
+      "expected_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "observed_sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+      "finished_at": "2026-12-28T13:05:38+08:00"
+    },
+    {
+      "query": "公称直径",
+      "hit_index": 0,
+      "started_at": "2026-12-28T13:05:44+08:00",
+      "href": "/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4",
+      "target": "_blank",
+      "browser_behavior": "popup",
+      "new_tab": {
+        "url": "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4",
+        "title": ""
+      },
+      "viewer": {
+        "url": "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4",
+        "title": "",
+        "embed_count": 0,
+        "embed_type": null,
+        "frames": [
+          "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4",
+          "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html",
+          "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4"
+        ],
+        "viewer_extension_frame": true
+      },
+      "downloads": [],
+      "browser_response": {
+        "status": 200,
+        "url": "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5",
+        "headers": {
+          "content-type": "application/pdf",
+          "content-disposition": "inline; filename*=utf-8''GBT%209019-2015%20%E5%8E%8B%E5%8A%9B%E5%AE%B9%E5%99%A8%E5%85%AC%E7%A7%B0%E7%9B%B4%E5%BE%84.pdf",
+          "cache-control": "no-store",
+          "content-length": "156766"
+        },
+        "note": "浏览器 PDF viewer 的响应体为包装数据，不用于字节级 SHA 校验"
+      },
+      "raw_request": {
+        "method": "GET",
+        "url": "http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5",
+        "status": 200,
+        "headers": {
+          "content-type": "application/pdf",
+          "content-disposition": "inline; filename*=utf-8''GBT%209019-2015%20%E5%8E%8B%E5%8A%9B%E5%AE%B9%E5%99%A8%E5%85%AC%E7%A7%B0%E7%9B%B4%E5%BE%84.pdf",
+          "cache-control": "no-store",
+          "content-length": "156766"
+        },
+        "body_bytes": 156766,
+        "sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+        "magic": "%PDF-"
+      },
+      "expected_sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "observed_sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+      "finished_at": "2026-12-28T13:06:05+08:00"
+    }
+  ],
+  "assertions": [
+    {
+      "name": "login_http_200",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "login_role_admin_no_force_change",
+      "ok": true,
+      "detail": "role=admin must_change=False"
+    },
+    {
+      "name": "login_left_login_page",
+      "ok": true,
+      "detail": "url=http://127.0.0.1:18765/aggregate"
+    },
+    {
+      "name": "login_session_cookies",
+      "ok": true,
+      "detail": "cookies=['csrf_token', 'pilotstd_token']"
+    },
+    {
+      "name": "nav_to_aggregate_via_sidebar",
+      "ok": true,
+      "detail": "url=http://127.0.0.1:18765/aggregate"
+    },
+    {
+      "name": "[管道材料] aggregate_http_200",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "[管道材料] local_hits_count==5",
+      "ok": true,
+      "detail": "api=5"
+    },
+    {
+      "name": "[管道材料] stats.local_pdf_hits==5",
+      "ok": true,
+      "detail": "stats=5"
+    },
+    {
+      "name": "[管道材料] local_section_visible",
+      "ok": true,
+      "detail": "title=本地正文命中"
+    },
+    {
+      "name": "[管道材料] dom_cards_match_api",
+      "ok": true,
+      "detail": "dom=5 api=5"
+    },
+    {
+      "name": "[管道材料] count_text_matches",
+      "ok": true,
+      "detail": "count_text=共 5 条"
+    },
+    {
+      "name": "[管道材料] first_hit_metadata",
+      "ok": true,
+      "detail": "first={'lineage_id': '01MAXF1Q57YBZKV7YV1H95Q4BY', 'standard_number': 'HG/T 20646.4-1999', 'standard_name': '化工装置管道材料控制专业提出的设计条件', 'status': '现行', 'page_no': 4, 'file_name': 'HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf', 'snippet_length': 121}"
+    },
+    {
+      "name": "[管道材料] open_link_href",
+      "ok": true,
+      "detail": "href=/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4"
+    },
+    {
+      "name": "[管道材料] open_link_blank_noopener",
+      "ok": true,
+      "detail": "target=_blank rel=noopener"
+    },
+    {
+      "name": "[管道材料] dom_first_card",
+      "ok": true,
+      "detail": "card={'title': 'HG/T 20646.4-1999', 'name': '化工装置管道材料控制专业提出的设计条件', 'status': '现行', 'page_text': '第 4 页', 'href': '/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4', 'target': '_blank', 'rel': 'noopener', 'file_name': 'HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf', 'snippet_length': 121}"
+    },
+    {
+      "name": "[管道材料] all_page_nos_valid",
+      "ok": true,
+      "detail": "pages=[1, 2, 3, 4, 5]"
+    },
+    {
+      "name": "[管道材料] browser_opened_new_tab",
+      "ok": true,
+      "detail": "behavior=popup tab={'url': 'http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4', 'title': ''}"
+    },
+    {
+      "name": "[管道材料] new_tab_url_has_page_anchor",
+      "ok": true,
+      "detail": "url=http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4"
+    },
+    {
+      "name": "[管道材料] browser_pdf_route_200",
+      "ok": true,
+      "detail": "browser_status=200"
+    },
+    {
+      "name": "[管道材料] browser_pdf_content_type",
+      "ok": true,
+      "detail": "content-type=application/pdf"
+    },
+    {
+      "name": "[管道材料] raw_pdf_route_200",
+      "ok": true,
+      "detail": "raw_status=200"
+    },
+    {
+      "name": "[管道材料] raw_pdf_content_type",
+      "ok": true,
+      "detail": "content-type=application/pdf"
+    },
+    {
+      "name": "[管道材料] raw_pdf_inline",
+      "ok": true,
+      "detail": "content-disposition=inline; filename*=utf-8''HGT%2020646.4-1999%20%E5%8C%96%E5%B7%A5%E8%A3%85%E7%BD%AE%E7%AE%A1%E9%81%93%E6%9D%90%E6%96%99%E6%8E%A7%E5%88%B6%E4%B8%93%E4%B8%9A%E6%8F%90%E5%87%BA%E7%9A%84%E8%AE%BE%E8%AE%A1%E6%9D%A1%E4%BB%B6.pdf"
+    },
+    {
+      "name": "[管道材料] raw_pdf_no_store",
+      "ok": true,
+      "detail": "cache-control=no-store"
+    },
+    {
+      "name": "[管道材料] raw_pdf_magic",
+      "ok": true,
+      "detail": "magic='%PDF-'"
+    },
+    {
+      "name": "[管道材料] raw_pdf_sha_matches_S08",
+      "ok": true,
+      "detail": "sha=c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc"
+    },
+    {
+      "name": "[管道材料] clicked_href_matches",
+      "ok": true,
+      "detail": "href=/api/query/local-pdf/01MAXF1Q57YBZKV7YV1H95Q4BY#page=4"
+    },
+    {
+      "name": "[公称直径] aggregate_http_200",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "[公称直径] local_hits_count==6",
+      "ok": true,
+      "detail": "api=6"
+    },
+    {
+      "name": "[公称直径] stats.local_pdf_hits==6",
+      "ok": true,
+      "detail": "stats=6"
+    },
+    {
+      "name": "[公称直径] local_section_visible",
+      "ok": true,
+      "detail": "title=本地正文命中"
+    },
+    {
+      "name": "[公称直径] dom_cards_match_api",
+      "ok": true,
+      "detail": "dom=6 api=6"
+    },
+    {
+      "name": "[公称直径] count_text_matches",
+      "ok": true,
+      "detail": "count_text=共 6 条"
+    },
+    {
+      "name": "[公称直径] first_hit_metadata",
+      "ok": true,
+      "detail": "first={'lineage_id': '01MAXF1Q50VMTQ5AMQX8PP2JH5', 'standard_number': 'GB/T 9019-2015', 'standard_name': '压力容器公称直径', 'status': '现行', 'page_no': 4, 'file_name': 'GBT 9019-2015 压力容器公称直径.pdf', 'snippet_length': 121}"
+    },
+    {
+      "name": "[公称直径] open_link_href",
+      "ok": true,
+      "detail": "href=/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4"
+    },
+    {
+      "name": "[公称直径] open_link_blank_noopener",
+      "ok": true,
+      "detail": "target=_blank rel=noopener"
+    },
+    {
+      "name": "[公称直径] dom_first_card",
+      "ok": true,
+      "detail": "card={'title': 'GB/T 9019-2015', 'name': '压力容器公称直径', 'status': '现行', 'page_text': '第 4 页', 'href': '/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4', 'target': '_blank', 'rel': 'noopener', 'file_name': 'GBT 9019-2015 压力容器公称直径.pdf', 'snippet_length': 121}"
+    },
+    {
+      "name": "[公称直径] all_page_nos_valid",
+      "ok": true,
+      "detail": "pages=[1, 2, 3, 4, 5, 6]"
+    },
+    {
+      "name": "[公称直径] browser_opened_new_tab",
+      "ok": true,
+      "detail": "behavior=popup tab={'url': 'http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4', 'title': ''}"
+    },
+    {
+      "name": "[公称直径] new_tab_url_has_page_anchor",
+      "ok": true,
+      "detail": "url=http://127.0.0.1:18765/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4"
+    },
+    {
+      "name": "[公称直径] browser_pdf_route_200",
+      "ok": true,
+      "detail": "browser_status=200"
+    },
+    {
+      "name": "[公称直径] browser_pdf_content_type",
+      "ok": true,
+      "detail": "content-type=application/pdf"
+    },
+    {
+      "name": "[公称直径] raw_pdf_route_200",
+      "ok": true,
+      "detail": "raw_status=200"
+    },
+    {
+      "name": "[公称直径] raw_pdf_content_type",
+      "ok": true,
+      "detail": "content-type=application/pdf"
+    },
+    {
+      "name": "[公称直径] raw_pdf_inline",
+      "ok": true,
+      "detail": "content-disposition=inline; filename*=utf-8''GBT%209019-2015%20%E5%8E%8B%E5%8A%9B%E5%AE%B9%E5%99%A8%E5%85%AC%E7%A7%B0%E7%9B%B4%E5%BE%84.pdf"
+    },
+    {
+      "name": "[公称直径] raw_pdf_no_store",
+      "ok": true,
+      "detail": "cache-control=no-store"
+    },
+    {
+      "name": "[公称直径] raw_pdf_magic",
+      "ok": true,
+      "detail": "magic='%PDF-'"
+    },
+    {
+      "name": "[公称直径] raw_pdf_sha_matches_S12",
+      "ok": true,
+      "detail": "sha=968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91"
+    },
+    {
+      "name": "[公称直径] clicked_href_matches",
+      "ok": true,
+      "detail": "href=/api/query/local-pdf/01MAXF1Q50VMTQ5AMQX8PP2JH5#page=4"
+    },
+    {
+      "name": "[ZZZ不存在的检索词] aggregate_http_200",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "name": "[ZZZ不存在的检索词] local_hits_count==0",
+      "ok": true,
+      "detail": "api=0"
+    },
+    {
+      "name": "[ZZZ不存在的检索词] stats.local_pdf_hits==0",
+      "ok": true,
+      "detail": "stats=0"
+    },
+    {
+      "name": "[ZZZ不存在的检索词] local_section_visible",
+      "ok": true,
+      "detail": "title=本地正文命中"
+    },
+    {
+      "name": "[ZZZ不存在的检索词] dom_cards_match_api",
+      "ok": true,
+      "detail": "dom=0 api=0"
+    },
+    {
+      "name": "[ZZZ不存在的检索词] local_empty_text",
+      "ok": true,
+      "detail": "empty=本地正文未命中"
+    },
+    {
+      "name": "[ZZZ不存在的检索词] count_text_zero",
+      "ok": true,
+      "detail": "count_text=共 0 条"
+    },
+    {
+      "name": "[ZZZ不存在的检索词] agg_empty_state_visible",
+      "ok": true,
+      "detail": "title=未找到匹配的标准"
+    },
+    {
+      "name": "auth_me_matches_login",
+      "ok": true,
+      "detail": "status=200 username=superadmin role=admin"
+    },
+    {
+      "name": "page_loaded_without_guard_error",
+      "ok": true,
+      "detail": "console_error_count=3"
+    }
+  ],
+  "assertions_summary": {
+    "total": 59,
+    "passed": 59,
+    "failed": 0
+  },
+  "console_errors": [
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "console_error_count": 3,
+  "screenshots": [
+    {
+      "file": "screenshots/m2-01-login.png",
+      "note": "登录页（无正文）"
+    },
+    {
+      "file": "screenshots/m2-02-aggregate-local-hits-masked.png",
+      "note": "本地正文命中区；截图前仅隐藏 .agg-local-snippet（避免片段正文入证据），其余为真实页面"
+    },
+    {
+      "file": "screenshots/m2-03-aggregate-empty-masked.png",
+      "note": "空态页（0 条本地命中）；截图前仅隐藏片段元素"
+    }
+  ],
+  "supplemental_checks": {
+    "pdf_viewer_render_check": {
+      "method": "本地临时诊断（同实例/同浏览器；截图未提交）",
+      "observed": "点击“打开本地 PDF”后新标签加载 Chromium 内置 PDF viewer；扩展 frame（chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html）出现，查看器显示 4 / 5 页、正文渲染，与 #page=4 一致",
+      "screenshot_committed": false,
+      "reason": "截图含文档正文，按证据规范不纳入仓库"
+    },
+    "external_sites_note": "uvicorn 进程用黑洞代理隔离出站；服务日志可见外部请求 ProxyError（127.0.0.1:9）/WinError 10061。聚合响应仍为 items=0、sites_ok=6/6、reason=not_found_any；这是应用自身口径，本次不将其视为外部站点成功，也不评估外部站点语义（不在 M2 验收）。本地命中区正常展示。"
+  },
+  "post_checks": {
+    "collected_at": "2026-12-28T13:06:37+08:00",
+    "m2_db": {
+      "integrity_check": "ok",
+      "journal_mode": "wal",
+      "file_index": 2,
+      "lineage_total": 2,
+      "lineage_active": 2,
+      "text_rows": 11,
+      "text_chars": 3911,
+      "jobs": [
+        {
+          "job_id": "01MAXF1Q51BS648S72CMGE46Q8",
+          "status": "COMPLETED",
+          "result_type": "B",
+          "index_state": "INDEXED",
+          "attempt_count": 1
+        },
+        {
+          "job_id": "01MAXF1Q58AAPN3TBDSP95XFXZ",
+          "status": "COMPLETED",
+          "result_type": "B",
+          "index_state": "INDEXED",
+          "attempt_count": 1
+        }
+      ],
+      "attempts": 2,
+      "page_results": 11,
+      "users_count": 1,
+      "users": [
+        {
+          "username": "superadmin",
+          "role": "admin",
+          "must_change_password": 0
+        }
+      ],
+      "pending_or_processing_jobs": 0,
+      "lineage": [
+        {
+          "lineage_id": "01MAXF1Q50VMTQ5AMQX8PP2JH5",
+          "current_path": "C:\\Temp\\pilotstd-m2-web-20261228\\m2-library\\GB 国家标准\\GBT 9019-2015 压力容器公称直径.pdf",
+          "file_status": "ACTIVE"
+        },
+        {
+          "lineage_id": "01MAXF1Q57YBZKV7YV1H95Q4BY",
+          "current_path": "C:\\Temp\\pilotstd-m2-web-20261228\\m2-library\\HG 化工\\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf",
+          "file_status": "ACTIVE"
+        }
+      ]
+    },
+    "m2_library_pdfs": {
+      "GBT 9019-2015 压力容器公称直径.pdf": {
+        "sha256": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+        "bytes": 156766
+      },
+      "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf": {
+        "sha256": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc",
+        "bytes": 114268
+      }
+    },
+    "m1_source": {
+      "db": {
+        "exists": true,
+        "size": 1138688,
+        "mtime": "2026-12-28T12:41:15+08:00",
+        "sha256": "76903f0dacd052bfb12e89cf2048b96713873d121e61d87380bf745059e2796d"
+      },
+      "pdfs": {
+        "GBT 9019-2015 压力容器公称直径.pdf": "968c4749af82de386278cff23590ecee9b1fcd93e94a154c7838e5f57ae5fe91",
+        "HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf": "c1e75b03bde1e30ba3455327688bbecb7238a67d01e844f8a34669f6ec1481dc"
+      }
+    },
+    "main_worktree_data": {
+      "db": {
+        "exists": true,
+        "size": 1130496,
+        "mtime": "2026-12-27T18:30:30+08:00",
+        "sha256": "995a6798aadafd9072d64e055d28995e547e81e022a7eed70a7190e1d7620189"
+      },
+      "config": {
+        "exists": true,
+        "size": 13162,
+        "mtime": "2026-12-28T12:44:24+08:00",
+        "sha256": "8be93c2eca3f190f555bc41acabdba637be7407a05d7c5a8d5ca91811b6c0953"
+      },
+      "wal": {
+        "exists": true,
+        "size": 74192,
+        "mtime": "2026-12-27T18:43:20+08:00",
+        "sha256": "6ec294b197730275c072cf587875a4cfa4c5f24005e8a9be1221521184b5251c"
+      }
+    },
+    "main_workspace_data": {
+      "db": {
+        "exists": true,
+        "size": 4468736,
+        "mtime": "2026-12-12T14:49:20+08:00",
+        "sha256": "0cd5aef587ecebc343288e18a14f8e1277c63882b32b725947c73c3c8ba80c0f"
+      },
+      "config": {
+        "exists": true,
+        "size": 11028,
+        "mtime": "2026-12-23T12:06:27+08:00",
+        "sha256": "afc11ba000f5c40802a2fe97c05f9bdfae3db843b2f0bfb7be903c85ad2fac39"
+      }
+    },
+    "git": {
+      "head": "a3fec5e30dd3d9f4e27601b8dfbd25b0035668d9",
+      "status": [
+        " M docs/plans/2026-12-27-archive-pdf-mainline-task-package.md",
+        "?? docs/plans/2026-12-28-archive-pdf-m2-web-artifact-execution-boundary.md"
+      ],
+      "prod_diff": []
+    }
+  },
+  "limitations": [
+    "开发机构建产物验证（本机 uvicorn + 真实 web/dist + Playwright Chromium）；不是 Docker 容器验证，也不是目标 Web 部署验证；未验证 HTTPS/反代/子路径部署。",
+    "外部站点出站被隔离（黑洞代理）：aggregate 返回 items=0、sites_ok=6/6、reason=not_found_any；外部站点可达性/结果正确性/失败归因不在 M2 验收范围。",
+    "浏览器仅阻断 1 个 Google Fonts 请求（使用回退字体）；未 mock、未修改任何本实例业务 API。",
+    "Playwright 使用 headless Chromium（channel=chromium，版本 151.0.7922.34）：PDF 在新标签由内置 viewer 打开；浏览器侧 response.body() 为 PDF viewer 包装（不用于哈希）；原始字节/头用同一浏览器 context 的 request.get（同会话 Cookie）校验。查看器渲染仅以本地临时截图确认（未提交）。",
+    "临时库从 M1 复制但未复制 .fernet_key：既有加密渠道凭证无法解密（启动 W 日志），notification.enabled=false；M2 不涉及通知/渠道。",
+    "archive_pdf_lineage.original_path_at_ingest 保留 M1 前缀（仅历史来源，不参与存在性/路径校验）；功能路径已重写到临时库。",
+    "健康检查 health.version=\"unknown\"（未设置 APP_VERSION 的开发态），schema_version=101；不是发布产物验证。",
+    "主工作树 web/dist 已替换为最终 CI 等价 env 构建（未跟踪产物，不提交；旧 dist 备份在 %TEMP%\\m2-dist-preexisting）；首次非 CI 构建生成的 web/stats.html 已删除；web/pnpm-workspace.yaml 不存在且不依赖。",
+    "M1 的 Win 本地命中缺口与关闭不停止 worker 不在 M2；M2 未验证 Win、通知、历史库回填、FTS、目标实例等。",
+    "Playwright 页面控制台有 3 条 error：1 条 Google Fonts 被阻断的 ERR_FAILED + 未登录探测请求的 401（登录后 API 均 200）；不影响断言。"
+  ]
+}

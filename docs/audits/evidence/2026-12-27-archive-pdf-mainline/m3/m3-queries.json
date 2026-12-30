@@ -1,0 +1,2233 @@
+{
+  "frozen_at": "2026-12-28T13:38:40+08:00",
+  "corpus": "C:\\Temp\\pilotstd-m3-fts-20261228\\corpus-30.db",
+  "corpus_sha256": "2b5c08d82617a62642f7b3a89de1d7bb8301eb9e2e81fd7739a263ba505f054f",
+  "query_count": 37,
+  "queries": [
+    {
+      "id": "q01",
+      "query": "企业安全文化",
+      "category": "zh_long",
+      "terms": [
+        "企业安全文化"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 5,
+      "like_exhaustive_top20": [
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          4
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          5
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          3
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          7
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          1
+        ]
+      ],
+      "top20_standard_numbers": [
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025"
+      ]
+    },
+    {
+      "id": "q02",
+      "query": "危险化学品",
+      "category": "zh_long",
+      "terms": [
+        "危险化学品"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 17,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          4
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          4
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          9
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          5
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          7
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          5
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          8
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          3
+        ],
+        [
+          "01MAXJFSJQTKCKHTVVGTYHSZGF",
+          6
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          1
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          1
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          3
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          6
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          7
+        ],
+        [
+          "01MAXJFSJQTKCKHTVVGTYHSZGF",
+          3
+        ],
+        [
+          "01MAXJFSJQTKCKHTVVGTYHSZGF",
+          10
+        ],
+        [
+          "01MAXJG4HND4X7AHATFVDDAAK1",
+          30
+        ]
+      ],
+      "top20_standard_numbers": [
+        "AQ 3067-2026",
+        "AQ 3072-2026",
+        "AQ 3067-2026",
+        "AQ 3067-2026",
+        "AQ 3067-2026",
+        "AQ 3072-2026",
+        "AQ 3072-2026",
+        "AQ 3067-2026",
+        "AQ 3058-2023",
+        "AQ 3067-2026",
+        "AQ 3072-2026",
+        "AQ 3072-2026",
+        "AQ 3072-2026",
+        "AQ 3072-2026",
+        "AQ 3058-2023",
+        "AQ 3058-2023",
+        "HG 20202-2014"
+      ]
+    },
+    {
+      "id": "q03",
+      "query": "重大危险源",
+      "category": "zh_long",
+      "terms": [
+        "重大危险源"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 10,
+      "like_exhaustive_top20": [
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          5
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          6
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          4
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          7
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          7
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          5
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          1
+        ],
+        [
+          "01MAXJFHF0FC4R2QHG25V190PZ",
+          4
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          9
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          4
+        ]
+      ],
+      "top20_standard_numbers": [
+        "AQ 3072-2026",
+        "AQ 3072-2026",
+        "AQ 3072-2026",
+        "AQ 3067-2026",
+        "AQ 3072-2026",
+        "AQ 3067-2026",
+        "AQ 3072-2026",
+        "2.安全生产责任制.pdf",
+        "AQ 3067-2026",
+        "AQ 3067-2026"
+      ]
+    },
+    {
+      "id": "q04",
+      "query": "压力容器",
+      "category": "zh_long",
+      "terms": [
+        "压力容器"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 12,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          4
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          5
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          3
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          3
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          1
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          2
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          6
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          23
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          18
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          19
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          21
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          5
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "01R405-压力表安装图集.PDF",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "SHS 1011-2004"
+      ]
+    },
+    {
+      "id": "q05",
+      "query": "公称直径",
+      "category": "zh_long",
+      "terms": [
+        "公称直径"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 18,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          4
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          5
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          13
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          1
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          2
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          3
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          6
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          21
+        ],
+        [
+          "01MAXJG4HND4X7AHATFVDDAAK1",
+          14
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          18
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          2
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          5
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          7
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          9
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          15
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          20
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          23
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          5
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "SH 3012-2011",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "SH 3012-2011",
+        "HG 20202-2014",
+        "SH 3012-2011",
+        "01R405-压力表安装图集.PDF",
+        "GB 24543-2009",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SHS 1011-2004"
+      ]
+    },
+    {
+      "id": "q06",
+      "query": "管道材料",
+      "category": "zh_long",
+      "terms": [
+        "管道材料"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 5,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          4
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          5
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          3
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          1
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          2
+        ]
+      ],
+      "top20_standard_numbers": [
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999"
+      ]
+    },
+    {
+      "id": "q07",
+      "query": "设计条件",
+      "category": "zh_long",
+      "terms": [
+        "设计条件"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 6,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          2
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          1
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          4
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          5
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          20
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          7
+        ]
+      ],
+      "top20_standard_numbers": [
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "SH 3012-2011",
+        "SHS 1011-2004"
+      ]
+    },
+    {
+      "id": "q08",
+      "query": "热轧钢板",
+      "category": "zh_long",
+      "terms": [
+        "热轧钢板"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 3,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKPZK1YZK479GNV3JHZH6",
+          3
+        ],
+        [
+          "01MAXHKPZK1YZK479GNV3JHZH6",
+          1
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          3
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB/T 3274-2017",
+        "GB/T 3274-2017",
+        "01R405-压力表安装图集.PDF"
+      ]
+    },
+    {
+      "id": "q09",
+      "query": "坠落防护",
+      "category": "zh_long",
+      "terms": [
+        "坠落防护"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 3,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          3
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          1
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          2
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB 24543-2009",
+        "GB 24543-2009",
+        "GB 24543-2009"
+      ]
+    },
+    {
+      "id": "q10",
+      "query": "安全绳",
+      "category": "zh_long",
+      "terms": [
+        "安全绳"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 8,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          4
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          5
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          2
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          3
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          6
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          7
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          1
+        ],
+        [
+          "01MAXJFSJQTKCKHTVVGTYHSZGF",
+          8
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB 24543-2009",
+        "GB 24543-2009",
+        "GB 24543-2009",
+        "GB 24543-2009",
+        "GB 24543-2009",
+        "GB 24543-2009",
+        "GB 24543-2009",
+        "AQ 3058-2023"
+      ]
+    },
+    {
+      "id": "q11",
+      "query": "特种设备",
+      "category": "zh_long",
+      "terms": [
+        "特种设备"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 2,
+      "like_exhaustive_top20": [
+        [
+          "01MAXJFSJQTKCKHTVVGTYHSZGF",
+          15
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          3
+        ]
+      ],
+      "top20_standard_numbers": [
+        "AQ 3058-2023",
+        "GB/T 9019-2015"
+      ]
+    },
+    {
+      "id": "q12",
+      "query": "粉尘爆炸",
+      "category": "zh_long",
+      "terms": [
+        "粉尘爆炸"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 14,
+      "like_exhaustive_top20": [
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          15
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          9
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          11
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          13
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          10
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          7
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          5
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          8
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          14
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          12
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          16
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          1
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          3
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          39
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf"
+      ]
+    },
+    {
+      "id": "q13",
+      "query": "钢",
+      "category": "zh_short",
+      "terms": [
+        "钢"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "like_exhaustive_pages": 196,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKPZK1YZK479GNV3JHZH6",
+          3
+        ],
+        [
+          "01MAXHKPZK1YZK479GNV3JHZH6",
+          4
+        ],
+        [
+          "01MAXHKPZK1YZK479GNV3JHZH6",
+          2
+        ],
+        [
+          "01MAXHKPZK1YZK479GNV3JHZH6",
+          5
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          4
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          70
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          3
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          71
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          2
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          32
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          33
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          34
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          35
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          36
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          37
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          38
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          39
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          41
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          11
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          40
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB/T 3274-2017",
+        "GB/T 3274-2017",
+        "GB/T 3274-2017",
+        "GB/T 3274-2017",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "01R405-压力表安装图集.PDF",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "01R405-压力表安装图集.PDF",
+        "05G359-3悬挂运输设备轨道.pdf"
+      ]
+    },
+    {
+      "id": "q14",
+      "query": "管",
+      "category": "zh_short",
+      "terms": [
+        "管"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "like_exhaustive_pages": 337,
+      "like_exhaustive_top20": [
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          8
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          9
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          12
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          10
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          30
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          29
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          13
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          20
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          15
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          5
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          6
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          22
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          7
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          2
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          11
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          17
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          26
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          28
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          16
+        ],
+        [
+          "01MAXJ6J8XWW9K47DKTBCBDZXN",
+          2
+        ]
+      ],
+      "top20_standard_numbers": [
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "08K132金属、非金属风管支吊架.pdf"
+      ]
+    },
+    {
+      "id": "q15",
+      "query": "安全",
+      "category": "zh_short",
+      "terms": [
+        "安全"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "like_exhaustive_pages": 92,
+      "like_exhaustive_top20": [
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          5
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          6
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          7
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          4
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          5
+        ],
+        [
+          "01MAXJFHF0FC4R2QHG25V190PZ",
+          4
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          6
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          4
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          5
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          2
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          3
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          9
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          4
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          6
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          4
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          5
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          7
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          6
+        ],
+        [
+          "01MAXJFSJQTKCKHTVVGTYHSZGF",
+          9
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          18
+        ]
+      ],
+      "top20_standard_numbers": [
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 3072-2026",
+        "2.安全生产责任制.pdf",
+        "AQ 3072-2026",
+        "GB 24543-2009",
+        "GB 24543-2009",
+        "GB 24543-2009",
+        "GB 24543-2009",
+        "AQ 3067-2026",
+        "AQ 3072-2026",
+        "GB 24543-2009",
+        "AQ 3067-2026",
+        "AQ 3067-2026",
+        "AQ 3067-2026",
+        "AQ 3067-2026",
+        "AQ 3058-2023",
+        "SH 3012-2011"
+      ]
+    },
+    {
+      "id": "q16",
+      "query": "压力",
+      "category": "zh_short",
+      "terms": [
+        "压力"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "like_exhaustive_pages": 66,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          2
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          22
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          4
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          1
+        ],
+        [
+          "01MAXJGA1FTK9TZ5HF0ZT2F04Q",
+          5
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          21
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          8
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          9
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          10
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          6
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          7
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          20
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          8
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          19
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          29
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          30
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          5
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          4
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          5
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          18
+        ]
+      ],
+      "top20_standard_numbers": [
+        "01R405-压力表安装图集.PDF",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GB/T 9019-2015",
+        "01R405-压力表安装图集.PDF",
+        "GB 12514.1-2005",
+        "SH 3012-2011",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GB/T 9019-2015",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf"
+      ]
+    },
+    {
+      "id": "q17",
+      "query": "管道",
+      "category": "zh_short",
+      "terms": [
+        "管道"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "like_exhaustive_pages": 79,
+      "like_exhaustive_top20": [
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          9
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          12
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          13
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          8
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          2
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          10
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          26
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          5
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          29
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          30
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          20
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          6
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          17
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          22
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          28
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          11
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          4
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          3
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          4
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          7
+        ]
+      ],
+      "top20_standard_numbers": [
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "SH 3012-2011",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "SH 3012-2011",
+        "SH 3012-2011"
+      ]
+    },
+    {
+      "id": "q18",
+      "query": "容器",
+      "category": "zh_short",
+      "terms": [
+        "容器"
+      ],
+      "term_count": 1,
+      "fallback": true,
+      "like_exhaustive_pages": 50,
+      "like_exhaustive_top20": [
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          30
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          4
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          3
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          5
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          4
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          19
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          33
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          6
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          9
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          8
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          5
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          7
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          8
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          1
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          10
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          9
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          18
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          19
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          21
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          21
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GB/T 9019-2015",
+        "SHS 1011-2004",
+        "SHS 1011-2004",
+        "SHS 1011-2004",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "SHS 1011-2004",
+        "SHS 1011-2004",
+        "01R405-压力表安装图集.PDF",
+        "GB/T 9019-2015",
+        "SHS 1011-2004",
+        "SHS 1011-2004",
+        "01R405-压力表安装图集.PDF",
+        "SH 3012-2011",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf"
+      ]
+    },
+    {
+      "id": "q19",
+      "query": "压力容器 公称直径",
+      "category": "multi_long",
+      "terms": [
+        "压力容器",
+        "公称直径"
+      ],
+      "term_count": 2,
+      "fallback": false,
+      "like_exhaustive_pages": 7,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          4
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          5
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          3
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          1
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          2
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          6
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          5
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "SHS 1011-2004"
+      ]
+    },
+    {
+      "id": "q20",
+      "query": "危险化学品 重大危险源",
+      "category": "multi_long",
+      "terms": [
+        "危险化学品",
+        "重大危险源"
+      ],
+      "term_count": 2,
+      "fallback": false,
+      "like_exhaustive_pages": 9,
+      "like_exhaustive_top20": [
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          5
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          6
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          4
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          4
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          7
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          5
+        ],
+        [
+          "01MAXHBH999PFBZ7W524KTVY4A",
+          9
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          7
+        ],
+        [
+          "01MAXH9Z2YTT1A70FKERC1WAYD",
+          1
+        ]
+      ],
+      "top20_standard_numbers": [
+        "AQ 3072-2026",
+        "AQ 3072-2026",
+        "AQ 3072-2026",
+        "AQ 3067-2026",
+        "AQ 3067-2026",
+        "AQ 3067-2026",
+        "AQ 3067-2026",
+        "AQ 3072-2026",
+        "AQ 3072-2026"
+      ]
+    },
+    {
+      "id": "q21",
+      "query": "管道材料 设计条件",
+      "category": "multi_long",
+      "terms": [
+        "管道材料",
+        "设计条件"
+      ],
+      "term_count": 2,
+      "fallback": false,
+      "like_exhaustive_pages": 4,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          4
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          5
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          2
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          1
+        ]
+      ],
+      "top20_standard_numbers": [
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999"
+      ]
+    },
+    {
+      "id": "q22",
+      "query": "企业安全文化 建设",
+      "category": "multi_long",
+      "terms": [
+        "企业安全文化",
+        "建设"
+      ],
+      "term_count": 2,
+      "fallback": true,
+      "like_exhaustive_pages": 5,
+      "like_exhaustive_top20": [
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          7
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          5
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          4
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          3
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          1
+        ]
+      ],
+      "top20_standard_numbers": [
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025"
+      ]
+    },
+    {
+      "id": "q23",
+      "query": "热轧钢板 钢带",
+      "category": "multi_long",
+      "terms": [
+        "热轧钢板",
+        "钢带"
+      ],
+      "term_count": 2,
+      "fallback": true,
+      "like_exhaustive_pages": 3,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKPZK1YZK479GNV3JHZH6",
+          3
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          3
+        ],
+        [
+          "01MAXHKPZK1YZK479GNV3JHZH6",
+          1
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB/T 3274-2017",
+        "01R405-压力表安装图集.PDF",
+        "GB/T 3274-2017"
+      ]
+    },
+    {
+      "id": "q24",
+      "query": "压力 容器 公称直径",
+      "category": "mixed_short",
+      "terms": [
+        "压力",
+        "容器",
+        "公称直径"
+      ],
+      "term_count": 3,
+      "fallback": true,
+      "like_exhaustive_pages": 8,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          4
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          5
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          21
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          5
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          3
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          1
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          2
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          6
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "SH 3012-2011",
+        "SHS 1011-2004",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015"
+      ]
+    },
+    {
+      "id": "q25",
+      "query": "安全 企业安全文化",
+      "category": "mixed_short",
+      "terms": [
+        "安全",
+        "企业安全文化"
+      ],
+      "term_count": 2,
+      "fallback": true,
+      "like_exhaustive_pages": 5,
+      "like_exhaustive_top20": [
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          5
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          4
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          7
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          3
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          1
+        ]
+      ],
+      "top20_standard_numbers": [
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025"
+      ]
+    },
+    {
+      "id": "q26",
+      "query": "管道 设计条件",
+      "category": "mixed_short",
+      "terms": [
+        "管道",
+        "设计条件"
+      ],
+      "term_count": 2,
+      "fallback": true,
+      "like_exhaustive_pages": 5,
+      "like_exhaustive_top20": [
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          20
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          4
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          5
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          2
+        ],
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          1
+        ]
+      ],
+      "top20_standard_numbers": [
+        "SH 3012-2011",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999",
+        "HG/T 20646.4-1999"
+      ]
+    },
+    {
+      "id": "q27",
+      "query": "GB/T 9019",
+      "category": "ascii",
+      "terms": [
+        "GB/T",
+        "9019"
+      ],
+      "term_count": 2,
+      "fallback": false,
+      "like_exhaustive_pages": 6,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          3
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          4
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          5
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          6
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          1
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          2
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015"
+      ]
+    },
+    {
+      "id": "q28",
+      "query": "AQ 9004",
+      "category": "ascii",
+      "terms": [
+        "AQ",
+        "9004"
+      ],
+      "term_count": 2,
+      "fallback": true,
+      "like_exhaustive_pages": 7,
+      "like_exhaustive_top20": [
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          3
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          1
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          2
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          4
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          5
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          6
+        ],
+        [
+          "01MAXH8CVDDQKB43KBRJA3CM04",
+          7
+        ]
+      ],
+      "top20_standard_numbers": [
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025",
+        "AQ 9004-2025"
+      ]
+    },
+    {
+      "id": "q29",
+      "query": "HG/T 20646",
+      "category": "ascii",
+      "terms": [
+        "HG/T",
+        "20646"
+      ],
+      "term_count": 2,
+      "fallback": false,
+      "like_exhaustive_pages": 1,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHKKAZA3R9FT9KPZH6WGR4",
+          1
+        ]
+      ],
+      "top20_standard_numbers": [
+        "HG/T 20646.4-1999"
+      ]
+    },
+    {
+      "id": "q30",
+      "query": "MPa",
+      "category": "ascii",
+      "terms": [
+        "MPa"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 34,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          1
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          22
+        ],
+        [
+          "01MAXJGA1FTK9TZ5HF0ZT2F04Q",
+          5
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          30
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          7
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          8
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          19
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          2
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          16
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          23
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          31
+        ],
+        [
+          "01MAXHFKTZVAWS4TESHS2J605Z",
+          4
+        ],
+        [
+          "01MAXJFQRGZ3JVWJHEME1J0872",
+          15
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          6
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          10
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          18
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          20
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          32
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          33
+        ],
+        [
+          "01MAXJG3CGHJQ2FGCJ1H3V9EY5",
+          14
+        ]
+      ],
+      "top20_standard_numbers": [
+        "01R405-压力表安装图集.PDF",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GB 12514.1-2005",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "01R405-压力表安装图集.PDF",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "01R405-压力表安装图集.PDF",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GB/T 4272-2008",
+        "SH 3012-2011",
+        "01R405-压力表安装图集.PDF",
+        "01R405-压力表安装图集.PDF",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "SHS 1002-2004"
+      ]
+    },
+    {
+      "id": "q31",
+      "query": "GB/T",
+      "category": "ascii",
+      "terms": [
+        "GB/T"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 104,
+      "like_exhaustive_top20": [
+        [
+          "01MAXJG5WTRTG3N95ADRS6J9C7",
+          5
+        ],
+        [
+          "01MAXJG5WTRTG3N95ADRS6J9C7",
+          9
+        ],
+        [
+          "01MAXJG5WTRTG3N95ADRS6J9C7",
+          8
+        ],
+        [
+          "01MAXJG5WTRTG3N95ADRS6J9C7",
+          10
+        ],
+        [
+          "01MAXJG5WTRTG3N95ADRS6J9C7",
+          7
+        ],
+        [
+          "01MAXHFKTZVAWS4TESHS2J605Z",
+          2
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          3
+        ],
+        [
+          "01MAXHQJVF4HYSKYY8XRHH49SN",
+          4
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          3
+        ],
+        [
+          "01MAXJG5WTRTG3N95ADRS6J9C7",
+          11
+        ],
+        [
+          "01MAXHFKTZVAWS4TESHS2J605Z",
+          3
+        ],
+        [
+          "01MAXJFDK1S0Q9R83MBC1MFVDX",
+          5
+        ],
+        [
+          "01MAXHFKTZVAWS4TESHS2J605Z",
+          1
+        ],
+        [
+          "01MAXHFKTZVAWS4TESHS2J605Z",
+          5
+        ],
+        [
+          "01MAXHDKRP9MM4BPVEZSHG68AD",
+          3
+        ],
+        [
+          "01MAXHKPZK1YZK479GNV3JHZH6",
+          2
+        ],
+        [
+          "01MAXHFKTZVAWS4TESHS2J605Z",
+          7
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          4
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          5
+        ],
+        [
+          "01MAXHKR7SNHV0R94AEKYWK53S",
+          6
+        ]
+      ],
+      "top20_standard_numbers": [
+        "GB 11120-2011",
+        "GB 11120-2011",
+        "GB 11120-2011",
+        "GB 11120-2011",
+        "GB 11120-2011",
+        "GB/T 4272-2008",
+        "01R405-压力表安装图集.PDF",
+        "05G359-3悬挂运输设备轨道.pdf",
+        "GB/T 9019-2015",
+        "GB 11120-2011",
+        "GB/T 4272-2008",
+        "GBT 16425 可燃性粉尘爆炸风险评估及特性参数测定方法 征求意见稿.pdf",
+        "GB/T 4272-2008",
+        "GB/T 4272-2008",
+        "GB 24543-2009",
+        "GB/T 3274-2017",
+        "GB/T 4272-2008",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015",
+        "GB/T 9019-2015"
+      ]
+    },
+    {
+      "id": "q32",
+      "query": "100%",
+      "category": "wildcard",
+      "terms": [
+        "100%"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 4,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHHX24NV4CYK0H53SBYXCG",
+          3
+        ],
+        [
+          "01MAXHHX24NV4CYK0H53SBYXCG",
+          4
+        ],
+        [
+          "01MAXHHX24NV4CYK0H53SBYXCG",
+          5
+        ],
+        [
+          "01MAXHHX24NV4CYK0H53SBYXCG",
+          6
+        ]
+      ],
+      "top20_standard_numbers": [
+        "徐工50T吊车性能表.pdf",
+        "徐工50T吊车性能表.pdf",
+        "徐工50T吊车性能表.pdf",
+        "徐工50T吊车性能表.pdf"
+      ]
+    },
+    {
+      "id": "q33",
+      "query": "GB_1499",
+      "category": "wildcard",
+      "terms": [
+        "GB_1499"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 0,
+      "like_exhaustive_top20": [],
+      "top20_standard_numbers": []
+    },
+    {
+      "id": "q34",
+      "query": "50%",
+      "category": "wildcard",
+      "terms": [
+        "50%"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 6,
+      "like_exhaustive_top20": [
+        [
+          "01MAXHHX24NV4CYK0H53SBYXCG",
+          3
+        ],
+        [
+          "01MAXHHX24NV4CYK0H53SBYXCG",
+          4
+        ],
+        [
+          "01MAXHHX24NV4CYK0H53SBYXCG",
+          5
+        ],
+        [
+          "01MAXHHX24NV4CYK0H53SBYXCG",
+          6
+        ],
+        [
+          "01MAXHMDDZCMN3KTMKNJVKYQR8",
+          2
+        ],
+        [
+          "01MAXHKNXCH4AX15BMZ5FAR2RT",
+          5
+        ]
+      ],
+      "top20_standard_numbers": [
+        "徐工50T吊车性能表.pdf",
+        "徐工50T吊车性能表.pdf",
+        "徐工50T吊车性能表.pdf",
+        "徐工50T吊车性能表.pdf",
+        "01R405-压力表安装图集.PDF",
+        "SHS 1011-2004"
+      ]
+    },
+    {
+      "id": "q35",
+      "query": "量子纠缠标准",
+      "category": "negative",
+      "terms": [
+        "量子纠缠标准"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 0,
+      "like_exhaustive_top20": [],
+      "top20_standard_numbers": []
+    },
+    {
+      "id": "q36",
+      "query": "ZZZ不存在的检索词",
+      "category": "negative",
+      "terms": [
+        "ZZZ不存在的检索词"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 0,
+      "like_exhaustive_top20": [],
+      "top20_standard_numbers": []
+    },
+    {
+      "id": "q37",
+      "query": "XYZZYPLUGH",
+      "category": "negative",
+      "terms": [
+        "XYZZYPLUGH"
+      ],
+      "term_count": 1,
+      "fallback": false,
+      "like_exhaustive_pages": 0,
+      "like_exhaustive_top20": [],
+      "top20_standard_numbers": []
+    }
+  ],
+  "errors": []
+}

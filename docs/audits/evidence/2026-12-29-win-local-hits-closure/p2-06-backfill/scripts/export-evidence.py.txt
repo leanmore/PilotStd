@@ -1,0 +1,135 @@
+# P2-06 证据导出与脱敏自检（临时 harness 辅助；证据副本为 .py.txt）
+# 从临时根 artifacts 复制脱敏报告/结果、生成脱敏日志摘录与构建清单；任一隐私自检失败即非零退出。
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(r"C:\Temp\pilotstd-p2-06-backfill-20261229")
+WT = Path(r"D:\PilotStd-wt\archive-pdf-model")
+EVIDENCE = WT / "docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-06-backfill"
+FORBIDDEN_KEYS = {"text", "snippet", "content", "ocr_text", "raw_text", "body", "pdf_bytes"}
+LOG_MARKERS = (
+    "会话开始", "archive-pdf-backfill", "回填进度", "回填异常", "candidates:", "excluded:", "run:",
+    "overall:", "item:", "failed_page:", "Traceback", "failed:",
+)
+ACCOUNT_TOKENS = ("C:\\Users\\", "C:/Users/", "/Users/", "pytest-of-", "gAAAAAB", "Authorization:", "Bearer ")
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def all_dicts(node: Any) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    if isinstance(node, dict):
+        rows.append(node)
+        for value in node.values():
+            rows.extend(all_dicts(value))
+    elif isinstance(node, list):
+        for item in node:
+            rows.extend(all_dicts(item))
+    return rows
+
+
+def sanitize(text: str) -> str:
+    text = text.replace(str(ROOT), "<temp-root>").replace(str(WT), "<worktree>")
+    text = re.sub(r"[A-Za-z]:\\Users\\[^\\\s]+", "<user-profile>", text)
+    text = re.sub(r"[A-Za-z]:/Users/[^/\s]+", "<user-profile>", text)
+    return text
+
+
+def check_json(name: str, data: Any) -> list[str]:
+    problems: list[str] = []
+    found = sorted({key for row in all_dicts(data) for key in row if key in FORBIDDEN_KEYS})
+    if found:
+        problems.append(f"{name}: forbidden keys {found}")
+    text = json.dumps(data, ensure_ascii=False)
+    for token in ACCOUNT_TOKENS:
+        if token in text:
+            problems.append(f"{name}: sensitive token {token!r}")
+    return problems
+
+
+def make_log_excerpt() -> str:
+    lines = [
+        "# P2-06 历史文件全量回填 · 脱敏日志摘录",
+        "# 来源：<temp-root>\\artifacts\\{dry-run,full-run,rerun}-cli.log；原始日志、临时库、state 留在临时目录。",
+        "# 仅保留命令摘要/计数/状态/进度/失败页行；第三方库告警（pypdf 等）已剔除；临时根路径替换为 <temp-root>。",
+        "# 不含 OCR 正文、片段、PDF 字节、凭据或真实桌面账号。",
+        "",
+    ]
+    for label, filename in (("dry-run", "dry-run-cli.log"), ("full-run", "full-run-cli.log"), ("rerun", "rerun-cli.log")):
+        path = ROOT / "artifacts" / filename
+        if not path.exists():
+            continue
+        lines.append(f"===== {label} ({filename}) =====")
+        kept = 0
+        for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = raw.rstrip()
+            if any(marker in line for marker in LOG_MARKERS):
+                lines.append(sanitize(line))
+                kept += 1
+        lines.append(f"# {label}: kept {kept} line(s); other lines omitted")
+        lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+def main() -> int:
+    artifacts = ROOT / "artifacts"
+    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    problems: list[str] = []
+    copies = {
+        "dry-run-report.json": artifacts / "dry-run-report.json",
+        "backfill-report.json": artifacts / "backfill-report.json",
+        "rerun-report.json": artifacts / "rerun-report.json",
+        "p2-06-backfill-result.json": artifacts / "p2-06-result.json",
+    }
+    for target_name, source in copies.items():
+        if not source.exists():
+            if target_name == "rerun-report.json":
+                continue
+            problems.append(f"missing artifact: {source}")
+            continue
+        data = read_json(source)
+        problems.extend(check_json(target_name, data))
+        shutil.copy2(source, EVIDENCE / target_name)
+    build = read_json(artifacts / "build-manifest.json")
+    redacted_build = {
+        "note": "临时历史库构建清单（脱敏：不含路径/账号；原始清单留在临时目录）",
+        "built_at": build.get("built_at"),
+        "counts_before": build.get("counts_before"),
+        "samples": [
+            {key: row[key] for key in ("sample_id", "file_index_id", "sha256", "size", "pages", "parsed")}
+            for row in build["samples"]
+        ],
+    }
+    problems.extend(check_json("build-manifest-redacted.json", redacted_build))
+    (EVIDENCE / "build-manifest-redacted.json").write_text(
+        json.dumps(redacted_build, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    excerpt = make_log_excerpt()
+    for token in ACCOUNT_TOKENS:
+        if token in excerpt:
+            problems.append(f"log excerpt: sensitive token {token!r}")
+    if re.search(r"[A-Za-z]:\\Users\\", excerpt):
+        problems.append("log excerpt: user profile path")
+    (EVIDENCE / "backfill-log-excerpt.txt").write_text(excerpt, encoding="utf-8")
+    if problems:
+        print("PRIVACY/EXPORT FAIL:")
+        for problem in problems:
+            print(f"  - {problem}")
+        return 1
+    print(f"evidence export ok: {EVIDENCE}")
+    for child in sorted(EVIDENCE.iterdir()):
+        if child.is_file():
+            print(f"  {child.name} ({child.stat().st_size} bytes)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

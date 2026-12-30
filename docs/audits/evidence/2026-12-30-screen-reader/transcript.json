@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-30",
+  "screen_reader": {
+    "name": "Windows Narrator (讲述人)",
+    "exe": "C:\\Windows\\System32\\Narrator.exe",
+    "os": "Windows 11 26H2 build 26300.10251",
+    "voice_language": "zh-CN",
+    "narrator_key": "CapsLock",
+    "speech_recap_shortcut": "CapsLock+Alt+X",
+    "speech_recap_title": "语音回顾"
+  },
+  "target": {
+    "exe": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\run\\PilotStd.exe",
+    "sha256": "9253599281649b7b175468e138bbe26384eb1b38aba9f79a4d9319e534cbde4d",
+    "commit": "04308ba1",
+    "env": "final2 run: 2 indexed PDFs / 11 text rows; STANDARD_ROOT=run\\library; SUPERUSER=superadmin"
+  },
+  "method": "CUA getApp(PilotStd.exe) + getApp(Narrator.exe); real system keyboard input (useSystemInput, user-approved) for Tab/Shift+Tab/Right/Tab navigation; Narrator speech recap opened via CapsLock+Alt+X; screenshot of Narrator '语音回顾' window (CUA can only screenshot higher-privilege Narrator windows) and manual transcription.",
+  "utterances_relevant": [
+    {"kind": "inner_tab", "text": "聚合搜索 窗口, 结果列表 选项卡项目, 2 的 1, 已选择,"},
+    {"kind": "main_window_toolbar", "text": "PilotStd — 标准文件管理工具 窗口, 主工具栏 工具栏, 聚合搜索 按钮, 跨站并行检索标准号或关键词, 合并结果并标注可下载能力,"},
+    {"kind": "dialog_input", "text": "聚合搜索 窗口, 聚合搜索, 编辑, 输入标准号或关键词, 如 GB/T 1.1-2020,"},
+    {"kind": "main_tab_external", "text": "外部查询结果 选项卡项目, 2 的 1, 已选择,"},
+    {"kind": "main_tab_local", "text": "本地查询结果 选项卡项目, 2 的 2, 已选择,"},
+    {"kind": "local_table", "text": "本地查询结果 表格, HG/T 20646.4-1999, 已选择, 可编辑, 行 1, 列 标准号 / 文件, 行 1(共 5 个) 列 1(共 6 个)"},
+    {"kind": "refresh_button", "text": "退出表格 , 刷新本地结果, 按钮, 回车,"},
+    {"kind": "open_button", "text": "打开本地 PDF, 按钮, 由系统默认查看器打开；不保证自动跳到命中页码, 回车,"}
+  ],
+  "not_captured": [
+    "静态文本（共 5 条、覆盖率摘要）在焦点模式下未被 Narrator 朗读（其内容由 UIA 树/pytest-qt/截图覆盖）",
+    "逐行逐列全部朗读（仅捕获首行首列；未进入命中片段列以避免 OCR 片段进入语音回顾）",
+    "输入法/逐字输入朗读（查询通过 CUA setValue 设置）",
+    "en/zh_TW 界面与 NVDA/JAWS"
+  ],
+  "evidence": {
+    "screenshot": "narrator-speech-recap-local-results.png",
+    "note": "Speech recap screenshot contains only Narrator UI + control announcements; no OCR snippet (only standard number metadata HG/T 20646.4-1999)."
+  }
+}

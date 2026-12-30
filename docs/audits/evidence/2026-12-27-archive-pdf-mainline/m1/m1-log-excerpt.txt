@@ -1,0 +1,16 @@
+# M1 脱敏日志摘录（无桌面账号/凭证/正文；原始日志仅在临时 worktree）
+
+2026-12-28 12:37:10 [I] log.STARTU 启动自检通过: library_root=C:\Temp\pilotstd-m1-win-20261228\m1-library report=C:\Temp\pilotstd-m1-win-20261228\data\logs\startup_self_check.json
+2026-12-28 12:37:16 [I] 界面     PilotStd 启动完成
+2026-12-28 12:37:23 [I] log.B_WORK archive_pdf worker 已启动: poll=5.0s batch=10
+2026-12-28 12:37:44 [I] 界面     已选择: C:/Temp/pilotstd-m1-win-20261228/m1-inbox
+2026-12-28 12:37:44 [I] log._SCAN 扫描完成: 2/2 识别成功
+2026-12-28 12:37:44 [I] 扫描     [ScanWorker] elapsed=0.1s success=2 failed=0
+2026-12-28 12:37:44 [I] 界面     扫描完成: 2 个文件, 2 个识别成功, 0 个无法识别
+2026-12-28 12:37:56 [I] log.ARCHIV [ArchiveWorker] about to call archive_standards
+2026-12-28 12:37:57 [I] log.B_QUEU archive_pdf 入队: requested_by=archive created=2 existing=0 errors=0
+2026-12-28 12:37:57 [I] log.ARCHIV [ArchiveWorker] archive_standards returned
+2026-12-28 12:37:57 [I] log.ARCHIV [ArchiveWorker] elapsed=0.1s
+2026-12-28 12:37:57 [I] 界面     保存完成: 2 个文件, 跳过 0 个
+2026-12-28 12:38:25 [I] log.B_CHAN B 索引结束: job=01MAXF1Q51BS648S72CMGE46Q8 status=COMPLETED pages=6 indexed=6 failed=0 skip=None failure=None
+2026-12-28 12:38:26 [I] log.B_CHAN B 索引结束: job=01MAXF1Q58AAPN3TBDSP95XFXZ status=COMPLETED pages=5 indexed=5 failed=0 skip=None failure=None

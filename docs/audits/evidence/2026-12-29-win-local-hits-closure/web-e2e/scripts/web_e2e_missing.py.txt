@@ -1,0 +1,421 @@
+"""Web closure E2E (instance B): missing PDF, stale open link, refresh update, path-escape rejection.
+
+Instance B = final code + copied library + copied DB with paths rewritten to the copy; the 吊车
+lineage's PDF is removed DURING the test from the COPY only (backfill library untouched), and a
+second lineage's current_path points to an existing PDF OUTSIDE the library copy (traversal probe).
+
+No production code/real data is modified. Snippet text is never written to JSON; screenshots
+of hit cards mask .agg-local-snippet. No document-body screenshots are taken.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+from pypdf import PdfReader
+
+BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:18767")
+USER = os.environ.get("E2E_USER", "superadmin")
+PASSWORD = os.environ["E2E_PASSWORD"]
+ROOT = Path(r"C:\Temp\pilotstd-web-closure-20261229")
+LIB = Path(os.environ.get("E2E_LIBRARY", r"C:\Temp\pilotstd-web-closure-20261229\varB\library"))
+OUTSIDE = ROOT / "varB" / "outside" / "outside-probe.pdf"
+TZ = timezone(timedelta(hours=8))
+
+MISSING_LINEAGE = "01MB0VXTZJDP66MWN254Q69XWD"
+MISSING_FILE = "20吨至500吨各型汽车式吊车起重性能表.pdf"
+TRAVERSAL_LINEAGE = "01MB0TXRYHT7E20FH48XYDFNKG"
+NOT_FOUND_MSG = "本地 PDF 不存在或不可访问"
+NO_RECORD_MSG = "本地归档记录不存在"
+
+SNAP_JS = r"""
+() => {
+  const q = (s) => Array.from(document.querySelectorAll(s));
+  const txt = (el) => el ? (el.innerText || '').trim() : '';
+  const first = (s) => { const e = document.querySelector(s); return e ? txt(e) : ''; };
+  const vis = (s) => { const e = document.querySelector(s); return !!e && e.offsetParent !== null; };
+  const btn = (s) => { const e = document.querySelector(s); if (!e) return null; return { present: true, label: txt(e), disabled: !!e.disabled, aria_busy: e.getAttribute('aria-busy'), loading: e.classList.contains('app-btn--loading') }; };
+  let active = '';
+  q('.agg-tabs [role=tab]').forEach(t => { if (t.getAttribute('aria-selected') === 'true') active = txt(t); });
+  return {
+    active_tab: active, tabs: q('.agg-tabs [role=tab]').map(txt),
+    external_visible: vis('.agg-external'), local_visible: vis('.agg-local-hits'),
+    summary: first('.agg-summary'), site_status: first('.agg-sites-status'),
+    empty_state: { visible: vis('.agg-empty'), title: first('.agg-empty .state-title') },
+    external_hint: first('.agg-external-local-text'),
+    local_count: first('.agg-local-count'), coverage: first('.agg-local-coverage'),
+    local_state: (() => { const e = document.querySelector('.agg-local-state'); return e ? {text: txt(e), data_state: e.getAttribute('data-state'), data_error: e.getAttribute('data-error')} : null; })(),
+    empty: first('.agg-local-empty'),
+    cards: q('.agg-local-item').map(el => ({
+      title: txt(el.querySelector('.agg-local-number')),
+      status: txt(el.querySelector('.agg-local-status')),
+      page_text: txt(el.querySelector('.agg-local-page')),
+      href: el.querySelector('a.agg-local-open') ? el.querySelector('a.agg-local-open').getAttribute('href') : '',
+      target: el.querySelector('a.agg-local-open') ? el.querySelector('a.agg-local-open').getAttribute('target') : null,
+      file: txt(el.querySelector('.agg-local-file')),
+      snippet_len: (() => { const s = el.querySelector('.agg-local-snippet'); return s ? (s.textContent || '').length : 0; })(),
+    })),
+    retry: btn('.agg-local-retry'), refresh: btn('.agg-local-refresh'),
+  };
+}
+"""
+
+
+def now() -> str:
+    return datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def sha256_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def norm(s: str) -> str:
+    return " ".join((s or "").split())
+
+
+def main() -> int:
+    out = Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv else ROOT / "logs" / "missing-result.json"
+    shot_dir = Path(sys.argv[sys.argv.index("--shots") + 1]) if "--shots" in sys.argv else None
+    if shot_dir:
+        shot_dir.mkdir(parents=True, exist_ok=True)
+    result = {
+        "schema_version": 1, "purpose": "Web closure E2E instance B: missing PDF / stale link / refresh update / path-escape 404",
+        "started_at": now(), "base_url": BASE, "library": str(LIB), "outside_probe": str(OUTSIDE),
+        "missing": {}, "traversal": {}, "edge_requests": {}, "refresh_after_removal": {},
+        "assertions": [], "screenshots": [], "console_errors": [],
+    }
+    checks = result["assertions"]
+
+    def check(name: str, ok: bool, detail: str = "") -> bool:
+        checks.append({"name": name, "ok": bool(ok), "detail": detail[:300]})
+        return bool(ok)
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, channel="chromium")
+        context = browser.new_context(locale="zh-CN", viewport={"width": 1440, "height": 1000}, accept_downloads=True)
+        blocked: list[str] = []
+        context.route(
+            "**/*",
+            lambda r: (blocked.append(r.request.url.split("?")[0][:160]), r.abort())
+            if r.request.url.startswith(("http://", "https://")) and not r.request.url.startswith(BASE)
+            else r.continue_(),
+        )
+        page = context.new_page()
+        console: list[str] = []
+        page.on("console", lambda m: console.append(m.text[:240]) if m.type == "error" else None)
+        page.on("pageerror", lambda exc: console.append("pageerror: " + str(exc)[:240]))
+        agg_resps: list = []
+        pdf_resps: list = []
+        context.on("response", lambda r: agg_resps.append(r) if "/api/query/aggregate" in r.url else None)
+        context.on("response", lambda r: pdf_resps.append(r) if "/api/query/local-pdf/" in r.url else None)
+
+        def shot(name: str, note: str, full_page: bool = True, mask_snippets: bool = True) -> None:
+            if not shot_dir:
+                return
+            if mask_snippets:
+                page.locator(".agg-local-snippet").evaluate_all("els => els.forEach(e => { e.style.visibility = 'hidden'; })")
+            page.screenshot(path=str(shot_dir / name), full_page=full_page, mask=[page.locator(".agg-local-snippet")] if mask_snippets else None)
+            if mask_snippets:
+                page.locator(".agg-local-snippet").evaluate_all("els => els.forEach(e => { e.style.visibility = ''; })")
+            result["screenshots"].append({"file": name, "note": note})
+
+        # login + nav
+        page.goto(BASE + "/login", wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_selector("input[name=username]", timeout=30000)
+        page.fill("input[name=username]", USER)
+        page.fill("input[name=password]", PASSWORD)
+        page.locator("button[type=submit]").click()
+        page.wait_for_url(lambda u: "/login" not in u, timeout=30000)
+        page.wait_for_selector("a.nav-item", timeout=30000)
+        page.wait_for_timeout(1000)
+        page.locator("a.nav-item", has_text="聚合搜索").first.click()
+        page.wait_for_url("**/aggregate", timeout=30000)
+        page.wait_for_selector(".agg-search-row input", timeout=30000)
+        page.wait_for_timeout(800)
+
+        def run_query(q: str):
+            page.locator(".agg-search-row input").fill(q)
+            with page.expect_response(lambda r: "/api/query/aggregate" in r.url and r.request.method == "GET", timeout=120000) as ri:
+                page.locator(".agg-search-row button").click()
+            resp = ri.value
+            data = resp.json()
+            page.wait_for_selector(".agg-tabs [role=tab]", timeout=20000)
+            page.wait_for_timeout(600)
+            page.locator(".agg-tabs [role=tab]", has_text="本地查询结果").first.click()
+            page.wait_for_selector(".agg-local-hits", state="visible", timeout=15000)
+            page.wait_for_timeout(400)
+            return resp, data, page.evaluate(SNAP_JS)
+
+        def popup_request(trigger, wait_ms: int = 1200):
+            pdf_resps.clear()
+            info = {"popup": None, "browser_behavior": None}
+            try:
+                with context.expect_page(timeout=20000) as pi:
+                    trigger()
+                popup = pi.value
+                info["popup"] = popup
+                info["browser_behavior"] = "popup"
+                popup.wait_for_timeout(wait_ms)
+                info["url"] = popup.url
+                try:
+                    info["body_text"] = (popup.evaluate("() => document.body ? (document.body.innerText || document.body.textContent || '') : ''") or "")[:400]
+                except Exception as exc:  # noqa: BLE001
+                    info["body_text"] = ""
+                    info["body_error"] = str(exc)[:160]
+            except Exception as exc:  # noqa: BLE001
+                info["browser_behavior"] = "no_popup"
+                info["error"] = str(exc)[:200]
+            if pdf_resps:
+                r = pdf_resps[0]
+                h = {k.lower(): v for k, v in r.headers.items()}
+                info["response"] = {"status": r.status, "url": r.url, "headers": {k: h.get(k) for k in ("content-type", "content-disposition", "cache-control", "content-length")}}
+            else:
+                info["response"] = None
+            return info
+
+        # ============ A) 吊车: 1 hit, open works, then remove COPY file ============
+        resp, data, dom = run_query("吊车")
+        stats = data.get("stats") or {}
+        hits = data.get("local_pdf_hits") or []
+        result["missing"]["initial_search"] = {
+            "status": resp.status, "hits": len(hits), "state": stats.get("local_pdf_state"), "coverage": stats.get("local_pdf_coverage"),
+            "hit": {k: hits[0].get(k) for k in ("lineage_id", "standard_number", "standard_name", "status", "page_no", "file_name")} | {"snippet_len": len(hits[0].get("snippet") or "")} if hits else None,
+            "dom_cards": dom["cards"], "dom_count": dom["local_count"], "items": len(data.get("items") or []),
+        }
+        check("missing_search_吊车_200_with_1_hit", resp.status == 200 and len(hits) == 1 and stats.get("local_pdf_hits") == 1, f"hits={len(hits)}")
+        check("missing_search_state_ok", stats.get("local_pdf_state") == {"status": "ok", "error": ""}, f"state={stats.get('local_pdf_state')}")
+        check("missing_search_hit_is_target", bool(hits) and hits[0]["lineage_id"] == MISSING_LINEAGE and hits[0]["page_no"] == 11 and hits[0]["file_name"] == MISSING_FILE, f"hit={result['missing']['initial_search']['hit']}")
+        check("missing_dom_1_card", len(dom["cards"]) == 1 and dom["local_count"] == "共 1 条", f"cards={len(dom['cards'])} count={dom['local_count']}")
+        shot("21-missing-pdf-before-removal-masked.png", "移除文件前：吊车 1 条本地命中（片段已隐藏+mask）")
+
+        lib_file = (LIB / MISSING_FILE).resolve()
+        src = (Path(r"C:\Temp\pilotstd-p2-06-backfill-20261229\library") / MISSING_FILE)
+        src_sha = sha256_bytes(src.read_bytes())
+        pages = len(PdfReader(str(src)).pages)
+        # 1) open works before removal (toolbar-only screenshot: 11 / 15)
+        pdf_resps.clear()
+        open_info = popup_request(lambda: page.locator("a.agg-local-open").first.click(), wait_ms=3800)
+        popup = open_info.get("popup")
+        viewer = {}
+        if popup is not None:
+            ext = [f for f in popup.frames if f.url.startswith("chrome-extension://")]
+            if ext:
+                viewer = ext[0].evaluate(
+                    """() => {
+                      const out = {has_pdf_viewer: false, page_selector: null, page_length: null, canvases: 0};
+                      const sel = document.querySelector('pdf-viewer');
+                      if (sel && sel.shadowRoot) {
+                        out.has_pdf_viewer = true;
+                        const walk = (root) => { let els = []; try { els = root.querySelectorAll ? root.querySelectorAll('*') : []; } catch (e) {}
+                          for (const el of els) { if (el.tagName === 'CANVAS') out.canvases += 1; if (el.id === 'pageSelector') out.page_selector = el.value; if (el.id === 'pagelength') out.page_length = (el.textContent || '').trim(); if (el.shadowRoot) walk(el.shadowRoot); } };
+                        walk(document);
+                      }
+                      return out;
+                    }"""
+                )
+            if shot_dir:
+                popup.screenshot(path=str(shot_dir / "23-pdf-viewer-toolbar-diaoche-11of15.png"), clip={"x": 0, "y": 0, "width": 1440, "height": 56})
+                result["screenshots"].append({"file": "23-pdf-viewer-toolbar-diaoche-11of15.png", "note": "移除文件前打开成功：Chromium PDF 查看器仅工具栏 56px（页码 11 / 15），正文不入证据"})
+            try:
+                popup.close()
+            except Exception:  # noqa: BLE001
+                pass
+        raw_open = context.request.get(BASE + f"/api/query/local-pdf/{MISSING_LINEAGE}")
+        raw_open_body = raw_open.body()
+        result["missing"]["open_before_removal"] = {
+            "url": open_info.get("url"), "browser_response": open_info.get("response"), "viewer": viewer,
+            "raw": {"status": raw_open.status, "bytes": len(raw_open_body), "sha256": sha256_bytes(raw_open_body), "magic": raw_open_body[:5].decode("latin1")},
+        }
+        check("missing_open_before_removal_200_pdf", raw_open.status == 200 and raw_open_body[:5] == b"%PDF-" and sha256_bytes(raw_open_body) == src_sha, f"status={raw_open.status} sha={sha256_bytes(raw_open_body)}")
+        check("missing_open_before_removal_viewer_renders", bool(viewer.get("has_pdf_viewer")) and int(viewer.get("canvases") or 0) > 0 and str(viewer.get("page_selector")) == "11" and str(viewer.get("page_length")) == str(pages), f"viewer={viewer} pypdf_pages={pages}")
+
+        # 2) remove the COPY file only (never the backfill source)
+        check("missing_remove_target_inside_copy", str(lib_file).lower().startswith(str(LIB.resolve()).lower() + os.sep) and lib_file.is_file(), f"target={lib_file}")
+        lib_file.unlink()
+        result["missing"]["removed"] = {"path": str(lib_file), "existed_after": lib_file.exists(), "source_untouched_exists": src.is_file(), "source_sha_unchanged": sha256_bytes(src.read_bytes()) == src_sha}
+        check("missing_removed_copy_file", not lib_file.exists() and src.is_file() and sha256_bytes(src.read_bytes()) == src_sha, f"copy_exists={lib_file.exists()} source_exists={src.is_file()}")
+
+        # 3) click the STALE link still rendered from before removal -> 404 JSON popup, page does not crash
+        stale = popup_request(lambda: page.locator("a.agg-local-open").first.click(), wait_ms=1200)
+        stale_popup = stale.get("popup")
+        if stale_popup is not None and shot_dir:
+            try:
+                stale_popup.screenshot(path=str(shot_dir / "18-missing-pdf-open-404-popup.png"), full_page=False)
+                result["screenshots"].append({"file": "18-missing-pdf-open-404-popup.png", "note": "文件移除后点击已渲染的『打开本地 PDF』：新标签显示 404 JSON 错误（无正文）"})
+            except Exception as exc:  # noqa: BLE001
+                result["missing"]["stale_popup_shot_error"] = str(exc)[:160]
+        raw_missing = context.request.get(BASE + f"/api/query/local-pdf/{MISSING_LINEAGE}")
+        try:
+            raw_missing_json = raw_missing.json()
+        except Exception:  # noqa: BLE001
+            raw_missing_json = {}
+        raw_missing_hdr = {k.lower(): v for k, v in raw_missing.headers.items()}
+        result["missing"]["stale_click_after_removal"] = {
+            "browser_behavior": stale.get("browser_behavior"), "popup_url": stale.get("url"), "popup_body_text": stale.get("body_text"),
+            "browser_response": stale.get("response"),
+            "raw": {"status": raw_missing.status, "content_type": raw_missing_hdr.get("content-type"), "json": raw_missing_json, "body_bytes": len(raw_missing.body()), "magic": raw_missing.body()[:5].decode("latin1")},
+        }
+        check("missing_stale_click_opens_new_tab", stale.get("browser_behavior") == "popup", f"behavior={stale.get('browser_behavior')} err={stale.get('error')}")
+        check("missing_stale_click_popup_404_json", bool(stale.get("response")) and stale["response"]["status"] == 404 and "json" in (stale["response"]["headers"].get("content-type") or ""), f"resp={stale.get('response')}")
+        check("missing_stale_click_popup_shows_clear_error", NO_RECORD_MSG not in (stale.get("body_text") or "") and NOT_FOUND_MSG in (stale.get("body_text") or ""), f"body={stale.get('body_text')!r}")
+        check("missing_raw_get_404_json", raw_missing.status == 404 and raw_missing_json.get("error") == NOT_FOUND_MSG and "json" in (raw_missing_hdr.get("content-type") or ""), f"status={raw_missing.status} json={raw_missing_json}")
+        check("missing_raw_get_returns_no_pdf_bytes", raw_missing.body()[:5] != b"%PDF-" and len(raw_missing.body()) < 200, f"bytes={len(raw_missing.body())}")
+        if stale_popup is not None:
+            try:
+                stale_popup.close()
+            except Exception:  # noqa: BLE001
+                pass
+        after_stale = page.evaluate(SNAP_JS)
+        check("missing_main_page_not_crashed", after_stale["local_visible"] and len(after_stale["cards"]) == 1 and after_stale["local_state"] is None, f"cards={len(after_stale['cards'])} visible={after_stale['local_visible']} state={after_stale['local_state']}")
+
+        # 4) refresh local results after removal: old card retained during flight -> completes with 0 hits + empty text
+        before = len(agg_resps)
+        page.locator(".agg-local-refresh").click()
+        samples = []
+        t0 = time.time()
+        shot_done = False
+        while time.time() - t0 < 60:
+            st = page.evaluate(
+                """() => {
+                  const txt = (el) => el ? (el.innerText || '').trim() : '';
+                  const b = document.querySelector('.agg-local-refresh');
+                  let active = '';
+                  document.querySelectorAll('.agg-tabs [role=tab]').forEach(t => { if (t.getAttribute('aria-selected') === 'true') active = txt(t); });
+                  return {active_tab: active, cards: document.querySelectorAll('.agg-local-item').length, count: txt(document.querySelector('.agg-local-count')),
+                          empty: txt(document.querySelector('.agg-local-empty')), local_visible: !!document.querySelector('.agg-local-hits') && document.querySelector('.agg-local-hits').offsetParent !== null,
+                          refresh: b ? {disabled: !!b.disabled, loading: b.classList.contains('app-btn--loading'), aria_busy: b.getAttribute('aria-busy'), label: txt(b)} : null};
+                }"""
+            )
+            if not samples or st != samples[-1]:
+                samples.append(st)
+            if st["refresh"] and st["refresh"]["loading"] and not shot_done:
+                page.wait_for_timeout(120)
+                shot("22-refresh-after-removal-loading-masked.png", "文件移除后刷新进行中：旧的 1 条命中仍保留（加载态），片段已 mask", full_page=True, mask_snippets=True)
+                shot_done = True
+            if len(agg_resps) > before and st["refresh"] and not st["refresh"]["disabled"]:
+                break
+            page.wait_for_timeout(250)
+        page.wait_for_timeout(700)
+        after = page.evaluate(SNAP_JS)
+        new_resp = agg_resps[-1] if len(agg_resps) > before else None
+        new_data = new_resp.json() if new_resp is not None else {}
+        new_stats = new_data.get("stats") or {}
+        loading = next((s for s in samples if s["refresh"] and s["refresh"]["loading"]), None)
+        result["refresh_after_removal"] = {
+            "request": {"new_requests": len(agg_resps) - before, "status": new_resp.status if new_resp is not None else None, "hits": len(new_data.get("local_pdf_hits") or []), "state": new_stats.get("local_pdf_state"), "coverage": new_stats.get("local_pdf_coverage")},
+            "loading_sample": loading, "samples": samples[:10],
+            "after": {"cards": len(after["cards"]), "count": after["local_count"], "empty": after["empty"], "state": after["local_state"], "refresh": after["refresh"], "active_tab": after["active_tab"], "coverage": after["coverage"]},
+        }
+        check("refresh_after_removal_issues_1_request", len(agg_resps) - before == 1 and new_resp is not None and new_resp.status == 200, f"new={len(agg_resps) - before}")
+        check("refresh_after_removal_old_card_retained_in_flight", bool(loading and loading["cards"] == 1 and loading["local_visible"] and loading["refresh"]["loading"] and loading["refresh"]["disabled"]), f"loading={loading}")
+        check("refresh_after_removal_response_0_hits_state_ok", len(new_data.get("local_pdf_hits") or []) == 0 and new_stats.get("local_pdf_state") == {"status": "ok", "error": ""}, f"hits={len(new_data.get('local_pdf_hits') or [])} state={new_stats.get('local_pdf_state')}")
+        check("refresh_after_removal_dom_updated_to_empty", len(after["cards"]) == 0 and after["local_count"] == "共 0 条" and after["empty"] == "本地正文未命中" and after["local_state"] is None, f"cards={len(after['cards'])} count={after['local_count']} empty={after['empty']!r} state={after['local_state']}")
+        check("refresh_after_removal_stays_on_local_tab", after["active_tab"] == "本地查询结果" and after["local_visible"], f"active={after['active_tab']}")
+        check("refresh_after_removal_coverage_stays_db_scoped_30_of_30", new_stats.get("local_pdf_coverage", {}).get("indexed_active_pdfs") == 30 and new_stats.get("local_pdf_coverage", {}).get("total_active_pdfs") == 30, f"coverage={new_stats.get('local_pdf_coverage')}")
+        shot("19-refresh-after-removal-updated-empty-masked.png", "文件移除后刷新完成：结果由 1 条更新为 0 条并显示『本地正文未命中』（非错误）；片段已 mask")
+
+        # 5) re-search 吊车 -> missing file excluded from search by design (0 hits, state ok)
+        resp2, data2, dom2 = run_query("吊车")
+        stats2 = data2.get("stats") or {}
+        result["missing"]["search_after_removal"] = {
+            "status": resp2.status, "hits": len(data2.get("local_pdf_hits") or []), "state": stats2.get("local_pdf_state"),
+            "dom_cards": len(dom2["cards"]), "empty": dom2["empty"], "coverage": stats2.get("local_pdf_coverage"),
+            "note": "search_local_pdf_text._doc_info skips documents whose file is missing on disk, so the removed PDF no longer appears in hits (missing files are excluded at search time; open-time 404 covers the race).",
+        }
+        check("missing_research_excludes_missing_file", resp2.status == 200 and len(data2.get("local_pdf_hits") or []) == 0 and stats2.get("local_pdf_state") == {"status": "ok", "error": ""}, f"hits={len(data2.get('local_pdf_hits') or [])}")
+        check("missing_research_dom_empty_text", len(dom2["cards"]) == 0 and dom2["empty"] == "本地正文未命中" and dom2["local_state"] is None, f"cards={len(dom2['cards'])} empty={dom2['empty']!r}")
+
+        # ============ B) traversal: lineage current_path points to existing PDF OUTSIDE library copy ============
+        check("traversal_outside_probe_exists", OUTSIDE.is_file() and not str(OUTSIDE.resolve()).lower().startswith(str(LIB.resolve()).lower() + os.sep), f"outside={OUTSIDE}")
+        resp3, data3, dom3 = run_query("压力容器")
+        stats3 = data3.get("stats") or {}
+        hits3 = data3.get("local_pdf_hits") or []
+        trav_hits = [h for h in hits3 if h.get("lineage_id") == TRAVERSAL_LINEAGE]
+        trav_cards = [c for c in dom3["cards"] if TRAVERSAL_LINEAGE in (c.get("href") or "")]
+        result["traversal"]["search"] = {
+            "status": resp3.status, "hits": len(hits3), "state": stats3.get("local_pdf_state"),
+            "traversal_hits": [{k: h.get(k) for k in ("lineage_id", "standard_number", "page_no", "file_name")} for h in trav_hits],
+            "traversal_dom_cards": trav_cards, "outside_file": str(OUTSIDE),
+        }
+        check("traversal_search_200_with_12_hits", resp3.status == 200 and len(hits3) == 12 and stats3.get("local_pdf_state") == {"status": "ok", "error": ""}, f"hits={len(hits3)}")
+        check("traversal_hit_present_in_api", len(trav_hits) == 1 and trav_hits[0]["page_no"] == 5 and trav_hits[0]["standard_number"] == "SHS 1011-2004", f"hits={result['traversal']['search']['traversal_hits']}")
+        check("traversal_card_present_in_dom", len(trav_cards) == 1 and trav_cards[0]["href"] == f"/api/query/local-pdf/{TRAVERSAL_LINEAGE}#page=5", f"cards={trav_cards}")
+        idx = next((i for i, c in enumerate(dom3["cards"]) if TRAVERSAL_LINEAGE in (c.get("href") or "")), None)
+        trav = {"card_index": idx}
+        if idx is not None:
+            trav_click = popup_request(lambda: page.locator("a.agg-local-open").nth(idx).click(), wait_ms=1200)
+            tp = trav_click.get("popup")
+            if tp is not None and shot_dir:
+                try:
+                    tp.screenshot(path=str(shot_dir / "20-traversal-open-404-popup.png"), full_page=False)
+                    result["screenshots"].append({"file": "20-traversal-open-404-popup.png", "note": "越界路径探测：库根外 PDF 被路由拒绝，新标签显示 404 JSON（无 PDF 字节）"})
+                except Exception as exc:  # noqa: BLE001
+                    trav["shot_error"] = str(exc)[:160]
+            trav["click"] = {"browser_behavior": trav_click.get("browser_behavior"), "popup_url": trav_click.get("url"), "popup_body_text": trav_click.get("body_text"), "browser_response": trav_click.get("response")}
+            if tp is not None:
+                try:
+                    tp.close()
+                except Exception:  # noqa: BLE001
+                    pass
+            raw_trav = context.request.get(BASE + f"/api/query/local-pdf/{TRAVERSAL_LINEAGE}")
+            raw_trav_body = raw_trav.body()
+            try:
+                raw_trav_json = raw_trav.json()
+            except Exception:  # noqa: BLE001
+                raw_trav_json = {}
+            trav["raw"] = {"status": raw_trav.status, "content_type": {k.lower(): v for k, v in raw_trav.headers.items()}.get("content-type"), "json": raw_trav_json, "bytes": len(raw_trav_body), "magic": raw_trav_body[:5].decode("latin1")}
+            check("traversal_click_opens_popup", trav["click"]["browser_behavior"] == "popup", f"behavior={trav['click']['browser_behavior']}")
+            check("traversal_click_popup_404_json", bool(trav["click"].get("browser_response")) and trav["click"]["browser_response"]["status"] == 404 and "json" in (trav["click"]["browser_response"]["headers"].get("content-type") or ""), f"resp={trav['click'].get('browser_response')}")
+            check("traversal_click_popup_shows_clear_error", NOT_FOUND_MSG in (trav["click"].get("popup_body_text") or ""), f"body={trav['click'].get('popup_body_text')!r}")
+            check("traversal_raw_get_404_json", raw_trav.status == 404 and raw_trav_json.get("error") == NOT_FOUND_MSG and "json" in (trav["raw"]["content_type"] or ""), f"status={raw_trav.status} json={raw_trav_json}")
+            check("traversal_raw_get_no_pdf_bytes", raw_trav_body[:5] != b"%PDF-" and len(raw_trav_body) < 200, f"bytes={len(raw_trav_body)}")
+        result["traversal"]["open"] = trav
+
+        # ============ C) edge requests ============
+        r_none = context.request.get(BASE + "/api/query/local-pdf/" + "0" * 26)
+        r_short = context.request.get(BASE + "/api/query/local-pdf/" + "0" * 25)
+        anon_ctx = browser.new_context()
+        r_anon = anon_ctx.request.get(BASE + f"/api/query/local-pdf/{TRAVERSAL_LINEAGE}")
+        anon_ctx.close()
+        def _json(r):
+            try:
+                return r.json()
+            except Exception:  # noqa: BLE001
+                return {}
+        result["edge_requests"] = {
+            "nonexistent_26char": {"status": r_none.status, "json": _json(r_none)},
+            "short_25char": {"status": r_short.status, "json": _json(r_short)},
+            "unauthenticated_get": {"status": r_anon.status, "json": _json(r_anon)},
+        }
+        check("edge_nonexistent_lineage_404", r_none.status == 404 and _json(r_none).get("error") == NO_RECORD_MSG, f"status={r_none.status} json={_json(r_none)}")
+        check("edge_short_lineage_404", r_short.status == 404 and _json(r_short).get("error") == NO_RECORD_MSG, f"status={r_short.status} json={_json(r_short)}")
+        check("edge_unauthenticated_401", r_anon.status == 401, f"status={r_anon.status} json={_json(r_anon)}")
+
+        result["console_errors"] = list(dict.fromkeys(console))[:12]
+        result["console_error_count"] = len(console)
+        result["network_isolation"] = {"blocked_external_hosts": sorted({urlparse(u).netloc for u in blocked})}
+        try:
+            context.close()
+        finally:
+            browser.close()
+
+    result["finished_at"] = now()
+    result["assertions_total"] = len(checks)
+    result["assertions_failed"] = [c for c in checks if not c["ok"]]
+    result["ok"] = len(result["assertions_failed"]) == 0
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"ok": result["ok"], "assertions_total": result["assertions_total"], "failed": result["assertions_failed"]}, ensure_ascii=False, indent=1))
+    return 0 if result["ok"] else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

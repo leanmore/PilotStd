@@ -1,0 +1,13 @@
+# before: win-agg-run2.log
+2026-12-28 23:02:30 [I] 界面     PilotStd 启动完成
+2026-12-28 23:02:32 [I] log.B_WORK archive_pdf worker 已启动: poll=5.0s batch=10
+2026-12-28 23:03:05 [I] 数据库    数据库已备份至: C:\Temp\pilotstd-win-aggregate-20261228\data\backups\pilotstd_exit_20261228_150305_555362.bak
+2026-12-28 23:03:05 [I] 界面     数据库已备份
+Exception ignored in atexit callback <function shutdown at 0x0000024346805E80>:
+RuntimeError: wrapped C/C++ object of type LogHandler has been deleted
+
+# after: win-atexit-fix2.log
+2026-12-29 20:32:27 [I] 界面     PilotStd 启动完成
+2026-12-29 20:32:28 [I] log.B_WORK archive_pdf worker 已启动: poll=5.0s batch=10
+2026-12-29 20:32:40 [I] 数据库    数据库已备份至: C:\Temp\pilotstd-win-aggregate-20261228\data\backups\pilotstd_exit_20261229_123240_036029.bak
+2026-12-29 20:32:40 [I] 界面     数据库已备份

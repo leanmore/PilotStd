@@ -1,0 +1,10 @@
+# Offscreen GUI-path startup smoke (isolated copy `headless-check`, final2 injected DB; NOT a CUA verification)
+# Command: QT_QPA_PLATFORM=offscreen STANDARD_ROOT=<copy>\library SUPERUSER=superadmin <copy>\PilotStd.exe
+
+2026-12-29 21:35:33 [I] log.CAPABI 能力书已播种: image=C:\Temp\_MEI000024102\config\site_capabilities.yaml -> user=C:\Temp\pilotstd-win-exe-final2-20261229\headless-check\config\site_capabilities.yaml（book_version=20261207.1）
+2026-12-29 21:35:33 [I] log.PILOTS 能力书启动比对: action=seeded image=20261207.1 user= user_valid=True
+2026-12-29 21:35:33 [I] log.SINGLE single-instance lock acquired: C:\Temp\pilotstd-win-exe-final2-20261229\headless-check\data\pilotstd.lock
+2026-12-29 21:35:33 [I] log.STARTU 启动自检通过: library_root=C:\Temp\pilotstd-win-exe-final2-20261229\headless-check\library report=C:\Temp\pilotstd-win-exe-final2-20261229\headless-check\data\logs\startup_self_check.json
+2026-12-29 21:35:34 [I] 界面     PilotStd 启动完成
+2026-12-29 21:35:34 [I] log.B_WORK archive_pdf worker 已启动: poll=5.0s batch=10
+2026-12-29 21:35:39 [I] log.FILE_I file_index 启动校验完成（延迟 5.0s），清理 0 条失效记录

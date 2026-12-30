@@ -1,0 +1,546 @@
+# P2-06 历史文件全量回填验证 harness（临时 harness，非生产代码；证据副本为 .py.txt）
+# 流程：冻结 30 样本 → 全新临时 library + 新 Database 写 file_index 30 行（不复制 M3 的 archive_pdf 表）
+#      → 真实 CLI（configure_static 临时宿主路径 + main()）dry-run → 全量回填（默认配置、真实 RapidOCR）
+#      → 验证计数/失败页/候选覆盖/SHA/integrity，写脱敏结果 JSON。
+# 不修改冻结样本、真实库/配置/生产；不写 M1/M3 原临时库；正文/片段/PDF 字节/凭据/桌面账号不入结果。
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+WT = Path(r"D:\PilotStd-wt\archive-pdf-model")
+PY = Path(r"D:\PilotStd\.venv\Scripts\python.exe")
+SAMPLES = Path(r"C:\Temp\archive-pdf-poc-20261227\samples")
+MANIFEST = WT / "docs/audits/evidence/2026-12-27-archive-pdf-poc/sample-manifest.json"
+DEFAULT_ROOT = Path(r"C:\Temp\pilotstd-p2-06-backfill-20261229")
+TZ = timezone(timedelta(hours=8))
+EXPECTED_CONFIG_HASH = "dfeda4fb8c2fe7dca7b6112fdcae67e71f3382c5970bd64933e2c3ec49c19bbf"
+FORBIDDEN_KEYS = {"text", "snippet", "content", "ocr_text", "raw_text", "body", "pdf_bytes"}
+TABLE_NAMES = ("file_index", "archive_pdf_lineage", "archive_pdf_job", "archive_pdf_attempt", "archive_pdf_page_result", "archive_pdf_text_index")
+M3_BASELINE = {
+    "counts": {"file_index": 30, "archive_pdf_lineage": 30, "archive_pdf_job": 30, "archive_pdf_attempt": 30, "archive_pdf_page_result": 630, "archive_pdf_text_index": 619},
+    "job_status_counts": {"COMPLETED": 28, "PARTIAL": 2},
+    "result_type_counts": {"B": 30},
+    "index_state_counts": {"INDEXED": 28, "PARTIALLY_INDEXED": 2},
+    "text_stats": {"rows": 619, "chars": 514226},
+    "page_stats": {"rows": 630, "indexed": 619, "has_text": 385, "ocr_required": 237, "exempt": 8, "ocr_attempted": 237, "ocr_ok": 234, "ocr_failed": 3},
+    "failed_pages": [
+        {"sample_id": "S25", "page_no": 5, "error_code": "OCR_EMPTY_UNEXPECTED"},
+        {"sample_id": "S28", "page_no": 2, "error_code": "OCR_EMPTY_UNEXPECTED"},
+        {"sample_id": "S28", "page_no": 4, "error_code": "OCR_EMPTY_UNEXPECTED"},
+    ],
+}
+RUNNER_LINES = [
+    "import sys",
+    "from pathlib import Path",
+    "sys.path.insert(0, r'D:\\PilotStd-wt\\archive-pdf-model')",
+    "root = Path(sys.argv[1])",
+    "from pilotstd.core.config.host_paths import PathSet, configure_static",
+    "configure_static(PathSet(config_dir=str(root / 'config'), data_dir=str(root / 'data'), log_dir=str(root / 'logs'),",
+    "    backup_dir=str(root / 'backups'), model_dir=str(root / 'models'), source='temp'))",
+    "from pilotstd.cli.commands import main",
+    "sys.argv = ['pilotstd', *sys.argv[2:]]",
+    "raise SystemExit(main())",
+]
+
+
+def now_iso() -> str:
+    return datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def db_path(root: Path) -> Path:
+    return root / "data" / "pilotstd.db"
+
+
+def ensure_dirs(root: Path) -> None:
+    for name in ("library", "config", "data", "logs", "backups", "models", "tools", "artifacts"):
+        (root / name).mkdir(parents=True, exist_ok=True)
+
+
+def ensure_runner(root: Path) -> None:
+    runner = root / "tools" / "cli_runner.py"
+    runner.parent.mkdir(parents=True, exist_ok=True)
+    runner.write_text("\n".join(RUNNER_LINES) + "\n", encoding="utf-8")
+
+
+def configure_temp_paths(root: Path) -> None:
+    """把配置/数据/日志/备份/模型目录指向临时根；迁移里若调用 ConfigManager 也绝不触碰真实配置。"""
+    if str(WT) not in sys.path:
+        sys.path.insert(0, str(WT))
+    from pilotstd.core.config.host_paths import PathSet, configure_static
+
+    configure_static(PathSet(
+        config_dir=str(root / "config"), data_dir=str(root / "data"), log_dir=str(root / "logs"),
+        backup_dir=str(root / "backups"), model_dir=str(root / "models"), source="temp",
+    ))
+
+
+def run_cli(root: Path, args: list[str], log_path: Path, timeout: float) -> tuple[int, float]:
+    ensure_runner(root)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
+    cmd = [str(PY), str(root / "tools" / "cli_runner.py"), str(root), *args]
+    started = time.monotonic()
+    with log_path.open("w", encoding="utf-8", errors="replace") as logf:
+        try:
+            proc = subprocess.run(cmd, cwd=str(WT), stdout=logf, stderr=subprocess.STDOUT, timeout=timeout, env=env)
+            rc = proc.returncode
+        except subprocess.TimeoutExpired:
+            rc = -9
+    elapsed = round(time.monotonic() - started, 2)
+    print(f"[{now_iso()}] cli args={' '.join(args[1:5])} rc={rc} elapsed={elapsed}s log={log_path.name}", flush=True)
+    return rc, elapsed
+
+
+def build(root: Path) -> None:
+    """冻结样本校验 + 全新临时 library + 新 Database 写 file_index 30 行（历史库无 archive_pdf 行）。"""
+    ensure_dirs(root)
+    # 先绑定临时宿主路径：Database 迁移 v69 会调用 ConfigManager()，不先绑定会读写真实 data/config。
+    configure_temp_paths(root)
+    manifest = read_json(MANIFEST)
+    samples = manifest["samples"]
+    if len(samples) != 30 or [s["id"] for s in samples] != [f"S{i:02d}" for i in range(1, 31)]:
+        raise SystemExit("unexpected sample manifest")
+    for sample in samples:
+        source = SAMPLES / sample["copy_filename"]
+        if not source.is_file() or sha256_file(source) != sample["sha256"]:
+            raise SystemExit(f"frozen sample missing or sha mismatch: {sample['id']}")
+    building_db = db_path(root)
+    if building_db.exists():
+        conn = sqlite3.connect(str(building_db))
+        try:
+            fi = conn.execute("SELECT COUNT(*) FROM file_index").fetchone()[0]
+            jobs = conn.execute("SELECT COUNT(*) FROM archive_pdf_job").fetchone()[0]
+        finally:
+            conn.close()
+        if fi == 30:
+            print(f"[{now_iso()}] build skipped: existing file_index={fi} jobs={jobs} (resume)", flush=True)
+            return
+        raise SystemExit(f"refusing to rebuild non-empty/partial root: file_index={fi}")
+    from pilotstd.core.db import Database
+    from pilotstd.organizer.industry_lookup import build_code_mapping
+    from pilotstd.scan.parser import StandardParser
+
+    parser = StandardParser(build_code_mapping())
+    library_dir = root / "library"
+    database = Database(str(building_db))
+    rows: list[dict[str, Any]] = []
+    try:
+        if int(database.fetchone("SELECT COUNT(*) AS n FROM archive_pdf_lineage")["n"]) != 0:
+            raise SystemExit("refusing to seed into non-fresh archive_pdf tables")
+        for sample in samples:
+            sid = str(sample["id"])
+            source = SAMPLES / sample["copy_filename"]
+            dst = library_dir / Path(sample["source_rel_path"]).name
+            if dst.exists():
+                if sha256_file(dst) != sample["sha256"]:
+                    raise SystemExit(f"library copy sha mismatch: {sid}")
+            else:
+                shutil.copy2(source, dst)
+            if sha256_file(dst) != sample["sha256"]:
+                raise SystemExit(f"library copy verification failed: {sid}")
+            parsed = parser.parse(Path(sample["source_rel_path"]).name)
+            if parsed is not None:
+                logical_code = str(getattr(parsed, "logical_code", "") or "")
+                number = int(getattr(parsed, "number", 0) or 0)
+                year = int(getattr(parsed, "year", 0) or 0)
+                part = int(getattr(parsed, "part", -1) if getattr(parsed, "part", None) is not None else -1)
+                std_name = str(getattr(parsed, "std_name", "") or "")
+                raw_number = str(getattr(parsed, "raw_number", "") or "")
+                parsed_ok = True
+            else:
+                logical_code, number, year, part, std_name, raw_number, parsed_ok = "", 0, 0, -1, "", "", False
+            database.execute(
+                "INSERT INTO file_index (file_path, logical_code, number, year, part, std_name, file_hash, status, "
+                "scanned_at, raw_number, file_status) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (str(dst), logical_code, number, year, part, std_name, sample["sha256"], "现行", now_iso(), raw_number, "active"),
+            )
+            row = database.fetchone("SELECT id FROM file_index WHERE file_path=?", (str(dst),))
+            assert row is not None
+            rows.append({
+                "sample_id": sid, "file_index_id": int(row["id"]), "library_path": str(dst),
+                "sha256": sample["sha256"], "size": dst.stat().st_size, "pages": int(sample["pages"]),
+                "parsed": parsed_ok, "copy_filename": sample["copy_filename"],
+                "source_rel_path": sample["source_rel_path"],
+            })
+        counts = {table: int(database.fetchone(f"SELECT COUNT(*) AS n FROM {table}")["n"]) for table in TABLE_NAMES}
+    finally:
+        database.close_all()
+    if counts["file_index"] != 30 or any(counts[table] != 0 for table in TABLE_NAMES[1:]):
+        raise SystemExit(f"unexpected built counts: {counts}")
+    write_json(root / "artifacts" / "build-manifest.json", {
+        "built_at": now_iso(), "root": str(root), "db_path": str(building_db),
+        "counts_before": counts, "samples": rows,
+        "note": "fresh historical library: frozen samples copied to temp library; file_index seeded from filenames; no archive_pdf rows copied",
+    })
+    print(f"[{now_iso()}] build done: library=30 file_index=30 archive_pdf tables=0", flush=True)
+
+
+def run_dry(root: Path, force: bool = False) -> dict[str, Any]:
+    artifacts = root / "artifacts"
+    report_path = artifacts / "dry-run-report.json"
+    log_path = artifacts / "dry-run-cli.log"
+    state_path = artifacts / "backfill-state.json"
+    if report_path.exists() and not force:
+        print(f"[{now_iso()}] dry-run skipped: existing {report_path.name}", flush=True)
+        return read_json(report_path)
+    args = [
+        "archive-pdf-backfill", "--db", str(db_path(root)), "--library-root", str(root / "library"),
+        "--state-file", str(state_path), "--dry-run", "--format", "text", "--report", str(report_path),
+    ]
+    rc, _elapsed = run_cli(root, args, log_path, 300.0)
+    if rc != 0:
+        raise SystemExit(f"dry-run failed rc={rc}")
+    report = read_json(report_path)
+    selection = report["selection"]
+    checks = {
+        "candidates_30": selection["candidates"] == 30 and selection["selected"] == 30 and selection["selected_ids"] == list(range(1, 31)),
+        "archive_pdf_rows_zero": all(report["db_counts"][table] == 0 for table in TABLE_NAMES[1:]),
+        "state_not_created": not state_path.exists(),
+        "dry_run_flag": report["dry_run"] is True and report["items"] == [] and report["overall"] is None,
+    }
+    print(f"[{now_iso()}] dry-run: {json.dumps(selection, ensure_ascii=False)} checks={checks}", flush=True)
+    if not all(checks.values()):
+        raise SystemExit(f"dry-run checks failed: {checks}")
+    return report
+
+
+def run_full(root: Path, timeout: float) -> int:
+    artifacts = root / "artifacts"
+    report_path = artifacts / "backfill-report.json"
+    log_path = artifacts / "full-run-cli.log"
+    state_path = artifacts / "backfill-state.json"
+    timing_path = artifacts / "run-timing.json"
+    args = [
+        "archive-pdf-backfill", "--db", str(db_path(root)), "--library-root", str(root / "library"),
+        "--state-file", str(state_path), "--batch-size", "10", "--min-interval-seconds", "0.5",
+        "--report", str(report_path), "--format", "text",
+    ]
+    started_at = now_iso()
+    rc, harness_elapsed = run_cli(root, args, log_path, timeout)
+    finished_at = now_iso()
+    write_json(timing_path, {"started_at": started_at, "finished_at": finished_at, "harness_elapsed_s": harness_elapsed, "cli_rc": rc})
+    if rc == 2:
+        print(f"[{now_iso()}] full run interrupted (rc=2); state preserved for resume", flush=True)
+        return 2
+    if rc not in (0, 1):
+        raise SystemExit(f"full run failed rc={rc}")
+    report = read_json(report_path)
+    run, overall = report["run"], report["overall"]
+    coverage, indexed = overall["candidate_coverage"], overall["indexed_coverage"]
+    print(f"[{now_iso()}] full run rc={rc} elapsed={run['elapsed_s']}s processed={run['processed']} "
+          f"completed={run['completed']} partial={run['partial']} skipped={run['skipped']} failed={run['failed']} "
+          f"coverage={coverage['label']} indexed={indexed['label']}", flush=True)
+    incomplete = bool(run.get("interrupted")) or coverage["count"] < coverage["known"]
+    if incomplete:
+        print(f"[{now_iso()}] full run incomplete; rerun to resume", flush=True)
+        return 3
+    return rc
+
+
+def _all_dicts(node: Any) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    if isinstance(node, dict):
+        rows.append(node)
+        for value in node.values():
+            rows.extend(_all_dicts(value))
+    elif isinstance(node, list):
+        for item in node:
+            rows.extend(_all_dicts(item))
+    return rows
+
+
+def _counts(rows: list[dict[str, Any]], key: str) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for row in rows:
+        value = str(row.get(key))
+        out[value] = out.get(value, 0) + 1
+    return dict(sorted(out.items()))
+
+
+def verify(root: Path) -> int:
+    """只读核对 DB/报告/状态/SHA，写 artifacts/p2-06-result.json（脱敏）。"""
+    artifacts = root / "artifacts"
+    build = read_json(artifacts / "build-manifest.json")
+    dry = read_json(artifacts / "dry-run-report.json")
+    full = read_json(artifacts / "backfill-report.json")
+    state = read_json(artifacts / "backfill-state.json")
+    timing = read_json(artifacts / "run-timing.json")
+    path_to_sid = {row["library_path"]: row["sample_id"] for row in build["samples"]}
+    fid_to_sid = {int(row["file_index_id"]): row["sample_id"] for row in build["samples"]}
+    conn = sqlite3.connect(db_path(root).resolve().as_uri() + "?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        counts = {table: int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]) for table in TABLE_NAMES}
+        integrity = str(conn.execute("PRAGMA integrity_check").fetchone()[0])
+        journal_mode = str(conn.execute("PRAGMA journal_mode").fetchone()[0])
+        page_count = int(conn.execute("PRAGMA page_count").fetchone()[0])
+        page_size = int(conn.execute("PRAGMA page_size").fetchone()[0])
+        file_rows = [dict(r) for r in conn.execute("SELECT id, file_path, file_status FROM file_index ORDER BY id")]
+        jobs = [dict(r) for r in conn.execute(
+            "SELECT j.job_id, j.lineage_id, j.status, j.result_type, j.index_state, j.skip_reason, j.failure_code, "
+            "j.failure_kind, j.attempt_count, j.config_snapshot_hash, l.current_sha256, l.current_path "
+            "FROM archive_pdf_job j JOIN archive_pdf_lineage l ON l.lineage_id = j.lineage_id"
+        )]
+        page_row = conn.execute(
+            "SELECT COUNT(*) AS rows, COALESCE(SUM(indexed),0) AS indexed, "
+            "COALESCE(SUM(CASE WHEN decision='HAS_TEXT' THEN 1 ELSE 0 END),0) AS has_text, "
+            "COALESCE(SUM(CASE WHEN decision='OCR_REQUIRED' THEN 1 ELSE 0 END),0) AS ocr_required, "
+            "COALESCE(SUM(CASE WHEN decision='EXEMPT' THEN 1 ELSE 0 END),0) AS exempt, "
+            "COALESCE(SUM(ocr_attempted),0) AS ocr_attempted, "
+            "COALESCE(SUM(CASE WHEN ocr_status='OK' THEN 1 ELSE 0 END),0) AS ocr_ok, "
+            "COALESCE(SUM(CASE WHEN ocr_status='FAILED' THEN 1 ELSE 0 END),0) AS ocr_failed "
+            "FROM archive_pdf_page_result"
+        ).fetchone()
+        page_stats = {key: int(page_row[key]) for key in page_row.keys()}
+        text_row = conn.execute("SELECT COUNT(*) AS rows, COALESCE(SUM(length(text)),0) AS chars FROM archive_pdf_text_index").fetchone()
+        text_stats = {"rows": int(text_row["rows"]), "chars": int(text_row["chars"])}
+        index_versions = [r[0] for r in conn.execute("SELECT DISTINCT index_version FROM archive_pdf_text_index ORDER BY index_version")]
+        config_hashes = [r[0] for r in conn.execute("SELECT DISTINCT config_snapshot_hash FROM archive_pdf_job ORDER BY config_snapshot_hash")]
+        lineages_with_text = int(conn.execute(
+            "SELECT COUNT(DISTINCT ti.lineage_id) FROM archive_pdf_text_index ti "
+            "JOIN archive_pdf_lineage l ON l.lineage_id = ti.lineage_id AND l.current_sha256 = ti.current_sha256"
+        ).fetchone()[0])
+        fail_rows = [dict(r) for r in conn.execute(
+            "SELECT pr.page_no, pr.page_kind, pr.decision, pr.ocr_status, pr.error_code, pr.indexed, l.current_path "
+            "FROM archive_pdf_page_result pr JOIN archive_pdf_attempt a ON a.attempt_id = pr.attempt_id "
+            "JOIN archive_pdf_job j ON j.job_id = a.job_id JOIN archive_pdf_lineage l ON l.lineage_id = j.lineage_id "
+            "WHERE pr.ocr_status='FAILED' OR pr.error_code IS NOT NULL"
+        )]
+    finally:
+        conn.close()
+    failed_pages = sorted(
+        [{"sample_id": path_to_sid.get(str(r["current_path"]), "?"), "page_no": int(r["page_no"]),
+          "page_kind": r["page_kind"], "decision": r["decision"], "ocr_status": r["ocr_status"],
+          "error_code": r["error_code"], "indexed": bool(r["indexed"])} for r in fail_rows],
+        key=lambda item: (item["sample_id"], item["page_no"]),
+    )
+    per_sample: list[dict[str, Any]] = []
+    for item in full["items"]:
+        sid = fid_to_sid.get(int(item["file_index_id"]), "?")
+        per_sample.append({
+            "sample_id": sid, "file_index_id": int(item["file_index_id"]), "batch_id": item.get("batch_id"),
+            "status": item.get("status"), "result_type": item.get("result_type"), "index_state": item.get("index_state"),
+            "skip_reason": item.get("skip_reason"), "failure_code": item.get("failure_code"),
+            "failure_kind": item.get("failure_kind"), "elapsed_s": item.get("elapsed_s"),
+            "pages": {"total": item.get("pages_total", 0), "indexed": item.get("pages_indexed", 0),
+                      "ocr": item.get("pages_ocr", 0), "exempt": item.get("pages_exempt", 0),
+                      "failed": item.get("pages_failed", 0)},
+            "text_rows": item.get("text_rows", 0), "index_chars": item.get("index_chars", 0),
+            "job_id": item.get("job_id"), "lineage_id": item.get("lineage_id"),
+            "attempt_count": item.get("attempt_count"), "index_version": item.get("index_version"),
+        })
+    per_sample.sort(key=lambda row: row["sample_id"])
+    # SHA 前后不变：冻结样本/临时 library/DB 血缘身份均等于 manifest 的 sha256。
+    sha_rows = []
+    for row in build["samples"]:
+        source = SAMPLES / row["copy_filename"]
+        library = Path(row["library_path"])
+        lineage = next((j for j in jobs if str(j["current_path"]) == row["library_path"]), None)
+        sha_rows.append({
+            "sample_id": row["sample_id"],
+            "source_unchanged": sha256_file(source) == row["sha256"],
+            "library_unchanged": sha256_file(library) == row["sha256"],
+            "db_identity_matches": lineage is not None and str(lineage["current_sha256"]) == row["sha256"],
+        })
+    sha_checks = {
+        "frozen_samples_checked": len(sha_rows),
+        "frozen_source_sha_unchanged": all(r["source_unchanged"] for r in sha_rows),
+        "library_copy_sha_unchanged": all(r["library_unchanged"] for r in sha_rows),
+        "db_lineage_identity_matches_frozen": all(r["db_identity_matches"] for r in sha_rows),
+        "per_sample": sha_rows,
+    }
+    state_items = list(state.get("items", {}).values())
+    known_ids = [int(x) for x in state.get("known_candidate_ids", [])]
+    attempted = len(state_items)
+    indexed_candidates = sum(1 for it in state_items if int(it.get("text_rows") or 0) > 0)
+    coverage_checks = {
+        "dry_run_candidates": dry["selection"]["candidates"],
+        "dry_run_selected": dry["selection"]["selected"],
+        "state_known_candidates": len(known_ids),
+        "state_attempted": attempted,
+        "state_indexed_candidates": indexed_candidates,
+        "db_lineages_with_text": lineages_with_text,
+        "state_items_all_have_text": all(int(it.get("text_rows") or 0) > 0 for it in state_items),
+        "all_30_covered": dry["selection"]["candidates"] == 30 and len(known_ids) == 30 and attempted == 30,
+        "all_30_indexed": indexed_candidates == 30 and lineages_with_text == 30,
+        "report_candidate_coverage": full["overall"]["candidate_coverage"],
+        "report_indexed_coverage": full["overall"]["indexed_coverage"],
+    }
+    actual_status = _counts(jobs, "status")
+    actual_result = _counts(jobs, "result_type")
+    actual_index = _counts(jobs, "index_state")
+    actual_failed = [{"sample_id": p["sample_id"], "page_no": p["page_no"], "error_code": p["error_code"]} for p in failed_pages]
+    actual_for_baseline = {
+        "counts": counts, "job_status_counts": actual_status, "result_type_counts": actual_result,
+        "index_state_counts": actual_index, "text_stats": text_stats, "page_stats": page_stats,
+        "failed_pages": actual_failed,
+    }
+    mismatches = []
+    for key, expected in M3_BASELINE.items():
+        if actual_for_baseline[key] != expected:
+            mismatches.append({"field": key, "expected": expected, "actual": actual_for_baseline[key]})
+    max_item = max(per_sample, key=lambda row: float(row.get("elapsed_s") or 0.0)) if per_sample else None
+    result: dict[str, Any] = {
+        "schema_version": 1,
+        "kind": "p2-06-backfill-full30",
+        "generated_at": now_iso(),
+        "scope": "历史归档 PDF 只读文本索引全量回填：冻结 30 样本；临时历史库 + 真实 CLI（默认配置 + 真实 RapidOCR）；非生产/非真实库",
+        "execution_mode": "full-30",
+        "samples_count": len(per_sample),
+        "samples": per_sample,
+        "temp_root": str(root),
+        "db_path": str(db_path(root)),
+        "config": {
+            "snapshot_hash": full["config"]["snapshot_hash"], "index_version": full["config"]["index_version"],
+            "algorithm": full["config"]["algorithm"], "pipeline_version": full["config"]["pipeline_version"],
+            "expected_default_snapshot_hash": EXPECTED_CONFIG_HASH,
+            "matches_default_config": full["config"]["snapshot_hash"] == EXPECTED_CONFIG_HASH,
+        },
+        "dry_run": {"selection": dry["selection"], "run": dry["run"], "db_counts": dry["db_counts"]},
+        "wall_clock_s": full["run"]["elapsed_s"],
+        "timing": {
+            "cli_run_started_at": full["run"]["started_at"], "cli_run_finished_at": full["run"]["finished_at"],
+            "cli_run_elapsed_s": full["run"]["elapsed_s"], "harness_elapsed_s": timing["harness_elapsed_s"],
+            "harness_started_at": timing["started_at"], "harness_finished_at": timing["finished_at"],
+            "state_first_started_at": state.get("started_at"), "state_last_finished_at": state.get("updated_at"),
+            "per_sample_elapsed_sum_s": round(sum(float(row.get("elapsed_s") or 0.0) for row in per_sample), 2),
+            "max_sample": {"sample_id": max_item["sample_id"], "elapsed_s": max_item["elapsed_s"]} if max_item else None,
+        },
+        "run": {key: full["run"][key] for key in ("processed", "completed", "partial", "skipped", "failed", "in_progress", "interrupted")},
+        "cli_rc": timing["cli_rc"],
+        "counts": counts,
+        "job_status_counts": actual_status,
+        "result_type_counts": actual_result,
+        "index_state_counts": actual_index,
+        "config_snapshot_hashes": config_hashes,
+        "index_versions": index_versions,
+        "text_stats": text_stats,
+        "page_stats": page_stats,
+        "failed_pages": failed_pages,
+        "coverage_checks": coverage_checks,
+        "sha_checks": sha_checks,
+        "integrity": {
+            "integrity_check": integrity, "journal_mode": journal_mode,
+            "db_bytes": db_path(root).stat().st_size,
+            "wal_bytes": (db_path(root).with_name(db_path(root).name + "-wal")).stat().st_size
+            if db_path(root).with_name(db_path(root).name + "-wal").exists() else 0,
+            "page_count": page_count, "page_size": page_size,
+        },
+        "state": {
+            "run_id": state.get("run_id"), "next_batch_no": state.get("next_batch_no"),
+            "known_candidate_ids": len(known_ids), "items": len(state_items),
+        },
+        "m3_baseline_comparison": {
+            "baseline": "docs/audits/evidence/2026-12-27-archive-pdf-mainline/m3/m3-corpus-manifest.json",
+            "all_match": not mismatches, "mismatches": mismatches,
+        },
+        "per_sample": per_sample,
+        "privacy": {
+            "forbidden_key_hits": [],
+            "full_report_forbidden_key_hits": sorted({key for row in _all_dicts(full) for key in row if key in FORBIDDEN_KEYS}),
+            "dry_report_forbidden_key_hits": sorted({key for row in _all_dicts(dry) for key in row if key in FORBIDDEN_KEYS}),
+            "user_profile_path_present": False,
+            "contains_pdf_bytes": False,
+            "contains_ocr_text_or_snippets": False,
+        },
+        "limitations": [
+            "验证范围为冻结 30 样本的临时历史库；不是真实生产库规模/真实用户库全量回填",
+            "PARTIAL 文档的失败页由 B 通道记为页级失败；本工具不修改 B 判定/重试语义，失败页不重试",
+            "3 页 OCR 空结果（S25 p5、S28 p2/p4）与 M3 基线一致；如与实际环境/模型版本不同需以本次结果为准",
+        ],
+    }
+    # 结果对象构建完成后再做自检，避免在字面量内引用尚未赋值的 result。
+    result["privacy"]["forbidden_key_hits"] = sorted({key for row in _all_dicts(result) for key in row if key in FORBIDDEN_KEYS})
+    result["privacy"]["user_profile_path_present"] = any(
+        token in json.dumps(result, ensure_ascii=False) for token in ("\\Users\\", "/Users/", "C:\\Users")
+    )
+    serialized = json.dumps(result, ensure_ascii=False)
+    privacy_ok = (
+        not result["privacy"]["forbidden_key_hits"]
+        and not result["privacy"]["full_report_forbidden_key_hits"]
+        and not result["privacy"]["dry_report_forbidden_key_hits"]
+        and not result["privacy"]["user_profile_path_present"]
+    )
+    write_json(artifacts / "p2-06-result.json", result)
+    checks = {
+        "integrity_ok": integrity == "ok",
+        "all_30_covered": coverage_checks["all_30_covered"],
+        "all_30_indexed": coverage_checks["all_30_indexed"],
+        "sha_all_unchanged": sha_checks["frozen_source_sha_unchanged"] and sha_checks["library_copy_sha_unchanged"]
+        and sha_checks["db_lineage_identity_matches_frozen"],
+        "default_config": result["config"]["matches_default_config"],
+        "privacy_ok": privacy_ok,
+        "m3_baseline_match": not mismatches,
+    }
+    print(f"[{now_iso()}] verify: counts={counts} jobs={actual_status} text={text_stats} "
+          f"pages={page_stats} failed={actual_failed}", flush=True)
+    print(f"[{now_iso()}] verify: coverage={coverage_checks['report_candidate_coverage']['label']} "
+          f"indexed={coverage_checks['report_indexed_coverage']['label']} checks={checks}", flush=True)
+    if mismatches:
+        print(f"[{now_iso()}] M3 baseline mismatches: {json.dumps(mismatches, ensure_ascii=False)}", flush=True)
+    return 0 if all(checks.values()) else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", default=str(DEFAULT_ROOT))
+    parser.add_argument("--phase", choices=["build", "dry-run", "run", "verify", "all"], default="all")
+    parser.add_argument("--timeout", type=float, default=2400.0)
+    parser.add_argument("--force-dry-run", action="store_true")
+    args = parser.parse_args()
+    root = Path(args.root)
+    ensure_dirs(root)
+    configure_temp_paths(root)
+    if args.phase in ("build", "all"):
+        build(root)
+    if args.phase in ("dry-run", "all"):
+        run_dry(root, force=args.force_dry_run)
+        if args.phase == "dry-run":
+            return 0
+    if args.phase in ("run", "all"):
+        rc = run_full(root, args.timeout)
+        if rc in (2, 3):
+            return 3
+        if args.phase == "run":
+            return rc
+        verify_rc = verify(root)
+        return 0 if (rc == 0 and verify_rc == 0) else 1
+    if args.phase == "verify":
+        return verify(root)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

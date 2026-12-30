@@ -1,0 +1,22 @@
+worktree=D:\PilotStd-wt\archive-pdf-model
+branch=feat/archive-pdf-model
+worktree_HEAD_at_export=04308ba17393713221ded5965e1cdf261df6f2be
+target_commit=04308ba17393713221ded5965e1cdf261df6f2be
+target_tree=0fb8f3d75b7becfa44d8798a932a199876b1780d
+build_source=git archive 04308ba1 -> C:\Temp\pilotstd-win-exe-final2-20261229\src (tracked files only; no .git, no ignored data/)
+worktree_status_at_export=M tests/gui/test_aggregate_local_pdf_states.py (uncommitted; NOT in artifact) + untracked docs/evidence + docs/plans
+worktree_HEAD_at_evidence_time=a256acd4008bb48832190c0fb05eeaac4e67d516 (later docs commits by parallel tasks; NOT in artifact)
+worktree_status_snapshot_at_evidence_time:
+M docs/architecture.md
+ M docs/architecture/modules/ui.md
+ M docs/onboarding/08-known-boundaries.md
+ M docs/onboarding/27-implementation-log.md
+ M docs/plans/2026-12-27-archive-pdf-data-model-contract-v0.1.md
+ M docs/plans/2026-12-27-archive-pdf-double-layer-top-level.md
+ M docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md
+ M docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-residual-checklist.md
+ M docs/testing/testing-baseline.md
+?? docs/audits/evidence/2026-12-29-win-local-hits-closure/
+?? docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-closure-report.md
+?? docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-decisions.md
+note=artifact strictly corresponds to clean export of 04308ba1; later worktree commits/changes are not included

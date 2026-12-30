@@ -1,0 +1,1987 @@
+{
+  "schema_version": 1,
+  "created_at": "2026-12-29T20:55:23+08:00",
+  "kind": "p1-03-timeout-path",
+  "scale": "50x",
+  "db_copy": "C:\\Temp\\pilotstd-p103-20261229\\bench\\baseline-50x.db",
+  "db_copy_sha256": "48b738f9c026aebeb28cde8dc67c429afecaebd2081705078085ddfacb07367e",
+  "db_copy_bytes": 85880832,
+  "result_limit": 20,
+  "snippet_chars": 120,
+  "python": "3.14.2",
+  "sqlite": "3.50.4",
+  "head": {
+    "head_commit": "bfc97e18ebeb1a010a57f11d14af44d9d13e9bab",
+    "head_git_show_sha256": "c840146e124e13bab478a2cd98c285f4751358a6bc3e43ff87b56d75cc19a272",
+    "head_snapshot_sha256": "c840146e124e13bab478a2cd98c285f4751358a6bc3e43ff87b56d75cc19a272"
+  },
+  "after": {
+    "path": "pilotstd\\archive_pdf\\b_search.py",
+    "sha256": "dbf1ed03cdb4cd1eea014ad3093f359fdd055699c198992714bc3fd147365a1c",
+    "bytes": 13292,
+    "note": "工作树最终 b_search.py（在 P1-03/P2-10 修复之上新增协作式取消/超时 progress handler）；未 commit，HEAD 仍为旧快照。"
+  },
+  "sqlite_progress_steps": 1000,
+  "query_set_sha256": "52c88d1813ee0020f89d2b6001b4337efc3b1f15d58586d9f2495b33dbea28b5",
+  "heavy_query_ids": [
+    "q14",
+    "q13",
+    "q31"
+  ],
+  "tiny_timeout_values_s": [
+    0.001,
+    0.01,
+    0.05
+  ],
+  "cancel_delay_s": 0.05,
+  "normal_reps": 2,
+  "tiny_reps": 5,
+  "cancel_reps": 3,
+  "note": "只记录查询 id/耗时/命中数/异常类型/线程回收与超时分类，不记录正文、片段或命中 id。",
+  "normal_timeout_10": {
+    "summary": {
+      "queries": 37,
+      "no_timeout": {
+        "n": 74,
+        "p50": 482.963,
+        "p95": 894.526,
+        "mean": 529.258,
+        "min": 401.616,
+        "max": 1058.82
+      },
+      "timeout_10": {
+        "n": 74,
+        "p50": 491.904,
+        "p95": 916.913,
+        "mean": 534.358,
+        "min": 388.224,
+        "max": 1079.513
+      },
+      "no_timeout_heavy": {
+        "n": 6,
+        "p50": 894.526,
+        "p95": 1058.82,
+        "mean": 863.707,
+        "min": 601.14,
+        "max": 1058.82
+      },
+      "timeout_10_heavy": {
+        "n": 6,
+        "p50": 916.913,
+        "p95": 1079.513,
+        "mean": 876.605,
+        "min": 613.407,
+        "max": 1079.513
+      },
+      "hit_count_mismatch_queries": [],
+      "error_queries": [],
+      "mean_paired_overhead_ms": 5.1001,
+      "mean_paired_overhead_pct": 1.0
+    },
+    "queries": [
+      {
+        "id": "q01",
+        "query": "企业安全文化",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          449.3477,
+          436.8685
+        ],
+        "timeout10_ms": [
+          500.1622,
+          458.5113
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 443.1081,
+        "mean_timeout10_ms": 479.3367,
+        "mean_overhead_ms": 36.2287,
+        "mean_overhead_pct": 8.18
+      },
+      {
+        "id": "q02",
+        "query": "危险化学品",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          472.1979,
+          483.7683
+        ],
+        "timeout10_ms": [
+          483.7487,
+          452.4876
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 477.9831,
+        "mean_timeout10_ms": 468.1182,
+        "mean_overhead_ms": -9.865,
+        "mean_overhead_pct": -2.06
+      },
+      {
+        "id": "q03",
+        "query": "重大危险源",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          483.4843,
+          546.6821
+        ],
+        "timeout10_ms": [
+          506.0919,
+          502.2457
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 515.0832,
+        "mean_timeout10_ms": 504.1688,
+        "mean_overhead_ms": -10.9144,
+        "mean_overhead_pct": -2.12
+      },
+      {
+        "id": "q04",
+        "query": "压力容器",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          497.5767,
+          476.0589
+        ],
+        "timeout10_ms": [
+          552.2891,
+          475.2394
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 486.8178,
+        "mean_timeout10_ms": 513.7642,
+        "mean_overhead_ms": 26.9464,
+        "mean_overhead_pct": 5.54
+      },
+      {
+        "id": "q05",
+        "query": "公称直径",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          541.8606,
+          549.5359
+        ],
+        "timeout10_ms": [
+          560.9754,
+          532.4804
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 545.6982,
+        "mean_timeout10_ms": 546.7279,
+        "mean_overhead_ms": 1.0297,
+        "mean_overhead_pct": 0.19
+      },
+      {
+        "id": "q06",
+        "query": "管道材料",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          482.9628,
+          511.195
+        ],
+        "timeout10_ms": [
+          474.4834,
+          586.5264
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 497.0789,
+        "mean_timeout10_ms": 530.5049,
+        "mean_overhead_ms": 33.426,
+        "mean_overhead_pct": 6.72
+      },
+      {
+        "id": "q07",
+        "query": "设计条件",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          614.873,
+          577.9929
+        ],
+        "timeout10_ms": [
+          624.6151,
+          612.9635
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 596.433,
+        "mean_timeout10_ms": 618.7893,
+        "mean_overhead_ms": 22.3563,
+        "mean_overhead_pct": 3.75
+      },
+      {
+        "id": "q08",
+        "query": "热轧钢板",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          579.6046,
+          555.1503
+        ],
+        "timeout10_ms": [
+          541.0861,
+          575.7482
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 567.3774,
+        "mean_timeout10_ms": 558.4171,
+        "mean_overhead_ms": -8.9603,
+        "mean_overhead_pct": -1.58
+      },
+      {
+        "id": "q09",
+        "query": "坠落防护",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          545.0294,
+          493.1563
+        ],
+        "timeout10_ms": [
+          562.1612,
+          566.1278
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 519.0928,
+        "mean_timeout10_ms": 564.1445,
+        "mean_overhead_ms": 45.0516,
+        "mean_overhead_pct": 8.68
+      },
+      {
+        "id": "q10",
+        "query": "安全绳",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          471.614,
+          523.9817
+        ],
+        "timeout10_ms": [
+          459.53,
+          514.442
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 497.7979,
+        "mean_timeout10_ms": 486.986,
+        "mean_overhead_ms": -10.8119,
+        "mean_overhead_pct": -2.17
+      },
+      {
+        "id": "q11",
+        "query": "特种设备",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          485.464,
+          457.9632
+        ],
+        "timeout10_ms": [
+          454.8707,
+          499.6801
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 471.7136,
+        "mean_timeout10_ms": 477.2754,
+        "mean_overhead_ms": 5.5618,
+        "mean_overhead_pct": 1.18
+      },
+      {
+        "id": "q12",
+        "query": "粉尘爆炸",
+        "category": "zh_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          459.9627,
+          473.2625
+        ],
+        "timeout10_ms": [
+          496.059,
+          469.0603
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 466.6126,
+        "mean_timeout10_ms": 482.5597,
+        "mean_overhead_ms": 15.9471,
+        "mean_overhead_pct": 3.42
+      },
+      {
+        "id": "q13",
+        "query": "钢",
+        "category": "zh_short",
+        "fallback": true,
+        "no_timeout_ms": [
+          920.9322,
+          894.5264
+        ],
+        "timeout10_ms": [
+          916.9132,
+          943.5255
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 907.7293,
+        "mean_timeout10_ms": 930.2193,
+        "mean_overhead_ms": 22.49,
+        "mean_overhead_pct": 2.48
+      },
+      {
+        "id": "q14",
+        "query": "管",
+        "category": "zh_short",
+        "fallback": true,
+        "no_timeout_ms": [
+          1018.1931,
+          1058.8204
+        ],
+        "timeout10_ms": [
+          1075.3846,
+          1079.5129
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 1038.5068,
+        "mean_timeout10_ms": 1077.4488,
+        "mean_overhead_ms": 38.942,
+        "mean_overhead_pct": 3.75
+      },
+      {
+        "id": "q15",
+        "query": "安全",
+        "category": "zh_short",
+        "fallback": true,
+        "no_timeout_ms": [
+          747.8968,
+          709.7537
+        ],
+        "timeout10_ms": [
+          727.9819,
+          731.0578
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 728.8252,
+        "mean_timeout10_ms": 729.5199,
+        "mean_overhead_ms": 0.6946,
+        "mean_overhead_pct": 0.1
+      },
+      {
+        "id": "q16",
+        "query": "压力",
+        "category": "zh_short",
+        "fallback": true,
+        "no_timeout_ms": [
+          683.4756,
+          674.2325
+        ],
+        "timeout10_ms": [
+          647.0888,
+          668.6606
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 678.854,
+        "mean_timeout10_ms": 657.8747,
+        "mean_overhead_ms": -20.9793,
+        "mean_overhead_pct": -3.09
+      },
+      {
+        "id": "q17",
+        "query": "管道",
+        "category": "zh_short",
+        "fallback": true,
+        "no_timeout_ms": [
+          747.8766,
+          638.2771
+        ],
+        "timeout10_ms": [
+          621.7344,
+          721.8823
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 693.0769,
+        "mean_timeout10_ms": 671.8084,
+        "mean_overhead_ms": -21.2685,
+        "mean_overhead_pct": -3.07
+      },
+      {
+        "id": "q18",
+        "query": "容器",
+        "category": "zh_short",
+        "fallback": true,
+        "no_timeout_ms": [
+          566.4189,
+          542.6412
+        ],
+        "timeout10_ms": [
+          549.0116,
+          552.1292
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 554.5301,
+        "mean_timeout10_ms": 550.5704,
+        "mean_overhead_ms": -3.9597,
+        "mean_overhead_pct": -0.71
+      },
+      {
+        "id": "q19",
+        "query": "压力容器 公称直径",
+        "category": "multi_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          449.3335,
+          446.023
+        ],
+        "timeout10_ms": [
+          447.8658,
+          480.3461
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 447.6783,
+        "mean_timeout10_ms": 464.106,
+        "mean_overhead_ms": 16.4277,
+        "mean_overhead_pct": 3.67
+      },
+      {
+        "id": "q20",
+        "query": "危险化学品 重大危险源",
+        "category": "multi_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          444.7199,
+          468.6867
+        ],
+        "timeout10_ms": [
+          477.4286,
+          496.7381
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 456.7033,
+        "mean_timeout10_ms": 487.0833,
+        "mean_overhead_ms": 30.38,
+        "mean_overhead_pct": 6.65
+      },
+      {
+        "id": "q21",
+        "query": "管道材料 设计条件",
+        "category": "multi_long",
+        "fallback": false,
+        "no_timeout_ms": [
+          493.2268,
+          483.4112
+        ],
+        "timeout10_ms": [
+          479.1708,
+          495.1586
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 488.319,
+        "mean_timeout10_ms": 487.1647,
+        "mean_overhead_ms": -1.1543,
+        "mean_overhead_pct": -0.24
+      },
+      {
+        "id": "q22",
+        "query": "企业安全文化 建设",
+        "category": "multi_long",
+        "fallback": true,
+        "no_timeout_ms": [
+          510.1334,
+          511.2486
+        ],
+        "timeout10_ms": [
+          490.5834,
+          464.7914
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 510.691,
+        "mean_timeout10_ms": 477.6874,
+        "mean_overhead_ms": -33.0036,
+        "mean_overhead_pct": -6.46
+      },
+      {
+        "id": "q23",
+        "query": "热轧钢板 钢带",
+        "category": "multi_long",
+        "fallback": true,
+        "no_timeout_ms": [
+          469.6121,
+          461.316
+        ],
+        "timeout10_ms": [
+          467.4504,
+          481.5252
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 465.464,
+        "mean_timeout10_ms": 474.4878,
+        "mean_overhead_ms": 9.0238,
+        "mean_overhead_pct": 1.94
+      },
+      {
+        "id": "q24",
+        "query": "压力 容器 公称直径",
+        "category": "mixed_short",
+        "fallback": true,
+        "no_timeout_ms": [
+          478.6733,
+          475.7934
+        ],
+        "timeout10_ms": [
+          493.7056,
+          493.5087
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 477.2333,
+        "mean_timeout10_ms": 493.6071,
+        "mean_overhead_ms": 16.3738,
+        "mean_overhead_pct": 3.43
+      },
+      {
+        "id": "q25",
+        "query": "安全 企业安全文化",
+        "category": "mixed_short",
+        "fallback": true,
+        "no_timeout_ms": [
+          553.3289,
+          508.301
+        ],
+        "timeout10_ms": [
+          536.6153,
+          484.312
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 530.8149,
+        "mean_timeout10_ms": 510.4637,
+        "mean_overhead_ms": -20.3513,
+        "mean_overhead_pct": -3.83
+      },
+      {
+        "id": "q26",
+        "query": "管道 设计条件",
+        "category": "mixed_short",
+        "fallback": true,
+        "no_timeout_ms": [
+          514.4839,
+          469.0677
+        ],
+        "timeout10_ms": [
+          503.347,
+          491.9036
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 491.7758,
+        "mean_timeout10_ms": 497.6253,
+        "mean_overhead_ms": 5.8495,
+        "mean_overhead_pct": 1.19
+      },
+      {
+        "id": "q27",
+        "query": "GB/T 9019",
+        "category": "ascii",
+        "fallback": false,
+        "no_timeout_ms": [
+          422.3405,
+          419.7137
+        ],
+        "timeout10_ms": [
+          415.2016,
+          439.9524
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 421.0271,
+        "mean_timeout10_ms": 427.577,
+        "mean_overhead_ms": 6.5499,
+        "mean_overhead_pct": 1.56
+      },
+      {
+        "id": "q28",
+        "query": "AQ 9004",
+        "category": "ascii",
+        "fallback": true,
+        "no_timeout_ms": [
+          438.8682,
+          419.8547
+        ],
+        "timeout10_ms": [
+          425.4402,
+          422.1489
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 429.3614,
+        "mean_timeout10_ms": 423.7946,
+        "mean_overhead_ms": -5.5669,
+        "mean_overhead_pct": -1.3
+      },
+      {
+        "id": "q29",
+        "query": "HG/T 20646",
+        "category": "ascii",
+        "fallback": false,
+        "no_timeout_ms": [
+          401.6164,
+          403.7467
+        ],
+        "timeout10_ms": [
+          405.619,
+          418.9738
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 402.6816,
+        "mean_timeout10_ms": 412.2964,
+        "mean_overhead_ms": 9.6148,
+        "mean_overhead_pct": 2.39
+      },
+      {
+        "id": "q30",
+        "query": "MPa",
+        "category": "ascii",
+        "fallback": false,
+        "no_timeout_ms": [
+          466.3383,
+          583.6256
+        ],
+        "timeout10_ms": [
+          489.1661,
+          598.0946
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 524.9819,
+        "mean_timeout10_ms": 543.6304,
+        "mean_overhead_ms": 18.6484,
+        "mean_overhead_pct": 3.55
+      },
+      {
+        "id": "q31",
+        "query": "GB/T",
+        "category": "ascii",
+        "fallback": false,
+        "no_timeout_ms": [
+          688.6322,
+          601.1398
+        ],
+        "timeout10_ms": [
+          613.4073,
+          630.8881
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 644.886,
+        "mean_timeout10_ms": 622.1477,
+        "mean_overhead_ms": -22.7383,
+        "mean_overhead_pct": -3.53
+      },
+      {
+        "id": "q32",
+        "query": "100%",
+        "category": "wildcard",
+        "fallback": false,
+        "no_timeout_ms": [
+          443.3227,
+          459.0475
+        ],
+        "timeout10_ms": [
+          476.9997,
+          447.528
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 451.1851,
+        "mean_timeout10_ms": 462.2639,
+        "mean_overhead_ms": 11.0788,
+        "mean_overhead_pct": 2.46
+      },
+      {
+        "id": "q33",
+        "query": "GB_1499",
+        "category": "wildcard",
+        "fallback": false,
+        "no_timeout_ms": [
+          407.5798,
+          410.8834
+        ],
+        "timeout10_ms": [
+          420.7702,
+          400.4277
+        ],
+        "no_timeout_hits": [
+          0,
+          0
+        ],
+        "timeout10_hits": [
+          0,
+          0
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 409.2316,
+        "mean_timeout10_ms": 410.599,
+        "mean_overhead_ms": 1.3674,
+        "mean_overhead_pct": 0.33
+      },
+      {
+        "id": "q34",
+        "query": "50%",
+        "category": "wildcard",
+        "fallback": false,
+        "no_timeout_ms": [
+          439.3551,
+          458.0646
+        ],
+        "timeout10_ms": [
+          461.1981,
+          430.4427
+        ],
+        "no_timeout_hits": [
+          20,
+          20
+        ],
+        "timeout10_hits": [
+          20,
+          20
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 448.7098,
+        "mean_timeout10_ms": 445.8204,
+        "mean_overhead_ms": -2.8894,
+        "mean_overhead_pct": -0.64
+      },
+      {
+        "id": "q35",
+        "query": "量子纠缠标准",
+        "category": "negative",
+        "fallback": false,
+        "no_timeout_ms": [
+          452.3756,
+          466.7679
+        ],
+        "timeout10_ms": [
+          480.238,
+          451.4651
+        ],
+        "no_timeout_hits": [
+          0,
+          0
+        ],
+        "timeout10_hits": [
+          0,
+          0
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 459.5718,
+        "mean_timeout10_ms": 465.8515,
+        "mean_overhead_ms": 6.2798,
+        "mean_overhead_pct": 1.37
+      },
+      {
+        "id": "q36",
+        "query": "ZZZ不存在的检索词",
+        "category": "negative",
+        "fallback": false,
+        "no_timeout_ms": [
+          413.5347,
+          414.1204
+        ],
+        "timeout10_ms": [
+          410.4971,
+          388.2235
+        ],
+        "no_timeout_hits": [
+          0,
+          0
+        ],
+        "timeout10_hits": [
+          0,
+          0
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 413.8275,
+        "mean_timeout10_ms": 399.3603,
+        "mean_overhead_ms": -14.4672,
+        "mean_overhead_pct": -3.5
+      },
+      {
+        "id": "q37",
+        "query": "XYZZYPLUGH",
+        "category": "negative",
+        "fallback": false,
+        "no_timeout_ms": [
+          427.4713,
+          416.6851
+        ],
+        "timeout10_ms": [
+          426.8125,
+          408.0742
+        ],
+        "no_timeout_hits": [
+          0,
+          0
+        ],
+        "timeout10_hits": [
+          0,
+          0
+        ],
+        "errors": [],
+        "same_hit_count": true,
+        "mean_no_timeout_ms": 422.0782,
+        "mean_timeout10_ms": 417.4434,
+        "mean_overhead_ms": -4.6348,
+        "mean_overhead_pct": -1.1
+      }
+    ]
+  },
+  "tiny_timeout": {
+    "summary": {
+      "runs": 45,
+      "outcomes": [
+        "SearchTimeoutError"
+      ],
+      "all_timeout": true,
+      "any_thread_alive": false,
+      "elapsed_ms": {
+        "n": 45,
+        "p50": 11.894,
+        "p95": 52.96,
+        "mean": 23.033,
+        "min": 3.91,
+        "max": 53.631
+      }
+    },
+    "rows": [
+      {
+        "id": "q14",
+        "query": "管",
+        "timeout_seconds": 0.001,
+        "reps": 5,
+        "samples": [
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 5.061,
+            "join_ms": 5.137,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 5.415,
+            "join_ms": 5.509,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 4.389,
+            "join_ms": 4.49,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 4.988,
+            "join_ms": 5.1,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 4.83,
+            "join_ms": 4.925,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "outcomes": [
+          "SearchTimeoutError"
+        ],
+        "elapsed": {
+          "n": 5,
+          "p50": 4.988,
+          "p95": 5.415,
+          "mean": 4.937,
+          "min": 4.389,
+          "max": 5.415
+        },
+        "join": {
+          "n": 5,
+          "p50": 5.1,
+          "p95": 5.509,
+          "mean": 5.032,
+          "min": 4.49,
+          "max": 5.509
+        },
+        "all_timeout": true,
+        "all_threads_reclaimed": true
+      },
+      {
+        "id": "q14",
+        "query": "管",
+        "timeout_seconds": 0.01,
+        "reps": 5,
+        "samples": [
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 12.368,
+            "join_ms": 12.481,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 12.272,
+            "join_ms": 12.393,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 10.917,
+            "join_ms": 11.001,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 12.03,
+            "join_ms": 12.123,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 12.678,
+            "join_ms": 12.803,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "outcomes": [
+          "SearchTimeoutError"
+        ],
+        "elapsed": {
+          "n": 5,
+          "p50": 12.272,
+          "p95": 12.678,
+          "mean": 12.053,
+          "min": 10.917,
+          "max": 12.678
+        },
+        "join": {
+          "n": 5,
+          "p50": 12.393,
+          "p95": 12.803,
+          "mean": 12.16,
+          "min": 11.001,
+          "max": 12.803
+        },
+        "all_timeout": true,
+        "all_threads_reclaimed": true
+      },
+      {
+        "id": "q14",
+        "query": "管",
+        "timeout_seconds": 0.05,
+        "reps": 5,
+        "samples": [
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 51.683,
+            "join_ms": 51.781,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 52.605,
+            "join_ms": 52.73,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 52.709,
+            "join_ms": 52.822,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 51.913,
+            "join_ms": 52.005,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 52.555,
+            "join_ms": 52.674,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "outcomes": [
+          "SearchTimeoutError"
+        ],
+        "elapsed": {
+          "n": 5,
+          "p50": 52.555,
+          "p95": 52.709,
+          "mean": 52.293,
+          "min": 51.683,
+          "max": 52.709
+        },
+        "join": {
+          "n": 5,
+          "p50": 52.674,
+          "p95": 52.822,
+          "mean": 52.402,
+          "min": 51.781,
+          "max": 52.822
+        },
+        "all_timeout": true,
+        "all_threads_reclaimed": true
+      },
+      {
+        "id": "q13",
+        "query": "钢",
+        "timeout_seconds": 0.001,
+        "reps": 5,
+        "samples": [
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 5.639,
+            "join_ms": 5.743,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 3.943,
+            "join_ms": 4.052,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 6.01,
+            "join_ms": 6.161,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 3.91,
+            "join_ms": 4.006,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 4.05,
+            "join_ms": 4.155,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "outcomes": [
+          "SearchTimeoutError"
+        ],
+        "elapsed": {
+          "n": 5,
+          "p50": 4.05,
+          "p95": 6.01,
+          "mean": 4.71,
+          "min": 3.91,
+          "max": 6.01
+        },
+        "join": {
+          "n": 5,
+          "p50": 4.155,
+          "p95": 6.161,
+          "mean": 4.823,
+          "min": 4.006,
+          "max": 6.161
+        },
+        "all_timeout": true,
+        "all_threads_reclaimed": true
+      },
+      {
+        "id": "q13",
+        "query": "钢",
+        "timeout_seconds": 0.01,
+        "reps": 5,
+        "samples": [
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 11.137,
+            "join_ms": 11.282,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 10.729,
+            "join_ms": 10.811,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 10.892,
+            "join_ms": 10.984,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 11.014,
+            "join_ms": 11.115,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 10.841,
+            "join_ms": 10.968,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "outcomes": [
+          "SearchTimeoutError"
+        ],
+        "elapsed": {
+          "n": 5,
+          "p50": 10.892,
+          "p95": 11.137,
+          "mean": 10.923,
+          "min": 10.729,
+          "max": 11.137
+        },
+        "join": {
+          "n": 5,
+          "p50": 10.984,
+          "p95": 11.282,
+          "mean": 11.032,
+          "min": 10.811,
+          "max": 11.282
+        },
+        "all_timeout": true,
+        "all_threads_reclaimed": true
+      },
+      {
+        "id": "q13",
+        "query": "钢",
+        "timeout_seconds": 0.05,
+        "reps": 5,
+        "samples": [
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 52.96,
+            "join_ms": 53.255,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 52.306,
+            "join_ms": 52.43,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 52.037,
+            "join_ms": 52.164,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 52.202,
+            "join_ms": 52.287,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 52.508,
+            "join_ms": 52.636,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "outcomes": [
+          "SearchTimeoutError"
+        ],
+        "elapsed": {
+          "n": 5,
+          "p50": 52.306,
+          "p95": 52.96,
+          "mean": 52.403,
+          "min": 52.037,
+          "max": 52.96
+        },
+        "join": {
+          "n": 5,
+          "p50": 52.43,
+          "p95": 53.255,
+          "mean": 52.554,
+          "min": 52.164,
+          "max": 53.255
+        },
+        "all_timeout": true,
+        "all_threads_reclaimed": true
+      },
+      {
+        "id": "q31",
+        "query": "GB/T",
+        "timeout_seconds": 0.001,
+        "reps": 5,
+        "samples": [
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 4.76,
+            "join_ms": 4.857,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 4.647,
+            "join_ms": 4.751,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 4.607,
+            "join_ms": 4.704,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 6.444,
+            "join_ms": 6.574,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 6.504,
+            "join_ms": 6.603,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "outcomes": [
+          "SearchTimeoutError"
+        ],
+        "elapsed": {
+          "n": 5,
+          "p50": 4.76,
+          "p95": 6.504,
+          "mean": 5.392,
+          "min": 4.607,
+          "max": 6.504
+        },
+        "join": {
+          "n": 5,
+          "p50": 4.857,
+          "p95": 6.603,
+          "mean": 5.498,
+          "min": 4.704,
+          "max": 6.603
+        },
+        "all_timeout": true,
+        "all_threads_reclaimed": true
+      },
+      {
+        "id": "q31",
+        "query": "GB/T",
+        "timeout_seconds": 0.01,
+        "reps": 5,
+        "samples": [
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 11.904,
+            "join_ms": 12.055,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 11.894,
+            "join_ms": 12.104,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 12.608,
+            "join_ms": 12.745,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 10.936,
+            "join_ms": 11.039,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 12.732,
+            "join_ms": 12.864,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "outcomes": [
+          "SearchTimeoutError"
+        ],
+        "elapsed": {
+          "n": 5,
+          "p50": 11.904,
+          "p95": 12.732,
+          "mean": 12.015,
+          "min": 10.936,
+          "max": 12.732
+        },
+        "join": {
+          "n": 5,
+          "p50": 12.104,
+          "p95": 12.864,
+          "mean": 12.161,
+          "min": 11.039,
+          "max": 12.864
+        },
+        "all_timeout": true,
+        "all_threads_reclaimed": true
+      },
+      {
+        "id": "q31",
+        "query": "GB/T",
+        "timeout_seconds": 0.05,
+        "reps": 5,
+        "samples": [
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 53.631,
+            "join_ms": 53.736,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 52.06,
+            "join_ms": 52.166,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 51.974,
+            "join_ms": 52.097,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 52.128,
+            "join_ms": 52.243,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchTimeoutError",
+            "elapsed_ms": 53.075,
+            "join_ms": 53.218,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "outcomes": [
+          "SearchTimeoutError"
+        ],
+        "elapsed": {
+          "n": 5,
+          "p50": 52.128,
+          "p95": 53.631,
+          "mean": 52.574,
+          "min": 51.974,
+          "max": 53.631
+        },
+        "join": {
+          "n": 5,
+          "p50": 52.243,
+          "p95": 53.736,
+          "mean": 52.692,
+          "min": 52.097,
+          "max": 53.736
+        },
+        "all_timeout": true,
+        "all_threads_reclaimed": true
+      }
+    ]
+  },
+  "cancel_event": {
+    "summary": {
+      "pre_all_cancelled": true,
+      "mid_all_cancelled": true,
+      "all_threads_reclaimed": true,
+      "mid_max_elapsed_ms": 53.315,
+      "mid_max_abort_after_set_ms": 2.212,
+      "pre_samples": [
+        {
+          "outcome": "SearchCancelledError",
+          "elapsed_ms": 5.3,
+          "join_ms": 5.419,
+          "thread_alive": false,
+          "hits": null
+        },
+        {
+          "outcome": "SearchCancelledError",
+          "elapsed_ms": 5.396,
+          "join_ms": 5.504,
+          "thread_alive": false,
+          "hits": null
+        },
+        {
+          "outcome": "SearchCancelledError",
+          "elapsed_ms": 5.471,
+          "join_ms": 5.607,
+          "thread_alive": false,
+          "hits": null
+        },
+        {
+          "outcome": "SearchCancelledError",
+          "elapsed_ms": 5.845,
+          "join_ms": 5.945,
+          "thread_alive": false,
+          "hits": null
+        },
+        {
+          "outcome": "SearchCancelledError",
+          "elapsed_ms": 5.667,
+          "join_ms": 5.789,
+          "thread_alive": false,
+          "hits": null
+        },
+        {
+          "outcome": "SearchCancelledError",
+          "elapsed_ms": 5.294,
+          "join_ms": 5.398,
+          "thread_alive": false,
+          "hits": null
+        },
+        {
+          "outcome": "SearchCancelledError",
+          "elapsed_ms": 6.962,
+          "join_ms": 7.093,
+          "thread_alive": false,
+          "hits": null
+        },
+        {
+          "outcome": "SearchCancelledError",
+          "elapsed_ms": 4.629,
+          "join_ms": 4.718,
+          "thread_alive": false,
+          "hits": null
+        },
+        {
+          "outcome": "SearchCancelledError",
+          "elapsed_ms": 4.484,
+          "join_ms": 4.638,
+          "thread_alive": false,
+          "hits": null
+        }
+      ]
+    },
+    "rows": [
+      {
+        "id": "q14",
+        "query": "管",
+        "pre_set": [
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 5.3,
+            "join_ms": 5.419,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 5.396,
+            "join_ms": 5.504,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 5.471,
+            "join_ms": 5.607,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "midflight": [
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 52.29,
+            "cancel_set_at_ms": 50.58,
+            "join_ms": 2.147,
+            "thread_alive": false,
+            "hits": null,
+            "abort_after_set_ms": 1.71
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 53.315,
+            "cancel_set_at_ms": 51.338,
+            "join_ms": 2.43,
+            "thread_alive": false,
+            "hits": null,
+            "abort_after_set_ms": 1.977
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 52.402,
+            "cancel_set_at_ms": 50.734,
+            "join_ms": 2.038,
+            "thread_alive": false,
+            "hits": null,
+            "abort_after_set_ms": 1.668
+          }
+        ],
+        "pre_all_cancelled": true,
+        "mid_all_cancelled": true,
+        "all_threads_reclaimed": true,
+        "mid_max_elapsed_ms": 53.315,
+        "mid_max_abort_after_set_ms": 1.977
+      },
+      {
+        "id": "q13",
+        "query": "钢",
+        "pre_set": [
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 5.845,
+            "join_ms": 5.945,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 5.667,
+            "join_ms": 5.789,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 5.294,
+            "join_ms": 5.398,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "midflight": [
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 52.393,
+            "cancel_set_at_ms": 50.448,
+            "join_ms": 2.283,
+            "thread_alive": false,
+            "hits": null,
+            "abort_after_set_ms": 1.945
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 52.105,
+            "cancel_set_at_ms": 50.613,
+            "join_ms": 1.885,
+            "thread_alive": false,
+            "hits": null,
+            "abort_after_set_ms": 1.492
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 52.272,
+            "cancel_set_at_ms": 50.46,
+            "join_ms": 2.191,
+            "thread_alive": false,
+            "hits": null,
+            "abort_after_set_ms": 1.812
+          }
+        ],
+        "pre_all_cancelled": true,
+        "mid_all_cancelled": true,
+        "all_threads_reclaimed": true,
+        "mid_max_elapsed_ms": 52.393,
+        "mid_max_abort_after_set_ms": 1.945
+      },
+      {
+        "id": "q31",
+        "query": "GB/T",
+        "pre_set": [
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 6.962,
+            "join_ms": 7.093,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 4.629,
+            "join_ms": 4.718,
+            "thread_alive": false,
+            "hits": null
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 4.484,
+            "join_ms": 4.638,
+            "thread_alive": false,
+            "hits": null
+          }
+        ],
+        "midflight": [
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 52.775,
+            "cancel_set_at_ms": 50.563,
+            "join_ms": 2.692,
+            "thread_alive": false,
+            "hits": null,
+            "abort_after_set_ms": 2.212
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 52.709,
+            "cancel_set_at_ms": 50.858,
+            "join_ms": 2.338,
+            "thread_alive": false,
+            "hits": null,
+            "abort_after_set_ms": 1.851
+          },
+          {
+            "outcome": "SearchCancelledError",
+            "elapsed_ms": 51.966,
+            "cancel_set_at_ms": 50.425,
+            "join_ms": 1.912,
+            "thread_alive": false,
+            "hits": null,
+            "abort_after_set_ms": 1.541
+          }
+        ],
+        "pre_all_cancelled": true,
+        "mid_all_cancelled": true,
+        "all_threads_reclaimed": true,
+        "mid_max_elapsed_ms": 52.775,
+        "mid_max_abort_after_set_ms": 2.212
+      }
+    ]
+  },
+  "subsequent_query": {
+    "id": "q01",
+    "ok": true,
+    "hits": 20,
+    "elapsed_ms": 576.622
+  },
+  "m3_source_sha256": {
+    "before": "48b738f9c026aebeb28cde8dc67c429afecaebd2081705078085ddfacb07367e",
+    "after": "48b738f9c026aebeb28cde8dc67c429afecaebd2081705078085ddfacb07367e",
+    "unchanged": true
+  },
+  "finished_at": "2026-12-29T20:57:06+08:00"
+}

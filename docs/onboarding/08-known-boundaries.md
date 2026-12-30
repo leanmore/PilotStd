@@ -1188,9 +1188,15 @@ token/sign/signature/password/ticket/nonce/webhook/auth=` 的值；③ `Authoriz
   单用户桌面场景可接受；若后续要单例，须在窗口层加互斥而不是改 Core。
 - **能力展示降级**：`capability_service` 不可用/批量解析失败时结果表「可下载能力」列显示 `-`
   （不谎报"不支持"），聚合主流程不受影响。
+- **本地正文命中/打开本地 PDF（2026-12-28，v1.27）**：Win 聚合窗口新增第三页签“本地正文命中”
+  （`ui/pages/aggregate_local_pdf.py`），复用 `search_local_pdf_text`+`search_settings`；
+  本地检索独立 QThread，与外部聚合互不阻塞；覆盖提示常驻；打开按 `lineage_id` 经
+  ACTIVE/允许根/PDF/存在校验后交系统默认查看器（不显示路径、不接受 UI 传路径）。
+  **不保证查看器自动跳页/应用内查看器**；不新增快捷键（用户 2026-12-28 确认）；
+  无 schema/接口/配置键/契约变化。真实入口与残余见 `docs/audits/evidence/2026-12-28-win-aggregate-local-hits/`。
 - **守护**：`tests/gui/test_aggregate_factory.py`、`test_aggregate_worker.py`、
   `test_aggregate_search_dialog.py`、`test_aggregate_search_semantics.py`、
-  `test_aggregate_entry_closure.py`。
+  `test_aggregate_entry_closure.py`、`test_aggregate_local_pdf.py`。
 
 
 ## Win 端待确认消费/扫描原因/名称兜底边界（2026-12-02，v0.256.0，Win B3）
@@ -1993,3 +1999,54 @@ location /pilotstd/ {
 - **Win 条件**：T1 修复发布前打包 exe 缺本地 OCR 依赖 → 仅云端 OCR（配置了凭据）可用，否则 `ocr_unavailable`；T1 修复并发布后本地恢复。本批不宣称 Win 已可用。Web/Docker 本地 OCR 可用。
 - **未验证**：真实手机拍/倾斜/低分辨率/重压缩、公章遮挡正文且无附表标记、跨页表格、手写/多栏/竖排、>2 页长文、云端 OCR 付费额度/真实调用、真实用户金集；无金集仍质量 unverified；P4 Task0 历史“OCR 未验证”由本 T2 另案覆盖，仅限上述质量门范围。
 - **不改**：P1–P4 已验证语义（仅按 T2 授权启用扫描件 OCR 路径）；无新迁移/设置键/调度/API 路由；LLM/Mock/预算/报告/义务灰显/年度边界不变；未合并 main、未 Release、不写生产。
+
+## 2026-12-29 Win 聚合搜索本地正文命中残余收口边界（v1.29）
+
+- **状态口径**：残余 23 项（P1×4、P2×10、P3×9）全部闭环（清单 v1.2）；证据 `docs/audits/evidence/2026-12-29-win-local-hits-closure/`，closure report `docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-closure-report.md`；**未 push/合并/部署、未写真实库/配置/生产**；临时隔离环境与临时 30 样本历史库的验证不等于生产。
+- **决策口径（D-01..D-05，`docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-decisions.md`）**：P2-02 不自带/不内嵌 PDF 查看器，交系统默认查看器；P3-02 两主标签“外部查询结果/本地查询结果”，站点信息为外部结果内二级信息，外部/本地不合并、不统一排序/去重、不做关键词高亮；P3-03 不新增聚合搜索快捷键（入口仅工具栏按钮/工具菜单，Enter 仅搜索）；P2-01 不做自动跳页保证（Win 打开文件 + tooltip 三语说明；Web `#page=N` best-effort）；P3-01 外部站点结果仅应用展示口径，可达性/正确性归外部聚合专项。
+- **发布口径**：聚合搜索当前无快捷键；本地正文检索覆盖已处理及已回填文件，未回填历史文件不出现；打开由系统默认查看器，不保证跳页；本地与外部结果独立；历史库可用 `archive-pdf-backfill` CLI 只读回填（生产未执行）。
+- **查看器可视化限制（2026-12-29；2026-12-30 已补测 SumatraPDF/Edge 实际窗口，见下节）**：CUA 对 SumatraPDF 与 Microsoft Edge 的访问授权均 `APP_ACCESS_TIMED_OUT`（未获授权、不可重试）；替代证据为 SumatraPDF 进程命令行确认目标文件 + PDFium（pypdfium2）渲染合成目标页 PNG + Web 真实 Chromium PDF 查看器渲染真实目标页（工具栏/页码截图）；**未截取 SumatraPDF 窗口、未做应用内查看器、未验证跨查看器页码定位/跳页**；跨查看器矩阵（SumatraPDF 仅 handoff 已验证、Chromium 渲染已验证、Edge/Acrobat 未验证）与限制见 `docs/audits/evidence/2026-12-29-win-local-hits-closure/p1-02-p3-06-viewer.md` §3；Win 打开不自动跳页，Web `#page=N` 只是浏览器 best-effort。
+- **性能/超时边界**：50x 全量 37 条 p95 769.380ms 达标，但短词组（12 条）p95 1,083.737ms 略超 1s 目标（<1.5s 上限；q13/q14 单字高命中主导）；timeout 仅在 SQLite 进度回调阶段强制，Python 评分阶段只检查 `cancel_event`；10x/50x 为复制合成语料、37 查询人工构造；未做内存峰值/多线程/锁库/取消与 timeout 竞态专项；FTS 未采用（条件立项）。
+- **Web 刷新/重试代价**：当前后端无独立本地检索端点，Web 刷新/重试会重跑整轮 `GET /api/query/aggregate`（外部+本地+状态+覆盖率），外部摘要/失败站点/归因可能变化；Win 刷新/重试只重跑本地检索线程，不发起外部网络。
+- **历史回填范围**：仅全新临时 30 样本历史库（真实 CLI+RapidOCR）验证 30/30（28 COMPLETED + 2 PARTIAL、619 行/514,226 字符、失败页 S25 p5/S28 p2/p4、墙钟 1575.428s、复跑 0 候选/already_indexed=30、源/库 SHA 不变、integrity ok）；**生产/真实用户库全量回填未执行**；不重试既有失败页；PARTIAL 且有文本行视为已覆盖；无自动删除回滚（按运行前备份恢复）；单文件事务中强杀可留 `PROCESSING`（依赖既有 B 恢复）；未新增跨进程锁，与 B worker 并发依赖 job_key/状态幂等；`identity_conflict`/`lineage_inactive` 只计数不自动修。harness 曾仅更新真实 `data/config.json` mtime 并生成 `.bak`，内容一致、已恢复 mtime/删 `.bak`；真实 `pilotstd.db` 未打开。
+- **打包/DB 边界**：最终 exe 由 `04308ba1` 重建（临时隔离环境）；`migration_checksums.json` 让新 DB 的源码/冻结 checksum 统一为清单 norm，旧 raw/旧冻结 `co_code` 可自愈；**旧跨 Python 版本冻结 exe 创建的 DB 仍可能不被新 exe 识别**（`co_code` 依赖字节码版本），需同版本 exe 打开一次自愈或重建；旧 `bc9d8a42` 构建已 superseded；CI 为 Python 3.12、本地构建 3.14.2；exe 无签名、无 Windows 版本资源；未做真实目标部署/升级/安装器；exe 路径/SHA/DB 矩阵以更新后的 `p1-01-packaging/README.md` 与 closure report §4.6 为准。
+- **环境噪声/无障碍**：CUA 读取 Qt UIA 树触发 `Windows fatal exception: 0x8001010d`（各环境 1 条；应用继续运行、退出码 0；P1-04 对照归因 UIA/Qt COM 交互噪声，未改 Qt/COM）；**屏幕阅读器未测试**（仅 accessibleName/UIA 可用）；真实 Win 超时未在 CUA 触发（由 pytest-qt 状态矩阵覆盖）；Web 真实 error/retry 已覆盖（`states-error`）；旧后端兼容由 Vitest 覆盖。
+- **打包 exe GUI 入口限制（2026-12-29 实测；2026-12-30 已补测成功，见下节“2026-12-30 补测”）**：`cua.getApp(PilotStd.exe)` 返回 `APP_ACCESS_TIMED_OUT`（审批超时、未获授权、不重试）；**未在打包 exe 窗口内做点击级 CUA**。已实证：exe 构建/`verify_win_bundle`/`--selfcheck`/`--cli`/DB 矩阵 (a)–(e)/真实启动（窗口标题 + “启动自检通过”“PilotStd 启动完成”“worker 已启动”）；最终代码（`a256acd4` 干净导出）源运行 GUI CUA 完成 5/6/0、打开、退出。**P3-04 的 exe GUI 正常退出未验证**（源运行 5 状态 + en/zh_TW atexit=0、退出 0；exe CLI 退出无 atexit 异常；exe 启动进程因无法 CUA 操作而强制结束）。若上线前要求打包 exe 内逐项 CUA，需授权后补测。
+- **Web 真实浏览器观察（`web-e2e/`，653/653 断言）**：真实 timeout 通过合成慢查询变体触发（~3.15GB DB；日志 `local pdf search timed out after 10.0s`）；SQLite LIKE 单行不可中断，观测到 10s 预算可超调（~42–47s；正常库毫秒级）；Win/Web 同源限制。`unavailable`/未知态回退/旧后端兼容仅单测/Vitest（未伪造旧响应）。管理员“设置→界面语言”下拉未即时生效为既有缺陷（**2026-12-30 已修复**，见下节）；语言持久化（PUT `/api/user/preferences` `ui.language` + localStorage + reload）后聚合页三语/主题正常；`<html lang>` 静态。Web 站点信息为外部结果内联二级标签+摘要/可展开（Win 为二级页签），均满足 D-02；缺文件“已命中后消失”竞态以过期链接验证（搜索时缺失按设计 0 命中）；覆盖率是 DB 口径（移除后仍 30/30）。
+- **未验证/未做**：真实生产/目标部署、真实用户库历史全量回填、真实桌面查看器内部窗口视觉（仅进程/引擎替代）、屏幕阅读器、真实外部站点可达性/正确性、长跑/高并发/内存、Windows 签名/安装器；应用内查看器/自动跳页保证按 D-01/D-04 不做；未新增快捷键；打包 exe GUI 点击级 CUA 未执行（见上）。
+
+
+## 2026-12-30 补测、屏幕阅读器与后续启动事项（v1.29 收口补充）
+
+- **用户确认**：2026-12-30 用户回复确认 23/23 闭环与三项补充说明处置口径（CUA 审批超时为环境/人为因素；50x 短词组 p95 在 1.5s 上限内；补测安排）；确认“现在启动”四项、要求两项调研后确定；详见决策记录 v1.2 与清单 v1.2 §七。
+- **打包 exe GUI 点击级 CUA（已补测成功）**：`cua.getApp(PilotStd.exe)` 审批通过；真实入口：启动→聚合搜索→两主标签→`管道材料` 本地 5/`公称直径` 6/空词 0→打开本地 PDF（SumatraPDF 页 1/5→4/5 实际渲染）→正常关闭，exit 0、atexit 0、fatal 0；外部本轮 0/6 站点成功仅应用口径。证据 `win-final/17-*..21b-*`、`win-cua-report.md` §B.1。2026-12-29 的 CUA 超时限制已消除。
+- **SumatraPDF / Edge 实际窗口（已补测成功）**：SumatraPDF 窗口标题 `HGT 20646.4-1999 … - SumatraPDF`，页 1/5、4/5 截图（`win-final/18b/18`）；Edge 新窗口打开同一 PDF，页 1/5、4/5 截图（`win-final/21b/21`）；Web Chromium 真实渲染与 PDFium 回读保留；`p1-02-p3-06-viewer.md`。仍待补测 Firefox/Acrobat 等其它查看器/版本；无应用内查看器（D-01）；自动跳页不保证（D-04）。
+- **屏幕阅读器真实测试（Windows Narrator，已执行）**：真实朗读主窗口/工具栏“聚合搜索”按钮+描述、聚合搜索对话框/输入框、外部/内部页签、外部/本地主标签、本地结果表（行 1/共 5、列 1/共 6、列头）、刷新/打开按钮+打开描述（“不保证自动跳到命中页码”）；语音回顾截图/转录 `2026-12-30-screen-reader/`。限制：静态文本（共 5 条/覆盖率摘要）焦点模式下未朗读；未测 NVDA/JAWS；未测 en/zh_TW；未逐格朗读全部表格/未读命中片段列；查询通过 CUA setValue 设置。**Narrator 窗口高权限，CUA 仅可截图**。
+- **Web 语言切换修复（2026-12-30）**：`SettingsView.vue` 绑定子组件 `update:selectedLocale`/`localeChange`、`TAB_LABEL_MAP` 改 computed；`stores/app.ts` 以 `store.locale` 为单一入口同步 `i18n.global.locale` 与 `<html lang>`、经既有 `useUserPreferences` 持久化；`i18n.ts` 增加 `SUPPORTED_LOCALES`/`normalizeLocale`（非法值回退 zh-CN）。真实浏览器 133/133（管理员/非管理员/三语/无刷新/`<html lang>`/持久化），证据 `2026-12-30-web-locale-live/`；修复前“既有缺陷”限制解除。
+- **生产真实库全量回填启动方式（调研结论）**：当前代码仅显式 CLI `archive-pdf-backfill`；Web/Win 启动、调度、B 队列/worker 无自动回填入口（`b_worker` 只消费 PENDING/重试 job；历史未索引文件无 job）；**主动启动（人工/计划空闲窗口），不部署后自动执行**；若需自动另立任务；见 `docs/plans/2026-12-30-archive-pdf-followup-research.md` §A。生产/真实用户库回填仍未执行。
+- **单字高频查询 FTS 启动阈值（调研结论）**：当前无本地 PDF 查询频率/时延运行期埋点（`win_query_history` 非本地 PDF 检索、无时延；`b_search` 只记异常/超时）；阈值：**规模前导 ACTIVE 已索引文本行 ≥25,000 或字符 ≥20,000,000（≈50x 的 80%）；或真实单字查询 p95 >1.0s 持续 2 个连续 7 天窗口 / 任一 >1.5s；或单字 ≥10%/≥50 次/日且命中页大（无频率埋点，需先记录）**；达到阈值启动 FTS/索引优化**评估**（非自动切换；须含短词/候选/排序/生命周期/体积/真实日志）；当前 30 样本 619 行未触发；50x 合成 30,950 行已触发；见 research §B。
+- **P3-02 未来合并约束**：若未来因需要必须合并展示，须带来源标签区分，不得无标识混排；本轮仍分开展示、不融合排序。
+- **P2-06 验收口径（用户 2026-12-30）**：主机空闲时段、断点续跑、自然记录、不另设抽样与阈值；实现符合（批次/限速/state/报告/失败页；空闲窗口操作者选）；生产回填未执行。
+- **仍未完成/边界（v1.30 时点；部分已由下节 2026-12-30 第二轮调整）**：Firefox/Acrobat 等查看器；Narrator 限制（静态计数/覆盖率未朗读、NVDA/JAWS/多语言未测）；生产真实库回填未执行；FTS 仅阈值/评估触发未实施；Web 真实 timeout 在合成超慢单行 LIKE 下 10s 预算可超调；UIA `0x8001010d` 仍记录（P1-04）；外部站点仅应用口径（D-05）。**查看器与无障碍口径以下节为准；UIA/timeout 定性/处置见下节。**
+
+
+## 2026-12-30 第二轮：FTS 埋点、无障碍/查看器口径与遗留项（v1.31）
+
+- **用户指示（2026-12-30 第二轮）**：同意补 FTS 运行期埋点；无障碍保持现状（Narrator 核心验证为准，不再追加）；查看器改为“主流查看器可正常打开即通过”，不再逐项测试 Acrobat/Firefox；UIA `0x8001010d` 与 Web 极端 timeout 完成定性与方案；以上处理、更新、归档后再统一考虑合并，此前保持工作树、暂不合并/发布/影响主分支。落盘：决策记录 v1.3（D-06..D-10）、清单 v1.3 §八、收口报告 v1.3 §10、方案 v1.31 §5.14、分析文档 `docs/plans/2026-12-30-archive-pdf-legacy-items-analysis.md`。
+- **FTS 运行期埋点（已实施，`c193b9ad`）**：`b_search.py` 在来源为 Win/Web 时写独立 JSONL（默认 `data_dir/metrics/local_pdf_search_metrics.jsonl`；env/`--metrics-file` 覆盖）；13 字段：schema/ts/source/query_chars/term_count/term_lengths/is_single_char/is_short_word/duration_ms/matched_pages/returned_hits/limit/outcome。**不记录查询原文、词面、片段、标准号、路径或用户标识**；写盘仅告警不阻断，耗时不计入 duration_ms；与 `win_query_history`（DB 表）与 `b_search`（运行日志）分离；无 schema/迁移/配置键/API 响应字段。`archive-pdf-search-metrics` 只读汇总并判定；阈值：规模 25,000 行/20,000,000 字符；单字时延 p95>1,000ms 连续两个 7 天窗口（样本各≥20）或任意>1,500ms；频率占比≥10%（总检索≥20）或≥50 次/日，且成功单字命中页 p95≥1,000 页（样本≥20）、总检索/命中页样本各≥20；时延含全部 outcome、命中页仅 ok；**1,000 页为新增操作化门槛**，调整须记录；达到阈值只建议 `start_fts_evaluation`，不自动切换 FTS。`--window-days` 非 7 天为探索性。
+- **埋点边界/未验证**：真实 7 天运行数据/真实生产规模尚未积累；FTS 未实施；打包 exe 尚未含新埋点/CLI（合并前要求则从最终提交重建复验）；append-only 无自动轮转/清理；同步 fsync 位于检索返回前的请求路径；timeout 仅作 outcome/耗时记录，无独立告警；投递/写入不做远程上报。
+- **无障碍（D-07，保持现状）**：用户明确当前覆盖满足个人项目定位，以 Windows Narrator 核心界面验证为准；不再追加 NVDA/JAWS、en/zh_TW、静态计数/覆盖率朗读等投入。Narrator 真实朗读证据 `docs/audits/evidence/2026-12-30-screen-reader/`、pytest-qt a11y 3/3 保留；原有限制改为**已接受边界**，不再列待办；真实用户/屏幕阅读器明确功能受阻再另立专项。
+- **查看器（D-08）**：验收口径为**产出 PDF 能被主流查看器正常打开即通过**；既有 Chromium、SumatraPDF、Edge 实际打开/渲染与 PDFium 回读满足；Firefox/Acrobat 等不再逐一测试、不再列残余/待办；后续明确兼容问题再处理。不做应用内查看器（D-01）、不保证自动跳页（D-04）；不声称逐一验证所有查看器/版本。
+- **UIA `0x8001010d`（D-09，定性+处置）**：性质=外部 UIA 客户端读取 Qt 可访问性树时的**间歇性工具/环境交互输出**（`RPC_E_CANTCALLOUT_ININPUTSYNCCALL`；Qt/COM 源码根因未定位；非已知业务路径缺陷）。触发=UIA 读树后观察到（2026-12-29：空闲/仅枚举 0、读树后 1，两轮，退出码 0）；2026-12-30 打包 exe CUA/Narrator 后 app.log/CUA stderr 计数 0（间歇/时序相关，不能称已修复）。影响=日志干扰排障/验收；某些 UIA 客户端/时序可能触发；Windows Qt 适用、Web 不适用；已观察无崩溃/退出码/数据/功能影响，Narrator 核心验证通过；未做其他客户端矩阵（D-07 不追加）。处置=接受并文档化；保留 faulthandler 与真实日志、不屏蔽、不改 Qt/COM；排障/验收区分该日志与真实崩溃；真实功能影响/无外部 UIA 工具出现/频率升高/用户报告时另立专项（Qt/PyQt6 升级、COM/UIA 预热、可访问性桥接评估）。**不阻塞合并**。
+- **Web timeout 超 10s（D-10，定性+处置）**：性质=**协作式 SQL 阶段 10s 预算在极端超大单行 LIKE 下不可硬保证**（progress handler 在 VM 检查点之间不可中断；Python 评分阶段只检查 `cancel_event`）；非结果/权限/数据缺陷，非本轮埋点引入；Win/Web 共用同源限制（合成仅 Web 实测）。证据=5×600MB 非命中行、约 3.15GB：进程内 18.68s、浏览器端到端 41.9–47.2s；正常 30-PDF 约 1.7–6.4ms（limit=20）；HTTP 200 timeout 状态、重试/三语/外部独立性 65/65 通过；无错误命中/外部丢失；归档未拆分端到端与进程内差值原因，两者均超 10s。处置=接受为已知边界；不调 10s、不改 timeout 语义、不自动重试风暴；新增 outcome/耗时埋点供真实观察；真实 timeout/长延迟/代理超时/用户反馈时另立硬化工作包（SQLite 外部 interrupt 看门狗评估、Python 阶段截止、超长行保护、必要时调用方硬截止；FTS 仅性能优化不保证硬超时）。**未实现硬截止**，不宣称 10s 为硬上限。
+- **合并**：以上已处理、更新并归档；**仍暂缓合并**，由用户评审决定；本轮未 push/合并/发布/部署/写生产；`D:\PilotStd` 主工作区本轮未写入（此前同步的 7 份计划文档仍在主工作区）。合并前如要求打包 exe 含新埋点/CLI，需从最终提交重建并复验。
+- **证据**：`docs/audits/evidence/2026-12-30-fts-telemetry/`、`docs/audits/evidence/2026-12-30-legacy-items/`；分析 `docs/plans/2026-12-30-archive-pdf-legacy-items-analysis.md`。
+
+
+### 合并后登记项（2026-12-30 用户合并批准时明确）
+
+- **1,000 页门槛复评**：该项为操作化定义、非原研究自然常数；生产真实库首次全量回填完成后按真实命中页分布复评，任何调整显式写入记录，不静默更改。
+- **p95 含全部 outcome**：真实数据首次接近时延阈值时，先区分正常检索变慢与 `timeout`/`error`/`cancel` 等长耗时样本抬升 p95；后者先排查根因，不直接启动 FTS 评估。
+- **JSONL append-only 长期增长**：无自动轮转/清理，增长属预期边界（个人项目暂不投入），**不作为“程序异常”排查**；同步 fsync 在请求路径、不进 `duration_ms`，极端慢盘可能增加尾延迟。
+- **真实 7 天窗口数据尚未积累**：阈值体系为“可用但未验证”，不得引用为“生产已评估为不需要 FTS”；需真实数据积累后再判定。
+- 以上不阻塞合并；发布/部署/生产真实库回填仍暂缓（exe 重建复验为发布前置）。

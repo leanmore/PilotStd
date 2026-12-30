@@ -27,6 +27,7 @@ from .api.announce_detail import router as announce_detail_router
 from .api.announce_lookup import router as announce_lookup_router
 from .api.announcements import router as announcements_router
 from .api.archive import router as archive_router
+from .api.archive_pdf import router as archive_pdf_router
 from .api.audit import router as audit_router
 from .api.auth_register import router as auth_register_router
 from .api.auto import router as auto_router
@@ -308,11 +309,33 @@ def _start_all_schedulers(_cron_mgr) -> None:
     # 后果是后台自动更新不运行，企业微信出口 IP 变化后可信列表不会自动同步，相关通知可能被拒；需按 warning 排查并重启。
     except Exception as e:
         logger.warning("wechat_ip scheduler start failed: %s", e, exc_info=True)
+    _start_archive_pdf_worker(_cron_mgr)
+
+
+def _start_archive_pdf_worker(_cron_mgr) -> None:
+    """启动归档 PDF B 队列 worker；失败只告警，不影响 Web 服务其他能力。"""
+    try:
+        from pilotstd.archive_pdf.b_worker import start_queue_worker
+
+        if start_queue_worker(_cron_mgr.db, getattr(_cron_mgr, "cfg", None)):
+            # i18n-allow: 内部日志
+            logger.info("archive_pdf B 队列 worker 已启动")
+    except Exception:
+        # B 索引是后置能力；worker 起不来时归档/检索其他功能仍可用，待排查后重启。
+        # i18n-allow: 内部日志
+        logger.warning("archive_pdf B 队列 worker 启动失败", exc_info=True)
 
 
 def _shutdown_cleanup(_cron_mgr) -> None:
     """关闭时释放所有资源（调度器、服务、线程）。"""
     stop_scheduler()
+    try:
+        from pilotstd.archive_pdf.b_worker import stop_queue_worker
+
+        stop_queue_worker()
+    except Exception:
+        # i18n-allow: 内部日志
+        logger.warning("archive_pdf B 队列 worker 关闭失败", exc_info=True)
     _cron_mgr.shutdown()
 
     try:
@@ -491,6 +514,7 @@ app.include_router(notification_callback_router)
 app.include_router(notification_menu_router)
 app.include_router(adapter_router)
 app.include_router(query_aggregate_router)
+app.include_router(archive_pdf_router)
 app.include_router(query_debug_router)
 app.include_router(scheduler_router)
 app.include_router(admin_db_router)

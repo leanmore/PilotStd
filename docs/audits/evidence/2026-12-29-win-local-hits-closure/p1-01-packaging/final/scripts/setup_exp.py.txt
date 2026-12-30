@@ -1,0 +1,62 @@
+"""Prepare the isolated DB-checksum experiment work dirs under <root>\\exp (no real data)."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-win-exe-final-20261229")
+SRC = ROOT / "src"
+EXP = ROOT / "exp"
+M1 = Path(r"C:\Temp\pilotstd-m1-win-20261228")
+OLD_RUN = Path(r"C:\Temp\pilotstd-win-exe-20261229\run")
+PY = r"D:\PilotStd\.venv\Scripts\python.exe"
+
+
+def copy_db(src: Path, dst: Path) -> None:
+    subprocess.run([PY, str(ROOT / "scripts" / "copy_db.py"), "--src", str(src), "--dst", str(dst)], check=True)
+
+
+for d in ("db", "logs"):
+    (EXP / d).mkdir(parents=True, exist_ok=True)
+
+# shared library (2 frozen PDFs)
+lib = EXP / "library"
+if not lib.exists():
+    shutil.copytree(M1 / "m1-library", lib)
+
+# base portable config: derived from the prepared bfc97e18 run config, paths re-pointed to exp
+base_cfg_src = OLD_RUN / "config" / "config.json"
+cfg = json.loads(base_cfg_src.read_text(encoding="utf-8"))
+cfg.setdefault("storage", {})["root_dir"] = str(lib)
+cfg.setdefault("appearance", {})["skip_welcome"] = True
+cfg["appearance"]["last_import_path"] = str(EXP / "inbox")
+(EXP / "inbox").mkdir(exist_ok=True)
+(EXP / "base-config.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+
+# exe work dir (exe copied later when dist exists)
+exe_work = EXP / "exe-work"
+for sub in ("config", "library", "inbox"):
+    (exe_work / sub).mkdir(parents=True, exist_ok=True)
+shutil.copy2(EXP / "base-config.json", exe_work / "config" / "config.json")
+if not any((exe_work / "library").iterdir()):
+    shutil.copytree(lib, exe_work / "library", dirs_exist_ok=True)
+dist_exe = ROOT / "dist" / "PilotStd.exe"
+if dist_exe.is_file():
+    shutil.copy2(dist_exe, exe_work / "PilotStd.exe")
+
+# source work tree (copy of the clean bc9d8a42 export; 56MB)
+src_work = EXP / "source-work"
+if not src_work.exists():
+    shutil.copytree(SRC, src_work)
+print("exp prepared:", sorted(p.name for p in EXP.iterdir()))
+
+# old M1 DB (source-created v101; contains real account rows in audit_logs -> only used in isolated exp)
+old_m1 = EXP / "db" / "old-m1.db"
+if not old_m1.exists():
+    copy_db(M1 / "data" / "pilotstd.db", old_m1)
+print("old-m1.db ready:", old_m1.stat().st_size)

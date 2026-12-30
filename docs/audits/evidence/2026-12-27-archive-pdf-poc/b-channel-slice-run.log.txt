@@ -1,0 +1,42 @@
+Ignoring wrong pointing object 5 0 (offset 0)
+Ignoring wrong pointing object 9 0 (offset 0)
+Ignoring wrong pointing object 13 0 (offset 0)
+Ignoring wrong pointing object 17 0 (offset 0)
+Ignoring wrong pointing object 21 0 (offset 0)
+Ignoring wrong pointing object 25 0 (offset 0)
+Ignoring wrong pointing object 29 0 (offset 0)
+S01 sample COMPLETED INDEXED pages 7 idx 7 ocr 7 ex 0 fail 0 sha True elapsed 50.6
+Ignoring wrong pointing object 5 0 (offset 0)
+Ignoring wrong pointing object 9 0 (offset 0)
+Ignoring wrong pointing object 13 0 (offset 0)
+Ignoring wrong pointing object 17 0 (offset 0)
+Ignoring wrong pointing object 21 0 (offset 0)
+Ignoring wrong pointing object 25 0 (offset 0)
+Ignoring wrong pointing object 29 0 (offset 0)
+Ignoring wrong pointing object 33 0 (offset 0)
+S02 sample COMPLETED INDEXED pages 8 idx 8 ocr 8 ex 0 fail 0 sha True elapsed 49.9
+Ignoring wrong pointing object 5 0 (offset 0)
+Ignoring wrong pointing object 9 0 (offset 0)
+Ignoring wrong pointing object 13 0 (offset 0)
+Ignoring wrong pointing object 17 0 (offset 0)
+Ignoring wrong pointing object 21 0 (offset 0)
+Ignoring wrong pointing object 25 0 (offset 0)
+Ignoring wrong pointing object 29 0 (offset 0)
+Ignoring wrong pointing object 33 0 (offset 0)
+Ignoring wrong pointing object 37 0 (offset 0)
+S03 sample COMPLETED INDEXED pages 9 idx 9 ocr 9 ex 0 fail 0 sha True elapsed 67.2
+S04 sample COMPLETED INDEXED pages 8 idx 8 ocr 8 ex 0 fail 0 sha True elapsed 64.2
+S05 sample COMPLETED INDEXED pages 8 idx 8 ocr 8 ex 0 fail 0 sha True elapsed 70.1
+S06 sample COMPLETED INDEXED pages 8 idx 8 ocr 8 ex 0 fail 0 sha True elapsed 49.5
+S07 sample COMPLETED INDEXED pages 6 idx 4 ocr 0 ex 2 fail 0 sha True elapsed 0.2
+S08 sample COMPLETED INDEXED pages 5 idx 5 ocr 0 ex 0 fail 0 sha True elapsed 0.1
+S09 sample COMPLETED INDEXED pages 10 idx 9 ocr 0 ex 1 fail 0 sha True elapsed 0.8
+S10 sample COMPLETED INDEXED pages 9 idx 9 ocr 0 ex 0 fail 0 sha True elapsed 0.2
+S11 sample COMPLETED INDEXED pages 5 idx 5 ocr 0 ex 0 fail 0 sha True elapsed 0.2
+S12 sample COMPLETED INDEXED pages 6 idx 6 ocr 5 ex 0 fail 0 sha True elapsed 18.2
+GS-01 guard COMPLETED INDEXED pages 23 idx 19 ocr 0 ex 4 fail 0 sha True elapsed 0.5
+GS-02 guard COMPLETED INDEXED pages 23 idx 20 ocr 0 ex 3 fail 0 sha True elapsed 2.1
+GS-03 guard COMPLETED INDEXED pages 23 idx 18 ocr 0 ex 5 fail 0 sha True elapsed 2.8
+GE-01 guard COMPLETED INDEXED pages 173 idx 173 ocr 11 ex 0 fail 0 sha True elapsed 45.2
+GE-02 guard COMPLETED INDEXED pages 10 idx 10 ocr 0 ex 0 fail 0 sha True elapsed 0.1
+DONE elapsed 422.1 samples 12 guards 5

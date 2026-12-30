@@ -1,0 +1,78 @@
+"""Inspect the onefile artifact: TOC contents, size/SHA, version info; record JSON.
+
+Read-only; run after the build with the venv python (PyInstaller package available).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-win-exe-20261229")
+EXE = ROOT / "dist" / "PilotStd.exe"
+out = ROOT / "logs" / "artifact-info.json"
+
+from PyInstaller.archive.readers import CArchiveReader  # noqa: E402
+
+reader = CArchiveReader(str(EXE))
+toc_names = sorted(reader.toc.keys())
+pyz_names = [n for n in toc_names if reader.toc[n][4] == "z"]
+data_entries = [n for n in toc_names if n.startswith("data/") or n.startswith("data\\")]
+sensitive_hits = [
+    n
+    for n in toc_names
+    if n.lower().endswith((".env", ".fernet_key", "pilotstd.db", "config.json", "config.json.bak"))
+    or "pilotstd.db" in n.lower()
+]
+key_resources = [
+    "PilotStd.manifest",
+    "config/site_capabilities.yaml",
+    "pilotstd/i18n/zh_CN.json",
+    "pilotstd/i18n/zh_TW.json",
+    "pilotstd/i18n/en.json",
+    "pilotstd/core/topic_index_data.json",
+    "pilotstd/core/notification/user_moments_data.json",
+    "pilotstd/announcement/data/source_code_corrections.json",
+    "pilotstd/ui/legacy_qss_colors.json",
+    "desktop/icon.ico",
+]
+key_presence = {k: (k in toc_names or k.replace("/", "\\") in toc_names) for k in key_resources}
+sample_icons = [n for n in toc_names if "assets/icons" in n.replace("\\", "/")][:8]
+qt_trans = [n for n in toc_names if "qt_translations" in n][:8]
+
+h = hashlib.sha256()
+with open(EXE, "rb") as f:
+    for chunk in iter(lambda: f.read(1 << 20), b""):
+        h.update(chunk)
+sha = h.hexdigest()
+size = EXE.stat().st_size
+
+# Windows version resource via PowerShell Get-Item VersionInfo (only if present)
+import subprocess
+
+vi = subprocess.run(
+    ["powershell", "-NoProfile", "-Command", f"(Get-Item -LiteralPath '{EXE}').VersionInfo | Select-Object FileVersion,ProductVersion,FileDescription,ProductName,CompanyName,OriginalFilename | ConvertTo-Json"],
+    capture_output=True, text=True, encoding="utf-8", errors="replace",
+)
+version_info = vi.stdout.strip() or vi.stderr.strip()
+
+facts = {
+    "artifact": str(EXE),
+    "size_bytes": size,
+    "size_mib": round(size / (1024 * 1024), 2),
+    "sha256": sha,
+    "carchive_entries": len(toc_names),
+    "pyz_entries": pyz_names,
+    "data_dir_entries": data_entries,
+    "embedded_local_data_or_env": sensitive_hits,
+    "key_resources_present": key_presence,
+    "sample_icon_entries": sample_icons,
+    "sample_qt_translation_entries": qt_trans,
+    "version_info": version_info,
+    "source_version": (ROOT / "src" / "VERSION").read_text(encoding="utf-8").strip(),
+}
+out.write_text(json.dumps(facts, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps({k: facts[k] for k in ("size_bytes", "size_mib", "sha256", "carchive_entries", "pyz_entries", "data_dir_entries", "embedded_local_data_or_env")}, ensure_ascii=False, indent=2))
+print("key_resources:", key_presence)
+print("version_info:", version_info[:300])

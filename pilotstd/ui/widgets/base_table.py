@@ -182,6 +182,9 @@ class BaseTable(QTableWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(rows, columns, parent)
+        # 可访问性（P2-03）：Tab 应离开表格到下一控件；单元格导航交给方向键，
+        # 否则有数据行时 Tab 会在单元格间循环、正向无法到达刷新/打开/关闭按钮。
+        self.setTabKeyNavigation(False)
         # `theme=None` = 跟随当前主题（BUG-2：此前默认硬编码 `"light"`）
         self._theme = resolve_theme(theme)
         self._striped = bool(striped)

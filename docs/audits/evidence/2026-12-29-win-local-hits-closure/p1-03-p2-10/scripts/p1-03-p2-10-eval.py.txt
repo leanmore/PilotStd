@@ -1,0 +1,1119 @@
+# P1-03 / P2-10 证据复测脚本（临时评估用，非生产代码；不改 M3 原始 DB/生产库）。
+# 用法：
+#   python eval_p103.py bench    --m3-root C:\Temp\pilotstd-m3-fts-20261228 --out <证据目录>
+#   python eval_p103.py sentinel --m3-root C:\Temp\pilotstd-m3-fts-20261228 --out <证据目录>
+#   python eval_p103.py timeout  --m3-root C:\Temp\pilotstd-m3-fts-20261228 --out <证据目录>
+# 口径：旧实现 = git HEAD 的 b_search.py 快照（b_search_head_bfc97e18.py.txt）；修复后 = 工作树最终
+# b_search.py（含协作式取消/超时 progress handler）的生产 search_local_pdf_text；真值 = 独立 Python
+# 快照（每页取 indexed_at,id 最新行 + ASCII 大小写不敏感字面量 LIKE + 与生产相同的词频/标准号/名称
+# 评分与排序），不依赖生产 SQL 的候选/CASE。
+# 证据只落计数、lineage/页号（及哨兵 lineage 标签/版本号）、耗时；不落 OCR 正文或片段。
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+import types
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+WORKTREE = Path(os.environ.get("PILOTSTD_WORKTREE", r"D:\PilotStd-wt\archive-pdf-model"))
+if str(WORKTREE) not in sys.path:
+    sys.path.insert(0, str(WORKTREE))
+
+from pilotstd.archive_pdf.b_search import (  # noqa: E402
+    SearchCancelledError,
+    SearchTimeoutError,
+    _SQLITE_PROGRESS_STEPS,
+    _escape_like,
+    _query_terms,
+    _search_sql,
+    _standard_number,
+    search_local_pdf_text,
+)
+from pilotstd.core.db import Database  # noqa: E402
+
+TZ = timezone(timedelta(hours=8))
+RESULT_LIMIT = 20
+SNIPPET_CHARS = 120
+OLD_FETCH_LIMIT = 160
+M3_ROOT_DEFAULT = Path(r"C:\Temp\pilotstd-m3-fts-20261228")
+EVIDENCE_REL = Path("docs/audits/evidence/2026-12-29-win-local-hits-closure/p1-03-p2-10")
+SNAPSHOT_REL = EVIDENCE_REL / "scripts" / "b_search_head_bfc97e18.py.txt"
+M3_SENTINEL_REL = Path("docs/audits/evidence/2026-12-27-archive-pdf-mainline/m3/m3-sentinel-result.json")
+AFTER_REL = Path("pilotstd/archive_pdf/b_search.py")
+ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def now_iso() -> str:
+    return datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def after_meta(worktree: Path) -> dict[str, Any]:
+    """记录工作树最终 b_search 身份；HEAD 无 commit，故用源码 SHA 锁定本轮取证对象。"""
+    path = worktree / AFTER_REL
+    return {
+        "path": str(AFTER_REL),
+        "sha256": sha256_file(path),
+        "bytes": path.stat().st_size,
+        "note": "工作树最终 b_search.py（在 P1-03/P2-10 修复之上新增协作式取消/超时 progress handler）；未 commit，HEAD 仍为旧快照。",
+    }
+
+
+def pct(sorted_vals: list[float], p: float) -> float:
+    if not sorted_vals:
+        return 0.0
+    idx = max(0, min(len(sorted_vals) - 1, math.ceil(p / 100.0 * len(sorted_vals)) - 1))
+    return round(sorted_vals[idx], 3)
+
+
+def timing_stats(vals: list[float]) -> dict[str, Any]:
+    s = sorted(vals)
+    if not s:
+        return {"n": 0, "p50": 0.0, "p95": 0.0, "mean": 0.0, "min": 0.0, "max": 0.0}
+    return {
+        "n": len(s),
+        "p50": pct(s, 50),
+        "p95": pct(s, 95),
+        "mean": round(sum(s) / len(s), 3),
+        "min": round(s[0], 3),
+        "max": round(s[-1], 3),
+    }
+
+
+def is_fallback(terms: list[str]) -> bool:
+    """M3 口径的“短词回退”分组标记（任一词 <3 字符）；修复后无 FTS，所有查询都走同一 LIKE 路径。"""
+    return bool(terms) and any(len(t) < 3 for t in terms)
+
+
+def load_head_module(worktree: Path) -> tuple[Any, dict[str, Any]]:
+    """加载归档的旧 b_search 快照；记录当前 HEAD 是否仍等于该快照（lead 提交后 HEAD 可前进）。"""
+    snapshot = worktree / SNAPSHOT_REL
+    snap = snapshot.read_bytes()
+    head_commit = subprocess.check_output(["git", "-C", str(worktree), "rev-parse", "HEAD"], text=True).strip()
+    try:
+        raw = subprocess.check_output(
+            ["git", "-C", str(worktree), "show", "HEAD:pilotstd/archive_pdf/b_search.py"]
+        )
+    except subprocess.CalledProcessError:
+        raw = b""
+    matches_head = bool(raw) and raw.replace(b"\r\n", b"\n") == snap.replace(b"\r\n", b"\n")
+    mod = types.ModuleType("p103_head_b_search")
+    mod.__file__ = str(snapshot)
+    sys.modules[mod.__name__] = mod  # dataclass 解析类型注解时需要模块已注册
+    exec(compile(snap.decode("utf-8"), str(snapshot), "exec"), mod.__dict__)
+    meta = {
+        "head_commit": head_commit,
+        "head_git_show_sha256": hashlib.sha256(raw).hexdigest() if raw else "",
+        "head_snapshot_sha256": hashlib.sha256(snap).hexdigest(),
+        "head_snapshot_matches_head": matches_head,
+        "old_arm_source": "git HEAD" if matches_head else "archived bfc97e18 snapshot",
+    }
+    return mod, meta
+
+
+def copy_if_needed(src: Path, dst: Path) -> None:
+    """复制 M3 基线 DB 到临时目录（只读原始库；副本允许 Database 初始化/只读查询）。"""
+    if not src.exists():
+        raise SystemExit(f"M3 基线库不存在: {src}")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if not dst.exists() or sha256_file(src) != sha256_file(dst):
+        for suffix in ("", "-wal", "-shm"):
+            extra = Path(str(dst) + suffix)
+            if extra.exists():
+                extra.unlink()
+        shutil.copy2(src, dst)
+
+
+def open_ro(path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect("file:" + path.as_posix() + "?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+# ───────────────────────── 独立真值（Python 快照） ─────────────────────────
+def build_truth_pages(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """一次性读取全部当前身份文本行，在 Python 内按 (lineage,page) 取最新行；不依赖生产 SQL。"""
+    rows = conn.execute(
+        "SELECT ti.id, ti.lineage_id, ti.page_no, ti.text, ti.indexed_at, l.current_path, "
+        "fi.logical_code, fi.number, fi.year, fi.part, fi.std_name, fi.status "
+        "FROM archive_pdf_text_index ti "
+        "JOIN archive_pdf_lineage l ON l.lineage_id = ti.lineage_id AND l.current_sha256 = ti.current_sha256 "
+        "LEFT JOIN file_index fi ON fi.file_path = l.current_path "
+        "WHERE l.file_status = 'ACTIVE'"
+    ).fetchall()
+    latest: dict[tuple[str, int], tuple[tuple[str, int], sqlite3.Row]] = {}
+    for row in rows:
+        key = (str(row["lineage_id"]), int(row["page_no"]))
+        order_key = (str(row["indexed_at"]), int(row["id"]))
+        prev = latest.get(key)
+        if prev is None or order_key > prev[0]:
+            latest[key] = (order_key, row)
+    file_cache: dict[str, bool] = {}
+    pages: list[dict[str, Any]] = []
+    for (lineage_id, page_no), (_ok, row) in latest.items():
+        path = str(row["current_path"] or "")
+        if not path:
+            continue
+        if path not in file_cache:
+            file_cache[path] = os.path.isfile(path)
+        if not file_cache[path]:
+            continue
+        meta = {
+            "logical_code": row["logical_code"],
+            "number": row["number"],
+            "year": row["year"],
+            "part": row["part"],
+            "std_name": row["std_name"],
+            "status": row["status"],
+        }
+        std_number = _standard_number(meta)
+        std_name = str(meta.get("std_name") or "")
+        text = str(row["text"] or "")
+        pages.append(
+            {
+                "lineage_id": lineage_id,
+                "page_no": page_no,
+                "std_number": std_number,
+                "std_name": std_name,
+                "status": str(meta.get("status") or ""),
+                "file_name": Path(path).name,
+                "lower": text.lower(),
+                "ascii": text.translate(ASCII_LOWER),
+                "std_number_lower": std_number.lower(),
+                "std_name_lower": std_name.lower(),
+            }
+        )
+    return pages
+
+
+def truth_search(pages: list[dict[str, Any]], query: str, limit: int) -> tuple[list[list[Any]], list[tuple[str, int]]]:
+    """真值：最新页快照 + ASCII 大小写不敏感字面量全分词 LIKE + 同生产评分/排序；返回 Top-N 与全部候选页。"""
+    terms = _query_terms(query)
+    if not terms:
+        return [], []
+    qlow = str(query or "").strip().lower()
+    term_lower = [t.lower() for t in terms]
+    term_ascii = [t.translate(ASCII_LOWER) for t in terms]
+    scored: list[tuple[int, str, int, str, dict[str, Any]]] = []
+    for page in pages:
+        if not all(t in page["ascii"] for t in term_ascii):
+            continue
+        score = sum(page["lower"].count(t) for t in term_lower)
+        if qlow:
+            if qlow in page["std_number_lower"]:
+                score += 5
+            if qlow in page["std_name_lower"]:
+                score += 2
+        scored.append((-score, page["std_number"], page["page_no"], page["lineage_id"], page))
+    scored.sort(key=lambda item: item[:4])
+    keys = [(item[4]["lineage_id"], item[4]["page_no"]) for item in scored]
+    ids = [[page["lineage_id"], page["page_no"]] for page in [item[4] for item in scored[:limit]]]
+    return ids, keys
+
+
+# ───────────────────────── 旧窗口候选 / 修复后候选（仅计数/集合） ─────────────────────────
+def _exists(path: str, cache: dict[str, bool]) -> bool:
+    if not path:
+        return False
+    if path not in cache:
+        cache[path] = os.path.isfile(path)
+    return cache[path]
+
+
+def old_window_page_set(conn: sqlite3.Connection, query: str, file_cache: dict[str, bool]) -> set[tuple[str, int]]:
+    """旧实现的候选宇宙：每个词 LIKE + 当前身份/ACTIVE，ORDER BY indexed_at DESC,id DESC LIMIT 160 行。"""
+    terms = _query_terms(query)
+    if not terms:
+        return set()
+    where = " AND ".join("ti.text LIKE ? ESCAPE '\\'" for _ in terms)
+    sql = (
+        "SELECT ti.lineage_id, ti.page_no, l.current_path "
+        "FROM archive_pdf_text_index ti "
+        "JOIN archive_pdf_lineage l ON l.lineage_id = ti.lineage_id AND l.current_sha256 = ti.current_sha256 "
+        "WHERE l.file_status = 'ACTIVE' AND " + where + " ORDER BY ti.indexed_at DESC, ti.id DESC LIMIT ?"
+    )
+    params: list[Any] = [f"%{_escape_like(t)}%" for t in terms] + [OLD_FETCH_LIMIT]
+    seen: set[tuple[str, int]] = set()
+    pages: set[tuple[str, int]] = set()
+    for row in conn.execute(sql, params):
+        key = (str(row["lineage_id"]), int(row["page_no"]))
+        if key in seen:
+            continue
+        seen.add(key)
+        if _exists(str(row["current_path"] or ""), file_cache):
+            pages.add(key)
+    return pages
+
+
+def product_candidate_pages(conn: sqlite3.Connection, query: str, file_cache: dict[str, bool]) -> set[tuple[str, int]]:
+    """修复后生产 SQL 的候选宇宙：无 LIMIT + 每页最新行；用外层 SELECT 仅取 identity，检查无截断。"""
+    terms = _query_terms(query)
+    if not terms:
+        return set()
+    sql, params = _search_sql(terms)
+    wrapped = f"SELECT lineage_id, page_no, current_path FROM ({sql})"
+    seen: set[tuple[str, int]] = set()
+    pages: set[tuple[str, int]] = set()
+    for row in conn.execute(wrapped, params):
+        key = (str(row["lineage_id"]), int(row["page_no"]))
+        if key in seen:
+            continue
+        seen.add(key)
+        if _exists(str(row["current_path"] or ""), file_cache):
+            pages.add(key)
+    return pages
+
+
+# ───────────────────────── 对比工具 ─────────────────────────
+def ids_of(hits: list[Any]) -> list[list[Any]]:
+    return [[str(h.lineage_id), int(h.page_no)] for h in hits]
+
+
+def as_key(v: Any) -> tuple[str, int]:
+    return (str(v[0]), int(v[1]))
+
+
+def set_compare(expected: list[Any] | set[Any], actual: list[Any] | set[Any]) -> dict[str, Any]:
+    exp = {as_key(x) for x in expected}
+    act = {as_key(x) for x in actual}
+    inter = len(exp & act)
+    return {
+        "expected_pages": len(exp),
+        "actual_pages": len(act),
+        "intersection_pages": inter,
+        "missing_count": len(exp - act),
+        "extra_count": len(act - exp),
+        "recall": 1.0 if not exp else round(inter / len(exp), 6),
+        "precision": 1.0 if not act else round(inter / len(act), 6),
+    }
+
+
+def topk_compare(ref: list[list[Any]], cand: list[list[Any]], ks: tuple[int, ...] = (5, 10, 20)) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    ref_keys = [as_key(x) for x in ref]
+    cand_keys = [as_key(x) for x in cand]
+    cand_set = set(cand_keys)
+    for k in ks:
+        r = ref_keys[:k]
+        c = cand_keys[:k]
+        overlap = len(set(r) & set(c))
+        denom = min(k, len(r))
+        out[f"@{k}"] = {
+            "ref_count": len(r),
+            "cand_count": len(c),
+            "overlap": overlap,
+            "topk_overlap": 1.0 if denom == 0 else round(overlap / denom, 6),
+            "anywhere_recall": 1.0 if denom == 0 else round(len(set(r) & cand_set) / denom, 6),
+            "exact_order": r == c,
+        }
+    return out
+
+
+def avg_top20_overlap(ref: list[list[Any]], cand: list[list[Any]]) -> float:
+    r = {as_key(x) for x in ref[:RESULT_LIMIT]}
+    c = {as_key(x) for x in cand[:RESULT_LIMIT]}
+    denom = min(RESULT_LIMIT, len(r))
+    return 1.0 if denom == 0 else round(len(r & c) / denom, 6)
+
+
+def timing_groups(queries: list[dict[str, Any]], per_q: dict[str, dict[str, list[float]]]) -> dict[str, Any]:
+    fallback_ids = [q["id"] for q in queries if is_fallback(_query_terms(q["query"]))]
+    groups = {
+        "all": [q["id"] for q in queries],
+        "short_word_fallback": fallback_ids,
+        "non_short_word": [q["id"] for q in queries if q["id"] not in set(fallback_ids)],
+    }
+    out: dict[str, Any] = {}
+    for arm, qmap in per_q.items():
+        out[arm] = {}
+        for gname, ids in groups.items():
+            vals: list[float] = []
+            for qid in ids:
+                vals.extend(qmap.get(qid, []))
+            out[arm][gname] = timing_stats(vals)
+    return out
+
+
+# ───────────────────────── bench ─────────────────────────
+def cmd_bench(args: argparse.Namespace) -> int:
+    worktree = Path(args.worktree)
+    m3_root = Path(args.m3_root)
+    out_dir = Path(args.out)
+    reps_map = parse_reps(args.reps)
+    head_mod, head_meta = load_head_module(worktree)
+    queries_path = m3_root / "eval" / "queries.json"
+    queries = read_json(queries_path)["queries"]
+    if len(queries) != 37:
+        raise SystemExit(f"冻结查询集应为 37 条，实际 {len(queries)}")
+    query_sha = sha256_file(queries_path)
+    eval30 = read_json(m3_root / "eval" / "eval-30.json")
+    if eval30.get("query_set_sha256") and eval30["query_set_sha256"] != query_sha:
+        raise SystemExit("queries.json 与 M3 eval-30.json 记录的 query_set_sha256 不一致")
+    work_dir = Path(args.work_dir)
+    scales = [s.strip() for s in args.scales.split(",") if s.strip()]
+    sources = {s: m3_root / "eval" / f"baseline-{s}.db" for s in scales}
+    src_sha_before = {s: sha256_file(p) for s, p in sources.items()}
+    copies = {s: work_dir / f"baseline-{s}.db" for s in scales}
+    for s in scales:
+        copy_if_needed(sources[s], copies[s])
+    result: dict[str, Any] = {
+        "schema_version": 1,
+        "created_at": now_iso(),
+        "kind": "p1-03-benchmark",
+        "query_set_sha256": query_sha,
+        "query_count": len(queries),
+        "result_limit": RESULT_LIMIT,
+        "snippet_chars": SNIPPET_CHARS,
+        "old_fetch_limit": OLD_FETCH_LIMIT,
+        "old_window_rows_for_limit_20": min(200, max(RESULT_LIMIT * 8, RESULT_LIMIT)),
+        "python": sys.version.split()[0],
+        "sqlite": sqlite3.sqlite_version,
+        "head": head_meta,
+        "after": after_meta(worktree),
+        "progress_handler": {
+            "enabled_by": "仅当调用方传入 cancel_event 或 timeout_seconds 时安装 set_progress_handler；bench 的 after 臂未传，故为既有 no-handler 口径。",
+            "sqlite_progress_steps": _SQLITE_PROGRESS_STEPS,
+        },
+        "truth_definition": (
+            "独立 Python 快照：读取全部当前身份 ACTIVE 文本行→按(lineage,page)取 indexed_at,id 最新行→"
+            "ASCII 大小写不敏感字面量全分词 LIKE→同生产词频+标准号/名称加权→排序取 Top-N；不依赖生产 SQL 候选与最新版过滤。"
+        ),
+        "after_definition": "工作树生产 pilotstd.archive_pdf.b_search.search_local_pdf_text（无预取窗口、全量流式、每页最新行）",
+        "scales": {},
+    }
+    print(f"[bench] reps={reps_map} scales={scales} query_set_sha256={query_sha[:12]}", flush=True)
+    for scale in scales:
+        reps = reps_map.get(scale)
+        if not reps:
+            raise SystemExit(f"缺少 scale={scale} 的重复次数")
+        db_path = copies[scale]
+        raw = open_ro(db_path)
+        db = Database(str(db_path))
+        try:
+            truth_pages = build_truth_pages(raw)
+            page_count = raw.execute("SELECT count(*) FROM archive_pdf_text_index").fetchone()[0]
+            lineage_count = raw.execute("SELECT count(*) FROM archive_pdf_lineage").fetchone()[0]
+            doc_count = raw.execute("SELECT count(*) FROM file_index").fetchone()[0]
+            truth_chars = raw.execute("SELECT coalesce(sum(length(text)),0) FROM archive_pdf_text_index").fetchone()[0]
+            t0_scale = time.monotonic()
+            scale_out: dict[str, Any] = {
+                "scale": scale,
+                "db_copy": str(db_path),
+                "db_sha256": sha256_file(db_path),
+                "db_bytes": db_path.stat().st_size,
+                "counts": {
+                    "text_rows": page_count,
+                    "lineages": lineage_count,
+                    "file_index": doc_count,
+                    "text_chars": truth_chars,
+                    "truth_latest_pages": len(truth_pages),
+                },
+                "reps": reps,
+                "queries": [],
+                "summary": {},
+            }
+            per_q_timing: dict[str, dict[str, list[float]]] = {"head": {}, "after": {}, "truth": {}}
+            arm_order = ["head", "after", "truth"]
+
+            def run_head(q: str) -> list[Any]:
+                return head_mod.search_local_pdf_text(db, q, limit=RESULT_LIMIT, snippet_chars=SNIPPET_CHARS)
+
+            def run_after(q: str) -> list[Any]:
+                return search_local_pdf_text(db, q, limit=RESULT_LIMIT, snippet_chars=SNIPPET_CHARS)
+
+            def run_truth(q: str) -> list[list[Any]]:
+                return truth_search(truth_pages, q, RESULT_LIMIT)[0]
+
+            arms: dict[str, Callable[[str], Any]] = {"head": run_head, "after": run_after, "truth": run_truth}
+            candidate_totals = {"truth": 0, "old_window": 0, "after": 0, "old_lost": 0}
+            top20_set_head = 0
+            top20_set_after = 0
+            top20_avg_head: list[float] = []
+            top20_avg_after: list[float] = []
+            exact = {"head": {"@5": 0, "@10": 0, "@20": 0}, "after": {"@5": 0, "@10": 0, "@20": 0}}
+            set_mismatch_old: list[dict[str, Any]] = []
+            set_mismatch_after: list[dict[str, Any]] = []
+            for q in queries:
+                qid = q["id"]
+                query = q["query"]
+                terms = _query_terms(query)
+                file_cache: dict[str, bool] = {}
+                truth_ids, truth_keys = truth_search(truth_pages, query, RESULT_LIMIT)
+                truth_set = set(truth_keys)
+                old_window = old_window_page_set(raw, query, file_cache)
+                after_candidates = product_candidate_pages(raw, query, file_cache)
+                old_cmp = set_compare(truth_set, old_window)
+                after_cmp = set_compare(truth_set, after_candidates)
+                head_hits = run_head(query)
+                after_hits = run_after(query)
+                head_ids = ids_of(head_hits)
+                after_ids = ids_of(after_hits)
+                head_topk = topk_compare(truth_ids, head_ids)
+                after_topk = topk_compare(truth_ids, after_ids)
+                for k in ("@5", "@10", "@20"):
+                    if head_topk[k]["exact_order"]:
+                        exact["head"][k] += 1
+                    if after_topk[k]["exact_order"]:
+                        exact["after"][k] += 1
+                head_set_ok = {as_key(x) for x in head_ids} == {as_key(x) for x in truth_ids}
+                after_set_ok = {as_key(x) for x in after_ids} == {as_key(x) for x in truth_ids}
+                top20_set_head += int(head_set_ok)
+                top20_set_after += int(after_set_ok)
+                top20_avg_head.append(avg_top20_overlap(truth_ids, head_ids))
+                top20_avg_after.append(avg_top20_overlap(truth_ids, after_ids))
+                candidate_totals["truth"] += len(truth_set)
+                candidate_totals["old_window"] += len(old_window)
+                candidate_totals["after"] += len(after_candidates)
+                candidate_totals["old_lost"] += len(truth_set - old_window)
+                if old_cmp["missing_count"] or old_cmp["extra_count"]:
+                    set_mismatch_old.append({"id": qid, **old_cmp})
+                if after_cmp["missing_count"] or after_cmp["extra_count"]:
+                    set_mismatch_after.append({"id": qid, **after_cmp})
+                # 计时：warmup 1 次，按 reps 轮换臂顺序，端到端含 SQL+评分+排序+片段。
+                for arm in arm_order:
+                    arms[arm](query)
+                timings: dict[str, list[float]] = {arm: [] for arm in arm_order}
+                for rep in range(reps):
+                    order = arm_order[rep % len(arm_order):] + arm_order[:rep % len(arm_order)]
+                    for arm in order:
+                        t0 = time.perf_counter()
+                        arms[arm](query)
+                        timings[arm].append(round((time.perf_counter() - t0) * 1000.0, 4))
+                for arm in arm_order:
+                    per_q_timing[arm][qid] = timings[arm]
+                scale_out["queries"].append(
+                    {
+                        "id": qid,
+                        "query": query,
+                        "category": q["category"],
+                        "terms": terms,
+                        "term_count": len(terms),
+                        "fallback": is_fallback(terms),
+                        "candidate_pages": {
+                            "truth": len(truth_set),
+                            "old_window": len(old_window),
+                            "after": len(after_candidates),
+                            "old_lost": len(truth_set - old_window),
+                            "old_lost_ratio": round(len(truth_set - old_window) / len(truth_set), 6) if truth_set else 0.0,
+                        },
+                        "candidate_set": {
+                            "old_window_vs_truth": old_cmp,
+                            "after_vs_truth": after_cmp,
+                        },
+                        "top20": {
+                            "truth": truth_ids,
+                            "head": head_ids,
+                            "after": after_ids,
+                            "head_set_equal_truth": head_set_ok,
+                            "after_set_equal_truth": after_set_ok,
+                        },
+                        "topk": {"head_vs_truth": head_topk, "after_vs_truth": after_topk},
+                        "top20_avg_overlap": {
+                            "head": top20_avg_head[-1],
+                            "after": top20_avg_after[-1],
+                        },
+                        "timing_ms": {
+                            arm: {"samples": timings[arm], "stats": timing_stats(timings[arm])}
+                            for arm in arm_order
+                        },
+                    }
+                )
+                print(
+                    f"[bench {scale}x] {qid} cand truth={len(truth_set)} oldwin={len(old_window)} after={len(after_candidates)} "
+                    f"head20={'OK' if head_set_ok else 'DIFF'} after20={'OK' if after_set_ok else 'DIFF'} "
+                    f"after_p50={timing_stats(timings['after'])['p50']}ms",
+                    flush=True,
+                )
+            timings_summary = timing_groups(queries, per_q_timing)
+            scale_out["summary"] = {
+                "queries": len(queries),
+                "fallback_query_ids": [q["id"] for q in queries if is_fallback(_query_terms(q["query"]))],
+                "candidate_pages": {
+                    "truth_total": candidate_totals["truth"],
+                    "old_window_total": candidate_totals["old_window"],
+                    "after_total": candidate_totals["after"],
+                    "old_lost_total": candidate_totals["old_lost"],
+                    "old_lost_ratio": round(candidate_totals["old_lost"] / candidate_totals["truth"], 6)
+                    if candidate_totals["truth"]
+                    else 0.0,
+                    "old_affected_queries": len(set_mismatch_old),
+                    "after_set_mismatch_queries": len(set_mismatch_after),
+                },
+                "old_window_loss_queries": [m["id"] for m in set_mismatch_old],
+                "after_set_mismatch_detail": set_mismatch_after,
+                "top20": {
+                    "head_set_equal_queries": top20_set_head,
+                    "after_set_equal_queries": top20_set_after,
+                    "head_exact_order_queries": exact["head"],
+                    "after_exact_order_queries": exact["after"],
+                    "head_avg_overlap": round(sum(top20_avg_head) / len(top20_avg_head), 6),
+                    "after_avg_overlap": round(sum(top20_avg_after) / len(top20_avg_after), 6),
+                    "old_exact_order_top20_queries": exact["head"]["@20"],
+                    "after_exact_order_top20_queries": exact["after"]["@20"],
+                },
+                "timing_ms": timings_summary,
+                "timing_note": "e2e 含 SQL/流式读取/评分/排序/Top-N 片段；head=HEAD 旧实现，after=修复后生产，truth=独立 Python 快照（非生产口径，仅参考）。",
+            }
+            result["scales"][scale] = scale_out
+            print(
+                f"[bench {scale}x] summary saved: old_lost={candidate_totals['old_lost']}/{candidate_totals['truth']} "
+                f"after_set_mismatch={len(set_mismatch_after)} head_exact@20={exact['head']['@20']} "
+                f"after_exact@20={exact['after']['@20']}",
+                flush=True,
+            )
+            print(
+                f"[bench {scale}x] timing all: head={timings_summary['head']['all']} "
+                f"after={timings_summary['after']['all']} truth={timings_summary['truth']['all']}",
+                flush=True,
+            )
+            print(f"[bench {scale}x] elapsed={(time.monotonic() - t0_scale):.1f}s", flush=True)
+        finally:
+            raw.close()
+            db.close_all()
+    src_sha_after = {s: sha256_file(p) for s, p in sources.items()}
+    result["m3_source_sha256"] = {
+        s: {"before": src_sha_before[s], "after": src_sha_after[s], "unchanged": src_sha_before[s] == src_sha_after[s]}
+        for s in scales
+    }
+    result["m3_sources_unchanged"] = all(v["unchanged"] for v in result["m3_source_sha256"].values())
+    if not result["m3_sources_unchanged"]:
+        raise SystemExit("M3 原始基线库 SHA 发生变化，证据无效")
+    result["finished_at"] = now_iso()
+    write_json(out_dir / "p1-03-benchmark-result.json", result)
+    print(f"[bench] written {out_dir / 'p1-03-benchmark-result.json'}", flush=True)
+    return 0
+
+
+def parse_reps(raw: str) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for part in raw.split(","):
+        if not part.strip():
+            continue
+        key, _, val = part.partition(":")
+        out[key.strip()] = int(val)
+    return out
+
+
+# ───────────────────────── timeout / cancel path ─────────────────────────
+def _run_threaded(fn: Callable[[], Any], join_timeout_s: float = 5.0) -> tuple[dict[str, Any], bool, float]:
+    """在工作线程执行一次搜索，记录结果/异常与耗时；用于验证中止后线程可回收。"""
+    box: dict[str, Any] = {}
+
+    def _target() -> None:
+        t0 = time.perf_counter()
+        try:
+            hits = fn()
+            box["outcome"] = "ok"
+            box["hits"] = len(hits)
+        except Exception as exc:  # noqa: BLE001 - 证据脚本只记录异常类型，不吞业务异常
+            box["outcome"] = type(exc).__name__
+            box["message"] = str(exc)[:120]
+        box["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
+
+    th = threading.Thread(target=_target, name="p103-search-probe", daemon=True)
+    th.start()
+    t0 = time.perf_counter()
+    th.join(join_timeout_s)
+    join_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+    return box, th.is_alive(), join_ms
+
+
+def cmd_timeout(args: argparse.Namespace) -> int:
+    """50x 语料超时/取消路径基准：正常 timeout=10、极小 timeout 中止、cancel_event 置位。"""
+    worktree = Path(args.worktree)
+    m3_root = Path(args.m3_root)
+    out_dir = Path(args.out)
+    scale = args.scale
+    queries = read_json(m3_root / "eval" / "queries.json")["queries"]
+    qmap = {q["id"]: q for q in queries}
+    heavy_ids = [x.strip() for x in args.heavy_queries.split(",") if x.strip()]
+    for qid in heavy_ids:
+        if qid not in qmap:
+            raise SystemExit(f"未知 heavy query: {qid}")
+    timeout_values = [float(x) for x in args.timeout_values.split(",") if x.strip()]
+    normal_reps = int(args.normal_reps)
+    tiny_reps = int(args.tiny_reps)
+    cancel_reps = int(args.cancel_reps)
+    cancel_delay_s = float(args.cancel_delay)
+    src = m3_root / "eval" / f"baseline-{scale}.db"
+    dst = Path(args.work_dir) / f"baseline-{scale}.db"
+    src_before = sha256_file(src)
+    copy_if_needed(src, dst)
+    db = Database(str(dst))
+    result: dict[str, Any] = {
+        "schema_version": 1,
+        "created_at": now_iso(),
+        "kind": "p1-03-timeout-path",
+        "scale": scale,
+        "db_copy": str(dst),
+        "db_copy_sha256": sha256_file(dst),
+        "db_copy_bytes": dst.stat().st_size,
+        "result_limit": RESULT_LIMIT,
+        "snippet_chars": SNIPPET_CHARS,
+        "python": sys.version.split()[0],
+        "sqlite": sqlite3.sqlite_version,
+        "head": load_head_module(worktree)[1],
+        "after": after_meta(worktree),
+        "sqlite_progress_steps": _SQLITE_PROGRESS_STEPS,
+        "query_set_sha256": sha256_file(m3_root / "eval" / "queries.json"),
+        "heavy_query_ids": heavy_ids,
+        "tiny_timeout_values_s": timeout_values,
+        "cancel_delay_s": cancel_delay_s,
+        "normal_reps": normal_reps,
+        "tiny_reps": tiny_reps,
+        "cancel_reps": cancel_reps,
+        "note": "只记录查询 id/耗时/命中数/异常类型/线程回收与超时分类，不记录正文、片段或命中 id。",
+    }
+    print(f"[timeout] scale={scale} heavy={heavy_ids} tiny={timeout_values} reps={normal_reps}/{tiny_reps}/{cancel_reps}", flush=True)
+    try:
+        # 预热：全量默认路径一次 + heavy 查询 timeout=10 一次，减少冷启动偏差。
+        for q in queries:
+            search_local_pdf_text(db, q["query"], limit=RESULT_LIMIT, snippet_chars=SNIPPET_CHARS)
+        for qid in heavy_ids:
+            search_local_pdf_text(
+                db, qmap[qid]["query"], limit=RESULT_LIMIT, snippet_chars=SNIPPET_CHARS, timeout_seconds=10.0
+            )
+        # (a) 正常 timeout_seconds=10 与无 timeout 对照（全部 37 条，交替臂顺序）
+        normal_rows: list[dict[str, Any]] = []
+        no_samples: list[float] = []
+        t10_samples: list[float] = []
+        heavy_no: list[float] = []
+        heavy_t10: list[float] = []
+        for idx, q in enumerate(queries):
+            qid = q["id"]
+            query = q["query"]
+            rec: dict[str, Any] = {
+                "id": qid,
+                "query": query,
+                "category": q["category"],
+                "fallback": is_fallback(_query_terms(query)),
+                "no_timeout_ms": [],
+                "timeout10_ms": [],
+                "no_timeout_hits": [],
+                "timeout10_hits": [],
+                "errors": [],
+            }
+            for rep in range(normal_reps):
+                order = ["no_timeout", "timeout10"] if (idx + rep) % 2 == 0 else ["timeout10", "no_timeout"]
+                for arm in order:
+                    t0 = time.perf_counter()
+                    try:
+                        if arm == "no_timeout":
+                            hits = search_local_pdf_text(
+                                db, query, limit=RESULT_LIMIT, snippet_chars=SNIPPET_CHARS
+                            )
+                        else:
+                            hits = search_local_pdf_text(
+                                db,
+                                query,
+                                limit=RESULT_LIMIT,
+                                snippet_chars=SNIPPET_CHARS,
+                                timeout_seconds=10.0,
+                            )
+                    except Exception as exc:  # noqa: BLE001 - 证据脚本记录异常类型
+                        rec["errors"].append({"arm": arm, "type": type(exc).__name__})
+                        continue
+                    dt = round((time.perf_counter() - t0) * 1000.0, 4)
+                    if arm == "no_timeout":
+                        rec["no_timeout_ms"].append(dt)
+                        rec["no_timeout_hits"].append(len(hits))
+                    else:
+                        rec["timeout10_ms"].append(dt)
+                        rec["timeout10_hits"].append(len(hits))
+            rec["same_hit_count"] = rec["no_timeout_hits"] == rec["timeout10_hits"]
+            if rec["no_timeout_ms"] and rec["timeout10_ms"]:
+                mean_no = sum(rec["no_timeout_ms"]) / len(rec["no_timeout_ms"])
+                mean_t10 = sum(rec["timeout10_ms"]) / len(rec["timeout10_ms"])
+                rec["mean_no_timeout_ms"] = round(mean_no, 4)
+                rec["mean_timeout10_ms"] = round(mean_t10, 4)
+                rec["mean_overhead_ms"] = round(mean_t10 - mean_no, 4)
+                rec["mean_overhead_pct"] = round((mean_t10 / mean_no - 1.0) * 100.0, 2) if mean_no else None
+            no_samples.extend(rec["no_timeout_ms"])
+            t10_samples.extend(rec["timeout10_ms"])
+            if qid in heavy_ids:
+                heavy_no.extend(rec["no_timeout_ms"])
+                heavy_t10.extend(rec["timeout10_ms"])
+            normal_rows.append(rec)
+        paired_rows = [r for r in normal_rows if "mean_overhead_ms" in r]
+        normal_summary = {
+            "queries": len(normal_rows),
+            "no_timeout": timing_stats(no_samples),
+            "timeout_10": timing_stats(t10_samples),
+            "no_timeout_heavy": timing_stats(heavy_no),
+            "timeout_10_heavy": timing_stats(heavy_t10),
+            "hit_count_mismatch_queries": [r["id"] for r in normal_rows if not r["same_hit_count"]],
+            "error_queries": [r["id"] for r in normal_rows if r["errors"]],
+            "mean_paired_overhead_ms": round(
+                sum(r["mean_overhead_ms"] for r in paired_rows) / len(paired_rows), 4
+            )
+            if paired_rows
+            else 0.0,
+            "mean_paired_overhead_pct": round(
+                sum(r["mean_overhead_pct"] for r in paired_rows if r["mean_overhead_pct"] is not None)
+                / max(1, len(paired_rows)),
+                2,
+            ),
+        }
+        result["normal_timeout_10"] = {"summary": normal_summary, "queries": normal_rows}
+        print(
+            f"[timeout] normal no_timeout={normal_summary['no_timeout']} timeout10={normal_summary['timeout_10']} "
+            f"overhead_mean={normal_summary['mean_paired_overhead_ms']}ms/"
+            f"{normal_summary['mean_paired_overhead_pct']}% mismatches={normal_summary['hit_count_mismatch_queries']} "
+            f"errors={normal_summary['error_queries']}",
+            flush=True,
+        )
+        # (b) 极小 timeout：触发 SearchTimeoutError 的实际中止耗时
+        tiny_rows: list[dict[str, Any]] = []
+        tiny_elapsed_all: list[float] = []
+        tiny_outcomes: list[str] = []
+        tiny_thread_alive = False
+        for qid in heavy_ids:
+            query = qmap[qid]["query"]
+            for tv in timeout_values:
+                samples: list[dict[str, Any]] = []
+                for _rep in range(tiny_reps):
+                    box, alive, join_ms = _run_threaded(
+                        lambda q=query, t=tv: search_local_pdf_text(
+                            db,
+                            q,
+                            limit=RESULT_LIMIT,
+                            snippet_chars=SNIPPET_CHARS,
+                            timeout_seconds=t,
+                        )
+                    )
+                    samples.append(
+                        {
+                            "outcome": box.get("outcome"),
+                            "elapsed_ms": box.get("elapsed_ms"),
+                            "join_ms": join_ms,
+                            "thread_alive": alive,
+                            "hits": box.get("hits"),
+                        }
+                    )
+                    tiny_elapsed_all.append(float(box.get("elapsed_ms") or 0.0))
+                    tiny_outcomes.append(str(box.get("outcome")))
+                    tiny_thread_alive = tiny_thread_alive or alive
+                elapsed = [float(s["elapsed_ms"] or 0.0) for s in samples]
+                joins = [float(s["join_ms"]) for s in samples]
+                tiny_rows.append(
+                    {
+                        "id": qid,
+                        "query": query,
+                        "timeout_seconds": tv,
+                        "reps": tiny_reps,
+                        "samples": samples,
+                        "outcomes": sorted({str(s["outcome"]) for s in samples}),
+                        "elapsed": timing_stats(elapsed),
+                        "join": timing_stats(joins),
+                        "all_timeout": all(s["outcome"] == SearchTimeoutError.__name__ for s in samples),
+                        "all_threads_reclaimed": all(not s["thread_alive"] for s in samples),
+                    }
+                )
+        result["tiny_timeout"] = {
+            "summary": {
+                "runs": len(tiny_elapsed_all),
+                "outcomes": sorted(set(tiny_outcomes)),
+                "all_timeout": all(x == SearchTimeoutError.__name__ for x in tiny_outcomes),
+                "any_thread_alive": tiny_thread_alive,
+                "elapsed_ms": timing_stats(tiny_elapsed_all),
+            },
+            "rows": tiny_rows,
+        }
+        print(
+            f"[timeout] tiny summary={result['tiny_timeout']['summary']}",
+            flush=True,
+        )
+        # (c) cancel_event：预置位与运行中置位
+        cancel_rows: list[dict[str, Any]] = []
+        for qid in heavy_ids:
+            query = qmap[qid]["query"]
+            pre_samples: list[dict[str, Any]] = []
+            for _rep in range(cancel_reps):
+                event = threading.Event()
+                event.set()
+                box, alive, join_ms = _run_threaded(
+                    lambda q=query, ev=event: search_local_pdf_text(
+                        db, q, limit=RESULT_LIMIT, snippet_chars=SNIPPET_CHARS, cancel_event=ev
+                    )
+                )
+                pre_samples.append(
+                    {
+                        "outcome": box.get("outcome"),
+                        "elapsed_ms": box.get("elapsed_ms"),
+                        "join_ms": join_ms,
+                        "thread_alive": alive,
+                        "hits": box.get("hits"),
+                    }
+                )
+            mid_samples: list[dict[str, Any]] = []
+            for _rep in range(cancel_reps):
+                event = threading.Event()
+                holder: dict[str, Any] = {}
+
+                def _target(ev: threading.Event = event, q: str = query, h: dict[str, Any] = holder) -> None:
+                    t0 = time.perf_counter()
+                    try:
+                        hits = search_local_pdf_text(
+                            db,
+                            q,
+                            limit=RESULT_LIMIT,
+                            snippet_chars=SNIPPET_CHARS,
+                            cancel_event=ev,
+                            timeout_seconds=10.0,
+                        )
+                        h["outcome"] = "ok"
+                        h["hits"] = len(hits)
+                    except Exception as exc:  # noqa: BLE001 - 证据脚本记录异常类型
+                        h["outcome"] = type(exc).__name__
+                        h["message"] = str(exc)[:120]
+                    h["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 3)
+
+                th = threading.Thread(target=_target, name="p103-cancel-probe", daemon=True)
+                t_start = time.perf_counter()
+                th.start()
+                time.sleep(cancel_delay_s)
+                t_set = time.perf_counter()
+                event.set()
+                cancel_set_at_ms = round((t_set - t_start) * 1000.0, 3)
+                t_j0 = time.perf_counter()
+                th.join(5.0)
+                join_ms = round((time.perf_counter() - t_j0) * 1000.0, 3)
+                mid_samples.append(
+                    {
+                        "outcome": holder.get("outcome"),
+                        "elapsed_ms": holder.get("elapsed_ms"),
+                        "cancel_set_at_ms": cancel_set_at_ms,
+                        "join_ms": join_ms,
+                        "thread_alive": th.is_alive(),
+                        "hits": holder.get("hits"),
+                        "abort_after_set_ms": round(
+                            float(holder.get("elapsed_ms") or 0.0) - cancel_set_at_ms, 3
+                        ),
+                    }
+                )
+            cancel_rows.append(
+                {
+                    "id": qid,
+                    "query": query,
+                    "pre_set": pre_samples,
+                    "midflight": mid_samples,
+                    "pre_all_cancelled": all(s["outcome"] == SearchCancelledError.__name__ for s in pre_samples),
+                    "mid_all_cancelled": all(s["outcome"] == SearchCancelledError.__name__ for s in mid_samples),
+                    "all_threads_reclaimed": all(not s["thread_alive"] for s in pre_samples + mid_samples),
+                    "mid_max_elapsed_ms": max(float(s["elapsed_ms"] or 0.0) for s in mid_samples),
+                    "mid_max_abort_after_set_ms": max(float(s["abort_after_set_ms"]) for s in mid_samples),
+                }
+            )
+        result["cancel_event"] = {
+            "summary": {
+                "pre_all_cancelled": all(r["pre_all_cancelled"] for r in cancel_rows),
+                "mid_all_cancelled": all(r["mid_all_cancelled"] for r in cancel_rows),
+                "all_threads_reclaimed": all(r["all_threads_reclaimed"] for r in cancel_rows),
+                "mid_max_elapsed_ms": max(r["mid_max_elapsed_ms"] for r in cancel_rows),
+                "mid_max_abort_after_set_ms": max(r["mid_max_abort_after_set_ms"] for r in cancel_rows),
+                "pre_samples": [s for r in cancel_rows for s in r["pre_set"]],
+            },
+            "rows": cancel_rows,
+        }
+        print(
+            f"[timeout] cancel summary={ {k: v for k, v in result['cancel_event']['summary'].items() if k != 'pre_samples'} }",
+            flush=True,
+        )
+        # 超时/取消后数据库仍可继续正常检索（线程与连接已清理）
+        t0 = time.perf_counter()
+        sub_hits = search_local_pdf_text(
+            db, qmap["q01"]["query"], limit=RESULT_LIMIT, snippet_chars=SNIPPET_CHARS, timeout_seconds=10.0
+        )
+        result["subsequent_query"] = {
+            "id": "q01",
+            "ok": len(sub_hits) > 0,
+            "hits": len(sub_hits),
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 3),
+        }
+    finally:
+        db.close_all()
+    src_after = sha256_file(src)
+    result["m3_source_sha256"] = {"before": src_before, "after": src_after, "unchanged": src_before == src_after}
+    result["finished_at"] = now_iso()
+    if src_before != src_after:
+        raise SystemExit("M3 50x 原始库 SHA 发生变化，证据无效")
+    write_json(out_dir / "p1-03-timeout-path-result.json", result)
+    print(f"[timeout] written {out_dir / 'p1-03-timeout-path-result.json'}", flush=True)
+    return 0
+
+
+# ───────────────────────── sentinel ─────────────────────────
+def latest_versions(raw: sqlite3.Connection, lineage_id: str, page_no: int) -> list[str]:
+    rows = raw.execute(
+        "SELECT ti.index_version FROM archive_pdf_text_index ti "
+        "JOIN archive_pdf_lineage l ON l.lineage_id = ti.lineage_id AND l.current_sha256 = ti.current_sha256 "
+        "WHERE ti.lineage_id = ? AND ti.page_no = ? ORDER BY ti.indexed_at DESC, ti.id DESC LIMIT 1",
+        (lineage_id, page_no),
+    ).fetchall()
+    return [str(r[0]) for r in rows]
+
+
+def cmd_sentinel(args: argparse.Namespace) -> int:
+    worktree = Path(args.worktree)
+    m3_root = Path(args.m3_root)
+    out_dir = Path(args.out)
+    head_mod, head_meta = load_head_module(worktree)
+    m3_sentinel = read_json(worktree / M3_SENTINEL_REL)
+    cases = m3_sentinel["cases"]
+    label_by_id = {str(v): k for k, v in m3_sentinel["build"]["lineage_labels"].items()}
+    src = m3_root / "sentinel" / "sentinel.db"
+    dst = Path(args.work_dir) / "sentinel" / "sentinel.db"
+    src_sha_before = sha256_file(src)
+    copy_if_needed(src, dst)
+    raw = open_ro(dst)
+    db = Database(str(dst))
+    same_page_ids = ["s07", "s08", "s09", "s44"]
+    try:
+        truth_pages = build_truth_pages(raw)
+        out_cases: list[dict[str, Any]] = []
+        failures: list[str] = []
+        for case in cases:
+            cid = case["id"]
+            query = case["query"]
+            m3_labels = sorted(str(x) for x in case["expected_like"])
+            truth_ids, _truth_keys = truth_search(truth_pages, query, RESULT_LIMIT)
+            truth_labels = sorted(label_by_id.get(lid, lid) for lid, _page in truth_ids)
+            head_hits = head_mod.search_local_pdf_text(db, query, limit=RESULT_LIMIT, snippet_chars=SNIPPET_CHARS)
+            after_hits = search_local_pdf_text(db, query, limit=RESULT_LIMIT, snippet_chars=SNIPPET_CHARS)
+            head_labels = sorted(label_by_id.get(h.lineage_id, h.lineage_id) for h in head_hits)
+            after_labels = sorted(label_by_id.get(h.lineage_id, h.lineage_id) for h in after_hits)
+            rec: dict[str, Any] = {
+                "id": cid,
+                "query": query,
+                "m3_expected_like_labels": m3_labels,
+                "truth_labels": truth_labels,
+                "head_labels": head_labels,
+                "after_labels": after_labels,
+                "after_match_truth": after_labels == truth_labels,
+                "after_match_m3_expected": after_labels == m3_labels,
+                "head_match_truth": head_labels == truth_labels,
+                "head_match_m3_expected": head_labels == m3_labels,
+            }
+            if cid in same_page_ids:
+                rec["same_page_versions"] = [
+                    {
+                        "lineage_label": label_by_id.get(h.lineage_id, h.lineage_id),
+                        "page_no": int(h.page_no),
+                        "latest_index_versions": latest_versions(raw, h.lineage_id, int(h.page_no)),
+                    }
+                    for h in after_hits
+                ]
+            out_cases.append(rec)
+            if after_labels != truth_labels:
+                failures.append(f"{cid}: after={after_labels} truth={truth_labels}")
+        source_sha_after = sha256_file(src)
+        changed_vs_m3 = [c["id"] for c in out_cases if c["after_labels"] != c["m3_expected_like_labels"]]
+        changed_head_vs_after = [c["id"] for c in out_cases if c["head_labels"] != c["after_labels"]]
+        payload: dict[str, Any] = {
+            "schema_version": 1,
+            "created_at": now_iso(),
+            "kind": "p2-10-sentinel",
+            "head": head_meta,
+            "after": after_meta(worktree),
+            "m3_sentinel_file": str(M3_SENTINEL_REL),
+            "db_copy": str(dst),
+            "db_source": str(src),
+            "m3_source_sha256": {"before": src_sha_before, "after": source_sha_after, "unchanged": src_sha_before == source_sha_after},
+            "truth_definition": "独立 Python 快照：每页取 indexed_at,id 最新行→全分词字面量 LIKE→同生产评分/排序；期望因此与 M3 旧口径在 s07/s44 有差异。",
+            "version_rule": "同一 lineage/current_sha/page 下先按 indexed_at DESC, id DESC 取最新行，再对该行做全分词 LIKE/评分；旧版本行不返回。",
+            "case_count": len(out_cases),
+            "after_match_truth": sum(1 for c in out_cases if c["after_match_truth"]),
+            "after_match_m3_expected": sum(1 for c in out_cases if c["after_match_m3_expected"]),
+            "head_match_truth": sum(1 for c in out_cases if c["head_match_truth"]),
+            "changed_vs_m3_expected_like": changed_vs_m3,
+            "changed_head_vs_after": changed_head_vs_after,
+            "changed_explanation": "s07 旧版独有词不再返回旧版本行；s44 不再包含 oldver 的旧版本行（P2-10 预期修复）。其余用例与 M3 期望一致。",
+            "same_page_summary": [c for c in out_cases if c["id"] in same_page_ids],
+            "cases": out_cases,
+            "failures": failures,
+        }
+        if failures:
+            payload["error"] = "after 与真值不一致"
+        write_json(out_dir / "p1-03-p2-10-sentinel-result.json", payload)
+        print(
+            f"[sentinel] cases={len(out_cases)} after_match_truth={payload['after_match_truth']} "
+            f"after_match_m3_expected={payload['after_match_m3_expected']} "
+            f"head_match_truth={payload['head_match_truth']} changed_vs_m3={changed_vs_m3} "
+            f"changed_head_vs_after={changed_head_vs_after}",
+            flush=True,
+        )
+        for cid in same_page_ids:
+            rec = next(c for c in out_cases if c["id"] == cid)
+            print(
+                f"[sentinel] {cid} m3={rec['m3_expected_like_labels']} head={rec['head_labels']} "
+                f"after={rec['after_labels']} truth={rec['truth_labels']} versions={rec.get('same_page_versions')}",
+                flush=True,
+            )
+        if not payload["m3_source_sha256"]["unchanged"]:
+            raise SystemExit("M3 哨兵原始库 SHA 发生变化，证据无效")
+        return 0 if not failures else 2
+    finally:
+        raw.close()
+        db.close_all()
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    default_out = str(WORKTREE / EVIDENCE_REL)
+    for name in ("bench", "sentinel", "timeout"):
+        p = sub.add_parser(name)
+        p.add_argument("--worktree", default=str(WORKTREE))
+        p.add_argument("--m3-root", default=str(M3_ROOT_DEFAULT))
+        p.add_argument("--out", default=default_out)
+        p.add_argument("--work-dir", default=str(Path(os.environ.get("TEMP", r"C:\Temp")) / "pilotstd-p103-20261229"))
+        if name == "bench":
+            p.add_argument("--scales", default="30,10x,50x")
+            p.add_argument("--reps", default="30:10,10x:5,50x:3")
+        if name == "timeout":
+            p.add_argument("--scale", default="50x")
+            p.add_argument("--heavy-queries", default="q14,q13,q31")
+            p.add_argument("--timeout-values", default="0.001,0.01,0.05")
+            p.add_argument("--normal-reps", default="2")
+            p.add_argument("--tiny-reps", default="5")
+            p.add_argument("--cancel-reps", default="3")
+            p.add_argument("--cancel-delay", default="0.05")
+    args = ap.parse_args(argv)
+    if args.cmd == "bench":
+        return cmd_bench(args)
+    if args.cmd == "timeout":
+        return cmd_timeout(args)
+    return cmd_sentinel(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

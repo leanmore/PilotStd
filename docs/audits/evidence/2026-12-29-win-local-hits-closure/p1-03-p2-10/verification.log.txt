@@ -1,0 +1,14 @@
+== verification (final b_search with cancel/timeout; 2026-12-29) ==
+HEAD: bc9d8a42be4f6252255d2c5d100f1644e0bcea54
+worktree final b_search sha256: dbf1ed03cdb4cd1eea014ad3093f359fdd055699c198992714bc3fd147365a1c
+b_search effective lines: 283 (raw 333), max function: _iter_search_rows 63 effective (<80)
+pytest: tests/unit/archive_pdf/test_archive_pdf_b_search.py (12) + test_archive_pdf_b_search_control.py (2) + tests/test_query_aggregate_local.py (6) = 20 passed, 3 warnings
+ruff check: All checks passed! (b_search + b_search tests + control + aggregate local)
+ruff format --check: 3 test files already formatted; pilotstd/archive_pdf/b_search.py would be reformatted at line 265 (root's timeout loop wrap; not modified by task-2 evidence-only rerun)
+G-010: exit 0
+G-012: exit 0 (0 blocking, 1316 non-blocking language warnings)
+G-047: exit 0
+G-050: exit 0
+bench (final b_search): 30x/10x/50x candidate sets 37/37 == truth; Top-20 37/37 exact; 50x after p50=492.014ms p95=769.380ms max=1099.660ms; 30x p95=25.021ms; 10x p95=161.209ms
+timeout path (50x): normal timeout_seconds=10 vs no timeout: hit mismatch 0, mean overhead +5.1001ms (+1.0%), p95 916.913ms vs 894.526ms; tiny timeouts 45/45 SearchTimeoutError, elapsed p50=11.894ms max=53.631ms, all threads reclaimed; cancel pre/mid all SearchCancelledError, all threads reclaimed, mid max elapsed 53.315ms, max abort after set 2.212ms; subsequent query ok
+sentinel: 48/48 == truth, 46/48 == M3 expected (s07/s44 expected change)

@@ -1,0 +1,15 @@
+# Win 聚合搜索本地命中真实入口验证 · 脱敏日志摘录（2026-12-28）
+# 只保留启动/worker/退出相关行；不含桌面账号、凭据、正文/片段；原始日志保留在临时根（不提交）
+
+2026-12-28 23:02:28 [I] log.SINGLE single-instance lock acquired: C:\Temp\pilotstd-win-aggregate-20261228\data\pilotstd.lock
+2026-12-28 23:02:28 [I] log.STARTU 启动自检通过: library_root=C:\Temp\pilotstd-win-aggregate-20261228\library report=C:\Temp\pilotstd-win-aggregate-20261228\data\logs\startup_self_check.json
+2026-12-28 23:02:30 [I] 界面     PilotStd 启动完成
+2026-12-28 23:02:32 [I] log.B_WORK archive_pdf worker 已启动: poll=5.0s batch=10
+[faulthandler] Windows fatal exception: code 0x8001010d（应用未退出；CUA 交互期间出现，未定位）
+2026-12-28 23:03:05 [I] 数据库    数据库已备份至: C:\Temp\pilotstd-win-aggregate-20261228\data\backups\pilotstd_exit_20261228_150305_555362.bak
+[atexit] RuntimeError: wrapped C/C++ object of type LogHandler has been deleted（既有噪声，退出码 0）
+2026-12-28 22:59:54 [I] log.SINGLE single-instance lock acquired: C:\Temp\pilotstd-win-aggregate-20261228\data\pilotstd.lock
+2026-12-28 22:59:54 [I] log.STARTU 启动自检通过: library_root=C:\Temp\pilotstd-win-aggregate-20261228\library report=C:\Temp\pilotstd-win-aggregate-20261228\data\logs\startup_self_check.json
+2026-12-28 22:59:56 [I] 界面     PilotStd 启动完成
+2026-12-28 22:59:59 [I] log.B_WORK archive_pdf worker 已启动: poll=5.0s batch=10
+2026-12-28 23:02:10 [I] 数据库    数据库已备份至: C:\Temp\pilotstd-win-aggregate-20261228\data\backups\pilotstd_exit_20261228_150210_705861.bak

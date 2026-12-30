@@ -52,12 +52,11 @@ from ..widgets.base_table import BaseTable
 from ..workers.aggregate import STOP_WAIT_MS, AggregateWorker
 from . import aggregate_search_render as render
 from . import aggregate_search_semantics as sem
+from . import aggregate_search_tabs as tabs
+from .aggregate_local_pdf import LocalPdfHitsPanel
 
 logger = logging.getLogger(__name__)
 
-# 合并结果表列索引（列语义常量在渲染层定义，本文件只引用需要的列）
-_COL_NAME, _COL_RANK = render.COL_NAME, render.COL_RANK
-_SITE_ERROR = render.SITE_ERROR
 # 搜索中状态刷新间隔（毫秒）：只刷新「已耗时 Ns」标签，不做任何网络
 _ELAPSED_TICK_MS = 200
 
@@ -95,6 +94,9 @@ class AggregateSearchDialog(BaseDialog):
         self._initial_query = str(initial_query or "").strip()
         self._initial_search_started = False
         self.last_result: Any = None
+        # 下面两个控件由 aggregate_search_tabs 构建后赋到本实例；先声明供门禁/类型检查识别。
+        self.site_table: Any = None
+        self.external_tabs: Any = None
         self._build_ui()
         self.setWindowTitle(tr("aggregate_search.title"))
         self.resize(900, 620)
@@ -117,6 +119,8 @@ class AggregateSearchDialog(BaseDialog):
         self.input = BaseInput()
         self.input.setObjectName("aggregateSearchInput")
         self.input.setPlaceholderText(tr("aggregate_search.placeholder"))
+        self.input.setAccessibleName(tr("aggregate_search.title"))
+        self.input.setAccessibleDescription(tr("aggregate_search.placeholder"))
         self.input.returnPressed.connect(self.start_search)
         self.input.textChanged.connect(self._on_input_changed)
         self.btn_search = BaseButton(tr("aggregate_search.search"), kind="primary")
@@ -156,8 +160,12 @@ class AggregateSearchDialog(BaseDialog):
 
         self.tabs = QTabWidget()
         self.tabs.setObjectName("aggregateTabs")
-        self.tabs.addTab(self._build_results_tab(), tr("aggregate_search.view_results"))
-        self.tabs.addTab(self._build_sites_tab(), tr("aggregate_search.view_sites"))
+        self.tabs.addTab(
+            tabs.build_external_tab(self, results_tab=self._build_results_tab),
+            tr("aggregate_search.view_external"),
+        )
+        self.local_panel = LocalPdfHitsPanel(self, manager=self._manager, config=self._config)
+        self.tabs.addTab(self.local_panel, tr("aggregate_search.view_local"))
         layout.addWidget(self.tabs, 1)
 
         footer = QHBoxLayout()
@@ -173,7 +181,7 @@ class AggregateSearchDialog(BaseDialog):
         self._show_state("", "", "")
 
     def _build_results_tab(self) -> QWidget:
-        """合并结果页签：状态面板 + 七列结果表。"""
+        """外部查询结果的结果列表二级页签：状态面板 + 七列结果表。"""
         page = QWidget()
         page_layout = QVBoxLayout(page)
         self.state_panel = QFrame()
@@ -195,6 +203,7 @@ class AggregateSearchDialog(BaseDialog):
 
         self.result_table = BaseTable(0, 7)
         self.result_table.setObjectName("aggregateResultTable")
+        self.result_table.setAccessibleName(tr("aggregate_search.view_results"))
         self.result_table.setHorizontalHeaderLabels(
             [
                 tr("aggregate_search.column_number"),
@@ -208,31 +217,9 @@ class AggregateSearchDialog(BaseDialog):
         )
         header = self.result_table.horizontalHeader()
         if header is not None:
-            header.setSectionResizeMode(_COL_NAME, QHeaderView.ResizeMode.Stretch)
-            header.setSectionResizeMode(_COL_RANK, QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(render.COL_NAME, QHeaderView.ResizeMode.Stretch)
+            header.setSectionResizeMode(render.COL_RANK, QHeaderView.ResizeMode.Stretch)
         page_layout.addWidget(self.result_table, 1)
-        return page
-
-    def _build_sites_tab(self) -> QWidget:
-        """站点明细页签：每站 ok/命中数/耗时/失败分类/脱敏错误。"""
-        page = QWidget()
-        page_layout = QVBoxLayout(page)
-        self.site_table = BaseTable(0, 6)
-        self.site_table.setObjectName("aggregateSiteTable")
-        self.site_table.setHorizontalHeaderLabels(
-            [
-                tr("aggregate_search.column_site"),
-                tr("aggregate_search.column_site_ok"),
-                tr("aggregate_search.column_site_count"),
-                tr("aggregate_search.column_site_elapsed"),
-                tr("aggregate_search.column_site_error_kind"),
-                tr("aggregate_search.column_site_error"),
-            ]
-        )
-        header = self.site_table.horizontalHeader()
-        if header is not None:
-            header.setSectionResizeMode(_SITE_ERROR, QHeaderView.ResizeMode.Stretch)
-        page_layout.addWidget(self.site_table, 1)
         return page
 
     # ── 输入与状态 ───────────────────────────────────────────
@@ -312,6 +299,7 @@ class AggregateSearchDialog(BaseDialog):
         query = self.input.text().strip()
         if not query or self._searching:
             return
+        self.local_panel.start(query)
         service = self._ensure_service()
         if service is None:
             self._show_state(
@@ -342,6 +330,7 @@ class AggregateSearchDialog(BaseDialog):
 
     def _stop_worker(self) -> None:
         """停止后台线程：先断业务信号再协作式等待（严禁 terminate）。"""
+        self.local_panel.stop()
         worker = self._worker
         self._worker = None
         if worker is None:
@@ -468,4 +457,3 @@ class AggregateSearchDialog(BaseDialog):
 
 
 __all__ = ["AggregateSearchDialog"]
-

@@ -1,0 +1,103 @@
+"""Post-CUA-run read-only checks for the final P1-01 portable exe environment.
+
+Run AFTER root closes the app:
+    D:\\PilotStd\\.venv\\Scripts\\python.exe C:\\Temp\\pilotstd-win-exe-final2-20261229\\scripts\\post_run_check.py
+Writes logs/post-run-check.json (raw, may contain local account name in log excerpts? only marker booleans).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from pathlib import Path
+
+ROOT = Path(r"C:\Temp\pilotstd-win-exe-final2-20261229")
+RUN = ROOT / "run"
+LOGS = ROOT / "logs"
+
+
+def sha256(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+baseline = json.loads((LOGS / "run-env-baseline.json").read_text(encoding="utf-8"))
+res: dict = {"run_dir": str(RUN)}
+db = RUN / "data" / "pilotstd.db"
+con = sqlite3.connect("file:" + str(db) + "?mode=ro", uri=True)
+cur = con.cursor()
+res["db"] = {
+    "sha256": sha256(db),
+    "sha256_changed_vs_baseline": sha256(db) != baseline["db"]["sha256"],
+    "size": db.stat().st_size,
+    "integrity_check": cur.execute("PRAGMA integrity_check").fetchone()[0],
+    "schema_version": cur.execute("select max(version) from _schema_version").fetchone()[0],
+    "file_index": [list(r) for r in cur.execute("select id,file_path,file_hash,status,file_status from file_index order by id")],
+    "lineage": [list(r) for r in cur.execute("select lineage_id,current_path,file_status,current_sha256,current_size from archive_pdf_lineage order by lineage_id")],
+    "jobs": [list(r) for r in cur.execute("select job_id,status,result_type,index_state,attempt_count from archive_pdf_job order by job_id")],
+    "attempts": cur.execute("select count(*) from archive_pdf_attempt").fetchone()[0],
+    "text_index_rows": cur.execute("select count(*) from archive_pdf_text_index").fetchone()[0],
+    "text_index_chars": cur.execute("select coalesce(sum(length(text)),0) from archive_pdf_text_index").fetchone()[0],
+    "user_credentials_rows": cur.execute("select count(*) from user_credentials").fetchone()[0],
+    "audit_logs_rows": cur.execute("select count(*) from audit_logs").fetchone()[0],
+    "new_audit_actions": [list(r) for r in cur.execute("select action,resource from audit_logs order by id limit 20")],
+}
+con.close()
+new_lib = str(RUN / "library")
+paths_ok = all(
+    str(r[1]).startswith(new_lib) and Path(str(r[1])).is_file()
+    for r in res["db"]["file_index"] + res["db"]["lineage"]
+)
+res["db_ok"] = (
+    res["db"]["integrity_check"] == "ok"
+    and res["db"]["schema_version"] == 101
+    and len(res["db"]["file_index"]) == 2
+    and len(res["db"]["lineage"]) == 2
+    and paths_ok
+    and res["db"]["text_index_rows"] == 11
+    and res["db"]["text_index_chars"] == 3911
+    and len(res["db"]["jobs"]) == 2
+    and all(j[1] == "COMPLETED" and j[2] == "B" and j[3] == "INDEXED" for j in res["db"]["jobs"])
+)
+res["files"] = {}
+for p in sorted((RUN / "library").rglob("*.pdf")):
+    rel = str(p.relative_to(RUN / "library"))
+    res["files"][rel] = {"size": p.stat().st_size, "sha256": sha256(p), "sha_ok": sha256(p) == next(x["sha256"] for x in baseline["library_files"] if x["rel"] == rel)}
+res["config_present"] = (RUN / "config" / "config.json").is_file()
+res["config_sha256"] = sha256(RUN / "config" / "config.json") if res["config_present"] else None
+res["config_changed_vs_baseline"] = res["config_sha256"] != baseline["config"]["sha256"]
+res["fernet_key_present"] = (RUN / "config" / ".fernet_key").is_file()
+res["env_file_present"] = (RUN / "config" / ".env").is_file()
+res["capability_book_present"] = (RUN / "config" / "site_capabilities.yaml").is_file()
+res["crash_log_present"] = (RUN / "logs" / "crash_log.txt").is_file()
+app_log = RUN / "logs" / "app.log"
+res["app_log_present"] = app_log.is_file()
+if app_log.is_file():
+    text = app_log.read_text(encoding="utf-8", errors="replace")
+    res["app_log_bytes"] = len(text.encode("utf-8"))
+    res["app_log_markers"] = {
+        k: (k in text)
+        for k in (
+            "PilotStd 启动完成",
+            "archive_pdf worker 已启动",
+            "启动自检通过",
+            "file_index 启动校验完成",
+            "核心初始化失败",
+            "checksum 不匹配",
+            "Traceback",
+            "atexit",
+            "LogHandler",
+            "Exception ignored",
+        )
+    }
+res["backups"] = [str(p.name) for p in (RUN / "data" / "backups").glob("*")] if (RUN / "data" / "backups").is_dir() else []
+res["run_top_level"] = sorted(p.name for p in RUN.iterdir())
+out = LOGS / "post-run-check.json"
+out.write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps({k: res[k] for k in ("db_ok", "files", "fernet_key_present", "capability_book_present", "crash_log_present", "app_log_present", "backups", "run_top_level")}, ensure_ascii=False, indent=2))
+print("db:", {k: res["db"][k] for k in ("integrity_check", "schema_version", "text_index_rows", "text_index_chars", "attempts", "user_credentials_rows", "audit_logs_rows", "new_audit_actions", "sha256_changed_vs_baseline")})
+print("app_log_markers:", res.get("app_log_markers"))
+print("wrote", out)

@@ -1,0 +1,9 @@
+{
+  "command": "D:\\PilotStd\\.venv\\Scripts\\python.exe -m PyInstaller desktop\\PilotStd.spec --noconfirm --clean --distpath C:\\Temp\\pilotstd-win-exe-20261229\\dist --workpath C:\\Temp\\pilotstd-win-exe-20261229\\build",
+  "cwd": "C:\\Temp\\pilotstd-win-exe-20261229\\src",
+  "pythonpath": "C:\\Temp\\pilotstd-win-exe-20261229\\src",
+  "start_time": "2026-12-29T19:36:05.063+08:00",
+  "end_time": "2026-12-29T19:40:54.392+08:00",
+  "elapsed_seconds": 289.3,
+  "exit_code": 0
+}

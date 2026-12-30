@@ -1,0 +1,387 @@
+# M4 真实临时实例验证（临时 harness；真实 Database/worker 线程/index_pdf；不改生产库/真实配置）
+# 覆盖：真实 worker 自动重试 30/60/120s → 第 4 次最终失败 + archive_failed 构建器渲染；
+# 启动回收过期 lease → 重试完成；无 lease 历史 PROCESSING 不接管；旧尝试收口被 fencing；
+# 真实 worker 心跳续期（短 TTL/续期间隔 + 慢 OCR 注入）；无正文/凭证入证据。
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import sqlite3
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+WT = Path(r"D:\PilotStd-wt\archive-pdf-model")
+sys.path.insert(0, str(WT))
+
+from pilotstd.archive_pdf.b_channel import index_pdf, legacy_file_hash_from_bytes  # noqa: E402
+from pilotstd.archive_pdf.b_config import BChannelConfig  # noqa: E402
+from pilotstd.archive_pdf.b_extract import OcrLine  # noqa: E402
+from pilotstd.archive_pdf.b_lease import (  # noqa: E402
+    AttemptFencedError,
+    lease_owner_scope,
+    recover_expired_leases,
+)
+from pilotstd.archive_pdf.b_notify import build_archive_failed_payload  # noqa: E402
+from pilotstd.archive_pdf.b_queue import drain_pending_jobs, enqueue_archived_paths  # noqa: E402
+from pilotstd.archive_pdf.b_repository import finalize_run, get_job, start_run  # noqa: E402
+from pilotstd.archive_pdf.b_settings import config_from_settings  # noqa: E402
+from pilotstd.archive_pdf.b_worker import (  # noqa: E402
+    queue_worker_running,
+    start_queue_worker,
+    stop_queue_worker,
+)
+from pilotstd.core.db import Database  # noqa: E402
+from pilotstd.core.notification._builders_task_results import _build_archive_failed_message  # noqa: E402
+
+ROOT = Path(r"C:\Temp\pilotstd-m4-20261228")
+SCAN_SRC = WT / "tests/fixtures/compliance/policies/scan_policy_sample.pdf"
+TEXT_SRC = WT / "tests/fixtures/compliance/policies/sample_policy.pdf"
+T0 = "2026-12-28T10:00:00+08:00"
+TZ = timezone(timedelta(hours=8))
+
+
+def now_iso() -> str:
+    return datetime.now(TZ).isoformat(timespec="seconds")
+
+
+def ts(seconds: int) -> str:
+    return (datetime.fromisoformat(T0) + timedelta(seconds=seconds)).isoformat(timespec="seconds")
+
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def wait_until(pred, timeout: float = 12.0, interval: float = 0.05) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if pred():
+                return True
+        except Exception:
+            pass
+        time.sleep(interval)
+    return False
+
+
+def ocr_ok(raw: bytes, page_no: int):
+    return [OcrLine(f"扫描页{page_no}内容", 0.99)]
+
+
+def ocr_raises(raw: bytes, page_no: int):
+    raise RuntimeError("engine boom")
+
+
+def ocr_slow(raw: bytes, page_no: int):
+    time.sleep(0.25)
+    return [OcrLine(f"慢扫描页{page_no}内容", 0.99)]
+
+
+def job_row(db: Database, job_id: str) -> dict[str, Any] | None:
+    return get_job(db, job_id)
+
+
+def attempts(db: Database, job_id: str) -> list[dict[str, Any]]:
+    return db.fetchall(
+        "SELECT attempt_no, status, result_type, index_state, failure_code, failure_kind, started_at, finished_at, "
+        "lease_owner, lease_expires_at, batch_id FROM archive_pdf_attempt WHERE job_id=? ORDER BY attempt_no",
+        (job_id,),
+    )
+
+
+def prepare_dir(name: str) -> tuple[Path, Database, BChannelConfig]:
+    root = ROOT / name
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir(parents=True, exist_ok=True)
+    db = Database(str(root / "m4.db"))
+    config = config_from_settings(None)
+    return root, db, config
+
+
+def render_notifications(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for item in events:
+        msg = _build_archive_failed_message(item["payload"])
+        body = "\n".join(str(getattr(b, "text", "")) for b in msg.blocks)
+        out.append({
+            "event": item["event"],
+            "payload": item["payload"],
+            "payload_keys": sorted(item["payload"]),
+            "rendered_title": msg.title,
+            "rendered_body": body,
+            "builder_event_type": msg.event_type,
+        })
+    return out
+
+
+def scenario_retry_worker() -> dict[str, Any]:
+    root, db, config = prepare_dir("retry")
+    source = root / "scan-retry.pdf"
+    source.write_bytes(SCAN_SRC.read_bytes())
+    source_sha = sha(source)
+    now = {"t": T0}
+    events: list[dict[str, Any]] = []
+
+    def notify(event: str, payload: dict[str, Any]) -> None:
+        events.append({"event": event, "payload": payload, "observed_at": now_iso()})
+
+    try:
+        enqueue_archived_paths(db, [source], config, clock=lambda: now["t"])
+        job_id = db.fetchone("SELECT job_id FROM archive_pdf_job")["job_id"]
+        started = start_queue_worker(
+            db, None, poll_interval=0.05, batch_size=5, ocr=ocr_raises,
+            clock=lambda: now["t"], retry_now=lambda: now["t"], notifier=notify,
+            lease_ttl_seconds=60, lease_renew_interval_seconds=10,
+        )
+        assert started is True
+        assert wait_until(lambda: job_row(db, job_id)["status"] == "FAILED" and job_row(db, job_id)["attempt_count"] == 1)
+        at_29: dict[str, Any] = {}
+        now["t"] = ts(29)
+        time.sleep(0.5)
+        at_29 = {"job": job_row(db, job_id), "attempts": len(attempts(db, job_id)), "events": len(events)}
+        timeline = {"attempt1_failed_at": now_iso(), "at_29s": at_29}
+        for attempt_no, offset in ((2, 30), (3, 90), (4, 210)):
+            now["t"] = ts(offset)
+            assert wait_until(
+                lambda n=attempt_no: job_row(db, job_id)["attempt_count"] == n
+                and job_row(db, job_id)["status"] in ("FAILED", "COMPLETED")
+            )
+            timeline[f"attempt{attempt_no}_finished_at"] = job_row(db, job_id)["finished_at"]
+        assert wait_until(lambda: len(events) == 1)
+        time.sleep(0.3)
+        final_job = job_row(db, job_id)
+        final_attempts = attempts(db, job_id)
+        # 耗尽后不再重试；直接 index_pdf 也被复用拒绝。
+        now["t"] = ts(999)
+        time.sleep(0.4)
+        after_exhaust = {
+            "job": job_row(db, job_id),
+            "attempts": len(attempts(db, job_id)),
+            "events": len(events),
+        }
+        direct = index_pdf(db, source, config, ocr=ocr_ok, clock=lambda: ts(1000))
+    finally:
+        stop_queue_worker()
+        db.close()
+    return {
+        "scenario": "retry_worker",
+        "source_sha_unchanged": sha(source) == source_sha,
+        "worker_running_at_end": queue_worker_running(),
+        "job": {k: final_job.get(k) for k in ("job_id", "status", "result_type", "index_state", "failure_code", "failure_kind", "attempt_count", "finished_at")},
+        "attempts": [
+            {k: a.get(k) for k in ("attempt_no", "status", "failure_code", "failure_kind", "started_at", "finished_at", "lease_owner", "lease_expires_at")}
+            for a in final_attempts
+        ],
+        "timeline": timeline,
+        "after_exhaustion": {k: after_exhaust["job"].get(k) for k in ("status", "attempt_count", "finished_at")} | {"attempt_rows": after_exhaust["attempts"], "notifications": after_exhaust["events"]},
+        "direct_index_after_exhaustion": {"reused": direct.reused, "status": direct.status, "failure_code": direct.failure_code},
+        "notifications": render_notifications(events),
+        "checks": {
+            "attempt_count_4": final_job["attempt_count"] == 4,
+            "final_failed": (final_job["status"], final_job["result_type"], final_job["index_state"]) == ("FAILED", "NA", "FAILED"),
+            "single_notification": len(events) == 1,
+            "notification_is_archive_failed": events and events[0]["event"] == "archive_failed",
+            "exhausted_no_new_attempt": after_exhaust["attempts"] == 4 and after_exhaust["events"] == 1,
+            "direct_index_reused": direct.reused is True and direct.status == "FAILED",
+        },
+    }
+
+
+def scenario_startup_recovery_and_fence() -> dict[str, Any]:
+    root, db, config = prepare_dir("recovery")
+    source = root / "recover-target.pdf"
+    source.write_bytes(TEXT_SRC.read_bytes())
+    legacy = root / "legacy-processing.pdf"
+    legacy.write_bytes(TEXT_SRC.read_bytes())
+    events: list[dict[str, Any]] = []
+    lock_owner_ids: dict[str, str] = {}
+
+    def notify(event: str, payload: dict[str, Any]) -> None:
+        events.append({"event": event, "payload": payload, "observed_at": now_iso()})
+
+    def start_processing(src: Path, owner: str, now_text: str):
+        raw = src.read_bytes()
+        with lease_owner_scope(owner):
+            out = start_run(
+                db, path=str(src), sha256=hashlib.sha256(raw).hexdigest(), size=len(raw),
+                legacy_hash=legacy_file_hash_from_bytes(raw), config=config, now=now_text, batch_id="m4-real",
+            )
+        lock_owner_ids[out.job["job_id"]] = str(out.attempt_id)
+        return out
+
+    try:
+        expired = start_processing(source, "dead-worker", T0)
+        legacy_start = start_processing(legacy, "legacy-worker", T0)
+        db.execute("UPDATE archive_pdf_attempt SET lease_expires_at=NULL WHERE attempt_id=?", (legacy_start.attempt_id,))
+        job_id = expired.job["job_id"]
+        legacy_job_id = legacy_start.job["job_id"]
+        old_attempt = lock_owner_ids[job_id]
+        now = {"t": ts(1801)}
+        started = start_queue_worker(
+            db, None, poll_interval=0.05, batch_size=5, ocr=ocr_ok,
+            clock=lambda: now["t"], retry_now=lambda: now["t"], notifier=notify,
+            lease_ttl_seconds=1800, lease_renew_interval_seconds=600,
+        )
+        assert started is True
+        assert wait_until(lambda: job_row(db, job_id)["status"] == "COMPLETED")
+        time.sleep(0.4)
+        rec_job = job_row(db, job_id)
+        legacy_job = job_row(db, legacy_job_id)
+        rec_attempts = attempts(db, job_id)
+        legacy_attempts = attempts(db, legacy_job_id)
+        text_before = db.fetchone("SELECT COUNT(*) AS n FROM archive_pdf_text_index")["n"]
+        pages_before = db.fetchone("SELECT COUNT(*) AS n FROM archive_pdf_page_result")["n"]
+        fence_error = None
+        try:
+            finalize_run(
+                db, job_id=job_id, attempt_id=old_attempt, lineage_id=expired.job["lineage_id"],
+                sha256=hashlib.sha256(source.read_bytes()).hexdigest(), size=len(source.read_bytes()),
+                config=config, now=ts(1811), outcomes=[], status="COMPLETED", result_type="B", index_state="INDEXED",
+            )
+        except AttemptFencedError as exc:
+            fence_error = type(exc).__name__
+        after_fence_job = job_row(db, job_id)
+        after_fence_attempts = attempts(db, job_id)
+        text_after = db.fetchone("SELECT COUNT(*) AS n FROM archive_pdf_text_index")["n"]
+        pages_after = db.fetchone("SELECT COUNT(*) AS n FROM archive_pdf_page_result")["n"]
+    finally:
+        stop_queue_worker()
+        db.close()
+    return {
+        "scenario": "startup_recovery_and_fence",
+        "recovered_job": {k: rec_job.get(k) for k in ("job_id", "status", "result_type", "index_state", "attempt_count", "failure_code", "failure_kind", "finished_at")},
+        "recovered_attempts": [
+            {k: a.get(k) for k in ("attempt_no", "status", "failure_code", "failure_kind", "started_at", "finished_at", "lease_owner")}
+            for a in rec_attempts
+        ],
+        "legacy_unleased_job": {k: legacy_job.get(k) for k in ("job_id", "status", "attempt_count")},
+        "legacy_unleased_attempt": [
+            {k: a.get(k) for k in ("attempt_no", "status", "lease_owner", "lease_expires_at")} for a in legacy_attempts
+        ],
+        "fencing": {
+            "stale_finalize_error": fence_error,
+            "job_after_fence": {k: after_fence_job.get(k) for k in ("status", "last_attempt_id", "attempt_count")},
+            "attempts_after_fence": [
+                {k: a.get(k) for k in ("attempt_no", "status", "failure_code", "lease_owner")} for a in after_fence_attempts
+            ],
+            "text_rows_before_after": [text_before, text_after],
+            "page_rows_before_after": [pages_before, pages_after],
+        },
+        "notifications": render_notifications(events),
+        "checks": {
+            "recovered_job_completed": rec_job["status"] == "COMPLETED" and rec_job["attempt_count"] == 2,
+            "old_attempt_lease_expired": rec_attempts[0]["status"] == "FAILED" and rec_attempts[0]["failure_code"] == "lease_expired",
+            "new_attempt_completed": rec_attempts[1]["status"] == "COMPLETED",
+            "legacy_unleased_not_taken": legacy_job["status"] == "PROCESSING" and legacy_attempts[0]["lease_expires_at"] is None,
+            "stale_finalize_fenced": fence_error == "AttemptFencedError",
+            "fence_did_not_overwrite": after_fence_job["last_attempt_id"] == rec_job["last_attempt_id"] and text_after == text_before and pages_after == pages_before,
+            "no_notification_for_reclaimed_pending": len(events) == 0,
+        },
+    }
+
+
+def scenario_heartbeat_real_worker() -> dict[str, Any]:
+    root, db, config = prepare_dir("heartbeat")
+    source = root / "slow-scan.pdf"
+    source.write_bytes(SCAN_SRC.read_bytes())
+    events: list[dict[str, Any]] = []
+
+    def notify(event: str, payload: dict[str, Any]) -> None:
+        events.append({"event": event, "payload": payload})
+
+    try:
+        enqueue_archived_paths(db, [source], config)
+        job_id = db.fetchone("SELECT job_id FROM archive_pdf_job")["job_id"]
+        started = start_queue_worker(
+            db, None, poll_interval=0.05, batch_size=5, ocr=ocr_slow, notifier=notify,
+            lease_ttl_seconds=3, lease_renew_interval_seconds=0.15,
+        )
+        assert started is True
+        observed: dict[str, Any] = {}
+        # 在慢 OCR 期间轮询，记录首次观察到的 lease 到期时间与开始时间。
+        deadline = time.monotonic() + 8.0
+        while time.monotonic() < deadline:
+            attempt = db.fetchone("SELECT attempt_no, status, started_at, lease_owner, lease_expires_at FROM archive_pdf_attempt ORDER BY attempt_no DESC LIMIT 1")
+            if attempt is not None and attempt["status"] == "PROCESSING":
+                if "initial_lease" not in observed:
+                    observed = {"attempt_no": attempt["attempt_no"], "started_at": attempt["started_at"],
+                                "initial_lease": attempt["lease_expires_at"], "initial_lease_owner": attempt["lease_owner"]}
+                observed["last_seen_lease"] = attempt["lease_expires_at"]
+            job = job_row(db, job_id)
+            if job is not None and job["status"] == "COMPLETED":
+                break
+            time.sleep(0.03)
+        assert wait_until(lambda: job_row(db, job_id)["status"] == "COMPLETED")
+        time.sleep(0.2)
+        final_job = job_row(db, job_id)
+        final_attempts = attempts(db, job_id)
+        time.sleep(0.25)
+        after_stop_lease = attempts(db, job_id)[0]["lease_expires_at"]
+    finally:
+        stop_queue_worker()
+        db.close()
+    def parse(v):
+        return datetime.fromisoformat(str(v))
+    initial = observed.get("initial_lease") or final_attempts[0]["lease_expires_at"]
+    final_lease = final_attempts[0]["lease_expires_at"]
+    return {
+        "scenario": "heartbeat_real_worker",
+        "job": {k: final_job.get(k) for k in ("job_id", "status", "attempt_count")},
+        "attempt": {k: final_attempts[0].get(k) for k in ("attempt_no", "status", "started_at", "finished_at", "lease_owner", "lease_expires_at")},
+        "observed": observed,
+        "heartbeat": {
+            "ttl_seconds": 3,
+            "renew_interval_seconds": 0.15,
+            "initial_lease_observed": initial,
+            "final_lease": final_lease,
+            "lease_extended_beyond_start_plus_ttl": parse(final_lease) > parse(final_attempts[0]["started_at"]) + timedelta(seconds=3),
+            "final_lease_gt_initial_observed": parse(final_lease) > parse(initial),
+            "lease_after_worker_stopped": after_stop_lease,
+        },
+        "notifications": render_notifications(events),
+        "checks": {
+            "worker_completed_slow_job": final_job["status"] == "COMPLETED" and final_job["attempt_count"] == 1,
+            "lease_owner_present": bool(final_attempts[0]["lease_owner"]),
+            "lease_extended": parse(final_lease) > parse(final_attempts[0]["started_at"]) + timedelta(seconds=3),
+            "no_notification": len(events) == 0,
+        },
+    }
+
+
+def main() -> int:
+    if ROOT.exists():
+        shutil.rmtree(ROOT)
+    ROOT.mkdir(parents=True, exist_ok=True)
+    result: dict[str, Any] = {
+        "schema_version": 1,
+        "started_at": now_iso(),
+        "root": str(ROOT),
+        "python": sys.version.split()[0],
+        "sqlite": sqlite3.sqlite_version,
+        "config_snapshot_hash": config_from_settings(None).snapshot_hash(),
+        "scope": "M4 真实临时实例（Database + 真实 worker 线程 + 真实 index_pdf/OCR 调用路径；故障注入仅用于可重试失败/慢 OCR）",
+        "scenarios": {},
+    }
+    result["scenarios"]["retry_worker"] = scenario_retry_worker()
+    result["scenarios"]["startup_recovery_and_fence"] = scenario_startup_recovery_and_fence()
+    result["scenarios"]["heartbeat_real_worker"] = scenario_heartbeat_real_worker()
+    result["finished_at"] = now_iso()
+    checks = {}
+    for name, sc in result["scenarios"].items():
+        for k, v in sc.get("checks", {}).items():
+            checks[f"{name}.{k}"] = bool(v)
+    result["checks"] = checks
+    result["all_ok"] = all(checks.values())
+    out = ROOT / "m4-validate-result.json"
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({"all_ok": result["all_ok"], "checks": checks, "out": str(out)}, ensure_ascii=False, indent=1))
+    return 0 if result["all_ok"] else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,346 @@
+{
+  "cases": [
+    {
+      "label": "src-create",
+      "kind": "source",
+      "db_creator": "source 04308ba1",
+      "opened_by": "source 04308ba1",
+      "db_before": null,
+      "db_after": "source-created.db",
+      "result": "PASS",
+      "exit_code": 0,
+      "state": "exited",
+      "elapsed_seconds": 6.02,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 23,
+      "note": "control: source creates+opens DB"
+    },
+    {
+      "label": "exe-create",
+      "kind": "exe",
+      "db_creator": "exe 04308ba1",
+      "opened_by": "exe 04308ba1",
+      "db_before": null,
+      "db_after": "fresh-exe.db",
+      "result": "PASS",
+      "exit_code": 0,
+      "state": "exited",
+      "elapsed_seconds": 19.34,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 16,
+      "note": "control: new exe creates+opens DB"
+    },
+    {
+      "label": "exe-open-srccreated",
+      "kind": "exe",
+      "db_creator": "source 04308ba1",
+      "opened_by": "exe 04308ba1",
+      "db_before": "source-created.db",
+      "db_after": "exe-open-srccreated-after.db",
+      "result": "PASS",
+      "exit_code": 0,
+      "state": "exited",
+      "elapsed_seconds": 13.85,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 16,
+      "note": "(a) source-created DB -> new exe"
+    },
+    {
+      "label": "src-open-execreated",
+      "kind": "source",
+      "db_creator": "exe 04308ba1",
+      "opened_by": "source 04308ba1",
+      "db_before": "fresh-exe.db",
+      "db_after": "src-open-execreated-after.db",
+      "result": "PASS",
+      "exit_code": 0,
+      "state": "exited",
+      "elapsed_seconds": 2.01,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 23,
+      "note": "(b) exe-created DB -> source"
+    },
+    {
+      "label": "exe-reopen",
+      "kind": "exe",
+      "db_creator": "exe 04308ba1",
+      "opened_by": "exe 04308ba1",
+      "db_before": "fresh-exe.db",
+      "db_after": null,
+      "result": "PASS",
+      "exit_code": 0,
+      "state": "exited",
+      "elapsed_seconds": 14.34,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 16,
+      "note": "control: new exe reopens own DB"
+    },
+    {
+      "label": "exe-open-oldm1",
+      "kind": "exe",
+      "db_creator": "old M1 source-created 2026-12-28",
+      "opened_by": "exe 04308ba1",
+      "db_before": "old-m1.db",
+      "db_after": "exe-open-oldm1-after.db",
+      "result": "PASS",
+      "exit_code": 0,
+      "state": "exited",
+      "elapsed_seconds": 13.53,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 300,
+      "note": "(c) old M1 DB -> new exe"
+    },
+    {
+      "label": "src-open-oldm1",
+      "kind": "source",
+      "db_creator": "old M1 source-created 2026-12-28",
+      "opened_by": "source 04308ba1",
+      "db_before": "old-m1.db",
+      "db_after": "src-open-oldm1-after.db",
+      "result": "PASS",
+      "exit_code": 0,
+      "state": "exited",
+      "elapsed_seconds": 2.41,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 300,
+      "note": "(c) reference: old M1 DB -> source"
+    },
+    {
+      "label": "exe-open-oldfrozen",
+      "kind": "exe",
+      "db_creator": "old frozen exe bc9d8a42 (final1 run DB)",
+      "opened_by": "exe 04308ba1",
+      "db_before": "old-frozen-exe-run.db",
+      "db_after": "exe-open-oldfrozen-after.db",
+      "result": "PASS",
+      "exit_code": 0,
+      "state": "exited",
+      "elapsed_seconds": 13.88,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 300,
+      "note": "(d) old frozen exe DB -> new exe; expect legacy co_code self-heal to manifest norm"
+    },
+    {
+      "label": "src-open-oldfrozen",
+      "kind": "source",
+      "db_creator": "old frozen exe bc9d8a42 (final1 run DB)",
+      "opened_by": "source 04308ba1",
+      "db_before": "old-frozen-exe-run.db",
+      "db_after": "src-open-oldfrozen-after.db",
+      "result": "PASS",
+      "exit_code": 0,
+      "state": "exited",
+      "elapsed_seconds": 2.41,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 300,
+      "note": "(d) reference: old frozen exe DB -> source; expect self-heal"
+    }
+  ],
+  "dbs": {
+    "source-created": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\exp\\db\\source-created.db",
+      "size": 1126400,
+      "sha256": "602dbec59977b601e969a32fea01f7d672dc017e7285175e3574ba4fbec3f99e",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0,
+      "user_credentials": 4,
+      "audit_logs": 0
+    },
+    "fresh-exe": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\exp\\db\\fresh-exe.db",
+      "size": 1126400,
+      "sha256": "d3ba61a46684bb9e6b2724a12df3d8a7e1bbb27490923abbb4603f1190668501",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0,
+      "user_credentials": 4,
+      "audit_logs": 0
+    },
+    "exe-open-srccreated-after": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\exp\\db\\exe-open-srccreated-after.db",
+      "size": 1126400,
+      "sha256": "7f329553fac62aad906ae2e8f8c0d7d6e10c58334e1b306c453739c8ca91703a",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0,
+      "user_credentials": 4,
+      "audit_logs": 0
+    },
+    "src-open-execreated-after": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\exp\\db\\src-open-execreated-after.db",
+      "size": 1126400,
+      "sha256": "39eab576419dc723f8ca14f0ae3e61f08319e6fd89534e33db9ae3315a1dbe00",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0,
+      "user_credentials": 4,
+      "audit_logs": 0
+    },
+    "exe-open-oldm1-after": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\exp\\db\\exe-open-oldm1-after.db",
+      "size": 1138688,
+      "sha256": "2dd08d453f68740a9c755cdaa9fdc93ec41338d95fa3c6c0ce32a19e0a36885e",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 2,
+      "lineage": 2,
+      "jobs": [
+        [
+          "01MAXF1Q51BS648S72CMGE46Q8",
+          "COMPLETED",
+          "B",
+          "INDEXED"
+        ],
+        [
+          "01MAXF1Q58AAPN3TBDSP95XFXZ",
+          "COMPLETED",
+          "B",
+          "INDEXED"
+        ]
+      ],
+      "text_index_rows": 11,
+      "text_index_chars": 3911,
+      "user_credentials": 4,
+      "audit_logs": 4
+    },
+    "old-frozen-exe-run-before": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\exp\\db\\old-frozen-exe-run.db",
+      "size": 1134592,
+      "sha256": "b11ffec24b6ca4fd2f11c70b848b5115be8119ee7d991753cdb45266d3c6951e",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "57091127ca9385b3b262ef87c2cb92c8f12b2b8d891753def44b565202c64bf3",
+        "101": "c40260db3a9b3a989b7857c2248e24354d526eb3f4193c19072c74a9fd624afb"
+      },
+      "file_index": 2,
+      "lineage": 2,
+      "jobs": [
+        [
+          "01MAXF1Q51BS648S72CMGE46Q8",
+          "COMPLETED",
+          "B",
+          "INDEXED"
+        ],
+        [
+          "01MAXF1Q58AAPN3TBDSP95XFXZ",
+          "COMPLETED",
+          "B",
+          "INDEXED"
+        ]
+      ],
+      "text_index_rows": 11,
+      "text_index_chars": 3911,
+      "user_credentials": 0,
+      "audit_logs": 0
+    },
+    "exe-open-oldfrozen-after": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\exp\\db\\exe-open-oldfrozen-after.db",
+      "size": 1134592,
+      "sha256": "ec55c006a2051ce3238daf2d7528527f0f249a3f590fe752fcce695a1c4cefa1",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 2,
+      "lineage": 2,
+      "jobs": [
+        [
+          "01MAXF1Q51BS648S72CMGE46Q8",
+          "COMPLETED",
+          "B",
+          "INDEXED"
+        ],
+        [
+          "01MAXF1Q58AAPN3TBDSP95XFXZ",
+          "COMPLETED",
+          "B",
+          "INDEXED"
+        ]
+      ],
+      "text_index_rows": 11,
+      "text_index_chars": 3911,
+      "user_credentials": 4,
+      "audit_logs": 0
+    },
+    "src-open-oldfrozen-after": {
+      "path": "C:\\Temp\\pilotstd-win-exe-final2-20261229\\exp\\db\\src-open-oldfrozen-after.db",
+      "size": 1134592,
+      "sha256": "a965eabc32f0dcca1e33ccd16397f9b8a41d173aada639879df29640d09b49ea",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 2,
+      "lineage": 2,
+      "jobs": [
+        [
+          "01MAXF1Q51BS648S72CMGE46Q8",
+          "COMPLETED",
+          "B",
+          "INDEXED"
+        ],
+        [
+          "01MAXF1Q58AAPN3TBDSP95XFXZ",
+          "COMPLETED",
+          "B",
+          "INDEXED"
+        ]
+      ],
+      "text_index_rows": 11,
+      "text_index_chars": 3911,
+      "user_credentials": 4,
+      "audit_logs": 0
+    }
+  }
+}

@@ -166,6 +166,7 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _resume_offline_downloads,
         _setup_network,
         _shutdown_network,
+        _start_archive_pdf_worker,
         _start_retry_drain,
     )
     from .parts._persistence_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）

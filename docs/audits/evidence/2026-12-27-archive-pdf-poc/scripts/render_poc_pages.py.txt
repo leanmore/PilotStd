@@ -1,0 +1,20 @@
+from pathlib import Path
+import json, sys, time
+import pymupdf
+EV=Path(r'D:\PilotStd-wt\archive-pdf-model\docs\audits\evidence\2026-12-27-archive-pdf-poc')
+WORK=Path(r'C:\Temp\archive-pdf-poc-20261227\work'); (WORK/'ocr_pages').mkdir(parents=True,exist_ok=True)
+sm=json.loads((EV/'sample-manifest.json').read_text(encoding='utf-8'))
+DPI=200; zoom=DPI/72
+out={'dpi':DPI,'pages':[]}; t0=time.time()
+for x in sm['samples']:
+    if 'A_POC' not in x['groups']: continue
+    doc=pymupdf.open(str(Path(sm['copy_dir'])/x['copy_filename']))
+    for pno in x['low_text_pages']:
+        page=doc[pno-1]
+        pix=page.get_pixmap(dpi=DPI, colorspace=pymupdf.csRGB, alpha=False)
+        img=WORK/'ocr_pages'/f"{x['id']}_p{pno:03d}.png"; pix.save(str(img))
+        out['pages'].append({'id':x['id'],'page_no':pno,'image':str(img),'pix_w':pix.width,'pix_h':pix.height,'page_rect':[page.rect.x0,page.rect.y0,page.rect.x1,page.rect.y1],'rotation':page.rotation,'page_count':doc.page_count})
+    print(x['id'],'targets',len(x['low_text_pages']),'rot',doc[0].rotation)
+    doc.close()
+(WORK/'ocr_pages.json').write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding='utf-8')
+print('rendered',len(out['pages']),'pages in',round(time.time()-t0,1),'s')

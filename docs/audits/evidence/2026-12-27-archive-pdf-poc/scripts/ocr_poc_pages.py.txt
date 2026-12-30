@@ -1,0 +1,18 @@
+from pathlib import Path
+import json, time, sys
+from rapidocr_onnxruntime import RapidOCR
+WORK=Path(r'C:\Temp\archive-pdf-poc-20261227\work')
+meta=json.loads((WORK/'ocr_pages.json').read_text(encoding='utf-8'))
+engine=RapidOCR()
+out=[]; t0=time.time()
+for i,p in enumerate(meta['pages'],1):
+    result, elapse = engine(p['image'])
+    lines=[]
+    for item in (result or []):
+        box, text, score = item[0], str(item[1]), float(item[2])
+        # box is 4 points in image pixel coords
+        lines.append({'box_px':[[float(pt[0]),float(pt[1])] for pt in box],'text':text,'score':score})
+    out.append({'id':p['id'],'page_no':p['page_no'],'lines':lines,'elapse':elapse if isinstance(elapse,(int,float)) else None})
+    if i%5==0 or i==len(meta['pages']): print('ocr',i,'/',len(meta['pages']),'elapsed',round(time.time()-t0,1),flush=True)
+(WORK/'ocr_lines.json').write_text(json.dumps({'dpi':meta['dpi'],'pages':out},ensure_ascii=False),encoding='utf-8')
+print('OCR_DONE',len(out),'pages in',round(time.time()-t0,1),'s')

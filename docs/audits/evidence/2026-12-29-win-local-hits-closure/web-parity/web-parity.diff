@@ -1,0 +1,3376 @@
+diff --git a/web/src/components/AggregateLocalPdfHits.test.ts b/web/src/components/AggregateLocalPdfHits.test.ts
+index c237f565..8174756e 100644
+--- a/web/src/components/AggregateLocalPdfHits.test.ts
++++ b/web/src/components/AggregateLocalPdfHits.test.ts
+@@ -3,10 +3,13 @@
+ // 覆盖验收点：
+ //   1. 命中渲染：标准号/名称/状态/页码/纯文本 snippet/文件名；
+ //   2. 打开本地 PDF：同源相对链接 + encodeURIComponent(lineage_id) + #page=N，新窗口；
+-//   3. 标准号为空回退 file_name；status 为空不渲染；
++//   3. 标准号为空回退 file_name；标准名仍可展示；
+ //   4. snippet 只做纯文本插值（不解析 HTML）；
+-//   5. 0 命中仍显示覆盖范围提示（历史文件未索引）；
+-//   6. 三语文案来自 locales，不出现裸 key。
++//   5. 0 命中仍显示覆盖范围提示（覆盖已处理及已回填文件；未回填历史文件不出现）；
++//   6. P2-04 状态本地化：raw 中文/英文键 → aggregate_search.status.*，未知回退 raw，空值「未知」；
++//   7. P2-09 刷新：按钮常驻（含 0 命中），emit refresh；refreshing 时禁用并显示加载态；
++//   8. P2-05 覆盖率/B 作业摘要：有 coverage 时显示三语摘要，无 coverage/null 保持静态提示；
++//   9. 三语文案来自 locales，不出现裸 key。
+ import { describe, expect, it } from 'vitest'
+ import { mount } from '@vue/test-utils'
+ import { createI18n } from 'vue-i18n'
+@@ -15,7 +18,7 @@ import zhCN from '@/locales/zh-CN.json'
+ import zhTW from '@/locales/zh-TW.json'
+ import en from '@/locales/en.json'
+ import AggregateLocalPdfHits from './AggregateLocalPdfHits.vue'
+-import type { LocalPdfHit } from '@/types/api'
++import type { LocalPdfCoverage, LocalPdfHit } from '@/types/api'
+ 
+ const HIT: LocalPdfHit = {
+   lineage_id: 'lin/2026 #1?x=2',
+@@ -27,12 +30,25 @@ const HIT: LocalPdfHit = {
+   file_name: 'GBT 1.1-2020.pdf',
+ }
+ 
++const COVERAGE: LocalPdfCoverage = {
++  total_active_pdfs: 10,
++  indexed_active_pdfs: 3,
++  unindexed_active_pdfs: 7,
++  indexed_pages: 42,
++  indexed_chars: 12345,
++  jobs: { pending: 1, processing: 2, completed: 5, partial: 1, skipped: 1, failed: 1 },
++}
++
+ type Locale = 'zh-CN' | 'zh-TW' | 'en'
+ 
+-function mountHits(hits: LocalPdfHit[] = [HIT], locale: Locale = 'zh-CN') {
++function mountHits(
++  hits: LocalPdfHit[] = [HIT],
++  locale: Locale = 'zh-CN',
++  extra: { coverage?: LocalPdfCoverage | null; refreshing?: boolean } = {},
++) {
+   const i18n = createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en } })
+   return mount(AggregateLocalPdfHits, {
+-    props: { hits },
++    props: { hits, ...extra },
+     global: { plugins: [PrimeVue, i18n] },
+   })
+ }
+@@ -49,7 +65,8 @@ describe('AggregateLocalPdfHits 本地正文命中区', () => {
+     expect(item.find('.agg-local-page').text()).toBe('第 3 页')
+     expect(item.find('.agg-local-snippet').text()).toBe('本文件规定了标准化工作的导则与起草规则。')
+     expect(item.find('.agg-local-file').text()).toBe('GBT 1.1-2020.pdf')
+-    expect(wrapper.find('.agg-local-title').text()).toBe('本地正文命中')
++    // P3-02：标题改为「本地查询结果」
++    expect(wrapper.find('.agg-local-title').text()).toBe('本地查询结果')
+     expect(wrapper.find('.agg-local-count').text()).toBe('共 1 条')
+   })
+ 
+@@ -66,7 +83,7 @@ describe('AggregateLocalPdfHits 本地正文命中区', () => {
+     expect(link.attributes('href')).not.toContain('api_key')
+   })
+ 
+-  it('standard_number 为空回退 file_name；status 为空不渲染；标准名仍可展示', () => {
++  it('standard_number 为空回退 file_name；status 为空显示「未知」；标准名仍可展示', () => {
+     const wrapper = mountHits([
+       { ...HIT, standard_number: '', standard_name: '某某标准', status: '', file_name: '扫描件 01.pdf', page_no: 1 },
+     ])
+@@ -74,7 +91,8 @@ describe('AggregateLocalPdfHits 本地正文命中区', () => {
+     // 标题已是文件名，不再重复展示文件名行
+     expect(wrapper.find('.agg-local-file').exists()).toBe(false)
+     expect(wrapper.find('.agg-local-name').text()).toBe('某某标准')
+-    expect(wrapper.find('.agg-local-status').exists()).toBe(false)
++    // 与 Win raw_status_text 对齐：空状态显示「未知」，不再隐藏整列
++    expect(wrapper.find('.agg-local-status').text()).toBe('未知')
+     expect(wrapper.find('.agg-local-page').text()).toBe('第 1 页')
+     expect(wrapper.find('a.agg-local-open').attributes('href')).toContain('/api/query/local-pdf/')
+   })
+@@ -95,12 +113,14 @@ describe('AggregateLocalPdfHits 本地正文命中区', () => {
+     expect(wrapper.find('.agg-local-item').html()).not.toContain('<img')
+   })
+ 
+-  it('0 命中仍显示覆盖范围提示（历史文件未索引），并说明本地未命中', () => {
++  it('0 命中仍显示覆盖范围提示（含已回填口径），并说明本地未命中', () => {
+     const wrapper = mountHits([])
+     expect(wrapper.find('.agg-local-hits').exists()).toBe(true)
+-    expect(wrapper.find('.agg-local-scope').text()).toBe('本地正文检索覆盖已处理文件；历史文件未索引')
++    expect(wrapper.find('.agg-local-scope').text()).toBe('本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中')
+     expect(wrapper.find('.agg-local-empty').text()).toBe('本地正文未命中')
+     expect(wrapper.findAll('.agg-local-item')).toHaveLength(0)
++    // 刷新入口在 0 命中时也可用（新索引可能带来新命中）
++    expect(wrapper.find('.agg-local-refresh').exists()).toBe(true)
+   })
+ 
+   it('多条命中按后端顺序渲染，各自链接独立（不同页码/血缘）', () => {
+@@ -114,34 +134,150 @@ describe('AggregateLocalPdfHits 本地正文命中区', () => {
+     expect(items[0].find('.agg-local-number').text()).toBe('GB/T 1.1-2020')
+     expect(items[1].find('.agg-local-number').text()).toBe('fallback.pdf')
+     expect(items[1].find('.agg-local-page').text()).toBe('第 12 页')
+-    expect(items[1].find('.agg-local-status').exists()).toBe(false)
++    expect(items[1].find('.agg-local-status').text()).toBe('未知')
+     const links = wrapper.findAll('a.agg-local-open')
+     expect(links[0].attributes('href')).toBe('/api/query/local-pdf/lin%2F2026%20%231%3Fx%3D2#page=3')
+     expect(links[1].attributes('href')).toBe('/api/query/local-pdf/lin-2#page=12')
+   })
+ 
++  it('P2-04 状态本地化：raw 中文值按 aggregate_search.status.* 映射（en 全量口径）', () => {
++    const raws = ['现行', '即将实施', '未生效', '废止', '已废止', '被代替', '作废', '过期', '待确认', '未知']
++    const expected = ['Active', 'Upcoming', 'Upcoming', 'Withdrawn', 'Withdrawn', 'Superseded', 'Voided', 'Expired', 'Pending', 'Unknown']
++    const hits = raws.map((status, index) => ({ ...HIT, lineage_id: `lin-${index}`, status }))
++    const wrapper = mountHits(hits, 'en')
++    expect(wrapper.findAll('.agg-local-status').map(node => node.text())).toEqual(expected)
++  })
++
++  it('P2-04 状态本地化：英文键（大小写不敏感）与未知值回退 raw；zh-TW 为繁体词典', () => {
++    const enWrapper = mountHits(
++      [
++        { ...HIT, lineage_id: 'a', status: 'active' },
++        { ...HIT, lineage_id: 'b', status: 'Active' },
++        { ...HIT, lineage_id: 'c', status: 'WITHDRAWN' },
++        { ...HIT, lineage_id: 'd', status: '自定义状态' },
++        { ...HIT, lineage_id: 'e', status: '' },
++      ],
++      'en',
++    )
++    expect(enWrapper.findAll('.agg-local-status').map(node => node.text())).toEqual([
++      'Active',
++      'Active',
++      'Withdrawn',
++      '自定义状态',
++      'Unknown',
++    ])
++
++    const twWrapper = mountHits(
++      [
++        { ...HIT, lineage_id: 'a', status: '现行' },
++        { ...HIT, lineage_id: 'b', status: '废止' },
++        { ...HIT, lineage_id: 'c', status: 'active' },
++        { ...HIT, lineage_id: 'd', status: '' },
++        { ...HIT, lineage_id: 'e', status: '自定义状态' },
++      ],
++      'zh-TW',
++    )
++    expect(twWrapper.findAll('.agg-local-status').map(node => node.text())).toEqual([
++      '現行',
++      '已廢止',
++      '現行',
++      '未知',
++      '自定义状态',
++    ])
++    // 状态原文（简体）不会在繁体界面直接出现
++    expect(twWrapper.find('.agg-local-status').text()).not.toBe('现行')
++  })
++
++  it('P2-09 刷新：按钮常驻并可点击 emit refresh；refreshing 时禁用且不重复 emit', async () => {
++    const wrapper = mountHits([HIT])
++    const button = wrapper.find('.agg-local-refresh')
++    expect(button.exists()).toBe(true)
++    expect(button.text()).toContain('刷新本地结果')
++    expect(button.attributes('disabled')).toBeUndefined()
++
++    await button.trigger('click')
++    expect(wrapper.emitted('refresh')).toHaveLength(1)
++
++    await wrapper.setProps({ refreshing: true })
++    const busy = wrapper.find('.agg-local-refresh')
++    expect(busy.attributes('disabled')).toBeDefined()
++    expect(busy.attributes('aria-busy')).toBe('true')
++    await busy.trigger('click')
++    // 刷新中按钮 inert：不再次 emit，避免重复并发
++    expect(wrapper.emitted('refresh')).toHaveLength(1)
++
++    await wrapper.setProps({ refreshing: false })
++    await wrapper.find('.agg-local-refresh').trigger('click')
++    expect(wrapper.emitted('refresh')).toHaveLength(2)
++  })
++
++  it('P2-05 覆盖率/B 作业摘要：有 coverage 时三语显示（含 0 命中）', () => {
++    const zh = mountHits([HIT], 'zh-CN', { coverage: COVERAGE })
++    expect(zh.find('.agg-local-coverage').text()).toBe(
++      '已索引 3/10 份 PDF（42 页） · B 作业：完成 5、部分 1、跳过 1、失败 1、待处理 1、处理中 2',
++    )
++    // 静态覆盖范围提示同时保留（P2-06 口径）
++    expect(zh.find('.agg-local-scope').text()).toContain('未回填的历史文件不会出现在结果中')
++
++    const tw = mountHits([HIT], 'zh-TW', { coverage: COVERAGE })
++    expect(tw.find('.agg-local-coverage').text()).toBe(
++      '已索引 3/10 份 PDF（42 頁） · B 作業：完成 5、部分 1、跳過 1、失敗 1、待處理 1、處理中 2',
++    )
++
++    const english = mountHits([HIT], 'en', { coverage: COVERAGE })
++    expect(english.find('.agg-local-coverage').text()).toBe(
++      'Indexed 3/10 PDFs (42 pages) · B jobs: completed 5, partial 1, skipped 1, failed 1, pending 1, processing 2',
++    )
++
++    // 0 命中时覆盖率摘要仍显示（覆盖提示不依赖命中数）；缺失的 jobs 键按 0 兜底
++    const zero = mountHits([], 'zh-CN', {
++      coverage: { ...COVERAGE, indexed_active_pdfs: 0, indexed_pages: 0, jobs: { completed: 0 } },
++    })
++    expect(zero.find('.agg-local-coverage').text()).toBe(
++      '已索引 0/10 份 PDF（0 页） · B 作业：完成 0、部分 0、跳过 0、失败 0、待处理 0、处理中 0',
++    )
++    expect(zero.find('.agg-local-empty').exists()).toBe(true)
++  })
++
++  it('P2-05 无 coverage / coverage 为 null（旧后端或 DB 异常）：隐藏摘要，保留静态覆盖提示', () => {
++    for (const extra of [{}, { coverage: null }]) {
++      const wrapper = mountHits([HIT], 'zh-CN', extra)
++      expect(wrapper.find('.agg-local-coverage').exists()).toBe(false)
++      expect(wrapper.find('.agg-local-scope').text()).toBe('本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中')
++      expect(wrapper.findAll('.agg-local-item')).toHaveLength(1)
++      expect(wrapper.html()).not.toContain('aggregate_search.')
++    }
++  })
++
+   it('三语文案来自 locales：zh-TW / en 无裸 key', () => {
+-    const tw = mountHits([HIT], 'zh-TW')
+-    expect(tw.find('.agg-local-title').text()).toBe('本地正文命中')
++    const tw = mountHits([HIT], 'zh-TW', { coverage: COVERAGE })
++    expect(tw.find('.agg-local-title').text()).toBe('本地查詢結果')
+     expect(tw.find('.agg-local-page').text()).toBe('第 3 頁')
+     expect(tw.find('.agg-local-open').text()).toContain('開啟本地 PDF')
+-    expect(tw.find('.agg-local-scope').text()).toContain('涵蓋已處理檔案')
++    expect(tw.find('.agg-local-scope').text()).toContain('涵蓋已處理及已回填檔案')
++    expect(tw.find('.agg-local-refresh').text()).toContain('重新整理本機結果')
+     expect(tw.html()).not.toContain('aggregate_search.')
+ 
+-    const english = mountHits([HIT], 'en')
+-    expect(english.find('.agg-local-title').text()).toBe('Local PDF full-text hits')
++    const english = mountHits([HIT], 'en', { coverage: COVERAGE })
++    expect(english.find('.agg-local-title').text()).toBe('Local results')
+     expect(english.find('.agg-local-count').text()).toBe('1 hits')
+     expect(english.find('.agg-local-page').text()).toBe('Page 3')
+     expect(english.find('.agg-local-open').text()).toContain('Open local PDF')
+-    expect(english.find('.agg-local-scope').text()).toContain('historical files are not indexed')
++    expect(english.find('.agg-local-scope').text()).toContain('unbackfilled historical files are not included')
++    expect(english.find('.agg-local-status').text()).toBe('Active')
++    expect(english.find('.agg-local-refresh').text()).toContain('Refresh local results')
+     expect(english.html()).not.toContain('aggregate_search.')
+   })
+ 
+-  it('覆盖范围提示在三语下均为本地化文案（不是硬编码中文/英文）', () => {
+-    expect(mountHits([], 'zh-CN').find('.agg-local-scope').text()).toBe('本地正文检索覆盖已处理文件；历史文件未索引')
+-    expect(mountHits([], 'zh-TW').find('.agg-local-scope').text()).toBe('本地正文檢索涵蓋已處理檔案；歷史檔案未索引')
++  it('覆盖范围提示在三语下均为本地化文案（P2-06 已回填口径）', () => {
++    expect(mountHits([], 'zh-CN').find('.agg-local-scope').text()).toBe(
++      '本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中',
++    )
++    expect(mountHits([], 'zh-TW').find('.agg-local-scope').text()).toBe(
++      '本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中',
++    )
+     expect(mountHits([], 'en').find('.agg-local-scope').text()).toBe(
+-      'Local full-text search covers processed files only; historical files are not indexed.',
++      'Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.',
+     )
+   })
+ })
+diff --git a/web/src/components/AggregateLocalPdfHits.vue b/web/src/components/AggregateLocalPdfHits.vue
+index 2f15809b..93e4fa79 100644
+--- a/web/src/components/AggregateLocalPdfHits.vue
++++ b/web/src/components/AggregateLocalPdfHits.vue
+@@ -7,25 +7,111 @@
+ //   - 打开本地 PDF 走同源 `/api/query/local-pdf/{encodeURIComponent(lineage_id)}#page=N`，
+ //     新窗口/新标签打开（会话 cookie 同源自动携带，不用 API key、不拼绝对路径）；
+ //   - `snippet` 是纯文本：只用插值渲染，禁止 v-html；
+-//   - 覆盖范围提示与命中区同显（含 0 命中）：第一版只覆盖已处理文件，历史文件未索引，
+-//     避免用户把「搜不到」当成「没有」。
++//   - 覆盖范围提示与命中区同显（含 0 命中）：覆盖已处理及已回填文件，未回填的历史文件不会
++//     出现在结果中（P2-06 口径），避免用户把「搜不到」当成「没有」；
++//   - 状态列本地化（P2-04）：raw `file_index.status`（中文/英文键）→ aggregate_search.status.*，
++//     未知值原样回显，空值显示「未知」（与 Win raw_status_text 口径一致）；
++//   - 本地检索状态（P3-07/P2-08）：消费 `stats.local_pdf_state`——disabled / unavailable 显示
++//     明确说明；timeout / error 显示明确错误并给「重试本地检索」（复用 refresh emit）；
++//     这些非 ok 状态不显示「本地正文未命中」；旧后端无 state 时保持既有空态兼容；
++//   - 「刷新本地结果」（P2-09）：emit refresh 由父级重新检索（当前只能重跑聚合接口，会同时刷新外部）。
+ defineOptions({ name: 'AggregateLocalPdfHits' })
+ 
++import { computed } from 'vue'
+ import { useI18n } from 'vue-i18n'
+ import Tag from 'primevue/tag'
++import AppButton from '@/components/ui/AppButton.vue'
+ import AppCard from '@/components/ui/AppCard.vue'
+-import type { LocalPdfHit } from '@/types/api'
++import type { LocalPdfCoverage, LocalPdfHit, LocalPdfState } from '@/types/api'
++import { localStatusKey } from '@/utils/stdStatus'
+ 
+-withDefaults(
++/** 本地检索非 ok 状态：messageKey 走三语；timeout/error/未知状态给重试（复用 refresh） */
++interface LocalIssue {
++  kind: 'disabled' | 'unavailable' | 'timeout' | 'error'
++  messageKey: string
++  canRetry: boolean
++}
++
++const props = withDefaults(
+   defineProps<{
+-    /** 本地正文命中（保持后端顺序；缺失/空数组时仍渲染覆盖范围提示与 0 命中说明） */
++    /** 本地正文命中（保持后端顺序；非 ok 状态时后端返回空数组，不显示 0 命中说明） */
+     hits?: LocalPdfHit[]
++    /** 刷新/重试进行中：按钮转圈并禁用，避免重复并发请求 */
++    refreshing?: boolean
++    /** 本地索引覆盖率/B 作业状态（P2-05，`stats.local_pdf_coverage`）；旧后端/DB 异常为 null */
++    coverage?: LocalPdfCoverage | null
++    /** 本地检索状态（P3-07/P2-08，`stats.local_pdf_state`）；旧后端无该字段时为 null */
++    state?: LocalPdfState | null
+   }>(),
+-  { hits: () => [] },
++  { hits: () => [], refreshing: false, coverage: null, state: null },
+ )
+ 
++const emit = defineEmits<{ refresh: [] }>()
++
+ const { t } = useI18n()
+ 
++/**
++ * 本地检索状态 → 可见提示（P3-07/P2-08）。
++ *
++ * - disabled / unavailable：条件性不可用，仅说明原因，不给重试（刷新入口仍在标题行）；
++ * - timeout / error / 未知非 ok 状态：明确错误 + 重试（emit refresh，重跑聚合检索）；
++ * - ok / 空 state / 旧后端无 state：null（走既有命中或「本地正文未命中」空态）。
++ */
++const localIssue = computed<LocalIssue | null>(() => {
++  const state = props.state
++  // 旧后端无 local_pdf_state（或 status 为空）：按兼容走既有命中/空态逻辑，避免误判为错误
++  if (!state || !state.status || state.status === 'ok') return null
++  if (state.status === 'disabled') {
++    return { kind: 'disabled', messageKey: 'aggregate_search.local.disabled', canRetry: false }
++  }
++  if (state.status === 'unavailable') {
++    return { kind: 'unavailable', messageKey: 'aggregate_search.local.unavailable', canRetry: false }
++  }
++  if (state.status === 'timeout') {
++    return { kind: 'timeout', messageKey: 'aggregate_search.local.timeout', canRetry: true }
++  }
++  // 兼容未知/未来新增状态：按错误态展示并给重试，不误显示为「本地正文未命中」
++  return { kind: 'error', messageKey: 'aggregate_search.local.search_failed', canRetry: true }
++})
++
++/**
++ * 覆盖率摘要（P2-05）：仅在响应提供 coverage 对象时展示；缺失/为 null（旧后端或 DB 异常）
++ * 时为空串 → 不渲染该行，保留静态覆盖范围提示，不谎报 0 覆盖率。
++ */
++const coverageSummary = computed(() => {
++  const coverage = props.coverage
++  // 旧后端/DB 异常无覆盖数据：隐藏摘要（降级），保留静态覆盖提示，不谎报 0 覆盖率
++  if (!coverage) return ''
++  const jobs = coverage.jobs ?? {}
++  return t('aggregate_search.local.coverage_summary', {
++    indexed: coverage.indexed_active_pdfs ?? 0,
++    total: coverage.total_active_pdfs ?? 0,
++    pages: coverage.indexed_pages ?? 0,
++    completed: jobs.completed ?? 0,
++    partial: jobs.partial ?? 0,
++    skipped: jobs.skipped ?? 0,
++    failed: jobs.failed ?? 0,
++    pending: jobs.pending ?? 0,
++    processing: jobs.processing ?? 0,
++  })
++})
++
++function onRefresh(): void {
++  emit('refresh')
++}
++
++/**
++ * 本地命中状态文案：raw 中文/英文键 → `aggregate_search.status.*`（三语）；
++ * 未知值原样回显（不猜测），空值显示「未知」——与 Win `raw_status_text` 对齐。
++ */
++function localStatusText(raw?: string | null): string {
++  const text = (raw ?? '').trim()
++  // 空值无法映射：显示「未知」兜底（与 Win raw_status_text 一致），避免把空白当有效状态
++  if (!text) return t('aggregate_search.status.unknown')
++  const key = localStatusKey(text)
++  return key ? t(`aggregate_search.status.${key}`) : text
++}
++
+ /** 标题：标准号优先；标准号为空时回退 PDF 文件名（名称可能为空） */
+ function hitTitle(hit: LocalPdfHit): string {
+   return hit.standard_number || hit.file_name || hit.standard_name || ''
+@@ -49,17 +135,54 @@ function localPdfHref(hit: LocalPdfHit): string {
+ <template>
+   <section class="agg-local-hits" :aria-label="t('aggregate_search.local.title')">
+     <div class="agg-local-head">
+-      <h3 class="agg-local-title">{{ t('aggregate_search.local.title') }}</h3>
+-      <Tag
+-        class="agg-local-count"
+-        severity="secondary"
+-        :value="t('aggregate_search.local.count', { n: hits.length })"
++      <div class="agg-local-heading">
++        <h3 class="agg-local-title">{{ t('aggregate_search.local.title') }}</h3>
++        <Tag
++          class="agg-local-count"
++          severity="secondary"
++          :value="t('aggregate_search.local.count', { n: hits.length })"
++        />
++      </div>
++      <AppButton
++        class="agg-local-refresh"
++        icon="pi pi-refresh"
++        :label="t('aggregate_search.local.refresh')"
++        size="s"
++        type="secondary"
++        :loading="refreshing"
++        :disabled="refreshing"
++        @click="onRefresh"
+       />
+     </div>
+     <!-- 覆盖范围提示：入口常驻（有命中/0 命中都显示），避免「搜不到 = 没有」 -->
+     <p class="agg-local-scope">{{ t('aggregate_search.local.scope_hint') }}</p>
+-    <p v-if="!hits.length" class="agg-local-empty">{{ t('aggregate_search.local.empty') }}</p>
+-    <div v-else class="agg-local-list">
++    <!-- 覆盖率/B 作业摘要：只有响应带 local_pdf_coverage 时才显示；无数据保持静态提示 -->
++    <p v-if="coverageSummary" class="agg-local-coverage">{{ coverageSummary }}</p>
++    <!-- 本地检索非 ok 状态（P3-07/P2-08）：disabled/unavailable 说明原因；timeout/error 给重试 -->
++    <div
++      v-if="localIssue"
++      class="agg-local-state"
++      :class="`agg-local-state--${localIssue.kind}`"
++      role="status"
++      :data-state="state?.status || ''"
++      :data-error="state?.error || ''"
++    >
++      <span class="agg-local-state-text">{{ t(localIssue.messageKey) }}</span>
++      <AppButton
++        v-if="localIssue.canRetry"
++        class="agg-local-retry"
++        icon="pi pi-refresh"
++        :label="t('aggregate_search.local.retry')"
++        size="s"
++        type="secondary"
++        :loading="refreshing"
++        :disabled="refreshing"
++        @click="onRefresh"
++      />
++    </div>
++    <!-- 只有检索正常完成（ok 或旧后端无 state）且 0 命中才显示「本地正文未命中」 -->
++    <p v-if="!hits.length && !localIssue" class="agg-local-empty">{{ t('aggregate_search.local.empty') }}</p>
++    <div v-else-if="hits.length" class="agg-local-list">
+       <AppCard
+         v-for="(hit, index) in hits"
+         :key="`${hit.lineage_id}-${hit.page_no}-${index}`"
+@@ -68,7 +191,7 @@ function localPdfHref(hit: LocalPdfHit): string {
+         <template #content>
+           <div class="agg-local-item-head">
+             <strong class="agg-local-number">{{ hitTitle(hit) }}</strong>
+-            <Tag v-if="hit.status" class="agg-local-status" severity="secondary" :value="hit.status" />
++            <Tag class="agg-local-status" severity="secondary" :value="localStatusText(hit.status)" />
+             <Tag
+               class="agg-local-page"
+               severity="info"
+@@ -95,6 +218,13 @@ function localPdfHref(hit: LocalPdfHit): string {
+   border-top: 1px solid var(--border);
+ }
+ .agg-local-head {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  gap: var(--space-8);
++}
++.agg-local-heading {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+@@ -113,6 +243,37 @@ function localPdfHref(hit: LocalPdfHit): string {
+   line-height: var(--line-height-normal);
+   overflow-wrap: anywhere;
+ }
++.agg-local-coverage {
++  margin: var(--space-4) 0 0;
++  color: var(--text-secondary);
++  font-size: var(--font-size-12);
++  line-height: var(--line-height-normal);
++  overflow-wrap: anywhere;
++}
++.agg-local-state {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: var(--space-8);
++  margin-top: var(--space-12);
++  padding: var(--space-12) var(--space-16);
++  border: 1px solid var(--border);
++  border-radius: var(--ds-radius-md);
++  background: var(--surface-raised);
++}
++.agg-local-state--timeout,
++.agg-local-state--error {
++  border-color: var(--danger);
++}
++.agg-local-state-text {
++  color: var(--text-secondary);
++  font-size: var(--font-size-13);
++  line-height: var(--line-height-normal);
++}
++.agg-local-state--timeout .agg-local-state-text,
++.agg-local-state--error .agg-local-state-text {
++  color: var(--danger);
++}
+ .agg-local-empty {
+   margin: var(--space-12) 0 0;
+   color: var(--text-dim);
+diff --git a/web/src/components/AggregateSitesStatus.test.ts b/web/src/components/AggregateSitesStatus.test.ts
+index aee159f8..d7056f3f 100644
+--- a/web/src/components/AggregateSitesStatus.test.ts
++++ b/web/src/components/AggregateSitesStatus.test.ts
+@@ -37,6 +37,8 @@ function mountStatus(props: Record<string, unknown> = {}, locale: 'zh-CN' | 'zh-
+ describe('AggregateSitesStatus 站点状态摘要', () => {
+   it('展示成功计数与失败站点摘要（站点 id + 失败分类）', () => {
+     const wrapper = mountStatus()
++    // 站点信息是外部结果内的二级信息：带「站点信息」小标签（不是主标签）
++    expect(wrapper.find('.agg-sites-title').text()).toBe('站点信息')
+     expect(wrapper.find('.agg-sites-status').text()).toBe('2 / 3 站点成功')
+     const failed = wrapper.find('.agg-sites-failed')
+     expect(failed.exists()).toBe(true)
+@@ -83,11 +85,13 @@ describe('AggregateSitesStatus 站点状态摘要', () => {
+ 
+   it('三语：en / zh-TW 文案来自 locales（无裸 key）', () => {
+     const enWrapper = mountStatus({}, 'en')
++    expect(enWrapper.find('.agg-sites-title').text()).toBe('Site info')
+     expect(enWrapper.find('.agg-sites-status').text()).toBe('2 / 3 sites succeeded')
+     expect(enWrapper.find('.agg-site-brief').text()).toBe('dbba · Timeout')
+     expect(enWrapper.html()).not.toContain('aggregate_search.')
+ 
+     const twWrapper = mountStatus({ reason: 'partial_sites_failed' }, 'zh-TW')
++    expect(twWrapper.find('.agg-sites-title').text()).toBe('站點資訊')
+     expect(twWrapper.find('.agg-sites-status').text()).toBe('2 / 3 站點成功')
+     expect(twWrapper.find('.agg-site-brief').text()).toBe('dbba · 逾時')
+     expect(twWrapper.find('.agg-partial-warning').text()).toContain('部分站點失敗，結果可能不完整')
+diff --git a/web/src/components/AggregateSitesStatus.vue b/web/src/components/AggregateSitesStatus.vue
+index 53f07d3b..4dd047fb 100644
+--- a/web/src/components/AggregateSitesStatus.vue
++++ b/web/src/components/AggregateSitesStatus.vue
+@@ -65,6 +65,8 @@ function briefText(row: AggregateSiteDetail): string {
+ <template>
+   <div class="agg-sites">
+     <div class="agg-sites-bar">
++      <!-- 站点信息是外部查询结果内的二级信息（不是主标签）；摘要常驻、失败明细可展开 -->
++      <span class="agg-sites-title">{{ t('aggregate_search.view_sites') }}</span>
+       <span class="agg-sites-status">
+         {{ t('aggregate_search.sites_status', { ok: okCount, total: sitesTotal }) }}
+       </span>
+@@ -106,6 +108,14 @@ function briefText(row: AggregateSiteDetail): string {
+   align-items: center;
+   gap: var(--space-8);
+ }
++.agg-sites-title {
++  padding: var(--space-2) var(--space-8);
++  border-radius: var(--ds-radius-sm);
++  background: var(--surface-raised);
++  color: var(--text-secondary);
++  font-size: var(--font-size-12);
++  font-weight: var(--font-weight-semibold);
++}
+ .agg-sites-status {
+   color: var(--text-secondary);
+   font-size: var(--font-size-12);
+diff --git a/web/src/locales/en.json b/web/src/locales/en.json
+index 44eb1ab1..a2863dd8 100644
+--- a/web/src/locales/en.json
++++ b/web/src/locales/en.json
+@@ -573,6 +573,10 @@
+     "searching": "Searching across sites...",
+     "view_merged": "Merged list",
+     "view_grouped": "Group by site",
++    "view_external": "External results",
++    "view_local": "Local results",
++    "view_results": "Results",
++    "view_sites": "Site info",
+     "summary": "{items} results from {ok} / {total} sites in {ms} ms",
+     "sources": "Sources",
+     "favorite": "Favorite",
+@@ -630,10 +634,18 @@
+     "empty_all_failed": "Sites are having trouble — no results this time",
+     "empty_all_failed_hint": "All candidate sites failed. Retry later or check the site errors below.",
+     "group_empty": "No results from this site",
++    "external_empty_local": "No matching standards from external sites; {n} local results available.",
+     "local": {
+-      "title": "Local PDF full-text hits",
++      "title": "Local results",
+       "count": "{n} hits",
+-      "scope_hint": "Local full-text search covers processed files only; historical files are not indexed.",
++      "scope_hint": "Local full-text search covers processed and backfilled files; unbackfilled historical files are not included.",
++      "coverage_summary": "Indexed {indexed}/{total} PDFs ({pages} pages) · B jobs: completed {completed}, partial {partial}, skipped {skipped}, failed {failed}, pending {pending}, processing {processing}",
++      "refresh": "Refresh local results",
++      "retry": "Retry local search",
++      "disabled": "Local full-text search is disabled",
++      "unavailable": "Local full-text search is unavailable (local database not ready)",
++      "timeout": "Local full-text search timed out; narrow the query or try again later",
++      "search_failed": "Local full-text search failed",
+       "empty": "No local full-text matches",
+       "page": "Page {n}",
+       "open": "Open local PDF"
+diff --git a/web/src/locales/zh-CN.json b/web/src/locales/zh-CN.json
+index ee2dd162..deef3f51 100644
+--- a/web/src/locales/zh-CN.json
++++ b/web/src/locales/zh-CN.json
+@@ -573,6 +573,10 @@
+     "searching": "正在跨站检索...",
+     "view_merged": "合并列表",
+     "view_grouped": "按站点分组",
++    "view_external": "外部查询结果",
++    "view_local": "本地查询结果",
++    "view_results": "结果列表",
++    "view_sites": "站点信息",
+     "summary": "共 {items} 条结果，来自 {ok} / {total} 个站点，用时 {ms} ms",
+     "sources": "来源站点",
+     "favorite": "收藏",
+@@ -630,10 +634,18 @@
+     "empty_all_failed": "站点异常，本次没有拿到结果",
+     "empty_all_failed_hint": "候选站点全部检索失败，可稍后重试或查看下方各站失败原因。",
+     "group_empty": "该站点未返回结果",
++    "external_empty_local": "外部站点未找到匹配的标准，本地查询结果有 {n} 条命中",
+     "local": {
+-      "title": "本地正文命中",
++      "title": "本地查询结果",
+       "count": "共 {n} 条",
+-      "scope_hint": "本地正文检索覆盖已处理文件；历史文件未索引",
++      "scope_hint": "本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中",
++      "coverage_summary": "已索引 {indexed}/{total} 份 PDF（{pages} 页） · B 作业：完成 {completed}、部分 {partial}、跳过 {skipped}、失败 {failed}、待处理 {pending}、处理中 {processing}",
++      "refresh": "刷新本地结果",
++      "retry": "重试本地检索",
++      "disabled": "本地正文检索未启用",
++      "unavailable": "本地正文检索不可用（本机数据库未就绪）",
++      "timeout": "本地正文检索超时，请缩小检索范围或稍后重试",
++      "search_failed": "本地正文检索失败",
+       "empty": "本地正文未命中",
+       "page": "第 {n} 页",
+       "open": "打开本地 PDF"
+diff --git a/web/src/locales/zh-TW.json b/web/src/locales/zh-TW.json
+index 9cf1c7a7..31616782 100644
+--- a/web/src/locales/zh-TW.json
++++ b/web/src/locales/zh-TW.json
+@@ -573,6 +573,10 @@
+     "searching": "正在跨站檢索...",
+     "view_merged": "合併列表",
+     "view_grouped": "按站點分組",
++    "view_external": "外部查詢結果",
++    "view_local": "本地查詢結果",
++    "view_results": "結果列表",
++    "view_sites": "站點資訊",
+     "summary": "共 {items} 條結果，來自 {ok} / {total} 個站點，用時 {ms} ms",
+     "sources": "來源站點",
+     "favorite": "收藏",
+@@ -630,10 +634,18 @@
+     "empty_all_failed": "站點異常，本次沒有取得結果",
+     "empty_all_failed_hint": "候選站點全部檢索失敗，可稍後重試或查看下方各站失敗原因。",
+     "group_empty": "該站點未回傳結果",
++    "external_empty_local": "外部站點未找到符合的標準，本地查詢結果有 {n} 條命中",
+     "local": {
+-      "title": "本地正文命中",
++      "title": "本地查詢結果",
+       "count": "共 {n} 條",
+-      "scope_hint": "本地正文檢索涵蓋已處理檔案；歷史檔案未索引",
++      "scope_hint": "本地正文檢索涵蓋已處理及已回填檔案；未回填的歷史檔案不會出現在結果中",
++      "coverage_summary": "已索引 {indexed}/{total} 份 PDF（{pages} 頁） · B 作業：完成 {completed}、部分 {partial}、跳過 {skipped}、失敗 {failed}、待處理 {pending}、處理中 {processing}",
++      "refresh": "重新整理本機結果",
++      "retry": "重試本機檢索",
++      "disabled": "本地正文檢索未啟用",
++      "unavailable": "本地正文檢索不可用（本機資料庫未就緒）",
++      "timeout": "本地正文檢索逾時，請縮小檢索範圍或稍後重試",
++      "search_failed": "本地正文檢索失敗",
+       "empty": "本地正文未命中",
+       "page": "第 {n} 頁",
+       "open": "開啟本地 PDF"
+diff --git a/web/src/types/api.ts b/web/src/types/api.ts
+index 4eca93be..e00d782f 100644
+--- a/web/src/types/api.ts
++++ b/web/src/types/api.ts
+@@ -105,7 +105,7 @@ export interface LocalPdfHit {
+   standard_number: string
+   /** 标准名称（可能为空串） */
+   standard_name: string
+-  /** 数据值（可能为空串；空则不展示） */
++  /** 数据值（可能为空串；前端按 aggregate_search.status.* 三语展示，空值显示「未知」） */
+   status: string
+   /** 命中页码（1-based） */
+   page_no: number
+@@ -138,6 +138,32 @@ export interface AggregateSiteDetail {
+   error: string
+ }
+ 
++/**
++ * 本地正文索引覆盖率 / B 作业状态（2026-12-29 P2-05；`stats.local_pdf_coverage`）。
++ *
++ * 后端口径：分母为 file_index 中 active 的 PDF（不代表文件系统全量扫描）；
++ * `indexed_active_pdfs` 为已有 ACTIVE lineage + 当前 sha256 + 文本索引的文件数；
++ * `jobs` 为 `archive_pdf_job` 按状态的计数。DB 不可用/异常时整个对象为 null（前端隐藏摘要）。
++ */
++export interface LocalPdfCoverageJobs {
++  pending: number
++  processing: number
++  completed: number
++  partial: number
++  skipped: number
++  failed: number
++}
++
++export interface LocalPdfCoverage {
++  total_active_pdfs: number
++  indexed_active_pdfs: number
++  unindexed_active_pdfs: number
++  indexed_pages: number
++  indexed_chars: number
++  /** 后端保证六个状态键齐全；类型放宽为可选，避免旧/降级响应缺键导致渲染异常 */
++  jobs?: Partial<LocalPdfCoverageJobs>
++}
++
+ /** 聚合级指标：候选站点总数/成功数/失败数与合并后条目数 */
+ export interface AggregateStats {
+   sites_total: number
+@@ -146,12 +172,35 @@ export interface AggregateStats {
+   items: number
+   /** 站点级明细（2026-11-30 新增，可选以兼容旧后端） */
+   sites_detail?: AggregateSiteDetail[]
++  /** 本地命中条数（新后端 `local_pdf_hits` 同批附加；旧后端无） */
++  local_pdf_hits?: number
++  /**
++   * 本地检索状态（2026-12-29 P3-07/P2-08；`stats.local_pdf_state`）：
++   * - ok：检索正常完成（命中可能为 0）；
++   * - disabled：本地正文检索关闭；unavailable：本机数据库未就绪；
++   * - timeout：检索超时（error=local_search_timeout）；error：检索失败（如 local_search_failed /
++   *   local_search_settings_invalid）。
++   * 旧后端无该字段（按兼容处理，走既有空态/命中逻辑）；非 ok 时 `local_pdf_hits` 仍为 []。
++   */
++  local_pdf_state?: LocalPdfState | null
++  /** 本地正文索引覆盖率/B 作业状态（2026-12-29 新增；旧后端无，DB 异常为 null） */
++  local_pdf_coverage?: LocalPdfCoverage | null
+   /** R7 排序前后对比（新增可选字段）：位置变化的条目数 */
+   rank_moved?: number
+   /** R7 排序前后对比（新增可选字段）：头部是否易主（0/1） */
+   rank_top_changed?: number
+ }
+ 
++/** 本地检索状态码（后端闭集；类型放宽为 string 以兼容未来新增状态并安全降级） */
++export type LocalPdfStateStatus = 'ok' | 'disabled' | 'unavailable' | 'timeout' | 'error'
++
++/** 本地检索状态（`stats.local_pdf_state`）；error 为机器码，不直接作为 UI 文案 */
++export interface LocalPdfState {
++  status: LocalPdfStateStatus | string
++  /** local_search_timeout / local_search_failed / local_search_settings_invalid / "" */
++  error?: string
++}
++
+ /** 聚合搜索成功响应（关闭时后端返回 409 + {"error": "..."}，不走本结构） */
+ export interface AggregateResponse {
+   enabled: boolean
+diff --git a/web/src/utils/stdStatus.test.ts b/web/src/utils/stdStatus.test.ts
+index 53936f0c..6f96bb9b 100644
+--- a/web/src/utils/stdStatus.test.ts
++++ b/web/src/utils/stdStatus.test.ts
+@@ -9,6 +9,7 @@ import {
+   STD_STATUS_SEVERITY,
+   isAbolishedStatusKey,
+   isActiveStatusKey,
++  localStatusKey,
+   severityOfStatusKey,
+ } from './stdStatus'
+ 
+@@ -45,4 +46,31 @@ describe('stdStatus', () => {
+   it('筛选下拉提交英文键（后端兼容历史中文值）', () => {
+     expect(STD_STATUS_FILTER).toEqual({ current: 'active', abolished: 'withdrawn', unknown: 'unknown' })
+   })
++
++  it('localStatusKey：历史中文值/英文键（大小写不敏感）归一到状态键', () => {
++    // 与后端 core.status 口径一致：废止/已废止 → withdrawn，未生效 → upcoming，过期 → expired
++    expect(localStatusKey('现行')).toBe('active')
++    expect(localStatusKey('即将实施')).toBe('upcoming')
++    expect(localStatusKey('未生效')).toBe('upcoming')
++    expect(localStatusKey('废止')).toBe('withdrawn')
++    expect(localStatusKey('已废止')).toBe('withdrawn')
++    expect(localStatusKey('被代替')).toBe('superseded')
++    expect(localStatusKey('作废')).toBe('voided')
++    expect(localStatusKey('过期')).toBe('expired')
++    expect(localStatusKey('待确认')).toBe('pending')
++    expect(localStatusKey('未知')).toBe('unknown')
++    // 英文键：大小写不敏感；首尾空白剥离
++    expect(localStatusKey('active')).toBe('active')
++    expect(localStatusKey('Active')).toBe('active')
++    expect(localStatusKey('  WITHDRAWN  ')).toBe('withdrawn')
++  })
++
++  it('localStatusKey：未知值/空值返回 null（由调用方回退 raw 或「未知」，不猜测）', () => {
++    expect(localStatusKey('自定义状态')).toBeNull()
++    expect(localStatusKey('not-a-status')).toBeNull()
++    expect(localStatusKey('')).toBeNull()
++    expect(localStatusKey('   ')).toBeNull()
++    expect(localStatusKey(null)).toBeNull()
++    expect(localStatusKey(undefined)).toBeNull()
++  })
+ })
+diff --git a/web/src/utils/stdStatus.ts b/web/src/utils/stdStatus.ts
+index 63650c07..04a7f8af 100644
+--- a/web/src/utils/stdStatus.ts
++++ b/web/src/utils/stdStatus.ts
+@@ -68,3 +68,41 @@ export const STD_STATUS_FILTER = {
+   abolished: 'withdrawn',
+   unknown: 'unknown',
+ } as const
++
++/**
++ * 本地命中原始状态（`file_index.status` 历史中文值 / 英文键）→ 状态键。
++ *
++ * 与后端 `pilotstd/core/status.py` 的 `normalize_status` + `STATUS_EN_KEYS` 口径一致：
++ * `废止` / `已废止` → withdrawn、`未生效` → upcoming、`过期` → expired；
++ * 英文键大小写不敏感（`Active` → active）。**只做键归一，不产出可见文案**；
++ * 未知/空值返回 null，由调用方回退原始值或「未知」（不猜测语义）。
++ * 中文项是历史数据契约值（非 UI 文案），不是写死的界面文案。
++ */
++const RAW_STATUS_KEYS: Record<string, StandardStatusKey> = {
++  active: 'active',
++  upcoming: 'upcoming',
++  withdrawn: 'withdrawn',
++  superseded: 'superseded',
++  voided: 'voided',
++  expired: 'expired',
++  pending: 'pending',
++  unknown: 'unknown',
++  '现行': 'active', // i18n-allow: file_index 历史数据契约值（非 UI 文案）
++  '即将实施': 'upcoming', // i18n-allow: file_index 历史数据契约值
++  '未生效': 'upcoming', // i18n-allow: 历史兼容别名
++  '废止': 'withdrawn', // i18n-allow: file_index 历史数据契约值
++  '已废止': 'withdrawn', // i18n-allow: 规范拼写
++  '被代替': 'superseded', // i18n-allow: file_index 历史数据契约值
++  '作废': 'voided', // i18n-allow: file_index 历史数据契约值
++  '过期': 'expired', // i18n-allow: file_index 历史数据契约值
++  '待确认': 'pending', // i18n-allow: file_index 历史数据契约值
++  '未知': 'unknown', // i18n-allow: file_index 历史数据契约值
++}
++
++/** 本地命中 raw status → 状态键；未知/空值返回 null（调用方决定回显 raw 或「未知」） */
++export function localStatusKey(raw?: string | null): StandardStatusKey | null {
++  const text = (raw ?? '').trim()
++  // 空/空白值无法映射：返回 null，由调用方回退「未知」，避免把空白当有效状态
++  if (!text) return null
++  return RAW_STATUS_KEYS[text] ?? RAW_STATUS_KEYS[text.toLowerCase()] ?? null
++}
+diff --git a/web/src/views/AggregateSearchView.localPdfHits.test.ts b/web/src/views/AggregateSearchView.localPdfHits.test.ts
+index 52720fbc..1b5ab4cd 100644
+--- a/web/src/views/AggregateSearchView.localPdfHits.test.ts
++++ b/web/src/views/AggregateSearchView.localPdfHits.test.ts
+@@ -1,12 +1,11 @@
+-// AggregateSearchView.localPdfHits.test.ts — 聚合搜索页「本地正文命中区」集成测试
++// AggregateSearchView.localPdfHits.test.ts — 聚合搜索页「本地查询结果」面板集成测试
+ //
+-// 与主视图测试分文件守 G-010 行数。覆盖：
+-//   1. 有本地命中：命中区渲染 snippet/页码/状态/打开链接（编码），外部结果仍正常；
+-//   2. 外部无结果但有本地命中：不显示「没有结果」空状态（合并/分组视图都不显示）；
+-//   3. 旧响应无 local_pdf_hits：外部结果正常渲染、不出现本地命中区；空结果仍显示空状态；
+-//   4. 外部与本地都为空：显示空状态 + 覆盖范围提示；
+-//   5. 外部站点全部失败但本地有命中：失败提示保留、不显示空状态；
+-//   6. 三语文案来自 locales，不出现裸 key。
++// 与 AggregateSearchView.tabs.test.ts（双主标签/站点信息二级/旧后端/三语）分文件守 G-010。
++// 覆盖：
++//   1. 切到本地主标签：命中/状态/页码/打开链接/覆盖率摘要齐全，外部面板状态保持；
++//   2. 外部与本地都为空：外部空状态 + 本地 0 命中态/覆盖提示/覆盖率摘要；
++//   3. 外部站点全部失败但本地有命中：空状态不出现、站点失败提示保留、本地命中独立可见；
++//   4. 新后端但无 local_pdf_coverage：隐藏覆盖率摘要，静态覆盖提示仍在。
+ import { beforeEach, describe, expect, it, vi } from 'vitest'
+ import { flushPromises, mount } from '@vue/test-utils'
+ import { createI18n } from 'vue-i18n'
+@@ -17,7 +16,7 @@ import en from '@/locales/en.json'
+ import AggregateSearchView from './AggregateSearchView.vue'
+ import { getAggregateSearch } from '@/api/queryAggregate'
+ import { getDownloadCapabilities } from '@/api/downloadCapabilities'
+-import type { AggregateResponse, LocalPdfHit } from '@/types/api'
++import type { AggregateResponse, LocalPdfCoverage, LocalPdfHit } from '@/types/api'
+ 
+ const toast = vi.hoisted(() => ({
+   success: vi.fn(),
+@@ -36,6 +35,7 @@ const mockedCapabilities = vi.mocked(getDownloadCapabilities)
+ const EXTERNAL_RESPONSE: AggregateResponse = {
+   enabled: true,
+   query: 'GB/T 1.1-2020',
++  reason: '',
+   elapsed_ms: 100,
+   items: [
+     {
+@@ -53,6 +53,15 @@ const EXTERNAL_RESPONSE: AggregateResponse = {
+   stats: { sites_total: 1, sites_ok: 1, sites_failed: 0, items: 1 },
+ }
+ 
++const COVERAGE: LocalPdfCoverage = {
++  total_active_pdfs: 10,
++  indexed_active_pdfs: 3,
++  unindexed_active_pdfs: 7,
++  indexed_pages: 42,
++  indexed_chars: 12345,
++  jobs: { pending: 1, processing: 2, completed: 5, partial: 1, skipped: 1, failed: 1 },
++}
++
+ const LOCAL_HITS: LocalPdfHit[] = [
+   {
+     lineage_id: 'lineage/001',
+@@ -74,7 +83,24 @@ const LOCAL_HITS: LocalPdfHit[] = [
+   },
+ ]
+ 
+-/** 「按站点分组」替身：渲染可点击的分段按钮，模拟 AppSelectButton 的 v-model 语义 */
++function localResponse(
++  hits: LocalPdfHit[] = LOCAL_HITS,
++  coverage: LocalPdfCoverage | null = COVERAGE,
++  overrides: Partial<AggregateResponse> = {},
++): AggregateResponse {
++  return {
++    ...EXTERNAL_RESPONSE,
++    ...overrides,
++    local_pdf_hits: hits,
++    stats: {
++      ...EXTERNAL_RESPONSE.stats,
++      ...(overrides.stats ?? {}),
++      local_pdf_hits: hits.length,
++      local_pdf_coverage: coverage,
++    },
++  }
++}
++
+ const StubSelectButton = {
+   name: 'AppSelectButton',
+   props: ['modelValue', 'options', 'optionLabel', 'optionValue'],
+@@ -84,9 +110,7 @@ const StubSelectButton = {
+   </div>`,
+ }
+ 
+-type Locale = 'zh-CN' | 'zh-TW' | 'en'
+-
+-function mountView(locale: Locale = 'zh-CN') {
++function mountView(locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN') {
+   const i18n = createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en } })
+   return mount(AggregateSearchView, {
+     global: {
+@@ -102,173 +126,151 @@ async function doSearch(wrapper: ReturnType<typeof mountView>, keyword = 'GB/T 1
+   await flushPromises()
+ }
+ 
+-describe('AggregateSearchView 本地正文命中区', () => {
++async function switchTab(wrapper: ReturnType<typeof mountView>, label: string) {
++  const tab = wrapper.findAll('[role="tab"]').find(node => node.text().includes(label))
++  expect(tab, `未找到主标签：${label}`).toBeTruthy()
++  await tab!.trigger('click')
++  await flushPromises()
++}
++
++function panelWith(wrapper: ReturnType<typeof mountView>, selector: string) {
++  return wrapper.findAll('[role="tabpanel"]').find(panel => panel.find(selector).exists())
++}
++
++function externalPanel(wrapper: ReturnType<typeof mountView>) {
++  return panelWith(wrapper, '.agg-external')
++}
++
++function localPanel(wrapper: ReturnType<typeof mountView>) {
++  return panelWith(wrapper, '.agg-local-hits')
++}
++
++describe('AggregateSearchView 本地查询结果面板', () => {
+   beforeEach(() => {
+     vi.clearAllMocks()
+     mockedCapabilities.mockResolvedValue({ capabilities: {} })
+   })
+ 
+-  it('有本地命中：命中区渲染 snippet/页码/状态/打开链接，外部结果仍正常', async () => {
+-    mockedSearch.mockResolvedValueOnce({ ...EXTERNAL_RESPONSE, local_pdf_hits: LOCAL_HITS })
++  it('切到本地主标签：命中/状态/页码/打开链接/覆盖率摘要齐全，外部面板状态保持', async () => {
++    mockedSearch.mockResolvedValueOnce(localResponse())
+     const wrapper = mountView()
+     await doSearch(wrapper)
++    await switchTab(wrapper, '本地查询结果')
+ 
+-    expect(wrapper.findAll('.agg-item')).toHaveLength(1)
+-    const section = wrapper.find('.agg-local-hits')
+-    expect(section.exists()).toBe(true)
+-    expect(section.find('.agg-local-title').text()).toBe('本地正文命中')
+-    expect(section.find('.agg-local-scope').text()).toContain('覆盖已处理文件')
+-    expect(section.find('.agg-local-scope').text()).toContain('历史文件未索引')
++    const external = externalPanel(wrapper)!
++    const local = localPanel(wrapper)!
++    expect(local.attributes('data-p-active')).toBe('true')
++    expect(external.attributes('data-p-active')).toBe('false')
++    // 外部面板未被卸载/合并，仍保留原外部条目
++    expect(external.findAll('.agg-item')).toHaveLength(1)
+ 
+-    const items = section.findAll('.agg-local-item')
++    expect(local.find('.agg-local-title').text()).toBe('本地查询结果')
++    expect(local.find('.agg-local-scope').text()).toContain('覆盖已处理及已回填文件')
++    expect(local.find('.agg-local-scope').text()).toContain('未回填的历史文件不会出现在结果中')
++    expect(local.find('.agg-local-coverage').text()).toBe(
++      '已索引 3/10 份 PDF（42 页） · B 作业：完成 5、部分 1、跳过 1、失败 1、待处理 1、处理中 2',
++    )
++
++    const items = local.findAll('.agg-local-item')
+     expect(items).toHaveLength(2)
+     expect(items[0].text()).toContain('GB/T 1.1-2020')
+     expect(items[0].text()).toContain('标准化工作导则')
+-    expect(items[0].text()).toContain('现行')
++    expect(items[0].find('.agg-local-status').text()).toBe('现行')
+     expect(items[0].text()).toContain('本地正文片段：标准化工作的导则。')
+     expect(items[0].find('.agg-local-page').text()).toBe('第 3 页')
+-    // 标准号/名称为空时标题回退 file_name
++    // 标准号/名称为空时标题回退 file_name；空状态显示「未知」（与 Win 对齐）
+     expect(items[1].find('.agg-local-number').text()).toBe('历史扫描件.pdf')
+     expect(items[1].find('.agg-local-page').text()).toBe('第 1 页')
+-    expect(items[1].find('.agg-local-status').exists()).toBe(false)
++    expect(items[1].find('.agg-local-status').text()).toBe('未知')
+ 
+-    const links = section.findAll('a.agg-local-open')
++    const links = local.findAll('a.agg-local-open')
+     expect(links).toHaveLength(2)
+     expect(links[0].attributes('href')).toBe('/api/query/local-pdf/lineage%2F001#page=3')
+     expect(links[0].attributes('target')).toBe('_blank')
+     expect(links[0].attributes('rel')).toBe('noopener')
+     expect(links[1].attributes('href')).toBe('/api/query/local-pdf/lineage-002#page=1')
+-    expect(wrapper.find('.agg-empty').exists()).toBe(false)
++    // 本地面板不含空状态/外部排序理由；同一标准号在两个主标签各出现一次，是有意口径（不合并）
++    expect(local.find('.agg-empty').exists()).toBe(false)
++    expect(local.find('.agg-rank-reason').exists()).toBe(false)
++    expect(local.text()).toContain('GB/T 1.1-2020')
++    expect(external.text()).toContain('GB/T 1.1-2020')
+   })
+ 
+-  it('外部无结果但有本地命中：不显示空状态，合并/分组视图下本地命中都可见', async () => {
+-    mockedSearch.mockResolvedValueOnce({
+-      ...EXTERNAL_RESPONSE,
+-      items: [],
+-      local_pdf_hits: LOCAL_HITS,
+-      reason: 'not_found_any',
+-      sites: [{ site: 'std_gov', ok: true, elapsed_ms: 80, count: 0, error: '' }],
+-      stats: { sites_total: 1, sites_ok: 1, sites_failed: 0, items: 0 },
+-    })
+-    const wrapper = mountView()
+-    await doSearch(wrapper, '标准化工作导则')
+-
+-    expect(wrapper.findAll('.agg-item')).toHaveLength(0)
+-    expect(wrapper.find('.agg-empty').exists()).toBe(false)
+-    expect(wrapper.find('.agg-local-hits').exists()).toBe(true)
+-    expect(wrapper.findAll('.agg-local-item')).toHaveLength(2)
+-    expect(wrapper.find('a.agg-local-open').attributes('href')).toBe('/api/query/local-pdf/lineage%2F001#page=3')
+-    expect(toast.error).not.toHaveBeenCalled()
+-
+-    // 切到按站点分组：分组正常渲染，本地命中仍可见且不出现全局空状态
+-    const toGrouped = wrapper.findAll('.stub-selectbutton button').find(b => b.text() === '按站点分组')
+-    expect(toGrouped).toBeTruthy()
+-    await toGrouped!.trigger('click')
+-    expect(wrapper.findAll('.agg-group')).toHaveLength(1)
+-    expect(wrapper.find('.agg-empty').exists()).toBe(false)
+-    expect(wrapper.findAll('.agg-local-item')).toHaveLength(2)
+-  })
+-
+-  it('旧响应无 local_pdf_hits：外部结果正常渲染，不出现本地命中区', async () => {
+-    const legacy: AggregateResponse = { ...EXTERNAL_RESPONSE }
+-    mockedSearch.mockResolvedValueOnce(legacy)
+-    const wrapper = mountView()
+-    await doSearch(wrapper)
+-
+-    expect(wrapper.findAll('.agg-item')).toHaveLength(1)
+-    expect(wrapper.find('.agg-item').text()).toContain('GB/T 1.1-2020')
+-    expect(wrapper.find('.agg-local-hits').exists()).toBe(false)
+-    expect(wrapper.find('.agg-empty').exists()).toBe(false)
+-    expect(wrapper.html()).not.toContain('aggregate_search.')
+-    expect(toast.error).not.toHaveBeenCalled()
+-  })
+-
+-  it('旧响应无 local_pdf_hits 且外部无结果：仍显示「未找到」空状态', async () => {
+-    mockedSearch.mockResolvedValueOnce({
+-      ...EXTERNAL_RESPONSE,
+-      items: [],
+-      reason: 'not_found_any',
+-      sites: [{ site: 'std_gov', ok: true, elapsed_ms: 90, count: 0, error: '' }],
+-      stats: { sites_total: 1, sites_ok: 1, sites_failed: 0, items: 0 },
+-    })
+-    const wrapper = mountView()
+-    await doSearch(wrapper, '不存在的标准')
+-
+-    const empty = wrapper.find('.agg-empty')
+-    expect(empty.exists()).toBe(true)
+-    expect(empty.text()).toContain('未找到匹配的标准')
+-    expect(wrapper.find('.agg-local-hits').exists()).toBe(false)
+-    expect(toast.error).not.toHaveBeenCalled()
+-  })
+-
+-  it('外部与本地都为空：显示空状态，并保留本地覆盖范围提示', async () => {
+-    mockedSearch.mockResolvedValueOnce({
+-      ...EXTERNAL_RESPONSE,
+-      items: [],
+-      local_pdf_hits: [],
+-      reason: 'not_found_any',
+-      sites: [{ site: 'std_gov', ok: true, elapsed_ms: 90, count: 0, error: '' }],
+-      stats: { sites_total: 1, sites_ok: 1, sites_failed: 0, items: 0 },
+-    })
++  it('外部与本地都为空：外部显示空状态；本地主标签显示 0 命中、覆盖提示与覆盖率摘要', async () => {
++    mockedSearch.mockResolvedValueOnce(
++      localResponse([], COVERAGE, {
++        items: [],
++        reason: 'not_found_any',
++        sites: [{ site: 'std_gov', ok: true, elapsed_ms: 90, count: 0, error: '' }],
++        stats: { sites_total: 1, sites_ok: 1, sites_failed: 0, items: 0 },
++      }),
++    )
+     const wrapper = mountView()
+     await doSearch(wrapper, '不存在的标准')
+ 
++    const external = externalPanel(wrapper)!
++    const local = localPanel(wrapper)!
+     expect(wrapper.find('.agg-empty').exists()).toBe(true)
+-    expect(wrapper.find('.agg-local-hits').exists()).toBe(true)
+-    expect(wrapper.find('.agg-local-scope').text()).toContain('历史文件未索引')
+-    expect(wrapper.find('.agg-local-empty').text()).toBe('本地正文未命中')
++    expect(external.find('.agg-empty').text()).toContain('未找到匹配的标准')
++    // 0 命中时本地主标签仍存在（新后端返回空数组），只是不显示计数角标
++    expect(wrapper.findAll('[role="tab"]')).toHaveLength(2)
++    expect(wrapper.find('.agg-tab-count').exists()).toBe(false)
++
++    await switchTab(wrapper, '本地查询结果')
++    expect(local.attributes('data-p-active')).toBe('true')
++    expect(local.find('.agg-local-title').text()).toBe('本地查询结果')
++    expect(local.find('.agg-local-scope').text()).toContain('未回填的历史文件不会出现在结果中')
++    expect(local.find('.agg-local-coverage').text()).toContain('已索引 3/10 份 PDF（42 页）')
++    expect(local.find('.agg-local-empty').text()).toBe('本地正文未命中')
++    expect(local.findAll('.agg-local-item')).toHaveLength(0)
++    // 全局空状态只在外部面板，不在本地面板
++    expect(local.find('.agg-empty').exists()).toBe(false)
++    expect(toast.error).not.toHaveBeenCalled()
+   })
+ 
+-  it('外部站点全部失败但本地有命中：空状态不出现，站点失败提示仍保留', async () => {
+-    mockedSearch.mockResolvedValueOnce({
+-      ...EXTERNAL_RESPONSE,
+-      items: [],
+-      local_pdf_hits: LOCAL_HITS,
+-      reason: 'all_sites_failed',
+-      sites: [{ site: 'std_gov', ok: false, elapsed_ms: 8000, count: 0, error: 'timeout', error_kind: 'timeout' }],
+-      stats: { sites_total: 1, sites_ok: 0, sites_failed: 1, items: 0 },
+-    })
++  it('外部站点全部失败但本地有命中：空状态不出现，站点失败提示保留，本地命中独立可见', async () => {
++    mockedSearch.mockResolvedValueOnce(
++      localResponse(LOCAL_HITS, COVERAGE, {
++        items: [],
++        reason: 'all_sites_failed',
++        sites: [{ site: 'std_gov', ok: false, elapsed_ms: 8000, count: 0, error: 'timeout', error_kind: 'timeout' }],
++        stats: {
++          sites_total: 1,
++          sites_ok: 0,
++          sites_failed: 1,
++          items: 0,
++          sites_detail: [
++            { site: 'std_gov', ok: false, elapsed_ms: 8000, count: 0, error_kind: 'timeout', error: 'timeout' },
++          ],
++        },
++      }),
++    )
+     const wrapper = mountView()
+     await doSearch(wrapper)
+ 
++    const external = externalPanel(wrapper)!
+     expect(wrapper.find('.agg-empty').exists()).toBe(false)
+-    expect(wrapper.find('.agg-local-hits').exists()).toBe(true)
+-    expect(wrapper.findAll('.agg-local-item')).toHaveLength(2)
+-    const failed = wrapper.find('.agg-sites-failed')
++    const failed = external.find('.agg-sites-failed')
+     expect(failed.exists()).toBe(true)
+     expect(failed.text()).toContain('1 个站点暂不可用')
+-  })
++    expect(external.find('.agg-external-local-hint').exists()).toBe(true)
+ 
+-  it('本地命中区不改变现有合并/分组行为：切换后外部条目与本地命中都在', async () => {
+-    mockedSearch.mockResolvedValueOnce({ ...EXTERNAL_RESPONSE, local_pdf_hits: LOCAL_HITS })
+-    const wrapper = mountView()
+-    await doSearch(wrapper)
+-
+-    const toGrouped = wrapper.findAll('.stub-selectbutton button').find(b => b.text() === '按站点分组')
+-    await toGrouped!.trigger('click')
+-    expect(wrapper.findAll('.agg-group')).toHaveLength(1)
+-    expect(wrapper.find('.agg-group').text()).toContain('std_gov')
+-    expect(wrapper.find('.agg-group').text()).toContain('GB/T 1.1-2020')
+-    expect(wrapper.findAll('.agg-local-item')).toHaveLength(2)
+-
+-    const toMerged = wrapper.findAll('.stub-selectbutton button').find(b => b.text() === '合并列表')
+-    await toMerged!.trigger('click')
+-    expect(wrapper.findAll('.agg-item')).toHaveLength(1)
+-    expect(wrapper.findAll('.agg-local-item')).toHaveLength(2)
+-    expect(wrapper.find('.agg-local-snippet').text()).toBe('本地正文片段：标准化工作的导则。')
++    await switchTab(wrapper, '本地查询结果')
++    expect(localPanel(wrapper)!.findAll('.agg-local-item')).toHaveLength(2)
++    expect(localPanel(wrapper)!.find('.agg-local-status').text()).toBe('现行')
++    expect(toast.error).not.toHaveBeenCalled()
+   })
+ 
+-  it('三语：en 下本地命中区文案来自 locales，不出现裸 key', async () => {
+-    mockedSearch.mockResolvedValueOnce({ ...EXTERNAL_RESPONSE, local_pdf_hits: LOCAL_HITS })
+-    const wrapper = mountView('en')
++  it('新后端但无 local_pdf_coverage（DB 异常/字段缺失）：隐藏覆盖率摘要，静态覆盖提示仍在', async () => {
++    mockedSearch.mockResolvedValueOnce(localResponse(LOCAL_HITS, null))
++    const wrapper = mountView()
+     await doSearch(wrapper)
++    await switchTab(wrapper, '本地查询结果')
+ 
+-    const section = wrapper.find('.agg-local-hits')
+-    expect(section.find('.agg-local-title').text()).toBe('Local PDF full-text hits')
+-    expect(section.find('.agg-local-count').text()).toBe('2 hits')
+-    expect(section.find('.agg-local-page').text()).toBe('Page 3')
+-    expect(section.find('a.agg-local-open').text()).toContain('Open local PDF')
+-    expect(section.find('.agg-local-scope').text()).toContain('historical files are not indexed')
+-    expect(wrapper.html()).not.toContain('aggregate_search.')
++    const local = localPanel(wrapper)!
++    expect(local.find('.agg-local-coverage').exists()).toBe(false)
++    expect(local.find('.agg-local-scope').text()).toBe('本地正文检索覆盖已处理及已回填文件；未回填的历史文件不会出现在结果中')
++    expect(local.findAll('.agg-local-item')).toHaveLength(2)
++    expect(local.find('.agg-local-refresh').exists()).toBe(true)
+   })
+ })
+diff --git a/web/src/views/AggregateSearchView.vue b/web/src/views/AggregateSearchView.vue
+index 1e81f366..bfbbff37 100644
+--- a/web/src/views/AggregateSearchView.vue
++++ b/web/src/views/AggregateSearchView.vue
+@@ -3,125 +3,92 @@ defineOptions({ name: 'AggregateSearchView' })
+ // AggregateSearchView.vue — 全局聚合搜索 P2 前端聚合页
+ //
+ // 后端：GET /api/query/aggregate?query=...&max_sites=6（v0.211.0 起存在）。
+-// 交互（docs/plans/2026-11-26-global-aggregate-search-plan.md §4）：
+-//   - 搜索框（标准号或关键词）+ 搜索按钮，回车立即检索；
+-//   - 输入形态提示：像标准号 →「精确查询」，像名称 →「关键词搜索」（三语）；
+-//   - 默认「合并列表」：标准号 / 名称 / 状态标签 / 置信度徽标 / 来源站 chips / 命中站点数；
+-//   - 可切换「按站点分组」；
+-//   - 站点状态：N / M 站点成功 + 失败站点摘要，可展开逐站 error（不谎报为空）；
+-//   - 下载能力徽标：优先用 items 内联字段（C-03，新后端一次给全），缺失项才回退批量能力接口；
+-//   - 空结果按后端 `reason` 分「未收录」与「站点异常」两种文案；
+-//   - 本地归档 PDF 正文命中（`local_pdf_hits`，旧后端缺失）：独立命中区 + 打开本地 PDF，
+-//     外部与本地都无命中才显示空状态（`reason` 仍只表示外部站点归因）；
+-//   - 未启用（409）：内联说明，不弹错误提示；加载态用 AppLoading 骨架屏。
++// 信息架构（P3-02，2026-12-29，与 Win 对齐）：
++//   - 主标签只有两个：「外部查询结果」/「本地查询结果」；
++//   - 外部查询结果内保留合并列表 / 按站点分组切换、结果列表与站点信息（站点信息是二级信息，
++//     由 AggregateSitesStatus 以「站点信息」小标签 + 摘要 + 可展开失败明细呈现）；
++//   - 本地查询结果内保留本地正文命中、覆盖范围提示、0 命中说明与打开本地 PDF；
++//   - 外部与本地不合并、不统一排序、不做关键词高亮（同一标准可在两个主标签各出现一次）。
++// 旧后端兼容：响应无 `local_pdf_hits`（含旧后端字段缺失）时不显示本地主标签、不显示刷新入口，
++//   不误标本地能力；外部结果与空状态语义不变（外部与本地都无命中才显示 AggregateEmptyState）。
++// 刷新本地结果（P2-09）：当前后端没有本地单独检索端点，刷新只能重跑聚合搜索
++//   （同时重新查询外部站点）；本页用 `refreshing` 显示局部加载态、保留当前标签，避免重复并发。
++// 本地检索状态（P3-07/P2-08）：消费 `stats.local_pdf_state`——disabled/unavailable 明确说明，
++//   timeout/error 展示错误并复用 refresh 重试；非 ok 状态不显示「本地正文未命中」。
++// 其它既有行为：输入形态提示、下载能力标注（内联优先/缺失回退）、空结果按 reason 归因、
++//   409 未启用内联提示、路由切换取消请求返回 null 时忽略、深链 ?q= 自动检索。
+ import { computed, onMounted, ref } from 'vue'
+ import { useI18n } from 'vue-i18n'
+-import Tag from 'primevue/tag'
++import Tabs from 'primevue/tabs'
++import TabList from 'primevue/tablist'
++import Tab from 'primevue/tab'
++import TabPanels from 'primevue/tabpanels'
++import TabPanel from 'primevue/tabpanel'
+ import { getAggregateSearch } from '@/api/queryAggregate'
+ import { getDownloadCapabilities } from '@/api/downloadCapabilities'
+ import { getApiErrorMessage } from '@/api/http'
+-import type { AggregateItem, AggregateResponse, DownloadCapability, LocalPdfHit } from '@/types/api'
++import type { AggregateItem, AggregateResponse, DownloadCapability, LocalPdfCoverage, LocalPdfHit, LocalPdfState } from '@/types/api'
+ import { useAggregateActions } from '@/composables/useAggregateActions'
+-import { severityOfStatusKey } from '@/utils/stdStatus'
+ import { detectQueryKind } from '@/utils/queryKind'
+ import { useAppToast } from '@/composables/useAppToast'
+ import AppButton from '@/components/ui/AppButton.vue'
+ import AppCard from '@/components/ui/AppCard.vue'
+ import AppInput from '@/components/ui/AppInput.vue'
+ import AppLoading from '@/components/ui/AppLoading.vue'
+-import AppSelectButton from '@/components/ui/AppSelectButton.vue'
+ import PageContainer from '@/components/ui/PageContainer.vue'
+-import DownloadCapabilityTag from '@/components/DownloadCapabilityTag.vue'
+-import AggregateRankReason from '@/components/AggregateRankReason.vue'
+-import AggregateSitesStatus from '@/components/AggregateSitesStatus.vue'
+-import AggregateEmptyState from '@/components/AggregateEmptyState.vue'
+-import AggregateItemActions from '@/components/AggregateItemActions.vue'
++import AggregateExternalResults from '@/components/AggregateExternalResults.vue'
+ import AggregateLocalPdfHits from '@/components/AggregateLocalPdfHits.vue'
+ 
+ /** 候选站点上限：与后端 query.aggregate.max_sites 默认一致 */
+ const MAX_SITES = 6
+ const ROUTE_TAG = '/aggregate' as const
+ 
+-/** 视图模式：合并列表（默认）/ 按站点分组 */
+-type ViewMode = 'merged' | 'grouped'
+-/** Tag 支持的语义色（与 severityOfStatusKey 的返回口径一致） */
+-type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary'
+-
+-/** status_key → i18n key（bilingual 展示；semantic 颜色仍由 stdStatus 唯一事实源决定） */
+-const STATUS_LABEL_KEY: Record<string, string> = {
+-  active: 'aggregate_search.status.active',
+-  upcoming: 'aggregate_search.status.upcoming',
+-  withdrawn: 'aggregate_search.status.withdrawn',
+-  superseded: 'aggregate_search.status.superseded',
+-  voided: 'aggregate_search.status.voided',
+-  expired: 'aggregate_search.status.expired',
+-  pending: 'aggregate_search.status.pending',
+-  unknown: 'aggregate_search.status.unknown',
+-}
++/** 主标签：外部查询结果 / 本地查询结果 */
++type MainTab = 'external' | 'local'
++/** 检索动作：新搜索（整页加载态、回到外部标签）/ 刷新本地结果（保留当前标签与旧结果） */
++type SearchMode = 'search' | 'refresh'
+ 
+ const { t } = useI18n()
+ const notify = useAppToast()
+ 
+ const query = ref('')
+ const loading = ref(false)
++/** 刷新本地结果进行中：局部加载态（不卸载主标签），并阻止并发请求 */
++const refreshing = ref(false)
+ const disabled = ref(false)
+-const viewMode = ref<ViewMode>('merged')
+ const result = ref<AggregateResponse | null>(null)
++const activeTab = ref<MainTab>('external')
+ /** 标准号 → 下载能力（搜索后批量标注；接口失败时为空，不渲染徽标） */
+ const capabilities = ref<Record<string, DownloadCapability>>({})
+ const { resetFavorites, refreshFavorites, onToggleFavorite, onDownload, itemActionProps } = useAggregateActions()
+ 
+-const viewOptions = computed(() => [
+-  { label: t('aggregate_search.view_merged'), value: 'merged' },
+-  { label: t('aggregate_search.view_grouped'), value: 'grouped' },
+-])
+-
+ /** 搜索框输入形态提示（仅提示，权威形态以后端响应 query_kind 为准） */
+ const inputKind = computed(() => detectQueryKind(query.value))
+ const kindHintKey = computed(() => `aggregate_search.query_kind.${inputKind.value}`)
+ 
+-const items = computed<AggregateItem[]>(() => result.value?.items ?? [])
+ /** 本地归档 PDF 正文命中（旧后端无该字段 → []，不影响外部结果与空状态） */
+ const localPdfHits = computed<LocalPdfHit[]>(() => result.value?.local_pdf_hits ?? [])
+-/** 仅新后端返回 local_pdf_hits（含空数组）时展示本地命中区；旧后端不误标本地能力 */
++/** 本地索引覆盖率/B 作业状态（P2-05；旧后端无该字段或 DB 异常为 null → 隐藏摘要） */
++const localCoverage = computed<LocalPdfCoverage | null>(() => result.value?.stats.local_pdf_coverage ?? null)
++/** 本地检索状态（P3-07/P2-08；旧后端无该字段为 null → 本地区按既有命中/空态兼容） */
++const localState = computed<LocalPdfState | null>(() => result.value?.stats.local_pdf_state ?? null)
++/** 仅新后端返回 local_pdf_hits（含空数组）时才展示本地主标签与刷新入口；旧后端不误标本地能力 */
+ const showLocalPdfHits = computed(() => Array.isArray(result.value?.local_pdf_hits))
+-const sites = computed(() => result.value?.sites ?? [])
+-/** 站点级明细（新后端 `stats.sites_detail`；旧后端为空时子组件回退 sites[]） */
+-const siteDetails = computed(() => result.value?.stats.sites_detail ?? [])
+-/** 按站点分组：同一标准可命中多站，会在每个命中站点的分组里各出现一次 */
+-const groupedSites = computed(() =>
+-  sites.value.map(site => ({
+-    site,
+-    items: items.value.filter(item => item.sources.includes(site.site)),
+-  })),
+-)
+-
+-/** 状态展示文案：优先按 status_key 走 i18n，未知键回退后端数据值 */
+-function statusText(item: AggregateItem): string {
+-  const key = STATUS_LABEL_KEY[item.status_key]
+-  if (key) return t(key)
+-  return item.status || t('aggregate_search.status.unknown')
+-}
+-
+-/** 状态颜色：复用 stdStatus 的语义分级（未知键默认灰） */
+-function statusSeverity(item: AggregateItem): TagSeverity {
+-  return severityOfStatusKey(item.status_key) as TagSeverity
+-}
+-
+-/** 置信度文案：精确 / 关键词；后端若新增其它值则回显原值 */
+-function confidenceText(item: AggregateItem): string {
+-  if (item.confidence === 'exact') return t('aggregate_search.confidence.exact')
+-  if (item.confidence === 'keyword') return t('aggregate_search.confidence.keyword')
+-  return item.confidence
+-}
+ 
+-function confidenceSeverity(item: AggregateItem): TagSeverity {
+-  return item.confidence === 'exact' ? 'success' : 'info'
+-}
++/**
++ * 当前主标签：本地标签只在本地能力可用时有效；刷新后若响应退回旧后端（字段消失）自动落回外部，
++ * 避免 activeTab 指向不存在面板导致空白。
++ */
++const currentTab = computed<string>({
++  get: () => (activeTab.value === 'local' && showLocalPdfHits.value ? 'local' : 'external'),
++  set: (value) => {
++    activeTab.value = value === 'local' ? 'local' : 'external'
++  },
++})
+ 
+-/** 视图切换：AppSelectButton 的 emit 是 unknown，这里显式收窄 */
+-function onViewModeChange(value: unknown): void {
+-  if (value === 'merged' || value === 'grouped') viewMode.value = value
++/** 切到本地主标签（外部空态提示里的入口） */
++function showLocalTab(): void {
++  if (showLocalPdfHits.value) activeTab.value = 'local'
+ }
+ 
+ /** 409 = 聚合搜索未启用（明确提示，不是业务错误弹窗） */
+@@ -173,13 +140,29 @@ async function loadCapabilities(list: AggregateItem[]): Promise<void> {
+   }
+ }
+ 
+-async function runSearch(): Promise<void> {
++/**
++ * 检索入口。
++ *
++ * - `search`：新搜索，整页骨架屏；成功后切回「外部查询结果」主标签；
++ * - `refresh`：本地结果区的「刷新本地结果」，重跑聚合接口（当前后端无本地独立检索端点），
++ *   保持当前主标签与旧结果直到新响应到达；失败仅 toast 并保留旧结果（失败降级），
++ *   409 仍进入未启用提示；`loading || refreshing` 时拒绝重入，避免重复并发。
++ */
++async function runSearch(mode: SearchMode = 'search'): Promise<void> {
+   const keyword = query.value.trim()
+-  if (!keyword || loading.value) return
+-  loading.value = true
+-  disabled.value = false
+-  capabilities.value = {}
+-  resetFavorites()
++  // 空关键词不发请求；已有请求（整页加载或刷新）进行中时拒绝重入，避免重复并发
++  if (!keyword || loading.value || refreshing.value) return
++  // 旧后端无本地能力：不提供刷新（无本地标签/刷新入口），避免对不存在的本地结果发起请求
++  if (mode === 'refresh' && !showLocalPdfHits.value) return
++  if (mode === 'refresh') {
++    refreshing.value = true
++  } else {
++    loading.value = true
++    disabled.value = false
++    capabilities.value = {}
++    resetFavorites()
++    activeTab.value = 'external'
++  }
+   try {
+     const data = await getAggregateSearch(keyword, MAX_SITES, ROUTE_TAG)
+     // 请求被路由切换取消时拦截器返回 null：直接忽略，不当作结果/错误
+@@ -194,14 +177,23 @@ async function runSearch(): Promise<void> {
+       resetFavorites()
+       return
+     }
+-    result.value = null
+-    resetFavorites()
++    // 刷新失败保留旧结果（失败降级）；新搜索失败仍清空结果并提示
++    if (mode !== 'refresh') {
++      result.value = null
++      resetFavorites()
++    }
+     notify.error({ key: 'aggregate_search.search_failed', detail: getApiErrorMessage(err) })
+   } finally {
+     loading.value = false
++    refreshing.value = false
+   }
+ }
+ 
++/** 本地结果区「刷新本地结果」：由子组件 emit，复用 runSearch('refresh') 的并发保护 */
++function onRefreshLocal(): void {
++  void runSearch('refresh')
++}
++
+ /**
+  * Q-07 名称/关键词查询入口：`/aggregate?q=<输入>` 深链直接带入并检索。
+  *
+@@ -227,10 +219,10 @@ onMounted(applyDeepLink)
+             v-model="query"
+             class="search-input"
+             :placeholder="t('aggregate_search.placeholder')"
+-            :disabled="loading"
++            :disabled="loading || refreshing"
+             enterkeyhint="search"
+             autocomplete="off"
+-            @keyup.enter="runSearch"
++            @keyup.enter="runSearch()"
+           />
+           <AppButton
+             icon="pi pi-search"
+@@ -238,8 +230,8 @@ onMounted(applyDeepLink)
+             size="m"
+             type="primary"
+             :loading="loading"
+-            :disabled="!query.trim()"
+-            @click="runSearch"
++            :disabled="!query.trim() || refreshing"
++            @click="runSearch()"
+           />
+         </div>
+         <!-- 输入形态提示：像标准号 → 精确查询；像名称 → 关键词搜索（三语） -->
+@@ -266,102 +258,47 @@ onMounted(applyDeepLink)
+           :label="t('aggregate_search.search')"
+           size="s"
+           type="secondary"
+-          @click="runSearch"
++          @click="runSearch()"
+         />
+       </template>
+     </AppCard>
+ 
+     <template v-else-if="result">
+-      <div class="toolbar">
+-        <div class="agg-summary">
+-          {{
+-            t('aggregate_search.summary', {
+-              items: result.stats.items,
+-              ok: result.stats.sites_ok,
+-              total: result.stats.sites_total,
+-              ms: result.elapsed_ms,
+-            })
+-          }}
+-        </div>
+-        <AppSelectButton
+-          :model-value="viewMode"
+-          :options="viewOptions"
+-          option-label="label"
+-          option-value="value"
+-          size="s"
+-          @update:model-value="onViewModeChange"
+-        />
+-      </div>
+-
+-      <!-- 站点状态：N/M 站点成功 + 失败站点摘要（可展开脱敏错误），partial 时提示结果不完整 -->
+-      <AggregateSitesStatus
+-        :sites="sites"
+-        :details="siteDetails"
+-        :sites-ok="result.stats.sites_ok"
+-        :sites-total="result.stats.sites_total"
+-        :reason="result.reason ?? ''"
+-      />
+-
+-      <!-- 默认视图：合并去重后的列表 -->
+-      <div v-if="viewMode === 'merged'" class="agg-list">
+-        <AppCard v-for="item in items" :key="item.standard_number" class="agg-item">
+-          <template #content>
+-            <div class="agg-item-head">
+-              <strong class="agg-number">{{ item.standard_number }}</strong>
+-              <Tag class="agg-status" :severity="statusSeverity(item)" :value="statusText(item)" />
+-              <Tag class="agg-confidence" :severity="confidenceSeverity(item)" :value="confidenceText(item)" />
+-              <span class="agg-hit-sites">{{ t('aggregate_search.hit_sites', { n: item.sources.length }) }}</span>
+-              <DownloadCapabilityTag :capability="capabilities[item.standard_number]" />
+-              <AggregateRankReason :reason="item.rank_reason" :score="item.rank_score" />
+-              <AggregateItemActions v-bind="itemActionProps(item)" @favorite="onToggleFavorite(item)" @download="onDownload(item)" />
+-            </div>
+-            <p v-if="item.standard_name" class="agg-name">{{ item.standard_name }}</p>
+-            <div class="agg-sources">
+-              <span class="agg-sources-label">{{ t('aggregate_search.sources') }}</span>
+-              <span v-for="source in item.sources" :key="source" class="agg-source">{{ source }}</span>
+-            </div>
+-          </template>
+-        </AppCard>
+-      </div>
+-
+-      <!-- 按站点分组视图：保留每站命中明细，方便判断「去哪个站看详情/下载」 -->
+-      <div v-else class="agg-groups">
+-        <AppCard v-for="group in groupedSites" :key="group.site.site" class="agg-group">
+-          <template #title>
+-            <div class="agg-group-head">
+-              <strong class="agg-number">{{ group.site.site }}</strong>
+-              <Tag v-if="!group.site.ok" severity="danger" :value="t('aggregate_search.site_unavailable')" />
+-              <Tag v-else severity="secondary" :value="t('aggregate_search.site_items', { n: group.items.length })" />
+-            </div>
+-          </template>
+-          <template #content>
+-            <div v-if="!group.site.ok" class="agg-group-error">{{ group.site.error || '-' }}</div>
+-            <template v-else>
+-              <div v-for="item in group.items" :key="item.standard_number" class="agg-group-item">
+-                <strong class="agg-number">{{ item.standard_number }}</strong>
+-                <span class="agg-name">{{ item.standard_name }}</span>
+-                <Tag class="agg-status" :severity="statusSeverity(item)" :value="statusText(item)" />
+-                <span class="agg-hit-sites">{{ t('aggregate_search.hit_sites', { n: item.sources.length }) }}</span>
+-                <DownloadCapabilityTag :capability="capabilities[item.standard_number]" />
+-                <AggregateRankReason :reason="item.rank_reason" :score="item.rank_score" />
+-                <AggregateItemActions v-bind="itemActionProps(item)" @favorite="onToggleFavorite(item)" @download="onDownload(item)" />
+-              </div>
+-              <div v-if="!group.items.length" class="agg-group-empty">{{ t('aggregate_search.group_empty') }}</div>
+-            </template>
+-          </template>
+-        </AppCard>
+-      </div>
+-
+-      <!-- 本地归档 PDF 正文命中：与外部站点结果分开展示，合并/分组两种视图都可见 -->
+-      <AggregateLocalPdfHits v-if="showLocalPdfHits" :hits="localPdfHits" />
+-
+-      <!-- 空状态：外部与本地都无命中才显示；外部站点失败提示仍保留（reason 只表示外部归因） -->
+-      <AggregateEmptyState
+-        v-if="!items.length && !localPdfHits.length"
+-        :reason="result.reason ?? ''"
+-        :sites="sites"
+-        :details="siteDetails"
+-      />
++      <!-- 主标签：外部查询结果 / 本地查询结果（P3-02）；非 lazy：仅 2 个面板，切换保留外部视图模式 -->
++      <Tabs v-model:value="currentTab" class="agg-tabs">
++        <TabList>
++          <Tab value="external" class="agg-main-tab agg-tab-external">
++            {{ t('aggregate_search.view_external') }}
++          </Tab>
++          <Tab v-if="showLocalPdfHits" value="local" class="agg-main-tab agg-tab-local">
++            {{ t('aggregate_search.view_local') }}
++            <span v-if="localPdfHits.length" class="agg-tab-count">{{ localPdfHits.length }}</span>
++          </Tab>
++        </TabList>
++        <TabPanels>
++          <TabPanel value="external">
++            <AggregateExternalResults
++              :result="result"
++              :capabilities="capabilities"
++              :item-action-props="itemActionProps"
++              :local-hits-count="localPdfHits.length"
++              @favorite="onToggleFavorite"
++              @download="onDownload"
++              @view-local="showLocalTab"
++            />
++          </TabPanel>
++          <TabPanel v-if="showLocalPdfHits" value="local">
++            <!-- 本地查询结果：命中/0 命中/覆盖范围提示；刷新由父级重跑检索（局部加载态、防并发） -->
++            <AggregateLocalPdfHits
++              :hits="localPdfHits"
++              :state="localState"
++              :coverage="localCoverage"
++              :refreshing="refreshing"
++              @refresh="onRefreshLocal"
++            />
++          </TabPanel>
++        </TabPanels>
++      </Tabs>
+     </template>
+   </PageContainer>
+ </template>
+@@ -381,91 +318,25 @@ onMounted(applyDeepLink)
+ .section {
+   margin-bottom: var(--space-16);
+ }
+-.toolbar {
+-  display: flex;
+-  flex-wrap: wrap;
+-  align-items: center;
+-  justify-content: space-between;
+-  gap: var(--space-12);
+-  margin-bottom: var(--space-12);
+-}
+-.agg-summary {
+-  color: var(--text-secondary);
+-  font-size: var(--font-size-13);
+-}
+ /* 输入形态提示：弱化层级，仅作引导，不抢结果注意力 */
+ .agg-query-kind {
+   margin: var(--space-8) 0 0;
+   color: var(--text-dim);
+   font-size: var(--font-size-12);
+ }
+-/* 每条结果的命中站点数：多站交叉验证的可视化提示 */
+-.agg-hit-sites {
+-  color: var(--text-dim);
+-  font-size: var(--font-size-12);
+-}
+-.agg-list {
+-  display: flex;
+-  flex-direction: column;
+-  gap: var(--space-12);
+-}
+-.agg-item-head,
+-.agg-group-head {
+-  display: flex;
+-  flex-wrap: wrap;
++/* 本地主标签上的命中数角标（0 命中不显示；仅辅助信息，不参与外部合并/排序） */
++.agg-tab-count {
++  display: inline-flex;
+   align-items: center;
+-  gap: var(--space-8);
+-}
+-.agg-number {
+-  color: var(--text-heading);
+-  font-size: var(--font-size-15);
+-}
+-.agg-name {
+-  margin: var(--space-8) 0 0;
+-  color: var(--text-secondary);
+-  font-size: var(--font-size-13);
+-}
+-.agg-sources {
+-  display: flex;
+-  flex-wrap: wrap;
+-  align-items: center;
+-  gap: var(--space-6);
+-  margin-top: var(--space-10);
+-}
+-.agg-sources-label {
+-  color: var(--text-dim);
+-  font-size: var(--font-size-12);
+-}
+-.agg-source {
+-  padding: var(--space-2) var(--space-8);
++  justify-content: center;
++  min-width: var(--space-16);
++  margin-left: var(--space-6);
++  padding: 0 var(--space-6);
++  border-radius: var(--ds-radius-pill);
+   background: var(--surface-raised);
+-  border: 1px solid var(--border);
+-  border-radius: var(--ds-radius-sm);
+   color: var(--text-secondary);
+   font-size: var(--font-size-12);
+-}
+-.agg-groups {
+-  display: flex;
+-  flex-direction: column;
+-  gap: var(--space-12);
+-}
+-.agg-group-item {
+-  display: flex;
+-  flex-wrap: wrap;
+-  align-items: center;
+-  gap: var(--space-8);
+-  padding: var(--space-8) 0;
+-}
+-.agg-group-item + .agg-group-item {
+-  border-top: 1px solid var(--border);
+-}
+-.agg-group-error {
+-  color: var(--danger);
+-  font-size: var(--font-size-12);
+-}
+-.agg-group-empty {
+-  color: var(--text-dim);
+-  font-size: var(--font-size-13);
++  font-weight: var(--font-weight-medium);
+ }
+ .state-title {
+   margin: 0 0 var(--space-8);
+diff --git a/web/src/components/AggregateExternalResults.vue b/web/src/components/AggregateExternalResults.vue
+new file mode 100644
+index 00000000..cb018a41
+--- /dev/null
++++ b/web/src/components/AggregateExternalResults.vue
+@@ -0,0 +1,337 @@
++<script setup lang="ts">
++// web/src/components/AggregateExternalResults.vue — 聚合搜索「外部查询结果」主标签内容
++//
++// P3-02 信息架构（2026-12-29）：外部查询结果与本地查询结果为主标签；本组件只负责外部部分：
++//   - 结果摘要 + 合并列表 / 按站点分组切换；
++//   - 站点信息（AggregateSitesStatus）作为外部结果内的二级信息（小标签 + 摘要 + 可展开失败明细），
++//     不与「外部查询结果 / 本地查询结果」两个主标签同级；
++//   - 外部结果与本地命中不合并、不统一排序、不做关键词高亮（同一标准可在两个主标签各出现一次）；
++//   - 空状态语义不变：外部与本地都无命中才显示 AggregateEmptyState（reason 只表示外部归因）；
++//     外部无结果但本地有命中时，外部标签内只提示「本地有 N 条命中」并可切到本地主标签。
++// 数据/排序/归因全部来自后端响应；本组件不发起请求、不做分类判定。
++defineOptions({ name: 'AggregateExternalResults' })
++
++import { computed, ref } from 'vue'
++import { useI18n } from 'vue-i18n'
++import Tag from 'primevue/tag'
++import type { AggregateItem, AggregateResponse, DownloadCapability } from '@/types/api'
++import { severityOfStatusKey } from '@/utils/stdStatus'
++import AppButton from '@/components/ui/AppButton.vue'
++import AppCard from '@/components/ui/AppCard.vue'
++import AppSelectButton from '@/components/ui/AppSelectButton.vue'
++import DownloadCapabilityTag from '@/components/DownloadCapabilityTag.vue'
++import AggregateRankReason from '@/components/AggregateRankReason.vue'
++import AggregateSitesStatus from '@/components/AggregateSitesStatus.vue'
++import AggregateEmptyState from '@/components/AggregateEmptyState.vue'
++import AggregateItemActions from '@/components/AggregateItemActions.vue'
++
++/** 视图模式：合并列表（默认）/ 按站点分组 */
++type ViewMode = 'merged' | 'grouped'
++/** Tag 支持的语义色（与 severityOfStatusKey 的返回口径一致） */
++type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary'
++/** 行操作状态（由父级 useAggregateActions 计算后传入，保持收藏/下载单一实现） */
++interface ItemActionProps {
++  favorited: boolean
++  favoriteLoading: boolean
++  canFavorite: boolean
++  downloadable: boolean
++  downloading: boolean
++}
++
++const props = withDefaults(
++  defineProps<{
++    /** 聚合响应（外部 items / sites / stats 与归因 reason） */
++    result: AggregateResponse
++    /** 标准号 → 下载能力（内联字段优先；缺失项由父级批量回退） */
++    capabilities?: Record<string, DownloadCapability>
++    /** 父级 useAggregateActions 的行操作状态映射 */
++    itemActionProps: (item: AggregateItem) => ItemActionProps
++    /** 本地命中数：外部无结果时提示可切到本地主标签；不参与外部合并/排序 */
++    localHitsCount?: number
++  }>(),
++  { capabilities: () => ({}), localHitsCount: 0 },
++)
++
++const emit = defineEmits<{
++  favorite: [item: AggregateItem]
++  download: [item: AggregateItem]
++  'view-local': []
++}>()
++
++/** status_key → i18n key（bilingual 展示；semantic 颜色仍由 stdStatus 唯一事实源决定） */
++const STATUS_LABEL_KEY: Record<string, string> = {
++  active: 'aggregate_search.status.active',
++  upcoming: 'aggregate_search.status.upcoming',
++  withdrawn: 'aggregate_search.status.withdrawn',
++  superseded: 'aggregate_search.status.superseded',
++  voided: 'aggregate_search.status.voided',
++  expired: 'aggregate_search.status.expired',
++  pending: 'aggregate_search.status.pending',
++  unknown: 'aggregate_search.status.unknown',
++}
++
++const { t } = useI18n()
++const viewMode = ref<ViewMode>('merged')
++
++const viewOptions = computed(() => [
++  { label: t('aggregate_search.view_merged'), value: 'merged' },
++  { label: t('aggregate_search.view_grouped'), value: 'grouped' },
++])
++
++const items = computed<AggregateItem[]>(() => props.result.items ?? [])
++const sites = computed(() => props.result.sites ?? [])
++/** 站点级明细（新后端 `stats.sites_detail`；旧后端为空时子组件回退 sites[]） */
++const siteDetails = computed(() => props.result.stats.sites_detail ?? [])
++/** 按站点分组：同一标准可命中多站，会在每个命中站点的分组里各出现一次 */
++const groupedSites = computed(() =>
++  sites.value.map(site => ({
++    site,
++    items: items.value.filter(item => item.sources.includes(site.site)),
++  })),
++)
++
++/**
++ * 空状态条件保持既有语义：外部与本地都无命中才显示 AggregateEmptyState。
++ * 外部无结果但本地有命中时，只在外部标签内提示本地命中数并提供切换入口（不误报全局无结果）。
++ */
++const showEmpty = computed(() => !items.value.length && !props.localHitsCount)
++const showLocalHint = computed(() => !items.value.length && props.localHitsCount > 0)
++
++/** 状态展示文案：优先按 status_key 走 i18n，未知键回退后端数据值 */
++function statusText(item: AggregateItem): string {
++  const key = STATUS_LABEL_KEY[item.status_key]
++  if (key) return t(key)
++  return item.status || t('aggregate_search.status.unknown')
++}
++
++/** 状态颜色：复用 stdStatus 的语义分级（未知键默认灰） */
++function statusSeverity(item: AggregateItem): TagSeverity {
++  return severityOfStatusKey(item.status_key) as TagSeverity
++}
++
++/** 置信度文案：精确 / 关键词；后端若新增其它值则回显原值 */
++function confidenceText(item: AggregateItem): string {
++  if (item.confidence === 'exact') return t('aggregate_search.confidence.exact')
++  if (item.confidence === 'keyword') return t('aggregate_search.confidence.keyword')
++  return item.confidence
++}
++
++function confidenceSeverity(item: AggregateItem): TagSeverity {
++  return item.confidence === 'exact' ? 'success' : 'info'
++}
++
++/** 视图切换：AppSelectButton 的 emit 是 unknown，这里显式收窄 */
++function onViewModeChange(value: unknown): void {
++  if (value === 'merged' || value === 'grouped') viewMode.value = value
++}
++</script>
++
++<template>
++  <div class="agg-external">
++    <div class="toolbar">
++      <div class="agg-summary">
++        {{
++          t('aggregate_search.summary', {
++            items: result.stats.items,
++            ok: result.stats.sites_ok,
++            total: result.stats.sites_total,
++            ms: result.elapsed_ms,
++          })
++        }}
++      </div>
++      <AppSelectButton
++        :model-value="viewMode"
++        :options="viewOptions"
++        option-label="label"
++        option-value="value"
++        size="s"
++        @update:model-value="onViewModeChange"
++      />
++    </div>
++
++    <!-- 站点信息（二级信息）：N/M 站点成功 + 失败站点摘要（可展开脱敏错误），partial 时提示结果不完整 -->
++    <AggregateSitesStatus
++      :sites="sites"
++      :details="siteDetails"
++      :sites-ok="result.stats.sites_ok"
++      :sites-total="result.stats.sites_total"
++      :reason="result.reason ?? ''"
++    />
++
++    <!-- 默认视图：合并去重后的列表（仅外部 items，不与本地命中合并） -->
++    <div v-if="viewMode === 'merged'" class="agg-list">
++      <AppCard v-for="item in items" :key="item.standard_number" class="agg-item">
++        <template #content>
++          <div class="agg-item-head">
++            <strong class="agg-number">{{ item.standard_number }}</strong>
++            <Tag class="agg-status" :severity="statusSeverity(item)" :value="statusText(item)" />
++            <Tag class="agg-confidence" :severity="confidenceSeverity(item)" :value="confidenceText(item)" />
++            <span class="agg-hit-sites">{{ t('aggregate_search.hit_sites', { n: item.sources.length }) }}</span>
++            <DownloadCapabilityTag :capability="capabilities[item.standard_number]" />
++            <AggregateRankReason :reason="item.rank_reason" :score="item.rank_score" />
++            <AggregateItemActions
++              v-bind="itemActionProps(item)"
++              @favorite="emit('favorite', item)"
++              @download="emit('download', item)"
++            />
++          </div>
++          <p v-if="item.standard_name" class="agg-name">{{ item.standard_name }}</p>
++          <div class="agg-sources">
++            <span class="agg-sources-label">{{ t('aggregate_search.sources') }}</span>
++            <span v-for="source in item.sources" :key="source" class="agg-source">{{ source }}</span>
++          </div>
++        </template>
++      </AppCard>
++    </div>
++
++    <!-- 按站点分组视图：保留每站命中明细，方便判断「去哪个站看详情/下载」 -->
++    <div v-else class="agg-groups">
++      <AppCard v-for="group in groupedSites" :key="group.site.site" class="agg-group">
++        <template #title>
++          <div class="agg-group-head">
++            <strong class="agg-number">{{ group.site.site }}</strong>
++            <Tag v-if="!group.site.ok" severity="danger" :value="t('aggregate_search.site_unavailable')" />
++            <Tag v-else severity="secondary" :value="t('aggregate_search.site_items', { n: group.items.length })" />
++          </div>
++        </template>
++        <template #content>
++          <div v-if="!group.site.ok" class="agg-group-error">{{ group.site.error || '-' }}</div>
++          <template v-else>
++            <div v-for="item in group.items" :key="item.standard_number" class="agg-group-item">
++              <strong class="agg-number">{{ item.standard_number }}</strong>
++              <span class="agg-name">{{ item.standard_name }}</span>
++              <Tag class="agg-status" :severity="statusSeverity(item)" :value="statusText(item)" />
++              <span class="agg-hit-sites">{{ t('aggregate_search.hit_sites', { n: item.sources.length }) }}</span>
++              <DownloadCapabilityTag :capability="capabilities[item.standard_number]" />
++              <AggregateRankReason :reason="item.rank_reason" :score="item.rank_score" />
++              <AggregateItemActions
++                v-bind="itemActionProps(item)"
++                @favorite="emit('favorite', item)"
++                @download="emit('download', item)"
++              />
++            </div>
++            <div v-if="!group.items.length" class="agg-group-empty">{{ t('aggregate_search.group_empty') }}</div>
++          </template>
++        </template>
++      </AppCard>
++    </div>
++
++    <!-- 空状态：外部与本地都无命中才显示；外部站点失败提示仍保留（reason 只表示外部归因） -->
++    <AggregateEmptyState
++      v-if="showEmpty"
++      :reason="result.reason ?? ''"
++      :sites="sites"
++      :details="siteDetails"
++    />
++
++    <!-- 外部无结果但本地有命中：不显示「没有结果」空状态，只提示本地命中数并提供主标签切换 -->
++    <div v-else-if="showLocalHint" class="agg-external-local-hint">
++      <span class="agg-external-local-text">
++        {{ t('aggregate_search.external_empty_local', { n: localHitsCount }) }}
++      </span>
++      <AppButton
++        class="agg-view-local"
++        icon="pi pi-arrow-right"
++        :label="t('aggregate_search.view_local')"
++        size="s"
++        type="secondary"
++        @click="emit('view-local')"
++      />
++    </div>
++  </div>
++</template>
++
++<style scoped>
++.toolbar {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  gap: var(--space-12);
++  margin-bottom: var(--space-12);
++}
++.agg-summary {
++  color: var(--text-secondary);
++  font-size: var(--font-size-13);
++}
++/* 每条结果的命中站点数：多站交叉验证的可视化提示 */
++.agg-hit-sites {
++  color: var(--text-dim);
++  font-size: var(--font-size-12);
++}
++.agg-list {
++  display: flex;
++  flex-direction: column;
++  gap: var(--space-12);
++}
++.agg-item-head,
++.agg-group-head {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: var(--space-8);
++}
++.agg-number {
++  color: var(--text-heading);
++  font-size: var(--font-size-15);
++}
++.agg-name {
++  margin: var(--space-8) 0 0;
++  color: var(--text-secondary);
++  font-size: var(--font-size-13);
++}
++.agg-sources {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: var(--space-6);
++  margin-top: var(--space-10);
++}
++.agg-sources-label {
++  color: var(--text-dim);
++  font-size: var(--font-size-12);
++}
++.agg-source {
++  padding: var(--space-2) var(--space-8);
++  background: var(--surface-raised);
++  border: 1px solid var(--border);
++  border-radius: var(--ds-radius-sm);
++  color: var(--text-secondary);
++  font-size: var(--font-size-12);
++}
++.agg-groups {
++  display: flex;
++  flex-direction: column;
++  gap: var(--space-12);
++}
++.agg-group-item {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  gap: var(--space-8);
++  padding: var(--space-8) 0;
++}
++.agg-group-item + .agg-group-item {
++  border-top: 1px solid var(--border);
++}
++.agg-group-error {
++  color: var(--danger);
++  font-size: var(--font-size-12);
++}
++.agg-group-empty {
++  color: var(--text-dim);
++  font-size: var(--font-size-13);
++}
++.agg-external-local-hint {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: center;
++  gap: var(--space-12);
++  padding: var(--space-24) 0;
++}
++.agg-external-local-text {
++  color: var(--text-secondary);
++  font-size: var(--font-size-13);
++}
++</style>
+diff --git a/web/src/views/AggregateSearchView.tabs.test.ts b/web/src/views/AggregateSearchView.tabs.test.ts
+new file mode 100644
+index 00000000..44898673
+--- /dev/null
++++ b/web/src/views/AggregateSearchView.tabs.test.ts
+@@ -0,0 +1,366 @@
++// AggregateSearchView.tabs.test.ts — 聚合搜索页双主标签信息架构（P3-02）集成测试
++//
++// 覆盖：
++//   1. 主标签只有「外部查询结果 / 本地查询结果」；默认外部面板；本地命中不混入外部结果；
++//   2. 站点信息是外部结果内的二级信息：不在主标签列表，只在外部面板，本地面板不含；
++//   3. 外部无结果但有本地命中：不显示全局空状态；外部提示本地命中并可一键切到本地；
++//   4. 旧响应无 local_pdf_hits：仅外部主标签，不显示本地命中/刷新/覆盖率（不误标本地能力）；
++//   5. 旧响应无 local_pdf_hits 且外部无结果：仍显示「未找到」空状态；
++//   6. 主标签切换保留外部合并/分组视图模式；
++//   7. en / zh-TW 主标签、站点信息、本地标题与状态来自 locales（无裸 key）。
++// 本地渲染/覆盖率/空态细节见 AggregateSearchView.localPdfHits.test.ts；刷新见 .refresh.test.ts。
++import { beforeEach, describe, expect, it, vi } from 'vitest'
++import { flushPromises, mount } from '@vue/test-utils'
++import { createI18n } from 'vue-i18n'
++import PrimeVue from 'primevue/config'
++import zhCN from '@/locales/zh-CN.json'
++import zhTW from '@/locales/zh-TW.json'
++import en from '@/locales/en.json'
++import AggregateSearchView from './AggregateSearchView.vue'
++import { getAggregateSearch } from '@/api/queryAggregate'
++import { getDownloadCapabilities } from '@/api/downloadCapabilities'
++import type { AggregateResponse, LocalPdfCoverage, LocalPdfHit } from '@/types/api'
++
++const toast = vi.hoisted(() => ({
++  success: vi.fn(),
++  info: vi.fn(),
++  warn: vi.fn(),
++  error: vi.fn(),
++  removeGroup: vi.fn(),
++}))
++vi.mock('@/composables/useAppToast', () => ({ useAppToast: () => toast }))
++vi.mock('@/api/queryAggregate', () => ({ getAggregateSearch: vi.fn() }))
++vi.mock('@/api/downloadCapabilities', () => ({ getDownloadCapabilities: vi.fn() }))
++
++const mockedSearch = vi.mocked(getAggregateSearch)
++const mockedCapabilities = vi.mocked(getDownloadCapabilities)
++
++const EXTERNAL_RESPONSE: AggregateResponse = {
++  enabled: true,
++  query: 'GB/T 1.1-2020',
++  reason: '',
++  elapsed_ms: 100,
++  items: [
++    {
++      standard_number: 'GB/T 1.1-2020',
++      standard_name: '标准化工作导则 第1部分',
++      status: '现行',
++      status_key: 'active',
++      confidence: 'exact',
++      sources: ['std_gov'],
++      rank_score: 1,
++      rank_reason: 'active',
++    },
++  ],
++  sites: [{ site: 'std_gov', ok: true, elapsed_ms: 50, count: 1, error: '' }],
++  stats: { sites_total: 1, sites_ok: 1, sites_failed: 0, items: 1 },
++}
++
++const COVERAGE: LocalPdfCoverage = {
++  total_active_pdfs: 10,
++  indexed_active_pdfs: 3,
++  unindexed_active_pdfs: 7,
++  indexed_pages: 42,
++  indexed_chars: 12345,
++  jobs: { pending: 1, processing: 2, completed: 5, partial: 1, skipped: 1, failed: 1 },
++}
++
++const LOCAL_HITS: LocalPdfHit[] = [
++  {
++    lineage_id: 'lineage/001',
++    standard_number: 'GB/T 1.1-2020',
++    standard_name: '标准化工作导则',
++    status: '现行',
++    page_no: 3,
++    snippet: '本地正文片段：标准化工作的导则。',
++    file_name: 'GBT 1.1-2020.pdf',
++  },
++  {
++    lineage_id: 'lineage-002',
++    standard_number: '',
++    standard_name: '',
++    status: '',
++    page_no: 1,
++    snippet: '回退文件名的命中片段',
++    file_name: '历史扫描件.pdf',
++  },
++]
++
++function localResponse(
++  hits: LocalPdfHit[] = LOCAL_HITS,
++  coverage: LocalPdfCoverage | null = COVERAGE,
++  overrides: Partial<AggregateResponse> = {},
++): AggregateResponse {
++  return {
++    ...EXTERNAL_RESPONSE,
++    ...overrides,
++    local_pdf_hits: hits,
++    stats: {
++      ...EXTERNAL_RESPONSE.stats,
++      ...(overrides.stats ?? {}),
++      local_pdf_hits: hits.length,
++      local_pdf_coverage: coverage,
++    },
++  }
++}
++
++const StubSelectButton = {
++  name: 'AppSelectButton',
++  props: ['modelValue', 'options', 'optionLabel', 'optionValue'],
++  emits: ['update:modelValue'],
++  template: `<div class="stub-selectbutton">
++    <button v-for="opt in options" :key="opt.value" @click="$emit('update:modelValue', opt.value)">{{ opt.label }}</button>
++  </div>`,
++}
++
++type Locale = 'zh-CN' | 'zh-TW' | 'en'
++
++function mountView(locale: Locale = 'zh-CN') {
++  const i18n = createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en } })
++  return mount(AggregateSearchView, {
++    global: {
++      plugins: [PrimeVue, i18n],
++      stubs: { AppSelectButton: StubSelectButton },
++    },
++  })
++}
++
++async function doSearch(wrapper: ReturnType<typeof mountView>, keyword = 'GB/T 1.1-2020') {
++  await wrapper.find('input').setValue(keyword)
++  await wrapper.find('.search-row button').trigger('click')
++  await flushPromises()
++}
++
++function tabTexts(wrapper: ReturnType<typeof mountView>): string[] {
++  return wrapper.findAll('[role="tab"]').map(node => node.text())
++}
++
++async function switchTab(wrapper: ReturnType<typeof mountView>, label: string) {
++  const tab = wrapper.findAll('[role="tab"]').find(node => node.text().includes(label))
++  expect(tab, `未找到主标签：${label}`).toBeTruthy()
++  await tab!.trigger('click')
++  await flushPromises()
++}
++
++function panelWith(wrapper: ReturnType<typeof mountView>, selector: string) {
++  return wrapper.findAll('[role="tabpanel"]').find(panel => panel.find(selector).exists())
++}
++
++function externalPanel(wrapper: ReturnType<typeof mountView>) {
++  return panelWith(wrapper, '.agg-external')
++}
++
++function localPanel(wrapper: ReturnType<typeof mountView>) {
++  return panelWith(wrapper, '.agg-local-hits')
++}
++
++describe('AggregateSearchView 双主标签信息架构（P3-02）', () => {
++  beforeEach(() => {
++    vi.clearAllMocks()
++    mockedCapabilities.mockResolvedValue({ capabilities: {} })
++  })
++
++  it('双主标签：只有「外部查询结果 / 本地查询结果」，默认外部面板，本地结果未混入外部', async () => {
++    mockedSearch.mockResolvedValueOnce(localResponse())
++    const wrapper = mountView()
++    await doSearch(wrapper)
++
++    const tabs = tabTexts(wrapper)
++    expect(tabs).toHaveLength(2)
++    expect(tabs[0]).toContain('外部查询结果')
++    expect(tabs[1]).toContain('本地查询结果')
++    // 本地主标签显示命中数角标（仅辅助信息）
++    expect(wrapper.find('.agg-tab-count').text()).toBe('2')
++
++    const external = externalPanel(wrapper)!
++    const local = localPanel(wrapper)!
++    expect(external).toBeTruthy()
++    expect(local).toBeTruthy()
++    // 默认停用外部主标签：外部结果照常渲染，本地命中只存在于本地面板
++    expect(external.attributes('data-p-active')).toBe('true')
++    expect(local.attributes('data-p-active')).toBe('false')
++    expect(external.findAll('.agg-item')).toHaveLength(1)
++    expect(external.findAll('.agg-local-item')).toHaveLength(0)
++    expect(external.find('.agg-local-hits').exists()).toBe(false)
++    expect(local.find('.agg-item').exists()).toBe(false)
++    expect(local.findAll('.agg-local-item')).toHaveLength(2)
++    // 外部结果未被本地命中改写（仍是后端外部条目）
++    expect(external.find('.agg-summary').text()).toContain('1 条结果')
++  })
++
++  it('站点信息是外部结果内二级信息：不是主标签，只在外部面板，本地面板不含', async () => {
++    mockedSearch.mockResolvedValueOnce(localResponse())
++    const wrapper = mountView()
++    await doSearch(wrapper)
++
++    // 主标签列表只有两类结果，不含站点信息
++    const tabs = tabTexts(wrapper)
++    expect(tabs).toHaveLength(2)
++    expect(tabs.join('|')).not.toContain('站点信息')
++    expect(wrapper.find('[role="tablist"]').text()).not.toContain('站点信息')
++
++    const external = externalPanel(wrapper)!
++    const siteInfo = external.find('.agg-sites')
++    expect(siteInfo.exists()).toBe(true)
++    expect(siteInfo.find('.agg-sites-title').text()).toBe('站点信息')
++    expect(siteInfo.find('.agg-sites-status').text()).toBe('1 / 1 站点成功')
++    // 站点信息不是第三个主标签，也不是本地面板内容
++    expect(localPanel(wrapper)!.find('.agg-sites').exists()).toBe(false)
++
++    await switchTab(wrapper, '本地查询结果')
++    expect(externalPanel(wrapper)!.find('.agg-sites').exists()).toBe(true)
++    expect(localPanel(wrapper)!.find('.agg-sites').exists()).toBe(false)
++    expect(wrapper.find('[role="tablist"]').text()).not.toContain('站点信息')
++  })
++
++  it('外部无结果但有本地命中：不显示空状态；外部提示本地命中并可一键切到本地主标签', async () => {
++    mockedSearch.mockResolvedValueOnce(
++      localResponse(LOCAL_HITS, COVERAGE, {
++        items: [],
++        reason: 'not_found_any',
++        stats: { sites_total: 1, sites_ok: 1, sites_failed: 0, items: 0 },
++      }),
++    )
++    const wrapper = mountView()
++    await doSearch(wrapper, '标准化工作导则')
++
++    const external = externalPanel(wrapper)!
++    // 既有空状态语义：外部与本地都无命中才显示 AggregateEmptyState
++    expect(wrapper.find('.agg-empty').exists()).toBe(false)
++    const hint = external.find('.agg-external-local-hint')
++    expect(hint.exists()).toBe(true)
++    expect(hint.text()).toContain('外部站点未找到匹配的标准，本地查询结果有 2 条命中')
++    expect(hint.find('.agg-view-local').exists()).toBe(true)
++    expect(external.findAll('.agg-item')).toHaveLength(0)
++    expect(external.attributes('data-p-active')).toBe('true')
++
++    // 一键切到本地主标签
++    await hint.find('.agg-view-local').trigger('click')
++    await flushPromises()
++    expect(localPanel(wrapper)!.attributes('data-p-active')).toBe('true')
++    expect(externalPanel(wrapper)!.attributes('data-p-active')).toBe('false')
++    expect(localPanel(wrapper)!.findAll('.agg-local-item')).toHaveLength(2)
++    expect(localPanel(wrapper)!.find('a.agg-local-open').attributes('href')).toBe(
++      '/api/query/local-pdf/lineage%2F001#page=3',
++    )
++    expect(toast.error).not.toHaveBeenCalled()
++
++    // 外部合并/分组视图不受影响：按站点分组仍可切换，本地命中不出现于外部面板
++    await switchTab(wrapper, '外部查询结果')
++    const toGrouped = wrapper.findAll('.stub-selectbutton button').find(b => b.text() === '按站点分组')
++    expect(toGrouped).toBeTruthy()
++    await toGrouped!.trigger('click')
++    expect(externalPanel(wrapper)!.findAll('.agg-group')).toHaveLength(1)
++    expect(externalPanel(wrapper)!.find('.agg-empty').exists()).toBe(false)
++    expect(externalPanel(wrapper)!.find('.agg-local-item').exists()).toBe(false)
++    expect(localPanel(wrapper)!.findAll('.agg-local-item')).toHaveLength(2)
++  })
++
++  it('旧响应无 local_pdf_hits：只有外部主标签，不显示本地命中/刷新/覆盖率（不误标本地能力）', async () => {
++    const legacy: AggregateResponse = { ...EXTERNAL_RESPONSE }
++    mockedSearch.mockResolvedValueOnce(legacy)
++    const wrapper = mountView()
++    await doSearch(wrapper)
++
++    expect(tabTexts(wrapper)).toHaveLength(1)
++    expect(tabTexts(wrapper)[0]).toContain('外部查询结果')
++    expect(wrapper.findAll('.agg-tab-local')).toHaveLength(0)
++    expect(wrapper.find('.agg-local-hits').exists()).toBe(false)
++    expect(wrapper.find('.agg-local-refresh').exists()).toBe(false)
++    expect(wrapper.find('.agg-local-coverage').exists()).toBe(false)
++    expect(wrapper.find('.agg-empty').exists()).toBe(false)
++    expect(wrapper.findAll('.agg-item')).toHaveLength(1)
++    expect(wrapper.find('.agg-item').text()).toContain('GB/T 1.1-2020')
++    expect(wrapper.find('.agg-sites-status').text()).toBe('1 / 1 站点成功')
++    expect(wrapper.html()).not.toContain('aggregate_search.')
++    expect(toast.error).not.toHaveBeenCalled()
++  })
++
++  it('旧响应无 local_pdf_hits 且外部无结果：仍显示「未找到」空状态', async () => {
++    mockedSearch.mockResolvedValueOnce({
++      ...EXTERNAL_RESPONSE,
++      items: [],
++      reason: 'not_found_any',
++      sites: [{ site: 'std_gov', ok: true, elapsed_ms: 90, count: 0, error: '' }],
++      stats: { sites_total: 1, sites_ok: 1, sites_failed: 0, items: 0 },
++    })
++    const wrapper = mountView()
++    await doSearch(wrapper, '不存在的标准')
++
++    const empty = wrapper.find('.agg-empty')
++    expect(empty.exists()).toBe(true)
++    expect(empty.text()).toContain('未找到匹配的标准')
++    expect(tabTexts(wrapper)).toHaveLength(1)
++    expect(wrapper.find('.agg-local-hits').exists()).toBe(false)
++    expect(toast.error).not.toHaveBeenCalled()
++  })
++
++  it('主标签切换保留外部视图模式与合并/分组行为', async () => {
++    mockedSearch.mockResolvedValueOnce(localResponse())
++    const wrapper = mountView()
++    await doSearch(wrapper)
++
++    const external = externalPanel(wrapper)!
++    expect(external.findAll('.agg-item')).toHaveLength(1)
++    const toGrouped = wrapper.findAll('.stub-selectbutton button').find(b => b.text() === '按站点分组')
++    await toGrouped!.trigger('click')
++    expect(external.findAll('.agg-group')).toHaveLength(1)
++    expect(external.find('.agg-group').text()).toContain('std_gov')
++    expect(external.find('.agg-group').text()).toContain('GB/T 1.1-2020')
++
++    // 切到本地再切回：外部仍保持「按站点分组」，本地命中不受影响
++    await switchTab(wrapper, '本地查询结果')
++    expect(localPanel(wrapper)!.findAll('.agg-local-item')).toHaveLength(2)
++    await switchTab(wrapper, '外部查询结果')
++    expect(externalPanel(wrapper)!.findAll('.agg-group')).toHaveLength(1)
++    expect(externalPanel(wrapper)!.find('.agg-item').exists()).toBe(false)
++
++    const toMerged = wrapper.findAll('.stub-selectbutton button').find(b => b.text() === '合并列表')
++    await toMerged!.trigger('click')
++    expect(externalPanel(wrapper)!.findAll('.agg-item')).toHaveLength(1)
++    expect(externalPanel(wrapper)!.findAll('.agg-local-item')).toHaveLength(0)
++  })
++
++  it('三语：en 下主标签/站点信息/本地标题/状态/覆盖率摘要来自 locales，不出现裸 key', async () => {
++    mockedSearch.mockResolvedValueOnce(localResponse())
++    const wrapper = mountView('en')
++    await doSearch(wrapper)
++
++    const tabs = tabTexts(wrapper)
++    expect(tabs).toHaveLength(2)
++    expect(tabs[0]).toContain('External results')
++    expect(tabs[1]).toContain('Local results')
++    expect(externalPanel(wrapper)!.find('.agg-sites-title').text()).toBe('Site info')
++
++    await switchTab(wrapper, 'Local results')
++    const local = localPanel(wrapper)!
++    expect(local.find('.agg-local-title').text()).toBe('Local results')
++    expect(local.find('.agg-local-count').text()).toBe('2 hits')
++    expect(local.find('.agg-local-page').text()).toBe('Page 3')
++    expect(local.find('.agg-local-open').text()).toContain('Open local PDF')
++    expect(local.find('.agg-local-refresh').text()).toContain('Refresh local results')
++    expect(local.find('.agg-local-scope').text()).toContain('unbackfilled historical files are not included')
++    expect(local.findAll('.agg-local-status').map(node => node.text())).toEqual(['Active', 'Unknown'])
++    expect(local.find('.agg-local-coverage').text()).toContain('Indexed 3/10 PDFs (42 pages)')
++    expect(local.find('.agg-local-coverage').text()).toContain('B jobs: completed 5, partial 1, skipped 1, failed 1, pending 1, processing 2')
++    expect(wrapper.html()).not.toContain('aggregate_search.')
++  })
++
++  it('三语：zh-TW 下主标签/站点信息/本地标题与状态为繁体词典', async () => {
++    mockedSearch.mockResolvedValueOnce(localResponse())
++    const wrapper = mountView('zh-TW')
++    await doSearch(wrapper)
++
++    const tabs = tabTexts(wrapper)
++    expect(tabs[0]).toContain('外部查詢結果')
++    expect(tabs[1]).toContain('本地查詢結果')
++    expect(externalPanel(wrapper)!.find('.agg-sites-title').text()).toBe('站點資訊')
++
++    await switchTab(wrapper, '本地查詢結果')
++    const local = localPanel(wrapper)!
++    expect(local.find('.agg-local-title').text()).toBe('本地查詢結果')
++    expect(local.find('.agg-local-status').text()).toBe('現行')
++    expect(local.find('.agg-local-coverage').text()).toContain('已索引 3/10 份 PDF（42 頁）')
++    expect(wrapper.html()).not.toContain('aggregate_search.')
++  })
++})
+diff --git a/web/src/views/AggregateSearchView.refresh.test.ts b/web/src/views/AggregateSearchView.refresh.test.ts
+new file mode 100644
+index 00000000..de3e3729
+--- /dev/null
++++ b/web/src/views/AggregateSearchView.refresh.test.ts
+@@ -0,0 +1,339 @@
++// AggregateSearchView.refresh.test.ts — 聚合搜索页「刷新本地结果」（P2-09）集成测试
++//
++// 现状约束：后端没有本地独立检索端点（只有 GET /api/query/aggregate + /api/query/local-pdf/{id}），
++// 因此 Web 刷新只能重跑聚合搜索（会同时重新查询外部站点）；本文件锁定其可观察行为：
++//   1. 本地结果区「刷新本地结果」触发重新检索（同关键词/参数），新索引命中可见，停留在本地主标签；
++//   2. 刷新中：按钮 loading/禁用、搜索与输入禁用，重复点击/回车不产生并发请求；旧结果暂留；
++//   3. 刷新失败（非 409）：toast 错误提示 + 保留旧结果与当前标签（失败降级），可再次刷新成功；
++//   4. 刷新遇到 409：进入未启用内联提示，不弹错误 toast；
++//   5. 旧后端无 local_pdf_hits：不提供刷新入口、不发额外请求。
++import { beforeEach, describe, expect, it, vi } from 'vitest'
++import { flushPromises, mount } from '@vue/test-utils'
++import { nextTick } from 'vue'
++import { createI18n } from 'vue-i18n'
++import PrimeVue from 'primevue/config'
++import zhCN from '@/locales/zh-CN.json'
++import zhTW from '@/locales/zh-TW.json'
++import en from '@/locales/en.json'
++import AggregateSearchView from './AggregateSearchView.vue'
++import AppLoading from '@/components/ui/AppLoading.vue'
++import { getAggregateSearch } from '@/api/queryAggregate'
++import { getDownloadCapabilities } from '@/api/downloadCapabilities'
++import type { AggregateResponse, LocalPdfCoverage, LocalPdfHit } from '@/types/api'
++
++const toast = vi.hoisted(() => ({
++  success: vi.fn(),
++  info: vi.fn(),
++  warn: vi.fn(),
++  error: vi.fn(),
++  removeGroup: vi.fn(),
++}))
++vi.mock('@/composables/useAppToast', () => ({ useAppToast: () => toast }))
++vi.mock('@/api/queryAggregate', () => ({ getAggregateSearch: vi.fn() }))
++vi.mock('@/api/downloadCapabilities', () => ({ getDownloadCapabilities: vi.fn() }))
++
++const mockedSearch = vi.mocked(getAggregateSearch)
++const mockedCapabilities = vi.mocked(getDownloadCapabilities)
++
++const EXTERNAL_ITEM = {
++  standard_number: 'GB/T 1.1-2020',
++  standard_name: '标准化工作导则 第1部分',
++  status: '现行',
++  status_key: 'active',
++  confidence: 'exact',
++  sources: ['std_gov'],
++  rank_score: 1,
++  rank_reason: 'active',
++}
++
++const BASE: AggregateResponse = {
++  enabled: true,
++  query: 'GB/T 1.1-2020',
++  reason: '',
++  elapsed_ms: 100,
++  items: [EXTERNAL_ITEM],
++  sites: [{ site: 'std_gov', ok: true, elapsed_ms: 50, count: 1, error: '' }],
++  stats: { sites_total: 1, sites_ok: 1, sites_failed: 0, items: 1 },
++}
++
++const HIT_A: LocalPdfHit = {
++  lineage_id: 'lineage-a',
++  standard_number: 'GB/T 1.1-2020',
++  standard_name: '标准化工作导则',
++  status: '现行',
++  page_no: 3,
++  snippet: '原有索引命中片段',
++  file_name: 'GBT 1.1-2020.pdf',
++}
++
++const HIT_NEW: LocalPdfHit = {
++  lineage_id: 'lineage-new',
++  standard_number: 'GB/T 1.2-2020',
++  standard_name: '新完成索引的标准',
++  status: '现行',
++  page_no: 5,
++  snippet: '新完成 B 作业后出现的命中片段',
++  file_name: 'GBT 1.2-2020.pdf',
++}
++
++const COVERAGE_BEFORE: LocalPdfCoverage = {
++  total_active_pdfs: 10,
++  indexed_active_pdfs: 3,
++  unindexed_active_pdfs: 7,
++  indexed_pages: 42,
++  indexed_chars: 12000,
++  jobs: { pending: 1, processing: 2, completed: 5, partial: 1, skipped: 1, failed: 1 },
++}
++
++const COVERAGE_AFTER: LocalPdfCoverage = {
++  total_active_pdfs: 10,
++  indexed_active_pdfs: 4,
++  unindexed_active_pdfs: 6,
++  indexed_pages: 55,
++  indexed_chars: 15000,
++  jobs: { pending: 0, processing: 1, completed: 6, partial: 1, skipped: 1, failed: 1 },
++}
++
++function response(overrides: Partial<AggregateResponse> = {}): AggregateResponse {
++  return { ...BASE, ...overrides }
++}
++
++function searchResponse(
++  hits: LocalPdfHit[],
++  coverage: LocalPdfCoverage,
++  overrides: Partial<AggregateResponse> = {},
++): AggregateResponse {
++  return response({
++    ...overrides,
++    local_pdf_hits: hits,
++    stats: {
++      ...BASE.stats,
++      ...(overrides.stats ?? {}),
++      local_pdf_hits: hits.length,
++      local_pdf_coverage: coverage,
++    },
++  })
++}
++
++const StubSelectButton = {
++  name: 'AppSelectButton',
++  props: ['modelValue', 'options', 'optionLabel', 'optionValue'],
++  emits: ['update:modelValue'],
++  template: `<div class="stub-selectbutton">
++    <button v-for="opt in options" :key="opt.value" @click="$emit('update:modelValue', opt.value)">{{ opt.label }}</button>
++  </div>`,
++}
++
++function mountView(locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN') {
++  const i18n = createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en } })
++  return mount(AggregateSearchView, {
++    global: {
++      plugins: [PrimeVue, i18n],
++      stubs: { AppSelectButton: StubSelectButton },
++    },
++  })
++}
++
++async function doSearch(wrapper: ReturnType<typeof mountView>, keyword = 'GB/T 1.1-2020') {
++  await wrapper.find('input').setValue(keyword)
++  await wrapper.find('.search-row button').trigger('click')
++  await flushPromises()
++}
++
++async function switchTab(wrapper: ReturnType<typeof mountView>, label: string) {
++  const tab = wrapper.findAll('[role="tab"]').find(node => node.text().includes(label))
++  expect(tab, `未找到主标签：${label}`).toBeTruthy()
++  await tab!.trigger('click')
++  await flushPromises()
++}
++
++function localPanel(wrapper: ReturnType<typeof mountView>) {
++  return wrapper.findAll('[role="tabpanel"]').find(panel => panel.find('.agg-local-hits').exists())
++}
++
++function externalPanel(wrapper: ReturnType<typeof mountView>) {
++  return wrapper.findAll('[role="tabpanel"]').find(panel => panel.find('.agg-external').exists())
++}
++
++describe('AggregateSearchView 刷新本地结果（P2-09）', () => {
++  beforeEach(() => {
++    vi.clearAllMocks()
++    mockedCapabilities.mockResolvedValue({ capabilities: {} })
++  })
++
++  it('刷新触发重新检索（同关键词/参数）：新索引命中可见、覆盖率更新、停留在本地主标签', async () => {
++    mockedSearch
++      .mockResolvedValueOnce(searchResponse([HIT_A], COVERAGE_BEFORE))
++      .mockResolvedValueOnce(searchResponse([HIT_A, HIT_NEW], COVERAGE_AFTER))
++    const wrapper = mountView()
++    await doSearch(wrapper)
++    await switchTab(wrapper, '本地查询结果')
++
++    let local = localPanel(wrapper)!
++    expect(local.attributes('data-p-active')).toBe('true')
++    expect(local.findAll('.agg-local-item')).toHaveLength(1)
++    expect(local.findAll('.agg-local-item')[0].text()).toContain('原有索引命中片段')
++
++    const refreshButton = local.find('.agg-local-refresh')
++    expect(refreshButton.exists()).toBe(true)
++    expect(refreshButton.text()).toContain('刷新本地结果')
++    // 刷新入口只在本地结果区，不在外部结果区
++    expect(externalPanel(wrapper)!.find('.agg-local-refresh').exists()).toBe(false)
++
++    await refreshButton.trigger('click')
++    await flushPromises()
++
++    // 重跑聚合搜索（当前后端无本地独立检索端点）：同一关键词、上限与路由标签
++    expect(mockedSearch).toHaveBeenCalledTimes(2)
++    expect(mockedSearch).toHaveBeenNthCalledWith(2, 'GB/T 1.1-2020', 6, '/aggregate')
++    expect(toast.error).not.toHaveBeenCalled()
++
++    // 不重开页面/不切标签：仍在本地主标签，新索引命中与更新后的覆盖率可见
++    local = localPanel(wrapper)!
++    expect(local.attributes('data-p-active')).toBe('true')
++    expect(externalPanel(wrapper)!.attributes('data-p-active')).toBe('false')
++    expect(local.findAll('.agg-local-item')).toHaveLength(2)
++    expect(local.text()).toContain('新完成 B 作业后出现的命中片段')
++    expect(local.find('.agg-local-coverage').text()).toContain('已索引 4/10 份 PDF（55 页）')
++    // 外部结果也随聚合响应刷新（当前方案的代价，见报告）；外部面板仍保留外部条目
++    expect(externalPanel(wrapper)!.findAll('.agg-item')).toHaveLength(1)
++  })
++
++  it('刷新中：按钮 loading/禁用、输入与搜索禁用、旧结果暂留；重复点击/回车不产生并发请求', async () => {
++    let resolveRefresh!: (value: AggregateResponse | null) => void
++    mockedSearch
++      .mockResolvedValueOnce(searchResponse([HIT_A], COVERAGE_BEFORE))
++      .mockReturnValueOnce(new Promise((resolve) => { resolveRefresh = resolve }))
++    const wrapper = mountView()
++    await doSearch(wrapper)
++    await switchTab(wrapper, '本地查询结果')
++
++    await localPanel(wrapper)!.find('.agg-local-refresh').trigger('click')
++    await nextTick()
++
++    // 刷新中：第二次请求已发出且未返回
++    expect(mockedSearch).toHaveBeenCalledTimes(2)
++    const local = localPanel(wrapper)!
++    const busy = local.find('.agg-local-refresh')
++    expect(busy.attributes('disabled')).toBeDefined()
++    expect(busy.attributes('aria-busy')).toBe('true')
++    // 局部加载态：旧结果与当前主标签仍在（不显示整页骨架屏）
++    expect(local.attributes('data-p-active')).toBe('true')
++    expect(local.findAll('.agg-local-item')).toHaveLength(1)
++    expect(wrapper.findComponent(AppLoading).exists()).toBe(false)
++    // 搜索侧同样禁用，刷新中不可再触发
++    expect(wrapper.find('.search-row button').attributes('disabled')).toBeDefined()
++    expect(wrapper.find('input').attributes('disabled')).toBeDefined()
++
++    // 重复点击刷新 / 回车：被并发保护与 inert 按钮拦截，不产生第 3 次请求
++    await busy.trigger('click')
++    await wrapper.find('input').trigger('keyup.enter')
++    await nextTick()
++    expect(mockedSearch).toHaveBeenCalledTimes(2)
++
++    resolveRefresh(searchResponse([HIT_A, HIT_NEW], COVERAGE_AFTER))
++    await flushPromises()
++
++    const done = localPanel(wrapper)!
++    expect(done.findAll('.agg-local-item')).toHaveLength(2)
++    expect(done.find('.agg-local-refresh').attributes('disabled')).toBeUndefined()
++    expect(done.find('.agg-local-refresh').attributes('aria-busy')).toBeUndefined()
++    expect(wrapper.find('.search-row button').attributes('disabled')).toBeUndefined()
++    expect(wrapper.find('input').attributes('disabled')).toBeUndefined()
++    expect(done.attributes('data-p-active')).toBe('true')
++  })
++
++  it('刷新失败（非 409）：toast 错误提示、保留旧结果与当前标签（失败降级），可再次刷新成功', async () => {
++    mockedSearch
++      .mockResolvedValueOnce(searchResponse([HIT_A], COVERAGE_BEFORE))
++      .mockRejectedValueOnce(new Error('network down'))
++      .mockResolvedValueOnce(searchResponse([HIT_A, HIT_NEW], COVERAGE_AFTER))
++    const wrapper = mountView()
++    await doSearch(wrapper)
++    await switchTab(wrapper, '本地查询结果')
++
++    await localPanel(wrapper)!.find('.agg-local-refresh').trigger('click')
++    await flushPromises()
++
++    expect(toast.error).toHaveBeenCalledTimes(1)
++    expect(toast.error.mock.calls[0][0]).toMatchObject({ key: 'aggregate_search.search_failed' })
++
++    // 失败降级：旧结果不丢、当前主标签不跳走、刷新按钮恢复可用
++    let local = localPanel(wrapper)!
++    expect(local.attributes('data-p-active')).toBe('true')
++    expect(local.findAll('.agg-local-item')).toHaveLength(1)
++    expect(local.text()).toContain('原有索引命中片段')
++    expect(externalPanel(wrapper)!.findAll('.agg-item')).toHaveLength(1)
++    const retry = local.find('.agg-local-refresh')
++    expect(retry.attributes('disabled')).toBeUndefined()
++
++    await retry.trigger('click')
++    await flushPromises()
++    expect(mockedSearch).toHaveBeenCalledTimes(3)
++    local = localPanel(wrapper)!
++    expect(local.findAll('.agg-local-item')).toHaveLength(2)
++    expect(local.text()).toContain('新完成 B 作业后出现的命中片段')
++    // 仅第一次失败弹 toast，重试成功不再报错
++    expect(toast.error).toHaveBeenCalledTimes(1)
++  })
++
++  it('刷新遇到 409：进入未启用内联提示，不弹错误 toast、不渲染结果', async () => {
++    mockedSearch
++      .mockResolvedValueOnce(searchResponse([HIT_A], COVERAGE_BEFORE))
++      .mockRejectedValueOnce({ response: { status: 409, data: { error: 'aggregate disabled' } } })
++    const wrapper = mountView()
++    await doSearch(wrapper)
++    await switchTab(wrapper, '本地查询结果')
++
++    await localPanel(wrapper)!.find('.agg-local-refresh').trigger('click')
++    await flushPromises()
++
++    expect(toast.error).not.toHaveBeenCalled()
++    const disabled = wrapper.find('.agg-disabled')
++    expect(disabled.exists()).toBe(true)
++    expect(disabled.text()).toContain('聚合搜索未启用')
++    expect(wrapper.find('.agg-tabs').exists()).toBe(false)
++    expect(wrapper.find('.agg-local-hits').exists()).toBe(false)
++  })
++
++  it('刷新后发起新搜索：回到外部主标签并重新进入整页加载态', async () => {
++    let resolveNewSearch!: (value: AggregateResponse | null) => void
++    mockedSearch
++      .mockResolvedValueOnce(searchResponse([HIT_A], COVERAGE_BEFORE))
++      .mockResolvedValueOnce(searchResponse([HIT_A, HIT_NEW], COVERAGE_AFTER))
++      .mockReturnValueOnce(new Promise((resolve) => { resolveNewSearch = resolve }))
++    const wrapper = mountView()
++    await doSearch(wrapper)
++    await switchTab(wrapper, '本地查询结果')
++    await localPanel(wrapper)!.find('.agg-local-refresh').trigger('click')
++    await flushPromises()
++    expect(localPanel(wrapper)!.attributes('data-p-active')).toBe('true')
++
++    // 刷新完成后，新搜索走整页加载态并回到外部主标签
++    await wrapper.find('input').setValue('GB/T 1.2-2020')
++    await wrapper.find('.search-row button').trigger('click')
++    await nextTick()
++    expect(wrapper.findComponent(AppLoading).exists()).toBe(true)
++    expect(wrapper.find('.agg-tabs').exists()).toBe(false)
++
++    resolveNewSearch(response({ query: 'GB/T 1.2-2020' }))
++    await flushPromises()
++    expect(mockedSearch).toHaveBeenNthCalledWith(3, 'GB/T 1.2-2020', 6, '/aggregate')
++    expect(externalPanel(wrapper)!.attributes('data-p-active')).toBe('true')
++    // 新搜索的响应是旧后端形态（无 local_pdf_hits）：本地标签不应残留
++    expect(wrapper.findAll('[role="tab"]')).toHaveLength(1)
++    expect(wrapper.find('.agg-local-hits').exists()).toBe(false)
++  })
++
++  it('旧后端（无 local_pdf_hits）：不提供刷新入口，搜索只发一次请求', async () => {
++    mockedSearch.mockResolvedValueOnce(response())
++    const wrapper = mountView()
++    await doSearch(wrapper)
++
++    expect(mockedSearch).toHaveBeenCalledTimes(1)
++    expect(wrapper.find('.agg-local-hits').exists()).toBe(false)
++    expect(wrapper.find('.agg-local-refresh').exists()).toBe(false)
++    expect(wrapper.findAll('[role="tab"]')).toHaveLength(1)
++    expect(wrapper.find('.agg-item').exists()).toBe(true)
++  })
++})
+diff --git a/web/src/components/AggregateLocalPdfHits.state.test.ts b/web/src/components/AggregateLocalPdfHits.state.test.ts
+new file mode 100644
+index 00000000..42009972
+--- /dev/null
++++ b/web/src/components/AggregateLocalPdfHits.state.test.ts
+@@ -0,0 +1,211 @@
++// AggregateLocalPdfHits.state.test.ts — 本地检索状态展示与重试（P3-07/P2-08）
++//
++// 后端契约：`stats.local_pdf_state = { status: ok|disabled|unavailable|timeout|error, error }`；
++// 非 ok 时 `local_pdf_hits` 仍为 []。覆盖：
++//   1. 旧后端无 state / state=ok：保持既有命中/「本地正文未命中」空态；
++//   2. disabled：显示「本地正文检索未启用」，不给重试按钮，不显示「本地正文未命中」；
++//   3. unavailable：显示「本地正文检索不可用（本机数据库未就绪）」，不给重试按钮，不显示未命中；
++//   4. timeout / error（含 settings_invalid）：明确错误 + 「重试本地检索」，不显示未命中；
++//   5. 未知非 ok 状态：按错误态兜底（给重试），不误显示为未命中；
++//   6. 重试走既有 refresh emit；refreshing 时重试/刷新按钮 loading+inert，不重复 emit；
++//   7. 三语：en / zh-TW 状态与重试文案来自 locales，不出现裸 key。
++import { describe, expect, it } from 'vitest'
++import { mount } from '@vue/test-utils'
++import { createI18n } from 'vue-i18n'
++import PrimeVue from 'primevue/config'
++import zhCN from '@/locales/zh-CN.json'
++import zhTW from '@/locales/zh-TW.json'
++import en from '@/locales/en.json'
++import AggregateLocalPdfHits from './AggregateLocalPdfHits.vue'
++import type { LocalPdfCoverage, LocalPdfHit, LocalPdfState } from '@/types/api'
++
++const HIT: LocalPdfHit = {
++  lineage_id: 'lin/state-1',
++  standard_number: 'GB/T 1.1-2020',
++  standard_name: '标准化工作导则 第1部分',
++  status: '现行',
++  page_no: 3,
++  snippet: '本地正文片段',
++  file_name: 'GBT 1.1-2020.pdf',
++}
++
++const COVERAGE: LocalPdfCoverage = {
++  total_active_pdfs: 10,
++  indexed_active_pdfs: 3,
++  unindexed_active_pdfs: 7,
++  indexed_pages: 42,
++  indexed_chars: 12345,
++  jobs: { pending: 1, processing: 2, completed: 5, partial: 1, skipped: 1, failed: 1 },
++}
++
++type Locale = 'zh-CN' | 'zh-TW' | 'en'
++
++function mountHits(
++  locale: Locale = 'zh-CN',
++  extra: {
++    hits?: LocalPdfHit[]
++    state?: LocalPdfState | null
++    refreshing?: boolean
++    coverage?: LocalPdfCoverage | null
++  } = {},
++) {
++  const i18n = createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en } })
++  return mount(AggregateLocalPdfHits, {
++    props: { hits: [], coverage: COVERAGE, ...extra },
++    global: { plugins: [PrimeVue, i18n] },
++  })
++}
++
++const TIMEOUT: LocalPdfState = { status: 'timeout', error: 'local_search_timeout' }
++const FAILED: LocalPdfState = { status: 'error', error: 'local_search_failed' }
++const SETTINGS_INVALID: LocalPdfState = { status: 'error', error: 'local_search_settings_invalid' }
++const DISABLED: LocalPdfState = { status: 'disabled', error: '' }
++const UNAVAILABLE: LocalPdfState = { status: 'unavailable', error: '' }
++
++describe('AggregateLocalPdfHits 本地检索状态（P3-07/P2-08）', () => {
++  it('旧后端无 state / state=null / state=ok：保持既有命中与「本地正文未命中」空态', () => {
++    for (const state of [undefined, null, { status: 'ok', error: '' }]) {
++      const empty = mountHits('zh-CN', { state })
++      expect(empty.find('.agg-local-state').exists()).toBe(false)
++      expect(empty.find('.agg-local-empty').text()).toBe('本地正文未命中')
++      expect(empty.find('.agg-local-retry').exists()).toBe(false)
++    }
++    // ok + 命中：正常渲染命中，无状态提示/无未命中
++    const ok = mountHits('zh-CN', { state: { status: 'ok', error: '' }, hits: [HIT] })
++    expect(ok.find('.agg-local-state').exists()).toBe(false)
++    expect(ok.find('.agg-local-empty').exists()).toBe(false)
++    expect(ok.findAll('.agg-local-item')).toHaveLength(1)
++    expect(ok.find('.agg-local-status').text()).toBe('现行')
++  })
++
++  it('timeout：显示超时错误 + 重试按钮，不显示「本地正文未命中」；覆盖率/范围提示保留', () => {
++    const wrapper = mountHits('zh-CN', { state: TIMEOUT, coverage: COVERAGE })
++    const state = wrapper.find('.agg-local-state')
++    expect(state.exists()).toBe(true)
++    expect(state.classes()).toContain('agg-local-state--timeout')
++    expect(state.attributes('data-state')).toBe('timeout')
++    expect(state.attributes('data-error')).toBe('local_search_timeout')
++    expect(state.find('.agg-local-state-text').text()).toBe('本地正文检索超时，请缩小检索范围或稍后重试')
++    const retry = wrapper.find('.agg-local-retry')
++    expect(retry.exists()).toBe(true)
++    expect(retry.text()).toContain('重试本地检索')
++    // 非 ok 状态不能被误报为「本地正文未命中」
++    expect(wrapper.find('.agg-local-empty').exists()).toBe(false)
++    expect(wrapper.findAll('.agg-local-item')).toHaveLength(0)
++    // 独立信息：覆盖率摘要与静态范围提示仍显示，标题行刷新入口仍在
++    expect(wrapper.find('.agg-local-scope').text()).toContain('未回填的历史文件不会出现在结果中')
++    expect(wrapper.find('.agg-local-coverage').text()).toContain('已索引 3/10 份 PDF（42 页）')
++    expect(wrapper.find('.agg-local-refresh').exists()).toBe(true)
++  })
++
++  it('error（local_search_failed / settings_invalid）：显示「本地正文检索失败」+ 重试，保留 error 机器码', () => {
++    const failed = mountHits('zh-CN', { state: FAILED })
++    expect(failed.find('.agg-local-state-text').text()).toBe('本地正文检索失败')
++    expect(failed.find('.agg-local-retry').exists()).toBe(true)
++    expect(failed.find('.agg-local-empty').exists()).toBe(false)
++    expect(failed.find('.agg-local-state').attributes('data-error')).toBe('local_search_failed')
++
++    const invalid = mountHits('zh-CN', { state: SETTINGS_INVALID })
++    expect(invalid.find('.agg-local-state-text').text()).toBe('本地正文检索失败')
++    expect(invalid.find('.agg-local-retry').exists()).toBe(true)
++    expect(invalid.find('.agg-local-empty').exists()).toBe(false)
++    // error 机器码只进 data 属性供排查，不作为裸英文文案展示
++    expect(invalid.find('.agg-local-state').attributes('data-error')).toBe('local_search_settings_invalid')
++    expect(invalid.find('.agg-local-state-text').text()).not.toContain('local_search')
++  })
++
++  it('disabled：显示「本地正文检索未启用」，不给重试按钮，不显示未命中；标题行刷新入口仍在', () => {
++    const wrapper = mountHits('zh-CN', { state: DISABLED })
++    const state = wrapper.find('.agg-local-state')
++    expect(state.exists()).toBe(true)
++    expect(state.classes()).toContain('agg-local-state--disabled')
++    expect(state.find('.agg-local-state-text').text()).toBe('本地正文检索未启用')
++    expect(wrapper.find('.agg-local-retry').exists()).toBe(false)
++    expect(wrapper.find('.agg-local-empty').exists()).toBe(false)
++    expect(wrapper.find('.agg-local-refresh').exists()).toBe(true)
++    // 静态范围提示/覆盖率仍保留，避免把「未启用」误当「已覆盖但无命中」
++    expect(wrapper.find('.agg-local-scope').exists()).toBe(true)
++    expect(wrapper.find('.agg-local-coverage').exists()).toBe(true)
++  })
++
++  it('unavailable：显示「本地正文检索不可用（本机数据库未就绪）」，不给重试，不显示未命中', () => {
++    const wrapper = mountHits('zh-CN', { state: UNAVAILABLE, coverage: null })
++    const state = wrapper.find('.agg-local-state')
++    expect(state.exists()).toBe(true)
++    expect(state.classes()).toContain('agg-local-state--unavailable')
++    expect(state.find('.agg-local-state-text').text()).toBe('本地正文检索不可用（本机数据库未就绪）')
++    expect(wrapper.find('.agg-local-retry').exists()).toBe(false)
++    expect(wrapper.find('.agg-local-empty').exists()).toBe(false)
++    // DB 未就绪时无覆盖率数据：隐藏摘要，静态范围提示仍在
++    expect(wrapper.find('.agg-local-coverage').exists()).toBe(false)
++    expect(wrapper.find('.agg-local-scope').exists()).toBe(true)
++  })
++
++  it('未知非 ok 状态：按错误态兜底并给重试，不误显示「本地正文未命中」', () => {
++    const wrapper = mountHits('zh-CN', { state: { status: 'future_state', error: '' } })
++    expect(wrapper.find('.agg-local-state-text').text()).toBe('本地正文检索失败')
++    expect(wrapper.find('.agg-local-retry').exists()).toBe(true)
++    expect(wrapper.find('.agg-local-empty').exists()).toBe(false)
++    expect(wrapper.find('.agg-local-state').attributes('data-state')).toBe('future_state')
++  })
++
++  it('重试走既有 refresh emit；refreshing 时重试/刷新按钮 loading+inert，不重复 emit', async () => {
++    const wrapper = mountHits('zh-CN', { state: TIMEOUT })
++    const retry = wrapper.find('.agg-local-retry')
++    await retry.trigger('click')
++    expect(wrapper.emitted('refresh')).toHaveLength(1)
++
++    await wrapper.setProps({ refreshing: true })
++    const busyRetry = wrapper.find('.agg-local-retry')
++    const busyRefresh = wrapper.find('.agg-local-refresh')
++    expect(busyRetry.attributes('disabled')).toBeDefined()
++    expect(busyRetry.attributes('aria-busy')).toBe('true')
++    expect(busyRefresh.attributes('disabled')).toBeDefined()
++    await busyRetry.trigger('click')
++    expect(wrapper.emitted('refresh')).toHaveLength(1)
++
++    await wrapper.setProps({ refreshing: false })
++    await wrapper.find('.agg-local-retry').trigger('click')
++    expect(wrapper.emitted('refresh')).toHaveLength(2)
++  })
++
++  it('三语 en：timeout / disabled / unavailable / error 文案与重试按钮本地化，无裸 key', () => {
++    const timeout = mountHits('en', { state: TIMEOUT })
++    expect(timeout.find('.agg-local-state-text').text()).toBe('Local full-text search timed out; narrow the query or try again later')
++    expect(timeout.find('.agg-local-retry').text()).toContain('Retry local search')
++    expect(timeout.find('.agg-local-empty').exists()).toBe(false)
++    expect(timeout.html()).not.toContain('aggregate_search.')
++
++    const disabled = mountHits('en', { state: DISABLED })
++    expect(disabled.find('.agg-local-state-text').text()).toBe('Local full-text search is disabled')
++    expect(disabled.find('.agg-local-retry').exists()).toBe(false)
++    expect(disabled.find('.agg-local-empty').exists()).toBe(false)
++
++    const unavailable = mountHits('en', { state: UNAVAILABLE })
++    expect(unavailable.find('.agg-local-state-text').text()).toBe(
++      'Local full-text search is unavailable (local database not ready)',
++    )
++
++    const failed = mountHits('en', { state: FAILED })
++    expect(failed.find('.agg-local-state-text').text()).toBe('Local full-text search failed')
++    expect(failed.find('.agg-local-retry').text()).toContain('Retry local search')
++  })
++
++  it('三语 zh-TW：disabled / timeout / error 状态与重试文案为繁体词典', () => {
++    const disabled = mountHits('zh-TW', { state: DISABLED })
++    expect(disabled.find('.agg-local-state-text').text()).toBe('本地正文檢索未啟用')
++    expect(disabled.find('.agg-local-empty').exists()).toBe(false)
++
++    const timeout = mountHits('zh-TW', { state: TIMEOUT })
++    expect(timeout.find('.agg-local-state-text').text()).toBe('本地正文檢索逾時，請縮小檢索範圍或稍後重試')
++    expect(timeout.find('.agg-local-retry').text()).toContain('重試本機檢索')
++    expect(timeout.find('.agg-local-empty').exists()).toBe(false)
++
++    const failed = mountHits('zh-TW', { state: FAILED })
++    expect(failed.find('.agg-local-state-text').text()).toBe('本地正文檢索失敗')
++
++    const unavailable = mountHits('zh-TW', { state: UNAVAILABLE })
++    expect(unavailable.find('.agg-local-state-text').text()).toBe('本地正文檢索不可用（本機資料庫未就緒）')
++    expect(unavailable.html()).not.toContain('aggregate_search.')
++  })
++})
+diff --git a/web/src/views/AggregateSearchView.localState.test.ts b/web/src/views/AggregateSearchView.localState.test.ts
+new file mode 100644
+index 00000000..ab31cd12
+--- /dev/null
++++ b/web/src/views/AggregateSearchView.localState.test.ts
+@@ -0,0 +1,372 @@
++// AggregateSearchView.localState.test.ts — 本地检索状态/重试集成（P3-07/P2-08）
++//
++// 后端契约：`GET /api/query/aggregate` 的 `stats.local_pdf_state = {status, error}`；
++// 非 ok 时 `local_pdf_hits` 仍为 [] 且外部结果照常。覆盖：
++//   1. timeout：超时错误 + 重试；重试成功后新命中出现、停留本地主标签、外部结果仍在；
++//   2. error（settings_invalid）：错误+重试；重试成功且 0 命中后回到「本地正文未命中」；
++//   3. disabled / unavailable：说明原因、无重试按钮、不显示「本地正文未命中」、不自动重试；
++//   4. 旧后端无 local_pdf_state：无 local_pdf_hits 时仅外部主标签；有 local_pdf_hits 时保持既有空态；
++//   5. 外部结果不受本地非 ok 状态影响（条目/站点失败/partial 提示照常）；
++//   6. 三语 en：状态/重试/主标签文案本地化。
++import { beforeEach, describe, expect, it, vi } from 'vitest'
++import { flushPromises, mount } from '@vue/test-utils'
++import { nextTick } from 'vue'
++import { createI18n } from 'vue-i18n'
++import PrimeVue from 'primevue/config'
++import zhCN from '@/locales/zh-CN.json'
++import zhTW from '@/locales/zh-TW.json'
++import en from '@/locales/en.json'
++import AggregateSearchView from './AggregateSearchView.vue'
++import AppLoading from '@/components/ui/AppLoading.vue'
++import { getAggregateSearch } from '@/api/queryAggregate'
++import { getDownloadCapabilities } from '@/api/downloadCapabilities'
++import type { AggregateResponse, LocalPdfCoverage, LocalPdfHit, LocalPdfState } from '@/types/api'
++
++const toast = vi.hoisted(() => ({
++  success: vi.fn(),
++  info: vi.fn(),
++  warn: vi.fn(),
++  error: vi.fn(),
++  removeGroup: vi.fn(),
++}))
++vi.mock('@/composables/useAppToast', () => ({ useAppToast: () => toast }))
++vi.mock('@/api/queryAggregate', () => ({ getAggregateSearch: vi.fn() }))
++vi.mock('@/api/downloadCapabilities', () => ({ getDownloadCapabilities: vi.fn() }))
++
++const mockedSearch = vi.mocked(getAggregateSearch)
++const mockedCapabilities = vi.mocked(getDownloadCapabilities)
++
++const EXTERNAL_ITEM = {
++  standard_number: 'GB/T 1.1-2020',
++  standard_name: '标准化工作导则 第1部分',
++  status: '现行',
++  status_key: 'active',
++  confidence: 'exact',
++  sources: ['std_gov'],
++  rank_score: 1,
++  rank_reason: 'active',
++}
++
++const BASE: AggregateResponse = {
++  enabled: true,
++  query: 'GB/T 1.1-2020',
++  reason: '',
++  elapsed_ms: 100,
++  items: [EXTERNAL_ITEM],
++  sites: [{ site: 'std_gov', ok: true, elapsed_ms: 50, count: 1, error: '' }],
++  stats: { sites_total: 1, sites_ok: 1, sites_failed: 0, items: 1 },
++}
++
++const COVERAGE: LocalPdfCoverage = {
++  total_active_pdfs: 10,
++  indexed_active_pdfs: 3,
++  unindexed_active_pdfs: 7,
++  indexed_pages: 42,
++  indexed_chars: 12000,
++  jobs: { pending: 1, processing: 2, completed: 5, partial: 1, skipped: 1, failed: 1 },
++}
++
++const COVERAGE_AFTER: LocalPdfCoverage = {
++  total_active_pdfs: 10,
++  indexed_active_pdfs: 4,
++  unindexed_active_pdfs: 6,
++  indexed_pages: 55,
++  indexed_chars: 15000,
++  jobs: { pending: 0, processing: 1, completed: 6, partial: 1, skipped: 1, failed: 1 },
++}
++
++const HIT_A: LocalPdfHit = {
++  lineage_id: 'lineage-a',
++  standard_number: 'GB/T 1.1-2020',
++  standard_name: '标准化工作导则',
++  status: '现行',
++  page_no: 3,
++  snippet: '原有索引命中片段',
++  file_name: 'GBT 1.1-2020.pdf',
++}
++
++const HIT_NEW: LocalPdfHit = {
++  lineage_id: 'lineage-new',
++  standard_number: 'GB/T 1.2-2020',
++  standard_name: '新完成索引的标准',
++  status: '现行',
++  page_no: 5,
++  snippet: '新完成 B 作业后出现的命中片段',
++  file_name: 'GBT 1.2-2020.pdf',
++}
++
++const TIMEOUT: LocalPdfState = { status: 'timeout', error: 'local_search_timeout' }
++const FAILED: LocalPdfState = { status: 'error', error: 'local_search_settings_invalid' }
++const DISABLED: LocalPdfState = { status: 'disabled', error: '' }
++const UNAVAILABLE: LocalPdfState = { status: 'unavailable', error: '' }
++const OK: LocalPdfState = { status: 'ok', error: '' }
++
++/**
++ * 构造带本地状态的响应。state 传 undefined 表示不带 local_pdf_state（旧/上一版后端），
++ * 但仍带 local_pdf_hits 数组；传 null 表示显式 null。
++ */
++function stateResponse(
++  state: LocalPdfState | null | undefined,
++  hits: LocalPdfHit[] = [],
++  coverage: LocalPdfCoverage | null = COVERAGE,
++  overrides: Partial<AggregateResponse> = {},
++): AggregateResponse {
++  const stats: AggregateResponse['stats'] = {
++    ...BASE.stats,
++    ...(overrides.stats ?? {}),
++    local_pdf_hits: hits.length,
++    local_pdf_coverage: coverage,
++  }
++  if (state !== undefined) stats.local_pdf_state = state
++  return { ...BASE, ...overrides, local_pdf_hits: hits, stats }
++}
++
++const StubSelectButton = {
++  name: 'AppSelectButton',
++  props: ['modelValue', 'options', 'optionLabel', 'optionValue'],
++  emits: ['update:modelValue'],
++  template: `<div class="stub-selectbutton">
++    <button v-for="opt in options" :key="opt.value" @click="$emit('update:modelValue', opt.value)">{{ opt.label }}</button>
++  </div>`,
++}
++
++function mountView(locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN') {
++  const i18n = createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en } })
++  return mount(AggregateSearchView, {
++    global: {
++      plugins: [PrimeVue, i18n],
++      stubs: { AppSelectButton: StubSelectButton },
++    },
++  })
++}
++
++async function doSearch(wrapper: ReturnType<typeof mountView>, keyword = 'GB/T 1.1-2020') {
++  await wrapper.find('input').setValue(keyword)
++  await wrapper.find('.search-row button').trigger('click')
++  await flushPromises()
++}
++
++async function switchTab(wrapper: ReturnType<typeof mountView>, label: string) {
++  const tab = wrapper.findAll('[role="tab"]').find(node => node.text().includes(label))
++  expect(tab, `未找到主标签：${label}`).toBeTruthy()
++  await tab!.trigger('click')
++  await flushPromises()
++}
++
++function localPanel(wrapper: ReturnType<typeof mountView>) {
++  return wrapper.findAll('[role="tabpanel"]').find(panel => panel.find('.agg-local-hits').exists())
++}
++
++function externalPanel(wrapper: ReturnType<typeof mountView>) {
++  return wrapper.findAll('[role="tabpanel"]').find(panel => panel.find('.agg-external').exists())
++}
++
++describe('AggregateSearchView 本地检索状态与重试（P3-07/P2-08）', () => {
++  beforeEach(() => {
++    vi.clearAllMocks()
++    mockedCapabilities.mockResolvedValue({ capabilities: {} })
++  })
++
++  it('timeout：本地超时错误 + 重试；重试成功后新命中出现并停留本地主标签，外部结果仍在', async () => {
++    let resolveRetry!: (value: AggregateResponse | null) => void
++    mockedSearch
++      .mockResolvedValueOnce(stateResponse(TIMEOUT))
++      .mockReturnValueOnce(new Promise((resolve) => { resolveRetry = resolve }))
++    const wrapper = mountView()
++    await doSearch(wrapper)
++
++    // 外部结果照常；本地标签存在但默认停用
++    expect(wrapper.findAll('[role="tab"]')).toHaveLength(2)
++    expect(externalPanel(wrapper)!.findAll('.agg-item')).toHaveLength(1)
++    expect(wrapper.find('.agg-empty').exists()).toBe(false)
++
++    await switchTab(wrapper, '本地查询结果')
++    let local = localPanel(wrapper)!
++    expect(local.attributes('data-p-active')).toBe('true')
++    const state = local.find('.agg-local-state')
++    expect(state.exists()).toBe(true)
++    expect(state.classes()).toContain('agg-local-state--timeout')
++    expect(state.find('.agg-local-state-text').text()).toBe('本地正文检索超时，请缩小检索范围或稍后重试')
++    expect(local.find('.agg-local-retry').text()).toContain('重试本地检索')
++    // 超时不能误显示为「本地正文未命中」
++    expect(local.find('.agg-local-empty').exists()).toBe(false)
++    expect(local.findAll('.agg-local-item')).toHaveLength(0)
++    expect(local.find('.agg-local-coverage').text()).toContain('已索引 3/10 份 PDF（42 页）')
++
++    await local.find('.agg-local-retry').trigger('click')
++    await nextTick()
++    // 重试复用刷新机制：重跑聚合检索（同关键词/参数），局部 loading、旧状态保留
++    expect(mockedSearch).toHaveBeenCalledTimes(2)
++    expect(mockedSearch).toHaveBeenNthCalledWith(2, 'GB/T 1.1-2020', 6, '/aggregate')
++    local = localPanel(wrapper)!
++    expect(local.attributes('data-p-active')).toBe('true')
++    expect(local.find('.agg-local-retry').attributes('disabled')).toBeDefined()
++    expect(local.find('.agg-local-retry').attributes('aria-busy')).toBe('true')
++    expect(local.find('.agg-local-state').exists()).toBe(true)
++    expect(wrapper.findComponent(AppLoading).exists()).toBe(false)
++    // 重试中再次点击不产生并发请求
++    await local.find('.agg-local-retry').trigger('click')
++    await nextTick()
++    expect(mockedSearch).toHaveBeenCalledTimes(2)
++
++    resolveRetry(stateResponse(OK, [HIT_A, HIT_NEW], COVERAGE_AFTER))
++    await flushPromises()
++    local = localPanel(wrapper)!
++    expect(local.attributes('data-p-active')).toBe('true')
++    expect(local.find('.agg-local-state').exists()).toBe(false)
++    expect(local.find('.agg-local-empty').exists()).toBe(false)
++    expect(local.findAll('.agg-local-item')).toHaveLength(2)
++    expect(local.text()).toContain('新完成 B 作业后出现的命中片段')
++    expect(local.find('.agg-local-coverage').text()).toContain('已索引 4/10 份 PDF（55 页）')
++    expect(externalPanel(wrapper)!.findAll('.agg-item')).toHaveLength(1)
++    expect(toast.error).not.toHaveBeenCalled()
++  })
++
++  it('error（settings_invalid）：显示失败 + 重试；重试成功且 0 命中后回到「本地正文未命中」', async () => {
++    mockedSearch
++      .mockResolvedValueOnce(stateResponse(FAILED))
++      .mockResolvedValueOnce(stateResponse(OK, []))
++    const wrapper = mountView()
++    await doSearch(wrapper)
++    await switchTab(wrapper, '本地查询结果')
++
++    let local = localPanel(wrapper)!
++    expect(local.find('.agg-local-state-text').text()).toBe('本地正文检索失败')
++    expect(local.find('.agg-local-state').attributes('data-error')).toBe('local_search_settings_invalid')
++    expect(local.find('.agg-local-retry').exists()).toBe(true)
++    expect(local.find('.agg-local-empty').exists()).toBe(false)
++    // 重试前外部结果不受影响
++    expect(externalPanel(wrapper)!.findAll('.agg-item')).toHaveLength(1)
++
++    await local.find('.agg-local-retry').trigger('click')
++    await flushPromises()
++    local = localPanel(wrapper)!
++    expect(mockedSearch).toHaveBeenCalledTimes(2)
++    expect(local.find('.agg-local-state').exists()).toBe(false)
++    expect(local.find('.agg-local-retry').exists()).toBe(false)
++    expect(local.find('.agg-local-empty').text()).toBe('本地正文未命中')
++    expect(local.findAll('.agg-local-item')).toHaveLength(0)
++    expect(toast.error).not.toHaveBeenCalled()
++  })
++
++  it('disabled：显示未启用、无重试按钮、不显示未命中、不自动重试；外部结果照常', async () => {
++    mockedSearch.mockResolvedValueOnce(stateResponse(DISABLED))
++    const wrapper = mountView()
++    await doSearch(wrapper)
++
++    expect(wrapper.findAll('[role="tab"]')).toHaveLength(2)
++    expect(externalPanel(wrapper)!.findAll('.agg-item')).toHaveLength(1)
++    expect(wrapper.find('.agg-empty').exists()).toBe(false)
++    await switchTab(wrapper, '本地查询结果')
++
++    const local = localPanel(wrapper)!
++    expect(local.find('.agg-local-state-text').text()).toBe('本地正文检索未启用')
++    expect(local.find('.agg-local-state').classes()).toContain('agg-local-state--disabled')
++    expect(local.find('.agg-local-retry').exists()).toBe(false)
++    expect(local.find('.agg-local-empty').exists()).toBe(false)
++    // 标题行刷新入口仍可用（用户可手动重试），但不会自动重放请求
++    expect(local.find('.agg-local-refresh').exists()).toBe(true)
++    expect(mockedSearch).toHaveBeenCalledTimes(1)
++    expect(toast.error).not.toHaveBeenCalled()
++  })
++
++  it('unavailable：显示不可用、无重试按钮、不显示未命中；无覆盖率时隐藏摘要并保留范围提示', async () => {
++    mockedSearch.mockResolvedValueOnce(stateResponse(UNAVAILABLE, [], null))
++    const wrapper = mountView()
++    await doSearch(wrapper)
++    await switchTab(wrapper, '本地查询结果')
++
++    const local = localPanel(wrapper)!
++    expect(local.find('.agg-local-state-text').text()).toBe('本地正文检索不可用（本机数据库未就绪）')
++    expect(local.find('.agg-local-state').classes()).toContain('agg-local-state--unavailable')
++    expect(local.find('.agg-local-retry').exists()).toBe(false)
++    expect(local.find('.agg-local-empty').exists()).toBe(false)
++    expect(local.find('.agg-local-coverage').exists()).toBe(false)
++    expect(local.find('.agg-local-scope').text()).toContain('未回填的历史文件不会出现在结果中')
++    // 本机数据库未就绪时外部结果照常
++    expect(externalPanel(wrapper)!.findAll('.agg-item')).toHaveLength(1)
++    expect(wrapper.find('.agg-empty').exists()).toBe(false)
++    expect(toast.error).not.toHaveBeenCalled()
++  })
++
++  it('旧后端无 local_pdf_state：无 local_pdf_hits 仅外部主标签；有 local_pdf_hits 时保持既有空态', async () => {
++    // (a) 旧后端：两个字段都没有 → 只渲染外部主标签，不出现本地状态/本地空态
++    mockedSearch.mockResolvedValueOnce({ ...BASE })
++    const legacy = mountView()
++    await doSearch(legacy)
++    expect(legacy.findAll('[role="tab"]')).toHaveLength(1)
++    expect(legacy.find('.agg-local-hits').exists()).toBe(false)
++    expect(legacy.find('.agg-local-state').exists()).toBe(false)
++    expect(legacy.find('.agg-local-empty').exists()).toBe(false)
++    expect(legacy.findAll('.agg-item')).toHaveLength(1)
++
++    // (b) 上一版新后端：有 local_pdf_hits 但无 local_pdf_state → 现有空态兼容（0 命中显示「本地正文未命中」）
++    mockedSearch.mockResolvedValueOnce(stateResponse(undefined, []))
++    const previous = mountView()
++    await doSearch(previous)
++    await switchTab(previous, '本地查询结果')
++    const local = localPanel(previous)!
++    expect(local.find('.agg-local-state').exists()).toBe(false)
++    expect(local.find('.agg-local-retry').exists()).toBe(false)
++    expect(local.find('.agg-local-empty').text()).toBe('本地正文未命中')
++    expect(local.findAll('.agg-local-item')).toHaveLength(0)
++    expect(externalPanel(previous)!.findAll('.agg-item')).toHaveLength(1)
++  })
++
++  it('外部结果不受本地非 ok 状态影响：条目/站点失败/partial 提示照常，本地仅在自己的标签内报错', async () => {
++    mockedSearch.mockResolvedValueOnce(
++      stateResponse(TIMEOUT, [], COVERAGE, {
++        reason: 'partial_sites_failed',
++        sites: [
++          { site: 'std_gov', ok: true, elapsed_ms: 50, count: 1, error: '' },
++          { site: 'dbba', ok: false, elapsed_ms: 8000, count: 0, error: 'timeout', error_kind: 'timeout' },
++        ],
++        stats: {
++          sites_total: 2,
++          sites_ok: 1,
++          sites_failed: 1,
++          items: 1,
++          sites_detail: [
++            { site: 'std_gov', ok: true, elapsed_ms: 50, count: 1, error_kind: '', error: '' },
++            { site: 'dbba', ok: false, elapsed_ms: 8000, count: 0, error_kind: 'timeout', error: 'timeout' },
++          ],
++        },
++      }),
++    )
++    const wrapper = mountView()
++    await doSearch(wrapper)
++
++    const external = externalPanel(wrapper)!
++    expect(external.findAll('.agg-item')).toHaveLength(1)
++    expect(external.find('.agg-sites-failed').text()).toContain('1 个站点暂不可用')
++    expect(external.find('.agg-partial-warning').text()).toContain('部分站点失败，结果可能不完整')
++    expect(wrapper.find('.agg-empty').exists()).toBe(false)
++
++    await switchTab(wrapper, '本地查询结果')
++    expect(localPanel(wrapper)!.find('.agg-local-state-text').text()).toContain('超时')
++    expect(localPanel(wrapper)!.find('.agg-local-empty').exists()).toBe(false)
++    // 切回外部：外部条目/站点状态仍在
++    await switchTab(wrapper, '外部查询结果')
++    expect(externalPanel(wrapper)!.findAll('.agg-item')).toHaveLength(1)
++    expect(externalPanel(wrapper)!.find('.agg-sites-failed').exists()).toBe(true)
++    expect(toast.error).not.toHaveBeenCalled()
++  })
++
++  it('三语 en：本地状态/重试与主标签文案来自 locales，不出现裸 key', async () => {
++    mockedSearch.mockResolvedValueOnce(stateResponse(TIMEOUT))
++    const wrapper = mountView('en')
++    await doSearch(wrapper)
++
++    const tabs = wrapper.findAll('[role="tab"]').map(node => node.text())
++    expect(tabs[0]).toContain('External results')
++    expect(tabs[1]).toContain('Local results')
++    await switchTab(wrapper, 'Local results')
++    const local = localPanel(wrapper)!
++    expect(local.find('.agg-local-state-text').text()).toBe(
++      'Local full-text search timed out; narrow the query or try again later',
++    )
++    expect(local.find('.agg-local-retry').text()).toContain('Retry local search')
++    expect(local.find('.agg-local-empty').exists()).toBe(false)
++    expect(wrapper.html()).not.toContain('aggregate_search.')
++  })
++})
