@@ -1371,6 +1371,9 @@ jobs:
   # Job 5: 版本管理（测试全部通过后执行）
   # ════════════════════════════════════════════════════════════════
   version:
+    # 发布门禁（release gate）：VERSION/CHANGELOG 未按发布准备 bump 时会失败；这是预期拦截，
+    # 不得为了“让 CI 变绿”单独补版本号（会触发 tag/docker/exe/release）。发布暂缓期间保留红。
+    name: version (release gate)
     needs: [test-backend, test-frontend, security-scan, repo-compliance, test-e2e, test-gui-unit, test-gui-coverage, frontend-e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

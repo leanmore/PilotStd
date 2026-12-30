@@ -1133,3 +1133,12 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 - **处置**：Bandit 用 `usedforsecurity=False` 保留摘要值（路径稳定标识，非安全用途）；`evict_cache` 仅清损坏/非法本地 LLM 缓存（缓存命中必复验，非证据/retention），登记 `retire_ast_whitelist.json`；pip-audit 按既有 ignore 模式显式登记 `CVE-2026-137940` 理由（仅 ImageMath 路径、项目未用；无修复版），待修复版发布后复查/pin；证据 `.txt` 改 `.md`；文档同步 `gates.md`/README/本文件。
 - **教训**：叠放分支不发 PR → 门禁不跑；首次开 PR 要把“外部新 advisory”与“P1–P4 既有门禁逃逸”同批清零，不能用 noqa/skip 掩盖。`docs_sync_check --strict-block` 要求 CI 工作流变更同步 `docs/ci-lessons.md`；repo-compliance 拦截 `*.txt` 过程文件。GUI `test-gui-unit (0)` 的 `QStandardItemModel deleted` 为既有 Qt 事件循环 flake（与 P5 文件无交集）；按失败重跑处理，若持续失败再查 Qt 生命周期。
 - **教训**：叠放分支不发 PR → 门禁不跑；首次开 PR 要把“外部新 advisory”与“P1–P4 既有门禁逃逸”同批清零，不能用 noqa/skip 掩盖。`docs_sync_check --strict-block` 要求 CI 工作流变更同步 `docs/ci-lessons.md`；repo-compliance 拦截 `*.txt` 过程文件。GUI `test-gui-unit (0)` 的 `QStandardItemModel deleted` 为既有 Qt 事件循环 teardown 竞态（与 P5 文件无交集；连续两次失败后查实：`test_coverage_misc.py::TestPendingQueryGap::test_dialog_creates` 删除 model 后，`SmartDialogInterceptor.eventFilter` 仍收到事件并调 `super().eventFilter`）。最小加固：仅在 eventFilter 捕获包装对象已删除的 `RuntimeError` 返回 False（不隐藏业务异常），本地两用例通过，重跑 CI 验证；测试夹具改动非业务语义。
+
+
+## 2026-12-30 合并后：发布门禁保持红、证据 .txt 定向例外与本地门禁对齐
+
+- **现象**：`feat/archive-pdf-model` 合并进 main 后，CI 逐层暴露：`test-frontend` 的 G-064（111 个意图注释候选）、`repo-compliance` 的 165 个历史证据 `.txt`（文件名黑名单）、`test-backend` 的嵌套 GUI 测试收集失败与 vulture 未使用 fixture 形参；全部修复后，最新运行 12 项检查成功、`docker`/`exe` 跳过，仅 `version` 失败。
+- **发布门禁**：`version` 失败不是功能测试失败——VERSION 0.283.0 仍等于最后 tag，合并提交含 feat 提交，CI 期望发布 bump 0.284.0，但 VERSION/CHANGELOG 未准备；校验失败使 tag/docker/exe/release 均未执行。**不要把“修绿 version”当作普通 CI 修复**：补版本号会打 tag 并触发自动发布。已在 `ci.yml` 将 job 显示名标为 `version (release gate)`；发布暂缓期间保持红，进入发布准备时与 exe 重建复验、指标路径、生产回填记录一起做。决策记录：用户 2026-12-30 复核明确“保持红，不修”。
+- **证据 .txt 例外**：用户批准对**既有**证据目录历史 `.txt` 做定向例外，不批量改名；登记于 `.github/scripts/repo_compliance_exceptions.txt`（批准人/日期/范围/理由/165 精确路径）；脚本只认精确路径，新增 `.txt` 仍被拦截；约束：新增过程文件用 `.log` 等合规扩展名、范围不扩面、例外显式留痕；测试锁定 165 条边界。
+- **本地门禁对齐**：根因是本地 `check_all.sh` 未调用 G-064 与合规脚本。本次在 `run_guards` 补入两者（同一脚本、同一例外清单），并保留 `--fast --guards --ci` 入口；今后合并前必须本地跑完整门禁。后续变更一律走 PR，不再直推 main。
+- **验证口径**：增量（PR/push 实际范围）与全量（`7ed26b18..<treated-tip>`）均需给出结论；全量应显示 165 个历史 `.txt` 由定向例外放行、无未登记 `.txt` 被放行。

@@ -63,6 +63,36 @@ fi
 echo "$NEW_FILES"
 echo "========================================="
 
+# ── 定向例外（显式登记；仅既有证据目录历史 .txt 精确路径）──
+# 背景（2026-12-30 维护者决定）：合并带入 165 个历史证据 .txt；批量改名风险大于收益。
+# 例外只认本文件里的精确路径，且元数据必须完整；新增 .txt 不在任何通配范围，仍会被阻断。
+EXCEPTIONS_FILE=".github/scripts/repo_compliance_exceptions.txt"
+EXCEPTION_TOTAL=0
+EXCEPTION_META=""
+if [ -f "$EXCEPTIONS_FILE" ]; then
+  for key in approved_by approved_at scope reason; do
+    if ! grep -Eq "^# ${key}: .+" "$EXCEPTIONS_FILE"; then
+      echo "❌ FAIL: 例外登记缺少 ${key}: $EXCEPTIONS_FILE"
+      exit 1
+    fi
+  done
+  if grep -Ev '^#|^$' "$EXCEPTIONS_FILE" | grep -Eqv '^docs/audits/evidence/.+\.txt$'; then
+    echo "❌ FAIL: 例外登记越界（只允许 docs/audits/evidence/ 下历史 .txt 精确路径）"
+    exit 1
+  fi
+  if [ -n "$(grep -Ev '^#|^$' "$EXCEPTIONS_FILE" | sort | uniq -d)" ]; then
+    echo "❌ FAIL: 例外登记存在重复路径"
+    exit 1
+  fi
+  EXCEPTION_TOTAL=$(grep -Ev '^#|^$' "$EXCEPTIONS_FILE" | wc -l | tr -d ' ')
+  if [ "$EXCEPTION_TOTAL" -eq 0 ]; then
+    echo "❌ FAIL: 例外登记没有路径: $EXCEPTIONS_FILE"
+    exit 1
+  fi
+  EXCEPTION_META=$(grep -E '^# (approved_by|approved_at): ' "$EXCEPTIONS_FILE" | tr '\n' ' ')
+  echo "定向例外: $EXCEPTIONS_FILE（${EXCEPTION_TOTAL} 个既有证据 .txt；${EXCEPTION_META}）"
+fi
+
 # ── 白名单 ──
 WHITELIST_PREFIXES=(
   "pilotstd/" "docker/" "web/src/" "tests/" ".github/"
@@ -122,12 +152,17 @@ is_root_suspicious() {
 FAIL_FILES=()
 WARN_FILES=()
 PASS_COUNT=0
+EXCEPT_COUNT=0
 
 while IFS= read -r file; do
   [ -z "$file" ] && continue
   if is_whitelisted "$file"; then ((PASS_COUNT++)) || true; continue; fi
   if is_blacklisted_path "$file"; then
     FAIL_FILES+=("$file | 路径命中黑名单（过程文件/内部工具目录）"); continue
+  fi
+  if [ -n "$EXCEPTION_META" ] && grep -Fxq -- "$file" "$EXCEPTIONS_FILE"; then
+    ((EXCEPT_COUNT++)) || true
+    continue
   fi
   if matches_filename_blacklist "$file"; then
     FAIL_FILES+=("$file | 文件名命中过程文件模式"); continue
@@ -140,6 +175,7 @@ done <<< "$NEW_FILES"
 
 # ── 输出 ──
 echo "白名单放行: ${PASS_COUNT} 个"
+[ "$EXCEPT_COUNT" -gt 0 ] && echo "定向例外放行: ${EXCEPT_COUNT} 个（仅既有证据目录历史 .txt；新增 .txt 不在例外）"
 [ ${#FAIL_FILES[@]} -gt 0 ] && { echo "=== FAIL ==="; for item in "${FAIL_FILES[@]}"; do echo "  ❌ $item"; done; echo; }
 [ ${#WARN_FILES[@]} -gt 0 ] && { echo "=== WARNING ==="; for item in "${WARN_FILES[@]}"; do echo "  ⚠️  $item"; done; echo; }
 

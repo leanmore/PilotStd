@@ -27,12 +27,14 @@
 
 ## 2. 结果
 
+> 2026-12-30 合并后补记：CLI 报告原生成在 `reports/` 目录（被仓库 `.gitignore` 的 `reports/` 规则忽略），首发合并时遗漏；现已迁至 `cli/` 并纳入跟踪，生成脚本同步改为 `cli/`。真实日志/摘要与 JSON 报告均在 `cli/`、`metrics/`；不新增历史 `.txt` 证据。
+
 | 产物 | 内容 | 结果 |
 |---|---|---|
 | [metrics/real-metrics.jsonl](metrics/real-metrics.jsonl) | 3 条真实记录：1 条 web、2 条 win；含 `query_chars`/`term_count`/`term_lengths`/`is_single_char`/`is_short_word`/`duration_ms`/`matched_pages`/`returned_hits`/`limit`/`outcome`/`ts`/`source` | 单字 `1` 命中 1 页；无命中单字 `0` 页；Web `Article 1` 命中 1 页；无原文/片段/路径 |
-| [reports/cli-real-report.json](reports/cli-real-report.json)、[.txt](reports/cli-real-report.txt) | 真实记录汇总：当前窗口 3（win=2、web=1）；单字 2 条；单字时延 p95 5.826ms；单字命中页 p95 1 页；规模 1 行/123 字符 | `triggered=false`；`notes=insufficient_single_char_samples_for_p95,insufficient_frequency_sample_or_hit_data`；未虚构触发 |
-| [reports/cli-synthetic-threshold-report.json](reports/cli-synthetic-threshold-report.json) | 合成：40 条单字记录；当前/上一窗口 p95 均 1,200ms（样本各 20；无 >1,500ms 单条） | `triggered=true`；`reasons=[single_char_p95_gt_1000ms_two_consecutive_windows]`；建议 `start_fts_evaluation`（非自动切换） |
-| [reports/cli-synthetic-scale-report.json](reports/cli-synthetic-scale-report.json) | 合成：25,001 行；指标文件不存在 | `triggered=true`；`reasons=[scale_text_rows_at_least_25000]`；指标文件保持不存在、未创建；DB SHA-256 前后一致（`run-meta.json`） |
+| [cli/cli-real-report.json](cli/cli-real-report.json)、[.txt](cli/cli-real-report.md) | 真实记录汇总：当前窗口 3（win=2、web=1）；单字 2 条；单字时延 p95 5.826ms；单字命中页 p95 1 页；规模 1 行/123 字符 | `triggered=false`；`notes=insufficient_single_char_samples_for_p95,insufficient_frequency_sample_or_hit_data`；未虚构触发 |
+| [cli/cli-synthetic-threshold-report.json](cli/cli-synthetic-threshold-report.json) | 合成：40 条单字记录；当前/上一窗口 p95 均 1,200ms（样本各 20；无 >1,500ms 单条） | `triggered=true`；`reasons=[single_char_p95_gt_1000ms_two_consecutive_windows]`；建议 `start_fts_evaluation`（非自动切换） |
+| [cli/cli-synthetic-scale-report.json](cli/cli-synthetic-scale-report.json) | 合成：25,001 行；指标文件不存在 | `triggered=true`；`reasons=[scale_text_rows_at_least_25000]`；指标文件保持不存在、未创建；DB SHA-256 前后一致（`run-meta.json`） |
 | [run-meta.json](run-meta.json) | Git/环境/真实与合成部分/DB 哈希/限制 | 代码提交绑定 `c193b9ad`；`db_unchanged=true` |
 | [privacy-check.json](privacy-check.json) | 指标/CLI 输出不含 `Article`、`sample_policy.pdf`、`龘`、临时根路径；记录键为 13 个特征/计数键 | `PASS` |
 | [privacy-scan.json](privacy-scan.json) | 本轮新增两份证据目录 + 变更文档的组合扫描（29 个文本文件）：真实账号/凭据/OCR 0 命中；查询原文探针 0 命中；路径/actor 命中均为签核检查项/脚本自检字面量 | `PASS` |

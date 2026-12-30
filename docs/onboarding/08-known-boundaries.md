@@ -2050,3 +2050,11 @@ location /pilotstd/ {
 - **JSONL append-only 长期增长**：无自动轮转/清理，增长属预期边界（个人项目暂不投入），**不作为“程序异常”排查**；同步 fsync 在请求路径、不进 `duration_ms`，极端慢盘可能增加尾延迟。
 - **真实 7 天窗口数据尚未积累**：阈值体系为“可用但未验证”，不得引用为“生产已评估为不需要 FTS”；需真实数据积累后再判定。
 - 以上不阻塞合并；发布/部署/生产真实库回填仍暂缓（exe 重建复验为发布前置）。
+
+
+### 2026-12-30 合并后状态与例外（v1.4）
+
+- **发布门禁**：`version (release gate)` 在发布准备前失败属预期拦截（当前 VERSION=0.283.0、最后 tag v0.283.0，未准备 0.284.0 bump）；不会创建 tag，`docker`/`exe` 跳过；不得为修绿单独补版本号。发布/部署/生产回填仍暂缓。
+- **证据 `.txt` 定向例外**：`.github/scripts/repo_compliance_exceptions.txt` 显式登记 165 个既有证据目录历史 `.txt`（批准人 leanmore、2026-12-30、scope/reason）；仅精确路径、不扩面；新增过程文件须用 `.log` 等合规扩展名，新 `.txt` 仍被拒绝。
+- **本地门禁**：`check_all.sh --guards` 已补入 G-064 与 `check-repo-compliance.sh`；合并前本地完整门禁应覆盖此前只在 CI 跑的项。后续变更一律走 PR，不再直推 main。
+- **工作区**：`D:\PilotStd` 仍为 `docs/inventory-v2`（保留 40 项未提交 docs 工作，未切换/未复制）；main 以 `origin/main` 为准；干净 main worktree 为 **`D:\PilotStd-main`**（与本轮交付一并创建）。合并带入的 165 个历史证据 `.txt` 由定向例外处理，不批量改名。

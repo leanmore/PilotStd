@@ -708,3 +708,6 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > **2026-12-27 归档 PDF 数据模型骨架（schema v101）**：`scripts/check_arch_layers.py::CORE_PACKAGES` 增 `archive_pdf`；新迁移 `_migrate_archive_pdf.py`（5 表）；`tests/unit/archive_pdf` 10 passed；文档同步 architecture/core/18/27/testing-baseline；未碰真实库/DB、未做 A/B/OCR/检索。详见 gates.md 同日登记。
 
 > **2026-12-27**：本地 PDF 内联打开端点 `/api/query/local-pdf/{lineage_id}` 加入 check_response_model_coverage.py 文件响应豁免清单（FileResponse）；gates.md 同日登记。
+
+
+> **2026-12-30 合并后门禁修订**：`.github/workflows/ci.yml` 将 `version` job 显示名标为 `version (release gate)`（发布暂缓期间失败为预期拦截）；`scripts/check_all.sh --guards` 补入 G-064 与入仓合规；证据 `.txt` 定向例外登记于 `.github/scripts/repo_compliance_exceptions.txt`。详见 `docs/governance/gates.md` 2026-12-30 条与 `docs/ci-lessons.md`。

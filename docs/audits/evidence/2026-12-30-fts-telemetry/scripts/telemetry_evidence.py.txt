@@ -143,7 +143,7 @@ def _git(*args: str) -> str:
 
 
 OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else REPO / "docs/audits/evidence/2026-12-30-fts-telemetry"
-for folder in ("metrics", "reports", "tests"):
+for folder in ("metrics", "cli", "tests"):
     (OUT / folder).mkdir(parents=True, exist_ok=True)
 
 temp_root = Path(tempfile.mkdtemp(prefix="pilotstd-telemetry-20261230-"))
@@ -173,7 +173,7 @@ try:
     )
     assert cli_json.returncode == 0, cli_json.stderr
     real_report = json.loads(cli_json.stdout)
-    (OUT / "reports" / "cli-real-report.json").write_text(
+    (OUT / "cli" / "cli-real-report.json").write_text(
         json.dumps(real_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     assert real_report["metrics"]["records_valid"] == 3
@@ -184,7 +184,10 @@ try:
         "archive-pdf-search-metrics", "--metrics-file", str(real_metrics), "--db", db_path, "--format", "text"
     )
     assert cli_text.returncode == 0, cli_text.stderr
-    (OUT / "reports" / "cli-real-report.txt").write_text(cli_text.stdout, encoding="utf-8")
+    (OUT / "cli" / "cli-real-report.md").write_text(
+        "# CLI 实际文本输出（archive-pdf-search-metrics）\n\n```text\n" + cli_text.stdout.rstrip() + "\n```\n",
+        encoding="utf-8",
+    )
 
     # 3) 合成阈值记录：连续两窗口单字 p95=1200ms（当前/上一各 20 条，2 条 1200ms）。
     now_value = current_time()
@@ -201,7 +204,7 @@ try:
     )
     assert synth.returncode == 0, synth.stderr
     synth_report = json.loads(synth.stdout)
-    (OUT / "reports" / "cli-synthetic-threshold-report.json").write_text(
+    (OUT / "cli" / "cli-synthetic-threshold-report.json").write_text(
         json.dumps(synth_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     assert synth_report["assessment"]["triggered"] is True
@@ -231,7 +234,7 @@ scale = _run_cli(
 )
 assert scale.returncode == 0, scale.stderr
 scale_report = json.loads(scale.stdout)
-(OUT / "reports" / "cli-synthetic-scale-report.json").write_text(
+(OUT / "cli" / "cli-synthetic-scale-report.json").write_text(
     json.dumps(scale_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
 )
 assert total_rows == 25_001 and scale_report["assessment"]["scale"]["text_rows"] == total_rows
@@ -245,7 +248,7 @@ assert before_hash == after_hash
 real_text = (OUT / "metrics" / "real-metrics.jsonl").read_text(encoding="utf-8")
 synthetic_text = (OUT / "metrics" / "synthetic-threshold-metrics.jsonl").read_text(encoding="utf-8")
 cli_outputs = "\n".join(
-    path.read_text(encoding="utf-8") for path in sorted((OUT / "reports").glob("*"))
+    path.read_text(encoding="utf-8") for path in sorted((OUT / "cli").glob("*"))
 )
 checked_absent = ["Article", "sample_policy.pdf", "龘", str(temp_root)]
 privacy = {
@@ -283,20 +286,20 @@ meta = {
             "hit_counts": [win_single_hits, win_no_hit_hits],
         },
         "records": len(real_log.records),
-        "report": "reports/cli-real-report.json",
+        "report": "cli/cli-real-report.json",
     },
     "synthetic_threshold": {
         "kind": "synthetic metric records (no real search, no raw query)",
         "records": 40, "window_days": 7, "current_p95_ms": 1200.0, "previous_p95_ms": 1200.0,
         "expected_reason": "single_char_p95_gt_1000ms_two_consecutive_windows",
-        "report": "reports/cli-synthetic-threshold-report.json",
+        "report": "cli/cli-synthetic-threshold-report.json",
     },
     "synthetic_scale": {
         "kind": "synthetic index rows added to a real temp DB copy (no real PDF re-indexed)",
         "text_rows": total_rows, "db_sha256_before": before_hash, "db_sha256_after": after_hash,
         "db_unchanged": before_hash == after_hash,
         "metrics_file_present": scale_report["metrics"]["file_present"],
-        "report": "reports/cli-synthetic-scale-report.json",
+        "report": "cli/cli-synthetic-scale-report.json",
     },
     "limits": [
         "Web evidence uses FastAPI TestClient with stubbed external aggregation, not a live uvicorn/Chromium run; real route and real local search/DB are used.",

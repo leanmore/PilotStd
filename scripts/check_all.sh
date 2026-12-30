@@ -324,6 +324,22 @@ run_fast() {
     else
         log_fail "G-052 计数声明全覆盖审计"
     fi
+
+    # G-064: 分支意图注释门禁（与 CI test-frontend 同脚本；全仓扫描，依赖 Node/TS）
+    # 2026-12-30 合并后教训：本地未跑此门禁，导致 CI 首次暴露 111 个候选；必须本地先拦。
+    if python scripts/check_g_064_intent_comments.py; then
+        log_pass "G-064 分支意图注释门禁"
+    else
+        log_fail "G-064 分支意图注释门禁"
+    fi
+
+    # 入仓合规（与 CI repo-compliance 同脚本；本地按 origin/main...HEAD，CI push 用 COMPLIANCE_RANGE）
+    # 定向例外只认 .github/scripts/repo_compliance_exceptions.txt 的精确历史证据路径。
+    if bash .github/scripts/check-repo-compliance.sh; then
+        log_pass "入仓合规检查（repo-compliance 同口径）"
+    else
+        log_fail "入仓合规检查（repo-compliance 同口径）"
+    fi
 }
 
 # ============================================================

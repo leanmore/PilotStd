@@ -34,7 +34,7 @@
       ]
     },
     "records": 3,
-    "report": "reports/cli-real-report.json"
+    "report": "cli/cli-real-report.json"
   },
   "synthetic_threshold": {
     "kind": "synthetic metric records (no real search, no raw query)",
@@ -43,7 +43,7 @@
     "current_p95_ms": 1200.0,
     "previous_p95_ms": 1200.0,
     "expected_reason": "single_char_p95_gt_1000ms_two_consecutive_windows",
-    "report": "reports/cli-synthetic-threshold-report.json"
+    "report": "cli/cli-synthetic-threshold-report.json"
   },
   "synthetic_scale": {
     "kind": "synthetic index rows added to a real temp DB copy (no real PDF re-indexed)",
@@ -52,7 +52,7 @@
     "db_sha256_after": "e598009c9a01c14852f2c187f9147e9b74d9431e38968bc988f682a9e7d73f91",
     "db_unchanged": true,
     "metrics_file_present": false,
-    "report": "reports/cli-synthetic-scale-report.json"
+    "report": "cli/cli-synthetic-scale-report.json"
   },
   "limits": [
     "Web evidence uses FastAPI TestClient with stubbed external aggregation, not a live uvicorn/Chromium run; real route and real local search/DB are used.",

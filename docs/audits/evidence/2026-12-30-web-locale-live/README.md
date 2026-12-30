@@ -31,13 +31,13 @@
 
 | 项目 | 结果 | 日志 |
 |---|---|---|
-| `npm run type-check` | 通过，exit 0 | [type-check.log](type-check.log) |
-| `npm run lint` | exit 0；**0 errors / 397 warnings**；新测试文件未产生 warning，修改文件中的 warning 均为既有（如 `stores/app.ts` 原 `e` 未用、`SettingsView.vue` 的既有 `any`） | [lint.log](lint.log) |
-| `npx vitest run` | **186 文件 / 1592 用例全部通过**（206.61s） | [vitest.log](vitest.log) |
-| `CI=1 VITE_SUPERUSER_USERNAME=superadmin npm run build` | 通过，exit 0；`dist` 产出（7.58s）。仅有既有 `lightningcss` 提示：`AppCard` 的 `:deep` 伪类写法（非本次改动，非错误） | [build.log](build.log) |
-| 既有相关用例 | `SettingsView.test.ts` 9/9、`SettingsTabsI18n.test.ts` 11/11、`app.test.ts` 7/7、`i18n.test.ts` 11/11、`SettingsTabAppearanceMixed.test.ts` 8/8、`useUserPreferences.test.ts` 8/8；均包含在全量日志中 | [vitest.log](vitest.log) |
-| 附加：G-010 代码规模 | `python scripts/check_g_010_code_size.py` → `PASS: All files within size limits`（7 条既有 stale 基线提示，与本次无关） | [g010.log](g010.log) |
-| `npm run test:native`（旧独立脚本，非四件套） | **既有失败，exit 1**：在 `web/src/api/http.ts:10` 读取 `import.meta.env` 时抛 `TypeError: Cannot read properties of undefined (reading 'BASE_URL')`；且脚本仍引用已不存在的 `setTheme` / `toggleTheme`。该脚本不在 `vitest include` 中，`app.native-test.ts` 与 `http.ts` 本次均未改。 | [app.native-test.log](app.native-test.log) |
+| `npm run type-check` | 通过，exit 0 | `type-check.log`（未入仓） |
+| `npm run lint` | exit 0；**0 errors / 397 warnings**；新测试文件未产生 warning，修改文件中的 warning 均为既有（如 `stores/app.ts` 原 `e` 未用、`SettingsView.vue` 的既有 `any`） | `lint.log`（未入仓） |
+| `npx vitest run` | **186 文件 / 1592 用例全部通过**（206.61s） | `vitest.log`（未入仓） |
+| `CI=1 VITE_SUPERUSER_USERNAME=superadmin npm run build` | 通过，exit 0；`dist` 产出（7.58s）。仅有既有 `lightningcss` 提示：`AppCard` 的 `:deep` 伪类写法（非本次改动，非错误） | `build.log`（未入仓） |
+| 既有相关用例 | `SettingsView.test.ts` 9/9、`SettingsTabsI18n.test.ts` 11/11、`app.test.ts` 7/7、`i18n.test.ts` 11/11、`SettingsTabAppearanceMixed.test.ts` 8/8、`useUserPreferences.test.ts` 8/8；均包含在全量日志中 | `vitest.log`（未入仓） |
+| 附加：G-010 代码规模 | `python scripts/check_g_010_code_size.py` → `PASS: All files within size limits`（7 条既有 stale 基线提示，与本次无关） | `g010.log`（未入仓） |
+| `npm run test:native`（旧独立脚本，非四件套） | **既有失败，exit 1**：在 `web/src/api/http.ts:10` 读取 `import.meta.env` 时抛 `TypeError: Cannot read properties of undefined (reading 'BASE_URL')`；且脚本仍引用已不存在的 `setTheme` / `toggleTheme`。该脚本不在 `vitest include` 中，`app.native-test.ts` 与 `http.ts` 本次均未改。 | `app.native-test.log`（未入仓） |
 
 新增 12 个用例（8 + 2 + 2）。全量 Vitest 已包含三个新测试文件。
 
@@ -83,3 +83,5 @@
 - 已检索：`docs/architecture/modules/ui.md`（界面语言相关条目）、`docs/onboarding/27-implementation-log.md`（历史设置页语言缺陷记录）；未修改这些文档。
 - 提交绑定：`feat/archive-pdf-model` @ `00beaa0c108c3cc4a88effddad59833085dae353`（实施基线）；代码修复提交 **`9a0cf9bc`**（2026-12-30）；文档/证据提交见 git log。改动文件见 [source-changes.txt](source-changes.txt) 与第 2 节。若后续提交，建议 `fix(web): apply settings language switch immediately and sync html lang`。
 - 证据未包含任何真实账号、口令、JWT/CSRF 值；已用临时密钥字面量扫描文本证据（无命中）。
+
+> 注：四件套 `.log` 为临时运行日志（`.gitignore` 的 `*.log` 规则未入仓）；结果摘要与 `live-results.json` 已入仓。
