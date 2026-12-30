@@ -4,6 +4,7 @@ import http from '@/api/http'
 import { THEMES, applyThemeToDom } from '@/config/themes'
 import { useUserPreferences } from '@/composables/useUserPreferences'
 import { migrateLegacyPreferences } from '@/lib/userStorage'
+import { i18n, normalizeLocale } from '@/i18n'
 
 export type ThemeId = keyof typeof THEMES
 
@@ -13,7 +14,8 @@ export const useAppStore = defineStore('app', () => {
 
   const defaultTheme: ThemeId = (prefsTheme.value as ThemeId) || (sysDark ? 'dark' : 'light')
   const theme = ref<ThemeId>(defaultTheme)
-  const locale = ref(prefsLocale.value || 'zh-CN')
+  // 类型保持 string（与既有 store 契约兼容）；取值仍经 normalizeLocale 归一
+  const locale = ref<string>(normalizeLocale(prefsLocale.value || 'zh-CN'))
   const loggedIn = ref(false)
   const userId = ref(0)
   const username = ref('')
@@ -84,7 +86,20 @@ export const useAppStore = defineStore('app', () => {
     prefsTheme.value = v
   }, { immediate: true })
 
-  watch(locale, v => { prefsLocale.value = v })
+  // 语言单一入口：store.locale 是全局真相。变更时同步 i18n（组件文案即时切换）、
+  // `<html lang>`（无障碍/浏览器语义）与用户偏好（localStorage + 防抖后端保存）。
+  // 非法值在此归一为 zh-CN 并回写 prefsLocale，保证存储与界面一致；immediate 让启动
+  // 时（含本地已有 en / zh-TW）立刻对齐，无需刷新或等登录后后端偏好返回。
+  watch(locale, v => {
+    const normalized = normalizeLocale(v)
+    if (normalized !== v) {
+      locale.value = normalized
+      return
+    }
+    i18n.global.locale.value = normalized
+    if (typeof document !== 'undefined') document.documentElement.lang = normalized
+    prefsLocale.value = normalized
+  }, { immediate: true })
 
   // NEW-17：matchMedia 监听器必须可 dispose —— 模块级 store 没有 onUnmounted，
   // 原实现注册后从不移除，HMR/重复挂载会累积监听器（与仓库其余 16 个文件

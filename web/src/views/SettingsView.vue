@@ -119,7 +119,20 @@ async function uploadBg(e: Event) {
 // 主题 / 语言（UI Tab 使用）
 // ═══════════════════════════════════════════
 
-const selectedLocale = ref(store.locale || 'zh-CN')
+// 界面语言以 store.locale 为唯一真相：子组件选择后写入 store，store 的 watcher 负责
+// 同步 i18n / `<html lang>` / 偏好持久化。computed setter 让模板与 tabProps 都读写同一来源。
+const selectedLocale = computed({
+  get: () => store.locale || 'zh-CN',
+  set: (val: string) => { store.locale = val },
+})
+/** 子组件 `update:selectedLocale`：立即写入 store（watcher 随后同步 i18n / html lang / 偏好） */
+function onLocaleUpdate(val: string) {
+  selectedLocale.value = val
+}
+/** 子组件 `localeChange`：兼容只监听该事件的场景，按当前 selectedLocale 再确认一次 store */
+function onLocaleChange() {
+  store.locale = selectedLocale.value
+}
 // 语言名走 i18n（三语值目前都是该语言的自称；将来要改成 "Chinese (Simplified)" 只改 en 一处）
 const localeOptions = computed(() => [
   { label: t('settings.locale.zh_cn'), value: 'zh-CN' },
@@ -146,7 +159,8 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 
 const activeTab = ref((route.query.tab as string) || 'storage')
 
-const TAB_LABEL_MAP: Record<string, string> = {
+// 语言切换后设置页标题、Tab 标签必须即时刷新，因此不能再用 setup 时一次性求值的静态对象
+const TAB_LABEL_MAP = computed<Record<string, string>>(() => ({
   storage: t('settings.tabs.storage'),
   query: t('settings.tabs.query'),
   scan: t('settings.tabs.scan'),
@@ -160,9 +174,9 @@ const TAB_LABEL_MAP: Record<string, string> = {
   notification: t('settings.tabs.notification'),
   validity: t('settings.tabs.validity'),
   system: t('settings.tabs.system'),
-}
+}))
 
-const tabs = SETTINGS_TAB_KEYS.map(key => ({ key, label: TAB_LABEL_MAP[key] }))
+const tabs = computed(() => SETTINGS_TAB_KEYS.map(key => ({ key, label: TAB_LABEL_MAP.value[key] })))
 
 // ═══════════════════════════════════════════════════════════
 // v3.0: scope 分级 — Tab 可见性过滤 + 写操作禁用
@@ -181,7 +195,7 @@ async function loadTabMeta() {
 const allowedTabs = computed(() => {
   if (tabMeta.value.length === 0) {
     // fallback: API 不可用时显示全部 Tab（避免空白页）
-    return tabs
+    return tabs.value
   }
   const userRole = store.role
   return tabMeta.value
@@ -192,7 +206,7 @@ const allowedTabs = computed(() => {
       return false
     })
     .sort((a, b) => a.order - b.order)
-    .map(t => ({ key: t.key, label: TAB_LABEL_MAP[t.key] || t.label }))
+    .map(t => ({ key: t.key, label: TAB_LABEL_MAP.value[t.key] || t.label }))
 })
 
 // 当前激活 Tab 的 scope 和写权限
@@ -242,7 +256,15 @@ provide('settingsCanWrite', currentTabCanWrite)
         // localeOptions 是 computed ref，v-bind 不会深解包：必须取 .value，
         // 否则 PrimeVue Select 拿到 Ref 后 `visibleOptions.findIndex` 报错，整个界面 Tab 渲染中断
         // （2026-07-01 87b36f0b 改成 v-bind="tabProps" 时漏解包，2026-11-20 修）。
-        return { ...base, selectedLocale: selectedLocale.value, localeOptions: localeOptions.value, onUploadBg: uploadBg }
+        // 2026-12-30：补上子组件 emit 的监听，否则下拉只改子组件本地显示，store.locale/i18n 都不变。
+        return {
+          ...base,
+          selectedLocale: selectedLocale.value,
+          localeOptions: localeOptions.value,
+          onUploadBg: uploadBg,
+          'onUpdate:selectedLocale': onLocaleUpdate,
+          onLocaleChange: onLocaleChange,
+        }
       case 'system':
         return { ...base, sections: systemSections.value }
       default:

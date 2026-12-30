@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const storage = vi.hoisted(() => ({ value: null as string | null }))
 vi.mock('@/lib/storage', () => ({ getItem: () => storage.value }))
 
-import { i18n, messages, savedLocale } from './i18n'
+import { i18n, messages, normalizeLocale, savedLocale } from './i18n'
 
 /** 重新加载模块（等价于刷新页面时重新初始化 i18n 单例） */
 async function loadI18nWithStored(value: string | null) {
@@ -63,6 +63,23 @@ describe('i18n 初始化', () => {
     const quoted = await loadI18nWithStored('"zh-TW"')
     expect(quoted.savedLocale).toBe('zh-TW')
     expect(quoted.i18n.global.locale.value).toBe('zh-TW')
+  })
+
+  it('非法本地存储语言回退 zh-CN（实例不落到未知 locale）', async () => {
+    const invalid = await loadI18nWithStored('fr')
+    expect(invalid.savedLocale).toBe('zh-CN')
+    expect(invalid.i18n.global.locale.value).toBe('zh-CN')
+    expect(invalid.i18n.global.t('nav.home')).toBe('首页')
+  })
+
+  it('normalizeLocale 仅接受 zh-CN / zh-TW / en，其余（含空值/大小写不符）回退 zh-CN', () => {
+    expect(normalizeLocale('zh-CN')).toBe('zh-CN')
+    expect(normalizeLocale('zh-TW')).toBe('zh-TW')
+    expect(normalizeLocale('en')).toBe('en')
+    expect(normalizeLocale('EN')).toBe('zh-CN')
+    expect(normalizeLocale('')).toBe('zh-CN')
+    expect(normalizeLocale(null)).toBe('zh-CN')
+    expect(normalizeLocale(undefined)).toBe('zh-CN')
   })
 
   it('三套语言包键集完全一致（漏翻 key 会退化成裸 key）', () => {
