@@ -91,3 +91,11 @@
 - 合并 `29242431` push 后 CI 失败项：test-frontend 的 G-064 111 候选；repo-compliance 的合并新增 `.txt` 过程文件黑名单（含历史 archive-pdf 证据）；test-backend 的 host wiring 测试在无 PyQt6 环境收集失败；修复后 test-backend 又暴露 vulture 的 5 处 unused fixture 形参。已补 111 条意图注释（纯注释，未改逻辑、未增豁免/基线）、将 GUI 依赖测试移至 `tests/gui`、CLI 测试改用 `usefixtures`（vulture exit 0、7 passed）、将本轮新增测试日志改名为 `.log`；本地 G-064 0 违规、`check_all` exit 0、定向 310 passed（含移入 GUI 的 4 项）。**合并带入的历史 `.txt` 证据仍在 main；完整 PR/全量合规需维护者决定证据目录豁免或批量改名（本次未改合规白名单/未批量改名）。** 详见实现日志/测试基线 2026-12-30 合并后 CI 修复条目。
 - 后续建议（不阻塞本次）：把 G-064 纳入本地 `check_all`/pre-commit，扩展 G-053 对嵌套 tests/unit 的 UI import 守卫；本次未改门禁脚本，避免扩大合并后变更面。
 - 发布/部署/生产回填仍暂缓；`D:\PilotStd` 未切换（docs/inventory-v2 有未提交工作），main 为唯一事实来源。
+
+
+## 合并后跟进执行（2026-12-30 晚，PR）
+
+- **已落盘**：① 证据 `.txt` 定向例外登记 `.github/scripts/repo_compliance_exceptions.txt`（165 精确历史路径；批准人 leanmore、2026-12-30、scope/reason；新增 `.txt` 不在例外）；② 合规脚本精确路径放行 + 元数据/范围/重复校验；③ `version` job 显示名标注 `version (release gate)`；④ 本地 `check_all.sh --guards` 补入 G-064 与入仓合规；⑤ 新增测试锁定 165 条例外边界。
+- **工作区**：`D:\PilotStd` 保持 `docs/inventory-v2` 与 40 项未提交不改；新建干净 main worktree **`D:\PilotStd-main`**（不复制、不覆盖）。
+- **流程**：后续变更走 PR（本跟进即 PR），不再直推 main；发布门禁保持红；发布/部署/生产回填仍暂缓；进入发布准备时与 exe 重建复验、指标路径、生产回填记录一起规划。
+- **合规口径**：增量（PR/push 实际范围）与全量（`7ed26b18..<treated-tip>`）均给出结论；结果见 `docs/testing/testing-baseline.md` 2026-12-30 晚增量。

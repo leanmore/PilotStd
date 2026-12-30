@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / ".github" / "scripts" / "check-repo-compliance.sh"
+EXCEPTIONS = ROOT / ".github" / "scripts" / "repo_compliance_exceptions.txt"
 
 _REQUIRED_PATTERNS = ("_*tmp*", "_msg*.txt", "*.bak")
 
@@ -63,3 +64,15 @@ def test_script_uses_posix_shell_available_on_ci() -> None:
     """CI 在 ubuntu 上跑，脚本必须能被 `bash` 找到（而非依赖 PowerShell）。"""
     assert sys.platform  # 占位：确保测试在任何平台都至少执行到这一步
     assert SCRIPT.exists(), f"脚本不存在：{SCRIPT}"
+
+
+def test_historical_evidence_txt_exception_is_explicit_and_bounded() -> None:
+    """证据 .txt 定向例外必须显式留痕、只含既有历史精确路径，并锁定批准范围。"""
+    text = EXCEPTIONS.read_text(encoding="utf-8")
+    for field in ("approved_by", "approved_at", "scope", "reason"):
+        assert f"# {field}: " in text, f"例外登记缺少 {field}"
+    paths = [line.strip() for line in text.splitlines() if line.strip() and not line.startswith("#")]
+    assert len(paths) == 165, "例外范围须锁定为 2026-12-30 批准的 165 个历史证据 .txt；扩面须显式评审"
+    assert len(paths) == len(set(paths)), "例外登记存在重复路径"
+    assert all(path.startswith("docs/audits/evidence/") and path.endswith(".txt") for path in paths)
+    assert all((ROOT / path).is_file() for path in paths), "例外登记包含不存在的路径"

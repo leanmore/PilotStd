@@ -19,9 +19,9 @@ pwsh -NoProfile -File docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-
 |---|---|
 | [`state-matrix.json`](state-matrix.json) | a–i 9 条：`id/title/expected/actual/assertion_points/checks/passed`；`actual` 含完整脱敏 UI 快照、SQL/覆盖计数、驱动计数 |
 | [`p2-09-refresh.json`](p2-09-refresh.json) | 附加 P2-09：打开期间真实新增 `index_pdf` → 手动刷新 → 新命中可见（不重开窗口/不重跑外部） |
-| [`pytest-states.log`](pytest-states.log) | `10 passed, 1 deselected`（9 states + P2-09；p2_05 由 P2-03 runner 运行） |
-| [`pytest-existing-local-pdf.log`](pytest-existing-local-pdf.log) | 既有本地命中 GUI 测试 `15 passed`（含 root 新增 worker 超时本地化回归） |
-| [`ruff-check.log`](ruff-check.log) | 三个新文件 `All checks passed!` |
+| `pytest-states.log`（未入仓） | `10 passed, 1 deselected`（9 states + P2-09；p2_05 由 P2-03 runner 运行） |
+| `pytest-existing-local-pdf.log`（未入仓） | 既有本地命中 GUI 测试 `15 passed`（含 root 新增 worker 超时本地化回归） |
+| `ruff-check.log`（未入仓） | 三个新文件 `All checks passed!` |
 | [`scripts/`](scripts/) | runner + 聚合脚本（`.py.txt` 避免被产品门禁当作源码） |
 
 新增（永久，root 已提交）仓库文件：
@@ -51,7 +51,7 @@ pwsh -NoProfile -File docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-
 
 ## 3. P2-08 / P2-09 / P3-07 既有 GUI 测试复核
 
-命令：`python -m pytest tests/gui/test_aggregate_local_pdf.py -v --timeout=120 --timeout_method=thread`（`QT_QPA_PLATFORM=offscreen`）；日志 [`pytest-existing-local-pdf.log`](pytest-existing-local-pdf.log)，**15 passed**。
+命令：`python -m pytest tests/gui/test_aggregate_local_pdf.py -v --timeout=120 --timeout_method=thread`（`QT_QPA_PLATFORM=offscreen`）；日志 `pytest-existing-local-pdf.log`（未入仓），**15 passed**。
 
 | 残余项 | 测试 | 结果 | 覆盖要点 |
 |---|---|---|---|
@@ -98,3 +98,5 @@ pwsh -NoProfile -File docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-
 - `docs/audits/evidence/2026-12-29-win-local-hits-closure/p1-04-fatal-exception/README.md`（UIA 树读取环境噪声；屏幕阅读器限制）
 - `AGENTS.md` L0/L1 执行约束与证据/门禁要求
 - 代码：`pilotstd/ui/pages/aggregate_local_pdf.py`、`aggregate_local_pdf_support.py`、`aggregate_search.py`、`aggregate_search_tabs.py`、`pilotstd/ui/workers/aggregate.py`、`pilotstd/archive_pdf/b_search.py`、`b_coverage.py`、`b_channel.py`
+
+> 注：`pytest-*.log`/`ruff-check.log` 为临时运行根日志（`.gitignore` 的 `*.log` 规则未入仓）；本表结果来自实际运行，结果 JSON 已入仓。

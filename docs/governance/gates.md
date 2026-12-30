@@ -1251,3 +1251,11 @@ alidate_paths 全表 stat 改按父目录 scandir（万级记录从万次 stat �
 - `scripts/check_arch_layers.py::CORE_PACKAGES` 增 `archive_pdf`（纯逻辑包，G-057）；新增 `pilotstd/archive_pdf/ids.py`、`state.py`；不改禁 import 清单、不新增基线豁免；`tests/test_arch_layers_gate.py` 通过。
 - 新迁移 `pilotstd/core/db/_migrate_archive_pdf.py`（v101，`archive_pdf_*` 五表）与 `_constants.py`/`migrations.py` 注册；`tests/unit/archive_pdf` 10 passed；迁移回归 145 passed；`check_all.sh --fast --guards --ci` exit 0。
 - 文档：`docs/architecture.md`、`architecture/modules/core.md`（200→201）、`docs/onboarding/18-schema-migrations.md`（81 表/57 迁移模块）、`27`、`testing-baseline`、`docs/plans/2026-12-27-*`。本批仅 schema 骨架，未碰真实库/DB、未做 A/B/OCR/检索。
+
+
+### 2026-12-30 合并后：本地门禁对齐、证据 .txt 定向例外与发布门禁标注
+
+- **本地门禁对齐（流程债）**：`scripts/check_all.sh --guards` 现调用 `scripts/check_g_064_intent_comments.py`（G-064）与 `.github/scripts/check-repo-compliance.sh`（入仓合规，与 CI `repo-compliance` 同脚本）；`bash scripts/check_all.sh --fast --guards --ci` 即可在本地预检此前只在 CI 跑的这两项。起因：合并后 CI 发现 G-064 111 候选与 165 个证据 `.txt`，本地旧 gate 未覆盖，造成“本地绿、CI 红”；本次补齐，之后本地与 CI 同口径。验证结果见 `docs/testing/testing-baseline.md` 2026-12-30 晚增量。
+- **发布门禁（release gate）**：`.github/workflows/ci.yml` 的 `version` job 显示名改为 `version (release gate)`，并在 job 内注释说明：VERSION/CHANGELOG 未按发布准备 bump 时该项失败是预期拦截；**不得为让 CI 变绿单独补版本号**（会触发 tag/docker/exe/release）。发布暂缓期间保持红；进入发布准备时与 exe 重建复验、指标落盘路径确认、生产回填记录归档一起规划。
+- **证据 `.txt` 定向例外**：`.github/scripts/repo_compliance_exceptions.txt` 为显式登记（批准人 `leanmore`、批准日期 2026-12-30、decision_ref、scope、reason、165 条精确历史路径）；仅既有 `docs/audits/evidence/` 历史 `.txt`；**新增过程文件必须使用合规扩展名（.log 等），新 `.txt` 不在例外、仍被拒绝**；不扩面、不作先例。`check-repo-compliance.sh` 校验元数据/范围/重复并按精确路径放行，未登记 `.txt` 继续走文件名黑名单。测试 `tests/test_repo_compliance_tempfile_blacklist.py::test_historical_evidence_txt_exception_is_explicit_and_bounded` 锁定 165 条边界；新增例外须显式评审并同步测试。
+- **增量与全量口径**：增量 = PR/push 实际范围（PR 默认 `origin/main...HEAD`；main push 由 CI 传 `COMPLIANCE_RANGE=before..sha`）；全量 = 本次合并整体范围 `7ed26b18..<treated-tip>`（覆盖 165 个历史 `.txt`）。两者均由同一脚本与同一例外清单判定；验证结果见 testing-baseline。后续全部变更走 PR，不再直推 main。

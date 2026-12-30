@@ -27,10 +27,10 @@ pwsh -NoProfile -File docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-
 | [`p3-08-tooltips.json`](p3-08-tooltips.json) | 6 行 × 6 列非空/空单元格 tooltip 统计、长值样本、截断计数（片段只记长度） |
 | [`p2-05-coverage.json`](p2-05-coverage.json) | SQL 期望/实测、`local_pdf_coverage` 快照、UI 标签、过滤说明 |
 | [`a11y-keyboard.json`](a11y-keyboard.json) | 3 个键盘用例：Tab 序列/Enter/空格/双击/可访问名；`screen_reader_tested=false` |
-| [`pytest-p2-05.log`](pytest-p2-05.log) | `1 passed, 10 deselected` |
-| [`pytest-i18n-a11y.log`](pytest-i18n-a11y.log) | `19 passed`（12 矩阵 + 3 P2-04 + 1 P3-08 + 3 a11y） |
-| [`pytest-i18n-dpi1.5.log`](pytest-i18n-dpi1.5.log) | `12 passed, 7 deselected`（矩阵，`QT_SCALE_FACTOR=1.5`） |
-| [`pytest-i18n-dpi2.0.log`](pytest-i18n-dpi2.0.log) | `12 passed, 7 deselected`（矩阵，`QT_SCALE_FACTOR=2`） |
+| `pytest-p2-05.log`（未入仓） | `1 passed, 10 deselected` |
+| `pytest-i18n-a11y.log`（未入仓） | `19 passed`（12 矩阵 + 3 P2-04 + 1 P3-08 + 3 a11y） |
+| `pytest-i18n-dpi1.5.log`（未入仓） | `12 passed, 7 deselected`（矩阵，`QT_SCALE_FACTOR=1.5`） |
+| `pytest-i18n-dpi2.0.log`（未入仓） | `12 passed, 7 deselected`（矩阵，`QT_SCALE_FACTOR=2`） |
 | [`scripts/`](scripts/) | runner + 聚合脚本（`.py.txt`） |
 
 新增（永久，root 已提交）仓库文件：
@@ -146,3 +146,5 @@ pwsh -NoProfile -File docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-
 - `docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-06-backfill/p2-06-backfill-report.md` §4.2（真实回填计数；仅引用）
 - `docs/audits/evidence/2026-12-29-win-local-hits-closure/p1-04-fatal-exception/README.md`（UIA/屏幕阅读器限制）
 - `AGENTS.md` L0/L1；代码：`aggregate_local_pdf.py`、`aggregate_local_pdf_support.py`、`aggregate_search.py`、`aggregate_search_tabs.py`、`aggregate_search_semantics.py`、`pilotstd/core/status.py`、`pilotstd/i18n/`、`pilotstd/ui/widgets/base_table.py`、`base_button.py`、`theme_state.py`、`tokens_generated.py`
+
+> 注：`pytest-*.log` 为临时运行根日志（`.gitignore` 的 `*.log` 规则未入仓）；本表结果来自实际运行，结果 JSON 已入仓。
