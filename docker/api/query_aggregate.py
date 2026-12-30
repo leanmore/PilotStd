@@ -239,6 +239,7 @@ def _local_pdf_result(mgr, query: str) -> tuple[list[dict[str, Any]], dict[str, 
             limit=settings.limit,
             snippet_chars=settings.snippet_chars,
             timeout_seconds=LOCAL_PDF_SEARCH_TIMEOUT_SECONDS,
+            source="web",
         )
     except SearchTimeoutError:
         logger.warning("local pdf search timed out after %.1fs", LOCAL_PDF_SEARCH_TIMEOUT_SECONDS)

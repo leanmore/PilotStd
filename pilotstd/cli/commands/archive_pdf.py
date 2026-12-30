@@ -1,9 +1,14 @@
-"""归档 PDF 历史文件只读文本索引全量回填 CLI（P2-06）。
+"""归档 PDF CLI：历史文件只读文本索引全量回填（P2-06）与本地检索指标/阈值判定。
 
 命令：`archive-pdf-backfill`。退出码：0=本次运行完成（允许 PARTIAL/SKIPPED 与失败页），
 1=参数/配置/执行失败或存在失败项，2=被中断（状态文件可续跑）；参数解析错误按 1 返回，避免与
 中断码 2 混淆。默认单进程串行、相邻文件间隔 0.5 秒；dry-run 只读打开库、不调用 index_pdf、
 不写 state；--report 仅在显式给出时写脱敏 JSON 报告。
+
+命令：`archive-pdf-search-metrics`。读取本地检索运行期 JSONL（默认宿主 data_dir/metrics），
+按当前/上一窗口汇总频率、时延与命中规模，只读 ACTIVE 索引规模并判定 FTS/索引优化启动阈值；
+退出码 0=报告生成（含未触发、DB 规模不可读而仅做频率/时延判定），1=参数/读取/执行失败。
+只读操作：不建库、不写业务表、不自动切换 FTS。
 """
 
 from __future__ import annotations
@@ -18,13 +23,22 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from pilotstd.archive_pdf import b_backfill
+from pilotstd.archive_pdf import b_backfill, b_search_thresholds
+from pilotstd.archive_pdf import b_search_metrics as search_metrics
+from pilotstd.core.time_utils import iso_now
 
 logger = logging.getLogger("pilotstd.cli")
 
 _EXIT_OK = 0
 _EXIT_FAILED = 1
 _EXIT_INTERRUPTED = 2
+_INDEX_SCALE_SQL = (
+    "SELECT COUNT(*) AS text_rows, COALESCE(SUM(LENGTH(ti.text)), 0) AS indexed_chars "
+    "FROM archive_pdf_text_index ti "
+    "JOIN archive_pdf_lineage l ON l.lineage_id = ti.lineage_id "
+    "AND l.current_sha256 = ti.current_sha256 "
+    "WHERE l.file_status = 'ACTIVE'"
+)
 
 
 def _load_config() -> Any:
@@ -174,8 +188,117 @@ def cmd_archive_pdf_backfill(args: argparse.Namespace) -> int:
     return _exit_code(report)
 
 
+def _fmt_metric(value: Any) -> str:
+    """文本摘要中的数值格式：缺失显示 n/a，避免打印 None。"""
+    return "n/a" if value is None else str(value)
+
+
+def _render_metrics_text(report: dict[str, Any]) -> str:
+    """渲染本地检索指标摘要（只含计数/耗时/阈值码，不含查询原文或文件路径）。"""
+    metrics_info, summary, assessment = report["metrics"], report["summary"], report["assessment"]
+    lines = [
+        f"archive-pdf-search-metrics window_days={report['window_days']} "
+        f"records_valid={metrics_info['records_valid']} records_invalid={metrics_info['records_invalid']} "
+        f"file_present={metrics_info['file_present']}",
+    ]
+    for key in ("current", "previous"):
+        window = summary["windows"][key]
+        stats = window["stats"]
+        single = stats["single_char"]
+        outcomes = ",".join(f"{name}={stats['outcomes'][name]}" for name in search_metrics.OUTCOMES)
+        lines.append(
+            f"{key}_window: start={window['start']} end={window['end']} total={stats['total']} "
+            f"outcomes=({outcomes}) single_char={single['count']} share={single['share']} "
+            f"single_char_p95_ms={_fmt_metric(single['duration_ms']['p95'])} "
+            f"single_char_matched_pages_p95={_fmt_metric(single['matched_pages']['p95'])}"
+        )
+    sources = []
+    for source in search_metrics.SOURCES:
+        current = summary["by_source"][source]["current"]
+        single = current["single_char"]
+        sources.append(
+            f"{source}:total={current['total']} single_char={single['count']} "
+            f"p95_ms={_fmt_metric(single['duration_ms']['p95'])}"
+        )
+    lines.append("by_source: " + "; ".join(sources))
+    scale = assessment["scale"]
+    lines.append(
+        f"index_scale: available={scale['available']} text_rows={_fmt_metric(scale['text_rows'])} "
+        f"indexed_chars={_fmt_metric(scale['indexed_chars'])} "
+        f"reason={scale['unavailable_reason'] or '-'}"
+    )
+    lines.append(
+        "thresholds: text_rows>=25000 chars>=20000000 single_char_p95>1000ms(two_windows) "
+        "single_char_max>1500ms frequency(share>=0.10|per_day>=50) matched_pages_p95>=1000"
+    )
+    lines.append(
+        f"assessment: triggered={assessment['triggered']} recommendation={assessment['recommendation']} "
+        f"reasons={','.join(assessment['reasons']) or '-'}"
+    )
+    lines.append(f"notes: {','.join(assessment['notes']) or '-'}")
+    return "\n".join(lines)
+
+
+def _read_index_scale(db_path: str) -> tuple[int | None, int | None, str]:
+    """只读计算 ACTIVE 当前版本索引规模；库缺失/不可读返回 None 与可报告原因。"""
+    if not Path(db_path).is_file():
+        return None, None, "db_not_found"
+    db: Any = None
+    try:
+        db = b_backfill.ReadOnlyDatabase(db_path)
+        row = db.fetchone(_INDEX_SCALE_SQL) or {}
+        return int(row.get("text_rows") or 0), int(row.get("indexed_chars") or 0), "ok"
+    except Exception as exc:  # noqa: BLE001 - 规模不可读不阻断频率/时延判定
+        logger.warning("archive-pdf-search-metrics index scale unavailable: %s", type(exc).__name__)
+        return None, None, "db_unavailable"
+    finally:
+        _close_db(db)
+
+
+def cmd_archive_pdf_search_metrics(args: argparse.Namespace) -> int:
+    """读取运行期指标、只读索引规模并输出阈值判定报告（不自动切换 FTS）。"""
+    from pilotstd.core.config import get_db_path
+
+    try:
+        window_days = int(args.window_days)
+        if window_days < 1:
+            raise ValueError("window-days must be >= 1")
+        log = search_metrics.load_metrics(args.metrics_file)
+        summary = b_search_thresholds.summarize_metrics(log.records, window_days=window_days)
+        db_path = str(Path(args.db).resolve()) if args.db else get_db_path()
+        text_rows, indexed_chars, scale_reason = _read_index_scale(db_path)
+        assessment = b_search_thresholds.evaluate_thresholds(
+            summary,
+            text_rows=text_rows,
+            indexed_chars=indexed_chars,
+            scale_unavailable_reason=scale_reason,
+        )
+        report = {
+            "schema_version": 1,
+            "kind": "archive-pdf-search-metrics",
+            "generated_at": iso_now(),
+            "window_days": window_days,
+            "metrics": {
+                "file_present": log.file_present,
+                "records_valid": len(log.records),
+                "records_invalid": log.invalid_lines,
+            },
+            "summary": summary,
+            "assessment": assessment,
+        }
+    except Exception as exc:  # noqa: BLE001 - CLI 边界统一转失败码，stdout 不输出半截报告
+        logger.error("archive-pdf-search-metrics failed: %s", exc, exc_info=True)
+        print(f"archive-pdf-search-metrics failed: {exc}", file=sys.stderr)
+        return _EXIT_FAILED
+    if args.format == "json":
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(_render_metrics_text(report))
+    return _EXIT_OK
+
+
 def register_archive_pdf_subparsers(sub: Any) -> None:
-    """注册 archive-pdf-backfill 顶层子命令（供 commands/__init__.py 单行调用，守 G-010）。"""
+    """注册归档 PDF 顶层子命令（供 commands/__init__.py 单行调用，守 G-010）。"""
     # i18n-allow: CLI 帮助文案沿用既有中文命令约定
     p = sub.add_parser("archive-pdf-backfill", help="历史归档 PDF 只读文本索引全量回填（B 通道；支持 dry-run/续跑）")
     # i18n-allow: CLI 帮助文案沿用既有中文命令约定
@@ -203,3 +326,21 @@ def register_archive_pdf_subparsers(sub: Any) -> None:
     # i18n-allow: CLI 帮助文案沿用既有中文命令约定
     p.add_argument("--format", choices=["text", "json"], default="text", help="stdout 输出格式（默认 text）")
     p.set_defaults(func=cmd_archive_pdf_backfill)
+
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    metrics = sub.add_parser(
+        # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+        "archive-pdf-search-metrics", help="本地 PDF 检索频率/时延汇总与 FTS 启动阈值判定（只读）"
+    )
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    metrics.add_argument("--metrics-file", help="运行期指标 JSONL（默认宿主 data_dir/metrics；可用环境变量覆盖）")
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    metrics.add_argument(
+        # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+        "--window-days", type=int, default=search_metrics.DEFAULT_WINDOW_DAYS, help="滚动窗口天数（默认 7）"
+    )
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    metrics.add_argument("--db", help="用于只读计算 ACTIVE 索引规模的 SQLite 库路径（默认应用数据库）")
+    # i18n-allow: CLI 帮助文案沿用既有中文命令约定
+    metrics.add_argument("--format", choices=["text", "json"], default="text", help="stdout 输出格式（默认 text）")
+    metrics.set_defaults(func=cmd_archive_pdf_search_metrics)

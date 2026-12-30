@@ -18,8 +18,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterator
 
+from pilotstd.archive_pdf.b_search_metrics import record_search_metric
 from pilotstd.core.db import DatabaseError
 from pilotstd.core.std_utils import build_standard_number
+from pilotstd.core.time_utils import iso_now
 
 logger = logging.getLogger(__name__)
 
@@ -255,6 +257,7 @@ def _collect_top(
     *,
     cancel_event: Any | None = None,
     timeout_seconds: float | None = None,
+    stats_out: dict[str, Any] | None = None,
 ) -> list[tuple[_DocInfo, int, str, str]]:
     """全量候选流式评分后只保留 Top-N；返回 (文档信息, 页码, lineage_id, 正文) 以便裁剪片段。"""
     sql, params = _search_sql(terms)
@@ -262,6 +265,8 @@ def _collect_top(
     docs: dict[str, _DocInfo | None] = {}
     seen: set[tuple[str, int]] = set()
     seq = 0
+    if stats_out is not None:
+        stats_out["matched_pages"] = 0
     for row in _iter_search_rows(db, sql, params, cancel_event=cancel_event, timeout_seconds=timeout_seconds):
         if cancel_event is not None and cancel_event.is_set():
             raise SearchCancelledError("cancelled")
@@ -276,6 +281,8 @@ def _collect_top(
         doc = docs[lineage_id]
         if doc is None:
             continue
+        if stats_out is not None:
+            stats_out["matched_pages"] = int(stats_out.get("matched_pages") or 0) + 1
         text = str(row["text"] or "")
         score = _score_text(text, terms, doc.bonus)
         rank_key = (-score, doc.standard_number, page_no, lineage_id)
@@ -297,10 +304,13 @@ def search_local_pdf_text(
     snippet_chars: int = 120,
     cancel_event: Any | None = None,
     timeout_seconds: float | None = None,
+    source: str | None = None,
 ) -> list[LocalPdfHit]:
     """检索当前身份下的本地文本索引，返回页级命中列表（最多 limit 条）。
 
     候选不设去重前预取窗口：流式评全部命中页后取 Top-N；同页多 index_version 只取最新行参与匹配。
+    `source` 为 `win`/`web` 时追加脱敏运行期指标（不记录查询原文/片段）；缺省不记录，
+    便于测试与基准在不污染真实指标的前提下复用同一检索实现。
     """
     terms = _query_terms(query)
     if not terms or db is None:
@@ -308,24 +318,56 @@ def search_local_pdf_text(
     result_limit = max(1, min(int(limit), 50))
     width = max(40, min(int(snippet_chars), 300))
     query_lower = str(query or "").strip().lower()
+    started = time.perf_counter()
+    started_at = iso_now()
+    stats: dict[str, Any] = {}
+    outcome = "error"
+    matched_pages: int | None = None
     hits: list[LocalPdfHit] = []
-    for doc, page_no, lineage_id, text in _collect_top(
-        db,
-        terms,
-        query_lower,
-        result_limit,
-        cancel_event=cancel_event,
-        timeout_seconds=timeout_seconds,
-    ):
-        hits.append(
-            LocalPdfHit(
-                lineage_id=lineage_id,
-                standard_number=doc.standard_number,
-                standard_name=doc.standard_name,
-                status=doc.status,
-                page_no=page_no,
-                snippet=_snippet(text, terms, width),
-                file_name=doc.file_name,
-            )
+    try:
+        top = _collect_top(
+            db,
+            terms,
+            query_lower,
+            result_limit,
+            cancel_event=cancel_event,
+            timeout_seconds=timeout_seconds,
+            stats_out=stats,
         )
-    return hits
+        matched_pages = int(stats.get("matched_pages") or 0)
+        for doc, page_no, lineage_id, text in top:
+            hits.append(
+                LocalPdfHit(
+                    lineage_id=lineage_id,
+                    standard_number=doc.standard_number,
+                    standard_name=doc.standard_name,
+                    status=doc.status,
+                    page_no=page_no,
+                    snippet=_snippet(text, terms, width),
+                    file_name=doc.file_name,
+                )
+            )
+        outcome = "ok"
+        return hits
+    except SearchTimeoutError:
+        outcome = "timeout"
+        raise
+    except SearchCancelledError:
+        outcome = "cancelled"
+        raise
+    except Exception:
+        outcome = "error"
+        raise
+    finally:
+        if source is not None:
+            record_search_metric(
+                source=source,
+                query_chars=len(str(query or "").strip()),
+                term_lengths=[len(term) for term in terms],
+                duration_ms=(time.perf_counter() - started) * 1000.0,
+                matched_pages=matched_pages if outcome == "ok" else None,
+                returned_hits=len(hits) if outcome == "ok" else 0,
+                limit=result_limit,
+                outcome=outcome,
+                ts=started_at,
+            )

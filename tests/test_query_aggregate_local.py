@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from docker.api import archive_pdf, query_aggregate
 from pilotstd.archive_pdf.b_channel import index_pdf
+from pilotstd.archive_pdf.b_search_metrics import load_metrics, metrics_path
 from pilotstd.archive_pdf.b_settings import config_from_settings
 from pilotstd.core.db import Database
 from pilotstd.query.aggregation import CONFIG_ENABLED, CONFIG_PER_SITE_TIMEOUT, CONFIG_TOTAL_BUDGET
@@ -122,6 +123,33 @@ def test_local_hits_survive_empty_external_results(tmp_path) -> None:
         assert payload["items"] == []
         assert payload["local_pdf_hits"], "外部无结果时本地正文仍应返回"
         assert payload["stats"]["local_pdf_hits"] >= 1
+    finally:
+        db.close()
+
+
+def test_aggregate_local_search_records_web_metric_without_raw_query(tmp_path) -> None:
+    """Web 真实聚合入口记录 source=web 的脱敏指标；不含查询原文/片段/路径。"""
+    db = Database(str(tmp_path / "local-metrics.db"))
+    try:
+        source = tmp_path / "sample.pdf"
+        source.write_bytes(TEXT_FIXTURE.read_bytes())
+        _index_source(db, source)
+        client = _client(db, _Cfg())
+        resp = client.get("/api/query/aggregate", params={"query": "Article 1", "max_sites": 2})
+        assert resp.status_code == 200
+        payload = resp.json()
+        log = load_metrics()
+        assert log.file_present is True and len(log.records) == 1
+        record = log.records[0]
+        assert record["source"] == "web" and record["outcome"] == "ok"
+        assert record["query_chars"] == 9 and record["term_lengths"] == [7, 1]
+        assert record["is_single_char"] is False and record["is_short_word"] is True
+        assert record["matched_pages"] >= 1
+        assert record["returned_hits"] == len(payload["local_pdf_hits"]) == 1
+        assert str(tmp_path) in str(metrics_path()), "测试指标路径应隔离在临时目录"
+        raw = metrics_path().read_text(encoding="utf-8")
+        for sensitive in ("Article", "sample.pdf", str(tmp_path)):
+            assert sensitive not in raw
     finally:
         db.close()
 

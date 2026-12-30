@@ -205,6 +205,7 @@ class LocalPdfHitsPanel(QWidget):
                     snippet_chars=settings.snippet_chars,
                     cancel_event=self._cancel_event,
                     timeout_seconds=LOCAL_SEARCH_TIMEOUT_SECONDS,
+                    source="win",
                 )
             except SearchTimeoutError:
                 raise RuntimeError(tr("aggregate_search.local.timeout")) from None

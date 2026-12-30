@@ -100,6 +100,15 @@ def _restore_i18n_language():
     i18n.set_language(before_lang)
 
 
+@pytest.fixture(autouse=True)
+def _isolate_local_pdf_search_metrics(tmp_path, monkeypatch):
+    """隔离本地 PDF 检索运行期指标：测试不得写入仓库 `data/metrics` 或共享真实记录。"""
+    monkeypatch.setenv(
+        "PILOTSTD_LOCAL_PDF_SEARCH_METRICS_FILE",
+        str(tmp_path / "local-pdf-search-metrics" / "local_pdf_search_metrics.jsonl"),
+    )
+
+
 @pytest.fixture(scope="session")
 def shared_db():
     """会话级共享数据库（临时文件），所有测试复用同一个 Database 实例。"""

@@ -8,7 +8,7 @@ import sys
 
 from ...core.logger import LoggerManager
 from .announce import cmd_announce, cmd_validity
-from .archive_pdf import cmd_archive_pdf_backfill, register_archive_pdf_subparsers
+from .archive_pdf import cmd_archive_pdf_backfill, cmd_archive_pdf_search_metrics, register_archive_pdf_subparsers
 from .auto import cmd_auto
 from .download import cmd_download
 from .expire import cmd_expire
@@ -27,6 +27,7 @@ logger = logging.getLogger("pilotstd.cli")
 __all__ = [
     "cmd_announce",
     "cmd_archive_pdf_backfill",
+    "cmd_archive_pdf_search_metrics",
     "cmd_auto",
     "cmd_download",
     "cmd_expire",
@@ -243,6 +244,7 @@ class CLI:
 
     cmd_announce = staticmethod(cmd_announce)
     cmd_archive_pdf_backfill = staticmethod(cmd_archive_pdf_backfill)
+    cmd_archive_pdf_search_metrics = staticmethod(cmd_archive_pdf_search_metrics)
     cmd_auto = staticmethod(cmd_auto)
     cmd_download = staticmethod(cmd_download)
     cmd_expire = staticmethod(cmd_expire)

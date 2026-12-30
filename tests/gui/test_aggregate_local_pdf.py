@@ -21,6 +21,7 @@ pytest.importorskip("PyQt6")
 
 from pilotstd.archive_pdf.b_channel import index_pdf  # noqa: E402
 from pilotstd.archive_pdf.b_search import LocalPdfHit  # noqa: E402
+from pilotstd.archive_pdf.b_search_metrics import load_metrics, metrics_path  # noqa: E402
 from pilotstd.archive_pdf.b_settings import config_from_settings  # noqa: E402
 from pilotstd.core.db import Database  # noqa: E402
 from pilotstd.i18n import _ as tr  # noqa: E402
@@ -512,3 +513,25 @@ def test_panel_timeout_detail_localized_in_worker_thread(qtbot, monkeypatch) -> 
             if locale == "en":
                 assert "本地正文检索超时" not in panel.status_label.text()
             panel.stop()
+
+
+def test_panel_default_search_records_win_metric_without_raw_query(qtbot, tmp_path, monkeypatch) -> None:
+    """Win 真实默认检索路径记录 source=win 的脱敏指标；不含查询原文/片段/路径。"""
+    db, library, _source, _result = _seed(tmp_path, monkeypatch)
+    try:
+        panel = _panel(qtbot, manager=SimpleNamespace(db=db, cfg=_Cfg(root=str(library))))
+        panel.start(QUERY)
+        qtbot.waitUntil(lambda: panel.table.rowCount() == 1, timeout=5000)
+        log = load_metrics()
+        assert log.file_present is True and len(log.records) == 1
+        record = log.records[0]
+        assert record["source"] == "win" and record["outcome"] == "ok"
+        assert record["query_chars"] == 9 and record["term_lengths"] == [7, 1]
+        assert record["is_single_char"] is False and record["is_short_word"] is True
+        assert record["matched_pages"] >= 1 and record["returned_hits"] == 1
+        assert str(tmp_path) in str(metrics_path()), "测试指标路径应隔离在临时目录"
+        raw = metrics_path().read_text(encoding="utf-8")
+        for sensitive in ("Article", "sample.pdf", "S08.pdf", str(tmp_path)):
+            assert sensitive not in raw
+    finally:
+        db.close()
