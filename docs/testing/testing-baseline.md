@@ -691,3 +691,16 @@
 - 修复：111 个候选补紧邻 why 注释（18 文件，纯注释）；`test_archive_pdf_b_m4_host_wiring.py` 移至 `tests/gui/`（4 项仍运行）；`tests/cli/test_archive_pdf_backfill_cli.py` 的 5 个用例改用 `usefixtures` 触发 fixture，消除 vulture unused variable（vulture exit 0；该文件 7 passed）；本次新增测试日志改名 `.log`。**合并带入的历史 `.txt` 证据仍在 main**；合规白名单/批量改名需维护者决定（本次未改）。
 - 复验：G-064 **0 违规**（candidates=4911，baseline=3067，未增基线）；`check_all.sh --fast --guards --ci` exit 0；ruff 通过；定向套件（含移入 GUI 的 4 项）**310 passed, 3 warnings in 203.33s**；日志 `docs/audits/evidence/2026-12-30-fts-telemetry/tests/post-merge-ci-fix-pytest.log`。
 - 门禁一致性缺口（后续建议）：本地 `check_all.sh` 未包含 G-064，G-053 导入守卫只覆盖 `tests/test_*.py` 根目录；本次未改门禁脚本，建议另立补入，以免再次出现“本地绿、CI 红”。
+
+
+## 2026-12-30 晚增量：合并后跟进 PR（证据 .txt 例外、本地门禁对齐）
+
+- 分支：`chore/evidence-txt-exception-20261230`，首个提交 `0eaba762`；后续变更走 PR，未直推 main。
+- **本地完整门禁**：`bash scripts/check_all.sh --fast --guards --ci` → **exit 0**（在提交 `0eaba762` 代码上运行；工作树补 `web/node_modules` 依赖链接）。新增项实测通过：G-064 `candidates=4911 … violations=0`；入仓合规（`origin/main...HEAD` 增量）PASS；G-056 死链 0；vue-tsc PASS；其余既有守卫/类型检查通过。
+- **入仓合规口径差异**：
+  - 增量（`origin/main...HEAD`，PR 范围，21 个文件、新增/改名 5 个）：**PASS**；新增的 `.github/scripts/repo_compliance_exceptions.txt` 经 `.github/` 白名单放行；4 个新增 CLI 报告 JSON/MD 为 WARN（`存疑，需人工判断`），无未登记 `.txt`；未见 `定向例外放行`（165 个历史 `.txt` 已在基线 `625d52a5` 中，不在增量范围）。
+  - 全量（`7ed26b18..0eaba762`，覆盖本次合并整体）：**PASS**；`定向例外放行: 165 个（仅既有证据目录历史 .txt；新增 .txt 不在例外）`，白名单 68 个，0 个 `.txt` 命中文件名黑名单。
+  - 负向/正向探针（临时 detached worktree，`--no-verify` 仅用于测试提交、未 push）：新增 `docs/audits/evidence/2099-negative-probe/negative-probe.txt` → 合规 FAIL（`文件名命中过程文件模式`）；新增 `docs/audits/evidence/2099-log-probe/probe.log` → 合规 PASS（WARN 存疑）。结论：例外不扩面、新 `.txt` 仍阻断、新 `.log` 合规。
+- **证据死链与遗漏修复（本地 G-056 暴露）**：4 个证据 README 引用了未入仓的 `*.log`（被 `.gitignore` 忽略）→ 改为 `（未入仓）` 说明并加注；`2026-12-30-fts-telemetry/reports/` 因 `.gitignore` 的 `reports/` 规则在合并时漏入仓 → 迁至 `cli/`，补入 3 个 JSON + 文本 MD 报告并更新脚本/`run-meta.json`；G-056 由 4 个文件新增死链 → 0。
+- 测试：`tests/test_repo_compliance_tempfile_blacklist.py`（含新增例外边界用例）、`tests/test_ci_workflow_contract.py`、`tests/test_ci_version_tag_step.py` 合计 **47 passed**；vulture exit 0（0 行）；G-064 0 违规。
+- 发布门禁：`version (release gate)` 显示名已标注；发布暂缓期间保持红，不补版本号、不打 tag、不触发 docker/exe/release。

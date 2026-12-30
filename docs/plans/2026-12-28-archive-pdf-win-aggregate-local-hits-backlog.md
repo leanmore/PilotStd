@@ -99,3 +99,4 @@
 - **工作区**：`D:\PilotStd` 保持 `docs/inventory-v2` 与 40 项未提交不改；新建干净 main worktree **`D:\PilotStd-main`**（不复制、不覆盖）。
 - **流程**：后续变更走 PR（本跟进即 PR），不再直推 main；发布门禁保持红；发布/部署/生产回填仍暂缓；进入发布准备时与 exe 重建复验、指标路径、生产回填记录一起规划。
 - **合规口径**：增量（PR/push 实际范围）与全量（`7ed26b18..<treated-tip>`）均给出结论；结果见 `docs/testing/testing-baseline.md` 2026-12-30 晚增量。
+- **补记（证据完整性）**：本地 G-056 暴露合并带入的 4 个证据 README 死链（引用未入仓 `*.log`）与 telemetry `reports/` 被 `.gitignore` 忽略而漏入仓；已把缺失日志链接改为 `（未入仓）` 并加注、将 CLI 报告迁至 `cli/` 补入并改正脚本/`run-meta.json`；G-056 0 新增死链。此项属合并后证据修补，随 PR 提交。
