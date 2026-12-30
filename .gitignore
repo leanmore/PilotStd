@@ -6,6 +6,8 @@ __pycache__/
 *.egg-info/
 dist/
 build/
+bin/
+*.exe
 *.egg
 .venv/
 .perf-baseline.json
@@ -16,6 +18,7 @@ env/
 # 根目录遗留的临时提交信息文件（曾误入库，现 untrack + 忽略）
 .commit_msg.txt
 .pytest_cache/
+.cache/
 .vulture_cache/
 .coverage*
 # 覆盖率 XML：本地与 CI 的生成物，不入仓（曾出现根目录 coverage.xml 未被忽略）
@@ -54,6 +57,8 @@ pilotstd_env/
 *.bak
 .env
 .env.local
+.env.*
+!.env.example
 
 # ===== AI 与 CI 运行时产物 =====
 # Claude Code residuals (migrated to AGENTS.md, 2026-08-21)
@@ -78,6 +83,7 @@ crash_log.txt
 # ===== 运行时数据与日志 =====
 data/
 logs/
+*.sqlite
 # 公告标准号纠错内置维护列表（随代码发布，不是运行时数据）
 !pilotstd/announcement/data/
 !pilotstd/announcement/data/source_code_corrections.json
