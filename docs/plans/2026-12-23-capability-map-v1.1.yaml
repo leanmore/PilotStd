@@ -1,0 +1,1447 @@
+meta:
+  version: '1.1'
+  generated_at: '2026-12-24T08:40:00+08:00'
+  purpose: 用户可感知能力的三轴事实源（发布/质量/范围）+ 证据字段；Markdown v1.1 是它的视图；check_capability_map.py 暂缓，不在本批落地
+  basis:
+    main: 7ed26b18（v0.283.0 已发布）
+    release: v0.283.0
+    pr271: merged 7ed26b18 / released v0.283.0
+    pr272: merged dc394796 / released v0.282.0
+  migration_note: v1.0 的 86 行全部迁移；未逐行附证据的旧行统一 quality_state=unverified（不把 v1.0 legacy claim 当逐行验证）；本轮仅 T1/T2/T3 与 P5 关键行链接了证据。
+  axes:
+    release_state:
+    - published
+    - pr_pending
+    - not_released
+    - out_of_scope
+    - not_done
+    quality_state:
+    - verified
+    - limited
+    - unverified
+    - blocked
+    - n/a
+    scope: 可用入口/端/默认开关；未细分表示 v1.0 未记录，需 v1.1 补证
+capabilities:
+- id: L0-01
+  layer: L0
+  name: 配置中心
+  description: defaults + settings schema + 设置页；配置项受 G-052 文档一致性约束
+  entry: ConfigManager、Web 设置、Win 设置
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】；`llm.*` 键【PR#271】
+- id: L0-02
+  layer: L0
+  name: 密钥 SSOT
+  description: '`secrets.py`：加密落盘、环境变量覆盖、掩码、只审计键名'
+  entry: 配置层 / 设置 API
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】；`llm.api_key`【PR#271】
+- id: L0-03
+  layer: L0
+  name: 身份、权限、CSRF
+  description: 登录、admin/user 角色、路由权限矩阵（G-051）、CSRF
+  entry: Web/API
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】；`/compliance` admin-only【PR#271】
+- id: L0-04
+  layer: L0
+  name: 审计
+  description: 敏感写端点 `write_audit`（G-043）、审计留痕
+  entry: '`audit_trail` 等'
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】；合规路由审计【PR#271】
+- id: L0-05
+  layer: L0
+  name: 数据库与迁移
+  description: SQLite schema；一次性迁移、备份、回滚（副本库）；当前 main v96
+  entry: '`core/db`'
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】v96；【PR#271】推到 v100
+- id: L0-06
+  layer: L0
+  name: 调度
+  description: Docker/APScheduler 调度、single-flight、任务台账
+  entry: '`docker/scheduler.py`'
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】；法规/公告相关新调度入口【PR#271】（默认关）
+- id: L0-07
+  layer: L0
+  name: 通知
+  description: 通知渠道、事件、通知日志、去重/冷却
+  entry: 通知子系统
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L0-08
+  layer: L0
+  name: 国际化
+  description: zh-CN / en / zh-TW 三语
+  entry: 全站
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】；合规页面/设置文案【PR#271】
+- id: L0-09
+  layer: L0
+  name: 备份与恢复
+  description: 本地 `<data>/backups/`，退出备份/手动备份；恢复前停 worker、关库、回滚
+  entry: Win 工具菜单、后端
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L0-10
+  layer: L0
+  name: 健康与诊断
+  description: '`/api/health`（版本/schema/心跳）、导出诊断报告'
+  entry: API、Win 工具菜单
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L0-11
+  layer: L0
+  name: 维护小工具
+  description: 清理空文件夹、未识别文件处理
+  entry: Win 工具菜单
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L0-12
+  layer: L0
+  name: 任务基建
+  description: '`task_queue` / task 生命周期 / 锁 / 事件'
+  entry: core/manager
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L0-13
+  layer: L0
+  name: 日志/错误口径
+  description: 结构化日志、错误分类、不静默吞错（G-050）
+  entry: 全站
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L1-01
+  layer: L1
+  name: 标准查询适配器
+  description: '`ALL_ADAPTERS` 多来源标准查询、能力书、契约测试；路由到标准号'
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L1-02
+  layer: L1
+  name: 公告来源适配器
+  description: 公告站点抓取来源（公告域；含 HTML/附件解析）
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L1-03
+  layer: L1
+  name: flk 来源
+  description: 全国法律法规数据库：列表/详情/签名链接/官方 DOCX/PDF；**不进 ALL_ADAPTERS**
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】（v0.281.0 含 P1-A/P1-B 原语）
+- id: L1-04
+  layer: L1
+  name: 部委来源：SAMR
+  description: 市场监管总局 4 个官方栏目（`samr_gz_zjh`、`samr_gz_zjq`、`samr_gz_lhzd`、`samr_normative`）；官方 CMS API；详情 HTML/正文/文号/日期/附件；`samr_local.py` 本地官方文件批次
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L1-05
+  layer: L1
+  name: 标准依据提供器
+  description: 只读 `standards`/`standard_validity`；**强制国标 + 被引用/采用/约定的推荐性标准**；`standard` 单见证、不套 drift_mode；adoption 需 `adoption_basis`+`adoption_evidence`、无法确认不引用
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】；真实 adoption 取证【未验证】
+- id: L1-06
+  layer: L1
+  name: 在线依据查询（OnlineBasisProvider）
+  description: 合规审查用在线查询适配接口；**默认关闭、不自动联网**，显式注入；只写 P4 快照、不回写抓取层
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】（接口 + fake/MockTransport）；真实在线源【未验证】
+- id: L1-07
+  layer: L1
+  name: LLM Provider 接入
+  description: Disabled / Mock（零网络）/ OpenAI 兼容（`base_url` 配置切换，单次出站）
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: limited
+  scope: Disabled/Mock 默认；OpenAI 兼容 provider（v0.283.0 已发布）；真实 DeepSeek 仅合成冒烟
+  evidence: &id001
+  - docs/audits/evidence/2026-12-23-llm-real-smoke/README.md
+  - docs/audits/evidence/2026-12-23-llm-real-smoke/real-deepseek-2026-12-24-r4.json
+  - docs/audits/evidence/2026-12-23-llm-real-smoke/manual-quality-review-deepseek.json
+  verified_at: '2026-12-24'
+  verified_commit: 647c0570
+  known_limits: 真实 DeepSeek 仅合成 2 条；长文/重试/限流/成本/数据保留未验；默认 disabled
+  legacy_status: 【PR#271】；真实云端/Ollama【未验证】
+- id: L1-08
+  layer: L1
+  name: 本地官方文件批次（local_path）
+  description: manifest 的 `local_path`：仅官方 gov.cn 凭证、标题、docid、sha256 校验；DOCX/PDF/HTML 解析；`fetch_mode=local_file` 留痕；不耗 HTTP 预算
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】；local PDF 真实样件【未验证】
+- id: L2-01
+  layer: L2
+  name: 标准扫描 / 查询
+  description: 扫描 → 查询匹配 → 生成下载/归档任务
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L2-02
+  layer: L2
+  name: 下载 / 归档
+  description: 下载队列、任务中心、归档、失效/待确认等
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L2-03
+  layer: L2
+  name: 公告抓取
+  description: 增/全量公告抓取、断点/基线、解析状态、reparse
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L2-04
+  layer: L2
+  name: 法规 flk full
+  description: 无过滤全量列表到 `total_at_start`、`list_seen` 对账；短页/去重不足 → failed；断点续抓
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】原语；**v6.4 修正**【PR#271】
+- id: L2-05
+  layer: L2
+  name: 法规 flk 增量
+  description: '`gbrq` 窗口；**必须已有 completed full 基线**，否则拒绝；无 lookback 首次覆盖兜底'
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L2-06
+  layer: L2
+  name: 法规 reconcile（对账）
+  description: 无日期全量列表补缺失；已存在文档比较 `sxx/sxrq` 发现漂移（**不再一律 continue**）；null-sxx → detail 复检队列；写 list_at/不写 detail_at
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L2-07
+  layer: L2
+  name: 追平与一次性峰值
+  description: full 完成后`fill`→`sxx` 追平；两类峰值串行/分日/余量
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L2-08
+  layer: L2
+  name: 统一 detail 复检队列
+  description: sxx=4 到期 / null-sxx / reconcile 漂移确认 / degraded 轮转；优先级、aging、10% 配额、预留 sxx=4 配额；worker 消费
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L2-09
+  layer: L2
+  name: 漂移抽样与 drift_mode
+  description: 每周 ≥50 篇（30 随机 + 20 深页/null 段）、滚动 4 周 ≥200、≥5% 且连续 ≥2 窗 → degraded；4 周 0 不一致 → pending_healthy；双跑、逐文档 flip、宽限上界、告警
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】；真实长周期【未验证】
+- id: L2-10
+  layer: L2
+  name: 预算 / 熔断 / 告警
+  description: 单条 UPSERT 原子日预算（共享全请求池：增量/reconcile/复检/抽样/追平）；circuit_break 不自动 resume；多源同降排序；告警台账
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】；多源实站【未验证】
+- id: L2-11
+  layer: L2
+  name: SAMR 采集
+  description: full / incremental / batch（含 local）、pause/resume/max_jobs；每源 snapshot；来源态/见证/generation
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】；全量 616 / 1 QPS 长跑【未验证】
+- id: L2-12
+  layer: L2
+  name: SAMR 官方有效性目录
+  description: 读取官方规章库 `timeValid`，按规范化标题匹配回写 L2；冲突/无匹配保持待确认；定期刷新入口 + generation bump
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】；真实长周期【未验证】
+- id: L2-13
+  layer: L2
+  name: 标准公告 → 标准依据 generation
+  description: 公告持久化同事务 bump `standard_basis_generation`，旧见证 stale
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L2-14
+  layer: L2
+  name: 新鲜度契约（抓取层）
+  description: 双见证 `{list_at, detail_at}` → `usable_until` 单标量；`state_generation / based_on_generation`；`coverage_annotation`；`expected_type`
+    喂养不变量；property tests
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L2-15
+  layer: L2
+  name: 服务留痕
+  description: 每个收到响应的 HTTP 请求 `legal_source_snapshot`；证据、hash、snapshot；不记密钥
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】（法规部分 v0.281 已有，PR#271 扩展）
+- id: L3-01
+  layer: L3
+  name: 标准库
+  description: '`standards` / `standard_validity` / 本地标准文件 / 标准公告'
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L3-02
+  layer: L3
+  name: 公告库
+  description: 本地公告、公告明细、解析状态、失败明细
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L3-03
+  layer: L3
+  name: 公告个人数据
+  description: 收藏（本地表 `win_announcement_favorites`）、公告统计/对账
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L3-04
+  layer: L3
+  name: 法规库
+  description: '`legal_document / legal_version / legal_clause / legal_validity / legal_source_snapshot`'
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】v0.281 起；v6.4 同批追加 `list_at/detail_at/last_sampled_at/coverage_annotation`【PR#271】
+- id: L3-05
+  layer: L3
+  name: 法规同步台账
+  description: '`legal_sync_run / legal_ingest_job / legal_source_state / legal_source_alert / legal_daily_budget / legal_witness_conclusion`'
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】前两表；其余【PR#271】
+- id: L3-06
+  layer: L3
+  name: 制度库
+  description: '`policy_document / policy_clause`（上传的制度文件 + 条款树）'
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L3-07
+  layer: L3
+  name: 依据快照
+  description: '`compliance_basis_snapshot`（冻结全文/URL/status/witness/generation/coverage）+ `compliance_basis_text`（内容寻址，只增不改不删）'
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L3-08
+  layer: L3
+  name: 审查结果
+  description: '`compliance_review / compliance_review_item / compliance_finding`（finding 初始 pending）'
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L3-09
+  layer: L3
+  name: 义务表（灰）
+  description: '`legal_obligation / compliance_obligation_check` 已建表，**空、不启用、不计覆盖**'
+  entry: ''
+  release_state: out_of_scope
+  release_version: ''
+  quality_state: n/a
+  scope: 范围外/灰显
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: 范围外/灰显，不计覆盖
+  legacy_status: 【范围外/标灰】（【PR#271】建表）
+- id: L3-10
+  layer: L3
+  name: LLM 调用与预算
+  description: '`llm_call_log`（不含 payload/原文/密钥）、`llm_daily_budget`、`llm_cache`（仅合格 payload）'
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L3-11
+  layer: L3
+  name: 查询历史
+  description: '`win_query_history`（200 批上限，本地）'
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L3-12
+  layer: L3
+  name: 通知日志
+  description: '`notification_log`'
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L3-13
+  layer: L3
+  name: 诊断/自检
+  description: selfcheck、health、migration 备份等
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L3-14
+  layer: L3
+  name: 统计口径
+  description: 标准四桶（WG-07）、公告统计/对账（WG-11）、仪表盘快照（WG-09）
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-01
+  layer: L4
+  name: 标准主链
+  description: 扫描 → 查询 → 下载 → 归档 → 公告 → 时效检查 → 通知
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-02
+  layer: L4
+  name: 标准查询 / 聚合搜索
+  description: 按标准号/名称查、跨来源聚合搜索
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-03
+  layer: L4
+  name: 标准时效 / 状态四卡
+  description: '`validity_checker`、标准状态统计（四桶）'
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-04
+  layer: L4
+  name: 公告管理（本机）
+  description: 公告列表、详情（解析状态/重解析）、第三 tab 统计/对账
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-05
+  layer: L4
+  name: 公告收藏
+  description: ★ 收藏、重启保留
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-06
+  layer: L4
+  name: 公告失败明细
+  description: '`fetch_failures` 只读 + 标记已解决'
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-07
+  layer: L4
+  name: 公告统计 / 对账
+  description: 四卡、来源分布、有效解析状态、checked/unchecked 覆盖、差异表（只读）
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-08
+  layer: L4
+  name: 查询历史
+  description: 工具菜单只读 Dialog；手动查询有结果才记，200 批
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-09
+  layer: L4
+  name: 下载队列只读页
+  description: 全量摘要、状态/关键词筛选、逐条详情；只读
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-10
+  layer: L4
+  name: 首页 / 仪表盘
+  description: 标准四卡、本机公告、下载队列、本机活动、快捷入口；只读
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-11
+  layer: L4
+  name: 本地备份与恢复
+  description: 手动/退出备份；恢复（停 worker/回滚）
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-12
+  layer: L4
+  name: 待确认查询 / 查询规则
+  description: 待确认项与查询规则管理
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-13
+  layer: L4
+  name: 维护工具
+  description: 清理空文件夹、未识别文件处理、导出诊断报告
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-14
+  layer: L4
+  name: 通知日志查看
+  description: 通知投递日志（本机）
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+- id: L4-15
+  layer: L4
+  name: 法规采集合规底表
+  description: flk 法规采集 + 版本 + 条款 + 有效性 + 证据
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L4-16
+  layer: L4
+  name: 部委规章/规范性文件采集
+  description: SAMR 试点四栏目；official validity directory
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L4-17
+  layer: L4
+  name: 标准依据接入
+  description: 强制标准、被引用/采用的推荐性标准可被当过依据（仍过闸门）
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】；真实 adoption【未验证】
+- id: L4-18
+  layer: L4
+  name: 制度上传与解析
+  description: DOCX / PDF / TXT → 条款树（第X条等）；无文本层 PDF 在注入 OCR 配置时走 L4-28 OCR+结构闸，否则保持 unverifiable，不造条款
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: limited
+  scope: Web/Docker 制度上传解析（v0.283.0 已发布）；无文本层 PDF 仅注入 OCR 配置时走 L4-28；Win 本地运行库自 v0.282.0、制度 OCR 自 v0.283.0 可用
+  evidence: &id002
+  - docs/audits/evidence/2026-12-23-legal-p5-ocr/README.md
+  - docs/audits/evidence/2026-12-23-legal-p5-ocr/ocr-metrics.json
+  verified_at: '2026-12-24'
+  verified_commit: 647c0570
+  known_limits: OCR 仅 2 页合成扫描制度；无金集；真实扫描件/长文未验证
+  legacy_status: 【PR#271】；OCR 复用见 L4-28（T2 已接通，PR#271 待发布；不再标“未做”）
+- id: L4-19
+  layer: L4
+  name: 依据检索 + 依据闸门
+  description: 本地法规/标准优先；scope 过滤；`status=现行`/L2 证据/`usable_until`+generation/适用性；在线 provider 默认关
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L4-20
+  layer: L4
+  name: 依据快照冻结
+  description: 内容寻址全文快照，是否现行/来源/时间冻结；报告引用以快照为准
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L4-21
+  layer: L4
+  name: 合规性审核
+  description: 公司制度/产品 ↔ 适用要求 → 违反/缺失 → finding（pending）
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: limited
+  scope: Web `/compliance` / CLI `compliance`（v0.283.0 已发布）；LLM 默认关闭，真实 provider 需显式配置凭据
+  evidence: *id001
+  verified_at: '2026-12-24'
+  verified_commit: 647c0570
+  known_limits: 已发布 v0.283.0；真实 LLM 仅 DeepSeek 合成 2 条样例冒烟（2/2 finding 过硬校验、0 invalid_output）；无金集/真实制度质量 unverified；长文/重试/限流/缓存命中未验
+  legacy_status: '【PR#271】（MVP，LLM 用 Mock 验收；真实质量【未验证】）；T3 真实 LLM 冒烟脚本/步骤已备（随 PR #271，待合），**无凭据阻塞未执行真实调用**（Ollama 不可达、无云端 key；仅 preflight/mock
+    自检），真实输出质量仍未验证'
+- id: L4-22
+  layer: L4
+  name: 有效性审核
+  description: 被引用/依据本身是否现行有效、引用是否正确（状态、版本、引用年份）
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L4-23
+  layer: L4
+  name: 人工复核
+  description: finding `pending → confirmed / rejected / fixed` 仅人工；不改写历史
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L4-24
+  layer: L4
+  name: 报告与完整性闸门
+  description: 逐条制度条款、依据原文/URL/建议/confidence/复核状态/覆盖统计；`completed` 仅流程完整（不代表合规）；`incomplete` 列原因
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L4-25
+  layer: L4
+  name: 事件驱动重审 / 年度复核
+  description: '`reconcile_basis_outdated` 反查旧 review → `basis_outdated`/`needs_rereview`；年度 365 天清单 → 新 review；**不注册调度**'
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】；真实长周期【未验证】
+- id: L4-26
+  layer: L4
+  name: LLM 设置与调用预算
+  description: LLM 设置 tab（api_key 掩码）、日调用/日 token 双预算、缓存、调用日志
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: unverified
+  scope: '未细分（PR #271；待补证）'
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【PR#271】
+- id: L4-27
+  layer: L4
+  name: 义务反查 / 程序缺口
+  description: '`obligation_missing` / `procedure_gap`'
+  entry: ''
+  release_state: out_of_scope
+  release_version: ''
+  quality_state: n/a
+  scope: 范围外/灰显
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: 范围外/灰显，不计覆盖
+  legacy_status: 【范围外/标灰】未启用、不计覆盖
+- id: L4-28
+  layer: L4
+  name: 制度扫描件 OCR 复用
+  description: 把公告域 OCR（RapidOCR / 云 OCR）接到 `parse_policy` 的扫描件路径；含 Win 端
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: limited
+  scope: Web/Docker 与 Win 本地制度扫描 PDF OCR（v0.283.0 已发布；Win 运行库 v0.282.0 起已随包）；发布后 Win 本地可用，仅云端需配置云 OCR
+  evidence: *id002
+  verified_at: '2026-12-24'
+  verified_commit: 647c0570
+  known_limits: 仅 2 页 300dpi 合成扫描制度；结构 6/6、逐字 6/6、干扰 0、中位 11.74s；真实手机拍/倾斜/低清/长文/云端未验；质量 unverified
+  legacy_status: '【T2 已接通·PR #271 待合/待发布】公告域工厂接入无文本层 PDF；2 页 300dpi 合成扫描制度质量门通过（结构 6/6、逐字 6/6、干扰 0、中位 11.74s）；无金集仍质量 unverified；真实手机拍/倾斜/低清/重压缩/长文/云端未验证；Win
+    本地待 T1（PR #272）发布前仅云端或 `ocr_unavailable`'
+- id: L5-01
+  layer: L5
+  name: Win 客户端（PyQt6）
+  description: 标准主链 UI、公告管理、收藏、仪表盘、下载队列、查询历史、通知日志、备份恢复、设置（含 OCR）等
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（含 T1 Win OCR 修复；v0.281.0 曾有本地 OCR 缺陷）
+  quality_state: limited
+  scope: Win 桌面全量；无合规审查 UI；v0.282.0 起本地 OCR 运行库已随包
+  evidence:
+  - docs/audits/evidence/2026-12-23-win-local-ocr/README.md
+  - docs/audits/evidence/2026-12-24-release-v0.282.0.md
+  verified_at: '2026-12-24'
+  verified_commit: dc394796
+  known_limits: T1 仅真实 exe 合成扫描公告 1 页 OCR + selfcheck/打包验证；Win 全量 GUI/真实 OCR 质量未逐项重验；无合规 UI
+  legacy_status: '【已发布·v0.281.0】；**无合规审查 UI**【范围外】；**已发布缺陷：本地 OCR 运行库漏打包（仅云端）**——真实 exe 证实；`fix/win-local-ocr`/PR #272 已修复+真实新 exe 扫描 PDF OCR
+    重测（+61.2 MiB，<200MB），**待合并/待发布**；发布前现网 exe 仍不可用本地 OCR'
+- id: L5-02
+  layer: L5
+  name: Web 管理端
+  description: 既有管理界面（标准/公告/任务/设置等；设置含 LLM tab）
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】；LLM tab【PR#271】
+- id: L5-03
+  layer: L5
+  name: Web `/compliance`
+  description: 合规审查页：上传 → scope → 审查 → 报告 → 人工复核 → 重审/年度/健康；admin-only、三语
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: limited
+  scope: Web `/compliance`，admin-only（v0.283.0 已发布）
+  evidence:
+  - docs/audits/evidence/2026-12-23-legal-p5/README.md
+  verified_at: '2026-12-23'
+  verified_commit: 647c0570
+  known_limits: 真实浏览器仅合成样例/临时 DB；无金集；Win 不做合规 UI
+  legacy_status: 【PR#271】
+- id: L5-04
+  layer: L5
+  name: CLI `legal ...`
+  description: 法规同步（full/incremental/reconcile/batch）、`legal runs`、validity-enrich、sources
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: '`legal sync/runs`【已发布】；新子命令【PR#271】'
+- id: L5-05
+  layer: L5
+  name: CLI `compliance ...`
+  description: review/report/retry/finding/annual-due/reconcile-basis/status；退出码 0/2/1
+  entry: ''
+  release_state: published
+  release_version: 'v0.283.0（2026-12-24 已发布；PR #271 merged 7ed26b18）'
+  quality_state: limited
+  scope: CLI `compliance ...`（v0.283.0 已发布）
+  evidence:
+  - docs/audits/evidence/2026-12-23-legal-p5/README.md
+  verified_at: '2026-12-23'
+  verified_commit: 647c0570
+  known_limits: CLI 证据为合成样例；真实制度质量 unverified
+  legacy_status: 【PR#271】
+- id: L5-06
+  layer: L5
+  name: REST API
+  description: 既有 API + `/api/compliance/...`（admin）；共约 173 路由（时点数）
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】既有；合规【PR#271】
+- id: L5-07
+  layer: L5
+  name: 调度入口
+  description: 既有 scheduler；新增 `legal.*`/ministry 调度入口默认关
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】；新增【PR#271】（默认关）
+- id: L5-08
+  layer: L5
+  name: 通知渠道
+  description: 事件 → 通知（渠道/日志）
+  entry: ''
+  release_state: published
+  release_version: v0.282.0（或更早；v1.0 legacy claim）
+  quality_state: unverified
+  scope: 未细分（v1.0 未记录；待 v1.1 补证）
+  evidence: []
+  verified_at: null
+  verified_commit: null
+  known_limits: v1.1 迁移：未逐行链接证据/未见验收证据
+  legacy_status: 【已发布】
+four_lists:
+  A_promisable_now:
+    rule: published + quality verified/limited（有逐行证据）
+    ids:
+    - L1-07
+    - L4-18
+    - L4-21
+    - L4-28
+    - L5-01
+    - L5-03
+    - L5-05
+  B_candidate_unreleased:
+    rule: release_state=pr_pending（当前为空：v0.283.0 已发布）
+    ids: []
+  C_published_limited_or_defect:
+    rule: published + limited 或已知缺陷
+    ids:
+    - L1-07
+    - L4-18
+    - L4-21
+    - L4-28
+    - L5-01
+    - L5-03
+    - L5-05
+  D_unverified_blocked_scope_out:
+    rule: quality unverified/blocked 或 release out_of_scope/not_done
+    ids:
+    - L0-01
+    - L0-02
+    - L0-03
+    - L0-04
+    - L0-05
+    - L0-06
+    - L0-07
+    - L0-08
+    - L0-09
+    - L0-10
+    - L0-11
+    - L0-12
+    - L0-13
+    - L1-01
+    - L1-02
+    - L1-03
+    - L1-04
+    - L1-05
+    - L1-06
+    - L1-08
+    - L2-01
+    - L2-02
+    - L2-03
+    - L2-04
+    - L2-05
+    - L2-06
+    - L2-07
+    - L2-08
+    - L2-09
+    - L2-10
+    - L2-11
+    - L2-12
+    - L2-13
+    - L2-14
+    - L2-15
+    - L3-01
+    - L3-02
+    - L3-03
+    - L3-04
+    - L3-05
+    - L3-06
+    - L3-07
+    - L3-08
+    - L3-09
+    - L3-10
+    - L3-11
+    - L3-12
+    - L3-13
+    - L3-14
+    - L4-01
+    - L4-02
+    - L4-03
+    - L4-04
+    - L4-05
+    - L4-06
+    - L4-07
+    - L4-08
+    - L4-09
+    - L4-10
+    - L4-11
+    - L4-12
+    - L4-13
+    - L4-14
+    - L4-15
+    - L4-16
+    - L4-17
+    - L4-19
+    - L4-20
+    - L4-22
+    - L4-23
+    - L4-24
+    - L4-25
+    - L4-26
+    - L4-27
+    - L5-02
+    - L5-04
+    - L5-06
+    - L5-07
+    - L5-08
+  legacy_published_evidence_gap:
+    note: 已发布但 v1.1 迁移未逐行链接证据；只保留 legacy claim，不能当逐行已验证
+    ids:
+    - L0-01
+    - L0-02
+    - L0-03
+    - L0-04
+    - L0-05
+    - L0-06
+    - L0-07
+    - L0-08
+    - L0-09
+    - L0-10
+    - L0-11
+    - L0-12
+    - L0-13
+    - L1-01
+    - L1-02
+    - L1-03
+    - L1-04
+    - L1-05
+    - L1-06
+    - L1-08
+    - L2-01
+    - L2-02
+    - L2-03
+    - L2-04
+    - L2-05
+    - L2-06
+    - L2-07
+    - L2-08
+    - L2-09
+    - L2-10
+    - L2-11
+    - L2-12
+    - L2-13
+    - L2-14
+    - L2-15
+    - L3-01
+    - L3-02
+    - L3-03
+    - L3-04
+    - L3-05
+    - L3-06
+    - L3-07
+    - L3-08
+    - L3-10
+    - L3-11
+    - L3-12
+    - L3-13
+    - L3-14
+    - L4-01
+    - L4-02
+    - L4-03
+    - L4-04
+    - L4-05
+    - L4-06
+    - L4-07
+    - L4-08
+    - L4-09
+    - L4-10
+    - L4-11
+    - L4-12
+    - L4-13
+    - L4-14
+    - L4-15
+    - L4-16
+    - L4-17
+    - L4-19
+    - L4-20
+    - L4-22
+    - L4-23
+    - L4-24
+    - L4-25
+    - L4-26
+    - L5-02
+    - L5-04
+    - L5-06
+    - L5-07
+    - L5-08
+releases:
+- tag: v0.283.0
+  url: https://github.com/leanmore/PilotStd/releases/tag/v0.283.0
+  published_at: '2026-12-24T00:37:11Z'
+  merge_commit: 7ed26b18
+  main_ci_run: 51471074959
+  asset: PilotStd-v0.283.0-win64.zip
+  size: 246461804
+  sha256: 4368a2b857894b9b4a3d6a41ae4add7ed4227e437babe74266ed16e2c1876876
+  content: P1-P5 + T2 policy OCR + T3 real LLM smoke/prompt v2 (includes v0.282.0 T1 fix)
+- tag: v0.282.0
+  url: https://github.com/leanmore/PilotStd/releases/tag/v0.282.0
+  published_at: '2026-12-23T23:48:23Z'
+  merge_commit: dc394796
+  main_ci_run: 51463381653
+  asset: PilotStd-v0.282.0-win64.zip
+  size: 246219672
+  sha256: f9bd925de6bccd97b7f14a9cec474e72e0bc96488fc4c4f1c41a57144e42f58e
+  content: T1 Win local OCR fix
