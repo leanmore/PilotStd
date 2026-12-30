@@ -664,3 +664,12 @@
 - 基准/回填/打包：P1-03/P2-10 bench 37 查询×30x/10x/50x 候选与 Top-20 均 37/37，50x p50/p95 492.014/769.380ms、短词组 p95 1,083.737ms、timeout 极小 45/45 触发/p95 52.960ms、cancel 最大中止 2.212ms、哨兵 48/48；P2-06 临时历史库 30/30（28 COMPLETED+2 PARTIAL、619 行/514,226 字符）；P1-01 最终 exe（`04308ba1` 重建）+ DB checksum 矩阵。
 - 门禁：全量 `check_all.sh --fast --guards --ci` 最终重跑（root 记录；项数/结果以 closure report §6 与最终日志为准，本轮口径 49 项）；`ruff check`、mypy 见 closure report §6。
 - 证据：`docs/audits/evidence/2026-12-29-win-local-hits-closure/`；closure report `docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-closure-report.md`；决策记录；清单 v1.2。未 push/合并/部署。
+
+
+## 2026-12-30 后续增量（授权类补测 / 屏幕阅读器 / Web 语言修复 / 调研，v1.30）
+
+- **授权类补测（Windows 真实桌面 CUA）**：打包 exe（`04308ba1`）GUI 点击级真实入口完成（启动→聚合→本地 5/6/0→打开 PDF→SumatraPDF 页 1/5→4/5→正常退出 exit 0、atexit 0、fatal 0）；SumatraPDF 与 Edge 实际窗口页 1/5、4/5 截图；证据 `docs/audits/evidence/2026-12-29-win-local-hits-closure/win-final/17-*..21b-*`、`win-cua-report.md` §B.1。
+- **屏幕阅读器真实测试**：Windows Narrator（zh_CN）真实朗读（非 UIA 推断）；语音回顾截图/转录 `docs/audits/evidence/2026-12-30-screen-reader/`；限制：静态计数/覆盖率未通过朗读、NVDA/JAWS/en/zh_TW 未测、未逐格朗读全部表格/未读片段列。
+- **Web 语言修复**：`SettingsView.vue` 绑定 / `store`→`i18n.global.locale` / `<html lang>` 同步 / `normalizeLocale`；四件套：type-check 0、lint 0 errors/397 warnings、Vitest **186 文件/1592 tests passed**、build 通过；真实浏览器（真实 uvicorn+真实 dist+临时数据）**133/133 checks**（管理员/普通用户；en/zh-TW/zh-CN 无刷新切换、`<html lang>`、持久化/刷新保持）；证据 `docs/audits/evidence/2026-12-30-web-locale-live/`；新增 `web/src/stores/app.locale.test.ts`、`web/src/views/SettingsView.locale.test.ts`。
+- **调研（无代码变更）**：生产真实库回填**主动启动（不自动）**；单字高频 FTS 阈值：ACTIVE 文本行 ≥25,000 或字符 ≥20,000,000（≈50x 的 80%）/真实单字 p95 >1.0s 持续 2 个连续 7 天窗口或任一 >1.5s/单字 ≥10% 或 ≥50 次/日（需先记录）；见 `docs/plans/2026-12-30-archive-pdf-followup-research.md`。
+- 仍待：Firefox/Acrobat 等查看器、NVDA/JAWS、生产真实库回填执行、FTS 评估实施；未 push/合并/部署。

@@ -171,7 +171,7 @@
 | `data/health-{A,varB,varC,varT}.json`、`data/variant-*.json`、`data/timeout-prep.json`、`data/post-run-check.json`、`data/cleanup.json` | 健康、变体来源、慢查询计时、运行后完整性、收尾（实例停止/端口释放/无残留进程） |
 | `logs/uvicorn-log-excerpt.txt` | 脱敏日志摘录（启动/登录/聚合/本地 PDF 200/404/timeout/settings invalid/代理隔离；无正文/凭据/桌面用户名） |
 | `scripts/*.txt` | 脱敏脚本：`web-e2e-main.py.txt`、`web-e2e-states.py.txt`、`web-e2e-missing.py.txt`、`web-e2e-timeout.py.txt`、`search-truth.py.txt`、`prep-*.py.txt`、`build-manifest.py.txt`、`post-run-check.py.txt`、`consolidate.py.txt`、`start-instance.ps1.txt`、`stop-instance.ps1.txt`（凭据仅从 env/临时文件读，无硬编码） |
-| `screenshots/`（29 张） | `01` 登录（填写前）；`02` 外部标签；`03`/`08`/`09`/`10` 本地命中 zh-CN/en/zh-TW/暗色（片段隐藏+mask）；`04a`/`04b` 空态；`05`/`22` 刷新 loading；`06`/`07`/`23` PDF 工具栏裁图（4/5、4/6、11/15）；`11`/`15`/`16` disabled；`12`/`12b`/`13`/`14`/`17` error；`18`/`20` 404 JSON 弹窗；`19` 刷新后空态；`21` 移除前命中（mask）；`24`/`25`/`26`/`27` timeout |
+| `screenshots/`（清单见 `web-e2e-result.json` 的 `screenshots` 字段） | `01` 登录（填写前）；`02` 外部标签；`03`/`08`/`09`/`10` 本地命中 zh-CN/en/zh-TW/暗色（片段隐藏+mask）；`04a`/`04b` 空态；`05`/`22` 刷新 loading；`06`/`07`/`23` PDF 工具栏裁图（4/5、4/6、11/15）；`11`/`15`/`16` disabled；`12`/`12b`/`13`/`14`/`17` error；`18`/`20` 404 JSON 弹窗；`19` 刷新后空态；`21` 移除前命中（mask）；`24`/`25`/`26`/`27` timeout |
 
 截图遮罩：聚合页命中卡截图前隐藏 `.agg-local-snippet` 并叠加 Playwright `mask`（粉色块覆盖片段区域）；截图仅含标准号/标准名称/状态/页码/文件名等**元数据**与页面文案，不含 OCR 正文。PDF 截图仅 56 px 工具栏。登录页在填写前截图。JSON/日志/脚本不含片段正文、不含临时口令/JWT/Cookie 值/真实桌面账号。
 

@@ -1,0 +1,2474 @@
+{
+  "generated_at": "2026-12-30T20:17:25.885364+08:00",
+  "base_url": "http://127.0.0.1:18930",
+  "git": {
+    "branch": "feat/archive-pdf-model",
+    "head": "00beaa0c108c3cc4a88effddad59833085dae353"
+  },
+  "environment": {
+    "temp_root": "C:\\Temp\\pilotstd-web-locale-20261230",
+    "instance_tag": "locale",
+    "instance_port": 18930,
+    "backend_code": "current worktree (copied into temp app dir); temp DB/config copy from varB closure",
+    "frontend": "current worktree web/dist built at this HEAD",
+    "credentials": "temporary account from pre-existing temp secret file; never archived"
+  },
+  "checks": [
+    {
+      "name": "startup.zh-CN_login_html_lang",
+      "ok": true,
+      "detail": "{'htmlLang': 'zh-CN', 'htmlLangAttr': 'zh-CN', 'savedLocale': 'zh-CN', 'hint': '标准管理控制台', 'marker': None, 'path': '/login'}"
+    },
+    {
+      "name": "startup.zh-CN_login_saved_locale",
+      "ok": true,
+      "detail": "zh-CN"
+    },
+    {
+      "name": "startup.zh-CN_login_hint",
+      "ok": true,
+      "detail": "标准管理控制台"
+    },
+    {
+      "name": "admin.login_ok",
+      "ok": true,
+      "detail": "{'status': 200, 'ok': True, 'role': 'admin', 'must_change_password': False}"
+    },
+    {
+      "name": "admin.baseline_backend_zh-CN",
+      "ok": true,
+      "detail": "{'theme': 'light', 'language': 'zh-CN'}"
+    },
+    {
+      "name": "admin.initial_zh-CN_h1",
+      "ok": true,
+      "detail": "设置"
+    },
+    {
+      "name": "admin.initial_zh-CN_html_lang",
+      "ok": true,
+      "detail": "zh-CN"
+    },
+    {
+      "name": "admin.en_live.h1_localized",
+      "ok": true,
+      "detail": "h1='Settings' expected='Settings'"
+    },
+    {
+      "name": "admin.en_live.all_13_tab_labels_localized",
+      "ok": true,
+      "detail": "{}"
+    },
+    {
+      "name": "admin.en_live.tab_content_card_header_localized",
+      "ok": true,
+      "detail": "card='Interface Settings'"
+    },
+    {
+      "name": "admin.en_live.tab_content_theme_label_localized",
+      "ok": true,
+      "detail": "theme='Theme'"
+    },
+    {
+      "name": "admin.en_live.tab_content_language_label_localized",
+      "ok": true,
+      "detail": "language='Interface Language'"
+    },
+    {
+      "name": "admin.en_live.language_select_shows_target",
+      "ok": true,
+      "detail": "select='English'"
+    },
+    {
+      "name": "admin.en_live.sidebar_nav_localized",
+      "ok": true,
+      "detail": "nav=['Home', 'Aggregate Search', 'Task', 'Organize', 'Pending', 'Favorites', 'Import & Download', 'Announce', 'Notification Logs', 'Standards Status', 'Compliance Review', 'Settings', 'Scheduler', 'Task Monitor']"
+    },
+    {
+      "name": "admin.en_live.html_lang_attribute",
+      "ok": true,
+      "detail": "attr='en' prop='en'"
+    },
+    {
+      "name": "admin.en_live.localstorage_locale",
+      "ok": true,
+      "detail": "saved='en'"
+    },
+    {
+      "name": "admin.en_live.no_raw_i18n_keys_visible",
+      "ok": true,
+      "detail": "keyLeak=False"
+    },
+    {
+      "name": "admin.en_live.no_reload_marker_alive",
+      "ok": true,
+      "detail": "marker='admin-en-live'"
+    },
+    {
+      "name": "admin.en_live.no_main_frame_navigation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "admin.en_live.backend_ui_language",
+      "ok": true,
+      "detail": "{'backend': {'theme': 'light', 'language': 'en'}, 'matched': True, 'elapsed_ms': 736}"
+    },
+    {
+      "name": "admin.en_live.frontend_put_ui_language",
+      "ok": true,
+      "detail": "[{'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-CN'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-CN'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'en'}}]"
+    },
+    {
+      "name": "admin.en_after_reload.h1_localized",
+      "ok": true,
+      "detail": "h1='Settings'"
+    },
+    {
+      "name": "admin.en_after_reload.all_13_tab_labels_localized",
+      "ok": true,
+      "detail": "{}"
+    },
+    {
+      "name": "admin.en_after_reload.tab_content_card_header_localized",
+      "ok": true,
+      "detail": "card='Interface Settings'"
+    },
+    {
+      "name": "admin.en_after_reload.html_lang_attribute_after_boot",
+      "ok": true,
+      "detail": "attr='en' prop='en'"
+    },
+    {
+      "name": "admin.en_after_reload.localstorage_locale_after_boot",
+      "ok": true,
+      "detail": "saved='en'"
+    },
+    {
+      "name": "admin.en_after_reload.sidebar_nav_localized",
+      "ok": true,
+      "detail": "nav=['Home', 'Aggregate Search', 'Task', 'Organize', 'Pending', 'Favorites', 'Import & Download', 'Announce', 'Notification Logs', 'Standards Status', 'Compliance Review', 'Settings', 'Scheduler', 'Task Monitor']"
+    },
+    {
+      "name": "admin.en_after_reload.backend_ui_language",
+      "ok": true,
+      "detail": "{'theme': 'light', 'language': 'en'}"
+    },
+    {
+      "name": "local_first.backend_is_en",
+      "ok": true,
+      "detail": "{'theme': 'light', 'language': 'en'}"
+    },
+    {
+      "name": "local_first.boot_uses_local_zh-TW_html_lang",
+      "ok": true,
+      "detail": "{'htmlLang': 'zh-TW', 'htmlLangAttr': 'zh-TW', 'savedLocale': 'zh-TW', 'hint': '標準管理控制台', 'marker': None, 'path': '/login'}"
+    },
+    {
+      "name": "local_first.boot_uses_local_zh-TW_saved",
+      "ok": true,
+      "detail": "zh-TW"
+    },
+    {
+      "name": "local_first.boot_uses_local_zh-TW_hint",
+      "ok": true,
+      "detail": "標準管理控制台"
+    },
+    {
+      "name": "local_first.backend_en_applied_after_login_html_lang",
+      "ok": true,
+      "detail": "en"
+    },
+    {
+      "name": "local_first.backend_en_applied_after_login_saved",
+      "ok": true,
+      "detail": "{'savedLocale': None, 'localeKeys': {'user_1_locale': 'en'}, 'note': '/auth/me 的 migrateLegacyPreferences 会把 pilotstd_locale 迁到 user_<id>_locale'}"
+    },
+    {
+      "name": "local_first.backend_en_applied_after_login_nav",
+      "ok": true,
+      "detail": "['Home', 'Aggregate Search', 'Task', 'Organize', 'Pending', 'Favorites', 'Import & Download', 'Announce', 'Notification Logs', 'Standards Status', 'Compliance Review', 'Settings', 'Scheduler', 'Task Monitor']"
+    },
+    {
+      "name": "admin.zh_TW_live.h1_localized",
+      "ok": true,
+      "detail": "h1='設定' expected='設定'"
+    },
+    {
+      "name": "admin.zh_TW_live.all_13_tab_labels_localized",
+      "ok": true,
+      "detail": "{}"
+    },
+    {
+      "name": "admin.zh_TW_live.tab_content_card_header_localized",
+      "ok": true,
+      "detail": "card='介面設定'"
+    },
+    {
+      "name": "admin.zh_TW_live.tab_content_theme_label_localized",
+      "ok": true,
+      "detail": "theme='主題'"
+    },
+    {
+      "name": "admin.zh_TW_live.tab_content_language_label_localized",
+      "ok": true,
+      "detail": "language='介面語言'"
+    },
+    {
+      "name": "admin.zh_TW_live.language_select_shows_target",
+      "ok": true,
+      "detail": "select='繁體中文'"
+    },
+    {
+      "name": "admin.zh_TW_live.sidebar_nav_localized",
+      "ok": true,
+      "detail": "nav=['首頁', '聚合搜尋', '任務', '整理', '待處理', '收藏', '匯入下載', '公告', '通知記錄', '標準狀態', '合規審查', '設定', '排程器', '任務監控']"
+    },
+    {
+      "name": "admin.zh_TW_live.html_lang_attribute",
+      "ok": true,
+      "detail": "attr='zh-TW' prop='zh-TW'"
+    },
+    {
+      "name": "admin.zh_TW_live.localstorage_locale",
+      "ok": true,
+      "detail": "saved='zh-TW'"
+    },
+    {
+      "name": "admin.zh_TW_live.no_raw_i18n_keys_visible",
+      "ok": true,
+      "detail": "keyLeak=False"
+    },
+    {
+      "name": "admin.zh_TW_live.no_reload_marker_alive",
+      "ok": true,
+      "detail": "marker='admin-zh-TW-live'"
+    },
+    {
+      "name": "admin.zh_TW_live.no_main_frame_navigation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "admin.zh_TW_live.backend_ui_language",
+      "ok": true,
+      "detail": "{'backend': {'theme': 'light', 'language': 'zh-TW'}, 'matched': True, 'elapsed_ms': 666}"
+    },
+    {
+      "name": "admin.zh_TW_live.frontend_put_ui_language",
+      "ok": true,
+      "detail": "[{'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'en'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'en'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'en'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-TW'}}]"
+    },
+    {
+      "name": "admin.zh_TW_after_reload.h1_localized",
+      "ok": true,
+      "detail": "h1='設定'"
+    },
+    {
+      "name": "admin.zh_TW_after_reload.all_13_tab_labels_localized",
+      "ok": true,
+      "detail": "{}"
+    },
+    {
+      "name": "admin.zh_TW_after_reload.tab_content_card_header_localized",
+      "ok": true,
+      "detail": "card='介面設定'"
+    },
+    {
+      "name": "admin.zh_TW_after_reload.html_lang_attribute_after_boot",
+      "ok": true,
+      "detail": "attr='zh-TW' prop='zh-TW'"
+    },
+    {
+      "name": "admin.zh_TW_after_reload.localstorage_locale_after_boot",
+      "ok": true,
+      "detail": "saved='zh-TW'"
+    },
+    {
+      "name": "admin.zh_TW_after_reload.sidebar_nav_localized",
+      "ok": true,
+      "detail": "nav=['首頁', '聚合搜尋', '任務', '整理', '待處理', '收藏', '匯入下載', '公告', '通知記錄', '標準狀態', '合規審查', '設定', '排程器', '任務監控']"
+    },
+    {
+      "name": "admin.zh_TW_after_reload.backend_ui_language",
+      "ok": true,
+      "detail": "{'theme': 'light', 'language': 'zh-TW'}"
+    },
+    {
+      "name": "admin.zh_CN_live.h1_localized",
+      "ok": true,
+      "detail": "h1='设置' expected='设置'"
+    },
+    {
+      "name": "admin.zh_CN_live.all_13_tab_labels_localized",
+      "ok": true,
+      "detail": "{}"
+    },
+    {
+      "name": "admin.zh_CN_live.tab_content_card_header_localized",
+      "ok": true,
+      "detail": "card='界面设置'"
+    },
+    {
+      "name": "admin.zh_CN_live.tab_content_theme_label_localized",
+      "ok": true,
+      "detail": "theme='主题'"
+    },
+    {
+      "name": "admin.zh_CN_live.tab_content_language_label_localized",
+      "ok": true,
+      "detail": "language='界面语言'"
+    },
+    {
+      "name": "admin.zh_CN_live.language_select_shows_target",
+      "ok": true,
+      "detail": "select='简体中文'"
+    },
+    {
+      "name": "admin.zh_CN_live.sidebar_nav_localized",
+      "ok": true,
+      "detail": "nav=['首页', '聚合搜索', '任务', '整理', '待处理', '收藏', '导入下载', '公告', '通知日志', '标准状态', '合规审查', '设置', '调度器', '任务监控']"
+    },
+    {
+      "name": "admin.zh_CN_live.html_lang_attribute",
+      "ok": true,
+      "detail": "attr='zh-CN' prop='zh-CN'"
+    },
+    {
+      "name": "admin.zh_CN_live.localstorage_locale",
+      "ok": true,
+      "detail": "saved='zh-CN'"
+    },
+    {
+      "name": "admin.zh_CN_live.no_raw_i18n_keys_visible",
+      "ok": true,
+      "detail": "keyLeak=False"
+    },
+    {
+      "name": "admin.zh_CN_live.no_reload_marker_alive",
+      "ok": true,
+      "detail": "marker='admin-zh-CN-live'"
+    },
+    {
+      "name": "admin.zh_CN_live.no_main_frame_navigation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "admin.zh_CN_live.backend_ui_language",
+      "ok": true,
+      "detail": "{'backend': {'theme': 'light', 'language': 'zh-CN'}, 'matched': True, 'elapsed_ms': 655}"
+    },
+    {
+      "name": "admin.zh_CN_live.frontend_put_ui_language",
+      "ok": true,
+      "detail": "[{'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'en'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-TW'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-TW'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-CN'}}]"
+    },
+    {
+      "name": "admin.zh_CN_after_reload.h1_localized",
+      "ok": true,
+      "detail": "h1='设置'"
+    },
+    {
+      "name": "admin.zh_CN_after_reload.all_13_tab_labels_localized",
+      "ok": true,
+      "detail": "{}"
+    },
+    {
+      "name": "admin.zh_CN_after_reload.tab_content_card_header_localized",
+      "ok": true,
+      "detail": "card='界面设置'"
+    },
+    {
+      "name": "admin.zh_CN_after_reload.html_lang_attribute_after_boot",
+      "ok": true,
+      "detail": "attr='zh-CN' prop='zh-CN'"
+    },
+    {
+      "name": "admin.zh_CN_after_reload.localstorage_locale_after_boot",
+      "ok": true,
+      "detail": "saved='zh-CN'"
+    },
+    {
+      "name": "admin.zh_CN_after_reload.sidebar_nav_localized",
+      "ok": true,
+      "detail": "nav=['首页', '聚合搜索', '任务', '整理', '待处理', '收藏', '导入下载', '公告', '通知日志', '标准状态', '合规审查', '设置', '调度器', '任务监控']"
+    },
+    {
+      "name": "admin.zh_CN_after_reload.backend_ui_language",
+      "ok": true,
+      "detail": "{'theme': 'light', 'language': 'zh-CN'}"
+    },
+    {
+      "name": "non_admin.temp_user_created",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "non_admin.login_ok",
+      "ok": true,
+      "detail": "{'status': 200, 'ok': True, 'role': 'user', 'must_change_password': False}"
+    },
+    {
+      "name": "non_admin.initial_zh-CN_h1",
+      "ok": true,
+      "detail": "设置"
+    },
+    {
+      "name": "non_admin.initial_zh-CN_labels",
+      "ok": true,
+      "detail": "['主题', '界面语言']"
+    },
+    {
+      "name": "non_admin.initial_zh-CN_html_lang",
+      "ok": true,
+      "detail": "zh-CN"
+    },
+    {
+      "name": "non_admin.en_live.h1_localized",
+      "ok": true,
+      "detail": "h1='Settings'"
+    },
+    {
+      "name": "non_admin.en_live.labels_localized",
+      "ok": true,
+      "detail": "labels=['Theme', 'Interface Language']"
+    },
+    {
+      "name": "non_admin.en_live.admin_only_description_localized",
+      "ok": true,
+      "detail": "desc='Only administrators can change system settings; you can still adjust theme and language here.'"
+    },
+    {
+      "name": "non_admin.en_live.sidebar_nav_localized",
+      "ok": true,
+      "detail": "nav=['Home', 'Aggregate Search', 'Organize', 'Pending', 'Favorites', 'Announce', 'Notification Logs', 'Standards Status', 'Settings']"
+    },
+    {
+      "name": "non_admin.en_live.html_lang_attribute",
+      "ok": true,
+      "detail": "attr='en' prop='en'"
+    },
+    {
+      "name": "non_admin.en_live.localstorage_locale",
+      "ok": true,
+      "detail": "saved='en'"
+    },
+    {
+      "name": "non_admin.en_live.no_raw_i18n_keys_visible",
+      "ok": true,
+      "detail": "keyLeak=False"
+    },
+    {
+      "name": "non_admin.en_live.no_reload_marker_alive",
+      "ok": true,
+      "detail": "marker='nonadmin-en-live'"
+    },
+    {
+      "name": "non_admin.en_live.no_main_frame_navigation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "non_admin.en_live.backend_ui_language",
+      "ok": true,
+      "detail": "{'backend': {'theme': 'light', 'language': 'en'}, 'matched': True, 'elapsed_ms': 641}"
+    },
+    {
+      "name": "non_admin.en_live.frontend_put_ui_language",
+      "ok": true,
+      "detail": "[{'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-TW'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-CN'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-CN'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'en'}}]"
+    },
+    {
+      "name": "non_admin.en_after_reload.h1_localized",
+      "ok": true,
+      "detail": "h1='Settings'"
+    },
+    {
+      "name": "non_admin.en_after_reload.labels_localized",
+      "ok": true,
+      "detail": "labels=['Theme', 'Interface Language']"
+    },
+    {
+      "name": "non_admin.en_after_reload.admin_only_description_localized",
+      "ok": true,
+      "detail": "desc='Only administrators can change system settings; you can still adjust theme and language here.'"
+    },
+    {
+      "name": "non_admin.en_after_reload.html_lang_attribute_after_boot",
+      "ok": true,
+      "detail": "attr='en' prop='en'"
+    },
+    {
+      "name": "non_admin.en_after_reload.localstorage_locale_after_boot",
+      "ok": true,
+      "detail": "saved='en'"
+    },
+    {
+      "name": "non_admin.en_after_reload.backend_ui_language",
+      "ok": true,
+      "detail": "{'theme': 'light', 'language': 'en'}"
+    },
+    {
+      "name": "non_admin.zh_TW_live.h1_localized",
+      "ok": true,
+      "detail": "h1='設定'"
+    },
+    {
+      "name": "non_admin.zh_TW_live.labels_localized",
+      "ok": true,
+      "detail": "labels=['主題', '介面語言']"
+    },
+    {
+      "name": "non_admin.zh_TW_live.admin_only_description_localized",
+      "ok": true,
+      "detail": "desc='僅管理員可修改系統設定；你可以在此調整主題與語言。'"
+    },
+    {
+      "name": "non_admin.zh_TW_live.sidebar_nav_localized",
+      "ok": true,
+      "detail": "nav=['首頁', '聚合搜尋', '整理', '待處理', '收藏', '公告', '通知記錄', '標準狀態', '設定']"
+    },
+    {
+      "name": "non_admin.zh_TW_live.html_lang_attribute",
+      "ok": true,
+      "detail": "attr='zh-TW' prop='zh-TW'"
+    },
+    {
+      "name": "non_admin.zh_TW_live.localstorage_locale",
+      "ok": true,
+      "detail": "saved='zh-TW'"
+    },
+    {
+      "name": "non_admin.zh_TW_live.no_raw_i18n_keys_visible",
+      "ok": true,
+      "detail": "keyLeak=False"
+    },
+    {
+      "name": "non_admin.zh_TW_live.no_reload_marker_alive",
+      "ok": true,
+      "detail": "marker='nonadmin-zh-TW-live'"
+    },
+    {
+      "name": "non_admin.zh_TW_live.no_main_frame_navigation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "non_admin.zh_TW_live.backend_ui_language",
+      "ok": true,
+      "detail": "{'backend': {'theme': 'light', 'language': 'zh-TW'}, 'matched': True, 'elapsed_ms': 662}"
+    },
+    {
+      "name": "non_admin.zh_TW_live.frontend_put_ui_language",
+      "ok": true,
+      "detail": "[{'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-CN'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'en'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'en'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-TW'}}]"
+    },
+    {
+      "name": "non_admin.zh_TW_after_reload.h1_localized",
+      "ok": true,
+      "detail": "h1='設定'"
+    },
+    {
+      "name": "non_admin.zh_TW_after_reload.labels_localized",
+      "ok": true,
+      "detail": "labels=['主題', '介面語言']"
+    },
+    {
+      "name": "non_admin.zh_TW_after_reload.admin_only_description_localized",
+      "ok": true,
+      "detail": "desc='僅管理員可修改系統設定；你可以在此調整主題與語言。'"
+    },
+    {
+      "name": "non_admin.zh_TW_after_reload.html_lang_attribute_after_boot",
+      "ok": true,
+      "detail": "attr='zh-TW' prop='zh-TW'"
+    },
+    {
+      "name": "non_admin.zh_TW_after_reload.localstorage_locale_after_boot",
+      "ok": true,
+      "detail": "saved='zh-TW'"
+    },
+    {
+      "name": "non_admin.zh_TW_after_reload.backend_ui_language",
+      "ok": true,
+      "detail": "{'theme': 'light', 'language': 'zh-TW'}"
+    },
+    {
+      "name": "non_admin.zh_CN_live.h1_localized",
+      "ok": true,
+      "detail": "h1='设置'"
+    },
+    {
+      "name": "non_admin.zh_CN_live.labels_localized",
+      "ok": true,
+      "detail": "labels=['主题', '界面语言']"
+    },
+    {
+      "name": "non_admin.zh_CN_live.admin_only_description_localized",
+      "ok": true,
+      "detail": "desc='仅管理员可修改系统设置；你可以在此调整主题与语言。'"
+    },
+    {
+      "name": "non_admin.zh_CN_live.sidebar_nav_localized",
+      "ok": true,
+      "detail": "nav=['首页', '聚合搜索', '整理', '待处理', '收藏', '公告', '通知日志', '标准状态', '设置']"
+    },
+    {
+      "name": "non_admin.zh_CN_live.html_lang_attribute",
+      "ok": true,
+      "detail": "attr='zh-CN' prop='zh-CN'"
+    },
+    {
+      "name": "non_admin.zh_CN_live.localstorage_locale",
+      "ok": true,
+      "detail": "saved='zh-CN'"
+    },
+    {
+      "name": "non_admin.zh_CN_live.no_raw_i18n_keys_visible",
+      "ok": true,
+      "detail": "keyLeak=False"
+    },
+    {
+      "name": "non_admin.zh_CN_live.no_reload_marker_alive",
+      "ok": true,
+      "detail": "marker='nonadmin-zh-CN-live'"
+    },
+    {
+      "name": "non_admin.zh_CN_live.no_main_frame_navigation",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "non_admin.zh_CN_live.backend_ui_language",
+      "ok": true,
+      "detail": "{'backend': {'theme': 'light', 'language': 'zh-CN'}, 'matched': True, 'elapsed_ms': 646}"
+    },
+    {
+      "name": "non_admin.zh_CN_live.frontend_put_ui_language",
+      "ok": true,
+      "detail": "[{'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'en'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-TW'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-TW'}}, {'url': '/api/user/preferences', 'method': 'PUT', 'ui': {'theme': 'light', 'language': 'zh-CN'}}]"
+    },
+    {
+      "name": "non_admin.zh_CN_after_reload.h1_localized",
+      "ok": true,
+      "detail": "h1='设置'"
+    },
+    {
+      "name": "non_admin.zh_CN_after_reload.labels_localized",
+      "ok": true,
+      "detail": "labels=['主题', '界面语言']"
+    },
+    {
+      "name": "non_admin.zh_CN_after_reload.admin_only_description_localized",
+      "ok": true,
+      "detail": "desc='仅管理员可修改系统设置；你可以在此调整主题与语言。'"
+    },
+    {
+      "name": "non_admin.zh_CN_after_reload.html_lang_attribute_after_boot",
+      "ok": true,
+      "detail": "attr='zh-CN' prop='zh-CN'"
+    },
+    {
+      "name": "non_admin.zh_CN_after_reload.localstorage_locale_after_boot",
+      "ok": true,
+      "detail": "saved='zh-CN'"
+    },
+    {
+      "name": "non_admin.zh_CN_after_reload.backend_ui_language",
+      "ok": true,
+      "detail": "{'theme': 'light', 'language': 'zh-CN'}"
+    }
+  ],
+  "health": {
+    "status": "ok",
+    "timestamp": "2026-12-30T20:12:31+08:00",
+    "version": "unknown",
+    "schema_version": 101,
+    "services": {
+      "database": true,
+      "monitor_service": true,
+      "parser": true
+    },
+    "checks": {
+      "disk": {
+        "free_mb": 32141.6,
+        "threshold_mb": 500.0,
+        "ok": true
+      },
+      "scheduler": {
+        "heartbeat_at": "2026-12-30T20:12:29+08:00",
+        "age_seconds": 2.6,
+        "ok": true
+      },
+      "database_rw": {
+        "read": true,
+        "write": true
+      }
+    },
+    "capability_book": {
+      "version": "20261207.1",
+      "source": "volume",
+      "valid": true,
+      "measured_at": "2026-12-07",
+      "age_days": 23,
+      "stale": false
+    }
+  },
+  "browser": {
+    "name": "chromium",
+    "version": "151.0.7922.34",
+    "headless": true,
+    "viewport": {
+      "width": 1440,
+      "height": 1000
+    }
+  },
+  "initial_startup": {
+    "scenario": "fresh browser context, no stored locale, backend prefs empty at first run",
+    "login_page": {
+      "htmlLang": "zh-CN",
+      "htmlLangAttr": "zh-CN",
+      "savedLocale": "zh-CN",
+      "hint": "标准管理控制台",
+      "marker": null,
+      "path": "/login"
+    },
+    "expected": {
+      "html_lang": "zh-CN",
+      "saved_locale": "zh-CN",
+      "hint": "标准管理控制台"
+    }
+  },
+  "admin": {
+    "login": {
+      "status": 200,
+      "ok": true,
+      "role": "admin",
+      "must_change_password": false
+    },
+    "before_reset": {
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "zh-CN"
+        },
+        "prefs_keys": [
+          "notification_quiet_hours",
+          "task_path",
+          "ui"
+        ]
+      },
+      "state": {
+        "h1": "设置",
+        "tabs": [
+          {
+            "key": "ui",
+            "label": "界面",
+            "active": true
+          },
+          {
+            "key": "sites",
+            "label": "站点",
+            "active": false
+          },
+          {
+            "key": "validity",
+            "label": "时效性",
+            "active": false
+          },
+          {
+            "key": "system",
+            "label": "系统",
+            "active": false
+          },
+          {
+            "key": "storage",
+            "label": "存储",
+            "active": false
+          },
+          {
+            "key": "query",
+            "label": "查询",
+            "active": false
+          },
+          {
+            "key": "scan",
+            "label": "扫描",
+            "active": false
+          },
+          {
+            "key": "tasks",
+            "label": "定时任务",
+            "active": false
+          },
+          {
+            "key": "ocr",
+            "label": "OCR",
+            "active": false
+          },
+          {
+            "key": "llm",
+            "label": "LLM 接口",
+            "active": false
+          },
+          {
+            "key": "users",
+            "label": "用户",
+            "active": false
+          },
+          {
+            "key": "token",
+            "label": "API 令牌",
+            "active": false
+          },
+          {
+            "key": "notification",
+            "label": "通知",
+            "active": false
+          }
+        ],
+        "navLabels": [
+          "首页",
+          "聚合搜索",
+          "任务",
+          "整理",
+          "待处理",
+          "收藏",
+          "导入下载",
+          "公告",
+          "通知日志",
+          "标准状态",
+          "合规审查",
+          "设置",
+          "调度器",
+          "任务监控"
+        ],
+        "cardHeader": "界面设置",
+        "themeLabel": "主题",
+        "languageLabel": "界面语言",
+        "langSelectText": "简体中文",
+        "htmlLang": "zh-CN",
+        "htmlLangAttr": "zh-CN",
+        "savedLocale": "zh-CN",
+        "localeKeys": {
+          "user_1_locale": "zh-CN",
+          "pilotstd_locale": "zh-CN"
+        },
+        "marker": null,
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      }
+    },
+    "reset_to_zh-CN": {
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "zh-CN"
+        },
+        "prefs_keys": [
+          "notification_quiet_hours",
+          "task_path",
+          "ui"
+        ]
+      },
+      "state": {
+        "h1": "设置",
+        "tabs": [
+          {
+            "key": "ui",
+            "label": "界面",
+            "active": true
+          },
+          {
+            "key": "sites",
+            "label": "站点",
+            "active": false
+          },
+          {
+            "key": "validity",
+            "label": "时效性",
+            "active": false
+          },
+          {
+            "key": "system",
+            "label": "系统",
+            "active": false
+          },
+          {
+            "key": "storage",
+            "label": "存储",
+            "active": false
+          },
+          {
+            "key": "query",
+            "label": "查询",
+            "active": false
+          },
+          {
+            "key": "scan",
+            "label": "扫描",
+            "active": false
+          },
+          {
+            "key": "tasks",
+            "label": "定时任务",
+            "active": false
+          },
+          {
+            "key": "ocr",
+            "label": "OCR",
+            "active": false
+          },
+          {
+            "key": "llm",
+            "label": "LLM 接口",
+            "active": false
+          },
+          {
+            "key": "users",
+            "label": "用户",
+            "active": false
+          },
+          {
+            "key": "token",
+            "label": "API 令牌",
+            "active": false
+          },
+          {
+            "key": "notification",
+            "label": "通知",
+            "active": false
+          }
+        ],
+        "navLabels": [
+          "首页",
+          "聚合搜索",
+          "任务",
+          "整理",
+          "待处理",
+          "收藏",
+          "导入下载",
+          "公告",
+          "通知日志",
+          "标准状态",
+          "合规审查",
+          "设置",
+          "调度器",
+          "任务监控"
+        ],
+        "cardHeader": "界面设置",
+        "themeLabel": "主题",
+        "languageLabel": "界面语言",
+        "langSelectText": "简体中文",
+        "htmlLang": "zh-CN",
+        "htmlLangAttr": "zh-CN",
+        "savedLocale": "zh-CN",
+        "localeKeys": {
+          "user_1_locale": "zh-CN",
+          "pilotstd_locale": "zh-CN"
+        },
+        "marker": null,
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      }
+    },
+    "baseline_backend": {
+      "status": 200,
+      "ui": {
+        "theme": "light",
+        "language": "zh-CN"
+      },
+      "prefs_keys": [
+        "notification_quiet_hours",
+        "task_path",
+        "ui"
+      ]
+    },
+    "initial_zh_CN": {
+      "h1": "设置",
+      "tabs": [
+        {
+          "key": "ui",
+          "label": "界面",
+          "active": true
+        },
+        {
+          "key": "sites",
+          "label": "站点",
+          "active": false
+        },
+        {
+          "key": "validity",
+          "label": "时效性",
+          "active": false
+        },
+        {
+          "key": "system",
+          "label": "系统",
+          "active": false
+        },
+        {
+          "key": "storage",
+          "label": "存储",
+          "active": false
+        },
+        {
+          "key": "query",
+          "label": "查询",
+          "active": false
+        },
+        {
+          "key": "scan",
+          "label": "扫描",
+          "active": false
+        },
+        {
+          "key": "tasks",
+          "label": "定时任务",
+          "active": false
+        },
+        {
+          "key": "ocr",
+          "label": "OCR",
+          "active": false
+        },
+        {
+          "key": "llm",
+          "label": "LLM 接口",
+          "active": false
+        },
+        {
+          "key": "users",
+          "label": "用户",
+          "active": false
+        },
+        {
+          "key": "token",
+          "label": "API 令牌",
+          "active": false
+        },
+        {
+          "key": "notification",
+          "label": "通知",
+          "active": false
+        }
+      ],
+      "navLabels": [
+        "首页",
+        "聚合搜索",
+        "任务",
+        "整理",
+        "待处理",
+        "收藏",
+        "导入下载",
+        "公告",
+        "通知日志",
+        "标准状态",
+        "合规审查",
+        "设置",
+        "调度器",
+        "任务监控"
+      ],
+      "cardHeader": "界面设置",
+      "themeLabel": "主题",
+      "languageLabel": "界面语言",
+      "langSelectText": "简体中文",
+      "htmlLang": "zh-CN",
+      "htmlLangAttr": "zh-CN",
+      "savedLocale": "zh-CN",
+      "localeKeys": {
+        "user_1_locale": "zh-CN",
+        "pilotstd_locale": "zh-CN"
+      },
+      "marker": "admin-initial-zh-CN",
+      "path": "/settings?tab=ui",
+      "keyLeak": false
+    },
+    "en_live": {
+      "state": {
+        "h1": "Settings",
+        "tabs": [
+          {
+            "key": "ui",
+            "label": "Interface",
+            "active": true
+          },
+          {
+            "key": "sites",
+            "label": "Sites",
+            "active": false
+          },
+          {
+            "key": "validity",
+            "label": "Validity",
+            "active": false
+          },
+          {
+            "key": "system",
+            "label": "System",
+            "active": false
+          },
+          {
+            "key": "storage",
+            "label": "Storage",
+            "active": false
+          },
+          {
+            "key": "query",
+            "label": "Query",
+            "active": false
+          },
+          {
+            "key": "scan",
+            "label": "Scan",
+            "active": false
+          },
+          {
+            "key": "tasks",
+            "label": "Scheduled Tasks",
+            "active": false
+          },
+          {
+            "key": "ocr",
+            "label": "OCR",
+            "active": false
+          },
+          {
+            "key": "llm",
+            "label": "LLM",
+            "active": false
+          },
+          {
+            "key": "users",
+            "label": "Users",
+            "active": false
+          },
+          {
+            "key": "token",
+            "label": "API Tokens",
+            "active": false
+          },
+          {
+            "key": "notification",
+            "label": "Notifications",
+            "active": false
+          }
+        ],
+        "navLabels": [
+          "Home",
+          "Aggregate Search",
+          "Task",
+          "Organize",
+          "Pending",
+          "Favorites",
+          "Import & Download",
+          "Announce",
+          "Notification Logs",
+          "Standards Status",
+          "Compliance Review",
+          "Settings",
+          "Scheduler",
+          "Task Monitor"
+        ],
+        "cardHeader": "Interface Settings",
+        "themeLabel": "Theme",
+        "languageLabel": "Interface Language",
+        "langSelectText": "English",
+        "htmlLang": "en",
+        "htmlLangAttr": "en",
+        "savedLocale": "en",
+        "localeKeys": {
+          "user_1_locale": "zh-CN",
+          "pilotstd_locale": "en"
+        },
+        "marker": "admin-en-live",
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "en"
+        },
+        "matched": true,
+        "elapsed_ms": 736
+      },
+      "nav_events": [],
+      "put_requests": [
+        {
+          "url": "/api/user/preferences",
+          "method": "PUT",
+          "ui": {
+            "theme": "light",
+            "language": "en"
+          }
+        }
+      ]
+    },
+    "en_after_reload": {
+      "state": {
+        "h1": "Settings",
+        "tabs": [
+          {
+            "key": "ui",
+            "label": "Interface",
+            "active": true
+          },
+          {
+            "key": "sites",
+            "label": "Sites",
+            "active": false
+          },
+          {
+            "key": "validity",
+            "label": "Validity",
+            "active": false
+          },
+          {
+            "key": "system",
+            "label": "System",
+            "active": false
+          },
+          {
+            "key": "storage",
+            "label": "Storage",
+            "active": false
+          },
+          {
+            "key": "query",
+            "label": "Query",
+            "active": false
+          },
+          {
+            "key": "scan",
+            "label": "Scan",
+            "active": false
+          },
+          {
+            "key": "tasks",
+            "label": "Scheduled Tasks",
+            "active": false
+          },
+          {
+            "key": "ocr",
+            "label": "OCR",
+            "active": false
+          },
+          {
+            "key": "llm",
+            "label": "LLM",
+            "active": false
+          },
+          {
+            "key": "users",
+            "label": "Users",
+            "active": false
+          },
+          {
+            "key": "token",
+            "label": "API Tokens",
+            "active": false
+          },
+          {
+            "key": "notification",
+            "label": "Notifications",
+            "active": false
+          }
+        ],
+        "navLabels": [
+          "Home",
+          "Aggregate Search",
+          "Task",
+          "Organize",
+          "Pending",
+          "Favorites",
+          "Import & Download",
+          "Announce",
+          "Notification Logs",
+          "Standards Status",
+          "Compliance Review",
+          "Settings",
+          "Scheduler",
+          "Task Monitor"
+        ],
+        "cardHeader": "Interface Settings",
+        "themeLabel": "Theme",
+        "languageLabel": "Interface Language",
+        "langSelectText": "English",
+        "htmlLang": "en",
+        "htmlLangAttr": "en",
+        "savedLocale": "en",
+        "localeKeys": {
+          "user_1_locale": "zh-CN",
+          "pilotstd_locale": "en"
+        },
+        "marker": "admin-en-after-reload",
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "en"
+        },
+        "prefs_keys": [
+          "notification_quiet_hours",
+          "task_path",
+          "ui"
+        ]
+      }
+    },
+    "zh_TW_live": {
+      "state": {
+        "h1": "設定",
+        "tabs": [
+          {
+            "key": "ui",
+            "label": "介面",
+            "active": true
+          },
+          {
+            "key": "sites",
+            "label": "站點",
+            "active": false
+          },
+          {
+            "key": "validity",
+            "label": "時效性",
+            "active": false
+          },
+          {
+            "key": "system",
+            "label": "系統",
+            "active": false
+          },
+          {
+            "key": "storage",
+            "label": "儲存",
+            "active": false
+          },
+          {
+            "key": "query",
+            "label": "查詢",
+            "active": false
+          },
+          {
+            "key": "scan",
+            "label": "掃描",
+            "active": false
+          },
+          {
+            "key": "tasks",
+            "label": "定時任務",
+            "active": false
+          },
+          {
+            "key": "ocr",
+            "label": "OCR",
+            "active": false
+          },
+          {
+            "key": "llm",
+            "label": "LLM 介面",
+            "active": false
+          },
+          {
+            "key": "users",
+            "label": "用戶",
+            "active": false
+          },
+          {
+            "key": "token",
+            "label": "API 令牌",
+            "active": false
+          },
+          {
+            "key": "notification",
+            "label": "通知",
+            "active": false
+          }
+        ],
+        "navLabels": [
+          "首頁",
+          "聚合搜尋",
+          "任務",
+          "整理",
+          "待處理",
+          "收藏",
+          "匯入下載",
+          "公告",
+          "通知記錄",
+          "標準狀態",
+          "合規審查",
+          "設定",
+          "排程器",
+          "任務監控"
+        ],
+        "cardHeader": "介面設定",
+        "themeLabel": "主題",
+        "languageLabel": "介面語言",
+        "langSelectText": "繁體中文",
+        "htmlLang": "zh-TW",
+        "htmlLangAttr": "zh-TW",
+        "savedLocale": "zh-TW",
+        "localeKeys": {
+          "user_1_locale": "zh-CN",
+          "pilotstd_locale": "zh-TW"
+        },
+        "marker": "admin-zh-TW-live",
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "zh-TW"
+        },
+        "matched": true,
+        "elapsed_ms": 666
+      },
+      "nav_events": [],
+      "put_requests": [
+        {
+          "url": "/api/user/preferences",
+          "method": "PUT",
+          "ui": {
+            "theme": "light",
+            "language": "zh-TW"
+          }
+        }
+      ]
+    },
+    "zh_TW_after_reload": {
+      "state": {
+        "h1": "設定",
+        "tabs": [
+          {
+            "key": "ui",
+            "label": "介面",
+            "active": true
+          },
+          {
+            "key": "sites",
+            "label": "站點",
+            "active": false
+          },
+          {
+            "key": "validity",
+            "label": "時效性",
+            "active": false
+          },
+          {
+            "key": "system",
+            "label": "系統",
+            "active": false
+          },
+          {
+            "key": "storage",
+            "label": "儲存",
+            "active": false
+          },
+          {
+            "key": "query",
+            "label": "查詢",
+            "active": false
+          },
+          {
+            "key": "scan",
+            "label": "掃描",
+            "active": false
+          },
+          {
+            "key": "tasks",
+            "label": "定時任務",
+            "active": false
+          },
+          {
+            "key": "ocr",
+            "label": "OCR",
+            "active": false
+          },
+          {
+            "key": "llm",
+            "label": "LLM 介面",
+            "active": false
+          },
+          {
+            "key": "users",
+            "label": "用戶",
+            "active": false
+          },
+          {
+            "key": "token",
+            "label": "API 令牌",
+            "active": false
+          },
+          {
+            "key": "notification",
+            "label": "通知",
+            "active": false
+          }
+        ],
+        "navLabels": [
+          "首頁",
+          "聚合搜尋",
+          "任務",
+          "整理",
+          "待處理",
+          "收藏",
+          "匯入下載",
+          "公告",
+          "通知記錄",
+          "標準狀態",
+          "合規審查",
+          "設定",
+          "排程器",
+          "任務監控"
+        ],
+        "cardHeader": "介面設定",
+        "themeLabel": "主題",
+        "languageLabel": "介面語言",
+        "langSelectText": "繁體中文",
+        "htmlLang": "zh-TW",
+        "htmlLangAttr": "zh-TW",
+        "savedLocale": "zh-TW",
+        "localeKeys": {
+          "user_1_locale": "zh-CN",
+          "pilotstd_locale": "zh-TW"
+        },
+        "marker": "admin-zh-TW-after-reload",
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "zh-TW"
+        },
+        "prefs_keys": [
+          "notification_quiet_hours",
+          "task_path",
+          "ui"
+        ]
+      }
+    },
+    "zh_CN_live": {
+      "state": {
+        "h1": "设置",
+        "tabs": [
+          {
+            "key": "ui",
+            "label": "界面",
+            "active": true
+          },
+          {
+            "key": "sites",
+            "label": "站点",
+            "active": false
+          },
+          {
+            "key": "validity",
+            "label": "时效性",
+            "active": false
+          },
+          {
+            "key": "system",
+            "label": "系统",
+            "active": false
+          },
+          {
+            "key": "storage",
+            "label": "存储",
+            "active": false
+          },
+          {
+            "key": "query",
+            "label": "查询",
+            "active": false
+          },
+          {
+            "key": "scan",
+            "label": "扫描",
+            "active": false
+          },
+          {
+            "key": "tasks",
+            "label": "定时任务",
+            "active": false
+          },
+          {
+            "key": "ocr",
+            "label": "OCR",
+            "active": false
+          },
+          {
+            "key": "llm",
+            "label": "LLM 接口",
+            "active": false
+          },
+          {
+            "key": "users",
+            "label": "用户",
+            "active": false
+          },
+          {
+            "key": "token",
+            "label": "API 令牌",
+            "active": false
+          },
+          {
+            "key": "notification",
+            "label": "通知",
+            "active": false
+          }
+        ],
+        "navLabels": [
+          "首页",
+          "聚合搜索",
+          "任务",
+          "整理",
+          "待处理",
+          "收藏",
+          "导入下载",
+          "公告",
+          "通知日志",
+          "标准状态",
+          "合规审查",
+          "设置",
+          "调度器",
+          "任务监控"
+        ],
+        "cardHeader": "界面设置",
+        "themeLabel": "主题",
+        "languageLabel": "界面语言",
+        "langSelectText": "简体中文",
+        "htmlLang": "zh-CN",
+        "htmlLangAttr": "zh-CN",
+        "savedLocale": "zh-CN",
+        "localeKeys": {
+          "user_1_locale": "zh-CN",
+          "pilotstd_locale": "zh-CN"
+        },
+        "marker": "admin-zh-CN-live",
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "zh-CN"
+        },
+        "matched": true,
+        "elapsed_ms": 655
+      },
+      "nav_events": [],
+      "put_requests": [
+        {
+          "url": "/api/user/preferences",
+          "method": "PUT",
+          "ui": {
+            "theme": "light",
+            "language": "zh-CN"
+          }
+        }
+      ]
+    },
+    "zh_CN_after_reload": {
+      "state": {
+        "h1": "设置",
+        "tabs": [
+          {
+            "key": "ui",
+            "label": "界面",
+            "active": true
+          },
+          {
+            "key": "sites",
+            "label": "站点",
+            "active": false
+          },
+          {
+            "key": "validity",
+            "label": "时效性",
+            "active": false
+          },
+          {
+            "key": "system",
+            "label": "系统",
+            "active": false
+          },
+          {
+            "key": "storage",
+            "label": "存储",
+            "active": false
+          },
+          {
+            "key": "query",
+            "label": "查询",
+            "active": false
+          },
+          {
+            "key": "scan",
+            "label": "扫描",
+            "active": false
+          },
+          {
+            "key": "tasks",
+            "label": "定时任务",
+            "active": false
+          },
+          {
+            "key": "ocr",
+            "label": "OCR",
+            "active": false
+          },
+          {
+            "key": "llm",
+            "label": "LLM 接口",
+            "active": false
+          },
+          {
+            "key": "users",
+            "label": "用户",
+            "active": false
+          },
+          {
+            "key": "token",
+            "label": "API 令牌",
+            "active": false
+          },
+          {
+            "key": "notification",
+            "label": "通知",
+            "active": false
+          }
+        ],
+        "navLabels": [
+          "首页",
+          "聚合搜索",
+          "任务",
+          "整理",
+          "待处理",
+          "收藏",
+          "导入下载",
+          "公告",
+          "通知日志",
+          "标准状态",
+          "合规审查",
+          "设置",
+          "调度器",
+          "任务监控"
+        ],
+        "cardHeader": "界面设置",
+        "themeLabel": "主题",
+        "languageLabel": "界面语言",
+        "langSelectText": "简体中文",
+        "htmlLang": "zh-CN",
+        "htmlLangAttr": "zh-CN",
+        "savedLocale": "zh-CN",
+        "localeKeys": {
+          "user_1_locale": "zh-CN",
+          "pilotstd_locale": "zh-CN"
+        },
+        "marker": "admin-zh-CN-after-reload",
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "zh-CN"
+        },
+        "prefs_keys": [
+          "notification_quiet_hours",
+          "task_path",
+          "ui"
+        ]
+      }
+    }
+  },
+  "local_first": {
+    "backend_before_login": {
+      "status": 200,
+      "ui": {
+        "theme": "light",
+        "language": "en"
+      },
+      "prefs_keys": [
+        "notification_quiet_hours",
+        "task_path",
+        "ui"
+      ]
+    },
+    "scenario": "fresh context with localStorage pilotstd_locale=zh-TW while backend ui.language=en",
+    "login_page": {
+      "htmlLang": "zh-TW",
+      "htmlLangAttr": "zh-TW",
+      "savedLocale": "zh-TW",
+      "hint": "標準管理控制台",
+      "marker": null,
+      "path": "/login"
+    },
+    "after_login_backend_en": {
+      "login": {
+        "status": 200,
+        "ok": true,
+        "role": "admin"
+      },
+      "state": {
+        "h1": "",
+        "tabs": [],
+        "navLabels": [
+          "Home",
+          "Aggregate Search",
+          "Task",
+          "Organize",
+          "Pending",
+          "Favorites",
+          "Import & Download",
+          "Announce",
+          "Notification Logs",
+          "Standards Status",
+          "Compliance Review",
+          "Settings",
+          "Scheduler",
+          "Task Monitor"
+        ],
+        "cardHeader": "",
+        "themeLabel": "",
+        "languageLabel": "",
+        "langSelectText": "",
+        "htmlLang": "en",
+        "htmlLangAttr": "en",
+        "savedLocale": null,
+        "localeKeys": {
+          "user_1_locale": "en"
+        },
+        "marker": null,
+        "path": "/",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "en"
+        },
+        "prefs_keys": [
+          "notification_quiet_hours",
+          "task_path",
+          "ui"
+        ]
+      }
+    }
+  },
+  "non_admin": {
+    "temp_user_create_status": 200,
+    "username_archived": false,
+    "login": {
+      "status": 200,
+      "ok": true,
+      "role": "user",
+      "must_change_password": false
+    },
+    "initial_zh_CN": {
+      "h1": "设置",
+      "labels": [
+        "主题",
+        "界面语言"
+      ],
+      "desc": "仅管理员可修改系统设置；你可以在此调整主题与语言。",
+      "selectTexts": [
+        "经典白",
+        "简体中文"
+      ],
+      "navLabels": [
+        "首页",
+        "聚合搜索",
+        "整理",
+        "待处理",
+        "收藏",
+        "公告",
+        "通知日志",
+        "标准状态",
+        "设置"
+      ],
+      "htmlLang": "zh-CN",
+      "htmlLangAttr": "zh-CN",
+      "savedLocale": "zh-CN",
+      "marker": null,
+      "path": "/settings?tab=ui",
+      "keyLeak": false
+    },
+    "en_live": {
+      "state": {
+        "h1": "Settings",
+        "labels": [
+          "Theme",
+          "Interface Language"
+        ],
+        "desc": "Only administrators can change system settings; you can still adjust theme and language here.",
+        "selectTexts": [
+          "Classic White",
+          "English"
+        ],
+        "navLabels": [
+          "Home",
+          "Aggregate Search",
+          "Organize",
+          "Pending",
+          "Favorites",
+          "Announce",
+          "Notification Logs",
+          "Standards Status",
+          "Settings"
+        ],
+        "htmlLang": "en",
+        "htmlLangAttr": "en",
+        "savedLocale": "en",
+        "marker": "nonadmin-en-live",
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "en"
+        },
+        "matched": true,
+        "elapsed_ms": 641
+      },
+      "nav_events": [],
+      "put_requests": [
+        {
+          "url": "/api/user/preferences",
+          "method": "PUT",
+          "ui": {
+            "theme": "light",
+            "language": "en"
+          }
+        }
+      ]
+    },
+    "en_after_reload": {
+      "state": {
+        "h1": "Settings",
+        "labels": [
+          "Theme",
+          "Interface Language"
+        ],
+        "desc": "Only administrators can change system settings; you can still adjust theme and language here.",
+        "selectTexts": [
+          "Classic White",
+          "English"
+        ],
+        "navLabels": [
+          "Home",
+          "Aggregate Search",
+          "Organize",
+          "Pending",
+          "Favorites",
+          "Announce",
+          "Notification Logs",
+          "Standards Status",
+          "Settings"
+        ],
+        "htmlLang": "en",
+        "htmlLangAttr": "en",
+        "savedLocale": "en",
+        "marker": null,
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "en"
+        },
+        "prefs_keys": [
+          "notification_quiet_hours",
+          "task_path",
+          "ui"
+        ]
+      }
+    },
+    "zh_TW_live": {
+      "state": {
+        "h1": "設定",
+        "labels": [
+          "主題",
+          "介面語言"
+        ],
+        "desc": "僅管理員可修改系統設定；你可以在此調整主題與語言。",
+        "selectTexts": [
+          "經典白",
+          "繁體中文"
+        ],
+        "navLabels": [
+          "首頁",
+          "聚合搜尋",
+          "整理",
+          "待處理",
+          "收藏",
+          "公告",
+          "通知記錄",
+          "標準狀態",
+          "設定"
+        ],
+        "htmlLang": "zh-TW",
+        "htmlLangAttr": "zh-TW",
+        "savedLocale": "zh-TW",
+        "marker": "nonadmin-zh-TW-live",
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "zh-TW"
+        },
+        "matched": true,
+        "elapsed_ms": 662
+      },
+      "nav_events": [],
+      "put_requests": [
+        {
+          "url": "/api/user/preferences",
+          "method": "PUT",
+          "ui": {
+            "theme": "light",
+            "language": "zh-TW"
+          }
+        }
+      ]
+    },
+    "zh_TW_after_reload": {
+      "state": {
+        "h1": "設定",
+        "labels": [
+          "主題",
+          "介面語言"
+        ],
+        "desc": "僅管理員可修改系統設定；你可以在此調整主題與語言。",
+        "selectTexts": [
+          "經典白",
+          "繁體中文"
+        ],
+        "navLabels": [
+          "首頁",
+          "聚合搜尋",
+          "整理",
+          "待處理",
+          "收藏",
+          "公告",
+          "通知記錄",
+          "標準狀態",
+          "設定"
+        ],
+        "htmlLang": "zh-TW",
+        "htmlLangAttr": "zh-TW",
+        "savedLocale": "zh-TW",
+        "marker": null,
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "zh-TW"
+        },
+        "prefs_keys": [
+          "notification_quiet_hours",
+          "task_path",
+          "ui"
+        ]
+      }
+    },
+    "zh_CN_live": {
+      "state": {
+        "h1": "设置",
+        "labels": [
+          "主题",
+          "界面语言"
+        ],
+        "desc": "仅管理员可修改系统设置；你可以在此调整主题与语言。",
+        "selectTexts": [
+          "经典白",
+          "简体中文"
+        ],
+        "navLabels": [
+          "首页",
+          "聚合搜索",
+          "整理",
+          "待处理",
+          "收藏",
+          "公告",
+          "通知日志",
+          "标准状态",
+          "设置"
+        ],
+        "htmlLang": "zh-CN",
+        "htmlLangAttr": "zh-CN",
+        "savedLocale": "zh-CN",
+        "marker": "nonadmin-zh-CN-live",
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "zh-CN"
+        },
+        "matched": true,
+        "elapsed_ms": 646
+      },
+      "nav_events": [],
+      "put_requests": [
+        {
+          "url": "/api/user/preferences",
+          "method": "PUT",
+          "ui": {
+            "theme": "light",
+            "language": "zh-CN"
+          }
+        }
+      ]
+    },
+    "zh_CN_after_reload": {
+      "state": {
+        "h1": "设置",
+        "labels": [
+          "主题",
+          "界面语言"
+        ],
+        "desc": "仅管理员可修改系统设置；你可以在此调整主题与语言。",
+        "selectTexts": [
+          "经典白",
+          "简体中文"
+        ],
+        "navLabels": [
+          "首页",
+          "聚合搜索",
+          "整理",
+          "待处理",
+          "收藏",
+          "公告",
+          "通知日志",
+          "标准状态",
+          "设置"
+        ],
+        "htmlLang": "zh-CN",
+        "htmlLangAttr": "zh-CN",
+        "savedLocale": "zh-CN",
+        "marker": null,
+        "path": "/settings?tab=ui",
+        "keyLeak": false
+      },
+      "backend": {
+        "status": 200,
+        "ui": {
+          "theme": "light",
+          "language": "zh-CN"
+        },
+        "prefs_keys": [
+          "notification_quiet_hours",
+          "task_path",
+          "ui"
+        ]
+      }
+    }
+  },
+  "cleanup": {
+    "temp_user_found_id": true,
+    "delete_status": 200,
+    "deleted": true
+  },
+  "network_isolation": {
+    "allowed_origin": "http://127.0.0.1:18930",
+    "blocked_external_request_count": 13,
+    "blocked_external_hosts": [
+      "fonts.googleapis.com"
+    ]
+  },
+  "page_errors": [],
+  "console_errors": [
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED",
+    "Failed to load resource: net::ERR_FAILED"
+  ],
+  "screenshots": [
+    {
+      "file": "screenshots/01-admin-settings-zh-CN-initial.png",
+      "caption": "管理员 设置→界面：初始 zh-CN（真实页面，用户名已遮罩）",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/02-admin-settings-en-live.png",
+      "caption": "管理员 设置→界面：选择 English 后未刷新，h1/Tab/内容/侧栏即时英文",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/03-admin-settings-en-after-reload.png",
+      "caption": "管理员：English 下刷新后保持英文，启动 <html lang=en>",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/04-local-first-login-zh-TW.png",
+      "caption": "localStorage=zh-TW、后端偏好=en 时登录页启动即 zh-TW（本地优先；未填凭据）",
+      "masked": []
+    },
+    {
+      "file": "screenshots/05-local-first-after-backend-en.png",
+      "caption": "localStorage=zh-TW 登录后：后端 ui.language=en 覆盖，页面/<html lang>/localStorage 均为 en（用户名已遮罩）",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/06-admin-settings-zh-TW-live.png",
+      "caption": "管理员 设置→界面：选择 繁體中文 后未刷新，全页即时繁体",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/07-admin-settings-zh-TW-after-reload.png",
+      "caption": "管理员：繁體中文下刷新后保持繁体，启动 <html lang=zh-TW>",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/08-admin-settings-zh-CN-live.png",
+      "caption": "管理员 设置→界面：选择 简体中文 后未刷新，全页即时简体",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/09-admin-settings-zh-CN-after-reload.png",
+      "caption": "管理员：简体中文下刷新后保持简体，启动 <html lang=zh-CN>",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/10-nonadmin-settings-zh-CN-initial.png",
+      "caption": "普通用户 设置页：初始 zh-CN（用户名已遮罩）",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/11-nonadmin-settings-en-live.png",
+      "caption": "普通用户：选择 English 后未刷新，页面/说明/下拉/侧栏即时英文",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/12-nonadmin-settings-en-after-reload.png",
+      "caption": "普通用户：English 下刷新后保持英文",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/13-nonadmin-settings-zh-TW-live.png",
+      "caption": "普通用户：选择 繁體中文 后未刷新，页面/说明/下拉/侧栏即时繁体",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/14-nonadmin-settings-zh-TW-after-reload.png",
+      "caption": "普通用户：繁體中文下刷新后保持繁体",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/15-nonadmin-settings-zh-CN-live.png",
+      "caption": "普通用户：选择 简体中文 后未刷新，页面/说明/下拉/侧栏即时简体",
+      "masked": [
+        ".user-tag"
+      ]
+    },
+    {
+      "file": "screenshots/16-nonadmin-settings-zh-CN-after-reload.png",
+      "caption": "普通用户：简体中文下刷新后保持简体",
+      "masked": [
+        ".user-tag"
+      ]
+    }
+  ],
+  "put_requests": [
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "zh-CN"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "zh-CN"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "en"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "en"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "en"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "zh-TW"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "zh-TW"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "zh-CN"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "zh-CN"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "en"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "en"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "zh-TW"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "zh-TW"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "zh-CN"
+      }
+    },
+    {
+      "url": "/api/user/preferences",
+      "method": "PUT",
+      "ui": {
+        "theme": "light",
+        "language": "zh-CN"
+      }
+    }
+  ],
+  "summary": {
+    "checks_total": 133,
+    "checks_passed": 133,
+    "checks_failed": 0,
+    "pass": true,
+    "failed_checks": []
+  }
+}

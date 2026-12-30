@@ -1,0 +1,29 @@
+param(
+  [int]$Port = 18930,
+  [string]$Tag = 'locale'
+)
+$ErrorActionPreference = 'Stop'
+$root = 'C:\Temp\pilotstd-web-locale-20261230'
+$pidFile = Join-Path $root "logs\instance-$Tag.pid"
+if (Test-Path $pidFile) { Write-Output "pid file: $(Get-Content $pidFile -Raw)" }
+$targets = Get-CimInstance Win32_Process | Where-Object {
+  $_.Name -eq 'python.exe' -and $_.CommandLine -match 'uvicorn docker\.app:app' -and $_.CommandLine -match "--port $Port(\s|$)"
+}
+if (-not $targets) { Write-Output "no temp uvicorn process found for port $Port" }
+foreach ($t in $targets) {
+  $procId = [int]$t.ProcessId
+  $cmd = [string]$t.CommandLine
+  if ($cmd -notmatch "--port $Port(\s|$)") { throw "refusing to stop pid=${procId}: unexpected cmdline $cmd" }
+  Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+  Write-Output "stopped pid=$procId port=$Port"
+}
+for ($i = 0; $i -lt 30; $i++) {
+  Start-Sleep -Milliseconds 200
+  $left = Get-CimInstance Win32_Process | Where-Object {
+    $_.Name -eq 'python.exe' -and $_.CommandLine -match 'uvicorn docker\.app:app' -and $_.CommandLine -match "--port $Port(\s|$)"
+  }
+  if (-not $left) { break }
+}
+$listening = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+if ($listening) { Write-Output "PORT $Port STILL LISTENING pid=$($listening.OwningProcess)"; exit 1 }
+Write-Output "PORT $Port RELEASED"

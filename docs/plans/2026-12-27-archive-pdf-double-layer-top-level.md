@@ -1,6 +1,6 @@
-# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.29）
+# PilotStd 归档 PDF 双层化与检索 · 方案讨论稿（v1.30）
 
-- 日期：2026-12-29（Asia/Shanghai；本轮回写 v1.29）
+- 日期：2026-12-30（Asia/Shanghai；本轮回写 v1.30；v1.29 为 2026-12-29 收口）
 - 状态：**B 第一切片 + 检索入口 + 异步队列 + 完整归档入队链 + 全量 30 样本评估已完成；主线 M1（Win 真实入口，方案 A）、M2（Web 构建产物）、M3（FTS 评估）、M4（队列可靠性设计与实现）通过/完成；后续 Win 聚合搜索本地正文命中与打开本地 PDF 的残余清单 23 项（P1×4、P2×10、P3×9）已于 2026-12-29 全部闭环（证据归档、清单 v1.2 回写），未 push/合并/部署；A 仍为 PoC/条件准入；其余待确认项见 §11**
 - 维护约定：本文是当前唯一方案稿；**每次讨论形成结论后回写本文件**，不把结论留在对话里。
 - **实施边界（v1.28）**：v1.28 仅回写用户 2026-12-29 修正的 Win 残余合并门禁——全部 23 项（P1×4、P2×10、P3×9）均为合并前置条件，不再区分阻塞/非阻塞；实施类须完成归档，决策类（P2-02、P3-02 等）落纸闭环，**P2-06 历史文件全量回填必须实施完成**；全部闭环并回写清单后方可合并。本版不改生产代码/schema/契约；后续按清单 v1.1 执行，未 push/合并。A 仍为 PoC/条件准入，§9 的只读统计仍为历史背景。
@@ -23,6 +23,7 @@
   - v1.27：后续 Win 聚合搜索本地正文命中与打开本地 PDF 完成（提交 `921a1b5c`）（用户 2026-12-28 选择推进；**不新增快捷键**）：新增第三页签“本地正文命中”/`LocalPdfHitsPanel`/`LocalPdfSearchWorker`，复用 `search_local_pdf_text`+`search_settings`，与外部聚合互不阻塞；覆盖提示常驻；打开经 ACTIVE/允许根/PDF/存在校验后交系统默认查看器（页码仅展示、不保证跳页）；新增 8 个 GUI 测试（真实 DB+`index_pdf`）与相关回归 69 passed；真实 Win 入口 CUA：`管道材料` 5 条、`公称直径` 6 条、空词 0 条，SumatraPDF 打开 HGT/GBT 两份 PDF（进程命令行核对），库/DB 未变；无 schema/接口/配置键/契约变化；证据 `docs/audits/evidence/2026-12-28-win-aggregate-local-hits/`；残余见 §5.12 与报告 §4。
   - v1.28：用户 2026-12-29 修正合并门禁：Win 残余清单全部 23 项（P1×4、P2×10、P3×9）均为合并前置条件，不再区分阻塞/非阻塞；实施类完成归档、决策类（P2-02、P3-02 等）落纸、P2-06 历史全量回填必须实施；全部达到完成标准、归档并回写清单后方可合并；清单升级 v1.1；本版仅文档回写、不改生产代码。
   - v1.29：2026-12-29 Win 残余 23 项全部闭环并回写清单 v1.2（实现 `bc9d8a42`、修复 `04308ba1`、测试 `a256acd4`）：`b_search` 去窗口/全量候选/每页最新版本/取消超时、`b_coverage`+`b_backfill`+`archive-pdf-backfill` CLI、API `local_pdf_state`/`local_pdf_coverage`、Win/Web 两主标签与本地状态/重试/覆盖率/刷新、worker 语言上下文、`BaseTable` Tab、P3-04 atexit、spec 补 prompts+checksum 清单；P2-06 临时历史库 30/30 全量回填（28 COMPLETED+2 PARTIAL、619 行/514,226 字符）；Win 真实入口/状态矩阵/三语主题/Web 真实浏览器 653 断言/bench/打包 exe 与 DB 矩阵验证；决策 D-01..D-05；未 push/合并/部署；证据 `docs/audits/evidence/2026-12-29-win-local-hits-closure/`、closure report 与决策记录；契约 v0.8（§11）。
+  - v1.30：2026-12-30 用户回复确认 23/23 闭环与三项补充说明处置口径；四项“现在启动”（打包 exe GUI CUA、SumatraPDF/Edge 窗口、屏幕阅读器真实测试、Web 语言下拉与 `<html lang>` 修复）完成/补测；两项调研后确定：生产真实库回填**主动启动（不自动）**、单字高频 FTS 触发阈值（≥25,000 文本行/≥20,000,000 字符或真实单字 p95 >1s 连续 2 个 7 天窗口 / >1.5s / 频率条件）；证据 `win-final/17-*..21b-*`、`2026-12-30-screen-reader/`、`2026-12-30-web-locale-live/`、research 文档；未 push/合并/部署/生产回填；仍待 Firefox/Acrobat 等查看器与 NVDA/JAWS。
 
 ## 0.0 项目方最新决策（2026-12-27，v1.18；覆盖此前相关风险提示）
 
@@ -367,6 +368,17 @@
 - **真实验证**：Win CUA `env-backfill30`（两主标签/站点二级；`管道材料` 外部 21 条/5/6 站点、本地 5 条、状态“现行”、覆盖率 30/30 份/619 页、B 作业 28 完成+2 部分；刷新后本地保持 5 条且外部未重跑；SumatraPDF 进程命令行确认打开 HGT 20646.4-1999）、`env-synthetic`（88 字符长文件名+空元数据回退文件名；移走文件后打开失败且不启动查看器）、`env-empty`、`env-disabled`、`env-outside`；en+暗夜黑、zh_TW+护眼绿；5 个源运行环境退出 `atexit=0`，CUA UIA 触发 `0x8001010d` 各 1 条（P1-04 已知环境交互）。Win pytest-qt：P2-07 状态矩阵 9/9、P2-03 三语×四主题×DPI 36/36、a11y 3/3、P2-04 20 状态×3 语=60、P2-05 覆盖率 SQL 对照、P3-08 tooltip、P2-09 刷新 1 例；屏幕阅读器未测试。Web 真实浏览器（Playwright Chromium，临时回填 30 样本库副本）5 组 653/653 断言；真实 Chromium PDF 查看器页 HGT 4/5、GBT 4/6、吊车 11/15；缺文件/越界 404、刷新、三语、主题、禁用/错误/重试。bench：37 查询×30x/10x/50x 候选与 Top-20 均 37/37；p50/p95 30x 15.572/25.021ms、10x 99.164/161.209ms、50x 492.014/769.380ms；旧窗口丢失 18.83%/73.65%/91.02%；50x 短词组 p95 1,083.737ms（>1s 目标、<1.5s 上限）；timeout 10s 开销 +5.10ms（+1.0%）、极小 timeout 45/45、p50 11.894ms/p95 52.960ms；cancel 最大中止 2.212ms；哨兵 48/48（s07/s44 按预期变化）。P2-06：临时历史库 30/30 全量回填（28 COMPLETED+2 PARTIAL、619 行/514,226 字符、失败页 S25 p5/S28 p2/p4、复跑 0 候选/already_indexed=30、源/库 SHA 不变、integrity ok）；真实 `pilotstd.db` 未打开，harness 曾仅更新真实 `data/config.json` mtime 并生成 `.bak`（内容一致、已恢复 mtime/删 `.bak`）。
 - **残余边界**：50x 短词组 p95 略超 1s 目标；timeout 仅在 SQL 阶段强制（Python 评分阶段只检查 cancel）；Web 刷新/重试重跑整轮外部（无独立本地端点；Win 仅重跑本地）；回填仅临时 30 样本历史库，**生产/真实用户库回填未执行**；旧跨 Python 版本冻结 DB 需同版本 exe 打开一次自愈或重建；查看器：CUA 对 SumatraPDF/Edge 授权请求 `APP_ACCESS_TIMED_OUT`，以进程命令行 + PDFium 渲染 + Web Chromium 查看器替代，未做应用内查看器/不保证自动跳页；屏幕阅读器未测试；UIA fatal 栈仍在（P1-04）；未做真实生产部署/安装器/签名。
 - **证据**：`docs/audits/evidence/2026-12-29-win-local-hits-closure/`（总索引 `README.md`；`win-final/`、`p1-01-packaging/`、`p1-03-p2-10/`、`p2-06-backfill/`、`p2-07-states/`、`p2-03-i18n-a11y/`、`web-parity/`、`web-e2e/`、`p1-04-fatal-exception/`、`p3-04-atexit/`、`p1-02-p3-06-viewer.md` 等）；closure report `docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-closure-report.md`；决策记录 `docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-decisions.md`；清单 v1.2 `docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-residual-checklist.md`。
+
+### 5.13 2026-12-30 补测、屏幕阅读器、Web 语言修复与后续调研（v1.30）
+
+- **用户确认**：2026-12-30 用户回复确认 23/23 闭环与三项补充说明处置口径（打包 exe GUI CUA 未执行=环境/人为因素；SumatraPDF/Edge 授权超时同因；50x 短词组 p95 1,083.7ms 在 1.5s 硬上限内、不阻塞合并、登记已知边界）；确认“现在启动”四项、要求两项调研后确定；P3-02 补充：未来若必须合并展示须带来源标签、不得无标识混排；P2-06 验收口径：空闲时段、断点续跑、自然记录、不另设抽样与阈值。落盘：决策记录 v1.2、清单 v1.2 §七。
+- **授权类补测（已完成，限制消除）**：打包 exe GUI 点击级 CUA（审批通过）：启动→聚合→两主标签→`管道材料` 本地 5/`公称直径` 6/空词 0→打开本地 PDF→SumatraPDF 页 1/5→4/5 实际渲染→正常退出（exit 0、atexit 0、fatal 0）；外部本轮 0/6 仅应用口径；证据 `win-final/17-*..21b-*`、`win-cua-report.md` §B.1。SumatraPDF/Edge 实际窗口页 1/5、4/5 截图（`18b/18`、`21b/21`）；`p1-02-p3-06-viewer.md` 更新；仍待 Firefox/Acrobat 等查看器/版本。
+- **屏幕阅读器真实测试（已完成）**：Windows Narrator 真实朗读（语音回顾截图/转录 `2026-12-30-screen-reader/`）：主窗口/工具栏“聚合搜索”按钮+描述、对话框/输入框、外部/本地主标签、本地结果表（行 1/共 5、列 1/共 6、列头）、刷新/打开按钮+打开描述；限制：静态计数/覆盖率未通过朗读、NVDA/JAWS/多语言未测、未逐格朗读全部表格/未读片段列。
+- **Web 语言下拉即时生效 + `<html lang>` 同步（已修复并验证）**：`SettingsView.vue` 绑定子组件 emit、`TAB_LABEL_MAP`/tabs 改 computed；`stores/app.ts` 以 `store.locale` 为单一入口同步 `i18n.global.locale` 与 `<html lang>`、经既有偏好持久化；`i18n.ts` 增加 `SUPPORTED_LOCALES`/`normalizeLocale`；真实浏览器 133/133（管理员/非管理员/三语/无刷新/持久化/`<html lang>`）；证据 `2026-12-30-web-locale-live/`。
+- **调研结论（`docs/plans/2026-12-30-archive-pdf-followup-research.md`）**：
+  1. 生产/真实用户库全量回填：仅显式 CLI；Web/Win 启动/调度/B 队列均无自动入口（`b_worker` 只消费 PENDING/重试 job，历史未索引文件无 job）；**主动启动（人工/计划空闲窗口），不部署后自动执行**；执行顺序备份→dry-run→空闲窗口→报告/续跑；自动需另立任务。
+  2. 单字高频 FTS 阈值：当前无本地 PDF 查询频率/时延埋点（`win_query_history` 非本地 PDF 检索且无时延；`b_search` 只记异常/超时）；阈值：**ACTIVE 已索引文本行 ≥25,000 或字符 ≥20,000,000（≈50x 的 80%）；或真实单字 p95 >1.0s 持续 2 个连续 7 天窗口 / 任一 >1.5s；或单字 ≥10%/≥50 次/日且命中页大（需先记录）**；达到阈值启动 FTS/索引优化**评估**（非自动切换）；30 样本 619 行未触发，50x 合成 30,950 行已触发。
+- **未执行/边界**：生产真实库回填未执行；FTS 仅阈值/评估触发未实施；Firefox/Acrobat 等未测；Narrator 限制；Web 超时预算在合成超慢单行可超调；UIA `0x8001010d` 仍记录；未 push/合并/部署。
 
 ## 6. 三个维度（已闭环）
 

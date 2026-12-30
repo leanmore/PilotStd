@@ -1,7 +1,8 @@
 {
   "schema_version": 1,
-  "scope": "ev/ 全部文本证据 + 3 份收口 plan 文档（排除 privacy-scan 自身）",
-  "text_files_scanned": 284,
+  "date": "2026-12-30",
+  "scope": "ev/ + 2026-12-30-screen-reader + 2026-12-30-web-locale-live 文本证据 + 4 份收口/调研 plan 文档；排除 privacy-scan 输出与 evidence-review-signoff.md（避免检查项自匹配）",
+  "text_files_scanned": 302,
   "patterns": {
     "real_account_name": "王杨",
     "users_path": "C:[\\\\/]+Users[\\\\/]+",
@@ -14,11 +15,11 @@
   },
   "pattern_hits": {
     "real_account_name": 0,
-    "users_path": 14,
+    "users_path": 11,
     "bearer_token": 0,
     "private_key": 0,
-    "jwt_secret_assignment": 1,
-    "superuser_password_assignment": 1,
+    "jwt_secret_assignment": 2,
+    "superuser_password_assignment": 2,
     "fernet_key_value": 0,
     "desktop_account_lines": 0
   },
@@ -26,24 +27,24 @@
     "real_account_name": [],
     "users_path": [
       {
-        "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/evidence-review-signoff.md",
-        "excerpt": "scan/privacy-scan-result.json`）：对 **284 个文本证据文件**检查真实桌面账号名、`C:\\Users\\` 路径、Bearer/私钥/`JWT_SECRET`/`SUPERUSER_PASSWORD` 字面值、Fernet "
-      },
-      {
-        "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/evidence-review-signoff.md",
-        "excerpt": "查项 | 命中 | 判定 | |---|---|---| | 真实桌面账号名（字面值） | 0 | PASS | | `C:\\Users\\` 路径 | 12 | PASS（占位符 `C:\\Users\\<USER>`/`<真实用户>`、扫描脚本的 token "
-      },
-      {
-        "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/evidence-review-signoff.md",
-        "excerpt": "真实桌面账号名（字面值） | 0 | PASS | | `C:\\Users\\` 路径 | 12 | PASS（占位符 `C:\\Users\\<USER>`/`<真实用户>`、扫描脚本的 token 列表、构建日志脱敏后路径；无真实用户名） | | Bearer"
+        "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/p1-01-packaging/README.md",
+        "excerpt": "产物内**；最终合并如含后续改动需另行重建/复验。  ## 8. 脱敏与合规  - 证据全文已扫描：无真实桌面账号名/主机名；构建日志中 `C:\\Users\\<真实用户>` → `C:\\Users\\<USER>`；未收录原始 `app.log`/DB 副本/含真实账号的审计行/stderr 原始字"
       },
       {
         "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/p1-01-packaging/README.md",
-        "excerpt": "如含后续改动需另行重建/复验。  ## 8. 脱敏与合规  - 证据全文已扫描：无真实桌面账号名/主机名；构建日志中 `C:\\Users\\<真实用户>` → `C:\\Users\\<USER>`；未收录原始 `app.log`/DB 副本/含真实账号的审计行/"
+        "excerpt": "建/复验。  ## 8. 脱敏与合规  - 证据全文已扫描：无真实桌面账号名/主机名；构建日志中 `C:\\Users\\<真实用户>` → `C:\\Users\\<USER>`；未收录原始 `app.log`/DB 副本/含真实账号的审计行/stderr 原始字节。 - 未包含真实凭据/真实库/生产数"
       },
       {
-        "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/p1-01-packaging/README.md",
-        "excerpt": "8. 脱敏与合规  - 证据全文已扫描：无真实桌面账号名/主机名；构建日志中 `C:\\Users\\<真实用户>` → `C:\\Users\\<USER>`；未收录原始 `app.log`/DB 副本/含真实账号的审计行/stderr 原始字节。 - 未包含真实"
+        "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-06-backfill/scripts/export-evidence.py.txt",
+        "excerpt": "\"item:\", \"failed_page:\", \"Traceback\", \"failed:\", ) ACCOUNT_TOKENS = (\"C:\\\\Users\\\\\", \"C:/Users/\", \"/Users/\", \"pytest-of-\", \"gAAAAAB\", \"Authorization:\", "
+      },
+      {
+        "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-06-backfill/scripts/export-evidence.py.txt",
+        "excerpt": "d_page:\", \"Traceback\", \"failed:\", ) ACCOUNT_TOKENS = (\"C:\\\\Users\\\\\", \"C:/Users/\", \"/Users/\", \"pytest-of-\", \"gAAAAAB\", \"Authorization:\", \"Bearer \")   "
+      },
+      {
+        "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/p1-01-packaging/final/build.log",
+        "excerpt": "lotStd\\.venv 376 INFO: Removing temporary files and cleaning cache in C:\\Users\\<USER>\\AppData\\Local\\pyinstaller 481 WARNING: Failed to collect submod"
       }
     ],
     "bearer_token": [],
@@ -51,13 +52,21 @@
     "jwt_secret_assignment": [
       {
         "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/web-e2e/scripts/start_instance.ps1.txt",
-        "excerpt": "= 'superadmin' $env:SUPERUSER_PASSWORD = $sec.password $env:JWT_SECRET = $sec.jwt_secret $env:STANDARD_ROOT = $Library $env:HTTP_PROXY = 'http://127"
+        "excerpt": "SUPERUSER = 'superadmin' $env:SUPERUSER_PASSWORD = $sec.password $env:JWT_SECRET = $sec.jwt_secret $env:STANDARD_ROOT = $Library $env:HTTP_PROXY = 'http://127.0.0.1:9';"
+      },
+      {
+        "file": "docs/audits/evidence/2026-12-30-web-locale-live/scripts/start_instance.ps1.txt",
+        "excerpt": "SUPERUSER = 'superadmin' $env:SUPERUSER_PASSWORD = $sec.password $env:JWT_SECRET = $sec.jwt_secret $env:STANDARD_ROOT = $library $env:HTTP_PROXY = 'http://127.0.0.1:9';"
       }
     ],
     "superuser_password_assignment": [
       {
         "file": "docs/audits/evidence/2026-12-29-win-local-hits-closure/web-e2e/scripts/start_instance.ps1.txt",
-        "excerpt": " -Raw | ConvertFrom-Json $env:SUPERUSER = 'superadmin' $env:SUPERUSER_PASSWORD = $sec.password $env:JWT_SECRET = $sec.jwt_secret $env:STANDARD_ROOT = $Lib"
+        "excerpt": "cret.json\" -Raw | ConvertFrom-Json $env:SUPERUSER = 'superadmin' $env:SUPERUSER_PASSWORD = $sec.password $env:JWT_SECRET = $sec.jwt_secret $env:STANDARD_ROOT = $Library $env:"
+      },
+      {
+        "file": "docs/audits/evidence/2026-12-30-web-locale-live/scripts/start_instance.ps1.txt",
+        "excerpt": "secretFile -Raw | ConvertFrom-Json $env:SUPERUSER = 'superadmin' $env:SUPERUSER_PASSWORD = $sec.password $env:JWT_SECRET = $sec.jwt_secret $env:STANDARD_ROOT = $library $env:"
       }
     ],
     "fernet_key_value": [],
@@ -65,12 +74,12 @@
   },
   "ocr_snippet_probes": 150,
   "ocr_snippet_hits": [],
+  "images_review": "2026-12-29：Win 本地命中片段列黑块遮挡/Web mask/PDF 仅工具栏；2026-12-30：SumatraPDF/Edge 实际窗口截图（公开标准样例页 1/4，用户确认保留）、Narrator 语音回顾（仅控件朗读/标准号元数据）、web-locale 截图 .user-tag mask；见 evidence-review-signoff.md",
   "classification": {
-    "users_path": "占位符/扫描词/脱敏构建日志/本签核说明，无真实用户名",
-    "jwt_secret_assignment": "脚本变量引用，无字面值",
-    "superuser_password_assignment": "脚本变量引用，无字面值",
+    "users_path": "占位符/扫描词/脱敏构建日志/说明中的检查项，无真实用户名",
+    "jwt_secret_assignment": "web-e2e 与 web-locale 启动脚本变量引用，无字面值",
+    "superuser_password_assignment": "同上，无字面值",
     "other": "真实账号/Bearer/私钥/Fernet 密钥/desktop actor 行 0 命中"
   },
-  "images_review": "Win 本地命中截图片段列黑块遮挡；Web 截片段列 mask；PDF 仅工具栏裁图；见 evidence-review-signoff.md",
-  "conclusion": "PASS（无真实凭据/账号/OCR 正文/片段入仓）"
+  "conclusion": "PASS（无真实凭据/账号/OCR 正文/片段入仓；真实标准样例页窗口截图按用户 2026-12-30 确认保留）"
 }

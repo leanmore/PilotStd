@@ -1,6 +1,6 @@
 # Win 聚合搜索本地正文命中与打开本地 PDF · 残余项与限制项清单（执行/跟踪版）
 
-- 版本：**v1.2（2026-12-29 闭环版）**；v1.0 为初版；v1.1 按用户 2026-12-29 修正：全部 23 项均为合并门禁，不再区分阻塞/非阻塞；P2-06 必须实施完成；P2-02/P3-02 等决策落纸闭环。**v1.2：全部 23 项已闭环（见 §六）；合并门禁满足；未 push/合并/部署。**
+- 版本：**v1.2（终，2026-12-30 用户确认；2026-12-29 闭环版 + 2026-12-30 补测/后续启动记录，见 §七）**；v1.0 为初版；v1.1 按用户 2026-12-29 修正：全部 23 项均为合并门禁，不再区分阻塞/非阻塞；P2-06 必须实施完成；P2-02/P3-02 等决策落纸闭环。**v1.2：全部 23 项已闭环（见 §六）；合并门禁满足；未 push/合并/部署。**
 - 范围：功能提交 `921a1b5c`（证据提交 `105c25ab`）对应的 Win 聚合搜索本地正文命中与打开本地 PDF；基线 `29a817ed`；分支 `feat/archive-pdf-model`
 - 输入来源：`docs/audits/evidence/2026-12-28-win-aggregate-local-hits/win-agg-report.md` §4、`win-agg-result.json` limitations、`docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-backlog.md` 完成记录、`docs/plans/2026-12-28-archive-pdf-win-aggregate-local-hits-execution-boundary.md` §6、方案 v1.27 §5.12、`docs/architecture/modules/ui.md`、`docs/onboarding/08-known-boundaries.md`、M3/M4 既定残余与本次实现复核
 - 说明：本清单仅针对上述功能；M1–M4 主线其他残余（如队列运行期回收、FTS 整体立项、A 生产写入器等）仍以主线方案 §11 与各阶段报告为准，不混入本表。标有“补充识别”的条目来自本次清单编制时的文档/实现复核，原验证报告未逐条列出。
@@ -337,13 +337,13 @@
 
 | ID | 状态 | 完成标准核对（摘要） | 主要证据 |
 |---|---|---|---|
-| P1-01 | 已闭环 | 最终 exe 从 `04308ba1` 干净导出重建；`verify_win_bundle` PASS、`--selfcheck` OK、`--cli` 修复 exit 0；打包 exe 产物/自检/CLI/DB 矩阵/真实启动（窗口标题+启动日志）已实证；**打包 exe 内 GUI 点击级 CUA 因 `APP_ACCESS_TIMED_OUT` 未执行**；以最终代码（a256acd4）源运行 GUI CUA `管道材料` 5/`公称直径` 6/空词 0、打开、退出替代（限制见总报告 §5-11）；迁移 checksum 清单修复源码↔冻结 DB 双向兼容并经矩阵 (a)–(e) 验证（旧冻结自愈；旧 M1 可打开）；仅临时隔离环境，生产/目标部署未执行 | `ev/p1-01-packaging/README.md`、`final2/`；`ev/win-final/win-cua-report.md` §B、`14-finalcode-*..16-finalcode-*`；`tests/test_migration_checksum_guard.py` |
-| P1-02 | 已闭环 | 真实 Chromium PDF 查看器渲染目标页（HGT 4/5、GBT 4/6、吊车 11/15 截图）；Win 默认查看器 SumatraPDF 进程命令行确认目标文件 + PDFium 渲染合成目标页回读；跨查看器矩阵/限制写入边界；CUA 对 SumatraPDF/Edge 授权均超时未获（如实记录，无未解释打开失败） | `ev/p1-02-p3-06-viewer.md`；`ev/web-e2e/screenshots/06-*、07-*、23-*`；`ev/win-final/13-pdfium-render-synthetic-page1.png` |
+| P1-01 | 已闭环 | 最终 exe 从 `04308ba1` 干净导出重建；`verify_win_bundle` PASS、`--selfcheck` OK、`--cli` exit 0；**2026-12-30 CUA 补测成功（审批通过）**：打包 exe 内真实入口 启动→聚合搜索→两主标签→`管道材料` 本地 5/`公称直径` 6/空词 0→打开本地 PDF（SumatraPDF 页 1/5→4/5 实际渲染）→正常退出（exit 0、atexit 0、fatal 0）；外部本轮 0/6 仅应用口径；迁移 checksum 清单修复源码↔冻结 DB 双向兼容并经矩阵 (a)–(e) 验证（旧冻结自愈；旧 M1 可打开）；仅临时隔离环境，生产/目标部署未执行 | `ev/p1-01-packaging/README.md`、`final2/`；`ev/win-final/win-cua-report.md` §B.1、`17-*..21b-*`；`tests/test_migration_checksum_guard.py` |
+| P1-02 | 已闭环 | 2026-12-30 补测：**SumatraPDF 实际窗口页 1/5→4/5**、**Edge 实际窗口页 1/5→4/5** 均渲染目标页并截图；真实 Chromium 查看器渲染（HGT 4/5、GBT 4/6、吊车 11/15）；PDFium 合成页回读；跨查看器矩阵/限制写入边界；无未解释打开失败 | `ev/p1-02-p3-06-viewer.md`；`ev/web-e2e/screenshots/06-*、07-*、23-*`；`ev/win-final/18、18b、21、21b、13-*` |
 | P1-03 | 已闭环 | 去 160 行窗口、全量流式候选+每页最新；37 查询×30x/10x/50x 候选与 Top-20 均 37/37；p95 25.021/161.209/769.380ms（目标≤1s）；50x 短词组 p95 1,083.737ms（略超 1s、<1.5s 上限，q13/q14 单字，已记录监控/复评）；阈值/决策写入；不采用 FTS 维持条件立项 | `ev/p1-03-p2-10/p1-03-p2-10-report.md` §3.4；`p1-03-benchmark-result.json` |
 | P1-04 | 已闭环 | 对照：无 CUA 空闲 0、仅 getApp/getWindows 0、UIA 树 1 条 `0x8001010d`；应用继续/退出 0；归类 UIA/Qt COM 交互环境噪声，未改 Qt/COM；影响/处置/限制记录；终验 exe 同（1 条） | `ev/p1-04-fatal-exception/README.md`、`fatal-exception-evidence.json`；`ev/win-final/win-cua-report.md` |
 | P2-01 | 已闭环 | D-04：不做自动跳页保证；Win 打开文件 + tooltip 三语“不保证自动跳到命中页码”；Web `#page=N` best-effort 实证；文档/边界明确 | `...-decisions.md` D-04；`ev/web-e2e/` pdf_opens；`ev/win-final/` |
 | P2-02 | 已闭环 | D-01 决策：不自带/不内嵌查看器，维持系统默认查看器口径；文档/发布说明明确 | `...-decisions.md` D-01；方案 v1.29；`08-known-boundaries.md` |
-| P2-03 | 已闭环 | Win 真实窗口矩阵 三语×四主题×DPI(default/1.5/2)=36/36；a11y 3/3（strict forward Tab/空格/双击）；修复 worker i18n 与 BaseTable Tab；CUA en+暗夜黑、zh_TW+护眼绿、zh_CN 实测；屏幕阅读器未测（限制）；Web 三语/主题测试+真实浏览器（语言切换经持久化偏好+reload；管理员“设置→界面语言”下拉未即时生效属既有 `SettingsView.vue` 缺陷，已记录） | `ev/p2-03-i18n-a11y/{README.md,p2-03-matrix.json,a11y-keyboard.json}`；`ev/win-final/10-*、11-*`；`ev/web-e2e/` |
+| P2-03 | 已闭环 | Win 真实窗口矩阵 三语×四主题×DPI(default/1.5/2)=36/36；a11y 3/3（strict forward Tab/空格/双击）；修复 worker i18n 与 BaseTable Tab；CUA en+暗夜黑、zh_TW+护眼绿、zh_CN 实测；**2026-12-30 Windows Narrator 真实朗读验证**（主窗口/工具栏/对话框/输入框/主标签/本地表/刷新/打开按钮+描述；语音回顾截图；静态计数/覆盖率未通过朗读，NVDA/JAWS 未测）；Web 三语/主题测试+真实浏览器；语言下拉即时生效与 `<html lang>` 同步修复见 §七 | `ev/p2-03-i18n-a11y/{README.md,p2-03-matrix.json,a11y-keyboard.json}`；`ev/2026-12-30-screen-reader/`；`ev/win-final/10-*、11-*`；`ev/web-e2e/` |
 | P2-04 | 已闭环 | Win 20 状态×3 语=60/60；CUA 现行/Active/現行；Web `stdStatus.ts` 三语+测试+真实浏览器；文档 | `ev/p2-03-i18n-a11y/p2-04-status-localization.json`；`ev/win-final/04-*、10-*、11-*`；`ev/web-parity/` |
 | P2-05 | 已闭环 | `b_coverage` + API `stats.local_pdf_coverage`；Win 真实回填库 30/30、619 页、28 完成/2 部分；Web 真实显示；SQL 对照；缺失/异常/旧后端降级 | `ev/p2-03-i18n-a11y/p2-05-coverage.json`；`ev/win-final/04-*`；`ev/web-e2e/raw/main-result.json`；`tests/unit/archive_pdf/test_archive_pdf_b_coverage.py` |
 | P2-06 | 已闭环 | `b_backfill`+CLI；临时历史库 30/30 候选全量回填（28 COMPLETED+2 PARTIAL）、619 行/514,226 字符、失败页 S25 p5/S28 p2/p4、复跑 0/already_indexed=30、SHA 不变、integrity ok；Win CUA 回填库命中/打开；Web 真实浏览器回填库；UI 提示三语新口径；披露 harness mtime；非生产 | `ev/p2-06-backfill/{p2-06-backfill-report.md,p2-06-backfill-result.json,README.md,p2-06-backfill-addendum.md}`；`ev/win-final/04-*`；`ev/web-e2e/` |
@@ -354,9 +354,9 @@
 | P3-01 | 已闭环 | D-05 口径：外部仅应用口径；Win 实测外部 21 条/5/6 站点、10 条/4/4 站点；probe=127.0.0.1:9 应用离线而外部仍返回；Web 隔离 items=0、应用 `sites_ok` 仅应用口径；不评估外部正确性，归外部专项 | `...-decisions.md` D-05；`ev/win-final/02-*、03-*`；`ev/web-e2e/`；`ev/web-parity/` |
 | P3-02 | 已闭环 | D-02：Win/Web 两主标签“外部查询结果/本地查询结果”；站点信息为外部内二级（结果列表/站点信息）；不合并/去重/排序/高亮；测试+CUA+真实浏览器 | `ev/p2-07-states/state-matrix.json`；`ev/web-parity/`；`ev/web-e2e/screenshots/02-*`；`ev/win-final/01-*..04-*` |
 | P3-03 | 已闭环 | D-03：未新增快捷键；发布口径固化（本清单/总报告 §2/方案/backlog）；无快捷键冲突/焦点回归 | `...-decisions.md` D-03；总报告 §2 |
-| P3-04 | 已闭环 | `_run_main` aboutToQuit 关闭 LogHandler + `logging.shutdown()` + 移除 `_handlerList` 弱引用；源运行 6 环境（5 状态 + en/zh_TW）atexit 错误 0、退出 0；最终代码源运行退出 atexit 0；打包 exe CLI 退出无 atexit 异常；**打包 exe GUI 正常退出未验证**（CUA 审批超时、强制结束）；UIA fatal 另列 | `ev/p3-04-atexit/`；`ev/win-final/win-cua-report.md` §A.3/§B；`tests/gui/test_run_main.py` |
+| P3-04 | 已闭环 | `_run_main` aboutToQuit 关闭 LogHandler + `logging.shutdown()` + 移除 `_handlerList` 弱引用；源运行 6 环境（5 状态 + en/zh_TW）atexit 错误 0、退出 0；最终代码源运行退出 atexit 0；打包 exe CLI 退出无 atexit 异常；**2026-12-30 打包 exe GUI 正常关闭补测：exit 0、atexit 0、fatal 0**；UIA fatal 另列 | `ev/p3-04-atexit/`；`ev/win-final/win-cua-report.md` §A.3/§B.1；`tests/gui/test_run_main.py` |
 | P3-05 | 已闭环 | 证据复核/隐私扫描：Win 片段列遮挡、Web mask、JSON 仅长度/计数/哈希；无 OCR 正文/PDF 字节/凭据/真实桌面账号/临时口令；sign-off 记录；历史证据不改 | `ev/evidence-review-signoff.md`；`ev/privacy-scan/`；`ev/win-final/*-redacted.png`；`ev/web-e2e/screenshots/*-masked.png` |
-| P3-06 | 已闭环 | CUA SumatraPDF/Edge 授权超时；替代：进程命令行 handoff + PDFium 渲染回读 + Web Chromium 真实渲染 + 跨查看器矩阵/限制；评审接受（不声称 SumatraPDF 窗口视觉验证） | `ev/p1-02-p3-06-viewer.md`；`ev/win-final/13-*`；`ev/web-e2e/screenshots/06-*、07-*、23-*` |
+| P3-06 | 已闭环 | 2026-12-30 CUA 对 SumatraPDF/Edge 审批通过并完成实际窗口截取/渲染确认（页 1/5、4/5）；Web Chromium 真实渲染；PDFium 回读；跨查看器矩阵/限制写入；Firefox/Acrobat 等未验证 | `ev/p1-02-p3-06-viewer.md`；`ev/win-final/18、18b、21、21b、13-*`；`ev/web-e2e/screenshots/06-*、07-*、23-*` |
 | P3-07 | 已闭环 | Win 错误分类+重试按钮（超时/错误；禁用/不可用无重试）；Web `local_pdf_state` timeout/error 错误+重试（真实浏览器 error/retry 70 断言；disabled/unavailable 不误报未命中）；旧后端兼容；外部不受影响 | `ev/p2-07-states/state-matrix.json`（h/i）；`ev/web-e2e/raw/states-error-result.json`、`screenshots/12-*..17-*`；`ev/p2-03-i18n-a11y/` |
 | P3-08 | 已闭环 | Win 本地表所有非空单元格 tooltip（名称/文件名/状态/页码/片段等）；截断列完整值可读；pytest 证据；与 P2-03 主题/DPI 共同回归 | `ev/p2-03-i18n-a11y/p3-08-tooltips.json`、`README.md`；`tests/gui/test_aggregate_local_pdf.py` |
 | P3-09 | 已闭环 | 拆分 `aggregate_search_tabs.py`（46）与 `aggregate_local_pdf_support.py`（94）；最终有效行 `aggregate_search.py` 386、`aggregate_local_pdf.py` 385（<400）；G-010 通过；UI 回归/CUA 通过 | 最终门禁日志（`ev/p1-01-packaging/final2/` 或 closure report §6）；`ev/win-final/` |
@@ -365,13 +365,13 @@
 
 | 项 | Win | Web | 说明 |
 |---|---|---|---|
-| P1-01 | ✔ 打包 exe（构建/verify/自检/CLI/DB 矩阵/启动）+ 最终代码源运行 GUI CUA；**exe 内 GUI 点击级 CUA 受审批限制** | — | 目标部署/生产未执行；限制见总报告 §5-11 |
-| P1-02 | ✔ handoff+PDFium 回读（窗口视觉受 CUA 授权限制） | ✔ 真实 Chromium 查看器渲染 | 跨查看器矩阵/限制见 viewer 报告 |
+| P1-01 | ✔ 打包 exe（构建/verify/自检/CLI/DB 矩阵/启动）+ **2026-12-30 exe 内 GUI 点击级 CUA 补测成功** | — | 目标部署/生产未执行 |
+| P1-02 | ✔ SumatraPDF 实际窗口（页 1/5、4/5）+ Edge 实际窗口（页 1/5、4/5）+ PDFium 回读 | ✔ 真实 Chromium 查看器渲染 | 跨查看器矩阵/限制见 viewer 报告 |
 | P1-03/P2-10 | ✔ 共享 `b_search`；bench/哨兵 | ✔ 同一后端检索（真实浏览器命中） | 50x 短词 p95 略超 1s 目标（见报告） |
 | P1-04 | ✔ UIA 对照（Win） | — | 环境噪声，未改 Qt/COM |
 | P2-01 | ✔ tooltip/不保证跳页 | ✔ `#page=N` best-effort | D-04 |
 | P2-02 | ✔ 系统默认查看器 | ✔ 浏览器查看器/路由 | D-01 |
-| P2-03 | ✔ 3 语×4 主题×3 DPI + CUA | ✔ 三语/主题/真实浏览器 | 屏幕阅读器未测 |
+| P2-03 | ✔ 3 语×4 主题×3 DPI + CUA + **Narrator 真实朗读（2026-12-30）** | ✔ 三语/主题/真实浏览器；语言下拉即时生效修复见 §七 | 静态计数/覆盖率未通过朗读；NVDA/JAWS 未测 |
 | P2-04 | ✔ 60/60 | ✔ 映射+测试+真实浏览器 | — |
 | P2-05 | ✔ 30/30 真实回填库 | ✔ 真实显示 | — |
 | P2-06 | ✔ CLI 回填 + CUA 回填库 | ✔ 真实浏览器回填库 | 仅临时 30 样本库；非生产 |
@@ -381,16 +381,31 @@
 | P3-01 | ✔ 外部应用口径 | ✔ 隔离环境应用口径 | 外部正确性不评估 |
 | P3-02 | ✔ 两主标签+站点二级 | ✔ 两主标签+站点二级 | D-02 |
 | P3-03 | ✔ 无快捷键 | ✔ 无快捷键 | D-03 |
-| P3-04 | ✔ atexit 修复/复测 | — | Win 专属 |
+| P3-04 | ✔ atexit 修复/复测；exe GUI 正常退出 exit 0/atexit 0（2026-12-30） | — | Win 专属 |
 | P3-05 | ✔ 遮挡/扫描 | ✔ mask/扫描 | — |
-| P3-06 | ✔ 替代验证（授权超时） | ✔ 真实渲染 | 见 viewer 报告 |
+| P3-06 | ✔ SumatraPDF+Edge 实际窗口（2026-12-30 授权通过） | ✔ 真实渲染 | 见 viewer 报告 |
 | P3-07 | ✔ 分类+重试 | ✔ 状态+重试 | — |
 | P3-08 | ✔ tooltip | ✔ 完整文本可见 | Web 无需 tooltip（不截断） |
 | P3-09 | ✔ 386/385 行 | — | G-010 |
 
 ### 合并前残余边界（不阻断本清单闭环，但须知情）
 
-1. 查看器窗口视觉：SumatraPDF 窗口截图未获得（CUA 授权超时）；替代证据见 `ev/p1-02-p3-06-viewer.md`；如需窗口级确认，用户授权后补做。
+1. 查看器窗口视觉：**2026-12-30 已补测**（SumatraPDF 页 1/5、4/5；Edge 页 1/5、4/5）；仍待补测 Firefox/Acrobat 等其它查看器/版本；见 `ev/p1-02-p3-06-viewer.md`。
 2. 生产/目标部署未执行；历史回填仅在临时 30 样本库完成；旧跨 Python 版本冻结 DB 的 legacy 兼容边界；CI Python 3.12 与本地 3.14.2 的构建差异建议另列 CI 对照。
-3. 50x 短词组 p95 1.0837s 略超 1s 目标（<1.5s 上限）；Web 刷新/重试重跑外部；timeout 仅 SQL 阶段；屏幕阅读器未测；UIA `0x8001010d` 仍记录；外部站点正确性不评估。
+3. 50x 短词组 p95 1.0837s 略超 1s 目标（<1.5s 上限；用户 2026-12-30 接受为已知边界、不阻塞合并）；Web 刷新/重试重跑外部；timeout 仅 SQL 阶段；屏幕阅读器已用 Narrator 实测（静态计数/覆盖率未通过朗读、NVDA/JAWS 未测）；UIA `0x8001010d` 仍记录；外部站点正确性不评估。
 4. 旧 2026-12-27/28 历史证据/报告保留旧提示/旧字段（不改历史）；新口径以方案 v1.29、契约 v0.8、新证据目录与总报告为准。
+
+## 七、2026-12-30 用户确认、补测与后续启动事项
+
+- **用户 2026-12-30 回复确认**：清单 23 项（P1×4、P2×10、P3×9）全部闭环；按 v1.2 与已归档替代验证记录可提交评审决定是否合并；本次未 push/merge/部署/写真实库或生产。三项补充说明处置口径（打包 exe GUI CUA、SumatraPDF/Edge 授权超时、50x 短词组 p95 边界）与“四项现在启动/两项调研后确定”见 `docs/plans/2026-12-29-archive-pdf-win-aggregate-local-hits-decisions.md` “2026-12-30 用户回复确认（v1.2）”。
+- **补充约束（P3-02，用户 2026-12-30）**：若未来因需要必须合并展示，须带来源标签加以区分，不得无标识混排；本轮仍外部/本地分开展示、不融合排序。
+- **P2-06 验收口径（用户 2026-12-30）**：主机空闲时段运行；支持断点续跑；运行过程自然产生记录（已处理数量、成功、失败及失败原因）；以回填记录为准；失败项逐条原因、无未解释异常；有失败项修复或说明、记录归档；不另设抽样方案与指标阈值。实现符合（批次/限速/state/续跑/报告/失败页；无空闲检测，操作者选窗口）；生产真实库回填未执行。
+- **四项已启动事项（2026-12-30 执行状态）**：
+  1. **打包 exe GUI 点击级 CUA**：**已完成**（审批通过；真实入口 启动→聚合→两主标签→本地 5/6/0→打开本地 PDF→SumatraPDF 页 1/5→4/5 渲染→正常退出 exit 0/atexit 0/fatal 0；`ev/win-final/17-*..21b-*`、`win-cua-report.md` §B.1）。
+  2. **SumatraPDF / Edge 实际窗口截取与渲染确认**：**已完成**（SumatraPDF 页 1/5、4/5：`18b/18`；Edge 页 1/5、4/5：`21b/21`；`ev/p1-02-p3-06-viewer.md`）。
+  3. **屏幕阅读器真实测试**：**已完成（Windows Narrator）**——真实朗读主窗口/工具栏“聚合搜索”按钮+描述、聚合搜索窗口/输入框、外部/本地主标签、本地结果表（行 1/共 5、列 1/共 6、列头）、刷新/打开按钮+打开描述；语音回顾截图与转录 `ev/2026-12-30-screen-reader/`；限制：静态计数/覆盖率未通过朗读、未测 NVDA/JAWS/en/zh_TW、未逐格朗读全部表格/未读命中片段列。
+  4. **Web「设置→界面语言」下拉即时生效修复 + `<html lang>` 同步**：由 Web 修复任务实施（本轮；见 `ev/2026-12-30-web-locale-live/` 与提交 2026-12-30）；**已完成**：`SettingsView.vue` 绑定子组件 emit、`TAB_LABEL_MAP`/tabs 改 computed；`store.locale`→`i18n.global.locale`/`<html lang>` 同步与持久化；`normalizeLocale`；type-check/lint/build 通过、Vitest 186 文件/1592 tests、真实浏览器 **133/133**（管理员+普通用户、三语无刷新切换、`<html lang>`、持久化/刷新保持）；证据 `ev/2026-12-30-web-locale-live/`、提交见 git log。
+- **两项调研结论（2026-12-30，落盘 `docs/plans/2026-12-30-archive-pdf-followup-research.md`）**：
+  1. **生产/真实用户库全量回填启动方式**：当前代码只有显式 CLI（`archive-pdf-backfill`）；Web/Win 启动、调度、B 队列/worker 均无自动回填入口（`b_worker` 只消费 PENDING/重试 job；历史未索引文件无 job）；**结论：主动启动（人工/计划空闲窗口），不部署后自动执行**；执行顺序（备份→dry-run→空闲窗口运行→看报告/续跑→核对）；若需自动，另立调度任务（带备份/窗口/限速/暂停/通知）。
+  2. **单字高频查询 FTS 启动阈值**：当前本地 PDF 检索无运行期查询频率/时延埋点（`win_query_history` 非本地 PDF 检索、无时延；`b_search` 只记异常/超时）；结合 P1-03 基准（单字 `管` 30x/10x/50x p50 25.9/200.1/1,083.7ms）确定：**规模前导：ACTIVE 已索引文本行 ≥25,000 或字符 ≥20,000,000（≈50x 的 80%）；或真实时延：单字查询 p95 >1.0s 持续 2 个连续 7 天窗口 / 任一 >1.5s；或频率优先级：单字 ≥10% 或 ≥50 次/日且命中页大（当前无频率埋点，需先记录）**；达到阈值启动 FTS/索引优化**评估**（非自动切换），评估须含短词/候选/排序/生命周期/体积/真实日志。当前 30 样本 619 行未触发；50x 合成 30,950 行已触发。
+- **仍未完成/边界**：Firefox/Acrobat 等查看器未验证；Narrator 限制（见上）；生产/真实用户库回填未执行（结论为主动启动）；FTS 仅阈值/触发评估，未实施；Edge 已补测；UIA `0x8001010d` 仍记录；Web 语言修复/`<html lang>` 状态见上。

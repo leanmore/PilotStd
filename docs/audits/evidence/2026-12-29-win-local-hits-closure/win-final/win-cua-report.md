@@ -67,28 +67,28 @@
 
 ## B. 最终打包 exe（代码 `04308ba1`）与最终代码 CUA
 
-### B.1 最终打包 exe（`04308ba1`）
+### B.1 最终打包 exe（`04308ba1`）— 2026-12-30 CUA 补测（成功）
 
-- 产物：`C:\Temp\pilotstd-win-exe-final2-20261229\run\PilotStd.exe`（与 `dist\PilotStd.exe` 同文件），282,784,658 bytes，SHA256 `9253599281649b7b175468e138bbe26384eb1b38aba9f79a4d9319e534cbde4d`，版本 0.283.0，NotSigned；构建 `git archive 04308ba1` 干净导出 / PyInstaller 6.22.2 / Python 3.14.2 / onefile，exit 0，270.9s。
-- packaging 已完成的 exe 真实（非 GUI）入口与产物验证（`ev/p1-01-packaging/README.md`、`final2/`）：
-  - `verify_win_bundle` PASS（PYZ 3441、33/33 关键模块、14/14 构建器；prompts 3 文件 + `pilotstd/core/db/migration_checksums.json` 均已进包；data/ 条目 0）；
-  - `--selfcheck` exit 0（15/15 checks、ok=true、warnings=[]）；
-  - `--cli task --format json`（最终 run DB 副本）exit 0、13.38s、stdout 300 B 合法 JSON（archive 2/2、scan 2/2）；无 crash、无 atexit/LogHandler traceback；
-  - DB 矩阵 (a)–(e) 全部 PASS：(a) 源码 04308ba1 创建 DB → 新 exe 打开 PASS；(b) 新 exe 创建 DB → 源码打开 PASS；(c) 旧 M1 → 新 exe PASS；(d) 旧冻结 exe（`bc9d8a42` final1 run DB）→ 新 exe PASS（旧 `co_code` 口径自愈 100 条，v2 57091127→427910d1、v101 c40260db→c44e1f6b，integrity ok、2 作业/11 行/3,911 字符保留）；(e) 新 exe 自建 run DB → 源码 PASS。新 DB 存清单 norm（427910d1/c44e1f6b）。
-- **root 对打包 exe 的 CUA 尝试**：`cua.getApp('C:\\Temp\\pilotstd-win-exe-final2-20261229\\run\\PilotStd.exe')` → **`APP_ACCESS_TIMED_OUT`**（审批请求超时、未获授权；错误提示不得自行重试该应用）。因此**未对打包 exe 窗口做点击级 CUA**（两主标签/查询/打开/关闭均未在 exe 内由 CUA 执行）。
-- 打包 exe 的 GUI 启动只读核对：按真实入口启动（`STANDARD_ROOT=run\library`、`SUPERUSER=superadmin`；`Start-Process`），进程存在（parent/child），`MainWindowTitle='PilotStd — 标准文件管理工具'`；应用日志出现“启动自检通过”“PilotStd 启动完成”“archive_pdf worker 已启动”；启动阶段日志无 fatal/atexit。**因无法 CUA 操作，随后仅对本次启动的 Python/PilotStd 进程强制结束**（非正常退出，退出码不用于 P3-04 结论；未进行 exe GUI 退出验证）。
-- 结论/限制：打包 exe 的产物校验、自检、CLI、DB 兼容、GUI 启动已实证；**打包 exe 内 GUI 逐项点击（聚合→本地命中→打开→退出）未完成**，CUA 审批限制如实记录。若需补齐，请在 CUA 审批允许后对 `PilotStd.exe` 重跑本报告 §A.2 步骤（或人工在目标机执行）。
+- 背景：2026-12-29 首次 `cua.getApp(PilotStd.exe)` 因审批超时（`APP_ACCESS_TIMED_OUT`）未执行 GUI 点击；2026-12-30 用户回复确认“授权类补测现在启动”，重新执行后审批通过。
+- 产物：`C:\Temp\pilotstd-win-exe-final2-20261229\run\PilotStd.exe`（同 `dist\PilotStd.exe`），282,784,658 bytes，SHA256 `9253599281649b7b175468e138bbe26384eb1b38aba9f79a4d9319e534cbde4d`，版本 0.283.0，NotSigned；构建 `git archive 04308ba1` 干净导出 / PyInstaller 6.22.2 / Python 3.14.2 / onefile，exit 0，270.9s；`verify_win_bundle` PASS、`--selfcheck` exit 0（15/15）、`--cli task --format json` exit 0、DB 矩阵 (a)–(e) 全 PASS（`ev/p1-01-packaging/README.md`、`final2/`）。
+- **真实 GUI 入口（CUA，2026-12-30）**：
+  1. 启动（`STANDARD_ROOT=run\library`、`SUPERUSER=superadmin`）→ 主窗口 `PilotStd — 标准文件管理工具` → 工具栏“聚合搜索”打开对话框。
+  2. 主标签“外部查询结果/本地查询结果”；外部内二级“结果列表/站点信息”（`aggregateExternalTabs` 位于外部页内）。
+  3. `管道材料`：外部“命中 0 条，0 / 6 个站点成功，耗时 12019 ms”（本轮外部站点不可用/离线；仅应用口径，D-05）；本地“本地查询结果 / 共 5 条”、HG/T 20646.4-1999、现行、页 4/5/3/1/2、覆盖率“已索引 2/2 份 PDF（11 页）·B 作业：完成 2、部分 0…”；截图 `17-exe-local-5-redacted.png`（片段列遮挡）。
+  4. 打开首条：状态“已请求系统打开本地 PDF”；CUA 获取 SumatraPDF 窗口（审批通过），标题 `HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf - SumatraPDF`，初始页 **1/5**（不自动跳页，D-04）；通过“下一页”导航到 **第 4/5 页**，实际渲染出“3 设计条件及其内容深度 / 3.1 管道材料设计说明 …”，与命中页 4 对应；截图 `18b-sumatra-hgt-page1-of5.png`（页 1/5）、`18-sumatra-hgt-page4-of5.png`（页 4/5）；随后关闭查看器窗口。
+  5. `公称直径`：外部“命中 0 条，6 / 6 个站点成功，耗时 1029 ms”；本地“共 6 条”、GB/T 9019-2015、现行、页 4/5/1/2/3/6；截图 `19-exe-local-6-redacted.png`。
+  6. `ZZZ不存在的检索词`：外部“命中 0 条，6 / 6 个站点成功，耗时 1591 ms”；本地“共 0 条”“本地正文未命中”、打开按钮 disabled；截图 `20-exe-empty.png`。
+  7. 正常关闭对话框与主窗口：进程退出码 **0**（`logs\cua-retest-exit.txt`）；stderr 与 `app.log` 中 `atexit LogHandler` 错误 **0**、`Windows fatal exception` **0**；无 crash_log。
+- 结论：**打包 exe 内 GUI 点击级真实入口（启动→聚合→两主标签→本地 5/6/0→打开本地 PDF→SumatraPDF 第 4 页实际渲染→正常退出）已完成**；P1-01 与 P3-04 的 exe GUI 限制已消除。外部站点本轮 0/6 为环境/应用口径（不评估外部正确性）。
+- 说明：打开 PDF 时默认落在第 1 页，需手动翻到命中页；与 D-04“不保证自动跳页”一致，不据此宣称跳页。
 
-### B.2 最终代码源运行 CUA（`a256acd4` 干净导出；最终代码 UI 端到端）
+### B.2 最终代码源运行 CUA（`a256acd4`）— 2026-12-29 已完成（保留记录）
 
-- 目的：在 CUA 无法访问打包 exe 的情况下，对**最终代码**（`a256acd4`；相对 `04308ba1` 仅测试文件 P2-09 的差异）做真实应用 GUI 端到端验证；数据使用 final2 run 的 exe 自建 DB 副本（2 份文档、11 文本行）与 `run\library`（只读引用；库/DB 未改）；环境 `C:\Temp\pilotstd-win-envs-20261229\env-finalcode`，真实 `main.py`，临时 config（`storage.root_dir=run\library`、`skip_welcome=true`、`archive_pdf.search.enabled=true`、queue 关闭、`probe_targets=[127.0.0.1:9]`）。
-- 结果（CUA UI 树 + 截图）：
-  - 两主标签“外部查询结果/本地查询结果”；外部内二级“结果列表/站点信息”；主标签/站点信息位置正确；
-  - `管道材料`：外部“命中 21 条，5 / 6 个站点成功，耗时 12032 ms”；本地“本地查询结果/共 5 条”；覆盖提示新口径；覆盖率“已索引 2/2 份 PDF（11 页）·B 作业：完成 2、部分 0、跳过 0、失败 0、待处理 0、处理中 0”；5 行 HG/T 20646.4-1999、现行、页 4/5/3/1/2（截图 `14-finalcode-local-5-redacted.png`）；
-  - 打开首条：状态“已请求系统打开本地 PDF”；SumatraPDF 进程命令行目标 `C:\Temp\pilotstd-win-exe-final2-20261229\run\library\HG 化工\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf`（正确）；随后仅关闭该查看器进程；
-  - `公称直径`：外部“命中 12 条，6 / 6 个站点成功，耗时 463 ms”；本地“共 6 条”、6 行 GB/T 9019-2015、现行、页 4/5/1/2/3/6（截图 `15-finalcode-local-6-redacted.png`）；
-  - `ZZZ不存在的检索词`：外部“命中 2 条，6 / 6 个站点成功，耗时 494 ms”（应用口径）；本地“共 0 条”“本地正文未命中”、打开按钮 disabled、覆盖率仍 2/2（截图 `16-finalcode-empty.png`）；
-  - 正常关闭窗口：退出完成（进程结束）；日志 `atexit LogHandler` 错误 **0**、`Windows fatal exception: 0x8001010d` **1**（UIA 读取，P1-04）；无其他未解释异常。
-- 结论：最终代码 UI 端到端（5/6/0、打开、退出）在真实应用中通过；但这是**源运行**，不是打包 exe 窗口。打包 exe 与源运行的同源关系由构建提交 `04308ba1`、`verify_win_bundle`/`--selfcheck`/`--cli`/DB 矩阵及打包启动日志佐证；**不声称已完成打包 exe 内 GUI 点击级 CUA**。
-- 截图：`14-finalcode-local-5-redacted.png`、`15-finalcode-local-6-redacted.png`、`16-finalcode-empty.png`（本地命中截图对“命中片段”列遮挡；空态无正文）。
-- 限制（如实）：打包 exe GUI 点击级真实入口未完成（CUA `APP_ACCESS_TIMED_OUT`），P1-01 以“打包产物/自检/CLI/DB 矩阵/启动 + 最终代码源运行 GUI CUA”替代验证；P3-04 的 exe GUI 正常退出未验证（源运行 5 环境 atexit 0、退出 0；exe CLI 退出无 atexit 异常），如需严格 exe GUI 退出可授权后补做。若用户/评审要求“打包 exe 内逐项 CUA”作为硬门禁，本项需在授权后补测后再合并/发布。
+- 数据使用 final2 run 的 exe 自建 DB 副本（2 份文档、11 文本行）与 `run\library`（只读引用；库/DB 未改）；环境 `C:\Temp\pilotstd-win-envs-20261229\env-finalcode`，真实 `main.py`，临时 config。
+- 结果：`管道材料` 外部 21 条/5/6 站点（当时网络可用）、本地 5 条；打开→SumatraPDF 进程目标正确（未截图；查看器视觉已于 B.1 补测）；`公称直径` 外部 12 条/6/6、本地 6 条；空词外部 2 条/6/6、本地 0 条；正常关闭退出，atexit 0、fatal 1（UIA）；截图 `14-finalcode-local-5-redacted.png`、`15-finalcode-local-6-redacted.png`、`16-finalcode-empty.png`。
+- 该源运行记录保留为最终代码（含 `04308ba1` 修复后）的 GUI 端到端佐证；打包 exe 的 GUI 点击级验证已于 B.1 完成。
+
+### B.3 Edge 窗口验证（2026-12-30 状态）
+
+- `cua.getApp('MSEdge')` 于 2026-12-30 返回 `APP_ACCESS_TIMED_OUT`（审批请求超时、未获授权）；按规则未自行重试。**Edge 实际窗口截取/渲染确认尚未完成**，需用户再次批准 CUA 后补测（或人工在 Edge 打开目标 PDF 核对）。
+- 已覆盖：SumatraPDF 实际窗口（B.1，第 1/5 页与第 4/5 页渲染截图）；Web 真实 Chromium PDF 查看器渲染（`web-e2e/` HGT 4/5、GBT 4/6、吊车 11/15）；PDFium 回读（`13-pdfium-render-synthetic-page1.png`）。跨查看器矩阵见 `p1-02-p3-06-viewer.md`（该文件需按本条更新“Edge 未验证”状态）。

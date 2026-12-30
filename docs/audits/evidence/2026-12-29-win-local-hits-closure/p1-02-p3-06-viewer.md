@@ -1,54 +1,62 @@
-# P1-02 / P3-06 · 系统默认查看器渲染与 CUA 访问受限的替代验证
+# P1-02 / P3-06 · 查看器内部渲染与跨查看器验证（2026-12-29 替代验证 + 2026-12-30 窗口补测）
 
-- 日期：2026-12-29；范围：P1-02（查看器内部渲染/跨查看器）、P3-06（CUA 查看器访问未授权）、P2-01（自动跳页口径）。
-- 结论：**以替代验证记录闭环**。真实浏览器 Chromium PDF 查看器渲染目标页（真实查看器可视化）；Win 默认查看器 SumatraPDF 的**目标文件 handoff** 由进程命令行确认；目标 PDF 由 PDFium（与 Chromium/Edge 同引擎）渲染回读。**未获得** CUA 对 SumatraPDF/Edge 的授权，未截取 SumatraPDF 窗口；此限制如实保留。未实现应用内查看器（D-01）；自动跳页不保证（D-04）。
+- 日期：2026-12-29（首轮替代验证）→ **2026-12-30 补测（用户确认授权类补测后）**；范围：P1-02（查看器内部渲染/跨查看器）、P3-06（CUA 查看器访问）、P2-01（自动跳页口径）。
+- **当前结论（2026-12-30）：已完成真实查看器窗口可视化验证**——
+  - **SumatraPDF（本机默认查看器，Win）**：实际窗口截图确认打开回填库 `HG/T 20646.4-1999`（标题栏文件名），初始页 **1/5**，用“下一页”导航到 **第 4/5 页**并渲染出“3 设计条件及其内容深度 / 3.1 管道材料设计说明…”（与命中页 4 对应）。
+  - **Microsoft Edge（Edge PDF 查看器）**：新窗口打开同一目标 PDF（地址栏 `file:///…/HGT 20646.4-1999 …pdf`），实际窗口截图确认页 **1/5** 与 **第 4/5 页**渲染同一内容（页码框显示 4 / 5）。
+  - **Chromium（Web 端真实浏览器）**：Playwright Chromium 真实查看器扩展 frame 渲染 HGT 4/5、GBT 4/6、吊车 11/15（`web-e2e/`）。
+- 首轮 2026-12-29 的 CUA 授权超时（`APP_ACCESS_TIMED_OUT`）为历史限制；2026-12-30 用户回复“已确认现在启动”授权类补测后，**PilotStd.exe、SumatraPDF、Microsoft Edge 的 CUA 访问均审批通过并完成窗口验证**。未实现应用内查看器（D-01）；自动跳页不保证（D-04）。
 
-## 1. CUA 访问尝试（记录）
+## 1. CUA 访问记录
 
-| 时间（约） | 操作 | 结果 |
+| 时间 | 操作 | 结果 |
 |---|---|---|
-| 2026-12-29 21:06 | 由 Win 应用打开回填库首条 PDF 后，`cua.getApp(SumatraPDF 路径)` | `APP_ACCESS_TIMED_OUT`：审批请求超时、未获授权；错误提示不得自行重试该应用 |
-| 2026-12-29 21:08 | `cua.getApp('MSEdge')`（拟用 Edge 作为其他常见查看器） | `APP_ACCESS_TIMED_OUT`：审批请求超时、未获授权 |
-
-- 处理：停止对 SumatraPDF/Edge 的 CUA 访问请求与窗口操作；改用非 CUA 替代证据。`getApp` 超时期间未对查看器窗口发送任何输入；已启动的 SumatraPDF 进程仅由只读进程命令行核对，随后关闭（仅关闭本次启动的进程）。
-- 说明：获取 CUA 对 SumatraPDF/Edge 的授权仍需用户/审批人；若后续要求查看器窗口截图，可在用户授权后补做，不影响本次替代验证的已记录边界。
+| 2026-12-29 21:06 | `getApp(SumatraPDF)` | `APP_ACCESS_TIMED_OUT`（审批超时；未重试）——历史 |
+| 2026-12-29 21:08 | `getApp('MSEdge')` | `APP_ACCESS_TIMED_OUT`——历史 |
+| 2026-12-30 20:02 | `getApp(PilotStd.exe)` | **审批通过**；完成打包 exe GUI 真实入口（见 `win-cua-report.md` §B.1） |
+| 2026-12-30 20:05 | `getApp(SumatraPDF)` | **审批通过**；窗口标题 `HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf - SumatraPDF`；页码框 1/5 → 4/5；截图 18b/18 |
+| 2026-12-30（Narrator 测试期间） | 通过 `CapsLock+Alt+X` 打开 Narrator 语音回顾 | 见 `2026-12-30-screen-reader/`（说明系统输入已获用户授权） |
+| 2026-12-30 20:15 左右 | `getApp('MSEdge')` 重试（用户确认已准备好后） | **审批通过**；新 Edge 窗口打开目标 PDF；地址栏 file URL；页码 1/5 → 4/5；截图 21b/21；随后关闭本次打开的 Edge 窗口 |
+| 2026-12-30 | `getApp('Narrator')` + 系统键盘 | `Narrator` 进程为更高权限，CUA 只允许截图；语音回顾窗口已截图（见屏幕阅读器证据） |
 
 ## 2. 已验证内容
 
-### 2.1 Win 默认查看器 handoff（SumatraPDF）
+### 2.1 SumatraPDF（Win 默认查看器）
 
-- 应用内“打开本地 PDF”由 `open_local_pdf` 校验后交系统默认查看器。操作后只读 `Get-CimInstance Win32_Process` 核对命令行：
-  - 回填 30 样本库首条 `管道材料` 命中：命令行目标为 `C:\Temp\pilotstd-p2-06-backfill-20261229\library\HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf`（与命中行的标准号/文件对应；库/DB 未改）。
-  - 合成环境（无元数据+长文件名）：命令行目标为 `...\env-synthetic\library\P102-20261229-…-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.pdf`（与命中标题一致）。
-- 缺失文件/越界路径场景：应用显示失败提示，且**未**启动 SumatraPDF（进程列表无 SumatraPDF）——打开失败被正确拦截且可见。
-- 未验证：SumatraPDF 窗口内部画面（CUA 未授权）；未对不同版本/其他桌面查看器（Acrobat 等，测试机未见）逐一验证。
+- 由打包 exe `PilotStd.exe`（`04308ba1`，SHA256 `92535992…cbde4d`）的“打开本地 PDF”打开回填库首条命中；CUA 取得 SumatraPDF 窗口。
+- 窗口截图（`win-final/18b-sumatra-hgt-page1-of5.png`）：标题栏 `HGT 20646.4-1999 化工装置管道材料控制专业提出的设计条件.pdf - SumatraPDF`，页码 `1 / 5`，渲染封面（标准名称/编号）。
+- 连续两次“下一页”（`n`）后页码 `4 / 5`，截图（`win-final/18-sumatra-hgt-page4-of5.png`）显示正文第 4 页“3 设计条件及其内容深度 / 3.1 管道材料设计说明 / 3.2 管道材料等级索引 …”，与本地命中页 4 一致。
+- 说明：应用打开时未自动跳到第 4 页（初始 1/5），需手动翻页；与 D-04 一致，不承诺自动跳页。
 
-### 2.2 PDFium 渲染回读（受控替代）
+### 2.2 Microsoft Edge（Edge PDF 查看器）
 
-- 用 `pypdfium2` 对合成目标 PDF（`sample_policy.pdf` 的 1 页合成内容）渲染第 1 页为 PNG（`win-final/13-pdfium-render-synthetic-page1.png`）：可见 `Article 1 Company shall obtain a permit before production.` / `Article 2 Company shall keep inspection records for three years.`；PDF 页数 1；文本可提取。证明目标 PDF 本身可渲染、内容与命中页一致。
-- PDFium 与 Chromium/Edge 的 PDF 渲染同引擎；该证据用于佐证文件有效性/渲染能力，不冒充 SumatraPDF 窗口截图。
+- 通过 CUA 启动/取得 Edge 新窗口（`新建标签页 - 个人 - Microsoft Edge`）；地址栏打开 `file:///C:/Temp/pilotstd-win-exe-final2-20261229/run/library/HG%20化工/HGT%2020646.4-1999%20…pdf`。
+- 截图（`win-final/21b-edge-hgt-page1-of5.png`）：目标 PDF 页 1/5 渲染（标准名称/编号）；PDF 工具栏页码框 `1 / 5`。
+- 点击页码框输入 `4` 回车：页 `4 / 5`，截图（`win-final/21-edge-hgt-page4-of5.png`）显示同一“3 设计条件及其内容深度…”页面，与 SumatraPDF/Web 结果一致。
+- 仅使用本次新打开的 Edge 窗口，测试后关闭该窗口；未操作用户其他窗口。
 
-### 2.3 真实浏览器查看器（Web；真实查看器可视化）
+### 2.3 Chromium（Web 端，2026-12-29）
 
-- 证据目录 `web-e2e/`（Playwright Chromium 151.0.7922.34，真实 uvicorn + 真实 `web/dist`，数据为回填 30 样本库副本）。
-- 打开真实本地 PDF 链接（新标签），断言：HTTP 200、`content-type: application/pdf`、`content-disposition: inline`、`content-length`/页数与源一致、`%PDF-` 魔数、文件 SHA 与源 PDF 一致（仅记录哈希/页数）；页面出现 Chromium PDF 查看器扩展 frame（`chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html`）、页码选择器与页数、工具栏、canvas 渲染。
-- 截图（viewer 工具栏/页码/页数；正文区域按规范遮挡/不落正文）：
-  - `web-e2e/screenshots/06-pdf-viewer-toolbar-hgt-4of5.png`（HGT 4/5 页）
-  - `web-e2e/screenshots/07-pdf-viewer-toolbar-gbt-4of6.png`（GBT 4/6 页）
-  - `web-e2e/screenshots/23-pdf-viewer-toolbar-diaoche-11of15.png`（吊车 11/15 页）
-- 说明：Chromium `#page=N` 定位为 best-effort；真实浏览器实测打开后页码选择器显示对应页；Win SumatraPDF 不追加 `#page=N`，不保证跳页（D-04）。
+- `web-e2e/`：Playwright Chromium 151.0.7922.34，真实 uvicorn + 真实 `web/dist` + 回填 30 样本库副本；点击本地命中打开新标签，响应 200/`application/pdf`/inline/`%PDF-`/SHA 与源一致/页数合法；查看器扩展 frame（`chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html`）、页码选择器/页数/canvas 渲染。
+- 截图（仅 56px 工具栏裁图，正文不入库）：`web-e2e/screenshots/06-pdf-viewer-toolbar-hgt-4of5.png`（HGT 4/5）、`07-…gbt-4of6.png`（GBT 4/6）、`23-…diaoche-11of15.png`（吊车 11/15）。
+- `#page=N` 为 Chromium best-effort；Win SumatraPDF 不追加 `#page=N`（D-04）。
 
-## 3. 跨查看器支持矩阵（本次已验证/未验证）
+### 2.4 PDFium 回读（受控替代，保留）
 
-| 查看器/路径 | 实际打开 | 渲染可视化 | 备注 |
+- `pypdfium2` 对合成目标 PDF 渲染第 1 页：`win-final/13-pdfium-render-synthetic-page1.png`（`Article 1/2` 合成英文内容），证明目标文件可渲染/内容一致；与 PDFium 同引擎的 Chromium/Edge 渲染与上述窗口截图一致。
+
+## 3. 跨查看器支持矩阵（最终）
+
+| 查看器/路径 | 实际打开 | 渲染可视化（真实窗口/浏览器） | 备注 |
 |---|---|---|---|
-| SumatraPDF（本机默认查看器，Win） | 已验证（进程目标文件核对；回填 HGT + 合成长文件名） | 未获得窗口截图（CUA 授权超时）；文件经 PDFium 渲染验证 | 跨版本/其他桌面查看器未验证；不保证跳页 |
-| Chromium（Web 浏览器内 PDF 查看器） | 已验证（真实浏览器新标签；HGT/GBT/吊车） | **已验证**（查看器扩展 frame + 页码/页数 + 截图） | 仅 Web 链路；`#page=N` best-effort |
-| Microsoft Edge | 未验证 | 未验证（CUA 授权超时） | 与 Chromium 同引擎但未独立实测 |
-| Acrobat/其他 | 未验证 | 未验证（测试机未安装/未关联） | 支持口径限“系统默认查看器 + Chromium 已实测” |
+| SumatraPDF（Win 默认查看器） | 已验证（打包 exe 打开回填 HGT；进程命令行+窗口标题） | **已验证**：窗口截图页 1/5 与 4/5（`18b/18`）；合成库/PDFium 另有回读（`13`） | 手动翻页；不保证自动跳页；本机版本未记录（应用默认关联） |
+| Microsoft Edge（Edge PDF 查看器） | 已验证（file URL；新窗口） | **已验证**：窗口截图页 1/5 与 4/5（`21b/21`） | 与 Chromium 同引擎；仅 Win 桌面实测 |
+| Chromium（Web 端 PDF 查看器） | 已验证（真实浏览器/真实路由；HGT/GBT/吊车） | **已验证**：查看器扩展 frame + 页码/页数 + 工具栏截图（`web-e2e/`） | `#page=N` best-effort |
+| Firefox / 其他桌面查看器（Acrobat 等） | 未验证 | 未验证 | 不在本次验证范围；支持口径限已实测三类 |
 
-## 4. 评审与接受（替代验证记录）
+## 4. 结论与残余限制
 
-- P3-06 完成标准允许“获得授权并完成可视/回读验证，或形成经评审接受的替代验证记录”。本次 CUA 对 SumatraPDF/Edge 的授权均超时未获；已采用：只读进程命令行（handoff 目标）+ PDFium 渲染回读（目标文件有效性/内容）+ 真实 Chromium 查看器渲染（真实查看器可视化）+ 跨查看器矩阵/限制。执行侧评审（root）接受该替代记录，**不声称已完成 SumatraPDF 窗口视觉验证**。
-- 残余风险：SumatraPDF 特定版本的渲染异常/缩放/中文显示未在窗口层面核对；若发布要求覆盖，建议在用户授权 CUA 或人工协助下补做（或在目标机用默认查看器打开回填库/合成库 PDF 人工确认）。
-- 相关边界写入：`docs/onboarding/08-known-boundaries.md`（2026-12-29 收口节）、`docs/plans/...-closure-report.md` §5；决策 D-01/D-04。
+- P1-02 完成标准“至少一个真实查看器可视化证据确认目标页渲染；跨查看器支持矩阵与已知限制写入文档；无未解释打开失败”已满足，且已有 **SumatraPDF + Edge + Chromium 三类真实查看器**窗口/浏览器渲染证据；P3-06 的 CUA 访问限制已消除（SumatraPDF/Edge 均获授权并完成窗口截图）。
+- 仍未验证：Firefox/Acrobat 等其它查看器；不同 SumatraPDF/Edge 版本；Windows 高 DPI/缩放下的查看器渲染；真实多页/大文件/加密 PDF 的查看器渲染；Narrator 与查看器交互（语音回顾只覆盖聚合搜索对话框）。
+- 未实现应用内查看器（D-01）；自动跳页不保证（D-04）；Win 打开不追加 `#page=N`；Web 链接 `#page=N` 为 Chromium best-effort。
+- 证据截图含公开标准样例页面（HGT 20646.4-1999 第 1/4 页）与合成 PDF；用于用户确认的“实际窗口截取与渲染确认”，不含 OCR 片段列/用户私有文档；其他证据 JSON 仍不落 OCR 正文/片段。

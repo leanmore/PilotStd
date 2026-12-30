@@ -1,0 +1,661 @@
+"""Real-browser verification for the 2026-12-30 Web locale live-switch fix.
+
+Stack: real uvicorn (current HEAD backend code + temp data copy) + current web/dist + Playwright Chromium.
+Flow: real /login form -> /settings?tab=ui -> real PrimeVue language select (no reload) ->
+      h1 / sidebar / all tab labels / tab content / <html lang> / localStorage / backend preferences
+      -> reload persistence (initial zh-CN, existing en, existing zh-TW).
+Also verifies localStorage-at-boot vs backend preference after login and the non-admin user branch
+(temp disposable user created via admin API; name/password are never archived or printed).
+
+Credentials are read from a pre-existing temp secret file outside the repository and are never
+written to results, logs or screenshots. Account names are not archived. Screenshots mask .user-tag.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import time
+import traceback
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ.get("E2E_BASE", "http://127.0.0.1:18930")
+TEMP_ROOT = Path(r"C:\Temp\pilotstd-web-locale-20261230")
+WORKTREE = Path(r"D:\PilotStd-wt\archive-pdf-model")
+EVID = WORKTREE / "docs" / "audits" / "evidence" / "2026-12-30-web-locale-live"
+SHOTS = EVID / "screenshots"
+SECRET_FILE = Path(r"C:\Temp\pilotstd-web-closure-20261229\logs\.session-secret.json")
+HEALTH_FILE = TEMP_ROOT / "logs" / "health-locale.json"
+SUPERUSERNAME = os.environ.get("E2E_USER", "superadmin")
+PASSWORD = json.loads(SECRET_FILE.read_text(encoding="utf-8"))["password"]
+TZ = timezone(timedelta(hours=8))
+
+SHOTS.mkdir(parents=True, exist_ok=True)
+
+EXPECT = {
+    "zh-CN": {
+        "title": "设置", "card": "界面设置", "theme": "主题", "language": "界面语言",
+        "select": "简体中文", "desc": "仅管理员可修改系统设置；你可以在此调整主题与语言。",
+        "tabs": {
+            "storage": "存储", "query": "查询", "scan": "扫描", "tasks": "定时任务", "ui": "界面",
+            "ocr": "OCR", "llm": "LLM 接口", "sites": "站点", "users": "用户", "token": "API 令牌",
+            "notification": "通知", "validity": "时效性", "system": "系统",
+        },
+    },
+    "en": {
+        "title": "Settings", "card": "Interface Settings", "theme": "Theme", "language": "Interface Language",
+        "select": "English", "desc": "Only administrators can change system settings; you can still adjust theme and language here.",
+        "tabs": {
+            "storage": "Storage", "query": "Query", "scan": "Scan", "tasks": "Scheduled Tasks", "ui": "Interface",
+            "ocr": "OCR", "llm": "LLM", "sites": "Sites", "users": "Users", "token": "API Tokens",
+            "notification": "Notifications", "validity": "Validity", "system": "System",
+        },
+    },
+    "zh-TW": {
+        "title": "設定", "card": "介面設定", "theme": "主題", "language": "介面語言",
+        "select": "繁體中文", "desc": "僅管理員可修改系統設定；你可以在此調整主題與語言。",
+        "tabs": {
+            "storage": "儲存", "query": "查詢", "scan": "掃描", "tasks": "定時任務", "ui": "介面",
+            "ocr": "OCR", "llm": "LLM 介面", "sites": "站點", "users": "用戶", "token": "API 令牌",
+            "notification": "通知", "validity": "時效性", "system": "系統",
+        },
+    },
+}
+
+ADMIN_STATE_JS = r"""
+() => {
+  const txt = (el) => el ? (el.innerText || '').replace(/\s+/g, ' ').trim() : '';
+  const tabs = Array.from(document.querySelectorAll('.tab-bar button[data-tab]')).map(e => ({
+    key: e.getAttribute('data-tab'), label: txt(e), active: e.classList.contains('active'),
+  }));
+  const navLabels = Array.from(document.querySelectorAll('a.nav-item .nav-label')).map(txt).filter(Boolean);
+  return {
+    h1: txt(document.querySelector('h1')),
+    tabs,
+    navLabels,
+    cardHeader: txt(document.querySelector('.card-header')),
+    themeLabel: txt(document.querySelector('#theme-label')),
+    languageLabel: txt(document.querySelector('label[for="lang-select"]')),
+    langSelectText: txt(document.querySelector('.lang-select')),
+    htmlLang: document.documentElement.lang,
+    htmlLangAttr: document.documentElement.getAttribute('lang'),
+    savedLocale: localStorage.getItem('pilotstd_locale'),
+    localeKeys: Object.fromEntries(Object.keys(localStorage).filter(k => k.includes('locale')).map(k => [k, localStorage.getItem(k)])),
+    marker: window.__localeMarker || null,
+    path: location.pathname + location.search,
+    keyLeak: /(?:settings|common|nav|login)\.[a-z_]+(?:\.[a-z_]+)+/.test(document.body.innerText),
+  };
+}
+"""
+
+NONADMIN_STATE_JS = r"""
+() => {
+  const txt = (el) => el ? (el.innerText || '').replace(/\s+/g, ' ').trim() : '';
+  return {
+    h1: txt(document.querySelector('h1')),
+    labels: Array.from(document.querySelectorAll('.user-settings .row > span:first-child')).map(txt),
+    desc: txt(document.querySelector('.user-settings .text-dim')),
+    selectTexts: Array.from(document.querySelectorAll('.user-settings .app-select')).map(txt),
+    navLabels: Array.from(document.querySelectorAll('a.nav-item .nav-label')).map(txt).filter(Boolean),
+    htmlLang: document.documentElement.lang,
+    htmlLangAttr: document.documentElement.getAttribute('lang'),
+    savedLocale: localStorage.getItem('pilotstd_locale'),
+    marker: window.__localeMarker || null,
+    path: location.pathname + location.search,
+    keyLeak: /(?:settings|common|nav|login)\.[a-z_]+(?:\.[a-z_]+)+/.test(document.body.innerText),
+  };
+}
+"""
+
+LOGIN_STATE_JS = r"""
+() => {
+  const txt = (el) => el ? (el.innerText || '').replace(/\s+/g, ' ').trim() : '';
+  return {
+    htmlLang: document.documentElement.lang,
+    htmlLangAttr: document.documentElement.getAttribute('lang'),
+    savedLocale: localStorage.getItem('pilotstd_locale'),
+    hint: txt(document.querySelector('.login-card p.hint')),
+    marker: window.__localeMarker || null,
+    path: location.pathname + location.search,
+  };
+}
+"""
+
+checks: list[dict] = []
+blocked_hosts: set[str] = set()
+blocked_count = 0
+page_errors: list[str] = []
+console_errors: list[str] = []
+screenshots: list[dict] = []
+put_requests: list[dict] = []
+
+
+def check(name: str, ok: bool, detail: object = "") -> None:
+    checks.append({"name": name, "ok": bool(ok), "detail": str(detail)[:600]})
+
+
+def git_head() -> dict:
+    try:
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=str(WORKTREE), text=True).strip()
+        branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=str(WORKTREE), text=True).strip()
+        return {"branch": branch, "head": head}
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)[:200]}
+
+
+def make_context(browser):
+    ctx = browser.new_context(locale="zh-CN", viewport={"width": 1440, "height": 1000})
+    page = ctx.new_page()
+
+    def route_handler(route):
+        global blocked_count
+        host = urlparse(route.request.url).hostname or "unknown"
+        if host in ("127.0.0.1", "localhost"):
+            route.continue_()
+        else:
+            blocked_count += 1
+            blocked_hosts.add(host)
+            route.abort()
+
+    page.route("**/*", route_handler)
+    page.on("pageerror", lambda exc: page_errors.append(str(exc)[:400]))
+    page.on("console", lambda msg: console_errors.append(msg.text[:400]) if msg.type == "error" else None)
+
+    def on_request(req):
+        if req.method == "PUT" and "/api/user/preferences" in req.url:
+            entry = {"url": urlparse(req.url).path, "method": req.method}
+            try:
+                data = req.post_data_json or {}
+                prefs = data.get("preferences", {}) if isinstance(data, dict) else {}
+                entry["ui"] = prefs.get("ui") if isinstance(prefs, dict) else None
+            except Exception:  # noqa: BLE001
+                entry["parse_error"] = True
+            put_requests.append(entry)
+
+    page.on("request", on_request)
+    return ctx, page
+
+
+def shot(page, name: str, caption: str, full: bool = True) -> None:
+    path = SHOTS / name
+    mask = [page.locator(".user-tag")] if page.locator(".user-tag").count() > 0 else []
+    page.screenshot(path=str(path), full_page=full, mask=mask)
+    screenshots.append({"file": f"screenshots/{name}", "caption": caption, "masked": [".user-tag"] if mask else []})
+
+
+def login(page, username: str, password: str) -> dict:
+    page.goto(BASE + "/login", wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_selector("input[name=username]", timeout=30000)
+    page.wait_for_timeout(700)
+    page.fill("input[name=username]", username)
+    page.fill("input[name=password]", password)
+    with page.expect_response(lambda r: r.url.endswith("/api/login") and r.request.method == "POST", timeout=60000) as li:
+        page.locator("button[type=submit]").click()
+    resp = li.value
+    payload = {}
+    try:
+        payload = resp.json()
+    except Exception:  # noqa: BLE001
+        pass
+    page.wait_for_url(lambda u: "/login" not in u, timeout=30000)
+    page.wait_for_selector("a.nav-item", timeout=30000)
+    page.wait_for_timeout(1200)
+    return {
+        "status": resp.status,
+        "ok": payload.get("ok"),
+        "role": payload.get("role"),
+        "must_change_password": payload.get("must_change_password"),
+    }
+
+
+def backend_ui(ctx) -> dict:
+    r = ctx.request.get(BASE + "/api/user/preferences")
+    data = r.json() if r.status == 200 else {}
+    prefs = data.get("preferences", {}) if isinstance(data, dict) else {}
+    ui = prefs.get("ui") if isinstance(prefs, dict) else {}
+    return {"status": r.status, "ui": ui if isinstance(ui, dict) else {}, "prefs_keys": sorted(prefs.keys()) if isinstance(prefs, dict) else []}
+
+
+def poll_backend(ctx, locale: str, timeout: float = 5.0) -> dict:
+    start = time.monotonic()
+    last = None
+    while time.monotonic() - start < timeout:
+        last = backend_ui(ctx)
+        if last["ui"].get("language") == locale:
+            break
+        time.sleep(0.1)
+    elapsed_ms = int((time.monotonic() - start) * 1000)
+    return {"status": last["status"] if last else None, "ui": last["ui"] if last else None,
+            "matched": bool(last and last["ui"].get("language") == locale), "elapsed_ms": elapsed_ms}
+
+
+def csrf_headers(ctx, referer: str) -> dict:
+    token = next(c["value"] for c in ctx.cookies() if c["name"] == "csrf_token")
+    return {"X-CSRF-Token": token, "Origin": BASE, "Referer": BASE + referer}
+
+
+def admin_tabs_ok(state: dict, exp: dict) -> tuple[bool, dict]:
+    actual = {t["key"]: t["label"] for t in state.get("tabs", [])}
+    mismatches = {k: {"actual": actual.get(k), "expected": v} for k, v in exp["tabs"].items() if actual.get(k) != v}
+    if len(actual) != len(exp["tabs"]):
+        mismatches["__count__"] = {"actual": len(actual), "expected": len(exp["tabs"])}
+    active = [t["key"] for t in state.get("tabs", []) if t.get("active")]
+    if active != ["ui"]:
+        mismatches["__active__"] = {"actual": active, "expected": ["ui"]}
+    return (not mismatches), mismatches
+
+
+def verify_admin_state(state: dict, locale: str, tag: str, backend: dict, nav_events: list[str], marker: str) -> None:
+    exp = EXPECT[locale]
+    check(f"{tag}.h1_localized", state["h1"] == exp["title"], f"h1={state['h1']!r} expected={exp['title']!r}")
+    tabs_ok, mismatches = admin_tabs_ok(state, exp)
+    check(f"{tag}.all_13_tab_labels_localized", tabs_ok, mismatches)
+    check(f"{tag}.tab_content_card_header_localized", state["cardHeader"] == exp["card"], f"card={state['cardHeader']!r}")
+    check(f"{tag}.tab_content_theme_label_localized", state["themeLabel"] == exp["theme"], f"theme={state['themeLabel']!r}")
+    check(f"{tag}.tab_content_language_label_localized", state["languageLabel"] == exp["language"], f"language={state['languageLabel']!r}")
+    check(f"{tag}.language_select_shows_target", state["langSelectText"] == exp["select"], f"select={state['langSelectText']!r}")
+    check(f"{tag}.sidebar_nav_localized", exp["title"] in state["navLabels"], f"nav={state['navLabels']}")
+    check(f"{tag}.html_lang_attribute", state["htmlLangAttr"] == locale and state["htmlLang"] == locale,
+          f"attr={state['htmlLangAttr']!r} prop={state['htmlLang']!r}")
+    check(f"{tag}.localstorage_locale", state["savedLocale"] == locale, f"saved={state['savedLocale']!r}")
+    check(f"{tag}.no_raw_i18n_keys_visible", state["keyLeak"] is False, f"keyLeak={state['keyLeak']}")
+    check(f"{tag}.no_reload_marker_alive", state["marker"] == marker, f"marker={state['marker']!r}")
+    check(f"{tag}.no_main_frame_navigation", len(nav_events) == 0, nav_events)
+    check(f"{tag}.backend_ui_language", backend["matched"] and backend["ui"].get("language") == locale,
+          {"backend": backend["ui"], "matched": backend["matched"], "elapsed_ms": backend["elapsed_ms"]})
+    check(f"{tag}.frontend_put_ui_language", any((p.get("ui") or {}).get("language") == locale for p in put_requests[-6:]),
+          put_requests[-4:])
+
+
+def verify_admin_after_reload(state: dict, locale: str, tag: str, backend: dict) -> None:
+    exp = EXPECT[locale]
+    check(f"{tag}.h1_localized", state["h1"] == exp["title"], f"h1={state['h1']!r}")
+    tabs_ok, mismatches = admin_tabs_ok(state, exp)
+    check(f"{tag}.all_13_tab_labels_localized", tabs_ok, mismatches)
+    check(f"{tag}.tab_content_card_header_localized", state["cardHeader"] == exp["card"], f"card={state['cardHeader']!r}")
+    check(f"{tag}.html_lang_attribute_after_boot", state["htmlLangAttr"] == locale and state["htmlLang"] == locale,
+          f"attr={state['htmlLangAttr']!r} prop={state['htmlLang']!r}")
+    check(f"{tag}.localstorage_locale_after_boot", state["savedLocale"] == locale, f"saved={state['savedLocale']!r}")
+    check(f"{tag}.sidebar_nav_localized", exp["title"] in state["navLabels"], f"nav={state['navLabels']}")
+    check(f"{tag}.backend_ui_language", backend["ui"].get("language") == locale, backend["ui"])
+
+
+def verify_nonadmin_state(state: dict, locale: str, tag: str, backend: dict, nav_events: list[str], marker: str) -> None:
+    exp = EXPECT[locale]
+    check(f"{tag}.h1_localized", state["h1"] == exp["title"], f"h1={state['h1']!r}")
+    check(f"{tag}.labels_localized", state["labels"] == [exp["theme"], exp["language"]], f"labels={state['labels']}")
+    check(f"{tag}.admin_only_description_localized", state["desc"] == exp["desc"], f"desc={state['desc']!r}")
+    check(f"{tag}.sidebar_nav_localized", exp["title"] in state["navLabels"], f"nav={state['navLabels']}")
+    check(f"{tag}.html_lang_attribute", state["htmlLangAttr"] == locale and state["htmlLang"] == locale,
+          f"attr={state['htmlLangAttr']!r} prop={state['htmlLang']!r}")
+    check(f"{tag}.localstorage_locale", state["savedLocale"] == locale, f"saved={state['savedLocale']!r}")
+    check(f"{tag}.no_raw_i18n_keys_visible", state["keyLeak"] is False, f"keyLeak={state['keyLeak']}")
+    check(f"{tag}.no_reload_marker_alive", state["marker"] == marker, f"marker={state['marker']!r}")
+    check(f"{tag}.no_main_frame_navigation", len(nav_events) == 0, nav_events)
+    check(f"{tag}.backend_ui_language", backend["matched"] and backend["ui"].get("language") == locale,
+          {"backend": backend["ui"], "matched": backend["matched"], "elapsed_ms": backend["elapsed_ms"]})
+    check(f"{tag}.frontend_put_ui_language", any((p.get("ui") or {}).get("language") == locale for p in put_requests[-6:]),
+          put_requests[-4:])
+
+
+def verify_nonadmin_after_reload(state: dict, locale: str, tag: str, backend: dict) -> None:
+    exp = EXPECT[locale]
+    check(f"{tag}.h1_localized", state["h1"] == exp["title"], f"h1={state['h1']!r}")
+    check(f"{tag}.labels_localized", state["labels"] == [exp["theme"], exp["language"]], f"labels={state['labels']}")
+    check(f"{tag}.admin_only_description_localized", state["desc"] == exp["desc"], f"desc={state['desc']!r}")
+    check(f"{tag}.html_lang_attribute_after_boot", state["htmlLangAttr"] == locale and state["htmlLang"] == locale,
+          f"attr={state['htmlLangAttr']!r} prop={state['htmlLang']!r}")
+    check(f"{tag}.localstorage_locale_after_boot", state["savedLocale"] == locale, f"saved={state['savedLocale']!r}")
+    check(f"{tag}.backend_ui_language", backend["ui"].get("language") == locale, backend["ui"])
+
+
+LOCALE_ORDER = ["zh-CN", "zh-TW", "en"]  # localeOptions 的固定顺序（中文自称在 zh-TW 环境会变繁体，故按顺序点选）
+
+
+def select_locale(page, trigger, locale: str, expected_title: str) -> None:
+    trigger.click()
+    page.wait_for_selector("[role=option]", state="visible", timeout=8000)
+    page.locator("[role=option]").nth(LOCALE_ORDER.index(locale)).click()
+    page.wait_for_function(
+        "(t) => (document.querySelector('h1') || {}).innerText.trim() === t",
+        arg=expected_title,
+        timeout=12000,
+    )
+
+
+def main() -> int:
+    result: dict = {
+        "generated_at": datetime.now(TZ).isoformat(),
+        "base_url": BASE,
+        "git": git_head(),
+        "environment": {
+            "temp_root": str(TEMP_ROOT),
+            "instance_tag": "locale",
+            "instance_port": 18930,
+            "backend_code": "current worktree (copied into temp app dir); temp DB/config copy from varB closure",
+            "frontend": "current worktree web/dist built at this HEAD",
+            "credentials": "temporary account from pre-existing temp secret file; never archived",
+        },
+        "checks": checks,
+    }
+    try:
+        if HEALTH_FILE.exists():
+            result["health"] = json.loads(HEALTH_FILE.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        result["health_error"] = str(exc)[:200]
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True)
+        result["browser"] = {"name": "chromium", "version": browser.version, "headless": True,
+                             "viewport": {"width": 1440, "height": 1000}}
+
+        # ───────────────────────── admin context (A) ─────────────────────────
+        ctx_a, page_a = make_context(browser)
+        nav_a: list[str] = []
+        page_a.on("framenavigated", lambda f: nav_a.append(f.url) if f == page_a.main_frame else None)
+
+        page_a.goto(BASE + "/login", wait_until="domcontentloaded", timeout=60000)
+        page_a.wait_for_selector("input[name=username]", timeout=30000)
+        page_a.wait_for_timeout(900)
+        initial_login = page_a.evaluate(LOGIN_STATE_JS)
+        result["initial_startup"] = {
+            "scenario": "fresh browser context, no stored locale, backend prefs empty at first run",
+            "login_page": initial_login,
+            "expected": {"html_lang": "zh-CN", "saved_locale": "zh-CN", "hint": "标准管理控制台"},
+        }
+        check("startup.zh-CN_login_html_lang", initial_login["htmlLangAttr"] == "zh-CN", initial_login)
+        check("startup.zh-CN_login_saved_locale", initial_login["savedLocale"] == "zh-CN", initial_login["savedLocale"])
+        check("startup.zh-CN_login_hint", initial_login["hint"] == "标准管理控制台", initial_login["hint"])
+
+        login_info = login(page_a, SUPERUSERNAME, PASSWORD)
+        result["admin"] = {"login": {k: login_info[k] for k in ("status", "ok", "role", "must_change_password")}}
+        check("admin.login_ok", login_info["status"] == 200 and login_info["ok"] is True and login_info["role"] == "admin", login_info)
+
+        # Go to settings UI tab. If a previous probe left the backend preference at another locale, reset via the real UI.
+        page_a.goto(BASE + "/settings?tab=ui", wait_until="domcontentloaded", timeout=60000)
+        page_a.wait_for_selector(".lang-select", timeout=30000)
+        page_a.wait_for_timeout(800)
+        # Wait for backend hydration (if a prior probe left a backend preference, the page follows it).
+        pre_backend = backend_ui(ctx_a)
+        pre_lang = pre_backend["ui"].get("language")
+        if pre_lang not in EXPECT:
+            pre_lang = "zh-CN"
+        try:
+            page_a.wait_for_function(
+                "(t) => (document.querySelector('h1') || {}).innerText.trim() === t",
+                arg=EXPECT[pre_lang]["title"], timeout=6000,
+            )
+        except Exception:  # noqa: BLE001
+            pass
+        page_a.wait_for_timeout(300)
+        pre = page_a.evaluate(ADMIN_STATE_JS)
+        result["admin"]["before_reset"] = {"backend": pre_backend, "state": pre}
+        if pre["h1"] != EXPECT["zh-CN"]["title"]:
+            select_locale(page_a, page_a.locator(".lang-select").first, "zh-CN", EXPECT["zh-CN"]["title"])
+            wait_zh = poll_backend(ctx_a, "zh-CN")
+            page_a.wait_for_timeout(500)
+            result["admin"]["reset_to_zh-CN"] = {"backend": wait_zh, "state": page_a.evaluate(ADMIN_STATE_JS)}
+            check("admin.setup_reset_backend_zh-CN", wait_zh["matched"], wait_zh)
+        else:
+            result["admin"]["reset_to_zh-CN"] = {"backend": backend_ui(ctx_a), "state": pre}
+
+        # Confirm backend baseline is zh-CN before the live sequence.
+        page_a.wait_for_timeout(700)
+        base_backend = backend_ui(ctx_a)
+        result["admin"]["baseline_backend"] = base_backend
+        check("admin.baseline_backend_zh-CN", base_backend["ui"].get("language") in (None, "zh-CN"), base_backend["ui"])
+
+        page_a.evaluate("() => { window.__localeMarker = 'admin-initial-zh-CN' }")
+        initial_admin = page_a.evaluate(ADMIN_STATE_JS)
+        result["admin"]["initial_zh_CN"] = initial_admin
+        check("admin.initial_zh-CN_h1", initial_admin["h1"] == "设置", initial_admin["h1"])
+        check("admin.initial_zh-CN_html_lang", initial_admin["htmlLangAttr"] == "zh-CN", initial_admin["htmlLangAttr"])
+        shot(page_a, "01-admin-settings-zh-CN-initial.png", "管理员 设置→界面：初始 zh-CN（真实页面，用户名已遮罩）")
+
+        def admin_live(locale: str, tag: str, marker: str, shot_name: str, caption: str) -> dict:
+            page_a.evaluate("(m) => { window.__localeMarker = m }", marker)
+            nav_a.clear()
+            puts_before = len(put_requests)
+            select_locale(page_a, page_a.locator(".lang-select").first, locale, EXPECT[locale]["title"])
+            backend = poll_backend(ctx_a, locale)
+            page_a.wait_for_timeout(500)
+            state = page_a.evaluate(ADMIN_STATE_JS)
+            verify_admin_state(state, locale, tag, backend, list(nav_a), marker)
+            shot(page_a, shot_name, caption)
+            rec = {"state": state, "backend": backend, "nav_events": list(nav_a),
+                   "put_requests": put_requests[puts_before:]}
+            return rec
+
+        def admin_after_reload(locale: str, tag: str, marker: str, shot_name: str, caption: str) -> dict:
+            page_a.reload(wait_until="domcontentloaded", timeout=60000)
+            page_a.wait_for_selector(".lang-select", timeout=30000)
+            page_a.wait_for_timeout(1200)
+            page_a.evaluate("(m) => { window.__localeMarker = m }", marker)
+            state = page_a.evaluate(ADMIN_STATE_JS)
+            backend = backend_ui(ctx_a)
+            verify_admin_after_reload(state, locale, tag, backend)
+            shot(page_a, shot_name, caption)
+            return {"state": state, "backend": backend}
+
+        # en: live switch -> reload persistence
+        result["admin"]["en_live"] = admin_live(
+            "en", "admin.en_live", "admin-en-live",
+            "02-admin-settings-en-live.png",
+            "管理员 设置→界面：选择 English 后未刷新，h1/Tab/内容/侧栏即时英文",
+        )
+        result["admin"]["en_after_reload"] = admin_after_reload(
+            "en", "admin.en_after_reload", "admin-en-after-reload",
+            "03-admin-settings-en-after-reload.png",
+            "管理员：English 下刷新后保持英文，启动 <html lang=en>",
+        )
+
+        # ───────────── local-first boot context (B) while backend pref = en ─────────────
+        ctx_b, page_b = make_context(browser)
+        ctx_b.add_init_script("try { localStorage.setItem('pilotstd_locale', 'zh-TW') } catch (e) {}")
+        page_b.goto(BASE + "/login", wait_until="domcontentloaded", timeout=60000)
+        page_b.wait_for_selector("input[name=username]", timeout=30000)
+        page_b.wait_for_timeout(900)
+        local_login = page_b.evaluate(LOGIN_STATE_JS)
+        result["local_first"] = {
+            "backend_before_login": backend_ui(ctx_a),
+            "scenario": "fresh context with localStorage pilotstd_locale=zh-TW while backend ui.language=en",
+            "login_page": local_login,
+        }
+        check("local_first.backend_is_en", result["local_first"]["backend_before_login"]["ui"].get("language") == "en",
+              result["local_first"]["backend_before_login"]["ui"])
+        check("local_first.boot_uses_local_zh-TW_html_lang", local_login["htmlLangAttr"] == "zh-TW", local_login)
+        check("local_first.boot_uses_local_zh-TW_saved", local_login["savedLocale"] == "zh-TW", local_login["savedLocale"])
+        check("local_first.boot_uses_local_zh-TW_hint", local_login["hint"] == "標準管理控制台", local_login["hint"])
+        shot(page_b, "04-local-first-login-zh-TW.png", "localStorage=zh-TW、后端偏好=en 时登录页启动即 zh-TW（本地优先；未填凭据）")
+
+        login_b = login(page_b, SUPERUSERNAME, PASSWORD)
+        page_b.wait_for_timeout(1400)
+        after_backend = page_b.evaluate(ADMIN_STATE_JS)
+        result["local_first"]["after_login_backend_en"] = {
+            "login": {k: login_b[k] for k in ("status", "ok", "role")},
+            "state": after_backend, "backend": backend_ui(ctx_b),
+        }
+        check("local_first.backend_en_applied_after_login_html_lang", after_backend["htmlLangAttr"] == "en", after_backend["htmlLangAttr"])
+        local_keys = after_backend.get("localeKeys") or {}
+        check(
+            "local_first.backend_en_applied_after_login_saved",
+            after_backend["savedLocale"] == "en" or any(v == "en" for v in local_keys.values()),
+            {"savedLocale": after_backend["savedLocale"], "localeKeys": local_keys,
+             "note": "/auth/me 的 migrateLegacyPreferences 会把 pilotstd_locale 迁到 user_<id>_locale"},
+        )
+        check("local_first.backend_en_applied_after_login_nav", "Settings" in after_backend["navLabels"], after_backend["navLabels"])
+        shot(page_b, "05-local-first-after-backend-en.png", "localStorage=zh-TW 登录后：后端 ui.language=en 覆盖，页面/<html lang>/localStorage 均为 en（用户名已遮罩）")
+        ctx_b.close()
+
+        # zh-TW: live -> reload
+        result["admin"]["zh_TW_live"] = admin_live(
+            "zh-TW", "admin.zh_TW_live", "admin-zh-TW-live",
+            "06-admin-settings-zh-TW-live.png",
+            "管理员 设置→界面：选择 繁體中文 后未刷新，全页即时繁体",
+        )
+        result["admin"]["zh_TW_after_reload"] = admin_after_reload(
+            "zh-TW", "admin.zh_TW_after_reload", "admin-zh-TW-after-reload",
+            "07-admin-settings-zh-TW-after-reload.png",
+            "管理员：繁體中文下刷新后保持繁体，启动 <html lang=zh-TW>",
+        )
+
+        # zh-CN: live -> reload
+        result["admin"]["zh_CN_live"] = admin_live(
+            "zh-CN", "admin.zh_CN_live", "admin-zh-CN-live",
+            "08-admin-settings-zh-CN-live.png",
+            "管理员 设置→界面：选择 简体中文 后未刷新，全页即时简体",
+        )
+        result["admin"]["zh_CN_after_reload"] = admin_after_reload(
+            "zh-CN", "admin.zh_CN_after_reload", "admin-zh-CN-after-reload",
+            "09-admin-settings-zh-CN-after-reload.png",
+            "管理员：简体中文下刷新后保持简体，启动 <html lang=zh-CN>",
+        )
+
+        # ───────────────────────── non-admin branch (C) ─────────────────────────
+        temp_user = "locale_probe_" + secrets.token_hex(4)
+        temp_pw = "Lc9!" + secrets.token_urlsafe(12) + "7a"
+        hud = csrf_headers(ctx_a, "/settings")
+        add_resp = ctx_a.request.post(BASE + "/api/users", headers=hud,
+                                      data={"username": temp_user, "password": temp_pw, "role": "user"})
+        result["non_admin"] = {"temp_user_create_status": add_resp.status, "username_archived": False}
+        check("non_admin.temp_user_created", add_resp.status == 200, add_resp.status)
+        temp_user_id = None
+        if add_resp.status == 200:
+            users_r = ctx_a.request.get(BASE + "/api/users")
+            if users_r.status == 200:
+                temp_user_id = next((u["id"] for u in users_r.json().get("users", []) if u["username"] == temp_user), None)
+
+        if add_resp.status == 200:
+            ctx_c, page_c = make_context(browser)
+            nav_c: list[str] = []
+            page_c.on("framenavigated", lambda f: nav_c.append(f.url) if f == page_c.main_frame else None)
+            login_c = login(page_c, temp_user, temp_pw)
+            result["non_admin"]["login"] = {k: login_c[k] for k in ("status", "ok", "role", "must_change_password")}
+            check("non_admin.login_ok", login_c["status"] == 200 and login_c["ok"] is True and login_c["role"] == "user", login_c)
+
+            page_c.goto(BASE + "/settings?tab=ui", wait_until="domcontentloaded", timeout=60000)
+            page_c.wait_for_selector(".user-settings", timeout=30000)
+            page_c.wait_for_timeout(1200)
+            init_c = page_c.evaluate(NONADMIN_STATE_JS)
+            result["non_admin"]["initial_zh_CN"] = init_c
+            check("non_admin.initial_zh-CN_h1", init_c["h1"] == "设置", init_c["h1"])
+            check("non_admin.initial_zh-CN_labels", init_c["labels"] == ["主题", "界面语言"], init_c["labels"])
+            check("non_admin.initial_zh-CN_html_lang", init_c["htmlLangAttr"] == "zh-CN", init_c["htmlLangAttr"])
+            shot(page_c, "10-nonadmin-settings-zh-CN-initial.png", "普通用户 设置页：初始 zh-CN（用户名已遮罩）")
+
+            def nonadmin_trigger():
+                return page_c.locator(".user-settings .app-select").nth(1)
+
+            def nonadmin_live(locale: str, tag: str, marker: str, shot_name: str, caption: str) -> dict:
+                page_c.evaluate("(m) => { window.__localeMarker = m }", marker)
+                nav_c.clear()
+                puts_before = len(put_requests)
+                select_locale(page_c, nonadmin_trigger(), locale, EXPECT[locale]["title"])
+                backend = poll_backend(ctx_c, locale)
+                page_c.wait_for_timeout(500)
+                state = page_c.evaluate(NONADMIN_STATE_JS)
+                verify_nonadmin_state(state, locale, tag, backend, list(nav_c), marker)
+                shot(page_c, shot_name, caption)
+                return {"state": state, "backend": backend, "nav_events": list(nav_c),
+                        "put_requests": put_requests[puts_before:]}
+
+            def nonadmin_after_reload(locale: str, tag: str, shot_name: str, caption: str) -> dict:
+                page_c.reload(wait_until="domcontentloaded", timeout=60000)
+                page_c.wait_for_selector(".user-settings", timeout=30000)
+                page_c.wait_for_timeout(1200)
+                state = page_c.evaluate(NONADMIN_STATE_JS)
+                backend = backend_ui(ctx_c)
+                verify_nonadmin_after_reload(state, locale, tag, backend)
+                shot(page_c, shot_name, caption)
+                return {"state": state, "backend": backend}
+
+            result["non_admin"]["en_live"] = nonadmin_live(
+                "en", "non_admin.en_live", "nonadmin-en-live",
+                "11-nonadmin-settings-en-live.png",
+                "普通用户：选择 English 后未刷新，页面/说明/下拉/侧栏即时英文",
+            )
+            result["non_admin"]["en_after_reload"] = nonadmin_after_reload(
+                "en", "non_admin.en_after_reload",
+                "12-nonadmin-settings-en-after-reload.png",
+                "普通用户：English 下刷新后保持英文",
+            )
+            result["non_admin"]["zh_TW_live"] = nonadmin_live(
+                "zh-TW", "non_admin.zh_TW_live", "nonadmin-zh-TW-live",
+                "13-nonadmin-settings-zh-TW-live.png",
+                "普通用户：选择 繁體中文 后未刷新，页面/说明/下拉/侧栏即时繁体",
+            )
+            result["non_admin"]["zh_TW_after_reload"] = nonadmin_after_reload(
+                "zh-TW", "non_admin.zh_TW_after_reload",
+                "14-nonadmin-settings-zh-TW-after-reload.png",
+                "普通用户：繁體中文下刷新后保持繁体",
+            )
+            result["non_admin"]["zh_CN_live"] = nonadmin_live(
+                "zh-CN", "non_admin.zh_CN_live", "nonadmin-zh-CN-live",
+                "15-nonadmin-settings-zh-CN-live.png",
+                "普通用户：选择 简体中文 后未刷新，页面/说明/下拉/侧栏即时简体",
+            )
+            result["non_admin"]["zh_CN_after_reload"] = nonadmin_after_reload(
+                "zh-CN", "non_admin.zh_CN_after_reload",
+                "16-nonadmin-settings-zh-CN-after-reload.png",
+                "普通用户：简体中文下刷新后保持简体",
+            )
+            ctx_c.close()
+
+        # ───────────────────────── cleanup temp user (temp DB only) ─────────────────────────
+        cleanup = {"temp_user_found_id": temp_user_id is not None}
+        if temp_user_id is not None:
+            hud2 = csrf_headers(ctx_a, "/settings")
+            del_resp = ctx_a.request.delete(BASE + f"/api/users/{temp_user_id}", headers=hud2)
+            cleanup["delete_status"] = del_resp.status
+            cleanup["deleted"] = del_resp.status == 200
+        result["cleanup"] = cleanup
+
+        ctx_a.close()
+        browser.close()
+
+    result["network_isolation"] = {
+        "allowed_origin": BASE,
+        "blocked_external_request_count": blocked_count,
+        "blocked_external_hosts": sorted(blocked_hosts),
+    }
+    result["page_errors"] = page_errors
+    result["console_errors"] = console_errors[:30]
+    result["screenshots"] = screenshots
+    result["put_requests"] = put_requests
+
+    failed = [c for c in checks if not c["ok"]]
+    result["summary"] = {
+        "checks_total": len(checks),
+        "checks_passed": len(checks) - len(failed),
+        "checks_failed": len(failed),
+        "pass": len(failed) == 0,
+        "failed_checks": [c["name"] for c in failed],
+    }
+    out = EVID / "live-results.json"
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"checks: {len(checks) - len(failed)}/{len(checks)} passed; failed={[c['name'] for c in failed]}")
+    print(f"results: {out}")
+    if failed:
+        for c in failed[:20]:
+            print("FAILED", c["name"], c["detail"][:300])
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:  # noqa: BLE001
+        traceback.print_exc()
+        try:
+            EVID.mkdir(parents=True, exist_ok=True)
+            (EVID / "live-error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+        except Exception:  # noqa: BLE001
+            pass
+        sys.exit(2)

@@ -21,8 +21,8 @@
 | `p3-04-atexit/` | atexit LogHandler 修复前后真实退出对照 | 修复前 2 条 → 修复后 0 条；退出码 0 |
 | `web-parity/` | Web 对等实现四件套/门禁/报告/差异 | type-check/lint 0 error；Vitest 184 files/1580 tests；build 通过；三语 1509 keys 一致；G-010/G-040/G-055/G-027/G-064（web 0 违规） |
 | `web-e2e/` | Web 真实浏览器（Playwright Chromium + 真实 uvicorn + 真实 `web/dist` + 回填 30 样本库副本）报告/结果/原始 JSON/截图/脚本/日志 | **653/653 断言**（5 组：主 422、错误 70、禁用 62、超时 65、缺失/越界 34）；真实 PDF 查看器渲染/页码、三语/主题、刷新、真实 error/timeout/disabled/重试、404 |
-| `win-final/` | root CUA 真实入口报告/截图 | 源运行 5 状态 + en/zh_TW + 最终代码源运行（5/6/0、打开、退出）；截图 `01`–`16`；`win-cua-report.md`（§A 源运行、§B 最终 exe 启动与最终代码源运行） |
-| `privacy-scan/` | 隐私/凭据/OCR 扫描结果 | 284 文本文件 + 150 OCR 片段探针：真实账号/凭据/OCR 0 命中；占位符/变量引用已归类 |
+| `win-final/` | root CUA 真实入口报告/截图 | 源运行 5 状态 + en/zh_TW + 最终代码源运行（5/6/0、打开、退出）；**2026-12-30 打包 exe GUI CUA 真实入口（5/6/0、打开、SumatraPDF 页面、正常退出 exit 0）**；**SumatraPDF 与 Edge 实际窗口页 1/5、4/5**；截图 `01`–`21b`；`win-cua-report.md`（§A 源运行、§B.1 exe 补测、§B.2 源运行、§B.3 Edge） |
+| `privacy-scan/` | 隐私/凭据/OCR 扫描结果 | 302 文本文件 + 150 OCR 片段探针：真实账号/凭据/OCR 0 命中；占位符/变量引用已归类 |
 | `evidence-review-signoff.md` | 证据复核/隐私签核（P3-05） | PASS；限制如实披露；执行侧复核 |
 
 ## 关键验证数字（可复核）
@@ -38,8 +38,8 @@
 
 ## 限制（务必知情；详见总报告 §5）
 
-1. **打包 exe GUI 点击级 CUA 未执行**：`cua.getApp(PilotStd.exe)` 返回 `APP_ACCESS_TIMED_OUT`（审批超时、未获授权、不重试）。已做：exe 构建/verify/selfcheck/CLI/DB 矩阵/真实启动（窗口标题+启动日志）；最终代码源运行 GUI CUA 5/6/0、打开、退出。**不声称在打包 exe 内完成 CUA 点击**；P3-04 exe GUI 正常退出未验证（源运行 atexit 0；exe CLI 退出无 atexit）。如需硬门禁，请授权后对 `PilotStd.exe` 重跑 `win-cua-report.md` §A.2。
-2. **SumatraPDF/Edge CUA 授权超时**：未截取 SumatraPDF 窗口；以进程命令行 handoff + PDFium 回读 + Web Chromium 真实渲染 + 跨查看器矩阵替代（P3-06 评审接受）。应用内查看器不做（D-01）；自动跳页不保证（D-04）。
+1. **打包 exe GUI 点击级 CUA（2026-12-30 已补测成功）**：`cua.getApp(PilotStd.exe)` 审批通过；真实入口：启动→聚合→两主标签→本地 5/6/0→打开本地 PDF→SumatraPDF 页 1/5→4/5 渲染→正常关闭，exit 0、atexit 0、fatal 0；外部本轮 0/6 站点成功仅应用口径；证据 `17-exe-local-5-redacted.png`、`18b-sumatra-hgt-page1-of5.png`、`18-sumatra-hgt-page4-of5.png`、`19-exe-local-6-redacted.png`、`20-exe-empty.png`、`win-cua-report.md` §B.1。2026-12-29 审批超时记录保留为历史。
+2. **SumatraPDF / Edge 实际窗口（2026-12-30 已补测成功）**：SumatraPDF 窗口页 1/5、4/5（`18b/18`）；Edge 窗口页 1/5、4/5（`21b/21`）；另保留 PDFium 回读与 Web Chromium 真实渲染；跨查看器矩阵见 `p1-02-p3-06-viewer.md`。仍待补测 Firefox/Acrobat 等；应用内查看器不做（D-01）；自动跳页不保证（D-04）。
 3. **50x 短词组 p95 1,083.737ms 略超 1s 目标**（<1.5s 上限；q13/q14 单字高命中）；未采用 FTS（条件立项）。
 4. **timeout 仅 SQL 阶段强制**（Python 评分阶段只检查 cancel）；合成超慢单行 LIKE 不可中断，10s 预算可超调（正常库毫秒级；Win/Web 同源）。
 5. **Web 刷新/重试重跑整轮外部**；Web 管理员“设置→界面语言”下拉未即时生效属既有 `SettingsView.vue` 缺陷（持久化偏好+reload 正常；本次未改）；`<html lang>` 静态；Web 站点信息为内联二级（Win 为二级页签），均满足 D-02。
@@ -48,6 +48,17 @@
 8. **外部站点仅应用口径**（D-05）：Win 探针离线而外部有结果；Web 隔离 items=0、应用 `sites_ok` 仅应用口径；不评估外部正确性/可达性。
 9. **屏幕阅读器未测**（仅 accessibleName/UIA 可用）；UIA 触发 `0x8001010d` 仍记录（P1-04）；旧历史证据不改。
 10. 未做真实生产/目标部署；未 push/合并/部署；未写真实库/配置/DB。
+
+## 2026-12-30 后续补测与启动事项
+
+- **用户确认**：23/23 闭环、三项补充说明处置口径、四项现在启动、两项调研后确定；P3-02 未来合并展示须带来源标签；P2-06 验收口径（空闲时段/断点续跑/自然记录/不另设抽样与阈值）。见决策记录 v1.2、清单 v1.2 §七、总报告 §9。
+- **新增证据目录**：
+  - `win-final/17-exe-local-5-redacted.png`、`18b-sumatra-hgt-page1-of5.png`、`18-sumatra-hgt-page4-of5.png`、`19-exe-local-6-redacted.png`、`20-exe-empty.png`、`21b-edge-hgt-page1-of5.png`、`21-edge-hgt-page4-of5.png`（2026-12-30 补测：打包 exe GUI CUA、SumatraPDF/Edge 实际窗口）。
+  - `2026-12-30-screen-reader/`：Windows Narrator 真实朗读测试（`narrator-speech-recap-local-results.png`、`transcript.json`、README）。
+  - `2026-12-30-web-locale-live/`：Web 语言下拉即时生效 + `<html lang>` 同步修复的真实浏览器验证（133/133 检查、16 张截图、四件套日志、live-results.json、README）。
+- **补测结果**：打包 exe GUI 点击级 CUA 成功（exit 0、atexit 0、fatal 0）；SumatraPDF 与 Edge 实际窗口页 1/5、4/5 渲染确认；屏幕阅读器真实测试用 Narrator 完成（限制：静态计数/覆盖率未通过朗读、NVDA/JAWS/多语言未测）；Web 语言修复 133/133（管理员/非管理员/三语/无刷新/持久化/`<html lang>`）。
+- **调研结论**（`docs/plans/2026-12-30-archive-pdf-followup-research.md`）：生产真实库回填**主动启动（人工/计划空闲窗口），不自动执行**；单字高频 FTS 阈值：ACTIVE 文本行 ≥25,000 或字符 ≥20,000,000（≈50x 的 80%），或真实单字 p95 >1.0s 持续 2 个连续 7 天窗口 / 任一 >1.5s，或单字 ≥10%/≥50 次/日且命中页大（无频率埋点，需先记录）；达到阈值启动评估（非自动切换）。
+- **仍未完成/边界**：Firefox/Acrobat 等查看器；Narrator 限制；生产真实库回填未执行；FTS 仅阈值/评估触发未实施；Web 超时预算在合成超慢单行可超调；UIA `0x8001010d` 仍记录；外部站点仅应用口径。
 
 ## 复现命令（主要）
 
