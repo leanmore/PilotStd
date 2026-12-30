@@ -144,6 +144,7 @@
 4. **窗口参数**：CLI 默认 7 天（既定阈值口径）；`--window-days` 仅作探索性分析，改变窗口会改变样本与“连续窗口”含义，**不能作为既定 7 天阈值的等价结论**。
 5. **来源合计**：阈值按指标文件内全部记录（Win + Web 合计）计算；`summary.by_source` 给出 win/web 分项供分析，不分别触发。若实际部署把两端指标写在同一文件，合计口径避免因拆分来源而漏判；如未来需按来源分别设阈值，应先明确并另写记录。
 6. 任一条件触发 → `triggered=true`、`recommendation=start_fts_evaluation`、列出 `reasons`；否则 `continue_observing`。不可判定原因写入 `notes`（如 `insufficient_single_char_samples_for_p95`、`insufficient_frequency_sample_or_hit_data`、`scale_unavailable`/`db_not_found`/`db_unavailable`），不把小样本或 0 记录当作“已评估为不需要 FTS”。
+7. **复评时机（用户 2026-12-30 合并批准时明确）**：生产真实库首次全量回填完成后，按真实命中页分布复评 1,000 页门槛；真实数据首次接近时延阈值时，先确认是正常检索变慢还是 `timeout`/`error`/`cancel` 等长耗时样本抬高 p95，后者先查根因再决定是否启动 FTS 评估；任何调整显式写入记录。真实 7 天数据未积累前，阈值体系为“可用但未验证”，不得引用为“生产已评估为不需要 FTS”；JSONL append-only 增长属预期，不作为程序异常。
 
 ### 3.4 CLI 与报告
 
