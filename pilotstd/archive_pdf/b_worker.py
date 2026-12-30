@@ -94,6 +94,7 @@ def _run_startup_recovery(
                 len(summary.get("invalid_lease", [])),
                 len(summary.get("errors", [])),
             )
+    # 启动期 lease 回收失败只告警，不阻断 worker 启动，避免归档队列停摆。
     except Exception:
         # i18n-allow: 内部日志
         logger.warning("archive_pdf 启动 lease 回收失败（worker 仍启动）", exc_info=True)
@@ -116,9 +117,11 @@ def start_queue_worker(
     """启动进程内单例 worker；已运行/队列或 worker 被配置关闭时返回 False。"""
     global _thread, _stop
     settings = queue_settings(cfg)
+    # 队列或 worker 关闭时直接返回 False，避免后台线程空转。
     if not settings.enabled or not settings.worker_enabled:
         return False
     with _lock:
+        # 已有存活线程则不复建，保证单例，避免重复消费同一作业。
         if _thread is not None and _thread.is_alive():
             return False
         if recover_expired:

@@ -25,10 +25,12 @@ from pilotstd.core.time_utils import iso_now
 
 logger = logging.getLogger(__name__)
 
+# 查询最多 8 个词，避免 SQL 条件与扫描无限膨胀；超出截断以保稳定。
 MAX_QUERY_TERMS = 8
 # 流式读取批大小（内部常量，非配置键）：逐批评分，避免把全库命中的正文一次性装入内存。
 _STREAM_BATCH_ROWS = 512
 # SQLite 进度回调检查间隔（VM 指令数）：取消/超时检查足够细，又不至于每步回调。
+# SQLite 进度回调检查间隔（VM 指令数）：确保取消/超时足够细，又避免每步回调过密。
 _SQLITE_PROGRESS_STEPS = 1000
 # 最新版本取行规则（P2-10）：同一 lineage/current_sha/page 下 indexed_at 更晚者胜，
 # indexed_at 相同取 id 更大者。先选出每页最新行，再对它做 LIKE 过滤/评分；旧版本行不参与匹配。
@@ -96,6 +98,7 @@ def _escape_like(term: str) -> str:
 def _snippet(text: str, terms: list[str], width: int) -> str:
     """截取命中词附近的纯文本片段；折叠空白并加省略号，避免返回整页正文。"""
     compact = re.sub(r"\s+", " ", text or "").strip()
+    # 空片段直接返回，避免为无正文页面拼出无意义省略号。
     if not compact:
         return ""
     lowered = compact.lower()
@@ -131,6 +134,7 @@ def _standard_number(meta: dict[str, Any]) -> str:
 def _doc_info(row: Any, query_lower: str) -> _DocInfo | None:
     """解析文档级信息；本机文件不存在返回 None（缺失文件无法打开，不进入结果）。"""
     current_path = str(row["current_path"] or "")
+    # 当前文件不存在则不返回命中，避免打开失效文件或泄露已移走路径。
     if not current_path or not os.path.isfile(current_path):
         return None
     meta = {
@@ -191,16 +195,19 @@ def _iter_search_rows(
     """流式读取候选行：独立连接分批 fetchmany；仅实现 fetchall 的替身/内存库回退一次性读取。"""
     connect = getattr(db, "connect", None)
     if connect is None or getattr(db, "path", None) == ":memory:":
+        # 内存回退前检查取消，用户取消后不再继续扫描。
         if cancel_event is not None and cancel_event.is_set():
             raise SearchCancelledError("cancelled")
         try:
             yield from db.fetchall(sql, params)
         except Exception as exc:  # noqa: BLE001 - 查询失败统一记日志并转 DatabaseError，不静默吞错
+            # 查询前检查取消，避免已取消的请求占用数据库。
             if cancel_event is not None and cancel_event.is_set():
                 raise SearchCancelledError("cancelled") from exc
             logger.exception("local pdf search query failed")
             # i18n-allow: 内部异常
             raise DatabaseError("数据库查询失败") from exc
+        # 流式结果返回后再检查取消，确保取消能尽快生效。
         if cancel_event is not None and cancel_event.is_set():
             raise SearchCancelledError("cancelled")
         return
@@ -210,8 +217,10 @@ def _iter_search_rows(
 
     def _progress() -> int:
         """SQLite 进度回调：取消事件或超时返回非 0，让 SQLite 中止当前查询。"""
+        # 进度回调中检查取消，避免长查询在取消后继续运行。
         if cancel_event is not None and cancel_event.is_set():
             return 1
+        # 进度回调中检查超时，避免超预算查询长时间占用数据库。
         if timeout_seconds is not None and time.monotonic() - started >= timeout_seconds:
             return 1
         return 0
@@ -228,9 +237,11 @@ def _iter_search_rows(
                 break
             yield from rows
     except Exception as exc:  # noqa: BLE001 - 查询失败统一记日志并转 DatabaseError，不静默吞错
+        # 异常收尾时若已取消则归类取消，避免误报为普通查询失败。
         if cancel_event is not None and cancel_event.is_set():
             logger.info("local pdf search cancelled: %s", type(exc).__name__)
             raise SearchCancelledError("cancelled") from exc
+        # 异常收尾时若已超时则归类超时，便于界面显示可重试提示。
         if timeout_seconds is not None and time.monotonic() - started >= timeout_seconds:
             logger.warning("local pdf search timed out after %.1fs", timeout_seconds)
             raise SearchTimeoutError("timeout") from exc
@@ -241,6 +252,7 @@ def _iter_search_rows(
         if conn is not None and callable(getattr(conn, "set_progress_handler", None)):
             try:
                 conn.set_progress_handler(None, 0)
+            # 连接清理失败只告警，避免覆盖原始结果/异常导致误判。
             except Exception:  # noqa: BLE001 - 连接清理失败不掩盖原始结果/异常
                 logger.info("clear sqlite progress handler failed", exc_info=True)
         if cur is not None:
@@ -268,6 +280,7 @@ def _collect_top(
     if stats_out is not None:
         stats_out["matched_pages"] = 0
     for row in _iter_search_rows(db, sql, params, cancel_event=cancel_event, timeout_seconds=timeout_seconds):
+        # 逐行评分前检查取消，确保大结果集也能及时停止。
         if cancel_event is not None and cancel_event.is_set():
             raise SearchCancelledError("cancelled")
         lineage_id = str(row["lineage_id"])
@@ -313,6 +326,7 @@ def search_local_pdf_text(
     便于测试与基准在不污染真实指标的前提下复用同一检索实现。
     """
     terms = _query_terms(query)
+    # 空查询或无库直接返回空，避免无意义扫描与指标记录。
     if not terms or db is None:
         return []
     result_limit = max(1, min(int(limit), 50))

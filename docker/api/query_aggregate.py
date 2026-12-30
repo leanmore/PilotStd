@@ -241,6 +241,7 @@ def _local_pdf_result(mgr, query: str) -> tuple[list[dict[str, Any]], dict[str, 
             timeout_seconds=LOCAL_PDF_SEARCH_TIMEOUT_SECONDS,
             source="web",
         )
+    # 超时降级为 timeout 状态，不影响外部结果返回，便于前端提示重试。
     except SearchTimeoutError:
         logger.warning("local pdf search timed out after %.1fs", LOCAL_PDF_SEARCH_TIMEOUT_SECONDS)
         return [], {"status": "timeout", "error": "local_search_timeout"}

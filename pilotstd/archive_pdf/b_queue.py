@@ -195,6 +195,7 @@ def _pending_count(db: Any) -> int:
 def _config_for_job(row: dict[str, Any]) -> BChannelConfig:
     """按 job 快照还原配置并校验哈希；防止当前配置覆盖入队时的阈值口径。"""
     config = BChannelConfig.from_snapshot_json(str(row["config_snapshot"]))
+    # 快照哈希不一致说明配置被改动，直接拒绝以避免用错阈值处理作业。
     if config.snapshot_hash() != str(row["config_snapshot_hash"]):
         # i18n-allow: 内部配置校验
         raise ValueError("配置快照哈希不一致")

@@ -61,6 +61,7 @@ logger = logging.getLogger(__name__)
 # 表格列定义（列语义集中在此，渲染/打开按行号取 hits，避免依赖 Qt 列索引魔法数）。
 _COL_TITLE, _COL_NAME, _COL_STATUS = 0, 1, 2
 _COL_PAGE, _COL_SNIPPET, _COL_FILE = 3, 4, 5
+# 列数集中定义，确保表头/行写入一致；仅展示用途，不参与业务判断。
 _COLUMN_COUNT = 6
 # 本地检索的 UI 查询时限（秒）：与 Web 端点共用同一超时语义；超时显示可重试错误。
 LOCAL_SEARCH_TIMEOUT_SECONDS = 10.0
@@ -195,6 +196,7 @@ class LocalPdfHitsPanel(QWidget):
         def _search(query: str) -> list[dict[str, Any]]:
             """读取检索设置并调用共享本地检索；关闭时返回空列表。"""
             settings = search_settings(config)
+            # 本地搜索关闭时直接返回空，避免在 UI 线程发起被禁用的检索。
             if not settings.enabled:
                 return []
             try:
@@ -230,10 +232,12 @@ class LocalPdfHitsPanel(QWidget):
 
     def _should_show_disabled(self) -> bool:
         """默认检索路径且配置显式关闭时显示禁用；注入替身/配置读取失败按可用处理。"""
+        # 注入替身/不可用场景不显示禁用态，避免误报配置问题。
         if self._search_fn is None or not self._uses_default_search:
             return False
         try:
             return not search_settings(self._config).enabled
+        # 配置读不到时按可用处理，避免把临时配置错误误报为禁用/崩溃。
         except Exception as exc:  # noqa: BLE001 - 配置坏由默认检索线程转成失败状态
             logger.warning("local pdf search settings unreadable: %s", exc)
             return False
@@ -264,6 +268,7 @@ class LocalPdfHitsPanel(QWidget):
         self._last_query = text
         self._cancel_event = threading.Event()
         self.btn_retry.setVisible(False)
+        # 空查询回到空闲态，避免发起无意义检索或展示旧结果。
         if not text:
             self._show_idle()
             return
@@ -417,11 +422,13 @@ class LocalPdfHitsPanel(QWidget):
 
     def _open_row(self, row: int) -> None:
         """按行取 lineage_id 并打开；失败只在本地分区显示可见提示，不改变命中表。"""
+        # 行号越界直接忽略，避免双击/按钮操作取到不存在的命中。
         if not (0 <= row < len(self._hits)):
             return
         lineage_id = str(self._hits[row].get("lineage_id") or "")
         try:
             opened = bool(self._open_fn(lineage_id)) if lineage_id else False
+        # 打开动作异常转可见失败，避免异常冒泡崩掉窗口。
         except Exception as exc:  # noqa: BLE001 - 打开边界：异常转可见失败，不崩窗口
             logger.warning("local pdf open handler failed: err=%s", type(exc).__name__)
             opened = False

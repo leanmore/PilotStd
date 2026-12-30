@@ -14,17 +14,20 @@ from typing import Any
 MAX_AUTO_RETRIES = 3
 MAX_ATTEMPTS = MAX_AUTO_RETRIES + 1
 # 按已用尝试次数索引：第 1 次失败后等 30 秒，第 2 次 60 秒，第 3 次 120 秒。
+# 逐次退避等待，避免瞬时故障立刻重试；30/60/120 秒按已用尝试次数取值。
 RETRY_DELAYS_SECONDS: tuple[int, ...] = (30, 60, 120)
 
 
 def parse_iso_timestamp(value: Any) -> datetime | None:
     """解析 ISO 时间；空值/非法值返回 `None`（调用方按不可判定处理）。"""
     text = str(value or "").strip()
+    # 空时间戳返回 None，由调用方按不可判定处理而非猜测当前时间。
     if not text:
         return None
     parsed: datetime | None = None
     try:
         parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    # 非法 ISO 时间返回 None，避免把坏值当成有效重试时间。
     except ValueError:
         parsed = None
     if parsed is None:
@@ -40,6 +43,7 @@ def retry_delay_seconds(attempt_count: Any) -> int | None:
     used: int | None = None
     try:
         used = int(attempt_count)
+    # 非整数尝试次数按耗尽处理，避免错误地安排重试。
     except (TypeError, ValueError):
         used = None
     if used is None:
@@ -55,6 +59,7 @@ def is_retry_exhausted(attempt_count: Any) -> bool:
     used: int | None = None
     try:
         used = int(attempt_count)
+    # 非整数尝试次数按耗尽处理，避免错误地安排重试。
     except (TypeError, ValueError):
         used = None
     return used is not None and used >= MAX_ATTEMPTS
@@ -77,13 +82,16 @@ def is_auto_retry_candidate(job: dict[str, Any], now: Any) -> bool:
     why：`FAILED/RETRYABLE` 在等待期内保持原终态（不新增状态/字段），到期由 worker
     重新领取；`PARTIAL`、`PERMANENT`、次数耗尽、时间非法均不自动重试。
     """
+    # 仅 FAILED 作业可能自动重试，避免对进行中/已完成作业重复领取。
     if str(job.get("status") or "") != "FAILED":
         return False
+    # 仅 RETRYABLE 失败可自动重试，永久失败/未知类型不重试。
     if str(job.get("failure_kind") or "") != "RETRYABLE":
         return False
     attempt_count: int | None = None
     try:
         attempt_count = int(job.get("attempt_count") or 0)
+    # 坏尝试次数字段按不可判定处理，避免把非法值当成 0 次重试。
     except (TypeError, ValueError):
         attempt_count = None
     if attempt_count is None:
@@ -97,6 +105,7 @@ def is_auto_retry_candidate(job: dict[str, Any], now: Any) -> bool:
 
 def is_final_failure(job: dict[str, Any]) -> bool:
     """是否已到最终失败（永久失败或自动重试次数耗尽）。"""
+    # 仅 FAILED 作业参与最终失败判定，避免把进行中/已完成误判为失败。
     if str(job.get("status") or "") != "FAILED":
         return False
     if str(job.get("failure_kind") or "") == "PERMANENT":

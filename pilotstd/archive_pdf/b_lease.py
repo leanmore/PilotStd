@@ -38,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 # 生产默认 lease 时长与续期间隔；测试可通过参数注入缩短，生产保持 1800/600 秒。
 DEFAULT_LEASE_TTL_SECONDS = 1800
+# 默认 600 秒续租一次，给长 OCR 留余量，避免 lease 过早过期被接管。
 DEFAULT_RENEW_INTERVAL_SECONDS = 600
 LEASE_EXPIRED_CODE = "lease_expired"
 
@@ -123,6 +124,7 @@ def assert_attempt_active(conn: Any, job_id: str, attempt_id: str) -> None:
     if row is None:
         raise AttemptFencedError("attempt_fenced: missing")
     values = dict(row)
+    # 只有仍 PROCESSING 且由本 attempt 持有的作业才可续租，避免旧 attempt 续命。
     if (
         str(values.get("attempt_status") or "") != PROCESSING
         or str(values.get("job_status") or "") != PROCESSING
@@ -190,6 +192,7 @@ class LeaseHeartbeat:
             # 尚未认领（PENDING/旧终态）或已收口：不误判为被接管，等下一轮或由 stop() 结束。
             return False
         attempt_id = str(job.get("last_attempt_id") or "")
+        # 没有 last_attempt_id 表示尚未认领，避免把 PENDING 误判为可回收。
         if not attempt_id:
             return False
         deadline = lease_deadline_iso(str(self._now_fn()), self._ttl)
@@ -236,6 +239,7 @@ def _reclaim_one(db: Any, job_id: str, attempt_id: str, now: str, max_attempts: 
         ).fetchone()
         attempt = dict(attempt_row) if attempt_row is not None else None
         job = dict(job_row) if job_row is not None else None
+        # 仅回收超时、仍 PROCESSING 且属于当前 attempt 的 lease，避免接管活跃/已收口作业。
         if (
             attempt is None
             or job is None

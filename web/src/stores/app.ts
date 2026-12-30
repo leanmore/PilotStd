@@ -92,6 +92,7 @@ export const useAppStore = defineStore('app', () => {
   // 时（含本地已有 en / zh-TW）立刻对齐，无需刷新或等登录后后端偏好返回。
   watch(locale, v => {
     const normalized = normalizeLocale(v)
+    // 非法值先归一，避免无效 locale 污染 i18n/存储并导致重复回调。
     if (normalized !== v) {
       locale.value = normalized
       return

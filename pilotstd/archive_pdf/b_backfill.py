@@ -35,8 +35,10 @@ __all__ = ["BackfillError", "ReadOnlyDatabase", "run_backfill", "select_candidat
 
 # 默认每批文件数与相邻文件最小间隔秒数；单进程串行执行，间隔给 OCR/磁盘留出余量。
 DEFAULT_BATCH_SIZE = 10
+# 默认限速 0.5 秒，避免回填占满磁盘/CPU；仅默认值，可由参数覆盖。
 DEFAULT_MIN_INTERVAL_SECONDS = 0.5
 _BATCH_PREFIX = "archive-pdf-backfill"
+# 状态文件格式版本，仅结构不兼容时递增，便于拒绝旧/损坏状态。
 _STATE_SCHEMA = 1
 _RUN_KEYS = ("completed", "partial", "skipped", "failed", "in_progress")
 _TOTAL_KEYS = ("pages_total", "pages_indexed", "pages_ocr", "pages_exempt", "pages_failed", "text_rows", "index_chars")
@@ -76,6 +78,7 @@ class ReadOnlyDatabase:
     def __init__(self, db_path: str | Path) -> None:
         """以 SQLite mode=ro 打开已存在的库；文件不存在时显式失败，不创建空库。"""
         path = Path(db_path).resolve()
+        # 只读预览要求库已存在，避免隐式创建空库后误判为 0 候选。
         if not path.is_file():
             raise BackfillError("数据库不存在，无法只读预览")  # i18n-allow: 内部异常
         # `path` 与 `Database.path` 同口径；只读 URI 禁止写业务行，引擎可能按需建伴随文件。
@@ -126,17 +129,22 @@ def _classify_row(
     db: Any, row: dict[str, Any], root: Path, config: BChannelConfig
 ) -> tuple[str | None, Candidate | None]:
     """把一条 file_index 行归为候选或唯一排除原因（返回 (原因, 候选)）。"""
+    # 仅 ACTIVE 文件进入候选，避免重建已移除/失效记录。
     if str(row.get("file_status") or "active").strip().lower() != "active":
         return "inactive", None
     raw_path = str(row.get("file_path") or "")
+    # 仅 .pdf 视为历史归档候选，避免误处理其它文件。
     if Path(raw_path).suffix.lower() != ".pdf":
         return "not_pdf", None
     try:
         resolved = Path(raw_path).resolve(strict=False)
+    # stat 失败按不可读候选跳过并留痕，避免整批中止。
     except OSError:
         return "missing_file", None
+    # 只处理库根内文件，防止越界扫描或索引外部路径。
     if not _is_within(resolved, root):
         return "outside_root", None
+    # 不存在的候选跳过，避免为悬空路径创建作业。
     if not resolved.is_file():
         return "missing_file", None
     candidate = Candidate(int(row["id"]), raw_path, Path(raw_path).name)
@@ -161,6 +169,7 @@ def _classify_row(
         "SELECT 1 AS hit FROM archive_pdf_text_index WHERE lineage_id=? AND current_sha256=? "
         "AND length(trim(text)) > 0 LIMIT 1", (lineage["lineage_id"], actual_sha),
     )
+    # 已有当前文本索引则跳过，避免重复 OCR 与重复计费。
     if indexed is not None:
         return "already_indexed", None
     job_exclusion = _job_exclusion(db, str(lineage["lineage_id"]), config)
@@ -207,11 +216,13 @@ def _load_state(path: Path, *, db_path: str, root: Path, config: BChannelConfig)
     except (OSError, ValueError) as exc:
         # i18n-allow: 内部异常
         raise BackfillError("状态文件无法读取或解析") from exc
+    # 状态格式不匹配时拒绝续跑，避免按错误结构写坏断点。
     if not isinstance(state, dict) or state.get("schema_version") != _STATE_SCHEMA:
         # i18n-allow: 内部异常
         raise BackfillError("状态文件版本不兼容，请使用 --fresh 重新开始")
     expected = {"db_path": db_path, "library_root": str(root), "config_snapshot_hash": config.snapshot_hash()}
     for key, value in expected.items():
+        # 库/参数变化时不续用旧状态，避免把不同回填范围混在一起。
         if state.get(key) != value:
             # i18n-allow: 内部异常
             raise BackfillError(f"状态文件与当前运行不匹配（{key}），请使用 --fresh 或更换 --state-file")
@@ -230,6 +241,7 @@ def _save_state(path: Path | None, state: dict[str, Any]) -> None:
 
 def _failed_pages(db: Any, attempt_id: str | None) -> list[dict[str, Any]]:
     """读取某次尝试的失败页摘要（仅页码/页型/判定/错误码，不取正文）。"""
+    # 无 attempt 说明尚未真正执行，跳过失败页统计以免误报。
     if not attempt_id:
         return []
     rows = db.fetchall(
@@ -292,6 +304,7 @@ def _process_item(
     started = monotonic()
     try:
         result = index_pdf(db, candidate.file_path, config, ocr=ocr, batch_id=batch_id, clock=clock)
+    # 单文件失败不中断整批，保留失败原因供报告/续跑定位。
     except Exception as exc:  # 单文件失败不终止整批；_failed_item 记录错误码/类型并带栈日志
         return _failed_item(candidate, batch_id, round(monotonic() - started, 3), exc)
     return _item_from_result(db, candidate, batch_id, result, round(monotonic() - started, 3))
@@ -426,9 +439,11 @@ def run_backfill(
     monotonic: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
 ) -> dict[str, Any]:
     """执行历史文件回填并返回脱敏报告；dry-run 只读候选，不调用 index_pdf、不写 state。"""
+    # 参数非法直接拒绝，避免负间隔/零批次导致忙等或空转。
     if batch_size < 1 or (limit is not None and limit < 1) or min_interval_seconds < 0:
         raise BackfillError("batch_size/limit 必须 >= 1，min_interval_seconds 不能为负")  # i18n-allow: 内部异常
     root = Path(library_root).resolve()
+    # 库根不存在则失败退出，避免在错误目录上产生索引。
     if not root.is_dir():
         raise BackfillError("库根目录不存在或不是目录")  # i18n-allow: 内部异常
     db_path = str(getattr(db, "path", "") or "")

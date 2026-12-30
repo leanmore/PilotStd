@@ -39,6 +39,7 @@ def _hit_mapping(hit: Any) -> dict[str, Any]:
     page: int | None = None
     try:
         page = int(mapped["page_no"] or 0)
+    # page_no 非数字回退占位值，避免展示层因脏数据崩溃。
     except (TypeError, ValueError):
         page = None
     mapped["page_no"] = page if page and page > 0 else _PAGE_FALLBACK
@@ -70,6 +71,7 @@ def resolve_local_pdf_path(db: Any, lineage_id: str, config: Any = None) -> str 
     归一路径落在允许根内 → 文件真实存在。不向调用方返回/记录路径之外的诊断信息，
     避免把库根结构暴露给 UI 或日志。
     """
+    # 无 DB 或 lineage_id 为空直接判不可打开，避免无意义查询/误开文件。
     if db is None or not str(lineage_id or ""):
         return None
     try:
@@ -81,9 +83,11 @@ def resolve_local_pdf_path(db: Any, lineage_id: str, config: Any = None) -> str 
         # 单条记录查询失败按不可打开处理并留痕；不把 DB 异常暴露到界面。
         logger.warning("local pdf lineage query failed", exc_info=True)
         return None
+    # 记录缺失/非 ACTIVE 按不可打开处理，避免打开已移走或失效文件。
     if row is None or str(row.get("file_status") or "") != _ACTIVE_FILE_STATUS:
         return None
     path = str(row.get("current_path") or "")
+    # 仅打开 .pdf，拒绝其它扩展名以免越权读取。
     if not path or not path.lower().endswith(".pdf"):
         return None
     real = normalize_path(path)

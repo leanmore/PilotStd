@@ -29,8 +29,11 @@ from pilotstd.core.time_utils import iso_now
 
 logger = logging.getLogger("pilotstd.cli")
 
+# 退出码约定：成功 0；与中断/失败码区分，便于脚本判断。
 _EXIT_OK = 0
+# 退出码约定：失败 1；参数/读取/执行错误统一返回，便于调用方识别。
 _EXIT_FAILED = 1
+# 退出码约定：被中断 2（可续跑），避免与失败 1 混淆。
 _EXIT_INTERRUPTED = 2
 _INDEX_SCALE_SQL = (
     "SELECT COUNT(*) AS text_rows, COALESCE(SUM(LENGTH(ti.text)), 0) AS indexed_chars "
@@ -131,10 +134,12 @@ def _render_text(report: dict[str, Any]) -> str:
 def _close_db(db: Any) -> None:
     """关闭真实库或只读库连接；关闭失败只告警（结果/状态已先落盘）。"""
     close = getattr(db, "close_all", None) or getattr(db, "close", None)
+    # 替身/只读库可能无 close 方法，直接返回以避免误报关闭错误。
     if not callable(close):
         return
     try:
         close()
+    # 关闭失败只告警，避免收尾错误覆盖已完成的结果或中断。
     except Exception:
         # 收尾关闭失败不应覆盖已完成的结果；记录告警便于排查句柄泄漏。
         logger.warning("关闭回填数据库连接失败", exc_info=True)  # i18n-allow: 内部日志
@@ -158,6 +163,7 @@ def cmd_archive_pdf_backfill(args: argparse.Namespace) -> int:
             db = b_backfill.ReadOnlyDatabase(db_path)
             stop_event = None
         else:
+            # 库不存在时显式失败，避免在错误路径上创建空库/状态文件。
             if not Path(db_path).is_file():
                 # i18n-allow: 内部异常
                 raise b_backfill.BackfillError(f"数据库不存在: {db_path}")
@@ -241,6 +247,7 @@ def _render_metrics_text(report: dict[str, Any]) -> str:
 
 def _read_index_scale(db_path: str) -> tuple[int | None, int | None, str]:
     """只读计算 ACTIVE 当前版本索引规模；库缺失/不可读返回 None 与可报告原因。"""
+    # 规模查询前先确认库存在，避免只读打开时创建空库；缺失时标注原因。
     if not Path(db_path).is_file():
         return None, None, "db_not_found"
     db: Any = None
@@ -286,6 +293,7 @@ def cmd_archive_pdf_search_metrics(args: argparse.Namespace) -> int:
             "summary": summary,
             "assessment": assessment,
         }
+    # CLI 边界统一转失败码并保留完整栈，避免 stdout 输出半截报告。
     except Exception as exc:  # noqa: BLE001 - CLI 边界统一转失败码，stdout 不输出半截报告
         logger.error("archive-pdf-search-metrics failed: %s", exc, exc_info=True)
         print(f"archive-pdf-search-metrics failed: {exc}", file=sys.stderr)

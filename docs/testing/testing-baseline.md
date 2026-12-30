@@ -683,3 +683,11 @@
 - 门禁：`bash scripts/check_all.sh --fast --guards --ci` 在文档完成后复跑通过（exit 0）；代码提交前门禁通过；ruff 通过；mypy 新模块无新增（仅既有 `win32crypt`/`pypdfium2`/`rapidocr_onnxruntime` stub 告警）。
 - 本轮未改 `web/`；`npm run test:native` 既有失败（非四件套）保持；未重跑完整 Web 四件套（Web 代码与 2026-12-30 Web locale 提交后无变化）。
 - 证据：`docs/audits/evidence/2026-12-30-fts-telemetry/`、`docs/audits/evidence/2026-12-30-legacy-items/`；未 push/合并/部署/写生产。
+
+
+## 2026-12-30 合并后 CI 修复增量
+
+- 发现：合并 `29242431` push 后，GitHub Actions run `52759379585` 的 `repo-compliance`/`test-frontend` 因 G-064 报 111 个意图注释候选；`test-backend` 因嵌套单测 `test_archive_pdf_b_m4_host_wiring.py` 模块级导入 PyQt 而在无 PyQt6 环境收集失败。其余已出结果的检查通过（以 GitHub 最终状态为准）。
+- 修复：111 个候选补紧邻 why 注释（18 文件，纯注释）；`test_archive_pdf_b_m4_host_wiring.py` 移至 `tests/gui/`（4 项仍运行）。
+- 复验：G-064 **0 违规**（candidates=4911，baseline=3067，未增基线）；`check_all.sh --fast --guards --ci` exit 0；ruff 通过；定向套件（含移入 GUI 的 4 项）**310 passed, 3 warnings in 203.33s**；日志 `docs/audits/evidence/2026-12-30-fts-telemetry/tests/post-merge-ci-fix-pytest.log.txt`。
+- 门禁一致性缺口（后续建议）：本地 `check_all.sh` 未包含 G-064，G-053 导入守卫只覆盖 `tests/test_*.py` 根目录；本次未改门禁脚本，建议另立补入，以免再次出现“本地绿、CI 红”。

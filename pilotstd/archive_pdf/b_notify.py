@@ -24,6 +24,7 @@ EVENT_ARCHIVE_FAILED = "archive_failed"
 def _standard_number_for_job(db: Any, job: dict[str, Any]) -> str:
     """尽力从 `file_index` 拼标准号；无元数据/异常返回空串（不阻断通知）。"""
     job_id = str(job.get("job_id") or "")
+    # 无 job_id 无法定位元数据，直接返回空串以免无意义查询。
     if not job_id:
         return ""
     try:
@@ -33,6 +34,7 @@ def _standard_number_for_job(db: Any, job: dict[str, Any]) -> str:
             "LEFT JOIN file_index fi ON fi.file_path = l.current_path WHERE j.job_id=?",
             (job_id,),
         )
+        # 无 file_index 元数据时返回空串，仅影响标准号展示，不阻断通知。
         if not row or row.get("logical_code") in (None, ""):
             return ""
         part = row.get("part")
@@ -77,6 +79,7 @@ def notify_terminal_job(
     db: Any, job: dict[str, Any], notifier: Callable[[str, dict[str, Any]], None] | None = None
 ) -> bool:
     """按需发送 `archive_failed`；返回是否实际调用发送器。发送异常只告警。"""
+    # 非终态通知条件直接跳过，避免 PARTIAL/最终 FAILED 之外的作业误通知。
     if not should_notify_terminal(job):
         return False
     payload = build_archive_failed_payload(job, standard_number=_standard_number_for_job(db, job))

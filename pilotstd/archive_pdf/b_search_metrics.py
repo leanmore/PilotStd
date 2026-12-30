@@ -42,19 +42,31 @@ from pilotstd.core.time_utils import iso_now
 
 logger = logging.getLogger(__name__)
 
+# 指标记录 schema 版本，字段不兼容时递增，便于拒绝旧/坏记录。
 SCHEMA_VERSION = 1
 SOURCES = ("win", "web")
 OUTCOMES = ("ok", "timeout", "cancelled", "error")
+# 阈值默认按 7 天滚动窗口评估，与调研口径一致。
 DEFAULT_WINDOW_DAYS = 7
+# 单字时延 p95 至少 20 条样本才可判定，避免小样本误触发。
 MIN_SINGLE_CHAR_SAMPLES = 20
+# 频率占比至少 20 条总检索才可判定，避免偶发单字查询被放大。
 MIN_FREQUENCY_QUERIES = 20
+# 命中页数 p95 至少 20 条成功单字样本，避免小样本抬高命中页。
 MIN_MATCHED_PAGE_SAMPLES = 20
+# “命中页数大”的操作化阈值：1,000 页 p95；调整须显式记录。
 LARGE_HIT_PAGES_P95 = 1000
+# 单字 p95 软目标阈值 1,000ms；超过并连续两窗口才建议评估。
 SINGLE_CHAR_P95_GT_MS = 1000.0
+# 单字硬上限 1,500ms；任一超限即触发评估信号。
 SINGLE_CHAR_HARD_LIMIT_MS = 1500.0
+# 单字查询占比阈值 10%，用于频率优先评估。
 SINGLE_CHAR_SHARE_THRESHOLD = 0.10
+# 单字查询日均阈值 50 次/日（按窗口天数折算），用于频率优先评估。
 SINGLE_CHAR_PER_DAY_THRESHOLD = 50.0
+# 规模前导阈值：ACTIVE 文本行 25,000；与 50x 实测 80% 对齐。
 SCALE_TEXT_ROWS_THRESHOLD = 25_000
+# 规模前导阈值：ACTIVE 索引字符 20,000,000；避免只看行数漏判大页。
 SCALE_INDEXED_CHARS_THRESHOLD = 20_000_000
 
 METRICS_ENV = "PILOTSTD_LOCAL_PDF_SEARCH_METRICS_FILE"
@@ -74,6 +86,7 @@ class MetricLog:
 
 def metrics_path(path: str | Path | None = None) -> Path:
     """返回指标 JSONL 路径：显式参数 > 环境变量 > 宿主 data_dir/metrics。"""
+    # 显式路径优先，便于测试/离线分析，避免受宿主环境变量影响。
     if path is not None:
         return Path(path).expanduser()
     override = os.environ.get(METRICS_ENV, "").strip()
@@ -103,6 +116,7 @@ def _is_number(value: Any) -> TypeGuard[int | float]:
 
 def parse_metric_ts(value: Any) -> datetime | None:
     """解析带时区的 ISO 8601 时间；无时区/非法值返回 None（不猜测时区）。"""
+    # 空/非字符串时间戳直接判非法，避免猜测时区或写出坏记录。
     if not isinstance(value, str) or not value.strip():
         return None
     text = value.strip()
@@ -111,6 +125,7 @@ def parse_metric_ts(value: Any) -> datetime | None:
     parsed: datetime | None = None
     try:
         parsed = datetime.fromisoformat(text)
+    # 解析失败不抛错，避免坏时间戳让整条记录读取失败。
     except ValueError:
         # 非法旧值按坏时间戳处理（读回时计入坏行），不猜测时区也不回显原文。
         parsed = None
@@ -142,14 +157,19 @@ def record_search_metric(
             raise ValueError("unsupported search metric source")
         if outcome not in OUTCOMES:
             raise ValueError("unsupported search metric outcome")
+        # 非法/负耗时直接拒绝，避免坏记录污染 p95 与阈值判断。
         if not _is_number(duration_ms) or float(duration_ms) < 0:
             raise ValueError("invalid duration")
+        # 负字符数无意义，拒绝以防坏数据进入汇总。
         if not isinstance(query_chars, int) or isinstance(query_chars, bool) or query_chars < 0:
             raise ValueError("invalid query_chars")
+        # 负结果数会扭曲规模分布，直接拒绝。
         if not isinstance(returned_hits, int) or isinstance(returned_hits, bool) or returned_hits < 0:
             raise ValueError("invalid returned_hits")
+        # limit 必须为正整数，避免非法分页/上限统计。
         if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
             raise ValueError("invalid limit")
+        # matched_pages 可为空（非 ok），但负命中页无意义，拒绝。
         if matched_pages is not None and (
             not isinstance(matched_pages, int) or isinstance(matched_pages, bool) or matched_pages < 0
         ):
@@ -157,6 +177,7 @@ def record_search_metric(
         timestamp = ts if ts is not None else iso_now()
         if parse_metric_ts(timestamp) is None:
             raise ValueError("invalid timestamp")
+        # 词长必须为非空正整数列表，避免非法特征污染单字/短词判定。
         if isinstance(term_lengths, str) or not term_lengths or any(
             not isinstance(length, int) or isinstance(length, bool) or length < 1 for length in term_lengths
         ):
@@ -201,27 +222,35 @@ def _valid_record(record: Any) -> bool:
     if record.get("source") not in SOURCES or record.get("outcome") not in OUTCOMES:
         return False
     duration = record.get("duration_ms")
+    # 读回时拒绝非法/负耗时，坏行只计数并跳过，避免污染统计。
     if not _is_number(duration) or float(duration) < 0:
         return False
     for key in ("query_chars", "returned_hits"):
         value = record.get(key)
+        # 读回时拒绝负/非整数计数，避免坏数据进入分布。
         if not isinstance(value, int) or isinstance(value, bool) or value < 0:
             return False
     limit = record.get("limit")
+    # 读回时 limit 必须为正整数，避免坏记录参与汇总。
     if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
         return False
     matched = record.get("matched_pages")
+    # 读回时 matched_pages 允许空但拒绝负值，避免命中规模被拉低。
     if matched is not None and (not isinstance(matched, int) or isinstance(matched, bool) or matched < 0):
         return False
     term_count, term_lengths = record.get("term_count"), record.get("term_lengths")
+    # 读回时 term_count 至少为 1，避免空特征记录混入。
     if not isinstance(term_count, int) or isinstance(term_count, bool) or term_count < 1:
         return False
+    # 读回时词长列表必须与 term_count 一致，避免特征残缺。
     if not isinstance(term_lengths, list) or len(term_lengths) != term_count:
         return False
+    # 读回时词长必须为正整数，避免单字/短词判定失真。
     if any(not isinstance(length, int) or isinstance(length, bool) or length < 1 for length in term_lengths):
         return False
     expected_features = _query_features(term_lengths)
     for key in ("is_single_char", "is_short_word"):
+        # 特征位必须与词长自洽，拒绝被手工篡改/损坏的记录。
         if record.get(key) is not expected_features[key]:
             return False
     return True
@@ -234,6 +263,7 @@ def load_metrics(path: str | Path | None = None) -> MetricLog:
     只记告警，不回显行内容，防止潜在敏感数据进入日志。
     """
     target = metrics_path(path)
+    # 文件不存在视为空数据而非错误，避免首次运行就报错。
     if not target.is_file():
         return MetricLog(records=[], invalid_lines=0, file_present=False)
     records: list[dict[str, Any]] = []
@@ -247,6 +277,7 @@ def load_metrics(path: str | Path | None = None) -> MetricLog:
                 continue
             try:
                 parsed = json.loads(text)
+            # 坏 JSON 行仅计数并告警，跳过以保留其余记录且不回显原文。
             except json.JSONDecodeError:
                 logger.warning("local pdf search metric line %d is not valid json", line_no)
                 invalid += 1

@@ -67,6 +67,7 @@ def raw_status_text(value: Any) -> str:
     混排简体原文，同时保留未知值不猜测。
     """
     raw = str(value or "").strip()
+    # 空状态回退 unknown，避免把缺失/脏值猜测为现行或废止。
     if not raw:
         return tr("aggregate_search.status.unknown")
     normalized = normalize_status(raw)

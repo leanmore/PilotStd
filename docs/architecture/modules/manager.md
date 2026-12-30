@@ -925,3 +925,8 @@ hash 去重隔离 dup_of / 登记失败补偿 / `_external` 终态 / 持久 sent
 - `pilotstd/manager/dashboard_snapshot.py:get_dashboard_snapshot` 纯只读聚合WG-11公告概览/对账、WG-10下载摘要、WG-07标准四桶、WG-06查询历史/收藏；facade `get_local_dashboard_snapshot`，不访问网络/不缓存/异常不吞。`announcement_overview/announcement_reconcile`与`download_queue_summary/list_download_queue`由facade委托纯读模块。
 
 - **2026-12-27 B 异步索引入队（v1.20）**：`archive_standards` 的 moved>0 路径在 `register_moved_standards` 末尾调用 `_archive_pdf_hook.enqueue_archived_pdfs`，只对移动成功的 PDF（`outcome∈{moved,word_mirrored}` 且 `.pdf`）做哈希+血缘/PENDING 作业入队（不 OCR、不建 attempt）；钩子异常只告警，不回滚归档/通知/审计；配置来自 `FACTORY_DEFAULTS`（`archive_pdf.*`），不写真实配置。
+
+
+### 2026-12-30 合并后 CI 修复（注释同步）
+
+- `pilotstd/manager/facade/_archive_pdf_hook.py` 仅补充 G-064 意图注释（队列关闭/无 PDF 移动项时提前返回，避免无谓入队写入），无逻辑/行为变更。

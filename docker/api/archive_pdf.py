@@ -33,6 +33,7 @@ def _config_root(cfg) -> str:
 
 def _validated_pdf_path(path: str, cfg) -> str | None:
     """路径必须在允许根内且为存在 PDF；越界/非 PDF 返回 None（由调用方按 404/403 处理）。"""
+    # 仅允许 .pdf，拒绝其它类型以免越权读取或误打开。
     if not path or not path.lower().endswith(".pdf"):
         return None
     # 用与 path_guard 相同的 realpath 归一后比较；不用异常驱动控制流，越界直接继续下一根。
@@ -52,6 +53,7 @@ def get_local_pdf(lineage_id: str, mgr=Depends(get_manager_dep)):
     if db is None:
         # i18n-allow: API 错误文案
         return JSONResponse({"error": "本地归档库不可用"}, status_code=503)
+    # 仅接受 26 位 ULID，非法 ID 直接拒绝以避免无谓查库。
     if len(lineage_id) != 26:
         # i18n-allow: API 错误文案
         return JSONResponse({"error": "本地归档记录不存在"}, status_code=404)
@@ -60,10 +62,12 @@ def get_local_pdf(lineage_id: str, mgr=Depends(get_manager_dep)):
             "SELECT current_path, file_status FROM archive_pdf_lineage WHERE lineage_id=?",
             (lineage_id,),
         )
+    # 查询异常转 503 并留痕，避免把数据库细节暴露给前端。
     except Exception:
         logger.warning("local pdf lineage query failed", exc_info=True)
         # i18n-allow: API 错误文案
         return JSONResponse({"error": "本地归档记录读取失败"}, status_code=503)
+    # 缺失或非 ACTIVE 一律按不可访问处理，避免打开已移走/失效文件。
     if row is None or str(row.get("file_status") or "") != "ACTIVE":
         # i18n-allow: API 错误文案
         return JSONResponse({"error": "本地归档记录不存在"}, status_code=404)

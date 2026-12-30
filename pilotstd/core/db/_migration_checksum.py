@@ -63,6 +63,7 @@ def _is_inside_string(line: str, pos: int) -> bool:
 def compute_checksum(fn: Any) -> str:
     """计算迁移函数的源码 checksum（原始，含注释和空行）。"""
     entry = _manifest_entry(fn)
+    # manifest 有原始 checksum 时优先返回，保留历史口径并避免冻结环境取不到源码。
     if entry is not None and isinstance(entry.get("raw"), str):
         return str(entry["raw"])
     try:
@@ -95,6 +96,7 @@ def norm_source(source: str) -> str:
 def norm_checksum(fn: Any) -> str:
     """计算迁移函数的标准化 checksum（剥离注释和空行后）。"""
     entry = _manifest_entry(fn)
+    # manifest 有标准化 checksum 时优先返回，保留历史去注释口径，避免环境差异。
     if entry is not None and isinstance(entry.get("norm"), str):
         return str(entry["norm"])
     try:

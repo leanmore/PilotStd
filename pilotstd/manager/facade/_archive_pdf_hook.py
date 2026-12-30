@@ -25,6 +25,7 @@ def enqueue_archived_pdfs(core: Any, result: dict[str, Any]) -> None:
         from pilotstd.archive_pdf.b_queue import enqueue_archived_paths
         from pilotstd.archive_pdf.b_settings import config_from_settings, queue_settings
 
+        # 队列关闭时直接返回，避免在归档路径上做无谓的入队写入。
         if not queue_settings(cfg).enabled:
             return
         items = result.get("items") or []
@@ -35,6 +36,7 @@ def enqueue_archived_pdfs(core: Any, result: dict[str, Any]) -> None:
             and str(item.get("outcome") or "") in _MOVED_OUTCOMES
             and str(item.get("to") or "").lower().endswith(".pdf")
         ]
+        # 没有可入队的 .pdf 移动项则直接返回，避免空批次触发 worker/写入。
         if not paths:
             return
         summary = enqueue_archived_paths(db, paths, config_from_settings(cfg), requested_by="archive")

@@ -3919,3 +3919,13 @@ v0.257.1 的 `--onefile` 发布包：① 每次启动把 Qt/onnxruntime 自解�
 - 遗留项（D-09/D-10）：UIA `0x8001010d` 定性为外部 UIA 读取 Qt 可访问性树的间歇性工具/环境交互输出（Qt/COM 根因未定位；2026-12-29 空闲/仅枚举 0、读树后 1、退出码 0；2026-12-30 exe CUA/Narrator 后 app.log/CUA stderr 0；已观察无功能/数据影响）；处置为接受并文档化、保留日志不屏蔽、不改 Qt/COM，触发条件另立专项。Web timeout 定性为协作式 SQL 阶段 10s 预算在极端超大单行 LIKE 下不可硬保证；合成 5×600MB 下进程内 18.68s/浏览器端到端 41.9–47.2s，正常 30-PDF 约 1.7–6.4ms，timeout 状态/重试/外部独立性 65/65；处置为接受已知边界+outcome/耗时埋点观察，未来触发另立硬化工作包；**两项均未以代码消除**。证据 `docs/audits/evidence/2026-12-30-legacy-items/`、分析文档 §1/§2。
 - 验证：新增核心测试 24 项（8 埋点 + 10 阈值 + 6 CLI）+ 既有 Web API/Win GUI 来源集成 2 项；定向套件 `tests/unit/archive_pdf tests/cli tests/test_query_aggregate_local.py tests/gui/test_aggregate_local_pdf*.py` **310 passed**（最终提交代码复跑，215.47s）；证据 `docs/audits/evidence/2026-12-30-fts-telemetry/`（真实 Web/Win 3 条记录 + CLI 未触发；合成连续窗口/规模触发；隐私扫描 PASS；DB 只读 SHA 不变）；`check_all.sh --fast --guards --ci` 文档后复跑通过；ruff 通过、mypy 新模块无新增（仅既有第三方 stub 告警）。证据代码绑定 `c193b9ad`。
 - 未执行/边界：真实 7 天数据/生产规模未积累；FTS 未实施；打包 exe 尚未含新埋点/CLI；无自动轮转/清理、无独立 timeout 告警；UIA/timeout 未代码消除；生产真实库回填未执行（主动启动）；合并仍暂缓；未 push/合并/部署/写生产。
+
+
+## 2026-12-30 合并后 CI 修复（G-064 意图注释与 GUI 测试归属）
+
+- 触发：按用户批准完成合并（`29242431`）并 push 后，GitHub Actions run `52759379585` 在 `repo-compliance`、`test-frontend`、`test-backend` 三个作业失败；`lint-fast`、`security-scan`、`test-e2e`、`e2e-coverage`、`test-gui-unit (0)/(1)` 通过（`test-gui-unit (2)`、其余检查以 GitHub 最终结果为准）。
+- 根因一（`repo-compliance` + `test-frontend`）：**G-064 分支意图注释门禁**报 111 个候选缺紧邻 why 注释/豁免，分布在 18 个文件（`b_search_metrics.py` 31、`b_backfill.py` 15、`b_search.py` 14、`b_retry.py` 9、`cli/commands/archive_pdf.py` 8、`aggregate_local_pdf.py` 7，以及 api/worker/lease/notify/hook/migration/UI/TS 等）。这些主要是 `feat/archive-pdf-model` 合并进 main 后首次接受全仓 G-064 的存量候选；本轮新增模块亦在列。**本地 `check_all.sh` 未调用 G-064**，故此前本地 exit 0 未覆盖此门禁（门禁一致性缺口，如实登记）。
+- 根因二（`test-backend` collection）：`tests/unit/archive_pdf/test_archive_pdf_b_m4_host_wiring.py` 在模块级导入 `pilotstd.ui...`，而 backend CI 故意不安装 PyQt6；收集阶段 `ModuleNotFoundError: No module named 'PyQt6'`。该测试本属 GUI 依赖测试；G-053 导入守卫只覆盖根目录 `tests/test_*.py`，未覆盖此嵌套路径。
+- 修复（仅注释 + 测试归属，不改业务逻辑）：① 为 111 个候选补充紧邻 why 注释（18 文件，纯注释；G-064 从 111 violations → 0，未新增基线条目、未豁免/绕过）；② 将 host wiring 测试整体移至 `tests/gui/test_archive_pdf_b_m4_host_wiring.py`（仍运行 4 项；GUI 作业安装 PyQt6，backend 不再因缺 PyQt6 收集失败）；③ 记录 G-064 本地门禁缺口与 G-053 守卫覆盖缺口，建议后续另立补入/扩围（本次未改门禁脚本）。
+- 复验：`python scripts/check_g_064_intent_comments.py` → 0 违规；`bash scripts/check_all.sh --fast --guards --ci` → exit 0；定向套件（含移入 `tests/gui` 的 host wiring 测试）**310 passed, 3 warnings**（203.33s）；ruff 通过。修复提交随后 push 到 main；远端 CI 重跑结果以 GitHub Actions 最终状态为准（未以本地通过替代 CI）。
+- 备注：`D:\PilotStd` 仍检出 `docs/inventory-v2` 且有 40 项未提交 docs 改动，未强制切换；main 已作为唯一事实来源更新。发布/部署/生产回填仍暂缓（exe 重建复验为发布前置）。

@@ -34,6 +34,7 @@ from pilotstd.core.time_utils import now as current_time
 # 汇总层为纯计算：输入记录/窗口，输出统计/判定；不读写文件、不访问数据库。
 def _percentile(values: Sequence[float], percentile: float) -> float | None:
     """nearest-rank 百分位（p 取 0–100）；空样本返回 None，结果保留 3 位小数。"""
+    # 空样本没有分位意义，直接返回 None，避免把无数据当成 0ms。
     if not values:
         return None
     ordered = sorted(float(value) for value in values)
