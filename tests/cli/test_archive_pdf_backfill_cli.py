@@ -82,7 +82,8 @@ def test_parser_registers_archive_pdf_backfill_with_defaults() -> None:
     assert callable(args.func)
 
 
-def test_parse_error_for_backfill_returns_1_not_2(temp_host_paths, monkeypatch, capsys) -> None:
+@pytest.mark.usefixtures("temp_host_paths")
+def test_parse_error_for_backfill_returns_1_not_2(monkeypatch, capsys) -> None:
     """参数解析错误对回填命令返回 1，避免与“被中断可续跑”的退出码 2 混淆。"""
     from pilotstd.cli.commands import main
 
@@ -91,7 +92,8 @@ def test_parse_error_for_backfill_returns_1_not_2(temp_host_paths, monkeypatch, 
     assert "--bogus" in capsys.readouterr().err
 
 
-def test_cli_dry_run_is_read_only_and_prints_json(temp_host_paths, tmp_path, capsys) -> None:
+@pytest.mark.usefixtures("temp_host_paths")
+def test_cli_dry_run_is_read_only_and_prints_json(tmp_path, capsys) -> None:
     """CLI dry-run：只读预览候选、输出 JSON，不建作业/文本索引，不写 state/报告。"""
     from pilotstd.core.config import get_db_path
 
@@ -130,7 +132,8 @@ def test_cli_dry_run_is_read_only_and_prints_json(temp_host_paths, tmp_path, cap
     assert files[0].is_file()
 
 
-def test_cli_real_run_writes_report_state_and_second_run_is_idempotent(temp_host_paths, tmp_path, capsys) -> None:
+@pytest.mark.usefixtures("temp_host_paths")
+def test_cli_real_run_writes_report_state_and_second_run_is_idempotent(tmp_path, capsys) -> None:
     """真实运行（文本 PDF 无需 OCR）：写报告/状态、计数正确；第二轮候选为 0 且不新增作业。"""
     from pilotstd.core.config import get_db_path
 
@@ -164,7 +167,8 @@ def test_cli_real_run_writes_report_state_and_second_run_is_idempotent(temp_host
     assert json.loads(report_path.read_text(encoding="utf-8")) == second
 
 
-def test_cli_text_output_contains_counts_without_paths(temp_host_paths, tmp_path, capsys) -> None:
+@pytest.mark.usefixtures("temp_host_paths")
+def test_cli_text_output_contains_counts_without_paths(tmp_path, capsys) -> None:
     """text 输出包含候选/运行/覆盖计数与条目状态；不输出库绝对路径或正文。"""
     library, _files = _seed_library(tmp_path)
     args = build_parser().parse_args(
@@ -180,7 +184,8 @@ def test_cli_text_output_contains_counts_without_paths(temp_host_paths, tmp_path
     assert str(library) not in out and str(tmp_path) not in out
 
 
-def test_cli_missing_db_returns_1_without_creating_it(temp_host_paths, tmp_path, capsys) -> None:
+@pytest.mark.usefixtures("temp_host_paths")
+def test_cli_missing_db_returns_1_without_creating_it(tmp_path, capsys) -> None:
     """目标库不存在（非 dry-run）→ 退出 1、stderr 有错误、不创建空库/状态文件。"""
     library, _files = _seed_library(tmp_path)
     missing_db = tmp_path / "missing.db"
