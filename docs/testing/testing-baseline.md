@@ -704,3 +704,10 @@
 - **证据死链与遗漏修复（本地 G-056 暴露）**：4 个证据 README 引用了未入仓的 `*.log`（被 `.gitignore` 忽略）→ 改为 `（未入仓）` 说明并加注；`2026-12-30-fts-telemetry/reports/` 因 `.gitignore` 的 `reports/` 规则在合并时漏入仓 → 迁至 `cli/`，补入 3 个 JSON + 文本 MD 报告并更新脚本/`run-meta.json`；G-056 由 4 个文件新增死链 → 0。
 - 测试：`tests/test_repo_compliance_tempfile_blacklist.py`（含新增例外边界用例）、`tests/test_ci_workflow_contract.py`、`tests/test_ci_version_tag_step.py` 合计 **47 passed**；vulture exit 0（0 行）；G-064 0 违规。
 - 发布门禁：`version (release gate)` 显示名已标注；发布暂缓期间保持红，不补版本号、不打 tag、不触发 docker/exe/release。
+
+
+## 2026-12-30 收尾：临时 worktree 清理与本地门禁前置
+
+- 临时 PR worktree `D:\PilotStd-wt\merge-followups` 已清理（用户 2026-12-30 指示）：确认 `origin/main..分支` 无未合并提交后，先 `rmdir` 删除指向 feature worktree 的 `web/node_modules` junction（目标完好，未删任何依赖），再 `git worktree remove`；本地与远端分支 `chore/evidence-txt-exception-20261230` 已删除。`D:\PilotStd`（docs/inventory-v2，40 项未提交）与 `D:\PilotStd-wt\archive-pdf-model` 未动；`D:\PilotStd-main` 为 main 的常规检出。
+- **本地门禁前置**：在干净 main worktree（`D:\PilotStd-main`）跑 `bash scripts/check_all.sh --fast --guards --ci` 前，需先 `cd web; pnpm install`，或设置 `INTENT_TS_PATH` 指向已安装的 `typescript.js`；否则 G-064 Web 候选扫描与 `vue-tsc` 因缺 TypeScript 报错（环境准备，不是代码失败）。详见 `docs/governance/gates.md` 2026-12-30 条「本地门禁前置（干净 worktree）」。
+- 发布准备五件套原则登记于 backlog「发布准备规划原则（2026-12-30 用户指示；发布暂缓中）」；发布/部署/exe 重建/生产回填仍暂缓。

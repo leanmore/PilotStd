@@ -711,3 +711,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 
 
 > **2026-12-30 合并后门禁修订**：`.github/workflows/ci.yml` 将 `version` job 显示名标为 `version (release gate)`（发布暂缓期间失败为预期拦截）；`scripts/check_all.sh --guards` 补入 G-064 与入仓合规；证据 `.txt` 定向例外登记于 `.github/scripts/repo_compliance_exceptions.txt`。详见 `docs/governance/gates.md` 2026-12-30 条与 `docs/ci-lessons.md`。
+
+> **2026-12-30 收尾补记**：干净 worktree（含 `D:\PilotStd-main`）跑本地门禁前需 `cd web; pnpm install` 或设 `INTENT_TS_PATH`（G-064/vue-tsc 依赖 TypeScript）；发布准备五件套须一次完整 PR，不拆成逐个“修绿”；临时 PR worktree 已清理。详见 `docs/governance/gates.md` 2026-12-30 条与 backlog「发布准备规划原则」。
