@@ -100,3 +100,16 @@
 - **流程**：后续变更走 PR（本跟进即 PR），不再直推 main；发布门禁保持红；发布/部署/生产回填仍暂缓；进入发布准备时与 exe 重建复验、指标路径、生产回填记录一起规划。
 - **合规口径**：增量（PR/push 实际范围）与全量（`7ed26b18..<treated-tip>`）均给出结论；结果见 `docs/testing/testing-baseline.md` 2026-12-30 晚增量。
 - **补记（证据完整性）**：本地 G-056 暴露合并带入的 4 个证据 README 死链（引用未入仓 `*.log`）与 telemetry `reports/` 被 `.gitignore` 忽略而漏入仓；已把缺失日志链接改为 `（未入仓）` 并加注、将 CLI 报告迁至 `cli/` 补入并改正脚本/`run-meta.json`；G-056 0 新增死链。此项属合并后证据修补，随 PR 提交。
+- **收尾（2026-12-30，用户指示）**：临时 worktree `D:\PilotStd-wt\merge-followups` 已清理——确认分支已合并且无未合并提交（`origin/main..chore/evidence-txt-exception-20261230` 为空），先删除指向 feature worktree 的 `web/node_modules` junction（`rmdir`，目标依赖完好），再 `git worktree remove`；本地与远端分支 `chore/evidence-txt-exception-20261230` 已删除。`D:\PilotStd`（docs/inventory-v2，40 项未提交）与 feature worktree 未动；`D:\PilotStd-main` 为 main 的常规检出。
+- **门禁前置提示**：干净 worktree（含 `D:\PilotStd-main`）跑本地门禁前先 `cd web; pnpm install`，或设 `INTENT_TS_PATH` 指向已安装的 `typescript.js`；否则 G-064 Web 扫描与 `vue-tsc` 报缺 TypeScript。已写入 `docs/governance/gates.md` 与 `docs/testing/testing-baseline.md`。
+
+
+## 发布准备规划原则（2026-12-30 用户指示；发布暂缓中）
+
+- **五件套一次完整 PR**：发布准备窗口开启时，**版本号 bump + CHANGELOG + exe 重建复验 + 便携版指标落盘路径确认 + 生产/真实库全量回填记录归档** 必须作为**一次完整 PR** 一起规划、评审与验证；**不得拆成孤立小任务逐个“修绿”**（尤其不得单独补 VERSION/CHANGELOG 让 CI 变绿）。
+- **发布暂缓期间**：`version (release gate)` 失败是预期拦截并保持红；不补版本号、不打 tag、不触发 docker/exe/Release；Releases 仍为 `v0.283.0`。
+- **exe 重建复验至少覆盖**：指标文件真实生成；CLI 只读输出与 `scale.available=false` 分支；原 selfcheck 与 `--cli` exit 0；DB 矩阵不回退。
+- **便携版指标落盘路径**：确认实际落盘路径，并给出用户可见的位置说明。
+- **生产/真实库全量回填**：备份 → `--dry-run` → 空闲窗口运行 → 失败页与完整性核对 → 复跑核对，记录归档。
+- **窗口时机**：何时开启、是否结合下一轮功能迭代一起做，由用户按节奏决定；开启时即按上述五件套一次 PR 走流程（用户 2026-12-30 指示）。
+- **当前状态（2026-12-30）**：未重建 exe、未发布、未部署、未写生产库/真实配置、未执行生产回填。
