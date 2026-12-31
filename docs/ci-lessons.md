@@ -1156,9 +1156,10 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 ## 2026-12-31 构建链路：pnpm 11 的 esbuild 构建授权固化
 
 - **现象**：阶段三在 `D:\PilotStd-main\web` 执行 `pnpm install --frozen-lockfile`，因 `ERR_PNPM_IGNORED_BUILDS: esbuild@0.28.1` 返回 exit 1；但 `node_modules`、TypeScript、`vue-tsc` 已就绪、本地完整门禁通过——是软失败。Vite 构建依赖 esbuild 的 postinstall，发布准备重建 exe 时会变成硬阻塞。
-- **根因**：pnpm 11 默认不执行未授权的依赖构建脚本，`pnpm approve-builds` 是交互式命令；干净环境 / CI / 无人值守发布无法交互。
-- **实测**：在 `web/pnpm-workspace.yaml` 写 `onlyBuiltDependencies: [esbuild]`（pnpm 10 文档写法）**未生效**——pnpm 11.9.0 改写提示 `allowBuilds: esbuild: set this to true or false`，安装仍 exit 1。改为 `allowBuilds:\n  esbuild: true` 后：删除 `node_modules` 重装 → **exit 0**（12s）；`pnpm run build`（`vue-tsc -b && vite build`）→ **exit 0**（6.72s，生成 dist）。提交 `web/pnpm-workspace.yaml`（仓库事实），不再依赖人工授权。
-- **契约测试**：`tests/test_pnpm_build_authorization.py` 锁定 `allowBuilds.esbuild is true`、无交互占位值、build 脚本仍走 `vite build`。
+- **旧策略**：`web/package.json` 的 `pnpm.ignoredBuilds: ["esbuild"]` 来自 2026-06-29 提交 `3aab12a1`（当时为规避依赖构建脚本）。本轮按任务包要求改为显式授权 esbuild 构建，移除该旧键，并在 `web/pnpm-workspace.yaml` 留下仓库事实。
+- **实测（pnpm 11.9.0）**：只写 `onlyBuiltDependencies: [esbuild]` **未生效**——pnpm 11.9.0 改写提示 `allowBuilds: esbuild: set this to true or false`，安装仍 exit 1；`package.json` 的 `pnpm` 段也被忽略。`allowBuilds: esbuild: true` 才能让干净重装 → **exit 0**，`pnpm run build`（`vue-tsc -b && vite build`）→ **exit 0**。
+- **CI 兼容（pnpm 9）**：CI 使用 pnpm 9；它识别 `web/pnpm-workspace.yaml` 时要求 `packages` 字段，否则 `test-frontend` 的安装报 `ERROR packages field missing or empty`（PR #277 首次 CI 即此失败）。最终文件包含 `packages: ['.']`（pnpm 9 需要）+ `onlyBuiltDependencies: [esbuild]`（pnpm 10+ 声明）+ `allowBuilds: {esbuild: true}`（pnpm 11 实际读取）。实测 pnpm 9.15.9：`install --frozen-lockfile --ignore-scripts`、`install --frozen-lockfile`、`run build` 均 **exit 0**（安装 19.1s / 7.2s，构建 6.04s）；pnpm 11：安装 6.8s、构建 4.73s，均 exit 0。
+- **契约测试**：`tests/test_pnpm_build_authorization.py` 锁定 `allowBuilds.esbuild is true`、`onlyBuiltDependencies` 含 esbuild、`packages` 含 `.`、无交互占位值、build 脚本仍走 `vite build`、旧 `ignoredBuilds` 已移除。
 - **门禁提醒**：这是配置变更（非纯 `docs/`/`*.md`）；本 PR 已配套测试变更满足 G-013；合并说明仍避开 `fix`/`bugfix`/`hotfix`/`bug` 词。
 
 
