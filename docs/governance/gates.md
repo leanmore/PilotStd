@@ -1263,6 +1263,13 @@ alidate_paths 全表 stat 改按父目录 scandir（万级记录从万次 stat �
 - **发布准备原则**：进入发布准备窗口时，版本号 bump、CHANGELOG、exe 重建复验、便携版指标落盘路径确认、生产/真实库全量回填记录归档**作为一次完整 PR** 规划与执行，不拆成孤立小任务逐个“修绿”；原则与清单登记见 backlog「发布准备规划原则（2026-12-30 用户指示；发布暂缓中）」。
 
 
+### 2026-12-31 阶段四补充：check_all.sh 收尾只读 tmp 体积告警
+
+- **挂载**：`scripts/check_all.sh` 在主调度收尾（`exit $EXIT_CODE` 前）调用 `report_pilotstd_tmp_size`，以只读方式递归统计 `D:\PilotStd-tmp` 并打印当前 GB 值；`>=10GB` 输出 `WARNING` 提示先按 `docs/ci-lessons.md` 阶段四回收命令人工回收。仅统计与打印，不执行任何删除、不改 `EXIT_CODE`、不引入计划任务或系统清理设置。
+- **跨环境**：默认探测 Git Bash `/d/PilotStd-tmp` 或 `D:/PilotStd-tmp`，也可用 `PILOTSTD_TMP_DIR` 覆盖；目录不存在（如 CI Linux）时打印跳过信息并返回 0。
+- **文档**：匹配边界与 `pytest-of-` 归属、tag 锚点约定见 `docs/ci-lessons.md` 阶段四补充 B/D 节；AGENTS.md 仅保留指针。
+
+
 ### 2026-12-31 阶段三：pnpm esbuild 构建授权与 CI 死导出检查调整
 
 - **构建授权固化**：新增 `web/pnpm-workspace.yaml`（`packages: ['.']` + `onlyBuiltDependencies: [esbuild]` + `allowBuilds: {esbuild: true}`），替代 `web/package.json` 旧 `pnpm.ignoredBuilds: [esbuild]`（2026-06-29 策略）；契约测试 `tests/test_pnpm_build_authorization.py` 锁定。pnpm 11 读取 `allowBuilds`，pnpm 9（CI）要求 `packages` 字段；两版本安装与 `pnpm run build` 均实测 exit 0。背景见 `docs/ci-lessons.md` 2026-12-31 构建链路条。

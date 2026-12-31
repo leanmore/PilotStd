@@ -715,3 +715,5 @@ DPAPI / 单实例锁，详见 `docs/onboarding/08-known-boundaries.md` 同批条
 > **2026-12-30 收尾补记**：干净 worktree（含 `D:\PilotStd-main`）跑本地门禁前需 `cd web; pnpm install` 或设 `INTENT_TS_PATH`（G-064/vue-tsc 依赖 TypeScript）；发布准备五件套须一次完整 PR，不拆成逐个“修绿”；临时 PR worktree 已清理。详见 `docs/governance/gates.md` 2026-12-30 条与 backlog「发布准备规划原则」。
 
 > **2026-12-31 阶段三**：`web/pnpm-workspace.yaml` 固化 esbuild 构建授权（pnpm 9/11 兼容）；`.github/workflows/ci.yml` 移除 `Check dead TypeScript exports` 的冗余 `pnpm add -D ts-prune`，保留 `pnpm ts-prune --error`。详见 `docs/governance/gates.md` 2026-12-31 条与 `docs/ci-lessons.md`。
+
+> **2026-12-31 阶段四补充**：`scripts/check_all.sh` 收尾新增 `report_pilotstd_tmp_size`，只读统计 `D:\PilotStd-tmp` 并打印 GB 值（≥10GB 输出 WARNING 提示人工回收；不含删除动作；目录不存在时打印跳过）。详见 `docs/governance/gates.md` 2026-12-31 阶段四补充条与 `docs/ci-lessons.md` 阶段四补充 B/C/D 节。
