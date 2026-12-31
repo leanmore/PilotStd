@@ -1171,3 +1171,32 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 - **判定**：重跑即过、且本次改动仅为 `docs/ci-lessons.md` → 非代码问题；但“full tier 会周期性挂起”是 flake 信号，且位于 release gate 关键路径。
 - **观察阈值**：同一 SHA 或最近 5 次 main run 内，`test-backend` / `test-gui-unit` 再现超时 **≥ 2 次**，单独立项排查（优先怀疑外部资源等待、网络请求、无超时的子进程）；本包不改超时配置、不放宽门禁、不给 flake 打补丁。
 - **本 run 结论**：attempt 2 功能检查全绿，`version (release gate)` 预期红；无 tag、无发布。
+
+
+## 2026-12-31 阶段四：D:\PilotStd-tmp 的回收责任与 10GB 告警线
+
+- **背景**：阶段三把用户级 TEMP/TMP 从 `C:\Temp` 迁到 `D:\PilotStd-tmp`。`C:\Temp` 受 Storage Sense / 磁盘清理周期管辖（阶段三已见 `wt-b05-*` 备份被抹成空壳），`D:\PilotStd-tmp` **不受系统自动清理管辖**，因此必须有显式回收责任人，否则会长期无声膨胀。
+- **范围**：`D:\PilotStd-tmp` 是**用户级 TEMP**，WinGet、其它应用与系统日志也会写入（2026-12-31 清点时已有 `WinGet/`、`cv_debug.log`、`DESKTOP-*.log`、`NotifyIconGeneratedAumid_*.png` 等非 PilotStd 条目）。本机制**只清 PilotStd 测试/构建产生的顶层临时目录**：名称匹配 `^(pilotstd[_-]|pytest-of-)` 且 `LastWriteTime` 早于 7 天。其它应用的临时文件不在本命令范围，不得整目录删除 `D:\PilotStd-tmp`。
+- **回收命令（手动、可复现，先预览再执行）**：
+
+```powershell
+$root = 'D:\PilotStd-tmp'; $cutoff = (Get-Date).AddDays(-7)
+Get-ChildItem -LiteralPath $root -Force |
+  Where-Object { $_.Name -match '^(pilotstd[_-]|pytest-of-)' -and $_.LastWriteTime -lt $cutoff } |
+  Remove-Item -Recurse -Force -WhatIf
+```
+
+  先带 `-WhatIf` 预览命中清单；确认后去掉 `-WhatIf` 执行（只会删除符合前缀与 7 天条件的顶层目录）。
+
+- **体积告警线 10GB**：
+
+```powershell
+$root = 'D:\PilotStd-tmp'
+$bytes = (Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+if (-not $bytes) { $bytes = 0 }
+if ($bytes -ge 10GB) { Write-Warning ("PilotStd-tmp = {0:N2} GB (>= 10 GB): recycle now (older than 7 days), then re-check" -f ($bytes / 1GB)) } else { "PilotStd-tmp = {0:N2} GB (< 10 GB)" -f ($bytes / 1GB) }
+```
+
+  体积按整个 `D:\PilotStd-tmp` 递归统计（包含其它应用临时文件）。**≥10GB 先按上面的回收命令清理一次再继续**；回收后仍 ≥10GB，则检查是否有活跃运行占用或其它应用文件并记录，不要扩大删除范围。
+- **触发与责任**：本机制由人工/每批任务收尾或每周执行一次回收命令（本 PR 不加计划任务、不改系统清理设置、不改测试/构建脚本，避免与并行任务争用）；10GB 告警线写入 `AGENTS.md`「临时目录」条，下次会话启动即加载。
+- **现状（2026-12-31）**：`D:\PilotStd-tmp` 顶层 5 项、约 0.13MB，均为非 PilotStd 条目（WinGet/日志/PNG），属正常 TEMP 使用，不在本命令范围。
