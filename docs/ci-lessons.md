@@ -1159,6 +1159,7 @@ epo-compliance（纯静态 AST，无需前端/后端依赖），
 - **旧策略**：`web/package.json` 的 `pnpm.ignoredBuilds: ["esbuild"]` 来自 2026-06-29 提交 `3aab12a1`（当时为规避依赖构建脚本）。本轮按任务包要求改为显式授权 esbuild 构建，移除该旧键，并在 `web/pnpm-workspace.yaml` 留下仓库事实。
 - **实测（pnpm 11.9.0）**：只写 `onlyBuiltDependencies: [esbuild]` **未生效**——pnpm 11.9.0 改写提示 `allowBuilds: esbuild: set this to true or false`，安装仍 exit 1；`package.json` 的 `pnpm` 段也被忽略。`allowBuilds: esbuild: true` 才能让干净重装 → **exit 0**，`pnpm run build`（`vue-tsc -b && vite build`）→ **exit 0**。
 - **CI 兼容（pnpm 9）**：CI 使用 pnpm 9；它识别 `web/pnpm-workspace.yaml` 时要求 `packages` 字段，否则 `test-frontend` 的安装报 `ERROR packages field missing or empty`（PR #277 首次 CI 即此失败）。最终文件包含 `packages: ['.']`（pnpm 9 需要）+ `onlyBuiltDependencies: [esbuild]`（pnpm 10+ 声明）+ `allowBuilds: {esbuild: true}`（pnpm 11 实际读取）。实测 pnpm 9.15.9：`install --frozen-lockfile --ignore-scripts`、`install --frozen-lockfile`、`run build` 均 **exit 0**（安装 19.1s / 7.2s，构建 6.04s）；pnpm 11：安装 6.8s、构建 4.73s，均 exit 0。
+- **连带 CI 调整**：`web` 成为 workspace 根后，`test-frontend` 的 `Check dead TypeScript exports` 里 `pnpm add -D ts-prune` 报 `ERR_PNPM_ADDING_TO_ROOT`（需 `-w`）；`ts-prune` 早已在 `web/package.json` 的 devDependencies 并由 lockfile 安装，故移除该冗余 `pnpm add`，保留 `pnpm ts-prune --error`。本地 pnpm 9/11 实测 `ts-prune --error` exit 0。
 - **契约测试**：`tests/test_pnpm_build_authorization.py` 锁定 `allowBuilds.esbuild is true`、`onlyBuiltDependencies` 含 esbuild、`packages` 含 `.`、无交互占位值、build 脚本仍走 `vite build`、旧 `ignoredBuilds` 已移除。
 - **门禁提醒**：这是配置变更（非纯 `docs/`/`*.md`）；本 PR 已配套测试变更满足 G-013；合并说明仍避开 `fix`/`bugfix`/`hotfix`/`bug` 词。
 

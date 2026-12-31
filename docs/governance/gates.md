@@ -1261,3 +1261,9 @@ alidate_paths 全表 stat 改按父目录 scandir（万级记录从万次 stat �
 - **增量与全量口径**：增量 = PR/push 实际范围（PR 默认 `origin/main...HEAD`；main push 由 CI 传 `COMPLIANCE_RANGE=before..sha`）；全量 = 本次合并整体范围 `7ed26b18..<treated-tip>`（覆盖 165 个历史 `.txt`）。两者均由同一脚本与同一例外清单判定；验证结果见 testing-baseline。后续全部变更走 PR，不再直推 main。
 - **本地门禁前置（干净 worktree）**：在 `D:\PilotStd-main` 等未安装前端依赖的 worktree 跑本地门禁前，先 `cd web; pnpm install`，或设置 `INTENT_TS_PATH` 指向已安装的 `typescript.js`（如另一 worktree 的 `web/node_modules/typescript/lib/typescript.js`）；否则 G-064 的 Web 扫描与 `vue-tsc` 会因缺 TypeScript 报错，属环境准备而非代码失败。合并后的临时 PR worktree 已清理，`D:\PilotStd-main` 为 main 的常规检出。
 - **发布准备原则**：进入发布准备窗口时，版本号 bump、CHANGELOG、exe 重建复验、便携版指标落盘路径确认、生产/真实库全量回填记录归档**作为一次完整 PR** 规划与执行，不拆成孤立小任务逐个“修绿”；原则与清单登记见 backlog「发布准备规划原则（2026-12-30 用户指示；发布暂缓中）」。
+
+
+### 2026-12-31 阶段三：pnpm esbuild 构建授权与 CI 死导出检查调整
+
+- **构建授权固化**：新增 `web/pnpm-workspace.yaml`（`packages: ['.']` + `onlyBuiltDependencies: [esbuild]` + `allowBuilds: {esbuild: true}`），替代 `web/package.json` 旧 `pnpm.ignoredBuilds: [esbuild]`（2026-06-29 策略）；契约测试 `tests/test_pnpm_build_authorization.py` 锁定。pnpm 11 读取 `allowBuilds`，pnpm 9（CI）要求 `packages` 字段；两版本安装与 `pnpm run build` 均实测 exit 0。背景见 `docs/ci-lessons.md` 2026-12-31 构建链路条。
+- **CI 调整（`.github/workflows/ci.yml`）**：`test-frontend` 的 `Check dead TypeScript exports` 步骤移除冗余 `pnpm add -D ts-prune`（web 成为 workspace 根后该命令报 `ERR_PNPM_ADDING_TO_ROOT` 且需 `-w`；`ts-prune` 已在 devDependencies 并由 lockfile 安装），保留 `pnpm ts-prune --error`（本地 pnpm 9 实测 exit 0）。无门禁放宽、无 job 名/依赖变更。

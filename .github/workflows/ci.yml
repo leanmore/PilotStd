@@ -784,7 +784,6 @@ jobs:
       - name: Check dead TypeScript exports
         run: |
           cd web
-          pnpm add -D ts-prune
           pnpm ts-prune --error
 
       - name: G-018 — Check UI sensitive fields protection
