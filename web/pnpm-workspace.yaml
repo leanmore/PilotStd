@@ -1,0 +1,12 @@
+# 构建脚本授权（仓库事实）：允许 esbuild 运行 postinstall，避免 pnpm 11 在
+# 干净环境 / CI / 无人值守发布中以 ERR_PNPM_IGNORED_BUILDS 退出。
+# 背景与验证见 docs/ci-lessons.md「2026-12-31 构建链路：pnpm 11 的 esbuild 构建授权固化」。
+# - packages 字段：CI 的 pnpm 9 把本文件识别为 workspace 配置时要求它存在。
+# - onlyBuiltDependencies：pnpm 10+ 声明的允许列表。
+# - allowBuilds：pnpm 11.9.0 实际读取的映射（onlyBuiltDependencies 单独不生效）。
+packages:
+  - .
+onlyBuiltDependencies:
+  - esbuild
+allowBuilds:
+  esbuild: true
