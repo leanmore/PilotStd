@@ -653,6 +653,44 @@ run_ci() {
 }
 
 # ============================================================
+# 阶段四补充 C：D:\PilotStd-tmp 只读体积告警
+# 每次常规执行收尾打印当前体积；>=10GB 时提示人工回收。
+# 只统计与打印，绝不执行删除；清理命令见 docs/ci-lessons.md。
+# ============================================================
+report_pilotstd_tmp_size() {
+    local tmp_dir="${PILOTSTD_TMP_DIR:-}"
+    if [ -n "$tmp_dir" ] && [ ! -d "$tmp_dir" ]; then
+        echo "ℹ️  [INFO] PilotStd-tmp 体积检查跳过：目录不存在（$tmp_dir）"
+        return 0
+    fi
+    if [ -z "$tmp_dir" ]; then
+        if [ -d "/d/PilotStd-tmp" ]; then
+            tmp_dir="/d/PilotStd-tmp"
+        elif [ -d "D:/PilotStd-tmp" ]; then
+            tmp_dir="D:/PilotStd-tmp"
+        else
+            echo "ℹ️  [INFO] PilotStd-tmp 体积检查跳过：本机无 D:\PilotStd-tmp（CI/非本机环境）"
+            return 0
+        fi
+    fi
+    local bytes
+    bytes=$(du -sb "$tmp_dir" 2>/dev/null | awk '{print $1}' || true)
+    case "$bytes" in
+        ''|*[!0-9]*)
+            echo "⚠️  [WARN] PilotStd-tmp 体积统计失败：$tmp_dir"
+            return 0
+            ;;
+    esac
+    local gb
+    gb=$(awk -v b="$bytes" 'BEGIN { printf "%.2f", b / 1073741824 }')
+    if awk -v b="$bytes" 'BEGIN { exit !(b >= 10737418240) }'; then
+        echo "WARNING: PilotStd-tmp = ${gb} GB (>= 10 GB): 请先按 docs/ci-lessons.md 的阶段四回收命令人工回收（先 -WhatIf 预览），再继续；本脚本不执行任何删除。"
+    else
+        echo "ℹ️  [INFO] PilotStd-tmp = ${gb} GB (< 10 GB)"
+    fi
+}
+
+# ============================================================
 # 主调度
 # ============================================================
 for _mode in "${MODES[@]}"; do
@@ -687,6 +725,9 @@ for _mode in "${MODES[@]}"; do
             ;;
     esac
 done
+
+# 阶段四补充 C：收尾只读体积告警（不改变 EXIT_CODE，不执行删除）
+report_pilotstd_tmp_size
 
 if [ $EXIT_CODE -eq 0 ]; then
     echo -e "\n${GREEN}✅ 所有检查通过！${NC}"
