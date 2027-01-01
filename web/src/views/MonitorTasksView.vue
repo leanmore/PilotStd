@@ -39,7 +39,7 @@ const RUNS_LIMIT = 5
 /** 链路区块展示的最近批处理条数 */
 const PIPELINE_LIMIT = 10
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const notify = useAppToast()
 
 type OpsTab = 'schedule' | 'health' | 'queue' | 'maintenance'
@@ -128,7 +128,7 @@ const reasonsDetail = (task: TaskHealthItem): string => {
 
 /** 时间展示：本地化；空值显示占位符 */
 const formatTime = (iso?: string | null): string =>
-  iso ? new Date(iso).toLocaleString() : '-'
+  iso ? new Date(iso).toLocaleString(locale.value) : '-'
 
 /** 耗时展示：毫秒；空值显示占位符 */
 const formatDuration = (ms?: number | null): string =>

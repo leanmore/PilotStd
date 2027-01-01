@@ -11,13 +11,13 @@ import AppTable from '@/components/ui/AppTable.vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const results = ref<any[]>([])
 const summary = ref({ total: 0, files_checked: 0, passed: true, failed: 0 })
 const running = ref(false)
 const lastRun = ref<string | null>(null)
 
-const formatTime = (iso: string) => new Date(iso).toLocaleString('zh-CN')
+const formatTime = (iso: string) => new Date(iso).toLocaleString(locale.value)
 
 const runCheck = async () => {
   running.value = true

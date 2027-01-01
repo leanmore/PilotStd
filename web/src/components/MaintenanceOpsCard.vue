@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * MaintenanceOpsCard — 设置页「维护操作」卡片（管理端只读 + 干跑 + 二次确认执行）。
+ * MaintenanceOpsCard — 运行与维护页「维护操作」面板（管理端只读 + 干跑 + 二次确认执行）。
  *
  * 安全语义（与后端 `pilotstd/monitor/maintenance_ops.py` 对齐）：
  * - 前端只是**触发器**，真正的护栏在后端：admin + CSRF + 一次性 `plan_token`

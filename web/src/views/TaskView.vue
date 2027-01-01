@@ -21,7 +21,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppSelect from '@/components/ui/AppSelect.vue'
 import { useTaskRun } from './TaskView/useTaskRun'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const paths = ref<string[]>(['/inbox', '/standards'])
 const { taskPath: selectedPath } = useUserPreferences()
 const running = ref(false)
@@ -147,7 +147,7 @@ function onHistoryPage(e: any) {
 function saveHistory(status: 'success'|'partial'|'fail'|'stopped') {
   const record: TaskRecord = {
     id: Date.now().toString(36),
-    time: new Date().toLocaleString('zh-CN'),
+    time: new Date().toLocaleString(locale.value),
     path: selectedPath.value,
     scanCount: scanResult.value?.total || 0,
     queryFound: queryResult.value?.stats?.found || 0,

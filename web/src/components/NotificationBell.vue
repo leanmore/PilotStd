@@ -10,7 +10,7 @@ import { useNotification } from '@/composables/useNotification'
 import AppButton from '@/components/ui/AppButton.vue'
 
 const router = useRouter()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { messages, markAsRead } = useNotification()
 const emit = defineEmits<{ (e: 'popover-show'): void; (e: 'popover-hide'): void }>()
 const popoverRef = ref<InstanceType<typeof Popover> | null>(null)
@@ -50,7 +50,7 @@ const formatTime = (isoString: string) => {
   if (diff < 60000) return t('notification.bell.just_now')
   if (diff < 3600000) return t('notification.bell.minutes_ago', { n: Math.floor(diff / 60000) })
   if (diff < 86400000) return t('notification.bell.hours_ago', { n: Math.floor(diff / 3600000) })
-  return date.toLocaleDateString()
+  return date.toLocaleDateString(locale.value)
 }
 
 const togglePopover = (event: Event) => {

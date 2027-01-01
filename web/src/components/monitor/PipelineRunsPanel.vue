@@ -21,7 +21,7 @@ import AppTable from '@/components/ui/AppTable.vue'
 defineProps<{ runs: PipelineRunItem[]; loading?: boolean }>()
 const emit = defineEmits<{ (e: 'refresh'): void }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const expandedRows = ref<Record<string, boolean>>({})
 
 // 显式 key 映射（不动态拼 key），三语缺键由语言包对齐脚本兜底
@@ -82,7 +82,7 @@ const stageStatusSeverity = (status?: string | null): string =>
 /** 批次号展示：完整值放 title，列表只给短号 */
 const shortRunId = (runId: string): string => (runId ? runId.slice(0, 8) : '-')
 /** 时间展示：本地化；空值占位 */
-const formatTime = (iso?: string | null): string => (iso ? new Date(iso).toLocaleString() : '-')
+const formatTime = (iso?: string | null): string => (iso ? new Date(iso).toLocaleString(locale.value) : '-')
 /** 耗时展示：毫秒；空值占位 */
 const formatDuration = (ms?: number | null): string => (ms === null || ms === undefined ? '-' : `${ms} ms`)
 /** 阶段名列表（链路区块摘要列） */
