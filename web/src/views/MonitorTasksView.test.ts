@@ -149,6 +149,14 @@ const CACHE_STATS = {
   },
 }
 
+const BACKFILL_STATUS = {
+  running: false,
+  run: { status: 'completed', running: false, run_id: 'run-20270101', started_at: '2027-01-01T08:00:00+08:00', finished_at: '', updated_at: '', stop_requested: false, error_code: '' },
+  coverage: { total_active_pdfs: 3, indexed_active_pdfs: 2, unindexed_active_pdfs: 1, indexed_pages: 8, indexed_chars: 100, jobs: { completed: 2 } },
+  state: { found: false, run_id: '', started_at: '', updated_at: '', overall: null },
+  report: { found: false, generated_at: '', dry_run: false, run_id: '', selection: null, run: null, overall: null, db_counts: {} },
+}
+
 const PANEL_STUBS = {
   SchedulerStatus: {
     name: 'SchedulerStatus',
@@ -165,6 +173,7 @@ const PANEL_STUBS = {
     props: { routeTag: { type: String, default: '' } },
     template: '<div class="cache-maintenance-panel" />',
   },
+  ArchivePdfBackfillCard: { name: 'ArchivePdfBackfillCard', props: { routeTag: { type: String, default: '' } }, template: '<div class="backfill-panel" />' },
 }
 
 function makeI18n(locale: 'zh-CN' | 'zh-TW' | 'en') {
@@ -212,7 +221,9 @@ describe('MonitorTasksView', () => {
     mocks.pipelines.mockResolvedValue({
       data: { total: 1, limit: 10, offset: 0, items: PIPELINES },
     })
-    mocks.httpGet.mockReset().mockResolvedValue({ data: CACHE_STATS })
+    mocks.httpGet.mockReset().mockImplementation((url: string) => Promise.resolve({
+      data: url === '/maintenance/archive-pdf-backfill/status' ? BACKFILL_STATUS : CACHE_STATS,
+    }))
     mocks.httpPost.mockReset().mockResolvedValue({ data: { ok: true, stats: CACHE_STATS } })
     mocks.appToastError.mockReset()
   })
@@ -345,9 +356,11 @@ describe('MonitorTasksView', () => {
     await flushPromises()
     expect(wrapper.find('.maintenance-panel').exists()).toBe(true)
     expect(wrapper.find('.cache-maintenance-panel').exists()).toBe(true)
+    expect(wrapper.find('.backfill-panel').exists()).toBe(true)
     expect(wrapper.find('.task-panel').exists()).toBe(false)
     expect(router.currentRoute.value.query.tab).toBe('maintenance')
     expect(wrapper.findComponent({ name: 'CacheMaintenance' }).props('routeTag')).toBe('/monitor/tasks')
+    expect(wrapper.findComponent({ name: 'ArchivePdfBackfillCard' }).props('routeTag')).toBe('/monitor/tasks')
   })
 
   it('维护操作标签并列渲染真实缓存维护区块：统计与清理按钮可见且走 /monitor/tasks routeTag', async () => {
@@ -360,13 +373,18 @@ describe('MonitorTasksView', () => {
 
     expect(wrapper.find('[data-test="cache-maintenance-card"]').exists()).toBe(true)
     expect(wrapper.find('.maintenance-panel').exists()).toBe(true)
+    expect(wrapper.find('[data-test="backfill-card"]').exists()).toBe(true)
     const text = wrapper.text()
     expect(text).toContain('缓存维护')
     expect(text).toContain('使用量')
     expect(text).toContain('12.5 / 100 MB')
     expect(text).toContain('立即清理')
     expect(text).toContain('刷新统计')
+    expect(wrapper.find('[data-test="backfill-coverage"]').text()).toBe('2 / 3 篇 PDF 已索引，1 篇待回填')
     expect(mocks.httpGet).toHaveBeenCalledWith('/cache/stats', { routeTag: '/monitor/tasks' })
+    expect(mocks.httpGet).toHaveBeenCalledWith('/maintenance/archive-pdf-backfill/status', {
+      routeTag: '/monitor/tasks',
+    })
 
     await wrapper.find('[data-test="cache-cleanup"]').trigger('click')
     await flushPromises()

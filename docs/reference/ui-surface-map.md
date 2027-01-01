@@ -41,7 +41,7 @@
 | 下载队列 | `/download-queue`（`DownloadQueue`） | 下载队列对话框（`DownloadQueueDialog`） | `/api` 下载队列接口/本地队列 | 两端主入口 |
 | 合规审查 | `/compliance`（`ComplianceView`） | 当前无 Win 专属界面（边界已记录） | `/api/compliance/*` | 仅 Web 入口，不假装 Win 对齐 |
 | 导入下载 | `/download/import`（`DownloadImport`） | Win 主窗口导入项目能力 | 下载导入接口/本地逻辑 | 平台入口形态不同，按能力登记 |
-| 历史 PDF 全文回填 | **无 Web 页面/按钮**；操作入口为服务器上的 `archive-pdf-backfill` CLI | 无 Win 页面；打包 CLI 可用同一命令 | `b_backfill`、`archive_pdf_*` 表、`/api/query/aggregate` 的覆盖率只读字段 | 长时、断点续跑、需人工窗口；不新开独立页面。若未来暴露 Web，接入“运行与维护”的任务/维护框架并登记本图 |
+| 历史 PDF 全文回填 | Web 主入口：`/monitor/tasks?tab=maintenance`（运行与维护 → 维护操作，`ArchivePdfBackfillCard`）：覆盖率/运行状态/断点与报告摘要 + 只读候选检查 + 二次确认后台启动/请求停止；`archive-pdf-backfill` CLI 保留 | 无 Win 页面；打包 CLI 可用同一命令 | `/api/maintenance/archive-pdf-backfill/*`（admin + CSRF + 审计）、`b_web_backfill`/`b_web_summary`、`b_backfill`、`archive_pdf_*` 表、`/api/query/aggregate` 的覆盖率只读字段 | 复用运行与维护页，不新开页面/路由；后台单飞仅当前单 uvicorn 进程内，停止在文件边界生效并保留断点；不执行生产回填 |
 
 ## 本轮入口改造（2027-01-01 已实施，以代码合并为完成）
 
@@ -49,10 +49,11 @@
 - 设置 → 系统仅保留缓存容量配置（`CacheConfig`）；缓存使用量/状态/明细与立即清理已归运行与维护 → 维护操作（`CacheMaintenance`），设置页不再承担任务队列/维护执行/缓存统计与清理。
 - `/scheduler` 保留为旧地址兼容跳转到运行与维护页的调度标签，避免书签失效。
 - `TaskManager` 只保留任务队列；管道历史统一由“任务健康”里的链路区块展示，避免两套历史表。
+- 历史 PDF 回填 Web 控制（GOV-06，2027-01-01）挂在同一“维护操作”标签：与 `MaintenanceOpsCard`、`CacheMaintenance` 并列，不新开页面/路由/侧栏项；状态/候选检查/启动/停止受 admin + CSRF 约束，启动写审计，运行期间轮询状态。
 - Win 端没有对应的“调度器/任务监控/受控维护”界面；GOV-05 已决策为**平台边界**：Win 是本地独立应用，服务端运维面只在 Web；本地对应为任务中心/本地 TaskScheduler、备份/清理（见工具菜单）。若未来要 Win 远程运维，须另立“远程连接 + 管理员认证”新能力 intake，不在本轮伪造对齐。
 
 ## 生产回填的当前结论
 
-- 执行入口只有服务器侧 `archive-pdf-backfill` CLI；Web 没有按钮，Win 没有专属页面。
-- 进度观察：现有 `GET /api/query/aggregate` 的 `stats.local_pdf_coverage` 可读总/已索引/未索引 PDF、页/字符和作业状态计数，但需要管理员认证，且不是回填游标/断点进度接口。
-- 因此“我不执行、你执行时我如何监控”目前只能做到**阶段性核对覆盖率与作业计数**；完整断点/失败页/退出码需要看 CLI 的 `--state-file`、`--report` 或服务器日志。若要实时面板，应扩展现有运行与维护/任务框架，不在设置里新加一块。
+- 执行入口：Web 管理员在“运行与维护 → 维护操作”的 `ArchivePdfBackfillCard` 先检查候选，再经二次确认后台启动（默认从断点续跑、单飞；可请求停止）；服务器侧 `archive-pdf-backfill` CLI 保留且语义不变；Win 仍无专属页面。
+- 进度观察：Web 状态卡片与 `GET /api/maintenance/archive-pdf-backfill/status`（admin）提供覆盖率、运行状态、state/report 脱敏摘要；现有 `GET /api/query/aggregate` 的 `stats.local_pdf_coverage` 仍可读总/已索引/未索引 PDF、页/字符和作业状态计数。两者都不是完整回填游标/逐项明细接口。
+- 边界：完整断点/失败页/退出码仍需要看 CLI 的 `--state-file`、`--report` 或服务器日志（Web 摘要只含计数/状态/时间，不含路径/items/PDF 正文）；Web 单飞只保证当前单 uvicorn 进程内不双跑，多 worker/多副本或 Web 与 CLI 同时运行不互斥；运行期间不要另起 CLI 回填同一 DB。生产回填仍未执行。

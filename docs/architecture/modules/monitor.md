@@ -112,6 +112,46 @@
   经通用 ops 端点暴露；dry-run 给 232/1 与漂移预测，apply 单事务调用
   `pilotstd/manager/repair_233.py::apply_233`（域审计先行），详见 `maintenance.md`。
 
+## 历史 PDF 回填 Web 控制（GOV-06，2027-01-01）
+
+- **入口**：运行与维护 → 维护操作 `/monitor/tasks?tab=maintenance` 的 `ArchivePdfBackfillCard`
+  （与维护操作/缓存维护并列，不新开页面/路由/侧栏项）；Win 无界面（GOV-05 另项）；
+  CLI `archive-pdf-backfill` 保留且参数/退出码/默认 state 命名不变。
+- **API**（`docker/api/archive_pdf_backfill.py`，经 `docker/api/maintenance.py` include；全部
+  `@require_role("admin")`，POST 走全局 CSRF）：
+  - `GET /api/maintenance/archive-pdf-backfill/status`：只读监控（覆盖率 + 运行信息 + state/report 摘要）；
+  - `POST /api/maintenance/archive-pdf-backfill/dry-run`：只读候选检查（`ReadOnlyDatabase` +
+    `run_backfill(dry_run=True)`，不写 DB/state/report/status，不写审计）；
+  - `POST /api/maintenance/archive-pdf-backfill/start`：请求体 `{"confirm": true}` 且 `extra=forbid`；
+    后台 daemon 线程启动，HTTP 立即返回；默认从既有 state 续跑；
+  - `POST /api/maintenance/archive-pdf-backfill/stop`：仅置停止事件，当前文件完成后收口并保留断点。
+- **核心**：`pilotstd/archive_pdf/b_web_backfill.py::BackfillController`（进程内 threading 单飞）；
+  `pilotstd/archive_pdf/b_web_summary.py` 承载白名单摘要/运行文件读取（G-010 拆分，均 ≤400 有效行）。
+  dry-run 只读；后台线程用独立 `Database(db_path)` 调用既有 `run_backfill`，不改变回填核心语义。
+- **来源与路径**：DB 只取服务端 `mgr.db.path`；库根按 CLI 同口径（`STANDARD_ROOT` →
+  `storage.root_dir` → 默认）；B 配置来自 `config_from_settings(mgr.cfg)`；API 不接受任何客户端
+  DB/库根/state/report/脚本路径参数。
+- **运行文件**（由服务端 `<db>` 派生，客户端不可指定）：state `<db>.backfill-state.json`（与 CLI
+  默认同名，支持续跑/交接）、report `<db>.backfill-report.json`（Web 脱敏报告）、
+  status `<db>.backfill-web-status.json`（运行状态，供重启后监控）。摘要只返回计数/状态/时间/
+  安全错误码，不含路径/items/PDF 正文/片段/凭据；残留 `running` 状态读为 `interrupted`。
+- **审计**：`start` 成功写 `ARCHIVE_PDF_BACKFILL_START`；冲突/失败写 `..._START_REJECTED`；
+  停止写 `..._STOP`/`..._STOP_FAILED`；detail 只含 `from_ip` 与安全 reason/布尔；`status`/`dry-run`
+  不写审计。
+- **单飞与并发边界**：`BackfillController` 只保证当前单个 uvicorn 进程内不双跑
+  （`docker/entrypoint.sh` 无 `--workers`）；多 worker/多副本，或 CLI 与 Web 同时运行，均不互斥；
+  运行期间不要另起 CLI 回填同一 DB。停止在文件边界生效并保留断点（见
+  `docs/onboarding/08-known-boundaries.md`「历史 PDF 回填 Web 控制边界」）。
+- **错误映射**：`already_running`/`db_not_found`/`library_root_missing`/`config_invalid` → 409；
+  `confirmation_required` → 422；`start_failed`/`dry_run_failed`/`stop_failed`/`status_failed` → 500；
+  错误体 `{detail:{code,message_key,detail}}`，完整异常仅写服务器日志。
+- **前端**：`web/src/api/archivePdfBackfill.ts`（4 端点 + 类型，`routeTag` 默认 `/monitor/tasks`）、
+  `web/src/composables/useArchivePdfBackfill.ts`（状态/轮询/二次确认/动作）、
+  `web/src/components/ArchivePdfBackfillCard.vue`（展示与绑定）；三语 `monitor_tasks.backfill.*`；
+  错误码显式映射三语；日期按当前 locale 本地化；样式走 token；G-051/G-064/G-055/G-010 均纳入门禁。
+- **未验证/边界**：真实生产回填、真实后端浏览器路径、多 worker/CLI 并发、Web 启动后的长时间运行与
+  真正中断恢复未验证；本轮不执行生产回填。
+
 ## 任务可观测性
 
 > **2026-12-16 V4-02**：调度器互斥锁读取 `scheduler_lock.pid` 后先用
@@ -220,6 +260,10 @@ cron 行为不变；缺失记录可从 spool 文件人工追溯/补写。
   `CacheMaintenance`（缓存使用量/上限、valid/stale/refresh_pending、各表明细、立即清理与刷新统计；
   数据来自 `GET /api/cache/stats`、`POST /api/cache/cleanup`，清理仍为 admin + `CACHE_CLEANUP` 审计）；
   缓存容量配置在设置 → 系统 `CacheConfig`；
+- 历史 PDF 回填卡片（GOV-06，2027-01-01）：`ArchivePdfBackfillCard` 与维护操作/缓存维护并列，展示
+  本地正文索引覆盖率、运行状态、断点与报告摘要；先只读检查候选，再经二次确认后台启动（默认续跑，
+  运行中可请求停止）；运行中每 5 秒轮询，组件卸载清理定时器；数据来自
+  `/api/maintenance/archive-pdf-backfill/*`（见下节与 `docs/architecture/modules/maintenance.md`）；
 - 三语文案（`monitor_tasks.*`，含 `monitor_tasks.pipeline.*` / `monitor_tasks.cache.*` / `run_reason.*` / `status.partial`），
   使用 App* 设计系统组件与 `AppLoading` / `AppToast`；
 - 与 `/scheduler`（调度器运行态）互补：前者回答「任务健康吗」，后者回答「任务排在哪」。
@@ -242,7 +286,12 @@ cron 行为不变；缺失记录可从 spool 文件人工追溯/补写。
 - 前端：`web/src/views/MonitorTasksView.test.ts`（任务表 + 链路区块 + 三语）、
   `web/src/components/monitor/PipelineRunsPanel.test.ts`（阶段/展开/历史不可统计/刷新事件）、
   `web/src/components/CacheConfig.test.ts` / `CacheMaintenance.test.ts`（缓存配置与维护拆分）、
-  `web/src/api/monitorTasks.test.ts`（API 契约）；
+  `web/src/api/monitorTasks.test.ts`（API 契约）、
+  `web/src/components/ArchivePdfBackfillCard.test.ts` / `web/src/api/archivePdfBackfill.test.ts`
+  （历史 PDF 回填卡片：加载/三语/空态/候选检查/二次确认/停止/错误/轮询与卸载清理/脱敏）；
+- 历史 PDF 回填 Web 控制：`tests/test_api_archive_pdf_backfill.py`（admin/CSRF/审计、服务端来源、
+  confirm/extra forbid、错误映射、真实临时 DB dry-run/start、单飞/stop、脱敏）与
+  `tests/unit/archive_pdf/test_archive_pdf_b_web_backfill.py`（控制器单飞/失败/摘要/残留 running）；
 - 既有回归：`tests/test_monitor*.py`、`tests/test_scheduler*.py`、`tests/test_task_history.py`、
   `tests/test_pipeline_store.py`。
 

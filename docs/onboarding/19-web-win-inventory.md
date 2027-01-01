@@ -10,9 +10,9 @@
 
 ### 1. 规模
 
-- `docker/api/`：**52 个 router 模块、174 个唯一 `/api` 路径**；
+- `docker/api/`：**53 个 router 模块、178 个唯一 `/api` 路径**；
 - `web/src/views/`：**23 个视图**；
-- `web/src/api/`：17 个 API 模块。
+- `web/src/api/`：21 个 API 模块。
 
 ### 2. 视图清单
 

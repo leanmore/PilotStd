@@ -1369,6 +1369,33 @@ remaining 都=9，而实际空名只从 12→9。
   验收「没有重复写」要看任务历史里是否仍有交叠轮次，而不是只看 `remaining` 下降。
 - **门槛**：`tests/unit/core/test_task_single_flight.py`、`tests/test_task_single_flight_runs.py`。
 
+## 历史 PDF 回填 Web 控制边界（2027-01-01，GOV-06）
+
+**入口**：Web 管理员在 `/monitor/tasks?tab=maintenance`（运行与维护 → 维护操作）的
+`ArchivePdfBackfillCard` 查看覆盖率/运行状态/断点与报告摘要、只读检查候选、二次确认后后台启动
+（默认续跑）或请求停止；`archive-pdf-backfill` CLI 保留且参数/退出码/默认 state 命名不变；
+Win 无界面（GOV-05 另项）。
+
+- **单飞范围**：`BackfillController` 是进程内 threading 互斥，只保证当前单个 uvicorn 进程内不双跑
+  （`docker/entrypoint.sh` 当前无 `--workers`）；多 worker/多副本，或 Web 与 CLI 同时运行，均不互斥；
+  运行期间不要另起 CLI 回填同一 DB。进程重启/被 kill 后锁由内核回收；残留 running 状态文件读为
+  `interrupted`，不误报运行中，需管理员再次开始续跑。
+- **停止/续跑**：stop 只置停止事件，当前文件完成后收口（文件边界）；state `<db>.backfill-state.json`
+  与 CLI 默认同名，可续跑/交接；Web 另写 `<db>.backfill-report.json`（脱敏报告）与
+  `<db>.backfill-web-status.json`（运行状态）。后台线程使用独立 `Database(db_path)`，不阻塞 HTTP。
+- **只读与审计**：dry-run 使用只读连接，不写 DB/state/report/status、不写审计；status 只读不写审计；
+  start/stop 及拒绝/失败尝试写审计（`ARCHIVE_PDF_BACKFILL_START`/`..._START_REJECTED`/`..._STOP`/
+  `..._STOP_FAILED`，detail 含 `from_ip` 与安全 reason/布尔）。
+- **来源安全**：DB/库根/配置只由服务端 `mgr.db.path`/`mgr.cfg` 解析；API 不接受客户端路径/脚本/限速
+  参数；start 必须 `confirm=true` 且 `extra=forbid`；响应只含计数/状态/时间/安全错误码，不含路径/
+  items/PDF 正文/片段/凭据；完整异常仅写服务器日志。
+- **错误/重启**：启动/停止/后台失败有安全 error_code（后台失败落 status 的 `failed`/`backfill_failed`）；
+  重启后以状态文件与 state/report 展示，不自动恢复运行。
+- **验证边界**：后端契约/控制器测试与前端卡片/API/视图测试覆盖；真实 start 集成测试在本地以替换
+  `extract_document` 规避未安装的原生 `pypdfium2`（CI 后端作业安装 `docker/requirements-docker.txt`）；
+  真实生产回填、真实后端浏览器路径、多 worker/CLI 并发、Web 长时间运行/真正中断恢复未验证；
+  生产/真实用户库回填仍未执行。
+
 ## 标准代号归一/别名边界（2026-12-04，v0.265.0）
 
 **唯一归一层**：`pilotstd/core/std_code_alias.py`（纯数据+纯函数）；`parse_std_number` 结果新增
@@ -2023,7 +2050,7 @@ location /pilotstd/ {
 - **SumatraPDF / Edge 实际窗口（已补测成功）**：SumatraPDF 窗口标题 `HGT 20646.4-1999 … - SumatraPDF`，页 1/5、4/5 截图（`win-final/18b/18`）；Edge 新窗口打开同一 PDF，页 1/5、4/5 截图（`win-final/21b/21`）；Web Chromium 真实渲染与 PDFium 回读保留；`p1-02-p3-06-viewer.md`。仍待补测 Firefox/Acrobat 等其它查看器/版本；无应用内查看器（D-01）；自动跳页不保证（D-04）。
 - **屏幕阅读器真实测试（Windows Narrator，已执行）**：真实朗读主窗口/工具栏“聚合搜索”按钮+描述、聚合搜索对话框/输入框、外部/内部页签、外部/本地主标签、本地结果表（行 1/共 5、列 1/共 6、列头）、刷新/打开按钮+打开描述（“不保证自动跳到命中页码”）；语音回顾截图/转录 `2026-12-30-screen-reader/`。限制：静态文本（共 5 条/覆盖率摘要）焦点模式下未朗读；未测 NVDA/JAWS；未测 en/zh_TW；未逐格朗读全部表格/未读命中片段列；查询通过 CUA setValue 设置。**Narrator 窗口高权限，CUA 仅可截图**。
 - **Web 语言切换修复（2026-12-30）**：`SettingsView.vue` 绑定子组件 `update:selectedLocale`/`localeChange`、`TAB_LABEL_MAP` 改 computed；`stores/app.ts` 以 `store.locale` 为单一入口同步 `i18n.global.locale` 与 `<html lang>`、经既有 `useUserPreferences` 持久化；`i18n.ts` 增加 `SUPPORTED_LOCALES`/`normalizeLocale`（非法值回退 zh-CN）。真实浏览器 133/133（管理员/非管理员/三语/无刷新/`<html lang>`/持久化），证据 `2026-12-30-web-locale-live/`；修复前“既有缺陷”限制解除。
-- **生产真实库全量回填启动方式（调研结论）**：当前代码仅显式 CLI `archive-pdf-backfill`；Web/Win 启动、调度、B 队列/worker 无自动回填入口（`b_worker` 只消费 PENDING/重试 job；历史未索引文件无 job）；**主动启动（人工/计划空闲窗口），不部署后自动执行**；若需自动另立任务；见 `docs/plans/2026-12-30-archive-pdf-followup-research.md` §A。生产/真实用户库回填仍未执行。
+- **生产真实库全量回填启动方式（调研结论；Web 控制为后续 GOV-06）**：截至调研时点仅显式 CLI `archive-pdf-backfill`；2027-01-01 GOV-06 新增管理员 Web 控制（`/monitor/tasks?tab=maintenance` 的 `ArchivePdfBackfillCard`：二次确认后台启动（默认续跑）/请求停止/只读监控，进程内单飞；见「历史 PDF 回填 Web 控制边界」）；Win 启动、调度、B 队列/worker 仍无自动回填入口（`b_worker` 只消费 PENDING/重试 job；历史未索引文件无 job）；**主动启动（人工/计划空闲窗口），不部署后自动执行**；若需自动另立任务；见 `docs/plans/2026-12-30-archive-pdf-followup-research.md` §A。生产/真实用户库回填仍未执行。
 - **单字高频查询 FTS 启动阈值（调研结论）**：当前无本地 PDF 查询频率/时延运行期埋点（`win_query_history` 非本地 PDF 检索、无时延；`b_search` 只记异常/超时）；阈值：**规模前导 ACTIVE 已索引文本行 ≥25,000 或字符 ≥20,000,000（≈50x 的 80%）；或真实单字查询 p95 >1.0s 持续 2 个连续 7 天窗口 / 任一 >1.5s；或单字 ≥10%/≥50 次/日且命中页大（无频率埋点，需先记录）**；达到阈值启动 FTS/索引优化**评估**（非自动切换；须含短词/候选/排序/生命周期/体积/真实日志）；当前 30 样本 619 行未触发；50x 合成 30,950 行已触发；见 research §B。
 - **P3-02 未来合并约束**：若未来因需要必须合并展示，须带来源标签区分，不得无标识混排；本轮仍分开展示、不融合排序。
 - **P2-06 验收口径（用户 2026-12-30）**：主机空闲时段、断点续跑、自然记录、不另设抽样与阈值；实现符合（批次/限速/state/报告/失败页；空闲窗口操作者选）；生产回填未执行。

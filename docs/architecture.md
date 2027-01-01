@@ -671,6 +671,55 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - **证据/隐私**：新增证据已扫描/脱敏（Win 截图片段列遮挡、Web 截图 mask、JSON 仅计数/长度/哈希/页号；无 OCR 正文/片段/PDF 字节/凭据/真实桌面账号）；旧 2026-12-27/28 证据不改。证据索引 `docs/audits/evidence/2026-12-29-win-local-hits-closure/README.md`、签核 `evidence-review-signoff.md`、`privacy-scan/`。
 
 
+### 历史 PDF 回填 Web 控制（GOV-06，2027-01-01）
+
+- **入口与边界**：不新开页面/路由/侧栏项；`ArchivePdfBackfillCard` 挂在 `/monitor/tasks?tab=maintenance`
+  （运行与维护 → 维护操作），与 `MaintenanceOpsCard`、`CacheMaintenance` 并列。Win 无界面（GOV-05 另项）；
+  CLI `archive-pdf-backfill` 保留且参数/退出码/默认 state 命名不变；本轮不执行真实生产回填。
+- **API**（`docker/api/archive_pdf_backfill.py`，经 `docker/api/maintenance.py` include；全部
+  `@require_role("admin")`，POST 走全局 CSRF；状态/候选检查只读不写审计）：
+  - `GET /api/maintenance/archive-pdf-backfill/status`：覆盖率（与 `stats.local_pdf_coverage` 同口径）+
+    当前/最近运行（idle/running/completed/failed/stopped/interrupted，残留 running 读为 interrupted）+
+    state/report 脱敏摘要；
+  - `POST /api/maintenance/archive-pdf-backfill/dry-run`：`ReadOnlyDatabase` + `run_backfill(dry_run=True)`，
+    返回候选/已选/续跑/排除计数 + 覆盖率；不写 DB/state/report/status；
+  - `POST /api/maintenance/archive-pdf-backfill/start`：请求体 `{"confirm": true}`（`extra=forbid`）；
+    后台 daemon 线程启动，HTTP 立即返回；默认从既有 state 续跑；
+  - `POST /api/maintenance/archive-pdf-backfill/stop`：仅置停止事件，当前文件完成后收口并保留断点。
+- **核心模块**：`pilotstd/archive_pdf/b_web_backfill.py`（`BackfillController` 进程内 threading 单飞、
+  路径派生 `paths_for`、dry-run/start/stop/status、运行文件落盘）；`pilotstd/archive_pdf/b_web_summary.py`
+  （白名单摘要与运行文件容错读取，从主模块拆出以守 G-010）；复用既有 `run_backfill`/`local_pdf_coverage`/
+  `config_from_settings`，不改 CLI 语义、DB schema/迁移、配置键、通知或维护 op 框架。
+- **服务端来源**：DB 只取 `mgr.db.path`；库根按 CLI 同口径（`STANDARD_ROOT` → `storage.root_dir` → 默认）；
+  B 配置来自 `mgr.cfg`；API 不接受任何客户端 DB/库根/state/report/脚本路径参数。
+- **运行文件**（由服务端 `<db>` 派生）：`<db>.backfill-state.json`（与 CLI 默认同名，断点可交接/续跑）、
+  `<db>.backfill-report.json`（Web 脱敏报告）、`<db>.backfill-web-status.json`（Web 运行状态，供重启后监控）。
+  响应/摘要只含计数/状态/时间/安全错误码，不含路径、items、PDF 正文/片段/凭据；完整异常仅写服务器日志。
+- **审计**：`ARCHIVE_PDF_BACKFILL_START`（成功）、`ARCHIVE_PDF_BACKFILL_START_REJECTED`（冲突/失败）、
+  `ARCHIVE_PDF_BACKFILL_STOP`、`ARCHIVE_PDF_BACKFILL_STOP_FAILED`；detail 含 `from_ip` 与安全 reason/布尔；
+  `status`/`dry-run` 不写审计。
+- **错误语义**：`already_running`/`db_not_found`/`library_root_missing`/`config_invalid` → 409；
+  `confirmation_required` → 422；`start_failed`/`dry_run_failed`/`stop_failed`/`status_failed` → 500；
+  错误体 `{detail:{code,message_key,detail}}`，前端按 `monitor_tasks.backfill.error.*` 三语映射。
+- **单飞/并发边界**：`BackfillController` 只保证当前单个 uvicorn 进程内不双跑（`docker/entrypoint.sh`
+  无 `--workers`）；多 worker/多副本或 CLI 与 Web 同时运行均不互斥；运行期间不要另起 CLI 回填同一 DB；
+  停止在文件边界生效；后台线程使用独立 `Database(db_path)`。详见
+  `docs/onboarding/08-known-boundaries.md`「历史 PDF 回填 Web 控制边界」。
+- **前端**：`web/src/api/archivePdfBackfill.ts`（4 端点 + 类型，`routeTag` 默认 `/monitor/tasks`）、
+  `web/src/composables/useArchivePdfBackfill.ts`（加载/运行中 5s 轮询/卸载清理/二次确认/动作/错误映射）、
+  `web/src/components/ArchivePdfBackfillCard.vue`（覆盖率/运行状态/断点与报告摘要、候选检查、确认后启动、
+  请求停止、刷新）；三语 `monitor_tasks.backfill.*`；`MonitorTasksView.vue` 维护标签并列挂载并透传
+  `routeTag`；G-051/G-064/G-055/G-010 纳入门禁（`b_web_backfill.py`、`b_web_summary.py`、卡片、组合式均
+  ≤400 有效行）。
+- **测试**：`tests/test_api_archive_pdf_backfill.py`（admin/CSRF/审计、服务端来源、confirm/extra forbid、
+  冲突/错误映射、真实临时 DB dry-run/start、API+controller 单飞/stop、后台失败、脱敏）；
+  `tests/unit/archive_pdf/test_archive_pdf_b_web_backfill.py`（控制器单飞/停止/失败/残留 running/摘要白名单/
+  默认参数）；`web/src/api/archivePdfBackfill.test.ts`、`web/src/components/ArchivePdfBackfillCard.test.ts`、
+  `web/src/views/MonitorTasksView.test.ts`。真实 start 集成在本地以替换 `extract_document` 规避未安装的
+  原生 `pypdfium2`，guard/事务落库/state/report 全走真实实现；CI 后端作业安装 `docker/requirements-docker.txt`。
+- **未验证/边界**：真实生产回填、真实后端浏览器路径、多 worker/CLI 并发、Web 启动后的长时间运行与真正
+  中断恢复未验证；本轮不 push/合并/部署/写生产。
+
 ### 2026-12-30 第二轮：本地检索运行期埋点、阈值 CLI 与遗留项（v1.31）
 
 - 代码 `c193b9ad`：`pilotstd/archive_pdf/b_search_metrics.py`（追加/校验/读回 JSONL）、`b_search_thresholds.py`（窗口汇总/来源分项/阈值判定）；`b_search.py::search_local_pdf_text(..., source=...)` 在 `win`/`web` 记录；Win 面板 `aggregate_local_pdf.py` 与 Web `docker/api/query_aggregate.py::_local_pdf_result` 分别传来源；无来源测试/基准不记录。新增只读 CLI `archive-pdf-search-metrics`（`pilotstd/cli/commands/archive_pdf.py`；`--metrics-file/--window-days/--db/--format`）。
