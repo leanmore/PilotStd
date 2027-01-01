@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2027-01-02 GOV-14 fast 分层复核 / GOV-13 关闭**：`scripts/ci_test_tiers.py` 新增 `release-archive-ops` 分组与 4 个锚点（22→26；fast 309→313），把 GOV-06 回填（API/控制单测/CLI）与 REL-01 发布记录测试纳入 PR fast（本地实测累计 38.6s）；GOV-13 已由 PR #303 关闭（`pending_list_panel` 改用 `BaseTable(0, 4)`、守护期望同步为 760×520）。新增 `docs/plans/2027-01-02-governance-review-05.md`。本登记按 G-031 联动提交。
+
 > **2027-01-02 第四轮运行观察 / v0.285.0 发布与 REL-01 关闭**：新增 `docs/plans/2027-01-02-governance-review-04.md`；真实 v0.285.0 发布（main CI `53166356404`、tag `v0.285.0`、资产 247,873,519 bytes/digest `sha256:a9880aa7…`）后 Release Record run `53169628774` 成功，GitHub App 创建 PR #301、auto-merge 于必需检查通过后合并（`856407c1`），记录 `docs/audits/evidence/2027-01-02-release-v0.285.0.md` 已入库——REL-01 关闭。记录 `test-backend` 两轮因 CI 全局 `STANDARD_ROOT` 未隔离在 main full 失败的修正（测试隔离，不改 CLI/Web env 优先语义），新增 GOV-14（fast/full 分层评估）与 DEP-01（生产部署待窗口）；不新增/修改门禁语义。本登记按 G-031 联动提交。
 
 > **2027-01-01 第三轮运行观察 / GOV-05 平台边界**：新增 `docs/plans/2027-01-01-governance-review-03.md`（PR #293–#296 与 Release Record 首次自动触发）；把“改 workflow 先看 `docs/ci-lessons.md`（docs_sync_check）、新脚本先看 G-012/G-050/G-064”前移到 `task-lifecycle.md` 环境前置；GOV-05 决策为平台边界（Win 不复制服务端调度/健康/维护面，本地对应任务中心/本地 TaskScheduler/备份/清理），入口地图与开放项台账同步；GOV-03 关闭显示层并拆出 GOV-09..13；REL-01 保持开放（真实 Release 端到端待验）。本登记按 G-031 联动提交。

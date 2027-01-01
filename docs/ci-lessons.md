@@ -1239,3 +1239,13 @@ if ($bytes -ge 10GB) { Write-Warning ("PilotStd-tmp = {0:N2} GB (>= 10 GB): recy
   2. 已合并的 release/hotfix 锚点若仍需追溯，以既有 tag 与 Release 页为准；分支只是历史辅助，不应作为唯一锚点。
 - **本轮保留的历史锚点**：阶段四保留的 `release/*` 6 条与 `hotfix/*` 2 条属历史锚点（当时未删除）；其追溯价值现由**既有 tag 与 Release（最新 v0.283.0）**兜底。本轮不改动这些分支、不新增 tag。
 - **关联记录**：阶段四 `remote-cleanup-summary-20261231.md`、`remote-branch-keep-20261231.txt`；`delete_branch_on_merge=true` 已确认生效。
+
+
+## 2027-01-02 GOV-14：fast/full 分层复核——把 GOV-06/REL-01 新测试前移到 PR fast
+
+- **背景（真实失败）**：GOV-06 的两个测试文件（`tests/test_api_archive_pdf_backfill.py`、`tests/unit/archive_pdf/test_archive_pdf_b_web_backfill.py`）在 PR #299 的 fast 层为绿，合并后的 main full 才因 CI 全局 `STANDARD_ROOT` 暴露隔离缺口（见本文件 2027-01-01 条）；`tests/test_release_record.py` 同样只在 full 运行。GOV-14 登记为分层复核项。
+- **测量（2027-01-02 本地，单文件串行，pytest 累计）**：API 回填 22.5s、控制单测 8.1s、CLI 回填 6.4s、发布记录 1.6s，合计 **38.6s**；`--check` 显示 fast 309→313 文件、锚点 22→26（仍在 `FAST_MAX_FILES=320` 内）。
+- **决定**：新增 `release-archive-ops` 分组（4 个 exact 选择器），把 4 个文件纳入 PR fast 并写入 `REQUIRED_FAST_FILES`；不要求每个 PR 打 `ci:full` 标签。理由：GOV-06/REL-01 的运维面已在 main full 暴露过两次环境隔离缺口，38.6s 的累计增量相对预算口径最小；分层仍保留 full（main push / 每日定时 / `ci:full`）。
+- **未调整**：`FAST_BUDGET_SECONDS=360` 与 `FAST_MAX_FILES=320` 不改；fast 全层实测仍以 CI step summary 为准。
+- **本地 fast 全层复测（Windows、`-n 4`、313 文件）**：墙钟 491.1s，junit 累计 488.3s；**3954 passed / 4 failed / 6 skipped**。4 failed 为既有 fast 文件在本地 Windows 的 subprocess stdout 编码问题（`test_check_g_065_ui_test_imports.py` 3、`test_check_site_capabilities.py` 1），在干净 main `f0acd16e` 单独复跑同样 4 failed，与本次加入的 4 个文件无关（CI Linux 历次通过）。本地累计读数高于 360s 观测预算这一点在改动前已存在；是否超预算以 CI step summary 为准。
+- **后续复核触发**：若 CI fast 预算连续超出、或 fast 再漏掉关键回归，按分组 `rationale` 重新测时，选择裁剪昂贵套件或要求改动面打 `ci:full`；锚点移除必须显式改清单。
