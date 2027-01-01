@@ -63,8 +63,8 @@
 
 **i18n 不是事后补翻，也不是靠门禁兜底；它是写 UI 的第一步。** 开始写组件前，先把本次会出现的所有可见文案列出来，在三套语言包登记 key，再写模板。
 
-1. **三语同提交**：任何用户可见文案（标题、标签、按钮、占位、帮助、选项、错误、空状态、`title`/`aria-label`）都必须在同一个提交中补齐 `web/src/locales/zh-CN.json`、`en.json`、`zh-TW.json`；禁止先写中文或英文、等门禁或 reviewer 发现。
-2. **只在语言包里写文案**：Vue 模板、`<script setup>`、store/composable 中不写用户可见字面量；不用 `t(key) || '中文兜底'` 绕过，也不把翻译结果存进 state。`# i18n-allow` 仅限非 UI 元数据或测试夹具，且须在评审中说明理由。
+1. **三语同提交**：任何用户可见文案（标题、标签、按钮、占位、帮助、选项、错误、空状态、`title`/`aria-label`）都必须在同一个提交中补齐对应端的 `zh-CN`、`en`、`zh-TW` 语言包；Web 是 `web/src/locales/*.json`，Win 是 `pilotstd/i18n/*.json`；通知/API 错误按其语言包同步。禁止先写中文或英文、等门禁或 reviewer 发现。
+2. **只在语言包里写文案**：Vue 模板、`<script setup>`、store/composable、Win 界面代码中不写用户可见字面量；不用 `t(key) || '中文兜底'` 绕过，Win 端使用 `_("key")`；也不把翻译结果存进 state。`# i18n-allow` 仅限非 UI 元数据或测试夹具，且须在评审中说明理由。
 3. **先定 key，再写模板**：key 按页面/功能命名（如 `settings.llm.base_url`），用 `t(key)`；动态标签/选项传 `labelKey` 后在渲染期 `t()`，不要在模块初始化时把 `t()` 结果存成常量（切语言不会更新）。
 4. **Schema 驱动的设置字段**：后端 schema 的 `help_text` / `placeholder` / `options.label` 只是接口元数据与兜底，不是三语翻译层。通用渲染器的约定是：
    - 标签：`settings.<key>`
@@ -74,6 +74,7 @@
    新增或修改 schema 可见字段时，字段定义和三语 key 同一个提交；不要等前端渲染时显示后端中文。
 5. **测试是新组件的验收项**：新页面/新设置区至少有一条切换 `zh-CN` 与 `en`（涉及繁体时加 `zh-TW`）后文案实际变化的测试；Schema 字段的 key 完整性由 `tests/test_settings_e2e_consistency.py` 守护。测试是安全网，不替代上面的编码习惯。
 6. **专用布局也复用字段渲染器**：需要分组/折叠/条件显示时（如 `SettingsTabLlm.vue`），布局可以专用，但字段读写与标签/帮助/选项仍复用 `DynamicSettingField`，避免复制一份字段语义和新的漏翻点。
+7. **跨端同能力一起看**：新增/修改一个用户能力时，按 `docs/reference/ui-surface-map.md` 查 Web 与 Win 的现有入口；对端缺失要如实登记，不能用“本轮只做 Web”掩盖；文案、入口命名、数据/API 复用尽量保持一致。
 
 最简单的正例：
 

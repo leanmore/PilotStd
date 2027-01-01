@@ -1,0 +1,49 @@
+# Web 与 Win 能力/入口地图
+
+> 2027-01-01 建立。用途：新增页面、卡片、对话框之前，先确认同一能力是否已有主入口，避免每个功能在两端各圈一块自留地。
+> 这是**入口归属图**，不是实现细节文档；实际路由/组件/API 变更时同步更新本页。
+
+## 使用规则
+
+1. 先查本图，再查代码；新增入口必须在“入口决策”中写清复用、升级、合并或新开。
+2. 每个能力有一个**主入口**；其他入口若保留，只能做跳转、只读摘要或明确的历史兼容，不复制实现。
+3. **设置只放配置与偏好**；运行状态、任务队列、执行历史、受控维护操作属于“运行与维护”，不要继续塞进设置页。
+4. Web 与 Win 的能力不要求强行同名同形，但必须在本图登记；没有对端入口时标“缺失/仅本端”，不能假装已对齐。
+5. 新入口完成后回写本图；删除或合并入口时同步写明旧路径的兼容方式。
+
+## 能力/入口清单（2027-01-01）
+
+| 能力 | Web 主入口 | Win 主入口 | 后端/数据 | 现状与归属 |
+|---|---|---|---|---|
+| 首页/概览 | `/`（`HomeView`） | 主窗口、首页仪表盘（`HomeDashboardDialog`） | 本地统计/聚合 | 两端各有平台首页，不是重复页面 |
+| 聚合搜索（含本机 PDF 正文） | `/aggregate`（`AggregateSearchView`） | 聚合搜索对话框（`AggregateSearchDialog`、`aggregate_search*.py`） | `/api/query/aggregate`、`local_pdf_coverage`、Win 本地库 | 两端业务入口；覆盖率/索引状态可观测 |
+| 发起查询→下载→整理→归档流水线 | `/task`（`TaskView`） | Win 主窗口任务操作（扫描/查询/下载/整理/归档） | 流水线运行表、任务队列 | Web 是**发起与跟踪**页，不是调度器状态页 |
+| 后台任务队列（逐项进度、重试/取消） | 设置 → 系统 → “后台任务调度”内 `TaskManager` 的“后台任务”子标签 | 任务中心（`TaskCenterDialog` / `TaskPage`） | `/api/tasks`、`task_queue` | Web 入口藏在设置里且名称像调度器；本轮并入“运行与维护”页的任务队列标签 |
+| 批处理管道历史 | `TaskManager` 的“管道历史”与 `/monitor/tasks` 的链路区块并存 | 任务中心内相关历史（以本地任务为准） | `/api/tasks/runs`、`/api/monitor/pipeline-runs` | Web 两处重复展示同一领域；本轮只保留运行与维护页的链路视图 |
+| 调度器（已注册定时任务、下次运行） | `/scheduler`（`SchedulerStatus`） | 未发现 Win 专属调度器页 | `/api/scheduler/status` | 与任务监控的健康视图重叠；本轮并入运行与维护页的“调度”标签，旧路径兼容跳转 |
+| 任务健康/执行历史 | `/monitor/tasks`（`MonitorTasksView`） | 未发现 Win 专属监控页；本地任务中心承担任务历史 | `/api/monitor/task-health`、`/api/monitor/task-runs` | 定时任务健康的主视图；本轮成为“运行与维护”唯一主入口 |
+| 受控维护操作（干跑→计划令牌→备份→审计→执行） | 设置 → 系统 → “维护操作”卡片（`MaintenanceOpsCard`） | 未发现 Win 入口 | `/api/maintenance/ops`、`maintenance_ops` | 是**操作执行面**，不是监控；本轮并入运行与维护页的“维护操作”标签，不再留在设置 |
+| 缓存管理/清理 | 设置 → 系统 → “缓存管理” | 未见对应 Win 设置页入口 | `/api/cache/*` | 暂留设置系统页；是否属于运维另评估 |
+| 定时任务/文件监控配置 | 设置 → 定时任务（`SettingsTabSchedule`、`FileMonitor`） | Win 设置对话框对应项 | `/api/settings`、任务调度配置 | 配置类，留在设置 |
+| 公告 | `/announce`（`AnnounceView`） | 公告中心（`AnnouncementCenterDialog`） | `/api/announce*` | 两端主入口 |
+| 通知日志 | `/notification-logs`（`NotificationLogsView`） | 通知日志对话框（`NotificationLogDialog`） | `/api/notification/logs` | 两端主入口 |
+| 标准状态 | `/standards-status`（`StandardsStatusView`） | 标准状态对话框（`StandardStatusDialog`） | `/api/standards*`、`/api/stats` | 两端主入口 |
+| 备份/恢复 | `/backup`（`BackupView`） | 备份管理对话框（`BackupManagerDialog`） | `/api/backup/*` | 两端主入口；生产写操作仍按窗口/权限 |
+| 查询历史 | `/query-history`（`QueryHistory`） | 查询历史对话框（`QueryHistoryDialog`） | `/api` 历史接口/本地表 | 两端主入口 |
+| 下载队列 | `/download-queue`（`DownloadQueue`） | 下载队列对话框（`DownloadQueueDialog`） | `/api` 下载队列接口/本地队列 | 两端主入口 |
+| 合规审查 | `/compliance`（`ComplianceView`） | 当前无 Win 专属界面（边界已记录） | `/api/compliance/*` | 仅 Web 入口，不假装 Win 对齐 |
+| 导入下载 | `/download/import`（`DownloadImport`） | Win 主窗口导入项目能力 | 下载导入接口/本地逻辑 | 平台入口形态不同，按能力登记 |
+| 历史 PDF 全文回填 | **无 Web 页面/按钮**；操作入口为服务器上的 `archive-pdf-backfill` CLI | 无 Win 页面；打包 CLI 可用同一命令 | `b_backfill`、`archive_pdf_*` 表、`/api/query/aggregate` 的覆盖率只读字段 | 长时、断点续跑、需人工窗口；不新开独立页面。若未来暴露 Web，接入“运行与维护”的任务/维护框架并登记本图 |
+
+## 本轮决定的入口改造（待实施；以代码合并为完成）
+
+- 计划以 `/monitor/tasks` 为主入口，改名为“运行与维护”，内含调度、任务健康、任务队列/管道历史、维护操作；计划删除侧栏“调度器”独立入口和设置系统页中的“后台任务调度”“维护操作”两块。
+- 设置 → 系统计划保留缓存管理；设置页不再承担任务队列/维护执行。
+- 计划保留 `/scheduler` 作为旧地址兼容跳转到运行与维护页的调度标签，避免书签失效。
+- Win 端没有对应的“调度器/任务监控/受控维护”界面；本轮不改 Win，但在本图登记缺失，后续若要补必须复用 Win 任务中心/本地任务框架，而不是另起对话框。
+
+## 生产回填的当前结论
+
+- 执行入口只有服务器侧 `archive-pdf-backfill` CLI；Web 没有按钮，Win 没有专属页面。
+- 进度观察：现有 `GET /api/query/aggregate` 的 `stats.local_pdf_coverage` 可读总/已索引/未索引 PDF、页/字符和作业状态计数，但需要管理员认证，且不是回填游标/断点进度接口。
+- 因此“我不执行、你执行时我如何监控”目前只能做到**阶段性核对覆盖率与作业计数**；完整断点/失败页/退出码需要看 CLI 的 `--state-file`、`--report` 或服务器日志。若要实时面板，应扩展现有运行与维护/任务框架，不在设置里新加一块。
