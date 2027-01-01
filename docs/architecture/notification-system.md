@@ -45,3 +45,10 @@
 - [通知字段契约](../reference/notification-field-contract.md)
 - [通知阶段契约](../reference/notification-stages-contract.md)
 - [OpenAPI 前后端契约](../testing/openapi-frontend-contract.md)
+
+## 六、通知语言与日期（GOV-09，2027-01-02）
+
+- **构建器日期（C1–C6）**：`_builders_validity`（changed_at）、`_format_utils` 聚合（去掉 `[:16]` 截断/T→space）、`_builders_defense`（checked_at）、`_builders_system`（trust_ip update_time）、`_builders_system_security`（rotated_at）、`_builders_batch`（预计下载日期）统一用 `pilotstd.i18n.datetime_format`；仅可解析 ISO 按当前语言本地化，失败/任意字符串原文回退（如 `"t"`、`"大约2026年1月"`）。
+- **构建语言**：`NotificationManager.set_build_language(lang)` 显式设置构建语言——`_build_message` 与聚合器摘要/事件格式化器都在该语言作用域内执行；Win 在 `_apply_language`（启动/设置关闭后）与 `_wire_tray_event_sink`（接本地托盘）把 `appearance.language` 交给管理器。worker 线程/`threading.Timer` 线程默认 zh_CN，不再依赖 ContextVar 继承；`None` 时沿用调用线程上下文（服务端默认语义不变）。
+- **历史正文边界**：`notification_log.title/body` 是**创建时语言快照，不随语言切换重绘**。GOV-09 决定不做结构化存储改造（历史行未保存结构化字段/ISO，回填会误配）；新通知按当前构建语言生成。未来若需历史重放，另立 schema/迁移任务。
+- **测试**：`tests/unit/core/notification/test_notification_i18n_dates.py`（三语日期、回退、worker/聚合线程构建语言）、`tests/gui/test_win_notification_language.py`（Win 同步、worker 线程 en、历史 body 快照）。

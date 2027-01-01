@@ -217,9 +217,10 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _apply_icon,
         _apply_language,
         _apply_theme,
-        _load_qt_translator,
-        _retranslate_ui,
-    )
+    _load_qt_translator,
+    _retranslate_ui,
+    _sync_notification_build_language,
+)
     from .parts._ui_setup_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）
         _on_shutdown_aggregator,
         _on_tray_activated,

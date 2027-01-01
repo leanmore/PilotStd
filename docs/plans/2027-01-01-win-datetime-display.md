@@ -202,5 +202,9 @@
   naive 行有可回滚修复脚本/runbook，副本库 apply+rollback 已验；**生产修复未执行**（DEP-02
   待窗口）。实现见 `pilotstd/core/time_utils.py` 与 `scripts/repair_fetch_failure_timestamps.py`，
   记录见 `docs/ops/repair-fetch-failure-timestamps.md`、review-08。
-- **仍开放**：GOV-09（通知构建器/历史 body/worker 语言）。查询汇总 CSV（B5）与诊断/文件名/日志
-  保持机器格式；历史时钟修复的生产执行见 DEP-02。
+- **GOV-09 已清（通知 C1–C6 + 构建语言）**：通知构建器日期改用 `datetime_format`（失败/任意串原文
+  回退）；Win 显式把 UI 语言交给通知管理器（`set_build_language`，覆盖 worker/定时器聚合）；
+  `notification_log.title/body` 明确为创建时语言快照、不重绘（不做结构化改造，理由见
+  `docs/architecture/notification-system.md` 第六节）。记录见 `docs/plans/2027-01-02-governance-review-09.md`。
+- **本审计项已全部收口**：GOV-10/11/12/09 关闭；查询汇总 CSV（B5）与诊断/文件名/日志保持机器格式；
+  GOV-12 历史时钟修复的生产执行仍待窗口（DEP-02）。

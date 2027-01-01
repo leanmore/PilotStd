@@ -7,10 +7,10 @@ import json
 import logging
 from typing import Any, Callable, Optional, cast
 
-from pilotstd.i18n import t
+from pilotstd.i18n import build_language_scope, t
 
 from ..db import Database
-from . import _channel_registry, _dispatcher, _suppression_queue
+from . import _channel_registry, _dispatcher, _manager_ops, _suppression_queue
 from ._credentials import CredentialHelper
 from ._format_utils import do_test_send, format_daily_aggregated, format_standard_status_changed_aggregated
 from ._links import absolutize_message_link, with_failed_items
@@ -74,6 +74,8 @@ class NotificationManager:
     def __init__(self, config: Any, db: Database, user_id: int):
         self._cfg = config
         self._db = db
+        # 通知构建语言（GOV-09）：None = 沿用调用线程上下文（服务端默认）；桌面端显式设 UI 语言。
+        self._build_language: str | None = None
         # user_id <= 0 表示“系统级”：解析为一个真实管理员作为默认渠道宿主，
         # 否则 `_channels` 会按 0 号用户构造（无凭据 → 空），旧库无管理员时也无处回退（D5-3）。
         self._user_id = _resolve_default_user(db, user_id)
@@ -315,6 +317,10 @@ class NotificationManager:
         """
         self._local_sink = sink
 
+    def set_build_language(self, lang: str | None) -> None:
+        """设置通知构建语言（Win 显式传 UI 语言；None 表示沿用调用线程上下文）。"""
+        _manager_ops.set_build_language(self, lang)
+
     def _is_quiet_hours(self, user_id: int | None = None) -> bool:
         """检查当前是否在静音时段内（实现见 `_suppression_queue`）。"""
         return self._queue.is_quiet_hours(user_id)
@@ -416,14 +422,16 @@ class NotificationManager:
         统一用 `renderer_base.ensure_body` 从 blocks 生成 ≤6 行摘要正文，避免 30+ 个
         构建器各写一遍；构建器已显式设置 body 的保留其口径（只做长度收敛）。
         """
-        builder = self._EVENT_BUILDERS.get(event_type)
-        if builder is not None:
-            # 注册表由规格派生，取值的静态类型较宽（未定型）；用具名类型局部变量
-            # 收口，避免把未定型值直接返回（不使用忽略指令或强制转换）。
-            message: NotificationMessage = ensure_body(with_failed_items(builder(data), data))
-            return absolutize_message_link(message, self._cfg)
-        fallback = ensure_body(_build_fallback_message(event_type, data))
-        return absolutize_message_link(fallback, self._cfg)
+        # GOV-09：桌面端显式构建语言（UI 语言）；None 时沿用当前线程上下文。
+        with build_language_scope(getattr(self, "_build_language", None)):
+            builder = self._EVENT_BUILDERS.get(event_type)
+            if builder is not None:
+                # 注册表由规格派生，取值的静态类型较宽（未定型）；用具名类型局部变量
+                # 收口，避免把未定型值直接返回（不使用忽略指令或强制转换）。
+                message: NotificationMessage = ensure_body(with_failed_items(builder(data), data))
+                return absolutize_message_link(message, self._cfg)
+            fallback = ensure_body(_build_fallback_message(event_type, data))
+            return absolutize_message_link(fallback, self._cfg)
 
     # ── 日志：实现见 _manager_ops.NotificationOps，此处保留同名方法作为内部 API ──
     # 保留委托而不是让调用方直接用 self.ops：① _send_now 是内部路径，签名即契约；

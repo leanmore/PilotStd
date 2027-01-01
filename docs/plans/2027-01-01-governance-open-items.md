@@ -28,12 +28,13 @@
 
 | **GOV-12** `fetch_failures.created_at` 显式 UTC 与历史修复方案 | 新行由 SQLite `CURRENT_TIMESTAMP` 写 UTC naive；v73 迁移按本地时区补偏移导致历史误标；显示层仅对 naive 按 UTC 解释，未改写入/历史 | 新增 `time_utils.iso_now_utc()`；三个写入点（服务端 persistence、Win 附件归档、Docker 后台解析）显式写 `created_at` `+00:00`；新增 `scripts/repair_fetch_failure_timestamps.py`（dry-run 默认；`--v73-offset` 显式确认；`--apply` 备份+manifest；`--rollback` 精确恢复）；副本库 CLI 实测（dry-run 2 planned → apply 2 rows → 幂等 0 → rollback 2 rows 还原）；新用例 8 passed + 相关回归 93+11 passed；**生产历史修复未执行**（DEP-02 待窗口） | `pilotstd/core/time_utils.py`、`pilotstd/announce/persistence.py`、`pilotstd/announcement/_raw_archive.py`、`docker/api/_announce_detail_parse.py`、`scripts/repair_fetch_failure_timestamps.py`、`docs/ops/repair-fetch-failure-timestamps.md`、`docs/architecture/modules/core.md`、`docs/reference/announcement-pipeline.md`、`docs/architecture.md`、`docs/governance/gates.md`、review-08、本 PR |
 
+| **GOV-09** Win 通知构建语言/日期/历史正文边界 | Win 通知构建器与历史正文仍是创建时语言与原始日期；worker 线程 i18n 上下文未传播 | 构建器 C1–C6 日期改用 `datetime_format`（仅可解析 ISO 本地化，失败回退原文；聚合去掉 `[:16]` 截断）；`NotificationManager.set_build_language` 显式构建语言（`_build_message` + 聚合器摘要/格式化器）；Win `_apply_language`/`_wire_tray_event_sink` 同步 UI 语言；`notification_log.title/body` 明确为创建时快照不重绘（不做结构化改造）；新用例 18 + 3 passed；通知回归 398 + 1355 passed（两处旧日期期望按新口径更新） | `pilotstd/i18n/__init__.py`、`core/notification/_builders_*.py`、`_format_utils.py`、`manager.py`、`aggregate_buffer.py`、`_theme_ops.py`、`_ui_setup_ops.py`、`main_window/__init__.py`、`docs/architecture/notification-system.md`、`core.md`、`ui.md`、`docs/plans/2027-01-01-win-datetime-display.md`、review-09、本 PR |
+
 ## 二、开放项
 
 | ID | 问题 | 当前证据/边界 | 触发条件与下一步 | 状态 |
 |---|---|---|---|---|
 | GOV-07 | 生命周期框架本身可能僵化：新增规则容易，复核、降级、合并、删除没有固定触发 | 生命周期文档“动态性”一节；治理 README 变更登记；开放项台账 | 每次版本/季度或同类问题重复出现时，复核规则来源/阶段/载体，决定前移、保留、降级、合并或删除；记录证据 | 持续复核 |
-| GOV-09 | Win 通知构建器/通知日志历史正文仍是创建时语言与原始日期；worker 线程的 i18n 语言上下文未传播 | `pilotstd/core/notification/_builders_*.py`、`_format_utils.py`、`_dispatcher.py`；通知日志 `body` 为已渲染文本（A6/C1–C6）；GOV-03 审计已登记 | 下一次通知/i18n 任务：显式向 worker 传播当前 UI 语言；通知日期用 `datetime_format`（不可解析保留原文）；历史 body 决定结构化存储或明确“快照不重绘”；补三语与 worker 测试 | 开放（拆自 GOV-03） |
 | DEP-01 | v0.285.0 生产部署与部署后验证未执行：生产仍为 v0.284.0（commit `6d17740d…`，schema 101，status ok）；本机无 docker CLI、NAS 共享不可达、无生产执行通道 | Release v0.285.0 已成功（Release/资产/记录 PR），但不能写“已部署”；部署需另窗口/授权 | 用户提供生产窗口/执行通道后：按 `docs/ops/deploy-selfcheck.md` / `docs/ops/release-rollback.md` 部署、`/api/health` 核对 version/schema、只读探针、记录证据；失败按回滚 runbook | 待窗口 |
 | DEP-02 | `fetch_failures.created_at` 历史 v73 误标与 UTC naive 行的生产修复未执行：GOV-12 已交付写入修正、修复脚本与副本库 apply+rollback 验证，但未对生产库做只读盘点/修复 | 生产 DB 无执行通道；不能写“已修复生产历史数据”；脚本不自动运行、无默认库路径 | 用户提供生产窗口/执行通道后：按 `docs/ops/repair-fetch-failure-timestamps.md` 先只读盘点 → 核对 `--v73-offset` → 备份+apply → 验证并保留回滚 manifest；可与 DEP-01 同窗口 | 待窗口 |
 ## 三、执行约束

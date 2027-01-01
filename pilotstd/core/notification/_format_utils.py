@@ -3,6 +3,7 @@
 from typing import Any
 
 from pilotstd.i18n import t
+from pilotstd.i18n.datetime_format import format_datetime
 
 from .. import status as status_dict
 from ._redact import redact_secrets
@@ -67,11 +68,9 @@ def format_standard_status_changed_aggregated( _event_type: str, entries: list, 
         if std_name:
             line += t("notification.aggregated.status.name_suffix").format(name=std_name)
         line += t("notification.aggregated.status.change_line").format(old=old_status, new=new_status)
-        changed_at = (getattr(msg, "changed_at", "") or "")[:16]
+        changed_at = format_datetime(getattr(msg, "changed_at", "") or "")
         if changed_at:
-            line += t("notification.aggregated.status.time_suffix").format(
-                time=changed_at.replace("T", " ")
-            )
+            line += t("notification.aggregated.status.time_suffix").format(time=changed_at)
         lines.append(line)
     # 只有前 10 条进入正文明细；超出部分不再列明细，但仍在这里扫描统计废止数，让聚合通知正文有界。
     # 为什么截在 10 条没有代码或测试依据，待作者确认。

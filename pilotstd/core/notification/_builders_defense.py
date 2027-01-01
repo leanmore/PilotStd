@@ -12,6 +12,7 @@
 from typing import Any
 
 from pilotstd.i18n import t
+from pilotstd.i18n.datetime_format import format_datetime
 
 from .blocks import NotificationBlock, TextBlock
 from .channel import NotificationMessage
@@ -33,7 +34,13 @@ def _build_defense_probe_alert_message(data: dict[str, Any]) -> NotificationMess
         )
     ]
     if checked_at:
-        blocks.append(TextBlock(text=t("notification.system.defense_probe_alert.body.time").format(time=checked_at)))
+        blocks.append(
+            TextBlock(
+                text=t("notification.system.defense_probe_alert.body.time").format(
+                    time=format_datetime(checked_at)
+                )
+            )
+        )
     unknown_site = t("notification.common.unknown_site")
     unknown_error = t("notification.common.unknown_error")
     shown = 0

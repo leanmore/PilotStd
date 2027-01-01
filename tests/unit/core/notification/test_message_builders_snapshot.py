@@ -92,7 +92,8 @@ class TestValidityBuildersSnapshot:
         })
         assert msg.level == "error"
         assert msg.icon == "pi pi-times-circle"
-        assert any(isinstance(b, TextBlock) and "2023-12-01" in b.text for b in msg.blocks)
+        # GOV-09：变更时间按当前语言显示（默认 zh_CN → 2023/12/01）。
+        assert any(isinstance(b, TextBlock) and "2023/12/01" in b.text for b in msg.blocks)
 
     def test_status_changed_empty_fields(self):
         msg = _build_standard_status_changed_message({

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from pilotstd.i18n import t
+from pilotstd.i18n.datetime_format import format_datetime
 
 from .blocks import (
     KeyValueBlock,
@@ -113,7 +114,10 @@ def _build_security_token_refreshed_message(data: dict) -> NotificationMessage:
     blocks: list[NotificationBlock] = []
     if rotated_at:
         blocks.append(
-            KeyValueBlock(key=t("notification.system.security_token_refreshed.body.time"), value=rotated_at)
+            KeyValueBlock(
+                key=t("notification.system.security_token_refreshed.body.time"),
+                value=format_datetime(rotated_at),
+            )
         )
     if from_ip:
         blocks.append(

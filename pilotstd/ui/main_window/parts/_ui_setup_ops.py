@@ -102,6 +102,8 @@ def _wire_tray_event_sink(self) -> None:
     分流点只有这一处：Docker 端不调用本方法 ⇒ 事件仍由渠道承载；桌面端接上后，
     业务事件（scan_complete / download_complete / …）不再"两头都不落"。
     """
+    # GOV-09：接本地托盘的同一路径同步通知构建语言（UI 语言），不依赖 worker 线程继承。
+    self._sync_notification_build_language()
     if not self._config.get("notification.windows_tray_events", True):
         logger.info(_("tray_events_disabled"))
         return

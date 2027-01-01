@@ -1026,3 +1026,9 @@ UI 侧不再出现该 URL 字面量。
 - 新增 `pilotstd/ui/date_inputs.py`：`display_format()` 从当前语言 `datetime.date` 模板推导（zh `yyyy/MM/dd`、en `MM/dd/yyyy`）；`locale_for_language()` 显式映射 `zh_CN`/`zh_TW`/`en_US`（未知语言回退 zh_CN）；`apply_date_input_display()` 同时设置 QDateEdit 与 `calendarWidget()` 的 locale，不改日期值。
 - 接入：`_announce.py` 公告检查起始日期控件、`_settings.py` 设置页起始日期控件；`_settings_io.py` 与 `_announce.py` 的 `QDate.fromString/toString("yyyy-MM-dd")` 读写保持 ISO，不随显示语言变化。
 - 测试：新增 `tests/gui/test_win_date_inputs.py`（三语格式/QLocale、日历 locale、ISO 值往返、设置页保存仍 ISO、公告检查对话框构造路径）；相关回归 `test_settings_*`/`test_e2e_announce`/`test_stageb_pr2_regressions` + `test_main_window_core`/`test_base_input` 通过。
+
+### 2027-01-02 GOV-09 Win 通知构建语言同步
+
+- `_theme_ops._apply_language`（启动与设置关闭后）与 `_ui_setup_ops._wire_tray_event_sink`（接本地托盘）调用 `_sync_notification_build_language()`，把 `appearance.language` 显式交给 `NotificationManager.set_build_language`；worker 线程与聚合定时器线程构建的通知使用 UI 语言与日期格式（不再依赖 `ContextVar` 继承）。
+- 历史 `notification_log.title/body` 保持创建时语言快照、不重绘（契约与理由见 `docs/architecture/notification-system.md` 第六节）。
+- 测试：`tests/gui/test_win_notification_language.py`（en/zh_CN 同步、worker 线程构建、历史 body 快照）。

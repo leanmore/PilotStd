@@ -2,6 +2,7 @@
 # 通知消息构建器(有效性检查)—原_，现为模块级纯函数
 
 from pilotstd.i18n import t
+from pilotstd.i18n.datetime_format import format_datetime
 
 from ._builders_common import _std_label
 from ._format_utils import is_abolished_status, translate_error_message
@@ -43,7 +44,8 @@ def _build_standard_status_changed_message(data: dict) -> NotificationMessage:
         level = "error"
         icon = "pi pi-times-circle"
         if data.get("changed_at"):
-            blocks.append(TextBlock(text=t("notification.common.changed_at").format(t=data["changed_at"])))
+            changed_text = format_datetime(data["changed_at"])
+            blocks.append(TextBlock(text=t("notification.common.changed_at").format(t=changed_text)))
     else:
         title = t("notification.validity.standard_status_changed.title.normal")
         # 新状态为废止类时降级为警告级别（按数据口径判定，不得比较展示文案）

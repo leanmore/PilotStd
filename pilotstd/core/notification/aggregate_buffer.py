@@ -31,7 +31,7 @@ import time
 from collections.abc import Callable
 from copy import deepcopy
 
-from pilotstd.i18n import t
+from pilotstd.i18n import build_language_scope, t
 
 from .channel import NotificationMessage
 from .renderer import _fallback_text, level_prefix, text_body
@@ -448,11 +448,13 @@ class NotificationAggregator:
         merged_blocks = [blk for entry_msg, _ch, _ts in entries for blk in (entry_msg.blocks or [])]
 
         # 2. 生成标准化摘要（事件特定格式化器优先，否则基于结构块渲染）
-        formatter = self._formatters.get(event_type)
-        if formatter:
-            summary_text = formatter(event_type, entries, count)
-        else:
-            summary_text = self._build_summary(entries)
+        # GOV-09：聚合摘要在定时器线程生成；用管理器显式构建语言，避免回退默认 zh_CN。
+        with build_language_scope(getattr(self, "build_language", None)):
+            formatter = self._formatters.get(event_type)
+            if formatter:
+                summary_text = formatter(event_type, entries, count)
+            else:
+                summary_text = self._build_summary(entries)
 
         # 3. 构造合并消息：结构块始终保留，正文作为摘要
         #
