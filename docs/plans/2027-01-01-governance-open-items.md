@@ -12,6 +12,7 @@
 | 入口重复 | 设置系统页任务队列/维护操作、侧栏调度器、任务监控、TaskManager 管道历史重复 | Web 入口合并为 `/monitor/tasks` 四标签；设置系统只留缓存；旧 `/scheduler` 兼容跳转；TaskManager 只留任务队列 | PR #286 |
 | 入口地图不全 | 能力地图漏了整理、待处理、收藏、设置、质量、系统资源、认证等侧栏能力 | 补齐地图；增加路由测试：所有 `showInSidebar` 路由必须在入口地图出现 | `web/src/router.test.ts::侧栏入口都在 Web/Win 能力入口地图登记` |
 | 废弃 i18n key | 删除 TaskManager 子 Tab 后留下 `tab_tasks`/`tab_runs`/`col_stage`/`col_error`/`settings.system.tasks_title`/`nav.scheduler` 等未引用键 | 三种语言包同步清理 | 三语 key 对齐检查 |
+| **GOV-08** 设置 Schema 布局专用组件 | LLM 设置（`/settings?tab=llm`）用专用 `SettingsTabLlm.vue` 承载字段分组、条件显示与高级折叠；虽然复用字段渲染器，但布局能力没有进入通用 `SettingsTabSchema`，形成“为单个 Tab 另起专用组件”的设计债 | 把分组/条件/折叠升级为 `SettingsTabSchema` 的声明式布局（`web/src/config/settingsTabLayouts.ts`）；LLM 收回通用渲染器并删除 `SettingsTabLlm.vue` 及专用测试；迁移 LLM 行为用例并新增通用 fallback、无布局平铺、条件显隐保值测试；本轮补登 GOV-08 并关闭 | `web/src/config/settingsTabLayouts.ts`、`web/src/components/SettingsTabSchema.vue`、`web/src/components/SettingsTabSchema.llm.test.ts`、本 PR |
 
 ## 二、开放项
 

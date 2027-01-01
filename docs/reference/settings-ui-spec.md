@@ -8,7 +8,7 @@
 
 ```
 SettingsView.vue           ← 编排层：标签页导航、配置读写、provide 注入
-  ├─ SettingsTabSchema.vue ← Schema 驱动通用渲染器（storage/network/query/scan/ocr）
+  ├─ SettingsTabSchema.vue ← Schema 驱动通用渲染器（storage/network/query/scan/ocr/llm；LLM 走 settingsTabLayouts 声明式布局）
   ├─ SettingsTabAppearanceMixed.vue ← 混合布局（手写 Grid + Pinia store）
   ├─ SettingsTabSites.vue  ← 独立 API Tab
   ├─ ...其他独立 Tab
