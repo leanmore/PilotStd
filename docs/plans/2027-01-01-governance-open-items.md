@@ -35,7 +35,7 @@
 | ID | 问题 | 当前证据/边界 | 触发条件与下一步 | 状态 |
 |---|---|---|---|---|
 | GOV-07 | 生命周期框架本身可能僵化：新增规则容易，复核、降级、合并、删除没有固定触发 | 生命周期文档“动态性”一节；治理 README 变更登记；开放项台账 | 每次版本/季度或同类问题重复出现时，复核规则来源/阶段/载体，决定前移、保留、降级、合并或删除；记录证据 | 持续复核 |
-| DEP-01 | v0.285.0 生产部署与部署后验证未执行：生产仍为 v0.284.0（commit `6d17740d…`，schema 101，status ok）；本机无 docker CLI、NAS 共享不可达、无生产执行通道 | Release v0.285.0 已成功（Release/资产/记录 PR），但不能写“已部署”；部署需另窗口/授权 | 用户提供生产窗口/执行通道后：按 `docs/ops/deploy-selfcheck.md` / `docs/ops/release-rollback.md` 部署、`/api/health` 核对 version/schema、只读探针、记录证据；失败按回滚 runbook | 待窗口 |
+| DEP-01 | v0.286.0 生产部署与部署后验证未执行：生产仍为 v0.284.0（commit `6d17740d…`，schema 101，status ok；发布前 2027-01-02 04:16:50 +08:00 只读）；本机无 docker CLI、NAS 共享不可达、无生产执行通道 | Release **v0.286.0** 已成功（Release/资产 247,882,720 bytes/digest `sha256:8f857ca0…`/记录 PR #310 已入库），但不能写“已部署”；部署需另窗口/授权 | 用户提供生产窗口/执行通道后：按 `docs/ops/deploy-selfcheck.md` / `docs/ops/release-rollback.md` 部署 v0.286.0、`/api/health` 核对 version=0.286.0/schema、只读探针、记录证据；失败按回滚 runbook | 待窗口 |
 | DEP-02 | `fetch_failures.created_at` 历史 v73 误标与 UTC naive 行的生产修复未执行：GOV-12 已交付写入修正、修复脚本与副本库 apply+rollback 验证，但未对生产库做只读盘点/修复 | 生产 DB 无执行通道；不能写“已修复生产历史数据”；脚本不自动运行、无默认库路径 | 用户提供生产窗口/执行通道后：按 `docs/ops/repair-fetch-failure-timestamps.md` 先只读盘点 → 核对 `--v73-offset` → 备份+apply → 验证并保留回滚 manifest；可与 DEP-01 同窗口 | 待窗口 |
 ## 三、执行约束
 
