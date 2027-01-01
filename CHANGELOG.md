@@ -1,4 +1,24 @@
 # CHANGELOG
+## v0.284.0 (2026-12-31)
+
+### Added
+- 归档 PDF 本地正文检索（Win + Web，schema 101）：`archive_pdf_*` 五表；B 通道文本索引队列（重试/lease fencing/PROCESSING 恢复/终态通知）；Win 聚合搜索「外部查询结果 / 本地查询结果」两主标签，本地独立刷新/取消/重试/超时与错误分类、覆盖率提示、系统查看器打开本地 PDF；Web 聚合搜索本地 PDF 命中；三语与无障碍。
+- 历史库全量回填 CLI `archive-pdf-backfill`（`--dry-run`、批次/限速、断点续跑、脱敏 `--report`、退出码 0/1/2）；`b_backfill` 复用既有 `index_pdf` 写五表，不新增表/迁移/配置键；临时 30 样本历史库验证 30/30（28 COMPLETED + 2 PARTIAL、619 行/514,226 字符）、复跑 0 候选；生产/真实库全量回填未执行（需主动启动、空闲窗口、备份→dry-run→运行→核对）。
+- 本地检索运行期埋点（13 维特征/计数，不落查询原文、路径、标准号或用户标识）与只读阈值判定 CLI `archive-pdf-search-metrics`；指标文件默认 `data_dir/metrics/local_pdf_search_metrics.jsonl`（可用环境变量/`--metrics-file` 覆盖）；FTS 仅登记评估阈值，未实施。
+
+### Fixed
+- 迁移 checksum 统一取 `migration_checksums.json` 源码口径清单，源码态与 PyInstaller 冻结态一致，旧冻结口径自动修复；修复 frozen/source DB 双向不兼容与旧 M1 DB 被 exe 拒绝。
+- Win 本地正文命中残余：worker 超时详情本地化；`BaseTable` Tab 导航；`aboutToQuit` 关闭并移除 LogHandler + `logging.shutdown()`。
+- Web 界面语言下拉即时生效并同步 `<html lang>`。
+- pnpm 构建授权兼容 pnpm 9/10/11（`web/pnpm-workspace.yaml`：`packages: ['.']` + `onlyBuiltDependencies` + `allowBuilds`）；移除旧 `pnpm.ignoredBuilds: [esbuild]` 与 CI 冗余 `pnpm add -D ts-prune`。
+
+### Changed
+- 发布/治理：`version` job 标注 `version (release gate)`；发布准备五件套一次完整 PR；证据 `.txt` 定向例外；本地门禁补 G-064/入仓合规；AGENTS 记录层/执行层、全集范围、临时目录约定；用户级 TEMP/TMP 迁至 `D:\PilotStd-tmp`、回收责任与 10GB 告警、`check_all.sh` 收尾只读打印 tmp 体积；tag 锚点约定；远端分支清理 214 条 + 开启自动删头分支；docs 导入 inventory-v2 审计/能力书/法务任务包。
+- 未验证边界：真实生产/目标部署、真实用户库全量回填、真实外部站点可达性/正确性、长跑/高并发、跨 Python 版本冻结 DB 自愈、Windows 签名/安装器、FTS 未实施。
+
+### Verification
+- 发布准备证据：`docs/audits/evidence/2026-12-31-release-v0.284.0-prep/`（exe 重建复验、便携版指标落盘路径、生产/真实库回填记录）；发布前本地门禁与合并后 main CI 结果见该目录与发布记录。
+
 ## v0.283.0 (2026-12-24)
 
 ### Added

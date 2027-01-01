@@ -1,0 +1,11 @@
+{
+  "label": "src-create",
+  "kind": "source",
+  "exit_code": 0,
+  "state": "PASS",
+  "elapsed_seconds": 3.38,
+  "timed_out": false,
+  "crash_log_present": false,
+  "stdout_bytes": 23,
+  "stderr_bytes": 20422
+}

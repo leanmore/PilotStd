@@ -1,0 +1,11 @@
+{
+  "label": "exe-open-oldfrozen",
+  "kind": "exe",
+  "exit_code": 0,
+  "state": "PASS",
+  "elapsed_seconds": 9.09,
+  "timed_out": false,
+  "crash_log_present": false,
+  "stdout_bytes": 16,
+  "stderr_bytes": 18305
+}

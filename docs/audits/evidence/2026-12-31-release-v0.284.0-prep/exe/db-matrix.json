@@ -1,0 +1,264 @@
+{
+  "cases": [
+    {
+      "label": "src-create",
+      "kind": "source",
+      "db_creator": "source 4c528ff0",
+      "opened_by": "source 4c528ff0",
+      "result": "PASS",
+      "exit_code": 0,
+      "elapsed_seconds": 3.38,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 23,
+      "note": "control: source creates+opens DB"
+    },
+    {
+      "label": "exe-create",
+      "kind": "exe",
+      "db_creator": "exe 4c528ff0",
+      "opened_by": "exe 4c528ff0",
+      "result": "PASS",
+      "exit_code": 0,
+      "elapsed_seconds": 10.46,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 16,
+      "note": "control: exe creates+opens DB"
+    },
+    {
+      "label": "exe-reopen",
+      "kind": "exe",
+      "db_creator": "exe 4c528ff0",
+      "opened_by": "exe 4c528ff0",
+      "result": "PASS",
+      "exit_code": 0,
+      "elapsed_seconds": 8.93,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 16,
+      "note": "control: exe reopens own DB"
+    },
+    {
+      "label": "exe-open-srccreated",
+      "kind": "exe",
+      "db_creator": "source 4c528ff0",
+      "opened_by": "exe 4c528ff0",
+      "result": "PASS",
+      "exit_code": 0,
+      "elapsed_seconds": 8.87,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 16,
+      "note": "(a) source-created DB -> new exe"
+    },
+    {
+      "label": "src-open-execreated",
+      "kind": "source",
+      "db_creator": "exe 4c528ff0",
+      "opened_by": "source 4c528ff0",
+      "result": "PASS",
+      "exit_code": 0,
+      "elapsed_seconds": 1.86,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 23,
+      "note": "(b) exe-created DB -> source"
+    },
+    {
+      "label": "src-open-newrun",
+      "kind": "source",
+      "db_creator": "exe 4c528ff0",
+      "opened_by": "source 4c528ff0",
+      "result": "PASS",
+      "exit_code": 0,
+      "elapsed_seconds": 1.43,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 23,
+      "note": "(e) new exe-created DB -> source"
+    },
+    {
+      "label": "exe-open-oldsource",
+      "kind": "exe",
+      "db_creator": "old source bfc97e18 (2026-12-29)",
+      "opened_by": "exe 4c528ff0",
+      "result": "PASS",
+      "exit_code": 0,
+      "elapsed_seconds": 8.79,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 16,
+      "note": "(c) old source DB -> new exe"
+    },
+    {
+      "label": "src-open-oldsource",
+      "kind": "source",
+      "db_creator": "old source bfc97e18 (2026-12-29)",
+      "opened_by": "source 4c528ff0",
+      "result": "PASS",
+      "exit_code": 0,
+      "elapsed_seconds": 1.42,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 23,
+      "note": "(c) reference: old source DB -> source"
+    },
+    {
+      "label": "exe-open-oldfrozen",
+      "kind": "exe",
+      "db_creator": "old frozen exe bc9d8a42 (rebuilt 3.14.2)",
+      "opened_by": "exe 4c528ff0",
+      "result": "PASS",
+      "exit_code": 0,
+      "elapsed_seconds": 9.09,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 16,
+      "note": "(d) old frozen exe DB -> new exe; expect self-heal"
+    },
+    {
+      "label": "src-open-oldfrozen",
+      "kind": "source",
+      "db_creator": "old frozen exe bc9d8a42 (rebuilt 3.14.2)",
+      "opened_by": "source 4c528ff0",
+      "result": "PASS",
+      "exit_code": 0,
+      "elapsed_seconds": 1.59,
+      "timed_out": false,
+      "crash_log_present": false,
+      "stdout_bytes": 23,
+      "note": "(d) reference: old frozen exe DB -> source"
+    }
+  ],
+  "dbs": {
+    "source-created": {
+      "path": "D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\exp\\source-work\\data\\pilotstd.db",
+      "size": 1126400,
+      "sha256": "bbecb3e4e574c6688a8f5ed5470b24fb477823fed465b3538da160cb6f84fddd",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0
+    },
+    "fresh-exe": {
+      "path": "D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\exp\\exe-work\\data\\pilotstd.db",
+      "size": 1126400,
+      "sha256": "7da48e6b69ce31b43eb708498bef88256f089a1e594b47633af4efb2a48eae5b",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0
+    },
+    "final-run-exe": {
+      "path": "D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\exp\\exe-work\\data\\pilotstd.db",
+      "size": 1126400,
+      "sha256": "b6505970058e8012bcb2700038742da0fa5b2c944085427fb8b640b9b2ce8f0d",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0
+    },
+    "exe-open-srccreated-after": {
+      "path": "D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\exp\\exe-work\\data\\pilotstd.db",
+      "size": 1126400,
+      "sha256": "2e03138e6bc4d526b09f5cd6de642e5f8e0afaad9913b522d0e62cae149dea4d",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0
+    },
+    "src-open-execreated-after": {
+      "path": "D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\exp\\source-work\\data\\pilotstd.db",
+      "size": 1126400,
+      "sha256": "d631f258ce7e7128e556d24aec731fe0d9af67ade62e43fc60fd4f4b74228463",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0
+    },
+    "src-open-newrun-after": {
+      "path": "D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\exp\\source-work\\data\\pilotstd.db",
+      "size": 1126400,
+      "sha256": "3563cf15f08e9a4805190d2d3405c480a0f2311800a32a53002ec72e03135f2a",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0
+    },
+    "old-source-before": {
+      "path": "D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\exp\\db\\old-source.db",
+      "size": 1126400,
+      "sha256": "f813403bee25af341ee915681af96810810f1faa923e187eb75c11fda4fc8009",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "427910d14fe6e8cfb6051a6311778434040277206e7af9bbdbbea60caa3098fa",
+        "101": "c44e1f6b22b7abb205796de78e25af02bd0c590cfe58c21f0a603dbe59f81c3f"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0
+    },
+    "old-frozen-exe-before": {
+      "path": "D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\exp\\db\\old-frozen-exe.db",
+      "size": 1126400,
+      "sha256": "c50e7c4b7371b424c38c6cfe14240812b041bbc16cf9af4d3923f8134dd4f431",
+      "integrity": "ok",
+      "schema_version": 101,
+      "checksums": {
+        "2": "57091127ca9385b3b262ef87c2cb92c8f12b2b8d891753def44b565202c64bf3",
+        "101": "c40260db3a9b3a989b7857c2248e24354d526eb3f4193c19072c74a9fd624afb"
+      },
+      "file_index": 0,
+      "lineage": 0,
+      "jobs": [],
+      "text_index_rows": 0,
+      "text_index_chars": 0
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "checked_at": "2027-01-01T06:27:51+08:00",
+  "real_metrics": {
+    "sensitive_values_checked": [
+      "query_words",
+      "file_name",
+      "local_temp_path"
+    ],
+    "all_absent": true,
+    "record_keys": [
+      "duration_ms",
+      "is_short_word",
+      "is_single_char",
+      "limit",
+      "matched_pages",
+      "outcome",
+      "query_chars",
+      "returned_hits",
+      "schema",
+      "source",
+      "term_count",
+      "term_lengths",
+      "ts"
+    ]
+  },
+  "synthetic_metrics": {
+    "raw_query_used": false,
+    "all_absent": true
+  },
+  "cli_outputs": {
+    "all_absent": true
+  },
+  "conclusion": "PASS"
+}

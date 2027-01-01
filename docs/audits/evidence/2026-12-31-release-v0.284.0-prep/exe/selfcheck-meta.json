@@ -1,0 +1,12 @@
+{
+  "label": "--selfcheck",
+  "exit_code": 0,
+  "elapsed_seconds": 13.54,
+  "ok": true,
+  "version": "0.284.0",
+  "frozen": true,
+  "builders": 14,
+  "checks": 15,
+  "empty_cwd_entries": 0,
+  "report": "selfcheck.json"
+}

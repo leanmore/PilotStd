@@ -1,0 +1,452 @@
+{
+  "schema_version": 1,
+  "kind": "archive-pdf-search-metrics",
+  "generated_at": "2027-01-01T06:27:50+08:00",
+  "window_days": 7,
+  "metrics": {
+    "file_present": true,
+    "records_valid": 40,
+    "records_invalid": 0
+  },
+  "summary": {
+    "window_days": 7,
+    "windows": {
+      "current": {
+        "start": "2026-12-25T06:27:50+08:00",
+        "end": "2027-01-01T06:27:50+08:00",
+        "stats": {
+          "total": 20,
+          "outcomes": {
+            "ok": 20,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 20,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 20,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            },
+            "matched_pages": {
+              "count": 20,
+              "p50": 200.0,
+              "p95": 200.0,
+              "max": 200
+            },
+            "returned_hits": {
+              "count": 20,
+              "p50": 10.0,
+              "p95": 10.0,
+              "max": 10
+            }
+          },
+          "short_word": {
+            "count": 20,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 20,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            }
+          },
+          "duration_ms": {
+            "count": 20,
+            "p50": 100.0,
+            "p95": 1200.0,
+            "max": 1200.0
+          },
+          "matched_pages": {
+            "count": 20,
+            "p50": 200.0,
+            "p95": 200.0,
+            "max": 200
+          },
+          "returned_hits": {
+            "count": 20,
+            "p50": 10.0,
+            "p95": 10.0,
+            "max": 10
+          }
+        }
+      },
+      "previous": {
+        "start": "2026-12-18T06:27:50+08:00",
+        "end": "2026-12-25T06:27:50+08:00",
+        "stats": {
+          "total": 20,
+          "outcomes": {
+            "ok": 20,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 20,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 20,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            },
+            "matched_pages": {
+              "count": 20,
+              "p50": 200.0,
+              "p95": 200.0,
+              "max": 200
+            },
+            "returned_hits": {
+              "count": 20,
+              "p50": 10.0,
+              "p95": 10.0,
+              "max": 10
+            }
+          },
+          "short_word": {
+            "count": 20,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 20,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            }
+          },
+          "duration_ms": {
+            "count": 20,
+            "p50": 100.0,
+            "p95": 1200.0,
+            "max": 1200.0
+          },
+          "matched_pages": {
+            "count": 20,
+            "p50": 200.0,
+            "p95": 200.0,
+            "max": 200
+          },
+          "returned_hits": {
+            "count": 20,
+            "p50": 10.0,
+            "p95": 10.0,
+            "max": 10
+          }
+        }
+      }
+    },
+    "by_source": {
+      "win": {
+        "current": {
+          "total": 10,
+          "outcomes": {
+            "ok": 10,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 10,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 10,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            },
+            "matched_pages": {
+              "count": 10,
+              "p50": 200.0,
+              "p95": 200.0,
+              "max": 200
+            },
+            "returned_hits": {
+              "count": 10,
+              "p50": 10.0,
+              "p95": 10.0,
+              "max": 10
+            }
+          },
+          "short_word": {
+            "count": 10,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 10,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            }
+          },
+          "duration_ms": {
+            "count": 10,
+            "p50": 100.0,
+            "p95": 1200.0,
+            "max": 1200.0
+          },
+          "matched_pages": {
+            "count": 10,
+            "p50": 200.0,
+            "p95": 200.0,
+            "max": 200
+          },
+          "returned_hits": {
+            "count": 10,
+            "p50": 10.0,
+            "p95": 10.0,
+            "max": 10
+          }
+        },
+        "previous": {
+          "total": 10,
+          "outcomes": {
+            "ok": 10,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 10,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 10,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            },
+            "matched_pages": {
+              "count": 10,
+              "p50": 200.0,
+              "p95": 200.0,
+              "max": 200
+            },
+            "returned_hits": {
+              "count": 10,
+              "p50": 10.0,
+              "p95": 10.0,
+              "max": 10
+            }
+          },
+          "short_word": {
+            "count": 10,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 10,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            }
+          },
+          "duration_ms": {
+            "count": 10,
+            "p50": 100.0,
+            "p95": 1200.0,
+            "max": 1200.0
+          },
+          "matched_pages": {
+            "count": 10,
+            "p50": 200.0,
+            "p95": 200.0,
+            "max": 200
+          },
+          "returned_hits": {
+            "count": 10,
+            "p50": 10.0,
+            "p95": 10.0,
+            "max": 10
+          }
+        }
+      },
+      "web": {
+        "current": {
+          "total": 10,
+          "outcomes": {
+            "ok": 10,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 10,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 10,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            },
+            "matched_pages": {
+              "count": 10,
+              "p50": 200.0,
+              "p95": 200.0,
+              "max": 200
+            },
+            "returned_hits": {
+              "count": 10,
+              "p50": 10.0,
+              "p95": 10.0,
+              "max": 10
+            }
+          },
+          "short_word": {
+            "count": 10,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 10,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            }
+          },
+          "duration_ms": {
+            "count": 10,
+            "p50": 100.0,
+            "p95": 1200.0,
+            "max": 1200.0
+          },
+          "matched_pages": {
+            "count": 10,
+            "p50": 200.0,
+            "p95": 200.0,
+            "max": 200
+          },
+          "returned_hits": {
+            "count": 10,
+            "p50": 10.0,
+            "p95": 10.0,
+            "max": 10
+          }
+        },
+        "previous": {
+          "total": 10,
+          "outcomes": {
+            "ok": 10,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 10,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 10,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            },
+            "matched_pages": {
+              "count": 10,
+              "p50": 200.0,
+              "p95": 200.0,
+              "max": 200
+            },
+            "returned_hits": {
+              "count": 10,
+              "p50": 10.0,
+              "p95": 10.0,
+              "max": 10
+            }
+          },
+          "short_word": {
+            "count": 10,
+            "share": 1.0,
+            "duration_ms": {
+              "count": 10,
+              "p50": 100.0,
+              "p95": 1200.0,
+              "max": 1200.0
+            }
+          },
+          "duration_ms": {
+            "count": 10,
+            "p50": 100.0,
+            "p95": 1200.0,
+            "max": 1200.0
+          },
+          "matched_pages": {
+            "count": 10,
+            "p50": 200.0,
+            "p95": 200.0,
+            "max": 200
+          },
+          "returned_hits": {
+            "count": 10,
+            "p50": 10.0,
+            "p95": 10.0,
+            "max": 10
+          }
+        }
+      }
+    },
+    "record_counts": {
+      "total_in_file": 40,
+      "current": 20,
+      "previous": 20,
+      "older": 0
+    }
+  },
+  "assessment": {
+    "scale": {
+      "available": true,
+      "text_rows": 1,
+      "indexed_chars": 123,
+      "unavailable_reason": null,
+      "text_rows_threshold": 25000,
+      "indexed_chars_threshold": 20000000,
+      "text_rows_met": false,
+      "indexed_chars_met": false,
+      "triggered": false
+    },
+    "single_char_p95_gt_1s_two_consecutive_windows": {
+      "current": {
+        "count": 20,
+        "p95_ms": 1200.0,
+        "sufficient_samples": true,
+        "meets": true
+      },
+      "previous": {
+        "count": 20,
+        "p95_ms": 1200.0,
+        "sufficient_samples": true,
+        "meets": true
+      },
+      "triggered": true
+    },
+    "single_char_any_gt_1_5s": {
+      "evaluable": true,
+      "count": 20,
+      "max_ms": 1200.0,
+      "threshold_ms": 1500.0,
+      "triggered": false
+    },
+    "frequency_priority": {
+      "evaluable": true,
+      "total_queries": 20,
+      "single_char_queries": 20,
+      "single_char_share": 1.0,
+      "single_char_per_day": 2.8571,
+      "share_threshold": 0.1,
+      "per_day_threshold": 50.0,
+      "min_queries": 20,
+      "matched_pages_count": 20,
+      "matched_pages_p95": 200.0,
+      "large_hit_pages_p95_threshold": 1000,
+      "min_matched_page_samples": 20,
+      "share_trigger": true,
+      "volume_trigger": false,
+      "high_frequency": true,
+      "large_hit_volume": false,
+      "triggered": false
+    },
+    "triggered": true,
+    "reasons": [
+      "single_char_p95_gt_1000ms_two_consecutive_windows"
+    ],
+    "recommendation": "start_fts_evaluation",
+    "notes": [
+      "high_frequency_but_hit_volume_not_large"
+    ]
+  }
+}

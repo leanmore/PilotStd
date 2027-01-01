@@ -78,6 +78,17 @@
 - 站点失败导致的 `degraded`（黄条）由查询/下载结果反馈驱动，600s 无新失败自动衰减；
   与系统探测目标无关。
 
+## 四、本地检索运行期指标文件（0.284.0 起）
+
+- **用途**：记录本地 PDF 全文检索的脱敏运行期指标（查询词长/单字短词标记、耗时、命中页/返回条数、来源 `win`/`web` 等；不落查询原文、路径或标准号），用于 FTS 评估阈值的只读判定。指标不是 SQLite 表，不写 `win_query_history` 或业务表。
+- **默认位置**：`<data_dir>/metrics/local_pdf_search_metrics.jsonl`。
+  - **便携态（`source=portable`）**：`PilotStd.exe` 同级的 `data\metrics\local_pdf_search_metrics.jsonl`（即 `<exe同级>\data\metrics\local_pdf_search_metrics.jsonl`）。
+  - **回退态**：exe 同级不可写时按第一节顺序回退，`source=appdata` 为 `%APPDATA%\PilotStd\metrics\local_pdf_search_metrics.jsonl`，`source=temp` 为 `%TEMP%\PilotStd\metrics\local_pdf_search_metrics.jsonl`。
+  - **怎么确认**：应用内 设置 → 存储 → **数据目录诊断** 查看 `data_dir`；文件就在 `<data_dir>\metrics\` 下。启动日志 `portable data dir resolved: source=... root=...` 可辅助判断。
+- **覆盖方式**：环境变量 `PILOTSTD_LOCAL_PDF_SEARCH_METRICS_FILE`，或只读 CLI `archive-pdf-search-metrics --metrics-file <路径>`（仅指定读取对象）。
+- **只读查看**：`PilotStd.exe --cli archive-pdf-search-metrics --format text`（或 `--format json`）；读指标文件与 DB 规模，**不创建/不修改** DB 与指标文件；无 DB 时 `assessment.scale.available=false`（`unavailable_reason` 说明原因），仍可做频率/时延判定。
+- **运维**：append-only，**无自动轮转/清理**；保留记录供 7 天滚动窗口分析；回收由人工管理（不属临时目录清理范围时不要误删）。
+
 ### 3.5 回滚
 
 删掉/还原 `network.probe_*` 三个键即回到默认探测（重启生效）；或回退代码。无数据迁移。

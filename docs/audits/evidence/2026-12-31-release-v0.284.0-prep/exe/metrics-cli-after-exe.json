@@ -1,0 +1,451 @@
+{
+  "schema_version": 1,
+  "kind": "archive-pdf-search-metrics",
+  "generated_at": "2027-01-01T10:19:38+08:00",
+  "window_days": 7,
+  "metrics": {
+    "file_present": true,
+    "records_valid": 1,
+    "records_invalid": 0
+  },
+  "summary": {
+    "window_days": 7,
+    "windows": {
+      "current": {
+        "start": "2026-12-25T10:19:38+08:00",
+        "end": "2027-01-01T10:19:38+08:00",
+        "stats": {
+          "total": 1,
+          "outcomes": {
+            "ok": 1,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "matched_pages": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "returned_hits": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "short_word": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "duration_ms": {
+            "count": 1,
+            "p50": 43.66,
+            "p95": 43.66,
+            "max": 43.66
+          },
+          "matched_pages": {
+            "count": 1,
+            "p50": 0.0,
+            "p95": 0.0,
+            "max": 0
+          },
+          "returned_hits": {
+            "count": 1,
+            "p50": 0.0,
+            "p95": 0.0,
+            "max": 0
+          }
+        }
+      },
+      "previous": {
+        "start": "2026-12-18T10:19:38+08:00",
+        "end": "2026-12-25T10:19:38+08:00",
+        "stats": {
+          "total": 0,
+          "outcomes": {
+            "ok": 0,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "matched_pages": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "returned_hits": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "short_word": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "duration_ms": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "matched_pages": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "returned_hits": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      }
+    },
+    "by_source": {
+      "win": {
+        "current": {
+          "total": 1,
+          "outcomes": {
+            "ok": 1,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "matched_pages": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "returned_hits": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "short_word": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "duration_ms": {
+            "count": 1,
+            "p50": 43.66,
+            "p95": 43.66,
+            "max": 43.66
+          },
+          "matched_pages": {
+            "count": 1,
+            "p50": 0.0,
+            "p95": 0.0,
+            "max": 0
+          },
+          "returned_hits": {
+            "count": 1,
+            "p50": 0.0,
+            "p95": 0.0,
+            "max": 0
+          }
+        },
+        "previous": {
+          "total": 0,
+          "outcomes": {
+            "ok": 0,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "matched_pages": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "returned_hits": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "short_word": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "duration_ms": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "matched_pages": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "returned_hits": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      },
+      "web": {
+        "current": {
+          "total": 0,
+          "outcomes": {
+            "ok": 0,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "matched_pages": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "returned_hits": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "short_word": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "duration_ms": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "matched_pages": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "returned_hits": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          }
+        },
+        "previous": {
+          "total": 0,
+          "outcomes": {
+            "ok": 0,
+            "timeout": 0,
+            "cancelled": 0,
+            "error": 0
+          },
+          "single_char": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "matched_pages": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            },
+            "returned_hits": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "short_word": {
+            "count": 0,
+            "share": 0.0,
+            "duration_ms": {
+              "count": 0,
+              "p50": null,
+              "p95": null,
+              "max": null
+            }
+          },
+          "duration_ms": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "matched_pages": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "returned_hits": {
+            "count": 0,
+            "p50": null,
+            "p95": null,
+            "max": null
+          }
+        }
+      }
+    },
+    "record_counts": {
+      "total_in_file": 1,
+      "current": 1,
+      "previous": 0,
+      "older": 0
+    }
+  },
+  "assessment": {
+    "scale": {
+      "available": true,
+      "text_rows": 0,
+      "indexed_chars": 0,
+      "unavailable_reason": null,
+      "text_rows_threshold": 25000,
+      "indexed_chars_threshold": 20000000,
+      "text_rows_met": false,
+      "indexed_chars_met": false,
+      "triggered": false
+    },
+    "single_char_p95_gt_1s_two_consecutive_windows": {
+      "current": {
+        "count": 0,
+        "p95_ms": null,
+        "sufficient_samples": false,
+        "meets": false
+      },
+      "previous": {
+        "count": 0,
+        "p95_ms": null,
+        "sufficient_samples": false,
+        "meets": false
+      },
+      "triggered": false
+    },
+    "single_char_any_gt_1_5s": {
+      "evaluable": false,
+      "count": 0,
+      "max_ms": null,
+      "threshold_ms": 1500.0,
+      "triggered": false
+    },
+    "frequency_priority": {
+      "evaluable": false,
+      "total_queries": 1,
+      "single_char_queries": 0,
+      "single_char_share": 0.0,
+      "single_char_per_day": 0.0,
+      "share_threshold": 0.1,
+      "per_day_threshold": 50.0,
+      "min_queries": 20,
+      "matched_pages_count": 0,
+      "matched_pages_p95": null,
+      "large_hit_pages_p95_threshold": 1000,
+      "min_matched_page_samples": 20,
+      "share_trigger": false,
+      "volume_trigger": false,
+      "high_frequency": false,
+      "large_hit_volume": false,
+      "triggered": false
+    },
+    "triggered": false,
+    "reasons": [],
+    "recommendation": "continue_observing",
+    "notes": [
+      "insufficient_single_char_samples_for_p95",
+      "insufficient_frequency_sample_or_hit_data"
+    ]
+  }
+}

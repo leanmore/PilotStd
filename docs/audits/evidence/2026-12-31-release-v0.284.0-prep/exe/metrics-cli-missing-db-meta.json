@@ -1,0 +1,12 @@
+{
+  "label": "archive-pdf-search-metrics missing DB",
+  "exit_code": 0,
+  "stdout_bytes": 11183,
+  "stderr_bytes": 395,
+  "scale_available": false,
+  "unavailable_reason": "db_not_found",
+  "assessment_triggered": false,
+  "recommendation": "continue_observing",
+  "db_created": false,
+  "metrics_file_created": false
+}

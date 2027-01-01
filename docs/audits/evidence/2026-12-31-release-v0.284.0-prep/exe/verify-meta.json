@@ -1,0 +1,8 @@
+{
+  "label": "verify_win_bundle",
+  "exit_code": 0,
+  "pyz_modules": 3443,
+  "key_modules": "33/33",
+  "builders": "14/14",
+  "log": "verify-win-bundle.log"
+}

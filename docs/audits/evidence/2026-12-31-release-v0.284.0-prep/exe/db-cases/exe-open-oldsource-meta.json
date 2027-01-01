@@ -1,0 +1,11 @@
+{
+  "label": "exe-open-oldsource",
+  "kind": "exe",
+  "exit_code": 0,
+  "state": "PASS",
+  "elapsed_seconds": 8.79,
+  "timed_out": false,
+  "crash_log_present": false,
+  "stdout_bytes": 16,
+  "stderr_bytes": 3010
+}

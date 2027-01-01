@@ -1,0 +1,32 @@
+{
+  "label": "rebuilt exe GUI real aggregate search -> local PDF search metrics",
+  "exe_sha256": "eadf1a22f56c54b7a23edd83b40a2f736cb1bd771cfa558b741c53093195ce1f",
+  "exe_build_commit": "4c528ff0c678c0d7eb9168e679094b8227074700",
+  "searched_via": "PilotStd.exe GUI: 聚合搜索 (real local PDF search on isolated metrics-run data dir)",
+  "metrics_path": "metrics-run\\data\\metrics\\local_pdf_search_metrics.jsonl",
+  "metrics_path_scope": "portable exe-sibling data dir (<exe同级>\\data\\metrics\\...)",
+  "file_exists": true,
+  "file_bytes": 238,
+  "record_count": 1,
+  "record_source": "win",
+  "query_chars": 7,
+  "matched_pages": 0,
+  "returned_hits": 0,
+  "outcome": "ok",
+  "raw_query_not_recorded": true,
+  "process_exit": "windows closed via normal Window.Close; running_PilotStd=0",
+  "crash_log_present": false,
+  "traceback_atexit_loghandler_hits": 0,
+  "metrics_cli_after_exe": {
+    "exit_code": 0,
+    "metrics_file_present": true,
+    "records_valid": 1,
+    "records_invalid": 0,
+    "current_window_total": 1,
+    "db_sha256_before": "c84a47786f7fcad85675243237601a53fe52a012e83481519afdac448b4bcb29",
+    "db_sha256_after": "c84a47786f7fcad85675243237601a53fe52a012e83481519afdac448b4bcb29",
+    "db_unchanged": true,
+    "assessment_triggered": false,
+    "recommendation": "continue_observing"
+  }
+}
