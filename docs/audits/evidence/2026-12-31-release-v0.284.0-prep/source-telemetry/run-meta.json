@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "generated_at": "2027-01-01T06:27:51+08:00",
+  "kind": "archive-pdf-search-telemetry-evidence",
+  "git": {
+    "head": "4c528ff0c678c0d7eb9168e679094b8227074700",
+    "branch": "chore/release-v0.284.0"
+  },
+  "environment": {
+    "python": "3.14.2",
+    "sqlite": "3.50.4",
+    "os": "Windows",
+    "metrics_storage": "data_dir/metrics/local_pdf_search_metrics.jsonl (test run via env override)"
+  },
+  "real_metrics": {
+    "web": {
+      "path": "GET /api/query/aggregate (FastAPI TestClient; external stub; real local search/DB)",
+      "status": 200,
+      "local_state": {
+        "status": "ok",
+        "error": ""
+      },
+      "local_hits": 1
+    },
+    "win": {
+      "path": "LocalPdfHitsPanel._build_search_fn default callback (real local search/DB)",
+      "queries": [
+        "单字命中",
+        "单字无命中"
+      ],
+      "hit_counts": [
+        1,
+        0
+      ]
+    },
+    "records": 3,
+    "report": "cli/cli-real-report.json"
+  },
+  "synthetic_threshold": {
+    "kind": "synthetic metric records (no real search, no raw query)",
+    "records": 40,
+    "window_days": 7,
+    "current_p95_ms": 1200.0,
+    "previous_p95_ms": 1200.0,
+    "expected_reason": "single_char_p95_gt_1000ms_two_consecutive_windows",
+    "report": "cli/cli-synthetic-threshold-report.json"
+  },
+  "synthetic_scale": {
+    "kind": "synthetic index rows added to a real temp DB copy (no real PDF re-indexed)",
+    "text_rows": 25001,
+    "db_sha256_before": "1b43e08f0c0787ac6ba7665573b678b9a2fbfad59d62998a39501f0d11bfca5a",
+    "db_sha256_after": "1b43e08f0c0787ac6ba7665573b678b9a2fbfad59d62998a39501f0d11bfca5a",
+    "db_unchanged": true,
+    "metrics_file_present": false,
+    "report": "cli/cli-synthetic-scale-report.json"
+  },
+  "limits": [
+    "Web evidence uses FastAPI TestClient with stubbed external aggregation, not a live uvicorn/Chromium run; real route and real local search/DB are used.",
+    "Win evidence uses the real LocalPdfHitsPanel default callback without a window; real GUI/worker path is covered by pytest-qt and prior CUA evidence.",
+    "Synthetic metric records and synthetic extra index rows are labeled; they do not represent real user queries or production data.",
+    "No production DB, real config, or real user data was read or written; temp root is outside evidence."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "build_commit": "4c528ff0c678c0d7eb9168e679094b8227074700",
+  "started_at": "2026-12-31T21:50:16.2439096+08:00",
+  "ended_at": "2026-12-31T21:54:07.6154328+08:00",
+  "duration_seconds": 231.4,
+  "exit_code": 0,
+  "source_export": "git archive --format=zip of 4c528ff0 (3708 files)",
+  "exe_path": "D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\dist\\PilotStd.exe",
+  "exe_bytes": 282807687,
+  "exe_sha256": "eadf1a22f56c54b7a23edd83b40a2f736cb1bd771cfa558b741c53093195ce1f",
+  "note": "local temp artifact; not committed"
+}

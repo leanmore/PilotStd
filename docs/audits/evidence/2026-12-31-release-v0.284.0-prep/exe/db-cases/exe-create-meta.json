@@ -1,0 +1,11 @@
+{
+  "label": "exe-create",
+  "kind": "exe",
+  "exit_code": 0,
+  "state": "PASS",
+  "elapsed_seconds": 10.46,
+  "timed_out": false,
+  "crash_log_present": false,
+  "stdout_bytes": 16,
+  "stderr_bytes": 18369
+}

@@ -1,0 +1,12 @@
+{
+  "label": "--cli task --format json (new isolated run)",
+  "exit_code": 0,
+  "elapsed_seconds": 10.41,
+  "stdout_bytes": 16,
+  "stdout_transcribed_utf8": "暂无任务记录。",
+  "stderr_bytes": 18245,
+  "crash_log_present": false,
+  "traceback_atexit_loghandler_hits": 0,
+  "run_dir": "D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\run",
+  "note": "windowed exe stdout on Windows is GBK/cp936; transcription provided"
+}

@@ -1,0 +1,21 @@
+{
+  "python": "3.14.2",
+  "python_full": "3.14.2 (tags/v3.14.2:df79316, Dec  5 2025, 17:18:21) [MSC v.1944 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "packages": {
+    "pyinstaller": "6.22.2",
+    "PyQt6": "6.11.0",
+    "rapidocr-onnxruntime": "1.2.3",
+    "pypdfium2": "5.14.0",
+    "onnxruntime": "1.27.0",
+    "ddddocr": "1.6.1",
+    "pywin32": "312",
+    "PyYAML": "6.0.3",
+    "python-dotenv": "1.2.2",
+    "cryptography": "49.0.0"
+  },
+  "build_commit": "4c528ff0c678c0d7eb9168e679094b8227074700",
+  "source": "git archive of commit (clean export, 3708 files)",
+  "command": "python -m PyInstaller desktop/PilotStd.spec --noconfirm --clean --distpath <root>/dist --workpath <root>/build",
+  "note": "Local build on Windows host (Python 3.14.2 / PyInstaller 6.22.2); CI exe job uses Python 3.12 on windows-latest. Package versions are from D:\\PilotStd\\.venv."
+}

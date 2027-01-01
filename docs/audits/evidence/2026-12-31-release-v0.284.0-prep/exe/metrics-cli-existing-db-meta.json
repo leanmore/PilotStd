@@ -1,0 +1,15 @@
+{
+  "label": "archive-pdf-search-metrics existing DB (read-only)",
+  "exit_code": 0,
+  "stdout_bytes": 11143,
+  "stderr_bytes": 395,
+  "scale_available": true,
+  "text_rows": 0,
+  "indexed_chars": 0,
+  "assessment_triggered": false,
+  "recommendation": "continue_observing",
+  "db_sha256_before": "36df261d99d5ea9c67b123e0642bd5bc14df0b1c71b5c89df20c13a6df0a6c15",
+  "db_sha256_after": "36df261d99d5ea9c67b123e0642bd5bc14df0b1c71b5c89df20c13a6df0a6c15",
+  "db_unchanged": true,
+  "metrics_file_absent_not_created": true
+}
