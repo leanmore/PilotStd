@@ -1,4 +1,30 @@
 # CHANGELOG
+## v0.285.0 (2027-01-01)
+
+### Added
+- Release 自动记录：新增 `Release Record` workflow（监听 `CI/CD` 完成，避开 `GITHUB_TOKEN` 发 Release 不触发 `release` 事件）；正式 Release 后读取 Release/tag/VERSION/CI 作业，生成 `docs/audits/evidence/` 记录，并用 GitHub App 短期令牌创建 docs-only PR 与启用 auto-merge；预发布/草稿/旧 tag/已有记录或 PR 跳过；手工 `workflow_dispatch` 默认 dry-run。
+- 历史 PDF 回填 Web 控制/监控（GOV-06）：`/monitor/tasks?tab=maintenance` 新增 `ArchivePdfBackfillCard`；admin 的 status/dry-run/start/stop 端点，dry-run 只读不写 DB/state；start 需确认、默认断点续跑、进程内单飞；stop 在文件边界生效；审计/脱敏/服务端派生路径；不新开页面/路由，不执行生产回填。
+- Win 用户可见日期/时间显示本地化（GOV-03a）：共享 `pilotstd/i18n/datetime_format.py` + 三语 `datetime.*` 模板；任务中心（去掉 `[:19]` 截断）/查询历史/通知日志/公告统计/标准状态/下载队列/备份/首页仪表盘/状态栏/离线查看/tooltip 接入；状态栏公告标签切语言重绘；离线查看缓存时间改用三语 key。
+- 设置页 Schema 布局通用化（GOV-08）：`settingsTabLayouts.ts` 声明字段组/条件显隐/高级折叠/说明 key，`SettingsTabSchema` 统一渲染（无布局平铺、漏写字段兜底）；LLM 设置收回通用渲染器并删除 `SettingsTabLlm.vue`。
+
+### Changed
+- 缓存归属拆分（GOV-04）：设置 → 系统仅保留缓存容量配置（`CacheConfig`）；缓存使用量/状态/明细/立即清理/刷新统计迁入运行与维护 → 维护操作（`CacheMaintenance`），与 `MaintenanceOpsCard` 并列。
+- 本地任务历史改存 ISO 时间点、显示期按当前语言格式化并兼容旧格式原文（GOV-01）；运行与维护标签改为 `route.query.tab` 唯一状态源，支持响应式深链/侧栏回默认（GOV-02）。
+- 治理：生命周期模型补充动态性与运行循环（跑→看→记→改）；新增运行观察记录 01–03；开放项台账关闭 GOV-01..GOV-08，GOV-05 决策为 Win 平台边界，剩余拆为 GOV-09..GOV-13；REL-01（真实 Release 自动记录端到端）待本版本验证；新增 `docs/ci-lessons.md` workflow_run 经验与环境门禁预检。
+- 入口地图/模块文档/治理 README/测试与基线同步；Release 自动记录、回填控制、Win 日期、缓存维护与设置 Schema 均有对应测试。
+
+### Fixed
+- Win 状态栏公告来源/更新时间在切语言后不重绘；离线查看“缓存时间”硬编码中文临时 key；标准状态 UTC 时间原样显示、任务中心/历史时间截断或固定格式。
+- `MonitorTasksView` 出现“地址栏无 tab、页面仍停旧标签”；本地任务历史时间在切语言后旧记录不重绘。
+- 说明：Win 通知构建器/历史正文与 worker 语言（GOV-09）、业务日期源串/导出 raw（GOV-10）、QDateEdit（GOV-11）、`fetch_failures`/v73 时区（GOV-12）、既有 GUI 测试失败（GOV-13）仍按台账跟踪；Win 服务端运维面按 GOV-05 不建设。
+
+### Verification
+- 各轮目标测试/全量 vitest/GUI 回归与完整本地门禁通过；PR CI 为 13 success / 3 skipped；main CI 成功（#293、#294、#296 合并后含 #295、#297）。Release Record 首次自动触发 run `53149207691` 成功且因未 bump 正确跳过；真实 Release 的 PR/auto-merge 端到端由本版本发布触发验证（REL-01）。
+- 发布准备证据见 `docs/audits/evidence/2027-01-01-release-v0.285.0-prep/README.md`；发布后事实以 GitHub Release 页与自动生成的 `docs/audits/evidence/` 记录为准。
+
+### 未验证边界
+- 本版本发布前：真实 Release 自动记录 PR/auto-merge 尚未端到端；生产部署/生产回填仍需窗口/授权；真实浏览器路径、Win 打包产物收集、多 worker/CLI 并发、Web 长跑/强杀续跑等未验证（详见各设计说明与 `docs/plans/2027-01-01-governance-review-03.md`）。
+
 ## v0.284.0 (2026-12-31)
 
 ### Added
