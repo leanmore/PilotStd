@@ -23,9 +23,9 @@
 | 收藏 | `/favorites`（`FavoritesView`） | 公告中心内本机收藏，无独立收藏页 | 本机收藏表 | 两端能力存在，Win 无独立页 |
 | 后台任务队列（逐项进度、重试/取消） | `/monitor/tasks` → “任务队列”标签（`TaskManager`） | 任务中心（`TaskCenterDialog` / `TaskPage`）；本地 `pilotstd.task.queue` | Web `/api/tasks`；Win 本地任务队列 | 唯一 Web 主入口已迁入运行与维护；Win 无对应后端队列界面 |
 | 批处理管道历史 | `/monitor/tasks` → “任务健康”标签内链路区块（`PipelineRunsPanel`） | 任务中心内相关历史（以本地任务为准） | `/api/monitor/pipeline-runs`；单次运行详情 `/api/tasks/runs/{run_id}` | 只保留一处 Web 列表；`TaskManager` 不再展示管道历史 |
-| 调度器（已注册定时任务、下次运行） | `/monitor/tasks?tab=schedule`（嵌入 `SchedulerStatus`） | 未发现 Win 专属调度器页 | `/api/scheduler/status` | 与任务监控的健康视图重叠；已并入运行与维护页；旧 `/scheduler` 兼容跳转 |
-| 任务健康/执行历史 | `/monitor/tasks`（`MonitorTasksView`） | 未发现 Win 专属监控页；本地任务中心承担任务历史 | `/api/monitor/task-health`、`/api/monitor/task-runs` | 定时任务健康的主视图；本轮成为“运行与维护”唯一主入口 |
-| 受控维护操作（干跑→计划令牌→备份→审计→执行） | `/monitor/tasks?tab=maintenance`（`MaintenanceOpsCard`） | 未发现 Win 入口 | `/api/maintenance/ops`、`maintenance_ops` | 是**操作执行面**，不是监控；已并入运行与维护页，不再留在设置 |
+| 调度器（已注册定时任务、下次运行） | `/monitor/tasks?tab=schedule`（嵌入 `SchedulerStatus`） | 平台边界：不提供（Win 为本地独立应用，无服务端连接/管理员认证）；本地对应：任务中心/本地 TaskScheduler | `/api/scheduler/status` | 与任务监控的健康视图重叠；已并入运行与维护页；旧 `/scheduler` 兼容跳转；GOV-05 已决策不在 Win 复制服务端运维面 |
+| 任务健康/执行历史 | `/monitor/tasks`（`MonitorTasksView`） | 平台边界：不提供；本地任务中心展示本地任务历史 | `/api/monitor/task-health`、`/api/monitor/task-runs` | 定时任务健康的主视图；本轮成为“运行与维护”唯一主入口 |
+| 受控维护操作（干跑→计划令牌→备份→审计→执行） | `/monitor/tasks?tab=maintenance`（`MaintenanceOpsCard`、`CacheMaintenance`） | 平台边界：不提供；Win 本地备份/清理在工具菜单与备份对话框 | `/api/maintenance/ops`、`maintenance_ops` | 是**操作执行面**，不是监控；已并入运行与维护页，不再留在设置 |
 | 缓存容量配置（上限 50/100/200 MB） | 设置 → 系统 → “缓存管理”（`CacheConfig`） | 未见对应 Win 设置页入口 | `GET/PUT /api/cache/config` | 设置只放配置与偏好；容量上限保留在设置 |
 | 缓存维护（使用量/状态/明细/立即清理） | `/monitor/tasks?tab=maintenance`（`CacheMaintenance`，与 `MaintenanceOpsCard` 并列） | 未发现 Win 对应入口 | `GET /api/cache/stats`、`POST /api/cache/cleanup`（admin + `CACHE_CLEANUP` 审计） | 运行状态与受控操作归运行与维护；清理不再留在设置页 |
 | 定时任务/文件监控配置 | 设置 → 定时任务（`SettingsTabSchedule`、`FileMonitor`） | Win 设置对话框对应项 | `/api/settings`、任务调度配置 | 配置类，留在设置 |
@@ -49,7 +49,7 @@
 - 设置 → 系统仅保留缓存容量配置（`CacheConfig`）；缓存使用量/状态/明细与立即清理已归运行与维护 → 维护操作（`CacheMaintenance`），设置页不再承担任务队列/维护执行/缓存统计与清理。
 - `/scheduler` 保留为旧地址兼容跳转到运行与维护页的调度标签，避免书签失效。
 - `TaskManager` 只保留任务队列；管道历史统一由“任务健康”里的链路区块展示，避免两套历史表。
-- Win 端没有对应的“调度器/任务监控/受控维护”界面；本轮不改 Win，但在本图登记缺失，后续若要补必须复用 Win 任务中心/本地任务框架，而不是另起对话框。
+- Win 端没有对应的“调度器/任务监控/受控维护”界面；GOV-05 已决策为**平台边界**：Win 是本地独立应用，服务端运维面只在 Web；本地对应为任务中心/本地 TaskScheduler、备份/清理（见工具菜单）。若未来要 Win 远程运维，须另立“远程连接 + 管理员认证”新能力 intake，不在本轮伪造对齐。
 
 ## 生产回填的当前结论
 
