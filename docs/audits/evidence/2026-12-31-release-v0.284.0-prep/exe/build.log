@@ -1,0 +1,362 @@
+969 INFO: PyInstaller: 6.22.2, contrib hooks: 2026.6
+970 INFO: Python: 3.14.2
+1015 INFO: Platform: Windows-11-10.0.26300-SP0
+1015 INFO: Python environment: D:\PilotStd\.venv
+1022 INFO: Removing temporary files and cleaning cache in C:\Users\����\AppData\Local\pyinstaller
+635 WARNING: Failed to collect submodules for 'onnxruntime.quantization' because importing 'onnxruntime.quantization' raised: ModuleNotFoundError: No module named 'onnx'
+17996 INFO: Module search paths (PYTHONPATH):
+['D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\src',
+ 'D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\src',
+ 'D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\src',
+ 'C:\\Program Files\\Python314\\python314.zip',
+ 'C:\\Program Files\\Python314\\DLLs',
+ 'C:\\Program Files\\Python314\\Lib',
+ 'C:\\Program Files\\Python314',
+ 'D:\\PilotStd\\.venv',
+ 'D:\\PilotStd\\.venv\\Lib\\site-packages',
+ 'D:\\PilotStd\\.venv\\Lib\\site-packages\\win32',
+ 'D:\\PilotStd\\.venv\\Lib\\site-packages\\win32\\lib',
+ 'D:\\PilotStd\\.venv\\Lib\\site-packages\\pythonwin',
+ 'D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\src']
+18561 INFO: Appending 'binaries' from .spec
+18561 INFO: Appending 'datas' from .spec
+18589 INFO: checking Analysis
+18589 INFO: Building Analysis because Analysis-00.toc is non existent
+18589 INFO: Looking for Python shared library...
+18589 INFO: Using Python shared library: C:\Program Files\Python314\python314.dll
+18589 INFO: Running Analysis Analysis-00.toc
+18589 INFO: Target bytecode optimization level: 0
+18589 INFO: Initializing module dependency graph...
+18592 INFO: Initializing module graph hook caches...
+18625 INFO: Analyzing modules for base_library.zip ...
+21405 INFO: Processing standard module hook 'hook-encodings.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+22409 INFO: Processing standard module hook 'hook-pickle.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+22960 INFO: Processing standard module hook 'hook-math.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+23358 INFO: Processing standard module hook 'hook-difflib.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+23398 INFO: Processing standard module hook 'hook-heapq.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+29466 INFO: Caching module dependency graph...
+29519 INFO: Analyzing D:\PilotStd-tmp\pilotstd_release-v0.284.0-20261231\src\main.py
+29926 INFO: Processing standard module hook 'hook-sysconfig.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+29941 INFO: Processing standard module hook 'hook-_ctypes.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+29976 INFO: Processing standard module hook 'hook-sqlite3.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+30405 INFO: Processing standard module hook 'hook-cryptography.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+32041 INFO: hook-cryptography: cryptography does not seem to be using dynamically linked OpenSSL.
+32610 INFO: Processing standard module hook 'hook-platform.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+32754 INFO: Processing standard module hook 'hook-zoneinfo.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+33480 INFO: Processing standard module hook 'hook-xml.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+33540 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+34101 INFO: Processing standard module hook 'hook-urllib3.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+34388 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+34395 INFO: SetuptoolsInfo: initializing cached setuptools info...
+36140 INFO: Setuptools: 'backports' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.backports'!
+36160 INFO: Processing standard module hook 'hook-setuptools.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+36203 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+36296 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+36298 INFO: Setuptools: 'jaraco' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.jaraco'!
+36325 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+36328 INFO: Setuptools: 'more_itertools' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.more_itertools'!
+36745 INFO: Processing standard module hook 'hook-_osx_support.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+36758 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+37480 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+39500 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+40113 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+40118 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+41961 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+43392 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+43395 INFO: Setuptools: 'wheel' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.wheel'!
+44484 INFO: Processing standard module hook 'hook-certifi.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+44615 INFO: Processing standard module hook 'hook-charset_normalizer.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+45724 INFO: Processing standard module hook 'hook-bcrypt.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+48182 INFO: Processing standard module hook 'hook-anyio.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+51321 INFO: Processing standard module hook 'hook-webbrowser.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+51407 INFO: Processing standard module hook 'hook-pygments.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+53340 INFO: Processing standard module hook 'hook-rich.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+59197 INFO: Processing standard module hook 'hook-lxml.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+59857 INFO: Processing standard module hook 'hook-lxml.etree.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+62314 INFO: Processing standard module hook 'hook-xml.dom.domreg.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+63065 INFO: Processing standard module hook 'hook-PIL.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+63317 INFO: Processing standard module hook 'hook-PIL.Image.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+63861 INFO: Processing standard module hook 'hook-numpy.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+71282 INFO: Processing standard module hook 'hook-PIL.ImageFilter.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+73408 INFO: Processing standard module hook 'hook-docx.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+74920 INFO: Processing standard module hook 'hook-cv2.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+75580 INFO: Processing standard module hook 'hook-onnxruntime.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+75766 INFO: Processing pre-safe-import-module hook 'hook-tensorflow.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\pre_safe_import_module'
+75777 INFO: Processing standard module hook 'hook-pypdfium2.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+75809 INFO: Processing standard module hook 'hook-pypdfium2_raw.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+79567 INFO: Processing standard module hook 'hook-playwright.sync_api.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\playwright\\_impl\\__pyinstaller'
+82296 INFO: Processing standard module hook 'hook-PyQt6.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+84488 INFO: Processing standard module hook 'hook-PyQt6.QtWidgets.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+90600 INFO: Processing standard module hook 'hook-PyQt6.QtCore.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+97754 INFO: Processing standard module hook 'hook-PyQt6.QtGui.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+125792 INFO: Processing standard module hook 'hook-PyQt6.QtNetwork.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+132466 INFO: Analyzing hidden import 'pilotstd.announcement.attachment_backfill'
+132477 INFO: Analyzing hidden import 'pilotstd.announcement.monitor'
+132484 INFO: Analyzing hidden import 'pilotstd.cli.commands.__main__'
+132487 INFO: Analyzing hidden import 'pilotstd.compliance.online'
+132490 INFO: Analyzing hidden import 'pilotstd.core.archive_reconcile'
+132515 INFO: Analyzing hidden import 'pilotstd.core.config.scope'
+132520 INFO: Analyzing hidden import 'pilotstd.core.config.settings_schema'
+132540 INFO: Analyzing hidden import 'pilotstd.core.notification.progress_reporter'
+132573 INFO: Analyzing hidden import 'pilotstd.core.notification.security_notifier'
+132594 INFO: Analyzing hidden import 'pilotstd.core.notification.user_moments'
+132605 INFO: Analyzing hidden import 'pilotstd.core.retention_attachments'
+132648 INFO: Analyzing hidden import 'pilotstd.core.security'
+132656 INFO: Analyzing hidden import 'pilotstd.core.task'
+132672 INFO: Analyzing hidden import 'pilotstd.core.task_history'
+132753 INFO: Analyzing hidden import 'pilotstd.core.validity_name_backfill'
+132791 INFO: Analyzing hidden import 'pilotstd.legal.detail_recheck'
+132815 INFO: Analyzing hidden import 'pilotstd.legal.feed_contract'
+132823 INFO: Analyzing hidden import 'pilotstd.manager.quality_service'
+132842 INFO: Analyzing hidden import 'pilotstd.manager.repair_233'
+132866 INFO: Analyzing hidden import 'pilotstd.manager.settings_manager'
+132877 INFO: Analyzing hidden import 'pilotstd.monitor.announcement_reparse_op'
+133169 INFO: Analyzing hidden import 'pilotstd.monitor.capability_book_apply'
+133232 INFO: Processing standard module hook 'hook-ruamel.yaml.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+134728 INFO: Analyzing hidden import 'pilotstd.monitor.data_reconcile'
+134809 INFO: Analyzing hidden import 'pilotstd.monitor.legacy_doc_seed'
+134816 INFO: Analyzing hidden import 'pilotstd.monitor.root_relocation_recovery'
+134819 INFO: Analyzing hidden import 'pilotstd.monitor.root_relocation_rollback'
+134838 INFO: Analyzing hidden import 'pilotstd.monitor.task_health'
+134861 INFO: Analyzing hidden import 'pilotstd.monitor.task_runs'
+134870 INFO: Analyzing hidden import 'pilotstd.platform.process_liveness'
+134876 INFO: Analyzing hidden import 'pilotstd.platform.win_required_modules'
+134877 INFO: Analyzing hidden import 'pilotstd.query.adapters.mock'
+134884 INFO: Analyzing hidden import 'pilotstd.query.defense_probe'
+134936 INFO: Analyzing hidden import 'pilotstd.query.health_probe'
+134956 INFO: Analyzing hidden import 'pilotstd.scan.filename_normalizer'
+134959 INFO: Analyzing hidden import 'pilotstd.scan.parser._utils'
+134961 INFO: Analyzing hidden import 'pilotstd.task.scheduler'
+134969 INFO: Analyzing hidden import 'pilotstd.tasks'
+134969 INFO: Analyzing hidden import 'pilotstd.tasks.date_reminder'
+134982 INFO: Analyzing hidden import 'pilotstd.tasks.favorite_download'
+135010 INFO: Analyzing hidden import 'ddddocr.__main__'
+135020 INFO: Analyzing hidden import 'ddddocr.api.__main__'
+135020 ERROR: Hidden import 'ddddocr.api.__main__' not found
+135020 INFO: Analyzing hidden import 'ddddocr.api.app'
+135020 ERROR: Hidden import 'ddddocr.api.app' not found
+135020 INFO: Analyzing hidden import 'ddddocr.api.mcp'
+135020 ERROR: Hidden import 'ddddocr.api.mcp' not found
+135020 INFO: Analyzing hidden import 'ddddocr.api.models'
+135020 ERROR: Hidden import 'ddddocr.api.models' not found
+135020 INFO: Analyzing hidden import 'ddddocr.api.routes'
+135020 ERROR: Hidden import 'ddddocr.api.routes' not found
+135020 INFO: Analyzing hidden import 'ddddocr.api.server'
+135020 ERROR: Hidden import 'ddddocr.api.server' not found
+135021 INFO: Analyzing hidden import 'ddddocr.charsets'
+135555 INFO: Analyzing hidden import 'rapidocr_onnxruntime.ch_ppocr_v2_cls'
+135577 INFO: Analyzing hidden import 'rapidocr_onnxruntime.ch_ppocr_v3_det'
+135713 INFO: Processing standard module hook 'hook-shapely.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+136355 INFO: Analyzing hidden import 'rapidocr_onnxruntime.ch_ppocr_v3_rec'
+136378 INFO: Analyzing hidden import 'pypdfium2.__main__'
+136415 INFO: Analyzing hidden import 'onnxruntime.capi.convert_npz_to_onnx_adapter'
+136422 INFO: Analyzing hidden import 'onnxruntime.datasets'
+136426 INFO: Analyzing hidden import 'onnxruntime.tools'
+136441 INFO: Analyzing hidden import 'onnxruntime.tools.check_onnx_model_mobile_usability'
+136531 INFO: Analyzing hidden import 'onnxruntime.tools.convert_onnx_models_to_ort'
+136647 INFO: Analyzing hidden import 'onnxruntime.tools.make_dynamic_shape_fixed'
+136655 INFO: Analyzing hidden import 'onnxruntime.tools.offline_tuning'
+136674 INFO: Analyzing hidden import 'onnxruntime.tools.onnx_randomizer'
+136683 INFO: Analyzing hidden import 'onnxruntime.tools.onnxruntime_test'
+136719 INFO: Analyzing hidden import 'onnxruntime.tools.optimize_onnx_model'
+136726 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py'
+136727 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs'
+136732 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.ArgType'
+136735 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.ArgTypeAndIndex'
+136837 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.Attribute'
+136866 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.AttributeType'
+136871 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.Checkpoint'
+136885 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.DeprecatedKernelCreateInfos'
+136899 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.DeprecatedNodeIndexAndKernelDefHash'
+136909 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.DeprecatedSessionState'
+136919 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.DeprecatedSubGraphSessionState'
+136928 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.Dimension'
+136936 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.DimensionValue'
+136945 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.DimensionValueType'
+136948 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.EdgeEnd'
+136953 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.FloatProperty'
+136963 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.Graph'
+136990 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.InferenceSession'
+137000 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.IntProperty'
+137009 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.KernelTypeStrArgsEntry'
+137018 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.KernelTypeStrResolver'
+137028 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.MapType'
+137036 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.Model'
+137055 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.ModuleState'
+137069 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.Node'
+137096 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.NodeEdge'
+137108 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.NodeType'
+137111 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.NodesToOptimizeIndices'
+137126 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.OpIdKernelTypeStrArgsEntry'
+137137 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.OperatorSetId'
+137145 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.OptimizerGroup'
+137157 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.ParameterOptimizerState'
+137168 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.PropertyBag'
+137182 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.RuntimeOptimizationRecord'
+137193 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.RuntimeOptimizationRecordContainerEntry'
+137204 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.RuntimeOptimizations'
+137213 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.SequenceType'
+137222 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.Shape'
+137231 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.SparseTensor'
+137242 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.StringProperty'
+137250 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.StringStringEntry'
+137258 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.Tensor'
+137276 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.TensorDataType'
+137280 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.TensorTypeAndShape'
+137289 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.TypeInfo'
+137298 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.TypeInfoValue'
+137301 INFO: Analyzing hidden import 'onnxruntime.tools.ort_format_model.ort_flatbuffers_py.fbs.ValueInfo'
+137311 INFO: Analyzing hidden import 'onnxruntime.tools.pytorch_export_contrib_ops'
+137324 INFO: Analyzing hidden import 'onnxruntime.tools.qdq_helpers'
+137325 INFO: Analyzing hidden import 'onnxruntime.tools.qdq_helpers.optimize_qdq_model'
+137331 INFO: Analyzing hidden import 'onnxruntime.tools.reduced_build_config_parser'
+137345 INFO: Analyzing hidden import 'onnxruntime.tools.remove_initializer_from_input'
+137351 INFO: Analyzing hidden import 'onnxruntime.tools.symbolic_shape_infer'
+137634 INFO: Analyzing hidden import 'onnxruntime.tools.update_onnx_opset'
+137641 INFO: Analyzing hidden import 'onnxruntime.transformers.affinity_helper'
+137648 INFO: Analyzing hidden import 'onnxruntime.transformers.benchmark'
+137700 INFO: Analyzing hidden import 'onnxruntime.transformers.benchmark_helper'
+137748 INFO: Analyzing hidden import 'onnxruntime.transformers.bert_perf_test'
+137787 INFO: Analyzing hidden import 'onnxruntime.transformers.bert_test_data'
+137825 INFO: Analyzing hidden import 'onnxruntime.transformers.compare_bert_results'
+137843 INFO: Analyzing hidden import 'onnxruntime.transformers.constants'
+137849 INFO: Analyzing hidden import 'onnxruntime.transformers.convert_generation'
+138253 INFO: Analyzing hidden import 'onnxruntime.transformers.convert_tf_models_to_pytorch'
+138270 INFO: Analyzing hidden import 'onnxruntime.transformers.convert_to_packing_mode'
+138308 INFO: Analyzing hidden import 'onnxruntime.transformers.dynamo_onnx_helper'
+138328 INFO: Analyzing hidden import 'onnxruntime.transformers.float16'
+138368 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_attention'
+138446 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_attention_clip'
+138468 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_attention_sam2'
+138501 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_attention_unet'
+138580 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_attention_vae'
+138605 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_bart_attention'
+138642 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_base'
+138656 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_bias_add'
+138664 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_biasgelu'
+138672 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_biassplitgelu'
+138682 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_conformer_attention'
+138702 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_constant_fold'
+138715 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_embedlayer'
+138764 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_fastgelu'
+138796 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_gelu'
+138817 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_gelu_approximation'
+138822 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_gemmfastgelu'
+138833 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_gpt_attention'
+138871 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_gpt_attention_megatron'
+138896 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_gpt_attention_no_past'
+138933 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_group_norm'
+138950 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_layernorm'
+138984 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_mha_dit'
+139020 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_mha_mmdit'
+139055 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_nhwc_conv'
+139066 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_options'
+139085 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_qordered_attention'
+139112 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_qordered_gelu'
+139122 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_qordered_layernorm'
+139132 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_qordered_matmul'
+139147 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_quickgelu'
+139155 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_reshape'
+139169 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_rotary_attention'
+139270 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_shape'
+139283 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_simplified_layernorm'
+139297 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_skip_group_norm'
+139316 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_skiplayernorm'
+139336 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_transpose'
+139353 INFO: Analyzing hidden import 'onnxruntime.transformers.fusion_utils'
+139381 INFO: Analyzing hidden import 'onnxruntime.transformers.huggingface_models'
+139389 INFO: Analyzing hidden import 'onnxruntime.transformers.import_utils'
+139393 INFO: Analyzing hidden import 'onnxruntime.transformers.io_binding_helper'
+139434 INFO: Analyzing hidden import 'onnxruntime.transformers.large_model_exporter'
+139468 INFO: Analyzing hidden import 'onnxruntime.transformers.metrics'
+139499 INFO: Processing standard module hook 'hook-pandas.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+149918 INFO: Processing standard module hook 'hook-pandas.io.formats.style.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+154772 INFO: Processing standard module hook 'hook-pandas.plotting.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+156269 INFO: Processing standard module hook 'hook-dateutil.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+156534 INFO: Processing pre-safe-import-module hook 'hook-six.moves.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+158921 INFO: Processing standard module hook 'hook-openpyxl.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+162824 INFO: Processing standard module hook 'hook-pandas.io.clipboard.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+163875 INFO: Processing standard module hook 'hook-pytest.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+164559 INFO: Processing standard module hook 'hook-py.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+167775 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_exporter'
+167820 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model'
+167937 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_bart'
+167955 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_bert'
+168001 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_bert_keras'
+168036 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_bert_tf'
+168074 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_clip'
+168081 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_conformer'
+168087 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_gpt2'
+168098 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_mmdit'
+168113 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_phi'
+168189 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_sam2'
+168204 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_t5'
+168264 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_tnlr'
+168284 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_unet'
+168316 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_model_vae'
+168325 INFO: Analyzing hidden import 'onnxruntime.transformers.onnx_utils'
+168333 INFO: Analyzing hidden import 'onnxruntime.transformers.optimizer'
+168373 INFO: Analyzing hidden import 'onnxruntime.transformers.past_helper'
+168386 INFO: Analyzing hidden import 'onnxruntime.transformers.profile_result_processor'
+168412 INFO: Analyzing hidden import 'onnxruntime.transformers.profiler'
+168462 INFO: Analyzing hidden import 'onnxruntime.transformers.quantize_helper'
+169653 INFO: Analyzing hidden import 'onnxruntime.transformers.shape_infer_helper'
+169668 INFO: Analyzing hidden import 'onnxruntime.transformers.shape_optimizer'
+169703 INFO: Analyzing hidden import 'onnxruntime.transformers.torch_onnx_export_helper'
+169710 INFO: Processing module hooks (post-graph stage)...
+170724 INFO: Processing standard module hook 'hook-lxml.isoschematron.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+171019 INFO: Processing standard module hook 'hook-zope.interface.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+171816 INFO: Processing standard module hook 'hook-jinja2.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+174062 INFO: Processing standard module hook 'hook-PIL.SpiderImagePlugin.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+182579 INFO: Processing standard module hook 'hook-lxml.objectify.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+182582 INFO: Processing standard module hook 'hook-tzdata.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+183345 INFO: Performing binary vs. data reclassification (1556 entries)
+184346 INFO: Looking for ctypes DLLs
+184572 INFO: Analyzing run-time hooks ...
+184591 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+184602 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+184610 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+184619 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+184625 INFO: Including run-time hook 'pyi_rth_cryptography_openssl.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+184630 INFO: Including run-time hook 'pyi_rth_pyqt6.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+184638 INFO: Processing pre-find-module-path hook 'hook-_pyi_rth_utils.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+184646 INFO: Processing standard module hook 'hook-_pyi_rth_utils.py' from 'D:\\PilotStd\\.venv\\Lib\\site-packages\\PyInstaller\\hooks'
+184769 INFO: Creating base_library.zip...
+184800 INFO: Looking for dynamic libraries
+193844 INFO: Extra DLL search directories (AddDllDirectory): ['D:\\PilotStd\\.venv\\Lib\\site-packages\\PyQt6\\Qt6\\bin', 'D:\\PilotStd\\.venv\\Lib\\site-packages\\numpy.libs', 'D:\\PilotStd\\.venv\\Lib\\site-packages\\pandas.libs', 'D:\\PilotStd\\.venv\\Lib\\site-packages\\cv2\\../../x64/vc17/bin', 'D:\\PilotStd\\.venv\\Lib\\site-packages\\shapely.libs']
+193844 INFO: Extra DLL search directories (PATH): []
+196818 INFO: Warnings written to D:\PilotStd-tmp\pilotstd_release-v0.284.0-20261231\build\PilotStd\warn-PilotStd.txt
+197226 INFO: Graph cross-reference written to D:\PilotStd-tmp\pilotstd_release-v0.284.0-20261231\build\PilotStd\xref-PilotStd.html
+197435 INFO: checking PYZ
+197435 INFO: Building PYZ because PYZ-00.toc is non existent
+197435 INFO: Building PYZ (ZlibArchive) D:\PilotStd-tmp\pilotstd_release-v0.284.0-20261231\build\PilotStd\PYZ-00.pyz
+199273 INFO: Building PYZ (ZlibArchive) D:\PilotStd-tmp\pilotstd_release-v0.284.0-20261231\build\PilotStd\PYZ-00.pyz completed successfully.
+199479 INFO: checking PKG
+199479 INFO: Building PKG because PKG-00.toc is non existent
+199479 INFO: Building PKG (CArchive) PilotStd.pkg
+227552 INFO: Building PKG (CArchive) PilotStd.pkg completed successfully.
+227600 INFO: Bootloader D:\PilotStd\.venv\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\runw.exe
+227600 INFO: checking EXE
+227600 INFO: Building EXE because EXE-00.toc is non existent
+227600 INFO: Building EXE from EXE-00.toc
+227600 INFO: Copying bootloader EXE to D:\PilotStd-tmp\pilotstd_release-v0.284.0-20261231\dist\PilotStd.exe
+228198 INFO: Copying icon to EXE
+228494 INFO: Copying 0 resources to EXE
+228494 INFO: Embedding manifest in EXE
+228810 INFO: Appending PKG archive to EXE
+229093 INFO: Fixing EXE headers
+230532 INFO: Building EXE from EXE-00.toc completed successfully.
+230584 INFO: Build complete! The results are available in: D:\PilotStd-tmp\pilotstd_release-v0.284.0-20261231\dist
+[BUILD] mode=onefile
+[BUILD] project_root=D:\PilotStd-tmp\pilotstd_release-v0.284.0-20261231\src
+[BUILD] sys.path[:3]=['D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\src', 'D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\src', 'D:\\PilotStd-tmp\\pilotstd_release-v0.284.0-20261231\\src']
+[BUILD] required dynamic modules (33): pilotstd/platform/win_required_modules.py
+[BUILD] builder_ref modules (11): ['pilotstd.core.notification._builders_announce', 'pilotstd.core.notification._builders_auto_backup', 'pilotstd.core.notification._builders_batch', 'pilotstd.core.notification._builders_batch_download', 'pilotstd.core.notification._builders_defense', 'pilotstd.core.notification._builders_monitor', 'pilotstd.core.notification._builders_system', 'pilotstd.core.notification._builders_system_health', 'pilotstd.core.notification._builders_system_security', 'pilotstd.core.notification._builders_task_results', 'pilotstd.core.notification._builders_validity']
+[BUILD] builder modules on disk (14): ['pilotstd.core.notification._builders_announce', 'pilotstd.core.notification._builders_archive', 'pilotstd.core.notification._builders_auto_backup', 'pilotstd.core.notification._builders_backup_drill', 'pilotstd.core.notification._builders_batch', 'pilotstd.core.notification._builders_batch_download', 'pilotstd.core.notification._builders_common', 'pilotstd.core.notification._builders_defense', 'pilotstd.core.notification._builders_monitor', 'pilotstd.core.notification._builders_system', 'pilotstd.core.notification._builders_system_health', 'pilotstd.core.notification._builders_system_security', 'pilotstd.core.notification._builders_task_results', 'pilotstd.core.notification._builders_validity']
+[BUILD] collect_submodules(pilotstd)=716
+[BUILD] collected builder modules (15): ['pilotstd.core.notification._builders_announce', 'pilotstd.core.notification._builders_archive', 'pilotstd.core.notification._builders_auto_backup', 'pilotstd.core.notification._builders_backup_drill', 'pilotstd.core.notification._builders_batch', 'pilotstd.core.notification._builders_batch_download', 'pilotstd.core.notification._builders_common', 'pilotstd.core.notification._builders_defense', 'pilotstd.core.notification._builders_monitor', 'pilotstd.core.notification._builders_registry', 'pilotstd.core.notification._builders_system', 'pilotstd.core.notification._builders_system_health', 'pilotstd.core.notification._builders_system_security', 'pilotstd.core.notification._builders_task_results', 'pilotstd.core.notification._builders_validity']
+[BUILD] win32crypt: available (hiddenimport)
+[BUILD] Win OCR collect_all(rapidocr_onnxruntime): datas=20 binaries=0 hidden=12
+[BUILD] Win OCR collect_all(pypdfium2): datas=23 binaries=0 hidden=21
+[BUILD] Win OCR collect_all(onnxruntime): datas=317 binaries=2 hidden=168
+[BUILD] windows manifest: PilotStd.manifest (PerMonitorV2 DPI)
