@@ -87,7 +87,8 @@ def test_search_uses_latest_index_version_and_current_sha(tmp_path, b_config) ->
                 "Article 1 FRESH",
                 "b-text-v1:future",
                 "c" * 64,
-                "2027-01-01T00:00:00+08:00",
+                # 远未来时间：写死 2027-01-01 会在该日之后早于 _index_text 生成的当前时间，测试随即失效
+                "2099-01-01T00:00:00+08:00",
             ),
         )
         hits = search_local_pdf_text(db, "Article 1")
