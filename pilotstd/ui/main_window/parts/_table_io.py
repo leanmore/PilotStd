@@ -8,7 +8,8 @@ from typing import Any
 from PyQt6.QtWidgets import QFileDialog, QMessageBox
 
 from ....i18n import _
-from ...table_constants import WORK_COLUMN_KEYS, WORK_COLUMNS
+from ...date_cells import business_date_raw
+from ...table_constants import WORK_COLUMN_KEYS, WORK_COLUMNS, WORK_DATE_COLS
 
 
 def _get_visible_cols(self) -> list[str]:
@@ -96,12 +97,16 @@ def _save_csv(
 
 
 def _table_to_list(self) -> list[Any]:
-    """将工作区表格全部行数据导出为字典列表。"""
+    """将工作区表格全部行数据导出为字典列表；业务日期列读 UserRole 原始值（GOV-10）。"""
     rows = []
     for r in range(self.work_table.rowCount()):
         row_data = {}
         for c in range(self.work_table.columnCount()):
             item = self.work_table.item(r, c)
-            row_data[WORK_COLUMNS[c]] = item.text() if item else ""
+            if item is None:
+                row_data[WORK_COLUMNS[c]] = ""
+                continue
+            raw = business_date_raw(item) if c in WORK_DATE_COLS else None
+            row_data[WORK_COLUMNS[c]] = raw if raw is not None else item.text()
         rows.append(row_data)
     return rows

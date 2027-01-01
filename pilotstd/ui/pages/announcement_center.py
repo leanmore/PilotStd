@@ -21,17 +21,23 @@ from PyQt6.QtWidgets import (
 
 from pilotstd.i18n import _
 from pilotstd.i18n.datetime_format import format_datetime
+from pilotstd.ui.date_cells import set_business_date_cell
 from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
 from pilotstd.ui.widgets.base_input import BaseInput, BaseSelect
 from pilotstd.ui.widgets.base_table import BaseTable
 
+# 公告列表「发布日期」列下标（GOV-10 约定）：与列表 vals 列顺序一致；显示本地化，UserRole 保留 raw。
+_LIST_DATE_COL = 1
+
 
 # 只读纯文本单元，公告数据不被当作富文本解释。
-def _cell(text: Any) -> QTableWidgetItem:
-    """只读表格单元统一文本；不把用户数据当富文本解释。"""
+def _cell(text: Any, column: int | None = None) -> QTableWidgetItem:
+    """只读表格单元统一文本；公告发布日期列按当前语言显示并存 raw（GOV-10）。"""
     item = QTableWidgetItem(str(text if text is not None else ""))
     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+    if column == _LIST_DATE_COL:
+        set_business_date_cell(item, text)
     return item
 
 
@@ -245,7 +251,7 @@ class AnnouncementCenterDialog(BaseDialog):
                 _("announcement.status_" + item["effective_status"]),
             ]
             for c, value in enumerate(vals):
-                self.list_table.setItem(r, c, _cell(value))
+                self.list_table.setItem(r, c, _cell(value, c))
         self.footer_status.setText(_("announcement.count").format(total=data["total"]))
 
     # 切换公告前清空旧详情和动作，避免继续操作上一条公告。

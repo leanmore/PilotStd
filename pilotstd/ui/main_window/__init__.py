@@ -30,7 +30,8 @@ from PyQt6.QtWidgets import QMainWindow, QTableWidgetItem
 from ... import core
 from ...i18n import _
 from ..core.unified_progress import UnifiedProgressPipeline
-from ..table_constants import WORK_COLUMN_KEYS, WORK_COLUMNS
+from ..date_cells import create_business_date_item
+from ..table_constants import WORK_COLUMN_KEYS, WORK_COLUMNS, WORK_DATE_COLS
 from ..theme_tokens import token_color
 from ._window_lifecycle import _WindowLifecycleMixin
 from .parts._run_main import run as run
@@ -332,7 +333,11 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
                 translated = _(WORK_COLUMN_KEYS[c])
                 if translated != col_name:
                     value = row_data.get(translated, "")
-            self.work_table.setItem(row, c, QTableWidgetItem(value))
+            if c in WORK_DATE_COLS:
+                item = create_business_date_item(value)
+            else:
+                item = QTableWidgetItem(value)
+            self.work_table.setItem(row, c, item)
 
     # ================================================================ 分隔
     # 欢迎页

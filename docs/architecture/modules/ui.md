@@ -1013,3 +1013,10 @@ UI 侧不再出现该 URL 字面量。
 - `pilotstd/ui/pending_list_panel.py` 的待确认列表由直接 `QTableWidget(0, 4)` 改为 `BaseTable(0, 4)`；保留 4 列、只读、整行选择、斑马纹与现有刷新/分页语义，样式与行高统一由 `BaseTable` 令牌承担。
 - `tests/test_ui/test_win_table_dialog_unification.py` 的 `PendingQueryDialog` 公开表面期望改为 B3 起实际采用的 `setMinimumSize(760, 520)`（原 540×320 为初始实现，B3 嵌入待确认面板时已调整）；未回退产品尺寸。
 - 验证：`tests/test_ui/test_win_table_dialog_unification.py` 与 `tests/gui/test_pending_list_panel.py` 共 25 passed；完整本地门禁见本 PR。
+
+### 2027-01-02 GOV-10 Win 业务日期显示本地化与导出 raw 边界
+
+- 新增 `pilotstd/ui/date_cells.py`：业务日期单元格显示期用共享 `format_date` 按当前语言格式化；`UserRole` 保存原始值，`_table_to_list` 导出/项目保存与 `_retranslate_ui` 重绘都读 raw。
+- 接入：工作台行初始化（`_table_ops._add_table_row`，列 6/7 = `COL_PUBLISH_DATE`/`COL_IMPLEMENT_DATE`）、查询结果写入（`_query_ops._on_query_result_ready` 与 `QueryUIHandler.on_query_result_ready` 经 `apply_result_cell`）、公告列表发布日期列（`announcement_center._cell` 列 1）、项目恢复（`_add_row_from_dict`）。
+- 边界：仅对可解析 ISO 日期格式化；仅年份/中文文本/非法日历日期原文回退；查询汇总 CSV（`_query_summary`）与诊断/文件名/日志保持机器格式；`build_result_cells` 仍输出源值（纯逻辑映射不变），本地化发生在单元格层。
+- 测试：新增 `tests/gui/test_win_business_dates.py`（三语、非 ISO 回退、UserRole/导出 raw、切语言重排、项目恢复、查询结果、公告列表）；更新 `tests/gui/test_e2e_query.py` 的日期列期望为 zh_CN 显示并断言 raw。

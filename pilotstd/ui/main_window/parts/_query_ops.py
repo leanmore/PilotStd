@@ -14,6 +14,7 @@ from pilotstd.core.status import Status
 from ....i18n import _
 from ...core.handlers.query_flow_engine import QueryFlowEngine
 from ...core.handlers.query_result_semantics import build_cell_tooltip
+from ...date_cells import apply_result_cell
 from ...pending_query_dialog import PendingQueryDialog
 from ...table_constants import COL_INPUT_KIND
 from ...widgets.base_dialog import BaseDialog
@@ -38,7 +39,7 @@ def _on_query_result_ready(self, idx: int, result: Any) -> None:
     for col, text in cells:
         item = self.work_table.item(row, col)
         if item and text:
-            item.setText(text)
+            apply_result_cell(item, col, text)
         if item is not None and col in (1, COL_INPUT_KIND):
             item.setToolTip(tooltip)
     status_item = self.work_table.item(row, 4)
