@@ -23,6 +23,7 @@ import pytest
 
 from pilotstd.core.status import Status
 from pilotstd.query.models import QueryResult
+from pilotstd.ui.date_cells import business_date_raw
 from pilotstd.ui.theme_tokens import token_color
 
 
@@ -208,8 +209,11 @@ def test_on_query_result_ready_direct(window, qtbot):
         assert table.item(0, 3).text() == mock_result.standard_name, "col3 标准名称"
         assert table.item(0, 4).text() == Status.ACTIVE.value, "col4 生效状态"
         assert table.item(0, 5).text() == "GB/T 1.1-2009", "col5 替代标准"
-        assert table.item(0, 6).text() == "2020-03-31", "col6 发布日期"
-        assert table.item(0, 7).text() == "2020-10-01", "col7 实施日期"
+        # GOV-10：业务日期按当前语言显示（默认 zh_CN 用 / 分隔），raw 存 UserRole 供导出。
+        assert table.item(0, 6).text() == "2020/03/31", "col6 发布日期"
+        assert table.item(0, 7).text() == "2020/10/01", "col7 实施日期"
+        assert business_date_raw(table.item(0, 6)) == "2020-03-31"
+        assert business_date_raw(table.item(0, 7)) == "2020-10-01"
         assert table.item(0, 8).text() == mock_result.responsible_dept, "col8 归口单位"
         # col9: is_adopted=False → 文本为空（on_query_result_ready 的 if text 会跳过空字符串）
         assert table.item(0, 9).text() == "", "col9 采标列应为空（非采标标准）"

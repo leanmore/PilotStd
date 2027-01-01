@@ -29,6 +29,7 @@ from ....i18n import _ as tr
 from ....models import ParsedStdInfo
 from ....platform.offline_policy import Action, Decision, decide
 from ....query.models import RESULT_KIND_MATCHED, RESULT_KIND_SITE_FAILED
+from ...date_cells import apply_result_cell
 from ...pending_query_dialog import PendingQueryDialog
 from ...qt_lifecycle import is_qt_alive, stop_worker_gracefully
 from ...table_constants import COL_INPUT_KIND
@@ -265,10 +266,9 @@ class QueryUIHandler:
         cells = self._engine.build_result_cells(result, parsed, source_label)
         tooltip = build_cell_tooltip(result)
         for col, text in cells:
-            if text:
-                item = wt.item(row, col) or None
-                if item:
-                    item.setText(str(text))
+            item = wt.item(row, col) or None
+            if item and text:
+                apply_result_cell(item, col, text)
         # 原始输入/失败原因/名称引导悬浮提示挂在「工作状态」「输入形态」两列（B1）
         for col in (1, COL_INPUT_KIND):
             item = wt.item(row, col)

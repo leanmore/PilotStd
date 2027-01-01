@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
 
 from ....i18n import _
 from ....i18n.datetime_format import format_datetime
+from ...date_cells import create_business_date_item
 from ...qt_lifecycle import is_qt_alive
 from ...table_constants import TOGGLEABLE_COLS, WORK_COLUMN_KEYS, WORK_COLUMNS
 from ...workers import RowUpdate
@@ -242,8 +243,8 @@ def _add_table_row(self, update: RowUpdate) -> None:
         QTableWidgetItem(std_name),
         QTableWidgetItem(update.effect_status),
         QTableWidgetItem(getattr(update.parsed, "found_replaces", "")),
-        QTableWidgetItem(update.publish_date),
-        QTableWidgetItem(update.implement_date),
+        create_business_date_item(update.publish_date),
+        create_business_date_item(update.implement_date),
         QTableWidgetItem(update.responsible_dept),
         QTableWidgetItem(_("col_adopted") if update.is_adopted else ""),
         # B1 输入形态列：初始为空，查询结果到达时由 QueryUIHandler 写入

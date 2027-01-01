@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import QApplication
 
 from ....core.frozen import is_frozen
 from ....i18n import _
+from ...date_cells import refresh_business_date_cells
 
 logger = logging.getLogger("pilotstd.ui")
 
@@ -167,6 +168,8 @@ def _retranslate_ui(self) -> None:
     ]
     self.work_table.setHorizontalHeaderLabels(cols)
     self._fit_header_widths()
+    # GOV-10：按单元格 UserRole 原始值重排业务日期列，避免切语言后残留旧语言格式。
+    refresh_business_date_cells(self.work_table)
     if hasattr(self, "_network_state"):
         self._apply_network_snapshot(self._network_state.snapshot())
     # 公告来源/本机更新时间也在状态栏常驻，切语言后必须一并重绘，避免标签与日期残留旧语言。

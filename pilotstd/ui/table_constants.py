@@ -31,3 +31,8 @@ WORK_COLUMN_KEYS = [
 TOGGLEABLE_COLS = [4, 5, 6, 7, 8, 9, 10]
 # 「输入形态」列下标（B1）：number/mixed_with_name/name_only/unrecognized 的三语文案
 COL_INPUT_KIND = 10
+# 业务日期列下标（GOV-10 约定）：与 WORK_COLUMNS 列顺序一致；显示期按当前语言格式化，
+# 单元格 UserRole 保留原始值供导出/项目保存/切语言重绘。
+COL_PUBLISH_DATE = 6
+COL_IMPLEMENT_DATE = 7  # 与 WORK_COLUMNS 顺序一致：发布日期列 6、实施日期列 7
+WORK_DATE_COLS = (COL_PUBLISH_DATE, COL_IMPLEMENT_DATE)

@@ -189,3 +189,11 @@
   - `fetch_failures` 写入语义与 v73 历史数据不在本 PR；
   - 建议 root 回写 GOV-03 台账：登记本 PR 已清 A1–A5/A7–A15（显示层），并把 A6/C1–C6、
     B1–B3、D1/D2、`fetch_failures`/v73 数据层作为后续项。
+
+## 10. 后续收口（2027-01-02）
+
+- **GOV-10 已清（B1–B4）**：业务日期（公布/实施日期、公告发布日期）只对可解析 ISO 日期按当前语言显示，
+  失败/仅年份/中文原文回退；单元格 `UserRole` 存 raw，导出 CSV/TXT、项目保存与切语言重绘都读 raw。
+  实现见 `pilotstd/ui/date_cells.py`，记录见 `docs/architecture/modules/ui.md` 2027-01-02 GOV-10 节。
+- **仍开放**：GOV-09（通知构建器/历史 body/worker 语言）、GOV-11（QDateEdit 显示）、GOV-12
+  （`fetch_failures` 写入与 v73 历史时区）。查询汇总 CSV（B5）与诊断/文件名/日志保持机器格式。
