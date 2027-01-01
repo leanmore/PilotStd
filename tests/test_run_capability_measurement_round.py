@@ -17,7 +17,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -43,6 +43,15 @@ from pilotstd.query.routing import service_cache
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER_PATH = ROOT / "scripts" / "ops" / "run_capability_measurement_round.py"
 OUTPUT_DIR_NAME = "converted_measurements"
+
+
+class _FrozenDate(date):
+    """health 能力书陈旧度固定日期：避免 30 天窗口随真实日历到期后翻转测试。"""
+
+    @classmethod
+    def today(cls):
+        return cls(2026, 12, 23)
+
 
 FIXTURE_YAML = """# 测试能力书（runner 全链路；站点 s00 初始 unknown，聚合后应被写回）
 schema_version: "3.0"
@@ -185,6 +194,7 @@ def env(tmp_path: Path, monkeypatch) -> SimpleNamespace:
     import docker.api.health as health_module
     import docker.manager as manager_module
 
+    monkeypatch.setattr(health_module, "date", _FrozenDate)
     monkeypatch.setattr(manager_module, "get_manager", lambda: mgr)
     monkeypatch.setenv("CAPABILITY_VOLUME_PATH", str(book))
     monkeypatch.setenv("CAPABILITY_IMAGE_PATH", str(tmp_path / "absent-image" / "site_capabilities.yaml"))

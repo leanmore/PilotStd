@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -77,6 +78,9 @@ def test_search_uses_latest_index_version_and_current_sha(tmp_path, b_config) ->
                 "2026-12-27T00:00:00+08:00",
             ),
         )
+        future_indexed_at = (datetime.now().astimezone() + timedelta(days=2)).isoformat(
+            timespec="seconds"
+        )
         db.execute(
             "INSERT INTO archive_pdf_text_index (lineage_id,current_sha256,page_no,text,index_version,"
             "config_snapshot_hash,indexed_at) VALUES (?,?,?,?,?,?,?)",
@@ -87,8 +91,8 @@ def test_search_uses_latest_index_version_and_current_sha(tmp_path, b_config) ->
                 "Article 1 FRESH",
                 "b-text-v1:future",
                 "c" * 64,
-                # 远未来时间：写死 2027-01-01 会在该日之后早于 _index_text 生成的当前时间，测试随即失效
-                "2099-01-01T00:00:00+08:00",
+                # 相对当前时间 +2 天：避免写死未来日期到期后早于 _index_text 生成的当前时间
+                future_indexed_at,
             ),
         )
         hits = search_local_pdf_text(db, "Article 1")

@@ -4,6 +4,7 @@
 import os
 import sys
 import unittest
+from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
 root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,6 +14,9 @@ if root_dir not in sys.path:
 from pilotstd.announcement.matcher import AnnouncementMatcher, clean_announcement_content
 from pilotstd.core.status import Status
 from tests.mocks.mock_database import MockDatabase
+
+# 实施日在未来 → 即将实施；用相对今天的未来日期，避免写死日历日期到期后失效。
+FUTURE_IMPLEMENTATION_DATE = (date.today() + timedelta(days=365)).isoformat()
 
 # ── 测试用数据 ──────────────────────────────────────────────────
 # 建表 SQL（模拟 announcement_record 和 announcement_match）
@@ -220,7 +224,7 @@ class TestBuildCacheRow(unittest.TestCase):
         fi_row = {"logical_code": "GBT", "number": 1, "year": 2020, "std_name": "测试标准"}
         item = {
             "std_code": "GB/T 1.1-2020",
-            "implementation_date": "2027-06-01",  # 未来日期 → "即将实施"
+            "implementation_date": FUTURE_IMPLEMENTATION_DATE,  # 未来日期 → "即将实施"
             "publish_date": "2020-03-31",
             "replaces_code": "",
             "announcement_title": "公告1",
@@ -557,7 +561,7 @@ class TestMatchAndUpdate(unittest.TestCase):
                     "std_code": "GB/T 1.1-2020",
                     "announce_no": "2024-001",
                     "publish_date": "2024-01-15",
-                    "implementation_date": "2027-06-01",  # 未来日期
+                    "implementation_date": FUTURE_IMPLEMENTATION_DATE,  # 未来日期
                     "std_name": "标准化导则",
                     "_pid": "p001",
                     "replaces_code": "",
@@ -595,7 +599,7 @@ class TestMatchAndUpdate(unittest.TestCase):
                     "std_code": "GB/T 1.1-2020",
                     "announce_no": "2024-A",
                     "publish_date": "2024-01-15",
-                    "implementation_date": "2027-06-01",  # 未来日期
+                    "implementation_date": FUTURE_IMPLEMENTATION_DATE,  # 未来日期
                     "std_name": "标准化导则",
                     "_pid": "p001",
                     "replaces_code": "",

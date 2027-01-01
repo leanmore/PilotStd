@@ -10,6 +10,7 @@ if root_dir not in sys.path:
     sys.path.insert(0, root_dir)
 
 import unittest
+from datetime import date, timedelta
 from unittest.mock import patch
 
 import pytest
@@ -313,7 +314,7 @@ class TestPendingService(unittest.TestCase):
 
     def test_get_due_downloads_filters_by_date(self):
         p = _make_parsed("GB/T", 99999, 2099)
-        p.found_publish_date = "2099-01-01"  # 未来
+        p.found_publish_date = (date.today() + timedelta(days=30)).isoformat()  # 未来
         self.assertTrue(self.svc.enqueue_download_wait(p))
         due = self.svc.get_due_downloads()
         self.assertEqual(len(due), 0)  # 未到公开期

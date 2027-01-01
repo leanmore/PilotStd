@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -221,7 +222,9 @@ def test_only_target_favorite_row_is_touched(tmp_path) -> None:
         db,
         favorite_id=OTHER_FAVORITE_ID,
         status="failed",
-        updated_at="2999-01-01T00:00:00",  # 未来时间 → 不计入 30 天停滞漂移
+        updated_at=(datetime.now(timezone.utc) + timedelta(days=1)).isoformat(
+            timespec="seconds"
+        ),  # 未来时间 → 不计入 30 天停滞漂移
     )
 
     result = apply_233(db)

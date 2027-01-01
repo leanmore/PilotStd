@@ -7,6 +7,7 @@
 
 import json
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -68,12 +69,13 @@ class TestCqisParseResult(unittest.TestCase):
 
     def test_parse_result_upcoming_when_implement_date_future(self):
         """现行 + 实施日期在未来 → 即将实施（与 dbba 同口径）。"""
+        future_date = (date.today() + timedelta(days=30)).isoformat()
         rec = {
             "Project_FinishCODE": "DB50/T 9999-2099",
             "BZName": "未来标准",
             "ReleaseStatus": "现行",
-            "ReleaseTime": "2099-01-01 00:00:00",
-            "ActiveTime": "2099-06-01 00:00:00",
+            "ReleaseTime": "2020-01-01 00:00:00",
+            "ActiveTime": f"{future_date} 00:00:00",
         }
         result = self.a._parse_result(rec, "")
         self.assertEqual(result.status, Status.UPCOMING.value)
