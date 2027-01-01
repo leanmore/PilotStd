@@ -65,4 +65,17 @@ describe('SettingsTabSchema', () => {
     await w.vm.$nextTick()
     expect(w.findAllComponents(DynamicSettingField)).toHaveLength(3)
   })
+
+  it('未登记布局的 tab 保持平铺：不渲染布局描述与高级折叠', () => {
+    const w = mountTab('storage')
+    expect(w.findAllComponents(DynamicSettingField)).toHaveLength(2)
+    expect(w.find('.layout-description').exists()).toBe(false)
+    expect(w.find('.layout-advanced-bar').exists()).toBe(false)
+  })
+
+  it('有布局的 tab：布局漏写的字段自动追加为普通字段，不会从界面消失', () => {
+    const w = mountTab('llm', { llm: [{ key: 'llm.enabled' }, { key: 'cache.usage' }] })
+    const keys = w.findAllComponents(DynamicSettingField).map(field => field.props('fieldKey'))
+    expect(keys).toEqual(['llm.enabled', 'cache.usage'])
+  })
 })

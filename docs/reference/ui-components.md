@@ -56,12 +56,13 @@
 - 前端 API 类型定义必须与后端 Schema 保持一致
 - 新增接口时，必须同步更新 `src/types/api.ts`
 
-## Schema 设置页的渐进披露与 i18n（LLM tab 起）
+## Schema 设置页的声明式布局、渐进披露与 i18n
 
 - 设置页由 Schema 驱动的 Tab 默认走 `SettingsTabSchema` + `DynamicSettingField`：字段值、默认值和写回语义只有一处，布局组件不得复制一套输入控件语义。
-- 字段多或分成“基础/高级”时，使用专用布局组件做**渐进披露**：先展示启用与运行方式，连接参数仅在需要时显示，高级数值项默认收起且用 `v-if` 不渲染；隐藏/收起只影响视图，不改写或清空 `settingsConfig` 里的已有值。参考 `SettingsTabLlm.vue`。
+- 字段多或分成“基础/高级”时，优先在 `web/src/config/settingsTabLayouts.ts` 用**声明式布局**（`SettingsTabLayout` 的 `fields` / `text` / `advanced` block、`visibleWhen` 条件、`advancedOpen` 折叠）表达，由 `SettingsTabSchema` 渲染；LLM 设置已从专用组件迁回该通用渲染器。未登记布局的 Tab 保持平铺；布局漏写的字段会自动追加为普通字段，避免后端新增字段消失。
+- 渐进披露只影响视图：先展示启用与运行方式，连接参数仅在需要时显示，高级数值项默认收起且用 `v-if` 不渲染；隐藏/收起不改写或清空 `settingsConfig` 里的已有值。条件判断优先读配置值，缺值时回退 schema 默认值。
 - 设置字段的可见文案一律走 i18n：标签 `settings.<key>`、帮助 `settings.<key>_help`、占位 `settings.<key>_placeholder`、选项 `settings.<key>_options.<value>`（空值用 `default`）。不要直接展示后端的中文 `help_text`/`placeholder`/`options.label`；它们只是结构元数据和兜底。
-- 新增 Schema 字段时，三语 key（`zh-CN` / `zh-TW` / `en`）与字段定义同提交；新布局组件至少补一条语言切换下可见文案真的变化的组件测试。
+- 新增 Schema 字段时，三语 key（`zh-CN` / `zh-TW` / `en`）与字段定义同提交；新增布局或字段至少补一条语言切换下可见文案真的变化的组件测试。
 - 切换 `provider` 这类条件显示只改变布局，必须先保持原有字段值；保存仍由父级 `extractTabConfig` 统一提交该 Tab 的全部键，不能因为某个字段暂时隐藏而丢值。
 
 ## 通知配置的类别层级（2026-10-18）
