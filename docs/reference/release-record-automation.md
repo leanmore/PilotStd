@@ -48,7 +48,7 @@ workflow 用 `actions/create-github-app-token@v3` 依据 App ID/私钥换取短�
 - 分支：`release-record/v<版本>`；若上次失败残留分支但没有 PR，会重置到当前 main 后再写记录；已有任意状态 PR 时跳过，等待人工处理。
 - PR 标题/提交：`docs(release): record v<版本> release`；只新增记录文件，不改 VERSION/tag/Release 资产/代码。
 - PR 由 GitHub App 创建，因此会正常触发 PR CI；必需检查通过后，脚本尝试 GraphQL `enablePullRequestAutoMerge`，使用仓库的 auto-merge 设置。若 auto-merge 启用失败：PR 仍保留，step summary 给出警告，人工合并即可（不会丢失记录）。
-- 首次真实 Release 端到端（自动触发 → PR → CI → auto-merge）在下一正式发布时验证，见 REL-01。
+- **真实端到端已验证（2027-01-02，v0.285.0）**：main CI `53166356404` 成功后 workflow_run `53169628774` 自动触发；GitHub App 创建 PR #301，仅新增 `docs/audits/evidence/2027-01-02-release-v0.285.0.md`；必需检查通过后 auto-merge 于 2027-01-01T17:02:13Z 合并（`856407c1`）。记录内容与 Release/CI 事实核对一致；REL-01 关闭。后续正式 Release 继续观察幂等/失败分支（见 `docs/plans/2027-01-02-governance-review-04.md`）。
 
 ## 手动 dry-run 示例
 
@@ -93,5 +93,5 @@ python scripts/release_record.py --repo leanmore/PilotStd --tag v0.284.0 `
 ## 关联
 
 - [设计说明](../plans/2027-01-01-release-record-automation.md)
-- [治理开放项台账](../plans/2027-01-01-governance-open-items.md)（REL-01）
+- [治理开放项台账](../plans/2027-01-01-governance-open-items.md)（REL-01 已清；DEP-01 生产部署待窗口）
 - [门禁清单](../governance/gates.md)（v2.86 记录）

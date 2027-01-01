@@ -1,5 +1,12 @@
 # CI 修复经验总结
 
+## 2027-01-02 后端 CI 的 `STANDARD_ROOT` 与测试隔离（v0.285.0 发布前）
+
+- **现象**：发布前 main full `test-backend` 连续失败，而 PR fast `test-backend` 为绿；失败均为 GOV-06 新增的 Web 回填测试（先 `tests/test_api_archive_pdf_backfill.py` 2 例，修后 `tests/unit/archive_pdf/test_archive_pdf_b_web_backfill.py` 5 例）。
+- **根因**：后端 CI 全局设置 `STANDARD_ROOT=/tmp/standards`；Web 回填沿用 CLI 的 env 优先口径，测试未清除该变量，真实临时库用例选到 CI 库根（`library_root_missing` 或候选 0）。本地未设该 env 所以先通过。
+- **修复**：两个测试模块增加 autouse `monkeypatch.delenv("STANDARD_ROOT", raising=False)`；本地设置该 env 模拟 CI 验证两个文件 **32 passed**；未改 CLI/Web 的 env 优先语义、未改生产代码。
+- **教训**：新增测试若复用“env 优先”的配置解析，必须显式隔离 CI 全局 env；新测试默认进 full，PR fast 未覆盖时 main full 才暴露（见 GOV-14 的 fast/full 分层评估）。
+
 ## 2027-01-01 Release 自动记录：为什么监听 `workflow_run` 而不是 `release`
 
 - **背景**：正式 Release 发布后要自动生成 `docs/audits/evidence/` 记录并开 docs-only PR。`ci.yml` 的 `version`/`exe` job 使用仓库 `GITHUB_TOKEN` 打 tag、由 `softprops/action-gh-release@v3` 发 Release；**GitHub 不会为 `GITHUB_TOKEN` 执行的动作再触发 `release` 事件**，直接监听会静默不运行。
