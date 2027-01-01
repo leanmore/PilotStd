@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2027-01-02 GOV-11 关闭（Win QDateEdit 显示/日历 locale）**：新增 `pilotstd/ui/date_inputs.py`，输入显示格式从 `datetime.date` 语言模板推导（zh `yyyy/MM/dd`、en `MM/dd/yyyy`）、显式 QLocale（含日历弹窗），接入公告检查与设置起始日期；读写仍固定 ISO `yyyy-MM-dd`。新增 `docs/plans/2027-01-02-governance-review-07.md`；同步 `ui.md` 与日期设计文档；剩余 GOV-09/GOV-12。本登记按 G-031 联动提交。
+
 > **2027-01-02 GOV-10 关闭（Win 业务日期/导出 raw）**：新增 `pilotstd/ui/date_cells.py`，业务日期（工作台/查询结果/公告列表）仅对可解析 ISO 按当前语言显示、失败原文回退；`UserRole` 存 raw，导出 CSV/TXT、项目保存与 `_retranslate_ui` 重绘都读 raw，查询汇总 CSV 保持 raw。新增 `docs/plans/2027-01-02-governance-review-06.md`，`docs/architecture/modules/ui.md` 与 `docs/plans/2027-01-01-win-datetime-display.md` 同步；剩余 GOV-09/11/12。本登记按 G-031 联动提交。
 
 > **2027-01-02 GOV-14 fast 分层复核 / GOV-13 关闭**：`scripts/ci_test_tiers.py` 新增 `release-archive-ops` 分组与 4 个锚点（22→26；fast 309→313），把 GOV-06 回填（API/控制单测/CLI）与 REL-01 发布记录测试纳入 PR fast（本地实测累计 38.6s）；GOV-13 已由 PR #303 关闭（`pending_list_panel` 改用 `BaseTable(0, 4)`、守护期望同步为 760×520）。新增 `docs/plans/2027-01-02-governance-review-05.md`。本登记按 G-031 联动提交。

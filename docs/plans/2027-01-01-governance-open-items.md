@@ -24,6 +24,7 @@
 
 | **GOV-14** PR fast 分层缺口 | PR fast 未包含 GOV-06 新增测试文件，CI 全局 env 隔离问题在 main full 才暴露（PR #299 的 fast 绿、main 失败） | 新增 `release-archive-ops` fast 分组：`tests/test_api_archive_pdf_backfill.py`、`tests/unit/archive_pdf/test_archive_pdf_b_web_backfill.py`、`tests/cli/test_archive_pdf_backfill_cli.py`、`tests/test_release_record.py`（本地实测累计 38.6s：22.5+8.1+6.4+1.6）；4 文件加入 `REQUIRED_FAST_FILES`（22→26）；fast 309→313、`--check` PASS | `scripts/ci_test_tiers.py`、`docs/ci-lessons.md`、`docs/governance/gates.md`、review-05、本 PR |
 | **GOV-10** Win 业务日期显示/导出 raw 边界 | 公布/实施日期、公告发布日期原样显示；工作台导出与项目保存读单元格显示文本，直接格式化会污染 CSV/TXT/项目文件 | 新增 `pilotstd/ui/date_cells.py`：仅可解析 ISO 按当前语言显示、失败/仅年份/中文原文回退；`UserRole` 存 raw，`_table_to_list` 导出/项目保存与 `_retranslate_ui` 重绘都读 raw；接入工作台（B1）、查询结果（B2 两路径）、公告列表（B3）、项目恢复；`tests/gui/test_win_business_dates.py` 14 passed + 受影响回归 127 passed；更新 `test_e2e_query` 日期期望并断言 raw | `pilotstd/ui/date_cells.py`、`table_constants.py`、`_table_ops.py`、`_table_io.py`、`_theme_ops.py`、`_query.py`、`_query_ops.py`、`announcement_center.py`、`main_window/__init__.py`、`docs/architecture/modules/ui.md`、`docs/plans/2027-01-01-win-datetime-display.md`、review-06、本 PR |
+| **GOV-11** Win QDateEdit 显示格式/日历 locale | 输入显示依赖系统 locale 或写死 `yyyy-MM-dd`，不随应用语言；日历弹窗 locale 未显式设置 | 新增 `pilotstd/ui/date_inputs.py`：显示格式从 `datetime.date` 语言模板推导（zh `yyyy/MM/dd`、en `MM/dd/yyyy`），显式 QLocale `zh_CN`/`zh_TW`/`en_US`（含 `calendarWidget`）；接入 `_announce.py` 公告检查起始日期与 `_settings.py` 设置起始日期；`_settings_io.py`/`_announce.py` 读写仍 `yyyy-MM-dd`；新用例 10 passed + 相关回归 152 passed | `pilotstd/ui/date_inputs.py`、`_announce.py`、`_settings.py`、`docs/architecture/modules/ui.md`、`docs/plans/2027-01-01-win-datetime-display.md`、review-07、本 PR |
 
 ## 二、开放项
 
@@ -31,7 +32,6 @@
 |---|---|---|---|---|
 | GOV-07 | 生命周期框架本身可能僵化：新增规则容易，复核、降级、合并、删除没有固定触发 | 生命周期文档“动态性”一节；治理 README 变更登记；开放项台账 | 每次版本/季度或同类问题重复出现时，复核规则来源/阶段/载体，决定前移、保留、降级、合并或删除；记录证据 | 持续复核 |
 | GOV-09 | Win 通知构建器/通知日志历史正文仍是创建时语言与原始日期；worker 线程的 i18n 语言上下文未传播 | `pilotstd/core/notification/_builders_*.py`、`_format_utils.py`、`_dispatcher.py`；通知日志 `body` 为已渲染文本（A6/C1–C6）；GOV-03 审计已登记 | 下一次通知/i18n 任务：显式向 worker 传播当前 UI 语言；通知日期用 `datetime_format`（不可解析保留原文）；历史 body 决定结构化存储或明确“快照不重绘”；补三语与 worker 测试 | 开放（拆自 GOV-03） |
-| GOV-11 | Win `QDateEdit` 输入显示依赖系统 locale 或写死 `yyyy-MM-dd`，不随应用语言；日历弹窗 locale 未显式设置 | 审计 D1/D2：`_announce.py`、`_settings.py`、`_settings_io.py`；存储值应保持 `yyyy-MM-dd` | 下一次 Win 设置/公告 UI 任务：按应用语言设置显示格式/QLocale（或明确记录 ISO 输入豁免），保持提交值格式并补三语验证 | 开放（拆自 GOV-03） |
 | GOV-12 | `fetch_failures.created_at` 新行由 SQLite `CURRENT_TIMESTAMP` 写入 UTC naive；v73 迁移把无偏移时间按本地时区补偏移，历史时区语义不一致 | 审计 A7、`_migrate_v16_v49.py`、`_migrate_v73_normalize_timestamps.py`；本 PR 仅在显示层对 naive 值按 UTC 解释，未改写入与历史数据 | 下一次数据/迁移窗口：写入统一 `iso_now()`（或显式 UTC）；对 v73 历史误标做只读盘点与可回滚迁移方案（先副本库 apply+rollback，不写生产）；补数据测试 | 开放（拆自 GOV-03；数据层） |
 | DEP-01 | v0.285.0 生产部署与部署后验证未执行：生产仍为 v0.284.0（commit `6d17740d…`，schema 101，status ok）；本机无 docker CLI、NAS 共享不可达、无生产执行通道 | Release v0.285.0 已成功（Release/资产/记录 PR），但不能写“已部署”；部署需另窗口/授权 | 用户提供生产窗口/执行通道后：按 `docs/ops/deploy-selfcheck.md` / `docs/ops/release-rollback.md` 部署、`/api/health` 核对 version/schema、只读探针、记录证据；失败按回滚 runbook | 待窗口 |
 ## 三、执行约束
