@@ -198,5 +198,9 @@
 - **GOV-11 已清（D1/D2）**：QDateEdit 显示格式从 `datetime.date` 模板推导（zh `yyyy/MM/dd`、en
   `MM/dd/yyyy`），日历弹窗显式 QLocale；读写仍固定 ISO `yyyy-MM-dd`。实现见
   `pilotstd/ui/date_inputs.py`，记录见 `docs/architecture/modules/ui.md` 2027-01-02 GOV-11 节。
-- **仍开放**：GOV-09（通知构建器/历史 body/worker 语言）、GOV-12（`fetch_failures` 写入与 v73
-  历史时区）。查询汇总 CSV（B5）与诊断/文件名/日志保持机器格式。
+- **GOV-12 已清（A7 数据层）**：三个写入点显式写 UTC（`iso_now_utc()`）；历史 v73 误标与 UTC
+  naive 行有可回滚修复脚本/runbook，副本库 apply+rollback 已验；**生产修复未执行**（DEP-02
+  待窗口）。实现见 `pilotstd/core/time_utils.py` 与 `scripts/repair_fetch_failure_timestamps.py`，
+  记录见 `docs/ops/repair-fetch-failure-timestamps.md`、review-08。
+- **仍开放**：GOV-09（通知构建器/历史 body/worker 语言）。查询汇总 CSV（B5）与诊断/文件名/日志
+  保持机器格式；历史时钟修复的生产执行见 DEP-02。

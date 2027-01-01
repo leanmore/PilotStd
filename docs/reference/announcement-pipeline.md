@@ -424,3 +424,9 @@ dry-run 返回 matched/unmatched/ambiguous 分布，apply 带令牌/备份/审�
 - 旧 `legal_witness_conclusion` 以 `based_on_generation` 落后于当前 generation 判 stale；标准依据提供器重算/新读后才恢复可用。`standard_basis` 仍为单一见证、不进入 drift_mode 三态。
 - 测试：`tests/unit/legal/test_standard_announcement_bump_v64.py`（成功 bump + 旧见证 stale + 缓存写失败回滚）；公告既有回归 `tests/test_announcement_matcher_full.py` / `tests/test_announce_reparse_audit_027417.py` / `tests/announce` 通过。
 - 边界：无 `connect()` 的测试替身走既有降级分支（不做事务 bump）；生产 `Database` 始终有 `connect()`。
+
+## fetch_failures.created_at 显式 UTC 写入与历史修复（2027-01-02，GOV-12）
+
+- 三个写入点（服务端 `persistence.record_failure`、Win `_raw_archive._record_attachment_failure`、Docker `_announce_detail_parse._record_parse_failure`）都显式写 `created_at = pilotstd.core.time_utils.iso_now_utc()`（秒级 `+00:00`），不再依赖 SQLite `CURRENT_TIMESTAMP` 的 UTC naive。
+- 历史问题：v73 把 UTC naive 行按本机时区补偏移造成误标；`scripts/repair_fetch_failure_timestamps.py`（默认 dry-run；`--v73-offset` 显式确认；`--apply` 备份 + manifest；`--rollback` 精确恢复）已在副本库完成 apply+rollback（`tests/announce/test_fetch_failure_timestamps.py` 8 passed）；**生产未执行**，待窗口，见 `docs/ops/repair-fetch-failure-timestamps.md` 与台账 DEP-02。
+- 读侧：Win 仍用 `format_datetime(..., assume_utc=True)`；Web 失败面板仍显示原始 `created_at`；修复后 `fetch_failures` 全部为显式 UTC，`ORDER BY created_at DESC, id DESC` 在统一格式下按时间排序。
