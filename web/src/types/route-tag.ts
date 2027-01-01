@@ -12,6 +12,7 @@ export type RouteTag =
   | '/login'
   | '/settings'
   | '/scheduler'
+  | '/monitor/tasks'
   | '/backup'
   | '/query-history'
   | '/download-queue'

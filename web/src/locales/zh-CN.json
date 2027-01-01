@@ -23,7 +23,7 @@
     "standards_status": "标准状态",
     "scheduler": "调度器",
     "settings": "设置",
-    "monitor_tasks": "任务监控",
+    "monitor_tasks": "运行与维护",
     "compliance": "合规审查"
   },
   "action": {
@@ -1437,8 +1437,8 @@
     }
   },
   "monitor_tasks": {
-    "title": "任务监控",
-    "hint": "只读面板：展示后台任务最近执行结果与停滞状态，不会自动重启任务。",
+    "title": "运行与维护",
+    "hint": "统一查看调度、任务健康、任务队列与维护操作；队列重试/取消与维护执行仍遵守各自权限和二次确认。",
     "refresh": "刷新",
     "loading": "加载中",
     "load_failed": "加载任务监控失败",
@@ -1532,6 +1532,12 @@
       "col_stage_counts": "计数",
       "col_stage_error": "阶段错误",
       "no_stages": "该批次无阶段指标（历史批次不可统计）"
+    },
+    "tabs": {
+      "schedule": "调度",
+      "health": "任务健康",
+      "queue": "任务队列",
+      "maintenance": "维护操作"
     }
   },
   "maintenance": {

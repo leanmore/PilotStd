@@ -78,9 +78,9 @@ async function expectSwitches(component: unknown, zhText: string, enText: string
 describe('批 3 i18n：任务/下载/整理域文案随语言切换', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
-  it('TaskManager：后台任务文案随语言切换', async () => {
+  it('TaskManager：刷新文案随语言切换', async () => {
     const { default: TaskManager } = await import('@/components/TaskManager.vue')
-    await expectSwitches(TaskManager, '后台任务', 'Background Tasks')
+    await expectSwitches(TaskManager, '刷新', 'Refresh')
   })
 
   it('DownloadImport：手动导入下载列表文案随语言切换', async () => {

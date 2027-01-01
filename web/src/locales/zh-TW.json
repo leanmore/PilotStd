@@ -23,7 +23,7 @@
     "standards_status": "標準狀態",
     "scheduler": "排程器",
     "settings": "設定",
-    "monitor_tasks": "任務監控",
+    "monitor_tasks": "運行與維護",
     "compliance": "合規審查"
   },
   "action": {
@@ -1437,8 +1437,8 @@
     }
   },
   "monitor_tasks": {
-    "title": "任務監控",
-    "hint": "唯讀面板：顯示背景任務最近執行結果與停滯狀態，不會自動重啟任務。",
+    "title": "運行與維護",
+    "hint": "統一查看排程、任務健康、任務佇列與維護操作；佇列重試/取消與維護執行仍遵守各自權限和二次確認。",
     "refresh": "重新整理",
     "loading": "載入中",
     "load_failed": "載入任務監控失敗",
@@ -1532,6 +1532,12 @@
       "col_stage_counts": "計數",
       "col_stage_error": "階段錯誤",
       "no_stages": "該批次無階段指標（歷史批次不可統計）"
+    },
+    "tabs": {
+      "schedule": "排程",
+      "health": "任務健康",
+      "queue": "任務佇列",
+      "maintenance": "維護操作"
     }
   },
   "maintenance": {

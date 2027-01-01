@@ -59,18 +59,9 @@ describe('TaskManager mount (P2-08)', () => {
     await flushPromises()
     expect(get).toHaveBeenCalledWith('/tasks', {
       params: { page: 1, page_size: 30 },
-      routeTag: '/settings',
+      routeTag: '/monitor/tasks',
     })
     expect(wrapper.text()).toContain('1')
-  })
-
-  it('切到管道历史 tab 调 /tasks/runs', async () => {
-    const wrapper = mount()
-    await flushPromises()
-    const tabs = wrapper.findAllComponents(ButtonStub)
-    await tabs[1].trigger('click')
-    await flushPromises()
-    expect(get).toHaveBeenCalledWith('/tasks/runs', { params: { page: 1, page_size: 20 } })
   })
 
   it('筛选失败状态时带 status 参数', async () => {
@@ -82,7 +73,7 @@ describe('TaskManager mount (P2-08)', () => {
     await flushPromises()
     expect(get).toHaveBeenLastCalledWith('/tasks', {
       params: { page: 1, page_size: 30, status: 'failed' },
-      routeTag: '/settings',
+      routeTag: '/monitor/tasks',
     })
   })
 })

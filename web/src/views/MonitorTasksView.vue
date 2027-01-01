@@ -1,12 +1,15 @@
 <script setup lang="ts">
 /**
- * MonitorTasksView — 后台任务可观测性只读面板（/monitor/tasks）。
+ * MonitorTasksView — “运行与维护”主入口（/monitor/tasks）。
  *
- * 数据来源（均为只读端点）：
- * - `GET /api/monitor/task-health`：每任务最近状态 / 成功率 / 连续失败 / 停滞标记；
- * - `GET /api/monitor/task-runs`：展开某任务后取最近 N 次执行记录。
+ * 合并设置系统页与旧调度器页的重复入口：
+ * - 任务健康：`/api/monitor/task-health`、`/api/monitor/task-runs`（只读）；
+ * - 调度：复用 SchedulerStatus 的 `/api/scheduler/status`；
+ * - 任务队列：复用 TaskManager 的 `/api/tasks`；
+ * - 维护操作：复用 MaintenanceOpsCard 的 `/api/maintenance/ops`。
  *
- * 安全边界：本页没有任何写操作，不提供手动触发；停滞只做展示，不自动重启任务。
+ * 健康/调度本身只读，不自动重启任务；队列重试/取消与维护操作仍受各自权限、
+ * 干跑/确认与审计约束，不能因为合并入口而绕过。
  */
 defineOptions({ name: 'MonitorTasksView' })
 
@@ -25,6 +28,9 @@ import AppLoading from '@/components/ui/AppLoading.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import PipelineRunsPanel from '@/components/monitor/PipelineRunsPanel.vue'
+import SchedulerStatus from '@/views/SchedulerStatus.vue'
+import TaskManager from '@/components/TaskManager.vue'
+import MaintenanceOpsCard from '@/components/MaintenanceOpsCard.vue'
 
 /** 路由标签：切换页面时由 http 层精确取消本页未完成请求 */
 const ROUTE_TAG = '/monitor/tasks' as RouteTag
@@ -35,6 +41,30 @@ const PIPELINE_LIMIT = 10
 
 const { t } = useI18n()
 const notify = useAppToast()
+
+type OpsTab = 'schedule' | 'health' | 'queue' | 'maintenance'
+const OPS_TABS: ReadonlyArray<{ key: OpsTab; labelKey: string }> = [
+  { key: 'schedule', labelKey: 'monitor_tasks.tabs.schedule' },
+  { key: 'health', labelKey: 'monitor_tasks.tabs.health' },
+  { key: 'queue', labelKey: 'monitor_tasks.tabs.queue' },
+  { key: 'maintenance', labelKey: 'monitor_tasks.tabs.maintenance' },
+]
+
+/** 旧 /scheduler 跳转使用 ?tab=schedule；无 query 时保持原来的健康视图为默认。 */
+function readInitialTab(): OpsTab {
+  const query = new URLSearchParams(window.location.search).get('tab')
+  return OPS_TABS.some(tab => tab.key === query) ? (query as OpsTab) : 'health'
+}
+
+const activeTab = ref<OpsTab>(readInitialTab())
+
+/** 页内标签同步到 URL，刷新/书签可回到同一视图；不改用独立页面。 */
+function selectTab(tab: OpsTab) {
+  activeTab.value = tab
+  const url = new URL(window.location.href)
+  url.searchParams.set('tab', tab)
+  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+}
 
 const tasks = ref<TaskHealthItem[]>([])
 const loading = ref(false)
@@ -170,6 +200,24 @@ onMounted(() => {
 
 <template>
   <PageContainer :max-width="1200" :title="t('monitor_tasks.title')">
+    <div class="ops-tabs" role="tablist" :aria-label="t('monitor_tasks.title')">
+      <AppButton
+        v-for="tab in OPS_TABS"
+        :key="tab.key"
+        class="ops-tab"
+        :class="{ active: activeTab === tab.key }"
+        :label="t(tab.labelKey)"
+        size="s"
+        type="ghost"
+        bare
+        role="tab"
+        :aria-selected="activeTab === tab.key"
+        :data-testid="`ops-tab-${tab.key}`"
+        @click="selectTab(tab.key)"
+      />
+    </div>
+
+    <template v-if="activeTab === 'health'">
     <AppCard>
       <template #content>
         <div class="toolbar">
@@ -302,10 +350,34 @@ onMounted(() => {
       :loading="pipelineLoading"
       @refresh="loadPipelines"
     />
+    </template>
+    <SchedulerStatus v-else-if="activeTab === 'schedule'" embedded :route-tag="ROUTE_TAG" />
+    <TaskManager v-else-if="activeTab === 'queue'" />
+    <MaintenanceOpsCard v-else />
   </PageContainer>
 </template>
 
 <style scoped>
+.ops-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+}
+.ops-tab {
+  color: var(--text-dim);
+  border-radius: var(--radius);
+}
+.ops-tab.active {
+  background: var(--primary-bg);
+  color: var(--primary);
+  font-weight: var(--font-weight-semibold);
+}
 .toolbar {
   display: flex;
   justify-content: space-between;

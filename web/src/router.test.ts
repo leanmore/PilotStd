@@ -82,7 +82,6 @@ describe('router 路由表结构', () => {
       '/quality',
       '/query-history',
       '/resources',
-      '/scheduler',
       '/task',
     ])
     for (const route of routes) {
@@ -93,7 +92,7 @@ describe('router 路由表结构', () => {
   it('侧边栏路由 sidebarOrder 唯一且为正数（AppLayout 排序依赖）', () => {
     const sidebar = routes.filter((r) => r.meta.showInSidebar)
     const orders = sidebar.map((r) => r.meta.sidebarOrder as number)
-    expect(sidebar.length).toBe(14)
+    expect(sidebar.length).toBe(13)
     expect(new Set(orders).size).toBe(orders.length)
     expect(orders.every((o) => typeof o === 'number' && o > 0)).toBe(true)
   })
@@ -119,6 +118,11 @@ describe('router 路由表结构', () => {
   it('公告详情两条路由带唯一 name（兼容跳转依赖命名路由）', () => {
     expect(find('/announce/:source/:announceNo')!.name).toBe('AnnouncementDetail')
     expect(find('/announce/:announceNo')!.name).toBe('AnnouncementDetailLegacy')
+  })
+
+  it('旧 /scheduler 路由兼容跳转到“运行与维护”的调度标签', () => {
+    const scheduler = find('/scheduler')
+    expect(scheduler?.redirect).toEqual({ path: '/monitor/tasks', query: { tab: 'schedule' } })
   })
 })
 

@@ -339,7 +339,7 @@ async function applyCurrentTab() {
 // ═══════════════════════════════════════════
 // 系统 Tab 折叠状态（持久化到用户首选项）
 // ═══════════════════════════════════════════
-const DEFAULT_SECTIONS = { cacheManager: true, taskManager: true }
+		const DEFAULT_SECTIONS = { cacheManager: true }
 const prefsStore = usePreferencesStore()
 
 const systemSections = ref({ ...DEFAULT_SECTIONS })
@@ -390,7 +390,7 @@ onMounted(() => {
 
   <!-- Tab: dynamic component -->
   <KeepAlive>
-    <component :is="currentTabComponent" :ref="setComponentRef" v-bind="tabProps" @update:sections="(val: { cacheManager: boolean; taskManager: boolean }) => systemSections = val" />
+    <component :is="currentTabComponent" :ref="setComponentRef" v-bind="tabProps" @update:sections="(val: { cacheManager: boolean }) => systemSections = val" />
   </KeepAlive>
 
   <!-- 底部操作栏 -->
