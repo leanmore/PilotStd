@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2027-01-01 治理承载物重构（文档）**：新增 `docs/governance/task-lifecycle.md`（事前/事中/事后/反馈 + 总—分—总）、`docs/templates/feature-intake.md`、`docs/reference/ui-surface-map.md`；`AGENTS.md` 收敛为总则/路由/收口，`docs/index.md` 与 G-037 触发表同步，i18n 规则覆盖 Web/Win/通知。**不新增或修改任何门禁脚本与门禁语义**；本登记按 G-031 联动提交，试点结论见 `docs/plans/2027-01-01-governance-pilot-three-surfaces.md`。
+
 > **2026-12-21 法规合规 P1 集成**：`scripts/retire_ast_whitelist.json` 新增 `pilotstd/legal/repository.py::replace_versions` / `replace_clauses` 两项（法规域按 document_id 整体重建，非文件保留期删除），`docs/governance/gates.md` 同步；规则脚本逻辑未改。
 
 > **2026-12-21 法规合规 P1-A**：`scripts/check_arch_layers.py::CORE_PACKAGES` 增 `legal`（新法规采集纯逻辑包），完整 `CORE_FORBIDDEN` 清单不变、无基线豁免；`docs/governance/gates.md` G-057 行同步。其余门禁未改。
