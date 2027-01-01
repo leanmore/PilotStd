@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2027-01-02 v0.286.0 发布与 Release Record 第二次端到端**：v0.286.0 已发布（Release published `2027-01-01T20:59:45Z`；资产 `PilotStd-v0.286.0-win64.zip` 247,882,720 bytes，digest `sha256:8f857ca0…`；tag `v0.286.0` → `eaa5fe2d`；main CI run `53195632795` success）；Release Record run `53198861945` success，App 创建 PR #310 并 auto-merge（merge `12ad72f0`，仅新增 50 行记录文件）。新增 `docs/plans/2027-01-02-governance-review-10.md`；更新台账（DEP-01 目标版本 → v0.286.0；剩余 GOV-07/DEP-01/DEP-02）。**生产部署与历史时钟修复未执行**。本登记按 G-031 联动提交。
+
 > **2027-01-02 GOV-09 关闭（Win 通知构建语言/日期/历史正文）**：通知构建器 C1–C6 日期改用 `datetime_format`（失败/任意串原文回退；聚合去掉 `[:16]` 截断）；`NotificationManager.set_build_language` 显式构建语言覆盖 `_build_message` 与聚合器摘要（Win worker/定时器线程不再依赖 ContextVar 继承）；Win `_apply_language`/`_wire_tray_event_sink` 同步 UI 语言；`notification_log.title/body` 明确为创建时快照、不重绘（不做结构化改造）。新增 `docs/plans/2027-01-02-governance-review-09.md`；同步 `notification-system.md`、`core.md`、`ui.md`、日期设计文档；**GOV-03a 审计拆项全部收口**；剩余 GOV-07/DEP-01/DEP-02。本登记按 G-031 联动提交。
 
 > **2027-01-02 GOV-12 关闭（fetch_failures 显式 UTC 写入 + 可回滚修复方案）**：新增 `pilotstd/core/time_utils.iso_now_utc()`，三个写入点显式写 `created_at` `+00:00`（不再依赖 SQLite `CURRENT_TIMESTAMP` UTC naive）；新增 `scripts/repair_fetch_failure_timestamps.py`（dry-run/`--v73-offset`/`--apply` 备份+manifest/`--rollback` 精确恢复，副本库 apply+rollback 实测）与 `docs/ops/repair-fetch-failure-timestamps.md`；新增 `docs/plans/2027-01-02-governance-review-08.md`；生产历史修复未执行，登记 DEP-02 待窗口。本登记按 G-031 联动提交。
