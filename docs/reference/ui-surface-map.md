@@ -26,7 +26,8 @@
 | 调度器（已注册定时任务、下次运行） | `/monitor/tasks?tab=schedule`（嵌入 `SchedulerStatus`） | 未发现 Win 专属调度器页 | `/api/scheduler/status` | 与任务监控的健康视图重叠；已并入运行与维护页；旧 `/scheduler` 兼容跳转 |
 | 任务健康/执行历史 | `/monitor/tasks`（`MonitorTasksView`） | 未发现 Win 专属监控页；本地任务中心承担任务历史 | `/api/monitor/task-health`、`/api/monitor/task-runs` | 定时任务健康的主视图；本轮成为“运行与维护”唯一主入口 |
 | 受控维护操作（干跑→计划令牌→备份→审计→执行） | `/monitor/tasks?tab=maintenance`（`MaintenanceOpsCard`） | 未发现 Win 入口 | `/api/maintenance/ops`、`maintenance_ops` | 是**操作执行面**，不是监控；已并入运行与维护页，不再留在设置 |
-| 缓存管理/清理 | 设置 → 系统 → “缓存管理” | 未见对应 Win 设置页入口 | `/api/cache/*` | 暂留设置系统页；是否属于运维另评估 |
+| 缓存容量配置（上限 50/100/200 MB） | 设置 → 系统 → “缓存管理”（`CacheConfig`） | 未见对应 Win 设置页入口 | `GET/PUT /api/cache/config` | 设置只放配置与偏好；容量上限保留在设置 |
+| 缓存维护（使用量/状态/明细/立即清理） | `/monitor/tasks?tab=maintenance`（`CacheMaintenance`，与 `MaintenanceOpsCard` 并列） | 未发现 Win 对应入口 | `GET /api/cache/stats`、`POST /api/cache/cleanup`（admin + `CACHE_CLEANUP` 审计） | 运行状态与受控操作归运行与维护；清理不再留在设置页 |
 | 定时任务/文件监控配置 | 设置 → 定时任务（`SettingsTabSchedule`、`FileMonitor`） | Win 设置对话框对应项 | `/api/settings`、任务调度配置 | 配置类，留在设置 |
 | 设置 | `/settings`（`SettingsView`） | `SettingsDialog` | `/api/settings`、用户偏好 | 两端配置入口；本轮只调整 Web 系统页内容 |
 | 质量检查 | `/quality`（`QualityView`） | 未发现 Win 专属页面 | 质量检查接口 | 仅 Web 入口；不假装 Win 对齐 |
@@ -44,8 +45,8 @@
 
 ## 本轮入口改造（2027-01-01 已实施，以代码合并为完成）
 
-- `/monitor/tasks` 是“运行与维护”唯一主入口，内含调度、任务健康、任务队列/管道历史、维护操作；侧栏“调度器”独立入口和设置系统页中的“后台任务调度”“维护操作”两块已移除。
-- 设置 → 系统保留缓存管理；设置页不再承担任务队列/维护执行。
+- `/monitor/tasks` 是“运行与维护”唯一主入口，内含调度、任务健康、任务队列/管道历史、维护操作（含缓存维护）；侧栏“调度器”独立入口和设置系统页中的“后台任务调度”“维护操作”两块已移除。
+- 设置 → 系统仅保留缓存容量配置（`CacheConfig`）；缓存使用量/状态/明细与立即清理已归运行与维护 → 维护操作（`CacheMaintenance`），设置页不再承担任务队列/维护执行/缓存统计与清理。
 - `/scheduler` 保留为旧地址兼容跳转到运行与维护页的调度标签，避免书签失效。
 - `TaskManager` 只保留任务队列；管道历史统一由“任务健康”里的链路区块展示，避免两套历史表。
 - Win 端没有对应的“调度器/任务监控/受控维护”界面；本轮不改 Win，但在本图登记缺失，后续若要补必须复用 Win 任务中心/本地任务框架，而不是另起对话框。

@@ -2,10 +2,10 @@
 /**
  * SettingsTabSystem — 系统管理 Tab
  * Q18: 文件监控已迁移至 SettingsTabSchedule
- * 仅保留缓存管理配置；任务队列/调度/维护操作已收敛到“运行与维护”页。
+ * 仅保留缓存容量配置；缓存统计/清理与任务队列/调度/维护操作均收敛到“运行与维护”页。
  */
 import { useI18n } from 'vue-i18n'
-import CacheManager from '@/components/CacheManager.vue'
+import CacheConfig from '@/components/CacheConfig.vue'
 
 defineOptions({ name: 'SettingsTabSystem' })
 
@@ -30,7 +30,7 @@ function toggle(key: keyof SystemSections) {
 
 <template>
   <div class="mt-2 system-sections">
-    <!-- 缓存管理 -->
+    <!-- 缓存容量配置（统计与清理在运行与维护 → 维护操作） -->
     <div class="collapsible-card">
       <div class="collapsible-header" @click="toggle('cacheManager')">
         <span class="collapsible-title">{{ t('settings.system.cache_title') }}</span>
@@ -38,7 +38,7 @@ function toggle(key: keyof SystemSections) {
       </div>
       <transition name="collapsible">
         <div v-show="sections.cacheManager" class="collapsible-content">
-          <CacheManager />
+          <CacheConfig />
         </div>
       </transition>
     </div>

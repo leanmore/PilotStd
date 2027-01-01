@@ -7,6 +7,7 @@
  * - 调度：复用 SchedulerStatus 的 `/api/scheduler/status`；
  * - 任务队列：复用 TaskManager 的 `/api/tasks`；
  * - 维护操作：复用 MaintenanceOpsCard 的 `/api/maintenance/ops`。
+ * - 缓存维护：复用 CacheMaintenance 的 `/api/cache/stats`、`/api/cache/cleanup`（admin + 审计不变）。
  *
  * 健康/调度本身只读，不自动重启任务；队列重试/取消与维护操作仍受各自权限、
  * 干跑/确认与审计约束，不能因为合并入口而绕过。
@@ -32,6 +33,7 @@ import PipelineRunsPanel from '@/components/monitor/PipelineRunsPanel.vue'
 import SchedulerStatus from '@/views/SchedulerStatus.vue'
 import TaskManager from '@/components/TaskManager.vue'
 import MaintenanceOpsCard from '@/components/MaintenanceOpsCard.vue'
+import CacheMaintenance from '@/components/CacheMaintenance.vue'
 
 /** 路由标签：切换页面时由 http 层精确取消本页未完成请求 */
 const ROUTE_TAG = '/monitor/tasks' as RouteTag
@@ -356,7 +358,10 @@ onMounted(() => {
     </template>
     <SchedulerStatus v-else-if="activeTab === 'schedule'" embedded :route-tag="ROUTE_TAG" />
     <TaskManager v-else-if="activeTab === 'queue'" />
-    <MaintenanceOpsCard v-else />
+    <template v-else>
+      <MaintenanceOpsCard />
+      <CacheMaintenance :route-tag="ROUTE_TAG" />
+    </template>
   </PageContainer>
 </template>
 

@@ -22,6 +22,9 @@ const mocks = vi.hoisted(() => ({
   runs: vi.fn(),
   pipelines: vi.fn(),
   toastError: vi.fn(),
+  httpGet: vi.fn(),
+  httpPost: vi.fn(),
+  appToastError: vi.fn(),
 }))
 
 vi.mock('@/api/monitorTasks', () => ({
@@ -31,6 +34,11 @@ vi.mock('@/api/monitorTasks', () => ({
 }))
 vi.mock('@/composables/useAppToast', () => ({
   useAppToast: () => ({ error: mocks.toastError, success: vi.fn(), info: vi.fn(), warn: vi.fn() }),
+  appToast: { error: mocks.appToastError },
+}))
+vi.mock('@/api/http', () => ({
+  getApiErrorMessage: vi.fn(() => 'mock error'),
+  default: { get: mocks.httpGet, post: mocks.httpPost },
 }))
 
 const TASKS = [
@@ -129,6 +137,18 @@ const PIPELINES = [
   },
 ]
 
+const CACHE_STATS = {
+  total_size_mb: 12.5,
+  max_size_mb: 100,
+  auto_cleanup: true,
+  cleanup_ratio: 0.1,
+  tables: {
+    standard_info_cache: { valid: 10, stale: 2 },
+    standard_validity: { valid: 3 },
+    announcement_record: { refresh_pending: 1, stale: 4 },
+  },
+}
+
 const PANEL_STUBS = {
   SchedulerStatus: {
     name: 'SchedulerStatus',
@@ -140,6 +160,11 @@ const PANEL_STUBS = {
   },
   TaskManager: { name: 'TaskManager', template: '<div class="task-panel" />' },
   MaintenanceOpsCard: { name: 'MaintenanceOpsCard', template: '<div class="maintenance-panel" />' },
+  CacheMaintenance: {
+    name: 'CacheMaintenance',
+    props: { routeTag: { type: String, default: '' } },
+    template: '<div class="cache-maintenance-panel" />',
+  },
 }
 
 function makeI18n(locale: 'zh-CN' | 'zh-TW' | 'en') {
@@ -187,6 +212,9 @@ describe('MonitorTasksView', () => {
     mocks.pipelines.mockResolvedValue({
       data: { total: 1, limit: 10, offset: 0, items: PIPELINES },
     })
+    mocks.httpGet.mockReset().mockResolvedValue({ data: CACHE_STATS })
+    mocks.httpPost.mockReset().mockResolvedValue({ data: { ok: true, stats: CACHE_STATS } })
+    mocks.appToastError.mockReset()
   })
 
   it('渲染任务列表：最近结果、连续失败与停滞标记', async () => {
@@ -296,6 +324,7 @@ describe('MonitorTasksView', () => {
     await flushPromises()
     expect(wrapper.find('.task-panel').exists()).toBe(false)
     expect(wrapper.find('.maintenance-panel').exists()).toBe(false)
+    expect(wrapper.find('.cache-maintenance-panel').exists()).toBe(false)
 
     await wrapper.find('[data-testid="ops-tab-schedule"]').trigger('click')
     await flushPromises()
@@ -315,8 +344,34 @@ describe('MonitorTasksView', () => {
     await wrapper.find('[data-testid="ops-tab-maintenance"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('.maintenance-panel').exists()).toBe(true)
+    expect(wrapper.find('.cache-maintenance-panel').exists()).toBe(true)
     expect(wrapper.find('.task-panel').exists()).toBe(false)
     expect(router.currentRoute.value.query.tab).toBe('maintenance')
+    expect(wrapper.findComponent({ name: 'CacheMaintenance' }).props('routeTag')).toBe('/monitor/tasks')
+  })
+
+  it('维护操作标签并列渲染真实缓存维护区块：统计与清理按钮可见且走 /monitor/tasks routeTag', async () => {
+    const { wrapper } = await mountView('zh-CN', {
+      SchedulerStatus: PANEL_STUBS.SchedulerStatus,
+      TaskManager: PANEL_STUBS.TaskManager,
+      MaintenanceOpsCard: PANEL_STUBS.MaintenanceOpsCard,
+    }, '/monitor/tasks?tab=maintenance')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="cache-maintenance-card"]').exists()).toBe(true)
+    expect(wrapper.find('.maintenance-panel').exists()).toBe(true)
+    const text = wrapper.text()
+    expect(text).toContain('缓存维护')
+    expect(text).toContain('使用量')
+    expect(text).toContain('12.5 / 100 MB')
+    expect(text).toContain('立即清理')
+    expect(text).toContain('刷新统计')
+    expect(mocks.httpGet).toHaveBeenCalledWith('/cache/stats', { routeTag: '/monitor/tasks' })
+
+    await wrapper.find('[data-test="cache-cleanup"]').trigger('click')
+    await flushPromises()
+    expect(mocks.httpPost).toHaveBeenCalledWith('/cache/cleanup')
+    expect(wrapper.text()).toContain('清理完成')
   })
 
   it('深链 ?tab=schedule 直接打开调度标签', async () => {

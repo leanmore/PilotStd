@@ -406,7 +406,7 @@ btn = BaseButton("取消", kind="ghost", size="s")
 | C1 | `FileMonitor` / `UnifiedFilterBar` / `AppCalendar` | 4 `AppInput` + 4 `AppToggle` + 1 `AppDatePicker` |
 | C2 | `DynamicSettingField` / `RouteDebugPanel` | 6 `AppInput` + 2 `AppSelect` + 1 `AppInput type=textarea` |
 | C3 | `NotificationConfig` / `WechatTrustIP` | 11 `AppInput` + 3 `AppToggle` + 3 `AppCheckbox` + 1 `AppSelect` + 3 `AppSelectButton`（新封装） |
-| C4 | `ValidityConfig` / `CacheManager` / `SettingsTabAppearanceMixed` / `TaskManager` | 10 `App*` + 1 `AppInput bare type=radio` + 1 `AppInput bare type=file` + 1 `AppSelectButton` |
+| C4 | `ValidityConfig` / `CacheConfig` / `SettingsTabAppearanceMixed` / `TaskManager` | 10 `App*` + 1 `AppInput bare type=radio` + 1 `AppInput bare type=file` + 1 `AppSelectButton` |
 | D1 | `LoginView` / `RegisterView` / `SettingsView` / `TaskView` / `OrganizeView` | 8 `App*`（含 `name="username"` 契约保持） |
 | D2 | 11 个 views（含 `views/settings/`） | 39 `App*` 控件 |
 
@@ -421,7 +421,7 @@ btn = BaseButton("取消", kind="ghost", size="s")
    压过 `min-height`。textarea 分叉不挂尺寸类。
 4. **`ValidityConfig` 数字联动静默失效** —— 换成 `:model-value` + handler 后新值没写回 `config`，
    用户改 T/F/P 全不生效（现有单测测不出，因为它们直接改 `vm.config`）。补 `writeNumber()` 先写回再联动。
-5. **`CacheManager` radio 的 v-model 把 number 变 string** —— 原生 `v-model` 走 `vModelRadio` 保 number，
+5. **`CacheConfig` radio 的 v-model 把 number 变 string**（拆分前为 `CacheManager` 的容量单选）—— 原生 `v-model` 走 `vModelRadio` 保 number，
    `AppInput` 单行走 DOM 事件回传字符串，会把 `maxSize` 变成 `"50"` 再 PUT 给后端。
    改 `:checked` + `@change` 闭包保 number。
 6. **`SettingsTabSites` 清空数字字段漏校验** —— `null < 0 === false` 会放过空值，最终被后端 422 拒。
