@@ -15,7 +15,7 @@
 
 - **事前**：写代码前填写 [设计说明](2027-01-01-settings-schema-layout-generalization.md)（目标/非目标、现有入口盘点、升级通用渲染器而非新开、影响面、i18n、验收）；查阅入口地图并得出“LLM 设置无新入口、不改地图”；在开放项台账补登 **GOV-08**。
 - **事中**：按声明式布局（`settingsTabLayouts.ts`）+ 通用 `SettingsTabSchema` 实现；字段读写/标签/帮助仍复用 `DynamicSettingField`；无新增可见文案、无新 i18n key；按 G-064 约定为新 guard 补 why 注释；删除专用 `SettingsTabLlm.vue` 及专用测试。
-- **事后**：目标 vitest 5 文件 37 用例全部通过（新增/迁移后的 LLM 行为 7 例、通用布局 8 例）；`vue-tsc`、ESLint 0 error、`vite build` 通过；完整本地门禁 `check_all.sh --fast --guards --ci` exit 0；PR CI **13 success / 3 skipped / clean**；main CI run `53140509137` 在记录时仍在运行（以归档的最终结果为准）。
+- **事后**：目标 vitest 5 文件 37 用例全部通过（新增/迁移后的 LLM 行为 7 例、通用布局 8 例）；`vue-tsc`、ESLint 0 error、`vite build` 通过；完整本地门禁 `check_all.sh --fast --guards --ci` exit 0；PR CI **13 success / 3 skipped / clean**；main CI run `53140509137` **completed / success（13 success / 2 skipped）**。
 - **没有样本**：本轮的入口地图只走到“查阅并确认无新增”分支，没有走到“新增/变更入口→更新地图”；Win/通知/生产反馈无样本。
 
 ## 2. 观察到的事实（带证据）

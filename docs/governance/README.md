@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2027-01-01 第三轮运行观察 / GOV-05 平台边界**：新增 `docs/plans/2027-01-01-governance-review-03.md`（PR #293–#296 与 Release Record 首次自动触发）；把“改 workflow 先看 `docs/ci-lessons.md`（docs_sync_check）、新脚本先看 G-012/G-050/G-064”前移到 `task-lifecycle.md` 环境前置；GOV-05 决策为平台边界（Win 不复制服务端调度/健康/维护面，本地对应任务中心/本地 TaskScheduler/备份/清理），入口地图与开放项台账同步；GOV-03 关闭显示层并拆出 GOV-09..13；REL-01 保持开放（真实 Release 端到端待验）。本登记按 G-031 联动提交。
+
 > **2027-01-01 Release Record 自动记录 workflow**：新增 `.github/workflows/release-record.yml` 与 `scripts/release_record.py`、`scripts/release_record_render.py`、`tests/test_release_record.py`；正式 Release 后由 GitHub App 令牌创建记录 PR 并启用 auto-merge，预发布/草稿/旧 tag/已有记录跳过，手工触发默认 dry-run。监听 `CI/CD` 完成而非 `release` 事件（`GITHUB_TOKEN` 发 Release 不触发 `release`）。不新增/修改门禁语义；`docs/governance/gates.md` v2.86 同步；真实 Release 端到端待 REL-01；本登记按 G-031 联动提交。
 
 > **2027-01-01 GOV-04 缓存归属拆分（G-055/G-064 基线联动）**：`scripts/design_token_baseline.json` 删除已删旧缓存组件的 2 条 C 类过期条目（C 567→565），`scripts/intent_comment_baseline.json` 删除其 1 条过期条目；G-055/G-064 门禁脚本与规则未改，基线只减不增、两门禁仍通过。按 G-031 联动登记。
