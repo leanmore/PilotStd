@@ -1020,3 +1020,9 @@ UI 侧不再出现该 URL 字面量。
 - 接入：工作台行初始化（`_table_ops._add_table_row`，列 6/7 = `COL_PUBLISH_DATE`/`COL_IMPLEMENT_DATE`）、查询结果写入（`_query_ops._on_query_result_ready` 与 `QueryUIHandler.on_query_result_ready` 经 `apply_result_cell`）、公告列表发布日期列（`announcement_center._cell` 列 1）、项目恢复（`_add_row_from_dict`）。
 - 边界：仅对可解析 ISO 日期格式化；仅年份/中文文本/非法日历日期原文回退；查询汇总 CSV（`_query_summary`）与诊断/文件名/日志保持机器格式；`build_result_cells` 仍输出源值（纯逻辑映射不变），本地化发生在单元格层。
 - 测试：新增 `tests/gui/test_win_business_dates.py`（三语、非 ISO 回退、UserRole/导出 raw、切语言重排、项目恢复、查询结果、公告列表）；更新 `tests/gui/test_e2e_query.py` 的日期列期望为 zh_CN 显示并断言 raw。
+
+### 2027-01-02 GOV-11 Win QDateEdit 显示格式与日历 locale
+
+- 新增 `pilotstd/ui/date_inputs.py`：`display_format()` 从当前语言 `datetime.date` 模板推导（zh `yyyy/MM/dd`、en `MM/dd/yyyy`）；`locale_for_language()` 显式映射 `zh_CN`/`zh_TW`/`en_US`（未知语言回退 zh_CN）；`apply_date_input_display()` 同时设置 QDateEdit 与 `calendarWidget()` 的 locale，不改日期值。
+- 接入：`_announce.py` 公告检查起始日期控件、`_settings.py` 设置页起始日期控件；`_settings_io.py` 与 `_announce.py` 的 `QDate.fromString/toString("yyyy-MM-dd")` 读写保持 ISO，不随显示语言变化。
+- 测试：新增 `tests/gui/test_win_date_inputs.py`（三语格式/QLocale、日历 locale、ISO 值往返、设置页保存仍 ISO、公告检查对话框构造路径）；相关回归 `test_settings_*`/`test_e2e_announce`/`test_stageb_pr2_regressions` + `test_main_window_core`/`test_base_input` 通过。

@@ -26,6 +26,7 @@ from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
 
 from ....i18n import _
+from ...date_inputs import apply_date_input_display
 from ...qt_lifecycle import stop_worker_gracefully
 from ...runtime.announcement_auto import (
     announcement_run_active,
@@ -156,6 +157,7 @@ class AnnounceUIHandler:
         date_layout.addWidget(QLabel(_("start_date")))
         self._ann_start_date = QDateEdit()
         self._ann_start_date.setCalendarPopup(True)
+        apply_date_input_display(self._ann_start_date)
         min_date = QDate(1900, 1, 1)
         self._ann_start_date.setMinimumDate(min_date)
         self._ann_start_date.setSpecialValueText(_("announcement_since_unlimited"))

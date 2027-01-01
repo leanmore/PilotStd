@@ -26,6 +26,7 @@ from pilotstd.ui.widgets.base_input import BaseInput, BaseSelect
 
 from ....core.settings_utils import sanitize_setting_value  # noqa: F401  # re-exported for backward compat
 from ....i18n import _, t
+from ...date_inputs import apply_date_input_display
 from ._settings_io import SettingsConfigIO
 from ._settings_ocr import (
     build_ocr_page,
@@ -217,7 +218,7 @@ class SettingsHandler:
         since_date_widget = QDateEdit()
         self._announce_since_date = since_date_widget
         since_date_widget.setCalendarPopup(True)
-        since_date_widget.setDisplayFormat("yyyy-MM-dd")
+        apply_date_input_display(since_date_widget)
         since_row = QHBoxLayout()
         since_row.addWidget(self._announce_since_unlimited_cb)
         since_row.addWidget(since_date_widget)
