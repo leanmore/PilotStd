@@ -3,11 +3,13 @@
 // 锁定的用户可见行为：
 // - 首屏渲染每任务最近结果 / 连续失败 / 停滞标记（三语可切换）；
 // - 展开行按需加载最近 N 次执行记录（task_id + limit 契约）；
-// - 加载失败走 AppToast，不抛白屏。
+// - 加载失败走 AppToast，不抛白屏；
+// - 当前标签由 router query 派生，响应后续 query 变化并保留其它 query/hash。
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import { createI18n } from 'vue-i18n'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import MonitorTasksView from './MonitorTasksView.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import AppLoading from '@/components/ui/AppLoading.vue'
@@ -127,26 +129,55 @@ const PIPELINES = [
   },
 ]
 
+const PANEL_STUBS = {
+  SchedulerStatus: {
+    name: 'SchedulerStatus',
+    props: {
+      embedded: { type: Boolean, default: false },
+      routeTag: { type: String, default: '' },
+    },
+    template: '<div class="scheduler-panel" />',
+  },
+  TaskManager: { name: 'TaskManager', template: '<div class="task-panel" />' },
+  MaintenanceOpsCard: { name: 'MaintenanceOpsCard', template: '<div class="maintenance-panel" />' },
+}
+
 function makeI18n(locale: 'zh-CN' | 'zh-TW' | 'en') {
   return createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en } })
 }
 
-function mountView(
+function makeRouter() {
+  const empty = { render: () => null }
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/monitor/tasks', component: empty },
+      // 与 router.ts 一致：旧 /scheduler 落到 ?tab=schedule
+      { path: '/scheduler', redirect: { path: '/monitor/tasks', query: { tab: 'schedule' } } },
+    ],
+  })
+}
+
+async function mountView(
   locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN',
   extra: Record<string, unknown> = {},
+  initialPath = '/monitor/tasks',
 ) {
-  return mount(MonitorTasksView, {
+  const router = makeRouter()
+  await router.push(initialPath)
+  await router.isReady()
+  const wrapper = mount(MonitorTasksView, {
     global: {
-      plugins: [PrimeVue, makeI18n(locale)],
+      plugins: [PrimeVue, makeI18n(locale), router],
       stubs: extra,
     },
   })
+  return { wrapper, router }
 }
 
 describe('MonitorTasksView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    window.history.replaceState({}, '', '/monitor/tasks')
     mocks.health.mockResolvedValue({
       data: { generated_at: '2026-11-29T12:00:00Z', overdue_factor: 1.5, failure_threshold: 3, window_days: 30, tasks: TASKS },
     })
@@ -159,7 +190,7 @@ describe('MonitorTasksView', () => {
   })
 
   it('渲染任务列表：最近结果、连续失败与停滞标记', async () => {
-    const wrapper = mountView()
+    const { wrapper } = await mountView()
     await flushPromises()
 
     const text = wrapper.text()
@@ -184,7 +215,7 @@ describe('MonitorTasksView', () => {
   })
 
   it('首屏同时加载链路区块：批处理终态/阶段/耗时（T-04）', async () => {
-    const wrapper = mountView()
+    const { wrapper } = await mountView()
     await flushPromises()
 
     expect(mocks.pipelines).toHaveBeenCalledWith({ limit: 10 }, { routeTag: '/monitor/tasks' })
@@ -198,7 +229,7 @@ describe('MonitorTasksView', () => {
   })
 
   it('partial 状态与批次4字段在任务展开行可见', async () => {
-    const wrapper = mountView()
+    const { wrapper } = await mountView()
     await flushPromises()
 
     const table = wrapper.findComponent(AppTable)
@@ -214,7 +245,7 @@ describe('MonitorTasksView', () => {
   })
 
   it('展开行时按 task_id 加载最近执行记录并展示错误摘要', async () => {
-    const wrapper = mountView()
+    const { wrapper } = await mountView()
     await flushPromises()
 
     const table = wrapper.findComponent(AppTable)
@@ -234,21 +265,21 @@ describe('MonitorTasksView', () => {
 
   it('加载中展示 AppLoading 骨架屏', async () => {
     mocks.health.mockReturnValueOnce(new Promise(() => {}))
-    const wrapper = mountView()
+    const { wrapper } = await mountView()
     await flushPromises()
     expect(wrapper.findComponent(AppLoading).exists()).toBe(true)
   })
 
   it('加载失败提示错误并不抛白屏', async () => {
     mocks.health.mockRejectedValueOnce(new Error('network'))
-    const wrapper = mountView()
+    const { wrapper } = await mountView()
     await flushPromises()
     expect(mocks.toastError).toHaveBeenCalledWith({ key: 'monitor_tasks.load_failed' })
     expect(wrapper.find('.page-title').exists()).toBe(true)
   })
 
   it('切换语言到 en 后标题、状态文案与任务名随之变化', async () => {
-    const english = mountView('en')
+    const { wrapper: english } = await mountView('en')
     await flushPromises()
     expect(english.find('.page-title').text()).toBe('Operations')
     expect(english.text()).toContain('Stalled')
@@ -261,45 +292,87 @@ describe('MonitorTasksView', () => {
   })
 
   it('同一页内切换调度/任务队列/维护操作标签，旧入口不再独立挂载', async () => {
-    const wrapper = mountView('zh-CN', {
-      SchedulerStatus: {
-        name: 'SchedulerStatus',
-        props: {
-          embedded: { type: Boolean, default: false },
-          routeTag: { type: String, default: '' },
-        },
-        template: '<div class="scheduler-panel" />',
-      },
-      TaskManager: { name: 'TaskManager', template: '<div class="task-panel" />' },
-      MaintenanceOpsCard: { name: 'MaintenanceOpsCard', template: '<div class="maintenance-panel" />' },
-    })
+    const { wrapper, router } = await mountView('zh-CN', PANEL_STUBS)
     await flushPromises()
     expect(wrapper.find('.task-panel').exists()).toBe(false)
     expect(wrapper.find('.maintenance-panel').exists()).toBe(false)
 
     await wrapper.find('[data-testid="ops-tab-schedule"]').trigger('click')
+    await flushPromises()
     expect(wrapper.find('.scheduler-panel').exists()).toBe(true)
     expect(wrapper.find('.task-panel').exists()).toBe(false)
+    expect(router.currentRoute.value.query.tab).toBe('schedule')
     const scheduler = wrapper.findComponent({ name: 'SchedulerStatus' })
     expect(scheduler.props('embedded')).toBe(true)
     expect(scheduler.props('routeTag')).toBe('/monitor/tasks')
 
     await wrapper.find('[data-testid="ops-tab-queue"]').trigger('click')
+    await flushPromises()
     expect(wrapper.find('.task-panel').exists()).toBe(true)
     expect(wrapper.find('.scheduler-panel').exists()).toBe(false)
+    expect(router.currentRoute.value.query.tab).toBe('queue')
 
     await wrapper.find('[data-testid="ops-tab-maintenance"]').trigger('click')
+    await flushPromises()
     expect(wrapper.find('.maintenance-panel').exists()).toBe(true)
     expect(wrapper.find('.task-panel').exists()).toBe(false)
+    expect(router.currentRoute.value.query.tab).toBe('maintenance')
   })
 
-  it('旧 /scheduler 的 ?tab=schedule 查询参数直接打开调度标签', async () => {
-    window.history.replaceState({}, '', '/monitor/tasks?tab=schedule')
-    const wrapper = mountView('zh-CN', {
-      SchedulerStatus: { name: 'SchedulerStatus', template: '<div class="scheduler-panel" />' },
-    })
+  it('深链 ?tab=schedule 直接打开调度标签', async () => {
+    const { wrapper } = await mountView('zh-CN', PANEL_STUBS, '/monitor/tasks?tab=schedule')
     await flushPromises()
     expect(wrapper.find('.scheduler-panel').exists()).toBe(true)
     expect(wrapper.find('[data-testid="ops-tab-schedule"]').attributes('aria-selected')).toBe('true')
+  })
+
+  it('非法 tab 值回退健康视图', async () => {
+    const { wrapper } = await mountView('zh-CN', PANEL_STUBS, '/monitor/tasks?tab=bogus')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="ops-tab-health"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.find('.scheduler-panel').exists()).toBe(false)
+  })
+
+  it('旧 /scheduler 书签重定向到 ?tab=schedule 并显示调度', async () => {
+    const { wrapper, router } = await mountView('zh-CN', PANEL_STUBS, '/scheduler')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/monitor/tasks?tab=schedule')
+    expect(wrapper.find('.scheduler-panel').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="ops-tab-schedule"]').attributes('aria-selected')).toBe('true')
+  })
+
+  it('后续 router query 变化即时切换标签、面板与 aria-selected', async () => {
+    const { wrapper, router } = await mountView('zh-CN', PANEL_STUBS, '/monitor/tasks?tab=schedule')
+    await flushPromises()
+    expect(wrapper.find('.scheduler-panel').exists()).toBe(true)
+
+    await router.replace({ query: { tab: 'queue' } })
+    await flushPromises()
+    expect(wrapper.find('.scheduler-panel').exists()).toBe(false)
+    expect(wrapper.find('.task-panel').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="ops-tab-queue"]').attributes('aria-selected')).toBe('true')
+    expect(wrapper.find('[data-testid="ops-tab-schedule"]').attributes('aria-selected')).toBe('false')
+  })
+
+  it('同路径回到无 tab query（侧栏链接）时切回健康视图', async () => {
+    const { wrapper, router } = await mountView('zh-CN', PANEL_STUBS, '/monitor/tasks?tab=queue')
+    await flushPromises()
+    expect(wrapper.find('.task-panel').exists()).toBe(true)
+
+    await router.push('/monitor/tasks')
+    await flushPromises()
+    expect(wrapper.find('.task-panel').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="ops-tab-health"]').attributes('aria-selected')).toBe('true')
+    expect(router.currentRoute.value.query.tab).toBeUndefined()
+  })
+
+  it('点击标签保留其它 query 与 hash，且 path 不变', async () => {
+    const { wrapper, router } = await mountView('zh-CN', PANEL_STUBS, '/monitor/tasks?tab=schedule&keep=1#section')
+    await flushPromises()
+    await wrapper.find('[data-testid="ops-tab-queue"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/monitor/tasks')
+    expect(router.currentRoute.value.query).toMatchObject({ tab: 'queue', keep: '1' })
+    expect(router.currentRoute.value.hash).toBe('#section')
   })
 })

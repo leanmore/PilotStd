@@ -12,14 +12,14 @@
 | 入口重复 | 设置系统页任务队列/维护操作、侧栏调度器、任务监控、TaskManager 管道历史重复 | Web 入口合并为 `/monitor/tasks` 四标签；设置系统只留缓存；旧 `/scheduler` 兼容跳转；TaskManager 只留任务队列 | PR #286 |
 | 入口地图不全 | 能力地图漏了整理、待处理、收藏、设置、质量、系统资源、认证等侧栏能力 | 补齐地图；增加路由测试：所有 `showInSidebar` 路由必须在入口地图出现 | `web/src/router.test.ts::侧栏入口都在 Web/Win 能力入口地图登记` |
 | 废弃 i18n key | 删除 TaskManager 子 Tab 后留下 `tab_tasks`/`tab_runs`/`col_stage`/`col_error`/`settings.system.tasks_title`/`nav.scheduler` 等未引用键 | 三种语言包同步清理 | 三语 key 对齐检查 |
-| **GOV-08** 设置 Schema 布局专用组件 | LLM 设置（`/settings?tab=llm`）用专用 `SettingsTabLlm.vue` 承载字段分组、条件显示与高级折叠；虽然复用字段渲染器，但布局能力没有进入通用 `SettingsTabSchema`，形成“为单个 Tab 另起专用组件”的设计债 | 把分组/条件/折叠升级为 `SettingsTabSchema` 的声明式布局（`web/src/config/settingsTabLayouts.ts`）；LLM 收回通用渲染器并删除 `SettingsTabLlm.vue` 及专用测试；迁移 LLM 行为用例并新增通用 fallback、无布局平铺、条件显隐保值测试；本轮补登 GOV-08 并关闭 | `web/src/config/settingsTabLayouts.ts`、`web/src/components/SettingsTabSchema.vue`、`web/src/components/SettingsTabSchema.llm.test.ts`、本 PR |
+| **GOV-08** 设置 Schema 布局专用组件 | LLM 设置（`/settings?tab=llm`）用专用 `SettingsTabLlm.vue` 承载字段分组、条件显示与高级折叠；虽然复用字段渲染器，但布局能力没有进入通用 `SettingsTabSchema`，形成“为单个 Tab 另起专用组件”的设计债 | 把分组/条件/折叠升级为 `SettingsTabSchema` 的声明式布局（`web/src/config/settingsTabLayouts.ts`）；LLM 收回通用渲染器并删除 `SettingsTabLlm.vue` 及专用测试；迁移 LLM 行为用例并新增通用 fallback、无布局平铺、条件显隐保值测试；补登 GOV-08 并关闭 | `web/src/config/settingsTabLayouts.ts`、`web/src/components/SettingsTabSchema.vue`、`web/src/components/SettingsTabSchema.llm.test.ts`、PR #292 |
+| **GOV-01** 本地任务历史时间 | `TaskView` 的本地任务历史把创建时的格式化时间存进 localStorage；切换语言后旧记录不重绘，且存格式化字符串 | 新记录改存 `new Date().toISOString()`；新增 `historyTime.ts` 只在显示期按当前 locale 格式化；旧格式化字符串/非法值原样显示，不迁移、不猜测；列表与详情标题统一接入；补 8 例助手测试、列表切换语言用例、保存 ISO 与详情重绘用例 | `web/src/views/TaskView/historyTime.ts`、`TaskView.vue`、`TaskView/TaskHistoryList.vue`、`TaskView/historyTime.test.ts`、`TaskView.test.ts`、`TaskHistoryList.test.ts`、PR #293 |
+| **GOV-02** 运行维护标签 query | `MonitorTasksView` 用 `history.replaceState` 写 URL，不响应后续 router query 变化，出现“地址无 tab、页面仍停旧标签” | 标签改为从 `route.query.tab` 派生的 computed；点击用 `router.replace`（保留其它 query/hash）；非法值回退健康；旧 `/scheduler` 重定向保持；测试迁移到 memory router，新增初始读取、深链、响应式 query、侧栏同路径回默认、保留 query/hash 用例 | `web/src/views/MonitorTasksView.vue`、`web/src/views/MonitorTasksView.test.ts`、PR #293 |
 
 ## 二、开放项
 
 | ID | 问题 | 当前证据/边界 | 触发条件与下一步 | 状态 |
 |---|---|---|---|---|
-| GOV-01 | TaskView 的本地任务历史把创建时的格式化时间存进 localStorage；新记录随 locale，但切换语言后旧记录不重绘 | `TaskView.vue` 的 `saveHistory().time`；`TaskHistoryList.vue` 直接显示字符串 | 下次修改 TaskView 历史/本地存储时：改存 ISO，显示期用当前 locale 格式化，并兼容旧的格式化字符串 | 开放（低风险） |
-| GOV-02 | MonitorTasksView 的标签状态用 `history.replaceState` 写 query；页面不在后续 router query 变化时重新读取 | `MonitorTasksView.vue::readInitialTab/selectTab`；当前无 `/scheduler` 站内链接，旧书签/刷新可用 | 出现站内跳转到 `/monitor/tasks?tab=...` 或需要响应式深链时：改为 route query 驱动 | 开放（低风险） |
 | GOV-03 | Win 端日期/时间本地化未做全量审计，只登记了 Web 的 8 处 | 本轮修复范围是 Web `web/src`；Win 使用 Qt/本地 i18n，不能假定一致 | 下一次 Win UI/i18n 任务：审计 `pilotstd/ui` 用户可见日期/时间格式并补三语验证 | 开放（范围待审） |
 | GOV-04 | 设置 → 系统仍保留“缓存管理”；它同时含容量/自动清理配置与立即清理操作，未按“设置只放配置”完全拆分 | `settings/system` Tab 与 `CacheManager`；入口地图已标暂留 | 下一次设置/运维信息架构评审：要么拆分配置与操作，要么明确记录“保留原因” | 开放（待决策） |
 | GOV-05 | Win 端没有调度器、任务监控、受控维护操作界面；Web 已有对应能力 | GPU/Win 任务中心/本地任务框架与 Web 后端队列不是同一实现；地图已登记缺失 | 用户要求 Win 具备该能力时：复用 Win 任务中心/本地任务框架，不在设置里另起对话框或复制 Web API 语义 | 开放（能力缺口，不伪造对齐） |

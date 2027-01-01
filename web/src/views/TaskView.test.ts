@@ -1,7 +1,7 @@
 // views/TaskView.test.ts — 归档 items 构造字段补传回归测试
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { shallowMount, flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 import zhCN from '@/locales/zh-CN.json'
 import en from '@/locales/en.json'
@@ -62,10 +62,11 @@ function makeI18n(locale: 'zh-CN' | 'en' = 'zh-CN') {
   return createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, en } })
 }
 
-function mountTaskView(locale: 'zh-CN' | 'en' = 'zh-CN') {
-  return shallowMount(TaskView, {
+function mountTaskViewWithI18n(locale: 'zh-CN' | 'en' = 'zh-CN') {
+  const i18n = makeI18n(locale)
+  const wrapper = shallowMount(TaskView, {
     global: {
-      plugins: [makeI18n(locale)],
+      plugins: [i18n],
       stubs: {
         Button: { name: 'Button', template: '<button class="p-button" @click="$emit(\'click\')"><slot /></button>', props: ['icon', 'label', 'size', 'severity', 'loading', 'text', 'disabled'] },
         AppButton: { name: 'Button', template: '<button class="p-button" @click="$emit(\'click\')"><slot /></button>', props: ['icon', 'label', 'size', 'severity', 'loading', 'text', 'disabled', 'type', 'outlined', 'rounded', 'badge'] },
@@ -77,6 +78,11 @@ function mountTaskView(locale: 'zh-CN' | 'en' = 'zh-CN') {
       },
     },
   })
+  return { wrapper, i18n }
+}
+
+function mountTaskView(locale: 'zh-CN' | 'en' = 'zh-CN') {
+  return mountTaskViewWithI18n(locale).wrapper
 }
 
 describe('TaskView 归档 items 构造', () => {
@@ -252,6 +258,9 @@ describe('TaskView 归档 items 构造', () => {
     expect(wrapper.text()).toContain('query boom')
     const saved = JSON.parse(localStorage.getItem('pilotstd_tasks') || '[]')
     expect(saved[0]?.status).toBe('fail')
+    expect(typeof saved[0]?.time).toBe('string')
+    expect(saved[0]?.time).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+    expect(Number.isNaN(Date.parse(saved[0]?.time))).toBe(false)
   })
 
   it('历史详情查看与删除（P2-08 覆盖）', async () => {
@@ -281,6 +290,35 @@ describe('TaskView 归档 items 构造', () => {
     list.vm.$emit('delete', record)
     await flushPromises()
     expect(list.props('history')).toHaveLength(0)
+  })
+
+  it('ISO 历史详情按当前语言显示，同一实例切换语言后立即重绘', async () => {
+    localStorage.clear()
+    const iso = new Date(2026, 10, 29, 12, 0, 0).toISOString()
+    const record = {
+      id: 'iso-1',
+      time: iso,
+      path: '/inbox',
+      scanCount: 1,
+      queryFound: 1,
+      dlSuccess: 0,
+      normCount: 0,
+      status: 'success',
+      steps: [],
+    }
+    localStorage.setItem('pilotstd_tasks', JSON.stringify([record]))
+    const { wrapper, i18n } = mountTaskViewWithI18n('zh-CN')
+    await flushPromises()
+    const list = wrapper.findComponent({ name: 'TaskHistoryList' })
+    list.vm.$emit('view', record)
+    await flushPromises()
+    expect(wrapper.text()).toContain(new Date(iso).toLocaleString('zh-CN'))
+    expect(wrapper.text()).not.toContain(iso)
+
+    i18n.global.locale.value = 'en'
+    await nextTick()
+    expect(wrapper.text()).toContain(new Date(iso).toLocaleString('en'))
+    expect(wrapper.text()).not.toContain(iso)
   })
 
   it('中断任务恢复时显示继续按钮（P2-08 覆盖）', async () => {

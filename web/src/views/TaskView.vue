@@ -14,6 +14,7 @@ import { TASK_HISTORY_PAGE_SIZES, resolveRows } from '@/utils/pagination'
 import { applyRunToSteps, isTerminalRunStatus, stepSeverity } from '@/utils/pipelineRunView'
 import LogBar from '@/components/LogBar.vue'
 import TaskHistoryList from './TaskView/TaskHistoryList.vue'
+import { formatHistoryTime } from './TaskView/historyTime'
 import PipelineBatchSummary from './TaskView/PipelineBatchSummary.vue'
 import NameSearchGuidance from '@/components/NameSearchGuidance.vue'
 import type { StepState, TaskRecord } from './TaskView/types'
@@ -147,7 +148,8 @@ function onHistoryPage(e: any) {
 function saveHistory(status: 'success'|'partial'|'fail'|'stopped') {
   const record: TaskRecord = {
     id: Date.now().toString(36),
-    time: new Date().toLocaleString(locale.value),
+    // 存时间点而非格式化文本：列表/详情在显示期按当前语言格式化，切语言后可重绘。
+    time: new Date().toISOString(),
     path: selectedPath.value,
     scanCount: scanResult.value?.total || 0,
     queryFound: queryResult.value?.stats?.found || 0,
@@ -326,7 +328,7 @@ const { runPipeline } = useTaskRun({
   <!-- 历史详情弹窗 -->
   <div v-if="selectedRecord" class="card mt-3">
     <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
-      <span>{{ t('task.detail_title', { time: selectedRecord.time }) }}</span>
+      <span>{{ t('task.detail_title', { time: formatHistoryTime(selectedRecord.time, locale) }) }}</span>
       <AppButton
         icon="pi pi-times"
         @click="selectedRecord = null"

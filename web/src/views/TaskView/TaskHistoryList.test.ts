@@ -2,6 +2,7 @@
 // 之前只被 TaskView 以空列表挂载，行覆盖 2/22（9.09%），棘轮保护几乎为零。
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import zhCN from '@/locales/zh-CN.json'
 import en from '@/locales/en.json'
@@ -12,10 +13,10 @@ function makeI18n(locale: 'zh-CN' | 'en' = 'zh-CN') {
   return createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, en } })
 }
 
-function record(id: string, status: TaskRecord['status']): TaskRecord {
+function record(id: string, status: TaskRecord['status'], time = `2026-11-14 10:0${id}`): TaskRecord {
   return {
     id,
-    time: `2026-11-14 10:0${id}`,
+    time,
     path: `/inbox/${id}`,
     scanCount: 10,
     queryFound: 6,
@@ -49,11 +50,12 @@ const PaginatorStub = {
   template: '<button class="paginator" @click="$emit(\'page\', { page: 1, rows: 2 })">page</button>',
 }
 
-function mountList(history: TaskRecord[], page = 0, rows = 2, locale: 'zh-CN' | 'en' = 'zh-CN') {
-  return mount(TaskHistoryList, {
+function mountListWithI18n(history: TaskRecord[], page = 0, rows = 2, locale: 'zh-CN' | 'en' = 'zh-CN') {
+  const i18n = makeI18n(locale)
+  const wrapper = mount(TaskHistoryList, {
     props: { history, page, rows },
     global: {
-      plugins: [makeI18n(locale)],
+      plugins: [i18n],
       stubs: {
         Button: ButtonStub,
         AppButton: ButtonStub,
@@ -63,6 +65,11 @@ function mountList(history: TaskRecord[], page = 0, rows = 2, locale: 'zh-CN' | 
       },
     },
   })
+  return { wrapper, i18n }
+}
+
+function mountList(history: TaskRecord[], page = 0, rows = 2, locale: 'zh-CN' | 'en' = 'zh-CN') {
+  return mountListWithI18n(history, page, rows, locale).wrapper
 }
 
 describe('TaskHistoryList', () => {
@@ -105,5 +112,20 @@ describe('TaskHistoryList', () => {
   it('英文 locale 下状态文案取英文 key', () => {
     const wrapper = mountList([record('1', 'fail')], 0, 10, 'en')
     expect(wrapper.find('.tag').text()).toBe((en as any).task.status.failed)
+  })
+
+  it('ISO 记录随切换语言即时重绘，旧格式记录原样保留', async () => {
+    const iso = new Date(2026, 10, 29, 12, 0, 0).toISOString()
+    const { wrapper, i18n } = mountListWithI18n([
+      record('1', 'success', iso),
+      record('2', 'success', '2026-11-14 10:02'),
+    ], 0, 10)
+    const times = () => wrapper.findAll('.text-mono').map((node) => node.text())
+
+    expect(times()).toEqual([new Date(iso).toLocaleString('zh-CN'), '2026-11-14 10:02'])
+
+    i18n.global.locale.value = 'en'
+    await nextTick()
+    expect(times()).toEqual([new Date(iso).toLocaleString('en'), '2026-11-14 10:02'])
   })
 })

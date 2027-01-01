@@ -9,6 +9,7 @@ export interface StepState {
 
 export interface TaskRecord {
   id: string
+  /** 新记录为 ISO-8601 时间点；历史记录可能是创建时语言下的格式化文本，显示期兼容两者。 */
   time: string
   path: string
   scanCount: number
