@@ -727,3 +727,8 @@ dossier：`docs/onboarding/26-fix-dossiers.md`；实施记录：`docs/onboarding
 - 阈值：规模 25,000 行/20,000,000 字符；单字时延 p95>1,000ms 连续两个 7 天窗口（各≥20）或任意>1,500ms；频率占比≥10%（全部检索≥20）或≥50 次/日，且成功单字命中页 p95≥1,000 页（样本≥20）、总检索/命中页样本各≥20；时延含全部 outcome、命中页仅 ok；1,000 页为新增操作化门槛；达到阈值只建议评估、不自动切换 FTS。`--window-days` 非 7 天为探索性。
 - 遗留项：UIA `0x8001010d` 定性为外部 UIA 读取 Qt 树时的间歇性工具/环境交互输出（Qt/COM 根因未定位；日志计数 2026-12-29 读树后 1、2026-12-30 exe CUA/Narrator 后 0；无功能影响；接受并文档化，复评触发另立）；Web 极端 timeout 定性为协作式 SQL 阶段 10s 预算在超大单行 LIKE 下不可硬保证（合成 5×600MB：进程内 18.68s、浏览器端到端 41.9–47.2s；正常约 1.7–6.4ms；状态/重试/外部独立性正确；接受并记录 + outcome/耗时埋点，未来触发另立硬化）。两项均未以代码消除；与 `b_search` 搜索链路/依赖不改。
 - 验证/证据：`docs/audits/evidence/2026-12-30-fts-telemetry/`（真实 Web/Win 记录、CLI、合成阈值触发、隐私扫描、只读 DB SHA 不变、310 passed 日志）；`docs/audits/evidence/2026-12-30-legacy-items/`；分析 `docs/plans/2026-12-30-archive-pdf-legacy-items-analysis.md`。打包 exe 尚未含新埋点/CLI；合并仍暂缓、未 push/部署/写生产。
+
+### 2027-01-02 GOV-12：fetch_failures 时间语义改为显式 UTC（无 schema/迁移变更）
+
+- 三个写入点显式写 `created_at`（`time_utils.iso_now_utc()`，秒级 `+00:00`），不再依赖 SQLite `CURRENT_TIMESTAMP`；不改表结构、不新增迁移、不改 v73 迁移本身。
+- 历史 v73 误标与 UTC naive 行的只读盘点/修复脚本/回滚见 `docs/ops/repair-fetch-failure-timestamps.md`；副本库 apply+rollback 已验证，**生产未执行**（DEP-02，待窗口）。

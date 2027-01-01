@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pilotstd.core.time_utils import iso_now
+from pilotstd.core.time_utils import iso_now, iso_now_utc
 
 
 class AnnouncePersistence:
@@ -86,10 +86,12 @@ class AnnouncePersistence:
         from pilotstd.core.task_reason import classify_error
 
         code = (reason_code or "").strip() or classify_error(error_msg)
+        # GOV-12：显式写 UTC（+00:00），不再依赖 SQLite CURRENT_TIMESTAMP 写入 UTC naive。
         self._exec(
-            "INSERT INTO fetch_failures (task_type, source_site, since_date, error_message, reason_code) "
-            "VALUES (?, ?, ?, ?, ?)",
-            ("scheduled", source_site, "", error_msg, code),
+            "INSERT INTO fetch_failures "
+            "(task_type, source_site, since_date, error_message, reason_code, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            ("scheduled", source_site, "", error_msg, code, iso_now_utc()),
         )
 
     def list_failures(self, limit: int = 20, unresolved_only: bool = False) -> list[dict[str, Any]]:

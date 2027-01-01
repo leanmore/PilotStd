@@ -126,6 +126,7 @@ def _record_attachment_failure(
 
         from pilotstd.core.config import get_db_path
         from pilotstd.core.task_reason import redact_error
+        from pilotstd.core.time_utils import iso_now_utc
 
         message = (
             f"{_ATTACHMENT_FAILURE_REASON}: announce_no={announce_no}; "
@@ -135,9 +136,16 @@ def _record_attachment_failure(
         try:
             conn.execute(
                 "INSERT INTO fetch_failures "
-                "(task_type, source_site, since_date, error_message, reason_code) "
-                "VALUES (?, ?, ?, ?, ?)",
-                ("attachment", f"announcement_{std_type}", "", message, _ATTACHMENT_FAILURE_REASON),
+                "(task_type, source_site, since_date, error_message, reason_code, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    "attachment",
+                    f"announcement_{std_type}",
+                    "",
+                    message,
+                    _ATTACHMENT_FAILURE_REASON,
+                    iso_now_utc(),
+                ),
             )
             conn.commit()
         finally:

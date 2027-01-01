@@ -15,6 +15,7 @@ from pilotstd.announce._replace_export import (
 )
 from pilotstd.announcement._content_cleaner import clean_announcement_content
 from pilotstd.core.task_reason import redact_error
+from pilotstd.core.time_utils import iso_now_utc
 
 from ..manager import get_manager as _get_mgr
 
@@ -161,9 +162,9 @@ def _record_parse_failure(
     try:
         db.execute(
             "INSERT INTO fetch_failures"
-            " (task_type, source_site, since_date, error_message, reason_code)"
-            " VALUES (?, ?, '', ?, ?)",
-            (TASK_TYPE_ATTACHMENT_PARSE, source_site or "", message, reason_code),
+            " (task_type, source_site, since_date, error_message, reason_code, created_at)"
+            " VALUES (?, ?, '', ?, ?, ?)",
+            (TASK_TYPE_ATTACHMENT_PARSE, source_site or "", message, reason_code, iso_now_utc()),
         )
     except Exception as exc:
         logger.error(

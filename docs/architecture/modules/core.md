@@ -2096,3 +2096,8 @@ helper 与 GUI 分支 mock 集成）。
 ### 2026-12-30 合并后 CI 修复（注释同步）
 
 - `pilotstd/core/db/_migration_checksum.py` 仅补充 G-064 意图注释（manifest 原始/标准化 checksum 优先返回的原因，避免冻结环境取不到源码或环境差异），无逻辑/行为变更；校验和语义与既有测试不变。
+
+### 2027-01-02 GOV-12 时间工具与 fetch_failures 写入语义（显式 UTC）
+
+- `pilotstd/core/time_utils.py` 新增 `iso_now_utc()`（秒级 UTC `+00:00`）；`iso_now()`/`parse_iso()`/`to_iso()` 语义不变。
+- `fetch_failures` 三个写入点（服务端 persistence、Win 附件归档、Docker 后台解析）显式写 `created_at = iso_now_utc()`，不再依赖 SQLite `CURRENT_TIMESTAMP` 的 UTC naive；v73 历史误标修复脚本/回滚见 `docs/ops/repair-fetch-failure-timestamps.md`（生产未执行，DEP-02 待窗口）。

@@ -50,6 +50,11 @@ def iso_now() -> str:
     return now().isoformat(timespec="seconds")
 
 
+def iso_now_utc() -> str:
+    """当前时间 UTC ISO 8601（秒级，显式 +00:00）；用于必须存 UTC 的字段。"""
+    return datetime.now(_UTC).isoformat(timespec="seconds")
+
+
 def ensure_aware(dt: datetime) -> datetime:
     """无时区的 datetime 按本地时区补齐（历史裸时间按系统时区解释）。"""
     if dt.tzinfo is None:
