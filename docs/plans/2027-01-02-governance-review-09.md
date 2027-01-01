@@ -28,6 +28,7 @@
 | 构建器日期本地化与回退 | 新用例 18 passed：C1 三语、C2 不截断、C3 UTC→本地、C4/C5 任意串 `"t"` 原样回退、C6 三语预计日期；C1 非 ISO "大约2026年1月" 原文回退 | 只对可解析 ISO 本地化，不丢历史脏值 |
 | 历史正文是快照 | `notification_log.title/body` 为构建/发送时渲染文本；GOV-09 决定**不做结构化存储改造**，明确“创建时语言快照、不重绘”；测试落库 en 通知后切 zh_CN，历史行 title/body 不变；新建通知用当前语言 | 历史 body 不会随语言切换重绘；未来若要重放需另立 schema/迁移 |
 | Win 同步点 | `_apply_language`（启动与设置关闭后）与 `_wire_tray_event_sink`（接本地托盘）调用 `_sync_notification_build_language()`；真实 window fixture 验证 en→zh_CN 可切换 | 窗口实际入口把 UI 语言交给通知管理器（QDateEdit 等不受影响） |
+| 首版实现触发启动早期回归（已修） | 首版 `_sync_notification_build_language` 直接访问 `self._mgr`：它是延迟属性，在 `_setup_log_handler`→`_apply_language` 阶段触发 `_init_manager`，此时 `_progress_pipeline` 尚未创建 → `_init_core` 抛 `AttributeError`，本地复现 `test_e2e_announce`/`test_main_window_core`/`test_main_window_table` 8 失败，PR CI 报 `test-gui-unit (1)(2)`、`test-e2e` 失败；`tests/test_windows_tray_routing.py` 3 失败（fake window 无新方法） | 修复：新增 `_manager_if_ready()` 只读已创建的 manager（不触发懒初始化）；`_apply_language` 与 `_wire_tray_event_sink` 改为调用模块级 `_sync_notification_build_language(self)`（fake window 兼容）；管理器创建后由托盘接线再同步。修复后 tray 6 passed、GUI 126 passed、完整门禁通过 |
 | 旧断言按新口径更新 | `test_message_builders_snapshot` 的 `2023-12-01` → `2023/12/01`；`test_p0_security_endpoints` 的 token 消息 `2026-09-26` → `2026/09/26 12:00:00` | 两处均为 GOV-09 预期行为变化，不是放宽门禁 |
 | 生产未部署/历史修复未执行 | 只读 `/api/health` 仍 v0.284.0（`6d17740d…`）、schema 101、status ok；DEP-01/DEP-02 开放 | 不能写“已部署/已修复生产” |
 

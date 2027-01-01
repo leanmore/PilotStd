@@ -111,15 +111,17 @@ def _apply_language(self) -> None:
     """加载 Qt 翻译并刷新所有 UI 文本；同步通知构建语言（GOV-09）。"""
     self._load_qt_translator()
     self._retranslate_ui()
-    self._sync_notification_build_language()
+    _sync_notification_build_language(self)
 
 
 def _sync_notification_build_language(self) -> None:
     """把当前 UI 语言显式交给通知管理器，使 worker/定时器线程构建的通知也用 UI 语言（GOV-09）。"""
-    mgr = getattr(self, "_mgr", None)
+    # 不能读 self._mgr：它是延迟属性，UI 启动早期会触发 manager 初始化（_progress_pipeline 尚未创建）。
+    peek = getattr(self, "_manager_if_ready", None)
+    mgr = peek() if callable(peek) else None
     notification_mgr = getattr(mgr, "notification_mgr", None) if mgr is not None else None
     setter = getattr(notification_mgr, "set_build_language", None)
-    # 管理器未就绪（启动早期/测试替身）时跳过，避免在无通知管理器时抛错。
+    # 管理器未就绪（启动早期/测试替身）时跳过，避免在无通知管理器时抛错；管理器创建后 _wire_tray_event_sink 会再同步。
     if callable(setter):
         setter(self._config.get("appearance.language", "zh_CN"))
 

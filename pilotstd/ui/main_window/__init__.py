@@ -299,6 +299,10 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
     def _mgr(self, value: Any) -> None:
         self.__mgr = value
 
+    def _manager_if_ready(self) -> Any:
+        """返回已创建的 manager；未创建时返回 None（不触发 `_mgr` 延迟初始化）。"""
+        return self.__mgr
+
     # ================================================================ 分隔
     # 信号回调
     # ================================================================ 分隔

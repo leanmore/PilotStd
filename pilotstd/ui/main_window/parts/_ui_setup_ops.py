@@ -103,7 +103,10 @@ def _wire_tray_event_sink(self) -> None:
     业务事件（scan_complete / download_complete / …）不再"两头都不落"。
     """
     # GOV-09：接本地托盘的同一路径同步通知构建语言（UI 语言），不依赖 worker 线程继承。
-    self._sync_notification_build_language()
+    # 走模块级函数而非 self 方法：单元测试用最小窗口替身（无 MainWindow 类方法）调用本函数。
+    from ._theme_ops import _sync_notification_build_language
+
+    _sync_notification_build_language(self)
     if not self._config.get("notification.windows_tray_events", True):
         logger.info(_("tray_events_disabled"))
         return
