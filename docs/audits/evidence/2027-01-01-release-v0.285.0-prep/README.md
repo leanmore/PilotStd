@@ -4,7 +4,7 @@
 
 ## 1. 基线与版本
 
-- 发布准备分支：`chore/release-v0.285.0`，基于 `main`（含 PR #292–#297，并在变基后合入 GOV-06 PR #298）。
+- 发布准备分支：`chore/release-v0.285.0`，基于 `main`（含 PR #292–#298，已含 GOV-06）。
 - 目标版本：**0.285.0**；上一 tag `v0.284.0`。
 - 发布三处一致：`VERSION=0.285.0`、`pilotstd/__init__.py __version__="0.285.0"`、`CHANGELOG.md` 顶部 `## v0.285.0 (2027-01-01)`。
 - 发布提交：`chore(release): prepare v0.285.0`（`chore` 不单独触发 feat/fix 规则；由 `VERSION` 前跳使 main CI `version` job 判定 bump）。
@@ -19,7 +19,7 @@
 | #295 | Win UI 用户可见日期/时间显示本地化（GOV-03a） | 已合并（#296 合并后的 main CI 覆盖） |
 | #296 | 缓存容量配置与维护操作拆分（GOV-04） | 已合并，main CI 成功 |
 | #297 | 第三轮运行观察 + GOV-05 平台边界决策 + 环境规则 | 已合并，main CI 成功 |
-| #298 | 历史 PDF 回填 Web 控制/监控（GOV-06） | 本发布准备前合入（以 PR 状态为准） |
+| #298 | 历史 PDF 回填 Web 控制/监控（GOV-06） | 已合并；PR CI 13 success / 3 skipped；main CI 见发布后记录 |
 
 ## 3. 发布前验证（已完成）
 

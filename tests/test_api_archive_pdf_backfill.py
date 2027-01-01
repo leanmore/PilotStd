@@ -73,6 +73,12 @@ def _isolate_env_backfill_api(_isolate_env_standard_test_creds):
     pass
 
 
+@pytest.fixture(autouse=True)
+def _clear_standard_root_for_backfill(monkeypatch):
+    """清掉 CI 全局 STANDARD_ROOT，让 Web 回填测试使用注入的临时库根，而不是 CI 的库根。"""
+    monkeypatch.delenv("STANDARD_ROOT", raising=False)
+
+
 class _Cfg:
     """服务端配置桩：库根走 storage.root_dir，其余走默认。"""
 
@@ -356,6 +362,9 @@ def _seed_real(tmp_path: Path):
 
 
 def _real_client(tmp_path: Path, monkeypatch, runner: Any = None):
+    # CI 后端作业全局设 STANDARD_ROOT=/tmp/standards；Web 回填按 CLI 口径优先 env，
+    # 必须清掉它，真实临时库测试才能用 _Cfg 的临时库根而不是 CI 的库根。
+    monkeypatch.delenv("STANDARD_ROOT", raising=False)
     db_path, database, library = _seed_real(tmp_path)
     # 只替换原生抽取（pypdfium2）：本地/CI 未必装该原生依赖；guard、事务落库、state/report 全走真实实现。
     monkeypatch.setattr(
