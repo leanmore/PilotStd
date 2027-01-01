@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shutil
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from pilotstd.core import validity_checker as vc_mod
@@ -240,10 +241,11 @@ def test_rollback_moves_logs_and_continues_on_oserror(tmp_path, monkeypatch) -> 
 
 def test_parallel_period_active_window() -> None:
     """实施日在未来 → True；已过 → False；非法日期 → False。"""
-    assert parallel_period_active("GB/T 1-2099", "2099-01-01") is True
+    future = (datetime.now(timezone.utc).date() + timedelta(days=30)).isoformat()
+    assert parallel_period_active("GB/T 1-2099", future) is True
     assert parallel_period_active("GB/T 1-2000", "2000-01-01") is False
     assert parallel_period_active("GB/T 1-2020", "not-a-date") is False
-    assert parallel_period_active("", "2099-01-01") is False
+    assert parallel_period_active("", future) is False
 
 
 # ── 10) 通知异常只 warning ─────────────────────────────────────────────

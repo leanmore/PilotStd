@@ -4,6 +4,7 @@
 
 import json
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 from pilotstd.core.status import Status
@@ -222,6 +223,7 @@ class TestUpdateStatus(unittest.TestCase):
         checker = self.checker
         checker._move_files_before_abandon = MagicMock(return_value=True)
         notif_mgr = MagicMock()
+        implementation_date = (datetime.now(timezone.utc).date() + timedelta(days=30)).isoformat()
 
         checker.update_status(
             "GB/T 12345",
@@ -229,7 +231,7 @@ class TestUpdateStatus(unittest.TestCase):
             notification_mgr=notif_mgr,
             new_standard="GB/T 12345-2026",
             new_standard_name="新版",
-            new_standard_implementation_date="2999-01-01",
+            new_standard_implementation_date=implementation_date,
             evidence="L2",
         )
 
