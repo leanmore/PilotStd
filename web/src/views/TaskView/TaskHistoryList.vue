@@ -7,6 +7,7 @@ import DataView from 'primevue/dataview'
 import Paginator from 'primevue/paginator'
 import { TASK_HISTORY_PAGE_SIZES } from '@/utils/pagination'
 import type { TaskRecord } from './types'
+import { formatHistoryTime } from './historyTime'
 import AppButton from '@/components/ui/AppButton.vue'
 
 const props = defineProps<{
@@ -22,7 +23,7 @@ const emit = defineEmits<{
   delete: [record: TaskRecord]
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const paginatedHistory = computed(() => {
   const start = props.page * props.rows
@@ -51,7 +52,7 @@ function statusLabel(s: string) {
           <div class="flex" style="display:flex;gap:var(--space-12);align-items:center;padding:var(--space-6) 0;border-bottom:1px solid var(--border-light)">
             <div style="flex:1;min-width:0">
               <div class="flex" style="display:flex;gap:var(--space-12);flex-wrap:wrap;align-items:center">
-                <span class="text-mono" style="font-size:var(--font-size-13);font-family:var(--mono)">{{ item.time }}</span>
+                <span class="text-mono" style="font-size:var(--font-size-13);font-family:var(--mono)">{{ formatHistoryTime(item.time, locale) }}</span>
                 <span class="text-dim" style="font-size:var(--font-size-12);color:var(--text-dim)">{{ item.path }}</span>
               </div>
               <div class="flex" style="display:flex;gap:var(--space-12);font-size:var(--font-size-12);color:var(--text-dim);margin-top:var(--space-4)">

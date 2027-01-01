@@ -13,8 +13,9 @@
  */
 defineOptions({ name: 'MonitorTasksView' })
 
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import Column from 'primevue/column'
 import Badge from 'primevue/badge'
 import { getPipelineRuns, getTaskHealth, getTaskRuns } from '@/api/monitorTasks'
@@ -40,6 +41,8 @@ const RUNS_LIMIT = 5
 const PIPELINE_LIMIT = 10
 
 const { t, locale } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const notify = useAppToast()
 
 type OpsTab = 'schedule' | 'health' | 'queue' | 'maintenance'
@@ -50,20 +53,20 @@ const OPS_TABS: ReadonlyArray<{ key: OpsTab; labelKey: string }> = [
   { key: 'maintenance', labelKey: 'monitor_tasks.tabs.maintenance' },
 ]
 
-/** 旧 /scheduler 跳转使用 ?tab=schedule；无 query 时保持原来的健康视图为默认。 */
-function readInitialTab(): OpsTab {
-  const query = new URLSearchParams(window.location.search).get('tab')
-  return OPS_TABS.some(tab => tab.key === query) ? (query as OpsTab) : 'health'
-}
+/**
+ * 当前标签由 router query 派生（唯一状态源）；缺省/非法值回退健康视图。
+ * 旧 /scheduler 重定向到 ?tab=schedule，无需额外初始化逻辑。
+ */
+const activeTab = computed<OpsTab>(() => {
+  const raw = Array.isArray(route.query.tab) ? route.query.tab[0] : route.query.tab
+  return OPS_TABS.find(tab => tab.key === raw)?.key ?? 'health'
+})
 
-const activeTab = ref<OpsTab>(readInitialTab())
-
-/** 页内标签同步到 URL，刷新/书签可回到同一视图；不改用独立页面。 */
+/** 点击标签写入 query；刷新/书签/旧 /scheduler 深链都回到同一视图。 */
 function selectTab(tab: OpsTab) {
-  activeTab.value = tab
-  const url = new URL(window.location.href)
-  url.searchParams.set('tab', tab)
-  window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+  // 同值跳过，避免重复导航；非法 tab 下点健康仍会把 URL 归一到合法值。
+  if (route.query.tab === tab) return
+  void router.replace({ query: { ...route.query, tab }, hash: route.hash })
 }
 
 const tasks = ref<TaskHealthItem[]>([])
