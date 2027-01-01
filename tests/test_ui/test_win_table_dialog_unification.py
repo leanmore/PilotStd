@@ -72,7 +72,8 @@ def test_dialog_subclasses_keep_their_public_surface() -> None:
         ],
         "pilotstd/ui/pending_query_dialog.py": [
             "class PendingQueryDialog(BaseDialog):",
-            "self.setMinimumSize(540, 320)",
+            # B3 嵌入待确认列表面板后最小尺寸调到 760×520；守护用例跟随当前公开表面。
+            "self.setMinimumSize(760, 520)",
         ],
     }
     for rel, snippets in expectations.items():

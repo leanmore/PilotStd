@@ -27,6 +27,7 @@ from PyQt6.QtWidgets import (
 from ..i18n import _
 from .widgets.base_button import BaseButton
 from .widgets.base_input import BaseSelect
+from .widgets.base_table import BaseTable
 
 logger = logging.getLogger(__name__)
 
@@ -235,7 +236,9 @@ class PendingListPanel(QWidget):
         top.addWidget(self._refresh_btn)
         layout.addLayout(top)
 
-        self._table = QTableWidget(0, 4)
+        # 待确认列表与其它 Win 表格统一走 BaseTable（样式/行高/可访问性由控件承担）；
+        # 仍保留 4 列、只读、整行选择与斑马纹语义，避免只换类名丢行为。
+        self._table = BaseTable(0, 4)
         self._table.setHorizontalHeaderLabels(
             [_("col_std_number"), _("col_std_name"), _("query_pending_col_source_site"), _("pending_col_flags")]
         )

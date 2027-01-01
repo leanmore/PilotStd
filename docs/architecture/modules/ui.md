@@ -1007,3 +1007,9 @@ UI 侧不再出现该 URL 字面量。
 - 接入：任务中心（去掉 `updated_at[:19]`，列表+明细）、查询历史（列表+详情）、通知日志 `sent_at`、公告失败明细 `created_at`、公告统计 `latest_updated_at`、标准状态 `last_checked_at`（UTC→本地）、下载队列 `next_retry_at`/`updated_at`、备份 `created_at`、首页仪表盘三处时间、状态栏公告更新时间、离线查看缓存时间（改用 `query.result.tooltip.cached_at` 三语 key，移除中文临时 key）、查询结果 tooltip `cached_at`。
 - `_retranslate_ui()` 末尾调用 `_refresh_announcement_source_ui()`，切语言后状态栏公告标签/时间随当前语言重绘；模态列表/对话框在打开时按当前语言渲染。
 - 测试：`tests/unit/test_datetime_format.py`（三语/时区/`assume_utc`/date-only/非法回退/调用时读取）；更新 `tests/gui/test_task_center_dialog.py`、`tests/gui/test_main_window_core.py`、`tests/gui/test_coverage_table.py`、`tests/gui/test_query_result_semantics.py`；设计/边界见 `docs/plans/2027-01-01-win-datetime-display.md`。**未做**：通知构建器/历史 body（A6/C1–C6）、业务日期源串/导出（B1–B3）、QDateEdit（D1/D2）、`fetch_failures` 写入语义与 v73 历史数据。
+
+### 2027-01-02 GOV-13 Win 表格/弹窗守护收口
+
+- `pilotstd/ui/pending_list_panel.py` 的待确认列表由直接 `QTableWidget(0, 4)` 改为 `BaseTable(0, 4)`；保留 4 列、只读、整行选择、斑马纹与现有刷新/分页语义，样式与行高统一由 `BaseTable` 令牌承担。
+- `tests/test_ui/test_win_table_dialog_unification.py` 的 `PendingQueryDialog` 公开表面期望改为 B3 起实际采用的 `setMinimumSize(760, 520)`（原 540×320 为初始实现，B3 嵌入待确认面板时已调整）；未回退产品尺寸。
+- 验证：`tests/test_ui/test_win_table_dialog_unification.py` 与 `tests/gui/test_pending_list_panel.py` 共 25 passed；完整本地门禁见本 PR。
