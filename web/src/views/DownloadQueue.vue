@@ -21,10 +21,11 @@ import AppButton from '@/components/ui/AppButton.vue'
 import PageContainer from '@/components/ui/PageContainer.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const tasks = ref<TaskItem[]>([])
 const loading = ref(false)
 const expandedRows = ref<Record<string, boolean>>({})
+const formatTime = (iso: string) => new Date(iso).toLocaleString(locale.value)
 
 // 显式 key 映射（禁止动态拼 key：G-040 静态扫描看不到，漏翻无从发现）
 const STATUS_KEYS: Record<string, string> = {
@@ -107,7 +108,7 @@ onMounted(() => fetchTasks('/download-queue'))
           </Column>
           <Column field="total_items" :header="t('download.queue.col_items')" />
           <Column :header="t('download.queue.col_created')">
-            <template #body="{ data }">{{ new Date(data.created_at).toLocaleString('zh-CN') }}</template>
+            <template #body="{ data }">{{ formatTime(data.created_at) }}</template>
           </Column>
           <Column :header="t('download.queue.col_action')">
             <template #body="{ data }">

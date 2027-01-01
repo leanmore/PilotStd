@@ -1,5 +1,5 @@
 /**
- * 后台任务 id → 三语任务名的唯一映射（`/scheduler` 与 `/monitor/tasks` 共用）。
+ * 后台任务 id → 三语任务名的唯一映射（`/monitor/tasks` 运行与维护页的调度/健康视图共用；旧 `/scheduler` 仅兼容跳转）。
  *
  * 为什么界面不直接显示 task id：`auto_scan` / `defense_probe` 这类值是
  * 日志、API 与排障用的**内部标识**，对用户不可读。界面主字段显示三语任务名，

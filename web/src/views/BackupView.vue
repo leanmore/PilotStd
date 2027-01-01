@@ -19,7 +19,7 @@ interface Backup {
 const backups = ref<Backup[]>([])
 const loading = ref(false)
 const creating = ref(false)
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const store = useAppStore()
 
 // 备份页**整体**要求 admin：后端两个端点均已加 `@require_role("admin")`
@@ -30,7 +30,7 @@ const isAdmin = computed(() => store.role === 'admin')
 
 const lastBackup = ref<string | null>(null)
 
-const formatTime = (iso: string) => new Date(iso).toLocaleString('zh-CN')
+const formatTime = (iso: string) => new Date(iso).toLocaleString(locale.value)
 
 const fetchBackups = async (routeTag?: RouteTag) => {
   loading.value = true

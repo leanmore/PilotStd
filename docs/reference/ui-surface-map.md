@@ -18,11 +18,11 @@
 | 首页/概览 | `/`（`HomeView`） | 主窗口、首页仪表盘（`HomeDashboardDialog`） | 本地统计/聚合 | 两端各有平台首页，不是重复页面 |
 | 聚合搜索（含本机 PDF 正文） | `/aggregate`（`AggregateSearchView`） | 聚合搜索对话框（`AggregateSearchDialog`、`aggregate_search*.py`） | `/api/query/aggregate`、`local_pdf_coverage`、Win 本地库 | 两端业务入口；覆盖率/索引状态可观测 |
 | 发起查询→下载→整理→归档流水线 | `/task`（`TaskView`） | Win 主窗口任务操作（扫描/查询/下载/整理/归档） | 流水线运行表、任务队列 | Web 是**发起与跟踪**页，不是调度器状态页 |
-| 后台任务队列（逐项进度、重试/取消） | 设置 → 系统 → “后台任务调度”内 `TaskManager` 的“后台任务”子标签 | 任务中心（`TaskCenterDialog` / `TaskPage`） | `/api/tasks`、`task_queue` | Web 入口藏在设置里且名称像调度器；本轮并入“运行与维护”页的任务队列标签 |
-| 批处理管道历史 | `TaskManager` 的“管道历史”与 `/monitor/tasks` 的链路区块并存 | 任务中心内相关历史（以本地任务为准） | `/api/tasks/runs`、`/api/monitor/pipeline-runs` | Web 两处重复展示同一领域；本轮只保留运行与维护页的链路视图 |
-| 调度器（已注册定时任务、下次运行） | `/scheduler`（`SchedulerStatus`） | 未发现 Win 专属调度器页 | `/api/scheduler/status` | 与任务监控的健康视图重叠；本轮并入运行与维护页的“调度”标签，旧路径兼容跳转 |
+| 后台任务队列（逐项进度、重试/取消） | `/monitor/tasks` → “任务队列”标签（`TaskManager`） | 任务中心（`TaskCenterDialog` / `TaskPage`）；本地 `pilotstd.task.queue` | Web `/api/tasks`；Win 本地任务队列 | 唯一 Web 主入口已迁入运行与维护；Win 无对应后端队列界面 |
+| 批处理管道历史 | `/monitor/tasks` → “任务健康”标签内链路区块（`PipelineRunsPanel`） | 任务中心内相关历史（以本地任务为准） | `/api/monitor/pipeline-runs`；单次运行详情 `/api/tasks/runs/{run_id}` | 只保留一处 Web 列表；`TaskManager` 不再展示管道历史 |
+| 调度器（已注册定时任务、下次运行） | `/monitor/tasks?tab=schedule`（嵌入 `SchedulerStatus`） | 未发现 Win 专属调度器页 | `/api/scheduler/status` | 与任务监控的健康视图重叠；已并入运行与维护页；旧 `/scheduler` 兼容跳转 |
 | 任务健康/执行历史 | `/monitor/tasks`（`MonitorTasksView`） | 未发现 Win 专属监控页；本地任务中心承担任务历史 | `/api/monitor/task-health`、`/api/monitor/task-runs` | 定时任务健康的主视图；本轮成为“运行与维护”唯一主入口 |
-| 受控维护操作（干跑→计划令牌→备份→审计→执行） | 设置 → 系统 → “维护操作”卡片（`MaintenanceOpsCard`） | 未发现 Win 入口 | `/api/maintenance/ops`、`maintenance_ops` | 是**操作执行面**，不是监控；本轮并入运行与维护页的“维护操作”标签，不再留在设置 |
+| 受控维护操作（干跑→计划令牌→备份→审计→执行） | `/monitor/tasks?tab=maintenance`（`MaintenanceOpsCard`） | 未发现 Win 入口 | `/api/maintenance/ops`、`maintenance_ops` | 是**操作执行面**，不是监控；已并入运行与维护页，不再留在设置 |
 | 缓存管理/清理 | 设置 → 系统 → “缓存管理” | 未见对应 Win 设置页入口 | `/api/cache/*` | 暂留设置系统页；是否属于运维另评估 |
 | 定时任务/文件监控配置 | 设置 → 定时任务（`SettingsTabSchedule`、`FileMonitor`） | Win 设置对话框对应项 | `/api/settings`、任务调度配置 | 配置类，留在设置 |
 | 公告 | `/announce`（`AnnounceView`） | 公告中心（`AnnouncementCenterDialog`） | `/api/announce*` | 两端主入口 |

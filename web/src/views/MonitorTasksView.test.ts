@@ -179,6 +179,7 @@ describe('MonitorTasksView', () => {
     expect(text).toContain('超期未成功')
     // T-03：结构化 reasons 按 message_key 三语展示，detail 进 title
     expect(text).toContain('连续失败')
+    expect(text).toContain('2026/11/29')
     expect(mocks.health).toHaveBeenCalledWith({ routeTag: '/monitor/tasks' })
   })
 
@@ -191,6 +192,7 @@ describe('MonitorTasksView', () => {
     expect(text).toContain('链路（最近批处理）')
     expect(text).toContain('部分成功')
     expect(text).toContain('自动管道')
+    expect(text).toContain('2026/11/29')
     expect(text).toContain('scan → archive')
     expect(text).toContain('120000 ms')
   })
@@ -254,6 +256,7 @@ describe('MonitorTasksView', () => {
     // 任务名走 task_name.* 三语键，原始 id 保留在副行
     expect(english.text()).toContain('Auto scan')
     expect(english.text()).toContain('Auto backup')
+    expect(english.text()).toContain('11/29/2026')
     expect(english.text()).toContain('auto_scan')
   })
 

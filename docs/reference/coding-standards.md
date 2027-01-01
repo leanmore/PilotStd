@@ -75,6 +75,7 @@
 5. **测试是新组件的验收项**：新页面/新设置区至少有一条切换 `zh-CN` 与 `en`（涉及繁体时加 `zh-TW`）后文案实际变化的测试；Schema 字段的 key 完整性由 `tests/test_settings_e2e_consistency.py` 守护。测试是安全网，不替代上面的编码习惯。
 6. **专用布局也复用字段渲染器**：需要分组/折叠/条件显示时（如 `SettingsTabLlm.vue`），布局可以专用，但字段读写与标签/帮助/选项仍复用 `DynamicSettingField`，避免复制一份字段语义和新的漏翻点。
 7. **跨端同能力一起看**：新增/修改一个用户能力时，按 `docs/reference/ui-surface-map.md` 查 Web 与 Win 的现有入口；对端缺失要如实登记，不能用“本轮只做 Web”掩盖；文案、入口命名、数据/API 复用尽量保持一致。
+8. **日期/时间也是文案**：用户可见日期/时间随当前应用语言格式化（`new Date(iso).toLocaleString(locale.value)` / `toLocaleDateString(locale.value)`），不写死 `zh-CN`，也不依赖浏览器默认 locale；新增页面至少用中英文验证日期格式确实随语言变化。
 
 最简单的正例：
 
