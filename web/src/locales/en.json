@@ -806,10 +806,15 @@
     "storage": {
       "root_dir": "Library Root Dir",
       "expire_folder": "Expire Folder Name",
-      "downloads_dir": "Download Dir"
+      "downloads_dir": "Download Dir",
+      "root_dir_help": "Local root directory for standard files.",
+      "root_dir_placeholder": "~/standards",
+      "expire_folder_help": "Folder name for archived expired standards.",
+      "expire_folder_placeholder": "Expired"
     },
     "organize": {
-      "auto_clean_source": "Auto Clean After Archive"
+      "auto_clean_source": "Auto Clean After Archive",
+      "auto_clean_source_help": "Automatically remove the source file after archiving."
     },
     "file": {
       "clear_readonly": "Auto Clear Read-only"
@@ -867,12 +872,22 @@
     },
     "query": {
       "query_interval": "Query Interval (s)",
-      "use_cache": "Enable Cache"
+      "use_cache": "Enable Cache",
+      "use_announcement_match": "Prefer announcement cache",
+      "use_announcement_match_help": "Use the announcement cache first (Web reads the local database; Win points query.announcement_url/api_key at the peer).",
+      "query_interval_help": "Query interval range in seconds. Enter the minimum; the maximum stays unchanged.",
+      "use_cache_help": "Cache query results to reduce repeated requests."
     },
     "scan": {
       "skip_folders": "Skip Folders",
       "extensions": "File Extensions",
-      "exclude_patterns": "Skip File Keywords"
+      "exclude_patterns": "Skip File Keywords",
+      "skip_folders_help": "Folder names to skip during scans, comma-separated.",
+      "skip_folders_placeholder": "Expired",
+      "extensions_help": "File extensions to include in scans, comma-separated.",
+      "extensions_placeholder": ".pdf, .doc, .docx",
+      "exclude_patterns_help": "Skip files whose names contain any of these keywords.",
+      "exclude_patterns_placeholder": "~$"
     },
     "appearance": {
       "title": "Interface Settings",
@@ -1090,7 +1105,57 @@
       "tencent_secret_key": "Tencent Secret Key",
       "aliyun_access_key_id": "Aliyun Access Key ID",
       "aliyun_access_key_secret": "Aliyun Access Key Secret",
-      "provider": "OCR Provider"
+      "provider": "OCR Provider",
+      "provider_help": "Cloud first: cloud then local. Local first: local then cloud. Both fall back automatically.",
+      "provider_options": {
+        "default": "Cloud first",
+        "local": "Local (CPU) first"
+      },
+      "baidu_api_key_help": "Baidu Cloud OCR API Key (includes free quota).",
+      "baidu_api_key_placeholder": "Baidu Cloud API Key",
+      "baidu_secret_key_help": "Baidu Cloud OCR Secret Key.",
+      "baidu_secret_key_placeholder": "Baidu Cloud Secret Key",
+      "tencent_secret_id_help": "Tencent Cloud OCR Secret ID (includes free quota).",
+      "tencent_secret_id_placeholder": "Tencent Cloud Secret ID",
+      "tencent_secret_key_help": "Tencent Cloud OCR Secret Key.",
+      "tencent_secret_key_placeholder": "Tencent Cloud Secret Key",
+      "aliyun_access_key_id_help": "Alibaba Cloud OCR Access Key ID (emergency fallback).",
+      "aliyun_access_key_id_placeholder": "Alibaba Cloud Access Key ID",
+      "aliyun_access_key_secret_help": "Alibaba Cloud OCR Access Key Secret.",
+      "aliyun_access_key_secret_placeholder": "Alibaba Cloud Access Key Secret"
+    },
+    "llm": {
+      "description": "Configure the model endpoint used by built-in compliance reviews. Start with how it runs; connection details and budgets are available when needed.",
+      "enabled": "Enable LLM review",
+      "enabled_help": "When off, no model is called. When on, the selected provider is used; Mock still makes no network requests.",
+      "provider": "How it runs",
+      "provider_help": "Use Mock to check the flow offline, or an OpenAI-compatible service to connect to a cloud or local model.",
+      "provider_options": {
+        "mock": "Mock (offline self-check, no network)",
+        "openai_compatible": "OpenAI-compatible service"
+      },
+      "connection": "Connection",
+      "base_url": "Service URL",
+      "base_url_help": "Enter the OpenAI-compatible service's Base URL. Do not include credentials or query parameters.",
+      "base_url_placeholder": "For example https://api.example.com/v1",
+      "model": "Model name",
+      "model_help": "Enter the model identifier from the provider. Ignored in Mock mode.",
+      "model_placeholder": "For example deepseek-chat, gpt-4o-mini, or qwen2.5",
+      "api_key": "API Key",
+      "api_key_help": "Stored on the server and shown only as a mask. Leaving it blank or keeping the mask does not change the saved key. The PILOTSTD_LLM_API_KEY environment variable takes precedence.",
+      "api_key_placeholder": "Enter a new API key; leave blank to keep the current one",
+      "security_note": "The API key is never shown in plain text and is not written to logs or audit records.",
+      "mock_hint": "Mock returns fixed local results to check configuration and flow. It never connects to a model service.",
+      "advanced": "Advanced settings",
+      "advanced_hint": "Sampling, response size, and daily budgets. Defaults suit most setups.",
+      "temperature": "Temperature",
+      "temperature_help": "Lower values are more stable. The default is 0 for compliance review; cloud results are not guaranteed to be identical word for word.",
+      "max_tokens": "Max output per call (tokens)",
+      "max_tokens_help": "Maximum output tokens allowed in one response; also used for budget reservation.",
+      "max_calls_per_day": "Daily call limit",
+      "max_calls_per_day_help": "Maximum actual calls per day, including retries. 0 disables the service for the day.",
+      "max_tokens_per_day": "Daily token limit",
+      "max_tokens_per_day_help": "Maximum combined input and output tokens per day. 0 disables the service for the day."
     }
   },
   "sites": {

@@ -49,7 +49,7 @@
 
 ### 层 1：补充缺失翻译
 
-在 **所有** locale 文件中补全缺失 key，保持嵌套结构与现有一致。中英文双文件同步修改，禁止只改一个。
+在 **所有** locale 文件中补全缺失 key，保持嵌套结构与现有一致。`zh-CN` / `zh-TW` / `en` 三套同步修改，禁止只改一个。
 
 ### 层 2：消除硬编码
 
@@ -75,6 +75,7 @@
 
 | 层级 | 措施 | 文件 |
 |------|------|------|
+| 写代码时 | 新增/修改可见文案先定 key 再写模板，三语同提交；Schema 字段按 `settings.<key>`/`_help`/`_placeholder`/`_options.<value>` 约定；**编码规范见 `docs/reference/coding-standards.md`「UI 文案与 i18n（先于模板）」** | 编码规范 + 本 SOP |
 | 即时 | PR 模板新增 i18n key 对齐确认 checkbox | `.github/PULL_REQUEST_TEMPLATE.md` |
 | CI 预警 | 每次 PR 运行 `check_i18n_key_count.py`，key 数 ≥ 50 发出 workflow warning | `.github/workflows/ci.yml` → `test-frontend` job |
 | CI 阻断 | key 数 ≥ 60 时阻断合并，强制启动自动化方案 | `scripts/check_i18n_key_count.py` |
@@ -87,4 +88,5 @@
 1. 新增路由或组件时，是否同步在所有 locale 文件中添加了翻译？
 2. 是否存在 `t('nav.xxx')` 调用但 key 未在任何 locale 文件中定义？
 3. 是否有 Vue 模板中直接写中文字符串（应走 `t()` 或至少标记为 `<!-- i18n-ignore -->`）？
-4. CI 中 `check_i18n_key_count.py` 是否有新的 warning/error？
+4. 是否直接渲染了后端 schema 的 `help_text` / `placeholder` / `options.label` 而未提供三语 key？
+5. CI 中 `check_i18n_key_count.py` 是否有新的 warning/error？

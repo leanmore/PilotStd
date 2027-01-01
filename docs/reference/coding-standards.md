@@ -59,6 +59,37 @@
 | Props 定义类型 | Props 无类型约束 |
 | 响应式数据用 `ref` / `reactive` | 直接修改 props |
 
+### UI 文案与 i18n（先于模板）
+
+**i18n 不是事后补翻，也不是靠门禁兜底；它是写 UI 的第一步。** 开始写组件前，先把本次会出现的所有可见文案列出来，在三套语言包登记 key，再写模板。
+
+1. **三语同提交**：任何用户可见文案（标题、标签、按钮、占位、帮助、选项、错误、空状态、`title`/`aria-label`）都必须在同一个提交中补齐 `web/src/locales/zh-CN.json`、`en.json`、`zh-TW.json`；禁止先写中文或英文、等门禁或 reviewer 发现。
+2. **只在语言包里写文案**：Vue 模板、`<script setup>`、store/composable 中不写用户可见字面量；不用 `t(key) || '中文兜底'` 绕过，也不把翻译结果存进 state。`# i18n-allow` 仅限非 UI 元数据或测试夹具，且须在评审中说明理由。
+3. **先定 key，再写模板**：key 按页面/功能命名（如 `settings.llm.base_url`），用 `t(key)`；动态标签/选项传 `labelKey` 后在渲染期 `t()`，不要在模块初始化时把 `t()` 结果存成常量（切语言不会更新）。
+4. **Schema 驱动的设置字段**：后端 schema 的 `help_text` / `placeholder` / `options.label` 只是接口元数据与兜底，不是三语翻译层。通用渲染器的约定是：
+   - 标签：`settings.<key>`
+   - 帮助：`settings.<key>_help`
+   - 占位：`settings.<key>_placeholder`
+   - 选项：`settings.<key>_options.<value>`（空值写 `default`）
+   新增或修改 schema 可见字段时，字段定义和三语 key 同一个提交；不要等前端渲染时显示后端中文。
+5. **测试是新组件的验收项**：新页面/新设置区至少有一条切换 `zh-CN` 与 `en`（涉及繁体时加 `zh-TW`）后文案实际变化的测试；Schema 字段的 key 完整性由 `tests/test_settings_e2e_consistency.py` 守护。测试是安全网，不替代上面的编码习惯。
+6. **专用布局也复用字段渲染器**：需要分组/折叠/条件显示时（如 `SettingsTabLlm.vue`），布局可以专用，但字段读写与标签/帮助/选项仍复用 `DynamicSettingField`，避免复制一份字段语义和新的漏翻点。
+
+最简单的正例：
+
+```vue
+<script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+const { t } = useI18n()
+</script>
+
+<template>
+  <AppInput :placeholder="t('settings.llm.base_url_placeholder')" />
+</template>
+```
+
+反例：模板直接写 `placeholder="例如 https://..."`，或从后端 schema 直接渲染 `help_text` 而不提供三语 key——后者在英文/繁体界面会整段显示中文。
+
 ## 通用规则
 
 - 单文件有效代码行 ≤500 行（>400 警告，>500 阻断且须提供拆分证据：同目录 `{文件名}/` 子目录或 `{文件名}_*.py` 模块；G-010）

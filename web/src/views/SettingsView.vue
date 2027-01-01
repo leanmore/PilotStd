@@ -20,6 +20,7 @@ import Tag from 'primevue/tag'
 
 // ── Tab 子组件（Schema 驱动 + 特殊混合布局）──
 import SettingsTabSchema from '@/components/SettingsTabSchema.vue'
+import SettingsTabLlm from '@/views/settings/SettingsTabLlm.vue'
 import SettingsTabAppearanceMixed from '@/components/SettingsTabAppearanceMixed.vue'
 // 非 Schema Tab（独立 API）
 import SettingsTabSites from './settings/SettingsTabSites.vue'
@@ -232,7 +233,7 @@ provide('settingsCanWrite', currentTabCanWrite)
     scan: SettingsTabSchema,
     tasks: SettingsTabSchedule,
     ocr: SettingsTabSchema,
-    llm: SettingsTabSchema,
+    llm: SettingsTabLlm,
     ui: SettingsTabAppearanceMixed,
     sites: SettingsTabSites,
     users: SettingsTabUsers,
@@ -248,7 +249,7 @@ provide('settingsCanWrite', currentTabCanWrite)
     const key = activeTab.value
     const base = { canWrite: currentTabCanWrite.value }
     // Schema 驱动的 Tab：传递 tabKey（组件 prop 标识符，非 i18n 翻译键）
-    if (['storage', 'network', 'query', 'scan', 'ocr', 'llm', 'tasks'].includes(key)) {
+    if (['storage', 'network', 'query', 'scan', 'ocr', 'tasks'].includes(key)) {
       return { ...base, tabKey: key }
     }
     switch (key) {

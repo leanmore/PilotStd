@@ -6,6 +6,7 @@
 """
 
 import ast
+import json
 import os
 import re
 import unittest
@@ -27,6 +28,10 @@ BACKEND_ONLY_WHITELIST = {
     "appearance.skip_welcome",  # 桌面端功能
     "appearance.column_visibility",  # 桌面端功能
 }
+
+# 由通用 DynamicSettingField 渲染的 Schema tab。新增这类字段时，可见文案必须同时进入
+# web/src/locales/{zh-CN,zh-TW,en}.json；后端 help_text/placeholder/options.label 只是兜底。
+SCHEMA_RENDERED_TABS = {"storage", "query", "scan", "ocr", "llm"}
 
 # ── 前端扫描：从 Vue 文件提取 getp/setp 配置路径 ──
 
@@ -194,6 +199,56 @@ class TestSettingsE2EConsistency(unittest.TestCase):
             rate,
             90.0,
             f"前端覆盖率 {rate:.1f}% 低于 90%，前端 {total_fe} 键 vs 后端 {total_be} 键",
+        )
+
+    def test_schema_visible_copy_has_all_locale_keys(self) -> None:
+        """Schema 字段的标签/帮助/占位/选项必须在三语包里登记。
+
+        通用渲染器会优先读 `settings.<key>` / `_help` / `_placeholder` /
+        `_options.<value>`。缺键时界面会回退到后端中文元数据，英文/繁体用户就会
+        看到中文——因此新增字段时把三语键和字段定义放在同一个提交里。
+        """
+        from pilotstd.core.config.settings_schema import SCHEMA
+
+        locales = {}
+        for locale in ("zh-CN", "zh-TW", "en"):
+            path = os.path.join(ROOT, "web", "src", "locales", f"{locale}.json")
+            with open(path, encoding="utf-8") as f:
+                locales[locale] = json.load(f)
+
+        def lookup(messages: dict, path: str) -> object:
+            current: object = messages
+            for part in path.split("."):
+                if not isinstance(current, dict) or part not in current:
+                    return None
+                current = current[part]
+            return current
+
+        missing: list[str] = []
+        for field in SCHEMA:
+            if getattr(field, "tab", None) not in SCHEMA_RENDERED_TABS:
+                continue
+            key = field.key
+            required = [f"settings.{key}"]
+            if getattr(field, "help_text", None):
+                required.append(f"settings.{key}_help")
+            if getattr(field, "placeholder", None):
+                required.append(f"settings.{key}_placeholder")
+            for option in getattr(field, "options", None) or []:
+                suffix = str(option.get("value", "")) or "default"
+                required.append(f"settings.{key}_options.{suffix}")
+
+            for locale, messages in locales.items():
+                for path in required:
+                    value = lookup(messages, path)
+                    if not isinstance(value, str) or not value.strip():
+                        missing.append(f"{locale}: {path} ({key})")
+
+        self.assertEqual(
+            [],
+            missing,
+            "以下 Schema 可见文案缺少语言包条目（请同时补 zh-CN / zh-TW / en）:\n"
+            + "\n".join(f"  - {item}" for item in missing),
         )
 
 

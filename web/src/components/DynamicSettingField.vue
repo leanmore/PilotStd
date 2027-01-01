@@ -25,14 +25,13 @@ import AppSelect from '@/components/ui/AppSelect.vue'
 
 defineOptions({ name: 'DynamicSettingField' })
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 
 const i18nKey = computed(() => `settings.${resolved.value.key}`)
 const label = computed(() => {
-  const translated = t(i18nKey.value)
-  return translated !== i18nKey.value
-    ? translated
-    : (resolved.value.key.split('.').pop() || '').replace(/_/g, ' ')
+  if (te(i18nKey.value)) return t(i18nKey.value)
+  // 未登记 translations 的旧字段仍按 key 末段兜底；新增字段必须在三语包里补 settings.<key>。
+  return (resolved.value.key.split('.').pop() || '').replace(/_/g, ' ')
 })
 
 /** 设置字段的合法值类型 */
@@ -145,9 +144,31 @@ const boolOptions = computed(() => [
   { label: t('common.yes'), value: 'true' },
 ])
 
-/** 下拉选项：schema 的 options 已是 { label, value }，映射后显式声明契约 */
+/**
+ * 帮助文案：优先走 `settings.<key>_help`，未登记时才回退后端 schema 的 help_text。
+ * 后端 metadata 不是翻译层；新增可见帮助文案必须在三语包登记。
+ */
+const helpText = computed(() => {
+  const key = `${i18nKey.value}_help`
+  return te(key) ? t(key) : (resolved.value.help_text || '')
+})
+
+/** 占位文案：优先走 `settings.<key>_placeholder`，未登记时才回退后端示例。 */
+const placeholder = computed(() => {
+  const key = `${i18nKey.value}_placeholder`
+  return te(key) ? t(key) : (resolved.value.placeholder || '')
+})
+
+/**
+ * 下拉选项标签：优先走 `settings.<key>_options.<value>`（空值记为 default）。
+ * 后端仍只提供结构性的 value 与兜底 label，翻译归前端语言包。
+ */
 const selectOptions = computed(() =>
-  (resolved.value.options || []).map(opt => ({ label: opt.label, value: opt.value })),
+  (resolved.value.options || []).map((opt) => {
+    const suffix = String(opt.value ?? '') || 'default'
+    const key = `${i18nKey.value}_options.${suffix}`
+    return { label: te(key) ? t(key) : opt.label, value: opt.value }
+  }),
 )
 
 // ── 展示值 ──
@@ -205,7 +226,7 @@ function numberVal(): number {
       v-if="resolved.field_type === 'input'"
       class="field-control"
       :model-value="textVal()"
-      :placeholder="resolved.placeholder || ''"
+      :placeholder="placeholder"
       @update:model-value="onTextInput"
     />
 
@@ -216,7 +237,7 @@ function numberVal(): number {
       type="password"
       autocomplete="off"
       :model-value="textVal()"
-      :placeholder="resolved.placeholder || ''"
+      :placeholder="placeholder"
       @update:model-value="onTextInput"
     />
 
@@ -257,7 +278,7 @@ function numberVal(): number {
       v-else-if="resolved.field_type === 'tags'"
       class="field-control"
       :model-value="tagsVal()"
-      :placeholder="resolved.placeholder || ''"
+      :placeholder="placeholder"
       @update:model-value="emitTags"
     />
 
@@ -266,7 +287,7 @@ function numberVal(): number {
       v-else-if="resolved.field_type === 'cron'"
       class="field-control"
       :model-value="textVal()"
-      :placeholder="resolved.placeholder || '0 3 * * *'"
+      :placeholder="placeholder || '0 3 * * *'"
       @update:model-value="onTextInput"
     />
 
@@ -278,7 +299,7 @@ function numberVal(): number {
       @update:model-value="onTextInput"
     />
 
-    <span v-if="resolved.help_text" class="help-text">{{ resolved.help_text }}</span>
+    <span v-if="helpText" class="help-text">{{ helpText }}</span>
   </div>
 </template>
 

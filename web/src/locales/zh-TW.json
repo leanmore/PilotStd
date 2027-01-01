@@ -806,10 +806,15 @@
     "storage": {
       "root_dir": "標準庫根目錄",
       "expire_folder": "過期資料夾名",
-      "downloads_dir": "下載目錄"
+      "downloads_dir": "下載目錄",
+      "root_dir_help": "標準檔案的本機儲存根目錄。",
+      "root_dir_placeholder": "~/標準",
+      "expire_folder_help": "過期標準的歸檔資料夾名。",
+      "expire_folder_placeholder": "過期作廢"
     },
     "organize": {
-      "auto_clean_source": "歸檔後清理原始檔"
+      "auto_clean_source": "歸檔後清理原始檔",
+      "auto_clean_source_help": "歸檔後自動清理來源檔案。"
     },
     "file": {
       "clear_readonly": "自動清理唯讀屬性"
@@ -867,12 +872,22 @@
     },
     "query": {
       "query_interval": "查詢間隔(秒)",
-      "use_cache": "啟用快取"
+      "use_cache": "啟用快取",
+      "use_announcement_match": "優先使用公告快取",
+      "use_announcement_match_help": "優先使用公告快取（Web 直接讀取本機資料庫；Win 由 query.announcement_url/api_key 指向對端）。",
+      "query_interval_help": "查詢請求間隔範圍（秒），輸入最小值，最大值保持不變。",
+      "use_cache_help": "啟用查詢結果快取，減少重複請求。"
     },
     "scan": {
       "skip_folders": "跳過資料夾",
       "extensions": "檔案副檔名",
-      "exclude_patterns": "跳過檔案關鍵詞"
+      "exclude_patterns": "跳過檔案關鍵詞",
+      "skip_folders_help": "掃描時跳過的資料夾名稱，逗號分隔。",
+      "skip_folders_placeholder": "過期作廢",
+      "extensions_help": "掃描時關注的檔案副檔名，逗號分隔。",
+      "extensions_placeholder": ".pdf, .doc, .docx",
+      "exclude_patterns_help": "檔案名稱包含這些關鍵詞時跳過掃描。",
+      "exclude_patterns_placeholder": "~$"
     },
     "appearance": {
       "title": "介面設定",
@@ -1090,7 +1105,57 @@
       "tencent_secret_key": "騰訊雲 Secret Key",
       "aliyun_access_key_id": "阿里雲 Access Key ID",
       "aliyun_access_key_secret": "阿里雲 Access Key Secret",
-      "provider": "辨識方式"
+      "provider": "辨識方式",
+      "provider_help": "雲端優先：先雲端後本機；本機優先：先本機後雲端；兩者皆自動回退。",
+      "provider_options": {
+        "default": "雲端優先",
+        "local": "本機（CPU）優先"
+      },
+      "baidu_api_key_help": "百度雲 OCR API Key（有免費額度）。",
+      "baidu_api_key_placeholder": "百度雲 API Key",
+      "baidu_secret_key_help": "百度雲 OCR Secret Key。",
+      "baidu_secret_key_placeholder": "百度雲 Secret Key",
+      "tencent_secret_id_help": "騰訊雲 OCR Secret ID（有免費額度）。",
+      "tencent_secret_id_placeholder": "騰訊雲 Secret ID",
+      "tencent_secret_key_help": "騰訊雲 OCR Secret Key。",
+      "tencent_secret_key_placeholder": "騰訊雲 Secret Key",
+      "aliyun_access_key_id_help": "阿里雲 OCR Access Key ID（應急備用）。",
+      "aliyun_access_key_id_placeholder": "阿里雲 Access Key ID",
+      "aliyun_access_key_secret_help": "阿里雲 OCR Access Key Secret。",
+      "aliyun_access_key_secret_placeholder": "阿里雲 Access Key Secret"
+    },
+    "llm": {
+      "description": "設定內建法規審查使用的模型介面。先選擇執行方式即可開始；連線參數與預算可按需展開。",
+      "enabled": "啟用 LLM 審查",
+      "enabled_help": "關閉時不呼叫模型；開啟後依執行方式執行，Mock 模式也不會發起網路請求。",
+      "provider": "執行方式",
+      "provider_help": "Mock 用於離線驗證流程；OpenAI 相容服務用於連接雲端或本機模型服務。",
+      "provider_options": {
+        "mock": "Mock（離線自檢，不連網）",
+        "openai_compatible": "OpenAI 相容服務"
+      },
+      "connection": "連線參數",
+      "base_url": "服務位址",
+      "base_url_help": "填寫 OpenAI 相容服務的根位址（Base URL）；不要包含帳號密碼或查詢參數。",
+      "base_url_placeholder": "例如 https://api.example.com/v1",
+      "model": "模型名稱",
+      "model_help": "填寫服務商提供的模型識別碼；Mock 模式會忽略此項。",
+      "model_placeholder": "例如 deepseek-chat、gpt-4o-mini、qwen2.5",
+      "api_key": "API Key",
+      "api_key_help": "只儲存在伺服器並以遮罩顯示；留空或保持遮罩不會修改已儲存的 Key。環境變數 PILOTSTD_LLM_API_KEY 優先生效。",
+      "api_key_placeholder": "輸入新的 API Key；留空表示不修改",
+      "security_note": "API Key 不會以明文回顯，也不會寫入日誌或稽核記錄。",
+      "mock_hint": "Mock 只回傳本機固定結果，用於檢查設定與流程，不會連接任何模型服務。",
+      "advanced": "進階設定",
+      "advanced_hint": "取樣、單次輸出與每日預算；預設值適合大多數情境。",
+      "temperature": "取樣溫度",
+      "temperature_help": "越低結果越穩定；預設 0，適合合規審查，但不保證雲端結果逐字重現。",
+      "max_tokens": "單次輸出上限（tokens）",
+      "max_tokens_help": "單次回應允許的最大輸出 token；同時用於預算預估保留。",
+      "max_calls_per_day": "每日呼叫上限",
+      "max_calls_per_day_help": "每天實際呼叫次數上限（重試也計數）；0 表示當天停用。",
+      "max_tokens_per_day": "每日 token 上限",
+      "max_tokens_per_day_help": "每天輸入與輸出 token 合計上限；0 表示當天停用。"
     }
   },
   "sites": {
