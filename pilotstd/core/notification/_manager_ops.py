@@ -37,6 +37,18 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def set_build_language(host: "NotificationManager", lang: str | None) -> None:
+    """设置通知构建语言（Win 显式传 UI 语言；None 表示沿用调用线程上下文）。
+
+    放在本模块而不是 manager.py：G-049 对管理器热点文件有有效行上限（≤340），
+    构建语言只是装配属性；manager 侧保留同名薄委托。
+    """
+    host._build_language = lang
+    # 聚合摘要同样按构建语言生成，避免定时器线程默认回退 zh_CN。
+    if host.aggregator is not None:
+        host.aggregator.build_language = lang
+
+
 class NotificationOps:
     """通知日志与运维接口（组合进 NotificationManager，不做继承）。"""
 

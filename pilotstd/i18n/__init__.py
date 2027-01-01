@@ -111,6 +111,21 @@ def language(lang: str) -> Iterator[str]:
         _lang_var.reset(token)
 
 
+@contextlib.contextmanager
+def build_language_scope(lang: str | None) -> Iterator[None]:
+    """在显式构建语言下执行；None 时沿用调用线程当前语言（服务端语义不变）。
+
+    用于通知构建/聚合：桌面端把 UI 语言交给管理器显式指定，worker/定时器线程
+    不必依赖 ContextVar 传播（新线程默认 zh_CN）；未指定时不改变既有行为。
+    """
+    # 只有显式指定才切语言；None 走原上下文，避免改动服务端调用语义。
+    if lang:
+        with language(lang):
+            yield
+    else:
+        yield
+
+
 def _(key: str) -> str:
     """翻译入口（UI 侧旧 API）：缺键时回退返回键本身。
 

@@ -2101,3 +2101,9 @@ helper 与 GUI 分支 mock 集成）。
 
 - `pilotstd/core/time_utils.py` 新增 `iso_now_utc()`（秒级 UTC `+00:00`）；`iso_now()`/`parse_iso()`/`to_iso()` 语义不变。
 - `fetch_failures` 三个写入点（服务端 persistence、Win 附件归档、Docker 后台解析）显式写 `created_at = iso_now_utc()`，不再依赖 SQLite `CURRENT_TIMESTAMP` 的 UTC naive；v73 历史误标修复脚本/回滚见 `docs/ops/repair-fetch-failure-timestamps.md`（生产未执行，DEP-02 待窗口）。
+
+### 2027-01-02 GOV-09 通知构建语言与日期（C1–C6）
+
+- `pilotstd/i18n/__init__.py` 新增 `build_language_scope(lang | None)`：显式语言作用域；`None` 沿用调用线程上下文（服务端语义不变）。
+- `NotificationManager.set_build_language(lang)` 显式构建语言：`_build_message` 与聚合器（`aggregate_buffer._send_merged` 的摘要/事件格式化器）都在该语言作用域内输出，使 Win worker/定时器线程构建的通知也用 UI 语言（不再依赖 ContextVar 继承）。
+- 构建器日期改用 `pilotstd.i18n.datetime_format`（仅可解析 ISO 本地化，失败/任意串原文回退）：C1 `_builders_validity`、C2 `_format_utils` 聚合（去掉 `[:16]` 截断）、C3 `_builders_defense`、C4 `_builders_system`、C5 `_builders_system_security`、C6 `_builders_batch`。历史 `notification_log.title/body` 明确为创建时快照、不重绘（契约见 `docs/architecture/notification-system.md` 第六节）。

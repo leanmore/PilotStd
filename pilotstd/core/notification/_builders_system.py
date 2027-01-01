@@ -7,6 +7,7 @@
 import logging
 
 from pilotstd.i18n import t
+from pilotstd.i18n.datetime_format import format_datetime
 
 from ._format_utils import translate_error_message
 from ._redact import redact_secrets
@@ -246,7 +247,8 @@ def _build_trust_ip_update_message(data: dict) -> NotificationMessage:
         "status": "notification.system.trust_ip_update.body.status",
     }
     for k in extra_keys:
-        value = str(data[k])
+        # 可信 IP 的 update_time 可能是 ISO，也可能是任意字符串：仅可解析时本地化，失败回退原文。
+        value = format_datetime(data[k]) if k == "update_time" else str(data[k])
         if k == "status":
             value = t(f"notification.system.trust_ip_update.status.{value}")
         blocks.append(KeyValueBlock(key=t(extra_labels[k]), value=value))

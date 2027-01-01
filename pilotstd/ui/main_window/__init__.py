@@ -217,9 +217,10 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
         _apply_icon,
         _apply_language,
         _apply_theme,
-        _load_qt_translator,
-        _retranslate_ui,
-    )
+    _load_qt_translator,
+    _retranslate_ui,
+    _sync_notification_build_language,
+)
     from .parts._ui_setup_ops import (  # type: ignore[misc]  # 类作用域组合导入（mypy 不支持）
         _on_shutdown_aggregator,
         _on_tray_activated,
@@ -297,6 +298,10 @@ class MainWindow(_WindowLifecycleMixin, QMainWindow):
     @_mgr.setter
     def _mgr(self, value: Any) -> None:
         self.__mgr = value
+
+    def _manager_if_ready(self) -> Any:
+        """返回已创建的 manager；未创建时返回 None（不触发 `_mgr` 延迟初始化）。"""
+        return self.__mgr
 
     # ================================================================ 分隔
     # 信号回调

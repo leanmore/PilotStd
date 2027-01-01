@@ -319,5 +319,6 @@ class TestAuditPayloadHasNoSecrets:
         rendered = msg.title + "\n" + "\n".join(
             getattr(b, attr, "") for b in msg.blocks for attr in ("text", "key", "value")
         )
-        assert "2026-09-26" in rendered
+        # GOV-09：轮换时间按当前语言显示（默认 zh_CN → 2026/09/26 12:00:00）。
+        assert "2026/09/26 12:00:00" in rendered
         assert "pst_" not in rendered

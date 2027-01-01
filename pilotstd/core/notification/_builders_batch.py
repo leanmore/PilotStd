@@ -9,6 +9,7 @@
 
 
 from pilotstd.i18n import t
+from pilotstd.i18n.datetime_format import format_date
 
 # ── 共享助手与下载族构建器（实现在 `_builders_common.py` / `_builders_batch_download.py`；
 #    T-41/5 拆分，此处**再导出**保持既有导入方与 `builder_ref` 解析兼容）──
@@ -332,7 +333,9 @@ def _build_favorite_created_message(data: dict) -> NotificationMessage:
     if expected:
         blocks.append(
             TextBlock(
-                text=t("notification.download.favorite_created.body.queue_with_date").format(date=expected)
+                text=t("notification.download.favorite_created.body.queue_with_date").format(
+                    date=format_date(expected)
+                )
             )
         )
     else:
