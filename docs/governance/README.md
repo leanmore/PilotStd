@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2027-01-01 生命周期动态性补全**：`docs/governance/task-lifecycle.md` 增补“动态性”一节：把规则**来源 / 作用阶段 / 承载形式**分离，明确规则可前移、降级、合并或删除，框架本身也需复核与失效；事前框架是过去反馈的当前快照，不是永久真理。不新增/修改门禁语义；本登记按 G-031 联动提交。
+
 > **2027-01-01 生命周期阶段模型重写**：`docs/governance/task-lifecycle.md` 从“时序说明”扩展为完整分类模型：事前/事中/事后/反馈判定标准、总—分—总层级、覆盖范围/入口/IA/i18n/架构/数据/API 安全/性能/测试/文档/发布/CI 管理的完整阶段×领域矩阵、常见边界拆分与任务 SOP。`AGENTS.md` 路由不变（仍指向该细则）；不新增或修改门禁语义；本登记按 G-031 联动提交。
 
 > **2027-01-01 治理承载物重构（文档）**：新增 `docs/governance/task-lifecycle.md`（事前/事中/事后/反馈 + 总—分—总）、`docs/templates/feature-intake.md`、`docs/reference/ui-surface-map.md`；`AGENTS.md` 收敛为总则/路由/收口，`docs/index.md` 与 G-037 触发表同步，i18n 规则覆盖 Web/Win/通知。**不新增或修改任何门禁脚本与门禁语义**；本登记按 G-031 联动提交，试点结论见 `docs/plans/2027-01-01-governance-pilot-three-surfaces.md`。
