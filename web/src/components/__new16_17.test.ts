@@ -1,5 +1,5 @@
 // tests for NEW-16 / NEW-17（方向 C 批次 6）
-// NEW-16：3 个组件的用户操作失败分支必须弹提示（不能静默）
+// NEW-16：组件用户操作失败分支必须弹提示（不能静默）
 // NEW-17：stores/app 的系统主题监听器必须可 dispose
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -8,14 +8,14 @@ import { resolve } from 'node:path'
 const SRC = resolve(__dirname, '..')
 
 // ── NEW-16：源码级断言「用户操作失败分支有 appToast.error」──
-// 用源码断言而非组件测试：这 3 个组件分别是 Options API / 依赖大量 http mock，
+// 用源码断言而非组件测试：这些组件分别是 Options API / 依赖大量 http mock，
 // 单测成本高；而「失败分支有没有提示」是纯结构性问题，源码断言更直接且不易误判。
 describe('NEW-16 用户操作失败必须有反馈', () => {
   const cases: Array<[string, string]> = [
     ['components/FileMonitor.vue', 'startMonitor'],
     ['components/FileMonitor.vue', 'stopMonitor'],
-    ['components/CacheManager.vue', 'saveConfig'],
-    ['components/CacheManager.vue', 'triggerCleanup'],
+    ['components/CacheConfig.vue', 'saveConfig'],
+    ['components/CacheMaintenance.vue', 'triggerCleanup'],
     ['components/TaskManager.vue', 'retryTask'],
     ['components/TaskManager.vue', 'cancelTask'],
   ]
@@ -30,8 +30,8 @@ describe('NEW-16 用户操作失败必须有反馈', () => {
     expect(window, `${fnName} 失败分支缺少 appToast.error`).toContain('appToast.error')
   })
 
-  it('3 个组件都导入了 appToast（不是 useAppToast，避免 inject 依赖）', () => {
-    for (const file of ['components/FileMonitor.vue', 'components/CacheManager.vue', 'components/TaskManager.vue']) {
+  it('相关组件都导入了 appToast（不是 useAppToast，避免 inject 依赖）', () => {
+    for (const file of ['components/FileMonitor.vue', 'components/CacheConfig.vue', 'components/CacheMaintenance.vue', 'components/TaskManager.vue']) {
       const text = readFileSync(resolve(SRC, file), 'utf8')
       expect(text, `${file} 应导入 appToast 全局单例`).toContain("import { appToast }")
       // 注意：import 的路径字符串本身含 "useAppToast"，故先剔除 import 行再断言

@@ -35,7 +35,7 @@ vi.mock('@/api/http', () => ({
 }))
 
 const ADAPTER_CONFIG = { failure_threshold: 3, freeze_durations: [30, 120, 360, 720], reset_window_hours: 24 }
-const CACHE_STATS = { total_size_mb: 1, max_size_mb: 50, auto_cleanup: true, cleanup_ratio: 0.1, tables: {} }
+const CACHE_CONFIG = { max_size_mb: 100, auto_cleanup: true, cleanup_ratio: 0.1 }
 const WECHAT_CONFIG = { enabled: false, interval_hours: 6, cookie_source: 'manual', update_mode: 'append', engine: 'auto', cookie_status: '' }
 const WECHAT_STATUS = { current_ip: '', last_ip: '', ip_changed: false, cookie_valid: false, enabled: false, last_check_at: '' }
 
@@ -108,7 +108,7 @@ describe('批 2 i18n：设置页文案随语言切换', () => {
     vi.clearAllMocks()
     mockHttpGet.mockImplementation((url: string) => {
       if (url === '/adapter/config') return Promise.resolve({ data: ADAPTER_CONFIG })
-      if (url === '/cache/stats') return Promise.resolve({ data: CACHE_STATS })
+      if (url === '/cache/config') return Promise.resolve({ data: CACHE_CONFIG })
       if (url === '/wechat-ip/config') return Promise.resolve({ data: WECHAT_CONFIG })
       if (url === '/wechat-ip/status') return Promise.resolve({ data: WECHAT_STATUS })
       return Promise.resolve({ data: {} })
@@ -138,10 +138,10 @@ describe('批 2 i18n：设置页文案随语言切换', () => {
     })
   })
 
-  it('SettingsTabSystem：缓存/任务卡片标题随语言切换', async () => {
+  it('SettingsTabSystem：缓存配置卡片标题随语言切换', async () => {
     const { default: SettingsTabSystem } = await import('./SettingsTabSystem.vue')
-    await expectSwitches(SettingsTabSystem, { sections: { cacheManager: true, taskManager: true } }, '缓存管理', 'Cache Management', {
-      stubs: { CacheManager: true, TaskManager: true },
+    await expectSwitches(SettingsTabSystem, { sections: { cacheManager: true } }, '缓存管理', 'Cache Management', {
+      stubs: { CacheConfig: true },
     })
   })
 
@@ -160,9 +160,9 @@ describe('批 2 i18n：设置页文案随语言切换', () => {
     await expectSwitches(SettingsTabUsers, {}, '用户管理', 'User Management')
   })
 
-  it('CacheManager：缓存统计文案随语言切换', async () => {
-    const { default: CacheManager } = await import('@/components/CacheManager.vue')
-    await expectSwitches(CacheManager, {}, '使用量', 'Usage')
+  it('CacheConfig：缓存容量配置文案随语言切换', async () => {
+    const { default: CacheConfig } = await import('@/components/CacheConfig.vue')
+    await expectSwitches(CacheConfig, {}, '缓存大小上限', 'Cache Size Limit')
   })
 
   it('WechatTrustIP：可信 IP 文案随语言切换（第 173 行 C-2 状态值除外）', async () => {

@@ -1527,6 +1527,10 @@
       "col_stage_error": "Stage Error",
       "no_stages": "No stage metrics (legacy batch is not measurable)"
     },
+    "cache": {
+      "title": "Cache Maintenance",
+      "subtitle": "View cache usage, state, and per-table details; Clean Up Now is a forced admin-only action and is audited"
+    },
     "tabs": {
       "schedule": "Schedule",
       "health": "Task health",

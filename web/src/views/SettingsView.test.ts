@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { shallowMount } from '@vue/test-utils'
+import { flushPromises, mount, shallowMount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
+import PrimeVue from 'primevue/config'
 import SettingsView from './SettingsView.vue'
 import { SETTINGS_TAB_KEYS } from './settings/constants'
 import zhCN from '@/locales/zh-CN.json'
@@ -30,7 +31,11 @@ vi.mock('@/api', () => ({
 vi.mock('@/api/http', () => ({
   getApiErrorMessage: vi.fn(() => 'mock error'),
   default: {
-    get: vi.fn().mockResolvedValue({ data: { failure_threshold: 3, freeze_durations: [30, 120, 360, 720], reset_window_hours: 24 } }),
+    get: vi.fn().mockImplementation((url: string) => Promise.resolve({
+      data: url === '/cache/config'
+        ? { max_size_mb: 100, auto_cleanup: true, cleanup_ratio: 0.1 }
+        : { failure_threshold: 3, freeze_durations: [30, 120, 360, 720], reset_window_hours: 24 },
+    })),
     put: vi.fn().mockResolvedValue({ data: { ok: true } }),
   },
 }))
@@ -38,7 +43,7 @@ vi.mock('@/api/http', () => ({
 // stub 深层子组件（Settings Tab 子组件内部引用的组件）
 const StubNotificationConfig = { name: 'NotificationConfig', template: '<div class="notification-config" />', methods: { saveConfig: vi.fn() } }
 const StubWechatTrustIP = { name: 'WechatTrustIP', template: '<div class="wechat-trust-ip" />' }
-const StubCacheManager = { name: 'CacheManager', template: '<div class="cache-manager" />' }
+const StubCacheConfig = { name: 'CacheConfig', template: '<div class="cache-config" />' }
 const StubFileMonitor = { name: 'FileMonitor', template: '<div class="file-monitor" />' }
 const StubTaskManager = { name: 'TaskManager', template: '<div class="task-manager" />' }
 const StubValidityConfig = { name: 'ValidityConfig', template: '<div class="validity-config" />', methods: { doSave: vi.fn() } }
@@ -71,7 +76,7 @@ function mountComponent(locale: 'zh-CN' | 'en' = 'zh-CN') {
         Message: { name: 'Message', template: '<div class="message"><slot /></div>', props: ['severity', 'closable'] },
         NotificationConfig: StubNotificationConfig,
         WechatTrustIP: StubWechatTrustIP,
-        CacheManager: StubCacheManager,
+        CacheConfig: StubCacheConfig,
         FileMonitor: StubFileMonitor,
         TaskManager: StubTaskManager,
         ValidityConfig: StubValidityConfig,
@@ -149,6 +154,38 @@ describe('SettingsView', () => {
     // 这里锁源码形态：该行必须取 .value；后续重构若又漏解包会在这里红。
     const src = readFileSync(resolve(__dirname, 'SettingsView.vue'), 'utf8')
     expect(src).toMatch(/localeOptions:\s*localeOptions\.value/)
+  })
+
+  it('系统 Tab：设置页只渲染缓存容量配置，无统计/立即清理（真实 SettingsTabSystem + CacheConfig）', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    useAppStore().role = 'admin'
+    const i18n = createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': zhCN, en } })
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/settings?tab=system')
+    await router.isReady()
+    const wrapper = mount(SettingsView, {
+      global: {
+        plugins: [pinia, i18n, router, PrimeVue, ConfirmationService, ToastService],
+        stubs: {
+          AppConfirmDialog: true,
+          Button: { name: 'Button', template: '<button class="p-button">{{ label }}</button>', props: ['label', 'icon', 'size', 'severity', 'loading', 'text'] },
+          AppButton: { name: 'Button', template: '<button class="p-button"><slot>{{ label }}</slot></button>', props: ['label', 'icon', 'size', 'severity', 'loading', 'text', 'type', 'outlined', 'rounded', 'bare', 'block', 'badge'] },
+          Toast: { name: 'Toast', template: '<div class="toast" />' },
+          Tag: { name: 'Tag', template: '<span class="tag">{{ value }}</span>', props: ['value', 'severity'] },
+        },
+      },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="cache-config"]').exists()).toBe(true)
+    expect(wrapper.findAll('input[type="radio"]')).toHaveLength(3)
+    expect(wrapper.text()).toContain('缓存大小上限')
+    expect(wrapper.text()).not.toContain('使用量')
+    expect(wrapper.text()).not.toContain('立即清理')
+    expect(wrapper.text()).not.toContain('刷新统计')
+    expect(wrapper.find('[data-test="cache-cleanup"]').exists()).toBe(false)
+    expect(wrapper.findComponent({ name: 'CacheMaintenance' }).exists()).toBe(false)
   })
 })
 

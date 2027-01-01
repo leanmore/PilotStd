@@ -2,6 +2,8 @@
 
 > **2027-01-01 Release Record 自动记录 workflow**：新增 `.github/workflows/release-record.yml` 与 `scripts/release_record.py`、`scripts/release_record_render.py`、`tests/test_release_record.py`；正式 Release 后由 GitHub App 令牌创建记录 PR 并启用 auto-merge，预发布/草稿/旧 tag/已有记录跳过，手工触发默认 dry-run。监听 `CI/CD` 完成而非 `release` 事件（`GITHUB_TOKEN` 发 Release 不触发 `release`）。不新增/修改门禁语义；`docs/governance/gates.md` v2.86 同步；真实 Release 端到端待 REL-01；本登记按 G-031 联动提交。
 
+> **2027-01-01 GOV-04 缓存归属拆分（G-055/G-064 基线联动）**：`scripts/design_token_baseline.json` 删除已删旧缓存组件的 2 条 C 类过期条目（C 567→565），`scripts/intent_comment_baseline.json` 删除其 1 条过期条目；G-055/G-064 门禁脚本与规则未改，基线只减不增、两门禁仍通过。按 G-031 联动登记。
+
 > **2027-01-01 第二轮运行观察**：新增 `docs/plans/2027-01-01-governance-review-02.md`（PR #292 设置 Schema 通用化试点）。根据观察把“删除已跟踪文件后先 `git add -A` 再跑 G-064/完整门禁”写入 `task-lifecycle.md` 环境前置细则：否则 `git ls-files` 仍列出已删文件，扫描会 `ENOENT` 假失败；同时记录 G-064 对新 guard 缺 why 注释的真实拦截。不改变门禁语义；本登记按 G-031 联动提交。
 
 > **2027-01-01 治理运行循环**：`task-lifecycle.md` 增补“跑→看→记→改”：每批次/版本用 `docs/templates/governance-review.md` 记录实际运行观察、证据、根因和修正决定；无数据不得写“有效”。新增首轮真实记录 `docs/plans/2027-01-01-governance-review-01.md`（覆盖 PR #284–#290），并把“干净工作树需挂 web/node_modules junction”写入环境前置细则。不改变门禁语义；本登记按 G-031 联动提交。

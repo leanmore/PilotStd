@@ -18424,12 +18424,6 @@
    "reason": "页眉仅在向下滚动且超过 80px 时隐藏，是纯滚动交互的手感阈值，低风险可不写。"
   },
   {
-   "file": "web/src/components/CacheManager.vue",
-   "fingerprint": "b67529a73bc1d982",
-   "decision": "B",
-   "reason": "已有 NEW-16 注释说明保存失败必须提示，否则用户以为已保存。"
-  },
-  {
    "file": "web/src/components/DownloadCapabilityTag.vue",
    "fingerprint": "c28f0efed5af2fd4",
    "decision": "C",

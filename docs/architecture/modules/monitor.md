@@ -101,8 +101,8 @@
   apply 前重算计划比对哈希、单飞锁、apply 前自动备份、包络审计 + 同事务域审计、
   `task_execution_history` 观测；错误码 401/403/404/409/422 语义见模块文档；
 - API：`GET /api/maintenance/ops`、`POST /api/maintenance/ops/{op_id}/dry-run`、
-  `POST /api/maintenance/ops/{op_id}/apply`（admin；写端点 G-051）+ 前端「设置 → 系统管理 →
-  维护操作」卡片；
+  `POST /api/maintenance/ops/{op_id}/apply`（admin；写端点 G-051）+ 前端
+  `/monitor/tasks?tab=maintenance` 的维护操作卡片；
 - 完整契约/流程/回滚手册：`docs/architecture/modules/maintenance.md`、
   `docs/ops/2026-11-30-maintenance-ops-runbook.md`。
 - **0.271.0 文件型 op**：`capability_book_apply`（能力书受控回写）只在 `docker/app.py` 的
@@ -216,7 +216,11 @@ cron 行为不变；缺失记录可从 spool 文件人工追溯/补写。
   10 次批处理的终态（`success/partial/failed/stopped/interrupted/unknown`）、来源
   （web/auto/manual）、总耗时与阶段链；展开行看每阶段状态/耗时/计数/错误，历史批次提示
   "不可统计"；数据来自 `GET /api/monitor/pipeline-runs`；
-- 三语文案（`monitor_tasks.*`，含 `monitor_tasks.pipeline.*` / `run_reason.*` / `status.partial`），
+- 维护操作标签（`/monitor/tasks?tab=maintenance`）：`MaintenanceOpsCard`（受控维护操作）并列
+  `CacheMaintenance`（缓存使用量/上限、valid/stale/refresh_pending、各表明细、立即清理与刷新统计；
+  数据来自 `GET /api/cache/stats`、`POST /api/cache/cleanup`，清理仍为 admin + `CACHE_CLEANUP` 审计）；
+  缓存容量配置在设置 → 系统 `CacheConfig`；
+- 三语文案（`monitor_tasks.*`，含 `monitor_tasks.pipeline.*` / `monitor_tasks.cache.*` / `run_reason.*` / `status.partial`），
   使用 App* 设计系统组件与 `AppLoading` / `AppToast`；
 - 与 `/scheduler`（调度器运行态）互补：前者回答「任务健康吗」，后者回答「任务排在哪」。
 
@@ -237,6 +241,7 @@ cron 行为不变；缺失记录可从 spool 文件人工追溯/补写。
   链路视图复用主线 `pipeline_items` 汇总（`items_summary`/阶段 `items`）；
 - 前端：`web/src/views/MonitorTasksView.test.ts`（任务表 + 链路区块 + 三语）、
   `web/src/components/monitor/PipelineRunsPanel.test.ts`（阶段/展开/历史不可统计/刷新事件）、
+  `web/src/components/CacheConfig.test.ts` / `CacheMaintenance.test.ts`（缓存配置与维护拆分）、
   `web/src/api/monitorTasks.test.ts`（API 契约）；
 - 既有回归：`tests/test_monitor*.py`、`tests/test_scheduler*.py`、`tests/test_task_history.py`、
   `tests/test_pipeline_store.py`。
