@@ -25,6 +25,12 @@ TEXT_FIXTURE = Path("tests/fixtures/compliance/policies/sample_policy.pdf")
 SECRET_PATH = "/secret/server/path/leak.pdf"
 
 
+@pytest.fixture(autouse=True)
+def _clear_standard_root_for_backfill(monkeypatch):
+    """CI 全局 STANDARD_ROOT 会覆盖注入的临时库根；清掉以确保测试使用临时库根。"""
+    monkeypatch.delenv("STANDARD_ROOT", raising=False)
+
+
 class _Cfg:
     """最小配置桩：只提供库根，其余 archive_pdf.b.* 走 FACTORY_DEFAULTS。"""
 
