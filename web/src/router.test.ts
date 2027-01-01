@@ -8,6 +8,8 @@
 //   · titleKey 在 zh-CN 里真实存在（拼错即侧边栏显示裸 key）；
 //   · 登录页静态导入、其余懒加载（首屏背景图两阶段请求的前提）。
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import router, { hasRouteAccess, prepareRoute } from './router'
 import zhCN from '@/locales/zh-CN.json'
 
@@ -123,6 +125,15 @@ describe('router 路由表结构', () => {
   it('旧 /scheduler 路由兼容跳转到“运行与维护”的调度标签', () => {
     const scheduler = find('/scheduler')
     expect(scheduler?.redirect).toEqual({ path: '/monitor/tasks', query: { tab: 'schedule' } })
+  })
+
+  it('侧栏入口都在 Web/Win 能力入口地图登记', () => {
+    const map = readFileSync(resolve(__dirname, '../../docs/reference/ui-surface-map.md'), 'utf8')
+    const missing = routes
+      .filter(route => route.meta.showInSidebar)
+      .map(route => route.path)
+      .filter(path => !map.includes(`\`${path}\``))
+    expect(missing, '新增/删除侧栏入口时同步 docs/reference/ui-surface-map.md').toEqual([])
   })
 })
 

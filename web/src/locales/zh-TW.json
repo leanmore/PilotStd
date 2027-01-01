@@ -21,7 +21,6 @@
     "favorites": "收藏",
     "notification_logs": "通知記錄",
     "standards_status": "標準狀態",
-    "scheduler": "排程器",
     "settings": "設定",
     "monitor_tasks": "運行與維護",
     "compliance": "合規審查"
@@ -356,8 +355,6 @@
     "delete": "刪除",
     "detail_title": "任務詳情 — {time}",
     "manager": {
-      "tab_tasks": "背景任務",
-      "tab_runs": "管道歷史",
       "refresh": "重新整理",
       "total": "共 {n} 條",
       "filter_all": "全部",
@@ -377,8 +374,6 @@
       "col_queue": "佇列",
       "col_created": "建立時間",
       "col_action": "操作",
-      "col_stage": "目前階段",
-      "col_error": "錯誤",
       "detail_title": "任務詳情",
       "field_task_id": "任務ID:",
       "field_type": "類型:",
@@ -927,8 +922,7 @@
       "llm": "LLM 介面設定"
     },
     "system": {
-      "cache_title": "快取管理",
-      "tasks_title": "背景任務排程"
+      "cache_title": "快取管理"
     },
     "cache": {
       "usage": "使用量",
@@ -1565,6 +1559,50 @@
       "data_repair": {
         "title": "資料完整性修復",
         "desc": "改指唯一索引/存活公告列（不刪列、不改狀態）"
+      },
+      "announcement_reparse": {
+        "title": "受影響公告重解析",
+        "desc": "重解析名稱含廢止/作廢詞或日期尾巴的公告，先匯出舊列並寫稽核"
+      },
+      "archive_baseline_backfill": {
+        "title": "歸檔基線回填",
+        "desc": "依基準路徑把歷史檔案登記到歸檔索引，不移動檔案；無法判定項留人工"
+      },
+      "attachment_url_backfill": {
+        "title": "公告附件位址回填",
+        "desc": "把歷史附件名稱匹配回公告的 attachment_url；未匹配或有歧義不猜"
+      },
+      "hash_trust": {
+        "title": "檔案雜湊校驗與重算",
+        "desc": "比對索引雜湊與磁碟 SHA256，依磁碟實際值重算不一致項"
+      },
+      "pending_resolve_local": {
+        "title": "待確認安全子集核銷",
+        "desc": "僅將本機已有同號的安全子集標記為已核銷；不刪列、不改變原因"
+      },
+      "repair_233": {
+        "title": "233 歷史漂移修復",
+        "desc": "定點修復待確認缺件與收藏停滯；計畫外的列不動"
+      },
+      "root_consistency": {
+        "title": "根目錄取代/改名收口",
+        "desc": "受控處理正本取代與目錄改名，同步檔案/標準帳本並保留意圖紀錄"
+      },
+      "root_consistency_repair": {
+        "title": "取代後帳本修復",
+        "desc": "修復歷史 replace 遺留的 file_index/standards 指向"
+      },
+      "root_dirs_init": {
+        "title": "根歸位目標目錄初始化",
+        "desc": "依映射冪等建立目標分類目錄，不移動檔案、不寫業務列"
+      },
+      "root_relocation": {
+        "title": "庫根檔案歸位",
+        "desc": "把庫根散件依映射移入分類目錄並同步帳本；衝突或無法判定項留原處"
+      },
+      "standard_validity_dirty_cleanup": {
+        "title": "有效性髒資料清洗",
+        "desc": "只刪除已確認的無意義髒列；不猜標準號，不改其他列"
       }
     },
     "error": {

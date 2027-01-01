@@ -21,7 +21,6 @@
     "favorites": "收藏",
     "notification_logs": "通知日志",
     "standards_status": "标准状态",
-    "scheduler": "调度器",
     "settings": "设置",
     "monitor_tasks": "运行与维护",
     "compliance": "合规审查"
@@ -356,8 +355,6 @@
     "delete": "删除",
     "detail_title": "任务详情 — {time}",
     "manager": {
-      "tab_tasks": "后台任务",
-      "tab_runs": "管道历史",
       "refresh": "刷新",
       "total": "共 {n} 条",
       "filter_all": "全部",
@@ -377,8 +374,6 @@
       "col_queue": "队列",
       "col_created": "创建时间",
       "col_action": "操作",
-      "col_stage": "当前阶段",
-      "col_error": "错误",
       "detail_title": "任务详情",
       "field_task_id": "任务ID:",
       "field_type": "类型:",
@@ -927,8 +922,7 @@
       "llm": "LLM 接口设置"
     },
     "system": {
-      "cache_title": "缓存管理",
-      "tasks_title": "后台任务调度"
+      "cache_title": "缓存管理"
     },
     "cache": {
       "usage": "使用量",
@@ -1565,6 +1559,50 @@
       "data_repair": {
         "title": "数据完整性修复",
         "desc": "改指唯一索引/存活公告行（不删行、不改状态）"
+      },
+      "announcement_reparse": {
+        "title": "受影响公告重解析",
+        "desc": "重解析名称含废止/作废词或日期尾巴的公告，先导出旧行并写审计"
+      },
+      "archive_baseline_backfill": {
+        "title": "归档基线回填",
+        "desc": "按基准路径把历史文件登记到归档索引，不移动文件；无法判定项留人工"
+      },
+      "attachment_url_backfill": {
+        "title": "公告附件地址回填",
+        "desc": "把历史附件名匹配回公告的 attachment_url；未匹配或有歧义不猜"
+      },
+      "hash_trust": {
+        "title": "文件哈希校验与重算",
+        "desc": "比对索引哈希与磁盘 SHA256，按磁盘实际值重算不一致项"
+      },
+      "pending_resolve_local": {
+        "title": "待确认安全子集核销",
+        "desc": "仅将本地已有同号的安全子集标记为已核销；不删行、不改变原因"
+      },
+      "repair_233": {
+        "title": "233 历史漂移修复",
+        "desc": "定点修复待确认缺件与收藏停滞；计划外的行不动"
+      },
+      "root_consistency": {
+        "title": "根目录替换/改名收口",
+        "desc": "受控处理正本替换与目录改名，同步文件/标准账本并保留意图记录"
+      },
+      "root_consistency_repair": {
+        "title": "替换后账本修复",
+        "desc": "修复历史 replace 遗留的 file_index/standards 指向"
+      },
+      "root_dirs_init": {
+        "title": "根归位目标目录初始化",
+        "desc": "按映射幂等创建目标分类目录，不移动文件、不写业务行"
+      },
+      "root_relocation": {
+        "title": "库根文件归位",
+        "desc": "把库根散件按映射移入分类目录并同步账本；冲突或无法判定项留原处"
+      },
+      "standard_validity_dirty_cleanup": {
+        "title": "有效性脏数据清洗",
+        "desc": "只删除已确认的无意义脏行；不猜标准号，不改其他行"
       }
     },
     "error": {

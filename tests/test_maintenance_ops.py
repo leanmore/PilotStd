@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 from pathlib import Path
@@ -210,6 +211,30 @@ def test_registry_contains_only_batch_ops_with_contract_fields() -> None:
     }
     # 回落：回调不可序列化，列表视图里不能带 callable
     assert all(not callable(value) for value in view.values())
+
+
+def test_every_registered_op_has_title_and_description_in_three_locales() -> None:
+    """Maintenance Ops are backend-registered but rendered in the Web UI.
+
+    The op_id is the join key; if a new op is registered without all three
+    locale entries, the maintenance page leaks the raw English id. This test
+    is the safety net for that cross-layer contract.
+    """
+    root = Path(__file__).resolve().parent.parent
+    locale_names = ("zh-CN", "zh-TW", "en")
+    locales = {
+        name: json.loads((root / "web" / "src" / "locales" / f"{name}.json").read_text(encoding="utf-8"))
+        for name in locale_names
+    }
+    missing: list[str] = []
+    for op in maintenance_ops.list_ops():
+        for name in locale_names:
+            entry = locales[name].get("maintenance", {}).get("ops", {}).get(op.op_id)
+            for field in ("title", "desc"):
+                value = entry.get(field) if isinstance(entry, dict) else None
+                if not isinstance(value, str) or not value.strip():
+                    missing.append(f"{name}: maintenance.ops.{op.op_id}.{field}")
+    assert missing == [], "missing maintenance op copy:\n" + "\n".join(f"  - {item}" for item in missing)
 
 
 def test_unknown_op_is_404_semantics() -> None:

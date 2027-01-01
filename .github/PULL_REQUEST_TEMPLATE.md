@@ -22,6 +22,7 @@
 - [ ] **文档与代码已在同一个 commit 中提交**
 - [ ] **新增/改动的兜底分支写了 why（不是 what）**：守卫/降级/异常回退/配置特例/非显然阈值说清“何时走到、正常路径为何不走、后果或代价”；已自明项用 `# 无需注释: <理由>` 或在评审中说明（G-064 全仓阻断）
 - [ ] **新增/修改可见文案已先写三语 key 再写模板**（Web `web/src/locales/*.json`、Win `pilotstd/i18n/*.json` 的 `zh-CN` / `zh-TW` / `en` 对齐，无遗漏；Schema 字段的 `settings.<key>`/`_help`/`_placeholder`/`_options.<value>` 与字段定义同提交，未直接渲染后端中文元数据）→ 规范见 [coding-standards.md](docs/reference/coding-standards.md)「UI 文案与 i18n」，排查见 [i18n-troubleshooting-sop.md](docs/reference/i18n-troubleshooting-sop.md)
+- [ ] **新增/调整页面、卡片、对话框或路由**：已先填写 [feature-intake.md](docs/templates/feature-intake.md)（现有入口/复用或合并/影响面/验收），并同步 [ui-surface-map.md](docs/reference/ui-surface-map.md)；无则写 N/A
 
 ## 🛡️ 质量门禁自查（i18n / 安全 / 状态恢复）
 

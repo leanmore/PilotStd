@@ -21,7 +21,6 @@
     "favorites": "Favorites",
     "notification_logs": "Notification Logs",
     "standards_status": "Standards Status",
-    "scheduler": "Scheduler",
     "settings": "Settings",
     "monitor_tasks": "Operations",
     "compliance": "Compliance Review"
@@ -356,8 +355,6 @@
     "delete": "Delete",
     "detail_title": "Task Details — {time}",
     "manager": {
-      "tab_tasks": "Background Tasks",
-      "tab_runs": "Pipeline History",
       "refresh": "Refresh",
       "total": "{n} records in total",
       "filter_all": "All",
@@ -377,8 +374,6 @@
       "col_queue": "Queue",
       "col_created": "Created",
       "col_action": "Action",
-      "col_stage": "Current Stage",
-      "col_error": "Error",
       "detail_title": "Task Details",
       "field_task_id": "Task ID:",
       "field_type": "Type:",
@@ -927,8 +922,7 @@
       "llm": "LLM Settings"
     },
     "system": {
-      "cache_title": "Cache Management",
-      "tasks_title": "Background Tasks"
+      "cache_title": "Cache Management"
     },
     "cache": {
       "usage": "Usage",
@@ -1564,7 +1558,51 @@
     "ops": {
       "data_repair": {
         "title": "Data integrity repair",
-        "desc": "Repoint to unique index rows / surviving announcement rows (no row deletion, no status change)"
+        "desc": "Repoint unique indexes and live announcement rows (no deletion, no status change)"
+      },
+      "announcement_reparse": {
+        "title": "Reparse affected announcements",
+        "desc": "Reparse announcements whose names contain expiry markers or date suffixes; export old rows and audit first"
+      },
+      "archive_baseline_backfill": {
+        "title": "Archive baseline backfill",
+        "desc": "Register historical files into the archive index from the baseline path list without moving files; leave undecidable items for manual review"
+      },
+      "attachment_url_backfill": {
+        "title": "Announcement attachment URL backfill",
+        "desc": "Match historical attachment filenames back to announcement attachment URLs; do not guess when unmatched or ambiguous"
+      },
+      "hash_trust": {
+        "title": "File hash verification and recomputation",
+        "desc": "Compare indexed hashes with actual SHA-256 on disk and recompute mismatches from disk"
+      },
+      "pending_resolve_local": {
+        "title": "Resolve safe local pending subset",
+        "desc": "Mark only safe already-local same-number pending items as resolved; no row deletion and the reason is retained"
+      },
+      "repair_233": {
+        "title": "Repair legacy 233 drift",
+        "desc": "Targeted repair for missing pending items and stale favorites; rows outside the plan are untouched"
+      },
+      "root_consistency": {
+        "title": "Root replace/rename reconciliation",
+        "desc": "Handle canonical replacement and directory renames with synchronized file and standard ledgers plus intent records"
+      },
+      "root_consistency_repair": {
+        "title": "Post-replace ledger repair",
+        "desc": "Repair file_index and standards pointers left by a historical replace"
+      },
+      "root_dirs_init": {
+        "title": "Initialize relocation target folders",
+        "desc": "Idempotently create mapped target folders; no file moves or business rows"
+      },
+      "root_relocation": {
+        "title": "Root file relocation",
+        "desc": "Move root-level loose files into mapped folders and synchronize ledgers; leave conflicts or undecidable items in place"
+      },
+      "standard_validity_dirty_cleanup": {
+        "title": "Validity dirty-row cleanup",
+        "desc": "Delete only confirmed meaningless rows; do not guess standard numbers or change other rows"
       }
     },
     "error": {
