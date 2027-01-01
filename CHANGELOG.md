@@ -1,4 +1,33 @@
 # CHANGELOG
+## v0.286.0 (2027-01-02)
+
+### Added
+- Win 通知构建器日期本地化与显式构建语言（GOV-09）：C1–C6 日期改用 `datetime_format`（仅可解析 ISO，失败/任意串原文回退；聚合去掉 `[:16]` 截断）；`NotificationManager.set_build_language` 使 `_build_message` 与聚合器摘要按 UI 语言生成；Win `_apply_language`/`_wire_tray_event_sink` 同步 UI 语言；`notification_log.title/body` 明确为创建时快照、不重绘。
+- Win 业务日期显示本地化与导出 raw 边界（GOV-10）：新增 `pilotstd/ui/date_cells.py`；工作台/查询结果/公告列表按当前语言显示可解析 ISO 日期，单元格 `UserRole` 存 raw，CSV/TXT 导出、项目保存与切语言重绘读 raw。
+- Win 日期输入显示格式与日历 locale（GOV-11）：新增 `pilotstd/ui/date_inputs.py`；QDateEdit 显示格式从 `datetime.date` 模板推导（zh `yyyy/MM/dd`、en `MM/dd/yyyy`），显式 QLocale（含日历弹窗）；读写仍固定 ISO `yyyy-MM-dd`。
+- `fetch_failures.created_at` 显式 UTC 写入与历史修复方案（GOV-12）：三个写入点显式写 `+00:00`；新增 `scripts/repair_fetch_failure_timestamps.py`（dry-run 默认；`--v73-offset`；`--apply` 备份+manifest；`--rollback` 精确恢复）与 `docs/ops/repair-fetch-failure-timestamps.md`；副本库 apply+rollback 已验证（生产历史修复待窗口，DEP-02）。
+
+### Changed
+- Win 待确认列表统一 `BaseTable(0, 4)`，守护测试期望同步为 760×520（GOV-13）。
+- PR fast 分层新增 `release-archive-ops` 分组：GOV-06 回填（API/控制单测/CLI）与 REL-01 发布记录 4 个测试纳入 fast 并列为锚点（fast 309→313、锚点 22→26；GOV-14）。
+- 治理：运行观察记录 05–09、`docs/ci-lessons.md`、`gates.md` v2.87、`docs/ops` 修复 runbook、开放项台账（关闭 GOV-09..GOV-14；新增 DEP-01/DEP-02）；v0.285.0 自动发布记录入库（REL-01 关闭）。
+- Release Record 自动记录端到端验证通过：v0.285.0 真实 Release 后 App 创建记录 PR 并 auto-merge（记录文件入库）。
+
+### Fixed
+- Win 通知日期/构建语言不随 UI 语言、worker 线程默认回退 zh_CN；聚合 `changed_at` 截断丢秒/偏移。
+- Win 业务日期/公告发布日期原样显示、导出与项目保存与显示耦合；切语言后旧行不重绘。
+- QDateEdit 显示写死 `yyyy-MM-dd`/依赖系统 locale、日历弹窗 locale 未设置。
+- `fetch_failures.created_at` 由 SQLite `CURRENT_TIMESTAMP` 写 UTC naive、v73 历史误标（生产修复待窗口）。
+- 两项既有 Win GUI 守护失败（GOV-13）与 PR fast 覆盖缺口（GOV-14）；`_apply_language` 首版同步构建语言在启动早期触发 manager 初始化的回归（并入 #308）。
+
+### Verification
+- 各轮本地完整门禁 `bash scripts/check_all.sh --fast --guards --ci` 通过；PR CI 最终 13 success / 3 skipped / clean；main CI：`f0acd16e`、`963ec485`、`bcbc64fc`、`36f4183b` 均为 14 success / 2–3 skipped；`5182325a`（GOV-11）被后续 push 取消，由后续 main 运行验证合并态。
+- 发布准备证据见 `docs/audits/evidence/2027-01-02-release-v0.286.0-prep/README.md`；发布事实以 GitHub Release 页与 Release Record 自动生成记录为准。
+
+### 未验证边界
+- 生产部署与历史时钟修复仍需用户窗口/执行通道（DEP-01/DEP-02）；生产 `/api/health` 仍为 v0.284.0（发布前只读）。
+- 真实 Windows 人工视觉检查/打包产物收集新模块、真实浏览器路径、多 worker/CLI 并发、Web 长跑/强杀续跑等未验证（详见各设计说明/台账）。
+
 ## v0.285.0 (2027-01-01)
 
 ### Added
