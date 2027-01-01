@@ -16,8 +16,8 @@
 |---|---|---|---|
 | 历史 PDF 全文回填 | 无按钮/页面/API | 无专属页面；打包 CLI 可用 | 顶层 CLI `archive-pdf-backfill`；`pilotstd/archive_pdf/b_backfill.py` |
 | 回填后可观测的覆盖度 | `GET /api/query/aggregate` → `stats.local_pdf_coverage`（管理员认证） | 本地聚合页同口径 | 总/已索引/未索引 PDF、页/字符、作业状态计数 |
-| 维护操作框架 | 设置 → 系统 → 维护操作（待移到运行与维护） | 无 | `/api/maintenance/ops`，dry-run/plan_token/apply/备份/审计/任务历史 |
-| 手动触发后台任务框架 | 设置 → 系统 → 后台任务（待移） | 任务中心 | `/api/tasks`、`/api/tasks/runs` |
+| 维护操作框架 | `/monitor/tasks` → “维护操作”标签（原设置系统页入口已移除） | 无 | `/api/maintenance/ops`，dry-run/plan_token/apply/备份/审计/任务历史 |
+| 手动触发后台任务框架 | `/monitor/tasks` → “任务队列”标签（原设置系统页入口已移除） | 任务中心 | `/api/tasks`；Win 本地任务队列 |
 
 ### 入口决策
 
@@ -49,7 +49,7 @@
 
 ## 4. 案例 C：设置 → 系统的四个入口
 
-### 现状（代码核对）
+### 改造前现状（代码核对）
 
 - 设置 → 系统 → “后台任务调度”实际是 `TaskManager`：`/api/tasks` 任务队列 + `/api/tasks/runs` 管道历史；名称像调度器但不是。
 - `/scheduler`（`SchedulerStatus`）展示 APScheduler 已注册任务、下次运行、运行/停止。
