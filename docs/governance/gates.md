@@ -877,6 +877,7 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 | 版本 | 日期 | 变更说明 |
 |------|------|---------|
+| v2.86 | 2027-01-01 | **新增 Release Record 自动记录 workflow（非门禁）**：`.github/workflows/release-record.yml` 监听 `CI/CD` 完成，`scripts/release_record.py` + `release_record_render.py` 读取正式 Release/tag/VERSION/CI 作业，生成 `docs/audits/evidence/` 记录；GitHub App 令牌创建 docs-only PR 并启用 auto-merge；预发布/草稿/旧 tag/已有记录或 PR 跳过，手工 `workflow_dispatch` 默认 dry-run。触发用 `workflow_run` 而非 `release`（CI 用 `GITHUB_TOKEN` 发 Release 不触发 `release` 事件）。不新增/修改门禁语义；测试 `tests/test_release_record.py`（11 例）。真实 Release 端到端待 REL-01。 |
 | v2.85 | 2026-12-19 | **新增 G-064 分支意图注释门禁（全仓阻断级）**：Python AST + TS Compiler AST 全仓 4,288 候选（原盘点4,273+门禁自身15）；why 紧邻/行内无需理由基线 file+代码指纹只减不增；CI test-frontend + precommit；coding-standards/PR模板同步；四发现只登台账不改逻辑；全仓0违规。 |
 | v2.84 | 2026-12-18 | **repo-compliance 新增文本编码门禁**：git 跟踪文件 UTF-8 BOM（EF BB BF）→ FAIL；PR 标题/正文及 commit message 连续 3 个以上半角问号或 U+FFFD → FAIL；`scripts/check_text_encoding.py` 只读 git 索引/事件 JSON，无新增文件也执行；反例测试 `tests/test_text_encoding_gate.py`（含三连问号 PR 标题必须红）；清理 17 个历史 BOM 跟踪文件。 |
 | v2.83 | 2026-12-16 | **retire AST 白名单跟进（0.275.5）**：归档对账的过期孤儿清理拆到 `_cleanup_expired_orphans`，白名单函数名同步；门禁仍拦截未登记删除。 |

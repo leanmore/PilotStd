@@ -25,6 +25,7 @@
 | GOV-05 | Win 端没有调度器、任务监控、受控维护操作界面；Web 已有对应能力 | GPU/Win 任务中心/本地任务框架与 Web 后端队列不是同一实现；地图已登记缺失 | 用户要求 Win 具备该能力时：复用 Win 任务中心/本地任务框架，不在设置里另起对话框或复制 Web API 语义 | 开放（能力缺口，不伪造对齐） |
 | GOV-06 | 生产历史 PDF 回填没有 Web 控制面，只有 CLI；若要加按钮，安全/监控/断点需重新设计 | 入口地图与 2027-01-01 试点记录；当前只有 `archive-pdf-backfill`、覆盖率只读接口 | 用户要求 Web 化时：先填 `feature-intake.md`，接入运行与维护的任务/维护框架，不新开页面；仍需生产窗口与执行通道 | 开放（产品决策） |
 | GOV-07 | 生命周期框架本身可能僵化：新增规则容易，复核、降级、合并、删除没有固定触发 | 生命周期文档“动态性”一节；治理 README 变更登记；开放项台账 | 每次版本/季度或同类问题重复出现时，复核规则来源/阶段/载体，决定前移、保留、降级、合并或删除；记录证据 | 持续复核 |
+| REL-01 | Release Record 自动记录的真实 Release 端到端尚未验证（当前只完成单测与对 `v0.284.0` 的真实 GitHub API dry-run；不能把 dry-run 写成“自动 PR 已验证”） | 本轮合入 workflow/脚本；自动 PR/auto-merge 路径不能在本地冒充真实 Release | 下一次正式 Release 后核对：`workflow_run` 触发、记录文件生成、GitHub App 创建 PR、必需检查通过、auto-merge 合并；若失败按 `docs/reference/release-record-automation.md` 排查并重跑 `workflow_dispatch` | 待验证（下一次正式 Release） |
 
 ## 三、执行约束
 
