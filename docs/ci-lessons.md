@@ -1,4 +1,14 @@
 # CI 修复经验总结
+
+## 2027-01-01 Release 自动记录：为什么监听 `workflow_run` 而不是 `release`
+
+- **背景**：正式 Release 发布后要自动生成 `docs/audits/evidence/` 记录并开 docs-only PR。`ci.yml` 的 `version`/`exe` job 使用仓库 `GITHUB_TOKEN` 打 tag、由 `softprops/action-gh-release@v3` 发 Release；**GitHub 不会为 `GITHUB_TOKEN` 执行的动作再触发 `release` 事件**，直接监听会静默不运行。
+- **做法**：`.github/workflows/release-record.yml` 监听 `CI/CD` 完成（`workflow_run`，main、成功、push），脚本再核对：tag 解引用后的 commit 等于本次 `workflow_run.head_sha`、Release 为正式版（`draft=false`、`prerelease=false`）、发布提交内 `VERSION` 与 tag 一致、存在成功的同提交 CI run；全部满足才生成记录。无 bump 的 main push 因 tag 指向旧提交而跳过。
+- **身份与安全**：写分支、写记录、开 PR、启用 auto-merge 使用 GitHub App 短期 installation token（`actions/create-github-app-token@v3`），默认 `GITHUB_TOKEN` 只读（contents/actions/checks/pull-requests: read）；Secrets 为 `RELEASE_RECORD_APP_ID`、`RELEASE_RECORD_APP_PRIVATE_KEY`；不绕过必需检查与分支保护。手工 `workflow_dispatch` 默认 dry-run。
+- **幂等/降级**：同一版本已有记录或历史 PR 跳过；Release 尚未可见时自动触发最多等待 120 秒；auto-merge 启用失败保留 PR 并警告；CI 非成功或 tag/提交不一致不生成记录。
+- **验证边界**：单测 + 对 `v0.284.0` 的真实 GitHub API dry-run 已核对事实；自动 PR 与 auto-merge 的真实 Release 端到端待下一次正式发布（开放项 REL-01），不得把 dry-run 写成“自动 PR 已验证”。
+- **关联**：`docs/reference/release-record-automation.md`、`docs/plans/2027-01-01-release-record-automation.md`、`docs/governance/gates.md` v2.86。
+
 ## 2026-11-29 文档计数自愈 --fix 曾把整篇文档再插一遍（已修）
 
 - 现象：`check_docs_drift.py --fix` 后 `docs/onboarding/03-architecture.md` 380 行→6065 行，19/20 同步膨胀；根因是 `re.sub` 回调返回了「全文前缀+新值+全文后缀」而非匹配片段。

@@ -1,0 +1,83 @@
+# Release Record — 正式 Release 发布后自动生成发布记录 PR
+#
+# 为什么用 workflow_run 而不是 release 事件：CI 的 `version`/`exe` job 使用仓库自带
+# GITHUB_TOKEN 打 tag/发 Release，GitHub 不会为 GITHUB_TOKEN 触发 `release` 事件；
+# 监听 CI/CD 完成再核对 Release/tag 提交，才能稳定触发。
+name: Release Record
+
+on:
+  workflow_run:
+    workflows: ["CI/CD"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要核对的 Release tag（如 v0.284.0；留空则读取 VERSION）'
+        required: false
+        default: ''
+      expected_head_sha:
+        description: '期望的发布提交 SHA（演练旧 Release 时填写；留空则按 tag 自身提交）'
+        required: false
+        default: ''
+      run_id:
+        description: 'CI run id（可选；留空按提交查询）'
+        required: false
+        default: ''
+      dry_run:
+        description: '只生成并显示记录，不创建分支/PR'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  pull-requests: read
+
+concurrency:
+  group: release-record-${{ github.event.workflow_run.head_sha || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    # 自动触发只在 main push 的 CI 成功后运行；定时/PR 的 CI 不生成发布记录。
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ secrets.RELEASE_RECORD_APP_ID }}
+          private-key: ${{ secrets.RELEASE_RECORD_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Generate release record
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_RECORD_TOKEN: ${{ steps.app-token.outputs.token }}
+          RELEASE_TAG_INPUT: ${{ inputs.tag }}
+          EXPECTED_HEAD_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || inputs.expected_head_sha }}
+          SOURCE_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.run_id }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.dry_run && 'true' || 'false') || 'false' }}
+          RELEASE_WAIT_SECONDS: ${{ github.event_name == 'workflow_run' && '120' || '0' }}
+        run: python scripts/release_record.py
