@@ -22,6 +22,8 @@
 | **REL-01** Release 自动记录真实端到端 | Release Record 自动记录的真实 Release 端到端尚未验证（仅单测 + v0.284.0 dry-run + 非 bump 跳过） | v0.285.0 真实发布：main CI run `53166356404` success → tag `v0.285.0` → Release 资产 247,873,519 bytes/digest `sha256:a9880aa79dc591bda1f920915663179b01a63da99abc40477225406aeaeb21ff`；Release Record run `53169628774` success，GitHub App 创建 PR #301（仅新增 `docs/audits/evidence/2027-01-02-release-v0.285.0.md` 50 行），auto-merge 在必需检查通过后于 2027-01-01T17:02:13Z 合并（merge commit `856407c1`）；记录内容与 Release/CI 事实核对一致 | PR #301、run `53169628774`、`docs/audits/evidence/2027-01-02-release-v0.285.0.md`、Release v0.285.0 |
 | **GOV-13** Win 表格/弹窗守护既有失败 | `pending_list_panel.py` 仍直接构造 `QTableWidget`；`pending_query_dialog.py` 最小尺寸在 B3 已改为 760×520，但守护测试仍写 540×320 | `pending_list_panel` 改用 `BaseTable(0, 4)`（保留 4 列/只读/整行选择/斑马纹）；守护测试期望更新为当前 B3 公开表面 `760×520`；`tests/test_ui/test_win_table_dialog_unification.py` + `tests/gui/test_pending_list_panel.py` 共 25 passed | `pilotstd/ui/pending_list_panel.py`、`tests/test_ui/test_win_table_dialog_unification.py`、`docs/architecture/modules/ui.md`、本 PR |
 
+| **GOV-14** PR fast 分层缺口 | PR fast 未包含 GOV-06 新增测试文件，CI 全局 env 隔离问题在 main full 才暴露（PR #299 的 fast 绿、main 失败） | 新增 `release-archive-ops` fast 分组：`tests/test_api_archive_pdf_backfill.py`、`tests/unit/archive_pdf/test_archive_pdf_b_web_backfill.py`、`tests/cli/test_archive_pdf_backfill_cli.py`、`tests/test_release_record.py`（本地实测累计 38.6s：22.5+8.1+6.4+1.6）；4 文件加入 `REQUIRED_FAST_FILES`（22→26）；fast 309→313、`--check` PASS | `scripts/ci_test_tiers.py`、`docs/ci-lessons.md`、`docs/governance/gates.md`、review-05、本 PR |
+
 ## 二、开放项
 
 | ID | 问题 | 当前证据/边界 | 触发条件与下一步 | 状态 |
@@ -32,8 +34,6 @@
 | GOV-11 | Win `QDateEdit` 输入显示依赖系统 locale 或写死 `yyyy-MM-dd`，不随应用语言；日历弹窗 locale 未显式设置 | 审计 D1/D2：`_announce.py`、`_settings.py`、`_settings_io.py`；存储值应保持 `yyyy-MM-dd` | 下一次 Win 设置/公告 UI 任务：按应用语言设置显示格式/QLocale（或明确记录 ISO 输入豁免），保持提交值格式并补三语验证 | 开放（拆自 GOV-03） |
 | GOV-12 | `fetch_failures.created_at` 新行由 SQLite `CURRENT_TIMESTAMP` 写入 UTC naive；v73 迁移把无偏移时间按本地时区补偏移，历史时区语义不一致 | 审计 A7、`_migrate_v16_v49.py`、`_migrate_v73_normalize_timestamps.py`；本 PR 仅在显示层对 naive 值按 UTC 解释，未改写入与历史数据 | 下一次数据/迁移窗口：写入统一 `iso_now()`（或显式 UTC）；对 v73 历史误标做只读盘点与可回滚迁移方案（先副本库 apply+rollback，不写生产）；补数据测试 | 开放（拆自 GOV-03；数据层） |
 | DEP-01 | v0.285.0 生产部署与部署后验证未执行：生产仍为 v0.284.0（commit `6d17740d…`，schema 101，status ok）；本机无 docker CLI、NAS 共享不可达、无生产执行通道 | Release v0.285.0 已成功（Release/资产/记录 PR），但不能写“已部署”；部署需另窗口/授权 | 用户提供生产窗口/执行通道后：按 `docs/ops/deploy-selfcheck.md` / `docs/ops/release-rollback.md` 部署、`/api/health` 核对 version/schema、只读探针、记录证据；失败按回滚 runbook | 待窗口 |
-| GOV-14 | PR fast 后端层未包含 GOV-06 新增测试文件，环境隔离问题在 main full 才暴露（PR #299 的 test-backend 绿、main 失败） | `scripts/ci_test_tiers.py` 新测试默认进 full；本次修复测试隔离，未改 tier 选择 | 下一次 CI 测试分层复核：按预算评估将 GOV-06/发布记录等关键新测试加入 fast 或要求 `ci:full`；测量后决定 | 开放（过程改进） |
-
 ## 三、执行约束
 
 - 任何新 UI 入口、卡片、对话框或路由：先填 `docs/templates/feature-intake.md`，再查并更新 `docs/reference/ui-surface-map.md`；侧栏入口由路由测试兜底。

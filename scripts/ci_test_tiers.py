@@ -225,6 +225,21 @@ GROUPS: tuple[Group, ...] = (
             ("glob", "tests/test_api_deps_and_topic_index.py"),
         ),
     ),
+    Group(
+        key="release-archive-ops",
+        rationale=(
+            "发布记录与历史 PDF 回填运维面（REL-01 / GOV-06）：新测试默认进 full，"
+            "隔离缺口曾在 main full 才暴露（GOV-14）。2027-01-02 实测这 4 个文件累计 "
+            "38.6s（API 回填 22.5s / 控制单测 8.1s / CLI 回填 6.4s / 发布记录 1.6s），"
+            "成本可控且直接守护已发生的两次 main 失败面。"
+        ),
+        selectors=(
+            ("exact", "tests/test_api_archive_pdf_backfill.py"),
+            ("exact", "tests/unit/archive_pdf/test_archive_pdf_b_web_backfill.py"),
+            ("exact", "tests/cli/test_archive_pdf_backfill_cli.py"),
+            ("exact", "tests/test_release_record.py"),
+        ),
+    ),
 )
 
 # 昂贵套件：留在 full 层（main push / 定时 / ci:full），不进 PR 关键路径。
@@ -289,6 +304,12 @@ REQUIRED_FAST_FILES: tuple[str, ...] = (
     "tests/test_core_config.py",
     "tests/core/test_validity_move_rollback.py",
     "tests/unit/core/test_std_utils.py",
+    # GOV-14：这些新测试曾只在 main full 运行，CI 全局 env 隔离缺口到合并后才暴露；
+    # 锚点确保不会在后续分层微调中被静默移出 PR fast。
+    "tests/test_api_archive_pdf_backfill.py",
+    "tests/unit/archive_pdf/test_archive_pdf_b_web_backfill.py",
+    "tests/cli/test_archive_pdf_backfill_cli.py",
+    "tests/test_release_record.py",
 )
 
 

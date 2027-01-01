@@ -768,6 +768,11 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
   `REQUIRED_FAST_FILES`（关键回归锚点，`--check` 强制不得移出 fast）；CI 在装依赖前先跑
   `python scripts/ci_test_tiers.py --check` fail-fast。CI 的 `--ignore` 集与该脚本常量由
   `tests/test_ci_workflow_contract.py` 逐项比对（漂移即红）。
+- **2027-01-02（GOV-14 分层复核）**：新增 `release-archive-ops` 分组，把 GOV-06 历史 PDF 回填
+  （API/控制单测/CLI）与 REL-01 发布记录的 4 个测试文件纳入 PR fast（本地实测累计 38.6s：
+  22.5+8.1+6.4+1.6），并加入 `REQUIRED_FAST_FILES`（锚点 22→26、fast 309→313，仍在
+  `FAST_MAX_FILES=320` 内）；`--check` 仍强制这些锚点留在 fast。背景见 `docs/ci-lessons.md`
+  2027-01-02 条。
 - **为什么 PR 可以只跑子集**：fast 层覆盖门禁自身回归与历史事故模块（下载链 / 公告解析 /
   查询路由 / DB 迁移 / 权限），全量回归由 main push（合并即跑）、夜间定时与合并前 `ci:full`
   标签补齐 —— 覆盖没有消失，只是不再在每次 PR 上重复付出 18 分钟。

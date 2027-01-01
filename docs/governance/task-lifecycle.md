@@ -64,7 +64,7 @@
 - **观察指标**：载体使用率（例如新入口是否填 intake、是否更新地图）、同类问题重复次数、问题首次发现时点、门禁失败/误报/绕过、真实路径失败、处理与返工成本、开放项触发是否到期。没有数据就不下“有效”结论。
 - **记录纪律**：记录事实和证据，不做人身归责；已执行但无效要写“无效”，未使用要写“未使用”，不把“规则存在”写成“规则生效”。
 - **修正触发**：批次/版本收口；季度或周期检查；同类问题重复出现；新任务类型/新端出现；门禁或真实路径失败。未触发时也要记录“无需调整”及理由。
-- **运行观察记录**：[第一轮](../plans/2027-01-01-governance-review-01.md)、[第二轮](../plans/2027-01-01-governance-review-02.md)、[第三轮](../plans/2027-01-01-governance-review-03.md)、[第四轮](../plans/2027-01-02-governance-review-04.md)；模板见 `docs/templates/governance-review.md`。
+- **运行观察记录**：[第一轮](../plans/2027-01-01-governance-review-01.md)、[第二轮](../plans/2027-01-01-governance-review-02.md)、[第三轮](../plans/2027-01-01-governance-review-03.md)、[第四轮](../plans/2027-01-02-governance-review-04.md)、[第五轮](../plans/2027-01-02-governance-review-05.md)；模板见 `docs/templates/governance-review.md`。
 
 ## 四、完整工作层级（从总到分再到总）
 
