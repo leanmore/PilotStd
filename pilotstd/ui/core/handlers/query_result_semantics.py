@@ -31,6 +31,7 @@ from pilotstd.core.query_input import (
     KIND_UNRECOGNIZED,
 )
 from pilotstd.i18n import _ as tr
+from pilotstd.i18n.datetime_format import format_datetime
 from pilotstd.query.models import (
     CACHE_STATE_STALE,
     RESULT_KIND_MATCHED,
@@ -182,7 +183,7 @@ def build_cell_tooltip(result: Any) -> str:
         lines.append(tr("query.result.tooltip.cache_stale"))
         cached_at = getattr(result, "cached_at", "")
         if isinstance(cached_at, str) and cached_at:
-            lines.append(tr("query.result.tooltip.cached_at").format(time=cached_at))
+            lines.append(tr("query.result.tooltip.cached_at").format(time=format_datetime(cached_at)))
     if kind == RESULT_KIND_SITE_FAILED:
         reason = failure_reason(result)
         if reason:

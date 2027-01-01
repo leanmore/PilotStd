@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QTableWidgetItem, QVBoxLayout
 
 from pilotstd.i18n import _
+from pilotstd.i18n.datetime_format import format_datetime
 from pilotstd.manager.standard_stats import four_status_counts
 from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
@@ -98,7 +99,7 @@ class StandardStatusDialog(BaseDialog):
                 row.get("standard_number", ""),
                 row.get("std_name", ""),
                 row.get("status", ""),
-                str(row.get("last_checked_at") or "-"),
+                format_datetime(row.get("last_checked_at")) or "-",
             ]
             for c, cell_value in enumerate(vals):
                 item = QTableWidgetItem(str(cell_value))

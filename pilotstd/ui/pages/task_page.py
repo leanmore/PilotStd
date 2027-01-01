@@ -23,6 +23,7 @@ from pilotstd.ui.widgets.base_dialog import BaseDialog
 from pilotstd.ui.widgets.base_table import BaseTable
 
 from ...i18n import _
+from ...i18n.datetime_format import format_datetime
 from ...task.models import TaskInfo, TaskStatus, TaskType
 from ...task.queue import TaskQueue
 
@@ -166,9 +167,7 @@ class TaskPage(QWidget):
             self.task_table.setItem(row, _COL_BUSINESS, QTableWidgetItem(business_name(t.task_type)))
             self.task_table.setItem(row, _COL_STATUS, QTableWidgetItem(status_name(t.status)))
             self.task_table.setItem(row, _COL_RESULT, QTableWidgetItem(result_summary(t)))
-            self.task_table.setItem(
-                row, _COL_TIME, QTableWidgetItem(t.updated_at[:19] if t.updated_at else "")
-            )
+            self.task_table.setItem(row, _COL_TIME, QTableWidgetItem(format_datetime(t.updated_at)))
             self.task_table.setItem(row, _COL_HINT, QTableWidgetItem(action_hint(t)))
 
     # ── 明细展开 ──
@@ -191,7 +190,7 @@ class TaskPage(QWidget):
                 business=business_name(t.task_type),
                 status=status_name(t.status),
                 result=result_summary(t),
-                time=t.updated_at[:19] if t.updated_at else "",
+                time=format_datetime(t.updated_at),
             )
         ]
         if t.error_log:

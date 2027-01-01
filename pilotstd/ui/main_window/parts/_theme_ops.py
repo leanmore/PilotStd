@@ -169,6 +169,8 @@ def _retranslate_ui(self) -> None:
     self._fit_header_widths()
     if hasattr(self, "_network_state"):
         self._apply_network_snapshot(self._network_state.snapshot())
+    # 公告来源/本机更新时间也在状态栏常驻，切语言后必须一并重绘，避免标签与日期残留旧语言。
+    self._refresh_announcement_source_ui()
 
 
 def _relayout_toolbar(toolbar: Any) -> None:

@@ -1581,5 +1581,7 @@
   "dashboard.quick_history": "查询历史",
   "dashboard.quick_notifications": "通知日志",
   "dashboard.quick_status": "标准状态统计",
-  "dashboard.quick_backup": "本地备份与恢复"
+  "dashboard.quick_backup": "本地备份与恢复",
+  "datetime.datetime": "{y}/{m}/{d} {H}:{M}:{S}",
+  "datetime.date": "{y}/{m}/{d}"
 }

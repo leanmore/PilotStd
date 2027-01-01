@@ -165,7 +165,7 @@ class TestTaskPage:
         assert cell(0, 0) == "查询"
         assert cell(0, 1) == "已完成"
         assert cell(0, 2) == "成功 7 / 失败 1 / 跳过 2"
-        assert cell(0, 3) == "2026-01-15T10:30:00"
+        assert cell(0, 3) == "2026/01/15 10:30:00"
         assert cell(0, 4) == ""
         assert cell(1, 1) == "失败"
         assert cell(1, 2) == "成功 1 / 失败 3 / 跳过 0"
@@ -173,6 +173,61 @@ class TestTaskPage:
         assert cell(2, 0) == "扫描"
         assert cell(2, 1) == "进行中"
         assert cell(2, 2) == "5/20 (25%)", "进行中给进度，不给结果摘要"
+
+    @pytest.mark.parametrize(
+        ("locale", "expected"),
+        [
+            ("zh_CN", "2026/01/15 10:30:00"),
+            ("zh_TW", "2026/01/15 10:30:00"),
+            ("en", "01/15/2026 10:30:00"),
+        ],
+    )
+    def test_time_cell_and_detail_follow_language(self, qtbot, locale: str, expected: str) -> None:
+        """GOV-03a：列表与明细的时间都按当前应用语言格式化，不再显示 ISO 原文。"""
+        from pilotstd.i18n import language
+        from pilotstd.task.models import TaskInfo, TaskStatus, TaskType
+        from pilotstd.ui.pages.task_page import TaskPage
+
+        task = TaskInfo(
+            task_id="t-lang",
+            task_type=TaskType.QUERY,
+            status=TaskStatus.COMPLETED,
+            total_items=1,
+            completed_items=1,
+            failed_items=0,
+            updated_at="2026-01-15T10:30:00",
+        )
+        q = MagicMock()
+        q.list_all.return_value = [task]
+        with language(locale):
+            page = TaskPage(q)
+            qtbot.addWidget(page)
+            assert page.task_table.item(0, 3).text() == expected  # type: ignore[union-attr]
+            page.task_table.selectRow(0)
+            assert expected in page.detail_view.toPlainText()
+
+    def test_time_cell_converts_utc_offset_without_truncating(self, qtbot, monkeypatch) -> None:
+        """带偏移时间转本地显示；不再用 `[:19]` 截断，秒与偏移语义保持正确。"""
+        from pilotstd.i18n import language
+        from pilotstd.task.models import TaskInfo, TaskStatus, TaskType
+        from pilotstd.ui.pages.task_page import TaskPage
+
+        monkeypatch.setenv("TZ", "Asia/Shanghai")
+        task = TaskInfo(
+            task_id="t-offset",
+            task_type=TaskType.DOWNLOAD,
+            status=TaskStatus.FAILED,
+            total_items=1,
+            completed_items=0,
+            failed_items=1,
+            updated_at="2026-01-15T02:30:59+00:00",
+        )
+        q = MagicMock()
+        q.list_all.return_value = [task]
+        with language("en"):
+            page = TaskPage(q)
+            qtbot.addWidget(page)
+            assert page.task_table.item(0, 3).text() == "01/15/2026 10:30:59"  # type: ignore[union-attr]
 
     def test_selection_expands_detail(self, qtbot) -> None:
         """W1：选中行后明细可展开（错误原文不再挤在列表列里）。"""

@@ -671,10 +671,27 @@ def _obj(state):
     )
 
 
-def test_source_labels_and_local_update_in_three_languages():
-    for locale, web_text, local_text, none_text, uncon_text, updated_prefix in [
-        ("zh_CN", "公告来源: Web 实时", "公告来源: 本机", "公告来源: 无", "公告来源: Web 未配置", "本机公告更新时间"),
-        ("zh_TW", "公告來源: Web 即時", "公告來源: 本機", "公告來源: 無", "公告來源: Web 未設定", "本機公告更新時間"),
+def test_source_labels_and_local_update_in_three_languages(monkeypatch):
+    monkeypatch.setenv("TZ", "Asia/Shanghai")
+    for locale, web_text, local_text, none_text, uncon_text, updated_prefix, updated_value in [
+        (
+            "zh_CN",
+            "公告来源: Web 实时",
+            "公告来源: 本机",
+            "公告来源: 无",
+            "公告来源: Web 未配置",
+            "本机公告更新时间",
+            "2026/12/19 18:00:00",
+        ),
+        (
+            "zh_TW",
+            "公告來源: Web 即時",
+            "公告來源: 本機",
+            "公告來源: 無",
+            "公告來源: Web 未設定",
+            "本機公告更新時間",
+            "2026/12/19 18:00:00",
+        ),
         (
             "en",
             "Announcement source: live web",
@@ -682,6 +699,7 @@ def test_source_labels_and_local_update_in_three_languages():
             "Announcement source: none",
             "Announcement source: Web not configured",
             "Local announcements updated",
+            "12/19/2026 18:00:00",
         ),
     ]:
         with language(locale):
@@ -689,15 +707,33 @@ def test_source_labels_and_local_update_in_three_languages():
                 obj = _obj({"source": source, "web_unconfigured": False, "local_updated_at": "2026-12-19T10:00:00Z"})
                 _refresh_announcement_source_ui(obj)
                 text = obj._announcement_source_label.setText.call_args.args[0]
-                assert expected in text and updated_prefix in text and "2026-12-19T10:00:00Z" in text
+                assert expected in text and updated_prefix in text and updated_value in text
+                assert "2026-12-19T10:00:00Z" not in text
             obj = _obj({"source": "none", "web_unconfigured": True, "local_updated_at": ""})
             _refresh_announcement_source_ui(obj)
             text = obj._announcement_source_label.setText.call_args.args[0]
             assert uncon_text in text
 
 
+def test_retranslate_ui_refreshes_announcement_source_time(window, monkeypatch):
+    """GOV-03a：`_retranslate_ui` 必须重绘状态栏公告更新时间，切语言后不得残留旧语言/旧格式。"""
+    monkeypatch.setenv("TZ", "Asia/Shanghai")
+    state = {"source": "local", "web_unconfigured": False, "local_updated_at": "2026-12-19T10:00:00Z"}
+    monkeypatch.setattr(window._mgr, "get_announcement_source_state", lambda: state)
+    window._ui_translatable = True
+    with language("en"):
+        window._retranslate_ui()
+        label_en = window._announcement_source_label.text()
+    assert "Local announcements updated: 12/19/2026 18:00:00" in label_en
+    assert "2026-12-19T10:00:00Z" not in label_en
+    with language("zh_CN"):
+        window._retranslate_ui()
+        label_zh = window._announcement_source_label.text()
+    assert "本机公告更新时间: 2026/12/19 18:00:00" in label_zh
+
+
 # WG-01..04 本机公告管理面回归（放既有GUI文件，保持test-gui-unit分片文件集合不变）
-def test_wg_announcement_center_local_list_favorite_failures_and_worker(window, qtbot, qapp):
+def test_wg_announcement_center_local_list_favorite_failures_and_worker(window, qtbot, qapp, monkeypatch):
     """真实Dialog：header列表/详情/标准号收藏/失败明细resolved；worker租约互斥且释放。"""
     from types import SimpleNamespace
 
@@ -709,6 +745,7 @@ def test_wg_announcement_center_local_list_favorite_failures_and_worker(window, 
     )
     from pilotstd.ui.runtime.announcement_management_worker import AnnouncementTaskWorker
 
+    monkeypatch.setenv("TZ", "Asia/Shanghai")
     db = window._mgr.db
     db.execute(
         "INSERT INTO announcements(id,source_site,pid,announce_no,title,publish_date,parse_status,"
@@ -722,7 +759,8 @@ def test_wg_announcement_center_local_list_favorite_failures_and_worker(window, 
     )
     db.execute(
         "INSERT INTO fetch_failures(id,task_type,source_site,since_date,error_message,reason_code,created_at) "
-        "VALUES(721,'attachment_parse','announcement_gb','','bad attachment','attachment_parse_failed','2020-01-02')"
+        "VALUES(721,'attachment_parse','announcement_gb','','bad attachment','attachment_parse_failed',"
+        "'2020-01-02 00:00:00')"
     )
     dialog = AnnouncementCenterDialog(window._mgr, window)
     qtbot.addWidget(dialog)
@@ -746,7 +784,9 @@ def test_wg_announcement_center_local_list_favorite_failures_and_worker(window, 
     dialog.refresh_failures()
     wait_until(lambda: dialog.failure_table.rowCount() >= 1)
     failure_row = next(
-        r for r in range(dialog.failure_table.rowCount()) if dialog.failure_table.item(r, 0).text() == "2020-01-02"
+        r
+        for r in range(dialog.failure_table.rowCount())
+        if dialog.failure_table.item(r, 0).text() == "2020/01/02 08:00:00"
     )
     dialog.failure_table.selectRow(failure_row)
     dialog._on_failure_selected()
@@ -777,6 +817,7 @@ def test_wg_announcement_center_local_list_favorite_failures_and_worker(window, 
 # WG-06 本机查询历史列表+详情回归（既有GUI文件，保分片集合稳定）
 def test_wg_query_history_dialog_lists_batch_and_keeps_error_results(window, qtbot, qapp):
     """真实Dialog：用户主动查询快照可见，未收录/站点失败错误原文仍回看；不发起查询。"""
+    from pilotstd.i18n.datetime_format import format_datetime
     from pilotstd.ui.pages.query_history_dialog import QueryHistoryDialog
 
     hid = window._mgr.record_local_query_history(
@@ -796,13 +837,49 @@ def test_wg_query_history_dialog_lists_batch_and_keeps_error_results(window, qtb
     qtbot.addWidget(dialog)
     qtbot.waitUntil(lambda: dialog.table.rowCount() >= 1, timeout=3000)
     row = next(r for r in range(dialog.table.rowCount()) if dialog.table.item(r, 4).text() == str(hid))
-    assert dialog.table.item(row, 0).text()
+    raw_time = window._mgr.db.fetchone("SELECT queried_at FROM win_query_history WHERE id=?", (hid,))["queried_at"]
+    expected_time = format_datetime(raw_time)
+    assert dialog.table.item(row, 0).text() == expected_time
+    assert "T" not in dialog.table.item(row, 0).text()
     dialog.table.selectRow(row)
     qapp.processEvents()
     dialog._on_selected()
     text = dialog.detail.toPlainText()
     assert "bad-input" in text and "站点查询失败: timeout" in text and "unrecognized" in text
+    assert expected_time in text
     dialog.reject()
+
+
+def test_wg_query_history_time_follows_language(window, qtbot, qapp, monkeypatch):
+    """GOV-03a：查询历史列表/详情按当前语言格式化带偏移时间，并转成本地时区。"""
+    from pilotstd.i18n import language
+    from pilotstd.ui.pages.query_history_dialog import QueryHistoryDialog
+
+    monkeypatch.setenv("TZ", "Asia/Shanghai")
+    db = window._mgr.db
+    raw_time = "2026-12-19T02:30:45+00:00"
+    db.execute("DELETE FROM win_query_history WHERE queried_at=?", (raw_time,))
+    cur = db.execute(
+        "INSERT INTO win_query_history(queried_at,site,input_count,result_count,inputs_json,results_json) "
+        "VALUES(?,?,?,?,?,?)",
+        (raw_time, "std_gov", 1, 0, '["GB/T 1-2020"]', "[]"),
+    )
+    hid = int(cur.lastrowid)
+    for locale, expected in [
+        ("zh_CN", "2026/12/19 10:30:45"),
+        ("zh_TW", "2026/12/19 10:30:45"),
+        ("en", "12/19/2026 10:30:45"),
+    ]:
+        with language(locale):
+            dialog = QueryHistoryDialog(window._mgr, window)
+            qtbot.addWidget(dialog)
+            row = next(r for r in range(dialog.table.rowCount()) if dialog.table.item(r, 4).text() == str(hid))
+            assert dialog.table.item(row, 0).text() == expected
+            dialog.table.selectRow(row)
+            qapp.processEvents()
+            dialog._on_selected()
+            assert expected in dialog.detail.toPlainText()
+            dialog.reject()
 
 
 # WG-07 标准状态统计：复用 file_index 四卡口径的真实Dialog回归
@@ -824,6 +901,41 @@ def test_wg_standard_status_dialog_and_four_bucket_mapper(window, qtbot, qapp):
     dialog.reject()
 
 
+def test_standard_status_last_checked_is_localized_utc_to_local(qtbot, monkeypatch):
+    """GOV-03a：标准状态最后检查时间是 UTC，显示期转本地并按当前语言格式化。"""
+    from types import SimpleNamespace
+
+    from pilotstd.i18n import language
+    from pilotstd.ui.pages.standard_status_dialog import StandardStatusDialog
+
+    monkeypatch.setenv("TZ", "Asia/Shanghai")
+    service = SimpleNamespace(
+        get_stats=lambda: {"by_status": {"现行": 1}, "upcoming": 0},
+        get_list=lambda **_kwargs: {
+            "items": [
+                {
+                    "standard_number": "GB/T 1-2020",
+                    "std_name": "测试标准",
+                    "status": "现行",
+                    "last_checked_at": "2026-12-19T02:30:45+00:00",
+                }
+            ],
+            "total": 1,
+        },
+    )
+    mgr = SimpleNamespace(standard_service=service)
+    for locale, expected in [
+        ("zh_CN", "2026/12/19 10:30:45"),
+        ("zh_TW", "2026/12/19 10:30:45"),
+        ("en", "12/19/2026 10:30:45"),
+    ]:
+        with language(locale):
+            dialog = StandardStatusDialog(mgr)
+            qtbot.addWidget(dialog)
+            assert dialog.table.item(0, 3).text() == expected
+            dialog.reject()
+
+
 # WG-05 本机通知日志只读页：真实Dialog显示托盘桌面成功行和正文，无账号过滤
 def test_wg_notification_log_dialog_shows_desktop_success(window, qtbot, qapp):
     """真实ops写一条desktop成功日志，Dialog全库读取显示并回看正文。"""
@@ -837,6 +949,7 @@ def test_wg_notification_log_dialog_shows_desktop_success(window, qtbot, qapp):
     qapp.processEvents()
     row = next(r for r in range(dialog.table.rowCount()) if dialog.table.item(r, 4).text() == "托盘成功测试")
     assert dialog.table.item(row, 1).text() == "desktop" and dialog.table.item(row, 3).text() == "success"
+    assert dialog.table.item(row, 0).text() == "2020/01/01 00:00:00"
     dialog.table.selectRow(row)
     qapp.processEvents()
     dialog._on_selected()
@@ -849,6 +962,7 @@ def test_wg_backup_manager_dialog_creates_managed_backup_and_confirms_restore(wi
     """真实Dialog用临时库创建手动快照/预检并确认回调；实际停worker恢复由MainWindow集成测试覆盖。"""
     from PyQt6.QtWidgets import QMessageBox
 
+    from pilotstd.i18n.datetime_format import format_datetime
     from pilotstd.manager import backup_admin as ba
     from pilotstd.ui.pages.backup_manager_dialog import BackupManagerDialog
 
@@ -861,6 +975,9 @@ def test_wg_backup_manager_dialog_creates_managed_backup_and_confirms_restore(wi
     rows = [x for x in ba.list_managed_backups(str(window._mgr.db._db_path)) if x["restorable"]]
     assert len(rows) == before + 1
     managed_row = next(r for r in range(dialog.table.rowCount()) if dialog.table.item(r, 0).text() == rows[0]["name"])
+
+    assert dialog.table.item(managed_row, 1).text() == format_datetime(rows[0]["created_at"])
+    assert "T" not in dialog.table.item(managed_row, 1).text()
     dialog.table.selectRow(managed_row)
     qapp.processEvents()
     dialog._on_selected()
@@ -876,6 +993,7 @@ def test_wg_backup_manager_dialog_creates_managed_backup_and_confirms_restore(wi
 # WG-11 公告管理第三tab统计/对账真实Dialog回归（既有GUI文件保持分片集合稳定）
 def test_wg11_announcement_stats_third_tab_cards_coverage_and_mismatch(window, qtbot, qapp):
     """真实公告管理：第三tab显示四卡/来源解析分布/unchecked覆盖/差异行，不写库。"""
+    from pilotstd.i18n.datetime_format import format_datetime
     from pilotstd.ui.pages.announcement_center import AnnouncementCenterDialog
 
     db = window._mgr.db
@@ -914,6 +1032,7 @@ def test_wg11_announcement_stats_third_tab_cards_coverage_and_mismatch(window, q
     gb = overview["by_source"]["announcement_gb"]
     assert f"GB: {gb['announcements']}/{gb['standards']}" in panel.distribution.text()
     assert f"completed/pending/failed：{ps['completed']}/{ps['pending']}/{ps['failed']}" in panel.distribution.text()
+    assert format_datetime(overview["latest_updated_at"]) in panel.distribution.text()
     assert f"已检查 {reconciliation['checked_groups']} 组" in panel.coverage.text()
     assert f"无声明未检查 {reconciliation['unchecked_groups']} 组" in panel.coverage.text()
     rows = [[panel.table.item(r, c).text() for c in range(5)] for r in range(panel.table.rowCount())]
@@ -979,10 +1098,13 @@ def test_wg10_download_queue_dialog_summary_filter_detail_and_readonly(window, q
     qapp.processEvents()
     assert dialog.table.rowCount() == 1
     assert dialog.summary.text().startswith(f"全量下载条目：{summary['total']}")
+    assert dialog.table.item(0, 8).text() == "2026/12/20 10:00:00"
+    assert dialog.table.item(0, 9).text() == "2026/12/20 09:00:00"
     dialog.table.selectRow(0)
     qapp.processEvents()
     dialog._on_selected()
     assert "timeout while downloading" in dialog.detail.toPlainText() and "network" in dialog.detail.toPlainText()
+    assert "2026/12/20 10:00:00" in dialog.detail.toPlainText()
     dialog.status.setCurrentIndex(dialog.status.findData(""))
     dialog.keyword.setText("wg10:bad")
     dialog.refresh()
@@ -1002,6 +1124,7 @@ def test_wg09_home_dashboard_cards_quick_links_and_error_not_zero(window, qtbot,
     """真实Dashboard：消费本地快照显示五区、快捷入口只调既有opener、读取异常显示错误不显示0。"""
     from types import SimpleNamespace
 
+    from pilotstd.i18n.datetime_format import format_datetime
     from pilotstd.ui.pages.home_dashboard_dialog import HomeDashboardDialog
 
     db = window._mgr.db
@@ -1045,6 +1168,10 @@ def test_wg09_home_dashboard_cards_quick_links_and_error_not_zero(window, qtbot,
     act = snap["activity"]
     assert f"查询历史：{act['query_history_total']} 批" in dialog.activity_label.text()
     assert f"本机收藏标准：{act['favorites_count']}" in dialog.activity_label.text()
+    assert format_datetime(ann["latest_updated_at"]) in dialog.announcements_label.text()
+    assert "2026-12-20T09:00:00" not in dialog.announcements_label.text()
+    assert format_datetime(act["last_query_at"]) in dialog.activity_label.text()
+    assert format_datetime(snap["generated_at"]) in dialog.generated_label.text()
     assert "快照时间：" in dialog.generated_label.text() and dialog.error_label.text() == ""
     assert set(dialog.buttons) == {"announcement", "queue", "history", "notifications", "status", "backup"}
     called = []

@@ -232,6 +232,44 @@ def test_offline_view_with_results(window):
         window._on_offline_view()
 
 
+def test_offline_view_cached_time_uses_localized_template(window):
+    """GOV-03a：缓存时间改用三语 key，日期按当前语言显示，不再回显硬编码简体中文。"""
+    from pilotstd.i18n import language
+
+    window._mgr_ready = True
+    row_upd = _fill_row(window)
+    window._parsed_results = [row_upd.parsed]
+    window.work_table.selectRow(0)
+    fi_mock = MagicMock()
+    with (
+        patch.object(type(window._mgr), "file_index", new_callable=lambda: property(lambda s: fi_mock), create=True),
+        patch("pilotstd.ui.main_window.parts._table_ops.QMessageBox.information") as mock_info,
+    ):
+        window._mgr.get_file_index_full_info = MagicMock(
+            return_value=[
+                {
+                    "file_path": "/a/b.pdf",
+                    "std_name": "test",
+                    "found_name": "found",
+                    "effect_status": "current",
+                    "is_adopted": True,
+                    "confidence": 0.9,
+                    "cached_at": "2024-06-01",
+                    "match_status": "",
+                }
+            ]
+        )
+        with language("en"):
+            window._on_offline_view()
+        en_message = mock_info.call_args.args[2]
+        assert "Cached at: 06/01/2024" in en_message
+        assert "缓存时间" not in en_message
+        with language("zh_CN"):
+            window._on_offline_view()
+        zh_message = mock_info.call_args.args[2]
+        assert "缓存时间：2024/06/01" in zh_message
+
+
 # ═══════════════════ _remove_selected_rows 244 ═══════════════════
 
 

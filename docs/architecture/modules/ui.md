@@ -1000,3 +1000,10 @@ UI 侧不再出现该 URL 字面量。
 
 - `pilotstd/ui/pages/aggregate_local_pdf.py`、`aggregate_local_pdf_support.py`、`aggregate_search_semantics.py` 仅补充 G-064 意图注释（禁用/配置异常/越界/空状态/路径校验等早退原因），无逻辑/行为变更；相关测试 `tests/gui/test_aggregate_local_pdf*.py` 保持。
 - **测试归属修正**：原 `tests/unit/archive_pdf/test_archive_pdf_b_m4_host_wiring.py`（Win 宿主接线 4 例）模块级导入 `pilotstd.ui`，在无 PyQt6 的 backend CI 收集失败；已整体移至 `tests/gui/test_archive_pdf_b_m4_host_wiring.py`，由安装 PyQt6 的 GUI 作业运行，4 项仍通过。G-053 导入守卫只覆盖根目录 `tests/test_*.py`，嵌套路径缺口已记录，建议后续扩围。
+
+### 2027-01-01 GOV-03a Win 日期/时间显示本地化（时刻类时间戳）
+
+- 新增纯 Python 共享显示模块 `pilotstd/i18n/datetime_format.py`（`format_datetime` / `format_date`）：按 `get_language()` 取当前语言模板，模板放 `pilotstd/i18n/*.json` 的 `datetime.datetime` / `datetime.date`；带偏移转本地、`assume_utc=True` 专用于 SQLite UTC naive（公告失败明细 `created_at`）、仅日期不换算、非法/空值回退原文/空；不写库，不使用系统 locale 或 `strftime` 本地化月份。
+- 接入：任务中心（去掉 `updated_at[:19]`，列表+明细）、查询历史（列表+详情）、通知日志 `sent_at`、公告失败明细 `created_at`、公告统计 `latest_updated_at`、标准状态 `last_checked_at`（UTC→本地）、下载队列 `next_retry_at`/`updated_at`、备份 `created_at`、首页仪表盘三处时间、状态栏公告更新时间、离线查看缓存时间（改用 `query.result.tooltip.cached_at` 三语 key，移除中文临时 key）、查询结果 tooltip `cached_at`。
+- `_retranslate_ui()` 末尾调用 `_refresh_announcement_source_ui()`，切语言后状态栏公告标签/时间随当前语言重绘；模态列表/对话框在打开时按当前语言渲染。
+- 测试：`tests/unit/test_datetime_format.py`（三语/时区/`assume_utc`/date-only/非法回退/调用时读取）；更新 `tests/gui/test_task_center_dialog.py`、`tests/gui/test_main_window_core.py`、`tests/gui/test_coverage_table.py`、`tests/gui/test_query_result_semantics.py`；设计/边界见 `docs/plans/2027-01-01-win-datetime-display.md`。**未做**：通知构建器/历史 body（A6/C1–C6）、业务日期源串/导出（B1–B3）、QDateEdit（D1/D2）、`fetch_failures` 写入语义与 v73 历史数据。

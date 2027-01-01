@@ -1581,5 +1581,7 @@
   "dashboard.quick_history": "Query history",
   "dashboard.quick_notifications": "Notification log",
   "dashboard.quick_status": "Standard status statistics",
-  "dashboard.quick_backup": "Local backup & restore"
+  "dashboard.quick_backup": "Local backup & restore",
+  "datetime.datetime": "{m}/{d}/{y} {H}:{M}:{S}",
+  "datetime.date": "{m}/{d}/{y}"
 }
