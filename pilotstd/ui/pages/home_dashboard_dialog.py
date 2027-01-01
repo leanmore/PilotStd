@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QGridLayout, QGroupBox, QLabel, QVBoxLayout
 
 from pilotstd.i18n import _
+from pilotstd.i18n.datetime_format import format_datetime
 from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
 
@@ -106,7 +107,7 @@ class HomeDashboardDialog(BaseDialog):
                 mismatch_total=ann["mismatch_total"],
                 checked_groups=ann["checked_groups"],
                 unchecked_groups=ann["unchecked_groups"],
-                updated=ann["latest_updated_at"] or "-",
+                updated=format_datetime(ann["latest_updated_at"]) or "-",
             )
         )
         down = snap["downloads"]
@@ -128,11 +129,13 @@ class HomeDashboardDialog(BaseDialog):
         self.activity_label.setText(
             _("dashboard.activity").format(
                 query_history_total=act["query_history_total"],
-                last_query_at=act["last_query_at"] or "-",
+                last_query_at=format_datetime(act["last_query_at"]) or "-",
                 favorites_count=act["favorites_count"],
             )
         )
-        self.generated_label.setText(_("dashboard.generated").format(generated_at=snap["generated_at"]))
+        self.generated_label.setText(
+            _("dashboard.generated").format(generated_at=format_datetime(snap["generated_at"]))
+        )
 
     # 快捷入口只调用主窗口既有本地页面打开方法，缺失时不伪装成功。
     def _open_section(self, key: str) -> None:

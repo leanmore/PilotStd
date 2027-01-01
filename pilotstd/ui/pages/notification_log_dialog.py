@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSplitter, QTableWidgetItem, QTextEdit, QVBoxLayout
 
 from pilotstd.i18n import _
+from pilotstd.i18n.datetime_format import format_datetime
 from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
 from pilotstd.ui.widgets.base_input import BaseSelect
@@ -106,7 +107,7 @@ class NotificationLogDialog(BaseDialog):
         self.table.setRowCount(len(self._rows))
         for r, item in enumerate(self._rows):
             values = [
-                item.get("sent_at", ""),
+                format_datetime(item.get("sent_at", "")),
                 item.get("channel", ""),
                 item.get("event_type", ""),
                 item.get("status", ""),

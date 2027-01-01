@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ....i18n import _
+from ....i18n.datetime_format import format_datetime
 from ...qt_lifecycle import is_qt_alive
 from ...table_constants import TOGGLEABLE_COLS, WORK_COLUMN_KEYS, WORK_COLUMNS
 from ...workers import RowUpdate
@@ -189,7 +190,7 @@ def _on_offline_view(self) -> None:
         if r["match_status"]:
             lines.append(_("置信度: {}").format(r["match_status"]))
         if r["cached_at"]:
-            lines.append(_("缓存时间: {}").format(r["cached_at"]))
+            lines.append(_("query.result.tooltip.cached_at").format(time=format_datetime(r["cached_at"])))
         lines.append("")
     QMessageBox.information(self, _("offline_view"), "\n".join(lines))
 

@@ -21,6 +21,7 @@ from pilotstd.core.query_input import (
 )
 from pilotstd.i18n import _ as tr
 from pilotstd.query.models import (
+    CACHE_STATE_STALE,
     RESULT_KIND_MATCHED,
     RESULT_KIND_NOT_FOUND,
     RESULT_KIND_SITE_FAILED,
@@ -198,6 +199,21 @@ class TestDisplayHelpers:
         tooltip = build_cell_tooltip(unrecognized)
         assert "名称搜索引导" in tooltip
         assert "聚合页按名称搜索" in tooltip
+
+    def test_tooltip_cached_at_follows_language(self, monkeypatch):
+        """GOV-03a：缓存时间在 tooltip 中按当前语言格式化，并转成本地时区。"""
+        from pilotstd.i18n import language
+
+        monkeypatch.setenv("TZ", "Asia/Shanghai")
+        stale = _result(
+            RESULT_KIND_MATCHED,
+            cache_state=CACHE_STATE_STALE,
+            cached_at="2026-12-19T02:30:45+00:00",
+        )
+        with language("en"):
+            tooltip = build_cell_tooltip(stale)
+        assert "Cached at: 12/19/2026 10:30:45" in tooltip
+        assert "2026-12-19T02:30:45+00:00" not in tooltip
 
     def test_guidance_falls_back_to_shared_i18n_key(self):
         """共享 guidance 未填充时回退共享 i18n 键（同一键，不复制文案）。"""

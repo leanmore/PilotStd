@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QTableWidgetItem, QTextEdit, QVBoxLayout
 
 from pilotstd.i18n import _
+from pilotstd.i18n.datetime_format import format_datetime
 from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
 from pilotstd.ui.widgets.base_input import BaseInput, BaseSelect
@@ -120,8 +121,8 @@ class DownloadQueueDialog(BaseDialog):
                 str(item["queue_attempts"]),
                 item["reason_code"],
                 item["error_message"].replace("\n", "↵"),
-                item["next_retry_at"],
-                item["updated_at"],
+                format_datetime(item["next_retry_at"]),
+                format_datetime(item["updated_at"]),
             ]
             for c, value in enumerate(values):
                 cell = QTableWidgetItem(str(value))
@@ -148,7 +149,7 @@ class DownloadQueueDialog(BaseDialog):
             f"{item['task_id']} | {item['status']} | {item['standard_number']} {item['standard_name']}\n"
             f"{_('download_queue.col_error')}: {item['error_message'] or item['error_log']}\n"
             f"{_('download_queue.col_reason')}: {item['reason_code']} | retryable={item['retryable']}\n"
-            f"{_('download_queue.col_next')}: {item['next_retry_at'] or '-'}\n"
+            f"{_('download_queue.col_next')}: {format_datetime(item['next_retry_at']) or '-'}\n"
             f"{_('download_queue.saved_path')}: {item['saved_path'] or '-'}\n"
             f"payload_valid={item['payload_valid']}"
         )

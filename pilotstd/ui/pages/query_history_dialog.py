@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QSplitter, QTableWidgetItem, QTextEdit, QVBoxLayout, QWidget
 
 from pilotstd.i18n import _
+from pilotstd.i18n.datetime_format import format_datetime
 from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
 from pilotstd.ui.widgets.base_table import BaseTable
@@ -30,7 +31,7 @@ def _selected_rows(table: Any) -> list[int]:
 def format_history_detail(detail: dict[str, Any]) -> str:
     """把一批历史格式化为可读文本；逐条保留未收录/站点失败的错误消息，不伪报成功。"""
     lines = [
-        f"{_('query_history.col_time')}: {detail.get('queried_at', '')}",
+        f"{_('query_history.col_time')}: {format_datetime(detail.get('queried_at', ''))}",
         f"{_('query_history.col_site')}: {detail.get('site', '') or '-'}",
         f"{_('query_history.col_inputs')}: {', '.join(str(x) for x in detail.get('inputs', []))}",
         "",
@@ -109,7 +110,7 @@ class QueryHistoryDialog(BaseDialog):
         for row, item in enumerate(self._rows):
             inputs = " / ".join(str(x) for x in item.get("inputs", []))
             values = [
-                item.get("queried_at", ""),
+                format_datetime(item.get("queried_at", "")),
                 inputs,
                 item.get("result_count", 0),
                 item.get("site", ""),

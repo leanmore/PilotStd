@@ -75,7 +75,7 @@
 5. **测试是新组件的验收项**：新页面/新设置区至少有一条切换 `zh-CN` 与 `en`（涉及繁体时加 `zh-TW`）后文案实际变化的测试；Schema 字段的 key 完整性由 `tests/test_settings_e2e_consistency.py` 守护。测试是安全网，不替代上面的编码习惯。
 6. **声明式布局优先，专用组件是最后手段**：设置 Tab 需要分组/折叠/条件显示时，先在 `web/src/config/settingsTabLayouts.ts` 声明布局并由 `SettingsTabSchema` 统一渲染；只有声明式表达不了时，才允许专用组件，且字段读写与标签/帮助/选项仍必须复用 `DynamicSettingField`。不要为单个 Tab 复制布局——2027-01-01 已删除 LLM 专用的 `SettingsTabLlm.vue` 并收回通用渲染器。
 7. **跨端同能力一起看**：新增/修改一个用户能力时，按 `docs/reference/ui-surface-map.md` 查 Web 与 Win 的现有入口；对端缺失要如实登记，不能用“本轮只做 Web”掩盖；文案、入口命名、数据/API 复用尽量保持一致。
-8. **日期/时间也是文案**：用户可见日期/时间随当前应用语言格式化（`new Date(iso).toLocaleString(locale.value)` / `toLocaleDateString(locale.value)`），不写死 `zh-CN`，也不依赖浏览器默认 locale；新增页面至少用中英文验证日期格式确实随语言变化。
+8. **日期/时间也是文案**：用户可见日期/时间随当前应用语言格式化（Web 用 `new Date(iso).toLocaleString(locale.value)` / `toLocaleDateString(locale.value)`，不写死 `zh-CN`、不依赖浏览器默认 locale；Win 显示期统一走 `pilotstd/i18n/datetime_format.py`，格式模板在三语包，存储保持 ISO/原始值）；新增页面至少用中英文验证日期格式确实随语言变化。日志、文件名、审计、诊断 JSON 与数据导出保持机器格式，不随显示语言变化。
 9. **后端注册的可见枚举/操作 id 也要有文案**：状态、错误码、维护操作等由后端注册、前端展示的 id，注册时同时在 Web/Win 对应三语包补 title/desc/label，不能让界面退回显示英文 `op_id`；新增这类枚举要有“注册表 ↔ 三语包”覆盖测试。
 
 最简单的正例：

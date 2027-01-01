@@ -9,6 +9,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QTableWidgetItem, QTextEdit, QVBoxLayout
 
 from pilotstd.i18n import _
+from pilotstd.i18n.datetime_format import format_datetime
 from pilotstd.manager.backup_admin import create_managed_backup, list_managed_backups
 from pilotstd.manager.backup_restore_preflight import preflight
 from pilotstd.ui.widgets.base_button import BaseButton
@@ -100,7 +101,8 @@ class BackupManagerDialog(BaseDialog):
         self.table.setRowCount(len(self._rows))
         for row, item in enumerate(self._rows):
             state = _("backup.state_restorable") if item.get("restorable") else _("backup.state_legacy")
-            values = [item["name"], item.get("created_at", ""), str(item.get("size", 0)), state]
+            # created_at 来自 os.stat mtime，按本地 naive 时间写入；显示格式交给当前语言。
+            values = [item["name"], format_datetime(item.get("created_at", "")), str(item.get("size", 0)), state]
             for column, value in enumerate(values):
                 self.table.setItem(row, column, _cell(value))
         self.detail.clear()

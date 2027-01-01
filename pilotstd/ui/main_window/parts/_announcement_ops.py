@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from ....i18n import _
+from ....i18n.datetime_format import format_datetime
 
 logger = logging.getLogger(__name__)
 
@@ -116,7 +117,7 @@ def _refresh_announcement_source_ui(self) -> None:
     updated = str(state.get("local_updated_at", "") or "")
     # 从未抓过/无更新时间显示“未采集”，与真正的空命中区分。
     updated_text = (
-        _("announcement.local_updated").format(time=updated)
+        _("announcement.local_updated").format(time=format_datetime(updated))
         if updated
         else _("announcement.local_never")
     )

@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import (
 )
 
 from pilotstd.i18n import _
+from pilotstd.i18n.datetime_format import format_datetime
 from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_dialog import BaseDialog
 from pilotstd.ui.widgets.base_input import BaseInput, BaseSelect
@@ -403,7 +404,8 @@ class AnnouncementCenterDialog(BaseDialog):
         self.failure_table.setRowCount(len(rows))
         for r, item in enumerate(rows):
             vals = [
-                item.get("created_at", ""),
+                # fetch_failures.created_at 由 SQLite CURRENT_TIMESTAMP 写入，无偏移时按 UTC 解释。
+                format_datetime(item.get("created_at", ""), assume_utc=True),
                 item.get("source_site", ""),
                 item.get("task_type", ""),
                 item.get("reason_code", ""),

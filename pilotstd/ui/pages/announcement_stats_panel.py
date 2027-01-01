@@ -8,6 +8,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QTableWidgetItem, QVBoxLayout, QWidget
 
 from pilotstd.i18n import _
+from pilotstd.i18n.datetime_format import format_datetime
 from pilotstd.ui.widgets.base_button import BaseButton
 from pilotstd.ui.widgets.base_table import BaseTable
 
@@ -75,7 +76,7 @@ class AnnouncementStatsPanel(QWidget):
                 completed=statuses.get("completed", 0),
                 pending=statuses.get("pending", 0),
                 failed=statuses.get("failed", 0),
-                updated=overview.get("latest_updated_at", "") or "-",
+                updated=format_datetime(overview.get("latest_updated_at", "")) or "-",
             )
         )
         reconciliation = self._mgr.local_announcement_reconcile()
