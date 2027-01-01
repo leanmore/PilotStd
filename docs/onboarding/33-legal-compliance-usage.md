@@ -20,7 +20,7 @@
 5. **阅读报告**：见 §3；对每条 finding 做人工复核（确认/驳回/已修复），可填备注。
 6. **重试/重审**：`incomplete` 且有 `pending/invalid_output/failed` 项可“重试未完成项”；`basis_outdated` 禁 retry，显示“依据可能过期”，点“发起重审”新建 review（`supersedes_review_id` 关联旧报告，旧报告只读保留）。
 7. **年度复核**：页面底部年度清单列出到期/从未完成制度；有历史 scope 时按原范围发起年度复核（`trigger_type=annual`）；无历史 scope 必须填写行业后再发起，不以空 scope 假装年审。另有“反查依据过期”：按当前状态/文本/新鲜度/generation 反查冻结快照，只标记旧 review 依据可能过期，不改快照/报告；**不注册调度、不自动运行**。
-8. LLM 设置：管理员到「设置 → LLM」（`/settings?tab=llm`）显式开启/配置；默认 `llm.enabled=false`。API Key 加密/掩码，不回显；真实云端默认不调。
+8. LLM 设置：管理员到「设置 → LLM」（`/settings?tab=llm`）显式开启/配置；默认 `llm.enabled=false`。界面先展示启用开关与运行方式（Mock 离线自检 / OpenAI 兼容服务）；选择 OpenAI 兼容服务后才显示服务地址、模型与 API Key；采样、单次输出与每日预算收在「高级设置」中按需展开。API Key 加密/掩码，不回显；真实云端默认不调。
 
 ## 2. CLI（无头真实入口）
 

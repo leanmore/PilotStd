@@ -806,10 +806,15 @@
     "storage": {
       "root_dir": "标准库根目录",
       "expire_folder": "过期文件夹名",
-      "downloads_dir": "下载目录"
+      "downloads_dir": "下载目录",
+      "root_dir_placeholder": "~/标准",
+      "expire_folder_placeholder": "过期作废",
+      "root_dir_help": "标准文件的本地存储根目录",
+      "expire_folder_help": "过期标准的归档文件夹名"
     },
     "organize": {
-      "auto_clean_source": "归档后清理源文件"
+      "auto_clean_source": "归档后清理源文件",
+      "auto_clean_source_help": "归档后自动清理源文件"
     },
     "file": {
       "clear_readonly": "自动清理只读属性"
@@ -867,12 +872,22 @@
     },
     "query": {
       "query_interval": "查询间隔(秒)",
-      "use_cache": "启用缓存"
+      "use_cache": "启用缓存",
+      "use_announcement_match": "优先使用公告缓存",
+      "use_announcement_match_help": "优先使用公告缓存（Web 直接读本地库；Win 由 query.announcement_url/api_key 指向对端）",
+      "query_interval_help": "查询请求间隔范围（秒），输入最小值，最大值保持不变",
+      "use_cache_help": "启用查询结果缓存，减少重复请求"
     },
     "scan": {
       "skip_folders": "跳过文件夹",
       "extensions": "文件扩展名",
-      "exclude_patterns": "跳过文件关键词"
+      "exclude_patterns": "跳过文件关键词",
+      "skip_folders_placeholder": "过期作废",
+      "extensions_placeholder": ".pdf, .doc, .docx",
+      "exclude_patterns_placeholder": "~$",
+      "skip_folders_help": "扫描时跳过的文件夹名，逗号分隔",
+      "extensions_help": "扫描时关注的文件扩展名，逗号分隔",
+      "exclude_patterns_help": "文件名包含这些关键词时跳过扫描"
     },
     "appearance": {
       "title": "界面设置",
@@ -1090,7 +1105,57 @@
       "tencent_secret_key": "腾讯云 Secret Key",
       "aliyun_access_key_id": "阿里云 Access Key ID",
       "aliyun_access_key_secret": "阿里云 Access Key Secret",
-      "provider": "识别方式"
+      "provider": "识别方式",
+      "provider_options": {
+        "default": "云端优先",
+        "local": "本地（CPU）优先"
+      },
+      "baidu_api_key_placeholder": "百度云 API Key",
+      "baidu_secret_key_placeholder": "百度云 Secret Key",
+      "tencent_secret_id_placeholder": "腾讯云 Secret ID",
+      "tencent_secret_key_placeholder": "腾讯云 Secret Key",
+      "aliyun_access_key_id_placeholder": "阿里云 Access Key ID",
+      "aliyun_access_key_secret_placeholder": "阿里云 Access Key Secret",
+      "provider_help": "云端优先：先云后本地；本地优先：先本地后云端；均自动回退",
+      "baidu_api_key_help": "百度云 OCR API Key（有免费额度）",
+      "baidu_secret_key_help": "百度云 OCR Secret Key",
+      "tencent_secret_id_help": "腾讯云 OCR Secret ID（有免费额度）",
+      "tencent_secret_key_help": "腾讯云 OCR Secret Key",
+      "aliyun_access_key_id_help": "阿里云 OCR Access Key ID（应急备用）",
+      "aliyun_access_key_secret_help": "阿里云 OCR Access Key Secret"
+    },
+    "llm": {
+      "description": "配置内置法规审查使用的模型接口。选择运行方式即可开始；连接参数与预算按需展开。",
+      "enabled": "启用 LLM 审查",
+      "enabled_help": "关闭时不调用模型；开启后按运行方式执行，Mock 模式也不会发起网络请求。",
+      "provider": "运行方式",
+      "provider_help": "Mock 用于离线验证流程；OpenAI 兼容服务用于连接云端或本地模型服务。",
+      "provider_options": {
+        "mock": "Mock（离线自检，不联网）",
+        "openai_compatible": "OpenAI 兼容服务"
+      },
+      "connection": "连接参数",
+      "base_url": "服务地址",
+      "base_url_help": "填写 OpenAI 兼容服务的根地址（Base URL）；不要包含账号密码或查询参数。",
+      "base_url_placeholder": "例如 https://api.example.com/v1",
+      "model": "模型名称",
+      "model_help": "填写服务商提供的模型标识；Mock 模式会忽略此项。",
+      "model_placeholder": "例如 deepseek-chat、gpt-4o-mini、qwen2.5",
+      "api_key": "API Key",
+      "api_key_help": "只保存在服务端并以掩码显示；留空或保持掩码不会修改已保存的 Key。环境变量 PILOTSTD_LLM_API_KEY 优先生效。",
+      "api_key_placeholder": "输入新的 API Key；留空表示不修改",
+      "security_note": "API Key 不会以明文回显，也不会写入日志或审计记录。",
+      "mock_hint": "Mock 只返回本地固定结果，用于检查配置与流程，不会连接任何模型服务。",
+      "advanced": "高级设置",
+      "advanced_hint": "采样、单次输出与每日预算；默认值适合大多数场景。",
+      "temperature": "采样温度",
+      "temperature_help": "越低结果越稳定；默认 0，适合合规审查，但不保证云端结果逐字复现。",
+      "max_tokens": "单次输出上限（tokens）",
+      "max_tokens_help": "单次响应允许的最大输出 token；同时用于预算预占。",
+      "max_calls_per_day": "每日调用上限",
+      "max_calls_per_day_help": "每天实际调用次数上限（重试也计数）；0 表示当天禁用。",
+      "max_tokens_per_day": "每日 token 上限",
+      "max_tokens_per_day_help": "每天输入与输出 token 合计上限；0 表示当天禁用。"
     }
   },
   "sites": {

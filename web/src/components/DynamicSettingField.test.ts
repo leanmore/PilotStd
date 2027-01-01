@@ -6,14 +6,25 @@ import { createI18n } from 'vue-i18n'
 import DynamicSettingField from './DynamicSettingField.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import zhCN from '@/locales/zh-CN.json'
+import en from '@/locales/en.json'
+import zhTW from '@/locales/zh-TW.json'
 
 type Field = Record<string, unknown>
 // 注入的配置对象是运行时任意嵌套 JSON，测试里允许用 any 直接断言写入结果
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Cfg = Record<string, any>
 
-function mountField(fieldKey: string, schema: Record<string, Field> = {}, cfg: Cfg = {}) {
-  const i18n = createI18n({ legacy: false, locale: 'zh-CN', messages: { 'zh-CN': zhCN } })
+function mountField(
+  fieldKey: string,
+  schema: Record<string, Field> = {},
+  cfg: Cfg = {},
+  locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN',
+) {
+  const i18n = createI18n({
+    legacy: false,
+    locale,
+    messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en },
+  })
   return mount(DynamicSettingField, {
     props: { fieldKey },
     global: {
@@ -108,5 +119,38 @@ describe('DynamicSettingField', () => {
     const w = mountField('legacy_field', {}, { legacy_field: 'v' })
     expect(w.find('.field-label').text()).toBe('legacy field')
     expect(w.findComponent(AppInput).props('modelValue')).toBe('v')
+  })
+
+  it('帮助、占位与下拉选项走 i18n，不直接展示后端中文元数据', () => {
+    const schema = {
+      'llm.base_url': inputField({
+        key: 'llm.base_url',
+        field_type: 'input',
+        help_text: '后端中文帮助',
+        placeholder: '后端中文占位',
+      }),
+      'llm.provider': inputField({
+        key: 'llm.provider',
+        field_type: 'select',
+        help_text: '后端中文帮助',
+        options: [
+          { label: '后端选项甲', value: 'mock' },
+          { label: '后端选项乙', value: 'openai_compatible' },
+        ],
+      }),
+    }
+    const url = mountField('llm.base_url', schema, {}, 'en')
+    expect(url.find('.field-label').text()).toContain('Service URL')
+    expect(url.findComponent(AppInput).attributes('placeholder')).toBe('For example https://api.example.com/v1')
+    expect(url.find('.help-text').text()).toBe('Enter the OpenAI-compatible service\'s Base URL. Do not include credentials or query parameters.')
+    expect(url.text()).not.toContain('后端中文')
+
+    const provider = mountField('llm.provider', schema, { llm: { provider: 'mock' } }, 'en')
+    expect(provider.find('.field-label').text()).toContain('How it runs')
+    expect(provider.findComponent({ name: 'AppSelect' }).props('options')).toEqual([
+      { label: 'Mock (offline self-check, no network)', value: 'mock' },
+      { label: 'OpenAI-compatible service', value: 'openai_compatible' },
+    ])
+    expect(provider.find('.help-text').text()).toContain('Use Mock to check the flow offline')
   })
 })

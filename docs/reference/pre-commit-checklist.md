@@ -45,6 +45,15 @@ grep -rn "password\|secret\|token\|api_key" pilotstd/ --include="*.py" | grep -v
 
 输出不为空时，必须逐条确认是否为误报。确认为真实密钥的，必须移除后才能提交。
 
+## UI 文案与 i18n（涉及前端时必须执行）
+
+- [ ] 新增/修改的所有可见文案（含占位、帮助、选项、错误、空状态、`title`/`aria-label`）已先在 `zh-CN`、`zh-TW`、`en` 三套语言包登记，再用 `t()` 渲染
+- [ ] 模板/脚本/store 没有用户可见硬编码文案，也没有 `t(key) || '中文兜底'`；`i18n-allow` 仅用于非 UI 元数据/测试夹具并写明理由
+- [ ] Schema 驱动设置字段已按 `settings.<key>` / `_help` / `_placeholder` / `_options.<value>` 补齐三语，未直接依赖后端中文 `help_text` / `placeholder` / `options.label`
+- [ ] 新页面/新设置区有语言切换后文案实际变化的测试；专用布局组件仍复用 `DynamicSettingField`，并保持隐藏字段的值不被清空
+
+规范与示例见 `docs/reference/coding-standards.md`「UI 文案与 i18n（先于模板）」。
+
 ## 通过标准
 
 | 检查项 | 通过标准 |

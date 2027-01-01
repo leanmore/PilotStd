@@ -46,7 +46,7 @@
 | 任务类型 | 必做 |
 |---|---|
 | 改任何源码 | G-010 行数档位：400~500 不许增长，>500 阻断 |
-| 改 `web/` | 四件套：type-check / lint / test / build |
+| 改 `web/` | 四件套：type-check / lint / test / build；新增/修改可见文案先定 key 再写模板，同提交补 `zh-CN`/`zh-TW`/`en`；Schema 字段的 `settings.<key>`/`_help`/`_placeholder`/`_options.<value>` 不直接依赖后端中文元数据 |
 | 改 `scripts/` | `docs/governance/gates.md` → `docs/governance/README.md` 三级联动 |
 | 改 `pilotstd/core\|manager` | 模块文档同批 + `generate_capabilities.py` |
 | 改 DB/schema | `docs/architecture.md` + 迁移与回滚 |
