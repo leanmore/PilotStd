@@ -1,6 +1,6 @@
 <script setup lang="ts">
 defineOptions({ name: 'TaskManager' })
-// TaskManager.vue — 任务队列管理界面
+// TaskManager.vue — 任务队列管理界面（“任务队列”标签；管道历史统一在任务健康页的链路区块）
 import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import http from '@/api/http'
@@ -59,7 +59,7 @@ async function loadTasks() {
   try {
     const params: Record<string, unknown> = { page: page.value + 1, page_size: 30 }
     if (filter.value) params.status = filter.value
-    const r = await http.get('/tasks', { params, routeTag: '/settings' })
+    const r = await http.get('/tasks', { params, routeTag: '/monitor/tasks' })
     tasks.value = r.data.items
     total.value = r.data.total
   // 任务列表加载失败只吞掉不提示，loading 复位后表格保留初始空表或上一次列表。
@@ -106,64 +106,19 @@ function showDetail(task: TaskItem) { detailTask.value = task }
 
 onMounted(loadTasks)
 
-// ── 管道历史 ──
-const subTab = ref<'tasks' | 'runs'>('tasks')
-interface PipelineRunItem {
-  run_id: string; current_step: string; status: string; progress: number
-  error_message: string; created_at: string; updated_at: string
-}
-const runs = ref<PipelineRunItem[]>([])
-const runsTotal = ref(0)
-const runsPage = ref(0)
-const runsLoading = ref(false)
-
-async function loadPipelineRuns() {
-  runsLoading.value = true
-  try {
-    const r = await http.get('/tasks/runs', { params: { page: runsPage.value + 1, page_size: 20 } })
-    runs.value = r.data.items; runsTotal.value = r.data.total
-  } catch { /* ignore */ }
-  finally { runsLoading.value = false }
-}
-
-function onRunsPage(e: { page: number }) { runsPage.value = e.page; loadPipelineRuns() }
-
-// D-2：任务/管道进度每 30 秒自动刷新，让周期汇报与页面进度保持同步
+// 任务进度每 30 秒自动刷新，让周期汇报与页面进度保持同步；管道历史由任务健康页统一展示。
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
-  refreshTimer = setInterval(() => {
-    if (subTab.value === 'tasks') loadTasks()
-    else loadPipelineRuns()
-  }, 30_000)
+  refreshTimer = setInterval(loadTasks, 30_000)
 })
 onUnmounted(() => {
   if (refreshTimer) clearInterval(refreshTimer)
 })
-
-function stepLabel(s: string) {
-  const map: Record<string, string> = { scan: t('task.step.scan'), query: t('task.step.query'), download: t('task.step.download'), normalize: t('task.step.normalize'), archive: t('task.step.archive') }
-  return map[s] || s
-}
 </script>
 
 <template>
   <div>
-    <!-- 子Tab切换 -->
-    <div style="display:flex;gap:0;margin-bottom:var(--space-8);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;width:fit-content">
-      <AppButton :class="['subtab', { active: subTab === 'tasks' }]" @click="subTab = 'tasks'; loadTasks()"
-  size="s"
-  type="ghost"
-  bare
->{{ t('task.manager.tab_tasks') }}</AppButton>
-      <AppButton :class="['subtab', { active: subTab === 'runs' }]" @click="subTab = 'runs'; loadPipelineRuns()"
-  size="s"
-  type="ghost"
-  bare
->{{ t('task.manager.tab_runs') }}</AppButton>
-    </div>
-
     <!-- 后台任务 -->
-    <template v-if="subTab === 'tasks'">
     <div class="toolbar">
       <!-- 状态筛选：分段单选（不是下拉，交互形态保持不变）。
            C3 批次已产出 AppSelectButton（components/ui/AppSelectButton.vue），直接复用；
@@ -254,56 +209,9 @@ function stepLabel(s: string) {
         </div>
       </div>
     </AppDialog>
-    </template>
-
-    <!-- 管道历史 -->
-    <template v-if="subTab === 'runs'">
-      <div class="toolbar">
-<AppButton
-          :label="t('task.manager.refresh')"
-          icon="pi pi-refresh"
-          :loading="runsLoading"
-          @click="loadPipelineRuns"
-          size="s"
-          type="secondary"
-          outlined
-        />
-        <span style="font-size:var(--font-size-12);color:var(--text-dim);margin-left:auto">{{ t('task.manager.total', { n: runsTotal }) }}</span>
-      </div>
-      <AppTable :value="runs" striped-rows size="small" class="mt-2" paginator :rows="20" :total-records="runsTotal" @page="onRunsPage">
-        <Column field="run_id" header="Run ID" style="min-width:130px">
-          <template #body="{ data }"><code style="font-size:var(--font-size-11)">{{ data.run_id.slice(0, 12) }}</code></template>
-        </Column>
-        <Column :header="t('task.manager.col_stage')" style="min-width:80px">
-          <template #body="{ data }"><Tag severity="info" :value="stepLabel(data.current_step)" /></template>
-        </Column>
-        <Column :header="t('task.manager.col_status')" style="min-width:70px">
-          <template #body="{ data }">
-            <Tag :severity="getStatusSeverity(data.status)" :value="statusLabel(data.status)" />
-          </template>
-        </Column>
-        <Column :header="t('task.manager.col_progress')" style="min-width:100px">
-          <template #body="{ data }">
-            <ProgressBar :value="data.progress" :style="{ height: '6px' }" />
-          </template>
-        </Column>
-        <Column field="created_at" :header="t('task.manager.col_created')" style="min-width:130px">
-          <template #body="{ data }"><span style="font-size:var(--font-size-11)">{{ (data.created_at || '').slice(0, 19) }}</span></template>
-        </Column>
-        <Column field="error_message" :header="t('task.manager.col_error')" style="min-width:100px">
-          <template #body="{ data }">
-            <span v-if="data.error_message" style="font-size:var(--font-size-11);color:var(--danger)">{{ data.error_message.slice(0, 50) }}</span>
-            <span v-else style="font-size:var(--font-size-11);color:var(--text-dim)">--</span>
-          </template>
-        </Column>
-      </AppTable>
-    </template>
   </div>
 </template>
 
 <style scoped>
 .toolbar { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
-.subtab { padding: var(--space-6) var(--space-14); border: none; background: none; color: var(--text-dim); cursor: pointer; font-size: var(--font-size-12); border-right: 1px solid var(--border); }
-.subtab:last-child { border-right: none; }
-.subtab.active { background: var(--primary-bg); color: var(--primary); font-weight: var(--font-weight-semibold); }
 </style>

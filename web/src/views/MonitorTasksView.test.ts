@@ -131,10 +131,14 @@ function makeI18n(locale: 'zh-CN' | 'zh-TW' | 'en') {
   return createI18n({ legacy: false, locale, messages: { 'zh-CN': zhCN, 'zh-TW': zhTW, en } })
 }
 
-function mountView(locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN') {
+function mountView(
+  locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN',
+  extra: Record<string, unknown> = {},
+) {
   return mount(MonitorTasksView, {
     global: {
       plugins: [PrimeVue, makeI18n(locale)],
+      stubs: extra,
     },
   })
 }
@@ -142,6 +146,7 @@ function mountView(locale: 'zh-CN' | 'zh-TW' | 'en' = 'zh-CN') {
 describe('MonitorTasksView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    window.history.replaceState({}, '', '/monitor/tasks')
     mocks.health.mockResolvedValue({
       data: { generated_at: '2026-11-29T12:00:00Z', overdue_factor: 1.5, failure_threshold: 3, window_days: 30, tasks: TASKS },
     })
@@ -158,7 +163,7 @@ describe('MonitorTasksView', () => {
     await flushPromises()
 
     const text = wrapper.text()
-    expect(wrapper.find('.page-title').text()).toBe('任务监控')
+    expect(wrapper.find('.page-title').text()).toBe('运行与维护')
     // 任务列：主字段中文名（用户可读），副行小字原始 task_id（排障用）
     expect(text).toContain('自动扫描')
     expect(text).toContain('自动备份')
@@ -243,12 +248,55 @@ describe('MonitorTasksView', () => {
   it('切换语言到 en 后标题、状态文案与任务名随之变化', async () => {
     const english = mountView('en')
     await flushPromises()
-    expect(english.find('.page-title').text()).toBe('Task Monitor')
+    expect(english.find('.page-title').text()).toBe('Operations')
     expect(english.text()).toContain('Stalled')
     expect(english.text()).toContain('Healthy')
     // 任务名走 task_name.* 三语键，原始 id 保留在副行
     expect(english.text()).toContain('Auto scan')
     expect(english.text()).toContain('Auto backup')
     expect(english.text()).toContain('auto_scan')
+  })
+
+  it('同一页内切换调度/任务队列/维护操作标签，旧入口不再独立挂载', async () => {
+    const wrapper = mountView('zh-CN', {
+      SchedulerStatus: {
+        name: 'SchedulerStatus',
+        props: {
+          embedded: { type: Boolean, default: false },
+          routeTag: { type: String, default: '' },
+        },
+        template: '<div class="scheduler-panel" />',
+      },
+      TaskManager: { name: 'TaskManager', template: '<div class="task-panel" />' },
+      MaintenanceOpsCard: { name: 'MaintenanceOpsCard', template: '<div class="maintenance-panel" />' },
+    })
+    await flushPromises()
+    expect(wrapper.find('.task-panel').exists()).toBe(false)
+    expect(wrapper.find('.maintenance-panel').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="ops-tab-schedule"]').trigger('click')
+    expect(wrapper.find('.scheduler-panel').exists()).toBe(true)
+    expect(wrapper.find('.task-panel').exists()).toBe(false)
+    const scheduler = wrapper.findComponent({ name: 'SchedulerStatus' })
+    expect(scheduler.props('embedded')).toBe(true)
+    expect(scheduler.props('routeTag')).toBe('/monitor/tasks')
+
+    await wrapper.find('[data-testid="ops-tab-queue"]').trigger('click')
+    expect(wrapper.find('.task-panel').exists()).toBe(true)
+    expect(wrapper.find('.scheduler-panel').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="ops-tab-maintenance"]').trigger('click')
+    expect(wrapper.find('.maintenance-panel').exists()).toBe(true)
+    expect(wrapper.find('.task-panel').exists()).toBe(false)
+  })
+
+  it('旧 /scheduler 的 ?tab=schedule 查询参数直接打开调度标签', async () => {
+    window.history.replaceState({}, '', '/monitor/tasks?tab=schedule')
+    const wrapper = mountView('zh-CN', {
+      SchedulerStatus: { name: 'SchedulerStatus', template: '<div class="scheduler-panel" />' },
+    })
+    await flushPromises()
+    expect(wrapper.find('.scheduler-panel').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="ops-tab-schedule"]').attributes('aria-selected')).toBe('true')
   })
 })

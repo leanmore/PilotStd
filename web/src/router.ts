@@ -122,10 +122,8 @@ const routes = [
       showInSidebar: true, sidebarOrder: 8.5, permission: 'admin',
     },
   },
-  { path: '/scheduler', component: () => import('./views/SchedulerStatus.vue'), meta: {
-    titleKey: 'nav.scheduler', icon: 'pi pi-clock', color: 'var(--text-dim)',
-    showInSidebar: true, sidebarOrder: 10, permission: 'admin',
-  } },
+  // 旧“调度器”入口已并入“运行与维护”主入口；保留路径兼容书签并直达调度标签。
+  { path: '/scheduler', redirect: { path: '/monitor/tasks', query: { tab: 'schedule' } } },
   { path: '/monitor/tasks', component: () => import('./views/MonitorTasksView.vue'), meta: {
     titleKey: 'nav.monitor_tasks', icon: 'pi pi-chart-bar', color: 'var(--text-dim)',
     showInSidebar: true, sidebarOrder: 10.5, permission: 'admin',

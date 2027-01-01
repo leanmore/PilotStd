@@ -25,13 +25,22 @@ interface SchedulerStatus {
   timestamp: string
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+/** 嵌入“运行与维护”页时由外层提供标题；旧独立路由仍保留默认标题。 */
+const props = withDefaults(defineProps<{
+  embedded?: boolean
+  routeTag?: RouteTag
+}>(), {
+  embedded: false,
+  routeTag: '/scheduler',
+})
 
 const status = ref<SchedulerStatus>({ running: false, job_count: 0, jobs: [], timestamp: '' })
 const loading = ref(false)
 
 const formatTime = (iso: string) => {
-  return new Date(iso).toLocaleString('zh-CN')
+  return new Date(iso).toLocaleString(locale.value)
 }
 
 const fetchStatus = async (routeTag?: RouteTag) => {
@@ -46,11 +55,11 @@ const fetchStatus = async (routeTag?: RouteTag) => {
   }
 }
 
-onMounted(() => fetchStatus('/scheduler'))
+onMounted(() => fetchStatus(props.routeTag))
 </script>
 
 <template>
-  <PageContainer :max-width="1100" :title="t('scheduler.title')">
+  <PageContainer :max-width="embedded ? null : 1100" :title="embedded ? null : t('scheduler.title')">
     <AppCard>
       <template #content>
         <div class="status-header">
