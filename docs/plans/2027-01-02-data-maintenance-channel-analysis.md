@@ -4,7 +4,7 @@
 > 最后已知生产状态：`/api/health` → **v0.284.0**（`6d17740d…`）、schema **101**、status ok（2027-01-02 05:52 +08:00）；v0.286.0 已发布但未部署（DEP-01）。
 > 回答两个问题：①除 DEP-02 外，还有哪些“因为没有渠道/窗口”没做的数据处理？②用 admin maintenance op，还是新建 API 端点？
 
-> **实现状态（2027-01-02 v0.287.0 发布准备）**：本分析的建议已落地并合并入 main——DEP-02 专用 admin API（PR #314）、DEP-04 备份表清理 op `announcement_backup_table_cleanup`（PR #315）、DEP-05 库根导入 op `root_standard_import`（PR #316）、P2-06 生产执行 runbook（PR #313）；均**未部署、未执行生产**。部署 v0.287.0 后按本分析与 `docs/ops/` runbook 执行；DEP-06 暂缓。
+> **实现状态（2027-01-02 v0.287.0 已发布、未部署）**：本分析的建议已落地并合并入 main——DEP-02 专用 admin API（PR #314）、DEP-04 备份表清理 op `announcement_backup_table_cleanup`（PR #315）、DEP-05 库根导入 op `root_standard_import`（PR #316）、P2-06 生产执行 runbook（PR #313）；v0.287.0 已发布（Release `2027-01-02T07:37:45Z`；tag `af21871f`）；均**未部署、未执行生产**。部署 v0.287.0 后按本分析与 `docs/ops/` runbook 执行；DEP-06 暂缓。
 
 ## 一、结论摘要
 
