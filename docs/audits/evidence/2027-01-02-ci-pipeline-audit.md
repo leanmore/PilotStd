@@ -66,3 +66,20 @@
 
 - **已验证**：纯文档 PR/main push 快速通道（A1，PR 3.03–4.43 分钟、main push 4.37–4.58 分钟）；必需检查 6 项与 ruleset 同步（D1）；main push 瘦身与 version 依赖（B1，10.08 分钟、version 正常判定 bumped=false）；覆盖率后置并行与阈值保留（C1，coverage-gate success，51/58/95/20 未降）；GUI 分片均衡（9.2 分钟 vs 13.1）；静态检查去重（Deep Gate 0.52m；Ruff/Mypy/G-038/Vulture 仅 lint-fast）；P1 合入后纯文档 PR（#323）与 main push（#2467）行为符合预期（coverage-gate/test-gui-coverage/version/docker/exe skipped）。
 - **未验证/边界**：常规（非 `ci:full`）代码 PR 的分片关键路径按 #2461 的 9.2 分钟推得，未单独实测（下次代码 PR 可复核）；Release Record 下一次发布链路待验证；管理员绕过 PR 直推 main 时 fast 层不自动重查（B1 已接受的取舍，仅 lint-fast + 次日 full 兜底）；`coverage-gate` 的 `coverage combine` 在真实 full 档已成功（run #2461/#2464）。
+
+## 7. 未验证/边界登记（含启动时机）
+
+> 与归档登记表 `D:\PilotStd-archive\prep-20270103\UNVERIFIED-REGISTER.md` 同步；本表为 **CI 优化**未验证项，部署/数据窗口项（T0–T5）见该归档。**启动时机**：CI 项按下一次对应事件触发；窗口项按 T0（到家、未部署）→ T1（部署后验收）→ T2（只读盘点）→ T3（用户决策）→ T4（执行）→ T5（收口）执行。
+
+| ID | 未验证/边界 | 启动时机 | 验证动作 / 判据 |
+|---|---|---|---|
+| CI-UV-01 | Release Record 自动文档 PR 链路在优化后的耗时与行为（未再次实测；预期 PR≈3–4.4m + main≈3.3–4.6m） | **下一次正式发布**（VERSION 前跳 → Release 成功 → 自动 PR） | 记录自动 PR 的 CI/CD、Deep Gate、main push 用时与检查结果；必需 6 项通过、auto-merge 正常、记录入库；未走 docs-only 需查原因 |
+| CI-UV-02 | 普通（非 `ci:full`）代码 PR 的关键路径（按分片实测 9.2/6.6/8.6 推得，未单独实测；#321 走的是 `ci:full` 全量档 14.33m） | **下一次不贴 `ci:full` 的代码 PR** | PR CI 预期约 9.5–10.5 分钟；GUI 三组应接近（max≈9–10m）、`test-backend` fast、6 项必需通过；若 max 分片 >11m 或失衡 → 更新 `ci_gui_shard_weights.json` |
+| CI-UV-03 | 管理员绕过 PR 直推 main（B1 已接受：push 时 fast 层不自动重查，仅 lint-fast + 次日 full 兜底） | 仅当发生直推（不建议；ruleset 要求 PR，管理员有 bypass 能力） | 手动触发 `workflow_dispatch`（会跑 fast 层 + full 后端 + 覆盖率）或等次日 02:00 full；台账记录；不依赖“下次 PR 自然补” |
+| CI-UV-04 | 覆盖率不达标改为合并后/发版前暴露（C1 取舍） | **首次 full 档覆盖率不达标**（或首次 `coverage-gate` 红） | 查 `coverage-gate`/pytest 日志定位缺口；修复后再 push；不降低 51/58/95/20 阈值、不绕过 `coverage-gate` |
+| CI-UV-05 | main push 后端耗时波动（实测 full 后端 9.0–13.2m；push 墙钟预计约 10–14.5m） | **每次代码 push**（重点看未来 3 次） | 记录 `test-backend` 与 push 墙钟；持续 >15m 或失败按普通 CI 故障排查，用数据判断 |
+| CI-UV-06 | GUI 分片权重漂移/新增 GUI 测试（新文件用中位数兜底，不丢测但均衡可能变差） | 下次**大幅新增/改动 `tests/gui/`**，或任一分片 >11m | `python scripts/ci_gui_shards.py --stats` 看三组差异；必要时用新 run 日志重算权重并跑分片测试 |
+| CI-UV-07 | 静态检查去重后的“故意失败”路径（未做负向 CI 演练） | **下一次静态错误 PR**（ruff/mypy/vulture/治理） | 静态类在 `lint-fast` 红并阻断下游；治理类在 `deep-gate-check` 红；可本地 `bash scripts/check_all.sh --deep` 全量复核 |
+| CI-UV-08 | CI 变更后的下一次正式发布构建链路（本轮未触发 version/docker/exe 真实发布） | **下一次 VERSION 前跳/正式发布** | 验证 `version` 成功、`docker`/`exe` 执行并上传、tag/Release 正确、Release Record 入库；对照 #317 路径 |
+| CI-UV-09 | 纯文档跳过代码测试的极端情况（若未来测试读取文档内容并因文档改动失败，可能只在次日 full 或下次代码 PR 暴露；当前保留文档/治理门禁 + `test-backend` fast） | **每日 02:00 full** 或下一次代码 PR；若 docs-only 合并后 full 红即复盘 | 确认是否文档内容导致、补跑 full；评估是否把该测试加入文档快速通道保留集；不是放宽门禁 |
+| CI-UV-10 | `cancel-in-progress` 未改（仍按事件+ref 取消旧 run；main push 变短后浪费减少） | 连续合并/发布窗口时观察 | 记录被取消 run 时长；若仍长时浪费，再评估排队/合批 |

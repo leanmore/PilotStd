@@ -8,6 +8,8 @@
 **一句话**：部署完成后 5 分钟内跑 `python scripts/ops/probe_all.py --base-url http://192.168.1.18:9028`，
 退出码 `0` 才算可以上线；`1` 看下面的阻断项清单；`2` 是连不上，先查网络/容器，不算失败。
 
+> **版本校验前提（2027-01-02 补充）**：`probe_health.py` 的 `version.consistency` 读取**脚本所在仓库**的 `VERSION`、`pilotstd.__version__` 与 `CURRENT_SCHEMA_VERSION`（`ROOT = 脚本路径向上两级`）。运行前必须确认脚本所在仓库的版本等于部署版本：本机应使用 `D:\PilotStd-main\scripts\ops\probe_all.py`（`VERSION=0.287.0`）；`D:\PilotStd` 当前是旧 `VERSION=0.274.14` 的 worktree，用它运行会误报版本不一致。部署前验证请只做 `health` 等只读检查，不要在旧版本上期待 `probe_all` 通过。
+
 ---
 
 ## 一、5 分钟上手（复制粘贴即可）
