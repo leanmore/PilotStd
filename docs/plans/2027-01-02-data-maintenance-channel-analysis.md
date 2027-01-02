@@ -126,7 +126,7 @@
 
 - 结构上不能做 op：长时（30 样本 1,575s，生产库数百至数千 PDF 更久）、需断点续跑/停止/进度、候选集变化、逐文件部分成功、不能单事务/600s TTL。
 - 现有渠道：v0.284.0（当前生产）CLI `archive-pdf-backfill`；v0.285.0+ Web 管理员卡片（`/monitor/tasks?tab=maintenance` → `ArchivePdfBackfillCard`：只读监控、dry-run、二次确认 start、stop、默认续跑）。
-- 执行前：**备份整库**（现有 Web 控制没有 apply 前自动备份/plan_token 绑定，runbook 必须要求手工备份并留存）；dry-run 核对候选/排除；空闲窗口运行；完成后核对失败页、完整性、复跑候选=0；留存 state/report。
+- 执行前：**备份整库**（现有 Web 控制没有 apply 前自动备份/plan_token 绑定，runbook 必须要求手工备份并留存）；dry-run 核对候选/排除；空闲窗口运行；完成后核对失败页、完整性、复跑候选=0；留存 state/report。完整步骤/备份/回滚/已知缺口见 [archive-pdf-backfill-production-runbook.md](../ops/archive-pdf-backfill-production-runbook.md)。
 - 后续可选改进（另立）：start 前自动整库备份、运行历史/完成失败审计、CLI 与 Web 多进程互斥；不在本次分析范围。
 
 ### 4.6 法规合规全量：长时采集，先决策再选通道
