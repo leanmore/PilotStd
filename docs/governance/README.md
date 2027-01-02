@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2027-01-02 CI 优化实测（P0/P1/P2）**：纯文档 PR #322 **4.22 分钟**（原 13.4）、纯文档 main push #2463 **4.58 分钟**（原 20.6）；`ci:full` 代码 PR #321 14.33 分钟（full 后端 13.2 与 GUI 覆盖率 7.5 并行、`coverage-gate` 0.2、GUI 分片 9.2/6.6/8.6）；P1 代码 main push #2464 **10.08 分钟**（`version` 正常成功、docker/exe skipped、fast 层 skipped）；Deep Gate 0.52 分钟；Release Record 下一次发布链路未实测。详见 `docs/audits/evidence/2027-01-02-ci-pipeline-audit.md` §6 与 `docs/governance/gates.md` v2.93。
+
 > **2027-01-02 CI P1/P2 提速（B1/C1 + GUI 分片 + 静态去重）**：main push 只保留 lint-fast + 全量后端 + 合并覆盖率 + version/build（前端/GUI/E2E/安全在 push 不再重跑）；`test-gui-coverage` 只在 full 档并与后端并行，新增 `coverage-gate` 合并并保留 51/58/95/20 阈值；Windows GUI 分片改按 `scripts/ci_gui_shards.py` 历史耗时均衡（约 7.0 分钟/组，`-m "not e2e"` 去重）；Ruff/Mypy/G-038/Vulture 统一由 lint-fast 执行，deep-gate 只跑 `--guards`；回归 `tests/test_ci_pipeline_efficiency.py`；详见 `docs/governance/gates.md` v2.91/v2.92。
 
 > **2027-01-02 CI 文档-only 快速通道（P0）与必需检查口径统一**：新增 `scripts/ci_change_scope.py` 与 `ci.yml` `scope`/`change-scope` job；纯文档变更（`docs/**`、仓库根 `*.md`）跳过前端/GUI/E2E/覆盖率/安全扫描，`test-backend` 只跑 fast 档，`deep-gate-check`/`repo-compliance` 照常；无法判定/`ci:full`/schedule/dispatch 回退全量；必需检查明确为 `change-scope`、`lint-fast (G-038)`、`test-frontend`、`deep-gate-check`、`test-backend`、`repo-compliance` 6 项（后两项补齐 v2.65 文档与 ruleset 不一致）；回归 `tests/test_ci_docs_only_lane.py`；详见 `docs/governance/gates.md` v2.90 与 `docs/audits/evidence/2027-01-02-ci-pipeline-audit.md`。

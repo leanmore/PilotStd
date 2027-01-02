@@ -44,3 +44,25 @@
 - 本审计不改生产、不改数据、不改 Release/tag；只影响 CI 执行方式。
 - 规则与数据来自 2027-01-02 的 API/文件快照；后续若 ruleset/仓库可见性变化需重核。
 - 纯文档快速通道的安全性依赖保守分类器与必需检查口径；任何不确定都回退全量。
+
+## 6. 实测回填（2027-01-02，Asia/Shanghai）
+
+| 场景 | 改造前（同窗口实测） | 改造后（实测） | 证据 |
+|---|---|---|---|
+| 纯文档 PR | #319：13.4 分钟 | **4.22 分钟**（PR #322）：`change-scope` 0.1m、`lint-fast` 0.3m、`repo-compliance` 0.5m、`test-backend` fast 3.8m；`test-frontend`/GUI 单元/GUI 覆盖率/E2E/覆盖率/安全共 7 项 skipped；6 项必需检查通过 | PR #322、run `#2462`（id `53278333284`）；Deep Gate `#648` success 0.88m |
+| 纯文档 main push | #319：20.6 分钟 | **4.58 分钟**（main `437dc6c3`）：`change-scope` 0.1m、`lint-fast` 0.4m、`repo-compliance` 0.6m、`test-backend` fast 3.9m；其余（含 `version`/`docker`/`exe`）全部 skipped；未打 tag、未发版 | run `#2463`（id `53278875287`） |
+| 全量档代码 PR（`ci:full`，验证 P1 覆盖率并行与分片） | 改造前 fast 代码 PR 约 11.1–15.1 分钟（无合并覆盖率、无 full 后端） | **14.33 分钟**（PR #321）：`test-backend` full 13.2m 与 `test-gui-coverage` 7.5m **并行**；`coverage-gate` 0.2m success；GUI 分片 **9.2 / 6.6 / 8.6m**（原 13.1 / 7.3 / 5.4）；fast 检查全部 success | PR #321、run `#2461`（id `53278093657`） |
+| main push（P1 代码） | 同类代码 push 16.1–19.8 分钟（#314/#316）；发布 run 28.4 分钟 | **10.08 分钟**（main `15ac0b97`）：`test-backend` full 9.0m、`test-gui-coverage` 5.7m 并行、`coverage-gate` 0.3m success、`version` 0.1m success（bumped=false，`docker`/`exe` skipped）；前端/GUI 单元/E2E/覆盖率/安全/合规在 push 全部 skipped；`lint-fast` 0.4m | run `#2464`（id `53279755260`） |
+| Deep Gate（P2 去重后） | 1.0–1.3 分钟 | **0.52 分钟**（PR #321）；P0 PR（#320）为 0.97m | Deep Gate run `#647` |
+| 本回填 PR（P1 合入后的纯文档 PR）与合并后 main push | — | 见下方「回填 PR 实测」 | 待本 PR 运行后回填 |
+| Release Record 自动文档 PR 链路 | 约 32 分钟（#318：13.1 + Deep Gate 1.0 + main 17.9） | **未再次实测**（需下一次正式发布触发）；按 docs-only 同一路径预期约 9 分钟，未验证 | 待下一次正式发布 |
+
+### 回填 PR 实测
+
+- 本 PR（`#323`，`docs/ci-audit-measurements`）只改 `docs/**`（纯文档）：CI/CD run `#2465`（id `53281291012`）**success**；开始 17:55:57 → 结束 17:58:59，wall **3.03 分钟**；`change-scope`、`lint-fast (G-038)`、`repo-compliance`、`test-backend`（fast）success；`test-frontend`、`test-gui-unit`、`test-gui-coverage`、`test-e2e`、`e2e-coverage`、`frontend-e2e`、`security-scan` skipped；`coverage-gate` skipped（`full_tier=false`）；`version`/`docker`/`exe` skipped（PR 事件）。6 项必需检查通过（`test-frontend` 为 job 级 skipped=成功）。
+- 合并后 main push：由本 PR 合并提交触发；按 P1 行为预期只运行 `change-scope`/`lint-fast`/`repo-compliance`/`test-backend`（fast），`test-gui-coverage`/`coverage-gate`/`version`/`docker`/`exe` skipped；该次 run 的实测耗时记录于 `D:\PilotStd-archive\ci-pipeline-audit-20270102.md` 与 GitHub Actions（不阻塞本 PR 的已完成验证）。
+
+### 结论与未验证项
+
+- **已验证**：纯文档 PR/main push 快速通道（A1，4.2–4.6 分钟）；必需检查 6 项与 ruleset 同步（D1）；main push 瘦身与 version 依赖（B1，10.08 分钟、version 正常判定 bumped=false）；覆盖率后置并行与阈值保留（C1，coverage-gate success，51/58/95/20 未降）；GUI 分片均衡（9.2 分钟 vs 13.1）；静态检查去重（Deep Gate 0.52m；Ruff/Mypy/G-038/Vulture 仅 lint-fast）。
+- **未验证/边界**：常规（非 `ci:full`）代码 PR 的分片关键路径按 #2461 的 9.2 分钟推得，未单独实测（下次代码 PR 可复核）；Release Record 下一次发布链路待验证；管理员绕过 PR 直推 main 时 fast 层不自动重查（B1 已接受的取舍，仅 lint-fast + 次日 full 兜底）；`coverage-gate` 的 `coverage combine` 在真实 full 档已成功（run #2461/#2464）。

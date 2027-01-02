@@ -1,5 +1,12 @@
 # CI 修复经验总结
 
+## 2027-01-02 CI 优化实测结果（P0/P1/P2，详见 audit evidence §6）
+
+- **P0 文档-only 快速通道**：纯文档 PR #322 **4.22 分钟**（run `#2462`；`test-backend` fast 3.8m，7 个代码测试 job skipped，6 项必需检查通过；原 #319 为 13.4 分钟）；合并后纯文档 main push #2463 **4.58 分钟**（`test-backend` fast 3.9m，其余含 version/docker/exe 全部 skipped；原 #319 为 20.6 分钟）。
+- **P1 覆盖率并行与分片**：`ci:full` 代码 PR #321 run `#2461` 14.33 分钟：`test-backend` full 13.2m 与 `test-gui-coverage` 7.5m 并行，`coverage-gate` 0.2m success（51/58/95/20 阈值全部保留）；GUI 三组实测 **9.2 / 6.6 / 8.6 分钟**（原 13.1 / 7.3 / 5.4；PR 关键路径 13.1→9.2）。P1 代码 main push #2464 **10.08 分钟**：`test-backend` full 9.0m、`test-gui-coverage` 5.7m 并行、`coverage-gate` 0.3m、`version` 0.1m success（bumped=false，docker/exe skipped）、`lint-fast` 0.4m；前端/GUI 单元/E2E/安全/合规在 push 全部 skipped。
+- **P2 静态去重**：Deep Gate 从 1.0–1.3m 降到 **0.52 分钟**（run `#647`）；Ruff/Mypy/G-038/Vulture 只由 `lint-fast` 执行（G-038 + G-020 vulture）。
+- **未验证**：常规（非 `ci:full`）代码 PR 的分片关键路径按 9.2m 推得，未单独实测；Release Record 下一次发布链路待验证（按 docs-only 路径预期约 9 分钟）；管理员绕过 PR 直推 main 不自动重查 fast 层（B1 已接受，仅 lint-fast + 次日 full 兜底）。
+
 ## 2027-01-02 CI 流水线审计与文档-only 快速通道（P0）
 
 - **现象**：2027-01-02 12:28–16:20 的 60 次运行里，4 个纯文档 PR 的 PR CI + main push 合计约 131 分钟（#319 纯文档 13.4+20.6=34.0 分钟；代码 PR #314 为 31.1 分钟），文档改动与代码 PR 成本几乎一样；同一 PR 内 Ruff 全量被跑 5 次、Mypy 4 次、Vulture 2 次；Release Record 自动生成的文档 PR 也触发完整流水线（约 32 分钟）。
