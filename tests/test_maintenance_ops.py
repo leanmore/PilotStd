@@ -177,6 +177,7 @@ def test_registry_contains_only_batch_ops_with_contract_fields() -> None:
         "standard_validity_dirty_cleanup",
         "archive_baseline_backfill",
         "root_relocation",
+        "root_standard_import",
         "root_consistency",
         "root_consistency_repair",
         "hash_trust",
@@ -194,6 +195,7 @@ def test_registry_contains_only_batch_ops_with_contract_fields() -> None:
         " + attachment_url_backfill（0.274.21）"
         " + announcement_reparse（0.275.x）"
         " + announcement_backup_table_cleanup（2027-01-02，DEP-04 受控通道）"
+        " + root_standard_import（2027-01-02，库根标准 PDF 受控导入）"
     )
     op = ops["data_repair"]
     assert op.mutates_db is True

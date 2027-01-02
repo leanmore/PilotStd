@@ -458,17 +458,13 @@ for _medium_op in (
     register_op(_medium_op.build_op(MaintenanceOp, RISK_MEDIUM))
 # fmt: on
 
-from .root_relocation import build_op as _root_b  # noqa: E402
+# 高风险 op（库根归位/一致性/库根标准导入）：同走子模块 build_op，统一循环守 G-010。
+# fmt: off
+from . import root_consistency, root_consistency_repair, root_relocation, root_standard_import  # noqa: E402
 
-register_op(_root_b(MaintenanceOp, RISK_HIGH))
-
-from .root_consistency import build_op as _consistency_b  # noqa: E402
-
-register_op(_consistency_b(MaintenanceOp, RISK_HIGH))
-
-from .root_consistency_repair import build_op as _repair_b  # noqa: E402
-
-register_op(_repair_b(MaintenanceOp, RISK_HIGH))
+for _high_op in (root_relocation, root_consistency, root_consistency_repair, root_standard_import):
+    register_op(_high_op.build_op(MaintenanceOp, RISK_HIGH))
+# fmt: on
 
 from .backup_table_cleanup import build_op as _backup_tables_b  # noqa: E402
 

@@ -45,6 +45,7 @@ ORIGINAL_OPS = {
     "standard_validity_dirty_cleanup",
     "archive_baseline_backfill",
     "root_relocation",
+    "root_standard_import",
     "root_consistency",
     "root_consistency_repair",
     "hash_trust",

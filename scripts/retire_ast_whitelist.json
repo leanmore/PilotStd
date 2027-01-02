@@ -11,6 +11,21 @@
       "reason": "已失败事务的 manifest 清理；事务已回滚，清理失败不掩盖主错误"
     },
     {
+      "file": "pilotstd/monitor/root_standard_import_apply.py",
+      "function": "_move_verified",
+      "reason": "库根标准 PDF 受控导入：校验源/目标/指纹后移动，目标端复验；意图日志 + 失败回退"
+    },
+    {
+      "file": "pilotstd/monitor/root_standard_import_apply.py",
+      "function": "_restore_files",
+      "reason": "apply 失败时按意图把已移动文件移回源并复验，避免留半状态"
+    },
+    {
+      "file": "pilotstd/monitor/root_standard_import_apply.py",
+      "function": "_recover_items",
+      "reason": "崩溃恢复项按意图把文件移回源并写恢复审计；歧义项交人工"
+    },
+    {
       "file": "docker/api/_announce_detail_parse.py",
       "function": "_parse_attachment_bg",
       "reason": "删除前 export_records_before_delete 导出全行 + 审计；导出/审计失败则不删"

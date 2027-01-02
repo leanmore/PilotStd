@@ -1668,6 +1668,10 @@
         "title": "库根文件归位",
         "desc": "把库根散件按映射移入分类目录并同步账本；冲突或无法判定项留原处"
       },
+      "root_standard_import": {
+        "title": "库根标准 PDF 导入",
+        "desc": "只读盘点库根散落标准 PDF，人工确认后受控移入分类目录并同步 file_index/standards；歧义项留人工"
+      },
       "standard_validity_dirty_cleanup": {
         "title": "有效性脏数据清洗",
         "desc": "只删除已确认的无意义脏行；不猜标准号，不改其他行"

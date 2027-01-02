@@ -1668,6 +1668,10 @@
         "title": "Root file relocation",
         "desc": "Move root-level loose files into mapped folders and synchronize ledgers; leave conflicts or undecidable items in place"
       },
+      "root_standard_import": {
+        "title": "Root standard PDF import",
+        "desc": "Review root-level standard PDFs read-only, then import confirmed items into mapped folders with synchronized file_index and standards; leave ambiguous items for manual review"
+      },
       "standard_validity_dirty_cleanup": {
         "title": "Validity dirty-row cleanup",
         "desc": "Delete only confirmed meaningless rows; do not guess standard numbers or change other rows"
