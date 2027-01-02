@@ -50,6 +50,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.scope.outputs.docs_only }}
+      full_tier: ${{ steps.scope.outputs.full_tier }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -73,8 +74,8 @@ jobs:
   # Job 0: Lint 快闸（T-30 方案 C，R12-3，2026-09-27）
   #   把 G-038（ruff+mypy+裸noqa）抽成独立轻量作业，并作为所有重作业的 `needs` 门控：
   #   lint 失败 → 下游作业**根本不启动**（失败 run 时长 828s → ~30~60s）。
-  #   命令与范围与 repo-compliance 内的同名步骤完全一致（check_g_038_legacy_errors.py，零改动）；
-  #   repo-compliance 内**保留**同名步骤作纵深防御（绿灯时多花 ~10s）。
+  #   2027-01-02 P2 静态检查去重：G-038 与 G-020 Vulture 只在本 job 执行一次（单一权威）；
+  #   deep-gate 只保留治理守护，repo-compliance/test-backend 不再重复 Ruff/Mypy/Vulture。
   # ════════════════════════════════════════════════════════════════
   lint-fast:
     name: lint-fast (G-038)
@@ -98,8 +99,11 @@ jobs:
 
       - name: G-038 — 历史遗留错误清零（Ruff+Mypy+裸noqa）
         run: |
-          pip install ruff mypy
+          pip install ruff mypy vulture
           python scripts/check_g_038_legacy_errors.py
+
+      - name: G-020 — Vulture 死代码（与 --deep 同口径，单一执行点）
+        run: python -m vulture pilotstd/ docker/ tests/ scripts/ whitelist.py --min-confidence=100
 
       - name: G-065 — tests/unit/ui PyQt6 导入守卫（PR/push/schedule 全事件）
         run: python scripts/check_g_065_ui_test_imports.py
@@ -191,17 +195,14 @@ jobs:
       - name: A-3 — Channel schema parity (blocking)
         run: python scripts/check_channel_schema_parity.py
 
-      - name: Ruff check (blocking) — G-038
-        run: |
-          pip install ruff
-          ruff check pilotstd/ docker/ tests/ scripts/ --output-format=github
+      # 2027-01-02 P2：Ruff/Mypy/Vulture 统一由 lint-fast 执行（G-038 + G-020），本作业不再重复。
 
       # ── CI Offline 硬阻断：禁止测试真实访问外部站点 ──────────────
       # 三层防护：iptables 硬阻断（主）→ 门禁脚本 fail-fast（验）→
       # tests/conftest.py 的 _ci_network_guard（进程内兜底）。
       # 注意：阻断链最后必须 -j REJECT/-j DROP 终结，跳转到空链等于没阻断；
       # 且只包住 pytest 一步，测试后立即恢复网络（见下方 Restore step），
-      # 否则后续 vulture 安装 / 覆盖率上传等外网操作会被误伤。
+      # 否则后续外网操作会被误伤。
       # 失败时把 stderr 注入 ::error:: annotation，便于在 check-run 中定位。
       - name: Block external network (CI offline)
         if: runner.os == 'Linux'
@@ -458,7 +459,7 @@ jobs:
           python scripts/check_g_034_coverage_threshold.py
 
       # 恢复网络：即使 pytest 失败也必须执行（if: always()），
-      # 否则后续 vulture 安装 / 覆盖率上传等步骤会被阻断。
+      # 否则后续覆盖率上传等步骤会被阻断。
       - name: Restore network (always)
         if: always()
         run: |
@@ -496,10 +497,7 @@ jobs:
           fi
           echo "No migrating entries found — governance check passed."
 
-      - name: Check dead Python code
-        run: |
-          pip install vulture
-          vulture pilotstd/ docker/ tests/ scripts/ whitelist.py --min-confidence=100
+      # 2027-01-02 P2：Vulture 已移至 lint-fast（G-020）单一执行，本作业不再重复。
 
       - name: Compile check — ui/core/
         run: python -m compileall -f pilotstd/ui/core/
@@ -564,11 +562,11 @@ jobs:
   test-gui-coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [scope, lint-fast, test-backend]
-    # 定时任务只跑「lint + 后端 full」（补齐 PR fast 层的全量覆盖）；GUI/E2E 仍由 PR/push 覆盖，
-    # 不在夜间重复烧 runner。
-    # 文档-only 快速通道（2027-01-02）：不跑 GUI 覆盖率任务（P0）；schedule 同样跳过。
-    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
+    needs: [scope, lint-fast]
+    # 2027-01-02 P1（C1）：合并覆盖率只在 full 档计算（push main / PR ci:full / dispatch），
+    # 与 test-backend full 并行执行；合并与阈值由 coverage-gate 负责。PR 默认 fast 档与 schedule
+    # 不跑（schedule 只跑 lint + 后端 full；PR 默认档已由 Windows GUI 单元分片覆盖）。
+    if: github.event_name != 'schedule' && needs.scope.outputs.full_tier == 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -600,15 +598,6 @@ jobs:
             libxcb-xfixes0 \
             xvfb
 
-      # 2026-11-29（CI 提速分层）：后端 coverage-data 只在 test-backend 的 full 层产出；
-      # PR fast 层没有该产物 → 跳过下载（GUI 套件本身照常跑，其覆盖率由 .coverage 重新累积）。
-      - name: Download backend coverage
-        if: needs.test-backend.outputs.tier == 'full'
-        uses: actions/download-artifact@v7
-        with:
-          name: coverage-data
-          path: .
-
       - name: Install Python dependencies
         run: |
           pip install -r docker/requirements-docker.txt
@@ -625,26 +614,70 @@ jobs:
           echo "=== Removing stale workers.py (if any) ==="
           find . -path "*/workers/workers.py" -delete 2>/dev/null || true
 
-      - name: Run GUI tests with xvfb
+      - name: Run GUI tests with xvfb (GUI-only coverage)
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          # 2026-11-29 分层修复：PR fast 层没有后端 coverage-data，GUI 单跑覆盖率必然低于
-          # 全量阈值（51%）→ 该场景只跑测试、不按阈值判红；full 层合并且照旧强制阈值。
-          COV_FAIL_UNDER=0
-          if [ "${{ needs.test-backend.outputs.tier }}" = "full" ]; then COV_FAIL_UNDER=51; fi
+          # 2027-01-02 P1（C1）：本作业只产出 GUI 部分覆盖率（--cov-fail-under=0 不在此判阈值）；
+          # 与后端 coverage-data 在 coverage-gate 合并后再卡 51/58/95/20（full 档唯一口径）。
           xvfb-run -a -s "-screen 0 1920x1080x24" \
             python -m pytest tests/gui/ -rs \
-              --cov=pilotstd --cov-append --cov-fail-under=$COV_FAIL_UNDER \
+              --cov=pilotstd --cov-fail-under=0 \
               --timeout=120 --timeout_method=signal \
               -v --tb=long -p no:warnings
 
-      - name: Report coverage delta
+      - name: Upload GUI coverage data
+        uses: actions/upload-artifact@v6
+        with:
+          name: gui-coverage-data
+          path: .coverage
+          retention-days: 30
+          include-hidden-files: true
+
+  # ════════════════════════════════════════════════════════════════
+  # Job 1b-2: 覆盖率合并与阈值（2027-01-02 P1/C1）
+  #   与后端 full 并行：test-backend 产出后端 .coverage，test-gui-coverage 产出 GUI .coverage；
+  #   本 job 合并两份数据后执行原 full 档阈值（51/58、handler 95/20），不降低任何门禁。
+  #   仅在 full 档且两者都成功时运行：PR fast / schedule / 文档-only 跳过。
+  # ════════════════════════════════════════════════════════════════
+  coverage-gate:
+    name: coverage-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [scope, lint-fast, test-backend, test-gui-coverage]
+    # full_tier 由 scope 判定（PR 默认 fast / 文档-only 为 false）；always() 让上游失败不被跳过掩盖：
+    # 只有 test-backend 与 test-gui-coverage 都 success 才进入合并与阈值断言（保守）。
+    if: always() && needs.scope.outputs.full_tier == 'true' && needs.test-backend.result == 'success' && needs.test-gui-coverage.result == 'success'
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install coverage
+        run: pip install coverage
+
+      - name: Download backend coverage
+        uses: actions/download-artifact@v7
+        with:
+          name: coverage-data
+          path: backend-cov
+
+      - name: Download GUI coverage
+        uses: actions/download-artifact@v7
+        with:
+          name: gui-coverage-data
+          path: gui-cov
+
+      - name: Combine coverage data
         run: |
-          # 同上：fast 层只看覆盖率报告，不按全量阈值判红。
-          COV_REPORT_FAIL=0
-          if [ "${{ needs.test-backend.outputs.tier }}" = "full" ]; then COV_REPORT_FAIL=51; fi
-          python -m coverage report --show-missing --fail-under=$COV_REPORT_FAIL
+          # 两份数据都以 .coverage 单文件上传；改名为 parallel 数据文件名后 combine 合并
+          cp backend-cov/.coverage .coverage.backend
+          cp gui-cov/.coverage .coverage.gui
+          python -m coverage combine
+          python -m coverage report --show-missing --fail-under=51
 
       - name: GUI handler coverage thresholds
         run: |
@@ -653,19 +686,7 @@ jobs:
           echo "=== Handler glue layer (Qt adapters) >=20% ==="
           python -m coverage report --include="pilotstd/ui/core/handlers/*.py" --omit="pilotstd/ui/core/handlers/*_flow_engine.py" --fail-under=20 --skip-empty
           echo "=== Overall (macro health) >=58% (full tier only) ==="
-          if [ "${{ needs.test-backend.outputs.tier }}" = "full" ]; then
-            python -m coverage report --fail-under=58
-          else
-            echo "fast tier: overall coverage threshold skipped (combined backend coverage absent)"
-          fi
-
-      - name: Upload merged coverage data
-        uses: actions/upload-artifact@v6
-        with:
-          name: gui-coverage-merged
-          path: .coverage
-          retention-days: 30
-          include-hidden-files: true
+          python -m coverage report --fail-under=58
 
   # ════════════════════════════════════════════════════════════════
   # Job 1c: E2E 覆盖率基线（与 test-backend 并行，不阻塞）
@@ -675,7 +696,7 @@ jobs:
     timeout-minutes: 10
     needs: [scope, lint-fast]
     # 文档-only 快速通道（2027-01-02）：E2E 覆盖率与文档改动无关，跳过。
-    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
+    if: github.event_name != 'schedule' && github.event_name != 'push' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -725,7 +746,7 @@ jobs:
     needs: [scope, lint-fast]
     runs-on: ubuntu-latest
     # 文档-only 快速通道（2027-01-02）：敏感信息/依赖扫描针对代码，纯文档改动跳过。
-    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
+    if: github.event_name != 'schedule' && github.event_name != 'push' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -770,7 +791,7 @@ jobs:
     runs-on: ubuntu-latest
     # 文档-only 快速通道（2027-01-02）：纯文档跳过前端任务；job 级 skipped 在 GitHub 视为成功，
     # 必需 check 不会被卡（整条 workflow 不触发才会 pending）。
-    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
+    if: github.event_name != 'schedule' && github.event_name != 'push' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -863,7 +884,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     # 文档-only 快速通道（2027-01-02）：Windows GUI E2E 跳过。
-    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
+    if: github.event_name != 'schedule' && github.event_name != 'push' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -894,7 +915,7 @@ jobs:
     needs: [scope, lint-fast, test-frontend]
     timeout-minutes: 30
     # 文档-only 快速通道（2027-01-02）：前端 E2E 跳过（test-frontend 亦跳过）。
-    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
+    if: github.event_name != 'schedule' && github.event_name != 'push' && needs.scope.outputs.docs_only != 'true'
     env:
       REGISTRY: ghcr.io
       IMAGE_NAME: leanmore/pilotstd
@@ -1149,7 +1170,7 @@ jobs:
       matrix:
         group: [0, 1, 2]
     # 文档-only 快速通道（2027-01-02）：Windows GUI 分组测试跳过（不涉及界面代码）。
-    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
+    if: github.event_name != 'schedule' && github.event_name != 'push' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -1175,16 +1196,21 @@ jobs:
           SUPERUSER: superadmin
           PILOTSTD_GUI_TEST: "1"
         run: |
-          $all = @(Get-ChildItem tests/gui/test_*.py | Sort-Object Name)
-          $files = @($all | Where-Object { $all.IndexOf($_) % 3 -eq ${{ matrix.group }} } | ForEach-Object { $_.FullName })
+          # 2027-01-02 P1：按历史耗时均衡分片（scripts/ci_gui_shards.py + weights）；-m "not e2e"
+          # 让 e2e 用例只由 test-e2e 任务执行（原 --ignore-glob 对显式文件列表不生效→重复执行）。
+          $files = @(python scripts/ci_gui_shards.py --group ${{ matrix.group }} --groups 3)
+          if ($LASTEXITCODE -ne 0 -or $files.Count -lt 10) {
+            throw "GUI 分片清单异常（$($files.Count) 个文件，exit=$LASTEXITCODE）"
+          }
+          # test_regression_architecture.py 不在后端集合内，仍由 shard 0 承担（不丢测）
           if (${{ matrix.group }} -eq 0) { $files += (Resolve-Path tests/test_regression_architecture.py).Path }
-          python -m pytest @files -rs -v --tb=short --timeout=120 --timeout_method=thread --ignore-glob="*test_e2e*.py"
+          python -m pytest @files -rs -v --tb=short --timeout=120 --timeout_method=thread -m "not e2e"
 
   # ════════════════════════════════════════════════════════════════
   # Job 5: 入仓合规检查
   # ════════════════════════════════════════════════════════════════
   repo-compliance:
-    needs: [lint-fast]
+    needs: [scope, lint-fast]
     runs-on: ubuntu-latest
     env:
       LANG: C.UTF-8
@@ -1192,25 +1218,17 @@ jobs:
       PYTHONIOENCODING: utf-8
     # 定时与手动全量都不跑：各步范围取自 push/PR 的 before/base.sha，schedule/dispatch 为空会触发G-029假红；
     # 手动dispatch用于复验full测试层，合规校验仍由每次push/PR覆盖。
-    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+    # 2027-01-02 P1（B1）：PR 全跑；push main 只在文档-only 时跑（文档/治理门禁仍覆盖纯文档 push），
+    # 代码 push 不再重复 PR 已验的合规检查（lint-fast 仍兜底；管理员直推 main 不自动重查）。
+    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && (github.event_name != 'push' || needs.scope.outputs.docs_only == 'true')
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
-      # T-24 L3（R11-5，2026-09-27）：G-038（ruff+mypy）由本作业**末位前移到最前端**（紧跟 checkout）。
-      #   实测 11 次 run：本步骤原在作业内 +13s 完成（其前面 10 个步骤合计仅 ~3s），前移后 ≈ +12s
-      #   ——**顺序收益约 1s**；真正主导暴露时间的是 runner 排队（11 次中位 154s、最长 471s，源于全局
-      #   并发组 ci-cd 串行，见主簿「六、观察项」T-30）。对照组：test-backend 的 Ruff 步骤作业内
-      #   +30~34s（其前置 Install dependencies 独占 23~29s）。前移的实质收益＝让 lint 成为作业内**首个**
-      #   信号、不再排在其他 10 个检查之后；检查逻辑、命令、范围一字未改。
+      # 2027-01-02 P2：G-038（Ruff+Mypy）已统一由 lint-fast 执行（单一权威），本作业不再重复。
       - name: G-052 — 计数声明全覆盖审计（近 3 个月改动文档）
         run: python scripts/audit_count_claims.py --strict
-
-      - name: G-038 — 历史遗留错误清零（Ruff+Mypy+裸noqa）
-        run: |
-          pip install ruff mypy
-          python scripts/check_g_038_legacy_errors.py
 
       - name: Run repo compliance check
         env:
@@ -1288,7 +1306,7 @@ jobs:
       - name: Capabilities sync check — 能力矩阵与代码一致
         run: python scripts/check_capabilities_sync.py
 
-      # ── 深门禁补齐：直推 main 时 G-030/G-032/G-033/G-037/G-038 ──
+      # ── 深门禁补齐：直推 main 时 G-030/G-032/G-033/G-037（G-038 由 lint-fast 统一执行）──
       # 原先仅 deep-gate（PR 触发 + 手动）执行；本仓库以直推 main 为主，
       # 故在此统一部署，保证 push 流水线也有完整门禁覆盖（2026-08-20）。
       - name: G-030 — 技术债联动检查
@@ -1416,7 +1434,9 @@ jobs:
     # 发布门禁（release gate）：VERSION/CHANGELOG 未按发布准备 bump 时会失败；这是预期拦截，
     # 不得为了“让 CI 变绿”单独补版本号（会触发 tag/docker/exe/release）。发布暂缓期间保留红。
     name: version (release gate)
-    needs: [test-backend, test-frontend, security-scan, repo-compliance, test-e2e, test-gui-unit, test-gui-coverage, frontend-e2e]
+    # 2027-01-02 P1（B1）：main push 只等 main 独有职责（lint-fast + 全量后端 + 合并覆盖率），
+    # 不再重复 PR 已验的 fast 层；docs-only push 时 test-gui-coverage/coverage-gate skipped → 本 job 自动 skipped。
+    needs: [scope, lint-fast, test-backend, test-gui-coverage, coverage-gate]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -34,13 +34,21 @@ def test_g029_range_covers_push_and_pull_request() -> None:
     assert "github.event.pull_request.head.sha" in line, "PR 事件右端应为 head.sha"
 
 
-def test_deep_gate_installs_pytest() -> None:
-    """deep-gate 的依赖安装行必须包含 pytest（--deep 的受控测试自查需要）。"""
-    text = DEEP_GATE_YML.read_text(encoding="utf-8")
-    install_block = text.split("Install dependencies", 1)[1].split("Run Deep Gate", 1)[0]
+def test_deep_gate_runs_governance_guards_only() -> None:
+    """2027-01-02 P2 静态检查去重：deep-gate 只跑 --guards（G-030/G-032/G-033/G-037/G-056/schema）。
 
-    assert "pip install" in install_block
-    assert "pytest" in install_block.replace("pytest-xdist", ""), "必须安装 pytest 本体"
+    Ruff/Mypy/Vulture/G-038 统一由 ci.yml 的 lint-fast（G-038 + G-020）执行一次；
+    deep-gate 不再重复安装/扫描静态工具（原 --deep 会把同一份代码再扫一遍）。
+    """
+    text = DEEP_GATE_YML.read_text(encoding="utf-8")
+    assert "bash scripts/check_all.sh --guards" in text
+    run_block = text.split("Run governance guards", 1)[1].split("Failure Guidance", 1)[0]
+    assert "--deep" not in run_block, "deep-gate 不应再跑 --deep（静态检查已在 lint-fast 单一执行）"
+    install_block = text.split("Install dependencies", 1)[1].split("Run governance guards", 1)[0]
+    assert "pip install -r docker/requirements-docker.txt" in install_block
+    assert "pip install ruff" not in install_block
+    assert "pip install vulture" not in install_block
+    assert "pip install ruff vulture mypy pytest" not in install_block
 
 
 def test_g029_refuses_silent_pass_on_empty_range() -> None:

@@ -95,6 +95,7 @@ EXPECTED_JOBS = (
     "lint-fast",
     "test-backend",
     "test-gui-coverage",
+    "coverage-gate",
     "e2e-coverage",
     "security-scan",
     "test-frontend",
@@ -150,8 +151,8 @@ def test_fast_tier_does_not_assert_coverage_threshold(workflow: dict) -> None:
     # 覆盖率产物只在 full 层产出，GUI 合并作业按 job output 判断是否下载
     assert _step(workflow, "test-backend", "Upload coverage data").get("if") == ("steps.tier.outputs.tier == 'full'")
     assert workflow["jobs"]["test-backend"]["outputs"]["tier"] == "${{ steps.tier.outputs.tier }}"
-    download = _step(workflow, "test-gui-coverage", "Download backend coverage")
-    assert download.get("if") == "needs.test-backend.outputs.tier == 'full'"
+    assert _step(workflow, "coverage-gate", "Download backend coverage")["with"]["name"] == "coverage-data"
+    assert _step(workflow, "coverage-gate", "Download GUI coverage")["with"]["name"] == "gui-coverage-data"
 
 
 def test_full_tier_collects_coverage_and_fast_skips_collection_step(workflow: dict) -> None:
@@ -202,31 +203,6 @@ def test_schedule_runs_full_backend(workflow: dict) -> None:
     assert schedule, "缺少 schedule 触发：fast 只在 PR 跑，全量需要定时补覆盖"
     assert any("cron" in entry for entry in schedule)
     assert "if" not in workflow["jobs"]["test-backend"], "test-backend 在定时任务里必须照常运行"
-
-
-def test_schedule_skips_event_scoped_jobs(workflow: dict) -> None:
-    """定时任务只跑 lint+后端 full；依赖 push/PR 事件范围的作业必须显式跳过（否则假红）。"""
-    skipped = (
-        "test-gui-coverage",
-        "e2e-coverage",
-        "security-scan",
-        "test-frontend",
-        "test-e2e",
-        "frontend-e2e",
-        "test-gui-unit",
-        "repo-compliance",
-    )
-    for job in skipped:
-        expected = "github.event_name != 'schedule'"
-        if job == "repo-compliance":
-            # 手动dispatch是schedule等价的full测试复验，没有push/PR范围字段，也必须跳过范围型合规作业。
-            expected = "github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'"
-        else:
-            # 2027-01-02 文档-only 快速通道：这些任务在纯文档 PR 也跳过（skipped 视为成功）。
-            expected += " && needs.scope.outputs.docs_only != 'true'"
-        assert workflow["jobs"][job].get("if") == expected, (
-            f"{job} 在 schedule 下必须跳过：其输入来自 push/PR 事件字段"
-        )
 
 
 def test_concurrency_isolates_schedule_from_release(workflow: dict) -> None:
@@ -379,17 +355,17 @@ def test_render_summary_survives_missing_junit(timing, tmp_path: Path) -> None:
 
 
 def test_gui_coverage_threshold_is_tier_conditional() -> None:
-    """fast 层没有后端 coverage 产物 → GUI 覆盖率不得按全量 51% 阈值判红。"""
+    """C1（2027-01-02）：GUI 覆盖率只在 full 档运行；阈值移到 coverage-gate 合并后统一断言。"""
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
-    text = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    gui = text[text.find("test-gui-coverage:") :]
-    gui = gui[: gui.find("e2e-coverage:")]
-    assert "needs.test-backend.outputs.tier" in gui, "GUI 覆盖率必须按分层条件化"
-    assert "--cov-fail-under=$COV_FAIL_UNDER" in gui
-    assert "--fail-under=$COV_REPORT_FAIL" in gui
-    assert "COV_FAIL_UNDER=51" in gui
+    workflow = yaml.safe_load((root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    cov = workflow["jobs"]["test-gui-coverage"]
+    assert cov["if"] == "github.event_name != 'schedule' && needs.scope.outputs.full_tier == 'true'"
+    assert cov["needs"] == ["scope", "lint-fast"]
+    gate_text = yaml.safe_dump(workflow["jobs"]["coverage-gate"], allow_unicode=True)
+    for token in ("coverage combine", "--fail-under=51", "--fail-under=58", "--fail-under=95", "--fail-under=20"):
+        assert token in gate_text, f"coverage-gate 缺少阈值/合并动作: {token}"
 
 
 # ────────────────────────────────────────────────────────────────

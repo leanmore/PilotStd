@@ -29,11 +29,15 @@
 - 回归：新增 `tests/test_ci_docs_only_lane.py`；`tests/test_ci_workflow_contract.py` 同步 job 顺序与 schedule 跳过断言。
 - **预期**：docs-only PR 从约 13.4 分钟降到约 3.5–4 分钟；docs-only main push 从约 20.6 分钟降到约 3.5–4 分钟；Release Record 链路从约 32 分钟降到约 9 分钟。
 
-## 4. P1 / P2 计划（后续同批/分批实施并回填实测）
+## 4. P1 / P2 实施（同批；实测回填见 §6）
 
-- **P1**：main push 只跑 full 后端 + 覆盖率 + version/build + lint-fast；覆盖率计算与后端并行化（GUI 测试并行，小 job 合并覆盖率并卡阈值）以缩短 main 墙钟；`test-gui-coverage` 只在 full 档；Windows GUI 三组按历史耗时重新分组（或 4 组）。
-- **P2**：静态检查去重（Ruff/Mypy/Vulture 各一处权威执行；`deep-gate.yml` 只保留治理守护与独有检查）；main push 取消策略复核；文档/契约测试同步。
-- 每阶段用真实 run 验证耗时并回填本文件；未验证的预期不得写成已实现。
+- **P1（B1 main push 瘦身）**：push 时不再重跑 `test-frontend`、`test-gui-unit`×3、`test-e2e`、`e2e-coverage`、`frontend-e2e`、`security-scan`（`if` 增加 `github.event_name != 'push'`）；`repo-compliance` 在 push 仅在文档-only 时运行（保留 docs-only push 的文档/治理门禁）；`test-backend`（full）+ `lint-fast` 始终运行。`version` 的 `needs` 改为 `[scope, lint-fast, test-backend, test-gui-coverage, coverage-gate]`：原依赖含 push 时被跳过的 fast job，GitHub 会把 version 一并跳过 → 发版被静默跳过；新依赖保证只有 main 独有职责成功才打 tag/构建，docs-only push 时覆盖率 job skipped → version 自动 skipped。
+- **P1（C1 覆盖率后置 + 并行）**：`test-gui-coverage` 改为并行 job（`needs: [scope, lint-fast]`），只在 `full_tier=true`（push main / PR `ci:full` / dispatch）运行并只产出 GUI `.coverage`（`gui-coverage-data`）；新增 `coverage-gate`（`needs: [scope, lint-fast, test-backend, test-gui-coverage]`，`if: always() && full_tier == 'true' && 两者 result == 'success'`）下载 `coverage-data` + `gui-coverage-data`，`coverage combine` 后执行原阈值 51/58 与 handler 95/20（阈值不变）。PR 默认 fast 档不再重跑 Linux GUI 覆盖率；schedule 仍只跑 lint + 后端 full（覆盖率跳过）。
+- **P1（GUI 分片均衡）**：新增 `scripts/ci_gui_shards.py` + `scripts/ci_gui_shard_weights.json`（权重来自 2027-01-02 两次 run × 3 分片 job 日志逐测试时间戳，113 个非 e2e 文件，平均值）；三组按 LPT 贪心分配，实测权重合计每组约 7.0 分钟（原 shard 0 10.8–13.1 分钟）；`test_regression_architecture.py` 仍由 shard 0 追加。e2e 文件不参与分片，单元分片命令加 `-m "not e2e"`（原 `--ignore-glob` 对显式文件列表不生效，e2e 用例被重复执行）；e2e 只由 `test-e2e`（`-m e2e`）执行。
+- **P2（静态检查去重）**：`lint-fast` 成为 Ruff/Mypy/G-038 + G-020 Vulture 唯一权威执行点（`pip install ruff mypy vulture`；G-038 + vulture 全量）；`deep-gate.yml` 只跑 `bash scripts/check_all.sh --guards`（G-030/G-032/G-033/G-037/G-056/schema），不再跑 `--deep`；`repo-compliance` 移除重复 G-038（保留 G-030/G-032/G-033/G-037）；`test-backend` 移除 Ruff/Vulture 步骤；检查口径与 job/check 名不变；`--deep` 仍可用于本地/手动全量静态检查。
+- **P2（取消策略）**：`cancel-in-progress` 维持按事件+ref 分组（main push 变短后取消浪费相应减少；未改为排队）。
+- **回归**：新增 `tests/test_ci_pipeline_efficiency.py`；`tests/test_ci_workflow_contract.py`、`tests/test_ci_pr_gate_config.py`、`tests/test_ci_docs_only_lane.py` 同步；`docs/governance/gates.md` v2.91/v2.92、`docs/governance/README.md`、`docs/ci-lessons.md` 同步。
+- 每阶段用真实 run 验证耗时并回填 §6；未验证的预期不得写成已实现。
 
 ## 5. 边界
 
