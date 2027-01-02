@@ -779,6 +779,17 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 - **回滚**：把 `test-backend` 的 `Resolve test tier` 步骤固定输出 `full`（或删掉该步骤与
   fast 分支）即回到改造前行为；`scripts/ci_test_tiers.py` 与契约测试可一并删除。
 
+### 文档-only 快速通道（2027-01-02 起，P0）
+
+> 目的：纯文档合并（发布记录、台账/文档回写）不再跑完整后端/GUI/E2E。一次 docs-only PR+main 由约 30–34 分钟降到约 3.5–4 分钟（审计与实测见 `docs/audits/evidence/2027-01-02-ci-pipeline-audit.md`）。**门禁不删除**，只是按变更范围选择执行哪些测试；代码/配置/脚本/工作流/测试任何改动仍走全量。
+
+- **判定**：`scope`（check 名 `change-scope`）调 `python scripts/ci_change_scope.py --event/--base/--head/--labels`。只有全部变更落在 `docs/**` 或仓库根 `*.md`（含 `CHANGELOG.md`）才 `docs_only=true`；`.github/`、`tests/`、`web/` 等子目录下的 md 不算纯文档。
+- **保守回退全量**：空变更、base/head 无法解析、`git diff` 失败、`schedule`/`workflow_dispatch`、PR 打 `ci:full` 标签 → `docs_only=false`。脚本永远退出 0（只读判定）；真正失败由必需 check 拦截。
+- **docs_only=true 时**：`test-frontend`、`test-gui-unit`（3 分片）、`test-gui-coverage`、`test-e2e`、`e2e-coverage`、`frontend-e2e`、`security-scan` 整 job 跳过（GitHub 规则：job 级 skipped 报告 Success，不会卡必需 check）；`test-backend` 只跑 **fast** 档（315 文件，含 gate-selftest 与文档/发布记录相关回归）；`lint-fast (G-038)`、`deep-gate-check`、`repo-compliance` 照常运行；`version`/`docker`/`exe` 因依赖被跳过的 job 而 skipped（纯文档不触发发版，且 `VERSION` 变更不属于纯文档）。
+- **必须保持 job 名与 check-run**：不得用 `paths-ignore`/`paths` 过滤整条 workflow——整条不触发会让必需 check 一直 pending；必须让必需 job 仍产生 check-run（运行，或 job 级跳过=成功）。
+- **必需检查口径（2027-01-02 起，ruleset `main-protection`）**：`change-scope`、`lint-fast (G-038)`、`test-frontend`、`deep-gate-check`、`test-backend`、`repo-compliance` 共 6 项。核心 4 项（D1）为 `test-frontend`/`deep-gate-check`/`test-backend`/`repo-compliance`；`change-scope` 与 `lint-fast (G-038)` 是前置项——若前置失败，下游 job 会被跳过并按成功计，所以前置本身必须必需，否则门会静默失效。v2.65 所写「分支保护必需 check 仍是 test-backend」与本次审计时的实际 ruleset（仅 `test-frontend` + `deep-gate-check`）不一致；本批把口径统一为 6 项并同步 ruleset。
+- **回归**：`tests/test_ci_docs_only_lane.py`（路径口径、push 两点/PR 三点、改名互跨、失败回退、`ci:full`、workflow 契约）；`tests/test_ci_workflow_contract.py` 的 job 顺序与 schedule 跳过断言同步。
+
 ### 检查的放置原则：**看它的输入在哪里可靠**
 
 > 一个检查只能放在"它的输入确实存在且有意义"的那一侧。放错会得到**假绿**——
@@ -884,6 +895,7 @@ B1（声明类 vs 实现类）已覆盖同一语义、且每次 CI 都在跑；�
 
 | 版本 | 日期 | 变更说明 |
 |------|------|---------|
+| v2.90 | 2027-01-02 | **CI 文档-only 快速通道（P0，门禁执行方式变更，非删除门禁）**：新增 `scripts/ci_change_scope.py`（只读 git 判定）与 `ci.yml` 首个 `scope`/`change-scope` job；全部变更落在 `docs/**` 或仓库根 `*.md` 时 `docs_only=true`：`test-frontend`/`test-gui-unit`×3/`test-gui-coverage`/`test-e2e`/`e2e-coverage`/`frontend-e2e`/`security-scan` 整 job 跳过（GitHub 将 skipped 视为成功），`test-backend` 只跑 fast 档（保留门禁自测与文档/发布记录回归），`lint-fast (G-038)`、`deep-gate-check`、`repo-compliance` 照常运行；无法判定/空范围/`ci:full`/schedule/dispatch 回退全量。**必需检查口径明确为 6 项**：`change-scope`、`lint-fast (G-038)`、`test-frontend`、`deep-gate-check`、`test-backend`、`repo-compliance`（后两项补齐 v2.65 文档已写但 ruleset 未生效的缺口；`change-scope`/`lint-fast (G-038)` 为前置防跳过漏洞）；同步 ruleset、`docs/ci-lessons.md` 与 `tests/test_ci_docs_only_lane.py`。详见上文「文档-only 快速通道」。 |
 | v2.89 | 2027-01-02 | **库根标准 PDF 导入 op `root_standard_import` 的 retire AST 白名单登记（非门禁；v0.287.0）**：`root_standard_import_apply.py` 的 `_move_verified`/`_restore_files`/`_recover_items` 三处 `shutil.move` 登记理由（校验后移动、失败按意图回退、崩溃恢复；歧义交人工）；未改门禁逻辑。 |
 | v2.88 | 2027-01-02 | **DEP-02 fetch_failure_timestamps 专用 admin API（非门禁；v0.287.0）**：新增 4 个 admin 端点（dry-run/apply/rollback dry-run/rollback apply；显式 `v73_offset` + plan_token + 整库备份 + manifest 精确回滚 + 域审计/任务历史）；核心拆为 `pilotstd/monitor/fetch_failure_timestamps.py` + `_rollback.py`，`scripts/repair_fetch_failure_timestamps.py` 改薄 CLI 壳（参数/退出码/备份/manifest 兼容）；路由计数 53/178→55/182、196→200；新增 `tests/test_api_fetch_failure_timestamps.py`（10 例）+ 既有脚本 8 例。 |
 | v2.87 | 2027-01-02 | **GOV-12 fetch_failures.created_at 显式 UTC 写入 + 历史修复脚本（非门禁）**：新增 `time_utils.iso_now_utc()`；服务端/Win 附件归档/Docker 后台解析三个写入点显式写 `+00:00`；新增 `scripts/repair_fetch_failure_timestamps.py`（默认 dry-run；`--v73-offset`；`--apply` 备份+manifest；`--rollback` 精确恢复），副本库 apply+rollback 实测、生产未执行（DEP-02）；runbook `docs/ops/repair-fetch-failure-timestamps.md`。不改 schema/迁移版本/门禁语义。 |

@@ -91,6 +91,7 @@ def _extract_ignores(run: str) -> set[str]:
 # 1. 必需 check 名不变（分支保护依赖 job 名）
 # ────────────────────────────────────────────────────────────────
 EXPECTED_JOBS = (
+    "scope",
     "lint-fast",
     "test-backend",
     "test-gui-coverage",
@@ -220,6 +221,9 @@ def test_schedule_skips_event_scoped_jobs(workflow: dict) -> None:
         if job == "repo-compliance":
             # 手动dispatch是schedule等价的full测试复验，没有push/PR范围字段，也必须跳过范围型合规作业。
             expected = "github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'"
+        else:
+            # 2027-01-02 文档-only 快速通道：这些任务在纯文档 PR 也跳过（skipped 视为成功）。
+            expected += " && needs.scope.outputs.docs_only != 'true'"
         assert workflow["jobs"][job].get("if") == expected, (
             f"{job} 在 schedule 下必须跳过：其输入来自 push/PR 事件字段"
         )

@@ -39,6 +39,37 @@ env:
 
 jobs:
   # ════════════════════════════════════════════════════════════════
+  # Job -1: 变更范围判定（2027-01-02 文档-only 快速通道，P0）
+  #   只决定“跑哪些测试”，不替代任何门禁：代码/配置/脚本/工作流/测试变更、空变更、
+  #   无法判定、PR 打 ci:full 标签、schedule/dispatch 一律 docs_only=false（全量）。
+  #   scope 同时被加入必需 check：它若失败，PR 不能靠“下游跳过=成功”合并。
+  # ════════════════════════════════════════════════════════════════
+  scope:
+    name: change-scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Detect change scope
+        id: scope
+        run: |
+          python scripts/ci_change_scope.py \
+            --event "${{ github.event_name }}" \
+            --base "${{ github.event.pull_request.base.sha || github.event.before }}" \
+            --head "${{ github.event.pull_request.head.sha || github.sha }}" \
+            --labels "${{ join(github.event.pull_request.labels.*.name, ',') }}"
+
+  # ════════════════════════════════════════════════════════════════
   # Job 0: Lint 快闸（T-30 方案 C，R12-3，2026-09-27）
   #   把 G-038（ruff+mypy+裸noqa）抽成独立轻量作业，并作为所有重作业的 `needs` 门控：
   #   lint 失败 → 下游作业**根本不启动**（失败 run 时长 828s → ~30~60s）。
@@ -84,7 +115,7 @@ jobs:
   #   分层只裁剪"一次运行跑哪些文件"：不删任何断言、不放宽忽略集、不降阈值口径。
   # ════════════════════════════════════════════════════════════════
   test-backend:
-    needs: [lint-fast]
+    needs: [scope, lint-fast]
     runs-on: ubuntu-latest
     # 全量层 ~18min；此前无 timeout（挂死会占满 6h 默认上限），加 35min 兜底。
     timeout-minutes: 35
@@ -94,12 +125,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # 分层决议：PR（未打 ci:full）跑 fast；其余事件（push main / schedule / dispatch /
-      # 带标签的 PR）跑 full。分支保护依赖 job 名，故 check 名不变、判定逻辑放在步骤内。
+      # 分层决议：文档-only 快速通道（含 push main）只跑 fast；PR（未打 ci:full）跑 fast；
+      # 其余（push main 代码 / schedule / dispatch / ci:full 标签）跑 full。分支保护依赖 job 名，
+      # 故 check 名不变、判定逻辑放在步骤内（必需 check 在文档-only 时仍产真实结果）。
       - name: Resolve test tier
         id: tier
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ] && \
+          if [ "${{ needs.scope.outputs.docs_only }}" = "true" ]; then
+            echo "tier=fast" >> "$GITHUB_OUTPUT"
+            echo "测试层: fast（文档-only 快速通道：保留门禁自测与文档/发布记录相关回归）"
+          elif [ "${{ github.event_name }}" = "pull_request" ] && \
              [ "${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}" != "true" ]; then
             echo "tier=fast" >> "$GITHUB_OUTPUT"
             echo "测试层: fast（PR 子集，目标 ≤6min；打 ci:full 标签跑全量）"
@@ -529,10 +564,11 @@ jobs:
   test-gui-coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [lint-fast, test-backend]
+    needs: [scope, lint-fast, test-backend]
     # 定时任务只跑「lint + 后端 full」（补齐 PR fast 层的全量覆盖）；GUI/E2E 仍由 PR/push 覆盖，
     # 不在夜间重复烧 runner。
-    if: github.event_name != 'schedule'
+    # 文档-only 快速通道（2027-01-02）：不跑 GUI 覆盖率任务（P0）；schedule 同样跳过。
+    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -637,8 +673,9 @@ jobs:
   e2e-coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [lint-fast]
-    if: github.event_name != 'schedule'
+    needs: [scope, lint-fast]
+    # 文档-only 快速通道（2027-01-02）：E2E 覆盖率与文档改动无关，跳过。
+    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -685,9 +722,10 @@ jobs:
   # Job 2: 安全扫描
   # ════════════════════════════════════════════════════════════════
   security-scan:
-    needs: [lint-fast]
+    needs: [scope, lint-fast]
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'
+    # 文档-only 快速通道（2027-01-02）：敏感信息/依赖扫描针对代码，纯文档改动跳过。
+    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -728,9 +766,11 @@ jobs:
   # Job 3: 前端测试
   # ════════════════════════════════════════════════════════════════
   test-frontend:
-    needs: [lint-fast]
+    needs: [scope, lint-fast]
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'
+    # 文档-only 快速通道（2027-01-02）：纯文档跳过前端任务；job 级 skipped 在 GitHub 视为成功，
+    # 必需 check 不会被卡（整条 workflow 不触发才会 pending）。
+    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -819,10 +859,11 @@ jobs:
   # Job 4: GUI E2E 测试（Windows，依赖 PyQt6，允许重试）
   # ════════════════════════════════════════════════════════════════
   test-e2e:
-    needs: [lint-fast]
+    needs: [scope, lint-fast]
     runs-on: windows-latest
     timeout-minutes: 10
-    if: github.event_name != 'schedule'
+    # 文档-only 快速通道（2027-01-02）：Windows GUI E2E 跳过。
+    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
@@ -850,9 +891,10 @@ jobs:
   frontend-e2e:
     name: frontend-e2e
     runs-on: ubuntu-24.04
-    needs: [lint-fast, test-frontend]
+    needs: [scope, lint-fast, test-frontend]
     timeout-minutes: 30
-    if: github.event_name != 'schedule'
+    # 文档-only 快速通道（2027-01-02）：前端 E2E 跳过（test-frontend 亦跳过）。
+    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
     env:
       REGISTRY: ghcr.io
       IMAGE_NAME: leanmore/pilotstd
@@ -1098,7 +1140,7 @@ jobs:
   # Job 5: GUI 单元测试 + Handler 覆盖率（Windows）
   # ════════════════════════════════════════════════════════════════
   test-gui-unit:
-    needs: [lint-fast]
+    needs: [scope, lint-fast]
     runs-on: windows-latest
     # 按文件组分 3 个独立进程；单 job 25min，单用例 120s，卡住即红并指名用例。
     timeout-minutes: 25
@@ -1106,7 +1148,8 @@ jobs:
       fail-fast: false
       matrix:
         group: [0, 1, 2]
-    if: github.event_name != 'schedule'
+    # 文档-only 快速通道（2027-01-02）：Windows GUI 分组测试跳过（不涉及界面代码）。
+    if: github.event_name != 'schedule' && needs.scope.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@v5
 
