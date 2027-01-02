@@ -1624,6 +1624,10 @@
         "title": "Data integrity repair",
         "desc": "Repoint unique indexes and live announcement rows (no deletion, no status change)"
       },
+      "announcement_backup_table_cleanup": {
+        "title": "Migration backup-table cleanup",
+        "desc": "Clean up only the two whitelisted migration column-backup tables (announcement_record_bak_20261120/20261125); full DB backup and audit before drop; keep the 3 small _bak_* tables"
+      },
       "announcement_reparse": {
         "title": "Reparse affected announcements",
         "desc": "Reparse announcements whose names contain expiry markers or date suffixes; export old rows and audit first"

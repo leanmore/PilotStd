@@ -52,6 +52,7 @@ ORIGINAL_OPS = {
     "root_dirs_init",
     "attachment_url_backfill",
     "announcement_reparse",
+    "announcement_backup_table_cleanup",
 }
 
 FIXTURE_YAML = """# 测试能力书（注释用于 round-trip 断言）

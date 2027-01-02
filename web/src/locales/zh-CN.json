@@ -1624,6 +1624,10 @@
         "title": "数据完整性修复",
         "desc": "改指唯一索引/存活公告行（不删行、不改状态）"
       },
+      "announcement_backup_table_cleanup": {
+        "title": "迁移列级备份表清理",
+        "desc": "仅清理白名单内两张迁移列级备份表（announcement_record_bak_20261120/20261125），删除前自动整库备份并写审计；保留 3 张小型 _bak_* 表"
+      },
       "announcement_reparse": {
         "title": "受影响公告重解析",
         "desc": "重解析名称含废止/作废词或日期尾巴的公告，先导出旧行并写审计"

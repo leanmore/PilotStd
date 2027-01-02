@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`maintenance_lock_audit.py`、`maintenance_data_repair.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_relocation_recovery.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/announcement_reparse_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
+| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`maintenance_lock_audit.py`、`maintenance_data_repair.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/backup_table_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_relocation_recovery.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/announcement_reparse_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
 | 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、`docker/api/maintenance_upload.py`（`/api/maintenance/uploads/{run_id}`）、`docker/api/archive_pdf_backfill.py`（`/api/maintenance/archive-pdf-backfill/*`，同前缀但非维护 op，见下）、离线薄壳 `scripts/ops/data_reconcile_repair.py`、全链路 runner `scripts/ops/run_capability_measurement_round.py`（测量→转换→upload→dry-run→显式 apply） |
-| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；0.274.21 新增 `root_dirs_init`、`attachment_url_backfill`；2026-12-07 全链路 runner + 能力书备份保留 5 份；2026-12-15 新增 `announcement_reparse`） |
+| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；0.274.21 新增 `root_dirs_init`、`attachment_url_backfill`；2026-12-07 全链路 runner + 能力书备份保留 5 份；2026-12-15 新增 `announcement_reparse`；2027-01-02 新增 `announcement_backup_table_cleanup`（DEP-04 受控通道，**仅准备**，生产未执行）） |
 
 > **为什么存在**：0.234 的离线修复脚本只能在容器内执行（`python scripts/ops/data_reconcile_repair.py`）。
 > 运维方没有 NAS 的 Docker/SSH 通道时**无法 apply**，而生产已确认有 93 项可修漂移
@@ -40,19 +40,22 @@
 - `apply_fn(db_path, plan, timeout_seconds, user_id, audit_resource) -> dict`：
   单事务应用 + 同事务域审计，返回 `{applied_rows, audit_log_id}`。
 
-扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前导入期注册 **9 个 DB op**：
+扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前导入期注册 **13 个 DB op**：
 `data_repair`（0.236.0）、`pending_resolve_local`（0.259.0，实现拆到
 `pilotstd/monitor/pending_resolve.py` 守 G-010）、`standard_validity_dirty_cleanup`
 （0.267.0，实现拆到 `pilotstd/monitor/validity_dirty_cleanup.py`）、
 `archive_baseline_backfill`（0.274.8）、`root_relocation`（0.274.9）、
 `root_consistency`（0.274.13）、`root_consistency_repair`（0.274.14）、
-`hash_trust`（0.274.15）与 `repair_233`（0.274.20，实现拆到
-`pilotstd/monitor/repair_233_op.py`，核心复用 `pilotstd/manager/repair_233.py`）。
+`hash_trust`（0.274.15）、`repair_233`（0.274.20，实现拆到
+`pilotstd/monitor/repair_233_op.py`，核心复用 `pilotstd/manager/repair_233.py`）、
+`root_dirs_init`（0.274.21）、`attachment_url_backfill`（0.274.21）、
+`announcement_reparse`（2026-12-15）与 `announcement_backup_table_cleanup`
+（2027-01-02，实现拆到 `pilotstd/monitor/backup_table_cleanup.py`，DEP-04 受控通道，风险 high）。
 另有文件型 `capability_book_apply`（0.271.0，实现拆到
 `pilotstd/monitor/capability_book_apply.py` 及写层/输入层两个子模块）：**注册时机**为
 **`docker/app.py` 的 lifespan** 调 `capability_book_apply.ensure_registered()`
 （失败只 `logger.error` 继续启动，幂等），因此不启动 lifespan 的测试/工具链看到的是上述
-12 个 DB op（0.274.20 前为 8 个；0.274.21 增 `root_dirs_init`、`attachment_url_backfill`；2026-12-15 增 `announcement_reparse`）。
+13 个 DB op（0.274.20 前为 8 个；0.274.21 增 `root_dirs_init`、`attachment_url_backfill`；2026-12-15 增 `announcement_reparse`；2027-01-02 增 `announcement_backup_table_cleanup`）。
 
 ## 库根归位 `root_relocation`（0.274.9）
 
@@ -328,7 +331,7 @@ DB 初始化前以 root 调用）：
 | 3 | 执行前重算计划 | apply 用当前库**重新生成计划**并与令牌里的 `plan_hash` 比对；不一致即数据已变 | 409 `plan_stale`（要求重新 dry-run） |
 | 4 | 单飞锁 | 同一 `op_id` 同时只允许一个 apply（进程内 `threading.Lock`，非阻塞获取）；占用时另写失败包络审计与 `skipped` 任务历史 | 409 `op_locked` |
 | 5 | apply 前自动备份 | DB op：`backup_required` 时先 `Database.backup()` 到 `<data>/backups/pilotstd_maintenance_<op>_<ts>.bak`，失败即中止；**文件型 op**：op 内 `copy2` 备份目标 YAML 为 `<yaml>.bak.<YYYYMMDDHHMMSS>`，写盘/热加载失败自动恢复 | 500 `backup_failed` / `backup_unavailable` / `backup_restore_failed` |
-| 6 | 审计 + 观测 | 包络审计 `MAINTENANCE_OP_APPLY` / `_FAILED`；域审计按 op（`DATA_RECONCILE_REPAIR` / `PENDING_RESOLVE_LOCAL` / `STANDARD_VALIDITY_DIRTY_CLEANUP` / `repair_233` 的 `PENDING_MISSING_CONFIRMED` + `FAVORITE_UNSUPPORTED`，均**与写操作同一事务**；**文件型 op** 为 `CAPABILITY_BOOK_APPLY` / `_FAILED`，op 内写、成功后含 `backup_path`/`reloaded`）；`task_execution_history` 落 `maintenance_op_dry_run` / `maintenance_op_apply`（`trigger=manual`） | — |
+| 6 | 审计 + 观测 | 包络审计 `MAINTENANCE_OP_APPLY` / `_FAILED`；域审计按 op（`DATA_RECONCILE_REPAIR` / `PENDING_RESOLVE_LOCAL` / `STANDARD_VALIDITY_DIRTY_CLEANUP` / `BACKUP_TABLE_CLEANUP` / `repair_233` 的 `PENDING_MISSING_CONFIRMED` + `FAVORITE_UNSUPPORTED`，均**与写操作同一事务**；**文件型 op** 为 `CAPABILITY_BOOK_APPLY` / `_FAILED`，op 内写、成功后含 `backup_path`/`reloaded`）；`task_execution_history` 落 `maintenance_op_dry_run` / `maintenance_op_apply`（`trigger=manual`） | — |
 
 **审计 detail 只放元信息**：`op_id` / `plan_hash` / `before` / `after` 计数 / `applied_rows` /
 `duration_ms` / `backup_file` / `from_ip` / `outcome`；**不放**计划明细（路径清单属业务数据）。
@@ -429,7 +432,9 @@ DB op 契约不变）。
   `DATA_RECONCILE_REPAIR`（detail 含完整计划，是回滚依据），`pending_resolve_local` 为
   `PENDING_RESOLVE_LOCAL`（detail 只含 `plan_hash` 与计数分类，不含标准号清单），
    `standard_validity_dirty_cleanup` 为 `STANDARD_VALIDITY_DIRTY_CLEANUP`（detail 只含
-  `plan_hash` 与计数，不含行明细）；`repair_233` 为 `PENDING_MISSING_CONFIRMED` +
+  `plan_hash` 与计数，不含行明细）；`announcement_backup_table_cleanup` 为
+  `BACKUP_TABLE_CLEANUP`（detail 只含 `plan_hash`、counts、表名与行数，不含行数据）；
+  `repair_233` 为 `PENDING_MISSING_CONFIRMED` +
   `FAVORITE_UNSUPPORTED`（由 `apply_233` 逐组先写，detail 含行号/前值，不含文件路径）；
   文件型 `capability_book_apply` 为
   `CAPABILITY_BOOK_APPLY` / `_FAILED`（detail 含 `plan_hash`/`sites_changed`/`unstable`/
@@ -490,6 +495,11 @@ DB op 契约不变）。
    （`<config>/site_capabilities.yaml.bak.<YYYYMMDDHHMMSS>`）覆盖能力书；查询引擎按 mtime
    自动热加载，无需重启容器。apply 失败时 op 已自动恢复备份，只需按错误码处理
    （`plan_stale` → 重新 dry-run；`reload_failed` → 查看路由服务日志后重试）。
+6. **迁移备份表清理 `announcement_backup_table_cleanup`**：`DROP TABLE` 不可逆，只能用
+   apply 前自动备份 `backup_file` 恢复（停写后替换库文件及 `-wal`/`-shm`）；域审计只留
+   `plan_hash`/counts/表名/行数，**无法按行回滚**。DROP 后空间进入 SQLite freelist，磁盘
+   文件不会自动缩小；需要回收空间另走既有 `POST /api/monitor/db-health/vacuum`（带 confirm，
+   不在本 op 的事务内）。
 
 ## 八、遗留风险与后续扩展点
 
@@ -577,3 +587,49 @@ pending 行号集合 + favorite 编号/可修性 + `stale_days`，同一数据�
 `already_clean=true`（不备份、不写域审计）。**回滚**：`pending_lookup.reason` 可按域审计
 detail 的 `ids` 反写；目标收藏行按 `previous_status`/`previous_reason_code` 恢复，或用
 apply 前自动备份整体恢复（停写窗口）。
+
+## 迁移列级备份表清理 `announcement_backup_table_cleanup`（DEP-04，2027-01-02）
+
+> **未执行状态**：截至 2027-01-02，本 op 仅在本地分支实现并通过临时库测试；**未部署、未在
+> 生产执行 dry-run/apply、未删除任何表**。窗口期流程固定为「部署 → dry-run 只读盘点 → 用户
+> 确认 → 带 `plan_token` + `confirm=true` apply」。本次改动未连接生产。
+
+- **背景**：`superseded_by` 方向迁移留下两张列级备份表（分析快照 `announcement_record_bak_20261120`
+  232,668 行、`announcement_record_bak_20261125` 233,933 行；2026-12-16 副本快照 DB 264.48 MB）。
+  用户已同意：先只读盘点/看 dry-run；若批准删除，只删这两张，保留 3 张小型
+  `_bak_20261125_file_index_status`（776）/`_bak_20261125_pending`（633）/
+  `_bak_20261125_notification_user`（2,622）。实际行数以 dry-run 实测为准。
+- **契约字段**：`op_id=announcement_backup_table_cleanup`、`mutates_db=true`、
+  `backup_required=true`、`dry_run_supported=true`、`risk_level=high`、`timeout_seconds=120`、
+  `categories=("drop_table",)`；实现 `pilotstd/monitor/backup_table_cleanup.py`，由通用
+  `/api/maintenance/ops*` 路由自动暴露（无新路由）；apply 仍由框架强制 `plan_token` +
+  `confirm=true` + 单飞锁 + 自动备份 + 包络审计。
+- **固定白名单**：`ALLOWED_TABLES` 仅 `announcement_record_bak_20261120`、
+  `announcement_record_bak_20261125`；**无表名参数**，客户端不能传表名。计划项若出现白名单外
+  表名或 action 非 `drop_table` → 拒绝执行（`plan_stale`），不 DROP 任何表。
+- **dry-run（只读）**：查 `sqlite_master` 判断白名单表是否存在，存在则 `COUNT(*)`；`counts`
+  含 `planned_tables`、`planned_updates`（=待删表数，框架据此判非空）、`rows_total`、
+  `tables`（`name/rows/action=drop_table`）、`db_size_mb`（主库+WAL 实际文件大小）、
+  `free_pages`（freelist 页数）、`preserved_tables`（3 张小表 `name/rows/action=keep` 只读盘点）、
+  `preserved_rows_total`；`plan_hash` = 仅对 planned 项 `(name, rows, action)` 按表名排序后
+  规范 JSON 的 sha256。两张表都不存在 → `planned_updates=0`（已清理），不报错。
+  通用响应模型会把 `items` 归一为 `MaintenancePlanItem`，**表名/行数以 `counts.tables` 为准**。
+- **apply**：框架先重算计划比对 `plan_hash`；`BEGIN IMMEDIATE` 内再重算一次（TOCTOU 双保险）；
+  仅 `DROP TABLE` 白名单内且存在于计划的表；域审计 `BACKUP_TABLE_CLEANUP` 与 DROP 同事务，
+  detail 只放 `plan_hash`/`counts`/表名/行数（不落行数据）；`applied_rows` = 删除表的总行数；
+  返回 `before`/`after`（after 由应用后重新计划得到，应为 0）。任一步失败 → 事务 `ROLLBACK`，
+  数据与审计都不落；计划漂移 → 409 `plan_stale`。空计划 apply → `already_clean=true`
+  （不备份、不写域审计）。
+- **备份与回滚**：框架在 apply 前调用 `Database.backup()`（响应 `backup_file`）；备份文件包含
+  删除前两张表的全部行（测试已断言），失败即中止（`backup_unavailable`/`backup_failed`）。
+  回滚 = 用该备份恢复库文件（§七.6）；`DROP TABLE` 不可逆且审计不含行数据，不能按行回滚。
+- **边界**：只删白名单两张表；**不碰** 3 张 `_bak_*` 小表、公告/索引/审计等其它表；不提供任意
+  表名参数；不执行 `VACUUM`（DROP 后空间进 freelist，磁盘回收另行处理）。清理只能走本 op：
+  `POST /api/query` 是标准检索查询接口；管理员 SQL 端点 `POST /query`
+  （`docker/api/admin_db.py`）的 `DROP TABLE` 白名单（`_ALLOWED_TABLES`）不含这两张备份表，
+  **不能经 `/query` DROP 它们**。注意 `/query` 的既有边界仍允许带 `WHERE` 的 DELETE/UPDATE
+  等写操作，但那会绕开本 op 的令牌/自动备份/域审计——窗口期必须明确禁止用 `/query` 对这两张
+  备份表做任何写操作，只用本 op。
+- **测试**：`tests/test_backup_table_cleanup_op.py`（dry-run 只读/计数/哈希、空计划幂等、
+  apply 只删白名单两张 + 自动备份内含原表 + 域/包络审计、保留表与无关表不动、plan_stale
+  与事务内重算、白名单外计划项拒绝、API token+confirm）。
