@@ -1,7 +1,9 @@
 # fetch_failures.created_at 历史时区修复 runbook（GOV-12）
 
-> 状态（2027-01-02）：**脚本、单测与副本库 apply+rollback 已完成；生产执行未做**（需用户窗口/执行通道）。
+> 状态（2027-01-02）：**脚本、单测与副本库 apply+rollback 已完成；生产执行未做**（需用户窗口/执行通道；且需先确认确有历史行）。
 > 生产侧只读盘点与修复待窗口；台账登记为 DEP-02，不把“副本库验证”写成“已在生产修复”。
+> 通道选型（2027-01-02 分析）：先只读盘点；若生产确有行，推荐专用 admin API（显式 `v73_offset` + manifest 精确回滚，见 [数据分析](../plans/2027-01-02-data-maintenance-channel-analysis.md) §4.4）；本 runbook 的 CLI 保留为副本库演练/兜底。
+> **生产行数线索**：2026-12-13 生产只读 `fetch_failures` 为 **0 行**（`docs/governance/ISSUE_LEDGER.md` P2-30 节）；窗口盘点若仍为 0 行，则没有修复对象，无需备份/apply，按证据关闭 DEP-02。
 
 ## 1. 背景与事实
 
@@ -59,6 +61,7 @@ python scripts/repair_fetch_failure_timestamps.py --db D:/PilotStd-tmp/gov12-cop
 
 前置：用户提供生产窗口/执行通道。建议顺序（以 `docs/ops/deploy-selfcheck.md` 与窗口要求为准）：
 
+0. **先只读盘点**：查 `fetch_failures` 总数与 `created_at` 形态；若为 0 行 → 记录证据并按“无修复对象”关闭 DEP-02，不执行以下写步骤。
 1. 只读获取/备份生产库副本（或按窗口约定在维护停机下操作）；先跑 `--db <copy>` 盘点并保存 `--json` 输出。
 2. 核对 `non-UTC offsets` 是否等于 v73 运行机偏移；不符/大量 `needs_review` 时暂停并人工逐条确认。
 3. 副本库 apply + rollback 演练通过后，再按窗口在生产执行（脚本自动备份 + manifest）。
