@@ -1,6 +1,16 @@
 {
   "entries": [
     {
+      "file": "pilotstd/monitor/fetch_failure_timestamps.py",
+      "function": "_write_manifest",
+      "reason": "manifest 临时文件清理；写失败时 best-effort 删除，主错误仍重抛"
+    },
+    {
+      "file": "pilotstd/monitor/fetch_failure_timestamps.py",
+      "function": "apply_plan",
+      "reason": "已失败事务的 manifest 清理；事务已回滚，清理失败不掩盖主错误"
+    },
+    {
       "file": "docker/api/_announce_detail_parse.py",
       "function": "_parse_attachment_bg",
       "reason": "删除前 export_records_before_delete 导出全行 + 审计；导出/审计失败则不删"

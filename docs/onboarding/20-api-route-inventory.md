@@ -1,7 +1,8 @@
 # 20 · API 路由全量清单
 
-> 来源：`docker/api/` 扫描，2026-11-07；路由清单为旧快照（新增端点未逐条回填）。当前两个自动校验口径：G-052 **178 个唯一 `/api` 路径**；`audit_api_matrix` **196 个 route×method 对**；本文旧快照（含非 `/api`/方法对，不参与门禁）。按模块排序。
+> 来源：`docker/api/` 扫描，2026-11-07；路由清单为旧快照（新增端点未逐条回填）。当前两个自动校验口径：G-052 **182 个唯一 `/api` 路径**；`audit_api_matrix` **200 个 route×method 对**；本文旧快照（含非 `/api`/方法对，不参与门禁）。按模块排序。
 > 2026-12-07 v0.272.0 新增 `POST /api/maintenance/uploads/{run_id}`（能力实测 JSON 上传），本旧快照未逐条回填。
+> 2027-01-02 v0.287.0 新增 DEP-02 专用端点 4 个（`/api/maintenance/fetch-failure-timestamps/dry-run`、`.../apply`、`.../rollback/dry-run`、`.../rollback/apply`），本旧快照未逐条回填；路由总数已按扫描更新。
 
 | # | 模块 | 方法 | 路径 |
 |---|---|---|---|
