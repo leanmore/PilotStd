@@ -18,6 +18,14 @@
 > `MaintenanceOp` 框架，不走 `plan_token`/apply 前自动备份；契约与并发边界见
 > `docs/architecture/modules/monitor.md`「历史 PDF 回填 Web 控制」。
 
+> **同前缀但非维护 op 的端点（DEP-02，v0.287.0）**：`docker/api/_maintenance_fetch_failure.py` 与
+> `_maintenance_fetch_failure_rollback.py` 经 `docker/api/maintenance.py` include，提供
+> `/api/maintenance/fetch-failure-timestamps/dry-run`、`/api/maintenance/fetch-failure-timestamps/apply`、
+> `/api/maintenance/fetch-failure-timestamps/rollback/dry-run`、`/api/maintenance/fetch-failure-timestamps/rollback/apply`。它**不注册**
+> 为 `MaintenanceOp`：`v73_offset` 必须由操作者显式传入（不猜偏移），且需要 manifest 精确回滚；
+> 但复用框架的 `plan_token`/单飞锁原语，并在路由层显式补齐自动备份、域审计与回滚。契约见本文末
+> 「`fetch_failure_timestamps` 专用端点」。
+
 ## 一、契约：MaintenanceOp
 
 维护操作 = 注册表里的一个 `MaintenanceOp`（`pilotstd/monitor/maintenance_ops.py`），
@@ -633,3 +641,44 @@ apply 前自动备份整体恢复（停写窗口）。
 - **测试**：`tests/test_backup_table_cleanup_op.py`（dry-run 只读/计数/哈希、空计划幂等、
   apply 只删白名单两张 + 自动备份内含原表 + 域/包络审计、保留表与无关表不动、plan_stale
   与事务内重算、白名单外计划项拒绝、API token+confirm）。
+## `fetch_failure_timestamps` 专用端点（DEP-02，v0.287.0）
+
+**为什么不是通用 op**：`v73_offset` 需显式人工确认（脚本/runbook 不猜偏移）；通用 DB op 的
+dry-run 不收参数、apply 无法取回参数；`plan_token` 需同时绑定偏移与计划行；且本动作需要
+逐行 manifest 精确回滚（通用 op 只有整库备份）。因此走专用 admin API，共享核心抽到
+`pilotstd/monitor/fetch_failure_timestamps.py` + `fetch_failure_timestamps_rollback.py`；
+`scripts/repair_fetch_failure_timestamps.py` 保留为薄 CLI 壳（参数/退出码/备份/manifest 兼容）。
+
+**核心语义**：
+- 只改 `fetch_failures.created_at`：`YYYY-MM-DD HH:MM:SS`（naive UTC）→ 同日 `T...+00:00`；
+  `…+OFFSET` 且 `OFFSET == v73_offset` → 保留墙上时间改 `+00:00`；显式 UTC/`Z`/其它偏移/不可解析/空
+  不改（其它偏移与不可解析进入 `needs_review`）；
+- `v73_offset` 只接受 `±HH:MM`（可省略；省略时只修 naive，偏移行留 review）；不猜偏移；
+- dry-run/apply 均重算同一计划并比对 `plan_hash`（覆盖 `v73_offset` + 待改行 `(id, old, new, kind)`）；
+  事务内再次重算，逐行 `WHERE id=? AND created_at IS ?`，`rowcount!=1` 整批回滚；
+- apply：路由先整库备份（`<data>/backups/pilotstd_maintenance_fetch_failure_timestamps_<ts>.bak`）→
+  core 写 manifest（`<db>.repair-<YYYYMMDD_HHMMSS>.json`，含 plan_hash/v73_offset/rows old-new）→
+  单事务 UPDATE + 域审计 `FETCH_FAILURE_TIMESTAMPS_REPAIR`（与 UPDATE 同事务）；失败写
+  `FETCH_FAILURE_TIMESTAMPS_REPAIR_FAILED`；
+- rollback：`rollback/dry-run` 校验 manifest 当前值全部 == `new`（任一不符 409 `rollback_conflict`，不写）；
+  `rollback/apply` 恢复前再做一次整库安全备份，事务内再次校验并恢复 old，写 `FETCH_FAILURE_TIMESTAMPS_ROLLBACK`；
+- 令牌/单飞复用 `maintenance_ops._issue_token/_peek_token/_pop_token/_acquire_op_lock`（sentinel
+  `fetch_failure_timestamps`，不注册进 ops 列表；repair/rollback 共用一把锁与 OP_ID，`counts.mode`
+  区分模式；repair token 不能用于 rollback）；dry-run/apply 落 `maintenance_op_dry_run/apply` 任务历史；
+- 错误体沿用 `code/detail`；已知 maintenance 码带 `message_key`；新增码 `invalid_v73_offset`、
+  `rollback_conflict`、`manifest_invalid`、`manifest_not_found` 不带 UI 文案（本端点无 Web 卡片）。
+
+**API 契约**（全部 admin + 全局 CSRF；不接受 DB 路径/凭据）：
+
+| 方法/路径 | 请求 | 响应摘要 |
+|---|---|---|
+| `POST /api/maintenance/fetch-failure-timestamps/dry-run` | `{"v73_offset":"+08:00"}`（可省略，`extra=forbid`） | `plan_hash/plan_token/expires_in_seconds/v73_offset/counts/offset_histogram/items/needs_review`（明细截断 200） |
+| `POST /api/maintenance/fetch-failure-timestamps/apply` | `{"plan_token":"...","confirm":true}` | `before/after/applied_rows/already_clean/backup_file/manifest_file/audit_log_id/duration_ms` |
+| `POST /api/maintenance/fetch-failure-timestamps/rollback/dry-run` | `{"manifest":"<db>.repair-<stamp>.json"}`（仅 DB 同目录 basename） | `plan_hash/plan_token/manifest/counts/items` |
+| `POST /api/maintenance/fetch-failure-timestamps/rollback/apply` | `{"plan_token":"...","confirm":true}` | `restored_rows/backup_file/audit_log_id` |
+
+**边界**：令牌/单飞/锁为进程内（单 uvicorn 进程；重启丢令牌、多 worker 不互斥）；manifest 只接受
+DB 同目录合法 basename（拒绝路径分隔符/`..`/跨库）；不删行、不改其它列/表/schema；域审计 detail
+只放 `plan_hash/v73_offset/counts/manifest_file`，不放业务值；`audit_logs` 默认保留 180 天，精确回滚
+以 manifest 文件为准。测试：`tests/test_api_fetch_failure_timestamps.py`（10 例）+
+`tests/announce/test_fetch_failure_timestamps.py`（8 例，CLI/写入点）。

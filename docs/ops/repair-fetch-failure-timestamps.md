@@ -1,9 +1,9 @@
 # fetch_failures.created_at 历史时区修复 runbook（GOV-12）
 
-> 状态（2027-01-02）：**脚本、单测与副本库 apply+rollback 已完成；生产执行未做**（需用户窗口/执行通道；且需先确认确有历史行）。
+> 状态（2027-01-02）：**脚本、单测、副本库 apply+rollback 与专用 admin API（v0.287.0）已准备；生产执行未做**（需用户窗口/执行通道；且需先确认确有历史行）。
 > 生产侧只读盘点与修复待窗口；台账登记为 DEP-02，不把“副本库验证”写成“已在生产修复”。
-> 通道选型（2027-01-02 分析）：先只读盘点；若生产确有行，推荐专用 admin API（显式 `v73_offset` + manifest 精确回滚，见 [数据分析](../plans/2027-01-02-data-maintenance-channel-analysis.md) §4.4）；本 runbook 的 CLI 保留为副本库演练/兜底。
-> **生产行数线索**：2026-12-13 生产只读 `fetch_failures` 为 **0 行**（`docs/governance/ISSUE_LEDGER.md` P2-30 节）；窗口盘点若仍为 0 行，则没有修复对象，无需备份/apply，按证据关闭 DEP-02。
+> 通道（v0.287.0 起）：专用 admin API（显式 `v73_offset` + manifest 精确回滚，见 [数据分析](../plans/2027-01-02-data-maintenance-channel-analysis.md) §4.4 与下方 §7）；CLI 保留为副本库演练/兜底。
+> **生产行数线索**：2026-12-13 生产只读 `fetch_failures` 为 **0 行**（`docs/governance/ISSUE_LEDGER.md` P2-30 节）；窗口盘点若仍 0 行，则无需写库，按证据关闭 DEP-02。
 
 ## 1. 背景与事实
 
@@ -74,3 +74,24 @@ python scripts/repair_fetch_failure_timestamps.py --db D:/PilotStd-tmp/gov12-cop
 - **边界**：本脚本不自动运行、不接生产库默认路径、不改 schema/migration；查询汇总/诊断等机器格式不变。
 - 关联：`docs/reference/announcement-pipeline.md`、`docs/architecture/modules/core.md`、`docs/governance/gates.md`、
   开放项台账 GOV-12 / DEP-02、`docs/plans/2027-01-02-governance-review-08.md`。
+
+## 7. 专用 admin API（v0.287.0 起；推荐窗口通道）
+
+> 先只读盘点；若生产仍 0 行，无需调用任何写端点（按证据关闭 DEP-02）。以下接口全部 admin +
+> 全局 CSRF；`v73_offset` 只接受 `±HH:MM`，不传时只修 naive、偏移行进 `needs_review`。
+
+1. **dry-run（只读）**：`POST /api/maintenance/fetch-failure-timestamps/dry-run`，body `{"v73_offset":"+08:00"}`（可省略）。
+   核对 `counts`（total/naive_utc/v73_mislabeled/explicit_utc/offset_needs_review/unparseable/empty/planned_updates）、
+   `offset_histogram`、`needs_review`；保存 plan_hash/plan_token。未给偏移或偏移不符时不要 apply。
+2. **apply**：`POST /api/maintenance/fetch-failure-timestamps/apply`，body `{"plan_token":"<dry-run token>","confirm":true}`。
+   后端：重算/比对 plan_hash → 整库备份（`backups/pilotstd_maintenance_fetch_failure_timestamps_<ts>.bak`）→
+   写 manifest（`<db>.repair-<stamp>.json`）→ 单事务 UPDATE + 域审计；返回 `applied_rows`、`backup_file`、
+   `manifest_file`、`audit_log_id`、`after`。失败写 `FETCH_FAILURE_TIMESTAMPS_REPAIR_FAILED`，令牌一次性、需重新 dry-run。
+3. **回滚 dry-run**：`POST /api/maintenance/fetch-failure-timestamps/rollback/dry-run`，body `{"manifest":"<返回的 manifest_file>"}`
+   （仅 DB 同目录 basename）。逐行校验当前值 == manifest.new；任一不符 → 409 `rollback_conflict`，不签发令牌、不写库。
+4. **回滚 apply**：`POST /api/maintenance/fetch-failure-timestamps/rollback/apply`，body `{"plan_token":"...","confirm":true}`。
+   恢复前再做一次整库安全备份，事务内再校验并恢复 old，写 `FETCH_FAILURE_TIMESTAMPS_ROLLBACK`；返回 `restored_rows`。
+
+**副本库演练**仍按 §3–§4 的 CLI 执行；API 只针对服务端 `mgr.db.path`（不接受客户端 DB 路径），不能直接指向副本库。
+**回滚边界**：manifest 只接受同目录合法 `<db>.repair-<YYYYMMDD_HHMMSS>[_N].json`；令牌/单飞为进程内；
+`audit_logs` 默认 180 天，精确回滚以 manifest 为准，整库备份作第二层兜底。
