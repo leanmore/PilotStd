@@ -3,6 +3,7 @@
 > 适用：生产 `v0.267.0`（schema **84**）。本批只做用户拍板三件事：
 > **A 手动触发任务历史必须落库**、**B 分部族名回填（不写「第1部分…」到基号行）**、
 > **C `standard_validity` 3 条脏数据清洗（先 dry-run，用户批准后 apply）**。
+> **执行状态（2026-12-06 09:37）**：C 已签字执行（`planned_deletes=3`、`applied_rows=3`、1196→1193；备份 `pilotstd_maintenance_standard_validity_dirty_cleanup_20261206_093735.bak`；`audit_log_id=12668`；复验 planned=0、三 id 查无），见 `docs/ops/2026-12-06-nas-recovery-verification.md` §三。本 runbook 其余步骤保留为复验/回滚依据。
 > 关联文档：`docs/architecture.md`「名称回填运维收口」、`docs/architecture/modules/core.md`、
 > `docs/architecture/modules/maintenance.md`、`docs/onboarding/08-known-boundaries.md`、
 > `docs/onboarding/26-fix-dossiers.md` D-22/D-23、`docs/onboarding/27-implementation-log.md`。

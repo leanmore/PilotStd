@@ -47,10 +47,10 @@
 | 36 | **名称回填 found=0 / `missing=50`**（v0.261.0 轮转已生效、每轮换批，但连续多轮补名 0；364 条空名不降） | 已修复（2026-12-04，v0.262.0） | 根因是 L2 入参编码：传去斜杠 `code`（`GBT`）+ 6 元组 ⇒ 检索词 `GBT 5293-1999` 匹配不到 `GB/T 5293-1999`。抽 `build_l2_query_item()`（`raw_code` 优先 + 7 元组），回填与 `_check_l2` 共用；**新增运维即时触发 API**。见第 36 条详述 |
 | 37 | **手动触发名称回填「跑了但历史无 manual 行」**（v0.266.0 部署后 4 次触发均 `started=true`、空名下降，但 `task_execution_history` 无 manual 行） | **防御性保留（2026-12-06 复核：manual 行实际存在，根因未证实；不是已修缺陷）** | 写库失败兜底链：Database 缓存 → 独立连接直写 → 补偿 spool + ERROR（不再静默吞异常）；手动入口导入/调用失败也补 manual error 行。见下文「手动触发任务历史边界」 |
 | 38 | **分部系列名称语义**（`GB/T 713-2023` 等基号查不到名称；禁止把 `GB/T 713.1` 的「第1部分…」名称写到基号行） | 已收口（2026-12-05，v0.267.0，迁移 v84） | 只允许有界 `.1` 语义候选 + 族名剥离 + `std_name_source='sub_part_inferred'` 标记；推不出族名不写并记 `sub_part_name_unresolvable`/`index_missing_part`。见下文「分部族名回填边界」 |
-| 39 | **`standard_validity` 3 条无意义脏记录**（`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`） | 已提供受控清洗 op（2026-12-05，v0.267.0）；**dry-run 待用户批准，未 apply** | `standard_validity_dirty_cleanup` 维护 op：plan 列 `id/原值/模式/动作`，apply 只删计划行 + 自动备份 + 审计 + 单事务；不猜标准号。见维护操作模块文档与运行手册 |
+| 39 | **`standard_validity` 3 条无意义脏记录**（`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`） | **已执行**（2026-12-06 09:37 生产 apply，v0.267.0 维护 op）：`planned_deletes=3`、`applied_rows=3`、`scanned=1196`、`clean=1193`；备份 `pilotstd_maintenance_standard_validity_dirty_cleanup_20261206_093735.bak`；`audit_log_id=12668`；id 536/1626/1627 查无；复验 planned=0。见 `docs/ops/2026-12-06-nas-recovery-verification.md` §三、CHANGELOG | `standard_validity_dirty_cleanup` 维护 op：plan 列 `id/原值/模式/动作`，apply 只删计划行 + 自动备份 + 审计 + 单事务；不猜标准号。见维护操作模块文档与运行手册 |
 | 40 | **反代/子路径部署时 API/静态资源/路由基址错误**（`baseURL:'/api'` 写死、FastAPI 无 `root_path`） | 已修复（2026-12-07，#10，未发版） | Web 由 `VITE_BASE_PATH` 构建基址 + `import.meta.env.BASE_URL` 派生 API/路由；后端读 `X-Forwarded-Prefix`/`PILOTSTD_ROOT_PATH` 写 `scope["root_path"]`（只影响 URL 生成）；`/api/auto` 的源目录仍是容器路径 `/inbox`。见文末「反代子路径部署边界」 |
 | 41 | **非 GB 标准无下载出口**（`DB50` 地方标准全文 PDF） | 已落地 1 个真实可复现出口（2026-12-07，#11，未发版） | `pilotstd/download/adapters/cqis_download.py`：DB50/DB50/T → 重庆平台 `AttachmentUrl` PDF；能力判定走 `CODE_TO_DOWNLOAD_SITE` 代码兜底（能力表 seed 未新增行，schema 不变）。见文末「非 GB 下载出口边界」 |
-| 42 | **`GB/T 713.7-2023` 文件去向未知**（`file_index` 无行） | **已确认在盘**（2026-12-07，#4，只读） | NAS 库共享盘 `Y:\standards\GBT 713.7-2023 …不锈钢和耐热钢.pdf`，1,547,184 B、`%PDF`；`file_index` 无行属索引缺口（文件在库根，未归档/未索引）。见文末「GB/T 713.7-2023 文件去向」 |
+| 42 | **`GB/T 713.7-2023` 文件去向未知**（`file_index` 无行） | **已确认在盘（2026-12-07）；当前索引状态待只读复核（DEP-05）** | NAS 库共享盘 `Y:\standards\GBT 713.7-2023 …不锈钢和耐热钢.pdf`，1,547,184 B、`%PDF`；`file_index` 无行属索引缺口（当时在库根，未归档/未索引）。12-14 归位 900 条清单不含该族且库根归 0，见文末与开放项台账 DEP-05 |
 
 ---
 
@@ -1806,6 +1806,11 @@ location /pilotstd/ {
 
 **后续（需写窗口，本批不做）**：把该文件移入规范归档目录并重扫索引（受控操作）；
 在此之前它无法通过标准状态/检索入口命中。**不要**手工插 `file_index` 行——以重扫为唯一口径。
+
+**2027-01-02 复核状态（未新增生产读取）**：本节的“在盘/在库根”是 2026-12-07 的只读快照；
+2026-12-14 `root_relocation` 的 900 条分类清单不含 713.7（也不含 713.1–713.6/713.8），且归位后库根为 0；
+`scan_and_index` 的补行要求四要素（含 sha256）全命中，`standards id=1169` 的 `sha256=e342…` 与盘上 `f1d6…` 不一致不会自动修。
+因此**当前状态需在窗口只读复核**（盘上路径/hash、`standards id=1169`、`file_index`），并待用户拍板以哪份为准、走归档入口还是新增库根导入 op、是否处理同族。登记为开放项 **DEP-05**，不重做 12-07 的盘点结论。
 
 ## 测量/能力书/备份保留边界（2026-12-07）
 

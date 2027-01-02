@@ -1000,6 +1000,9 @@ dry-run/apply、backup_drill 手动入口都走同一 `_record`/`write_execution
 （`pilotstd/monitor/validity_dirty_cleanup.py`）：plan 识别前后空白 / `WORD ` 非法前缀 / 代号缺失
 仅数字，列出 `id/原值/模式/动作`；apply 只删计划行、自动备份、审计
 `STANDARD_VALIDITY_DIRTY_CLEANUP` 与 DELETE 同事务、幂等；**不自动 apply**，dry-run 待用户批准。
+**后续（2026-12-06 09:37）**：生产已签字执行：`planned_deletes=3`、`applied_rows=3`、1196→1193；
+备份 `pilotstd_maintenance_standard_validity_dirty_cleanup_20261206_093735.bak`、`audit_log_id=12668`；
+复验 planned=0、三 id 查无（`docs/ops/2026-12-06-nas-recovery-verification.md` §三）。
 
 **回归**：`tests/unit/core/test_validity_part_family.py`（32 例）、
 `tests/test_migrate_v84_std_name_source.py`（6 例）、
