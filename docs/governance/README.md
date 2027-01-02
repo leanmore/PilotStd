@@ -1,5 +1,7 @@
 # PilotStd 治理文档中心
 
+> **2027-01-02 v0.287.0 发布与数据维护通道预置**：v0.287.0 已发布（Release published `2027-01-02T07:37:45Z`；资产 `PilotStd-v0.287.0-win64.zip` 247,950,787 bytes，digest `sha256:071a1d5144080c10d0bb04a962cfc7403e7b95704e36552096f38c46d7d51c13`；tag `v0.287.0` → `af21871f`；main CI run `53264351290` success；Release Record run `53267208146` success → PR #318 auto-merge `42c7b720`）。数据维护通道预置：DEP-02 专用 admin API（#314）、DEP-04 备份表清理 op `announcement_backup_table_cleanup`（#315）、DEP-05 库根标准导入 op `root_standard_import`（#316）、P2-06 生产 runbook（#313）；**生产未部署/未执行数据动作**；DEP-01..DEP-06 仍待窗口/决策。详见 `docs/audits/evidence/2027-01-02-release-v0.287.0.md` 与 `D:\PilotStd-archive\release-v0.287.0-data-channels-20270102.md`。
+
 > **2027-01-02 DEP-05 库根标准导入 op（v0.287.0 准备）**：新增 `root_standard_import`（受控库根标准 PDF 导入，dry-run/plan/意图日志/备份/审计/恢复；不手插 `file_index`、不手搬、不删旧 standards 行）；`root_standard_import_apply.py` 的 3 处 `shutil.move` 登记 retire AST 白名单；路由计数不变（55/182）。**生产未执行**（DEP-05 待窗口先只读复核/口径）。
 
 > **2027-01-02 DEP-02 专用 admin API（v0.287.0 准备）**：`fetch_failures.created_at` 历史修复新增专用 admin 端点（dry-run/apply/rollback dry-run/rollback apply；显式 `v73_offset` + plan_token + 整库备份 + manifest 精确回滚 + 域审计/任务历史）；核心与 CLI 同源（`pilotstd/monitor/fetch_failure_timestamps*.py` + 薄 CLI 壳）；不注册通用 op（显式偏移与 manifest 回滚不适合通用契约）；新增测试 10 例 + 既有脚本 8 例；**未执行生产修复**（DEP-02 待窗口）。
