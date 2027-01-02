@@ -35,8 +35,8 @@
 
 ### 2.5 本回填 PR（P1 合入后的纯文档 PR）与合并后 main push
 
-- 本 PR（`#323`）只改 `docs/**`：CI/CD run `#2465`（id `53281291012`）**success**，wall **3.03 分钟**；`docs_only=true`、`full_tier=false`；`test-backend` fast；`test-gui-coverage` 与 `coverage-gate` skipped（`coverage-gate` 只在 full_tier 且两项测试 success 时运行）；`test-frontend`/GUI 单元/E2E/覆盖率/安全 skipped；6 项必需检查通过。
-- 合并后 main push：按 P1 行为只运行 `change-scope`/`lint-fast`/`repo-compliance`/`test-backend`（fast），`test-gui-coverage`/`coverage-gate`/`version`/`docker`/`exe` skipped；实测耗时记录于归档与 GitHub Actions。
+- 回填 PR `#323`（`docs/ci-audit-measurements`）只改 `docs/**`：首次 run `#2465` **3.03 分钟**；amend 后最终 head `b9148fa2` 的 run `#2466` **4.43 分钟**、**success**；`docs_only=true`、`full_tier=false`；`test-backend` fast；`test-gui-coverage` 与 `coverage-gate` skipped（`coverage-gate` 只在 full_tier 且两项测试 success 时运行）；`test-frontend`/GUI 单元/E2E/覆盖率/安全 skipped；6 项必需检查通过。
+- 合并提交 `49d98473` 后 main push run `#2467`：**4.37 分钟**、**success**；只运行 `change-scope` 0.1m、`lint-fast` 0.5m、`repo-compliance` 0.3m、`test-backend` fast 3.8m；`test-gui-coverage`/`coverage-gate`/`version`/`docker`/`exe` 与 fast 层全部 skipped；未打 tag、未发版。
 
 ## 3. 判定要点
 
