@@ -1,4 +1,26 @@
 # CHANGELOG
+## v0.287.0 (2027-01-02)
+
+### Added
+- 数据维护通道准备（DEP-02）：新增专用 admin API `/api/maintenance/fetch-failure-timestamps/dry-run`、`/apply`、`/rollback/dry-run`、`/rollback/apply`；显式 `v73_offset`（不猜偏移）、一次性 `plan_token`、整库备份、manifest 精确回滚、域审计与任务历史；核心抽到 `pilotstd/monitor/fetch_failure_timestamps*.py`，`scripts/repair_fetch_failure_timestamps.py` 改薄 CLI 壳（参数/退出码/备份/manifest 兼容）；生产修复未执行。
+- 数据维护通道准备（DEP-04）：新增受控 maintenance op `announcement_backup_table_cleanup`，固定白名单只允许 DROP `announcement_record_bak_20261120` / `announcement_record_bak_20261125`，保留 3 张 `_bak_*` 小表；dry-run/plan_token/自动备份/域审计；生产未执行。
+- 数据维护通道准备（DEP-05）：新增受控 maintenance op `root_standard_import`，库根标准 PDF 的 `new_import` / `replace_stale` / `needs_review` 计划、意图日志与恢复、框架备份/审计；不手插 `file_index`、不手搬；生产未执行。
+- P2-06 / DEP-03 生产执行 runbook：`docs/ops/archive-pdf-backfill-production-runbook.md`（备份复制到保留策略外、v0.284.0 CLI / v0.285.0+ Web、续跑/停止、验收、回滚与已知缺口）。
+- 数据维护通道分析：`docs/plans/2027-01-02-data-maintenance-channel-analysis.md`；开放项台账新增 DEP-03..DEP-06。
+
+### Changed
+- 开放项台账：DEP-01 目标更新为 v0.287.0；DEP-02/03/04/05 记录 API/op/runbook 准备状态；DEP-06 暂缓待决策。
+- 文档：`maintenance.md`（DEP-02 专用端点、DEP-04/DEP-05 op）、`repair-fetch-failure-timestamps.md` API 流程、`08-known-boundaries.md`、`gates.md`（v2.88/v2.89）、治理 README；路由计数 53/178→55/182、route×method 196→200；`03-open.md` A-46 状态修正。
+- 测试：DEP-02 API 10 例 + CLI 8 例；备份表清理 11 例；库根导入 17 例；维护 op 集合/三语/能力书回归同步。
+
+### Verification
+- PR #313/#314/#315/#316 本地完整门禁（`check_all.sh --fast --guards --ci`）通过；各 PR CI 结果与发布准备证据见 `docs/audits/evidence/2027-01-02-release-v0.287.0-prep/README.md`；发布事实以 GitHub Release 页与 Release Record 自动生成记录为准。
+- 未执行生产写入/部署；发布前只读生产仍为 v0.284.0（最后已知）。
+
+### 未验证边界
+- v0.287.0 未部署；DEP-01..DEP-06 仍待生产窗口/用户决策；DEP-02 先只读盘点（0 行则证据关闭）；DEP-04/05 待用户确认/只读复核；DEP-06 暂缓；P2-06 生产历史 PDF 回填未执行。
+- 数据维护通道的令牌/单飞均为进程内（单 uvicorn）；多 worker/副本/CLI 并发不互斥；真实生产 dry-run/apply 未验证。
+
 ## v0.286.0 (2027-01-02)
 
 ### Added
