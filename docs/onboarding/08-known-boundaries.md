@@ -1812,6 +1812,14 @@ location /pilotstd/ {
 `scan_and_index` 的补行要求四要素（含 sha256）全命中，`standards id=1169` 的 `sha256=e342…` 与盘上 `f1d6…` 不一致不会自动修。
 因此**当前状态需在窗口只读复核**（盘上路径/hash、`standards id=1169`、`file_index`），并待用户拍板以哪份为准、走归档入口还是新增库根导入 op、是否处理同族。登记为开放项 **DEP-05**，不重做 12-07 的盘点结论。
 
+**2027-01-02 已实现受控 op（生产未执行）**：用户口径确定为“先只读复核；以盘上为准并处理
+713.1–713.6/713.8；方式选新增受控库根导入 op”。落点为 `root_standard_import`
+（高风险、apply 前自动备份、dry-run 只读盘点、`replace_stale` 附 `basis` 证据、歧义进
+`needs_review`），设计与恢复边界见[维护操作模块文档](../architecture/modules/maintenance.md)
+的「库根标准 PDF 导入 `root_standard_import`」节。**本批只做本地实现/测试/提交，未部署、
+未对生产执行 dry-run/apply**；窗口仍需以该 op 的 dry-run 复核盘上/库状态后再确认，DEP-05
+不因本实现关闭。
+
 ## 测量/能力书/备份保留边界（2026-12-07）
 
 - **测量 artifact 原生时间戳**：`measure_adapter_capabilities.py --live` 产物顶层自带

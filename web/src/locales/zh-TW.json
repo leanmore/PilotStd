@@ -1668,6 +1668,10 @@
         "title": "庫根檔案歸位",
         "desc": "把庫根散件依映射移入分類目錄並同步帳本；衝突或無法判定項留原處"
       },
+      "root_standard_import": {
+        "title": "庫根標準 PDF 匯入",
+        "desc": "唯讀盤點庫根散落標準 PDF，人工確認後受控移入分類目錄並同步 file_index/standards；歧義項留人工"
+      },
       "standard_validity_dirty_cleanup": {
         "title": "有效性髒資料清洗",
         "desc": "只刪除已確認的無意義髒列；不猜標準號，不改其他列"

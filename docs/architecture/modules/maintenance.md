@@ -2,10 +2,10 @@
 
 | 属性 | 值 |
 |------|-----|
-| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`maintenance_lock_audit.py`、`maintenance_data_repair.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/backup_table_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_relocation_recovery.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/announcement_reparse_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
+| 模块路径 | `pilotstd/monitor/maintenance_ops.py`、`maintenance_lock_audit.py`、`maintenance_data_repair.py`、`pilotstd/monitor/data_repair.py`、`pilotstd/monitor/data_repair_match.py`、`pilotstd/monitor/pending_resolve.py`、`pilotstd/monitor/validity_dirty_cleanup.py`、`pilotstd/monitor/backup_table_cleanup.py`、`pilotstd/monitor/repair_233_op.py`（核心 `pilotstd/manager/repair_233.py`）、`pilotstd/monitor/root_relocation.py` + `root_relocation_recovery.py` + `root_file_rules.py` + `root_dirs_init.py`、`pilotstd/monitor/root_standard_import.py` + `root_standard_import_classify.py` + `root_standard_import_apply.py` + `root_standard_import_ledger.py` + `root_standard_import_journal.py`、`pilotstd/monitor/attachment_backfill_op.py`、`pilotstd/monitor/announcement_reparse_op.py`、`pilotstd/monitor/capability_book_apply.py`（文件型 op）+ `capability_book_writer.py` / `capability_measurement.py`（写层/输入层拆分） |
 | 职责 | 把"运维数据修复"提升为**可注册、可干跑、可审计、可回滚**的维护操作，经 admin API 远程执行 |
 | 入口 | `docker/api/maintenance.py`（`/api/maintenance/ops*`）、`docker/api/maintenance_upload.py`（`/api/maintenance/uploads/{run_id}`）、`docker/api/archive_pdf_backfill.py`（`/api/maintenance/archive-pdf-backfill/*`，同前缀但非维护 op，见下）、离线薄壳 `scripts/ops/data_reconcile_repair.py`、全链路 runner `scripts/ops/run_capability_measurement_round.py`（测量→转换→upload→dry-run→显式 apply） |
-| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；0.274.21 新增 `root_dirs_init`、`attachment_url_backfill`；2026-12-07 全链路 runner + 能力书备份保留 5 份；2026-12-15 新增 `announcement_reparse`；2027-01-02 新增 `announcement_backup_table_cleanup`（DEP-04 受控通道，**仅准备**，生产未执行）） |
+| 状态 | 活跃（v0.236.0 首批 `data_repair`；v0.259.0 新增 `pending_resolve_local`；v0.267.0 新增 `standard_validity_dirty_cleanup`；v0.271.0 新增**文件型** `capability_book_apply`；v0.272.0 能力书版本号/启动覆盖/测量随镜像/上传接口；0.274.20 新增 `repair_233`；0.274.21 新增 `root_dirs_init`、`attachment_url_backfill`；2026-12-07 全链路 runner + 能力书备份保留 5 份；2026-12-15 新增 `announcement_reparse`；2027-01-02 新增 `root_standard_import`（库根标准 PDF 受控导入，生产未执行）与 `announcement_backup_table_cleanup`（DEP-04 受控通道，**仅准备**，生产未执行）） |
 
 > **为什么存在**：0.234 的离线修复脚本只能在容器内执行（`python scripts/ops/data_reconcile_repair.py`）。
 > 运维方没有 NAS 的 Docker/SSH 通道时**无法 apply**，而生产已确认有 93 项可修漂移
@@ -48,7 +48,7 @@
 - `apply_fn(db_path, plan, timeout_seconds, user_id, audit_resource) -> dict`：
   单事务应用 + 同事务域审计，返回 `{applied_rows, audit_log_id}`。
 
-扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前导入期注册 **13 个 DB op**：
+扩展方式：`register_op(MaintenanceOp(...))`（重复 `op_id` 默认拒绝）。当前导入期注册 **14 个 DB op**：
 `data_repair`（0.236.0）、`pending_resolve_local`（0.259.0，实现拆到
 `pilotstd/monitor/pending_resolve.py` 守 G-010）、`standard_validity_dirty_cleanup`
 （0.267.0，实现拆到 `pilotstd/monitor/validity_dirty_cleanup.py`）、
@@ -57,13 +57,15 @@
 `hash_trust`（0.274.15）、`repair_233`（0.274.20，实现拆到
 `pilotstd/monitor/repair_233_op.py`，核心复用 `pilotstd/manager/repair_233.py`）、
 `root_dirs_init`（0.274.21）、`attachment_url_backfill`（0.274.21）、
-`announcement_reparse`（2026-12-15）与 `announcement_backup_table_cleanup`
-（2027-01-02，实现拆到 `pilotstd/monitor/backup_table_cleanup.py`，DEP-04 受控通道，风险 high）。
+`announcement_reparse`（2026-12-15）、`announcement_backup_table_cleanup`
+（2027-01-02，实现拆到 `pilotstd/monitor/backup_table_cleanup.py`，DEP-04 受控通道，风险 high）与
+`root_standard_import`（2027-01-02，实现拆到 `pilotstd/monitor/root_standard_import*.py`，
+库根标准 PDF 受控导入，风险 high）。
 另有文件型 `capability_book_apply`（0.271.0，实现拆到
 `pilotstd/monitor/capability_book_apply.py` 及写层/输入层两个子模块）：**注册时机**为
 **`docker/app.py` 的 lifespan** 调 `capability_book_apply.ensure_registered()`
 （失败只 `logger.error` 继续启动，幂等），因此不启动 lifespan 的测试/工具链看到的是上述
-13 个 DB op（0.274.20 前为 8 个；0.274.21 增 `root_dirs_init`、`attachment_url_backfill`；2026-12-15 增 `announcement_reparse`；2027-01-02 增 `announcement_backup_table_cleanup`）。
+14 个 DB op（0.274.20 前为 8 个；0.274.21 增 `root_dirs_init`、`attachment_url_backfill`；2026-12-15 增 `announcement_reparse`；2027-01-02 增 `root_standard_import`、`announcement_backup_table_cleanup`）。
 
 ## 库根归位 `root_relocation`（0.274.9）
 
@@ -106,6 +108,68 @@
 - P2-19 replace：根上正本替换库内同名旧版，旧版进 `_quarantine/root_consistency/`；
 - P2-20 rename：`T 未知行业(T)` → `T 团体标准`，目录 + file_index/doc_index/standards 同步；
 - schema 91 `root_consistency_intents`，逐条可回滚；复用通用 ops dry-run/apply 路由。
+
+## 库根标准 PDF 导入 `root_standard_import`（2027-01-02）
+
+- **背景**：`GB/T 713.7-2023` 等标准 PDF 在标准库根、`file_index` 无行；`standards`
+  旧记录 `local_path` 已不存在且 `sha256`（项目统一混合指纹 `hash_file_content`）与盘上不同。
+  `scan_and_index` 四要素（含 hash）全命中才补行/修路径，hash 不一致不会自动修。本 op 只提供
+  “只读盘点 → 人工确认 → 受控导入”通道，**不假设生产当前盘/库状态**；生产执行状态见本节末。
+  入口：通用受控 ops 路由 `POST /api/maintenance/ops/{op_id}/dry-run` 与
+  `POST /api/maintenance/ops/{op_id}/apply`（`op_id=root_standard_import`；admin + CSRF +
+  `confirm=true` + `plan_token`；高风险、需备份、超时 300s）。
+- **扫描范围**：只扫库根**直接** `.pdf` 文件（不递归目录/不跟符号链接，隐藏/临时文件跳过，
+  非 PDF 只计数）；只处理可解析的标准 PDF。目标目录 = `get_folder_name(logical_code)`，
+  **必须已存在**（不新建）；目标文件名沿用库根源文件名（不改名，与 `root_relocation` 同口径）。
+- **允许动作**：
+  - `new_import`：解析完整、目标目录存在、目标无同名冲突、`file_index` 无源/目标行、
+    `standards` 无同名同大小/同 hash/路径候选 → move + `file_index` upsert + `standards` 登记
+    （`scan_status='indexed'`、`local_path=target`，与归档 + scan 收敛终态一致）。
+  - `replace_stale`：恰好一条 `standards` 行、code+name+size 相同、旧 `local_path` 为空或
+    不存在、无其它同 hash 副本/候选、目标空闲 → move + **原位更新**该行
+    `sha256/size/local_path/scan_status`（id/code/name 不变）+ `file_index` upsert；
+    `basis` 明示 `same_code_name_size` / `old_path_missing`（或 `old_path_empty`）/
+    `root_hash_differs_from_record`（若 hash 相同则 `hash_matches_old_record`，仅改指路径）/
+    `unique_standard_row` / `no_other_same_hash_copy` / `target_free`，供人工确认。
+  - `recover_intent`：上次 apply 崩在 COMMIT 前（意图在、文件已到目标、DB 未提交）→
+    把文件移回源、写 `ROOT_STANDARD_IMPORT_RECOVER` 审计；回滚后重新 dry-run 再导入。
+  - `skip`：源路径已有同 hash active 行、同 hash 已在活路径、目标已有同内容（`dup_at_target`）。
+  - `needs_review`（apply 不碰）：`parse_failed/parse_insufficient`、`target_dir_missing`、
+    `target_conflict`、`target_indexed`、`multiple_standard_rows`、`standard_size_mismatch`、
+    `standard_name_mismatch`（同代号、同标题/同分册但名称不同，含大小不同）、
+    `standard_path_alive`（旧路径仍存在）、
+    `standard_path_conflict`、`same_hash_*`、
+    `file_index_source_state`、意图日志歧义/损坏等。
+- **计数口径**：`scanned_files = ignored_non_pdf + skipped_hidden + journal_covered_files +
+  standard_pdfs`；`standard_pdfs = new_import + replace_stale + skipped +
+  (needs_review − journal_needs_review)`；`planned_updates = new_import + replace_stale +
+  recover_intent`；`journal_resolved` 为已收敛意图数（不计可执行）。
+- **apply 与回滚**：框架自动备份 + 令牌哈希 + 单飞锁 + 包络审计。`apply_plan` 先处理
+  `recover_intent`，再单事务 `BEGIN IMMEDIATE` 内重算 import 哈希（计划变了 → 409
+  `plan_stale`）→ 写意图日志 → 逐文件校验源存在/目标空闲/目标目录在/源 sha256 →
+  move + 目标端复验 → 同事务 upsert `file_index` + 新建/原位更新 `standards` +
+  `ROOT_STANDARD_IMPORT` 汇总审计 → COMMIT。任一失败：ROLLBACK DB、按意图把已移动文件
+  移回源并复验、移除已回滚意图、写 `ROOT_STANDARD_IMPORT_RECOVER`
+  （`rolled_back_after_apply_failure`）；回移失败则保留意图，dry-run 以 `recover_intent` /
+  `needs_review` 暴露，不静默留半状态。审计 detail 只含 plan_hash/计数/动作/文件名/行号，
+  不含正文与完整路径清单。
+- **恢复边界（不加 schema）**：意图日志为 `<data>/maintenance/root_standard_import_journal.json`
+  （与 DB 同数据目录，先写 `.tmp` 再 `os.replace`，不依赖有保留期的审计表）。状态：
+  `committed`（DB 两本账与文件均到目标）只计 `journal_resolved`；`rollback` →
+  `recover_intent`；`cleanup`（DB 未提交、源仍在）视为已回滚，下次 apply 清理；
+  `ambiguous`（源/目标双在或双无、hash 不符、日志损坏）→ `needs_review`，且 apply 拒绝
+  任何新导入，需人工核对。崩溃窗口是“写意图后、DB COMMIT 前”：DB 自动回滚、文件可能
+  已在目标，由 `recover_intent` 移回；**不自动补账**（保守）。本 op 不做启动自动恢复，
+  残留须在下一次 dry-run 可见后 apply；多进程/多副本不共享进程锁与日志锁，适用单容器
+  单写者；库根/DB 迁移后路径不匹配按 `ambiguous` 交人工。
+- **与既有 op 边界**：`root_relocation` 只归位已有账本登记的散件；`root_consistency` 处理
+  旧版仍存在的“替换”；`scan_and_index` 四要素全命中才补行/修路径；本 op 不改扫描口径、
+  不手插 `file_index`、不删除旧 `standards` 行、不扩大到资料/图集或其它目录。
+  回归：`tests/test_root_standard_import_op.py`（17 项：new/replace/713.1–713.8/歧义/skip/
+  dry-run 零写入/apply+备份+审计/幂等/plan stale/失败回滚/崩溃恢复/日志歧义与损坏）。
+- **生产执行状态**：**未执行**（截至 2027-01-02，本批只做本地开发/测试/提交）。窗口需先
+  dry-run 复核盘上文件、`standards` 旧行（含 id=1169）、`file_index` 与目标目录，确认
+  `basis` 后再 apply；不重做 2026-12-08 的只读结论，生产盘/库当前状态以窗口 dry-run 为准。
 
 ## 归位回滚 `root_relocation_rollback`（0.274.11）
 
