@@ -470,6 +470,10 @@ from .root_consistency_repair import build_op as _repair_b  # noqa: E402
 
 register_op(_repair_b(MaintenanceOp, RISK_HIGH))
 
+from .backup_table_cleanup import build_op as _backup_tables_b  # noqa: E402
+
+register_op(_backup_tables_b(MaintenanceOp, RISK_HIGH))
+
 __all__ = [
     "AUDIT_APPLY",
     "AUDIT_APPLY_FAILED",

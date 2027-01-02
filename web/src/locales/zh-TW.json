@@ -1624,6 +1624,10 @@
         "title": "資料完整性修復",
         "desc": "改指唯一索引/存活公告列（不刪列、不改狀態）"
       },
+      "announcement_backup_table_cleanup": {
+        "title": "遷移欄位級備份表清理",
+        "desc": "僅清理白名單內兩張遷移欄位級備份表（announcement_record_bak_20261120/20261125），刪除前自動整庫備份並寫稽核；保留 3 張小型 _bak_* 表"
+      },
       "announcement_reparse": {
         "title": "受影響公告重解析",
         "desc": "重解析名稱含廢止/作廢詞或日期尾巴的公告，先匯出舊列並寫稽核"
