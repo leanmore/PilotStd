@@ -223,6 +223,7 @@ def test_cli_writes_github_output(scope, tmp_path: Path) -> None:
     )
     assert proc.returncode == 0, proc.stderr
     assert "docs_only=true" in out.read_text(encoding="utf-8")
+    assert "full_tier=false" in out.read_text(encoding="utf-8")
     assert "changed_count=1" in out.read_text(encoding="utf-8")
 
     bad_out = tmp_path / "gh-output-bad.txt"
@@ -233,6 +234,19 @@ def test_cli_writes_github_output(scope, tmp_path: Path) -> None:
     )
     assert proc_bad.returncode == 0, proc_bad.stderr
     assert "docs_only=false" in bad_out.read_text(encoding="utf-8")
+    assert "full_tier=true" in bad_out.read_text(encoding="utf-8")
+
+
+def test_full_tier_flags(scope) -> None:
+    """full_tier（P1）：PR 默认 fast、ci:full 才 full；文档-only 永不算 full；其余事件 full。"""
+    assert scope.detect_full_tier("pull_request", False, "") is False
+    assert scope.detect_full_tier("pull_request", False, "ci:full") is True
+    assert scope.detect_full_tier("push", False, "") is True
+    assert scope.detect_full_tier("schedule", False, "") is True
+    assert scope.detect_full_tier("workflow_dispatch", False, "") is True
+    # 文档-only 即使 push/schedule 也只是 fast 档；加 ci:full 时 docs_only 本身为 false
+    assert scope.detect_full_tier("push", True, "") is False
+    assert scope.detect_full_tier("pull_request", True, "ci:full") is False
 
 
 # ── 3. ci.yml 契约 ───────────────────────────────────────────
@@ -250,6 +264,7 @@ def test_scope_job_wired(workflow: dict) -> None:
     assert job["name"] == "change-scope"
     assert job.get("if") is None, "scope 必须每个事件都运行，不能跳过"
     assert job["outputs"]["docs_only"] == "${{ steps.scope.outputs.docs_only }}"
+    assert job["outputs"]["full_tier"] == "${{ steps.scope.outputs.full_tier }}"
     runs = "\n".join((step.get("run") or "") for step in job["steps"])
     assert "scripts/ci_change_scope.py" in runs
     checkout = next(step for step in job["steps"] if "actions/checkout" in (step.get("uses") or ""))
@@ -257,25 +272,27 @@ def test_scope_job_wired(workflow: dict) -> None:
 
 
 def test_heavy_jobs_skip_on_docs_only(workflow: dict) -> None:
-    """文档-only 时跳过代码测试任务；每个任务的 if 都必须带 docs_only 条件且 needs scope。"""
+    """文档-only 时跳过代码测试任务；GUI 覆盖率按 full_tier 跳过（PR 默认档也跳过）。"""
     heavy = (
-        "test-gui-unit", "test-gui-coverage", "test-e2e", "e2e-coverage",
-        "frontend-e2e", "security-scan", "test-frontend",
+        "test-gui-unit", "test-e2e", "e2e-coverage", "frontend-e2e", "security-scan", "test-frontend",
     )
     for job in heavy:
         cond = workflow["jobs"][job].get("if") or ""
         assert "needs.scope.outputs.docs_only != 'true'" in cond, f"{job} 缺少 docs_only 跳过条件"
         assert "scope" in workflow["jobs"][job]["needs"], f"{job} 未声明 needs scope"
         assert "github.event_name != 'schedule'" in cond, f"{job} 丢失 schedule 跳过条件"
+    cov = workflow["jobs"]["test-gui-coverage"]
+    assert "needs.scope.outputs.full_tier == 'true'" in (cov.get("if") or "")
+    assert "scope" in cov["needs"]
 
 
 def test_required_core_jobs_run_on_docs_only(workflow: dict) -> None:
-    """必需 job 在文档-only 时不能整体跳过：test-backend/repo-compliance 照常运行。"""
-    for job in ("test-backend", "repo-compliance"):
-        cond = workflow["jobs"][job].get("if") or ""
-        assert "docs_only" not in cond, f"{job} 不得整体跳过（必需 check 需要真实结果）"
+    """必需 job 在文档-only 时照常运行：test-backend 跑 fast；repo-compliance 保留 docs-only push。"""
+    assert "docs_only" not in (workflow["jobs"]["test-backend"].get("if") or "")
     assert workflow["jobs"]["test-backend"]["needs"] == ["scope", "lint-fast"]
-    assert "scope" not in workflow["jobs"]["repo-compliance"].get("needs", [])
+    repo_cond = workflow["jobs"]["repo-compliance"].get("if") or ""
+    assert "(github.event_name != 'push' || needs.scope.outputs.docs_only == 'true')" in repo_cond
+    assert workflow["jobs"]["repo-compliance"]["needs"] == ["scope", "lint-fast"]
     # deep-gate 是独立 workflow（PR 总是运行），不参与文档-only 跳过
     deep = yaml.safe_load(DEEP_GATE_YML.read_text(encoding="utf-8"))
     assert "docs_only" not in (deep["jobs"]["deep-gate-check"].get("if") or "")

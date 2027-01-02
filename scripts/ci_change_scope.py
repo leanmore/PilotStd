@@ -10,6 +10,9 @@
   ``web/`` 等目录下的 md 不算（它们可能改变工作流/测试/前端行为）；
 - 空变更集、PR 打 ``ci:full`` 标签、schedule/dispatch、base 无法解析、git diff 失败
   一律回退 ``docs_only=false``（全量流水线）。
+
+同时输出 ``full_tier``（P1，2027-01-02）：PR 默认 fast 档、仅 ``ci:full`` 标签才 full；
+push/schedule/dispatch 的非文档变更 full；文档-only 永不算 full。供覆盖率等 full 档任务使用。
 """
 
 from __future__ import annotations
@@ -118,7 +121,20 @@ def detect_docs_only(event: str, base: str, head: str, labels: str, cwd: Path) -
     return False, f"含非文档变更（{len(non_docs)}/{len(files)} 个），走全量", files
 
 
-def write_github_output(path: str, docs_only: bool, changed_count: int) -> None:
+def detect_full_tier(event: str, docs_only: bool, labels: str) -> bool:
+    """是否 full 档（全量后端/合并覆盖率口径）：PR 仅 ci:full 才 full；文档-only 永不算。"""
+    # 文档-only 只跑 fast（A1）；即使 push/schedule 也不进 full 档，避免覆盖率空跑
+    if docs_only:
+        return False
+    # PR 默认 fast；只有显式 ci:full 标签才按 full 档（与 test-backend Resolve tier 一致）
+    if event == "pull_request":
+        label_set = {item.strip() for item in labels.split(",") if item.strip()}
+        return "ci:full" in label_set
+    # push / schedule / workflow_dispatch 的非文档变更（或无法判定回退的全量）按 full 档
+    return True
+
+
+def write_github_output(path: str, docs_only: bool, full_tier: bool, changed_count: int) -> None:
     """把判定写进 GITHUB_OUTPUT；本地运行没有该文件时不写。"""
     # 本地运行没有 GITHUB_OUTPUT：仅跳过写入，不影响判定结果
     if not path:
@@ -126,6 +142,7 @@ def write_github_output(path: str, docs_only: bool, changed_count: int) -> None:
     # 追加写入是 GitHub Actions 的约定；值均为单行布尔/整数，无需转义
     with open(path, "a", encoding="utf-8") as handle:
         handle.write(f"docs_only={'true' if docs_only else 'false'}\n")
+        handle.write(f"full_tier={'true' if full_tier else 'false'}\n")
         handle.write(f"changed_count={changed_count}\n")
 
 
@@ -142,15 +159,19 @@ def main(argv: list[str] | None = None) -> int:
     docs_only, reason, files = detect_docs_only(
         args.event, args.base, args.head, args.labels, args.repo_root
     )
+    full_tier = detect_full_tier(args.event, docs_only, args.labels)
     # 可观测：把判定原因与改动清单写进日志，便于事后核对是否被误判
     flag = "true" if docs_only else "false"
-    print(f"[change-scope] event={args.event or '<empty>'} docs_only={flag} files={len(files)} reason={reason}")
+    print(
+        f"[change-scope] event={args.event or '<empty>'} docs_only={flag} "
+        f"full_tier={'true' if full_tier else 'false'} files={len(files)} reason={reason}"
+    )
     for path in files[:30]:
         print(f"[change-scope] changed: {path}")
     # 最多展示 30 个，避免大 PR 刷屏；总数仍由 files= 汇总给出
     if len(files) > 30:
         print(f"[change-scope] ... 其余 {len(files) - 30} 个文件省略")
-    write_github_output(os.environ.get("GITHUB_OUTPUT", ""), docs_only, len(files))
+    write_github_output(os.environ.get("GITHUB_OUTPUT", ""), docs_only, full_tier, len(files))
     return 0
 
 

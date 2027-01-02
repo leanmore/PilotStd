@@ -12,7 +12,7 @@ concurrency:
 jobs:
   deep-gate-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5  # 修正4: 防止 --deep 检查超时
+    timeout-minutes: 5  # 治理守护很快；保留超时兜底，避免 runner 挂死
 
     steps:
       - name: Checkout
@@ -32,21 +32,18 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r docker/requirements-docker.txt
-          # pytest：`check_all.sh --deep` 会无条件跑 run_gate_selftests（G-040/G-047 受控测试），
-          # 该步骤调用 `python -m pytest ... -q`（无 -n/--timeout，不需要额外插件）。
-          # 2026-11-21 修正：此前未装 pytest，导致 --deep 在 argparse 阶段即失败（run 44893174379）。
-          pip install ruff vulture mypy pytest
 
       # 职责边界说明:
-      # 本 job 只做门禁检查：--deep（Ruff/Mypy/Vulture/G-038）+ 治理守护
-      #   （Schema 一致性 / G-032 文档健康度 / G-037 / G-030 / G-033）
+      # 2027-01-02 P2 静态检查去重：本 job 只跑治理守护（--guards：Schema 一致性 /
+      #   G-030 / G-032 / G-033 / G-037 / G-056）；Ruff/Mypy/Vulture/G-038 统一由
+      #   ci.yml 的 lint-fast（G-038 + G-020）执行一次，本 job 不再重复安装/扫描。
       # 文档生成只在本地执行：bash scripts/check_all.sh --docs → 人工确认后自行提交。
       #   STATUS.md 为 gitignored 本地状态文件，CI 不生成、不上传、不 push。
       #   （原 `--deep --docs` 因 check_all.sh 参数解析缺陷从未真正跑到 docs 段，
       #    相应的 pytest 与 artifact 上传步骤长期空转，2026-09-13 一并清理）
-      - name: Run Deep Gate Gate (--deep)
+      - name: Run governance guards (--guards)
         id: deep-gate_gate
-        run: bash scripts/check_all.sh --deep
+        run: bash scripts/check_all.sh --guards
         env:
           CI: "true"
 
@@ -56,8 +53,8 @@ jobs:
           echo "::error::❌ Deep Gate Gate 失败：请在上方日志定位具体门禁项。"
           echo ""
           echo "🔧 常见修复（本地执行、确认后再提交）："
-          echo "  # 文档生成 + 守护（STATUS.md / coverage-report.md）"
-          echo "  bash scripts/check_all.sh --docs"
+          echo "  # 静态检查（Ruff/Mypy/Vulture/G-038）由 CI/CD 的 lint-fast (G-038) 执行，见该 job 日志"
+          echo "  # 本地可跑：bash scripts/check_all.sh --fast --guards --ci（或 --deep 全量静态检查）"
           echo "  # 能力矩阵与代码同步（AGENTS.md 第七节要求，无独立门禁，需人工执行）"
           echo "  python scripts/generate_capabilities.py"
           echo "  git add docs/governance/capabilities_registry.md && git commit --amend --no-edit"
@@ -77,7 +74,7 @@ jobs:
 
             | Check | Result |
             |-------|--------|
-            | Deep (--deep) + 治理守护（Schema/G-032/G-037/G-030/G-033） | ${jobStatus === 'success' ? '✅' : '❌'} |
+            | 治理守护（--guards：Schema/G-030/G-032/G-033/G-037/G-056）；Ruff/Mypy/Vulture/G-038 见 lint-fast (G-038) | ${jobStatus === 'success' ? '✅' : '❌'} |
 
             📄 文档生成由**本地**执行（CI 不生成、不上传、不 push）：
             运行 \`bash scripts/check_all.sh --docs\` 生成 STATUS.md 与 docs/testing/coverage-report.md，
