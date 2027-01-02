@@ -36,7 +36,11 @@
 |---|---|---|---|---|
 | GOV-07 | 生命周期框架本身可能僵化：新增规则容易，复核、降级、合并、删除没有固定触发 | 生命周期文档“动态性”一节；治理 README 变更登记；开放项台账 | 每次版本/季度或同类问题重复出现时，复核规则来源/阶段/载体，决定前移、保留、降级、合并或删除；记录证据 | 持续复核 |
 | DEP-01 | v0.286.0 生产部署与部署后验证未执行：生产仍为 v0.284.0（commit `6d17740d…`，schema 101，status ok；发布前 2027-01-02 04:16:50 +08:00 只读）；本机无 docker CLI、NAS 共享不可达、无生产执行通道 | Release **v0.286.0** 已成功（Release/资产 247,882,720 bytes/digest `sha256:8f857ca0…`/记录 PR #310 已入库），但不能写“已部署”；部署需另窗口/授权 | 用户提供生产窗口/执行通道后：按 `docs/ops/deploy-selfcheck.md` / `docs/ops/release-rollback.md` 部署 v0.286.0、`/api/health` 核对 version=0.286.0/schema、只读探针、记录证据；失败按回滚 runbook | 待窗口 |
-| DEP-02 | `fetch_failures.created_at` 历史 v73 误标与 UTC naive 行的生产修复未执行：GOV-12 已交付写入修正、修复脚本与副本库 apply+rollback 验证，但未对生产库做只读盘点/修复 | 生产 DB 无执行通道；不能写“已修复生产历史数据”；脚本不自动运行、无默认库路径 | 用户提供生产窗口/执行通道后：按 `docs/ops/repair-fetch-failure-timestamps.md` 先只读盘点 → 核对 `--v73-offset` → 备份+apply → 验证并保留回滚 manifest；可与 DEP-01 同窗口 | 待窗口 |
+| DEP-02 | `fetch_failures.created_at` 历史 v73 误标与 UTC naive 行的生产修复未执行：GOV-12 已交付写入修正、修复脚本与副本库 apply+rollback 验证，但未对生产库做只读盘点/修复 | 生产 DB 无执行通道；不能写“已修复生产历史数据”；**2026-12-13 生产只读 `fetch_failures` 0 行**（`ISSUE_LEDGER` P2-30 节），修复对象可能为空 | 用户提供生产窗口/可达 admin 通道后：先只读盘点（总数/形态/非 UTC 偏移直方图）→ 0 行则以证据关闭；>0 行按 [数据分析文档](2027-01-02-data-maintenance-channel-analysis.md) §4.4 推荐：专用 admin API（显式 `v73_offset` + manifest 精确回滚；不硬塞通用 op）→ 备份+apply+验证；可与 DEP-01 同窗口 | 待窗口 |
+| DEP-03 | 生产历史 PDF 全文回填（P2-06）未执行：仅全新临时 30 样本库验证 30/30；生产真实库未回填；生产 v0.284.0 含 CLI `archive-pdf-backfill`，Web 控制自 v0.285.0 起（v0.286.0 也未部署） | 证据：`docs/plans/2027-01-01-archive-pdf-backfill-web.md`、`docs/audits/evidence/2026-12-29-win-local-hits-closure/p2-06-backfill/`；2027-01-01 用户决定“待 v0.284.0 部署后再执行”；长时、可续跑，不适合 maintenance op | 用户窗口：先整库备份 → dry-run → 空闲窗口运行（v0.284.0 用 CLI，部署 v0.286.0 后用维护页 `ArchivePdfBackfillCard`）→ 失败页/完整性/复跑核对 → 归档 state/report；现有 Web 控制无自动备份/计划令牌绑定，执行前须手工备份 | 待窗口 |
+| DEP-04 | 迁移列级备份表清理待用户确认：`announcement_record_bak_20261120`（232,668 行）、`_20261125`（233,933 行），另 `_bak_20261125_file_index_status`（776）、`_pending`（633）、`_notification_user`（2,622）；DB 264.48 MB（<500 MB warn，2026-12-16 副本快照） | 证据：`docs/ops/2026-11-30-data-integrity-remediation.md`、`docs/ops/batch12-superseded-by-rule-a-execution.md`、`docs/audits/evidence/2026-12-16-performance/reconcile-report-summary.json`；删除会失去迁移回滚依据，需先整库备份；无现成 op | 用户决定保留/删除；若删：先整库备份 → 白名单逐表 DROP + 审计（建议纳入受控 op）；同时确认 3 张 `_bak_*` 去留 | 待拍板 |
+| DEP-05 | GB/T 713.7-2023 索引缺口（含 713.1–713.6/713.8 同类）未闭合：2026-12-08 只读盘上根文件 `f1d6…` 在盘、`file_index` 无行、`standards id=1169` 路径失效且 `sha256=e342…` ≠ 盘上 `f1d6…`；`scan_and_index` 补行要求四要素全命中，hash 不一致不会自动修；12-14 `root_relocation` 900 条清单不含该族且库根归 0，当前状态需只读复核 | 证据：`docs/ops/2026-12-08-gb7137-index-rootcause.md`、`docs/ops/2026-12-14-root-classification.md`、`docs/architecture/modules/manager.md`；待用户口径（以哪份为准 / 归档入口还是新增库根导入 op / 是否处理同族）；不可手插 `file_index` 或手搬 | 窗口只读复核 `standards id=1169`、`file_index`、盘上路径/hash → 用户拍板 → 走归档入口或新增受控 op（维护 op 类）→ 备份/审计/验证 | 待拍板 |
+| DEP-06 | 法规合规全量采集未启动（是否待办取决于是否启用合规）：默认调度关闭、设计为部署后手动发起；flk 约 31,868 条/约 96,245 次 HTTP，`daily_cap=5000` 约 20 天；SAMR 616 条；容器内 CLI `python -m pilotstd.cli.commands legal sync --source flk --mode full`；生产 v0.284.0/schema 101 已有代码，但无生产 run 证据、无 Web 写端点 | 证据：`docs/plans/2026-12-22-legal-compliance-plan-v6.4.md`、`docs/onboarding/08-known-boundaries.md`（法规合规边界）、`docs/onboarding/27-implementation-log.md`（CLI）；不适用 maintenance op | 用户决定启动/暂缓/不做；若启动：长时/可续跑通道（容器 CLI 或专用 admin job API），先备份/配额/小批验证，再开增量/对账 | 待决策 |
 ## 三、执行约束
 
 - 任何新 UI 入口、卡片、对话框或路由：先填 `docs/templates/feature-intake.md`，再查并更新 `docs/reference/ui-surface-map.md`；侧栏入口由路由测试兜底。
@@ -44,6 +48,7 @@
 - 任何用户可见日期/时间：用当前应用 locale；新增页面至少验证中英文。
 - Win 用户可见日期/时间统一走 `pilotstd/i18n/datetime_format.py`（显示期按当前语言；存储保持 ISO/原始值；日志、文件名、审计、诊断 JSON、导出等机器格式不本地化）。
 - 每次 batch 收口读本页；有明确触发条件的项必须处理或更新状态，不能用“后面再看”代替。
+- 生产数据动作的通道选型见 [数据维护通道与待执行数据动作分析](2027-01-02-data-maintenance-channel-analysis.md)（2027-01-02，只读分析；待拍板项见其 §六）。
 - 规则不是永久资产：复核时要同时检查新增、前移、降级、合并和删除；框架本身也有触发条件。
 - 只有稳定、客观、机械的规则才进入门禁/测试；设计判断类问题留在事前模板和评审，不伪装成自动检查。
 

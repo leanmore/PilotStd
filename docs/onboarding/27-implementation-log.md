@@ -528,6 +528,7 @@
   apply 重算计划比对 plan_hash（事务内二次校验）→ 只 DELETE 计划行 → 域审计
   `STANDARD_VALIDITY_DIRTY_CLEANUP` 同事务；自动备份由框架 `backup_required` 提供；幂等收敛。
 - 生产 3 条目标（dry-run 待批准，**未 apply**）：`" 19001-2020"`、`WORD 3503-2017`、`WORD 3543-2017`。
+- **后续（2026-12-06 09:37）**：生产已签字 apply：`planned_deletes=3`、`applied_rows=3`、`scanned=1196`、`clean=1193`；备份 `pilotstd_maintenance_standard_validity_dirty_cleanup_20261206_093735.bak`、`audit_log_id=12668`；复验 planned=0、id 536/1626/1627 查无（`docs/ops/2026-12-06-nas-recovery-verification.md` §三）。
 
 ### 测试/门禁
 - 新增 4 个测试文件（A 8 例 / B 32+6 例 / C 23 例）；更新维护 op 集合与回填单测（`.1` 候选次数）。
